@@ -79,9 +79,9 @@ public:
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
     Inspector::Protocol::ErrorStringOr<void> reload(std::optional<bool>&& ignoreCache, std::optional<bool>&& revalidateAllResources);
-    Inspector::Protocol::ErrorStringOr<void> overrideUserAgent(const String&);
+    void overrideUserAgent(const String&, Ref<OverrideUserAgentCallback>&&);
     Inspector::Protocol::ErrorStringOr<void> overrideSetting(Inspector::Protocol::Page::Setting, std::optional<bool>&& value);
-    Inspector::Protocol::ErrorStringOr<void> overrideUserPreference(Inspector::Protocol::Page::UserPreferenceName, std::optional<Inspector::Protocol::Page::UserPreferenceValue>&&);
+    void overrideUserPreference(Inspector::Protocol::Page::UserPreferenceName, std::optional<Inspector::Protocol::Page::UserPreferenceValue>&&, Ref<OverrideUserPreferenceCallback>&&);
     Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::Page::Cookie>>> getCookies();
     Inspector::Protocol::ErrorStringOr<void> setCookie(Ref<JSON::Object>&&, std::optional<bool>&& shouldPartition);
     Inspector::Protocol::ErrorStringOr<void> deleteCookie(const String& cookieName, const String& url);
@@ -139,6 +139,9 @@ public:
         std::optional<double> quality;
     };
     WEBCORE_EXPORT static Inspector::Protocol::ErrorStringOr<SnapshotParameters> snapshotParameters(std::optional<double>&& scale, std::optional<Inspector::Protocol::GenericTypes::ImageFormat>&&, std::optional<int>&& quality);
+
+    // Applies a user preference override to the page, or clears it with std::nullopt.
+    WEBCORE_EXPORT static void applyUserPreferenceOverride(Page&, InspectorBackendClient::UserPreference, std::optional<bool>);
 
 private:
     double timestamp();

@@ -1,0 +1,104 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+window.addEventListener("message", (event) => {
+    TestPage.dispatchEventToFrontend("FrameUserAgentReported", event.data);
+});
+
+function addFrame(url, frame) {
+    let iframe = document.createElement("iframe");
+    iframe.src = `${url}?frame=${frame}`;
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    const crossOriginEchoURL = "http://localhost:8000/site-isolation/inspector/page/resources/user-agent-echo.py";
+    const crossSiteEchoURL = "https://localhost:8443/site-isolation/inspector/page/resources/user-agent-echo.py";
+    const testUserAgent = "TEST USER AGENT FOR SITE ISOLATION DISABLE";
+    const darkQuery = `matchMedia("(prefers-color-scheme: dark)").matches`;
+    const armDarkChange = `window.darkChanged = new Promise((resolve) => {
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { resolve(true); }, {once: true});
+        setTimeout(() => { resolve(false); }, 3000);
+    })`;
+
+    async function evaluateInTarget(target, expression) {
+        let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return response.result.value;
+    }
+
+    async function evaluatePromiseInTarget(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: result.objectId, returnByValue: true});
+        return response.result.value;
+    }
+
+    // Resolves with the frame's report, and its target once its document committed.
+    async function addFrame(url, frame) {
+        let committedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget);
+        let reportPromise = new Promise((resolve) => {
+            let listener = (event) => {
+                if (event.data.frame !== frame)
+                    return;
+                InspectorTest.removeEventListener("FrameUserAgentReported", listener);
+                resolve(event.data);
+            };
+            InspectorTest.addEventListener("FrameUserAgentReported", listener);
+        });
+        await InspectorTest.evaluateInPage(`addFrame(${JSON.stringify(url)}, ${JSON.stringify(frame)})`);
+        let [committedEvent, report] = await Promise.all([committedPromise, reportPromise]);
+        return {target: committedEvent.data.target, report};
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserAgentUserPreferenceDisableRestore");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgentUserPreferenceDisableRestore.DisableClearsOverrides",
+        description: "Disabling the Page domain on the web-page target should clear the user agent and user preference overrides in existing cross-origin iframe processes and keep them out of processes created afterwards.",
+        async test() {
+            let defaultUserAgent = await InspectorTest.evaluateInPage("navigator.userAgent");
+
+            InspectorTest.log("Overriding the user agent and prefers-color-scheme...");
+            await WI.backendTarget.PageAgent.overrideUserAgent(testUserAgent);
+            await WI.backendTarget.PageAgent.overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, InspectorBackend.Enum.Page.UserPreferenceValue.Dark);
+
+            let {target, report} = await addFrame(crossOriginEchoURL, "before");
+            InspectorTest.expectEqual(report.header, testUserAgent, "Cross-origin iframe request should send the overridden User-Agent header.");
+            InspectorTest.expectEqual(report.navigatorUserAgent, testUserAgent, "Cross-origin iframe should have the overridden navigator.userAgent.");
+            InspectorTest.expectTrue(await evaluateInTarget(target, darkQuery), "Cross-origin iframe should match prefers-color-scheme: dark.");
+            InspectorTest.expectTrue(await InspectorTest.evaluateInPage(darkQuery), "Main page should match prefers-color-scheme: dark.");
+
+            // Page.disable replies before the processes apply it, so wait for the change in each frame.
+            InspectorTest.log("Disabling the Page domain on the web-page target...");
+            let mainFrameTarget = await InspectorTest.awaitMainFrameTarget();
+            await evaluateInTarget(mainFrameTarget, armDarkChange);
+            await evaluateInTarget(target, armDarkChange);
+            await WI.backendTarget.PageAgent.disable();
+            InspectorTest.expectTrue(await evaluatePromiseInTarget(target, "window.darkChanged"), "Cross-origin iframe should see prefers-color-scheme change.");
+            InspectorTest.expectTrue(await evaluatePromiseInTarget(mainFrameTarget, "window.darkChanged"), "Main page should see prefers-color-scheme change.");
+            InspectorTest.expectFalse(await evaluateInTarget(target, darkQuery), "Cross-origin iframe should not match prefers-color-scheme: dark after the Page domain is disabled.");
+            InspectorTest.expectFalse(await InspectorTest.evaluateInPage(darkQuery), "Main page should not match prefers-color-scheme: dark after the Page domain is disabled.");
+
+            ({report} = await addFrame(crossOriginEchoURL, "existing-process"));
+            InspectorTest.expectEqual(report.header, defaultUserAgent, "Cross-origin iframe request in the existing process should send the default User-Agent header after the Page domain is disabled.");
+            InspectorTest.expectEqual(report.navigatorUserAgent, defaultUserAgent, "Cross-origin iframe in the existing process should have the default navigator.userAgent after the Page domain is disabled.");
+
+            let newProcessFrame = await addFrame(crossSiteEchoURL, "new-process");
+            InspectorTest.expectEqual(newProcessFrame.report.header, defaultUserAgent, "Cross-site iframe request in a new process should send the default User-Agent header after the Page domain is disabled.");
+            InspectorTest.expectEqual(newProcessFrame.report.navigatorUserAgent, defaultUserAgent, "Cross-site iframe in a new process should have the default navigator.userAgent after the Page domain is disabled.");
+            InspectorTest.expectFalse(await evaluateInTarget(newProcessFrame.target, darkQuery), "Cross-site iframe in a new process should not match prefers-color-scheme: dark after the Page domain is disabled.");
+
+            InspectorTest.log("Re-enabling the Page domain on the web-page target...");
+            await WI.backendTarget.PageAgent.enable();
+            ({report} = await addFrame(crossOriginEchoURL, "after-enable"));
+            InspectorTest.expectEqual(report.header, defaultUserAgent, "Cross-origin iframe request should send the default User-Agent header after the Page domain is enabled again.");
+            InspectorTest.expectFalse(await InspectorTest.evaluateInPage(darkQuery), "Main page should not match prefers-color-scheme: dark after the Page domain is enabled again.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that disabling the Page domain on the web-page target clears the user agent and user preference overrides in cross-origin iframes under site isolation.</p>
+</body>

@@ -1,0 +1,26 @@
+Test that the Web Inspector user agent override reaches the User-Agent request header of cross-origin, nested and redirected iframes under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentRequestHeader
+-- Running test case: SiteIsolation.Page.OverrideUserAgentRequestHeader.Default
+PASS: Cross-origin iframe request should send the default User-Agent header.
+PASS: Nested cross-origin iframe request should send the default User-Agent header.
+
+-- Running test case: SiteIsolation.Page.OverrideUserAgentRequestHeader.Override
+Overriding the user agent...
+PASS: User agent override should be set on the web-page target only.
+PASS: Cross-origin iframe request should send the overridden User-Agent header.
+PASS: Cross-origin iframe should have the overridden navigator.userAgent.
+PASS: Nested cross-origin iframe request should send the overridden User-Agent header.
+PASS: Nested cross-origin iframe should have the overridden navigator.userAgent.
+
+-- Running test case: SiteIsolation.Page.OverrideUserAgentRequestHeader.Redirect
+PASS: Redirected cross-origin iframe request should send the overridden User-Agent header.
+PASS: Redirected cross-origin iframe should have the overridden navigator.userAgent.
+
+-- Running test case: SiteIsolation.Page.OverrideUserAgentRequestHeader.RemoveOverride
+Removing the user agent override...
+PASS: User agent override removal should be set on the web-page target only.
+PASS: Cross-origin iframe request should send the default User-Agent header.
+PASS: Nested cross-origin iframe request should send the default User-Agent header.
+

@@ -1,0 +1,109 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+window.addEventListener("message", (event) => {
+    TestPage.dispatchEventToFrontend("FrameUserAgentReported", event.data);
+});
+
+function addFrame(url, frame) {
+    let iframe = document.createElement("iframe");
+    iframe.src = `${url}?frame=${frame}`;
+    document.body.appendChild(iframe);
+}
+
+function test() {
+    const crossOriginEchoURL = "http://localhost:8000/site-isolation/inspector/page/resources/user-agent-echo.py";
+    const testUserAgent = "TEST USER AGENT FOR SITE ISOLATION REPLAY";
+    const darkQuery = `matchMedia("(prefers-color-scheme: dark)").matches`;
+    const reducedMotionQuery = `matchMedia("(prefers-reduced-motion: reduce)").matches`;
+    const {PrefersColorScheme, PrefersReducedMotion} = InspectorBackend.Enum.Page.UserPreferenceName;
+    const {Dark, Reduce} = InspectorBackend.Enum.Page.UserPreferenceValue;
+
+    async function evaluateInTarget(target, expression) {
+        let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return response.result.value;
+    }
+
+    // Resolves with the frame's report, and its target once its document committed.
+    async function addFrame(url, frame) {
+        let committedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget);
+        let reportPromise = new Promise((resolve) => {
+            let listener = (event) => {
+                if (event.data.frame !== frame)
+                    return;
+                InspectorTest.removeEventListener("FrameUserAgentReported", listener);
+                resolve(event.data);
+            };
+            InspectorTest.addEventListener("FrameUserAgentReported", listener);
+        });
+        await InspectorTest.evaluateInPage(`addFrame(${JSON.stringify(url)}, ${JSON.stringify(frame)})`);
+        let [committedEvent, report] = await Promise.all([committedPromise, reportPromise]);
+        return {target: committedEvent.data.target, report};
+    }
+
+    // Records each command the replay sends to the web-page target, and the promise of its reply.
+    function recordCommands(names) {
+        let agent = WI.backendTarget.PageAgent;
+        let sent = [];
+        let replies = [];
+        let restores = [];
+        for (let name of names) {
+            let original = agent[name];
+            agent[name] = (...args) => {
+                sent.push(`${name}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`);
+                let reply = original.call(agent, ...args);
+                replies.push(reply);
+                return reply;
+            };
+            restores.push(() => { agent[name] = original; });
+        }
+        return {
+            sent,
+            async finish() {
+                await Promise.all(replies);
+                for (let restore of restores)
+                    restore();
+            },
+        };
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserAgentUserPreferenceReplay");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgentUserPreferenceReplay.ReplayToWebPageTarget",
+        description: "Overrides the frontend made before the first frame target appeared should be replayed to the web-page target, which sends them to cross-origin iframes.",
+        async test() {
+            // The first frame target appeared before the test ran, so stand in for overrides made before it.
+            InspectorTest.log("Recording a user agent override and two user preference overrides as made before the first frame target...");
+            WI.deviceSettingsManager._overridenDeviceUserAgent = testUserAgent;
+            WI.cssManager._overriddenUserPreferences.set(PrefersColorScheme, Dark);
+            WI.cssManager._overriddenUserPreferences.set(PrefersReducedMotion, Reduce);
+
+            let recorder = recordCommands(["overrideUserAgent", "overrideUserPreference"]);
+            WI.deviceSettingsManager.initializeBackendTargetForSiteIsolation(WI.backendTarget);
+            WI.cssManager.initializeBackendTargetForSiteIsolation(WI.backendTarget);
+            await recorder.finish();
+            for (let command of recorder.sent)
+                InspectorTest.log(`Replayed: ${command}`);
+
+            let {target, report} = await addFrame(crossOriginEchoURL, "replayed");
+            InspectorTest.expectEqual(report.header, testUserAgent, "Cross-origin iframe request should send the replayed User-Agent header.");
+            InspectorTest.expectEqual(report.navigatorUserAgent, testUserAgent, "Cross-origin iframe should have the replayed navigator.userAgent.");
+            InspectorTest.expectTrue(await evaluateInTarget(target, darkQuery), "Cross-origin iframe should match the replayed prefers-color-scheme: dark.");
+            InspectorTest.expectTrue(await evaluateInTarget(target, reducedMotionQuery), "Cross-origin iframe should match the replayed prefers-reduced-motion: reduce.");
+
+            WI.deviceSettingsManager._overridenDeviceUserAgent = null;
+            WI.cssManager._overriddenUserPreferences.clear();
+            await WI.backendTarget.PageAgent.overrideUserAgent();
+            await WI.backendTarget.PageAgent.overrideUserPreference(PrefersColorScheme);
+            await WI.backendTarget.PageAgent.overrideUserPreference(PrefersReducedMotion);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that Web Inspector replays user agent and user preference overrides to the web-page target when the first frame target appears under site isolation.</p>
+</body>

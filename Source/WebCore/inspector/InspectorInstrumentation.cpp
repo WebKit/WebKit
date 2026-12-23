@@ -979,6 +979,11 @@ void InspectorInstrumentation::didScheduleStyleRecalculationImpl(InstrumentingAg
 
 void InspectorInstrumentation::applyUserAgentOverrideImpl(InstrumentingAgents& instrumentingAgents, String& userAgent)
 {
+    // Under Site Isolation the web-page target's override reaches the frame through its PageAgentProxy.
+    // The page target's own override, if any, still applies after it.
+    if (CheckedPtr pageProxy = instrumentingAgents.enabledPageProxy())
+        pageProxy->applyUserAgentOverride(userAgent);
+
     if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
         pageAgent->applyUserAgentOverride(userAgent);
 }

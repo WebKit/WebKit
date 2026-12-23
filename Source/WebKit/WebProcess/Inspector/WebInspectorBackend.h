@@ -150,9 +150,10 @@ public:
     void setSettingOverride(const String& setting, std::optional<bool>);
 
     // Apply the typed emulation overrides forwarded from the UIProcess InspectorBackendSyncState.
-    // Only emulatedMedia is materialized today; it is applied through the EmulationManager so a
-    // process joining under Site Isolation inherits the config.
-    void setEmulationOverrides(Inspector::EmulationOverrides&&);
+    // The emulated media type, the user agent and the three user preferences are materialized today;
+    // they are applied through the EmulationManager so a process joining under Site Isolation inherits
+    // the config. The completion handler runs once they are applied.
+    void setEmulationOverrides(Inspector::EmulationOverrides&&, CompletionHandler<void()>&&);
 
     Inspector::EmulationManager& emulationManager() LIFETIME_BOUND { return m_emulationManager.get(); }
 

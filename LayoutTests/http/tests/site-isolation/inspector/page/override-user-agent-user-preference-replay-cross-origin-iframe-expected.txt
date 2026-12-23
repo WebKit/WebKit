@@ -1,0 +1,14 @@
+Test that Web Inspector replays user agent and user preference overrides to the web-page target when the first frame target appears under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentUserPreferenceReplay
+-- Running test case: SiteIsolation.Page.OverrideUserAgentUserPreferenceReplay.ReplayToWebPageTarget
+Recording a user agent override and two user preference overrides as made before the first frame target...
+Replayed: overrideUserAgent("TEST USER AGENT FOR SITE ISOLATION REPLAY")
+Replayed: overrideUserPreference("PrefersColorScheme", "Dark")
+Replayed: overrideUserPreference("PrefersReducedMotion", "Reduce")
+PASS: Cross-origin iframe request should send the replayed User-Agent header.
+PASS: Cross-origin iframe should have the replayed navigator.userAgent.
+PASS: Cross-origin iframe should match the replayed prefers-color-scheme: dark.
+PASS: Cross-origin iframe should match the replayed prefers-reduced-motion: reduce.
+

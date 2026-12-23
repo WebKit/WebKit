@@ -1,0 +1,19 @@
+Test that the Web Inspector user agent override is set on the web-page target and reaches cross-origin iframes under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentWebPageTarget
+-- Running test case: SiteIsolation.Page.OverrideUserAgentWebPageTarget.Default
+PASS: Cross-origin iframe should have the default navigator.userAgent.
+
+-- Running test case: SiteIsolation.Page.OverrideUserAgentWebPageTarget.Override
+Overriding the user agent...
+PASS: User agent override should be set on the web-page target only.
+PASS: Cross-origin iframe should have the overridden navigator.userAgent.
+PASS: Cross-origin iframe subresource request should send the overridden User-Agent header.
+
+-- Running test case: SiteIsolation.Page.OverrideUserAgentWebPageTarget.RemoveOverride
+Removing the user agent override...
+PASS: User agent override removal should be set on the web-page target only.
+PASS: Cross-origin iframe should have the default navigator.userAgent.
+PASS: Cross-origin iframe subresource request should send the default User-Agent header.
+
