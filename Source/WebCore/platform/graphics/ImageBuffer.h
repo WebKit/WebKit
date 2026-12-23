@@ -140,7 +140,7 @@ public:
     NODELETE WEBCORE_EXPORT static bool supportedPixelBufferFormats(PixelFormat);
 
     // These functions are used when clamping the ImageBuffer which is created for filter, masker or clipper.
-    static bool sizeNeedsClamping(const FloatSize&);
+    WEBCORE_EXPORT static bool sizeNeedsClamping(const FloatSize&);
     static bool sizeNeedsClamping(const FloatSize&, FloatSize& scale);
     NODELETE static FloatSize clampedSize(const FloatSize&);
     NODELETE static FloatSize clampedSize(const FloatSize&, FloatSize& scale);

@@ -1889,8 +1889,18 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
         let {message} = event.data;
 
-        if (WI.ScreenshotsInstrument.supported() && message.source === WI.ConsoleMessage.MessageSource.ConsoleAPI && message.type === WI.ConsoleMessage.MessageType.Image && message.level === WI.ConsoleMessage.MessageLevel.Log && message.messageText)
-            this._addRecord(new WI.ScreenshotsTimelineRecord(message.timestamp, message.messageText));
+        if (WI.ScreenshotsInstrument.supported() && message.source === WI.ConsoleMessage.MessageSource.ConsoleAPI && message.type === WI.ConsoleMessage.MessageType.Image && message.level === WI.ConsoleMessage.MessageLevel.Log) {
+            if (message.messageText)
+                this._addRecord(new WI.ScreenshotsTimelineRecord(message.timestamp, message.messageText));
+            else {
+                // The record belongs to the recording that was active when the message arrived.
+                let recording = this._activeRecording;
+                message.screenshotPromise?.then((imageData) => {
+                    if (imageData)
+                        recording.addRecord(new WI.ScreenshotsTimelineRecord(message.timestamp, imageData));
+                });
+            }
+        }
     }
 
     _resourceWasAdded(event)

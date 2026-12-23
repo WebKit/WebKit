@@ -65,7 +65,8 @@
                 { "name": "parameters", "type": "array", "items": { "$ref": "Runtime.RemoteObject" }, "optional": true, "description": "Message parameters in case of the formatted message." },
                 { "name": "stackTrace", "$ref": "StackTrace", "optional": true, "description": "JavaScript stack trace for assertions and error messages." },
                 { "name": "networkRequestId", "$ref": "Network.RequestId", "optional": true, "description": "Identifier of the network request associated with this message." },
-                { "name": "timestamp", "type": "number", "optional": true, "description": "Time when this message was added. Currently only used when an expensive operation happens to make sure that the frontend can account for it." }
+                { "name": "timestamp", "type": "number", "optional": true, "description": "Time when this message was added. Currently only used when an expensive operation happens to make sure that the frontend can account for it." },
+                { "name": "screenshotId", "type": "string", "optional": true, "description": "Identifier of the image of this message, which arrives in a <code>screenshotCaptured</code> event instead of in <code>text</code>." }
             ]
         },
         {
@@ -160,6 +161,15 @@
                 { "name": "timestamp", "type": "number" },
                 { "name": "snapshotData", "$ref": "Heap.HeapSnapshotData", "description": "Snapshot at the end of tracking." },
                 { "name": "title", "type": "string", "optional": true, "description": "Optional title provided to console.takeHeapSnapshot." }
+            ]
+        },
+        {
+            "name": "screenshotCaptured",
+            "description": "Issued when the image of a message with a <code>screenshotId</code> is ready, or could not be captured. It can arrive before or after that message, and is sent again when a frontend connects.",
+            "targetTypes": ["frame"],
+            "parameters": [
+                { "name": "screenshotId", "type": "string" },
+                { "name": "imageData", "type": "string", "optional": true, "description": "The image as a data URL. Omitted if the screenshot could not be captured." }
             ]
         }
     ]

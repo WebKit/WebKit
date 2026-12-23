@@ -3798,6 +3798,30 @@ void WebPageProxy::sendMessageToInspectorFrontend(IPC::Connection& connection, c
     m_inspectorController->sendMessageToInspectorFrontend(targetId, message);
 }
 
+#if PLATFORM(COCOA)
+void WebPageProxy::takeConsoleScreenshot(IPC::Connection& connection, WebCore::FrameIdentifier frameID, String&& identifier, std::optional<WebCore::IntRect>&& rect)
+{
+    if (m_isClosed || !protect(preferences())->siteIsolationEnabled() || !m_inspectorController->hasFrontends())
+        return;
+
+    // A request can arrive after the frame is removed or leaves the sender's process. The sender can send images
+    // only to the targets of its own frames.
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || frame->page() != this)
+        return;
+    Ref process = WebProcessProxy::fromConnection(connection);
+    if (&frame->process() != process.ptr())
+        return;
+
+    m_inspectorController->takeConsoleScreenshot(frameID, process->coreProcessIdentifier(), WTF::move(identifier), WTF::move(rect));
+}
+
+void WebPageProxy::discardConsoleScreenshot(IPC::Connection& connection, const String& identifier)
+{
+    m_inspectorController->discardConsoleScreenshot(WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), identifier);
+}
+#endif
+
 void WebPageProxy::frameDidPauseForDebugger(IPC::Connection& connection, WebCore::FrameIdentifier frameID)
 {
     Ref preferences = this->preferences();

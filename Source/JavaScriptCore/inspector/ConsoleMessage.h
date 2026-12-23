@@ -32,6 +32,7 @@
 
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <JavaScriptCore/Strong.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
 #include <wtf/Logger.h>
 #include <wtf/Noncopyable.h>
@@ -86,6 +87,13 @@ public:
 
     void setMessageIsFirstArgument(bool value) { m_messageIsFirstArgument = value; }
     void setNetworkRequestId(RefPtr<StringImpl>&& requestId) { m_requestId = WTF::move(requestId); }
+    // For a message whose image a client sends to the frontend separately, under this identifier.
+    // The scope runs when this message is destroyed, so that the client can discard the image.
+    void setScreenshot(const String& identifier, CompletionHandlerCallingScope&& discardScreenshot)
+    {
+        m_screenshotId = identifier;
+        m_discardScreenshot = WTF::move(discardScreenshot);
+    }
 
     bool isEqual(ConsoleMessage* msg) const;
 
@@ -109,6 +117,8 @@ private:
     unsigned m_column { 0 };
     unsigned m_repeatCount { 1 };
     RefPtr<StringImpl> m_requestId;
+    String m_screenshotId;
+    CompletionHandlerCallingScope m_discardScreenshot;
     WallTime m_timestamp;
     bool m_messageIsFirstArgument { false };
 };

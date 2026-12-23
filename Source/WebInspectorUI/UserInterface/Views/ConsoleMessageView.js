@@ -372,37 +372,19 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
                         this._appendFormattedArguments(element, [target]);
                     }
 
-                    if (this._message.messageText) {
-                        let img = document.createElement("img");
-                        img.classList.add("show-grid");
-                        img.src = this._message.messageText;
-                        img.setAttribute("filename", WI.FileUtilities.screenshotString() + ".png");
-                        img.addEventListener("load", (event) => {
-                            if (img.width >= img.height)
-                                img.width = img.width / window.devicePixelRatio;
-                            else
-                                img.height = img.height / window.devicePixelRatio;
-                            element.appendChild(img);
+                    if (this._message.messageText)
+                        this._appendScreenshotImage(element, divider);
+                    else if (this._message.screenshotId) {
+                        let placeholder = element.appendChild(document.createElement("div"));
+                        placeholder.className = "screenshot-placeholder";
+                        placeholder.textContent = WI.UIString("Screenshot unavailable");
 
-                            this.dispatchEventToListeners(WI.ConsoleMessageView.Event.ImageLoaded);
-                        });
-                        img.addEventListener("error", (event) => {
-                            this._element.setAttribute("data-labelprefix", WI.UIString("Error: "));
-                            this._element.classList.add("console-error-level");
-                            this._element.classList.remove("console-log-level");
-
-                            if (divider) {
-                                while (divider.nextSibling)
-                                    divider.nextSibling.remove();
-                            } else
-                                element.removeChildren();
-
-                            let args = [WI.UIString("Could not capture screenshot"), this._message.messageText];
-                            if (this._extraParameters)
-                                args.pushAll(this._extraParameters);
-                            this._appendFormattedArguments(element, args);
-
-                            this.dispatchEventToListeners(WI.ConsoleMessageView.Event.ImageFailed);
+                        this._message.screenshotPromise.then((imageData) => {
+                            if (imageData) {
+                                this._appendScreenshotImage(element, divider, placeholder);
+                                return;
+                            }
+                            this._showScreenshotFailure(element, divider);
                         });
                     }
                     return;
@@ -430,6 +412,49 @@ WI.ConsoleMessageView = class ConsoleMessageView extends WI.Object
 
         var args = this._message.parameters || [this._message.messageText];
         this._appendFormattedArguments(element, args);
+    }
+
+    _appendScreenshotImage(element, divider, placeholder)
+    {
+        let img = document.createElement("img");
+        img.classList.add("show-grid");
+        img.src = this._message.messageText;
+        img.setAttribute("filename", WI.FileUtilities.screenshotString() + ".png");
+        img.addEventListener("load", (event) => {
+            if (img.width >= img.height)
+                img.width = img.width / window.devicePixelRatio;
+            else
+                img.height = img.height / window.devicePixelRatio;
+            placeholder?.remove();
+            element.appendChild(img);
+
+            this.dispatchEventToListeners(WI.ConsoleMessageView.Event.ImageLoaded);
+        });
+        img.addEventListener("error", (event) => {
+            this._showScreenshotFailure(element, divider, this._message.messageText);
+        });
+    }
+
+    _showScreenshotFailure(element, divider, imageData)
+    {
+        this._element.setAttribute("data-labelprefix", WI.UIString("Error: "));
+        this._element.classList.add("console-error-level");
+        this._element.classList.remove("console-log-level");
+
+        if (divider) {
+            while (divider.nextSibling)
+                divider.nextSibling.remove();
+        } else
+            element.removeChildren();
+
+        let args = [WI.UIString("Could not capture screenshot")];
+        if (imageData)
+            args.push(imageData);
+        if (this._extraParameters)
+            args.pushAll(this._extraParameters);
+        this._appendFormattedArguments(element, args);
+
+        this.dispatchEventToListeners(WI.ConsoleMessageView.Event.ImageFailed);
     }
 
     _appendSavedResultIndex(element)

@@ -140,6 +140,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
         WI.consoleManager.addEventListener(WI.ConsoleManager.Event.SessionStarted, this._sessionStarted, this);
         WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, this._messageAdded, this);
+        WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageLevelChanged, this._messageLevelChanged, this);
         WI.consoleManager.addEventListener(WI.ConsoleManager.Event.PreviousMessageRepeatCountUpdated, this._previousMessageRepeatCountUpdated, this);
         WI.consoleManager.addEventListener(WI.ConsoleManager.Event.Cleared, this._logCleared, this);
 
@@ -616,6 +617,13 @@ WI.LogContentView = class LogContentView extends WI.ContentView
             this._scopeBar.item(scope).hidden = false;
 
         this._logViewController.appendConsoleMessage(message);
+    }
+
+    _messageLevelChanged(event)
+    {
+        // The level filter can now show or hide the message.
+        this._virtualizedItemsDirty = true;
+        this._filterMessageElements(this._orderedMessageElements);
     }
 
     _previousMessageRepeatCountUpdated(event)

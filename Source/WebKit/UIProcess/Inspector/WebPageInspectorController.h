@@ -134,6 +134,10 @@ public:
 
     void timelineRecordingChanged(bool active);
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&);
+#if PLATFORM(COCOA)
+    void takeConsoleScreenshot(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, String&& identifier, std::optional<WebCore::IntRect>&&);
+    void discardConsoleScreenshot(WebCore::ProcessIdentifier, const String& identifier);
+#endif
 
     void disconnectFrameTargetForTesting(WebCore::FrameIdentifier);
 
@@ -173,6 +177,17 @@ private:
 
     void finishTimelineScreenshot();
     void sendTimelineScreenshotRecord(double timestamp, const String& imageData);
+#if PLATFORM(COCOA)
+    // The image of a console message that a frame's console keeps, so that a later frontend can get it.
+    struct ConsoleScreenshot {
+        String targetID;
+        String identifier;
+        std::optional<String> imageData; // Without a value while being taken. A null string if it could not be taken.
+    };
+    void didTakeConsoleScreenshot(WebCore::ProcessIdentifier, const String& identifier, const String& imageData);
+    void sendConsoleScreenshot(const ConsoleScreenshot&);
+    void discardConsoleScreenshotsForTarget(const String& targetId);
+#endif
 #if PLATFORM(MAC)
     void clearFrameHighlightNotFromProcess(WebCore::FrameIdentifier, WebCore::ProcessIdentifier);
     void clearAllFrameHighlights();
@@ -200,6 +215,7 @@ private:
     bool m_isTimelineRecording { false };
 #if PLATFORM(COCOA)
     uint64_t m_timelineScreenshotID { 0 };
+    HashMap<WebCore::ProcessIdentifier, Vector<ConsoleScreenshot>> m_consoleScreenshots;
 #endif
     CompletionHandler<void()> m_timelineScreenshotCompletionHandler;
     bool m_showRulers { false };

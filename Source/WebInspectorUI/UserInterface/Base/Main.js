@@ -468,6 +468,7 @@ WI.contentLoaded = function()
     WI._updateReloadTabBarButton();
 
     WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageAdded, WI._updateConsoleTabBarButtons, WI);
+    WI.consoleManager.addEventListener(WI.ConsoleManager.Event.MessageLevelChanged, WI._updateConsoleTabBarButtons, WI);
     WI.consoleManager.addEventListener(WI.ConsoleManager.Event.PreviousMessageRepeatCountUpdated, WI._updateConsoleTabBarButtons, WI);
     WI.consoleManager.addEventListener(WI.ConsoleManager.Event.Cleared, WI._updateConsoleTabBarButtons, WI);
     WI._updateConsoleTabBarButtons();

@@ -261,6 +261,9 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
     if (m_timestamp)
         messageObject->setTimestamp(m_timestamp.secondsSinceEpoch().value());
 
+    if (!m_screenshotId.isNull())
+        messageObject->setScreenshotId(m_screenshotId);
+
     if ((m_arguments && m_arguments->argumentCount()) || m_jsonLogValues.size()) {
         InjectedScript injectedScript = injectedScriptManager.injectedScriptFor(globalObject());
         if (!injectedScript.hasNoValue()) {
@@ -360,6 +363,10 @@ bool ConsoleMessage::isEqual(ConsoleMessage* msg) const
 
     // Groups should always be considered unique.
     if (isGroupMessage(m_type) || isGroupMessage(msg->m_type))
+        return false;
+
+    // Messages whose images arrive separately have no text to compare them by.
+    if (m_screenshotId != msg->m_screenshotId)
         return false;
 
     if (m_arguments) {

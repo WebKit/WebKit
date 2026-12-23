@@ -40,6 +40,10 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
         this._legacyPendingMainFrameNavigationClear = false;
         this._remoteObjectsToRelease = null;
 
+        // Images of `console.screenshot()` messages that arrive apart from them, in either order.
+        this._screenshotMessageForIdentifier = new Map;
+        this._screenshotImageForIdentifier = new Map;
+
         this._customLoggingChannels = [];
 
         this._snippets = new Set;
@@ -164,7 +168,7 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
 
     // ConsoleObserver
 
-    messageWasAdded(target, source, level, text, type, url, line, column, repeatCount, parameters, stackTrace, requestId, timestamp)
+    messageWasAdded(target, source, level, text, type, url, line, column, repeatCount, parameters, stackTrace, requestId, timestamp, screenshotId)
     {
         if (parameters)
             parameters = parameters.map((x) => WI.RemoteObject.fromPayload(x, target));
@@ -177,19 +181,42 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
             stackTrace = WI.StackTrace.fromPayload(target, stackTrace, {deliveredOnTarget: true});
 
         let request = requestId ? WI.networkManager.resourceForConsoleMessage(requestId) : null;
-        let message = new WI.ConsoleMessage(target, source, level, text, type, url, line, column, repeatCount, parameters, stackTrace, request, timestamp);
+        let message = new WI.ConsoleMessage(target, source, level, text, type, url, line, column, repeatCount, parameters, stackTrace, request, timestamp, screenshotId);
+
+        if (message.screenshotId) {
+            this._screenshotMessageForIdentifier.set(message.screenshotId, message);
+            if (this._screenshotImageForIdentifier.has(message.screenshotId))
+                message.screenshotWasCaptured(this._screenshotImageForIdentifier.get(message.screenshotId));
+        }
 
         this._incrementMessageLevelCount(target, message.level, message.repeatCount);
 
         this.dispatchEventToListeners(WI.ConsoleManager.Event.MessageAdded, {message});
 
         if (message.level === WI.ConsoleMessage.MessageLevel.Warning || message.level === WI.ConsoleMessage.MessageLevel.Error) {
-            let issue = new WI.IssueMessage(message);
-            this._issues.push(issue);
-
-            this.dispatchEventToListeners(WI.ConsoleManager.Event.IssueAdded, {issue});
+            this._addIssue(message);
 
             this._collectFailedSourceMapConsoleMessage(message);
+        }
+    }
+
+    screenshotWasCaptured(screenshotId, imageData)
+    {
+        // The image is kept in case its message arrives later, or again.
+        this._screenshotImageForIdentifier.set(screenshotId, imageData);
+
+        let message = this._screenshotMessageForIdentifier.get(screenshotId);
+        if (!message)
+            return;
+
+        let previousLevel = message.level;
+        message.screenshotWasCaptured(imageData);
+
+        // A failure makes the message an error after `messageWasAdded` counted it.
+        if (message.level !== previousLevel) {
+            this._errorCount += message.repeatCount;
+            this.dispatchEventToListeners(WI.ConsoleManager.Event.MessageLevelChanged, {message});
+            this._addIssue(message);
         }
     }
 
@@ -322,6 +349,14 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
         this._lastMessageLevelForTarget.set(target, level);
     }
 
+    _addIssue(message)
+    {
+        let issue = new WI.IssueMessage(message);
+        this._issues.push(issue);
+
+        this.dispatchEventToListeners(WI.ConsoleManager.Event.IssueAdded, {issue});
+    }
+
     _clearMessages()
     {
         this._warningCount = 0;
@@ -329,6 +364,8 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
         this._issues = [];
 
         this._lastMessageLevelForTarget = new WeakMap;
+        this._screenshotMessageForIdentifier.clear();
+        this._screenshotImageForIdentifier.clear();
 
         this.dispatchEventToListeners(WI.ConsoleManager.Event.Cleared);
     }
@@ -402,6 +439,7 @@ WI.ConsoleManager.Event = {
     SessionStarted: "console-manager-session-was-started",
     Cleared: "console-manager-cleared",
     MessageAdded: "console-manager-message-added",
+    MessageLevelChanged: "console-manager-message-level-changed",
     IssueAdded: "console-manager-issue-added",
     PreviousMessageRepeatCountUpdated: "console-manager-previous-message-repeat-count-updated",
     SnippetAdded: "console-manager-snippet-added",

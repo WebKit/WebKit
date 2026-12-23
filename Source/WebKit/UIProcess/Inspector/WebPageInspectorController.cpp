@@ -53,6 +53,7 @@
 #include <JavaScriptCore/InspectorFrontendRouter.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <JavaScriptCore/InspectorTargetAgent.h>
+#include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageUtilities.h>
 #include <algorithm>
 #include <wtf/Assertions.h>
@@ -124,6 +125,9 @@ void WebPageInspectorController::pageClosed()
     m_debuggerPauseCoordinator = nullptr;
     finishTimelineScreenshot();
     disconnectAllFrontends();
+#if PLATFORM(COCOA)
+    m_consoleScreenshots.clear();
+#endif
 
     m_agents.discardValues();
 }
@@ -152,6 +156,13 @@ void WebPageInspectorController::connectFrontend(Inspector::FrontendChannel& fro
             m_networkAgent->didCreateFrontendAndBackend();
         if (m_pageAgent)
             m_pageAgent->didCreateFrontendAndBackend();
+#if PLATFORM(COCOA)
+        // The frames' consoles replay their messages without the images.
+        for (auto& screenshots : m_consoleScreenshots.values()) {
+            for (auto& screenshot : borrow(screenshots))
+                sendConsoleScreenshot(screenshot);
+        }
+#endif
     }
 
     // FIXME: A frontend that connects while a debugger pause session is open does not learn about it until the session changes.
@@ -422,6 +433,9 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
                 target->disconnect();
         }
 
+#if PLATFORM(COCOA)
+        discardConsoleScreenshotsForTarget(targetID);
+#endif
         targetAgent->targetDestroyed(*target);
     }
 
@@ -846,6 +860,9 @@ void WebPageInspectorController::removeTarget(const String& targetId)
     auto target = m_targets.take(targetId);
     if (!target)
         return;
+#if PLATFORM(COCOA)
+    discardConsoleScreenshotsForTarget(targetId);
+#endif
     protect(m_targetAgent)->targetDestroyed(CheckedRef { *target });
 }
 
@@ -984,6 +1001,100 @@ void WebPageInspectorController::sendTimelineScreenshotRecord(double timestamp, 
     // Under Site Isolation all page and frame targets share one clock, so the time still fits.
     sendMessageToInspectorFrontend(PageInspectorTarget::toTargetID(protect(m_inspectedPage)->webPageIDInMainFrameProcess()), message->toJSONString());
 }
+
+#if PLATFORM(COCOA)
+// The same limit as the console agent's on the messages it keeps.
+static constexpr size_t maximumConsoleScreenshotsPerProcess = 100;
+
+// A frame's console asks for this when its process cannot paint every frame of the page. WebPageProxy::takeSnapshot() draws
+// the frames of every process (remote snapshotting), and only the UI process receives the image. So the image goes to the
+// frontend from here, on behalf of the frame target, and the frontend adds it to the message with the same identifier.
+void WebPageInspectorController::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, String&& identifier, std::optional<WebCore::IntRect>&& rect)
+{
+    auto& screenshots = m_consoleScreenshots.add(processID, Vector<ConsoleScreenshot> { }).iterator->value;
+    if (screenshots.size() >= maximumConsoleScreenshotsPerProcess)
+        screenshots.removeAt(0);
+    screenshots.append({ FrameInspectorTarget::toTargetID(frameID, processID), identifier, std::nullopt });
+
+    Ref inspectedPage = m_inspectedPage;
+
+    // Without a rect, take the main frame's viewport.
+    WebCore::IntRect snapshotRect;
+    SnapshotOptions options;
+    if (rect) {
+        // Bound the bitmap size so page script cannot make the GPU or UI process allocate an unbounded image.
+        if (rect->isEmpty() || WebCore::ImageBuffer::sizeNeedsClamping(WebCore::FloatSize { rect->size() }.scaled(inspectedPage->deviceScaleFactor()))) {
+            didTakeConsoleScreenshot(processID, identifier, { });
+            return;
+        }
+        snapshotRect = *rect;
+    } else
+        options.add(SnapshotOption::VisibleContentRect);
+
+    inspectedPage->takeSnapshot(snapshotRect, { }, options, [weakPage = WeakPtr { inspectedPage }, processID, identifier = WTF::move(identifier)](CGImageRef image) {
+        if (RefPtr page = weakPage)
+            page->inspectorController().didTakeConsoleScreenshot(processID, identifier, image ? WebCore::encodeDataURL(image, "image/png"_s) : String());
+    });
+}
+
+void WebPageInspectorController::didTakeConsoleScreenshot(WebCore::ProcessIdentifier processID, const String& identifier, const String& imageData)
+{
+    auto iterator = m_consoleScreenshots.find(processID);
+    if (iterator == m_consoleScreenshots.end())
+        return;
+
+    // The screenshot is gone if its message or frame target was discarded meanwhile.
+    Borrow screenshots = iterator->value;
+    auto index = screenshots->findIf([&](auto& screenshot) {
+        return screenshot.identifier == identifier;
+    });
+    if (index == notFound)
+        return;
+
+    auto& screenshot = screenshots[index];
+    screenshot.imageData = imageData;
+    sendConsoleScreenshot(screenshot);
+}
+
+void WebPageInspectorController::sendConsoleScreenshot(const ConsoleScreenshot& screenshot)
+{
+    if (!screenshot.imageData || !hasFrontends())
+        return;
+
+    auto params = JSON::Object::create();
+    params->setString("screenshotId"_s, screenshot.identifier.impl());
+    if (!screenshot.imageData->isNull())
+        params->setString("imageData"_s, screenshot.imageData->impl());
+
+    auto message = JSON::Object::create();
+    message->setString("method"_s, "Console.screenshotCaptured"_s);
+    message->setObject("params"_s, WTF::move(params));
+
+    sendMessageToInspectorFrontend(screenshot.targetID, message->toJSONString());
+}
+
+void WebPageInspectorController::discardConsoleScreenshot(WebCore::ProcessIdentifier processID, const String& identifier)
+{
+    auto iterator = m_consoleScreenshots.find(processID);
+    if (iterator == m_consoleScreenshots.end())
+        return;
+
+    iterator->value.removeFirstMatching([&](auto& screenshot) {
+        return screenshot.identifier == identifier;
+    });
+}
+
+// The console that keeps the messages goes away with its frame target.
+void WebPageInspectorController::discardConsoleScreenshotsForTarget(const String& targetId)
+{
+    m_consoleScreenshots.removeIf([&](auto& entry) {
+        entry.value.removeAllMatching([&](auto& screenshot) {
+            return screenshot.targetID == targetId;
+        });
+        return entry.value.isEmpty();
+    });
+}
+#endif
 
 void WebPageInspectorController::pageTargetEmulatedMediaChanged(const String& media, WebCore::ProcessIdentifier relayingProcess)
 {

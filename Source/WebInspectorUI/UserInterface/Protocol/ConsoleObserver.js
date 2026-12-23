@@ -35,7 +35,7 @@ WI.ConsoleObserver = class ConsoleObserver extends InspectorBackend.Dispatcher
         if (message.type === "assert" && !message.text)
             message.text = WI.UIString("Assertion");
 
-        WI.consoleManager.messageWasAdded(this._target, message.source, message.level, message.text, message.type, message.url, message.line, message.column || 0, message.repeatCount, message.parameters, message.stackTrace, message.networkRequestId, message.timestamp);
+        WI.consoleManager.messageWasAdded(this._target, message.source, message.level, message.text, message.type, message.url, message.line, message.column || 0, message.repeatCount, message.parameters, message.stackTrace, message.networkRequestId, message.timestamp, message.screenshotId);
     }
 
     messageRepeatCountUpdated(count, timestamp)
@@ -46,6 +46,11 @@ WI.ConsoleObserver = class ConsoleObserver extends InspectorBackend.Dispatcher
     messagesCleared(reason)
     {
         WI.consoleManager.messagesCleared(this._target, reason);
+    }
+
+    screenshotCaptured(screenshotId, imageData)
+    {
+        WI.consoleManager.screenshotWasCaptured(screenshotId, imageData || null);
     }
 
     heapSnapshot(timestamp, snapshotStringData, title)

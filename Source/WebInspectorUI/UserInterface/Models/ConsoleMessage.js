@@ -25,7 +25,7 @@
 
 WI.ConsoleMessage = class ConsoleMessage
 {
-    constructor(target, source, level, message, type, url, line, column, repeatCount, parameters, stackTrace, request, timestamp)
+    constructor(target, source, level, message, type, url, line, column, repeatCount, parameters, stackTrace, request, timestamp, screenshotId)
     {
         console.assert(target instanceof WI.Target);
         console.assert(typeof source === "string");
@@ -50,6 +50,12 @@ WI.ConsoleMessage = class ConsoleMessage
         this._stackTrace = stackTrace || null;
         this._request = request;
         this._timestamp = timestamp ?? NaN;
+
+        // Only screenshot messages get these, so that other messages serialize as before.
+        if (screenshotId) {
+            this._screenshotId = screenshotId;
+            this._screenshot = Promise.withResolvers();
+        }
     }
 
     // Public
@@ -67,6 +73,10 @@ WI.ConsoleMessage = class ConsoleMessage
     get stackTrace() { return this._stackTrace; }
     get request() { return this._request; }
     get timestamp() { return this._timestamp; }
+    get screenshotId() { return this._screenshotId ?? null; }
+
+    // For a message with a `screenshotId`, resolves to its image once that arrives, or to null if it could not be captured.
+    get screenshotPromise() { return this._screenshot?.promise ?? null; }
 
     get sourceCodeLocation()
     {
@@ -94,6 +104,20 @@ WI.ConsoleMessage = class ConsoleMessage
 
         this._sourceCodeLocation = null;
         return this._sourceCodeLocation;
+    }
+
+    screenshotWasCaptured(imageData)
+    {
+        console.assert(this._screenshot, this);
+
+        if (imageData)
+            this._messageText = imageData;
+        else {
+            // The same as the message of a backend that could not capture the screenshot itself.
+            this._level = WI.ConsoleMessage.MessageLevel.Error;
+            this._messageText = "Could not capture screenshot";
+        }
+        this._screenshot.resolve(imageData);
     }
 };
 

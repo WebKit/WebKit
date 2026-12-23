@@ -76,6 +76,10 @@ private:
     void elementSelectionChanged(bool) override;
     void timelineRecordingChanged(bool) override;
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&) override;
+#if PLATFORM(COCOA)
+    bool canTakeConsoleScreenshot() const override;
+    CompletionHandlerCallingScope takeConsoleScreenshot(WebCore::FrameIdentifier, const String& identifier, const std::optional<WebCore::IntRect>&) override;
+#endif
 
     bool overridesShowPaintRects() const override { return true; }
     void setShowPaintRects(bool) override;

@@ -89,6 +89,11 @@
     border: none;
 }
 
+.console-image > .console-message-body > .screenshot-placeholder {
+    margin: 4px 0;
+    color: var(--text-color-secondary);
+}
+
 .console-image > .console-message-body > img {
     max-width: 500px;
     max-height: 500px;
