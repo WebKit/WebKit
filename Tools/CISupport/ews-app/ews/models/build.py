@@ -25,6 +25,7 @@ from __future__ import unicode_literals
 import logging
 
 from django.db import models
+from django.utils import timezone
 from ews.config import ERR_UNEXPECTED, SUCCESS
 from ews.models.buildbotinstance import BuildbotInstance
 from ews.models.change import Change
@@ -100,6 +101,8 @@ class Build(models.Model):
         _log.debug('Updated build {} in database for change_id: {}'.format(uid, change_id))
         return SUCCESS
 
+    NON_PULL_REQUEST_QUEUES = ('merge', 'unsafe-merge', 'safe-merge', 'commit', 'watchlist')
+
     @classmethod
     def set_retried(cls, uid, retried=True):
         build = Build.get_existing_build(uid)
@@ -108,6 +111,31 @@ class Build(models.Model):
         build.retried = retried
         build.save(update_fields=['retried', 'modified'])
         _log.info('Updated build {} in database with retried={}'.format(uid, retried))
+
+    @classmethod
+    def _unretried_pr_builds_before(cls, change_id, before_timestamp):
+        return Build.objects.filter(
+            change_id=change_id,
+            retried=False,
+            started_at__lt=before_timestamp,
+        ).exclude(builder_display_name__in=cls.NON_PULL_REQUEST_QUEUES)
+
+    @classmethod
+    def has_retried_builds(cls, change_id):
+        if not change_id:
+            return False
+        return Build.objects.filter(change_id=change_id, retried=True).exclude(
+            builder_display_name__in=cls.NON_PULL_REQUEST_QUEUES
+        ).exists()
+
+    @classmethod
+    def mark_builds_as_retried(cls, change_id, before_timestamp):
+        if not change_id or not util.is_valid_id(before_timestamp):
+            _log.warn(f'Invalid rerun data for change: {change_id}, before_timestamp: {before_timestamp}')
+            return None
+        updated = cls._unretried_pr_builds_before(change_id, before_timestamp).update(retried=True, modified=timezone.now())
+        _log.info(f'Marked {updated} build(s) as retried for change_id: {change_id} before {before_timestamp}')
+        return updated
 
     @classmethod
     def get_existing_build(cls, uid):
