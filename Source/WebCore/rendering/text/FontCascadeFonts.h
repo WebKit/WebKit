@@ -29,6 +29,7 @@
 #include <WebCore/TextMeasurementCache.h>
 #include <WebCore/TextRun.h>
 #include <wtf/BitSet.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/CurrentThread.h>
 #include <wtf/EnumeratedArray.h>
 #include <wtf/Forward.h>
@@ -38,6 +39,7 @@
 #include <wtf/HashTraits.h>
 #include <wtf/MainThread.h>
 #include <wtf/Platform.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/TriState.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -68,7 +70,22 @@ struct GlyphOverflow {
     bool computeBounds { false };
 };
 
-struct GlyphGeometryCacheEntry {
+struct GlyphGeometryCacheEntry : CanMakeCheckedPtr<GlyphGeometryCacheEntry> {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(GlyphGeometryCacheEntry);
+    WTF_STRUCT_OVERRIDE_DELETE_FOR_CHECKED_PTR(GlyphGeometryCacheEntry);
+
+    GlyphGeometryCacheEntry() = default;
+    GlyphGeometryCacheEntry(GlyphGeometryCacheEntry&&) = default;
+    GlyphGeometryCacheEntry& operator=(GlyphGeometryCacheEntry&&) = default;
+
+    ~GlyphGeometryCacheEntry()
+    {
+        // For performance, entries are stored inline in the cache's hash tables rather than heap-allocated, since text measurement is hot.
+        // As a result, they are not destroyed through WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR's operator delete, so check for dangling CheckedPtrs here instead.
+        RELEASE_ASSERT(!checkedPtrCount());
+        setDidBeginCheckedPtrDeletion();
+    }
+
     Markable<float> width;
     Markable<GlyphOverflow> glyphOverflow;
 };

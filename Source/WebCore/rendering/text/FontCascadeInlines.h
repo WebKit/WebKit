@@ -101,7 +101,7 @@ inline float FontCascade::widthForTextUsingSimplifiedMeasuring(StringView text, 
     if (text.isEmpty())
         return 0;
     ASSERT(minimumCodePathForCharacters(TextRun(text)) != CodePath::Complex);
-    auto* cacheEntry = fonts()->glyphGeometryCache().add(text, { }, textDirection, directionalOverride);
+    CheckedPtr cacheEntry = fonts()->glyphGeometryCache().add(text, GlyphGeometryCacheEntry { }, textDirection, directionalOverride);
     if (cacheEntry && cacheEntry->width)
         return *cacheEntry->width;
 

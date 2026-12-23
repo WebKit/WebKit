@@ -222,29 +222,28 @@ private:
             return nullptr;
 
         unsigned length = text.length();
-        bool isNewEntry;
-        CachedType* value;
         if (length == 1) {
             // The map use 0 for empty key, thus we do +1 here to avoid conflicting against empty key.
             // This is fine since the key is uint32_t while character is char16_t. So +1 never causes overflow.
             uint32_t character = text[0];
             auto addResult = m_singleCharMap.fastAdd((character + 1) | (shapingDirection << 17), WTF::move(entry));
-            isNewEntry = addResult.isNewEntry;
-            value = &addResult.iterator->value;
-        } else if (length <= InlineKeyCapacity) {
-            auto addResult = m_map.fastAdd(SmallStringKey { text, shapingDirection }, WTF::move(entry));
-            isNewEntry = addResult.isNewEntry;
-            value = &addResult.iterator->value;
-        } else {
-            auto addResult = m_outOfLineMaps[shapingDirection].template add<StringViewHashTranslator>(text, WTF::move(entry));
-            isNewEntry = addResult.isNewEntry;
-            value = &addResult.iterator->value;
+            return didAdd(addResult);
         }
+        if (length <= InlineKeyCapacity) {
+            auto addResult = m_map.fastAdd(SmallStringKey { text, shapingDirection }, WTF::move(entry));
+            return didAdd(addResult);
+        }
+        auto addResult = m_outOfLineMaps[shapingDirection].template add<StringViewHashTranslator>(text, WTF::move(entry));
+        return didAdd(addResult);
+    }
 
+    template<typename AddResult>
+    CachedType* didAdd(AddResult& addResult)
+    {
         // Cache hit: ramp up by sampling the next few words.
-        if (!isNewEntry) {
+        if (!addResult.isNewEntry) {
             m_interval = MinInterval;
-            return value;
+            return &addResult.iterator->value;
         }
 
         // Cache miss: ramp down by increasing our sampling interval.
@@ -257,7 +256,7 @@ private:
         for (auto& map : m_outOfLineMaps)
             outOfLineSize += map.size();
         if ((m_singleCharMap.size() + m_map.size() + outOfLineSize) < MaxSize)
-            return value;
+            return &addResult.iterator->value;
 
         // No need to be fancy: we're just trying to avoid pathological growth.
         m_singleCharMap.clear();

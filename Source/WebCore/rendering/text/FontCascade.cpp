@@ -260,7 +260,7 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
     }
 
     Ref fonts = *this->fonts();
-    auto* cacheEntry = fonts->glyphGeometryCache().add(run, { }, TextShapingContext { *this });
+    CheckedPtr cacheEntry = fonts->glyphGeometryCache().add(run, GlyphGeometryCacheEntry { }, TextShapingContext { *this });
 
     if (cacheEntry && cacheEntry->width) {
         if (!glyphOverflow)
@@ -346,7 +346,7 @@ float FontCascade::widthForSimpleTextWithFixedPitch(StringView text, bool whites
     if (whitespaceIsCollapsed)
         return text.length() * monospaceCharacterWidth;
 
-    auto* cacheEntry = fonts()->glyphGeometryCache().add(text, { });
+    CheckedPtr cacheEntry = fonts()->glyphGeometryCache().add(text, GlyphGeometryCacheEntry { });
     if (cacheEntry && cacheEntry->width)
         return *cacheEntry->width;
 
