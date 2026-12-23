@@ -20,18 +20,20 @@ for my $i (0 .. $#ARGV) {
 
 # CMake configuration
 if (grep({ /^-t/ || /^--version$/ } @ARGV)) {
-    # CMake ends every generate with "<make program> -C <build dir> -t restat ...".
-    # It used to run "-t cleandead" around there too, but no longer does, so do it
-    # ourselves, and then recompact while the removed files are still missing so
-    # ninja drops their log entries. Otherwise a file written there outside ninja
-    # later, like by an older revision's configure, is removed by the next cleandead.
+    # CMake ends every generate with "<make program> -C <build dir> -t restat build.ninja ...",
+    # split into several invocations when the file list gets long. Only one of them includes
+    # build.ninja, so run "-t cleandead" before that one alone. CMake used to run cleandead
+    # itself but no longer does. Then recompact while the removed files are still missing so
+    # ninja drops their log entries. Otherwise a file written there outside ninja later, like by
+    # an older revision's configure, is removed by the next cleandead.
     my ($toolIndex) = grep({ $ARGV[$_] eq '-t' } 0 .. $#ARGV);
     my $isRestat = defined($toolIndex) && ($ARGV[$toolIndex + 1] // '') eq 'restat';
+    my $restatsBuildNinja = $isRestat && grep({ $_ eq 'build.ninja' } @ARGV);
 
     # try_compile scratch builds get their own restat; skip those, they are disposable.
     my $isScratch = getcwd() =~ m{/CMakeFiles/} || ($buildDir // '') =~ m{/CMakeFiles/};
 
-    if ($isRestat && !$isScratch && !$ENV{WK_DISABLE_CLEANDEAD} && !grep({ /^-f/ } @ARGV)) {
+    if ($restatsBuildNinja && !$isScratch && !$ENV{WK_DISABLE_CLEANDEAD} && !grep({ /^-f/ } @ARGV)) {
         my $dirArg = defined($buildDir) ? "-C \"$buildDir\"" : "";
         my $cleanDead = `"$ninja" $dirArg -v -t cleandead 2>&1`;
         # Report errors to the tty and a log, and then allow restat to continue
