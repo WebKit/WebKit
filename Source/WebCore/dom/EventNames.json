@@ -94,6 +94,7 @@
     "dragstart": { "categories": ["EventTimingEligible"] },
     "drop": { "categories": ["EventTimingEligible"] },
     "durationchange": { },
+    "elementgeometryupdate": { },
     "emptied": { },
     "encrypted": { },
     "end": { },

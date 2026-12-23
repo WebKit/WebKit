@@ -2961,6 +2961,7 @@
 		724EE5511DC80D8400A91FFB /* ActivityStateChangeObserver.h in Headers */ = {isa = PBXBuildFile; fileRef = 724EE54F1DC7F25B00A91FFB /* ActivityStateChangeObserver.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		725053152972B4C300D22D5F /* ImageControlsButtonPart.h in Headers */ = {isa = PBXBuildFile; fileRef = 72CE4EA5297102B800A2AD95 /* ImageControlsButtonPart.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7256078E279D34B6007D2DD3 /* FEImage.h in Headers */ = {isa = PBXBuildFile; fileRef = 72F7E74F279CEDE800D82D2D /* FEImage.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		725D2BCB30DAE86E00223DF6 /* UpdateElementGeometryOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 729E39493066D76E00AFE142 /* UpdateElementGeometryOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7261481C2A97C66F00B75E32 /* DisplayListItem.h in Headers */ = {isa = PBXBuildFile; fileRef = 7261481B2A97BD9B00B75E32 /* DisplayListItem.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7263D505292C472D00CA9D10 /* GraphicsStyle.h in Headers */ = {isa = PBXBuildFile; fileRef = 7263D503292C472B00CA9D10 /* GraphicsStyle.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		726516E62C9CB75600647895 /* ContentsFormat.h in Headers */ = {isa = PBXBuildFile; fileRef = 726516E42C9BB70E00647895 /* ContentsFormat.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3309,7 +3310,7 @@
 		7CAC6AE9247F082F00E61D59 /* ColorMatrix.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CAC6AE8247F082000E61D59 /* ColorMatrix.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C9A3E222F1B4C0D00A1B2C3 /* ColorMissingComponents.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C9A3E202F1B4C0D00A1B2C3 /* ColorMissingComponents.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7CAC6AF0247F411000E61D59 /* ColorComponents.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CAC6AEC247F1C5100E61D59 /* ColorComponents.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		7CBBBCC71F560581005EFAAC /* DOMMatrix2DInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CBBBCC61F560568005EFAAC /* DOMMatrix2DInit.h */; };
+		7CBBBCC71F560581005EFAAC /* DOMMatrix2DInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CBBBCC61F560568005EFAAC /* DOMMatrix2DInit.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7CBBBCCA1F5617C5005EFAAC /* JSDOMMatrix2DInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CBBBCC91F5617C0005EFAAC /* JSDOMMatrix2DInit.h */; };
 		7CBD129E1F98B90E00127D29 /* DeprecatedGlobalSettings.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CBD129A1F98B5FE00127D29 /* DeprecatedGlobalSettings.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7CC289DF1AA0FE5D009A9CE3 /* URLRegistry.h in Headers */ = {isa = PBXBuildFile; fileRef = CDEE393817974274001D7580 /* URLRegistry.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3449,7 +3450,7 @@
 		8369FDFC1FA102E300C1FF1F /* ServiceWorkerClientType.h in Headers */ = {isa = PBXBuildFile; fileRef = 8369FDFB1FA102CB00C1FF1F /* ServiceWorkerClientType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		836ACEC31ECA62C8004BD012 /* DOMMatrixReadOnly.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACEC01ECA62B0004BD012 /* DOMMatrixReadOnly.h */; };
 		836ACECA1ECA9569004BD012 /* DOMMatrix.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACEC51ECA6654004BD012 /* DOMMatrix.h */; };
-		836ACECB1ECA956D004BD012 /* DOMMatrixInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACEC71ECA6654004BD012 /* DOMMatrixInit.h */; };
+		836ACECB1ECA956D004BD012 /* DOMMatrixInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACEC71ECA6654004BD012 /* DOMMatrixInit.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		836ACED31ECAAB19004BD012 /* JSDOMMatrix.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACECE1ECAAB04004BD012 /* JSDOMMatrix.h */; };
 		836ACED41ECAAB19004BD012 /* JSDOMMatrixInit.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACECF1ECAAB04004BD012 /* JSDOMMatrixInit.h */; };
 		836ACED61ECAAB19004BD012 /* JSDOMMatrixReadOnly.h in Headers */ = {isa = PBXBuildFile; fileRef = 836ACED11ECAAB04004BD012 /* JSDOMMatrixReadOnly.h */; };
@@ -14510,6 +14511,9 @@
 		720A3757306344850022199A /* CanvasDrawElementImageOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CanvasDrawElementImageOptions.idl; sourceTree = "<group>"; };
 		720A3758306345980022199A /* CanvasDrawElementImageOptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CanvasDrawElementImageOptions.h; sourceTree = "<group>"; };
 		7211B5D6276536820076FEF8 /* FilterResults.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FilterResults.h; sourceTree = "<group>"; };
+		7A1C3E01308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = CanvasElementGeometryUpdateEvent.h; sourceTree = "<group>"; };
+		7A1C3E02308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasElementGeometryUpdateEvent.cpp; sourceTree = "<group>"; };
+		7A1C3E03308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CanvasElementGeometryUpdateEvent.idl; sourceTree = "<group>"; };
 		721292A1301AE64C009DA7C9 /* CanvasPaintEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = CanvasPaintEvent.h; sourceTree = "<group>"; };
 		721292A2301AE64C009DA7C9 /* CanvasPaintEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasPaintEvent.cpp; sourceTree = "<group>"; };
 		721292A4301BAE1A009DA7C9 /* GPUDrawElementImageSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUDrawElementImageSource.h; sourceTree = "<group>"; };
@@ -28735,6 +28739,9 @@
 				7C193B9A1F5E0EA70088F3E6 /* CanvasDrawImage.idl */,
 				3BD120F885B67FA75D46CBE1 /* CanvasDrawImageSizing.h */,
 				7C193BA61F5E0EAE0088F3E6 /* CanvasDrawPath.idl */,
+				7A1C3E02308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.cpp */,
+				7A1C3E01308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.h */,
+				7A1C3E03308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.idl */,
 				7224293C301ABB3600856621 /* CanvasElementImage.cpp */,
 				7224293B301ABB3600856621 /* CanvasElementImage.h */,
 				72242937301AA86900856621 /* CanvasElementImage.idl */,
@@ -50744,6 +50751,7 @@
 				467302021C4EFE7800BCB357 /* UnloadCountIncrementer.h in Headers */,
 				A5582D622E72254D00F97055 /* UnplacedGridItem.h in Headers */,
 				E89BE8AC2DADBD2F0036B3A5 /* UnvalidatedDigitalCredentialRequest.h in Headers */,
+				725D2BCB30DAE86E00223DF6 /* UpdateElementGeometryOptions.h in Headers */,
 				FD1762E0176686D900D836A8 /* UpSampler.h in Headers */,
 				93D437A21D57B3FE00AB85EA /* URLDecomposition.h in Headers */,
 				267726051A5DF6F2003C24DD /* URLFilterParser.h in Headers */,

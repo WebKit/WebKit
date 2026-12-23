@@ -1,14 +1,12 @@
 
-Harness Error (FAIL), message = Test named 'OffscreenCanvas.updateElementGeometry and clearElementGeometry throw InvalidStateError for ineligible elements and ElementImages.' specified 1 'cleanup' function, and 1 failed.
-
-FAIL Canvas descendants are hittable after OffscreenCanvas.updateElementGeometry. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL Canvas descendants are hit in reverse update order. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL Re-updating an element moves it to the top of the hit testing list. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL preserveHitTestOrder: true preserves existing hit testing order. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL preserveHitTestOrder: false moves element to top of the hit testing list. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL preserveHitTestOrder: true preserves order when another element is on top. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL preserveHitTestOrder: true adds element to hit testing stack if not already present. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL preserveHitTestOrder works when updating via ElementImage on OffscreenCanvas. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL updateElementGeometry clip restricts hit testing on OffscreenCanvas. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
-FAIL OffscreenCanvas.updateElementGeometry and clearElementGeometry throw InvalidStateError for ineligible elements and ElementImages. promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+PASS Canvas descendants are hittable after OffscreenCanvas.updateElementGeometry.
+PASS Canvas descendants are hit in reverse update order.
+PASS Re-updating an element moves it to the top of the hit testing list.
+PASS preserveHitTestOrder: true preserves existing hit testing order.
+PASS preserveHitTestOrder: false moves element to top of the hit testing list.
+PASS preserveHitTestOrder: true preserves order when another element is on top.
+PASS preserveHitTestOrder: true adds element to hit testing stack if not already present.
+PASS preserveHitTestOrder works when updating via ElementImage on OffscreenCanvas.
+FAIL updateElementGeometry clip restricts hit testing on OffscreenCanvas. assert_array_equals: b is not hit outside clip on OffscreenCanvas lengths differ, expected array [Element node <canvas id="canvas" width="200" height="200" content="dra..., Element node <body><canvas id="canvas" width="200" height="200" conten..., Element node <html><head><title>Elements should appear in elementsFrom...] length 3, got [Element node <div drawable="" id="b"></div>, Element node <canvas id="canvas" width="200" height="200" content="dra..., Element node <body><canvas id="canvas" width="200" height="200" conten..., Element node <html><head><title>Elements should appear in elementsFrom...] length 4
+FAIL OffscreenCanvas.updateElementGeometry and clearElementGeometry throw InvalidStateError for ineligible elements and ElementImages. assert_array_equals: b remains clipped outside clip rect after rejected clearElementGeometry lengths differ, expected array [Element node <canvas id="canvas" width="200" height="200" content="dra..., Element node <body><canvas id="canvas" width="200" height="200" conten..., Element node <html><head><title>Elements should appear in elementsFrom...] length 3, got [Element node <div drawable="" id="b"></div>, Element node <canvas id="canvas" width="200" height="200" content="dra..., Element node <body><canvas id="canvas" width="200" height="200" conten..., Element node <html><head><title>Elements should appear in elementsFrom...] length 4
 

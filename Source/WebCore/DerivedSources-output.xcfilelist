@@ -587,6 +587,8 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasDrawImage.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasDrawImage.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasDrawPath.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasDrawPath.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasElementGeometryUpdateEvent.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasElementGeometryUpdateEvent.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasElementImage.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasElementImage.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasFillRule.cpp
