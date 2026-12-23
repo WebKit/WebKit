@@ -473,6 +473,13 @@ std::optional<WebCore::TransformationMatrix> ModelProcessModelPlayer::entityTran
     return m_entityTransform;
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+void ModelProcessModelPlayer::setModelHidden(WebCore::NodeIdentifier nodeID, bool hidden)
+{
+    send(Messages::ModelProcessModelPlayerProxy::SetModelHidden(nodeID, hidden));
+}
+#endif
+
 /// This comes from JS side, so we need to tell Model Process about it. Not to be confused with didUpdateEntityTransform().
 void ModelProcessModelPlayer::setEntityTransform(WebCore::NodeIdentifier nodeID, WebCore::TransformationMatrix transform)
 {
