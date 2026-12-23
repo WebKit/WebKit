@@ -456,12 +456,6 @@ TEST(IndexedDB, IndexedDBGetDatabases)
 
 TEST(IndexedDB, IndexedDBGetDatabasesFromCrossOriginIframe)
 {
-    readyToContinue = false;
-    [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:[NSSet setWithObjects:WKWebsiteDataTypeIndexedDBDatabases, nil] modifiedSince:[NSDate distantPast] completionHandler:^() {
-        readyToContinue = true;
-    }];
-    TestWebKitAPI::Util::run(&readyToContinue);
-
     TestWebKitAPI::HTTPServer server({
         { "/main"_s, { "<script>"
             "window.addEventListener('message', function(event) {"
