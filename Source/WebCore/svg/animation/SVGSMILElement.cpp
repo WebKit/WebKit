@@ -311,6 +311,7 @@ void SVGSMILElement::removingSteps(RemovalType removalType, ContainerNode& oldPa
         setTargetElement(nullptr);
         setAttributeName(anyQName());
         animationAttributeChanged();
+        setInactive();
         m_timeContainer = nullptr;
     }
 
@@ -580,20 +581,24 @@ void SVGSMILElement::svgAttributeChanged(const QualifiedName& attrName)
         break;
     case AttributeNames::attributeNameAttr:
         updateAttributeName();
+        setInactive();
         break;
     case AttributeNames::hrefAttr:
     case AttributeNames::XLink::hrefAttr: {
         InstanceInvalidationGuard guard(*this);
         buildPendingResource();
+        setInactive();
         break;
     }
     case AttributeNames::beginAttr:
         if (isConnected())
             listChanged(Begin, elapsed());
+        setInactive();
         break;
     case AttributeNames::endAttr:
         if (isConnected())
             listChanged(End, elapsed());
+        setInactive();
         break;
     default:
         break;
@@ -1246,6 +1251,8 @@ bool SVGSMILElement::progress(SMILTime elapsed, SVGSMILElement& firstAnimation, 
         if (isFrozen) {
             if (this == &firstAnimation)
                 startAnimation();
+            if (std::exchange(m_needsAnimationRevalidation, false))
+                startedActiveInterval();
             updateAnimation(m_lastPercent, m_lastRepeat);
         }
         m_nextProgressTime = m_intervalBegin;
@@ -1276,7 +1283,7 @@ bool SVGSMILElement::progress(SMILTime elapsed, SVGSMILElement& firstAnimation, 
         if (this == &firstAnimation)
             startAnimation();
 
-        if (oldActiveState == Inactive)
+        if (std::exchange(m_needsAnimationRevalidation, false) || oldActiveState == Inactive)
             startedActiveInterval();
 
         // Only send repeat events here during normal animation run.
