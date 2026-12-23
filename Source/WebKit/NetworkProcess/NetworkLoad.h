@@ -96,6 +96,8 @@ public:
 
     NODELETE size_t bytesTransferredOverNetwork() const;
 
+    bool hasCompressionDictionaryMatch() const;
+
     void clearClient() { m_client = nullptr; }
 
 private:

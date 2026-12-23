@@ -439,7 +439,6 @@ private:
     bool m_didSendResponse { false };
     bool m_isDone { false };
     bool m_hasReceivedEarlyHints { false };
-    bool m_canUseCompressionDictionary { false };
 
     std::optional<NetworkActivityTracker> m_networkActivityTracker;
     RefPtr<ServiceWorkerFetchTask> m_serviceWorkerFetchTask;

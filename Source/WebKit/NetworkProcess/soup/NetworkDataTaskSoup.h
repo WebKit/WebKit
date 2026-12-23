@@ -133,6 +133,7 @@ private:
     void didFail(const WebCore::ResourceError&);
 
 #if HAVE(SOUP_COMPRESSION_DICTIONARY_SUPPORT)
+    bool hasCompressionDictionaryMatch() const final { return m_compressionDictionary && m_compressionDictionary->match; }
     static gboolean requestCompressionDictionaryCallback(SoupMessage*, SoupCompressionDictionaryRequest*, NetworkDataTaskSoup*);
     void requestCompressionDictionary(SoupCompressionDictionaryRequest*);
 #endif
