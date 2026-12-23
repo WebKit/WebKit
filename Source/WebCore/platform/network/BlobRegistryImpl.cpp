@@ -346,45 +346,75 @@ static WorkQueue& blobUtilityQueueSingleton()
 bool BlobRegistryImpl::populateBlobsForFileWriting(const Vector<String>& blobURLs, Vector<BlobForFileWriting>& blobsForWriting)
 {
     for (auto& url : blobURLs) {
-        blobsForWriting.append({ .blobURL = url, .filePathsOrDataBuffers = { } });
+        blobsForWriting.append({ .blobURL = url, .items = { } });
 
         RefPtr blobData = blobDataFromURL({ { }, url.impl() });
         if (!blobData)
             return false;
 
         for (auto& item : blobData->items()) {
-            WTF::switchOn(item,
-                [&](DataSegment& data) {
-                    blobsForWriting.last().filePathsOrDataBuffers.append(data);
+            auto filePathOrDataBuffer = WTF::switchOn(item,
+                [](DataSegment& data) -> Variant<String, Ref<DataSegment>> {
+                    return Ref { data };
                 },
-                [&](BlobDataFileReference& file) {
-                    blobsForWriting.last().filePathsOrDataBuffers.append(file.path());
+                [](BlobDataFileReference& file) -> Variant<String, Ref<DataSegment>> {
+                    return file.path();
                 }
             );
+            blobsForWriting.last().items.append({
+                .filePathOrDataBuffer = WTF::move(filePathOrDataBuffer),
+                .offset = static_cast<uint64_t>(item.offset()),
+                .length = static_cast<uint64_t>(item.length())
+            });
         }
     }
     return true;
 }
 
-static bool writeFilePathsOrDataBuffersToFile(const Vector<Variant<String, Ref<DataSegment>>>& filePathsOrDataBuffers, FileSystem::FileHandle& file, const String& path)
+static bool appendFileRangeToFile(const String& sourcePath, uint64_t offset, uint64_t length, FileSystem::FileHandle& file)
+{
+    auto source = FileSystem::openFile(sourcePath.impl(), FileSystem::FileOpenMode::Read);
+    if (!source)
+        return false;
+
+    if (offset && source.seek(static_cast<int64_t>(offset), FileSystem::FileSeekOrigin::Beginning) != offset)
+        return false;
+
+    static constexpr uint64_t bufferSize = 1 << 19;
+    Vector<uint8_t> buffer(std::min(bufferSize, length));
+    while (length) {
+        auto chunk = buffer.mutableSpan().first(std::min<uint64_t>(buffer.size(), length));
+        auto readBytes = source.read(chunk);
+        if (!readBytes || !*readBytes)
+            return false;
+
+        if (file.write(chunk.first(*readBytes)) != *readBytes)
+            return false;
+
+        length -= *readBytes;
+    }
+    return true;
+}
+
+static bool writeItemsToFile(const Vector<BlobRegistryImpl::BlobItemForFileWriting>& items, FileSystem::FileHandle& file, const String& path)
 {
     if (path.isEmpty() || !file) {
         LOG_ERROR("Failed to open temporary file for writing a Blob");
         return false;
     }
 
-    for (auto& part : filePathsOrDataBuffers) {
-        bool success = WTF::switchOn(part,
+    for (auto& item : items) {
+        bool success = WTF::switchOn(item.filePathOrDataBuffer,
             [&](const String& filePath) {
-                if (!file.appendFileContents(filePath.impl())) {
+                if (!appendFileRangeToFile(filePath, item.offset, item.length, file)) {
                     LOG_ERROR("Failed copying File contents to a Blob temporary file (%s to %s)", filePath, path);
                     return false;
                 }
                 return true;
             },
             [&](const Ref<DataSegment>& segment) {
-                int64_t length = segment->size();
-                if (file.write(segment->span()) != length) {
+                auto data = segment->span().subspan(item.offset, item.length);
+                if (file.write(data) != data.size()) {
                     LOG_ERROR("Failed writing a Blob to temporary file");
                     return false;
                 }
@@ -409,7 +439,7 @@ void BlobRegistryImpl::writeBlobsToTemporaryFilesForIndexedDB(const Vector<Strin
         Vector<String> filePaths;
         for (auto& blob : blobsForWriting) {
             auto [tempFilePath, file] = FileSystem::openTemporaryFile("Blob"_s);
-            if (!writeFilePathsOrDataBuffersToFile(blob.filePathsOrDataBuffers, file, tempFilePath.get())) {
+            if (!writeItemsToFile(blob.items, file, tempFilePath.get())) {
                 filePaths.clear();
                 break;
             }
