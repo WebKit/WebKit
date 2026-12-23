@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Test: small caps do not change which fallback fonts affect the line height</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#font-variant-caps-prop">
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#line-height-property">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@font-face {
+    font-family: "HasSmallCaps";
+    src: url("support/fonts/LinLibertine_Re-4.7.5.woff");
+}
+@font-face {
+    font-family: "NoSmallCaps";
+    src: url("/fonts/Lato-Medium.ttf");
+}
+@font-face {
+    font-family: "TallUppercaseB";
+    src: url("/fonts/Lato-Medium.ttf");
+    unicode-range: U+42;
+    ascent-override: 300%;
+}
+@font-face {
+    font-family: "TallLowercaseB";
+    src: url("/fonts/Lato-Medium.ttf");
+    unicode-range: U+62;
+    ascent-override: 300%;
+}
+div {
+    font-size: 50px;
+    line-height: normal;
+}
+</style>
+<script>
+function lineHeight(fontFamily, style)
+{
+    const div = document.createElement("div");
+    div.style = `font-family: ${fontFamily}; ${style}`;
+    div.textContent = "bcd";
+    document.body.append(div);
+    const height = div.getBoundingClientRect().height;
+    div.remove();
+    return height;
+}
+
+promise_setup(() => Promise.all(["HasSmallCaps", "NoSmallCaps", "TallUppercaseB", "TallLowercaseB"].map(family => document.fonts.load(`50px ${family}`, "bB"))));
+
+const cases = [
+    ["synthesized small caps", "NoSmallCaps", "font-variant-caps: small-caps"],
+    ["small caps from the font", "HasSmallCaps", "font-variant-caps: small-caps"],
+    ["small caps that are not synthesized", "NoSmallCaps", "font-variant-caps: small-caps; font-synthesis-small-caps: none"],
+];
+
+for (const [description, family, style] of cases) {
+    promise_test(async () => {
+        assert_equals(lineHeight(`TallUppercaseB, ${family}`, style), lineHeight(family, style));
+    }, `A font with only the uppercase letter does not affect the line height with ${description}`);
+
+    promise_test(async () => {
+        assert_greater_than(lineHeight(`TallLowercaseB, ${family}`, style), lineHeight(family, style));
+    }, `A font with the lowercase letter affects the line height with ${description}`);
+}
+</script>

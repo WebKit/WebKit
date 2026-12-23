@@ -1,0 +1,8 @@
+
+PASS A font with only the uppercase letter does not affect the line height with synthesized small caps
+PASS A font with the lowercase letter affects the line height with synthesized small caps
+PASS A font with only the uppercase letter does not affect the line height with small caps from the font
+PASS A font with the lowercase letter affects the line height with small caps from the font
+PASS A font with only the uppercase letter does not affect the line height with small caps that are not synthesized
+PASS A font with the lowercase letter affects the line height with small caps that are not synthesized
+

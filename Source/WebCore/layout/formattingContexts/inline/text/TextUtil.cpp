@@ -178,7 +178,6 @@ template <typename TextIterator>
 static void fallbackFontsForRunWithIterator(SingleThreadWeakHashSet<const Font>& fallbackFonts, const FontCascade& fontCascade, const TextRun& run, TextIterator& textIterator)
 {
     auto isRTL = run.rtl();
-    auto isSmallCaps = fontCascade.fontDescription().variantCaps() == FontVariantCaps::Small;
     Ref primaryFont = fontCascade.primaryFont();
 
     char32_t currentCharacter = 0;
@@ -186,10 +185,7 @@ static void fallbackFontsForRunWithIterator(SingleThreadWeakHashSet<const Font>&
     while (textIterator.consume(currentCharacter, clusterLength)) {
 
         auto addFallbackFontForCharacterIfApplicable = [&](auto character) {
-            if (isSmallCaps)
-                character = fontCascade.capitalForSynthesizedSmallCaps(character).value_or(character);
-
-            auto glyphData = fontCascade.glyphDataForCharacter(character, isRTL);
+            auto glyphData = fontCascade.glyphDataForCharacter(character, isRTL, FontVariant::Normal);
             if (glyphData.glyph && glyphData.font && glyphData.font != primaryFont.ptr()) {
                 auto isNonSpacingMark = U_MASK(u_charType(character)) & U_GC_MN_MASK;
 
