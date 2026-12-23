@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: text-overflow: ellipsis in sideways-lr with direction: rtl</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#text-overflow">
+<link rel="match" href="text-overflow-ellipsis-sideways-lr-rtl-001-ref.html">
+<meta name="assert" content="In sideways-lr, where lines go from bottom to top, a right-to-left line starts at the top, so the ellipsis is placed at the bottom edge of the line and the content is truncated there.">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css" />
+<style>
+  div {
+    font: 100px/1 Ahem;
+    height: 400px;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    writing-mode: sideways-lr;
+    direction: rtl;
+  }
+</style>
+<p>The test passes if it matches the reference.</p>
+<div>ppp</div>
+<div>pppp</div>
+<div>ppppp</div>

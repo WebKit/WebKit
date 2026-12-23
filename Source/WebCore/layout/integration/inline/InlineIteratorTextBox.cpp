@@ -82,8 +82,9 @@ auto TextBox::visibleContent(TextRunMode mode) const -> VisibleContent
         return { textRun(mode), selectableRange(), logicalRect };
 
     // The visible part of truncated text, which has no hyphen, is at the line-start edge of the box (see InlineDisplayLineBuilder's truncateOverflowingDisplayBoxes()).
+    // The line starts at the bottom in left-to-right sideways-lr.
     auto visibleWidth = textContent.visibleContentWidth();
-    if (!line().isLeftToRightInlineDirection())
+    if (line().isLeftToRightInlineDirection() != writingMode().isLogicalLeftLineLeft())
         logicalRect.shiftXEdgeTo(logicalRect.maxX() - visibleWidth);
     logicalRect.setWidth(visibleWidth);
     return { textRun(TextRunMode::Painting), selectableRange(), logicalRect };

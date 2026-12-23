@@ -296,59 +296,75 @@ static float truncateOverflowingDisplayBoxes(std::span<InlineDisplay::Box> boxes
     ASSERT(endIndex && startIndex <= endIndex);
     // We gotta truncate some runs.
     auto isHorizontal = rootStyle.writingMode().isHorizontal();
-    auto left = [&] (auto& displayBox) {
-        return isHorizontal ? displayBox.left() : displayBox.top();
+    // Display boxes are in visual order, from line-left to line-right, which is from bottom to top in sideways-lr. Truncation uses line-relative
+    // positions in the same order, measured from the bottom of the line box in sideways-lr, and turns the ellipsis position back to physical.
+    auto isLineLeftAtBottom = !isHorizontal && !rootStyle.writingMode().isLogicalLeftLineLeft();
+    auto toLineRelative = [&](float physicalPosition) {
+        return isLineLeftAtBottom ? lineBoxPhysicalLeft + lineBoxPhysicalRight - physicalPosition : physicalPosition;
     };
-    auto right = [&] (auto& displayBox) {
-        return isHorizontal ? displayBox.right() : displayBox.bottom();
+    auto toPhysical = [&](float lineRelativePosition) {
+        return isLineLeftAtBottom ? lineBoxPhysicalLeft + lineBoxPhysicalRight - lineRelativePosition : lineRelativePosition;
+    };
+    auto lineLeft = [&](auto& displayBox) {
+        if (isHorizontal)
+            return displayBox.left();
+        return toLineRelative(isLineLeftAtBottom ? displayBox.bottom() : displayBox.top());
+    };
+    auto lineRight = [&](auto& displayBox) {
+        if (isHorizontal)
+            return displayBox.right();
+        return toLineRelative(isLineLeftAtBottom ? displayBox.top() : displayBox.bottom());
     };
     auto width = [&] (auto& displayBox) {
         return isHorizontal ? displayBox.width() : displayBox.height();
     };
+    auto physicalEllipsisStart = [&](float lineRelativeEllipsisStart) {
+        return toPhysical(isLineLeftAtBottom ? lineRelativeEllipsisStart + ellipsisWidth : lineRelativeEllipsisStart);
+    };
     // The logically first character or atomic inline-level element on a line must be clipped rather than ellipsed.
     auto isFirstContentRun = true;
     if (isLeftToRightInlineDirection) {
-        auto physicalRightForContentEnd = std::max(0.f, lineBoxPhysicalRight - ellipsisWidth);
+        auto lineRightForContentEnd = std::max(0.f, lineBoxPhysicalRight - ellipsisWidth);
 #if USE_FLOAT_AS_INLINE_LAYOUT_UNIT
-        if (physicalRightForContentEnd)
-            physicalRightForContentEnd += LayoutUnit::epsilon();
+        if (lineRightForContentEnd)
+            lineRightForContentEnd += LayoutUnit::epsilon();
 #endif
         auto truncateRight = std::optional<float> { };
         for (auto index = startIndex; index <= endIndex; ++index) {
             auto& displayBox = boxes[index];
             if (displayBox.isInlineBox())
                 continue;
-            if (right(displayBox) > physicalRightForContentEnd) {
-                auto visibleWidth = truncate(displayBox, width(displayBox), std::max(0.f, physicalRightForContentEnd - left(displayBox)), !isFirstContentRun, isLeftToRightInlineDirection);
-                auto truncatePosition = left(displayBox) + visibleWidth;
+            if (lineRight(displayBox) > lineRightForContentEnd) {
+                auto visibleWidth = truncate(displayBox, width(displayBox), std::max(0.f, lineRightForContentEnd - lineLeft(displayBox)), !isFirstContentRun, isLeftToRightInlineDirection);
+                auto truncatePosition = lineLeft(displayBox) + visibleWidth;
                 truncateRight = truncateRight.value_or(truncatePosition);
             }
             isFirstContentRun = false;
         }
-        ASSERT_UNUSED(lineEndingTruncationPolicy, lineEndingTruncationPolicy != LineEndingTruncationPolicy::WhenContentOverflowsInInlineDirection || truncateRight.has_value() || right(boxes.back()) == physicalRightForContentEnd || boxes.back().isInlineBox());
-        return truncateRight.value_or(right(boxes.back()));
+        ASSERT_UNUSED(lineEndingTruncationPolicy, lineEndingTruncationPolicy != LineEndingTruncationPolicy::WhenContentOverflowsInInlineDirection || truncateRight.has_value() || lineRight(boxes.back()) == lineRightForContentEnd || boxes.back().isInlineBox());
+        return physicalEllipsisStart(truncateRight.value_or(lineRight(boxes.back())));
     }
 
     auto truncateLeft = std::optional<float> { };
-    auto physicalLeftForContentEnd = std::max(0.f, lineBoxPhysicalLeft + ellipsisWidth);
+    auto lineLeftForContentEnd = std::max(0.f, lineBoxPhysicalLeft + ellipsisWidth);
 #if USE_FLOAT_AS_INLINE_LAYOUT_UNIT
-    if (physicalLeftForContentEnd)
-        physicalLeftForContentEnd -= LayoutUnit::epsilon();
+    if (lineLeftForContentEnd)
+        lineLeftForContentEnd -= LayoutUnit::epsilon();
 #endif
     for (size_t index = endIndex + 1; index-- > startIndex;) {
         auto& displayBox = boxes[index];
         if (displayBox.isInlineBox())
             continue;
-        if (left(displayBox) < physicalLeftForContentEnd) {
-            auto visibleWidth = truncate(displayBox, width(displayBox), std::max(0.f, right(displayBox) - physicalLeftForContentEnd), !isFirstContentRun, isLeftToRightInlineDirection);
-            auto truncatePosition = right(displayBox) - visibleWidth;
+        if (lineLeft(displayBox) < lineLeftForContentEnd) {
+            auto visibleWidth = truncate(displayBox, width(displayBox), std::max(0.f, lineRight(displayBox) - lineLeftForContentEnd), !isFirstContentRun, isLeftToRightInlineDirection);
+            auto truncatePosition = lineRight(displayBox) - visibleWidth;
             truncateLeft = truncateLeft.value_or(truncatePosition);
         }
         isFirstContentRun = false;
     }
 
-    ASSERT_UNUSED(lineEndingTruncationPolicy, lineEndingTruncationPolicy != LineEndingTruncationPolicy::WhenContentOverflowsInInlineDirection || truncateLeft.has_value() || left(boxes.front()) == physicalLeftForContentEnd || boxes.front().isInlineBox());
-    return truncateLeft.value_or(left(boxes.front())) - ellipsisWidth;
+    ASSERT_UNUSED(lineEndingTruncationPolicy, lineEndingTruncationPolicy != LineEndingTruncationPolicy::WhenContentOverflowsInInlineDirection || truncateLeft.has_value() || lineLeft(boxes.front()) == lineLeftForContentEnd || boxes.front().isInlineBox());
+    return physicalEllipsisStart(truncateLeft.value_or(lineLeft(boxes.front())) - ellipsisWidth);
 }
 
 static std::optional<FloatRect> trailingEllipsisPhysicalRectAfterTruncation(LineEndingTruncationPolicy lineEndingTruncationPolicy, const String& ellipsisText, const InlineDisplay::Line& displayLine, std::span<InlineDisplay::Box> displayBoxes)
