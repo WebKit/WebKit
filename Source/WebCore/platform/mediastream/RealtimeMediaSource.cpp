@@ -391,7 +391,8 @@ void RealtimeMediaSource::videoFrameAvailable(VideoFrame& videoFrame, VideoFrame
         HashMap<VideoFrameObserver*, std::unique_ptr<VideoFrameAdaptor>>& videoFrameObservers) {
         const Ref frame = WTF::move(frameMoveIn);
         for (auto& [key, value] : videoFrameObservers) {
-            if (auto* adaptor = value.get()) {
+            // An observer decodes encoded frames itself, and needs every one of them as it is.
+            if (auto* adaptor = frame->isEncoded() ? nullptr : value.get()) {
                 if (adaptor->frameDecimation > 1 && ++adaptor->frameDecimationCounter % adaptor->frameDecimation)
                     continue;
 
