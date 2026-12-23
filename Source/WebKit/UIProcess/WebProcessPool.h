@@ -258,6 +258,7 @@ public:
 
     void reclaimIdleProcesses();
     void handleMemoryPressureWarning(Critical);
+    static bool shouldAvoidIdleProcessesDueToMemoryPressure();
 
 #if PLATFORM(COCOA)
     void screenPropertiesChanged();
