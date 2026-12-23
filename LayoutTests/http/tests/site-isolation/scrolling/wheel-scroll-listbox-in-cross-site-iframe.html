@@ -55,15 +55,8 @@ async function runCase(name, origin, query, mainScrollPosition)
     let state = await sendToIframe('query');
     const iframeScrollPosition = state.scrollY;
     const iframeRect = iframe.getBoundingClientRect();
-    eventSender.mouseMoveTo(iframeRect.left + state.listRect.x + state.listRect.width / 2, iframeRect.top + state.listRect.y + state.listRect.height / 2);
-    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -1, 'began', 'none');
-    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -200, 'changed', 'none');
-    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, 'ended', 'none');
-
-    for (let i = 0; i < 20 && !state.listScrollTop && state.scrollY == iframeScrollPosition && scrollY == mainScrollPosition; ++i) {
-        await UIHelper.renderingUpdate();
-        state = await sendToIframe('query');
-    }
+    await UIHelper.mouseWheelScrollAt(iframeRect.left + state.listRect.x + state.listRect.width / 2, iframeRect.top + state.listRect.y + state.listRect.height / 2);
+    state = await sendToIframe('query');
 
     if (state.listScrollTop > 0 && state.scrollY == iframeScrollPosition && scrollY == mainScrollPosition)
         testPassed(`${name}: scrolled the listbox`);
