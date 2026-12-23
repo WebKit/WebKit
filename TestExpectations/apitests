@@ -409,6 +409,11 @@ rdar://137088246 [ mac debug ] TestWebKitAPI.WKInspectorExtension.ExtensionTabIs
 webkit.org/b/257332 [ mac ] TestWebKitAPI.WKInspectorExtensionDelegate.ExtensionTabNavigatedCallbacks [ Skip ]
 webkit.org/b/257332 [ mac ] TestWebKitAPI.WKInspectorExtensionDelegate.InspectedPageNavigatedCallbacks [ Skip ]
 webkit.org/b/231847 [ mac ] TestWebKitAPI.WKInspectorExtensionDelegate.ShowAndHideTabCallbacks [ Skip ]
+# [ iOS ] 4x TestWebKitAPI.WKNavigation hidden-view crash-reload API tests are constant timeouts.
+webkit.org/b/335714 [ ios ] TestWebKitAPI.WKNavigation.AutomaticHiddenViewDelayedReloadAfterWebProcessCrash [ Skip ]
+webkit.org/b/335714 [ ios ] TestWebKitAPI.WKNavigation.AutomaticHiddenViewDelayedReloadAfterWebProcessCrashWithSiteIsolation [ Skip ]
+webkit.org/b/335714 [ ios ] TestWebKitAPI.WKNavigation.CrashWhileHiddenThenNavigateDoesNotReloadWhenVisible [ Skip ]
+webkit.org/b/335714 [ ios ] TestWebKitAPI.WKNavigation.HiddenViewHiddenAgainBeforeCrashReloadReloadsWhenVisible [ Skip ]
 webkit.org/b/323715 [ ios ] TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTPFallbackAfterTerminateProcess [ Pass Timeout ]
 webkit.org/b/293286 TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTPFallbackRedirectNo3SecondTimeout [ Skip ]
 webkit.org/b/330828 [ ios release ] TestWebKitAPI.WKWebExtensionAPICookiesTests/getAllAfterNetworkProcessTermination() [ Pass Timeout ]

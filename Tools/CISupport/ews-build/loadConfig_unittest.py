@@ -159,6 +159,11 @@ class ConfigDotJSONTest(unittest.TestCase):
             if builder.get('rebuild_without_change_on_builder'):
                 self.assertTrue(builder.get('triggers'), f'rebuild_without_change_on_builder should only be set on builders with triggers, but found on: {builder["name"]}')
 
+    def test_ios_simulator_api_tests_child_processes(self):
+        config = loadConfig.render_config()
+        builder = self.get_builder_from_config(config, 'API-Tests-iOS-Simulator-EWS')
+        self.assertEqual(builder.get('additionalArguments'), ['--child-processes=6'])
+
     def test_deployment_target_on_intended_queues(self):
         config = loadConfig.render_config()
         for builder in config['builders']:
