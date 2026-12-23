@@ -138,9 +138,51 @@ std::optional<CryptoKeyPair> CryptoKeyEC::platformGeneratePair(CryptoAlgorithmId
     return CryptoKeyPair { WTF::move(publicKey), WTF::move(privateKey) };
 }
 
+static bool isUncompressedPointOnCurve(CryptoKeyEC::NamedCurve curve, std::span<const uint8_t> point)
+{
+    // Bail if the data size doesn't match the size of an uncompressed point for this curve, or if
+    // the first byte isn't 0x04, as required for an uncompressed EC point encoded in an octet string.
+    if (point.size() != curveUncompressedPointSize(curve)
+        || !CryptoConstants::matches(point.data(), 1, CryptoConstants::s_ecUncompressedFormatLeadingByte))
+        return false;
+
+    // Convert X and Y coordinate data into MPIs.
+    unsigned coordinateSize = curveUncompressedFieldElementSize(curve);
+    PAL::GCrypt::Handle<gcry_mpi_t> xMPI, yMPI;
+    {
+        gcry_error_t error = gcry_mpi_scan(&xMPI, GCRYMPI_FMT_USG, point.subspan(1, coordinateSize).data(), coordinateSize, nullptr);
+        if (error != GPG_ERR_NO_ERROR) {
+            PAL::GCrypt::logError(error);
+            return false;
+        }
+
+        error = gcry_mpi_scan(&yMPI, GCRYMPI_FMT_USG, point.subspan(1 + coordinateSize, coordinateSize).data(), coordinateSize, nullptr);
+        if (error != GPG_ERR_NO_ERROR) {
+            PAL::GCrypt::logError(error);
+            return false;
+        }
+    }
+
+    // Construct an MPI point from the X and Y coordinates and using 1 as the Z coordinate.
+    // This always allocates the gcry_mpi_point_t object.
+    PAL::GCrypt::Handle<gcry_mpi_t> zMPI(gcry_mpi_set_ui(nullptr, 1));
+    PAL::GCrypt::Handle<gcry_mpi_point_t> mpiPoint(gcry_mpi_point_set(nullptr, xMPI, yMPI, zMPI));
+
+    // Create an EC context for the specified curve.
+    PAL::GCrypt::Handle<gcry_ctx_t> context;
+    gcry_error_t error = gcry_mpi_ec_new(&context, nullptr, curveName(curve).characters());
+    if (error != GPG_ERR_NO_ERROR) {
+        PAL::GCrypt::logError(error);
+        return false;
+    }
+
+    // Bail if the constructed MPI point is not on the specified EC curve.
+    return gcry_mpi_ec_curve_point(mpiPoint, context);
+}
+
 RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportRaw(CryptoAlgorithmIdentifier identifier, NamedCurve curve, Vector<uint8_t>&& keyData, bool extractable, CryptoKeyUsageBitmap usages)
 {
-    if (keyData.size() != curveUncompressedPointSize(curve))
+    if (!isUncompressedPointOnCurve(curve, keyData.span()))
         return nullptr;
 
     PAL::GCrypt::Handle<gcry_sexp_t> platformKey;
@@ -167,6 +209,9 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportJWKPublic(CryptoAlgorithmIdentifi
     q.appendVector(x);
     q.appendVector(y);
 
+    if (!isUncompressedPointOnCurve(curve, q.span()))
+        return nullptr;
+
     PAL::GCrypt::Handle<gcry_sexp_t> platformKey;
     gcry_error_t error = gcry_sexp_build(&platformKey, nullptr, "(public-key(ecc(curve %s)(q %b)))",
         curveName(curve).characters(), q.size(), q.span().data());
@@ -190,6 +235,9 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportJWKPrivate(CryptoAlgorithmIdentif
     q.append(std::span { CryptoConstants::s_ecUncompressedFormatLeadingByte });
     q.appendVector(x);
     q.appendVector(y);
+
+    if (!isUncompressedPointOnCurve(curve, q.span()))
+        return nullptr;
 
     PAL::GCrypt::Handle<gcry_sexp_t> platformKey;
     gcry_error_t error = gcry_sexp_build(&platformKey, nullptr, "(private-key(ecc(curve %s)(q %b)(d %b)))",
@@ -287,47 +335,10 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportSpki(CryptoAlgorithmIdentifier id
         if (!subjectPublicKey)
             return nullptr;
 
-        // Bail if the `subjectPublicKey` data size doesn't match the size of an uncompressed point
-        // for this curve, or if the first byte in the `subjectPublicKey` data isn't 0x04, as required
-        // for an uncompressed EC point encoded in an octet string.
-        if (subjectPublicKey->size() != curveUncompressedPointSize(curve)
-            || !CryptoConstants::matches(subjectPublicKey->span().data(), 1, CryptoConstants::s_ecUncompressedFormatLeadingByte))
+        if (!isUncompressedPointOnCurve(curve, subjectPublicKey->span()))
             return nullptr;
 
-        // Convert X and Y coordinate data into MPIs.
-        unsigned coordinateSize = curveUncompressedFieldElementSize(curve);
-        PAL::GCrypt::Handle<gcry_mpi_t> xMPI, yMPI;
-        {
-            gcry_error_t error = gcry_mpi_scan(&xMPI, GCRYMPI_FMT_USG, &subjectPublicKey->at(1), coordinateSize, nullptr);
-            if (error != GPG_ERR_NO_ERROR) {
-                PAL::GCrypt::logError(error);
-                return nullptr;
-            }
-
-            error = gcry_mpi_scan(&yMPI, GCRYMPI_FMT_USG, &subjectPublicKey->at(1 + coordinateSize), coordinateSize, nullptr);
-            if (error != GPG_ERR_NO_ERROR) {
-                PAL::GCrypt::logError(error);
-                return nullptr;
-            }
-        }
-
-        // Construct an MPI point from the X and Y coordinates and using 1 as the Z coordinate.
-        // This always allocates the gcry_mpi_point_t object.
-        PAL::GCrypt::Handle<gcry_mpi_point_t> point(gcry_mpi_point_set(nullptr, xMPI, yMPI, GCRYMPI_CONST_ONE));
-
-        // Create an EC context for the specified curve.
-        PAL::GCrypt::Handle<gcry_ctx_t> context;
-        gcry_error_t error = gcry_mpi_ec_new(&context, nullptr, curveName(curve).characters());
-        if (error != GPG_ERR_NO_ERROR) {
-            PAL::GCrypt::logError(error);
-            return nullptr;
-        }
-
-        // Bail if the constructed MPI point is not on the specified EC curve.
-        if (!gcry_mpi_ec_curve_point(point, context))
-            return nullptr;
-
-        error = gcry_sexp_build(&platformKey, nullptr, "(public-key(ecc(curve %s)(q %b)))",
+        gcry_error_t error = gcry_sexp_build(&platformKey, nullptr, "(public-key(ecc(curve %s)(q %b)))",
             curveName(curve).characters(), subjectPublicKey->size(), subjectPublicKey->span().data());
         if (error != GPG_ERR_NO_ERROR) {
             PAL::GCrypt::logError(error);
