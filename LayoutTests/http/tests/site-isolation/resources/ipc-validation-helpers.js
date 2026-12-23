@@ -64,5 +64,5 @@ async function isFrameOfAnotherPageRejected(t, name, extraArgs)
     await waitForMessage(popup, (data) => data == "opened window loaded");
     takeInvalidMessageString();
     IPC.sendMessage("UI", IPC.pageID, IPC.messages[name].name, [frameIDArgument(popup.IPC.frameID[0]), ...extraArgs]);
-    return takeInvalidMessageString().includes("frame->page() == this");
+    return takeInvalidMessageString().includes("->page() == this");
 }

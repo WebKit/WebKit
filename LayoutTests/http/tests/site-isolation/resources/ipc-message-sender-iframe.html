@@ -11,6 +11,17 @@ addEventListener("message", (event) => {
         return;
     }
 
+    if (event.data.query == "parentLength") {
+        parent.postMessage({ parentLength: parent.length }, "*");
+        return;
+    }
+
+    if (event.data.createFrame) {
+        document.body.appendChild(document.createElement("iframe"));
+        parent.postMessage("created", "*");
+        return;
+    }
+
     const destinationID = event.data.destinationID !== undefined ? event.data.destinationID : IPC.pageID;
     IPC.sendMessage("UI", destinationID, IPC.messages[event.data.name].name, event.data.args);
     parent.postMessage("sent", "*");

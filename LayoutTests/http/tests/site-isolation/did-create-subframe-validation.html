@@ -1,0 +1,78 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/ipc-validation-helpers.js"></script>
+<body>
+<script>
+
+// A frame identifier holds the identifier of the process that generated it in its upper 32 bits, and a counter that
+// starts at 1 in its lower 32 bits.
+function processIdentifierOf(frame)
+{
+    return BigInt(frame.contentWindow.IPC.frameID[0]) >> 32n;
+}
+
+// Counts down from the largest counter, which no process reaches, so that each identifier is new.
+let lastUnusedFrameCounter = 0x80000000n;
+function unusedFrameID(processIdentifier)
+{
+    return (processIdentifier << 32n) | --lastUnusedFrameCounter;
+}
+
+function didCreateSubframeArguments(newFrameID)
+{
+    return [
+        frameIDArgument(newFrameID),
+        { type: "String", value: "injected" },
+        { type: "uint16_t", value: 0 },
+        { type: "uint8_t", value: 0 },
+        { type: "uint8_t", value: 0 },
+    ];
+}
+
+// The sender frame's process holds a RemoteFrame for each of this frame's children in other processes.
+async function parentLengthInFrame(frame)
+{
+    const reply = waitForMessage(frame.contentWindow, (data) => data?.parentLength !== undefined);
+    frame.contentWindow.postMessage({ query: "parentLength" }, "*");
+    return (await reply).parentLength;
+}
+
+promise_test(async (t) => {
+    const sender = await addMessageSenderFrame(t);
+    const created = waitForMessage(sender.contentWindow, (data) => data == "created");
+    sender.contentWindow.postMessage({ createFrame: true }, "*");
+    await created;
+    assert_equals(sender.contentWindow.length, 1);
+}, "didCreateSubframe accepts a subframe from the parent's process (allowed)");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const sameSiteFrame = await addSameSiteFrame(t);
+    const sender = await addMessageSenderFrame(t);
+    const parentLength = await parentLengthInFrame(sender);
+    // The new identifier is in this frame's process, so only the check of the sender stops it.
+    await sendMessageFromFrame(sender, "WebPageProxy_DidCreateSubframe", [frameIDArgument(IPC.frameID[0]), ...didCreateSubframeArguments(unusedFrameID(processIdentifierOf(sameSiteFrame)))]);
+    assert_equals(await parentLengthInFrame(sender), parentLength);
+}, "didCreateSubframe ignores a subframe of the main frame from an iframe's process (disallowed)");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const sameSiteFrame = await addSameSiteFrame(t);
+    const observer = await addMessageSenderFrame(t);
+    const parentLength = await parentLengthInFrame(observer);
+    const frameIDInAnotherProcess = unusedFrameID(processIdentifierOf(sameSiteFrame) + 1n);
+    IPC.sendMessage("UI", IPC.pageID, IPC.messages.WebPageProxy_DidCreateSubframe.name, [frameIDArgument(IPC.frameID[0]), ...didCreateSubframeArguments(frameIDInAnotherProcess)]);
+    assert_equals(await parentLengthInFrame(observer), parentLength);
+}, "didCreateSubframe ignores a frame identifier of another process (disallowed)");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const sameSiteFrame = await addSameSiteFrame(t);
+    assert_true(await isFrameOfAnotherPageRejected(t, "WebPageProxy_DidCreateSubframe", didCreateSubframeArguments(unusedFrameID(processIdentifierOf(sameSiteFrame)))));
+}, "didCreateSubframe rejects a parent of another page (disallowed)");
+</script>

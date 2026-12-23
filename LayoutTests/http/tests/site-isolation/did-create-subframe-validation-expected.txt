@@ -1,0 +1,6 @@
+
+PASS didCreateSubframe accepts a subframe from the parent's process (allowed)
+PASS didCreateSubframe ignores a subframe of the main frame from an iframe's process (disallowed)
+PASS didCreateSubframe ignores a frame identifier of another process (disallowed)
+PASS didCreateSubframe rejects a parent of another page (disallowed)
+
