@@ -24,6 +24,7 @@
 #include "IntPoint.h"
 #include "IntPointHash.h"
 #include "IntRect.h"
+#include "LayoutUnit.h"
 #include <wtf/Assertions.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
@@ -90,6 +91,13 @@ public:
         Vector<uint32_t> m_tilesToRemove;
         HashMap<uint32_t, bool> m_tilesToUpdateVisibility;
     };
+
+    static IntSize scaledContentsSize(const FloatSize& unscaledSize, float contentsScale)
+    {
+        // Ignore anything smaller than the layout precision, so that floating-point noise is not rounded up to an extra pixel.
+        static constexpr float tolerance = 1.0f / kFixedPointDenominator;
+        return expandedIntSize(unscaledSize.scaled(contentsScale) - FloatSize { tolerance, tolerance });
+    }
 
 #if USE(TEXTURE_MAPPER)
     enum class UpdateResult : uint8_t {
@@ -187,7 +195,7 @@ private:
     std::pair<IntRect, IntRect> computeCoverAndKeepRect() const;
     void adjustForContentsRect(IntRect&) const;
 #else
-    void createOrDestroyTiles(CoordinatedPlatformLayer&, const IntRect& unscaledVisibleRect, const IntRect& unscaledCoverageRect, const IntRect& unscaledContentsRect, const IntSize& unscaledViewportSize, float contentsScale, const IntSize& scrollDirection, int maxTextureSize, Vector<uint32_t>& tilesToCreate, Vector<uint32_t>& tilesToRemove);
+    void createOrDestroyTiles(CoordinatedPlatformLayer&, const IntRect& unscaledVisibleRect, const IntRect& unscaledCoverageRect, const FloatSize& unscaledSize, const IntSize& unscaledViewportSize, float contentsScale, const IntSize& scrollDirection, int maxTextureSize, Vector<uint32_t>& tilesToCreate, Vector<uint32_t>& tilesToRemove);
 #endif
     IntSize computeTileSize(const IntSize& viewportSize, int maxTextureSize) const;
 

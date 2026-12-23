@@ -30,6 +30,7 @@
 #include "CoordinatedAnimatedBackingStoreClient.h"
 
 #if USE(COORDINATED_GRAPHICS)
+#include "CoordinatedBackingStoreProxy.h"
 #include "FloatQuad.h"
 #include "GraphicsLayerCoordinated.h"
 #include "TransformationMatrix.h"
@@ -71,8 +72,7 @@ void CoordinatedAnimatedBackingStoreClient::requestBackingStoreUpdateIfNeeded(co
     Locker locker { m_lock };
 
     // Calculate the contents rectangle of the layer in backingStore coordinates.
-    FloatRect contentsRect = { { }, m_size };
-    contentsRect.scale(m_contentsScale);
+    FloatRect contentsRect = { { }, CoordinatedBackingStoreProxy::scaledContentsSize(m_size, m_contentsScale) };
 
     // If the area covered by tiles (the coverRect, already in backingStore coordinates) covers the whole
     // layer contents then we don't need to do anything.

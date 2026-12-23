@@ -159,7 +159,7 @@ std::optional<CoordinatedBackingStoreProxy::Update> CoordinatedBackingStoreProxy
     Vector<uint32_t> tilesToCreate;
     Vector<uint32_t> tilesToRemove;
     if (shouldCreateAndDestroyTiles)
-        createOrDestroyTiles(layer, unscaledVisibleRect, unscaledCoverageRect, IntRect { { }, IntSize(unscaledSize) }, enclosingIntRect(unscaledViewportRect).size(), contentsScale, scrollDirection, layer.maxTextureSize(), tilesToCreate, tilesToRemove);
+        createOrDestroyTiles(layer, unscaledVisibleRect, unscaledCoverageRect, unscaledSize, enclosingIntRect(unscaledViewportRect).size(), contentsScale, scrollDirection, layer.maxTextureSize(), tilesToCreate, tilesToRemove);
 
     if (m_animatedBackingStoreClient)
         m_animatedBackingStoreClient->update(layer.owner(), unscaledViewportRect, m_coverRect, unscaledSize, contentsScale);
@@ -294,12 +294,12 @@ void CoordinatedBackingStoreProxy::invalidateRegion(const Vector<IntRect, 1>& di
     }
 }
 
-void CoordinatedBackingStoreProxy::createOrDestroyTiles(CoordinatedPlatformLayer& layer, const IntRect& unscaledVisibleRect, const IntRect& unscaledCoverageRect, const IntRect& unscaledContentsRect, const IntSize& unscaledViewportSize, float contentsScale, const IntSize& scrollDirection, int maxTextureSize, Vector<uint32_t>& tilesToCreate, Vector<uint32_t>& tilesToRemove)
+void CoordinatedBackingStoreProxy::createOrDestroyTiles(CoordinatedPlatformLayer& layer, const IntRect& unscaledVisibleRect, const IntRect& unscaledCoverageRect, const FloatSize& unscaledSize, const IntSize& unscaledViewportSize, float contentsScale, const IntSize& scrollDirection, int maxTextureSize, Vector<uint32_t>& tilesToCreate, Vector<uint32_t>& tilesToRemove)
 {
     bool contentsScaleChanged = m_contentsScale != contentsScale;
     m_contentsScale = contentsScale;
 
-    IntRect contentsRect = mapFromContents(unscaledContentsRect);
+    IntRect contentsRect { { }, scaledContentsSize(unscaledSize, contentsScale) };
     IntRect visibleRect = mapFromContents(unscaledVisibleRect);
     IntRect coverRect = unionRect(visibleRect, mapFromContents(unscaledCoverageRect));
     coverRect.intersect(contentsRect);

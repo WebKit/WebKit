@@ -138,10 +138,10 @@ TEST_F(SkiaBackingStoreTest, UncoveredAreaIsEmptyForAClipTouchingTheLayerEdge)
     EXPECT_TRUE(backingStore().uncoveredArea(canvas(), SkMatrix::I()).isEmpty());
 }
 
-// The backing store only tiles the truncated layer size, so the fraction past it is never uncovered.
+// The backing store tiles the layer size rounded up to device pixels, so the uncovered area must not go past it.
 TEST_F(SkiaBackingStoreTest, UncoveredAreaIsEmptyForAFractionalLayerSize)
 {
-    createTiles(backingStore(), { 400.5, 600.5 }, 1, { { 0, 0, 400, 300 }, { 0, 300, 400, 300 } }, { 0, 1 });
+    createTiles(backingStore(), { 400.5, 600.5 }, 1, { { 0, 0, 401, 300 }, { 0, 300, 401, 301 } }, { 0, 1 });
 
     EXPECT_TRUE(backingStore().uncoveredArea(canvas(), SkMatrix::I()).isEmpty());
 }

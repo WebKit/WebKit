@@ -143,9 +143,7 @@ SkRegion SkiaBackingStore::uncoveredArea(SkCanvas& canvas, const SkMatrix& ctm) 
     canvas.concat(ctm);
     canvas.scale(1 / m_scale, 1 / m_scale);
 
-    FloatRect layerRect({ }, flooredIntSize(m_size));
-    layerRect.scale(m_scale);
-    SkRect visibleRect = SkRect::Make(enclosingIntRect(layerRect));
+    SkRect visibleRect = SkRect::Make(IntRect({ }, CoordinatedBackingStoreProxy::scaledContentsSize(m_size, m_scale)));
     if (!visibleRect.intersect(outsetClipBounds(canvas.getLocalClipBounds())))
         return { };
 

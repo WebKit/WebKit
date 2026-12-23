@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>The last device pixel column and row of a composited layer with a fractional size are painted</title>
+<script>
+if (window.testRunner) {
+    testRunner.waitUntilDone();
+    window.addEventListener("load", () => testRunner.setBackingScaleFactor(2, () => testRunner.notifyDone()));
+}
+</script>
+<style>
+body { margin: 0; }
+div {
+    position: absolute;
+    left: 8.2px;
+    background: linear-gradient(black, black);
+}
+.opaque { background: linear-gradient(green, green) green; }
+</style>
+<div style="top: 10px; width: 120.15px; height: 20px"></div>
+<div style="top: 40.2px; width: 120px; height: 20.15px"></div>
+<div style="top: 70.2px; width: 120.15px; height: 20.15px"></div>
+<div class="opaque" style="top: 100.2px; width: 120.15px; height: 20.15px"></div>
+<div class="opaque" style="top: 130.2px; width: 600.15px; height: 420.15px"></div>
