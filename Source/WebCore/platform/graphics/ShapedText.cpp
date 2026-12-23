@@ -24,13 +24,13 @@
  */
 
 #include "config.h"
-#include "TextShapingResult.h"
+#include "ShapedText.h"
 
 #include "Font.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextShapingResult);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ShapedText);
 
 } // namespace WebCore

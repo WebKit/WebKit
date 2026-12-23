@@ -21,15 +21,15 @@
 #pragma once
 
 #include <WebCore/DisplayList.h>
-#include <WebCore/TextShapingResult.h>
+#include <WebCore/ShapedText.h>
 #include <wtf/RefPtr.h>
 
 namespace WebCore {
 
-struct TextShapingResultAndDisplayList {
-    WTF_MAKE_TZONE_ALLOCATED_INLINE(TextShapingResultAndDisplayList);
+struct ShapedTextAndDisplayList {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(ShapedTextAndDisplayList);
 public:
-    TextShapingResult textShapingResult;
+    ShapedText shapedText;
     RefPtr<const DisplayList::DisplayList> displayList;
 };
 

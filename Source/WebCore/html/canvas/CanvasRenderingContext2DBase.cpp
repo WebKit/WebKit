@@ -102,6 +102,7 @@
 #include "ScriptTrackingPrivacyCategory.h"
 #include "SecurityOrigin.h"
 #include "Settings.h"
+#include "ShapedTextAndDisplayList.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleLengthResolution.h"
 #include "StyleProperties.h"
@@ -109,7 +110,6 @@
 #include "StyleShadow.h"
 #include "TextMetrics.h"
 #include "TextRun.h"
-#include "TextShapingResultAndDisplayList.h"
 #include "TextUtil.h"
 #include "WebCodecsVideoFrame.h"
 #include <JavaScriptCore/ConsoleTypes.h>
@@ -3624,7 +3624,7 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
     RefPtr fontProxy = this->fontProxy();
     auto& fontCascade = fontProxy->fontCascade();
 
-    auto* cachedShapedText = [&]() -> TextShapingResultAndDisplayList* {
+    auto* cachedShapedText = [&] -> ShapedTextAndDisplayList* {
         if (!canUseCachedShapedText(textRun))
             return nullptr;
 
@@ -3633,7 +3633,7 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
         return fonts->getOrCreateCachedShapedTextAndDisplayList(textRun, fontCascade);
     }();
 
-    float fontWidth = cachedShapedText ? cachedShapedText->textShapingResult.width : fontCascade.width(textRun);
+    float fontWidth = cachedShapedText ? cachedShapedText->shapedText.width : fontCascade.width(textRun);
 
     bool useMaxWidth = maxWidth && maxWidth.value() < fontWidth;
     float width = useMaxWidth ? maxWidth.value() : fontWidth;
@@ -3659,8 +3659,8 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
 
     bool cachedDisplayListNeedsStateSave = false;
     // Any shadow could add display list items to draw glyphs a 2nd time with different context attributes.
-    if (cachedShapedText && !cachedShapedText->displayList && !cachedShapedText->textShapingResult.glyphBuffer.isEmpty() && !c->dropShadow()) {
-        cachedShapedText->displayList = GlyphPainter::displayListForGlyphBuffer(*c, fontCascade, cachedShapedText->textShapingResult.glyphBuffer, FontCascadeCustomFontNotReadyAction::UseFallbackIfFontNotReady);
+    if (cachedShapedText && !cachedShapedText->displayList && !cachedShapedText->shapedText.glyphBuffer.isEmpty() && !c->dropShadow()) {
+        cachedShapedText->displayList = GlyphPainter::displayListForGlyphBuffer(*c, fontCascade, cachedShapedText->shapedText.glyphBuffer, FontCascadeCustomFontNotReadyAction::UseFallbackIfFontNotReady);
 
         if (cachedShapedText->displayList) {
             for (auto& item : cachedShapedText->displayList->items()) {
@@ -3675,8 +3675,8 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
 
     auto drawText = [&](GraphicsContext& context, const FloatPoint& point) {
         if (cachedShapedText) {
-            const auto& glyphBuffer = cachedShapedText->textShapingResult.glyphBuffer;
-            if (!cachedShapedText->textShapingResult.glyphBuffer.isEmpty()) {
+            const auto& glyphBuffer = cachedShapedText->shapedText.glyphBuffer;
+            if (!cachedShapedText->shapedText.glyphBuffer.isEmpty()) {
                 if (cachedShapedText->displayList && !context.hasDropShadow()) {
                     if (cachedDisplayListNeedsStateSave) {
                         GraphicsContextStateSaver stateSaver(context);

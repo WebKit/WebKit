@@ -189,7 +189,7 @@ void FontCascade::update(RefPtr<FontSelector>&& fontSelector) const
     updateFonts(protect(FontCascadeCache::forCurrentThread())->retrieveOrAddCachedFonts(m_fontDescription, protect(this->fontSelector())));
 }
 
-TextShapingResult FontCascade::layoutText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
+ShapedText FontCascade::layoutText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
     if (RefPtr fonts = this->fonts()) {
         if (auto* cached = fonts->getOrCreateCachedShapedText(run, *this, from, to, forTextEmphasis))
@@ -925,9 +925,9 @@ float FontCascade::floatEmphasisMarkHeight(const AtomString& mark) const
     return { };
 }
 
-TextShapingResult FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
+ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
-    TextShapingResult result;
+    ShapedText result;
 
     WidthIterator it(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
     // FIXME: Using separate glyph buffers for the prefix and the suffix is incorrect when kerning or
@@ -962,9 +962,9 @@ TextShapingResult FontCascade::layoutSimpleText(const TextRun& run, unsigned fro
     return result;
 }
 
-TextShapingResult FontCascade::layoutComplexText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
+ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
-    TextShapingResult result;
+    ShapedText result;
 
     ComplexTextController controller(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
     GlyphBuffer glyphBufferForStartingIndex;

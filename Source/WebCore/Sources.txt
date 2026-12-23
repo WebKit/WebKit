@@ -2827,6 +2827,7 @@ platform/graphics/Region.cpp
 platform/graphics/RenderingMode.cpp
 platform/graphics/RotationDirection.cpp
 platform/graphics/ShadowBlur.cpp
+platform/graphics/ShapedText.cpp
 platform/graphics/ShareableBitmap.cpp
 platform/graphics/ShareableBitmapHandle.cpp
 platform/graphics/SharedPDFDocument.cpp
@@ -2835,7 +2836,6 @@ platform/graphics/SourceBufferPrivate.cpp
 platform/graphics/SourceImage.cpp
 platform/graphics/SystemFallbackFontCache.cpp
 platform/graphics/SystemFontDatabase.cpp
-platform/graphics/TextShapingResult.cpp
 platform/graphics/TextTrackRepresentation.cpp
 platform/graphics/TextTransform.cpp
 platform/graphics/TrackBuffer.cpp

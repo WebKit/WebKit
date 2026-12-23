@@ -33,7 +33,7 @@
 #include "FontCache.h"
 #include "FontCascade.h"
 #include "GlyphPage.h"
-#include "TextShapingResultAndDisplayList.h"
+#include "ShapedTextAndDisplayList.h"
 #include <unicode/uchar.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CharacterProperties.h>
@@ -920,16 +920,16 @@ void FontCascadeFonts::clearShapedTextCache()
     m_shapedTextCache.clear();
 }
 
-const TextShapingResult* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis)
+const ShapedText* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis)
 {
     if (from || to != run.length() || forTextEmphasis == ForTextEmphasis::Yes)
         return nullptr;
 
     auto* cached = getOrCreateCachedShapedTextAndDisplayList(run, fontCascade);
-    return cached ? &cached->textShapingResult : nullptr;
+    return cached ? &cached->shapedText : nullptr;
 }
 
-TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAndDisplayList(const TextRun& run, const FontCascade& fontCascade)
+ShapedTextAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAndDisplayList(const TextRun& run, const FontCascade& fontCascade)
 {
     if (!isMainThread())
         return nullptr;
@@ -948,7 +948,7 @@ TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAn
         : fontCascade.layoutSimpleText(run, 0, run.length(), ForTextEmphasis::No);
     result.glyphBuffer.flatten();
 
-    *cacheEntry = WTF::makeUnique<TextShapingResultAndDisplayList>(WTF::move(result));
+    *cacheEntry = WTF::makeUnique<ShapedTextAndDisplayList>(WTF::move(result));
 
     return cacheEntry->get();
 }

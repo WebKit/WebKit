@@ -2614,6 +2614,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/RenderingResourceIdentifier.h
     platform/graphics/RotationDirection.h
     platform/graphics/ScreenDataOverrides.h
+    platform/graphics/ShapedText.h
+    platform/graphics/ShapedTextAndDisplayList.h
     platform/graphics/ShareableBitmap.h
     platform/graphics/ShareableBitmapHandle.h
     platform/graphics/SharedPDFDocument.h
@@ -2629,8 +2631,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/SystemImage.h
     platform/graphics/TabSize.h
     platform/graphics/TextShaper.h
-    platform/graphics/TextShapingResult.h
-    platform/graphics/TextShapingResultAndDisplayList.h
     platform/graphics/TextTrackRepresentation.h
     platform/graphics/TileGridIdentifier.h
     platform/graphics/TiledBacking.h

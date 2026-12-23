@@ -30,8 +30,8 @@
 
 namespace WebCore {
 
-struct TextShapingResult {
-    WTF_MAKE_TZONE_ALLOCATED(TextShapingResult);
+struct ShapedText {
+    WTF_MAKE_TZONE_ALLOCATED(ShapedText);
 public:
     float width { 0.f };
     GlyphBuffer glyphBuffer;

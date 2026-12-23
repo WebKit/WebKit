@@ -56,8 +56,8 @@ class GraphicsContext;
 class IntRect;
 class MixedFontGlyphPage;
 
-struct TextShapingResult;
-struct TextShapingResultAndDisplayList;
+struct ShapedText;
+struct ShapedTextAndDisplayList;
 
 struct GlyphOverflow {
     // FIXME: May need clearer&safer storage and names. See webkit.org/b/307002
@@ -149,9 +149,9 @@ public:
     GlyphGeometryCache& glyphGeometryCache() LIFETIME_BOUND { return m_glyphGeometryCache; }
     const GlyphGeometryCache& glyphGeometryCache() const LIFETIME_BOUND { return m_glyphGeometryCache; }
 
-    using CachedTextShapingResultAndDisplayList = std::unique_ptr<TextShapingResultAndDisplayList>;
+    using CachedShapedTextAndDisplayList = std::unique_ptr<ShapedTextAndDisplayList>;
     using ShapedTextCache = TextMeasurementCache<
-        CachedTextShapingResultAndDisplayList,
+        CachedShapedTextAndDisplayList,
         ShapedTextCacheDefaults::initialInterval,
         ShapedTextCacheDefaults::minInterval,
         ShapedTextCacheDefaults::maxInterval,
@@ -163,8 +163,8 @@ public:
     const ShapedTextCache& shapedTextCache() const LIFETIME_BOUND { return m_shapedTextCache; }
     void clearShapedTextCache();
 
-    const TextShapingResult* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, unsigned to, ForTextEmphasis);
-    TextShapingResultAndDisplayList* getOrCreateCachedShapedTextAndDisplayList(const TextRun&, const FontCascade&);
+    const ShapedText* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, unsigned to, ForTextEmphasis);
+    ShapedTextAndDisplayList* getOrCreateCachedShapedTextAndDisplayList(const TextRun&, const FontCascade&);
 
     using CharacterAdvancesCache = TextMeasurementCache<
         CharacterAdvancesCacheEntry,

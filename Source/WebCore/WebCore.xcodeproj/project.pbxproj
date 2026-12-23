@@ -3037,8 +3037,8 @@
 		74C2F53E29AC9B0B006C5F97 /* ApplePayDeferredPaymentRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 74C2F53D29AC9B0A006C5F97 /* ApplePayDeferredPaymentRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		74D182473E2A6702BD173A73 /* ImageBufferTransferIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 6E9F71D5662ECF3A4D7B92ED /* ImageBufferTransferIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		74DB626230009D7000996038 /* TypedArrayPixelBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 74DB625F30009D7000996038 /* TypedArrayPixelBuffer.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		0E8088AA45CBA3B4132A2DCD /* TextShapingResult.h in Headers */ = {isa = PBXBuildFile; fileRef = D1A2C3C4AB73C13710C63CAB /* TextShapingResult.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		74FAB9C02F7B956700DBDF82 /* TextShapingResultAndDisplayList.h in Headers */ = {isa = PBXBuildFile; fileRef = 74FAB9BF2F7B956700DBDF82 /* TextShapingResultAndDisplayList.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		0E8088AA45CBA3B4132A2DCD /* ShapedText.h in Headers */ = {isa = PBXBuildFile; fileRef = D1A2C3C4AB73C13710C63CAB /* ShapedText.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		74FAB9C02F7B956700DBDF82 /* ShapedTextAndDisplayList.h in Headers */ = {isa = PBXBuildFile; fileRef = 74FAB9BF2F7B956700DBDF82 /* ShapedTextAndDisplayList.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7553CFE8108F473F00EA281E /* TimelineRecordFactory.h in Headers */ = {isa = PBXBuildFile; fileRef = 7553CFE6108F473F00EA281E /* TimelineRecordFactory.h */; };
 		75793E840D0CE0B3007FC0AC /* MessageEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 75793E810D0CE0B3007FC0AC /* MessageEvent.h */; };
 		75793EC90D0CE72D007FC0AC /* JSMessageEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 75793EC70D0CE72D007FC0AC /* JSMessageEvent.h */; };
@@ -14851,9 +14851,9 @@
 		74CE9900299503A200096552 /* attachmentElementShadow.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = attachmentElementShadow.css; sourceTree = "<group>"; };
 		74DB625F30009D7000996038 /* TypedArrayPixelBuffer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TypedArrayPixelBuffer.h; sourceTree = "<group>"; };
 		74DB626030009D7000996038 /* TypedArrayPixelBuffer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TypedArrayPixelBuffer.cpp; sourceTree = "<group>"; };
-		C82BFDFCB327B9DFAD02E838 /* TextShapingResult.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TextShapingResult.cpp; sourceTree = "<group>"; };
-		D1A2C3C4AB73C13710C63CAB /* TextShapingResult.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextShapingResult.h; sourceTree = "<group>"; };
-		74FAB9BF2F7B956700DBDF82 /* TextShapingResultAndDisplayList.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextShapingResultAndDisplayList.h; sourceTree = "<group>"; };
+		C82BFDFCB327B9DFAD02E838 /* ShapedText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ShapedText.cpp; sourceTree = "<group>"; };
+		D1A2C3C4AB73C13710C63CAB /* ShapedText.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShapedText.h; sourceTree = "<group>"; };
+		74FAB9BF2F7B956700DBDF82 /* ShapedTextAndDisplayList.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShapedTextAndDisplayList.h; sourceTree = "<group>"; };
 		7553CFE6108F473F00EA281E /* TimelineRecordFactory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TimelineRecordFactory.h; sourceTree = "<group>"; };
 		7553CFE7108F473F00EA281E /* TimelineRecordFactory.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TimelineRecordFactory.cpp; sourceTree = "<group>"; };
 		75793E800D0CE0B3007FC0AC /* MessageEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = MessageEvent.cpp; sourceTree = "<group>"; };
@@ -37573,9 +37573,9 @@
 				95E9F44427C9A39B00945337 /* SystemImage.h */,
 				3BB6B80F22A7D311003A2A69 /* TabSize.h */,
 				097FAF72C5375C251BA9D114 /* TextShaper.h */,
-				C82BFDFCB327B9DFAD02E838 /* TextShapingResult.cpp */,
-				D1A2C3C4AB73C13710C63CAB /* TextShapingResult.h */,
-				74FAB9BF2F7B956700DBDF82 /* TextShapingResultAndDisplayList.h */,
+				C82BFDFCB327B9DFAD02E838 /* ShapedText.cpp */,
+				D1A2C3C4AB73C13710C63CAB /* ShapedText.h */,
+				74FAB9BF2F7B956700DBDF82 /* ShapedTextAndDisplayList.h */,
 				CD1E7346167BC78E009A885D /* TextTrackRepresentation.cpp */,
 				CDD1E525167BA56400CE820B /* TextTrackRepresentation.h */,
 				BE0787A729B2279D0067473E /* TextTransform.h */,
@@ -50614,8 +50614,8 @@
 				A824B4650E2EF2EA0081A7B7 /* TextRun.h in Headers */,
 				321111B7283AE4410067D300 /* TextRunHash.h in Headers */,
 				48F4D98779CBF395C8B1A1ED /* TextShaper.h in Headers */,
-				0E8088AA45CBA3B4132A2DCD /* TextShapingResult.h in Headers */,
-				74FAB9C02F7B956700DBDF82 /* TextShapingResultAndDisplayList.h in Headers */,
+				0E8088AA45CBA3B4132A2DCD /* ShapedText.h in Headers */,
+				74FAB9C02F7B956700DBDF82 /* ShapedTextAndDisplayList.h in Headers */,
 				4C05BAE1297AD12E004FE77D /* TextSpacing.h in Headers */,
 				9759E94014EF1CF80026A2DD /* TextTrack.h in Headers */,
 				CD1F9B212702565E00617EB6 /* TextTrackClient.h in Headers */,

@@ -30,8 +30,8 @@
 #include <WebCore/FontCascade.h>
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontCascadeInlines.h>
+#include <WebCore/ShapedTextAndDisplayList.h>
 #include <WebCore/TextRun.h>
-#include <WebCore/TextShapingResultAndDisplayList.h>
 
 namespace TestWebKitAPI {
 
@@ -175,7 +175,7 @@ TEST(FontCascadeTest, PurgeInactiveFontDataClearsShapedTextCache)
     RefPtr fonts = font.fonts();
     ASSERT_TRUE(fonts);
 
-    fonts->shapedTextCache().add("hello world"_str, makeUnique<TextShapingResultAndDisplayList>());
+    fonts->shapedTextCache().add("hello world"_str, makeUnique<ShapedTextAndDisplayList>());
     EXPECT_FALSE(fonts->shapedTextCache().isEmpty());
 
     FontCache::forCurrentThread().purgeInactiveFontData();
