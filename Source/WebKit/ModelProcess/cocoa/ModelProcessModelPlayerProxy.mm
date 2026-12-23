@@ -989,6 +989,26 @@ void ModelProcessModelPlayerProxy::updateOpacity()
         [tracked->entity setOpacity:[m_layer opacity]];
 }
 
+#if ENABLE(SPATIAL_PORTAL)
+void ModelProcessModelPlayerProxy::setModelHidden(WebCore::NodeIdentifier nodeID, bool hidden)
+{
+    auto& tracked = ensureTrackedModel(nodeID);
+    tracked.isHidden = hidden;
+    applyModelHidden(tracked);
+}
+
+// A disabled entity is not drawn and takes no hit events, and it keeps the model loaded.
+void ModelProcessModelPlayerProxy::applyModelHidden(TrackedModel& tracked)
+{
+#if HAVE(CORE_RE)
+    if (REEntityRef coreEntity = [tracked.entity coreEntity])
+        REEntitySetSelfEnabled(coreEntity, !tracked.isHidden);
+#else
+    UNUSED_PARAM(tracked);
+#endif
+}
+#endif
+
 void ModelProcessModelPlayerProxy::animationPlaybackStateDidUpdate(WKRKEntity *entity)
 {
     auto it = findTrackedModelForEntity(entity);
@@ -1095,6 +1115,9 @@ void ModelProcessModelPlayerProxy::didFinishLoading(WebCore::REModelLoader& load
 #endif // HAVE(CORE_RE)
 
     updateOpacity();
+#if ENABLE(SPATIAL_PORTAL)
+    applyModelHidden(ensureTrackedModel(nodeID));
+#endif
     setUpLoadedEntity(nodeID, loadedEntity.get());
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
