@@ -92,6 +92,30 @@ where
         self.effectView = nil
     }
 
+    func preparePonderingEffect(_ effect: PlatformIntelligencePonderingTextEffect<IntelligenceTextEffectChunk>) {
+        if let oldEffect = self.activePonderingEffect {
+            assertionFailure(
+                "Intelligence text effect coordinator: trying to either set a new pondering effect when there is an ongoing one."
+            )
+            oldEffect.cancel()
+        }
+
+        self.activePonderingEffect = effect
+        self.setupViewIfNeeded()
+    }
+
+    func presentPonderingEffect(_ effect: PlatformIntelligencePonderingTextEffect<IntelligenceTextEffectChunk>) async {
+        guard self.activePonderingEffect === effect, !effect.isCancelled, let effectView = self.effectView else {
+            return
+        }
+
+        let didAdd = await effectView.addEffect(effect)
+        if !didAdd && self.activePonderingEffect === effect {
+            self.activePonderingEffect = nil
+            self.destroyViewIfNeeded()
+        }
+    }
+
     func setActivePonderingEffect(_ effect: PlatformIntelligencePonderingTextEffect<IntelligenceTextEffectChunk>?) async {
         if self.activePonderingEffect == nil && effect == nil {
             return
@@ -104,13 +128,14 @@ where
             return
         }
 
-        let oldEffect = self.activePonderingEffect
-        self.activePonderingEffect = effect
-
         if let effect {
-            self.setupViewIfNeeded()
-            await self.effectView?.addEffect(effect)
-        } else if let oldEffect {
+            self.preparePonderingEffect(effect)
+            await self.presentPonderingEffect(effect)
+        } else if let oldEffect = self.activePonderingEffect {
+            oldEffect.cancel()
+            self.activePonderingEffect = nil
+            let oldEffectView = self.effectView
+
             // This needs to be manually invoked rather than relying on the associated delegate method being called. This is
             // because when removing an effect, the delegate method is invoked after the effect removal function ends. Invoking
             // this method manually ensures that the replacement effect doesn't start until the visibility has actually changed
@@ -120,34 +145,64 @@ where
             // interfaces expect.
             await self.source?.updateTextChunkVisibility(oldEffect.chunk, visible: true, force: true)
 
-            await self.effectView?.removeEffect(oldEffect.id)
+            await oldEffectView?.removeEffect(oldEffect.id)
 
             self.destroyViewIfNeeded()
         }
     }
 
-    func setActiveReplacementEffect(_ effect: PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk>?) async {
+    func prepareReplacementEffect(_ effect: PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk>) {
+        if let oldEffect = self.activeReplacementEffect {
+            assertionFailure(
+                "Intelligence text effect coordinator: trying to either set a new replacement effect when there is an ongoing one."
+            )
+            oldEffect.cancel()
+        }
+
+        self.activeReplacementEffect = effect
+        self.setupViewIfNeeded()
+    }
+
+    @discardableResult
+    func presentReplacementEffect(_ effect: PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk>) async -> Bool {
+        guard self.activeReplacementEffect === effect, !effect.isCancelled, let effectView = self.effectView else {
+            return false
+        }
+
+        let didAdd = await effectView.addEffect(effect)
+        if !didAdd && self.activeReplacementEffect === effect {
+            self.activeReplacementEffect = nil
+            self.destroyViewIfNeeded()
+        }
+        return didAdd
+    }
+
+    @discardableResult
+    func setActiveReplacementEffect(_ effect: PlatformIntelligenceReplacementTextEffect<IntelligenceTextEffectChunk>?) async -> Bool {
         if self.activeReplacementEffect == nil && effect == nil {
-            return
+            return false
         }
 
         if self.activeReplacementEffect != nil && effect != nil {
             assertionFailure(
                 "Intelligence text effect coordinator: trying to either set a new replacement effect when there is an ongoing one."
             )
-            return
+            return false
         }
-
-        let oldEffect = self.activeReplacementEffect
-        self.activeReplacementEffect = effect
 
         if let effect {
-            self.setupViewIfNeeded()
-            await self.effectView?.addEffect(effect)
-        } else if let oldEffect {
-            await self.effectView?.removeEffect(oldEffect.id)
+            self.prepareReplacementEffect(effect)
+            return await self.presentReplacementEffect(effect)
+        } else if let oldEffect = self.activeReplacementEffect {
+            oldEffect.cancel()
+            self.activeReplacementEffect = nil
+            let oldEffectView = self.effectView
+
+            await oldEffectView?.removeEffect(oldEffect.id)
             self.destroyViewIfNeeded()
         }
+
+        return false
     }
 
     func hideEffects() async {
@@ -194,12 +249,15 @@ where
     }
 
     func reset() {
-        self.effectView?.removeAllEffects()
-        self.effectView?.removeFromSuperview()
-        self.effectView = nil
+        self.activePonderingEffect?.cancel()
+        self.activeReplacementEffect?.cancel()
 
         self.activePonderingEffect = nil
         self.activeReplacementEffect = nil
+
+        self.effectView?.removeAllEffects()
+        self.effectView?.removeFromSuperview()
+        self.effectView = nil
 
         self.suppressEffectView = false
     }
