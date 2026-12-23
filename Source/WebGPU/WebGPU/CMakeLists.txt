@@ -83,6 +83,18 @@ if (SWIFT_REQUIRED)
         CommandEncoder.mm
         Queue.mm
     )
+    if (ENABLE_WEBGPU_SWIFT)
+        list(APPEND WebGPU_SWIFT_INTEROP_SOURCES
+            Adapter.mm
+            Device.mm
+            HardwareCapabilities.mm
+            Instance.mm
+            QuerySet.mm
+            Sampler.mm
+
+            CAPI/CAPIFutures.mm
+        )
+    endif ()
     foreach (_f IN LISTS WebGPU_SWIFT_INTEROP_SOURCES)
         list(APPEND WebGPU_UNIFIED_SOURCE_EXCLUDES "(^|/)${_f}( |$)")
     endforeach ()
@@ -146,6 +158,17 @@ if (SWIFT_REQUIRED)
         ${CMAKE_CURRENT_SOURCE_DIR}/Queue.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/StdLibExtras.swift
     )
+    if (ENABLE_WEBGPU_SWIFT)
+        target_sources(WebGPU PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/Adapter.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/CAPIFutures.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/Device.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/HardwareCapabilities.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/Instance.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/QuerySet.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/Sampler.swift
+        )
+    endif ()
 
     webkit_target_add_swift_options(WebGPU
         -I${CMAKE_CURRENT_SOURCE_DIR}/Internal

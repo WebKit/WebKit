@@ -29,10 +29,18 @@
 #error This header requires ARC. Include it only from files compiled with -fobjc-arc.
 #endif
 
+#include "Adapter.h"
+#include "Buffer.h"
 #include "CommandBuffer.h"
 #include "ComputePassEncoder.h"
+#include "Instance.h"
 #include "IsValidToUseWith.h"
+#include "QuerySet.h"
+#include "Queue.h"
 #include "RenderPassEncoder.h"
+#include "Sampler.h"
+#include "Texture.h"
+#include "TextureView.h"
 #include <span>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/MathExtras.h>
@@ -47,6 +55,8 @@ namespace CxxBridging {
 using RefComputePassEncoder = Ref<WebGPU::Metal::ComputePassEncoder>;
 using RefRenderPassEncoder = Ref<WebGPU::Metal::RenderPassEncoder>;
 using RefCommandBuffer = Ref<WebGPU::Metal::CommandBuffer>;
+using RefSampler = Ref<WebGPU::Metal::Sampler>;
+using RefQuerySet = Ref<WebGPU::Metal::QuerySet>;
 
 inline bool isValidToUseWithTextureViewCommandEncoder(const WebGPU::Metal::TextureView& texture, const WebGPU::Metal::CommandEncoder& commandEncoder)
 {
