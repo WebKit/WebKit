@@ -1,0 +1,1 @@
+PASS: the web archive was denied geolocation even though the client allows it.
