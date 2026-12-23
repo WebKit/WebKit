@@ -117,9 +117,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-mpath-with-base-001.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-mpath.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-multiple.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-path-accumulate-large-repeat.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-path-accumulate-sum.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-path-moveto-only.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-path-zero-length-subpaths.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-rect.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-rotate-angle-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-rotate-angle.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-spline-invalid-keyTimes.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/animateMotion-still.html
@@ -320,6 +323,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgrect-animation-1.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgrect-animation-2.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgrect-animation-invalid-value-1.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgrect-animation-invalid-value-2.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgstring-animation-1.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgstring-animation-fallback-to-discrete.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/animations/svgtransform-animation-1.html

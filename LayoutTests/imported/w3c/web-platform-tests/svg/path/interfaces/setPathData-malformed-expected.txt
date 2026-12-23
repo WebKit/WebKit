@@ -13,6 +13,196 @@ FAIL setPathData() with too few values truncates at that segment path.setPathDat
     { type: "M", values: [0, 0] },
     { type: "L", values: [10] }
   ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops Z with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops z with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops H with 0 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops H with 2 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops h with 0 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops h with 2 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops V with 0 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops V with 2 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops v with 0 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops v with 2 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops M with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops M with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops m with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops m with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops L with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops L with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops l with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops l with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops T with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops T with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops t with 1 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops t with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops Q with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops Q with 5 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops q with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops q with 5 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops S with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops S with 5 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops s with 3 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops s with 5 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops C with 5 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops C with 7 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops c with 5 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops c with 7 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops A with 6 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops A with 8 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops a with 6 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() drops a with 8 values along with the rest path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
 FAIL setPathData() with NaN truncates at that segment path.setPathData is not a function. (In 'path.setPathData([
     { type: "M", values: [0, 0] },
     { type: "L", values: [NaN, 10] }
@@ -21,6 +211,40 @@ FAIL setPathData() with Infinity truncates at that segment path.setPathData is n
     { type: "M", values: [0, 0] },
     { type: "L", values: [Infinity, 10] }
   ])', 'path.setPathData' is undefined)
+FAIL setPathData() with -Infinity truncates at that segment path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      segment,
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() with NaN as the last value of L truncates at that segment path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      segment,
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() with NaN as the last value of C truncates at that segment path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      segment,
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() with NaN as the arc rotation truncates at that segment path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      segment,
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() with Infinity as the last value of A truncates at that segment path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      segment,
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() removes d for a leading moveto with a non-numeric string path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() removes d for a leading moveto with a value overflowing a float path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with a segment without values throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with a segment without a type throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with non-iterable values throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with a null argument throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with a non-iterable argument throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with a Symbol coordinate throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
+FAIL setPathData() with a segment without values after an invalid segment throws without changing the path path.getPathData is not a function. (In 'path.getPathData()', 'path.getPathData' is undefined)
 FAIL setPathData() rejects ClosePath with non-empty values path.setPathData is not a function. (In 'path.setPathData([
     { type: "M", values: [0, 0] },
     { type: "Z", values: [1, 2] }
@@ -29,6 +253,36 @@ FAIL setPathData() rejects multi-character type strings path.setPathData is not 
     { type: "M", values: [0, 0] },
     { type: "MM", values: [10, 10] }
   ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects the type " L" path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects the type "L " path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects the type "" path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects the type "L\u0000" path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects the type "Ｌ" path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects the type "K" path.setPathData is not a function. (In 'path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects A large-arc flag -1 path.setPathData is not a function. (In 'path.setPathData([
           { type: "M", values: [0, 0] },
           { type: command, values },
@@ -39,7 +293,17 @@ FAIL setPathData() rejects A large-arc flag 0.5 path.setPathData is not a functi
           { type: command, values },
           { type: "L", values: [30, 30] }
         ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects A large-arc flag 0.99999 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects A large-arc flag 2 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects A large-arc flag NaN path.setPathData is not a function. (In 'path.setPathData([
           { type: "M", values: [0, 0] },
           { type: command, values },
           { type: "L", values: [30, 30] }
@@ -54,7 +318,17 @@ FAIL setPathData() rejects A sweep flag 0.5 path.setPathData is not a function. 
           { type: command, values },
           { type: "L", values: [30, 30] }
         ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects A sweep flag 0.99999 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects A sweep flag 2 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects A sweep flag NaN path.setPathData is not a function. (In 'path.setPathData([
           { type: "M", values: [0, 0] },
           { type: command, values },
           { type: "L", values: [30, 30] }
@@ -69,7 +343,17 @@ FAIL setPathData() rejects a large-arc flag 0.5 path.setPathData is not a functi
           { type: command, values },
           { type: "L", values: [30, 30] }
         ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects a large-arc flag 0.99999 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects a large-arc flag 2 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects a large-arc flag NaN path.setPathData is not a function. (In 'path.setPathData([
           { type: "M", values: [0, 0] },
           { type: command, values },
           { type: "L", values: [30, 30] }
@@ -84,14 +368,49 @@ FAIL setPathData() rejects a sweep flag 0.5 path.setPathData is not a function. 
           { type: command, values },
           { type: "L", values: [30, 30] }
         ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects a sweep flag 0.99999 path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects a sweep flag 2 path.setPathData is not a function. (In 'path.setPathData([
           { type: "M", values: [0, 0] },
           { type: command, values },
           { type: "L", values: [30, 30] }
         ])', 'path.setPathData' is undefined)
+FAIL setPathData() rejects a sweep flag NaN path.setPathData is not a function. (In 'path.setPathData([
+          { type: "M", values: [0, 0] },
+          { type: command, values },
+          { type: "L", values: [30, 30] }
+        ])', 'path.setPathData' is undefined)
+FAIL setPathData() accepts A large-arc flag 1.00000001, which is 1 as a float path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type: "A", values },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() accepts A large-arc flag 1e-46, which is 0 as a float path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type: "A", values },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() accepts A sweep flag 1.00000001, which is 1 as a float path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type: "A", values },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
+FAIL setPathData() accepts A sweep flag 1e-46, which is 0 as a float path.setPathData is not a function. (In 'path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type: "A", values },
+        { type: "L", values: [30, 30] }
+      ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects a leading non-moveto segment path.setPathData is not a function. (In 'path.setPathData([
     { type: "L", values: [10, 10] },
     { type: "L", values: [20, 20] }
+  ])', 'path.setPathData' is undefined)
+FAIL setPathData() does not skip a leading non-moveto to a later moveto path.setPathData is not a function. (In 'path.setPathData([
+    { type: "L", values: [10, 10] }, // Invalid: A path cannot start with a "lineto"!
+    { type: "M", values: [20, 20] },
+    { type: "L", values: [30, 30] }
   ])', 'path.setPathData' is undefined)
 FAIL setPathData() rejects a leading moveto with the wrong arity path.setPathData is not a function. (In 'path.setPathData([
     { type: "M", values: [0] }

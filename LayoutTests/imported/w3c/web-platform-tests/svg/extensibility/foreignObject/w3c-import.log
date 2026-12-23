@@ -20,6 +20,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/compositing-backface-visibility-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/compositing-backface-visibility.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/containing-block.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/display-contents-svg-text-append-data.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/filter-repaint-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/filter-repaint-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/extensibility/foreignObject/filter-repaint.html

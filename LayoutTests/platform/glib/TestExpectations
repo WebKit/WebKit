@@ -136,6 +136,8 @@ imported/w3c/web-platform-tests/svg/pservers/reftests/radialgradient-fully-overl
 imported/w3c/web-platform-tests/svg/pservers/reftests/stop-color-currentcolor-dynamic-001.svg [ Pass ]
 imported/w3c/web-platform-tests/svg/shapes/rect-03.svg [ Pass ]
 imported/w3c/web-platform-tests/svg/struct/reftests/gradient-in-symbol.svg [ Pass ]
+imported/w3c/web-platform-tests/svg/styling/svg-filter-render-feimage-cross-origin-frame.tentative.sub.https.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/styling/svg-filter-render-multicol-despan.tentative.sub.https.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/text/reftests/opacity.svg [ Pass ]
 webkit.org/b/309044 imported/w3c/web-platform-tests/svg/text/reftests/textpath-shape-001.svg [ ImageOnlyFailure ]
 webkit.org/b/286290 imported/w3c/web-platform-tests/svg/text/reftests/lang-attribute.svg [ ImageOnlyFailure ]

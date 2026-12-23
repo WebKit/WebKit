@@ -79,6 +79,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-font-face-load-image-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-font-face-load-image-svg.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-font-face-load-image.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-font-in-several-svgs-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-font-in-several-svgs-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-font-in-several-svgs.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-huge-font-size-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-inline-size-001-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-inline-size-001-ref.svg
@@ -116,6 +119,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-002-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-002.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-accelerated-animation-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-accelerated-animation-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-accelerated-animation.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-fill-box-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-fill-box-path-after-text-expected.html
@@ -267,6 +273,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/textpath-side-right-subpaths-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/textpath-side-right-subpaths-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/textpath-side-right-subpaths.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/tiny-text-with-scaling-expected-mismatch.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/tiny-text-with-scaling.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/transform-dynamic-change-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/reftests/transform-dynamic-change-ref.html

@@ -44,6 +44,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/foreignObject-overflow-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/foreignObject-overflow-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/foreignObject-overflow.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/foreignObject-visible-overflow-negative-position-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/foreignObject-visible-overflow-negative-position.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/inheritance.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/inline-svg-resize-viewport-dependent-mask-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/inline-svg-resize-viewport-dependent-mask-ref.html

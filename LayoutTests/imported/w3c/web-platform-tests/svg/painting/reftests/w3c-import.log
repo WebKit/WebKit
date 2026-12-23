@@ -23,6 +23,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fallback-001.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fallback-002-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fallback-002.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fill-change-leaves-other-shapes-in-place-expected.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fill-change-leaves-other-shapes-in-place-ref.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fill-change-leaves-other-shapes-in-place.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fill-local-url-with-base-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fill-local-url-with-base-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/fill-local-url-with-base-001.html
@@ -121,6 +124,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-paint-server-transform-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-paint-server-transform-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-paint-server-transform.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-precision-loss-expected-mismatch.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-precision-loss.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-text-css-transform-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-text-css-transform-ref.html
@@ -257,6 +261,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/paint-order-text-decorations-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/paint-order-text-decorations-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/paint-order-text-decorations.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/path-fill-after-many-edges-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/path-fill-after-many-edges-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/path-fill-after-many-edges.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/pattern-external-reference-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/pattern-external-reference.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/reftests/percentage-attribute-expected.svg

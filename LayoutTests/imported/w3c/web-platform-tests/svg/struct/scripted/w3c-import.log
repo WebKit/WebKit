@@ -37,6 +37,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/systemLanguage-clear.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/systemLanguage-remove-attribute.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-composedpath-closed-shadow-tree.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-event-handler-no-loss-of-events.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-event-handler.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-event-listener-no-loss-of-events.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-event-listener.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-external-reload-in-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-iframe-onload.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-inline-event-handlers.tentative.html

@@ -1,0 +1,22 @@
+
+PASS closed polyline, 2 iterations, no rotate
+PASS closed polyline, 2 iterations, rotate="auto"
+PASS closed polyline, 2 iterations, rotate="auto-reverse"
+PASS closed polyline, 2 iterations, rotate="60"
+PASS closed polyline, 3 iterations, no rotate
+PASS closed polyline, 3 iterations, rotate="auto"
+PASS closed polyline, 3 iterations, rotate="auto-reverse"
+PASS closed polyline, 3 iterations, rotate="60"
+PASS closed polyline, 4 iterations, no rotate
+PASS closed polyline, 4 iterations, rotate="auto"
+PASS closed polyline, 4 iterations, rotate="auto-reverse"
+PASS closed polyline, 4 iterations, rotate="60"
+PASS open curve, 2 iterations, no rotate
+PASS open curve, 2 iterations, rotate="auto"
+PASS open curve, 2 iterations, rotate="auto-reverse"
+PASS open curve, 2 iterations, rotate="60"
+PASS open curve, 3 iterations, no rotate
+PASS open curve, 3 iterations, rotate="auto"
+PASS open curve, 3 iterations, rotate="auto-reverse"
+PASS open curve, 3 iterations, rotate="60"
+

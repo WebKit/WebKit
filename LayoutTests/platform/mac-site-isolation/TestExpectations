@@ -82,6 +82,8 @@ webkit.org/b/329655 imported/w3c/web-platform-tests/html/browsers/windows/iframe
 webkit.org/b/329655 imported/w3c/web-platform-tests/html/browsers/windows/iframe-cross-origin-scaled-print.sub.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/adopt-from-image-document.html [ Pass ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/path/closepath/segment-completing.svg [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/styling/svg-filter-render-feimage-cross-origin-frame.tentative.sub.https.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/styling/svg-filter-render-multicol-despan.tentative.sub.https.html [ ImageOnlyFailure ]
 
 # rdar://178066625
 imported/w3c/web-platform-tests/html/user-activation/propagation-crossorigin.sub.html [ Failure ]

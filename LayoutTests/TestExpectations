@@ -2753,6 +2753,13 @@ imported/w3c/web-platform-tests/svg/layout/svg-foreign-relayout-002.html [ Image
 imported/w3c/web-platform-tests/svg/text/reftests/text-clipped-offscreen-move-onscreen.html [ Skip ]
 imported/w3c/web-platform-tests/svg/text/reftests/first-letter.svg [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/text/reftests/text-context-fill.svg [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/linking/reftests/fragment-directive-background.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/linking/reftests/fragment-directive-img.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/painting/foreignObject-visible-overflow-negative-position.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-precision-loss.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-02.svg [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-04.svg [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/text/reftests/tiny-text-with-scaling.html [ ImageOnlyFailure ]
 
 webkit.org/b/336711 imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color.html [ ImageOnlyFailure ]
 webkit.org/b/336711 imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-color-value.html [ ImageOnlyFailure ]
@@ -8263,7 +8270,6 @@ webkit.org/b/107394 imported/w3c/web-platform-tests/svg/struct/reftests/inner-sv
 webkit.org/b/107394 imported/w3c/web-platform-tests/svg/struct/reftests/inner-svg-transform-and-viewbox.svg [ ImageOnlyFailure ]
 webkit.org/b/107394 imported/w3c/web-platform-tests/svg/struct/reftests/inner-svg-rotate-transform.svg [ ImageOnlyFailure ]
 webkit.org/b/107394 imported/w3c/web-platform-tests/svg/struct/reftests/inner-svg-css-transform.svg [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/svg/struct/reftests/use-event-handler-no-loss-of-events.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-non-uniform-scale.html [ ImageOnlyFailure Pass ]
 imported/w3c/web-platform-tests/svg/painting/reftests/non-scaling-stroke-paint-server-transform.html [ ImageOnlyFailure ]
 

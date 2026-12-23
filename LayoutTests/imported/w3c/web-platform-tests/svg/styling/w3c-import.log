@@ -28,10 +28,13 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-dom-interface.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-01-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-01.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-02-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-02.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-03-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-03.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-04-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-04.svg
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-05-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-05.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-06-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-var-on-length-attributes-06.html
@@ -111,6 +114,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-cross-origin-navigation-in-srcdoc-frame-ref.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-cross-origin-navigation-in-srcdoc-frame.tentative.sub.https-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-cross-origin-navigation-in-srcdoc-frame.tentative.sub.https.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-feimage-cross-origin-frame-ref.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-feimage-cross-origin-frame.tentative.sub.https-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-feimage-cross-origin-frame.tentative.sub.https.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-multicol-despan-ref.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-multicol-despan.tentative.sub.https-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-multicol-despan.tentative.sub.https.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-same-origin-frame-in-cross-origin-frame-ref.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-same-origin-frame-in-cross-origin-frame.tentative.sub.https-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/svg-filter-render-same-origin-frame-in-cross-origin-frame.tentative.sub.https.html

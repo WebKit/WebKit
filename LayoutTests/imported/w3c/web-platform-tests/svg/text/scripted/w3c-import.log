@@ -12,6 +12,7 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/dominant-baseline-inheritance.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/getcharnumatposition-edges.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/getcharnumatposition-slr.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/getcharnumatposition-zoomed.html
@@ -35,6 +36,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/shaped-text-metrics-bidi.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/shaped-text-metrics.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/svgtextcontentelement-equality-methods-parameters.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/text-geometry-in-transformed-group.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/text-query-bidi.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/text-query-fragments.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/text/scripted/text-query-ligature-dx.html

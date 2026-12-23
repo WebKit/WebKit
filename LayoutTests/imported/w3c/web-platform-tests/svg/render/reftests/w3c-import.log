@@ -46,6 +46,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/filter-effects-on-pattern-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/filter-effects-on-pattern-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/filter-effects-on-pattern.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/inline-svg-contains-descendant-z-index-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/inline-svg-contains-descendant-z-index-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/inline-svg-contains-descendant-z-index.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/inline-svg-paint-order-with-positioned-sibling-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/inline-svg-paint-order-with-positioned-sibling-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/inline-svg-paint-order-with-positioned-sibling.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/nested-svg-overflow-clip-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/nested-svg-overflow-clip.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/never-rendered-element-display-attribute-expected.svg
@@ -70,6 +76,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/outer-svg-transform-overflow-clip.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/overflow-clip-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/overflow-clip.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/pattern-and-mask-content-image-late-load-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/pattern-and-mask-content-image-late-load-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/pattern-and-mask-content-image-late-load.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/rect-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/render-sync-with-font-size-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/render-sync-with-font-size-ref.html
@@ -77,6 +86,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/svg-filter-unresolved-reference-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/svg-filter-unresolved-reference-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/svg-filter-unresolved-reference.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/svg-stacking-context-contains-descendant-z-index-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/svg-stacking-context-contains-descendant-z-index-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/svg-stacking-context-contains-descendant-z-index.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/visibility-hidden-container-mask-clip-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/visibility-hidden-container-mask-clip-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/render/reftests/visibility-hidden-container-mask-clip.html

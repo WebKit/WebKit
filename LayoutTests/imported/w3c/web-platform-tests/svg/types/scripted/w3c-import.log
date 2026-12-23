@@ -59,9 +59,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInFill-01.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInStroke-01.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInStroke-02.svg
-/LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInStroke-closed-subpath-join-expected.txt
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInStroke-closed-subpath-join.html
-/LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInStroke-open-subpath-ends-meet.tentative-expected.txt
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGeometryElement.isPointInStroke-open-subpath-ends-meet.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGraphicsElement-clone.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGGraphicsElement-padding.svg
@@ -112,6 +110,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGNumber.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGPathElement.getTotalLength-01.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGPoint.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGPointList-basics.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGPointList-error-handling.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGRect-negative-dimensions.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGRect.html

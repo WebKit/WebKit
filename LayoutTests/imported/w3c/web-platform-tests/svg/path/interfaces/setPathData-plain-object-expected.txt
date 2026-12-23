@@ -3,6 +3,7 @@ FAIL setPathData() accepts plain object literals path.setPathData is not a funct
     { type: "M", values: [0, 0] },
     { type: "L", values: [10, 10] }
   ])', 'path.setPathData' is undefined)
+FAIL setPathData() converts numeric strings to path coordinates path.setPathData is not a function. (In 'path.setPathData([{ type: "M", values: ["10", "20"] }])', 'path.setPathData' is undefined)
 FAIL setPathData() accepts spread from a generator path.setPathData is not a function. (In 'path.setPathData([...gen()])', 'path.setPathData' is undefined)
 FAIL setPathData() accepts typed-array values path.setPathData is not a function. (In 'path.setPathData([
     { type: "M", values: new Float32Array([0, 0]) },

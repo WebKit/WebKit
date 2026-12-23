@@ -1,0 +1,3 @@
+
+FAIL Click event listener runs only on use element assert_unreached: click listener on <rect> Reached unreachable code
+

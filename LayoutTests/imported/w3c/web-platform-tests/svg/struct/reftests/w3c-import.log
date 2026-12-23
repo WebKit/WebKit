@@ -64,9 +64,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-data-url.tentative.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-encoding-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-encoding.svg
-/LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-event-handler-no-loss-of-events-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-event-handler-no-loss-of-events-ref.html
-/LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-event-handler-no-loss-of-events.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-external-html-resource-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-external-html-resource-with-content-type-svg-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/reftests/use-external-html-resource-with-content-type-svg.html

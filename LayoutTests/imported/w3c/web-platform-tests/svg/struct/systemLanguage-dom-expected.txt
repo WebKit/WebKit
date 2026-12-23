@@ -1,0 +1,4 @@
+
+PASS Initialize: Empty string results in a single empty token
+PASS Replacement: Empty string results in a single empty token
+

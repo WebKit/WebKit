@@ -4,4 +4,7 @@ FAIL setPathData() fires a MutationObserver record for the d attribute promise_t
     { type: "L", values: [10, 10] }
   ])', 'path.setPathData' is undefined)"
 FAIL setPathData([]) fires a MutationObserver record promise_test: Unhandled rejection with value: object "TypeError: path.setPathData is not a function. (In 'path.setPathData([])', 'path.setPathData' is undefined)"
+FAIL setPathData() with only invalid segments fires a MutationObserver record promise_test: Unhandled rejection with value: object "TypeError: path.setPathData is not a function. (In 'path.setPathData([{ type: "L", values: [10, 10] }])', 'path.setPathData' is undefined)"
+FAIL setPathData() with an empty sequence on a path without d fires no record promise_test: Unhandled rejection with value: object "TypeError: path.setPathData is not a function. (In 'path.setPathData(input)', 'path.setPathData' is undefined)"
+FAIL setPathData() with only invalid segments on a path without d fires no record promise_test: Unhandled rejection with value: object "TypeError: path.setPathData is not a function. (In 'path.setPathData(input)', 'path.setPathData' is undefined)"
 

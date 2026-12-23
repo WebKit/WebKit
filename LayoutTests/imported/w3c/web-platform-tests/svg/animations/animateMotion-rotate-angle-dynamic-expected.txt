@@ -1,0 +1,8 @@
+
+PASS changing rotate from one number to another uses the new angle
+PASS changing rotate from a number to "auto" follows the direction of motion
+PASS changing rotate from "auto" to a number uses the angle
+PASS changing rotate from a number to an unparseable value applies no rotation
+PASS removing a numeric rotate attribute applies no rotation
+PASS adding a numeric rotate attribute uses the angle
+
