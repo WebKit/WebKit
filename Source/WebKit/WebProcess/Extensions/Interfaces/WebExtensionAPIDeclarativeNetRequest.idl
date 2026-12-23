@@ -71,6 +71,9 @@ dictionary WebExtensionDNRTabUpdateOptions {
     [ImplementedAs=maxNumberOfEnabledRulesets] readonly attribute double MAX_NUMBER_OF_ENABLED_STATIC_RULESETS;
     [ImplementedAs=maxNumberOfDynamicAndSessionRules] readonly attribute double MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES;
 
+    [ImplementedAs=dynamicRulesetIdentifier] readonly attribute DOMString DYNAMIC_RULESET_ID;
+    [ImplementedAs=sessionRulesetIdentifier] readonly attribute DOMString SESSION_RULESET_ID;
+
     [ImplementedAs=resourceType] readonly attribute any ResourceType;
     [ImplementedAs=unsupportedRegexReason] readonly attribute any UnsupportedRegexReason;
 
