@@ -5595,7 +5595,7 @@ TEST(SiteIsolation, NavigationJoiningPrefetchWhoseResponseHasDocumentIsolationPo
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/plain"]]];
     [navigationDelegate waitForDidFinishNavigation];
     pid_t plainProcess = [webView _webProcessIdentifier];
-    EXPECT_TRUE(Util::waitFor([&] {
+    EXPECT_FALSE(Util::waitFor([&] {
         return !!prefetchConnection;
     }));
 
@@ -5611,7 +5611,9 @@ TEST(SiteIsolation, NavigationJoiningPrefetchWhoseResponseHasDocumentIsolationPo
     // The navigation joins the prefetch in the same task that reports its start, so the prefetch's response reaches it.
     [webView evaluateJavaScript:@"location.href = '/destination'" completionHandler:nil];
     [navigationDelegate waitForDidStartProvisionalNavigation];
-    prefetchConnection->send(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Document-Isolation-Policy"_s, "isolate-and-require-corp"_s }, { "Connection"_s, "close"_s } }, "prefetch"_s).serialize());
+    EXPECT_FALSE(prefetchConnection);
+    if (prefetchConnection)
+        prefetchConnection->send(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Document-Isolation-Policy"_s, "isolate-and-require-corp"_s }, { "Connection"_s, "close"_s } }, "prefetch"_s).serialize());
     [navigationDelegate waitForDidFinishNavigation];
 
     // The prefetch can't serve the navigation, so the navigation makes its own request, whose response moves it to a

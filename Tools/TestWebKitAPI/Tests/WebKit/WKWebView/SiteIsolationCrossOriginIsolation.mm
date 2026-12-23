@@ -485,7 +485,10 @@ TEST(SiteIsolation, NavigationJoiningPrefetchWithDifferentDocumentIsolationPolic
         }
     }, HTTPServer::Protocol::HttpsProxy);
 
-    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegateWithDocumentIsolationPolicy(server);
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"DocumentIsolationPolicyEnabled", true);
+    setFeatureEnabled(configuration.get(), @"SpeculationRulesPrefetchEnabled", true);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/isolated"]]];
     [navigationDelegate waitForDidFinishNavigation];
