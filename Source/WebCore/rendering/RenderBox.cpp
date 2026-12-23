@@ -786,7 +786,7 @@ IntRect absoluteInteractionBounds(const RenderObject& renderer)
 #if ENABLE(CSS_TAP_HIGHLIGHT_COLOR)
 Color tapHighlightColor(const RenderObject& renderer)
 {
-    return renderer.style().tapHighlightColorResolvingCurrentColor();
+    return protect(renderer.style())->tapHighlightColorResolvingCurrentColor();
 }
 #endif
 

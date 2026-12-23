@@ -5053,7 +5053,7 @@ bool RenderLayer::ignoresParentPerspectiveInSpatialPortalScene() const
         return true;
 
     for (CheckedPtr current = this; current->participatesInPreserve3D(); current = current->parent()) {
-        if (current->parent()->isHostedInSpatialPortalScene())
+        if (protect(current->parent())->isHostedInSpatialPortalScene())
             return true;
     }
     return false;
@@ -5669,7 +5669,7 @@ RenderLayer::HitLayer RenderLayer::hitTestList(LayerList layerIterator, RenderLa
             // plane we flattened into (ourselves) instead.
             if (transformStateForChild == flattenedTransformState) {
 #if ENABLE(SPATIAL_PORTAL)
-                CheckedPtr promotedChild = RenderLayerCompositor::isSpatialPortal(childLayer->renderer()) ? nullptr : RenderLayerCompositor::promotedSpatialPortalChildForLayer(*hitLayer.layer);
+                CheckedPtr promotedChild = RenderLayerCompositor::isSpatialPortal(childLayer->renderer()) ? nullptr : RenderLayerCompositor::promotedSpatialPortalChildForLayer(protect(*hitLayer.layer));
                 if (!promotedChild || !promotedChild->isHostedInSpatialPortalScene() || RenderLayerCompositor::promotedSpatialPortalChildForLayer(*this))
 #endif
                 hitLayer.zOffset = unflattenedZOffset;

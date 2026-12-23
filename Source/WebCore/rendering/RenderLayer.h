@@ -268,7 +268,7 @@ public:
     LayoutPoint absoluteToContents(const LayoutPoint&) const;
 
     NODELETE void setNeedsPositionUpdate();
-    void setSelfAndChildrenNeedPositionUpdate();
+    NODELETE void setSelfAndChildrenNeedPositionUpdate();
     NODELETE void setSelfAndDescendantsNeedPositionUpdate();
 
 private:

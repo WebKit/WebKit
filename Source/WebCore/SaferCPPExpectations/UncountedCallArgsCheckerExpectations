@@ -1,3 +1,2 @@
 rendering/RenderLayer.cpp
-rendering/RenderLayerBacking.cpp
 rendering/RenderObject.cpp

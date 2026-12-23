@@ -207,7 +207,7 @@ void InlineBoxPainter::paintMask()
         return; // Don't paint anything while we wait for the image to load.
     }
 
-    BorderPainter borderPainter { *DisplayIterator::inlineBoxFor(m_inlineBox.inlineContent(), m_inlineBox.displayBox()), m_paintInfo };
+    BorderPainter borderPainter { *DisplayIterator::inlineBoxFor(protect(m_inlineBox.inlineContent()), m_inlineBox.displayBox()), m_paintInfo };
 
     if (!m_inlineBox.isSplit())
         borderPainter.paintNinePieceImage(LayoutRect(adjustedPaintOffset, localRect.size()), renderer->usedStyle(), maskBorder, compositeOp);
@@ -269,7 +269,7 @@ void InlineBoxPainter::paintDecorations()
     if (hasBorderImage && !borderImageSource->isLoaded(renderer.ptr()))
         return; // Don't paint anything while we wait for the image to load.
 
-    auto box = DisplayIterator::inlineBoxFor(m_inlineBox.inlineContent(), m_inlineBox.displayBox());
+    auto box = DisplayIterator::inlineBoxFor(protect(m_inlineBox.inlineContent()), m_inlineBox.displayBox());
     BorderPainter borderPainter { *box, m_paintInfo };
 
     if (!hasBorderImage || !m_inlineBox.isSplit() || renderer->style().boxDecorationBreak() == BoxDecorationBreak::Clone) {

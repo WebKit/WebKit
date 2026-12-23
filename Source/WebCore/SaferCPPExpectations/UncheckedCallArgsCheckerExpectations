@@ -1,5 +1,3 @@
-[ macOS ] rendering/RenderBox.cpp
 rendering/RenderLayer.cpp
-rendering/RenderLayerBacking.cpp
 rendering/RenderObject.cpp
 rendering/paint/InlineBoxPainter.cpp
