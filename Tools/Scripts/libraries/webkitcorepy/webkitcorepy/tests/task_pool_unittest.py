@@ -75,6 +75,22 @@ def printing_repeat_task(marker):
     return marker
 
 
+def count_worker_polls():
+    queue = TaskPool.Process.queue
+    original_receive = queue.receive
+    TaskPool.Process.poll_count = 0
+
+    def counting_receive(*args, **kwargs):
+        TaskPool.Process.poll_count += 1
+        return original_receive(*args, **kwargs)
+
+    queue.receive = counting_receive
+
+
+def read_worker_polls():
+    return getattr(TaskPool.Process, 'poll_count', 0)
+
+
 class TaskPoolUnittest(unittest.TestCase):
     alphabet = 'abcdefghijklmnopqrstuvwxyz'
 
@@ -448,3 +464,17 @@ class TaskPoolUnittest(unittest.TestCase):
                         pool.wait()
 
                     self.assertEqual(pool.repeat_pending_count, 0)
+
+        def test_grouped_worker_waits_without_spinning(self):
+            polls = []
+            with OutputCapture(level=logging.INFO):
+                with TaskPool(workers=2, force_fork=True, setup=count_worker_polls, mutually_exclusive_groups=['group']) as pool:
+                    # Keep worker/0 occupied briefly on the group queue so worker/1 claims the slow ungrouped task.
+                    pool.do(wait, 0.05, group='group')
+                    pool.do(wait, 0.3)
+                    time.sleep(0.25)
+                    pool.do(read_worker_polls, group='group', callback=polls.append)
+                    pool.wait()
+
+            self.assertEqual(len(polls), 1)
+            self.assertLess(polls[0], 20)
