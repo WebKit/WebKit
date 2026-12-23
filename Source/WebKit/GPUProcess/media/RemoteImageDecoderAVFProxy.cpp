@@ -67,7 +67,13 @@ void RemoteImageDecoderAVFProxy::createDecoder(const IPC::SharedBufferReference&
 {
     MESSAGE_CHECK_WITH_MESSAGE_BASE(ImageDecoderAVFObjC::canDecodeType(mimeType), m_connectionToWebProcess.get()->connection(), "createDecoder() should not be called with unsupported mime-type.");
 
-    RefPtr imageDecoder = ImageDecoderAVFObjC::create(data.isolatedBuffer(), mimeType, AlphaOption::Premultiplied, GammaAndColorProfileOption::Ignored, m_resourceOwner);
+    std::optional<uint64_t> videoDecoderRoutingIdentifier;
+#if PLATFORM(MAC)
+    if (RefPtr connection = m_connectionToWebProcess; connection && connection->sharedPreferencesForWebProcessValue().videoToolboxDecodingInContentProcessEnabled)
+        videoDecoderRoutingIdentifier = connection->connection().uniqueID().toUInt64();
+#endif
+
+    RefPtr imageDecoder = ImageDecoderAVFObjC::create(data.isolatedBuffer(), mimeType, AlphaOption::Premultiplied, GammaAndColorProfileOption::Ignored, m_resourceOwner, videoDecoderRoutingIdentifier);
 
     std::optional<ImageDecoderIdentifier> imageDecoderIdentifier;
     if (!imageDecoder)

@@ -1,0 +1,10 @@
+#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:1
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-MAP:URI="/media-resources/content/test-vp9-yuv422p-128x128-fragmented.mp4",BYTERANGE="755@0"
+#EXTINF:0.2,
+#EXT-X-BYTERANGE:273@755
+/media-resources/content/test-vp9-yuv422p-128x128-fragmented.mp4
+#EXT-X-ENDLIST

@@ -74,6 +74,10 @@
 #include <WebCore/VideoFrameCV.h>
 #endif
 
+#if PLATFORM(MAC)
+#include "RemoteVideoToolboxPluginDecoder.h"
+#endif
+
 #if ENABLE(VIDEO_TARGET)
 #include "VideoReceiverEndpointManager.h"
 #endif
@@ -135,6 +139,9 @@ RemoteMediaPlayerProxy::~RemoteMediaPlayerProxy()
     if (m_performTaskAtTimeCompletionHandler)
         m_performTaskAtTimeCompletionHandler(std::nullopt);
     setShouldEnableAudioSourceProvider(false);
+#if PLATFORM(MAC)
+    unregisterVideoDecoderRoutingIdentifier(m_videoDecoderRoutingIdentifier);
+#endif
 }
 
 void RemoteMediaPlayerProxy::invalidate()

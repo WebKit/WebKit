@@ -343,6 +343,10 @@ public:
     virtual void mediaPlayerOnNewVideoFrameMetadata(VideoFrameMetadata&&, RetainPtr<CVPixelBufferRef>&&) { }
 #endif
 
+#if PLATFORM(MAC)
+    virtual String mediaPlayerVideoDecoderRoutingIdentifier() const;
+#endif
+
     virtual bool mediaPlayerShouldDisableHDR() const { return false; }
 
     virtual FloatSize mediaPlayerVideoLayerSize() const { return { }; }
@@ -663,6 +667,10 @@ public:
 
 #if PLATFORM(COCOA)
     void onNewVideoFrameMetadata(VideoFrameMetadata&&, RetainPtr<CVPixelBufferRef>&&);
+#endif
+
+#if PLATFORM(MAC)
+    String videoDecoderRoutingIdentifier() const;
 #endif
 
     void setTextTrackRepresentation(TextTrackRepresentation*);

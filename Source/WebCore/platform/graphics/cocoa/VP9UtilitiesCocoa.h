@@ -48,7 +48,7 @@ WEBCORE_EXPORT bool vp9HardwareDecoderAvailable();
 WEBCORE_EXPORT bool vp9HardwareDecoderAvailableInProcess();
 NODELETE WEBCORE_EXPORT void setVP9HardwareDecoderAvailableInProcess(bool);
 bool isVP8DecoderAvailable();
-// VP8 and VP9 can be decoded even when VideoDecoder::isVPXSupported() is false.
+// VP8 and VP9 can be decoded even when VideoDecoder::isLibVPXSupported() is false.
 WEBCORE_EXPORT void setVPXDecodingAvailable();
 bool isVPCodecConfigurationRecordSupported(const VPCodecConfigurationRecord&);
 std::optional<PlatformMediaCapabilitiesInfo> validateVPParameters(const VPCodecConfigurationRecord&, const PlatformMediaCapabilitiesVideoConfiguration&);

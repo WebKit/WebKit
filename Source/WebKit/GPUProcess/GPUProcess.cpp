@@ -96,6 +96,7 @@
 
 #if PLATFORM(MAC)
 #include "RemoteVideoToolboxPluginDecoder.h"
+#include <WebCore/VideoDecoder.h>
 #include <WebCore/WebCoreDecompressionSession.h>
 #endif
 
@@ -396,6 +397,7 @@ void GPUProcess::updateGPUProcessPreferences(GPUProcessPreferences&& preferences
         if (m_haveRegisteredRemoteVP9Decoder) {
             registerRemoteVideoToolboxPluginDecoder('vp08');
             WebCoreDecompressionSession::disableVideoDecoderFallback();
+            VideoDecoder::forbidCreation();
             setVPXDecodingAvailable();
         }
     }

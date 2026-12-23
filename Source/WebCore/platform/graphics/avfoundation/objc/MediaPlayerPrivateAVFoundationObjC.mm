@@ -181,6 +181,29 @@ enum MediaPlayerAVFoundationObservationContext {
     MediaPlayerAVFoundationObservationContextAVPlayerLayer,
 };
 
+#if PLATFORM(MAC)
+@interface WebCoreAVFLoggingIdentifier : NSObject <AVLoggingIdentifier> {
+    RetainPtr<NSString> _name;
+}
+- (instancetype)initWithName:(NSString *)name;
+@end
+
+@implementation WebCoreAVFLoggingIdentifier
+- (instancetype)initWithName:(NSString *)name
+{
+    if (!(self = [super init]))
+        return nil;
+    _name = adoptNS([name copy]);
+    return self;
+}
+
+- (NSString *)name
+{
+    return _name;
+}
+@end
+#endif
+
 @interface WebCoreAVFMovieObserver : NSObject <AVPlayerItemLegibleOutputPushDelegate, AVPlayerItemMetadataOutputPushDelegate, AVPlayerItemMetadataCollectorPushDelegate>
 {
     ThreadSafeWeakPtr<MediaPlayerPrivateAVFoundationObjC> m_player;
@@ -1072,6 +1095,14 @@ void MediaPlayerPrivateAVFoundationObjC::createAVPlayer()
     ALWAYS_LOG(LOGIDENTIFIER);
 
     m_avPlayer = adoptNS([PAL::allocAVPlayerInstance() init]);
+#if PLATFORM(MAC)
+    // AVPlayer gives its logging identifier to every decoder session it creates, and reads it when the first item is queued.
+    // FIXME: Use an official AVPlayer decoder client context instead of the logging identifier (rdar://195856864).
+    if (auto routingIdentifier = player->videoDecoderRoutingIdentifier(); !routingIdentifier.isEmpty()) {
+        RetainPtr loggingIdentifier = adoptNS([[WebCoreAVFLoggingIdentifier alloc] initWithName:routingIdentifier.createNSString()]);
+        [m_avPlayer setLoggingIdentifier:loggingIdentifier];
+    }
+#endif
     for (NSString *keyName in playerKVOPropertiesSingleton())
         [m_avPlayer addObserver:m_objcObserver.get() forKeyPath:keyName options:NSKeyValueObservingOptionNew context:(void *)MediaPlayerAVFoundationObservationContextPlayer];
     m_automaticallyWaitsToMinimizeStalling = [m_avPlayer automaticallyWaitsToMinimizeStalling];

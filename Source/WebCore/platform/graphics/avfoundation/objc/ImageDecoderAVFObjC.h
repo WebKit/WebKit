@@ -56,7 +56,8 @@ class WebCoreDecompressionSession;
 class ImageDecoderAVFObjC : public ImageDecoder {
     WTF_MAKE_TZONE_ALLOCATED(ImageDecoderAVFObjC);
 public:
-    WEBCORE_EXPORT static RefPtr<ImageDecoderAVFObjC> create(const FragmentedSharedBuffer&, const String& mimeType, AlphaOption, GammaAndColorProfileOption, ProcessIdentity resourceOwner);
+    // A video decoder routing identifier lets a VideoToolbox decoder that forwards frames find the content process the image belongs to.
+    WEBCORE_EXPORT static RefPtr<ImageDecoderAVFObjC> create(const FragmentedSharedBuffer&, const String& mimeType, AlphaOption, GammaAndColorProfileOption, ProcessIdentity resourceOwner, std::optional<uint64_t> videoDecoderRoutingIdentifier = { });
     virtual ~ImageDecoderAVFObjC();
 
     WEBCORE_EXPORT static bool supportsMediaType(MediaType);
@@ -94,7 +95,7 @@ public:
     WEBCORE_EXPORT Vector<ImageDecoder::FrameInfo> frameInfos() const;
 
 private:
-    ImageDecoderAVFObjC(const FragmentedSharedBuffer&, const String& mimeType, AlphaOption, GammaAndColorProfileOption, ProcessIdentity resourceOwner);
+    ImageDecoderAVFObjC(const FragmentedSharedBuffer&, const String& mimeType, AlphaOption, GammaAndColorProfileOption, ProcessIdentity resourceOwner, std::optional<uint64_t> videoDecoderRoutingIdentifier);
 
     AVAssetTrack *firstEnabledTrack();
     void readSamples();
