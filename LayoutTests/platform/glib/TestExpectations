@@ -813,9 +813,6 @@ imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-base
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-horizontal-001.html?class=text-bottom [ Pass ]
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-horizontal-001.html?class=text-top [ Pass ]
 
-# Passing since 2026-11-15 (326780@main..326784@main).
-imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-text-background-table-cell.html [ Pass ]
-
 # Passing since 326993@main.
 imported/w3c/web-platform-tests/svg/text/reftests/text-bidi-controls-anchors-1.svg [ Pass ]
 
@@ -4819,7 +4816,6 @@ webkit.org/b/306345 [ Release ] imported/w3c/web-platform-tests/html/semantics/e
 webkit.org/b/306384 css3/masking/mask-svg-no-fragmentId.html [ ImageOnlyFailure Pass ]
 webkit.org/b/306384 css3/masking/mask-svg-no-fragmentId-tiled.html [ ImageOnlyFailure Pass ]
 webkit.org/b/306384 fast/css-generated-content/initial-letter-first-line-wrapping.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-text-multiline-background-image.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-transforms/fractional-scale-gradient-bg-obscure-red-bg.html [ Pass ]
 
 webkit.org/b/219498 imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-padding-003.html [ Pass ImageOnlyFailure ]
@@ -5143,9 +5139,6 @@ webkit.org/b/324247 webaudio/MediaElementAudioSource/mediaelementaudiosourcenode
 # Gardening 2026-09-16
 webkit.org/b/324335 [ Debug ] accessibility/accessible-name-chain-depth-no-crash.html [ Timeout Pass ]
 webkit.org/b/324339 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/text/canvas.2d.fillText.html [ ImageOnlyFailure Pass ]
-
-# Gardening 2026-09-18
-imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-area-corner-shape.html [ Pass ]
 
 webkit.org/b/206652 imported/w3c/web-platform-tests/websockets/close-invalid.any.html?wpt_flags=h2 [ Pass ]
 webkit.org/b/206652 imported/w3c/web-platform-tests/websockets/close-invalid.any.worker.html?wpt_flags=h2 [ Pass ]

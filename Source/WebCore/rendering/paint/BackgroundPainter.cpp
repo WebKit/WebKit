@@ -368,6 +368,14 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                 return extent;
         }
 
+        // Likewise, the border area is the area between the shaped outer and inner edges (or the stroke of a single shape), and can protrude.
+        if ((layerClip == FillBox::BorderArea || layerClip == FillBox::BorderAreaText) && style->hasBorderShape() && !clippedWithLocalScrolling && backgroundImageStrip.isEmpty()) {
+            if (auto borderAreaPath = BorderPainter::pathForBorderArea(rect, m_renderer->usedStyle(), snappingScaleFactor, closedEdges)) {
+                if (auto extent = unionRect(rect, enclosingLayoutRect(borderAreaPath->fastBoundingRect())); extent != rect)
+                    return extent;
+            }
+        }
+
         return { };
     }();
 
@@ -470,7 +478,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
     auto backgroundClipInnerLayerScope = TransparencyLayerScope(context, 1, false);
 
     auto setupMaskingBackgroundClip = [&](const LayoutRect& borderRect, NOESCAPE const std::function<void(GraphicsContext& context, const LayoutRect&, const FloatRect&)>& paintFunction) {
-        auto transparencyLayerBounds = snapRectToDevicePixels(rect, snappingScaleFactor);
+        auto transparencyLayerBounds = snapRectToDevicePixels(paintingExtent.value_or(rect), snappingScaleFactor);
         transparencyLayerBounds.intersect(snapRectToDevicePixels(m_paintInfo.rect, snappingScaleFactor));
         transparencyLayerBounds.inflate(1);
 

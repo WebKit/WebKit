@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>CSS Backgrounds Test: background-clip:border-area text with a protruding border-shape</title>
+<link rel="author" title="Simon Fraser" href="mailto:simon.fraser@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-4/#background-clip">
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<link rel="match" href="clip-border-area-text-border-shape-overflow-ref.html">
+<meta name="assert" content="background-clip:border-area text fills the full visible border-shape area, including overflow beyond the border box, as well as the text.">
+<meta name="fuzzy" content="maxDifference=0-82; totalPixels=0-7000">
+<style>
+  .test {
+    display: inline-block;
+    margin: 20px;
+    width: 160px;
+    height: 120px;
+    box-sizing: border-box;
+    border: 24px solid transparent;
+    font: 24px/72px Ahem;
+    text-align: center;
+    color: transparent;
+    background-clip: border-area text;
+    border-shape: polygon(50% -8%, 108% 50%, 50% 108%, -8% 50%);
+  }
+
+  .color {
+    background-color: blue;
+  }
+
+  .image {
+    background-image: linear-gradient(blue, blue);
+  }
+</style>
+
+<div class="test color">Text</div>
+<div class="test image">Text</div>
