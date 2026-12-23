@@ -25,6 +25,8 @@ list(APPEND TestWTF_SOURCES
     Tests/WTF/glib/TimeZoneGLib.cpp
     Tests/WTF/glib/WorkQueueGLib.cpp
 
+    Tests/WTF/unix/LanguageUnix.cpp
+
     generic/main.cpp
 )
 

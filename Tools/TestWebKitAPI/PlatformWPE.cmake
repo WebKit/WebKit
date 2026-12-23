@@ -28,6 +28,8 @@ list(APPEND TestWTF_SOURCES
     Tests/WTF/glib/SysprofAnnotator.cpp
     Tests/WTF/glib/TimeZoneGLib.cpp
     Tests/WTF/glib/WorkQueueGLib.cpp
+
+    Tests/WTF/unix/LanguageUnix.cpp
 )
 
 # TestJavaScriptCore

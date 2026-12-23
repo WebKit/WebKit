@@ -33,11 +33,12 @@ namespace WTF {
 static RefPtr<StringImpl> platformLanguage()
 {
     auto localeDefault = StringImpl::fromLatin1(setlocale(LC_CTYPE, nullptr));
-    if (isEmpty(localeDefault) || equalIgnoringASCIICase(localeDefault, "C"_s) || equalIgnoringASCIICase(localeDefault, "POSIX"_s))
+    auto normalizedDefault = makeStringByReplacingAll(localeDefault, '_', '-');
+    auto language = left(normalizedDefault, find(normalizedDefault, '.'));
+    if (isEmpty(language) || equalIgnoringASCIICase(language, "C"_s) || equalIgnoringASCIICase(language, "POSIX"_s))
         return "en-US"_si;
 
-    auto normalizedDefault = makeStringByReplacingAll(localeDefault, '_', '-');
-    return left(normalizedDefault, find(normalizedDefault, '.'));
+    return language;
 }
 
 Vector<RefPtr<StringImpl>> platformUserPreferredLanguages(ShouldMinimizeLanguages)

@@ -37,6 +37,7 @@
 #include <WebCore/PlatformDisplay.h>
 #include <WebCore/SystemSettings.h>
 #include <wtf/FileSystem.h>
+#include <wtf/Language.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/glib/Application.h>
 #include <wtf/glib/Sandbox.h>
@@ -216,6 +217,13 @@ void WebProcessPool::platformInitializeWebProcess(const WebProcessProxy& process
         parameters.implementationLibraryName = FileSystem::fileSystemRepresentation(String::fromLatin1(wpe_loader_get_loaded_implementation_library_name()).impl());
     }
 #endif
+
+    if (parameters.overrideLanguages.isEmpty()) {
+        const auto languages = userPreferredLanguages();
+        parameters.overrideLanguages = WTF::map(languages, [](const RefPtr<StringImpl>& language) -> String {
+            return language.get();
+        });
+    }
 
     parameters.availableInputDevices = availableInputDevices();
     parameters.memoryCacheDisabled = m_memoryCacheDisabled || LegacyGlobalSettings::singleton().cacheModel() == CacheModel::DocumentViewer;
