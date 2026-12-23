@@ -26,33 +26,34 @@
 #pragma once
 
 #include "CSSAnimation.h"
+#include "GCPersistent.h"
 #include "StyleOriginatedAnimationEvent.h"
 
 namespace WebCore {
 
 class CSSAnimationEvent final : public StyleOriginatedAnimationEvent {
-    WTF_MAKE_TZONE_ALLOCATED(CSSAnimationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSAnimationEvent);
 public:
-    static Ref<CSSAnimationEvent> create(const AtomString& type, WebAnimation* animation, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, const String& animationName)
+    static CSSAnimationEvent& create(const AtomString& type, WebAnimation* animation, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, const String& animationName)
     {
-        return adoptRef(*new CSSAnimationEvent(type, animation, scheduledTime, elapsedTime, pseudoElementIdentifier, animationName));
+        return *new CSSAnimationEvent(type, animation, scheduledTime, elapsedTime, pseudoElementIdentifier, animationName);
     }
 
     struct Init : EventInit {
-        RefPtr<CSSAnimation> animation;
+        GCPersistent<CSSAnimation> animation;
         String animationName { emptyString() };
         double elapsedTime { 0 };
         String pseudoElement { emptyString() };
     };
 
-    static Ref<CSSAnimationEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static CSSAnimationEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new CSSAnimationEvent(type, WTF::move(initializer), isTrusted));
+        return *new CSSAnimationEvent(type, WTF::move(initializer), isTrusted);
     }
 
     virtual ~CSSAnimationEvent();
 
-    RefPtr<CSSAnimation> cssAnimation() const { return dynamicDowncast<CSSAnimation>(animation()); }
+    CSSAnimation* cssAnimation() const { return dynamicDowncast<CSSAnimation>(animation()); }
     const String& animationName() const LIFETIME_BOUND { return m_animationName; }
 
 private:

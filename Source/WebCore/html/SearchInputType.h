@@ -109,8 +109,8 @@ private:
     bool sizeShouldIncludeDecoration(int defaultSize, int& preferredSize) const final;
     void setValue(const String&, bool valueChanged, TextFieldEventBehavior, TextControlSetValueSelection) final;
 
-    RefPtr<SearchFieldResultsButtonElement> m_resultsButton;
-    RefPtr<HTMLElement> m_cancelButton;
+    GCWeak<SearchFieldResultsButtonElement, WeakPtrImplWithEventTargetData> m_resultsButton;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_cancelButton;
 
     Vector<RecentSearch> m_recentSearches;
     RefPtr<SearchPopupMenu> m_searchPopup;

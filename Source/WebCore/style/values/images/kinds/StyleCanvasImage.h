@@ -28,6 +28,7 @@
 #pragma once
 
 #include "CanvasObserver.h"
+#include "GCWeak.h"
 #include "HTMLCanvasElement.h"
 #include "StyleCustomIdent.h"
 #include "StyleGeneratedImage.h"
@@ -92,7 +93,7 @@ private:
     // The name of the canvas.
     CustomIdent m_name;
     // The document supplies the element and owns it.
-    mutable WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_element;
+    mutable GCWeak<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_element;
 };
 
 } // namespace Style

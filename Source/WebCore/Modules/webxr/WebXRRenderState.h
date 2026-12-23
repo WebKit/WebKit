@@ -27,6 +27,7 @@
 
 #if ENABLE(WEBXR)
 
+#include "GCWeak.h"
 #include "HTMLCanvasElement.h"
 #include "WebXRLayer.h"
 #include "WebXRWebGLLayer.h"
@@ -85,7 +86,7 @@ private:
 #if ENABLE(WEBXR_LAYERS)
     Vector<Ref<WebXRLayer>> m_layers;
 #endif
-    WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_outputCanvas;
+    GCWeak<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_outputCanvas;
     bool m_compositionEnabled { true };
 };
 

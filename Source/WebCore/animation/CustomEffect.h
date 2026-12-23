@@ -33,9 +33,9 @@
 namespace WebCore {
 
 class CustomEffect final : public AnimationEffect {
-    WTF_MAKE_TZONE_ALLOCATED(CustomEffect);
+    WEBCORE_MAKE_GC_ALLOCATED(CustomEffect);
 public:
-    static ExceptionOr<Ref<CustomEffect>> create(Document&, Ref<CustomEffectCallback>&&, Variant<double, EffectTiming>&&);
+    static ExceptionOr<CustomEffect&> create(Document&, Ref<CustomEffectCallback>&&, Variant<double, EffectTiming>&&);
     ~CustomEffect();
 
     void triggerCallback();

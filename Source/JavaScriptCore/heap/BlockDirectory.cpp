@@ -62,7 +62,14 @@ BlockDirectory::~BlockDirectory()
 void BlockDirectory::setSubspace(Subspace* subspace)
 {
     m_attributes = subspace->attributes();
+    m_sweepPolicy = subspace->sweepPolicy();
     m_subspace = subspace;
+}
+
+void BlockDirectory::noteClearedUnsweptBlockSlow(unsigned)
+{
+    ASSERT(m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent);
+    markedSpace().subtractDeferredSweepBlockBytes(MarkedBlock::blockSize);
 }
 
 void BlockDirectory::releaseAndNoteIfStealable(unsigned index)
@@ -114,18 +121,31 @@ MarkedBlock::Handle* BlockDirectory::findEmptyBlockToSteal()
 
 MarkedBlock::Handle* BlockDirectory::findBlockForAllocation(LocalAllocator& allocator)
 {
+    bool skipUnsweptDestructors = (m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent)
+        && !markedSpace().shouldAllowInlineDeferredDestructorSweep();
+
     Locker locker { m_bitvectorLock.mutate() };
+    bool wrapped = false;
     for (;;) {
         // FIXME: Maybe this should be a shared cursor on the directory, if we do that we should update releaseAndNoteIfStealable.
-        allocator.m_allocationCursor = (canAllocateBitsView() & ~inUseBitsView()).findBit(allocator.m_allocationCursor, true);
-        if (allocator.m_allocationCursor >= m_blocks.size())
+        if (skipUnsweptDestructors)
+            allocator.m_allocationCursor = (canAllocateBitsView() & ~unsweptBitsView() & ~inUseBitsView()).findBit(allocator.m_allocationCursor, true);
+        else
+            allocator.m_allocationCursor = (canAllocateBitsView() & ~inUseBitsView()).findBit(allocator.m_allocationCursor, true);
+        if (allocator.m_allocationCursor >= m_blocks.size()) {
+            if (!skipUnsweptDestructors && m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent && !wrapped) {
+                wrapped = true;
+                allocator.m_allocationCursor = 0;
+                continue;
+            }
             return nullptr;
+        }
         
         unsigned blockIndex = allocator.m_allocationCursor++;
         if (!claimInUse(blockIndex))
             continue;
         // Recheck under the claim; see claimInUse().
-        if (!isCanAllocate(blockIndex)) [[unlikely]] {
+        if (!isCanAllocate(blockIndex) || (skipUnsweptDestructors && isUnswept(blockIndex))) [[unlikely]] {
             releaseInUse(blockIndex);
             continue;
         }
@@ -152,7 +172,7 @@ MarkedBlock::Handle* BlockDirectory::tryAllocateBlock(JSC::Heap& heap)
 
 void BlockDirectory::addBlock(MarkedBlock::Handle* block)
 {
-    ASSERT(markedSpace().heap().vm().currentThreadIsHoldingAPILock());
+    ASSERT(markedSpace().heap().currentThreadMayAllocate());
     markedSpace().heap().assertIsAccessHolder();
 
     Locker locker { m_bitvectorLock.grow() };
@@ -205,6 +225,9 @@ void BlockDirectory::removeBlock(MarkedBlock::Handle* block, WillDeleteBlock wil
 
     m_blocks[block->index()] = { nullptr, nullptr };
     m_freeBlockIndices.append(block->index());
+
+    if (isUnswept(block->index()))
+        noteClearedUnsweptBlock(block->index());
 
     clearBitsForRemovedBlock(block->index());
 
@@ -287,6 +310,9 @@ void BlockDirectory::lastChanceToFinalize()
 {
     forEachBlock(
         [&] (MarkedBlock::Handle* block) {
+            assertMayAccessBitsUnlocked();
+            if (m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent && !isUnswept(block->index()))
+                markedSpace().addDeferredSweepBlockBytes(MarkedBlock::blockSize);
             block->lastChanceToFinalize();
         });
 }
@@ -367,6 +393,11 @@ void BlockDirectory::snapshotUnsweptForEdenCollection()
 {
     assertWorldIsStopped();
     ASSERT(markedSpace().heap().isInPhase(CollectorPhase::End));
+    if (m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent) {
+        size_t newlyUnswept = (edenBits() & ~unsweptBits()).bitCount();
+        if (newlyUnswept)
+            markedSpace().addDeferredSweepBlockBytes(newlyUnswept * MarkedBlock::blockSize);
+    }
     unsweptBits() |= edenBits();
 }
 
@@ -374,6 +405,11 @@ void BlockDirectory::snapshotUnsweptForFullCollection()
 {
     assertWorldIsStopped();
     ASSERT(markedSpace().heap().isInPhase(CollectorPhase::End));
+    if (m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent) {
+        size_t newlyUnswept = (liveBits() & ~unsweptBits()).bitCount();
+        if (newlyUnswept)
+            markedSpace().addDeferredSweepBlockBytes(newlyUnswept * MarkedBlock::blockSize);
+    }
     unsweptBits() = liveBits();
 }
 
@@ -463,10 +499,26 @@ void BlockDirectory::assertNoUnswept()
     ASSERT_NOT_REACHED();
 }
 
+void BlockDirectory::rewindAllocationCursors(unsigned index)
+{
+    Locker locker { m_localAllocatorsLock };
+    m_localAllocators.forEach([index](LocalAllocator* allocator) {
+        allocator->m_allocationCursor = std::min(allocator->m_allocationCursor, index);
+    });
+}
+
 void BlockDirectory::didFinishUsingBlock(MarkedBlock::Handle* handle)
 {
-    Locker locker { m_bitvectorLock.mutate() };
-    didFinishUsingBlock(locker, handle);
+    unsigned index = handle->index();
+    bool shouldRewindAllocationCursors = false;
+    {
+        Locker locker { m_bitvectorLock.mutate() };
+        if (m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent && isCanAllocate(index) && !isUnswept(index))
+            shouldRewindAllocationCursors = true;
+        didFinishUsingBlock(locker, handle);
+    }
+    if (shouldRewindAllocationCursors)
+        rewindAllocationCursors(index);
 }
 
 void BlockDirectory::didFinishUsingBlock(AbstractLocker&, MarkedBlock::Handle* handle)

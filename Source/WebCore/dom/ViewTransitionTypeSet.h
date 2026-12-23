@@ -55,7 +55,7 @@ private:
     ViewTransitionTypeSet(Document&, Vector<AtomString>&&);
 
     ListHashSet<AtomString> m_typeSet;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 }

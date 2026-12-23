@@ -37,6 +37,7 @@
 #include "ElementInlines.h"
 #include "ElementRareData.h"
 #include "HTMLNames.h"
+#include "JSHTMLTemplateElement.h"
 #include "NodeTraversal.h"
 #include "SerializedNode.h"
 #include "ShadowRoot.h"
@@ -47,9 +48,12 @@
 #include "markup.h"
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTemplateElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTemplateElement);
 
 using namespace HTMLNames;
 
@@ -58,15 +62,11 @@ inline HTMLTemplateElement::HTMLTemplateElement(const QualifiedName& tagName, Do
 {
 }
 
-HTMLTemplateElement::~HTMLTemplateElement()
-{
-    if (m_content)
-        m_content->clearHost();
-}
+HTMLTemplateElement::~HTMLTemplateElement() = default;
 
-Ref<HTMLTemplateElement> HTMLTemplateElement::create(const QualifiedName& tagName, Document& document)
+HTMLTemplateElement& HTMLTemplateElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTemplateElement(tagName, document));
+    return *new HTMLTemplateElement(tagName, document);
 }
 
 DocumentFragment* HTMLTemplateElement::contentIfAvailable() const
@@ -76,8 +76,8 @@ DocumentFragment* HTMLTemplateElement::contentIfAvailable() const
 
 DocumentFragment& HTMLTemplateElement::fragmentForInsertion() const
 {
-    if (m_declarativeShadowRoot)
-        return *m_declarativeShadowRoot;
+    if (auto* shadowRoot = m_declarativeShadowRoot.get())
+        return *shadowRoot;
     return content();
 }
 
@@ -85,13 +85,13 @@ DocumentFragment& HTMLTemplateElement::content() const
 {
     ASSERT(!m_declarativeShadowRoot);
     if (!m_content)
-        lazyInitialize(m_content, TemplateContentDocumentFragment::create(protect(protect(document())->ensureTemplateDocument()), *this));
+        m_content.set(*this, TemplateContentDocumentFragment::create(document().ensureTemplateDocument(), *this));
     return *m_content;
 }
 
-void HTMLTemplateElement::adoptDeserializedContent(Ref<TemplateContentDocumentFragment>&& content)
+void HTMLTemplateElement::adoptDeserializedContent(TemplateContentDocumentFragment& content)
 {
-    lazyInitialize(m_content, WTF::move(content));
+    m_content.set(*this, content);
 }
 
 const AtomString& HTMLTemplateElement::shadowRootMode() const
@@ -114,25 +114,25 @@ void HTMLTemplateElement::setDeclarativeShadowRoot(ShadowRoot& shadowRoot)
     m_declarativeShadowRoot = shadowRoot;
 }
 
-Ref<Node> HTMLTemplateElement::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const
+Node& HTMLTemplateElement::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const
 {
-    RefPtr<Node> clone;
+    Node* clone = nullptr;
     switch (type) {
     case CloningOperation::SelfWithShadowTree:
         return cloneElementWithoutChildren(document, registry);
     case CloningOperation::SelfWithTemplateContent:
-        clone = cloneElementWithoutChildren(document, registry);
+        clone = &cloneElementWithoutChildren(document, registry);
         break;
     case CloningOperation::Everything:
-        clone = cloneElementWithChildren(document, registry);
+        clone = &cloneElementWithChildren(document, registry);
         break;
     }
     if (m_content) {
         auto& templateElement = downcast<HTMLTemplateElement>(*clone);
-        Ref fragment = templateElement.content();
-        m_content->cloneChildNodes(protect(fragment->document()), nullptr, fragment);
+        auto& fragment = templateElement.content();
+        m_content->cloneChildNodes(fragment.document(), nullptr, fragment);
     }
-    return clone.releaseNonNull();
+    return *clone;
 }
 
 SerializedNode HTMLTemplateElement::serializeNode(CloningOperation type) const
@@ -171,15 +171,24 @@ void HTMLTemplateElement::didMoveToNewDocument(Document& oldDocument, Document& 
     if (!m_content)
         return;
     ASSERT_WITH_SECURITY_IMPLICATION(&document() == &newDocument);
-    m_content->setTreeScopeRecursively(protect(newDocument.ensureTemplateDocument()));
+    m_content->setTreeScopeRecursively(newDocument.ensureTemplateDocument());
 }
 
 void HTMLTemplateElement::finishParsingChildren()
 {
-    if (RefPtr shadowRoot = m_declarativeShadowRoot)
+    if (auto* shadowRoot = m_declarativeShadowRoot.get())
         shadowRoot->finishParsingChildren();
 
     HTMLElement::finishParsingChildren();
 }
+template<typename Visitor>
+void HTMLTemplateElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_content.visit(visitor, *this);
+}
+
+template void HTMLTemplateElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLTemplateElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore

@@ -30,6 +30,7 @@
 
 #include "CanvasObserver.h"
 #include "FloatRect.h"
+#include "GCPersistent.h"
 #include "GraphicsTypesGL.h"
 #include "PlatformXR.h"
 #include "WebXRLayer.h"
@@ -111,7 +112,7 @@ private:
     void addConsoleMessage(JSC::MessageLevel, String&&) const;
 
     WeakPtr<WebXRSession> m_session;
-    WebXRRenderingContext m_context;
+    GCPersistent<WebGLRenderingContextBase> m_context;
 
     const Ref<WebXRViewport> m_leftViewport;
     const Ref<WebXRViewport> m_rightViewport;

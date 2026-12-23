@@ -28,6 +28,7 @@
 
 #include "ElementInlines.h"
 #include "FrameSelection.h"
+#include "GCRootedContainers.h"
 #include "HTMLAreaElement.h"
 #include "HTMLDataListElement.h"
 #include "HTMLFormControlElement.h"
@@ -137,15 +138,15 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
 
 static bool isFocusedControl(const Element& element)
 {
-    RefPtr<const Element> focusElement = &element;
-    if (RefPtr sliderThumb = dynamicDowncast<SliderThumbElement>(element))
+    const Element* focusElement = &element;
+    if (auto* sliderThumb = dynamicDowncast<SliderThumbElement>(element))
         focusElement = sliderThumb->hostInput();
     if (!focusElement)
         return false;
 
-    Ref document = focusElement->document();
-    RefPtr frame = document->frame();
-    return focusElement == document->focusedElement() && frame && frame->selection().isFocusedAndActive();
+    auto& document = focusElement->document();
+    RefPtr frame = document.frame();
+    return focusElement == document.focusedElement() && frame && frame->selection().isFocusedAndActive();
 }
 
 static EnumSet<RenderElement::ControlState> controlStates(const Element& element)
@@ -153,7 +154,7 @@ static EnumSet<RenderElement::ControlState> controlStates(const Element& element
     using State = RenderElement::ControlState;
     EnumSet<State> states;
 
-    RefPtr spinButton = dynamicDowncast<SpinButtonElement>(element);
+    auto* spinButton = dynamicDowncast<SpinButtonElement>(element);
     if (element.hovered() && (!spinButton || spinButton->upDownState() != SpinButtonElement::Indeterminate))
         states.add(State::Hovered);
     if (element.active())
@@ -167,7 +168,7 @@ static EnumSet<RenderElement::ControlState> controlStates(const Element& element
     if (is<HTMLFormControlElement>(element) && !element.matchesReadWritePseudoClass())
         states.add(State::ReadOnly);
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->matchesCheckedPseudoClass())
             states.add(State::Checked);
         // Radio buttons match :indeterminate when no button in the group is checked. Only checkboxes draw it.
@@ -179,7 +180,7 @@ static EnumSet<RenderElement::ControlState> controlStates(const Element& element
             states.add(State::Autofilled);
         if (input->hasDataList()) {
             states.add(State::ListButton);
-            if (RefPtr dataListButton = input->dataListButtonElement(); dataListButton && dataListButton->active())
+            if (auto* dataListButton = input->dataListButtonElement(); dataListButton && dataListButton->active())
                 states.add(State::ListButtonPressed);
         }
     }
@@ -201,7 +202,7 @@ void RenderTreeUpdater::ElementState::repaintControl(RenderElement& renderer)
 
 bool RenderTreeUpdater::ElementState::updateFormControlValues(const Element& element, RenderElement& renderer)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element);
+    auto* input = dynamicDowncast<HTMLInputElement>(element);
     if (!input)
         return false;
     if (input->isSwitch()) {
@@ -225,16 +226,16 @@ bool RenderTreeUpdater::ElementState::updateControlStates(const Element& element
 
     // Some control states come from another element. Only the element whose state changed is
     // invalidated, so update the dependent renderer here instead of at every change site.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         // The slider thumb shows the focus of the input.
-        if (RefPtr sliderThumb = input->sliderThumbElement()) {
+        if (auto* sliderThumb = input->sliderThumbElement()) {
             if (CheckedPtr sliderThumbRenderer = sliderThumb->renderer(); sliderThumbRenderer && sliderThumbRenderer->setControlStates(controlStates(*sliderThumb)))
                 repaintControl(*sliderThumbRenderer);
         }
         return needsRepaint;
     }
     // The input shows whether its datalist button is pressed.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element.shadowHost()); input && input->dataListButtonElement() == &element) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element.shadowHost()); input && input->dataListButtonElement() == &element) {
         if (CheckedPtr inputRenderer = input->renderer(); inputRenderer && inputRenderer->setControlStates(controlStates(*input)))
             repaintControl(*inputRenderer);
     }
@@ -249,7 +250,7 @@ void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& elem
     if (!box)
         return;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element.shadowHost())) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element.shadowHost())) {
         if (CheckedPtr slider = dynamicDowncast<RenderSlider>(input->renderer())) {
             if (&element == input->sliderThumbElement())
                 slider->setThumbRenderer(*box);
@@ -259,7 +260,7 @@ void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& elem
         }
     }
 
-    RefPtr textControlElement = dynamicDowncast<HTMLTextFormControlElement>(element.shadowHost());
+    auto* textControlElement = dynamicDowncast<HTMLTextFormControlElement>(element.shadowHost());
     if (!textControlElement)
         return;
     CheckedPtr textControl = dynamicDowncast<RenderTextControl>(textControlElement->renderer());
@@ -275,7 +276,7 @@ void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& elem
         return;
     }
 
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(*textControlElement);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(*textControlElement);
     CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(*textControl);
     if (!inputElement || !textField)
         return;
@@ -311,30 +312,30 @@ void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& elem
 
 void RenderTreeUpdater::ElementState::updateImage(const Element& element, RenderImage& image)
 {
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element)) {
         image.setAltText(imageElement->altText(), imageElement->hasAttributeWithoutSynchronization(HTMLNames::altAttr));
         image.setCurrentPixelDensity(imageElement->currentPixelDensity());
-        RefPtr mapElement = imageElement->associatedMapElement();
+        auto* mapElement = WTF::getPtr(imageElement->associatedMapElement());
         RefPtr imageMap = mapElement ? &mapElement->imageMap() : nullptr;
         auto focusRing = imageMapFocusRing(*imageElement, imageMap.get());
         image.setImageMap(WTF::move(imageMap), focusRing);
         return;
     }
-    if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* inputElement = dynamicDowncast<HTMLInputElement>(element)) {
         image.setAltText(inputElement->altText(), false);
         return;
     }
     image.setAltText({ }, false);
 }
 
-RefPtr<Element> RenderTreeUpdater::ElementState::elementWithRendererStateDependingOnStyle(const Element& element)
+Element* RenderTreeUpdater::ElementState::elementWithRendererStateDependingOnStyle(const Element& element)
 {
     // The image keeps the outline of its focused area for the focus ring.
-    if (RefPtr area = dynamicDowncast<HTMLAreaElement>(element); area && area->focused())
-        return area->imageElement();
+    if (auto* area = dynamicDowncast<HTMLAreaElement>(element); area && area->focused())
+        return WTF::getPtr(area->imageElement());
     // A list box paints its options, groups and separators.
     if (isAnyOf<HTMLOptionElement, HTMLOptGroupElement, HTMLHRElement>(element)) {
-        if (RefPtr select = HTMLSelectElement::listBoxSelectForContent(element); select && is<RenderListBox>(select->renderer()))
+        if (auto* select = WTF::getPtr(HTMLSelectElement::listBoxSelectForContent(element)); select && is<RenderListBox>(select->renderer()))
             return select;
     }
     return nullptr;
@@ -344,17 +345,17 @@ static RenderListBox::SelectState listBoxSelectState(const HTMLSelectElement& se
 {
     RenderListBox::SelectState state;
     // The open groups, which can be nested when built with the DOM, and the items of their labels.
-    Vector<std::pair<Ref<HTMLOptGroupElement>, size_t>> groups;
+    GCRootedVector<std::pair<HTMLOptGroupElement*, size_t>> groups;
     for (auto& listItem : select.listItems()) {
         RenderListBox::Item item;
-        RefPtr element = listItem;
-        item.element = element.get();
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(element)) {
+        auto* element = listItem.get();
+        item.element = element;
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(element)) {
             item.kind = RenderListBox::Item::Kind::Option;
             item.label = option->textIndentedToRespectGroupLabel();
             item.isSelected = option->selected();
             item.isDisabled = option->isDisabledFormControl();
-        } else if (RefPtr optGroup = dynamicDowncast<HTMLOptGroupElement>(element)) {
+        } else if (auto* optGroup = dynamicDowncast<HTMLOptGroupElement>(element)) {
             item.kind = RenderListBox::Item::Kind::GroupLabel;
             item.label = optGroup->groupLabelText();
             item.isDisabled = optGroup->isDisabledFormControl();
@@ -364,7 +365,7 @@ static RenderListBox::SelectState listBoxSelectState(const HTMLSelectElement& se
         if (!groups.isEmpty())
             item.groupLabelIndex = groups.last().second;
         if (item.kind == RenderListBox::Item::Kind::GroupLabel)
-            groups.append({ downcast<HTMLOptGroupElement>(*element), state.items.size() });
+            groups.append(std::pair { downcast<HTMLOptGroupElement>(element), state.items.size() });
 
         // A style resolved on demand can change without a render tree update.
         if (CheckedPtr style = element ? element->renderOrDisplayContentsOrNoneStyle() : nullptr) {
@@ -394,7 +395,7 @@ void RenderTreeUpdater::ElementState::updateListBox(const Element& element, Rend
 
 static bool hasSelectedContent(const ContainerNode& button)
 {
-    for (RefPtr node = button.firstChild(); node; node = NodeTraversal::next(*node, &button)) {
+    for (auto* node = button.firstChild(); node; node = NodeTraversal::next(*node, &button)) {
         if (is<HTMLSelectedContentElement>(*node))
             return true;
     }
@@ -407,13 +408,13 @@ static RenderMenuList::SelectState menuListSelectState(const HTMLSelectElement& 
     state.isMultiple = select.multiple();
 
     // A button shows the label of the selected option in place of its selectedcontent elements.
-    RefPtr button = select.buttonElement();
+    auto* button = WTF::getPtr(select.buttonElement());
     bool appendsOptionLabels = !button || hasSelectedContent(*button);
     if (button)
         state.labels.append(select.buttonLabelText(""_s));
     if (appendsOptionLabels) {
         for (auto& item : select.listItems()) {
-            RefPtr option = dynamicDowncast<HTMLOptionElement>(item);
+            auto* option = dynamicDowncast<HTMLOptionElement>(item.get());
             if (!option)
                 continue;
             auto label = option->textIndentedToRespectGroupLabel();
@@ -470,37 +471,37 @@ bool RenderTreeUpdater::ElementState::menuListSelectStateIsCurrent(const RenderM
 
 bool RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(const RenderSlider& slider)
 {
-    Ref input = slider.element();
+    auto& input = slider.element();
     auto rendererOf = [](Element* part) {
         return part ? part->renderBox() : nullptr;
     };
-    return slider.thumbRenderer() == rendererOf(input->sliderThumbElement()) && slider.trackRenderer() == rendererOf(input->sliderTrackElement());
+    return slider.thumbRenderer() == rendererOf(input.sliderThumbElement()) && slider.trackRenderer() == rendererOf(input.sliderTrackElement());
 }
 
 bool RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(const RenderTextControl& textControl)
 {
-    Ref element = textControl.textFormControlElement();
+    auto& element = textControl.textFormControlElement();
     auto rendererOf = [](Element* part) {
         return part ? part->renderBox() : nullptr;
     };
-    if (textControl.innerTextRenderer() != rendererOf(element->innerTextElement().get()) || textControl.placeholderRenderer() != rendererOf(element->placeholderElement()))
+    if (textControl.innerTextRenderer() != rendererOf(element.innerTextElement()) || textControl.placeholderRenderer() != rendererOf(element.placeholderElement()))
         return false;
 
     CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(textControl);
     if (!textField)
         return true;
-    Ref inputElement = downcast<HTMLInputElement>(element);
-    if (textField->containerRenderer() != rendererOf(inputElement->containerElement())
-        || textField->innerBlockRenderer() != rendererOf(inputElement->innerBlockElement())
-        || textField->autoFillButtonRenderer() != rendererOf(inputElement->autoFillButtonElement())
-        || textField->spinButtonRenderer() != rendererOf(inputElement->innerSpinButtonElement()))
+    auto& inputElement = downcast<HTMLInputElement>(element);
+    if (textField->containerRenderer() != rendererOf(inputElement.containerElement())
+        || textField->innerBlockRenderer() != rendererOf(inputElement.innerBlockElement())
+        || textField->autoFillButtonRenderer() != rendererOf(inputElement.autoFillButtonElement())
+        || textField->spinButtonRenderer() != rendererOf(inputElement.innerSpinButtonElement()))
         return false;
 
     CheckedPtr searchField = dynamicDowncast<RenderSearchField>(*textField);
     if (!searchField)
         return true;
-    return searchField->resultsButtonRenderer() == rendererOf(inputElement->resultsButtonElement())
-        && searchField->cancelButtonRenderer() == rendererOf(inputElement->cancelButtonElement());
+    return searchField->resultsButtonRenderer() == rendererOf(inputElement.resultsButtonElement())
+        && searchField->cancelButtonRenderer() == rendererOf(inputElement.cancelButtonElement());
 }
 #endif
 
@@ -508,11 +509,11 @@ std::optional<ImageMapFocusRing> RenderTreeUpdater::ElementState::imageMapFocusR
 {
     if (!imageMap)
         return std::nullopt;
-    RefPtr focusedArea = dynamicDowncast<HTMLAreaElement>(imageElement.document().focusedElement());
-    if (!focusedArea || focusedArea->imageElement().get() != &imageElement)
+    auto* focusedArea = dynamicDowncast<HTMLAreaElement>(imageElement.document().focusedElement());
+    if (!focusedArea || WTF::getPtr(focusedArea->imageElement()) != &imageElement)
         return std::nullopt;
     auto areaIndex = imageMap->areas().findIf([&](auto& area) {
-        return area.element == focusedArea.get();
+        return area.element == focusedArea;
     });
     if (areaIndex == notFound)
         return std::nullopt;
@@ -539,7 +540,7 @@ static MeterPart::GaugeRegion gaugeRegion(HTMLMeterElement::GaugeRegion gaugeReg
 
 void RenderTreeUpdater::ElementState::updateMeter(const Element& element, RenderMeter& meter)
 {
-    RefPtr meterElement = dynamicDowncast<HTMLMeterElement>(element);
+    auto* meterElement = dynamicDowncast<HTMLMeterElement>(element);
     if (!meterElement)
         return;
     meter.setValues({
@@ -553,19 +554,19 @@ void RenderTreeUpdater::ElementState::updateMeter(const Element& element, Render
 
 void RenderTreeUpdater::ElementState::updateProgress(const Element& element, RenderProgress& progress)
 {
-    if (RefPtr progressElement = dynamicDowncast<HTMLProgressElement>(element))
+    if (auto* progressElement = dynamicDowncast<HTMLProgressElement>(element))
         progress.setPosition(progressElement->position());
 }
 
 void RenderTreeUpdater::ElementState::updateTableCell(const Element& element, RenderTableCell& tableCell)
 {
-    if (RefPtr cellElement = dynamicDowncast<HTMLTableCellElement>(element)) {
+    if (auto* cellElement = dynamicDowncast<HTMLTableCellElement>(element)) {
         tableCell.setSpans(cellElement->colSpan(), cellElement->rowSpan());
         tableCell.setHasNowrapAttribute(cellElement->hasAttributeWithoutSynchronization(HTMLNames::nowrapAttr));
         return;
     }
 #if ENABLE(MATHML)
-    if (RefPtr mathMLElement = dynamicDowncast<MathMLElement>(element)) {
+    if (auto* mathMLElement = dynamicDowncast<MathMLElement>(element)) {
         tableCell.setSpans(mathMLElement->colSpan(), mathMLElement->rowSpan());
         return;
     }
@@ -574,23 +575,23 @@ void RenderTreeUpdater::ElementState::updateTableCell(const Element& element, Re
 
 void RenderTreeUpdater::ElementState::updateTableCol(const Element& element, RenderTableCol& tableCol)
 {
-    RefPtr colElement = dynamicDowncast<HTMLTableColElement>(element);
+    auto* colElement = dynamicDowncast<HTMLTableColElement>(element);
     tableCol.setSpan(colElement ? colElement->span() : 1);
 }
 
 void RenderTreeUpdater::ElementState::updateTextField(const Element& element, RenderTextControlSingleLine& textField)
 {
-    Ref inputElement = downcast<HTMLInputElement>(element);
+    auto& inputElement = downcast<HTMLInputElement>(element);
     int sizeInCharacters = 0;
-    bool sizeIncludesDecoration = inputElement->sizeShouldIncludeDecoration(sizeInCharacters);
+    bool sizeIncludesDecoration = inputElement.sizeShouldIncludeDecoration(sizeInCharacters);
     textField.setSizeInCharacters(std::max(sizeInCharacters, 0), sizeIncludesDecoration);
-    textField.setIsNumberField(inputElement->isNumberField());
-    textField.setHasAutofillStrongPasswordButton(inputElement->hasAutofillStrongPasswordButton());
+    textField.setIsNumberField(inputElement.isNumberField());
+    textField.setHasAutofillStrongPasswordButton(inputElement.hasAutofillStrongPasswordButton());
 }
 
 void RenderTreeUpdater::ElementState::updateTextControlInnerText(const Element& element, RenderTextControlInnerBlock& innerText)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element.shadowHost());
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element.shadowHost());
     if (!inputElement)
         return;
     innerText.setScreenCaptureProtection(inputElement->requiresLayerForScreenCaptureProtection(), inputElement->shouldHideFromScreenCapture());
@@ -599,26 +600,26 @@ void RenderTreeUpdater::ElementState::updateTextControlInnerText(const Element& 
 
 void RenderTreeUpdater::ElementState::updateSlider(const Element& element, RenderSlider& slider)
 {
-    Ref input = downcast<HTMLInputElement>(element);
+    auto& input = downcast<HTMLInputElement>(element);
     // After a type change the renderer is replaced in the same update.
-    if (!input->isRangeControl())
+    if (!input.isRangeControl())
         return;
-    StepRange stepRange(input->createStepRange(AnyStepHandling::Reject));
-    auto value = parseToDecimalForNumberType(input->value(), stepRange.defaultValue());
+    StepRange stepRange(input.createStepRange(AnyStepHandling::Reject));
+    auto value = parseToDecimalForNumberType(input.value(), stepRange.defaultValue());
 
-    RefPtr dataList = input->dataList();
+    auto* dataList = WTF::getPtr(input.dataList());
     Vector<double> dataListValues;
     if (dataList) {
-        for (Ref option : dataList->suggestions()) {
-            if (auto optionValue = input->listOptionValueAsDouble(option))
+        for (auto& option : dataList->suggestions()) {
+            if (auto optionValue = input.listOptionValueAsDouble(option))
                 dataListValues.append(*optionValue);
         }
     }
 
     slider.setValues({
-        .minimum = input->minimum(),
-        .maximum = input->maximum(),
-        .value = input->valueAsNumber(),
+        .minimum = input.minimum(),
+        .maximum = input.maximum(),
+        .value = input.valueAsNumber(),
         .thumbPosition = stepRange.proportionFromValue(stepRange.clampValue(value)).toDouble(),
         .hasDataList = !!dataList,
         .dataListValues = WTF::move(dataListValues),
@@ -627,8 +628,8 @@ void RenderTreeUpdater::ElementState::updateSlider(const Element& element, Rende
 
 void RenderTreeUpdater::ElementState::updateTextArea(const Element& element, RenderTextControlMultiLine& textArea)
 {
-    Ref textAreaElement = downcast<HTMLTextAreaElement>(element);
-    textArea.setColsAndRows(textAreaElement->cols(), textAreaElement->rows());
+    auto& textAreaElement = downcast<HTMLTextAreaElement>(element);
+    textArea.setColsAndRows(textAreaElement.cols(), textAreaElement.rows());
 }
 
 #if ENABLE(MATHML)
@@ -644,51 +645,51 @@ void RenderTreeUpdater::ElementState::updateMathMLOperator(RenderMathMLOperator&
 
 void RenderTreeUpdater::ElementState::updateMathMLSpace(const Element& element, RenderMathMLSpace& space)
 {
-    Ref spaceElement = downcast<MathMLSpaceElement>(element);
+    auto& spaceElement = downcast<MathMLSpaceElement>(element);
     space.setLengths({
-        .width = spaceElement->width(),
-        .height = spaceElement->height(),
-        .depth = spaceElement->depth(),
+        .width = spaceElement.width(),
+        .height = spaceElement.height(),
+        .depth = spaceElement.depth(),
     });
 }
 
 void RenderTreeUpdater::ElementState::updateMathMLPadded(const Element& element, RenderMathMLPadded& padded)
 {
-    Ref paddedElement = downcast<MathMLPaddedElement>(element);
+    auto& paddedElement = downcast<MathMLPaddedElement>(element);
     padded.setLengths({
-        .width = paddedElement->width(),
-        .height = paddedElement->height(),
-        .depth = paddedElement->depth(),
-        .lspace = paddedElement->lspace(),
-        .voffset = paddedElement->voffset(),
+        .width = paddedElement.width(),
+        .height = paddedElement.height(),
+        .depth = paddedElement.depth(),
+        .lspace = paddedElement.lspace(),
+        .voffset = paddedElement.voffset(),
     });
 }
 
 void RenderTreeUpdater::ElementState::updateMathMLFraction(const Element& element, RenderMathMLFraction& fraction)
 {
-    Ref fractionElement = downcast<MathMLFractionElement>(element);
+    auto& fractionElement = downcast<MathMLFractionElement>(element);
     fraction.setAttributes({
-        .lineThickness = fractionElement->lineThickness(),
-        .numeratorAlignment = fractionElement->numeratorAlignment(),
-        .denominatorAlignment = fractionElement->denominatorAlignment(),
+        .lineThickness = fractionElement.lineThickness(),
+        .numeratorAlignment = fractionElement.numeratorAlignment(),
+        .denominatorAlignment = fractionElement.denominatorAlignment(),
     });
 }
 
 void RenderTreeUpdater::ElementState::updateMathMLScripts(const Element& element, RenderMathMLScripts& scripts)
 {
-    Ref scriptsElement = downcast<MathMLScriptsElement>(element);
+    auto& scriptsElement = downcast<MathMLScriptsElement>(element);
     scripts.setScriptShifts({
-        .subscriptShift = scriptsElement->subscriptShift(),
-        .superscriptShift = scriptsElement->superscriptShift(),
+        .subscriptShift = scriptsElement.subscriptShift(),
+        .superscriptShift = scriptsElement.superscriptShift(),
     });
 }
 
 void RenderTreeUpdater::ElementState::updateMathMLUnderOver(const Element& element, RenderMathMLUnderOver& underOver)
 {
-    Ref underOverElement = downcast<MathMLUnderOverElement>(element);
+    auto& underOverElement = downcast<MathMLUnderOverElement>(element);
     underOver.setAccents({
-        .accent = underOverElement->accent(),
-        .accentUnder = underOverElement->accentUnder(),
+        .accent = underOverElement.accent(),
+        .accentUnder = underOverElement.accentUnder(),
     });
 }
 

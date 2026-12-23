@@ -28,6 +28,7 @@
 #include <WebCore/CacheStorageConnection.h>
 #include <WebCore/Document.h>
 #include <WebCore/FetchIdentifier.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/Page.h>
 #include <WebCore/PushSubscriptionData.h>
 #include <WebCore/ServiceWorkerDebuggable.h>
@@ -134,7 +135,7 @@ private:
     void setAppBadge(std::optional<uint64_t>) final;
 
     const Ref<Page> m_page;
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
 #if ENABLE(REMOTE_INSPECTOR)
     const Ref<ServiceWorkerDebuggable> m_remoteDebuggable;
 #endif

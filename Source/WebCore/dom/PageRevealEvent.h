@@ -32,13 +32,13 @@
 namespace WebCore {
 
 class PageRevealEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PageRevealEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PageRevealEvent);
 public:
     struct Init : EventInit {
         RefPtr<ViewTransition> viewTransition;
     };
 
-    NODELETE static Ref<PageRevealEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static PageRevealEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
     ~PageRevealEvent();
 
     const RefPtr<ViewTransition>& viewTransition() const LIFETIME_BOUND { return m_viewTransition; }

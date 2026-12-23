@@ -30,8 +30,7 @@
 namespace WebCore {
 
 class HTMLTableCellElement final : public HTMLTablePartElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTableCellElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTableCellElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTableCellElement);
 public:
     // These limits are defined in the HTML specification:
     // - https://html.spec.whatwg.org/#dom-tdth-colspan
@@ -43,7 +42,7 @@ public:
     static constexpr unsigned maxRowspan = 65534;
     static constexpr unsigned defaultRowspan = 1;
 
-    NODELETE static Ref<HTMLTableCellElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLTableCellElement& create(const QualifiedName&, Document&);
 
     NODELETE WEBCORE_EXPORT int cellIndex() const;
     WEBCORE_EXPORT unsigned colSpan() const;

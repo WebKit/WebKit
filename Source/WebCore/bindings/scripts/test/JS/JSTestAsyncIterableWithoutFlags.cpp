@@ -187,7 +187,7 @@ JSC_DEFINE_CUSTOM_GETTER(jsTestAsyncIterableWithoutFlagsConstructor, (JSGlobalOb
 struct TestAsyncIterableWithoutFlagsIteratorTraits {
     static constexpr JSDOMIteratorType type = JSDOMIteratorType::Set;
     using KeyType = void;
-    using ValueType = IDLInterface<TestNode>;
+    using ValueType = IDLGCInterface<TestNode>;
 };
 
 using TestAsyncIterableWithoutFlagsIteratorBase = JSDOMAsyncIteratorBase<JSTestAsyncIterableWithoutFlags, TestAsyncIterableWithoutFlagsIteratorTraits>;

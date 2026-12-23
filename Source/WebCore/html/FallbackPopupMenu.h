@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "PopupMenu.h"
 #include <wtf/Noncopyable.h>
 #include <wtf/RefPtr.h>
@@ -60,8 +61,8 @@ private:
 
     void updateFromElementTimerFired();
 
-    WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_element;
-    RefPtr<HTMLElement> m_container;
+    GCWeak<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_container;
     RefPtr<EventListener> m_dismissListener;
     RunLoop::Timer m_updateTimer;
 };

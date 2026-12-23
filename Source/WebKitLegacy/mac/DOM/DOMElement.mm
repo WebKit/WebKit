@@ -53,9 +53,9 @@ static inline WebCore::Element& rawUnwrap(DOMElement& wrapper)
     return downcast<WebCore::Element>(*reinterpret_cast<WebCore::Node*>(wrapper._internal));
 }
 
-static inline Ref<WebCore::Element> unwrap(DOMElement& wrapper)
+static inline WebCore::Element* unwrap(DOMElement& wrapper)
 {
-    return protect(rawUnwrap(wrapper));
+    return &rawUnwrap(wrapper);
 }
 
 WebCore::Element* core(DOMElement *wrapper)
@@ -80,8 +80,8 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
 - (DOMCSSStyleDeclaration *)style
 {
     WebCore::JSMainThreadNullState state;
-    Ref element = rawUnwrap(*self);
-    return is<WebCore::StyledElement>(element) ? kit(&downcast<WebCore::StyledElement>(element.get()).cssomStyle()) : nullptr;
+    auto& element = rawUnwrap(*self);
+    return is<WebCore::StyledElement>(element) ? kit(&downcast<WebCore::StyledElement>(element).cssomStyle()) : nullptr;
 }
 
 - (int)offsetLeft
@@ -171,7 +171,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
 - (DOMElement *)offsetParent
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->offsetParentForBindings().get());
+    return kit(unwrap(*self)->offsetParentForBindings());
 }
 
 - (NSString *)innerHTML
@@ -249,7 +249,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
 - (DOMHTMLCollection *)children
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->children().ptr());
+    return kit(&unwrap(*self)->children());
 }
 
 - (DOMElement *)firstElementChild
@@ -300,7 +300,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
 - (DOMAttr *)getAttributeNode:(NSString *)name
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->getAttributeNode(name).get());
+    return kit(unwrap(*self)->getAttributeNode(name));
 }
 
 - (DOMAttr *)setAttributeNode:(DOMAttr *)newAttr
@@ -308,7 +308,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
     WebCore::JSMainThreadNullState state;
     if (!newAttr)
         raiseTypeErrorException();
-    return kit(raiseOnDOMError(unwrap(*self)->setAttributeNode(protect(*core(newAttr)))).get());
+    return kit(raiseOnDOMError(unwrap(*self)->setAttributeNode(*core(newAttr))));
 }
 
 - (DOMAttr *)removeAttributeNode:(DOMAttr *)oldAttr
@@ -316,7 +316,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
     WebCore::JSMainThreadNullState state;
     if (!oldAttr)
         raiseTypeErrorException();
-    return kit(raiseOnDOMError(unwrap(*self)->removeAttributeNode(protect(*core(oldAttr)))).ptr());
+    return kit(&raiseOnDOMError(unwrap(*self)->removeAttributeNode(*core(oldAttr))));
 }
 
 - (DOMNodeList *)getElementsByTagName:(NSString *)name
@@ -325,8 +325,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
         return nullptr;
 
     WebCore::JSMainThreadNullState state;
-    Ref<WebCore::NodeList> result = unwrap(*self)->getElementsByTagName(name);
-    return kit(result.ptr());
+    return kit(static_cast<WebCore::NodeList*>(WTF::getPtr(unwrap(*self)->getElementsByTagName(name))));
 }
 
 - (NSString *)getAttributeNS:(NSString *)namespaceURI localName:(NSString *)localName
@@ -353,14 +352,13 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
         return nullptr;
 
     WebCore::JSMainThreadNullState state;
-    Ref<WebCore::NodeList> result = unwrap(*self)->getElementsByTagNameNS(namespaceURI, localName);
-    return kit(result.ptr());
+    return kit(static_cast<WebCore::NodeList*>(WTF::getPtr(unwrap(*self)->getElementsByTagNameNS(namespaceURI, localName))));
 }
 
 - (DOMAttr *)getAttributeNodeNS:(NSString *)namespaceURI localName:(NSString *)localName
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->getAttributeNodeNS(namespaceURI, localName).get());
+    return kit(unwrap(*self)->getAttributeNodeNS(namespaceURI, localName));
 }
 
 - (DOMAttr *)setAttributeNodeNS:(DOMAttr *)newAttr
@@ -368,7 +366,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
     WebCore::JSMainThreadNullState state;
     if (!newAttr)
         raiseTypeErrorException();
-    return kit(raiseOnDOMError(unwrap(*self)->setAttributeNodeNS(protect(*core(newAttr)))).get());
+    return kit(raiseOnDOMError(unwrap(*self)->setAttributeNodeNS(*core(newAttr))));
 }
 
 - (BOOL)hasAttribute:(NSString *)name
@@ -410,8 +408,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
 - (DOMNodeList *)getElementsByClassName:(NSString *)name
 {
     WebCore::JSMainThreadNullState state;
-    Ref<WebCore::NodeList> result = unwrap(*self)->getElementsByClassName(name);
-    return kit(result.ptr());
+    return kit(static_cast<WebCore::NodeList*>(WTF::getPtr(unwrap(*self)->getElementsByClassName(name))));
 }
 
 - (BOOL)matches:(NSString *)selectors
@@ -463,7 +460,7 @@ SUPPRESS_NODELETE DOMElement *kit(WebCore::Element* value)
 - (DOMNodeList *)querySelectorAll:(NSString *)selectors
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(unwrap(*self)->querySelectorAll(selectors)).ptr());
+    return kit(&raiseOnDOMError(unwrap(*self)->querySelectorAll(selectors)));
 }
 
 @end

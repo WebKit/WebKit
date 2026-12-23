@@ -207,7 +207,7 @@ MediaElementSession::MediaElementSession(HTMLMediaElement& element)
 MediaElementSession::~MediaElementSession()
 {
 #if ENABLE(MEDIA_USAGE)
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -220,7 +220,7 @@ MediaElementSession::~MediaElementSession()
 void MediaElementSession::addMediaUsageManagerSessionIfNecessary()
 {
 #if ENABLE(MEDIA_USAGE)
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -273,6 +273,22 @@ void MediaElementSession::unregisterWithDocument(Document& document)
 #endif
 }
 
+void MediaElementSession::unregisterAfterClientDied(Document* document)
+{
+    if (document) {
+        if (RefPtr page = document->page()) {
+            if (RefPtr manager = page->mediaSessionManager())
+                manager->removeSession(*this);
+        }
+#if ENABLE(WIRELESS_PLAYBACK_TARGET)
+        document->removePlaybackTargetPickerClient(*this);
+#endif
+    }
+#if ENABLE(MEDIA_SESSION)
+    m_observer = nullptr;
+#endif
+}
+
 void MediaElementSession::clientWillBeginAutoplaying()
 {
     PlatformMediaSession::clientWillBeginAutoplaying();
@@ -318,7 +334,7 @@ void MediaElementSession::visibilityChanged()
 {
     scheduleClientDataBufferingCheck();
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -356,7 +372,7 @@ void MediaElementSession::isVisibleInViewportChanged()
 {
     scheduleClientDataBufferingCheck();
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element || element->isFullscreen() || element->isVisibleInViewport())
         m_elementIsHiddenUntilVisibleInViewport = false;
 
@@ -368,7 +384,7 @@ void MediaElementSession::isVisibleInViewportChanged()
 
 void MediaElementSession::inActiveDocumentChanged()
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     m_elementIsHiddenBecauseItWasRemovedFromDOM = !element || !element->inActiveDocument();
     scheduleClientDataBufferingCheck();
 }
@@ -381,7 +397,7 @@ void MediaElementSession::scheduleClientDataBufferingCheck()
 
 void MediaElementSession::clientDataBufferingTimerFired()
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -406,7 +422,7 @@ void MediaElementSession::updateClientDataBuffering()
     if (m_clientDataBufferingTimer.isActive())
         m_clientDataBufferingTimer.stop();
 
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         element->setBufferingPolicy(preferredBufferingPolicy());
 
 #if PLATFORM(IOS_FAMILY)
@@ -428,7 +444,7 @@ void MediaElementSession::addBehaviorRestriction(BehaviorRestrictions restrictio
 
 void MediaElementSession::removeBehaviorRestriction(BehaviorRestrictions restriction)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -464,7 +480,7 @@ static ASCIILiteral mediaGestureReasonString(Document::MediaGestureReason reason
 
 std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbackStateChangePermitted(MediaPlaybackState state, ForAutoplay forAutoplay) const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     auto makeUnexpectedDenial = [](MediaPlaybackDenialReason reason, const String& explanation) {
         return makeUnexpected<MediaPlaybackDenialExplanation>({ reason, explanation });
     };
@@ -472,27 +488,27 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
     if (!element || element->isSuspended())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::InvalidState, "Element is suspended"_s);
 
-    Ref document = element->document();
-    RefPtr page = document->page();
+    auto& document = element->document();
+    RefPtr page = document.page();
     if (!page || page->mediaPlaybackIsSuspended())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::PageConsentRequired, "Playback is suspended"_s);
 
-    if (document->isTopLevelMediaDocument())
+    if (document.isTopLevelMediaDocument())
         return { };
 
     if (startingAudiblePlaybackWhileHiddenRequiresUserGesture(state, forAutoplay, *element, document))
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "User gesture required to start audible playback when not visible"_s);
 
-    RefPtr mainFrameDocument = document->mainFrameDocument();
+    auto* mainFrameDocument = document.mainFrameDocument();
 
     // Deny an audible element from starting while another element in the document is already playing audio,
     // unless a user gesture is being directly processed.
     if (mainFrameDocument && mainFrameDocument->quirks().shouldBlockAudiblePlaybackWhileAudioIsPlaying()
         && state == MediaPlaybackState::Playing
         && !element->muted() && element->volume() && element->hasAudio() && !element->isPlaying()
-        && document->mediaState().contains(MediaProducerMediaState::IsPlayingAudio)
-        && document->mediaUserGestureReason() != Document::MediaGestureReason::ActiveToken) {
-        ALWAYS_LOG(LOGIDENTIFIER, "denying audible playback while another element is playing audio; gesture reason = ", mediaGestureReasonString(document->mediaUserGestureReason()));
+        && document.mediaState().contains(MediaProducerMediaState::IsPlayingAudio)
+        && document.mediaUserGestureReason() != Document::MediaGestureReason::ActiveToken) {
+        ALWAYS_LOG(LOGIDENTIFIER, "denying audible playback while another element is playing audio; gesture reason = ", mediaGestureReasonString(document.mediaUserGestureReason()));
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "Another audible media element is already playing"_s);
     }
 
@@ -507,9 +523,9 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
 
 #if ENABLE(MEDIA_STREAM)
     if (element->hasMediaStreamSrcObject()) {
-        if (document->isCapturing())
+        if (document.isCapturing())
             return { };
-        if (document->mediaState() & MediaProducerMediaState::IsPlayingAudio)
+        if (document.mediaState() & MediaProducerMediaState::IsPlayingAudio)
             return { };
     }
 #endif
@@ -523,11 +539,11 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
         && mainFrameDocument->quirks().requiresUserGestureToPauseInPictureInPicture()
         && element->fullscreenMode() & HTMLMediaElementEnums::VideoFullscreenModePictureInPicture
         && !element->paused() && state == MediaPlaybackState::Paused
-        && !document->processingUserGestureForMedia())
+        && !document.processingUserGestureForMedia())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "Quirk requires user gesture to pause in Picture-in-Picture"_s);
 
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-    if (document->quirks().requiresUserGestureToPauseInFullscreenAfterOrientationChange()
+    if (document.quirks().requiresUserGestureToPauseInFullscreenAfterOrientationChange()
         && element->fullscreenMode() & HTMLMediaElementEnums::VideoFullscreenModeStandard
         && !element->paused() && state == MediaPlaybackState::Paused
         && !UserGestureIndicator::processingUserGestureForMedia()
@@ -536,10 +552,10 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
 #endif
 
 #if ENABLE(FULLSCREEN_API)
-    if (mainFrameDocument && mainFrameDocument->quirks().requiresUserGestureToPlayInFullscreen() && protect(document->fullscreen())->fullscreenElement() && state == MediaPlaybackState::Playing && element->paused()) {
+    if (mainFrameDocument && mainFrameDocument->quirks().requiresUserGestureToPlayInFullscreen() && protect(document.fullscreen())->fullscreenElement() && state == MediaPlaybackState::Playing && element->paused()) {
         auto lastPause = element->lastUserPauseTime();
         bool reboundFromRecentPause = lastPause.isFinite() && (MonotonicTime::now() - lastPause) < 500_ms;
-        if (!document->processingUserGestureForMedia() || reboundFromRecentPause)
+        if (!document.processingUserGestureForMedia() || reboundFromRecentPause)
             return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "Quirk requires user gesture to play while in fullscreen"_s);
     }
 #endif
@@ -553,25 +569,25 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
     if (mainFrameDocument
         && mainFrameDocument->quirks().allowsAutoplayToCarryForwardAcrossNavigation()
         && protect(page->mainFrame())->autoplayPolicy() != AutoplayPolicy::Deny
-        && page->canCarryMediaUserInteractionForwardAcrossNavigation(document->securityOrigin().data()))
+        && page->canCarryMediaUserInteractionForwardAcrossNavigation(document.securityOrigin().data()))
         return { };
 
-    if (document->quirks().needsYouTubeEmbedAutoplayQuirk())
+    if (document.quirks().needsYouTubeEmbedAutoplayQuirk())
         return { };
 
-    if (m_restrictions & RequireUserGestureForVideoRateChange && element->isVideo() && !document->processingUserGestureForMedia())
+    if (m_restrictions & RequireUserGestureForVideoRateChange && element->isVideo() && !document.processingUserGestureForMedia())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "User gesture required for video rate change"_s);
 
-    if (m_restrictions & RequireUserGestureForAudioRateChange && (!element->isVideo() || element->hasAudio()) && !element->muted() && element->volume() && !document->processingUserGestureForMedia())
+    if (m_restrictions & RequireUserGestureForAudioRateChange && (!element->isVideo() || element->hasAudio()) && !element->muted() && element->volume() && !document.processingUserGestureForMedia())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "User gesture required for audio rate change"_s);
 
     if (m_restrictions & RequirePageVisibilityToPlayAudio && (!element->isVideo() || element->hasAudio()) && !element->muted() && element->volume() && element->elementIsHidden())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "Page visibility required for audio rate change"_s);
 
-    if (m_restrictions & RequireUserGestureForVideoDueToLowPowerMode && element->isVideo() && !document->processingUserGestureForMedia())
+    if (m_restrictions & RequireUserGestureForVideoDueToLowPowerMode && element->isVideo() && !document.processingUserGestureForMedia())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "Video low power mode restriction"_s);
 
-    if (m_restrictions & RequireUserGestureForVideoDueToAggressiveThermalMitigation && element->isVideo() && !document->processingUserGestureForMedia())
+    if (m_restrictions & RequireUserGestureForVideoDueToAggressiveThermalMitigation && element->isVideo() && !document.processingUserGestureForMedia())
         return makeUnexpectedDenial(MediaPlaybackDenialReason::UserGestureRequired, "Video aggressive thermal mitigation"_s);
 
     return { };
@@ -580,7 +596,7 @@ std::expected<void, MediaPlaybackDenialExplanation> MediaElementSession::playbac
 static bool autoplayPermittedWhileInvisible(const HTMLMediaElement& element)
 {
 #if ENABLE(MEDIA_STREAM)
-    bool isTryingToPlayLiveAudioWhileCapturing = element.hasAudio() && element.hasMediaStreamSrcObject() && protect(element.document())->isCapturing();
+    bool isTryingToPlayLiveAudioWhileCapturing = element.hasAudio() && element.hasMediaStreamSrcObject() && element.document().isCapturing();
 #else
     bool isTryingToPlayLiveAudioWhileCapturing = false;
 #endif
@@ -603,14 +619,14 @@ static bool autoplayPermittedWhileInvisible(const HTMLMediaElement& element)
 
 bool MediaElementSession::autoplayPermitted() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
-    Ref document = element->document();
-    if (document->backForwardCacheState() != Document::NotInBackForwardCache)
+    auto& document = element->document();
+    if (document.backForwardCacheState() != Document::NotInBackForwardCache)
         return false;
-    if (document->activeDOMObjectsAreSuspended())
+    if (document.activeDOMObjectsAreSuspended())
         return false;
 
     if (!hasBehaviorRestriction(MediaElementSession::InvisibleAutoplayNotPermitted))
@@ -641,14 +657,14 @@ bool MediaElementSession::autoplayPermitted() const
 
 bool MediaElementSession::dataLoadingPermitted() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
     if (m_restrictions & OverrideUserGestureRequirementForMainContent && updateIsMainContent())
         return true;
 
-    if (m_restrictions & RequireUserGestureForLoad && !protect(element->document())->processingUserGestureForMedia()) {
+    if (m_restrictions & RequireUserGestureForLoad && !element->document().processingUserGestureForMedia()) {
         INFO_LOG(LOGIDENTIFIER, "returning FALSE");
         return false;
     }
@@ -658,7 +674,7 @@ bool MediaElementSession::dataLoadingPermitted() const
 
 MediaPlayer::BufferingPolicy MediaElementSession::preferredBufferingPolicy() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return MediaPlayer::BufferingPolicy::Default;
 
@@ -697,11 +713,11 @@ MediaPlayer::BufferingPolicy MediaElementSession::preferredBufferingPolicy() con
 
 bool MediaElementSession::fullscreenPermitted() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
-    if (m_restrictions & RequireUserGestureForFullscreen && !protect(element->document())->processingUserGestureForMedia()) {
+    if (m_restrictions & RequireUserGestureForFullscreen && !element->document().processingUserGestureForMedia()) {
         INFO_LOG(LOGIDENTIFIER, "returning FALSE");
         return false;
     }
@@ -711,7 +727,7 @@ bool MediaElementSession::fullscreenPermitted() const
 
 bool MediaElementSession::pageAllowsDataLoading() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -726,7 +742,7 @@ bool MediaElementSession::pageAllowsDataLoading() const
 
 bool MediaElementSession::pageAllowsPlaybackAfterResuming() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -741,7 +757,7 @@ bool MediaElementSession::pageAllowsPlaybackAfterResuming() const
 
 bool MediaElementSession::canShowControlsManager(PlaybackControlsPurpose purpose) const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -759,7 +775,7 @@ bool MediaElementSession::canShowControlsManager(PlaybackControlsPurpose purpose
     if (purpose == MediaElementSession::PlaybackControlsPurpose::NowPlaying
         && hasBehaviorRestriction(RequirePageVisibilityForVideoToBeNowPlaying)
         && element->isVideo()
-        && !protect(protect(element->document())->page())->isVisibleAndActive()) {
+        && !protect(element->document().page())->isVisibleAndActive()) {
         INFO_LOG(LOGIDENTIFIER, "returning FALSE: NowPlaying restricted for video in a page that is not visible");
         return false;
     }
@@ -787,7 +803,7 @@ bool MediaElementSession::canShowControlsManager(PlaybackControlsPurpose purpose
     }
 
     if (protect(client())->presentationType() == MediaType::Audio && (purpose == PlaybackControlsPurpose::ControlsManager || purpose == PlaybackControlsPurpose::MediaSession)) {
-        if (!hasBehaviorRestriction(RequireUserGestureToControlControlsManager) || protect(element->document())->processingUserGestureForMedia()) {
+        if (!hasBehaviorRestriction(RequireUserGestureToControlControlsManager) || element->document().processingUserGestureForMedia()) {
             INFO_LOG(LOGIDENTIFIER, "returning TRUE: audio element with user gesture");
             return true;
         }
@@ -816,7 +832,7 @@ bool MediaElementSession::canShowControlsManager(PlaybackControlsPurpose purpose
         return false;
     }
 
-    if (!hasBehaviorRestriction(RequireUserGestureToControlControlsManager) || protect(element->document())->processingUserGestureForMedia()) {
+    if (!hasBehaviorRestriction(RequireUserGestureToControlControlsManager) || element->document().processingUserGestureForMedia()) {
         INFO_LOG(LOGIDENTIFIER, "returning TRUE: no user gesture required");
         return true;
     }
@@ -834,7 +850,7 @@ bool MediaElementSession::canShowControlsManager(PlaybackControlsPurpose purpose
 #if ENABLE(FULLSCREEN_API)
     // Elements which are not descendants of the current fullscreen element cannot be main content.
     if (RefPtr documentFullscreen = element->document().fullscreenIfExists()) {
-        RefPtr fullscreenElement = documentFullscreen->fullscreenElement();
+        auto* fullscreenElement = documentFullscreen->fullscreenElement();
         if (fullscreenElement && !element->isDescendantOf(*fullscreenElement)) {
             INFO_LOG(LOGIDENTIFIER, "returning FALSE: outside of full screen");
             return false;
@@ -871,7 +887,7 @@ bool MediaElementSession::canShowControlsManager(PlaybackControlsPurpose purpose
 
 bool MediaElementSession::isLargeEnoughForMainContent(MediaSessionMainContentPurpose purpose) const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -880,7 +896,7 @@ bool MediaElementSession::isLargeEnoughForMainContent(MediaSessionMainContentPur
 
 bool MediaElementSession::isLongEnoughForMainContent() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -889,7 +905,7 @@ bool MediaElementSession::isLongEnoughForMainContent() const
 
 bool MediaElementSession::isMainContentForPurposesOfAutoplayEvents() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -908,7 +924,7 @@ bool MediaElementSession::wantsToObserveViewportVisibilityForMediaControls() con
 
 bool MediaElementSession::wantsToObserveViewportVisibilityForAutoplay() const
 {
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         return element->isVideo();
     return false;
 }
@@ -918,17 +934,17 @@ void MediaElementSession::showPlaybackTargetPicker()
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
-    Ref document = element->document();
-    if (m_restrictions & RequireUserGestureToShowPlaybackTargetPicker && !document->processingUserGestureForMedia()) {
+    auto& document = element->document();
+    if (m_restrictions & RequireUserGestureToShowPlaybackTargetPicker && !document.processingUserGestureForMedia()) {
         ALWAYS_LOG(LOGIDENTIFIER, "returning early because of permissions");
         return;
     }
 
-    if (!document->page()) {
+    if (!document.page()) {
         ALWAYS_LOG(LOGIDENTIFIER, "returning early because page is NULL");
         return;
     }
@@ -941,7 +957,7 @@ void MediaElementSession::showPlaybackTargetPicker()
 #endif
 
     auto& audioSession = AudioSession::singleton();
-    document->showPlaybackTargetPicker(*this, is<HTMLVideoElement>(m_element), audioSession.routeSharingPolicy(), audioSession.routingContextUID());
+    document.showPlaybackTargetPicker(*this, is<HTMLVideoElement>(m_element), audioSession.routeSharingPolicy(), audioSession.routingContextUID());
 }
 
 bool MediaElementSession::hasWirelessPlaybackTargets() const
@@ -953,7 +969,7 @@ bool MediaElementSession::hasWirelessPlaybackTargets() const
 
 bool MediaElementSession::wirelessVideoPlaybackDisabled() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return true;
 
@@ -1001,7 +1017,7 @@ void MediaElementSession::setWirelessVideoPlaybackDisabled(bool disabled)
     else
         removeBehaviorRestriction(WirelessVideoPlaybackDisabled);
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -1023,8 +1039,8 @@ void MediaElementSession::setHasPlaybackTargetAvailabilityListeners(bool hasList
         manager->configureWirelessTargetMonitoring();
 #else
     UNUSED_PARAM(hasListeners);
-    if (RefPtr element = m_element.get())
-        protect(element->document())->playbackTargetPickerClientStateDidChange(*this, element->mediaState());
+    if (auto* element = m_element.get())
+        element->document().playbackTargetPickerClientStateDidChange(*this, element->mediaState());
 #endif
 }
 
@@ -1064,7 +1080,7 @@ void MediaElementSession::setShouldPlayToPlaybackTarget(bool shouldPlay)
 {
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
     if (shouldPlay && playbackTargetType() == MediaPlaybackTargetType::WirelessPlayback) {
-        if (RefPtr element = m_element; element && element->isWirelessPlaybackTargetDisabled()) {
+        if (auto* element = m_element.get(); element && element->isWirelessPlaybackTargetDisabled()) {
             INFO_LOG(LOGIDENTIFIER, "not playing to target because wireless playback is disabled");
             shouldPlay = false;
         }
@@ -1085,14 +1101,14 @@ void MediaElementSession::playbackTargetPickerWasDismissed()
 
 void MediaElementSession::audioSessionCategoryChanged(AudioSessionCategory category, AudioSessionMode mode, RouteSharingPolicy policy)
 {
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         element->audioSessionCategoryChanged(category, mode, policy);
 }
 
 void MediaElementSession::mediaStateDidChange(MediaProducerMediaStateFlags state)
 {
-    if (RefPtr element = m_element.get())
-        protect(element->document())->playbackTargetPickerClientStateDidChange(*this, state);
+    if (auto* element = m_element.get())
+        element->document().playbackTargetPickerClientStateDidChange(*this, state);
 }
 
 MediaPlaybackTargetType MediaElementSession::playbackTargetType() const
@@ -1131,7 +1147,7 @@ MediaPlayer::Preload MediaElementSession::effectivePreloadForElement() const
 
 bool MediaElementSession::requiresFullscreenForVideoPlayback() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -1142,8 +1158,8 @@ bool MediaElementSession::requiresFullscreenForVideoPlayback() const
         return false;
 
     if (element->document().isMediaDocument()) {
-        Ref videoElement = downcast<const HTMLVideoElement>(*element);
-        if (element->readyState() < HTMLVideoElement::HAVE_METADATA || !videoElement->hasEverHadVideo())
+        auto& videoElement = downcast<const HTMLVideoElement>(*element);
+        if (element->readyState() < HTMLVideoElement::HAVE_METADATA || !videoElement.hasEverHadVideo())
             return false;
     }
 
@@ -1161,7 +1177,7 @@ bool MediaElementSession::requiresFullscreenForVideoPlayback() const
         return false;
 #endif
 
-    if (protect(element->document())->quirks().shouldIgnorePlaysInlineRequirementQuirk())
+    if (element->document().quirks().shouldIgnorePlaysInlineRequirementQuirk())
         return false;
 
 #if PLATFORM(IOS_FAMILY)
@@ -1171,7 +1187,7 @@ bool MediaElementSession::requiresFullscreenForVideoPlayback() const
         return !element->hasAttributeWithoutSynchronization(HTMLNames::webkit_playsinlineAttr);
 #endif
 
-    if (element->document().isMediaDocument() && !protect(element->document())->isTopLevelMediaDocument())
+    if (element->document().isMediaDocument() && !element->document().isTopLevelMediaDocument())
         return false;
 
     return !element->hasAttributeWithoutSynchronization(HTMLNames::playsinlineAttr);
@@ -1216,8 +1232,8 @@ void MediaElementSession::setState(State state)
 
     if (previousState == State::Playing && state != State::Playing) {
         m_mostRecentPlaybackEndedTime = MonotonicTime::now();
-        if (RefPtr element = m_element.get(); element && !element->muted() && canProduceAudio())
-            protect(element->document())->updateMostRecentAudiblePlaybackEndedTime();
+        if (auto* element = m_element.get(); element && !element->muted() && canProduceAudio())
+            element->document().updateMostRecentAudiblePlaybackEndedTime();
     }
     PlatformMediaSession::setState(state);
 }
@@ -1233,9 +1249,9 @@ bool MediaElementSession::isWithinGracePeriodForResumingPlaybackInBackground(con
 
 void MediaElementSession::loadWillStart(bool autoplay)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     // An autoplay load started within the grace period may begin playback once enough data has loaded, however long that takes.
-    m_startPlaybackWhenHiddenGranted = element && autoplay && isWithinGracePeriodForResumingPlaybackInBackground(protect(element->document()));
+    m_startPlaybackWhenHiddenGranted = element && autoplay && isWithinGracePeriodForResumingPlaybackInBackground(element->document());
 }
 
 // A gesture inherited from an earlier interaction with the document does not count.
@@ -1331,7 +1347,7 @@ bool MediaElementSession::allowsPictureInPicture() const
 #if PLATFORM(IOS_FAMILY)
 bool MediaElementSession::requiresPlaybackTargetRouteMonitoring() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (element)
         return m_hasPlaybackTargetAvailabilityListeners && !element->elementIsHidden();
     return false;
@@ -1340,8 +1356,8 @@ bool MediaElementSession::requiresPlaybackTargetRouteMonitoring() const
 
 static bool isElementMainContentForPurposesOfAutoplay(const HTMLMediaElement& element, bool shouldHitTestMainFrame)
 {
-    Ref document = element.document();
-    if (document->renderTreeState() != Document::RenderTreeState::Built || document->activeDOMObjectsAreStopped() || element.isSuspended() || !element.hasAudio() || !element.hasVideo())
+    auto& document = element.document();
+    if (document.renderTreeState() != Document::RenderTreeState::Built || document.activeDOMObjectsAreStopped() || element.isSuspended() || !element.hasAudio() || !element.hasVideo())
         return false;
 
     // Elements which have not yet been laid out, or which are not yet in the DOM, cannot be main content.
@@ -1363,10 +1379,10 @@ static bool isElementMainContentForPurposesOfAutoplay(const HTMLMediaElement& el
     }
 
     // Main content elements must be in the main frame.
-    if (!document->frame() || !document->frame()->isMainFrame())
+    if (!document.frame() || !document.frame()->isMainFrame())
         return false;
 
-    RefPtr localMainFrame = document->localMainFrame();
+    RefPtr localMainFrame = document.localMainFrame();
     if (!localMainFrame)
         return false;
 
@@ -1387,7 +1403,7 @@ static bool isElementMainContentForPurposesOfAutoplay(const HTMLMediaElement& el
     OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowChildFrameContent, HitTestRequest::Type::IgnoreClipping, HitTestRequest::Type::DisallowUserAgentShadowContent };
     HitTestResult result(rectRelativeToTopDocument.center());
 
-    protect(localMainFrame->document())->hitTest(hitType, result);
+    localMainFrame->document()->hitTest(hitType, result);
     result.setToNonUserAgentShadowAncestor();
     return result.targetElement() == &element;
 }
@@ -1490,7 +1506,7 @@ void MediaElementSession::mainContentCheckTimerFired()
 
 bool MediaElementSession::updateIsMainContent() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -1562,14 +1578,14 @@ static bool processRemoteControlCommandIfPlayingMediaStreams(Document& document,
 
 void MediaElementSession::didReceiveRemoteControlCommand(RemoteControlCommandType commandType, const RemoteCommandArgument& argument)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
     RefPtr session = mediaSession();
     if (!session || !session->hasActiveActionHandlers()) {
 #if ENABLE(MEDIA_STREAM)
-        if (processRemoteControlCommandIfPlayingMediaStreams(protect(element->document()), commandType))
+        if (processRemoteControlCommandIfPlayingMediaStreams(element->document(), commandType))
             return;
 #endif
         PlatformMediaSession::didReceiveRemoteControlCommand(commandType, argument);
@@ -1636,7 +1652,7 @@ void MediaElementSession::didReceiveRemoteControlCommand(RemoteControlCommandTyp
 
 bool MediaElementSession::hasNowPlayingInfo() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return false;
 
@@ -1647,8 +1663,8 @@ bool MediaElementSession::hasNowPlayingInfo() const
 #if ENABLE(MEDIA_STREAM)
     if (RefPtr session = mediaSession()) {
         auto isActiveMediaElementPreventingNowPlayingInfo = [&] {
-            RefPtr activeMediaElement = session->activeMediaElement();
-            if (!activeMediaElement || activeMediaElement.get() == element.get())
+            auto* activeMediaElement = session->activeMediaElement();
+            if (!activeMediaElement || activeMediaElement == element)
                 return false;
             return activeMediaElement->hasMediaStreamSrcObject() && (!session->hasActiveActionHandlers() && !session->metadata());
         };
@@ -1671,7 +1687,7 @@ std::optional<NowPlayingInfo> MediaElementSession::computeNowPlayingInfo() const
     if (!hasNowPlayingInfo())
         return { };
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return { };
 
@@ -1739,12 +1755,12 @@ std::optional<NowPlayingInfo> MediaElementSession::computeNowPlayingInfo() const
 
 void MediaElementSession::updateMediaUsageIfChanged()
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
-    Ref document = element->document();
-    RefPtr page = document->page();
+    auto& document = element->document();
+    RefPtr page = document.page();
     if (!page || page->sessionID().isEphemeral())
         return;
 
@@ -1756,15 +1772,15 @@ void MediaElementSession::updateMediaUsageIfChanged()
 
     bool isOutsideOfFullscreen = false;
 #if ENABLE(FULLSCREEN_API)
-    if (RefPtr documentFullscreen = document->fullscreenIfExists()) {
-        if (RefPtr fullscreenElement = protect(document->fullscreen())->fullscreenElement())
+    if (RefPtr documentFullscreen = document.fullscreenIfExists()) {
+        if (auto* fullscreenElement = protect(document.fullscreen())->fullscreenElement())
             isOutsideOfFullscreen = !element->isDescendantOf(*fullscreenElement);
     }
 #endif
     auto presentationType = protect(client())->presentationType();
     bool isAudio = presentationType == MediaType::Audio;
     bool isVideo = presentationType == MediaType::Video;
-    bool processingUserGesture = document->processingUserGestureForMedia();
+    bool processingUserGesture = document.processingUserGestureForMedia();
     bool isPlaying = element->isPlaying();
 
     MediaUsageInfo usage = {
@@ -1777,7 +1793,7 @@ void MediaElementSession::updateMediaUsageIfChanged()
         element->inActiveDocument(),
         element->isFullscreen(),
         element->muted(),
-        document->isMediaDocument() && (document->frame() && document->frame()->isMainFrame()),
+        document.isMediaDocument() && (document.frame() && document.frame()->isMainFrame()),
         isVideo,
         isAudio,
         element->hasVideo(),
@@ -1788,7 +1804,7 @@ void MediaElementSession::updateMediaUsageIfChanged()
         isElementRectMostlyInMainFrame(*element),
         !!playbackStateChangePermitted(MediaPlaybackState::Playing),
         page->mediaPlaybackIsSuspended(),
-        document->isTopLevelMediaDocument(),
+        document.isTopLevelMediaDocument(),
         pageExplicitlyAllowsElementToAutoplayInline(*element),
         requiresFullscreenForVideoPlayback() && !fullscreenPermitted(),
         isVideo && hasBehaviorRestriction(RequireUserGestureForVideoRateChange) && !processingUserGesture,
@@ -1837,7 +1853,7 @@ String convertEnumerationToString(const MediaPlaybackDenialReason enumerationVal
 MediaSession* MediaElementSession::mediaSession() const
 {
 #if ENABLE(MEDIA_SESSION)
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return nullptr;
 
@@ -1882,7 +1898,7 @@ void MediaElementSession::actionHandlersChanged()
 void MediaElementSession::clientCharacteristicsChanged(bool positionChanged)
 {
 #if ENABLE(MEDIA_SESSION)
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     RefPtr session = mediaSession();
     if (element && positionChanged && session) {
         auto positionState = session->positionState();
@@ -1925,7 +1941,7 @@ String MediaElementSession::descriptionForTrack(const VideoTrack& track)
 
 String MediaElementSession::description() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return "null"_s;
 
@@ -1934,19 +1950,19 @@ String MediaElementSession::description() const
 
     builder.append(", "_s, element->localizedSourceType());
 
-    if (RefPtr videoTracks = element->videoTracks()) {
-        if (RefPtr selectedVideoTrack = videoTracks->selectedItem())
+    if (auto* videoTracks = element->videoTracks()) {
+        if (auto* selectedVideoTrack = videoTracks->selectedItem())
             builder.append(", "_s, descriptionForTrack(*selectedVideoTrack));
     }
 
-    if (RefPtr audioTracks = element->audioTracks()) {
-        if (RefPtr enabledAudioTrack = audioTracks->firstEnabled())
+    if (auto* audioTracks = element->audioTracks()) {
+        if (auto* enabledAudioTrack = audioTracks->firstEnabled())
             builder.append(", "_s, descriptionForTrack(*enabledAudioTrack));
     }
 
-    if (RefPtr textTracks = element->textTracks()) {
+    if (auto* textTracks = element->textTracks()) {
         for (unsigned i = 0, length = textTracks->length(); i < length; ++i) {
-            RefPtr textTrack = textTracks->item(i);
+            auto* textTrack = textTracks->item(i);
             if (textTrack->mode() != TextTrack::Mode::Showing)
                 continue;
             builder.append(", "_s, textTrack->kind(), ' ', textTrack->language());

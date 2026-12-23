@@ -29,6 +29,7 @@
     ActiveDOMObject,
     Conditional=WEBGPU,
     EnabledBySetting=WebGPUEnabled,
+    GCPartOf=canvasEventTarget,
     ReportExtraMemoryCost,
     ReportExternalMemoryCost,
     Exposed=(Window,Worker),

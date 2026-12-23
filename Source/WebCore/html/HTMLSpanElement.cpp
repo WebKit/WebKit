@@ -27,11 +27,12 @@
 #include "HTMLSpanElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLSpanElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSpanElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLSpanElement);
 
 using namespace HTMLNames;
 
@@ -41,14 +42,14 @@ HTMLSpanElement::HTMLSpanElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(spanTag));
 }
 
-Ref<HTMLSpanElement> HTMLSpanElement::create(Document& document)
+HTMLSpanElement& HTMLSpanElement::create(Document& document)
 {
-    return adoptRef(*new HTMLSpanElement(spanTag, document));
+    return *new HTMLSpanElement(spanTag, document);
 }
 
-Ref<HTMLSpanElement> HTMLSpanElement::create(const QualifiedName& tagName, Document& document)
+HTMLSpanElement& HTMLSpanElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLSpanElement(tagName, document));
+    return *new HTMLSpanElement(tagName, document);
 }
 
 HTMLSpanElement::~HTMLSpanElement() = default;

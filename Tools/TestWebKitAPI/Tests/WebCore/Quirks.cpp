@@ -1320,8 +1320,8 @@ TEST_F(QuirksTest, AnElementTargetIsMatchedAgainstTheSelectorItself)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><div id='slider' role='slider'></div><div id='plain'></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onSliderRole, page.getElementById("slider"_s).get()));
-    EXPECT_FALSE(matchesSelector(onSliderRole, page.getElementById("plain"_s).get()));
+    EXPECT_TRUE(matchesSelector(onSliderRole, page.getElementById("slider"_s)));
+    EXPECT_FALSE(matchesSelector(onSliderRole, page.getElementById("plain"_s)));
 }
 
 TEST_F(QuirksTest, DescendantsMatchOnlyBecauseTheSelectorReachesDownToThem)
@@ -1329,11 +1329,11 @@ TEST_F(QuirksTest, DescendantsMatchOnlyBecauseTheSelectorReachesDownToThem)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><div role='slider'><span><b id='thumb'>x</b></span></div>"_s);
 
-    RefPtr thumb = page.getElementById("thumb"_s);
+    auto* thumb = page.getElementById("thumb"_s);
 
-    EXPECT_TRUE(matchesSelector(onSliderRole, thumb.get()));
+    EXPECT_TRUE(matchesSelector(onSliderRole, thumb));
 
-    EXPECT_FALSE(matchesSelector("[role=slider]"_s, thumb.get()));
+    EXPECT_FALSE(matchesSelector("[role=slider]"_s, thumb));
 }
 
 TEST_F(QuirksTest, TextNodeTargetsResolveToTheirParentElement)
@@ -1341,13 +1341,13 @@ TEST_F(QuirksTest, TextNodeTargetsResolveToTheirParentElement)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><div role='slider'><b id='thumb'>inside</b></div><p id='plain'>outside</p>"_s);
 
-    RefPtr inside = page.getElementById("thumb"_s)->firstChild();
+    auto* inside = page.getElementById("thumb"_s)->firstChild();
     ASSERT_TRUE(inside && inside->isTextNode());
-    EXPECT_TRUE(matchesSelector(onSliderRole, inside.get()));
+    EXPECT_TRUE(matchesSelector(onSliderRole, inside));
 
-    RefPtr outside = page.getElementById("plain"_s)->firstChild();
+    auto* outside = page.getElementById("plain"_s)->firstChild();
     ASSERT_TRUE(outside && outside->isTextNode());
-    EXPECT_FALSE(matchesSelector(onSliderRole, outside.get()));
+    EXPECT_FALSE(matchesSelector(onSliderRole, outside));
 }
 
 TEST_F(QuirksTest, DetachedTargetsAreStillMatchedAgainstTheirOwnSubtree)
@@ -1355,12 +1355,12 @@ TEST_F(QuirksTest, DetachedTargetsAreStillMatchedAgainstTheirOwnSubtree)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><div id='slider' role='slider'><b id='thumb'>x</b></div>"_s);
 
-    RefPtr slider = page.getElementById("slider"_s);
-    RefPtr thumb = page.getElementById("thumb"_s);
+    auto* slider = page.getElementById("slider"_s);
+    auto* thumb = page.getElementById("thumb"_s);
     ASSERT_FALSE(slider->remove().hasException());
 
-    EXPECT_TRUE(matchesSelector(onSliderRole, slider.get()));
-    EXPECT_TRUE(matchesSelector(onSliderRole, thumb.get()));
+    EXPECT_TRUE(matchesSelector(onSliderRole, slider));
+    EXPECT_TRUE(matchesSelector(onSliderRole, thumb));
 }
 
 TEST_F(QuirksTest, MixedCaseClassSelectorMatchesInEitherDocumentMode)
@@ -1370,8 +1370,8 @@ TEST_F(QuirksTest, MixedCaseClassSelectorMatchesInEitherDocumentMode)
         page.loadHTML(makeString(doctype, "<div id='tabBar' class='lm-DockPanel-tabBar'><b id='tab'>x</b></div>"_s));
         ASSERT_EQ(page.document().inQuirksMode(), doctype.isEmpty());
 
-        EXPECT_TRUE(matchesSelector(onDockPanelTabBar, page.getElementById("tabBar"_s).get()));
-        EXPECT_TRUE(matchesSelector(onDockPanelTabBar, page.getElementById("tab"_s).get()));
+        EXPECT_TRUE(matchesSelector(onDockPanelTabBar, page.getElementById("tabBar"_s)));
+        EXPECT_TRUE(matchesSelector(onDockPanelTabBar, page.getElementById("tab"_s)));
     }
 }
 
@@ -1380,23 +1380,23 @@ TEST_F(QuirksTest, ConditionsSupportTheSelectorShapesAQuirkMightNeed)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><ul class='menu'><li id='item' class='entry active' data-kind='tab'>x</li></ul><p id='loose' class='entry'>y</p>"_s);
 
-    RefPtr item = page.getElementById("item"_s);
-    RefPtr loose = page.getElementById("loose"_s);
+    auto* item = page.getElementById("item"_s);
+    auto* loose = page.getElementById("loose"_s);
 
-    EXPECT_TRUE(matchesSelector(".entry.active"_s, item.get()));
-    EXPECT_FALSE(matchesSelector(".entry.active"_s, loose.get()));
+    EXPECT_TRUE(matchesSelector(".entry.active"_s, item));
+    EXPECT_FALSE(matchesSelector(".entry.active"_s, loose));
 
-    EXPECT_TRUE(matchesSelector("[data-kind='tab']"_s, item.get()));
-    EXPECT_FALSE(matchesSelector("[data-kind='tab']"_s, loose.get()));
+    EXPECT_TRUE(matchesSelector("[data-kind='tab']"_s, item));
+    EXPECT_FALSE(matchesSelector("[data-kind='tab']"_s, loose));
 
-    EXPECT_TRUE(matchesSelector(".menu > .entry"_s, item.get()));
-    EXPECT_FALSE(matchesSelector(".menu > .entry"_s, loose.get()));
+    EXPECT_TRUE(matchesSelector(".menu > .entry"_s, item));
+    EXPECT_FALSE(matchesSelector(".menu > .entry"_s, loose));
 
-    EXPECT_TRUE(matchesSelector(".nothing, [data-kind='tab']"_s, item.get()));
-    EXPECT_FALSE(matchesSelector(".nothing, [data-kind='menu']"_s, item.get()));
+    EXPECT_TRUE(matchesSelector(".nothing, [data-kind='tab']"_s, item));
+    EXPECT_FALSE(matchesSelector(".nothing, [data-kind='menu']"_s, item));
 
-    EXPECT_FALSE(matchesSelector(".entry:not(.active)"_s, item.get()));
-    EXPECT_TRUE(matchesSelector(".entry:not(.active)"_s, loose.get()));
+    EXPECT_FALSE(matchesSelector(".entry:not(.active)"_s, item));
+    EXPECT_TRUE(matchesSelector(".entry:not(.active)"_s, loose));
 }
 
 TEST_F(QuirksTest, TheSameSelectorIsEvaluatedPerDocument)
@@ -1407,8 +1407,8 @@ TEST_F(QuirksTest, TheSameSelectorIsEvaluatedPerDocument)
     auto standardsModePage = TestPageHarness::create();
     standardsModePage.loadHTML("<!DOCTYPE html><div id='tabBar' class='LM-DOCKPANEL-TABBAR'></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onDockPanelTabBar, quirksModePage.getElementById("tabBar"_s).get()));
-    EXPECT_FALSE(matchesSelector(onDockPanelTabBar, standardsModePage.getElementById("tabBar"_s).get()));
+    EXPECT_TRUE(matchesSelector(onDockPanelTabBar, quirksModePage.getElementById("tabBar"_s)));
+    EXPECT_FALSE(matchesSelector(onDockPanelTabBar, standardsModePage.getElementById("tabBar"_s)));
 }
 
 static Vector<String> documentSelectorsFor(const WebCore::QuirksData& quirks, WebCore::QuirkBehaviorID id)
@@ -1521,12 +1521,12 @@ TEST_F(QuirksTest, OutlookSwatchPickerSelectorMatchesTheIDPrefix)
         "<div id='outerSwatchColorPicker'></div>"
         "<div id='plain'></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onSwatchColorPicker, page.getElementById("swatchColorPicker"_s).get()));
-    EXPECT_TRUE(matchesSelector(onSwatchColorPicker, page.getElementById("swatchColorPicker-42"_s).get()));
+    EXPECT_TRUE(matchesSelector(onSwatchColorPicker, page.getElementById("swatchColorPicker"_s)));
+    EXPECT_TRUE(matchesSelector(onSwatchColorPicker, page.getElementById("swatchColorPicker-42"_s)));
 
-    EXPECT_FALSE(matchesSelector(onSwatchColorPicker, page.getElementById("SWATCHCOLORPICKER"_s).get()));
-    EXPECT_FALSE(matchesSelector(onSwatchColorPicker, page.getElementById("outerSwatchColorPicker"_s).get()));
-    EXPECT_FALSE(matchesSelector(onSwatchColorPicker, page.getElementById("plain"_s).get()));
+    EXPECT_FALSE(matchesSelector(onSwatchColorPicker, page.getElementById("SWATCHCOLORPICKER"_s)));
+    EXPECT_FALSE(matchesSelector(onSwatchColorPicker, page.getElementById("outerSwatchColorPicker"_s)));
+    EXPECT_FALSE(matchesSelector(onSwatchColorPicker, page.getElementById("plain"_s)));
 }
 
 TEST_F(QuirksTest, SingleSiteSelectorConditions)
@@ -1609,25 +1609,25 @@ TEST_F(QuirksTest, MigratedSelectorsMatchWhatTheHandWrittenChecksDid)
         "<div role='listitem'><i><span id='deepButton' role='button'></span></i></div>"
         "<video id='media' class='vjs-tech'>fallback</video><div id='notMedia' class='vjs-tech'></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onAmazonMagnifierLens, page.getElementById("magnifierLens"_s).get()));
-    EXPECT_TRUE(matchesSelector(onAmazonMagnifierLens, page.getElementById("before"_s).get()));
-    EXPECT_FALSE(matchesSelector(onAmazonMagnifierLens, page.getElementById("after"_s).get()));
-    EXPECT_FALSE(matchesSelector(onAmazonMagnifierLens, page.getElementById("farBefore"_s).get()));
+    EXPECT_TRUE(matchesSelector(onAmazonMagnifierLens, page.getElementById("magnifierLens"_s)));
+    EXPECT_TRUE(matchesSelector(onAmazonMagnifierLens, page.getElementById("before"_s)));
+    EXPECT_FALSE(matchesSelector(onAmazonMagnifierLens, page.getElementById("after"_s)));
+    EXPECT_FALSE(matchesSelector(onAmazonMagnifierLens, page.getElementById("farBefore"_s)));
 
-    EXPECT_TRUE(matchesSelector(onCrosswordID, page.getElementById("quick-crossword-3"_s).get()));
-    EXPECT_FALSE(matchesSelector(onCrosswordID, page.getElementById("CROSSWORD"_s).get()));
-    EXPECT_FALSE(matchesSelector(onCrosswordID, page.getElementById("cross"_s).get()));
+    EXPECT_TRUE(matchesSelector(onCrosswordID, page.getElementById("quick-crossword-3"_s)));
+    EXPECT_FALSE(matchesSelector(onCrosswordID, page.getElementById("CROSSWORD"_s)));
+    EXPECT_FALSE(matchesSelector(onCrosswordID, page.getElementById("cross"_s)));
 
-    EXPECT_TRUE(matchesSelector(onButtonInListItem, page.getElementById("gridButton"_s).get()));
-    EXPECT_TRUE(matchesSelector(onButtonInListItem, page.getElementById("shoutyButton"_s).get()));
-    EXPECT_FALSE(matchesSelector(onButtonInListItem, page.getElementById("deepButton"_s).get()));
+    EXPECT_TRUE(matchesSelector(onButtonInListItem, page.getElementById("gridButton"_s)));
+    EXPECT_TRUE(matchesSelector(onButtonInListItem, page.getElementById("shoutyButton"_s)));
+    EXPECT_FALSE(matchesSelector(onButtonInListItem, page.getElementById("deepButton"_s)));
 
-    EXPECT_TRUE(matchesSelector(onVideoJSTech, page.getElementById("media"_s).get()));
-    EXPECT_FALSE(matchesSelector(onVideoJSTech, page.getElementById("notMedia"_s).get()));
+    EXPECT_TRUE(matchesSelector(onVideoJSTech, page.getElementById("media"_s)));
+    EXPECT_FALSE(matchesSelector(onVideoJSTech, page.getElementById("notMedia"_s)));
 
-    RefPtr fallback = page.getElementById("media"_s)->firstChild();
+    auto* fallback = page.getElementById("media"_s)->firstChild();
     ASSERT_TRUE(fallback && fallback->isTextNode());
-    EXPECT_TRUE(matchesSelector(onVideoJSTech, fallback.get()));
+    EXPECT_TRUE(matchesSelector(onVideoJSTech, fallback));
 }
 
 #if PLATFORM(IOS_FAMILY)
@@ -1640,12 +1640,12 @@ TEST_F(QuirksTest, GoogleDocsPromotionSelectorStopsAtTheGrandparent)
         "</div>"
         "<div id='unrelated'></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("self"_s).get()));
-    EXPECT_TRUE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("child"_s).get()));
-    EXPECT_TRUE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("grandchild"_s).get()));
+    EXPECT_TRUE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("self"_s)));
+    EXPECT_TRUE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("child"_s)));
+    EXPECT_TRUE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("grandchild"_s)));
 
-    EXPECT_FALSE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("greatGrandchild"_s).get()));
-    EXPECT_FALSE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("unrelated"_s).get()));
+    EXPECT_FALSE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("greatGrandchild"_s)));
+    EXPECT_FALSE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("unrelated"_s)));
 }
 #endif
 
@@ -1656,22 +1656,22 @@ TEST_F(QuirksTest, KinjaAvatarSelectorCoversTheSVGAndItsDirectPath)
         "<div id='burner' class='js_switch-to-burner-login'></div>"
         "<div id='plain'></div>"_s);
 
-    Ref avatars = page.document().createElementForBindings("div"_s).releaseReturnValue();
-    EXPECT_FALSE(avatars->setInnerHTML(String {
+    auto& avatars = page.document().createElementForBindings("div"_s).releaseReturnValue();
+    EXPECT_FALSE(avatars.setInnerHTML(String {
         "<svg id='avatar' aria-label='UserFilled icon'><path id='glyph'></path><g><path id='deepGlyph'></path></g></svg>"
         "<svg id='lowercase' aria-label='userfilled icon'></svg>"_s }).hasException());
 
     auto avatarElement = [&](ASCIILiteral id) {
-        return avatars->querySelector(makeString('#', id)).releaseReturnValue();
+        return avatars.querySelector(makeString('#', id)).releaseReturnValue();
     };
 
-    EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, page.getElementById("burner"_s).get()));
+    EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, page.getElementById("burner"_s)));
     EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, avatarElement("avatar"_s)));
     EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, avatarElement("glyph"_s)));
 
     EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, avatarElement("deepGlyph"_s)));
     EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, avatarElement("lowercase"_s)));
-    EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, page.getElementById("plain"_s).get()));
+    EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, page.getElementById("plain"_s)));
 }
 
 TEST_F(QuirksTest, NeedsIPadMiniUserAgent)
@@ -1958,9 +1958,9 @@ TEST_F(QuirksTest, ExpandablePanelSelectorMatchesThePanelAndAnythingInsideIt)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><div data-expc><span><a id='inside' href='#'>x</a></span></div><a id='panel' data-expc href='#'>y</a><a id='outside' href='#'>z</a>"_s);
 
-    EXPECT_TRUE(matchesSelector(onExpandablePanel, page.getElementById("inside"_s).get()));
-    EXPECT_TRUE(matchesSelector(onExpandablePanel, page.getElementById("panel"_s).get()));
-    EXPECT_FALSE(matchesSelector(onExpandablePanel, page.getElementById("outside"_s).get()));
+    EXPECT_TRUE(matchesSelector(onExpandablePanel, page.getElementById("inside"_s)));
+    EXPECT_TRUE(matchesSelector(onExpandablePanel, page.getElementById("panel"_s)));
+    EXPECT_FALSE(matchesSelector(onExpandablePanel, page.getElementById("outside"_s)));
 }
 
 #if PLATFORM(IOS_FAMILY)
@@ -1995,9 +1995,9 @@ TEST_F(QuirksTest, ClaudeSidebarSelectorMatchesTheAriaLabelExactly)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><nav id='sidebar' aria-label='Sidebar'></nav><nav id='lowercase' aria-label='sidebar'></nav><nav id='plain'></nav>"_s);
 
-    EXPECT_TRUE(matchesSelector(onClaudeSidebar, page.getElementById("sidebar"_s).get()));
-    EXPECT_FALSE(matchesSelector(onClaudeSidebar, page.getElementById("lowercase"_s).get()));
-    EXPECT_FALSE(matchesSelector(onClaudeSidebar, page.getElementById("plain"_s).get()));
+    EXPECT_TRUE(matchesSelector(onClaudeSidebar, page.getElementById("sidebar"_s)));
+    EXPECT_FALSE(matchesSelector(onClaudeSidebar, page.getElementById("lowercase"_s)));
+    EXPECT_FALSE(matchesSelector(onClaudeSidebar, page.getElementById("plain"_s)));
 }
 
 TEST_F(QuirksTest, TikTokCarriesSeparateSelectorsForTheCommentsAndVideoContainers)
@@ -2014,15 +2014,15 @@ TEST_F(QuirksTest, TikTokSelectorsMatchClassNameSubstringsUnderTheBrowserModeCon
         "<div class='css-1-DivBrowserModeContainer'><div id='comments' class='a css-2-DivContentContainer'></div><div id='video' class='css-3-DivVideoContainer b'></div></div>"
         "<div><div id='orphan' class='css-2-DivContentContainer'></div></div>"_s);
 
-    RefPtr comments = page.getElementById("comments"_s);
-    RefPtr video = page.getElementById("video"_s);
-    RefPtr orphan = page.getElementById("orphan"_s);
+    auto* comments = page.getElementById("comments"_s);
+    auto* video = page.getElementById("video"_s);
+    auto* orphan = page.getElementById("orphan"_s);
 
-    EXPECT_TRUE(matchesSelector(onTikTokCommentsContainer, comments.get()));
-    EXPECT_FALSE(matchesSelector(onTikTokVideoContainer, comments.get()));
-    EXPECT_TRUE(matchesSelector(onTikTokVideoContainer, video.get()));
-    EXPECT_FALSE(matchesSelector(onTikTokCommentsContainer, video.get()));
-    EXPECT_FALSE(matchesSelector(onTikTokCommentsContainer, orphan.get()));
+    EXPECT_TRUE(matchesSelector(onTikTokCommentsContainer, comments));
+    EXPECT_FALSE(matchesSelector(onTikTokVideoContainer, comments));
+    EXPECT_TRUE(matchesSelector(onTikTokVideoContainer, video));
+    EXPECT_FALSE(matchesSelector(onTikTokCommentsContainer, video));
+    EXPECT_FALSE(matchesSelector(onTikTokCommentsContainer, orphan));
 }
 
 #if ENABLE(TOUCH_EVENTS)
@@ -2053,13 +2053,13 @@ TEST_F(QuirksTest, TouchDispatchSelectorsRequireEveryClassInThePair)
         "<div id='captions' class='vjs-menu-button vjs-subs-cap-button'></div>"
         "<div class='ms-Suggestions'><div><span id='suggestion'>x</span></div></div><div id='elsewhere'></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onGoogleSitesButton, page.getElementById("button"_s).get()));
-    EXPECT_FALSE(matchesSelector(onGoogleSitesButton, page.getElementById("half"_s).get()));
-    EXPECT_FALSE(matchesSelector(onGoogleSitesButton, page.getElementById("captions"_s).get()));
-    EXPECT_TRUE(matchesSelector(onYahooButton, page.getElementById("captions"_s).get()));
+    EXPECT_TRUE(matchesSelector(onGoogleSitesButton, page.getElementById("button"_s)));
+    EXPECT_FALSE(matchesSelector(onGoogleSitesButton, page.getElementById("half"_s)));
+    EXPECT_FALSE(matchesSelector(onGoogleSitesButton, page.getElementById("captions"_s)));
+    EXPECT_TRUE(matchesSelector(onYahooButton, page.getElementById("captions"_s)));
 
-    EXPECT_TRUE(matchesSelector(onOutlookSuggestions, page.getElementById("suggestion"_s).get()));
-    EXPECT_FALSE(matchesSelector(onOutlookSuggestions, page.getElementById("elsewhere"_s).get()));
+    EXPECT_TRUE(matchesSelector(onOutlookSuggestions, page.getElementById("suggestion"_s)));
+    EXPECT_FALSE(matchesSelector(onOutlookSuggestions, page.getElementById("elsewhere"_s)));
 }
 
 TEST_F(QuirksTest, InstagramReelsQuirkOnlyAppliesToElementsContainingAVideo)
@@ -2070,8 +2070,8 @@ TEST_F(QuirksTest, InstagramReelsQuirkOnlyAppliesToElementsContainingAVideo)
     auto page = TestPageHarness::create();
     page.loadHTML("<!DOCTYPE html><div id='reel'><div><video></video></div></div><div id='empty'><img></div>"_s);
 
-    EXPECT_TRUE(matchesSelector(onElementContainingVideo, page.getElementById("reel"_s).get()));
-    EXPECT_FALSE(matchesSelector(onElementContainingVideo, page.getElementById("empty"_s).get()));
+    EXPECT_TRUE(matchesSelector(onElementContainingVideo, page.getElementById("reel"_s)));
+    EXPECT_FALSE(matchesSelector(onElementContainingVideo, page.getElementById("empty"_s)));
 }
 
 #if ENABLE(VIDEO)
@@ -2092,9 +2092,9 @@ static ReelWidths reelWidthsForTopURL(ASCIILiteral topURLString)
         "<div class='container'><div id='reel' class='item'><video></video></div></div>"
         "<div class='container'><div id='empty' class='item'><div class='placeholder'></div></div></div>"_s);
 
-    Ref document = page.document();
-    document->quirks().setTopDocumentURLForTesting(URL { topURLString });
-    document->scheduleFullStyleRebuild();
+    auto& document = page.document();
+    document.quirks().setTopDocumentURLForTesting(URL { topURLString });
+    document.scheduleFullStyleRebuild();
 
     return { page.getElementById("reel"_s)->offsetWidth(), page.getElementById("empty"_s)->offsetWidth() };
 }
@@ -2150,9 +2150,9 @@ TEST_F(QuirksTest, StyleOverridesWithAnInvalidPropertyAreSkippedWhenTheTableDidN
     auto page = createPageWithQuirksEnabled();
     page.loadHTML("<!DOCTYPE html><style>body { margin: 0 } #target { width: 100px }</style><div id='target'></div>"_s);
 
-    Ref document = page.document();
-    document->quirks().setTopDocumentURLForTesting(URL { "https://www.example.com/"_s });
-    document->scheduleFullStyleRebuild();
+    auto& document = page.document();
+    document.quirks().setTopDocumentURLForTesting(URL { "https://www.example.com/"_s });
+    document.scheduleFullStyleRebuild();
 
     EXPECT_EQ(page.getElementById("target"_s)->offsetWidth(), 10);
 }
@@ -2162,14 +2162,14 @@ TEST_F(QuirksTest, SameDocumentNavigationReresolvesQuirks)
     auto page = createPageWithQuirksEnabled();
     page.loadHTML("<!DOCTYPE html>"_s);
 
-    Ref document = page.document();
-    document->setURL(URL { "https://www.apple.com/"_s });
+    auto& document = page.document();
+    document.setURL(URL { "https://www.apple.com/"_s });
     EXPECT_FALSE(hasActiveQuirk(document, "ShouldDisableScrollAnchoringQuirk"_s));
 
-    document->updateURLForPushOrReplaceState(URL { "https://www.apple.com/retail"_s });
+    document.updateURLForPushOrReplaceState(URL { "https://www.apple.com/retail"_s });
     EXPECT_TRUE(hasActiveQuirk(document, "ShouldDisableScrollAnchoringQuirk"_s));
 
-    document->updateURLForPushOrReplaceState(URL { "https://www.apple.com/"_s });
+    document.updateURLForPushOrReplaceState(URL { "https://www.apple.com/"_s });
     EXPECT_FALSE(hasActiveQuirk(document, "ShouldDisableScrollAnchoringQuirk"_s));
 }
 

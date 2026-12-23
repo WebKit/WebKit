@@ -19,7 +19,6 @@
  */
 
 [
-    JSCustomMarkFunction,
     JSGenerateToNativeObject,
     Exposed=Window
 ] interface Attr : Node {

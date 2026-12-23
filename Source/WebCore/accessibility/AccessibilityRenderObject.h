@@ -105,7 +105,7 @@ public:
     // Should be called on the root accessibility object to kick off a hit test.
     RefPtr<AXCoreObject> accessibilityHitTest(const IntPoint&) const final;
 
-    RefPtr<Element> anchorElement() const final;
+    Element* anchorElement() const final;
 
     LayoutRect boundingBoxRect() const final;
 
@@ -190,7 +190,7 @@ private:
     bool isInsideIgnoredImageOverlay() const;
     AccessibilityObject* containingTree() const;
     CharacterRange documentBasedSelectedTextRange() const;
-    RefPtr<Element> rootEditableElementForPosition(const Position&) const;
+    Element* rootEditableElementForPosition(const Position&) const;
     bool elementIsTextControl(const Element&) const;
     Path elementPath() const final;
     bool supportsPath() const final;

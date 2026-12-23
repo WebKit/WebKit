@@ -29,6 +29,8 @@
 #include <WebCore/ContainerNode.h>
 #include <WebCore/EventOptions.h>
 #include <WebCore/FocusOptions.h>
+#include <WebCore/GCOwnedDataScope.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HitTestRequest.h>
 #include <WebCore/QualifiedName.h>
 #include <WebCore/RenderPtr.h>
@@ -60,6 +62,7 @@ class DeferredPromise;
 class Document;
 class ElementAnimationRareData;
 class ElementData;
+class ElementInternals;
 class ElementRareData;
 class FormAssociatedCustomElement;
 class FormListedElement;
@@ -154,11 +157,14 @@ struct SecurityPolicyViolationEventInit;
 struct ShadowRootInit;
 
 using AnimatableCSSProperty = Variant<CSSPropertyID, AtomString>;
-using AnimatableCSSPropertyToTransitionMap = HashMap<AnimatableCSSProperty, Ref<CSSTransition>>;
-using AnimationCollection = OrderedHashSet<Ref<WebAnimation>>;
-using CSSAnimationCollection = OrderedHashSet<Ref<CSSAnimation>>;
+template<typename> class ElementAnimationSet;
+class ElementTransitionMap;
+using AnimatableCSSPropertyToTransitionMap = ElementTransitionMap;
+using AnimationCollection = ElementAnimationSet<WebAnimation>;
+using CSSAnimationCollection = OrderedHashSet<GCPersistent<CSSAnimation>>;
+using ElementCSSAnimationCollection = ElementAnimationSet<CSSAnimation>;
 using ElementName = NodeName;
-using ExplicitlySetAttrElementsMap = HashMap<QualifiedName, Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>>>;
+using ExplicitlySetAttrElementsMap = HashMap<QualifiedName, Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>>;
 using TrustedTypeOrString = Variant<Ref<TrustedHTML>, Ref<TrustedScript>, Ref<TrustedScriptURL>, AtomString>;
 
 // https://drafts.csswg.org/css-contain/#relevant-to-the-user
@@ -188,11 +194,12 @@ struct UnadjustedStyle;
 }
 
 class Element : public ContainerNode {
-    WTF_MAKE_TZONE_ALLOCATED(Element);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Element);
+    WEBCORE_MAKE_NODE_ALLOCATED(Element);
 public:
-    NODELETE static Ref<Element> create(const QualifiedName&, Document&);
+    NODELETE static Element& create(const QualifiedName&, Document&);
     WEBCORE_EXPORT virtual ~Element();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     WEBCORE_EXPORT bool hasAttribute(const QualifiedName&) const;
     WEBCORE_EXPORT const AtomString& getAttribute(const QualifiedName&) const;
@@ -213,10 +220,10 @@ public:
     WEBCORE_EXPORT void setIntegralAttribute(const QualifiedName& attributeName, int value);
     WEBCORE_EXPORT void setNumericAttribute(const QualifiedName& attributeName, double value);
     WEBCORE_EXPORT void setUnsignedIntegralAttribute(const QualifiedName& attributeName, unsigned value);
-    WEBCORE_EXPORT RefPtr<Element> getElementAttributeForBindings(const QualifiedName& attributeName) const;
+    WEBCORE_EXPORT Element* getElementAttributeForBindings(const QualifiedName& attributeName) const;
     WEBCORE_EXPORT void setElementAttribute(const QualifiedName& attributeName, Element* value);
-    WEBCORE_EXPORT std::optional<Vector<Ref<Element>>> getElementsArrayAttributeForBindings(const QualifiedName& attributeName) const;
-    WEBCORE_EXPORT void setElementsArrayAttribute(const QualifiedName& attributeName, std::optional<Vector<Ref<Element>>>&& value);
+    WEBCORE_EXPORT std::optional<Vector<GCPersistent<Element>>> getElementsArrayAttributeForBindings(const QualifiedName& attributeName) const;
+    WEBCORE_EXPORT void setElementsArrayAttribute(const QualifiedName& attributeName, std::optional<Vector<GCPersistent<Element>>>&& value);
     NODELETE static bool isElementReflectionAttribute(const Settings&, const QualifiedName&);
     NODELETE static bool isElementsArrayReflectionAttribute(const QualifiedName&);
 
@@ -236,7 +243,7 @@ public:
     bool isCanvasDrawableIntoCanvas(const HTMLCanvasElement&) const;
 
     enum class TopLayerElementType : bool { Other, Popover };
-    RefPtr<HTMLElement> topmostPopoverAncestor(TopLayerElementType topLayerType);
+    HTMLElement* topmostPopoverAncestor(TopLayerElementType topLayerType);
 
     // https://github.com/w3c/aria/pull/2484
     // These ARIA attributes will become enumerated. Currently, they use [ReflectSetter] with custom getters
@@ -282,8 +289,8 @@ public:
     WEBCORE_EXPORT const AtomString& getAttributeNS(const AtomString& namespaceURI, const AtomString& localName) const;
     AtomString getAttributeForBindings(const AtomString& qualifiedName, ResolveURLs = ResolveURLs::NoExcludingURLsForPrivacy) const;
     inline AtomString getAttributeNSForBindings(const AtomString& namespaceURI, const AtomString& localName, ResolveURLs = ResolveURLs::NoExcludingURLsForPrivacy) const;
-    RefPtr<Element> elementForAttributeInternal(const QualifiedName& attributeName) const;
-    std::optional<Vector<Ref<Element>>> elementsArrayForAttributeInternal(const QualifiedName& attributeName) const;
+    Element* elementForAttributeInternal(const QualifiedName& attributeName) const;
+    std::optional<Vector<GCPersistent<Element>>> elementsArrayForAttributeInternal(const QualifiedName& attributeName) const;
 
     WEBCORE_EXPORT ExceptionOr<void> setAttribute(const AtomString& qualifiedName, const AtomString& value);
     ExceptionOr<void> setAttribute(const AtomString& qualifiedName, const TrustedTypeOrString& value);
@@ -305,7 +312,7 @@ public:
 
     // Internal methods that assume the existence of attribute storage, one should use hasAttributes()
     // before calling them.
-    NODELETE inline std::span<const Attribute> attributes() const;
+    NODELETE inline GCOwnedSpan<const Element, const Attribute> attributes() const;
     NODELETE inline unsigned attributeCount() const;
     NODELETE inline const Attribute& attributeAt(unsigned index) const;
     NODELETE inline const Attribute* findAttributeByName(const QualifiedName&) const;
@@ -335,7 +342,7 @@ public:
 
     // FIXME: Replace uses of offsetParent in the platform with calls
     // to the render layer and merge bindingsOffsetParent and offsetParent.
-    WEBCORE_EXPORT RefPtr<Element> offsetParentForBindings();
+    WEBCORE_EXPORT Element* offsetParentForBindings();
 
     inline const Element* rootElement() const;
 
@@ -375,19 +382,19 @@ public:
     void removeAttributeForBindings(const AtomString& qualifiedName) { removeAttribute(qualifiedName); }
     void removeAttributeNSForBindings(const AtomString& namespaceURI, const AtomString& localName) { removeAttributeNS(namespaceURI, localName); }
 
-    Ref<Attr> detachAttribute(unsigned index);
+    Attr& detachAttribute(unsigned index);
 
-    WEBCORE_EXPORT RefPtr<Attr> getAttributeNode(const AtomString& qualifiedName);
-    WEBCORE_EXPORT RefPtr<Attr> getAttributeNodeNS(const AtomString& namespaceURI, const AtomString& localName);
-    WEBCORE_EXPORT ExceptionOr<RefPtr<Attr>> setAttributeNode(Attr&);
-    WEBCORE_EXPORT ExceptionOr<RefPtr<Attr>> setAttributeNodeNS(Attr&);
-    WEBCORE_EXPORT ExceptionOr<Ref<Attr>> removeAttributeNode(Attr&);
+    WEBCORE_EXPORT Attr* getAttributeNode(const AtomString& qualifiedName);
+    WEBCORE_EXPORT Attr* getAttributeNodeNS(const AtomString& namespaceURI, const AtomString& localName);
+    WEBCORE_EXPORT ExceptionOr<Attr*> setAttributeNode(Attr&);
+    WEBCORE_EXPORT ExceptionOr<Attr*> setAttributeNodeNS(Attr&);
+    WEBCORE_EXPORT ExceptionOr<Attr&> removeAttributeNode(Attr&);
 
-    NODELETE RefPtr<Attr> attrIfExists(const QualifiedName&);
-    Ref<Attr> ensureAttr(const QualifiedName&);
+    NODELETE Attr* attrIfExists(const QualifiedName&);
+    Attr& ensureAttr(const QualifiedName&);
     void willMoveToAnotherRealm();
 
-    NODELETE const Vector<Ref<Attr>>& attrNodeList();
+    NODELETE const GCMemberVector<Attr>& attrNodeList();
 
     const QualifiedName& tagQName() const LIFETIME_BOUND { return m_tagName; }
 #if ENABLE(JIT)
@@ -414,8 +421,8 @@ public:
 
     String nodeName() const override;
 
-    Ref<Element> cloneElementWithChildren(Document&, CustomElementRegistry*) const;
-    Ref<Element> cloneElementWithoutChildren(Document&, CustomElementRegistry*) const;
+    Element& cloneElementWithChildren(Document&, CustomElementRegistry*) const;
+    Element& cloneElementWithoutChildren(Document&, CustomElementRegistry*) const;
     void cloneShadowTreeIfPossible(Element& newHost, ShouldCloneChild = nullptr) const;
     template<typename ShadowRoot> std::optional<ShadowRoot> serializeShadowRoot() const;
 
@@ -471,10 +478,10 @@ public:
     void invalidateRendererState();
 
     inline ShadowRoot* shadowRoot() const;
-    RefPtr<ShadowRoot> shadowRootForBindings(JSC::JSGlobalObject&) const;
-    RefPtr<ShadowRoot> openOrClosedShadowRoot() const;
-    RefPtr<Element> resolveReferenceTarget() const;
-    RefPtr<Element> retargetReferenceTargetForBindings(RefPtr<Element>) const;
+    ShadowRoot* shadowRootForBindings(JSC::JSGlobalObject&) const;
+    ShadowRoot* openOrClosedShadowRoot() const;
+    Element* resolveReferenceTarget() const;
+    Element* retargetReferenceTargetForBindings(Element*) const;
 
     bool isInLargestContentfulPaintTextContentSet() const { return hasStateFlag(StateFlag::InLargestContentfulPaintTextContentSet); }
     void setInLargestContentfulPaintTextContentSet() { setStateFlag(StateFlag::InLargestContentfulPaintTextContentSet); }
@@ -547,7 +554,7 @@ public:
     WEBCORE_EXPORT void setNonce(const AtomString&);
     inline void hideNonce(); // Defined in ElementInlines.h.
 
-    ExceptionOr<void> insertAdjacentHTML(const String& where, const String& html, NodeVector* addedNodes);
+    ExceptionOr<void> insertAdjacentHTML(const String& where, const String& html, Vector<GCPersistent<Node>>* addedNodes);
 
     WEBCORE_EXPORT ExceptionOr<Element*> insertAdjacentElement(const String& where, Element& newChild);
     WEBCORE_EXPORT ExceptionOr<void> insertAdjacentHTML(const String& where, Variant<Ref<TrustedHTML>, String>&&);
@@ -595,15 +602,15 @@ public:
     virtual String imageSourceURL() const;
     virtual AtomString target() const { return nullAtom(); }
 
-    static RefPtr<Element> findFocusDelegateForTarget(ContainerNode&, FocusTrigger);
-    RefPtr<Element> findFocusDelegate(FocusTrigger = FocusTrigger::Other);
-    RefPtr<Element> findAutofocusDelegate(FocusTrigger = FocusTrigger::Other);
+    static Element* findFocusDelegateForTarget(ContainerNode&, FocusTrigger);
+    Element* findFocusDelegate(FocusTrigger = FocusTrigger::Other);
+    Element* findAutofocusDelegate(FocusTrigger = FocusTrigger::Other);
 
     static AXTextStateChangeIntent defaultFocusTextStateChangeIntent() { return AXTextStateChangeIntent(AXTextStateChangeType::SelectionMove, AXTextSelection { AXTextSelectionDirection::Discontiguous, AXTextSelectionGranularity::Unknown, true }); }
     virtual void focus(const FocusOptions& = { });
     virtual void focusForBindings(FocusOptions&&);
     void findTargetAndUpdateFocusAppearance(SelectionRestorationMode, SelectionRevealMode = SelectionRevealMode::Reveal);
-    virtual RefPtr<Element> focusAppearanceUpdateTarget();
+    virtual Element* focusAppearanceUpdateTarget();
     virtual void updateFocusAppearance(SelectionRestorationMode, SelectionRevealMode = SelectionRevealMode::Reveal);
     virtual void blur();
     virtual void runFocusingStepsForAutofocus();
@@ -644,8 +651,8 @@ public:
     PseudoElement& ensurePseudoElement(PseudoElementType);
     NODELETE WEBCORE_EXPORT PseudoElement* beforePseudoElement() const;
     NODELETE WEBCORE_EXPORT PseudoElement* afterPseudoElement() const;
-    RefPtr<PseudoElement> pseudoElementIfExists(Style::PseudoElementIdentifier);
-    RefPtr<const PseudoElement> pseudoElementIfExists(Style::PseudoElementIdentifier) const;
+    PseudoElement* pseudoElementIfExists(Style::PseudoElementIdentifier);
+    const PseudoElement* pseudoElementIfExists(Style::PseudoElementIdentifier) const;
 
     bool childNeedsShadowWalker() const;
     void didShadowTreeAwareChildrenChange();
@@ -658,7 +665,7 @@ public:
     virtual bool matchesIndeterminatePseudoClass() const;
     virtual bool matchesDefaultPseudoClass() const;
     WEBCORE_EXPORT ExceptionOr<bool> matches(const String& selectors);
-    WEBCORE_EXPORT ExceptionOr<RefPtr<Element>> closest(const String& selectors);
+    WEBCORE_EXPORT ExceptionOr<Element*> closest(const String& selectors);
 
     WEBCORE_EXPORT DOMTokenList& classList();
 
@@ -714,7 +721,7 @@ public:
 
     AnimatableCSSPropertyToTransitionMap& ensureCompletedTransitionsByProperty(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
     AnimatableCSSPropertyToTransitionMap& ensureRunningTransitionsByProperty(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
-    CSSAnimationCollection& animationsCreatedByMarkup(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
+    ElementCSSAnimationCollection& animationsCreatedByMarkup(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
     void setAnimationsCreatedByMarkup(const std::optional<Style::PseudoElementIdentifier>&, CSSAnimationCollection&&);
 
     NODELETE const Style::ComputedStyle* lastStyleChangeEventStyle(const std::optional<Style::PseudoElementIdentifier>&) const LIFETIME_BOUND;
@@ -750,7 +757,7 @@ public:
     NODELETE PopoverState popoverState() const;
 
     NODELETE Element* invokedPopover() const;
-    void setInvokedPopover(RefPtr<Element>&&);
+    void setInvokedPopover(Element*);
 
     virtual bool isValidCommandType(const CommandType) { return false; }
     virtual bool handleCommandInternal(HTMLButtonElement&, const CommandType&) { return false; }
@@ -791,10 +798,10 @@ public:
     bool dispatchSimulatedClick(Event* underlyingEvent, SimulatedClickMouseEventOptions = SendNoEvents, SimulatedClickVisualOptions = ShowPressedLook);
 
     // FIXME: Consider changing signature to accept Element* because all callers perform copyRef().
-    void dispatchFocusInEventIfNeeded(RefPtr<Element>&& oldFocusedElement);
-    void dispatchFocusOutEventIfNeeded(RefPtr<Element>&& newFocusedElement);
-    virtual void dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions&);
-    virtual void dispatchBlurEvent(RefPtr<Element>&& newFocusedElement);
+    void dispatchFocusInEventIfNeeded(Element* oldFocusedElement);
+    void dispatchFocusOutEventIfNeeded(Element* newFocusedElement);
+    virtual void dispatchFocusEvent(Element* oldFocusedElement, const FocusOptions&);
+    virtual void dispatchBlurEvent(Element* newFocusedElement);
     void enqueueFocusedElementDisconnectedEvent();
     void dispatchWebKitImageReadyEventForTesting();
 
@@ -904,12 +911,12 @@ public:
     NODELETE std::optional<TransformationMatrix> canvasTransform() const;
     void setCanvasTransform(const std::optional<TransformationMatrix>&);
 
-    RefPtr<Element> findAnchorElementForLink(String& outAnchorName);
+    Element* findAnchorElementForLink(String& outAnchorName);
 
-    ExceptionOr<Ref<WebAnimation>> animate(JSC::JSGlobalObject&, JSC::Strong<JSC::JSObject>&&, Variant<double, KeyframeAnimationOptions>&&);
+    ExceptionOr<WebAnimation&> animate(JSC::JSGlobalObject&, JSC::Strong<JSC::JSObject>&&, Variant<double, KeyframeAnimationOptions>&&);
     // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
 #if !defined(__swift__) || __swift__ >= 60400
-    Vector<Ref<WebAnimation>> getAnimations(std::optional<GetAnimationsOptions>);
+    Vector<GCPersistent<WebAnimation>> getAnimations(std::optional<GetAnimationsOptions>);
 #endif
 
     String description() const override;
@@ -946,7 +953,7 @@ public:
     double lookupCSSRandomBaseValue(const std::optional<Style::PseudoElementIdentifier>&, const CSSCalc::RandomCachingKey&) const;
     NODELETE bool hasRandomCachingKeyMap() const;
 
-    void addShadowRoot(Ref<ShadowRoot>&&);
+    void addShadowRoot(ShadowRoot&);
 
     NODELETE bool shouldNotifyTextManipulationControllerIfDisplayed() const;
     NODELETE void clearShouldNotifyTextManipulationControllerIfDisplayed();
@@ -987,6 +994,8 @@ protected:
 
     NODELETE FormAssociatedCustomElement& formAssociatedCustomElementUnsafe() const;
     void ensureFormAssociatedCustomElement();
+
+    void setElementInternals(ElementInternals&);
 
     void disconnectFromIntersectionObservers();
     static AtomString makeTargetBlankIfHasDanglingMarkup(const AtomString& target);
@@ -1042,7 +1051,7 @@ private:
     void addToIdAndNameMaps(TreeScope&, HTMLDocument*);
     void removeFromIdAndNameMaps(TreeScope&, HTMLDocument*);
 
-    ExceptionOr<Node*> insertAdjacent(const String& where, Ref<Node>&& newChild);
+    ExceptionOr<Node*> insertAdjacent(const String& where, Node& newChild);
 
     NODELETE bool childTypeAllowed(NodeType) const final;
 
@@ -1067,9 +1076,9 @@ private:
     void disconnectFromResizeObserversSlow();
 
     // The cloneNode function is private so that non-virtual cloneElementWith/WithoutChildren are used instead.
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
-    virtual Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const;
+    virtual Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const;
 
     inline void removeShadowRoot();
     void removeShadowRootSlow(ShadowRoot&);
@@ -1092,6 +1101,11 @@ private:
 
     void detachAllAttrNodesFromElement();
     void detachAttrNodeFromElementWithValue(Attr*, const AtomString& value);
+
+    NODELETE GCMemberVector<Attr>* attrNodeListIfExists();
+    GCMemberVector<Attr>& ensureAttrNodeList();
+    void removeAttrNodeList();
+    unsigned attributeCountInElementRealm() const;
 
     // Anyone thinking of using this should call document instead of ownerDocument.
     void ownerDocument() const = delete;
@@ -1130,7 +1144,7 @@ private:
 
     QualifiedName m_tagName;
     RefPtr<ElementData> m_elementData;
-    RefPtr<ShadowRoot> m_shadowRoot;
+    GCMember<ShadowRoot> m_shadowRoot;
 };
 
 inline bool isInTopLayerOrBackdrop(const Style::ComputedStyle&, const Element*);

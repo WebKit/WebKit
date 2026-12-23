@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/WebAnimationTypes.h>
 #include <wtf/Forward.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -56,7 +57,9 @@ public:
     bool isMonotonic() const { return !m_duration; }
     bool isProgressBased() const { return !isMonotonic(); }
 
-    const AnimationCollection& relevantAnimations() const LIFETIME_BOUND { return m_animations; }
+    const WeakAnimationCollection& relevantAnimations() const LIFETIME_BOUND { return m_animations; }
+    GCRootedVector<WebAnimation*> copyOfRelevantAnimations() const;
+    bool hasRelevantAnimations() const;
 
     virtual void animationTimingDidChange(WebAnimation&);
     virtual void removeAnimation(WebAnimation&);
@@ -94,7 +97,7 @@ protected:
     virtual Ref<AcceleratedTimeline> createAcceleratedRepresentation() const;
 #endif
 
-    AnimationCollection m_animations;
+    WeakAnimationCollection m_animations;
 
 #if ENABLE(THREADED_ANIMATIONS)
     TimelineIdentifier m_acceleratedTimelineIdentifier;

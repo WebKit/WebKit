@@ -508,7 +508,7 @@ bool RenderFrameSet::userResize(MouseEvent& event)
 void RenderFrameSet::setIsResizing(bool isResizing)
 {
     m_isResizing = isResizing;
-    RefPtr frameSetElement = isResizing ? &this->frameSetElement() : nullptr;
+    auto* frameSetElement = isResizing ? &this->frameSetElement() : nullptr;
     protect(frame().eventHandler())->setResizingFrameSet(frameSetElement);
 }
 

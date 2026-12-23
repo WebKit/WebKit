@@ -21,11 +21,16 @@
 
 #pragma once
 
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <WebCore/LayoutUnit.h>
 #include <WebCore/PopupMenuStyle.h>
 #include <WebCore/ScrollTypes.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Forward.h>
+
+namespace JSC {
+class JSCell;
+}
 
 namespace WebCore {
 
@@ -37,6 +42,8 @@ class ScrollableArea;
 
 class PopupMenuClient : public AbstractRefCountedAndCanMakeWeakPtr<PopupMenuClient>  {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
+    virtual JSC::JSCell* gcCellForPopupMenuClient() const { return nullptr; }
     virtual ~PopupMenuClient() = default;
     virtual void valueChanged(unsigned listIndex, bool fireEvents = true) = 0;
 

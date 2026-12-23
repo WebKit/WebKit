@@ -27,6 +27,7 @@
 #include "SVGFilterElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGFilterElement.h"
 #include "LegacyRenderSVGResourceFilter.h"
 #include "NodeName.h"
 #include "RenderSVGResourceFilter.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFilterElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFilterElement);
 
 inline SVGFilterElement::SVGFilterElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -63,9 +64,9 @@ inline SVGFilterElement::SVGFilterElement(const QualifiedName& tagName, Document
     }
 }
 
-Ref<SVGFilterElement> SVGFilterElement::create(const QualifiedName& tagName, Document& document)
+SVGFilterElement& SVGFilterElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFilterElement(tagName, document));
+    return *new SVGFilterElement(tagName, document);
 }
 
 void SVGFilterElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

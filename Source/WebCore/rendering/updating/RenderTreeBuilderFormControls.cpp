@@ -51,18 +51,18 @@ RenderTreeBuilder::FormControls::FormControls(RenderTreeBuilder& builder)
 
 void RenderTreeBuilder::FormControls::updateAfterDescendants(RenderElement& renderer)
 {
-    if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(renderer.element())) {
+    if (auto* inputElement = dynamicDowncast<HTMLInputElement>(renderer.element())) {
         if (inputElement->isCheckable())
             updatePseudoElement(PseudoElementType::Checkmark, renderer, renderer.style().usedAppearance());
         return;
     }
 
-    if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(renderer.element())) {
-        RefPtr selectElement = optionElement->ownerSelectElement();
+    if (auto* optionElement = dynamicDowncast<HTMLOptionElement>(renderer.element())) {
+        auto* selectElement = optionElement->ownerSelectElement();
         if (!selectElement)
             return;
 
-        RefPtr container = selectElement->optionContainer();
+        auto* container = selectElement->optionContainer();
         CheckedPtr containerRenderer = container ? container->renderer() : nullptr;
         if (containerRenderer)
             updatePseudoElement(PseudoElementType::Checkmark, renderer, containerRenderer->style().usedAppearance(), PseudoElementPosition::FirstChild);
@@ -70,7 +70,7 @@ void RenderTreeBuilder::FormControls::updateAfterDescendants(RenderElement& rend
         return;
     }
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(renderer.element()); select && select->isDropdownBox(&renderer.style())) {
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(renderer.element()); select && select->isDropdownBox(&renderer.style())) {
         updatePseudoElement(PseudoElementType::PickerIcon, renderer, renderer.style().usedAppearance());
         return;
     }
@@ -98,7 +98,7 @@ void RenderTreeBuilder::FormControls::updatePseudoElement(PseudoElementType type
         return;
     }
 
-    RefPtr replacementImage = pseudoStyle->contentReplacementImage(protect(renderer.document()));
+    RefPtr replacementImage = pseudoStyle->contentReplacementImage(renderer.document());
 
     if (existingPseudoElement && existingPseudoElement->style().content() == pseudoStyle->content() && is<RenderImage>(*existingPseudoElement) == !!replacementImage) {
         CheckedRef pseudoElementRenderer = *existingPseudoElement;
@@ -116,7 +116,7 @@ void RenderTreeBuilder::FormControls::updatePseudoElement(PseudoElementType type
     if (!renderer.canHaveChildren())
         return;
 
-    Ref document = renderer.document();
+    auto& document = renderer.document();
     auto pseudoElementStyle = Style::ComputedStyle::clone(*pseudoStyle);
 
     RenderPtr<RenderBox> pseudoElement;

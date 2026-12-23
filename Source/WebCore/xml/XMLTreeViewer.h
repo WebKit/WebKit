@@ -31,20 +31,21 @@
 
 #if ENABLE(XSLT)
 
-#include <wtf/CheckedRef.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
 class Document;
 
 class XMLTreeViewer {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit XMLTreeViewer(Document&);
 
     void transformDocumentToTreeView();
 
 private:
-    const CheckedRef<Document> m_document;
+    Document& m_document;
 };
 
 } // namespace WebCore

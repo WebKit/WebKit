@@ -61,10 +61,9 @@ struct SVGPropertyTraits<EdgeModeType> {
 };
 
 class SVGFEConvolveMatrixElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEConvolveMatrixElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEConvolveMatrixElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEConvolveMatrixElement);
 public:
-    static Ref<SVGFEConvolveMatrixElement> create(const QualifiedName&, Document&);
+    static SVGFEConvolveMatrixElement& create(const QualifiedName&, Document&);
 
     void setOrder(float orderX, float orderY);
     void setKernelUnitLength(float kernelUnitLengthX, float kernelUnitLengthY);

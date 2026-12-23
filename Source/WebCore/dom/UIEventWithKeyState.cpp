@@ -27,8 +27,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(UIEventWithKeyState);
-
 auto UIEventWithKeyState::modifiersFromInitializer(const EventModifierInit& initializer) -> OptionSet<Modifier>
 {
     OptionSet<Modifier> result;
@@ -79,11 +77,11 @@ void UIEventWithKeyState::setModifierKeys(bool ctrlKey, bool altKey, bool shiftK
     m_modifiers = result;
 }
 
-RefPtr<UIEventWithKeyState> findEventWithKeyState(Event* event)
+UIEventWithKeyState* findEventWithKeyState(Event* event)
 {
-    for (RefPtr e = event; e; e = e->underlyingEvent()) {
+    for (auto* e = event; e; e = e->underlyingEvent()) {
         if (isAnyOf<KeyboardEvent, MouseEvent>(*e))
-            return downcast<UIEventWithKeyState>(WTF::move(e));
+            return downcast<UIEventWithKeyState>(e);
     }
     return nullptr;
 }

@@ -33,23 +33,24 @@ namespace WebCore {
 class CachedSVGDocument;
 
 class SVGUseElement final : public SVGGraphicsElement, public SVGURIReference, private CachedSVGDocumentClient {
-    WTF_MAKE_TZONE_ALLOCATED(SVGUseElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGUseElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGUseElement);
 public:
-    static Ref<SVGUseElement> create(const QualifiedName&, Document&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
+    friend struct GCWeakPtrBaseAccess;
+    static SVGUseElement& create(const QualifiedName&, Document&);
     virtual ~SVGUseElement();
 
     // CachedResourceClient.
-    void ref() const final { SVGGraphicsElement::ref(); }
-    void deref() const final { SVGGraphicsElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     void invalidateShadowTree();
     void updateUserAgentShadowTree() final;
 
-    RefPtr<SVGElement> clipChild() const;
+    SVGElement* clipChild() const;
     RenderElement* rendererClipChild() const;
 
-    RefPtr<SVGGraphicsElement> visibleTargetGraphicsElement() const;
+    SVGGraphicsElement* visibleTargetGraphicsElement() const;
 
     const SVGLengthValue& x() const LIFETIME_BOUND { return m_x->currentValue(); }
     const SVGLengthValue& y() const LIFETIME_BOUND { return m_y->currentValue(); }
@@ -84,10 +85,10 @@ private:
 
     FloatRect getBBox(StyleUpdateStrategy = StyleUpdateStrategy::Allow) final;
 
-    RefPtr<SVGElement> findTarget(AtomString* targetID = nullptr) const;
+    SVGElement* findTarget(AtomString* targetID = nullptr) const;
 
     void cloneTarget(ContainerNode&, SVGElement& target) const;
-    NODELETE RefPtr<SVGElement> targetClone() const;
+    NODELETE SVGElement* targetClone() const;
 
     void expandUseElementsInShadowTree() const;
     void expandSymbolElementsInShadowTree() const;

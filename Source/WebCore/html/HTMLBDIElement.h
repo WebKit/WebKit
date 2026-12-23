@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class HTMLBDIElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLBDIElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLBDIElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLBDIElement);
 public:
-    NODELETE static Ref<HTMLBDIElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLBDIElement& create(const QualifiedName&, Document&);
 
     ~HTMLBDIElement();
 

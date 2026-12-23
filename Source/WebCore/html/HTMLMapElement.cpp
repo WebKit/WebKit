@@ -30,13 +30,14 @@
 #include "HTMLImageElement.h"
 #include "ImageMap.h"
 #include "IntSize.h"
+#include "JSHTMLMapElement.h"
 #include "NodeRareData.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMapElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMapElement);
 
 using namespace HTMLNames;
 
@@ -46,14 +47,14 @@ HTMLMapElement::HTMLMapElement(const QualifiedName& tagName, Document& document)
     ASSERT(hasTagName(mapTag));
 }
 
-Ref<HTMLMapElement> HTMLMapElement::create(Document& document)
+HTMLMapElement& HTMLMapElement::create(Document& document)
 {
-    return adoptRef(*new HTMLMapElement(mapTag, document));
+    return *new HTMLMapElement(mapTag, document);
 }
 
-Ref<HTMLMapElement> HTMLMapElement::create(const QualifiedName& tagName, Document& document)
+HTMLMapElement& HTMLMapElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLMapElement(tagName, document));
+    return *new HTMLMapElement(tagName, document);
 }
 
 HTMLMapElement::~HTMLMapElement() = default;
@@ -65,7 +66,7 @@ void HTMLMapElement::areasChanged()
     // Image renderers keep a reference to the image map.
     if (!isInTreeScope())
         return;
-    protect(treeScope())->invalidateRendererStateOfImagesUsingMap(m_name, m_registeredId);
+    treeScope().invalidateRendererStateOfImagesUsingMap(m_name, m_registeredId);
 }
 
 ImageMap& HTMLMapElement::imageMap()
@@ -78,16 +79,16 @@ ImageMap& HTMLMapElement::imageMap()
 Ref<ImageMap> HTMLMapElement::createImageMap()
 {
     Vector<ImageMap::Area> areas;
-    for (Ref area : descendantsOfType<HTMLAreaElement>(*this))
-        areas.append({ area.get(), ImageMapAreaShape { area->shape() } });
+    for (auto& area : descendantsOfType<HTMLAreaElement>(*this))
+        areas.append({ area, ImageMapAreaShape { area.shape() } });
     return ImageMap::create(WTF::move(areas));
 }
 
-RefPtr<HTMLImageElement> HTMLMapElement::imageElement()
+HTMLImageElement* HTMLMapElement::imageElement()
 {
     if (m_name.isEmpty())
         return nullptr;
-    return protect(treeScope())->imageElementByUsemap(m_name);
+    return treeScope().imageElementByUsemap(m_name);
 }
 
 void HTMLMapElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -109,15 +110,15 @@ void HTMLMapElement::attributeChanged(const QualifiedName& name, const AtomStrin
             return;
 
         if (isInTreeScope()) {
-            protect(treeScope())->removeImageMap(*this, oldMapName, m_registeredId);
+            treeScope().removeImageMap(*this, oldMapName, m_registeredId);
             m_registeredId = newId;
-            protect(treeScope())->addImageMap(*this, m_name, m_registeredId);
+            treeScope().addImageMap(*this, m_name, m_registeredId);
         } else
             m_registeredId = newId;
     }
 }
 
-Ref<HTMLCollection> HTMLMapElement::areas()
+HTMLCollection& HTMLMapElement::areas()
 {
     return ensureRareData().ensureNodeLists().addCachedCollection<HTMLMapAreasCollection>(*this);
 }
@@ -127,7 +128,7 @@ Node::NeedsPostConnectionSteps HTMLMapElement::insertionSteps(InsertionType inse
     Node::NeedsPostConnectionSteps request = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (insertionType.treeScopeChanged) {
         m_registeredId = getIdAttribute();
-        protect(treeScope())->addImageMap(*this, m_name, m_registeredId);
+        treeScope().addImageMap(*this, m_name, m_registeredId);
     }
     return request;
 }
@@ -135,7 +136,7 @@ Node::NeedsPostConnectionSteps HTMLMapElement::insertionSteps(InsertionType inse
 void HTMLMapElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
     if (removalType.treeScopeChanged)
-        protect(oldParentOfRemovedTree.treeScope())->removeImageMap(*this, m_name, m_registeredId);
+        oldParentOfRemovedTree.treeScope().removeImageMap(*this, m_name, m_registeredId);
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 }
 
@@ -143,10 +144,10 @@ void HTMLMapElement::movingSteps(MovingType movingType, ContainerNode& oldParent
 {
     HTMLElement::movingSteps(movingType, oldParent, subtreeRoot);
     if (movingType.didRemoveFromOldTreeScope)
-        protect(oldParent.treeScope())->removeImageMap(*this, m_name, m_registeredId);
+        oldParent.treeScope().removeImageMap(*this, m_name, m_registeredId);
     if (movingType.didInsertIntoNewTreeScope) {
         m_registeredId = getIdAttribute();
-        protect(treeScope())->addImageMap(*this, m_name, m_registeredId);
+        treeScope().addImageMap(*this, m_name, m_registeredId);
     }
 }
 

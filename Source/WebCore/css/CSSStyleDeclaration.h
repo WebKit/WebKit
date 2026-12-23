@@ -22,8 +22,8 @@
 
 #include <WebCore/CSSProperty.h>
 #include <WebCore/CSSPropertyNames.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
@@ -33,7 +33,9 @@ class CSSRuleList;
 class CSSStyleSheet;
 class CSSValue;
 class DeprecatedCSSOMValue;
+class Element;
 class MutableStyleProperties;
+class Settings;
 class StyleProperties;
 class StyledElement;
 
@@ -47,10 +49,12 @@ enum class StyleDeclarationType : uint8_t {
     Function
 };
 
-class CSSStyleDeclaration : public ScriptWrappable, public AbstractRefCountedAndCanMakeSingleThreadWeakPtr<CSSStyleDeclaration> {
+class CSSStyleDeclaration : public GCObjectAndCanMakeWeakPtr<CSSStyleDeclaration> {
     WTF_MAKE_NONCOPYABLE(CSSStyleDeclaration);
-    WTF_MAKE_TZONE_ALLOCATED(CSSStyleDeclaration);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSStyleDeclaration);
 public:
+    using GCRootType = CSSStyleDeclaration;
+
     virtual ~CSSStyleDeclaration();
 
     virtual StyleDeclarationType styleDeclarationType() const = 0;
@@ -75,8 +79,10 @@ public:
 
     virtual const Settings* settings() const;
 
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
 protected:
-    CSSStyleDeclaration() = default;
+    CSSStyleDeclaration();
 };
 
 } // namespace WebCore

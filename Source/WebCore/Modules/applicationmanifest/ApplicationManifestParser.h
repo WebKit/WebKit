@@ -28,6 +28,7 @@
 #if ENABLE(APPLICATION_MANIFEST)
 
 #include <WebCore/ApplicationManifest.h>
+#include <WebCore/GCPersistent.h>
 #include <optional>
 #include <wtf/JSONValues.h>
 
@@ -43,7 +44,7 @@ public:
     WEBCORE_EXPORT static std::optional<ApplicationManifest> parseWithValidation(const String&, const URL& manifestURL, const URL& documentURL);
 
 private:
-    ApplicationManifestParser(RefPtr<Document>&&);
+    ApplicationManifestParser(Document*);
     ApplicationManifest parseManifest(const JSON::Object&, const String&, const URL&, const URL&);
 
     RefPtr<JSON::Object> createJSONObject(const String&);
@@ -68,7 +69,7 @@ private:
     void logManifestPropertyInvalidURL(const String&);
     void logDeveloperWarning(const String& message);
 
-    const RefPtr<Document> m_document;
+    const GCPersistent<Document> m_document;
     URL m_manifestURL;
 };
 

@@ -57,20 +57,20 @@ static AccessibilityObject* accessibilityObjectForNode(Node& node)
 {
     AXObjectCache::enableAccessibility();
 
-    if (CheckedPtr axObjectCache = protect(protect(node)->document())->axObjectCache())
+    if (CheckedPtr axObjectCache = node.document().axObjectCache())
         return axObjectCache->getOrCreate(node);
 
     return nullptr;
 }
 
-ExceptionOr<Vector<Ref<Node>>> InspectorAuditAccessibilityObject::getElementsByComputedRole(Document& document, const String& role, Node* container)
+ExceptionOr<Vector<GCPersistent<Node>>> InspectorAuditAccessibilityObject::getElementsByComputedRole(Document& document, const String& role, Node* container)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
-    Vector<Ref<Node>> nodes;
+    Vector<GCPersistent<Node>> nodes;
 
     auto* containerNode = dynamicDowncast<ContainerNode>(container);
-    for (Ref element : descendantsOfType<Element>(containerNode ? *containerNode : document)) {
+    for (auto& element : descendantsOfType<Element>(containerNode ? *containerNode : document)) {
         if (RefPtr axObject = accessibilityObjectForNode(element)) {
             if (axObject->computedRoleString() == role)
                 nodes.append(element);
@@ -80,7 +80,7 @@ ExceptionOr<Vector<Ref<Node>>> InspectorAuditAccessibilityObject::getElementsByC
     return nodes;
 }
 
-ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getActiveDescendant(Node& node)
+ExceptionOr<Node*> InspectorAuditAccessibilityObject::getActiveDescendant(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
@@ -92,24 +92,24 @@ ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getActiveDescendant
     return nullptr;
 }
 
-static void addChildren(AXCoreObject& parentObject, Vector<Ref<Node>>& childNodes)
+static void addChildren(AXCoreObject& parentObject, Vector<GCPersistent<Node>>& childNodes)
 {
     for (const auto& childObject : parentObject.unignoredChildren()) {
-        if (RefPtr childNode = childObject->node())
-            childNodes.append(childNode.releaseNonNull());
+        if (auto* childNode = childObject->node())
+            childNodes.append(*childNode);
         else
             addChildren(childObject.get(), childNodes);
     }
 }
 
-ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject::getChildNodes(Node& node)
+ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> InspectorAuditAccessibilityObject::getChildNodes(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
-    std::optional<Vector<Ref<Node>>> result;
+    std::optional<Vector<GCPersistent<Node>>> result;
 
     if (RefPtr axObject = accessibilityObjectForNode(node)) {
-        Vector<Ref<Node>> childNodes;
+        Vector<GCPersistent<Node>> childNodes;
         addChildren(*axObject, childNodes);
         result = WTF::move(childNodes);
     }
@@ -241,39 +241,39 @@ ExceptionOr<std::optional<InspectorAuditAccessibilityObject::ComputedProperties>
     return result;
 }
 
-ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject::getControlledNodes(Node& node)
+ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> InspectorAuditAccessibilityObject::getControlledNodes(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
-    std::optional<Vector<Ref<Node>>> result;
+    std::optional<Vector<GCPersistent<Node>>> result;
 
     if (RefPtr axObject = accessibilityObjectForNode(node)) {
         auto controlledElements = axObject->elementsFromAttribute(HTMLNames::aria_controlsAttr);
-        result = WTF::map(WTF::move(controlledElements), [](auto&& element) -> Ref<Node> {
-            return WTF::move(element);
+        result = WTF::map(controlledElements, [](auto* element) -> GCPersistent<Node> {
+            return element;
         });
     }
 
     return result;
 }
 
-ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject::getFlowedNodes(Node& node)
+ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> InspectorAuditAccessibilityObject::getFlowedNodes(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
-    std::optional<Vector<Ref<Node>>> result;
+    std::optional<Vector<GCPersistent<Node>>> result;
 
     if (RefPtr axObject = accessibilityObjectForNode(node)) {
         auto flowedElements = axObject->elementsFromAttribute(HTMLNames::aria_flowtoAttr);
-        result = WTF::map(WTF::move(flowedElements), [](auto&& element) -> Ref<Node> {
-            return WTF::move(element);
+        result = WTF::map(flowedElements, [](auto* element) -> GCPersistent<Node> {
+            return element;
         });
     }
 
     return result;
 }
 
-ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getMouseEventNode(Node& node)
+ExceptionOr<Node*> InspectorAuditAccessibilityObject::getMouseEventNode(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
@@ -285,17 +285,17 @@ ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getMouseEventNode(N
     return nullptr;
 }
 
-ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject::getOwnedNodes(Node& node)
+ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> InspectorAuditAccessibilityObject::getOwnedNodes(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
-    std::optional<Vector<Ref<Node>>> result;
+    std::optional<Vector<GCPersistent<Node>>> result;
 
     if (RefPtr axObject = accessibilityObjectForNode(node)) {
         if (axObject->supportsARIAOwns()) {
             auto ownedElements = axObject->elementsFromAttribute(HTMLNames::aria_ownsAttr);
-            result = WTF::map(WTF::move(ownedElements), [](auto&& element) -> Ref<Node> {
-                return WTF::move(element);
+            result = WTF::map(ownedElements, [](auto* element) -> GCPersistent<Node> {
+                return element;
             });
         }
     }
@@ -303,7 +303,7 @@ ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject:
     return result;
 }
 
-ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getParentNode(Node& node)
+ExceptionOr<Node*> InspectorAuditAccessibilityObject::getParentNode(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
@@ -315,19 +315,19 @@ ExceptionOr<RefPtr<Node>> InspectorAuditAccessibilityObject::getParentNode(Node&
     return nullptr;
 }
 
-ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject::getSelectedChildNodes(Node& node)
+ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> InspectorAuditAccessibilityObject::getSelectedChildNodes(Node& node)
 {
     ERROR_IF_NO_ACTIVE_AUDIT();
 
-    std::optional<Vector<Ref<Node>>> result;
+    std::optional<Vector<GCPersistent<Node>>> result;
 
     if (RefPtr axObject = accessibilityObjectForNode(node)) {
-        Vector<Ref<Node>> selectedChildNodes;
+        Vector<GCPersistent<Node>> selectedChildNodes;
 
         auto selectedChildren = axObject->selectedChildren();
         for (auto& selectedChildObject : borrow(selectedChildren)) {
-            if (RefPtr selectedChildNode = selectedChildObject->node())
-                selectedChildNodes.append(selectedChildNode.releaseNonNull());
+            if (auto* selectedChildNode = selectedChildObject->node())
+                selectedChildNodes.append(*selectedChildNode);
         }
 
         result = WTF::move(selectedChildNodes);

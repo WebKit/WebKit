@@ -122,7 +122,7 @@ WebKitDOMXPathResult* webkit_dom_xpath_expression_evaluate(WebKitDOMXPathExpress
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 G_GNUC_END_IGNORE_DEPRECATIONS;

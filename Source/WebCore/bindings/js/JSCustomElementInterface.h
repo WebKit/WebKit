@@ -28,6 +28,7 @@
 
 #include "ActiveDOMCallback.h"
 #include "CustomElementFormValue.h"
+#include "GCPersistent.h"
 #include "QualifiedName.h"
 #include <JavaScriptCore/JSObject.h>
 #include <JavaScriptCore/Weak.h>
@@ -65,9 +66,9 @@ public:
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 
-    Ref<Element> constructElementWithFallback(Document&, CustomElementRegistry&, const AtomString&, ParserConstructElementWithEmptyStack = ParserConstructElementWithEmptyStack::No);
-    Ref<Element> constructElementWithFallback(Document&, CustomElementRegistry&, const QualifiedName&);
-    Ref<HTMLElement> createElement(Document&);
+    Element& constructElementWithFallback(Document&, CustomElementRegistry&, const AtomString&, ParserConstructElementWithEmptyStack = ParserConstructElementWithEmptyStack::No);
+    Element& constructElementWithFallback(Document&, CustomElementRegistry&, const QualifiedName&);
+    HTMLElement& createElement(Document&);
 
     void upgradeElement(Element&);
 
@@ -131,7 +132,7 @@ public:
 private:
     JSCustomElementInterface(const QualifiedName&, JSC::JSObject* callback, JSDOMGlobalObject*);
 
-    RefPtr<Element> tryToConstructCustomElement(Document&, CustomElementRegistry&, const AtomString&, ParserConstructElementWithEmptyStack);
+    Element* tryToConstructCustomElement(Document&, CustomElementRegistry&, const AtomString&, ParserConstructElementWithEmptyStack);
 
     template<typename Function>
     void invokeCallback(Element&, JSC::JSObject* callback, NOESCAPE const Function& addArguments);
@@ -148,7 +149,7 @@ private:
     JSC::Weak<JSC::JSObject> m_formDisabledCallback;
     JSC::Weak<JSC::JSObject> m_formStateRestoreCallback;
     const Ref<DOMWrapperWorld> m_isolatedWorld;
-    Vector<RefPtr<Element>, 1> m_constructionStack;
+    Vector<GCPersistent<Element>, 1> m_constructionStack;
     MemoryCompactRobinHoodHashSet<AtomString> m_observedAttributes;
     bool m_isElementInternalsDisabled : 1;
     bool m_isShadowDisabled : 1;

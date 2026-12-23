@@ -35,7 +35,6 @@ namespace WebCore {
 template<typename Visitor>
 void JSResizeObserverEntry::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
-    addWebCoreOpaqueRoot(visitor, wrapped().target());
     addWebCoreOpaqueRoot(visitor, wrapped().contentRect());
 }
 

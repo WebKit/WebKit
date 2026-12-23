@@ -24,6 +24,7 @@
 #include "SVGTextPathElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGTextPathElement.h"
 #include "NodeName.h"
 #include "RenderSVGTextPath.h"
 #include "SVGDocumentExtensions.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTextPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGTextPathElement);
 
 inline SVGTextPathElement::SVGTextPathElement(const QualifiedName& tagName, Document& document)
     : SVGTextContentElement(tagName, document, PropertyRegistry::singleton())
@@ -56,15 +57,12 @@ inline SVGTextPathElement::SVGTextPathElement(const QualifiedName& tagName, Docu
     }
 }
 
-Ref<SVGTextPathElement> SVGTextPathElement::create(const QualifiedName& tagName, Document& document)
+SVGTextPathElement& SVGTextPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGTextPathElement(tagName, document));
+    return *new SVGTextPathElement(tagName, document);
 }
 
-SVGTextPathElement::~SVGTextPathElement()
-{
-    clearResourceReferences();
-}
+SVGTextPathElement::~SVGTextPathElement() = default;
 
 void SVGTextPathElement::clearResourceReferences()
 {
@@ -169,15 +167,15 @@ void SVGTextPathElement::buildPendingResource()
     if (!isConnected())
         return;
 
-    auto target = SVGURIReference::targetElementFromIRIString(href(), protect(treeScopeForSVGReferences()));
+    auto target = SVGURIReference::targetElementFromIRIString(href(), treeScopeForSVGReferences());
     if (!target.element) {
         // Do not register as pending if we are already pending this resource.
-        Ref treeScope = treeScopeForSVGReferences();
-        if (!target.identifier.isEmpty() && !treeScope->isPendingSVGResource(*this, target.identifier)) {
-            treeScope->addPendingSVGResource(target.identifier, *this);
+        auto& treeScope = treeScopeForSVGReferences();
+        if (!target.identifier.isEmpty() && !treeScope.isPendingSVGResource(*this, target.identifier)) {
+            treeScope.addPendingSVGResource(target.identifier, *this);
             ASSERT(hasPendingResources());
         }
-    } else if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(*target.element))
+    } else if (auto* pathElement = dynamicDowncast<SVGPathElement>(*target.element))
         pathElement->addReferencingElement(*this);
 
     updateSVGRendererForElementChange();

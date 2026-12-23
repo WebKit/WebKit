@@ -66,7 +66,7 @@ void RenderVTTCue::layout()
     // longer necessary, since cues having the region parameter set do not have
     // any positioning parameters. Also, in this case, the regions themselves
     // have positioning information.
-    RefPtr cue = m_cue.get();
+    auto* cue = m_cue.get();
     if (!cue || !cue->regionId().isEmpty())
         return;
 
@@ -122,7 +122,7 @@ bool RenderVTTCue::initializeLayoutParameters(LayoutUnit& step, LayoutUnit& posi
         return false;
 
     // 3. Let line position be the text track cue computed line position.
-    RefPtr cue = m_cue.get();
+    auto* cue = m_cue.get();
     if (!cue)
         return false;
 
@@ -158,8 +158,12 @@ bool RenderVTTCue::initializeLayoutParameters(LayoutUnit& step, LayoutUnit& posi
 
 void RenderVTTCue::placeBoxInDefaultPosition(LayoutUnit position, bool& switched)
 {
+    auto* cue = m_cue.get();
+    if (!cue)
+        return;
+
     // 8. Move all boxes in boxes ...
-    if (m_cue->vertical() == VTTCue::DirectionSetting::Horizontal) {
+    if (cue->vertical() == VTTCue::DirectionSetting::Horizontal) {
         // Horizontal: ... down by the distance given by position
         setY(y() + position);
     } else {
@@ -251,8 +255,12 @@ bool RenderVTTCue::shouldSwitchDirection(const InlineIterator::InlineBox& firstI
     // or if step is positive and the bottom of the first line box in
     // boxes is now below the bottom of the video's rendering area, jump
     // to the step labeled switch direction.
+    auto* cue = m_cue.get();
+    if (!cue)
+        return false;
+
     LayoutUnit parentHeight = protect(containingBlock())->borderBoundingBox().height();
-    if (m_cue->vertical() == VTTCue::DirectionSetting::Horizontal && ((step < 0 && top < 0) || (step > 0 && bottom > parentHeight)))
+    if (cue->vertical() == VTTCue::DirectionSetting::Horizontal && ((step < 0 && top < 0) || (step > 0 && bottom > parentHeight)))
         return true;
 
     // 12. Vertical: If step is negative and the left edge of the first line
@@ -261,7 +269,7 @@ bool RenderVTTCue::shouldSwitchDirection(const InlineIterator::InlineBox& firstI
     // first line box in boxes is now to the right of the right edge of
     // the video's rendering area, jump to the step labeled switch direction.
     LayoutUnit parentWidth = protect(containingBlock())->borderBoundingBox().width();
-    if (m_cue->vertical() != VTTCue::DirectionSetting::Horizontal && ((step < 0 && left < 0) || (step > 0 && right > parentWidth)))
+    if (cue->vertical() != VTTCue::DirectionSetting::Horizontal && ((step < 0 && left < 0) || (step > 0 && right > parentWidth)))
         return true;
 
     return false;
@@ -269,10 +277,14 @@ bool RenderVTTCue::shouldSwitchDirection(const InlineIterator::InlineBox& firstI
 
 void RenderVTTCue::moveBoxesByStep(LayoutUnit step)
 {
+    auto* cue = m_cue.get();
+    if (!cue)
+        return;
+
     // 13. Horizontal: Move all the boxes in boxes down by the distance
     // given by step. (If step is negative, then this will actually
     // result in an upwards movement of the boxes in absolute terms.)
-    if (m_cue->vertical() == VTTCue::DirectionSetting::Horizontal)
+    if (cue->vertical() == VTTCue::DirectionSetting::Horizontal)
         setY(y() + step);
 
     // 13. Vertical: Move all the boxes in boxes right by the distance
@@ -350,10 +362,14 @@ bool RenderVTTCue::findNonOverlappingPosition(float& newX, float& newY) const
     if (!backdropBox)
         return false;
 
+    auto* vttCue = m_cue.get();
+    if (!vttCue)
+        return false;
+
     newX = x();
     newY = y();
     FloatRect srcRect = unroundedAbsoluteBoundingBoxRect(*backdropBox);
-    bool isHorizontal = m_cue->vertical() == VTTCue::DirectionSetting::Horizontal;
+    bool isHorizontal = vttCue->vertical() == VTTCue::DirectionSetting::Horizontal;
 
     // Move the box up (or, for vertical writing directions, left), looking for a non-overlapping position.
     FloatRect upRect = srcRect;
@@ -447,8 +463,12 @@ void RenderVTTCue::repositionGenericCue()
     if (!box)
         return;
 
+    auto* cue = m_cue.get();
+    if (!cue)
+        return;
+
     auto firstInlineBox = InlineIterator::lineLeftmostInlineBoxFor(*box);
-    if (downcast<TextTrackCueGeneric>(*m_cue).useDefaultPosition() && firstInlineBox) {
+    if (downcast<TextTrackCueGeneric>(*cue).useDefaultPosition() && firstInlineBox) {
         auto containingBlockSize = protect(containingBlock())->borderBoundingBox().size();
         LayoutUnit parentWidth = containingBlock()->isHorizontalWritingMode() ? containingBlockSize.width() : containingBlockSize.height();
         LayoutUnit width { firstInlineBox->blockStartRelativePhysicalRect().width() };
@@ -474,15 +494,19 @@ void RenderVTTCue::repositionCueSnapToLinesNotSet()
     // 1. Let bounding box be the bounding box of the boxes in boxes.
     auto boundingBox = unroundedAbsoluteBoundingBoxRect(*backdropBox);
 
+    auto* cue = m_cue.get();
+    if (!cue)
+        return;
+
     // 2. Run the appropriate steps from the following list:
-    switch (m_cue->vertical()) {
+    switch (cue->vertical()) {
     case VTTCue::DirectionSetting::Horizontal:
         // ↳ If the WebVTT cue writing direction is horizontal
-        if (m_cue->lineAlign() == VTTCue::LineAlignSetting::Center) {
+        if (cue->lineAlign() == VTTCue::LineAlignSetting::Center) {
             // ↳ If the WebVTT cue line alignment is center alignment
             // Move all the boxes in boxes up by half of the height of bounding box.
             setY(y() - boundingBox.height() / 2);
-        } else if (m_cue->lineAlign() == VTTCue::LineAlignSetting::End) {
+        } else if (cue->lineAlign() == VTTCue::LineAlignSetting::End) {
             // ↳ If the WebVTT cue line alignment is end alignment
             // Move all the boxes in boxes up by the height of bounding box.
             setY(y() - boundingBox.height());
@@ -492,11 +516,11 @@ void RenderVTTCue::repositionCueSnapToLinesNotSet()
     case VTTCue::DirectionSetting::VerticalGrowingRight:
         // ↳ If the WebVTT cue writing direction is vertical growing left or
         // vertical growing right
-        if (m_cue->lineAlign() == VTTCue::LineAlignSetting::Center) {
+        if (cue->lineAlign() == VTTCue::LineAlignSetting::Center) {
             // ↳ If the WebVTT cue line alignment is center alignment
             // Move all the boxes in boxes left by half of the width of bounding box.
             setX(x() - boundingBox.width() / 2);
-        } else if (m_cue->lineAlign() == VTTCue::LineAlignSetting::End) {
+        } else if (cue->lineAlign() == VTTCue::LineAlignSetting::End) {
             // ↳ If the WebVTT cue line alignment is end alignment
             // Move all the boxes in boxes left by the width of bounding box.
             setX(x() - boundingBox.width());

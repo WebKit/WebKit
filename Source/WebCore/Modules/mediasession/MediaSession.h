@@ -28,6 +28,7 @@
 #if ENABLE(MEDIA_SESSION)
 
 #include <WebCore/ActiveDOMObject.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/MediaPositionState.h>
 #include <WebCore/MediaProducer.h>
 #include <WebCore/MediaSessionAction.h>
@@ -143,7 +144,7 @@ public:
     WEBCORE_EXPORT void addObserver(MediaSessionObserver&);
     void removeObserver(MediaSessionObserver&);
 
-    RefPtr<HTMLMediaElement> activeMediaElement() const;
+    HTMLMediaElement* activeMediaElement() const;
 
     void updateNowPlayingInfo(NowPlayingInfo&);
 
@@ -223,7 +224,7 @@ private:
 #endif
     const RefPtr<const Logger> m_logger;
     uint64_t m_logIdentifier { 0 };
-    mutable WeakPtr<HTMLMediaElement> m_activeMediaElementForSelection;
+    mutable GCWeak<HTMLMediaElement> m_activeMediaElementForSelection;
     mutable uint64_t m_activeMediaElementSelectionIdentifier { 0 };
 
     WeakHashSet<MediaSessionObserver> m_observers;

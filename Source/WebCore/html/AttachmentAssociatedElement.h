@@ -56,7 +56,7 @@ public:
 
     virtual AttachmentAssociatedElementType attachmentAssociatedElementType() const = 0;
 
-    virtual void setAttachmentElement(Ref<HTMLAttachmentElement>&&);
+    virtual void setAttachmentElement(HTMLAttachmentElement&);
 
     HTMLAttachmentElement* attachmentElement() const;
     const String& attachmentIdentifier() const;
@@ -70,7 +70,7 @@ private:
     virtual void refAttachmentAssociatedElement() const = 0;
     virtual void derefAttachmentAssociatedElement() const = 0;
 
-    virtual Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const = 0;
+    virtual Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const = 0;
     virtual void copyNonAttributePropertiesFromElement(const Element&) = 0;
 
     virtual AttachmentAssociatedElement* asAttachmentAssociatedElement() = 0;

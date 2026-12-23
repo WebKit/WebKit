@@ -65,7 +65,7 @@ public:
     static void linkShadowPartRenderer(const Element&, RenderElement&);
     static std::optional<ImageMapFocusRing> imageMapFocusRing(const HTMLImageElement&, const ImageMap*);
     // An element, usually earlier in the tree, whose renderer state is built from the style of the given element.
-    static RefPtr<Element> elementWithRendererStateDependingOnStyle(const Element&);
+    static Element* elementWithRendererStateDependingOnStyle(const Element&);
 #if ASSERT_ENABLED
     // Whether the list box state matches the <select>, unless an update is pending.
     static bool listBoxSelectStateIsCurrent(const RenderListBox&);

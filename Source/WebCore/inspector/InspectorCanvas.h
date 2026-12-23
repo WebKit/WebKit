@@ -35,6 +35,8 @@
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <JavaScriptCore/ScriptCallFrame.h>
 #include <JavaScriptCore/ScriptCallStack.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
 #include <cstdint>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -74,11 +76,12 @@ public:
     const String& identifier() const LIFETIME_BOUND { return m_identifier; }
 
     NODELETE CanvasRenderingContext* canvasContext() const;
+    bool canvasContextWasCollected() const;
 #if ENABLE(WEBGPU)
     NODELETE GPUDevice* deviceContext() const;
 #endif
 
-    HashSet<Ref<HTMLCanvasElement>> canvasElements() const;
+    GCRootedHashSet<HTMLCanvasElement*> canvasElements() const;
 
     Vector<IntSize> sizes() const;
     Vector<String> cssCanvasNames() const;
@@ -87,7 +90,7 @@ public:
 
     JSC::JSValue resolveContext(JSC::JSGlobalObject*);
 
-    HashSet<Ref<Element>> cssCanvasClientNodes() const;
+    GCRootedHashSet<Element*> cssCanvasClientNodes() const;
     size_t memoryCost() const;
 
     void canvasContentsWillChange();
@@ -137,10 +140,10 @@ private:
     using DuplicateDataVariant = Variant<
         Ref<CanvasGradient>,
         Ref<CanvasPattern>,
-        Ref<HTMLCanvasElement>,
-        Ref<HTMLImageElement>,
+        GCPersistent<HTMLCanvasElement>,
+        GCPersistent<HTMLImageElement>,
 #if ENABLE(VIDEO)
-        Ref<HTMLVideoElement>,
+        GCPersistent<HTMLVideoElement>,
 #endif
         Ref<ImageData>,
         Ref<ImageBitmap>,

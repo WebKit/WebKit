@@ -418,7 +418,7 @@ StyleAppearance RenderTheme::autoAppearanceForElement(Style::ComputedStyle& styl
     if (!elementPtr)
         return StyleAppearance::None;
 
-    Ref element = *elementPtr;
+    auto& element = *elementPtr;
 
     if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->isTextButton())
@@ -459,20 +459,20 @@ StyleAppearance RenderTheme::autoAppearanceForElement(Style::ComputedStyle& styl
 
     if (is<HTMLButtonElement>(element)) {
 #if ENABLE(SERVICE_CONTROLS)
-        if (isImageControlsButton(element.get()))
+        if (isImageControlsButton(element))
             return StyleAppearance::ImageControlsButton;
 #endif
 
         return StyleAppearance::Button;
     }
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(element)) {
 #if PLATFORM(IOS_FAMILY)
+    if (is<HTMLSelectElement>(element))
         return StyleAppearance::MenulistButton;
 #else
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(element))
         return select->usesMenuList() ? StyleAppearance::Menulist : StyleAppearance::Listbox;
 #endif
-    }
 
     if (is<HTMLTextAreaElement>(element))
         return StyleAppearance::TextArea;
@@ -488,8 +488,8 @@ StyleAppearance RenderTheme::autoAppearanceForElement(Style::ComputedStyle& styl
         return StyleAppearance::Attachment;
 #endif
 
-    if (element->isInUserAgentShadowTree()) {
-        auto& part = element->userAgentPart();
+    if (element.isInUserAgentShadowTree()) {
+        auto& part = element.userAgentPart();
 
         if (auto* button = dynamicDowncast<DataListButtonElement>(element)) {
             ASSERT(part == UserAgentParts::webkitListButton());
@@ -501,7 +501,7 @@ StyleAppearance RenderTheme::autoAppearanceForElement(Style::ComputedStyle& styl
         if (part == UserAgentParts::webkitSearchCancelButton())
             return StyleAppearance::SearchFieldCancelButton;
 
-        if (RefPtr button = dynamicDowncast<SearchFieldResultsButtonElement>(element)) {
+        if (auto* button = dynamicDowncast<SearchFieldResultsButtonElement>(element)) {
             if (!button->canAdjustStyleForAppearance())
                 return StyleAppearance::None;
 

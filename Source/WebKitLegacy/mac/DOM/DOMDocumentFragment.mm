@@ -36,7 +36,7 @@
 #import <WebCore/NodeList.h>
 #import <WebCore/ThreadCheck.h>
 
-#define IMPL protect(downcast<WebCore::DocumentFragment>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::DocumentFragment>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMDocumentFragment
 
@@ -79,7 +79,7 @@
 - (DOMNodeList *)querySelectorAll:(NSString *)selectors
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->querySelectorAll(selectors)).ptr());
+    return kit(&raiseOnDOMError(IMPL->querySelectorAll(selectors)));
 }
 
 @end

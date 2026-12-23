@@ -22,6 +22,7 @@
 
 #include "ConvertToUTF8String.h"
 #include "DOMObjectCache.h"
+#include <WebCore/GCPersistent.h>
 #include "WebKitDOMNamedNodeMapPrivate.h"
 #include "WebKitDOMNodePrivate.h"
 #include "WebKitDOMPrivate.h"
@@ -37,7 +38,7 @@
 #define WEBKIT_DOM_NAMED_NODE_MAP_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_NAMED_NODE_MAP, WebKitDOMNamedNodeMapPrivate)
 
 typedef struct _WebKitDOMNamedNodeMapPrivate {
-    RefPtr<WebCore::NamedNodeMap> coreObject;
+    WebCore::GCPersistent<WebCore::NamedNodeMap> coreObject;
 } WebKitDOMNamedNodeMapPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
@@ -144,8 +145,8 @@ WebKitDOMNode* webkit_dom_named_node_map_get_named_item(WebKitDOMNamedNodeMap* s
     g_return_val_if_fail(WEBKIT_DOM_IS_NAMED_NODE_MAP(self), 0);
     g_return_val_if_fail(name, 0);
     WebCore::NamedNodeMap* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->getNamedItem(WTF::AtomString::fromUTF8(name)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->getNamedItem(WTF::AtomString::fromUTF8(name)));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_named_node_map_set_named_item(WebKitDOMNamedNodeMap* self, WebKitDOMNode* node, GError** error)
@@ -167,7 +168,7 @@ WebKitDOMNode* webkit_dom_named_node_map_set_named_item(WebKitDOMNamedNodeMap* s
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().get());
+    return WebKit::kit(result.releaseReturnValue());
 }
 
 WebKitDOMNode* webkit_dom_named_node_map_remove_named_item(WebKitDOMNamedNodeMap* self, const gchar* name, GError** error)
@@ -183,7 +184,7 @@ WebKitDOMNode* webkit_dom_named_node_map_remove_named_item(WebKitDOMNamedNodeMap
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMNode* webkit_dom_named_node_map_item(WebKitDOMNamedNodeMap* self, gulong index)
@@ -191,8 +192,8 @@ WebKitDOMNode* webkit_dom_named_node_map_item(WebKitDOMNamedNodeMap* self, gulon
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_NAMED_NODE_MAP(self), 0);
     WebCore::NamedNodeMap* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->item(index));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->item(index));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_named_node_map_get_named_item_ns(WebKitDOMNamedNodeMap* self, const gchar* namespaceURI, const gchar* localName)
@@ -204,8 +205,8 @@ WebKitDOMNode* webkit_dom_named_node_map_get_named_item_ns(WebKitDOMNamedNodeMap
     WebCore::NamedNodeMap* item = WebKit::core(self);
     auto convertedNamespaceURI = WTF::AtomString::fromUTF8(namespaceURI);
     auto convertedLocalName = WTF::AtomString::fromUTF8(localName);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->getNamedItemNS(convertedNamespaceURI, convertedLocalName));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->getNamedItemNS(convertedNamespaceURI, convertedLocalName));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_named_node_map_set_named_item_ns(WebKitDOMNamedNodeMap* self, WebKitDOMNode* node, GError** error)
@@ -229,7 +230,7 @@ WebKitDOMNode* webkit_dom_named_node_map_remove_named_item_ns(WebKitDOMNamedNode
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 gulong webkit_dom_named_node_map_get_length(WebKitDOMNamedNodeMap* self)

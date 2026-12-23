@@ -37,7 +37,7 @@ public:
     virtual ~RenderSVGTextPath();
 
     NODELETE SVGTextPathElement& textPathElement() const;
-    RefPtr<SVGGeometryElement> targetElement() const;
+    SVGGeometryElement* targetElement() const;
 
     bool usesPathAttribute() const;
     Path layoutPath() const;

@@ -1,0 +1,10 @@
+A document that dies in a garbage collection can hold the last reference to an SVG image whose page runs a CSS animation (its CachedResourceLoader keeps the image after the memory cache dropped it). The image's page teardown cancels the animation, which creates an event, so it must run after the sweep, not inside it: JSC cannot allocate while it sweeps. An allocation at sweep time crashes whenever its free list is empty, and always in Debug and under --gc-stress. The test passes if it does not crash.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS No crash.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

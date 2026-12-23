@@ -31,11 +31,12 @@
 #include "TouchEvent.h"
 
 #include "EventDispatcher.h"
+#include "JSTouchEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TouchEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TouchEvent);
 
 TouchEvent::TouchEvent()
     : MouseRelatedEvent(EventInterfaceType::TouchEvent)
@@ -44,18 +45,18 @@ TouchEvent::TouchEvent()
 
 TouchEvent::TouchEvent(TouchList* touches, TouchList* targetTouches, TouchList* changedTouches, const AtomString& type, RefPtr<WindowProxy>&& view, const DoublePoint& globalLocation, OptionSet<Modifier> modifiers, IsCancelable isCancelable)
     : MouseRelatedEvent(EventInterfaceType::TouchEvent, type, isCancelable, MonotonicTime::now(), WTF::move(view), globalLocation, modifiers)
-    , m_touches(touches)
-    , m_targetTouches(targetTouches)
-    , m_changedTouches(changedTouches)
 {
+    m_touches.set(*this, touches);
+    m_targetTouches.set(*this, targetTouches);
+    m_changedTouches.set(*this, changedTouches);
 }
 
 TouchEvent::TouchEvent(const AtomString& type, const Init& initializer, IsTrusted isTrusted)
     : MouseRelatedEvent(EventInterfaceType::TouchEvent, type, initializer, isTrusted)
-    , m_touches(initializer.touches ? initializer.touches : TouchList::create())
-    , m_targetTouches(initializer.targetTouches ? initializer.targetTouches : TouchList::create())
-    , m_changedTouches(initializer.changedTouches ? initializer.changedTouches : TouchList::create())
 {
+    m_touches.set(*this, initializer.touches ? initializer.touches.get() : &TouchList::create());
+    m_targetTouches.set(*this, initializer.targetTouches ? initializer.targetTouches.get() : &TouchList::create());
+    m_changedTouches.set(*this, initializer.changedTouches ? initializer.changedTouches.get() : &TouchList::create());
 }
 
 TouchEvent::~TouchEvent() = default;

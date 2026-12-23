@@ -35,21 +35,30 @@ public:
     virtual ~SVGPropertyOwner() = default;
 
     virtual SVGPropertyOwner* owner() const { return nullptr; }
-    
+    virtual SVGElement* asSVGElement() { return nullptr; }
+    virtual const SVGElement* asSVGElement() const { return nullptr; }
+
     virtual const SVGElement* attributeContextElement() const
     {
         if (!owner())
             return nullptr;
         return owner()->attributeContextElement();
     }
-    
+
+    virtual const SVGElement* attributeContextElementConcurrently() const
+    {
+        if (auto* owner = this->owner())
+            return owner->attributeContextElementConcurrently();
+        return nullptr;
+    }
+
     virtual void commitPropertyChange(SVGProperty* property)
     {
         if (!owner())
             return;
         owner()->commitPropertyChange(property);
     }
-    
+
 protected:
     SVGPropertyOwner() = default;
 };

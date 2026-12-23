@@ -29,25 +29,30 @@
 
 #include "ApplePayShippingMethod.h"
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 
 namespace WebCore {
 
 class ApplePayShippingMethodSelectedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayShippingMethodSelectedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayShippingMethodSelectedEvent);
 public:
-    static Ref<ApplePayShippingMethodSelectedEvent> create(const AtomString& type, const ApplePayShippingMethod& shippingMethod)
+    static ApplePayShippingMethodSelectedEvent& create(const AtomString& type, const ApplePayShippingMethod& shippingMethod)
     {
-        return adoptRef(*new ApplePayShippingMethodSelectedEvent(type, shippingMethod));
+        return *new ApplePayShippingMethodSelectedEvent(type, shippingMethod);
     }
 
     virtual ~ApplePayShippingMethodSelectedEvent();
 
     const ApplePayShippingMethod& shippingMethod() const LIFETIME_BOUND { return m_shippingMethod; }
 
+    JSValueInWrappedObject& cachedShippingMethod() LIFETIME_BOUND { return m_cachedShippingMethod; }
+
 private:
     ApplePayShippingMethodSelectedEvent(const AtomString& type, const ApplePayShippingMethod&);
 
     const ApplePayShippingMethod m_shippingMethod;
+
+    JSValueInWrappedObject m_cachedShippingMethod;
 };
 
 }

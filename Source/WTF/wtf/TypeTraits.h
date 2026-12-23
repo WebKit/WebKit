@@ -101,6 +101,21 @@ concept HasCheckedPtrMemberFunctions = requires(std::remove_cv_t<T>* ptr)
 template<typename T>
 concept IsCompleteType = requires { sizeof(T); };
 
+template<typename T>
+struct IsGCAllocatedType : std::false_type { };
+
+template<typename T>
+concept HasGCAllocatedMarkerIgnoringCV = requires {
+    typename T::GCRootType;
+    &T::s_gcTypeInfo;
+};
+
+template<typename T>
+concept HasGCAllocatedMarker = HasGCAllocatedMarkerIgnoringCV<std::remove_cv_t<T>>;
+
+template<typename T>
+concept IsGCAllocatedOrMarked = IsGCAllocatedType<std::remove_cv_t<T>>::value || HasGCAllocatedMarker<T>;
+
 class NativePromiseBase;
 class ConvertibleToNativePromise;
 

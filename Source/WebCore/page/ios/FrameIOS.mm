@@ -93,19 +93,19 @@ void LocalFrame::initWithSimpleHTMLDocument(const AtomString& style, const URL& 
 {
     m_loader->initForSynthesizedDocument(url);
 
-    auto document = HTMLDocument::createSynthesizedDocument(*this, url);
-    document->setCompatibilityMode(DocumentCompatibilityMode::LimitedQuirksMode);
-    document->createDOMWindow();
-    setDocument(document.copyRef());
+    auto& document = HTMLDocument::createSynthesizedDocument(*this, url);
+    document.setCompatibilityMode(DocumentCompatibilityMode::LimitedQuirksMode);
+    document.createDOMWindow();
+    setDocument(&document);
 
-    auto rootElement = HTMLHtmlElement::create(document);
+    auto& rootElement = HTMLHtmlElement::create(document);
 
-    auto body = HTMLBodyElement::create(document);
+    auto& body = HTMLBodyElement::create(document);
     if (!style.isEmpty())
-        body->setAttribute(HTMLNames::styleAttr, style);
+        body.setAttribute(HTMLNames::styleAttr, style);
 
-    rootElement->appendChild(body);
-    document->appendChild(rootElement);
+    rootElement.appendChild(body);
+    document.appendChild(rootElement);
 }
 
 const ViewportArguments& LocalFrame::viewportArguments() const
@@ -120,7 +120,7 @@ void LocalFrame::setViewportArguments(const ViewportArguments& arguments)
 
 NSArray *LocalFrame::wordsInCurrentParagraph() const
 {
-    protect(document())->updateLayout();
+    document()->updateLayout();
 
     RefPtr page = this->page();
     if (!page || !page->selection().isCaret())
@@ -197,7 +197,7 @@ CGRect LocalFrame::renderRectForPoint(CGPoint point, bool* isReplaced, float* fo
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::DisallowUserAgentShadowContent, HitTestRequest::Type::AllowChildFrameContent };
     auto result = eventHandler().hitTestResultAtPoint(IntPoint(roundf(point.x), roundf(point.y)), hitType);
 
-    RefPtr node = result.innerNode();
+    auto* node = result.innerNode();
     if (!node)
         return CGRectZero;
 
@@ -234,7 +234,7 @@ CGRect LocalFrame::renderRectForPoint(CGPoint point, bool* isReplaced, float* fo
     return CGRectZero;
 }
 
-RefPtr<Node> LocalFrame::deepestNodeAtLocation(const FloatPoint& viewportLocation)
+Node* LocalFrame::deepestNodeAtLocation(const FloatPoint& viewportLocation)
 {
     IntPoint center;
     HitTestResult hitTestResult;
@@ -244,21 +244,21 @@ RefPtr<Node> LocalFrame::deepestNodeAtLocation(const FloatPoint& viewportLocatio
     return hitTestResult.innerNode();
 }
 
-RefPtr<Node> LocalFrame::approximateNodeAtViewportLocationLegacy(const FloatPoint& viewportLocation, FloatPoint& adjustedViewportLocation)
+Node* LocalFrame::approximateNodeAtViewportLocationLegacy(const FloatPoint& viewportLocation, FloatPoint& adjustedViewportLocation)
 {
     // This function is only used for UIWebView.
-    auto&& ancestorRespondingToClickEvents = [](const HitTestResult& hitTestResult, Node* terminationNode, IntRect* nodeBounds) -> RefPtr<Node> {
+    auto&& ancestorRespondingToClickEvents = [](const HitTestResult& hitTestResult, Node* terminationNode, IntRect* nodeBounds) -> Node* {
         bool bodyHasBeenReached = false;
         bool pointerCursorStillValid = true;
 
         if (nodeBounds)
             *nodeBounds = IntRect();
 
-        RefPtr node = hitTestResult.innerNode();
+        auto* node = hitTestResult.innerNode();
         if (!node)
             return nullptr;
 
-        RefPtr<Node> pointerCursorNode;
+        Node* pointerCursorNode = nullptr;
         for (; node && node != terminationNode; node = node->parentInComposedTree()) {
             // We only accept pointer nodes before reaching the body tag.
             if (node->hasTagName(HTMLNames::bodyTag)) {
@@ -305,14 +305,14 @@ RefPtr<Node> LocalFrame::approximateNodeAtViewportLocationLegacy(const FloatPoin
     return qualifyingNodeAtViewportLocation(viewportLocation, adjustedViewportLocation, WTF::move(ancestorRespondingToClickEvents), ShouldApproximate::Yes);
 }
 
-RefPtr<Node> LocalFrame::nodeRespondingToScrollWheelEvents(const FloatPoint& viewportLocation)
+Node* LocalFrame::nodeRespondingToScrollWheelEvents(const FloatPoint& viewportLocation)
 {
-    auto&& ancestorRespondingToScrollWheelEvents = [](const HitTestResult& hitTestResult, Node* terminationNode, IntRect* nodeBounds) -> RefPtr<Node> {
+    auto&& ancestorRespondingToScrollWheelEvents = [](const HitTestResult& hitTestResult, Node* terminationNode, IntRect* nodeBounds) -> Node* {
         if (nodeBounds)
             *nodeBounds = IntRect();
 
         Node* scrollingAncestor = nullptr;
-        for (RefPtr node = hitTestResult.innerNode(); node && node != terminationNode && !node->hasTagName(HTMLNames::bodyTag); node = node->parentNode()) {
+        for (auto* node = hitTestResult.innerNode(); node && node != terminationNode && !node->hasTagName(HTMLNames::bodyTag); node = node->parentNode()) {
             CheckedPtr renderer = node->renderer();
             if (!renderer)
                 continue;
@@ -340,13 +340,13 @@ RefPtr<Node> LocalFrame::nodeRespondingToScrollWheelEvents(const FloatPoint& vie
 
 int LocalFrame::preferredHeight() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return 0;
 
     document->updateLayout();
 
-    RefPtr body = document->bodyOrFrameset();
+    auto* body = document->bodyOrFrameset();
     if (!body)
         return 0;
 
@@ -359,7 +359,7 @@ int LocalFrame::preferredHeight() const
 
 void LocalFrame::updateLayout() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -485,10 +485,10 @@ NSArray *LocalFrame::interpretationsForCurrentRoot() const
     if (!document())
         return nil;
 
-    RefPtr root = selection().isNone() ? document()->bodyOrFrameset() : selection().selection().rootEditableElement();
+    auto* root = selection().isNone() ? document()->bodyOrFrameset() : selection().selection().rootEditableElement();
     auto rangeOfRootContents = makeRangeSelectingNodeContents(*root);
 
-    CheckedRef markers = protect(document())->markers();
+    CheckedRef markers = document()->markers();
     auto markersInRoot = markers->markersInRange(rangeOfRootContents, DocumentMarkerType::DictationPhraseWithAlternatives);
 
     // There are no phrases with alternatives, so there is just one interpretation.
@@ -508,7 +508,7 @@ NSArray *LocalFrame::interpretationsForCurrentRoot() const
 
     unsigned combinationsSoFar = 1;
 
-    for (Ref node : intersectingNodes(rangeOfRootContents)) {
+    for (auto& node : intersectingNodes(rangeOfRootContents)) {
         for (auto& marker : markers->markersFor(node, DocumentMarkerType::DictationPhraseWithAlternatives)) {
             auto& alternatives = std::get<Vector<String>>(marker->data());
 

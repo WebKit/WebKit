@@ -28,6 +28,7 @@
 #include "AnimationFrameRate.h"
 #include "AnimationTimeline.h"
 #include "DocumentTimelineOptions.h"
+#include "GCWeak.h"
 #include <wtf/Ref.h>
 #include <wtf/WeakPtr.h>
 
@@ -56,11 +57,11 @@ public:
     AnimationTimelinesController* controller() const override;
 
     std::optional<WebAnimationTime> currentTime(UseCachedCurrentTime = UseCachedCurrentTime::Yes) override;
-    ExceptionOr<Ref<WebAnimation>> animate(Ref<CustomEffectCallback>&&, Variant<double, CustomAnimationOptions>&&);
+    ExceptionOr<WebAnimation&> animate(Ref<CustomEffectCallback>&&, Variant<double, CustomAnimationOptions>&&);
 
     void animationTimingDidChange(WebAnimation&) override;
     void removeAnimation(WebAnimation&) override;
-    void transitionDidComplete(Ref<CSSTransition>&&);
+    void transitionDidComplete(CSSTransition&);
 
     void detachFromDocument() override;
 
@@ -84,7 +85,7 @@ private:
 
     bool animationCanBeRemoved(WebAnimation&);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     Seconds m_originTime;
 };
 

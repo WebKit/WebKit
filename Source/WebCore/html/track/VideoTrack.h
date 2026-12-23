@@ -28,9 +28,9 @@
 
 #if ENABLE(VIDEO)
 
+#include "GCAllocation.h"
 #include "TrackBase.h"
 #include "VideoTrackPrivateClient.h"
-#include <wtf/TZoneMalloc.h>
 #include <wtf/WeakHashSet.h>
 
 namespace WebCore {
@@ -42,17 +42,22 @@ class VideoTrackConfiguration;
 class VideoTrackPrivate;
 
 class VideoTrack final : public MediaTrackBase, private VideoTrackPrivateClient {
-    WTF_MAKE_TZONE_ALLOCATED(VideoTrack);
+    WEBCORE_MAKE_GC_ALLOCATED(VideoTrack);
 public:
-    static Ref<VideoTrack> create(ScriptExecutionContext* context, VideoTrackPrivate& trackPrivate)
+    using GCRootType = VideoTrack;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, TrackPrivateBaseClient>;
+    friend struct GCWeakPtrBaseAccess;
+
+    static VideoTrack& create(ScriptExecutionContext* context, VideoTrackPrivate& trackPrivate)
     {
-        return adoptRef(*new VideoTrack(context, trackPrivate));
+        return *new VideoTrack(context, trackPrivate);
     }
     virtual ~VideoTrack();
 
-    // VideoTrackPrivateClient.
-    void ref() const final { MediaTrackBase::ref(); }
-    void deref() const final { MediaTrackBase::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
 
     static const AtomString& signKeyword();
 

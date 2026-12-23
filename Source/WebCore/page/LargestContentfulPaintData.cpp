@@ -67,7 +67,7 @@ LargestContentfulPaintData::~LargestContentfulPaintData() = default;
 // https://w3c.github.io/paint-timing/#exposed-for-paint-timing
 bool LargestContentfulPaintData::isExposedForPaintTiming(const Element& element)
 {
-    if (!protect(element.document())->isFullyActive())
+    if (!element.document().isFullyActive())
         return false;
 
     if (!element.isInDocumentTree()) // Also checks isConnected().
@@ -163,12 +163,12 @@ void LargestContentfulPaintData::potentiallyAddLargestContentfulPaintEntry(Eleme
     if (canCompareWithLargestPaintArea(element) && intersectionRect.area() <= m_largestPaintArea)
         return;
 
-    Ref document = element.document();
-    RefPtr window = document->window();
+    auto& document = element.document();
+    RefPtr window = document.window();
     if (!window)
         return;
 
-    RefPtr view = document->view();
+    RefPtr view = document.view();
     if (!view)
         return;
 
@@ -229,7 +229,7 @@ RefPtr<LargestContentfulPaint> LargestContentfulPaintData::generateLargestConten
 
     auto imageRecords = std::exchange(m_pendingImageRecords, { });
     for (auto [weakElement, imageList] : imageRecords) {
-        RefPtr element = weakElement;
+        auto* element = weakElement.get();
         if (!element)
             continue;
 
@@ -258,7 +258,8 @@ RefPtr<LargestContentfulPaint> LargestContentfulPaintData::generateLargestConten
     }
 
     auto textRecords = std::exchange(m_paintedTextRecords, { });
-    for (RefPtr element : textRecords) {
+    for (auto& weakElement : textRecords) {
+        auto* element = weakElement.get();
         if (!element)
             continue;
 
@@ -293,7 +294,7 @@ FloatRect LargestContentfulPaintData::computeViewportIntersectionRect(Element& e
     return intersectionRect;
 }
 
-FloatRect LargestContentfulPaintData::computeViewportIntersectionRectForTextContainer(Element& element, const WeakHashSet<Text, WeakPtrImplWithEventTargetData>& textNodes)
+FloatRect LargestContentfulPaintData::computeViewportIntersectionRectForTextContainer(Element& element, const GCWeakHashSet<Text, WeakPtrImplWithEventTargetData>& textNodes)
 {
     RefPtr frameView = element.document().view();
     if (!frameView)
@@ -303,7 +304,8 @@ FloatRect LargestContentfulPaintData::computeViewportIntersectionRectForTextCont
     auto layoutViewport = frameView->layoutViewportRect();
 
     IntRect absoluteTextBounds;
-    for (RefPtr node : textNodes) {
+    for (auto& weakNode : textNodes) {
+        auto* node = weakNode.get();
         if (!node)
             continue;
 
@@ -423,7 +425,7 @@ void LargestContentfulPaintData::didPaintText(const RenderBlockFlow& formattingC
     if (!containingBlock)
         return;
 
-    RefPtr element = containingBlock->element();
+    auto* element = containingBlock->element();
     if (!element)
         return;
 

@@ -91,18 +91,18 @@ Color toStyleColor(const CSS::KeywordColor& unresolved, ColorResolutionState& st
             return state.bodyTextColor;
         }
         case CSSValueID::WebkitLink:
-            return state.forVisitedLink == ForVisitedLink::Yes ? state.document->visitedLinkColor(state.style, purpose) : state.document->linkColor(state.style, purpose);
+            return state.forVisitedLink == ForVisitedLink::Yes ? state.document.visitedLinkColor(state.style, purpose) : state.document.linkColor(state.style, purpose);
         case CSSValueID::WebkitActivelink:
-            return state.document->activeLinkColor(state.style, purpose);
+            return state.document.activeLinkColor(state.style, purpose);
         case CSSValueID::WebkitFocusRingColor:
-            return RenderTheme::singleton().focusRingColor(state.document->styleColorOptions(state.style.ptr(), purpose));
+            return RenderTheme::singleton().focusRingColor(state.document.styleColorOptions(state.style.ptr(), purpose));
         default:
-            return CSS::colorFromKeyword(unresolved.valueID, state.document->styleColorOptions(state.style.ptr(), purpose));
+            return CSS::colorFromKeyword(unresolved.valueID, state.document.styleColorOptions(state.style.ptr(), purpose));
         }
     };
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-    if (state.document->isAXCustomColorModeActive()) {
+    if (state.document.isAXCustomColorModeActive()) {
         auto computedStyleColor = resolveColor(StyleColorOptionsPurpose::ComputedStyle);
         auto renderColor = resolveColor(StyleColorOptionsPurpose::Rendering);
 

@@ -144,7 +144,7 @@ RetainPtr<NSImage> WebSharingServicePickerClient::imageForCurrentSharingServiceP
     [pasteboard declareTypes:@[ NSPasteboardTypeTIFF ] owner:nil];
     [pasteboard setData:data forType:NSPasteboardTypeTIFF];
 
-    if (RefPtr node = page->contextMenuController().context().hitTestResult().innerNode()) {
+    if (auto* node = page->contextMenuController().context().hitTestResult().innerNode()) {
         if (RefPtr frame = node->document().frame())
             protect(frame->editor())->replaceNodeFromPasteboard(*node, serviceControlsPasteboardName);
     }

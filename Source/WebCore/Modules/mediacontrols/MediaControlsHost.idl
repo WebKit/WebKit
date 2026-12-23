@@ -41,6 +41,7 @@ enum DeviceType {
 
 [
     Conditional=VIDEO,
+    GCPartOf=mediaElement,
     JSCustomMarkFunction,
     LegacyNoInterfaceObject,
     ExportMacro=WEBCORE_EXPORT,

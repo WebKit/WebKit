@@ -26,15 +26,16 @@
 #include "config.h"
 #include "CookieChangeEvent.h"
 
+#include "JSCookieChangeEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CookieChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CookieChangeEvent);
 
-Ref<CookieChangeEvent> CookieChangeEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+CookieChangeEvent& CookieChangeEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new CookieChangeEvent(type, WTF::move(initializer), isTrusted));
+    return *new CookieChangeEvent(type, WTF::move(initializer), isTrusted);
 }
 
 CookieChangeEvent::CookieChangeEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)

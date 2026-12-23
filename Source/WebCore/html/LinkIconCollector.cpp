@@ -76,21 +76,21 @@ NODELETE static int compareIcons(const LinkIcon& a, const LinkIcon& b)
 
 auto LinkIconCollector::iconsOfTypes(OptionSet<LinkIconType> iconTypes) -> Vector<LinkIcon>
 {
-    RefPtr head = m_document->head();
+    auto* head = m_document->head();
     if (!head)
         return { };
 
     Vector<LinkIcon> icons;
 
-    for (Ref linkElement : childrenOfType<HTMLLinkElement>(*head)) {
-        if (!linkElement->iconType())
+    for (auto& linkElement : childrenOfType<HTMLLinkElement>(*head)) {
+        if (!linkElement.iconType())
             continue;
 
-        auto iconType = *linkElement->iconType();
+        auto iconType = *linkElement.iconType();
         if (!iconTypes.contains(iconType))
             continue;
 
-        auto url = linkElement->href();
+        auto url = linkElement.href();
         if (!url.protocolIsInHTTPFamily() && !url.protocolIsData())
             continue;
 
@@ -98,19 +98,19 @@ auto LinkIconCollector::iconsOfTypes(OptionSet<LinkIconType> iconTypes) -> Vecto
         // part of the size, "60x70" becomes "60". This is for compatibility reasons
         // and is probably good enough for now.
         std::optional<unsigned> iconSize;
-        Ref sizes = linkElement->sizes();
-        if (sizes->length())
-            iconSize = parseIntegerAllowingTrailingJunk<unsigned>(sizes->item(0));
+        auto& sizes = linkElement.sizes();
+        if (sizes.length())
+            iconSize = parseIntegerAllowingTrailingJunk<unsigned>(sizes.item(0));
 
         Vector<std::pair<String, String>> attributes;
-        if (protect(linkElement)->hasAttributes()) {
-            auto linkAttributes = protect(linkElement)->attributes();
+        if (linkElement.hasAttributes()) {
+            auto linkAttributes = linkElement.attributes();
             attributes = WTF::map(linkAttributes, [](auto& attribute) -> std::pair<String, String> {
                 return { attribute.localName(), attribute.value() };
             });
         }
 
-        icons.append({ url, iconType, linkElement->type(), iconSize, WTF::move(attributes) });
+        icons.append({ url, iconType, linkElement.type(), iconSize, WTF::move(attributes) });
     }
 
     // Among equally appropriate icons, the last declared wins (https://html.spec.whatwg.org/multipage/links.html#rel-icon).

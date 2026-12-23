@@ -56,8 +56,8 @@ bool hasPresentationRole(Element&);
 bool hasTableRole(Element&);
 bool isRowGroup(Element&);
 bool isRowGroup(Node*);
-NODELETE RefPtr<ContainerNode> composedParentIgnoringDocumentFragments(const Node&);
-RefPtr<ContainerNode> composedParentIgnoringDocumentFragments(const Node*);
+NODELETE ContainerNode* composedParentIgnoringDocumentFragments(const Node&);
+ContainerNode* composedParentIgnoringDocumentFragments(const Node*);
 
 // Returns NodeName and not ElementName because it's impossible to forward declare ElementName.
 NODELETE NodeName elementName(Node*);
@@ -107,6 +107,6 @@ String roleToString(AccessibilityRole);
 
 std::optional<CursorType> cursorTypeFrom(const StyleProperties&);
 
-RefPtr<Node> lastNonAriaHiddenNode(const FixedVector<AXID>&, AXObjectCache&);
+Node* lastNonAriaHiddenNode(const FixedVector<AXID>&, AXObjectCache&);
 
 } // WebCore

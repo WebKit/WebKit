@@ -130,16 +130,16 @@ void FileInputType::restoreFormControlState(const FormControlState& state)
 bool FileInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     Ref fileList = m_fileList;
 
-    auto name = element->name();
+    auto name = element.name();
 
     // If no filename at all is entered, return successful but empty.
     // Null would be more logical, but Netscape posts an empty file. Argh.
     if (fileList->isEmpty()) {
-        Ref document = element->document();
-        auto file = File::create(document.ptr(), Blob::create(document.ptr(), { }, defaultMIMEType()), emptyString());
+        auto& document = element.document();
+        auto file = File::create(&document, Blob::create(&document, { }, defaultMIMEType()), emptyString());
         formData.append(name, file);
         return true;
     }
@@ -170,7 +170,7 @@ void FileInputType::handleDOMActivateEvent(Event& event)
 
     RefPtr window = element()->document().window();
     if (!window || !window->consumeTransientActivation()) {
-        protect(element()->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "File chooser dialog can only be shown with a user activation."_s);
+        element()->document().addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "File chooser dialog can only be shown with a user activation."_s);
         return;
     }
 
@@ -183,7 +183,7 @@ void FileInputType::showPicker()
     ASSERT(element());
 
     // The settings read the element's box, which a style change may have dirtied.
-    protect(element()->document())->updateLayoutIgnorePendingStylesheets();
+    element()->document().updateLayoutIgnorePendingStylesheets();
 
     if (auto* chrome = this->chrome()) {
         applyFileChooserSettings();
@@ -199,7 +199,7 @@ bool FileInputType::allowsShowPickerAcrossFrames()
 RenderPtr<RenderElement> FileInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return createRenderer<RenderFileUploadControl>(*protect(element()), WTF::move(style));
+    return createRenderer<RenderFileUploadControl>(*element(), WTF::move(style));
 }
 
 bool FileInputType::canSetStringValue() const
@@ -230,9 +230,9 @@ void FileInputType::setValue(const String&, bool valueChanged, TextFieldEventBeh
     protect(files())->clear();
     m_icon = nullptr;
     ASSERT(element());
-    Ref element = *this->element();
-    element->invalidateStyleForSubtree();
-    element->updateValidity();
+    auto& element = *this->element();
+    element.invalidateStyleForSubtree();
+    element.updateValidity();
 }
 
 void FileInputType::createShadowSubtree()
@@ -241,23 +241,23 @@ void FileInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->shadowRoot());
 
-    Ref element = *this->element();
-    Ref button = HTMLInputElement::create(inputTag, protect(element->document()), false);
+    auto& element = *this->element();
+    auto& button = HTMLInputElement::create(inputTag, element.document(), false);
     {
         ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { button };
-        button->setAttributeWithoutSynchronization(typeAttr, InputTypeNames::button());
-        button->setUserAgentPart(UserAgentParts::fileSelectorButton());
-        button->setValue(element->multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
+        button.setAttributeWithoutSynchronization(typeAttr, InputTypeNames::button());
+        button.setUserAgentPart(UserAgentParts::fileSelectorButton());
+        button.setValue(element.multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
     }
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    auto& shadowRoot = *element.userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
-    shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, button);
+    shadowRoot.appendChild(ContainerNode::ChildChange::Source::Parser, button);
     disabledStateChanged();
-    if (element->canReceiveDroppedFiles())
+    if (element.canReceiveDroppedFiles())
         canReceiveDroppedFilesChanged();
 }
 
-NODELETE static RefPtr<HTMLInputElement> fileSelectorButton(const Element& element)
+NODELETE static HTMLInputElement* fileSelectorButton(const Element& element)
 {
     auto* root = element.userAgentShadowRoot();
     return root ? downcast<HTMLInputElement>(root->firstChild()) : nullptr;
@@ -266,24 +266,24 @@ NODELETE static RefPtr<HTMLInputElement> fileSelectorButton(const Element& eleme
 void FileInputType::canReceiveDroppedFilesChanged()
 {
     ASSERT(element());
-    if (RefPtr button = fileSelectorButton(*protect(element())))
-        button->setActive(protect(element())->canReceiveDroppedFiles());
+    if (auto* button = fileSelectorButton(*element()))
+        button->setActive(element()->canReceiveDroppedFiles());
 }
 
 void FileInputType::disabledStateChanged()
 {
     ASSERT(element());
 
-    Ref element = *this->element();
-    if (RefPtr button = fileSelectorButton(element))
-        button->setBooleanAttribute(disabledAttr, element->isDisabledFormControl());
+    auto& element = *this->element();
+    if (auto* button = fileSelectorButton(element))
+        button->setBooleanAttribute(disabledAttr, element.isDisabledFormControl());
 }
 
 void FileInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == multipleAttr) {
-        if (RefPtr element = this->element()) {
-            if (RefPtr button = fileSelectorButton(*element))
+        if (auto* element = this->element()) {
+            if (auto* button = fileSelectorButton(*element))
                 button->setValue(element->multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
         }
     }
@@ -315,18 +315,18 @@ void FileInputType::requestIcon(const Vector<String>& paths)
 FileChooserSettings FileInputType::fileChooserSettings() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
     FileChooserSettings settings;
     settings.allowsDirectories = allowsDirectories();
-    settings.allowsMultipleFiles = element->hasAttributeWithoutSynchronization(multipleAttr);
-    settings.acceptMIMETypes = element->acceptMIMETypes();
-    settings.acceptFileExtensions = element->acceptFileExtensions();
+    settings.allowsMultipleFiles = element.hasAttributeWithoutSynchronization(multipleAttr);
+    settings.acceptMIMETypes = element.acceptMIMETypes();
+    settings.acceptFileExtensions = element.acceptFileExtensions();
     settings.selectedFiles = protect(files())->paths();
 #if ENABLE(MEDIA_CAPTURE)
-    settings.mediaCaptureType = element->mediaCaptureType();
+    settings.mediaCaptureType = element.mediaCaptureType();
 #endif
-    settings.elementRectInMainFrameViewCoordinates = element->boundingBoxInMainFrameViewCoordinates();
+    settings.elementRectInMainFrameViewCoordinates = element.boundingBoxInMainFrameViewCoordinates();
 
     return settings;
 }
@@ -364,7 +364,7 @@ void FileInputType::setFiles(RefPtr<FileList>&& files, RequestIcon shouldRequest
         return;
 
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
     unsigned length = files->length();
 
@@ -383,13 +383,13 @@ void FileInputType::setFiles(RefPtr<FileList>&& files, RequestIcon shouldRequest
 
     m_fileList = files.releaseNonNull();
 
-    element->setFormControlValueMatchesRenderer(true);
-    element->updateValidity();
+    element.setFormControlValueMatchesRenderer(true);
+    element.updateValidity();
 
     if (shouldRequestIcon == RequestIcon::Yes)
         requestIcon(protect(this->files())->paths());
 
-    if (CheckedPtr renderer = element->renderer())
+    if (CheckedPtr renderer = element.renderer())
         renderer->repaint();
 
     if (wasSetByJavaScript == WasSetByJavaScript::Yes)
@@ -398,13 +398,13 @@ void FileInputType::setFiles(RefPtr<FileList>&& files, RequestIcon shouldRequest
     if (pathsChanged) {
         // This call may cause destruction of this instance.
         // input instance is safe since it is ref-counted.
-        element->dispatchInputEvent();
-        element->dispatchChangeEvent();
+        element.dispatchInputEvent();
+        element.dispatchChangeEvent();
     } else
-        element->dispatchCancelEvent();
+        element.dispatchCancelEvent();
 
-    element->setChangedSinceLastFormControlChangeEvent(false);
-    element->setInteractedWithSinceLastFormSubmitEvent(true);
+    element.setChangedSinceLastFormControlChangeEvent(false);
+    element.setInteractedWithSinceLastFormSubmitEvent(true);
 }
 
 void FileInputType::filesChosen(const Vector<FileChooserFileInfo>& paths, const String& displayString, Icon* icon)
@@ -415,13 +415,13 @@ void FileInputType::filesChosen(const Vector<FileChooserFileInfo>& paths, const 
     if (RefPtr creator = m_directoryFileListCreator)
         creator->cancel();
 
-    RefPtr document = element() ? &element()->document() : nullptr;
+    auto* document = element() ? &element()->document() : nullptr;
     if (!allowsDirectories()) {
         auto files = paths.map([document](auto& fileInfo) {
             std::optional<FileSystem::PlatformFileID> fileID;
             if (auto handle = FileSystem::openFile(fileInfo.path.impl(), FileSystem::FileOpenMode::Read); handle)
                 fileID = handle.id();
-            return File::create(document.get(), fileInfo.path, fileInfo.replacementPath, fileInfo.displayName, fileID);
+            return File::create(document, fileInfo.path, fileInfo.replacementPath, fileInfo.displayName, fileID);
         });
         didCreateFileList(FileList::create(WTF::move(files)), icon);
         return;
@@ -434,7 +434,7 @@ void FileInputType::filesChosen(const Vector<FileChooserFileInfo>& paths, const 
             return;
         protectedThis->didCreateFileList(WTF::move(fileList), WTF::move(icon));
     });
-    creator->start(document.get(), paths);
+    creator->start(document, paths);
     m_directoryFileListCreator = WTF::move(creator);
 }
 
@@ -455,10 +455,10 @@ void FileInputType::filesChosen(const Vector<String>& paths, const Vector<String
 void FileInputType::fileChoosingCancelled()
 {
     ASSERT(element());
-    protect(element())->dispatchCancelEvent();
+    element()->dispatchCancelEvent();
 }
 
-RefPtr<Element> FileInputType::fileChooserElement() const
+Element* FileInputType::fileChooserElement() const
 {
     return element();
 }

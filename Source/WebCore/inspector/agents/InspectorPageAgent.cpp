@@ -548,7 +548,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setCookie(Ref<JSON:
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         RefPtr page = document->page();
@@ -571,7 +571,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::deleteCookie(const 
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         RefPtr page = document->page();
@@ -776,7 +776,7 @@ void InspectorPageAgent::frameDetached(LocalFrame& frame)
 
 void InspectorPageAgent::navigatedWithinDocument(LocalFrame& frame)
 {
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return;
     m_frontendDispatcher->navigatedWithinDocument(frameId(&frame), document->url().string(), document->baseURL().string());
@@ -880,7 +880,7 @@ void InspectorPageAgent::didPaint(RenderObject& renderer, const LayoutRect& rect
         return;
 
     LayoutRect absoluteRect = LayoutRect(renderer.localToAbsoluteQuad(FloatRect(rect)).boundingBox());
-    RefPtr view = protect(renderer.document())->view();
+    RefPtr view = renderer.document().view();
 
     LayoutRect rootRect = absoluteRect;
     Ref localFrame = view->frame();
@@ -921,7 +921,7 @@ Ref<Inspector::Protocol::Page::Frame> InspectorPageAgent::buildObjectForFrame(Lo
     ASSERT_ARG(frame, frame);
 
     RefPtr documentLoader = frame->loader().documentLoader();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     auto frameObject = Inspector::Protocol::Page::Frame::create()
         .setId(frameId(frame))
         .setLoaderId(loaderId(documentLoader))
@@ -957,7 +957,7 @@ Ref<Inspector::Protocol::Page::FrameResourceTree> InspectorPageAgent::buildObjec
             .release();
         if (RefPtr parent = dynamicDowncast<LocalFrame>(frame->tree().parent()))
             frameObject->setParentId(frameId(parent));
-        if (RefPtr ownerElement = remoteFrame->ownerElement()) {
+        if (auto* ownerElement = remoteFrame->ownerElement()) {
             String name = ownerElement->getNameAttribute();
             if (name.isEmpty())
                 name = ownerElement->attributeWithoutSynchronization(HTMLNames::idAttr);
@@ -1030,7 +1030,7 @@ void InspectorPageAgent::setEmulatedMediaInternal(const String& media, Inspector
     Ref inspectedPage = m_inspectedPage;
     inspectedPage->updateStyleAfterChangeInEnvironment();
 
-    RefPtr document = inspectedPage->localTopDocument();
+    auto* document = inspectedPage->localTopDocument();
     if (!document)
         return;
 
@@ -1069,7 +1069,7 @@ void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, c
 
     CheckedPtr domAgent = Ref { m_instrumentingAgents.get() }->persistentDOMAgent();
     ASSERT(domAgent);
-    RefPtr node = domAgent->assertNode(errorString, nodeId);
+    auto* node = domAgent->assertNode(errorString, nodeId);
     if (!node) {
         callback->sendFailure(errorString);
         return;

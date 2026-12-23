@@ -103,7 +103,7 @@ ExceptionOr<Ref<WebXRReferenceSpace>> WebXRReferenceSpace::getOffsetReferenceSpa
     if (!m_session)
         return Exception { ExceptionCode::InvalidStateError };
 
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (!document)
         return Exception { ExceptionCode::InvalidStateError };
 

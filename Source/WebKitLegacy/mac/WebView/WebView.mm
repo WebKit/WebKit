@@ -1944,7 +1944,7 @@ static void WebKitInitializeGamepadProviderIfNecessary()
             RefPtr localFrame = dynamicDowncast<WebCore::LocalFrame>(frame);
             if (!localFrame)
                 continue;
-            RefPtr document = localFrame->document();
+            auto* document = localFrame->document();
             if (document)
                 document->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
         }
@@ -2336,7 +2336,7 @@ static NSMutableSet *knownPluginMIMETypes()
         WebFrame *mainFrame = [self mainFrame];
         RefPtr coreMainFrame = core(mainFrame);
         if (coreMainFrame) {
-            RefPtr document = coreMainFrame->document();
+            auto* document = coreMainFrame->document();
             if (document)
                 document->dispatchWindowEvent(WebCore::Event::create(WebCore::eventNames().unloadEvent, WebCore::Event::CanBubble::No, WebCore::Event::IsCancelable::No));
         }
@@ -3399,12 +3399,12 @@ IGNORE_WARNINGS_END
     [NSApp setWindowsNeedUpdate:YES];
 
 #if ENABLE(FULLSCREEN_API)
-    if (RefPtr document = core([frame DOMDocument]); document) {
+    if (auto* document = core([frame DOMDocument])) {
         if (RefPtr documentFullscreen = document->fullscreenIfExists()) {
-            if (RefPtr element = documentFullscreen->fullscreenElement()) {
+            if (auto* element = documentFullscreen->fullscreenElement()) {
                 SEL selector = @selector(webView:closeFullScreenWithListener:);
                 if ([protect(_private->UIDelegate) respondsToSelector:selector]) {
-                    auto listener = adoptNS([[WebKitFullScreenListener alloc] initWithElement:element.get() initialCompletionHandler:nullptr finalCompletionHandler:nullptr]);
+                    RetainPtr listener = adoptNS([[WebKitFullScreenListener alloc] initWithElement:element initialCompletionHandler:nullptr finalCompletionHandler:nullptr]);
                     CallUIDelegate(self, selector, listener.get());
                 } else if (_private->newFullscreenController && [_private->newFullscreenController isFullScreen])
                     [_private->newFullscreenController close];
@@ -4025,7 +4025,7 @@ IGNORE_WARNINGS_END
 - (void)_overflowScrollPositionChangedTo:(CGPoint)offset forNode:(DOMNode *)domNode isUserScroll:(BOOL)userScroll
 {
     // Find the frame
-    RefPtr node = core(domNode);
+    auto* node = core(domNode);
     RefPtr frame = node->document().frame();
     if (!frame)
         return;
@@ -4047,7 +4047,7 @@ IGNORE_WARNINGS_END
     if (!frame)
         return nil;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return nil;
 
@@ -7427,7 +7427,7 @@ static BOOL findString(NSView <WebDocumentSearching> *searchView, NSString *stri
 {
     if (!_private->page)
         return nil;
-    return kit(protect(_private->page)->rangeOfString(string, makeSimpleRange(protect(core(previousRange))), coreOptions(options)));
+    return kit(protect(_private->page)->rangeOfString(string, makeSimpleRange(core(previousRange)), coreOptions(options)));
 }
 
 - (void)setMainFrameDocumentReady:(BOOL)mainFrameDocumentReady
@@ -7969,7 +7969,7 @@ static NSAppleEventDescriptor* aeDescFromJSValue(JSC::JSGlobalObject* lexicalGlo
         if (!coreFrame)
             return;
 
-        protect(coreFrame->selection())->setSelectedRange(makeSimpleRange(protect(*core(range))), core(selectionAffinity), WebCore::FrameSelection::ShouldCloseTyping::Yes);
+        protect(coreFrame->selection())->setSelectedRange(makeSimpleRange(*core(range)), core(selectionAffinity), WebCore::FrameSelection::ShouldCloseTyping::Yes);
     }
 }
 
@@ -8341,7 +8341,7 @@ static NSAppleEventDescriptor* aeDescFromJSValue(JSC::JSGlobalObject* lexicalGlo
     // change the API to allow this.
     WebFrame *webFrame = [self _selectedOrMainFrame];
     if (RefPtr coreFrame = core(webFrame)) {
-        if (RefPtr styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style))) {
+        if (auto* styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style))) {
             // FIXME: We shouldn't have to make a copy here.
             Ref<WebCore::MutableStyleProperties> properties(styleProperties->copyProperties());
             protect(coreFrame->editor())->applyStyle(properties.ptr());
@@ -8448,10 +8448,10 @@ FORWARD(toggleUnderline)
     RefPtr coreFrame = core([self mainFrame]);
     if (!coreFrame || !startNode)
         return;
-    RefPtr coreStartNode = core(startNode);
+    auto* coreStartNode = core(startNode);
     if (&coreStartNode->document() != coreFrame->document())
         return;
-    return protect(coreFrame->editor())->simplifyMarkup(coreStartNode.get(), protect(core(endNode)));
+    return protect(coreFrame->editor())->simplifyMarkup(coreStartNode, core(endNode));
 }
 
 + (void)_setCacheModel:(WebCacheModel)cacheModel
@@ -8933,7 +8933,7 @@ FORWARD(toggleUnderline)
         }
 
         // First exit Fullscreen for the old videoElement.
-        protect([_private->fullscreenController videoElement])->exitFullscreen();
+        [_private->fullscreenController videoElement]->exitFullscreen();
         _private->fullscreenControllersExiting.append(std::exchange(_private->fullscreenController, nil));
     }
 
@@ -8975,7 +8975,7 @@ FORWARD(toggleUnderline)
     if (!_private->playbackSessionModel)
         return false;
 
-    RefPtr mediaElement = _private->playbackSessionModel->mediaElement();
+    auto* mediaElement = _private->playbackSessionModel->mediaElement();
     if (!mediaElement)
         return false;
 
@@ -8989,7 +8989,7 @@ FORWARD(toggleUnderline)
 
     if (!_private->playbackSessionModel)
         _private->playbackSessionModel = WebCore::PlaybackSessionModelMediaElement::create();
-    protect(_private->playbackSessionModel)->setMediaElement(protect(mediaElement.get()).ptr());
+    protect(_private->playbackSessionModel)->setMediaElement(&mediaElement.get());
 
     if (!_private->playbackSessionInterface)
         _private->playbackSessionInterface = WebCore::PlaybackSessionInterfaceMac::create(*protect(_private->playbackSessionModel));
@@ -9519,7 +9519,7 @@ NODELETE static NSTextAlignment nsTextAlignmentFromRenderStyle(const WebCore::St
     if (webHTMLView.get()._canEditRichly) {
         const VisibleSelection& selection = coreFrame->selection().selection();
         if (!selection.isNone()) {
-            RefPtr<Node> nodeToRemove;
+            Node* nodeToRemove = nullptr;
             if (CheckedPtr style = protect(coreFrame->editor())->styleForSelectionStart(nodeToRemove)) {
                 [_private->_textTouchBarItemController setTextIsBold:style->fontWeightOutOfLine().isConsideredBold()];
                 [_private->_textTouchBarItemController setTextIsItalic:style->fontStyleOutOfLine().isConsideredItalic()];
@@ -9537,7 +9537,7 @@ NODELETE static NSTextAlignment nsTextAlignmentFromRenderStyle(const WebCore::St
 
                 [_private->_textTouchBarItemController setCurrentTextAlignment:nsTextAlignmentFromRenderStyle(style)];
 
-                RefPtr enclosingListElement = enclosingList(protect(selection.start().deprecatedNode()));
+                auto* enclosingListElement = WTF::getPtr(enclosingList(selection.start().deprecatedNode()));
                 if (enclosingListElement) {
                     if (is<HTMLUListElement>(*enclosingListElement))
                         [[_private->_textTouchBarItemController webTextListTouchBarViewController] setCurrentListType:WebListType::Unordered];
@@ -9905,7 +9905,7 @@ NODELETE static NSTextAlignment nsTextAlignmentFromRenderStyle(const WebCore::St
     if (!page)
         return @[];
     return createNSArray(page->editableElementsInRect(rect), [] (auto&& coreElement) {
-        return kit(coreElement.ptr());
+        return kit(coreElement.get());
     }).autorelease();
 }
 

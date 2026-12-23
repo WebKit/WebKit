@@ -69,7 +69,7 @@ public:
     NODELETE void setDocumentWasLoadedAsPartOfNavigation();
 
 private:
-    Ref<Document> createDocument(const URL&, std::optional<ScriptExecutionContextIdentifier>);
+    Document& createDocument(const URL&, std::optional<ScriptExecutionContextIdentifier>);
     void clear();
 
     WeakPtr<LocalFrame> m_frame;

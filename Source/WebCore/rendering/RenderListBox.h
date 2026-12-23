@@ -32,6 +32,7 @@
 #pragma once
 
 #include "Color.h"
+#include "GCWeak.h"
 #include "RenderBlockFlow.h"
 #include "ScrollableArea.h"
 #include "StyleTextAlign.h"
@@ -60,7 +61,7 @@ public:
     struct Item {
         enum class Kind : uint8_t { Option, GroupLabel, Separator };
 
-        WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> element;
+        GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> element;
         String label;
         Kind kind { Kind::Separator };
         bool isSelected { false };

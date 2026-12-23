@@ -37,6 +37,7 @@
 #include "EventTarget.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
+#include "GCRootedMalloc.h"
 #include "HitTestResult.h"
 #include "LocalFrameView.h"
 #include "MouseEventTypes.h"
@@ -99,7 +100,7 @@ ExceptionOr<void> PointerCaptureController::setPointerCapture(Element* capturing
 
     // 4. If the pointer is not in the active buttons state or the element's node document is not the active document of the pointer,
     // then terminate these steps.
-    if (!capturingData->pointerIsPressed || &capturingTarget->document() != capturingData->activeDocument)
+    if (!capturingData->pointerIsPressed || &capturingTarget->document() != capturingData->activeDocument.get())
         return { };
 
     // 5. For the specified pointerId, set the pending pointer capture target override to the Element on which this method was invoked.
@@ -178,7 +179,7 @@ void PointerCaptureController::elementWasRemovedSlow(Element& element)
             auto pointerType = capturingData->pointerType;
             releasePointerCapture(&element, pointerId);
             // FIXME: Spec doesn't specify which task source to use.
-            protect(element.document())->queueTaskToDispatchEvent(TaskSource::UserInteraction, PointerEvent::create(eventNames().lostpointercaptureEvent, pointerId, pointerType));
+            element.document().queueTaskToDispatchEvent(TaskSource::UserInteraction, PointerEvent::create(eventNames().lostpointercaptureEvent, pointerId, pointerType));
             return;
         }
     }
@@ -222,14 +223,14 @@ bool PointerCaptureController::preventsCompatibilityMouseEventsForIdentifier(Poi
 
 bool PointerCaptureController::hierarchyHasCapturingEventListeners(Element* target, const AtomString& eventName)
 {
-    for (RefPtr<ContainerNode> currentNode = target; currentNode; currentNode = currentNode->parentInComposedTree()) {
+    for (ContainerNode* currentNode = target; currentNode; currentNode = currentNode->parentInComposedTree()) {
         if (currentNode->hasCapturingEventListeners(eventName))
             return true;
     }
     return false;
 }
 
-void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, Element* currentTarget, NOESCAPE const Function<Ref<PointerEvent>(const AtomString& eventType)>& createEvent)
+void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, Element* currentTarget, NOESCAPE const Function<PointerEvent&(const AtomString& eventType)>& createEvent)
 {
     // The pointerenter and pointerleave events are only dispatched if there is a capturing event listener on an ancestor
     // or a normal event listener on the element itself since those events do not bubble.
@@ -238,18 +239,18 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
     bool hasCapturingPointerEnterListener = hierarchyHasCapturingEventListeners(currentTarget, eventNames().pointerenterEvent);
     bool hasCapturingPointerLeaveListener = hierarchyHasCapturingEventListeners(previousTarget, eventNames().pointerleaveEvent);
 
-    Vector<Ref<Element>, 32> leftElementsChain;
-    for (RefPtr element = previousTarget; element; element = element->parentElementInComposedTree())
-        leftElementsChain.append(*element);
-    Vector<Ref<Element>, 32> enteredElementsChain;
-    for (RefPtr element = currentTarget; element; element = element->parentElementInComposedTree())
-        enteredElementsChain.append(*element);
+    GCRootedVector<Element*, 32> leftElementsChain;
+    for (auto* element = previousTarget; element; element = element->parentElementInComposedTree())
+        leftElementsChain.append(element);
+    GCRootedVector<Element*, 32> enteredElementsChain;
+    for (auto* element = currentTarget; element; element = element->parentElementInComposedTree())
+        enteredElementsChain.append(element);
 
-    if (!leftElementsChain.isEmpty() && !enteredElementsChain.isEmpty() && leftElementsChain.last().ptr() == enteredElementsChain.last().ptr()) {
+    if (!leftElementsChain.isEmpty() && !enteredElementsChain.isEmpty() && leftElementsChain.last() == enteredElementsChain.last()) {
         size_t minHeight = std::min(leftElementsChain.size(), enteredElementsChain.size());
         size_t i;
         for (i = 0; i < minHeight; ++i) {
-            if (leftElementsChain[leftElementsChain.size() - i - 1].ptr() != enteredElementsChain[enteredElementsChain.size() - i - 1].ptr())
+            if (leftElementsChain[leftElementsChain.size() - i - 1] != enteredElementsChain[enteredElementsChain.size() - i - 1])
                 break;
         }
         leftElementsChain.shrink(leftElementsChain.size() - i);
@@ -259,17 +260,17 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
     if (previousTarget)
         dispatchEvent(createEvent(eventNames().pointeroutEvent), previousTarget);
 
-    for (auto& chain : borrow(leftElementsChain)) {
+    for (auto* chain : leftElementsChain) {
         if (hasCapturingPointerLeaveListener || chain->hasEventListeners(eventNames().pointerleaveEvent))
-            dispatchEvent(createEvent(eventNames().pointerleaveEvent), chain.ptr());
+            dispatchEvent(createEvent(eventNames().pointerleaveEvent), chain);
     }
 
     if (currentTarget)
         dispatchEvent(createEvent(eventNames().pointeroverEvent), currentTarget);
 
-    for (auto& chain : borrow(enteredElementsChain).get() | std::views::reverse) {
+    for (auto* chain : enteredElementsChain | std::views::reverse) {
         if (hasCapturingPointerEnterListener || chain->hasEventListeners(eventNames().pointerenterEvent))
-            dispatchEvent(createEvent(eventNames().pointerenterEvent), chain.ptr());
+            dispatchEvent(createEvent(eventNames().pointerenterEvent), chain);
     }
 }
 
@@ -282,25 +283,25 @@ void PointerCaptureController::dispatchOverOrOutEvent(const AtomString& type, Ev
 void PointerCaptureController::dispatchEnterOrLeaveEvent(const AtomString& type, Element& targetElement, const PlatformTouchEvent& event, unsigned index, bool isPrimary, WindowProxy& view, DoublePoint touchDelta)
 {
     bool hasCapturingListenerInHierarchy = false;
-    for (RefPtr<ContainerNode> currentNode = targetElement; currentNode; currentNode = currentNode->parentInComposedTree()) {
+    for (ContainerNode* currentNode = &targetElement; currentNode; currentNode = currentNode->parentInComposedTree()) {
         if (currentNode->hasCapturingEventListeners(type)) {
             hasCapturingListenerInHierarchy = true;
             break;
         }
     }
 
-    Vector<Ref<Element>, 32> targetChain;
-    for (Ref element : composedTreeLineage(targetElement)) {
-        if (hasCapturingListenerInHierarchy || element->hasEventListeners(type))
-            targetChain.append(element);
+    GCRootedVector<Element*, 32> targetChain;
+    for (auto& element : composedTreeLineage(targetElement)) {
+        if (hasCapturingListenerInHierarchy || element.hasEventListeners(type))
+            targetChain.append(&element);
     }
 
     if (type == eventNames().pointerenterEvent) {
-        for (auto& element : targetChain | std::views::reverse)
-            dispatchEvent(PointerEvent::create(type, event, { }, { }, index, isPrimary, view, touchDelta), element.ptr());
+        for (auto* element : targetChain | std::views::reverse)
+            dispatchEvent(PointerEvent::create(type, event, { }, { }, index, isPrimary, view, touchDelta), element);
     } else {
-        for (auto& element : targetChain)
-            dispatchEvent(PointerEvent::create(type, event, { }, { }, index, isPrimary, view, touchDelta), element.ptr());
+        for (auto* element : targetChain)
+            dispatchEvent(PointerEvent::create(type, event, { }, { }, index, isPrimary, view, touchDelta), element);
     }
 }
 
@@ -312,48 +313,52 @@ void PointerCaptureController::dispatchEventForTouchAtIndex(EventTarget& target,
 
     RELEASE_ASSERT(is<Element>(target));
 
-    auto mapToPointerEvents = [&](const Vector<PlatformTouchEvent>& events) -> Vector<Ref<PointerEvent>> {
-        if (index)
-            return { PointerEvent::create(platformTouchEvent, { }, { }, Event::CanBubble::No, Event::IsCancelable::No, index, isPrimary, view, touchDelta) };
+    auto mapToPointerEvents = [&](const Vector<PlatformTouchEvent>& events) -> GCRootedVector<PointerEvent*> {
+        GCRootedVector<PointerEvent*> result;
+        if (index) {
+            result.append(&PointerEvent::create(platformTouchEvent, { }, { }, Event::CanBubble::No, Event::IsCancelable::No, index, isPrimary, view, touchDelta));
+            return result;
+        }
 
-        return WTF::map(events, [&](const auto& event) {
-            return PointerEvent::create(event, { }, { }, Event::CanBubble::No, Event::IsCancelable::No, index, isPrimary, view, touchDelta);
-        });
+        result.reserveInitialCapacity(events.size());
+        for (const auto& event : events)
+            result.append(&PointerEvent::create(event, { }, { }, Event::CanBubble::No, Event::IsCancelable::No, index, isPrimary, view, touchDelta));
+        return result;
     };
 
     auto coalescedEvents = mapToPointerEvents(platformTouchEvent.coalescedEvents());
     auto predictedEvents = mapToPointerEvents(platformTouchEvent.predictedEvents());
 
-    auto pointerEvent = PointerEvent::create(platformTouchEvent, coalescedEvents, predictedEvents, index, isPrimary, view, touchDelta);
+    auto& pointerEvent = PointerEvent::create(platformTouchEvent, coalescedEvents.span(), predictedEvents.span(), index, isPrimary, view, touchDelta);
 
-    if (pointerEvent->type() == eventNames().pointerdownEvent)
-        touchWithIdentifierWasRemoved(pointerEvent->pointerId());
+    if (pointerEvent.type() == eventNames().pointerdownEvent)
+        touchWithIdentifierWasRemoved(pointerEvent.pointerId());
 
     Ref capturingData = ensureCapturingDataForPointerEvent(pointerEvent);
 
     // Check if the target changed, which would require dispatching boundary events.
-    RefPtr<Element> previousTarget = capturingData->previousTarget;
-    RefPtr<Element> currentTarget = downcast<Element>(&target);
+    auto* previousTarget = capturingData->previousTarget.get();
+    auto* currentTarget = downcast<Element>(&target);
 
     capturingData->previousTarget = currentTarget;
 
-    if (pointerEvent->type() == eventNames().pointermoveEvent && previousTarget != currentTarget) {
-        dispatchBoundaryEvents(previousTarget.get(), currentTarget.get(), [&](const AtomString& eventType) {
+    if (pointerEvent.type() == eventNames().pointermoveEvent && previousTarget != currentTarget) {
+        dispatchBoundaryEvents(previousTarget, currentTarget, [&](const AtomString& eventType) -> PointerEvent& {
             if (eventType == eventNames().pointeroverEvent || eventType == eventNames().pointeroutEvent)
                 return PointerEvent::create(eventType, platformTouchEvent, { }, { }, index, isPrimary, view, touchDelta);
-            return PointerEvent::create(eventType, platformTouchEvent, coalescedEvents, predictedEvents, index, isPrimary, view, touchDelta);
+            return PointerEvent::create(eventType, platformTouchEvent, coalescedEvents.span(), predictedEvents.span(), index, isPrimary, view, touchDelta);
         });
     }
 
-    if (pointerEvent->type() == eventNames().pointerdownEvent) {
+    if (pointerEvent.type() == eventNames().pointerdownEvent) {
         // https://w3c.github.io/pointerevents/#the-pointerdown-event
         // For input devices that do not support hover, a user agent MUST also fire a pointer event named pointerover followed by a pointer event named
         // pointerenter prior to dispatching the pointerdown event.
-        dispatchOverOrOutEvent(eventNames().pointeroverEvent, currentTarget.get(), platformTouchEvent, index, isPrimary, view, touchDelta);
+        dispatchOverOrOutEvent(eventNames().pointeroverEvent, currentTarget, platformTouchEvent, index, isPrimary, view, touchDelta);
         dispatchEnterOrLeaveEvent(eventNames().pointerenterEvent, *currentTarget, platformTouchEvent, index, isPrimary, view, touchDelta);
     }
 
-    if (pointerEvent->type() == eventNames().pointercancelEvent) {
+    if (pointerEvent.type() == eventNames().pointercancelEvent) {
 #if PLATFORM(IOS_FAMILY)
         IntPoint touchLocation { platformTouchEvent.touchLocationInRootViewAtIndex(index) };
 #else
@@ -363,16 +368,16 @@ void PointerCaptureController::dispatchEventForTouchAtIndex(EventTarget& target,
                 touchLocation = mainFrameView->windowToContents(touchLocation);
         }
 #endif
-        cancelPointer(pointerEvent->pointerId(), touchLocation, pointerEvent.ptr());
+        cancelPointer(pointerEvent.pointerId(), touchLocation, &pointerEvent);
         return;
     }
 
     dispatchEvent(pointerEvent, &target);
 
-    if (pointerEvent->type() != eventNames().pointerupEvent)
+    if (pointerEvent.type() != eventNames().pointerupEvent)
         return;
 
-    auto dispatchPointerOutAndLeave = [weakPage = m_page, currentTarget, platformTouchEvent, index, isPrimary, view = Ref { view }, touchDelta](SyntheticClickResult result) {
+    auto dispatchPointerOutAndLeave = [weakPage = m_page, currentTarget = GCPersistent { currentTarget }, platformTouchEvent, index, isPrimary, view = Ref { view }, touchDelta](SyntheticClickResult result) {
         RefPtr page = weakPage.get();
         if (!page)
             return;
@@ -396,7 +401,7 @@ void PointerCaptureController::dispatchEventForTouchAtIndex(EventTarget& target,
     bool shouldWaitForSyntheticClick = [&] {
 #if PLATFORM(IOS_FAMILY)
         if (platformTouchEvent.isPotentialTap())
-            return protect(currentTarget->document())->quirks().shouldDispatchPointerOutAndLeaveAfterHandlingSyntheticClick();
+            return currentTarget->document().quirks().shouldDispatchPointerOutAndLeaveAfterHandlingSyntheticClick();
 #endif
         return false;
     }();
@@ -417,7 +422,7 @@ bool PointerCaptureController::dispatchEventForTrackedPointer(Element& target, c
 {
     auto& names = eventNames();
     auto type = PointerEvent::typeFromMouseEventType(mouseEvent.type());
-    Ref pointerEvent = PointerEvent::create(type, PointerEvent::buttonForType(type), mouseEvent, pointerId, pointerType);
+    auto& pointerEvent = PointerEvent::create(type, PointerEvent::buttonForType(type), mouseEvent, pointerId, pointerType);
     Ref capturingData = ensureCapturingDataForPointerEvent(pointerEvent);
 
     if (type == names.pointerdownEvent) {
@@ -427,10 +432,11 @@ bool PointerCaptureController::dispatchEventForTrackedPointer(Element& target, c
     }
 
     if (capturingData->previousTarget != &target) {
-        RefPtr previousTarget = std::exchange(capturingData->previousTarget, &target);
+        auto* previousTarget = capturingData->previousTarget.get();
+        capturingData->previousTarget = &target;
         if (previousTarget && (!previousTarget->isConnected() || !previousTarget->document().frame()))
             previousTarget = nullptr;
-        dispatchBoundaryEvents(previousTarget.get(), &target, [&](const AtomString& eventType) {
+        dispatchBoundaryEvents(previousTarget, &target, [&](const AtomString& eventType) -> PointerEvent& {
             return PointerEvent::create(eventType, std::unexpected { MouseButtonState::PointerHasNotChanged }, mouseEvent, pointerId, pointerType);
         });
     }
@@ -440,7 +446,7 @@ bool PointerCaptureController::dispatchEventForTrackedPointer(Element& target, c
     if (type == names.pointerupEvent)
         capturingData->trackingState = CapturingData::TrackingState::Released;
 
-    return pointerEvent->defaultPrevented() || pointerEvent->defaultHandled();
+    return pointerEvent.defaultPrevented() || pointerEvent.defaultHandled();
 }
 
 void PointerCaptureController::cancelTrackedPointer(PointerID pointerId)
@@ -458,9 +464,9 @@ void PointerCaptureController::cancelTrackedPointer(PointerID pointerId)
     if (capturingData->trackingState != CapturingData::TrackingState::Pressed)
         return;
 
-    RefPtr target = capturingData->targetOverride;
+    auto* target = capturingData->targetOverride.get();
     if (!target)
-        target = capturingData->previousTarget;
+        target = capturingData->previousTarget.get();
 
     capturingData->pendingTargetOverride = nullptr;
     capturingData->previousTarget = nullptr;
@@ -543,7 +549,7 @@ void PointerCaptureController::clearUnmatchedMouseDown(PointerID pointerID)
         capturingData->pointerIsPressed = false;
 }
 
-RefPtr<PointerEvent> PointerCaptureController::pointerEventForMouseEvent(const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
+PointerEvent* PointerCaptureController::pointerEventForMouseEvent(const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
 {
     // If we already have known touches then we cannot dispatch a mouse event,
     // for instance in the case of a long press to initiate a system drag.
@@ -579,12 +585,12 @@ RefPtr<PointerEvent> PointerCaptureController::pointerEventForMouseEvent(const M
         // We're already active and getting another mousedown, this means that we should dispatch
         // a pointermove event and let the button state show the newly depressed button.
         if (type == names.mousedownEvent && pointerIsPressed)
-            return PointerEvent::create(names.pointermoveEvent, button, mouseEvent, pointerId, pointerType);
+            return &PointerEvent::create(names.pointermoveEvent, button, mouseEvent, pointerId, pointerType);
 
         // We're active and the mouseup still has some pressed button, this means we should dispatch
         // a pointermove event.
         if (type == names.mouseupEvent && pointerIsPressed && mouseEvent.buttons() > 0)
-            return PointerEvent::create(names.pointermoveEvent, button, mouseEvent, pointerId, pointerType);
+            return &PointerEvent::create(names.pointermoveEvent, button, mouseEvent, pointerId, pointerType);
     }
 
     auto pointerEvent = PointerEvent::create(button, mouseEvent, pointerId, pointerType);
@@ -624,12 +630,12 @@ void PointerCaptureController::pointerEventWillBeDispatched(const PointerEvent& 
     if (!isPointerdown && !isPointerup && !isPointermove)
         return;
 
-    Ref element = downcast<Element>(*target);
+    auto& element = downcast<Element>(*target);
 
     // Let targetDocument be target's node document.
     // If the event is pointerdown, pointermove, or pointerup set active document for the event's pointerId to targetDocument.
     auto capturingData = ensureCapturingDataForPointerEvent(event);
-    capturingData->activeDocument = element->document();
+    capturingData->activeDocument = element.document();
 
     if (isPointermove)
         return;
@@ -648,11 +654,11 @@ void PointerCaptureController::pointerEventWillBeDispatched(const PointerEvent& 
         // pointerdown listeners. The hasPointerCapture API may be used (eg. within any pointerdown listener) to determine whether this has occurred. If
         // releasePointerCapture is not called for the pointer before the next pointer event is fired, then a gotpointercapture event will be dispatched
         // to the target (as normal) indicating that capture is active.
-        setPointerCapture(element.ptr(), event.pointerId());
+        setPointerCapture(&element, event.pointerId());
     }
-    protect(element->document())->handlePopoverLightDismiss(event, element);
-    if (element->document().settings().closeWatcherEnabled())
-        protect(element->document())->handleDialogLightDismiss(event, element);
+    element.document().handlePopoverLightDismiss(event, element);
+    if (element.document().settings().closeWatcherEnabled())
+        element.document().handleDialogLightDismiss(event, element);
 }
 
 auto PointerCaptureController::ensureCapturingDataForPointerEvent(const PointerEvent& event) -> Ref<CapturingData>
@@ -728,11 +734,12 @@ void PointerCaptureController::cancelPointer(PointerID pointerId, const IntPoint
     capturingData->pendingTargetOverride = nullptr;
     capturingData->state = CapturingData::State::Cancelled;
 
-    RefPtr previousTarget = std::exchange(capturingData->previousTarget, nullptr);
+    auto* previousTarget = capturingData->previousTarget.get();
+    capturingData->previousTarget = nullptr;
 
-    auto target = [&]() -> RefPtr<Element> {
+    auto* target = [&] -> Element* {
         if (capturingData->targetOverride)
-            return capturingData->targetOverride;
+            return capturingData->targetOverride.get();
         RefPtr localMainFrame = page->localMainFrame();
         if (!localMainFrame) {
             // The main frame is in another process, so documentPoint isn't in this process's coordinate space.
@@ -756,7 +763,7 @@ void PointerCaptureController::cancelPointer(PointerID pointerId, const IntPoint
     if (existingCancelEvent)
         target->dispatchEvent(*existingCancelEvent);
     else {
-        auto cancelEvent = PointerEvent::create(eventNames.pointercancelEvent, pointerId, capturingData->pointerType, isPrimary);
+        auto& cancelEvent = PointerEvent::create(eventNames.pointercancelEvent, pointerId, capturingData->pointerType, isPrimary);
         target->dispatchEvent(cancelEvent);
     }
 
@@ -777,14 +784,14 @@ void PointerCaptureController::processPendingPointerCapture(PointerID pointerId)
     m_processingPendingPointerCapture = true;
 
     // Cache the pending target override since it could be modified during the dispatch of events in this function.
-    auto pendingTargetOverride = capturingData->pendingTargetOverride;
+    auto* pendingTargetOverride = capturingData->pendingTargetOverride.get();
 
     // https://w3c.github.io/pointerevents/#process-pending-pointer-capture
     // 1. If the pointer capture target override for this pointer is set and is not equal to the pending pointer capture target override,
     // then fire a pointer event named lostpointercapture at the pointer capture target override node.
-    if (auto targetOverride = capturingData->targetOverride; targetOverride && targetOverride != pendingTargetOverride) {
+    if (auto* targetOverride = capturingData->targetOverride.get(); targetOverride && targetOverride != pendingTargetOverride) {
         if (capturingData->targetOverride->isConnected())
-            protect(capturingData->targetOverride)->dispatchEvent(PointerEvent::createForPointerCapture(eventNames().lostpointercaptureEvent, pointerId, capturingData->isPrimary, capturingData->pointerType));
+            capturingData->targetOverride->dispatchEvent(PointerEvent::createForPointerCapture(eventNames().lostpointercaptureEvent, pointerId, capturingData->isPrimary, capturingData->pointerType));
         if (capturingData->pointerType == mousePointerEventType()) {
             if (RefPtr frame = capturingData->targetOverride->document().frame())
                 frame->eventHandler().pointerCaptureElementDidChange(nullptr);
@@ -796,7 +803,7 @@ void PointerCaptureController::processPendingPointerCapture(PointerID pointerId)
     if (capturingData->pendingTargetOverride && capturingData->targetOverride != pendingTargetOverride) {
         if (capturingData->pointerType == mousePointerEventType()) {
             if (RefPtr frame = pendingTargetOverride->document().frame())
-                frame->eventHandler().pointerCaptureElementDidChange(pendingTargetOverride.get());
+                frame->eventHandler().pointerCaptureElementDidChange(pendingTargetOverride);
         }
         pendingTargetOverride->dispatchEvent(PointerEvent::createForPointerCapture(eventNames().gotpointercaptureEvent, pointerId, capturingData->isPrimary, capturingData->pointerType));
     }

@@ -287,8 +287,8 @@ WebKitDOMHTMLFormElement* webkit_dom_html_option_element_get_form(WebKitDOMHTMLO
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_OPTION_ELEMENT(self), 0);
     WebCore::HTMLOptionElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLFormElement> gobjectResult = WTF::getPtr(item->form());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLFormElement* gobjectResult = WTF::getPtr(item->form());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_option_element_get_label(WebKitDOMHTMLOptionElement* self)

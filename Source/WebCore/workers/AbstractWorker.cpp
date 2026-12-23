@@ -79,7 +79,7 @@ bool AbstractWorker::validateURL(ScriptExecutionContext& context, const URL& scr
     ASSERT(context.contentSecurityPolicy());
 
     std::optional<TextPosition> sourcePosition;
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         sourcePosition = document->currentParserSourcePosition();
 
     if (!protect(context.contentSecurityPolicy())->allowWorkerFromSource(scriptURL, WTF::move(sourcePosition)))

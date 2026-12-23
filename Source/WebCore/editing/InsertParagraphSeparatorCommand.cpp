@@ -54,21 +54,21 @@ using namespace HTMLNames;
 // pasting, it's easy to have each new line be a div deeper than the previous.  E.g., in the case
 // below, we want to insert at ^ instead of |.
 // <div>foo<div>bar</div>|</div>^
-static RefPtr<Element> highestVisuallyEquivalentDivBelowRoot(Element* startBlock)
+static Element* highestVisuallyEquivalentDivBelowRoot(Element* startBlock)
 {
-    RefPtr currentBlock = startBlock;
+    auto* currentBlock = startBlock;
     // We don't want to return a root node (if it happens to be a div, e.g., in a document fragment) because there are no
     // siblings for us to append to.
     while (!currentBlock->nextSibling() && currentBlock->parentElement()->hasTagName(divTag) && currentBlock->parentElement()->parentElement()) {
-        if (protect(currentBlock->parentElement())->hasAttributes())
+        if (currentBlock->parentElement()->hasAttributes())
             break;
         currentBlock = currentBlock->parentElement();
     }
     return currentBlock;
 }
 
-InsertParagraphSeparatorCommand::InsertParagraphSeparatorCommand(Ref<Document>&& document, bool mustUseDefaultParagraphElement, bool pasteBlockqutoeIntoUnquotedArea, EditAction editingAction)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+InsertParagraphSeparatorCommand::InsertParagraphSeparatorCommand(Document& document, bool mustUseDefaultParagraphElement, bool pasteBlockqutoeIntoUnquotedArea, EditAction editingAction)
+    : CompositeEditCommand(document, editingAction)
     , m_mustUseDefaultParagraphElement(mustUseDefaultParagraphElement)
     , m_pasteBlockqutoeIntoUnquotedArea(pasteBlockqutoeIntoUnquotedArea)
 {
@@ -89,7 +89,7 @@ void InsertParagraphSeparatorCommand::calculateStyleBeforeInsertion(const Positi
         return;
 
     m_style = EditingStyle::create(position, EditingStyle::PropertiesToInclude::EditingPropertiesInEffect);
-    protect(m_style)->mergeTypingStyle(protect(*position.document()));
+    protect(m_style)->mergeTypingStyle(*position.document());
 }
 
 void InsertParagraphSeparatorCommand::applyStyleAfterInsertion(Node* originalEnclosingBlock)
@@ -128,30 +128,30 @@ bool InsertParagraphSeparatorCommand::shouldUseDefaultParagraphElement(Node* enc
            enclosingBlock->hasTagName(h5Tag);
 }
 
-void InsertParagraphSeparatorCommand::getAncestorsInsideBlock(const Node* insertionNode, Element* outerBlock, Vector<Ref<Element>>& ancestors)
+void InsertParagraphSeparatorCommand::getAncestorsInsideBlock(const Node* insertionNode, Element* outerBlock, GCRootedVector<Element*>& ancestors)
 {
     ancestors.clear();
 
     // Build up list of ancestors elements between the insertion node and the outer block.
     if (insertionNode != outerBlock) {
-        for (RefPtr element = insertionNode->parentElement(); element && element != outerBlock; element = element->parentElement())
-            ancestors.append(*element);
+        for (auto* element = insertionNode->parentElement(); element && element != outerBlock; element = element->parentElement())
+            ancestors.append(element);
     }
 }
 
-Ref<Element> InsertParagraphSeparatorCommand::cloneHierarchyUnderNewBlock(const Vector<Ref<Element>>& ancestors, Ref<Element>&& blockToInsert)
+Element& InsertParagraphSeparatorCommand::cloneHierarchyUnderNewBlock(const GCRootedVector<Element*>& ancestors, Element& blockToInsert)
 {
     // Make clones of ancestors in between the start node and the start block.
-    RefPtr<Element> parent = WTF::move(blockToInsert);
+    Element* parent = &blockToInsert;
     for (size_t i = ancestors.size(); i != 0; --i) {
-        auto child = protect(borrow(ancestors)[i - 1])->cloneElementWithoutChildren(document(), nullptr);
+        auto& child = ancestors[i - 1]->cloneElementWithoutChildren(document(), nullptr);
         // It should always be okay to remove id from the cloned elements, since the originals are not deleted.
-        child->removeAttribute(idAttr);
-        appendNode(child.copyRef(), parent.releaseNonNull());
-        parent = WTF::move(child);
+        child.removeAttribute(idAttr);
+        appendNode(child, *parent);
+        parent = &child;
     }
 
-    return parent.releaseNonNull();
+    return *parent;
 }
 
 NODELETE static bool isPhrasingContent(const Node& node)
@@ -226,10 +226,10 @@ NODELETE static bool isPhrasingContent(const Node& node)
 
 static bool isEditableRootPhrasingContent(Position position)
 {
-    auto editableRoot = highestEditableRoot(position);
+    auto* editableRoot = highestEditableRoot(position);
     if (!editableRoot)
         return false;
-    return enclosingNodeOfType(firstPositionInOrBeforeNode(editableRoot.get()), isPhrasingContent);
+    return enclosingNodeOfType(firstPositionInOrBeforeNode(editableRoot), isPhrasingContent);
 }
 
 void InsertParagraphSeparatorCommand::doApply()
@@ -248,20 +248,20 @@ void InsertParagraphSeparatorCommand::doApply()
         affinity = endingSelection().affinity();
     }
     
-    Ref document = this->document();
+    auto& document = this->document();
     // FIXME: The parentAnchoredEquivalent conversion needs to be moved into enclosingBlock.
-    RefPtr<Element> startBlock = enclosingBlock(protect(insertionPosition.parentAnchoredEquivalent().containerNode()));
+    Element* startBlock = enclosingBlock(insertionPosition.parentAnchoredEquivalent().containerNode());
     Position canonicalPos = VisiblePosition(insertionPosition).deepEquivalent();
     if (!startBlock
         || !startBlock->nonShadowBoundaryParentNode()
         || isEditableRootPhrasingContent(insertionPosition)
-        || isRenderedTable(startBlock.get())
+        || isRenderedTable(startBlock)
         || isTableCell(*startBlock)
         || is<HTMLFormElement>(*startBlock)
         // FIXME: If the node is hidden, we don't have a canonical position so we will do the wrong thing for tables and <hr>. https://bugs.webkit.org/show_bug.cgi?id=40342
         || (!canonicalPos.isNull() && canonicalPos.deprecatedNode()->renderer() && canonicalPos.deprecatedNode()->renderer()->isRenderTable())
         || (!canonicalPos.isNull() && canonicalPos.deprecatedNode()->hasTagName(hrTag))) {
-        applyCommandToComposite(InsertLineBreakCommand::create(WTF::move(document)));
+        applyCommandToComposite(InsertLineBreakCommand::create(document));
         return;
     }
     
@@ -298,15 +298,15 @@ void InsertParagraphSeparatorCommand::doApply()
         return;
 
     // Create block to be inserted.
-    Ref blockToInsert = [&] -> Ref<Element> {
+    Element& blockToInsert = [&] -> Element& {
         if (startBlock->isRootEditableElement()) {
             nestNewBlock = true;
             return createDefaultParagraphElement(document);
         }
-        if (shouldUseDefaultParagraphElement(startBlock.get()))
+        if (shouldUseDefaultParagraphElement(startBlock))
             return createDefaultParagraphElement(document);
-        Ref clone = startBlock->cloneElementWithoutChildren(document, nullptr);
-        clone->removeAttribute(idAttr);
+        auto& clone = startBlock->cloneElementWithoutChildren(document, nullptr);
+        clone.removeAttribute(idAttr);
         return clone;
     }();
 
@@ -318,9 +318,9 @@ void InsertParagraphSeparatorCommand::doApply()
             if (isFirstInBlock && !lineBreakExistsAtVisiblePosition(visiblePos)) {
                 // The block is empty.  Create an empty block to
                 // represent the paragraph that we're leaving.
-                auto extraBlock = createDefaultParagraphElement(document);
-                appendNode(extraBlock.copyRef(), *startBlock);
-                if (!appendBlockPlaceholder(WTF::move(extraBlock)))
+                auto& extraBlock = createDefaultParagraphElement(document);
+                appendNode(extraBlock, *startBlock);
+                if (!appendBlockPlaceholder(extraBlock))
                     return;
             }
             appendNode(blockToInsert, *startBlock);
@@ -328,25 +328,25 @@ void InsertParagraphSeparatorCommand::doApply()
             // We can get here if we pasted a copied portion of a blockquote with a newline at the end and are trying to paste it
             // into an unquoted area. We then don't want the newline within the blockquote or else it will also be quoted.
             if (m_pasteBlockqutoeIntoUnquotedArea) {
-                if (RefPtr highestBlockquote = highestEnclosingNodeOfType(canonicalPos, &isMailBlockquote))
-                    startBlock = downcast<Element>(WTF::move(highestBlockquote));
+                if (auto* highestBlockquote = highestEnclosingNodeOfType(canonicalPos, &isMailBlockquote))
+                    startBlock = downcast<Element>(highestBlockquote);
             }
 
             // Most of the time we want to stay at the nesting level of the startBlock (e.g., when nesting within lists).  However,
             // for div nodes, this can result in nested div tags that are hard to break out of.
-            RefPtr siblingNode = startBlock.get();
-            if (blockToInsert->hasTagName(divTag))
-                siblingNode = highestVisuallyEquivalentDivBelowRoot(startBlock.get());
+            auto* siblingNode = startBlock;
+            if (blockToInsert.hasTagName(divTag))
+                siblingNode = highestVisuallyEquivalentDivBelowRoot(startBlock);
             insertNodeAfter(blockToInsert, *siblingNode);
         }
 
         // Recreate the same structure in the new paragraph.
 
-        Vector<Ref<Element>> ancestors;
-        getAncestorsInsideBlock(protect(positionOutsideTabSpan(insertionPosition).deprecatedNode()), startBlock.get(), ancestors);
-        Ref parent = cloneHierarchyUnderNewBlock(ancestors, WTF::move(blockToInsert));
+        GCRootedVector<Element*> ancestors;
+        getAncestorsInsideBlock(positionOutsideTabSpan(insertionPosition).deprecatedNode(), startBlock, ancestors);
+        auto& parent = cloneHierarchyUnderNewBlock(ancestors, blockToInsert);
 
-        if (!appendBlockPlaceholder(parent.copyRef()))
+        if (!appendBlockPlaceholder(parent))
             return;
 
         setEndingSelection(VisibleSelection(VisiblePosition(firstPositionInNode(parent), Affinity::Downstream), endingSelection().directionality()));
@@ -358,12 +358,12 @@ void InsertParagraphSeparatorCommand::doApply()
     // Handle case when position is in the first visible position in its block, and
     // similar case where previous position is in another, presumeably nested, block.
     if (isFirstInBlock || !inSameBlock(visiblePos, visiblePos.previous())) {
-        RefPtr<Node> refNode;
+        Node* refNode = nullptr;
         
         insertionPosition = positionOutsideTabSpan(insertionPosition);
 
         if (isFirstInBlock && !nestNewBlock)
-            refNode = startBlock.get();
+            refNode = startBlock;
         else if (isFirstInBlock && nestNewBlock) {
             // startBlock should always have children, otherwise isLastInBlock would be true and it's handled above.
             ASSERT(startBlock->firstChild());
@@ -381,11 +381,11 @@ void InsertParagraphSeparatorCommand::doApply()
 
         // Recreate the same structure in the new paragraph.
 
-        Vector<Ref<Element>> ancestors;
-        getAncestorsInsideBlock(protect(positionAvoidingSpecialElementBoundary(positionOutsideTabSpan(insertionPosition)).deprecatedNode()), startBlock.get(), ancestors);
+        GCRootedVector<Element*> ancestors;
+        getAncestorsInsideBlock(positionAvoidingSpecialElementBoundary(positionOutsideTabSpan(insertionPosition)).deprecatedNode(), startBlock, ancestors);
 
-        auto parent = cloneHierarchyUnderNewBlock(ancestors, WTF::move(blockToInsert));
-        if (!appendBlockPlaceholder(WTF::move(parent)))
+        auto& parent = cloneHierarchyUnderNewBlock(ancestors, blockToInsert);
+        if (!appendBlockPlaceholder(parent))
             return;
         
         // In this case, we need to set the new ending selection.
@@ -401,9 +401,9 @@ void InsertParagraphSeparatorCommand::doApply()
     // it if visiblePos is at the start of a paragraph so that the 
     // content will move down a line.
     if (isStartOfParagraph(visiblePos)) {
-        auto br = HTMLBRElement::create(document);
-        insertNodeAt(br.copyRef(), insertionPosition);
-        if (!br->parentNode())
+        auto& br = HTMLBRElement::create(document);
+        insertNodeAt(br, insertionPosition);
+        if (!br.parentNode())
             return;
         insertionPosition = positionInParentAfterNode(br);
         // If the insertion point is a break element, there is nothing else
@@ -427,7 +427,7 @@ void InsertParagraphSeparatorCommand::doApply()
 
     // If the returned position lies either at the end or at the start of an element that is ignored by editing
     // we should move to its upstream or downstream position.
-    if (editingIgnoresContent(protect(*insertionPosition.deprecatedNode()))) {
+    if (editingIgnoresContent(*insertionPosition.deprecatedNode())) {
         if (insertionPosition.atLastEditingPositionForNode())
             insertionPosition = insertionPosition.downstream();
         else if (insertionPosition.atFirstEditingPositionForNode())
@@ -439,21 +439,21 @@ void InsertParagraphSeparatorCommand::doApply()
     Position leadingWhitespace = insertionPosition.leadingWhitespacePosition(VisiblePosition::defaultAffinity);
     // FIXME: leadingWhitespacePosition is returning the position before preserved newlines for positions
     // after the preserved newline, causing the newline to be turned into a nbsp.
-    if (RefPtr textNode = dynamicDowncast<Text>(leadingWhitespace.deprecatedNode())) {
+    if (auto* textNode = dynamicDowncast<Text>(leadingWhitespace.deprecatedNode())) {
         ASSERT(!textNode->renderer() || textNode->renderer()->style().collapseWhiteSpace());
         replaceTextInNodePreservingMarkers(*textNode, leadingWhitespace.deprecatedEditingOffset(), 1, nonBreakingSpaceString());
     }
     
     // Split at pos if in the middle of a text node.
     Position positionAfterSplit;
-    if (RefPtr textNode = dynamicDowncast<Text>(*insertionPosition.containerNode()); textNode && insertionPosition.anchorType() == Position::PositionIsOffsetInAnchor) {
+    if (auto* textNode = dynamicDowncast<Text>(*insertionPosition.containerNode()); textNode && insertionPosition.anchorType() == Position::PositionIsOffsetInAnchor) {
         bool atEnd = static_cast<unsigned>(insertionPosition.offsetInContainerNode()) >= textNode->length();
         if (insertionPosition.deprecatedEditingOffset() > 0 && !atEnd) {
             splitTextNode(*textNode, insertionPosition.offsetInContainerNode());
             positionAfterSplit = firstPositionInNode(*textNode);
             if (!textNode->previousSibling())
                 return; // Bail out if mutation events detachd the split text node.
-            insertionPosition.moveToPosition(protect(textNode->previousSibling()), insertionPosition.offsetInContainerNode());
+            insertionPosition.moveToPosition(textNode->previousSibling(), insertionPosition.offsetInContainerNode());
             visiblePos = VisiblePosition(insertionPosition);
         }
     }
@@ -468,7 +468,7 @@ void InsertParagraphSeparatorCommand::doApply()
     else
         insertNodeAfter(blockToInsert, *startBlock);
 
-    document->updateLayoutIgnorePendingStylesheets();
+    document.updateLayoutIgnorePendingStylesheets();
 
     // If the paragraph separator was inserted at the end of a paragraph, an empty line must be
     // created.  All of the nodes, starting at visiblePos, are about to be added to the new paragraph 
@@ -478,13 +478,13 @@ void InsertParagraphSeparatorCommand::doApply()
 
     // Move the start node and the siblings of the start node.
     if (VisiblePosition(insertionPosition) != VisiblePosition(positionBeforeNode(blockToInsert))) {
-        RefPtr<Node> n;
+        Node* n = nullptr;
         if (insertionPosition.containerNode() == startBlock)
             n = insertionPosition.computeNodeAfterPosition();
         else {
-            RefPtr<Node> splitTo = insertionPosition.containerNode();
+            Node* splitTo = insertionPosition.containerNode();
             if (is<Text>(*splitTo) && insertionPosition.offsetInContainerNode() >= caretMaxOffset(*splitTo))
-                splitTo = NodeTraversal::next(*splitTo, startBlock.get());
+                splitTo = NodeTraversal::next(*splitTo, startBlock);
             if (splitTo) {
                 splitTreeToNode(*splitTo, *startBlock);
 
@@ -495,23 +495,23 @@ void InsertParagraphSeparatorCommand::doApply()
             }
         }
 
-        moveRemainingSiblingsToNewParent(n.get(), blockToInsert.ptr(), blockToInsert);
+        moveRemainingSiblingsToNewParent(n, &blockToInsert, blockToInsert);
     }
 
     // Handle whitespace that occurs after the split
     if (positionAfterSplit.isNotNull()) {
-        document->updateLayoutIgnorePendingStylesheets();
+        document.updateLayoutIgnorePendingStylesheets();
         if (!positionAfterSplit.isRenderedCharacter()) {
             // Clear out all whitespace and insert one non-breaking space
             ASSERT(!positionAfterSplit.containerNode()->renderer() || positionAfterSplit.containerNode()->renderer()->style().collapseWhiteSpace());
             deleteInsignificantTextDownstream(positionAfterSplit);
             if (is<Text>(*positionAfterSplit.deprecatedNode()))
-                insertTextIntoNode(downcast<Text>(protect(*positionAfterSplit.containerNode())), 0, nonBreakingSpaceString());
+                insertTextIntoNode(downcast<Text>(*positionAfterSplit.containerNode()), 0, nonBreakingSpaceString());
         }
     }
 
     setEndingSelection(VisibleSelection(VisiblePosition(firstPositionInNode(blockToInsert), Affinity::Downstream), endingSelection().directionality()));
-    applyStyleAfterInsertion(startBlock.get());
+    applyStyleAfterInsertion(startBlock);
 }
 
 } // namespace WebCore

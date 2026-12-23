@@ -30,14 +30,13 @@
 #include "EventTarget.h"
 #include "Timer.h"
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/HashSet.h>
 #include <wtf/JSONValues.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakHashMap.h>
-#include <wtf/WeakHashSet.h>
 
 namespace WebCore {
 
@@ -78,15 +77,15 @@ private:
 
     const CheckedRef<Client> m_client;
     RefPtr<EventListener> m_eventFiredCallback;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_instrumentedNodes;
-    WeakHashSet<Event> m_dispatchedEvents;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_instrumentedNodes;
+    GCWeakHashSet<Event> m_dispatchedEvents;
 
     Timer m_mediaMetricsTimer;
     struct MediaMetrics {
         unsigned displayCompositedFrames { 0 };
         bool isPowerEfficient { false };
     };
-    WeakHashMap<HTMLMediaElement, MediaMetrics> m_mediaMetrics;
+    GCWeakHashMap<HTMLMediaElement, MediaMetrics> m_mediaMetrics;
 };
 
 } // namespace WebCore

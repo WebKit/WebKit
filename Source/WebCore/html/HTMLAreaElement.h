@@ -33,10 +33,9 @@ class HTMLImageElement;
 class Path;
 
 class HTMLAreaElement final : public HTMLAnchorElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAreaElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLAreaElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLAreaElement);
 public:
-    static Ref<HTMLAreaElement> create(const QualifiedName&, Document&);
+    static HTMLAreaElement& create(const QualifiedName&, Document&);
     ~HTMLAreaElement();
 
     const ImageMapAreaShape& shape() const LIFETIME_BOUND { return m_shape; }
@@ -47,7 +46,7 @@ public:
     Path computePath(const RenderElement&) const;
 
     // The parent map's image.
-    WEBCORE_EXPORT RefPtr<HTMLImageElement> imageElement() const;
+    WEBCORE_EXPORT HTMLImageElement* imageElement() const;
     
 private:
     HTMLAreaElement(const QualifiedName&, Document&);
@@ -61,7 +60,7 @@ private:
     bool isKeyboardFocusable(const FocusEventData&) const final;
     bool isMouseFocusable() const final;
     bool isFocusable() const final;
-    RefPtr<Element> focusAppearanceUpdateTarget() final;
+    Element* focusAppearanceUpdateTarget() final;
     void setFocus(bool, FocusVisibility = FocusVisibility::Invisible) final;
 
     ImageMapAreaShape m_shape;

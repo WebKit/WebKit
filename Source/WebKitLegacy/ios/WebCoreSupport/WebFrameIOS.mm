@@ -135,7 +135,7 @@ using namespace WebCore;
     if (!frame)
         return { };
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return { };
 
@@ -225,7 +225,7 @@ using namespace WebCore;
 
 - (NSArray *)selectionRectsForRange:(DOMRange *)domRange
 {
-    auto range = makeSimpleRange(protect(core(domRange)));
+    auto range = makeSimpleRange(core(domRange));
     return range ? [self selectionRectsForCoreRange:*range] : nil;
 }
 
@@ -583,13 +583,13 @@ using namespace WebCore;
 - (void)moveSelectionToStart
 {
     Ref frame = *[self coreFrame];
-    protect(frame->selection())->moveTo(startOfDocument(protect(frame->document())));
+    protect(frame->selection())->moveTo(startOfDocument(frame->document()));
 }
 
 - (void)moveSelectionToEnd
 {
     Ref frame = *[self coreFrame];
-    protect(frame->selection())->moveTo(endOfDocument(protect(frame->document())));
+    protect(frame->selection())->moveTo(endOfDocument(frame->document()));
 }
 
 - (void)moveSelectionToPoint:(CGPoint)point
@@ -787,12 +787,12 @@ static VisiblePosition SimpleSmartExtendEnd(const VisiblePosition& start, const 
 
 - (WebVisiblePosition *)startPosition
 {
-    return [WebVisiblePosition _wrapVisiblePosition:startOfDocument(protect(self.coreFrame->document()))];
+    return [WebVisiblePosition _wrapVisiblePosition:startOfDocument(self.coreFrame->document())];
 }
 
 - (WebVisiblePosition *)endPosition
 {
-    return [WebVisiblePosition _wrapVisiblePosition:endOfDocument(protect(self.coreFrame->document()))];
+    return [WebVisiblePosition _wrapVisiblePosition:endOfDocument(self.coreFrame->document())];
 }
 
 - (BOOL)renderedCharactersExceed:(NSUInteger)threshold
@@ -807,7 +807,7 @@ static VisiblePosition SimpleSmartExtendEnd(const VisiblePosition& start, const 
     IntPoint adjustedPoint = protect(frame->view())->windowToContents(roundedIntPoint(point));
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowChildFrameContent };
     HitTestResult result = frame->eventHandler().hitTestResultAtPoint(adjustedPoint, hitType);
-    RefPtr hitNode = result.innerNode();
+    auto* hitNode = result.innerNode();
     if (!hitNode)
         return IntRect();
     CheckedPtr renderer = hitNode->renderer();

@@ -89,8 +89,8 @@ void SharedWorkerObjectConnection::postErrorToWorkerObject(SharedWorkerObjectIde
     if (!workerObject)
         return;
 
-    auto event = isErrorEvent ? Ref<Event> { ErrorEvent::create(errorMessage, sourceURL, lineNumber, columnNumber) } : Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No);
-    ActiveDOMObject::queueTaskToDispatchEvent(*workerObject, TaskSource::DOMManipulation, WTF::move(event));
+    Event& event = isErrorEvent ? static_cast<Event&>(ErrorEvent::create(errorMessage, sourceURL, lineNumber, columnNumber)) : Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No);
+    ActiveDOMObject::queueTaskToDispatchEvent(*workerObject, TaskSource::DOMManipulation, event);
 }
 
 #if ENABLE(CONTENT_EXTENSIONS)

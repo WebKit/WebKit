@@ -66,7 +66,7 @@
     if (!range)
         return self;
 
-    _private->_textIterator = makeUnique<WebCore::TextIterator>(makeSimpleRange(protect(*core(range))));
+    _private->_textIterator = makeUnique<WebCore::TextIterator>(makeSimpleRange(*core(range)));
     return self;
 }
 

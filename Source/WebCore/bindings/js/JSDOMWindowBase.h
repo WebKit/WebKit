@@ -24,6 +24,8 @@
 #include <JavaScriptCore/ObjectConstructor.h>
 #include <JavaScriptCore/Structure.h>
 #include <JavaScriptCore/WriteBarrier.h>
+#include <WebCore/Event.h>
+#include <WebCore/GCMember.h>
 #include <WebCore/JSDOMGlobalObject.h>
 #include <WebCore/JSDOMWrapperCache.h>
 #include <WebCore/LocalDOMWindow.h>
@@ -60,6 +62,7 @@ public:
     void willRemoveFromWindowProxy();
 
     DECLARE_INFO;
+    DECLARE_VISIT_CHILDREN;
 
     static JSC::Structure* createStructure(JSC::VM&, JSC::JSValue prototype);
 
@@ -91,7 +94,7 @@ protected:
 
 private:
     const Ref<DOMWindow> m_wrapped;
-    RefPtr<Event> m_currentEvent;
+    GCMember<Event> m_currentEvent;
 };
 
 WEBCORE_EXPORT JSC::JSValue toJS(JSC::JSGlobalObject*, DOMWindow&);

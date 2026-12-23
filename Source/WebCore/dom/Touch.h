@@ -35,22 +35,26 @@
 
 #include <WebCore/DoublePoint.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/LayoutPoint.h>
-#include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
 
 namespace WebCore {
 
 class LocalFrame;
 
-class Touch : public RefCounted<Touch> {
+class Touch final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(Touch);
 public:
-    static Ref<Touch> create(LocalFrame* frame, EventTarget* target,
+    using GCRootType = Touch;
+
+    static Touch& create(LocalFrame* frame, EventTarget* target,
         int identifier, const DoublePoint& screenPos, const DoublePoint& pagePos,
         const DoubleSize& radius, float rotationAngle, float force, double twist = 0)
     {
-        return adoptRef(
-            *new Touch(frame, target, identifier, screenPos, pagePos, radius, rotationAngle, twist, force));
+        return *new Touch(frame, target, identifier, screenPos, pagePos, radius, rotationAngle, twist, force);
     }
 
     ~Touch();
@@ -69,7 +73,9 @@ public:
     double twist() const { return m_twist; }
     float webkitForce() const { return m_force; }
     const DoublePoint& absoluteLocation() const LIFETIME_BOUND { return m_absoluteLocation; }
-    Ref<Touch> cloneWithNewTarget(EventTarget*) const;
+    Touch& cloneWithNewTarget(EventTarget*) const;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     Touch(LocalFrame*, EventTarget*, int identifier,
@@ -80,7 +86,7 @@ private:
         const DoublePoint& screenPosition, const DoublePoint& pagePosition,
         const DoubleSize& radius, float rotationAngle, double twist, float force, DoublePoint absoluteLocation);
 
-    const RefPtr<EventTarget> m_target;
+    GCMember<EventTarget> m_target;
     int m_identifier;
     // Position relative to the viewport in CSS px.
     DoublePoint m_clientPosition;
@@ -96,6 +102,12 @@ private:
     float m_force;
     DoublePoint m_absoluteLocation;
 };
+
+template<typename Visitor>
+void Touch::visitGCMembers(Visitor& visitor) const
+{
+    m_target.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

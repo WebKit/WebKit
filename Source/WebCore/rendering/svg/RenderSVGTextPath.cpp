@@ -58,17 +58,17 @@ SVGTextPathElement& RenderSVGTextPath::textPathElement() const
     return downcast<SVGTextPathElement>(RenderSVGInline::graphicsElement());
 }
 
-RefPtr<SVGGeometryElement> RenderSVGTextPath::targetElement() const
+SVGGeometryElement* RenderSVGTextPath::targetElement() const
 {
-    auto target = SVGURIReference::targetElementFromIRIString(textPathElement().href(), protect(textPathElement().treeScopeForSVGReferences()));
-    return dynamicDowncast<SVGGeometryElement>(WTF::move(target.element));
+    auto target = SVGURIReference::targetElementFromIRIString(textPathElement().href(), textPathElement().treeScopeForSVGReferences());
+    return dynamicDowncast<SVGGeometryElement>(target.element.get());
 }
 
 bool RenderSVGTextPath::usesPathAttribute() const
 {
     // Spec: 'href' is used only when the 'path' attribute produced no path segments at all.
     // https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElementPathAttribute
-    return !protect(textPathElement())->byteStreamForPathAttribute().isEmpty();
+    return !textPathElement().byteStreamForPathAttribute().isEmpty();
 }
 
 Path RenderSVGTextPath::layoutPath() const
@@ -76,9 +76,9 @@ Path RenderSVGTextPath::layoutPath() const
     // Inline path data is already in the <text> element's user space, so unlike the
     // referenced-element case below it takes no supplemental transform.
     if (usesPathAttribute())
-        return protect(textPathElement())->pathForPathAttribute();
+        return textPathElement().pathForPathAttribute();
 
-    RefPtr element = targetElement();
+    auto* element = targetElement();
     if (!is<SVGGeometryElement>(element))
         return { };
 
@@ -106,7 +106,7 @@ const SVGLengthValue& RenderSVGTextPath::startOffset() const
 
 bool RenderSVGTextPath::isLayoutPathReversed() const
 {
-    return protect(textPathElement())->side() == SVGTextPathSideRight;
+    return textPathElement().side() == SVGTextPathSideRight;
 }
 
 }

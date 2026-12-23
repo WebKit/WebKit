@@ -31,6 +31,7 @@
 #include "ElementInlines.h"
 #include "Event.h"
 #include "HTMLNames.h"
+#include "JSAttr.h"
 #include "MutableStyleProperties.h"
 #include "ScopedEventQueue.h"
 #include "SerializedNode.h"
@@ -38,6 +39,8 @@
 #include "TextNodeTraversal.h"
 #include "TreeScopeInlines.h"
 #include "TrustedType.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomString.h>
 
@@ -48,13 +51,13 @@ class SlotVisitor;
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Attr);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(Attr);
 
 using namespace HTMLNames;
 
 Attr::Attr(Element& element, const QualifiedName& name)
     : Node(element.document(), NodeType::Attribute, { })
-    , m_element(element)
+    , m_element(*this, &element)
     , m_name(name)
 {
 }
@@ -66,31 +69,36 @@ Attr::Attr(Document& document, const QualifiedName& name, const AtomString& stan
 {
 }
 
-Ref<Attr> Attr::create(Element& element, const QualifiedName& name)
+Attr& Attr::create(Element& element, const QualifiedName& name)
 {
-    return adoptRef(*new Attr(element, name));
+    return *new Attr(element, name);
 }
 
-Ref<Attr> Attr::create(Document& document, const QualifiedName& name, const AtomString& value)
+Attr& Attr::create(Document& document, const QualifiedName& name, const AtomString& value)
 {
-    return adoptRef(*new Attr(document, name, value));
+    return *new Attr(document, name, value);
 }
 
-Attr::~Attr()
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(!isInShadowTree());
-    ASSERT_WITH_SECURITY_IMPLICATION(treeScope().rootNode().isDocumentNode());
+Attr::~Attr() = default;
 
-    willBeDeletedFrom(protect(document()));
+template<typename Visitor>
+void Attr::visitGCMembers(Visitor& visitor) const
+{
+    Node::visitGCMembers(visitor);
+    Locker locker { m_elementLockForGC };
+    m_element.visit(visitor);
 }
+
+template void Attr::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void Attr::visitGCMembers(JSC::SlotVisitor&) const;
 
 ExceptionOr<void> Attr::setValue(const AtomString& value)
 {
     assertIsOwnerThread();
-    if (RefPtr element = m_element.get()) {
+    if (auto* element = m_element.get()) {
         auto verifiedValue = value;
-        Ref contextDocument = document().contextDocument();
-        if (contextDocument->requiresTrustedTypes()) {
+        auto& contextDocument = document().contextDocument();
+        if (contextDocument.requiresTrustedTypes()) {
             auto type = trustedTypeForAttribute(element->nodeName(), qualifiedName().localName(),
                 element->namespaceURI(), qualifiedName().namespaceURI());
             if (!type.attributeType.isNull()) {
@@ -121,9 +129,9 @@ ExceptionOr<void> Attr::setNodeValue(const String& value)
     return setValue(value.isNull() ? emptyAtom() : AtomString(value));
 }
 
-Ref<Node> Attr::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& Attr::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
-    return adoptRef(*new Attr(document, qualifiedName(), value()));
+    return *new Attr(document, qualifiedName(), value());
 }
 
 SerializedNode Attr::serializeNode(CloningOperation) const
@@ -136,7 +144,7 @@ CSSStyleProperties* Attr::style()
     // This is not part of the DOM API, and therefore not available to webpages. However, WebKit SPI
     // lets clients use this via the Objective-C and JavaScript bindings.
     assertIsOwnerThread();
-    RefPtr styledElement = dynamicDowncast<StyledElement>(m_element.get());
+    auto* styledElement = dynamicDowncast<StyledElement>(ownerElement());
     if (!styledElement)
         return nullptr;
     Ref style = MutableStyleProperties::create();
@@ -148,7 +156,7 @@ CSSStyleProperties* Attr::style()
 AtomString Attr::value() const
 {
     assertIsOwnerThread();
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         return element->getAttributeForBindings(qualifiedName());
     return m_standaloneValue;
 }
@@ -160,9 +168,9 @@ void Attr::detachFromElementWithValue(const AtomString& value)
     {
         Locker locker { m_elementLockForGC };
         ASSERT(m_element);
-        m_element = nullptr;
+        m_element.set(*this, nullptr);
     }
-    setTreeScopeRecursively(Ref<Document> { document() });
+    setTreeScopeRecursively(document());
 }
 
 void Attr::attachToElement(Element& element)
@@ -170,17 +178,10 @@ void Attr::attachToElement(Element& element)
     {
         Locker locker { m_elementLockForGC };
         ASSERT(!m_element);
-        m_element = &element;
+        m_element.set(*this, &element);
     }
     m_standaloneValue = nullAtom();
-    setTreeScopeRecursively(protect(element.treeScope()));
-}
-
-WebCoreOpaqueRoot Attr::opaqueRootForOwnerElementInGCThread() const
-{
-    Locker locker { m_elementLockForGC };
-    // Cannot ref on the GC thread.
-    return m_element ? m_element->opaqueRoot() : WebCoreOpaqueRoot { nullptr };
+    setTreeScopeRecursively(element.treeScope());
 }
 
 }

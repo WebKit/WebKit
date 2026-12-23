@@ -27,15 +27,19 @@
 #include "CSSStyleDeclaration.h"
 
 #include "Document.h"
+#include "GCMember.h"
 #include "NodeDocument.h"
-#include "ScriptWrappableInlines.h"
 #include "Settings.h"
 #include "StyledElement.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSStyleDeclaration);
+static_assert(GCMemberTraits<CSSStyleDeclaration>::kind == GCMemberKind::GCAllocated);
+
+CSSStyleDeclaration::CSSStyleDeclaration()
+{
+    didConstructUnpinnedGCRoot(this);
+}
 
 const Settings* CSSStyleDeclaration::settings() const
 {

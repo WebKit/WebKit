@@ -31,13 +31,13 @@ namespace WebCore {
 
 class AppendNodeCommand : public SimpleEditCommand {
 public:
-    static Ref<AppendNodeCommand> create(Ref<ContainerNode>&& parent, Ref<Node>&& node, EditAction editingAction)
+    static Ref<AppendNodeCommand> create(ContainerNode& parent, Node& node, EditAction editingAction)
     {
-        return adoptRef(*new AppendNodeCommand(WTF::move(parent), WTF::move(node), editingAction));
+        return adoptRef(*new AppendNodeCommand(parent, node, editingAction));
     }
 
 private:
-    AppendNodeCommand(Ref<ContainerNode>&& parent, Ref<Node>&&, EditAction);
+    AppendNodeCommand(ContainerNode& parent, Node&, EditAction);
 
     void doApply() override;
     void doUnapply() override;
@@ -46,8 +46,8 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<ContainerNode> m_parent;
-    const Ref<Node> m_node;
+    const GCPersistent<ContainerNode> m_parent;
+    const GCPersistent<Node> m_node;
 };
 
 } // namespace WebCore

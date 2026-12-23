@@ -755,7 +755,7 @@ void PluginView::handleEvent(Event& event)
         RefPtr frame = this->frame();
         if (currentEvent->type() == WebEventType::MouseDown) {
             focusPluginElement();
-            frame->eventHandler().setCapturingMouseEventsElement(m_pluginElement.copyRef());
+            frame->eventHandler().setCapturingMouseEventsElement(m_pluginElement.get());
         } else if (currentEvent->type() == WebEventType::MouseUp)
             frame->eventHandler().setCapturingMouseEventsElement(nullptr);
 
@@ -976,7 +976,7 @@ IntRect PluginView::clipRectInWindowCoordinates() const
     RefPtr frame = this->frame();
 
     // Get the window clip rect for the plugin element (in window coordinates).
-    IntRect windowClipRect = protect(frame->view())->windowClipRectForFrameOwner(m_pluginElement.ptr(), true);
+    IntRect windowClipRect = protect(frame->view())->windowClipRectForFrameOwner(m_pluginElement.get(), true);
 
     // Intersect the two rects to get the view clip rect in window coordinates.
     frameRectInWindowCoordinates.intersect(windowClipRect);
@@ -989,11 +989,11 @@ void PluginView::focusPluginElement()
     RefPtr frame = this->frame();
     ASSERT(frame);
 
-    Ref pluginElement = m_pluginElement;
+    auto& pluginElement = *m_pluginElement;
     if (RefPtr page = frame->page())
-        page->focusController().setFocusedElement(pluginElement.ptr(), frame.get());
+        page->focusController().setFocusedElement(&pluginElement, frame.get());
     else
-        protect(frame->document())->setFocusedElement(pluginElement.ptr());
+        frame->document()->setFocusedElement(&pluginElement);
 }
 
 void PluginView::pendingResourceRequestTimerFired()
@@ -1296,7 +1296,7 @@ void PluginView::updateDocumentForPluginSizingBehavior()
     if (!m_plugin->shouldSizeToFitContent())
         return;
     // The styles in PluginDocumentParser are constructed to respond to this class.
-    if (RefPtr documentElement = m_pluginElement->document().documentElement())
+    if (auto* documentElement = m_pluginElement->document().documentElement())
         documentElement->setAttributeWithoutSynchronization(HTMLNames::classAttr, "plugin-fits-content"_s);
 }
 

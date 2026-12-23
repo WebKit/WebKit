@@ -164,7 +164,7 @@ void ReportingScope::generateTestReport(String&& message, String&& group)
     URL testReportURL;
     String reportURL { ""_s };
 
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (document) {
         testReportURL = document->url();
         reportURL = testReportURL.strippedForUseAsReferrer().string;

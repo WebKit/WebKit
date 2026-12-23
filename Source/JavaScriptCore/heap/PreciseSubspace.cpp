@@ -72,7 +72,7 @@ void* PreciseSubspace::tryAllocate(size_t size)
 
 void* PreciseSubspace::allocate(VM& vm, size_t cellSize, GCDeferralContext* deferralContext, AllocationFailureMode failureMode)
 {
-    ASSERT(vm.currentThreadIsHoldingAPILock());
+    ASSERT(vm.heap.currentThreadMayAllocate());
     ASSERT(!vm.heap.objectSpace().isIterating());
     UNUSED_PARAM(failureMode);
     ASSERT_WITH_MESSAGE(failureMode == AllocationFailureMode::ReturnNull, "PreciseSubspace is meant for large objects so it should always be able to fail.");

@@ -647,7 +647,7 @@ static BOOL _PDFSelectionsAreEqual(PDFSelection *selectionA, PDFSelection *selec
 
 - (NSUInteger)countMatchesForText:(NSString *)string inDOMRange:(DOMRange *)range options:(WebFindOptions)options limit:(NSUInteger)limit markMatches:(BOOL)markMatches
 {
-    if (range && !containsCrossingDocumentBoundaries(makeSimpleRange(*protect(core(range))), *protect(protect(core([protect(dataSource) webFrame]))->document())))
+    if (range && !containsCrossingDocumentBoundaries(makeSimpleRange(*core(range)), *protect(core([protect(dataSource) webFrame]))->document()))
         return 0;
 
     RetainPtr<PDFSelection> previousMatch;
@@ -949,7 +949,7 @@ static BOOL _PDFSelectionsAreEqual(PDFSelection *selectionA, PDFSelection *selec
     NSWindow *window = [sender window];
     NSEvent *nsEvent = [window currentEvent];
     std::optional<WebCore::MouseButton> button;
-    RefPtr<WebCore::Event> event;
+    WebCore::Event* event = nullptr;
     switch ([nsEvent type]) {
     case NSEventTypeLeftMouseUp:
         button = WebCore::MouseButton::Left;
@@ -963,7 +963,7 @@ static BOOL _PDFSelectionsAreEqual(PDFSelection *selectionA, PDFSelection *selec
     case NSEventTypeKeyDown: {
         auto pe = WebCore::PlatformEventFactory::createPlatformKeyboardEvent(nsEvent);
         pe.disambiguateKeyDownEvent(WebCore::PlatformEvent::Type::RawKeyDown);
-        event = WebCore::KeyboardEvent::create(pe, nullptr);
+        event = &WebCore::KeyboardEvent::create(pe, nullptr);
         break;
     }
     default:
@@ -971,7 +971,7 @@ static BOOL _PDFSelectionsAreEqual(PDFSelection *selectionA, PDFSelection *selec
     }
     if (button) {
         // FIXME: Use createPlatformMouseEvent instead.
-        event = WebCore::MouseEvent::create(
+        event = &WebCore::MouseEvent::create(
             WebCore::eventNames().clickEvent,
             WebCore::Event::CanBubble::Yes,
             WebCore::Event::IsCancelable::Yes,
@@ -998,10 +998,10 @@ static BOOL _PDFSelectionsAreEqual(PDFSelection *selectionA, PDFSelection *selec
 
     // Call to the frame loader because this is where our security checks are made.
     RefPtr frame = core([protect(dataSource) webFrame]);
-    Ref document = *frame->document();
-    WebCore::FrameLoadRequest frameLoadRequest { document.copyRef(), protect(document->securityOrigin()), { URL }, { }, WebCore::InitiatedByMainFrame::Unknown };
+    auto& document = *frame->document();
+    WebCore::FrameLoadRequest frameLoadRequest { document, protect(document.securityOrigin()), { URL }, { }, WebCore::InitiatedByMainFrame::Unknown };
     frameLoadRequest.setReferrerPolicy(WebCore::ReferrerPolicy::NoReferrer);
-    frame->loader().loadFrameRequest(WTF::move(frameLoadRequest), event.get(), nullptr);
+    frame->loader().loadFrameRequest(WTF::move(frameLoadRequest), event, nullptr);
 }
 
 - (void)PDFViewOpenPDFInNativeApplication:(PDFView *)sender

@@ -26,23 +26,24 @@
 #include "config.h"
 #include "PushSubscriptionChangeEvent.h"
 
+#include "JSPushSubscriptionChangeEvent.h"
 #include "PushSubscription.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PushSubscriptionChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PushSubscriptionChangeEvent);
 
-Ref<PushSubscriptionChangeEvent> PushSubscriptionChangeEvent::create(const AtomString& type, PushSubscriptionChangeEventInit&& initializer, IsTrusted isTrusted)
+PushSubscriptionChangeEvent& PushSubscriptionChangeEvent::create(const AtomString& type, PushSubscriptionChangeEventInit&& initializer, IsTrusted isTrusted)
 {
     auto newSubscription = initializer.newSubscription;
     auto oldSubscription = initializer.oldSubscription;
     return create(type, WTF::move(initializer), WTF::move(newSubscription), WTF::move(oldSubscription), isTrusted);
 }
 
-Ref<PushSubscriptionChangeEvent> PushSubscriptionChangeEvent::create(const AtomString& type, ExtendableEventInit&& initializer, RefPtr<PushSubscription>&& newSubscription, RefPtr<PushSubscription>&& oldSubscription, IsTrusted isTrusted)
+PushSubscriptionChangeEvent& PushSubscriptionChangeEvent::create(const AtomString& type, ExtendableEventInit&& initializer, RefPtr<PushSubscription>&& newSubscription, RefPtr<PushSubscription>&& oldSubscription, IsTrusted isTrusted)
 {
-    return adoptRef(*new PushSubscriptionChangeEvent(type, WTF::move(initializer), WTF::move(newSubscription), WTF::move(oldSubscription), isTrusted));
+    return *new PushSubscriptionChangeEvent(type, WTF::move(initializer), WTF::move(newSubscription), WTF::move(oldSubscription), isTrusted);
 }
 
 PushSubscriptionChangeEvent::PushSubscriptionChangeEvent(const AtomString& type, ExtendableEventInit&& eventInit, RefPtr<PushSubscription>&& newSubscription, RefPtr<PushSubscription>&& oldSubscription, IsTrusted isTrusted)

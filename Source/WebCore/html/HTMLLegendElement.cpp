@@ -30,12 +30,13 @@
 #include "HTMLFieldSetElement.h"
 #include "HTMLNames.h"
 #include "HTMLOptGroupElement.h"
+#include "JSHTMLLegendElement.h"
 #include "SelectionRestorationMode.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLLegendElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLLegendElement);
 
 inline HTMLLegendElement::HTMLLegendElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document)
@@ -43,9 +44,9 @@ inline HTMLLegendElement::HTMLLegendElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(HTMLNames::legendTag));
 }
 
-Ref<HTMLLegendElement> HTMLLegendElement::create(const QualifiedName& tagName, Document& document)
+HTMLLegendElement& HTMLLegendElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLLegendElement(tagName, document));
+    return *new HTMLLegendElement(tagName, document);
 }
 
 HTMLFormElement* HTMLLegendElement::form() const
@@ -57,7 +58,7 @@ HTMLFormElement* HTMLLegendElement::form() const
     return fieldset ? fieldset->form() : nullptr;
 }
 
-RefPtr<HTMLFormElement> HTMLLegendElement::formForBindings() const
+HTMLFormElement* HTMLLegendElement::formForBindings() const
 {
     // FIXME: The downcast should be unnecessary, but the WPT was written before https://github.com/WICG/webcomponents/issues/1072 was resolved. Update once the WPT has been updated.
     return dynamicDowncast<HTMLFormElement>(retargetReferenceTargetForBindings(form()));
@@ -65,7 +66,7 @@ RefPtr<HTMLFormElement> HTMLLegendElement::formForBindings() const
 
 void HTMLLegendElement::descendantsChanged()
 {
-    if (RefPtr optGroup = HTMLOptGroupElement::optGroupForLabel(*this))
+    if (auto* optGroup = HTMLOptGroupElement::optGroupForLabel(*this))
         optGroup->legendElementChanged();
 }
 

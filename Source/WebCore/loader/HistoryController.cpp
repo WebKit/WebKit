@@ -235,13 +235,13 @@ void HistoryController::saveDocumentState()
         return;
 
     ASSERT(m_frame->document());
-    Ref document = *m_frame->document();
-    if (item->isCurrentDocument(document) && document->canEverRender()) {
-        if (RefPtr documentLoader = document->loader())
+    auto& document = *m_frame->document();
+    if (item->isCurrentDocument(document) && document.canEverRender()) {
+        if (RefPtr documentLoader = document.loader())
             item->setShouldOpenExternalURLsPolicy(documentLoader->shouldOpenExternalURLsPolicyToPropagate());
 
         LOG(Loading, "WebCoreLoading frame %" PRIu64 ": saving form state to %p", m_frame->frameID().toUInt64(), item.get());
-        item->setDocumentState(document->formElementsState());
+        item->setDocumentState(document.formElementsState());
     }
 }
 
@@ -288,7 +288,7 @@ void HistoryController::restoreDocumentState()
     documentLoader->setShouldOpenExternalURLsPolicy(currentItem->shouldOpenExternalURLsPolicy());
 
     LOG(Loading, "WebCoreLoading frame %" PRIu64 ": restoring form state from %p", m_frame->frameID().toUInt64(), currentItem.get());
-    protect(m_frame->document())->setStateForNewFormElements(currentItem->documentState());
+    m_frame->document()->setStateForNewFormElements(currentItem->documentState());
 }
 
 void HistoryController::invalidateCurrentItemCachedPage()
@@ -306,7 +306,7 @@ void HistoryController::invalidateCurrentItemCachedPage()
     // Somehow the PageState object is not properly updated, and is holding onto a stale document.
     // Both Xcode and FileMaker see this crash, Safari does not.
 
-    RefPtr cachedPageDocument = cachedPage->document();
+    auto* cachedPageDocument = cachedPage->document();
     ASSERT(cachedPageDocument == m_frame->document());
     if (cachedPageDocument == m_frame->document()) {
         cachedPageDocument->setBackForwardCacheState(Document::NotInBackForwardCache);
@@ -577,7 +577,7 @@ void HistoryController::updateForStandardLoad(HistoryUpdateType updateType)
                 && m_frame->isMainFrame()
                 && !documentLoader->triggeringAction().processingUserGesture()
                 && !documentLoader->isRequestFromClientOrUserInput()) {
-                RefPtr document = m_frame->document();
+                auto* document = m_frame->document();
                 RefPtr window = document ? document->window() : nullptr;
                 if (document && !document->hasRecentUserInteractionForNavigationFromJS() && !(window && window->hasStickyActivation()))
                     wasCreatedByJSWithoutUserInteraction = WasCreatedByJSWithoutUserInteraction::Yes;
@@ -602,7 +602,7 @@ void HistoryController::updateForStandardLoad(HistoryUpdateType updateType)
         if (RefPtr page = m_frame->page())
             addVisitedLink(*page, historyURL);
 
-        if (!documentLoader->didCreateGlobalHistoryEntry() && documentLoader->unreachableURL().isEmpty() && !protect(m_frame->document())->url().isEmpty())
+        if (!documentLoader->didCreateGlobalHistoryEntry() && documentLoader->unreachableURL().isEmpty() && !m_frame->document()->url().isEmpty())
             protect(frameLoader->client())->updateGlobalHistoryRedirectLinks();
     }
 }
@@ -769,7 +769,7 @@ void HistoryController::recursiveUpdateForCommit()
 void HistoryController::updateForSameDocumentNavigation()
 {
     Ref frame = m_frame.get();
-    if (protect(frame->document())->url().isEmpty())
+    if (frame->document()->url().isEmpty())
         return;
 
     RefPtr page = frame->page();
@@ -780,7 +780,7 @@ void HistoryController::updateForSameDocumentNavigation()
 
     bool canRecordHistory = canRecordHistoryForFrame(frame);
     if (canRecordHistory)
-        addVisitedLink(*page, protect(frame->document())->url());
+        addVisitedLink(*page, frame->document()->url());
 
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame->mainFrame()))
         localFrame->loader().history().recursiveUpdateForSameDocumentNavigation();
@@ -1107,7 +1107,7 @@ void HistoryController::pushState(RefPtr<SerializedScriptValue>&& stateObject, c
 
     Ref topItem = frame->loader().history().createItemTree(page->historyItemClient(), frame, false, BackForwardItemIdentifier::generate());
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (document && !document->hasRecentUserInteractionForNavigationFromJS())
         topItem->setWasCreatedByJSWithoutUserInteraction(true);
 
@@ -1163,7 +1163,7 @@ void HistoryController::replaceState(RefPtr<SerializedScriptValue>&& stateObject
     RefPtr page = frame->page();
     ASSERT(page);
 
-    if (RefPtr document = frame->document(); document && document->settings().navigationAPIEnabled()) {
+    if (auto* document = frame->document(); document && document->settings().navigationAPIEnabled()) {
         currentItem->setNavigationAPIStateObject(nullptr);
         protect(protect(document->window())->navigation())->updateForNavigation(*currentItem, NavigationNavigationType::Replace);
     }

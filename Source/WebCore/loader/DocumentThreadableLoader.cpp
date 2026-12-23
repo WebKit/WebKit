@@ -110,7 +110,7 @@ bool DocumentThreadableLoader::shouldSetHTTPHeadersToKeep() const
         return true;
 
     if (m_options.serviceWorkersMode == ServiceWorkersMode::All && m_async) {
-        RefPtr document = m_document;
+        auto* document = m_document.get();
         return m_options.serviceWorkerRegistrationIdentifier || (document && document->activeServiceWorker());
     }
 
@@ -208,7 +208,7 @@ void DocumentThreadableLoader::makeCrossOriginAccessRequest(ResourceRequest&& re
         if (checkURLSchemeAsCORSEnabled(request.url()))
             makeSimpleCrossOriginAccessRequest(WTF::move(request));
     } else {
-        RefPtr document = m_document;
+        auto* document = m_document.get();
         if (!document)
             return;
 
@@ -266,7 +266,7 @@ void DocumentThreadableLoader::cancel()
     if (RefPtr client = m_client.get(); client && m_resource) {
         // FIXME: This error is sent to the client in didFail(), so it should not be an internal one. Use LocalFrameLoaderClient::cancelledError() instead.
         ResourceError error(errorDomainWebKitInternal, 0, protect(m_resource)->url(), "Load cancelled"_s, ResourceError::Type::Cancellation);
-        if (RefPtr document = m_document)
+        if (auto* document = m_document.get())
             client->didFail(document->identifier(), error); // May destroy the client.
     }
     clearResource();
@@ -422,7 +422,7 @@ void DocumentThreadableLoader::didReceiveResponse(ResourceLoaderIdentifier ident
         }
     }
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -496,7 +496,7 @@ void DocumentThreadableLoader::notifyFinished(CachedResource& resource, const Ne
 
 void DocumentThreadableLoader::didFinishLoading(std::optional<ResourceLoaderIdentifier> identifier, const NetworkLoadMetrics& metrics)
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -542,7 +542,7 @@ void DocumentThreadableLoader::didFail(std::optional<ResourceLoaderIdentifier>, 
         return;
     }
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -568,7 +568,7 @@ void DocumentThreadableLoader::preflightFailure(std::optional<ResourceLoaderIden
 {
     m_preflightChecker = nullptr;
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -587,7 +587,7 @@ void DocumentThreadableLoader::loadRequest(ResourceRequest&& request, SecurityCh
 {
     Ref<DocumentThreadableLoader> protectedThis(*this);
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -726,11 +726,11 @@ bool DocumentThreadableLoader::isAllowedByContentSecurityPolicy(const URL& url, 
     case ContentSecurityPolicyEnforcement::DoNotEnforce:
         return true;
     case ContentSecurityPolicyEnforcement::EnforceWorkerSrcDirective:
-        return protect(contentSecurityPolicy())->allowWorkerFromSource(url, protect(m_document)->currentParserSourcePosition(), redirectResponseReceived, preRedirectURL);
+        return protect(contentSecurityPolicy())->allowWorkerFromSource(url, m_document.get()->currentParserSourcePosition(), redirectResponseReceived, preRedirectURL);
     case ContentSecurityPolicyEnforcement::EnforceConnectSrcDirective:
-        return protect(contentSecurityPolicy())->allowConnectToSource(url, protect(m_document)->currentParserSourcePosition(), redirectResponseReceived, preRedirectURL);
+        return protect(contentSecurityPolicy())->allowConnectToSource(url, m_document.get()->currentParserSourcePosition(), redirectResponseReceived, preRedirectURL);
     case ContentSecurityPolicyEnforcement::EnforceScriptSrcDirective:
-        return protect(contentSecurityPolicy())->allowScriptFromSource(url, protect(m_document)->currentParserSourcePosition(), redirectResponseReceived, preRedirectURL, m_options.integrity, m_options.nonce);
+        return protect(contentSecurityPolicy())->allowScriptFromSource(url, m_document.get()->currentParserSourcePosition(), redirectResponseReceived, preRedirectURL, m_options.integrity, m_options.nonce);
     }
     ASSERT_NOT_REACHED();
     return false;
@@ -751,12 +751,12 @@ bool DocumentThreadableLoader::isAllowedRedirect(const URL& url)
 
 SecurityOrigin& DocumentThreadableLoader::securityOrigin() const
 {
-    return m_origin ? *m_origin : protect(*m_document)->securityOrigin();
+    return m_origin ? *m_origin : m_document.get()->securityOrigin();
 }
 
 Ref<SecurityOrigin> DocumentThreadableLoader::topOrigin() const
 {
-    return protect(*m_document)->topOrigin();
+    return m_document.get()->topOrigin();
 }
 
 const ContentSecurityPolicy& DocumentThreadableLoader::contentSecurityPolicy() const
@@ -764,7 +764,7 @@ const ContentSecurityPolicy& DocumentThreadableLoader::contentSecurityPolicy() c
     if (m_contentSecurityPolicy)
         return *m_contentSecurityPolicy.get();
 
-    return *(protect(*m_document)->contentSecurityPolicy());
+    return *(m_document.get()->contentSecurityPolicy());
 }
 
 const CrossOriginEmbedderPolicy& DocumentThreadableLoader::crossOriginEmbedderPolicy() const
@@ -772,7 +772,7 @@ const CrossOriginEmbedderPolicy& DocumentThreadableLoader::crossOriginEmbedderPo
     if (m_crossOriginEmbedderPolicy)
         return *m_crossOriginEmbedderPolicy;
 
-    return m_document->crossOriginEmbedderPolicy();
+    return m_document.get()->crossOriginEmbedderPolicy();
 }
 
 void DocumentThreadableLoader::reportRedirectionWithBadScheme(const URL& url)
@@ -797,7 +797,7 @@ void DocumentThreadableLoader::reportIntegrityMetadataError(const CachedResource
 
 void DocumentThreadableLoader::logErrorAndFail(const ResourceError& error)
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
     if (m_shouldLogError == ShouldLogError::Yes) {

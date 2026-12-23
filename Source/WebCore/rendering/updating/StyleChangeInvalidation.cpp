@@ -421,7 +421,7 @@ void StyleChangeInvalidation::invalidateCountersAndQuotesAfterChange(const Style
     updateCounters();
 
     auto invalidateQuotesAndCountersForStyleContainmentChange = [&] {
-        RefPtr element = m_renderer->element();
+        auto* element = m_renderer->element();
         if (!element || !m_renderer->parent())
             return;
         // When effective style containment changes, quote and counter scoping
@@ -712,7 +712,7 @@ void StyleChangeInvalidation::invalidateContainingBlockForPositionChange(const S
                 return true;
             // Since top layer's containing block is driven by the associated element's state (see Element::isInTopLayerOrBackdrop)
             // and this state is set before the style changes, dirtying ancestors starting from the box fails to mark the current ancestor chain properly.
-            return goesOutOfFlow && isInTopLayerOrBackdrop(oldStyle, protect(box->element()).get());
+            return goesOutOfFlow && isInTopLayerOrBackdrop(oldStyle, box->element());
         };
         if (parentNeedsLayout())
             protect(box->parent())->setChildNeedsLayout();
@@ -821,7 +821,7 @@ void StyleChangeInvalidation::scheduleSpatialPortalAnchorUpdate(const Style::Com
     CheckedRef newStyle = m_renderer->style();
     if (oldStyle.positionAnchor() == newStyle->positionAnchor() && oldStyle.positionContext() == newStyle->positionContext())
         return;
-    RefPtr parentElement = m_renderer->element() ? m_renderer->element()->parentElement() : nullptr;
+    auto* parentElement = m_renderer->element() ? m_renderer->element()->parentElement() : nullptr;
     if (CheckedPtr controller = parentElement ? parentElement->spatialPortalController() : nullptr)
         controller->scheduleAnchorUpdate();
 }
@@ -829,7 +829,7 @@ void StyleChangeInvalidation::scheduleSpatialPortalAnchorUpdate(const Style::Com
 void StyleChangeInvalidation::notifySpatialPortal(const Style::ComputedStyle& oldStyle)
 {
     CheckedPtr box = dynamicDowncast<RenderBox>(m_renderer);
-    RefPtr element = box ? box->element() : nullptr;
+    auto* element = box ? box->element() : nullptr;
     if (!element)
         return;
     CheckedRef newStyle = box->style();
@@ -958,12 +958,12 @@ void StyleChangeInvalidation::invalidateFormControlInnerContentAfterChange(const
         return;
     }
     CheckedRef textControl = downcast<RenderTextControl>(m_renderer);
-    Ref formControlElement = textControl->textFormControlElement();
+    auto& formControlElement = textControl->textFormControlElement();
 
     auto repaintTextControlInnerText = [&] {
         // Repaint is expected to be propagated down to the shadow tree when non-inherited style property changes
         // (e.g. text-decoration-color) since that's where the value actually takes effect.
-        if (RefPtr innerText = formControlElement->innerTextElement()) {
+        if (auto* innerText = WTF::getPtr(formControlElement.innerTextElement())) {
             if (CheckedPtr innerTextRenderer = innerText->renderer())
                 innerTextRenderer->repaint();
         }
@@ -979,8 +979,8 @@ void StyleChangeInvalidation::invalidateFormControlInnerContentAfterChange(const
             return;
         if (CheckedPtr innerTextRenderer = singleLine->innerTextRenderer())
             innerTextRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
-        Ref input = downcast<HTMLInputElement>(formControlElement);
-        if (RefPtr placeholder = input->placeholderElement()) {
+        auto& input = downcast<HTMLInputElement>(formControlElement);
+        if (auto* placeholder = WTF::getPtr(input.placeholderElement())) {
             if (CheckedPtr placeholderRenderer = placeholder->renderer())
                 placeholderRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
         }
@@ -994,17 +994,17 @@ void StyleChangeInvalidation::updateTextControlInnerElements()
     CheckedPtr textControl = dynamicDowncast<RenderTextControl>(m_renderer);
     if (!textControl)
         return;
-    Ref formControlElement = textControl->textFormControlElement();
-    if (formControlElement->innerTextElement())
-        formControlElement->updatePlaceholderVisibility();
+    auto& formControlElement = textControl->textFormControlElement();
+    if (formControlElement.innerTextElement())
+        formControlElement.updatePlaceholderVisibility();
 
     if (!is<RenderTextControlSingleLine>(*textControl))
         return;
-    Ref input = downcast<HTMLInputElement>(formControlElement);
+    auto& input = downcast<HTMLInputElement>(formControlElement);
 
     // We may have set the width and the height in the old style in layout().
     // Reset them now to avoid getting a spurious layout hint.
-    auto resetSizeSetByLayout = [](const RefPtr<HTMLElement>& element) {
+    auto resetSizeSetByLayout = [](HTMLElement* element) {
         CheckedPtr renderer = element ? element->renderer() : nullptr;
         if (!renderer)
             return;
@@ -1012,8 +1012,8 @@ void StyleChangeInvalidation::updateTextControlInnerElements()
         style->setHeight(CSS::Keyword::Auto { });
         style->setWidth(CSS::Keyword::Auto { });
     };
-    resetSizeSetByLayout(input->innerBlockElement());
-    resetSizeSetByLayout(input->containerElement());
+    resetSizeSetByLayout(WTF::getPtr(input.innerBlockElement()));
+    resetSizeSetByLayout(WTF::getPtr(input.containerElement()));
 }
 
 void StyleChangeInvalidation::restyleAnonymousChildrenAfterChange(const Style::ComputedStyle& oldStyle)
@@ -1071,7 +1071,7 @@ void StyleChangeInvalidation::updateLayerForInitialStyle()
 
     // Whether the canvas is HDR depends on the dynamic range limit, and that decides whether it needs its own layer.
     if (CheckedPtr canvas = dynamicDowncast<RenderHTMLCanvas>(*layerModelObject))
-        protect(canvas->canvasElement())->dynamicRangeLimitDidChange(layerModelObject->style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        canvas->canvasElement().dynamicRangeLimitDidChange(layerModelObject->style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
 
     if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(*layerModelObject))
         svgModelObject->updateCachedNominalTransform();
@@ -1092,7 +1092,7 @@ void StyleChangeInvalidation::invalidateLayersAfterChange(const Style::ComputedS
 
     // Whether the canvas is HDR depends on the dynamic range limit, and that decides whether it needs its own layer.
     if (CheckedPtr canvas = dynamicDowncast<RenderHTMLCanvas>(*layerModelObject); canvas && newStyle->dynamicRangeLimit() != oldStyle.dynamicRangeLimit())
-        protect(canvas->canvasElement())->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        canvas->canvasElement().dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
 
     auto hadLayer = layerModelObject->hasLayer();
     auto layerWasSelfPainting = hadLayer && layerModelObject->layer()->isSelfPaintingLayer();
@@ -1371,7 +1371,7 @@ void StyleChangeInvalidation::invalidateReplacedContentAfterChange(const Style::
             // Propagate the change to VideoPresentationInterfaceMac's cached hasObjectViewBox(),
             // which drives PiP video gravity, so a style change made while already in an active
             // fullscreen/PiP session doesn't leave it stale; see HTMLMediaElement::hasObjectViewBoxChanged().
-            protect(video->videoElement())->hasObjectViewBoxChanged(!newStyle->objectViewBox().isNone());
+            video->videoElement().hasObjectViewBoxChanged(!newStyle->objectViewBox().isNone());
 #endif
         }
     }
@@ -1811,7 +1811,7 @@ void StyleChangeInvalidation::markTableCellsForCollapsedBorderChange(const Style
 
 void StyleChangeInvalidation::updateContentVisibilityDocumentState(const Style::ComputedStyle& oldStyle)
 {
-    RefPtr element = m_renderer->element();
+    auto* element = m_renderer->element();
     if (!element)
         return;
     CheckedRef newStyle = m_renderer->style();
@@ -2106,8 +2106,8 @@ void StyleChangeInvalidation::updateWidget(const Style::ComputedStyle& oldStyle)
 
     // The content of a frame or an iframe follows the color scheme of its owner.
     if (m_diff >= Style::DifferenceResult::Repaint && (widgetRenderer->isRenderFrame() || widgetRenderer->isRenderIFrame())) {
-        RefPtr document = widgetRenderer->document();
-        if (document->useDarkAppearance(&oldStyle) != document->useDarkAppearance(newStyle.ptr())) {
+        auto& document = widgetRenderer->document();
+        if (document.useDarkAppearance(&oldStyle) != document.useDarkAppearance(newStyle.ptr())) {
             frameView->invalidateForFrameOwnerColorSchemeChange();
             protect(frameView->layoutContext())->scheduleLayout();
         }
@@ -2123,13 +2123,13 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle& oldStyle
         CheckedPtr media = dynamicDowncast<RenderMedia>(m_renderer);
         if (!media)
             return;
-        Ref mediaElement = media->mediaElement();
+        auto& mediaElement = media->mediaElement();
         if (visibilityOrForceHiddenChanged(oldStyle, newStyle))
-            mediaElement->visibilityDidChange();
+            mediaElement.visibilityDidChange();
         if (newStyle->dynamicRangeLimit() != oldStyle.dynamicRangeLimit())
-            mediaElement->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+            mediaElement.dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
         if (newStyle->transform() != oldStyle.transform())
-            mediaElement->layoutSizeChanged();
+            mediaElement.layoutSizeChanged();
     };
     notifyMediaElement();
 #endif
@@ -2141,11 +2141,11 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle& oldStyle
             return;
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
         if (newStyle->dynamicRangeLimit() != oldStyle.dynamicRangeLimit())
-            protect(model->modelElement())->dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+            model->modelElement().dynamicRangeLimitDidChange(newStyle->dynamicRangeLimit().toPlatformDynamicRangeLimit());
 #endif
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
         if (newStyle->environmentMap() != oldStyle.environmentMap())
-            protect(model->modelElement())->environmentMapStyleDidChange();
+            model->modelElement().environmentMapStyleDidChange();
 #endif
     };
     notifyModelElement();
@@ -2156,7 +2156,7 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle& oldStyle
             return;
         if (newStyle->d() == oldStyle.d())
             return;
-        if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(m_renderer->element()))
+        if (auto* pathElement = dynamicDowncast<SVGPathElement>(m_renderer->element()))
             pathElement->pathDidChange();
     };
     notifySVGPathElement();
@@ -2165,7 +2165,7 @@ void StyleChangeInvalidation::notifyElement(const Style::ComputedStyle& oldStyle
 void StyleChangeInvalidation::notifyFilterPrimitiveElement(const Style::ComputedStyle& oldStyle)
 {
     CheckedRef newStyle = m_renderer->style();
-    RefPtr<SVGFilterPrimitiveStandardAttributes> filterPrimitiveElement;
+    SVGFilterPrimitiveStandardAttributes* filterPrimitiveElement = nullptr;
     if (CheckedPtr filterPrimitive = dynamicDowncast<RenderSVGResourceFilterPrimitive>(m_renderer))
         filterPrimitiveElement = &filterPrimitive->filterPrimitiveElement();
     else if (CheckedPtr legacyFilterPrimitive = dynamicDowncast<LegacyRenderSVGResourceFilterPrimitive>(m_renderer))
@@ -2260,7 +2260,7 @@ void StyleChangeInvalidation::notifyAccessibilityOfInertOrVisibilityChange(const
 
 void StyleChangeInvalidation::notifyTextManipulationController()
 {
-    RefPtr element = m_renderer->element();
+    auto* element = m_renderer->element();
     if (!element || !element->shouldNotifyTextManipulationControllerIfDisplayed() || m_renderer->isSkippedContent())
         return;
     element->clearShouldNotifyTextManipulationControllerIfDisplayed();
@@ -2283,7 +2283,7 @@ void StyleChangeInvalidation::invalidateRenderingDependentRegions(const Style::C
         return false;
     };
     if (regionsMayHaveChanged())
-        protect(m_renderer->document())->invalidateRenderingDependentRegions();
+        m_renderer->document().invalidateRenderingDependentRegions();
 }
 #endif
 

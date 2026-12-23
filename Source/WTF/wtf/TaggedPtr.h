@@ -30,6 +30,7 @@
 #include <wtf/Assertions.h>
 #include <wtf/Compiler.h>
 #include <wtf/FastMalloc.h>
+#include <wtf/TypeTraits.h>
 
 namespace WTF {
 
@@ -45,23 +46,49 @@ template<typename T, TaggingTraits<T> Traits>
 class TaggedPtr {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(TaggedPtr);
 public:
+    static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "TaggedPtr cannot hold GC-allocated types");
+
     using StorageType = typename Traits::StorageType;
     using TagType = typename Traits::TagType;
 
-    TaggedPtr() = default;
+    TaggedPtr()
+    {
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedPtr cannot hold GC-allocated types");
+    }
     TaggedPtr(const T* ptr, TagType tag = Traits::defaultTag)
         : m_ptr(Traits::wrap(ptr, tag))
-    { }
+    {
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedPtr cannot hold GC-allocated types");
+    }
 
     TagType tag() const { return Traits::unwrapTag(m_ptr); }
-    const T* ptr() const { return Traits::unwrapPtr(m_ptr); }
-    T* ptr() { return Traits::unwrapPtr(m_ptr); }
+    const T* ptr() const
+    {
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedPtr cannot hold GC-allocated types");
+        return Traits::unwrapPtr(m_ptr);
+    }
+    T* ptr()
+    {
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedPtr cannot hold GC-allocated types");
+        return Traits::unwrapPtr(m_ptr);
+    }
 
-    void set(const T* t, TagType tag) { m_ptr = Traits::wrap(t, tag); }
+    void set(const T* t, TagType tag)
+    {
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedPtr cannot hold GC-allocated types");
+        m_ptr = Traits::wrap(t, tag);
+    }
     void setTag(TagType tag) { m_ptr = Traits::wrap(ptr(), tag); }
 
     TaggedPtr& operator=(const T* t)
     {
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedPtr cannot hold GC-allocated types");
         m_ptr = Traits::wrap(t, tag());
         return *this;
     }
@@ -132,6 +159,9 @@ TaggedBits60(uint64_t bits, uint8_t tag)
     TaggedBits60(T* bits, uint8_t tag)
         : TaggedBits60(std::bit_cast<uintptr_t>(bits), tag)
     {
+        static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "TaggedBits60 cannot hold GC-allocated types");
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "TaggedBits60 cannot hold GC-allocated types");
     }
 
     TaggedBits60(std::nullptr_t)

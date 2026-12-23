@@ -68,7 +68,7 @@ void NavigatorLoginStatus::isLoggedIn(Navigator& navigator, Ref<DeferredPromise>
 
 bool NavigatorLoginStatus::hasSameOrigin() const
 {
-    RefPtr document = m_navigator->document();
+    auto* document = m_navigator->document();
     if (!document)
         return false;
     RefPtr frame = document->frame();
@@ -86,7 +86,7 @@ bool NavigatorLoginStatus::hasSameOrigin() const
 void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    RefPtr document = m_navigator->document();
+    auto* document = m_navigator->document();
     if (!document || !hasSameOrigin()) {
         promise->reject();
         return;
@@ -106,7 +106,7 @@ void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>
 void NavigatorLoginStatus::isLoggedIn(Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    RefPtr document = m_navigator->document();
+    auto* document = m_navigator->document();
     if (!document) {
         promise->reject();
         return;

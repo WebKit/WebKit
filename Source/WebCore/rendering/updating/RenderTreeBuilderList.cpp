@@ -177,7 +177,7 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     }
 
     adjustStyleForOutsideMarker(newStyle);
-    auto newMarkerRenderer = WebCore::createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, protect(listItemRenderer.document()), WTF::move(newStyle));
+    auto newMarkerRenderer = WebCore::createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, listItemRenderer.document(), WTF::move(newStyle));
     newMarkerRenderer->initializeStyle();
     m_builder.addListItemNeedingMarkerUpdate(listItemRenderer);
     listItemRenderer.setMarkerRenderer(*newMarkerRenderer);
@@ -205,7 +205,7 @@ static CheckedRef<RenderBlock> parentForInlineMarker(RenderListItem& listItemRen
 void RenderTreeBuilder::List::buildInlineMarker(RenderListItem& listItemRenderer, UniqueRef<Style::ComputedStyle>&& markerStyle)
 {
     adjustStyleForInlineMarker(markerStyle);
-    Ref document = listItemRenderer.document();
+    auto& document = listItemRenderer.document();
     auto newMarker = WebCore::createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, document, WTF::move(markerStyle));
     newMarker->initializeStyle();
     CheckedRef marker = *newMarker;
@@ -238,7 +238,7 @@ void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderBlockFlow& marke
     ASSERT(!marker.firstChild());
 
     CheckedRef markerStyle = marker.style();
-    Ref document = marker.document();
+    auto& document = marker.document();
 
     if (!listMarkerUsesContentProperty(marker.style(), marker.pageSettings())) {
         // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.

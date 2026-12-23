@@ -69,8 +69,9 @@ RemotePlayback::~RemotePlayback() = default;
 
 WebCoreOpaqueRoot RemotePlayback::opaqueRoot() const
 {
-    // Cannot ref m_mediaElement here since this may get called on a GC thread.
-    SUPPRESS_UNCOUNTED_ARG return root(m_mediaElement.get());
+    // its tree. Cannot ref m_mediaElement here since this may get called on a GC thread.
+    SUPPRESS_UNCOUNTED_LOCAL auto* mediaElement = m_mediaElement.get();
+    return mediaElement ? WebCoreOpaqueRoot::forNode(*mediaElement) : WebCoreOpaqueRoot { nullptr };
 }
 
 Node* RemotePlayback::ownerNode() const
@@ -96,7 +97,8 @@ void RemotePlayback::watchAvailability(Ref<RemotePlaybackAvailabilityCallback>&&
 
         // 3. If the disableRemotePlayback attribute is present for the media element, reject the promise with
         //    InvalidStateError and abort all the remaining steps.
-        if (!playback.m_mediaElement || playback.m_mediaElement->isWirelessPlaybackTargetDisabled()) {
+        auto* mediaElement = playback.m_mediaElement.get();
+        if (!mediaElement || mediaElement->isWirelessPlaybackTargetDisabled()) {
             ERROR_LOG_WITH_THIS(&playback, identifier, "promise rejected, remote playback disabled");
             promise->reject(ExceptionCode::InvalidStateError);
             return;
@@ -130,7 +132,7 @@ void RemotePlayback::watchAvailability(Ref<RemotePlaybackAvailabilityCallback>&&
             });
 
             // 8.2 Run the algorithm to monitor the list of available remote playback devices.
-            if (RefPtr mediaElement = protectedThis->m_mediaElement) {
+            if (auto* mediaElement = protectedThis->m_mediaElement.get()) {
                 protectedThis->availabilityChanged(protect(mediaElement->mediaSession())->hasWirelessPlaybackTargets());
                 mediaElement->remoteHasAvailabilityCallbacksChanged();
             }
@@ -156,7 +158,8 @@ void RemotePlayback::cancelWatchAvailability(std::optional<int32_t> id, Ref<Defe
             return;
         // 3. If the disableRemotePlayback attribute is present for the media element, reject promise with
         //    InvalidStateError and abort all the remaining steps.
-        if (!playback.m_mediaElement || playback.m_mediaElement->isWirelessPlaybackTargetDisabled()) {
+        auto* mediaElement = playback.m_mediaElement.get();
+        if (!mediaElement || mediaElement->isWirelessPlaybackTargetDisabled()) {
             ERROR_LOG_WITH_THIS(&playback, identifier, "promise rejected, remote playback disabled");
             promise->reject(ExceptionCode::InvalidStateError);
             return;
@@ -178,7 +181,8 @@ void RemotePlayback::cancelWatchAvailability(std::optional<int32_t> id, Ref<Defe
         // 7. If the set of availability callbacks is now empty and there is no pending request to initiate remote
         //    playback, cancel any pending task to monitor the list of available remote playback devices for power
         //    saving purposes.
-        protect(playback.m_mediaElement)->remoteHasAvailabilityCallbacksChanged();
+        if (auto* mediaElement = playback.m_mediaElement.get())
+            mediaElement->remoteHasAvailabilityCallbacksChanged();
 
         // 8. Fulfill promise.
         promise->resolve();
@@ -203,7 +207,7 @@ void RemotePlayback::prompt(Ref<DeferredPromise>&& promise)
 
         // 3. If the disableRemotePlayback attribute is present for the media element, reject the promise with
         //    InvalidStateError and abort all the remaining steps.
-        RefPtr mediaElement = playback.m_mediaElement;
+        auto* mediaElement = playback.m_mediaElement.get();
         if (!mediaElement || mediaElement->isWirelessPlaybackTargetDisabled()) {
             ERROR_LOG_WITH_THIS(&playback, identifier, "promise rejected, remote playback disabled");
             promise->reject(ExceptionCode::InvalidStateError);
@@ -295,7 +299,7 @@ void RemotePlayback::shouldPlayToRemoteTargetChanged(bool shouldPlayToRemoteTarg
     else
         disconnect();
 
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->remoteHasAvailabilityCallbacksChanged();
 }
 
@@ -392,7 +396,7 @@ void RemotePlayback::playbackTargetPickerWasDismissed()
     for (auto& promise : std::exchange(m_promptPromises, { }))
         promise->reject(ExceptionCode::NotAllowedError);
 
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->remoteHasAvailabilityCallbacksChanged();
 }
 

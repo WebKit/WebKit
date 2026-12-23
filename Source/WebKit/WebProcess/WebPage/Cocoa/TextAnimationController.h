@@ -93,7 +93,7 @@ private:
     void removeTransparentMarkersForTextAnimationID(const WTF::UUID&);
     void removeTransparentMarkersForActiveWritingToolsSession();
 
-    RefPtr<WebCore::Document> document() const;
+    WebCore::Document* document() const;
 
     WeakPtr<WebPage> m_webPage;
 

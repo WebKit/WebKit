@@ -30,6 +30,7 @@
 #include "ElementIterator.h"
 #include "HTMLDocumentParser.h"
 #include "HTMLDocumentParserFastPath.h"
+#include "JSDocumentFragment.h"
 #include "Page.h"
 #include "SerializedNode.h"
 #include "TypedElementDescendantIteratorInlines.h"
@@ -39,22 +40,22 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentFragment);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(DocumentFragment);
 
 DocumentFragment::DocumentFragment(Document& document, OptionSet<TypeFlag> typeFlags)
     : ContainerNode(document, NodeType::DocumentFragment, typeFlags)
 {
 }
 
-Ref<DocumentFragment> DocumentFragment::create(Document& document)
+DocumentFragment& DocumentFragment::create(Document& document)
 {
-    return adoptRef(*new DocumentFragment(document));
+    return *new DocumentFragment(document);
 }
 
-Ref<DocumentFragment> DocumentFragment::createForInnerOuterHTML(Document& document)
+DocumentFragment& DocumentFragment::createForInnerOuterHTML(Document& document)
 {
-    auto node = adoptRef(*new DocumentFragment(document, { TypeFlag::IsPseudoElementOrSpecialInternalNode }));
-    ASSERT(node->isDocumentFragmentForInnerOuterHTML());
+    auto& node = *new DocumentFragment(document, { TypeFlag::IsPseudoElementOrSpecialInternalNode });
+    ASSERT(node.isDocumentFragmentForInnerOuterHTML());
     return node;
 }
 
@@ -77,9 +78,9 @@ bool DocumentFragment::childTypeAllowed(NodeType type) const
     }
 }
 
-Ref<Node> DocumentFragment::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const
+Node& DocumentFragment::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const
 {
-    Ref clone = create(document);
+    auto& clone = create(document);
     switch (type) {
     case CloningOperation::SelfWithShadowTree:
     case CloningOperation::SelfWithTemplateContent:
@@ -93,12 +94,12 @@ Ref<Node> DocumentFragment::cloneNodeInternal(Document& document, CloningOperati
 
 void DocumentFragment::parseHTML(const String& source, Element& contextElement, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     if ((!registry || !registry->isScoped()) && !usesNullCustomElementRegistry() && tryFastParsingHTMLFragment(source, document, *this, contextElement, parserContentPolicy)) {
         setWasParsedWithFastPath();
 #if ASSERT_ENABLED
         // As a sanity check for the fast-path, create another fragment using the full parser and compare the results.
-        auto referenceFragment = DocumentFragment::create(document);
+        auto& referenceFragment = DocumentFragment::create(document);
         HTMLDocumentParser::parseDocumentFragment(source, referenceFragment, contextElement, parserContentPolicy);
         ASSERT(serializeFragment(*this, SerializedNodes::SubtreesOfChildren) == serializeFragment(referenceFragment, SerializedNodes::SubtreesOfChildren));
 #endif
@@ -116,14 +117,14 @@ bool DocumentFragment::parseXML(const String& source, Element* contextElement, O
     return XMLDocumentParser::parseDocumentFragment(source, *this, contextElement, parserContentPolicy);
 }
 
-RefPtr<Element> DocumentFragment::getElementById(const AtomString& id) const
+Element* DocumentFragment::getElementById(const AtomString& id) const
 {
     if (id.isEmpty())
         return nullptr;
 
     // Fast path for ShadowRoot, where we are both a DocumentFragment and a TreeScope.
     if (isTreeScope())
-        return protect(treeScope())->getElementById(id);
+        return treeScope().getElementById(id);
 
     // Otherwise, fall back to iterating all of the element descendants.
     for (auto& element : descendantsOfType<Element>(*const_cast<DocumentFragment*>(this))) {

@@ -25,13 +25,13 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/Node.h>
-#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
 struct CaptionDisplaySettingsOptions {
-    RefPtr<Node> anchorNode;
+    GCPersistent<Node> anchorNode;
     String positionArea;
 };
 

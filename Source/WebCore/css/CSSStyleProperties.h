@@ -27,12 +27,12 @@
 #include <WebCore/CSSProperty.h>
 #include <WebCore/CSSPropertyNames.h>
 #include <WebCore/CSSStyleDeclaration.h>
+#include <WebCore/GCMember.h>
 #include <WebCore/MutableStyleProperties.h>
 #include <WebCore/StyleRuleType.h>
 #include <WebCore/StyledElement.h>
 #include <wtf/HashMap.h>
 #include <wtf/OptionalOrReference.h>
-#include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
 #include <wtf/WeakPtr.h>
 
@@ -42,7 +42,6 @@ class StyleSheetContents;
 struct CSSParserContext;
 
 class CSSStyleProperties : public CSSStyleDeclaration {
-    WTF_MAKE_TZONE_ALLOCATED(CSSStyleProperties);
 public:
     StyleDeclarationType styleDeclarationType() const final { return StyleDeclarationType::Style; }
 
@@ -76,27 +75,30 @@ public:
 
     // FIXME: This needs to pass in a Settings& to work correctly.
     static CSSPropertyID getCSSPropertyIDFromJavaScriptPropertyName(const AtomString&);
+
+protected:
+    CSSStyleProperties() = default;
 };
 
 class PropertySetCSSStyleProperties : public CSSStyleProperties {
-    WTF_MAKE_TZONE_ALLOCATED(PropertySetCSSStyleProperties);
+    WEBCORE_MAKE_GC_ALLOCATED(PropertySetCSSStyleProperties);
 public:
+    static PropertySetCSSStyleProperties& create(MutableStyleProperties&);
+
+    StyleSheetContents* contextStyleSheet() const;
+    MutableStyleProperties& propertySet() const { return m_propertySet; }
+
+protected:
     explicit PropertySetCSSStyleProperties(MutableStyleProperties& propertySet)
-        : m_propertySet(&propertySet)
+        : m_propertySet(propertySet)
     {
     }
 
-    NODELETE void ref() const override;
-    void deref() const override;
-
-    StyleSheetContents* contextStyleSheet() const;
-
-protected:
     enum class MutationType : uint8_t { NoChanges, StyleAttributeChanged, PropertyChanged };
 
     virtual OptionalOrReference<CSSParserContext> cssParserContext() const;
 
-    CheckedPtr<MutableStyleProperties> m_propertySet;
+    Ref<MutableStyleProperties> m_propertySet;
     HashMap<CSSValue*, WeakPtr<DeprecatedCSSOMValue>> m_cssomValueWrappers;
 
 private:
@@ -126,36 +128,19 @@ private:
     virtual void didMutate(MutationType) { }
 };
 
-// Owns the property set of a StyleRuleCSSStyleProperties. It is inherited before PropertySetCSSStyleProperties
-// so that it is destroyed after PropertySetCSSStyleProperties::m_propertySet.
-class StyleRuleCSSStylePropertiesOwner {
-protected:
-    explicit StyleRuleCSSStylePropertiesOwner(MutableStyleProperties& propertySet)
-        : m_ownedPropertySet(propertySet)
-    {
-    }
-
-    void setOwnedPropertySet(MutableStyleProperties& propertySet) { m_ownedPropertySet = propertySet; }
-
-private:
-    Ref<MutableStyleProperties> m_ownedPropertySet;
-};
-
-class StyleRuleCSSStyleProperties final : private StyleRuleCSSStylePropertiesOwner, public PropertySetCSSStyleProperties, public RefCounted<StyleRuleCSSStyleProperties> {
-    WTF_MAKE_TZONE_ALLOCATED(StyleRuleCSSStyleProperties);
+class StyleRuleCSSStyleProperties final : public PropertySetCSSStyleProperties {
+    WEBCORE_MAKE_GC_ALLOCATED(StyleRuleCSSStyleProperties);
 public:
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
-
-    static Ref<StyleRuleCSSStyleProperties> create(MutableStyleProperties& propertySet, CSSRule& parentRule)
+    static StyleRuleCSSStyleProperties& create(MutableStyleProperties& propertySet, CSSRule& parentRule)
     {
-        return adoptRef(*new StyleRuleCSSStyleProperties(propertySet, parentRule));
+        return *new StyleRuleCSSStyleProperties(propertySet, parentRule);
     }
     virtual ~StyleRuleCSSStyleProperties();
 
-    void clearParentRule() { m_parentRule = nullptr; }
-
     void reattach(MutableStyleProperties&);
+
+    static bool gcIsReachableFromOpaqueRoots(void*, JSC::AbstractSlotVisitor&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     StyleRuleCSSStyleProperties(MutableStyleProperties&, CSSRule&);
@@ -173,15 +158,20 @@ private:
 };
 
 class InlineCSSStyleProperties final : public PropertySetCSSStyleProperties {
-    WTF_MAKE_TZONE_ALLOCATED(InlineCSSStyleProperties);
+    WEBCORE_MAKE_GC_ALLOCATED(InlineCSSStyleProperties);
 public:
-    InlineCSSStyleProperties(MutableStyleProperties& propertySet, StyledElement& parentElement)
-        : PropertySetCSSStyleProperties(propertySet)
-        , m_parentElement(parentElement)
+    static InlineCSSStyleProperties& create(MutableStyleProperties&, StyledElement&);
+    ~InlineCSSStyleProperties();
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
     {
+        PropertySetCSSStyleProperties::visitGCMembers(visitor);
+        m_parentElement.visit(visitor, *this);
     }
 
 private:
+    InlineCSSStyleProperties(MutableStyleProperties&, StyledElement&);
+
     CSSStyleSheet* parentStyleSheet() const final;
     StyledElement* parentElement() const final { return m_parentElement.get(); }
 
@@ -189,7 +179,7 @@ private:
     void didMutate(MutationType) final;
     OptionalOrReference<CSSParserContext> cssParserContext() const final;
 
-    WeakPtr<StyledElement, WeakPtrImplWithEventTargetData> m_parentElement;
+    GCMember<StyledElement> m_parentElement;
 };
 
 } // namespace WebCore

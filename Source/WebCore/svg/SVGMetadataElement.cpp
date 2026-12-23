@@ -21,13 +21,14 @@
 #include "config.h"
 #include "SVGMetadataElement.h"
 
+#include "JSSVGMetadataElement.h"
 #include "SVGNames.h"
 #include "SVGPropertyOwnerRegistry.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGMetadataElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGMetadataElement);
 
 inline SVGMetadataElement::SVGMetadataElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -35,9 +36,9 @@ inline SVGMetadataElement::SVGMetadataElement(const QualifiedName& tagName, Docu
     ASSERT(hasTagName(SVGNames::metadataTag));
 }
 
-Ref<SVGMetadataElement> SVGMetadataElement::create(const QualifiedName& tagName, Document& document)
+SVGMetadataElement& SVGMetadataElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGMetadataElement(tagName, document));
+    return *new SVGMetadataElement(tagName, document);
 }
 
 }

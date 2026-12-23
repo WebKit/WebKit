@@ -60,9 +60,6 @@ static bool isDataContextSecure(const Frame& frame)
 
     while (currentFrame) {
         RefPtr localFrame = dynamicDowncast<const LocalFrame>(currentFrame);
-        RefPtr<Document> document;
-        if (localFrame)
-            document = localFrame->document();
 
         if (isDocumentSecure(*currentFrame))
             return true;
@@ -115,7 +112,7 @@ static IPAddressSpace effectiveTargetAddressSpace(const Frame& frame, const URL&
 
 bool MixedContentChecker::shouldUpgradeInsecureContent(LocalFrame& frame, IsUpgradable isUpgradable, const URL& url, FetchOptions::Destination destination, Initiator initiator, IPAddressSpace targetAddressSpace)
 {
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document || isUpgradable != IsUpgradable::Yes)
         return false;
 
@@ -155,7 +152,7 @@ bool MixedContentChecker::canModifyRequest(const URL& url, FetchOptions::Destina
 
 static bool shouldAllowConnectionWithPotentiallyInsecureProtocol(Frame& frame, const URL& url, MixedContentChecker::IsUpgradable isUpgradable)
 {
-    if (RefPtr localFrame = dynamicDowncast<const LocalFrame>(frame); localFrame && protect(localFrame->document())->quirks().shouldAllowMixedContentConnectionToLoopback(url))
+    if (RefPtr localFrame = dynamicDowncast<const LocalFrame>(frame); localFrame && localFrame->document()->quirks().shouldAllowMixedContentConnectionToLoopback(url))
         return true;
     return shouldTreatAsPotentiallyTrustworthy(url) && isUpgradable == MixedContentChecker::IsUpgradable::Yes;
 }

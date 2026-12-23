@@ -31,6 +31,7 @@
 #include "HTMLNames.h"
 #include "HTMLTableRowElement.h"
 #include "HTMLTableElement.h"
+#include "JSHTMLTableSectionElement.h"
 #include "NodeList.h"
 #include "NodeRareData.h"
 #include "Text.h"
@@ -38,7 +39,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableSectionElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableSectionElement);
 
 using namespace HTMLNames;
 
@@ -47,33 +48,33 @@ inline HTMLTableSectionElement::HTMLTableSectionElement(const QualifiedName& tag
 {
 }
 
-Ref<HTMLTableSectionElement> HTMLTableSectionElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableSectionElement& HTMLTableSectionElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableSectionElement(tagName, document));
+    return *new HTMLTableSectionElement(tagName, document);
 }
 
 const ImmutableStyleProperties* HTMLTableSectionElement::additionalPresentationalHintStyle() const
 {
-    auto table = findParentTable();
+    auto* table = findParentTable();
     if (!table)
         return nullptr;
     return table->additionalGroupStyle(true);
 }
 
-ExceptionOr<Ref<HTMLTableRowElement>> HTMLTableSectionElement::insertRow(int index)
+ExceptionOr<HTMLTableRowElement&> HTMLTableSectionElement::insertRow(int index)
 {
     if (index < -1)
         return Exception { ExceptionCode::IndexSizeError };
-    auto children = rows();
-    int numRows = children->length();
+    auto& children = rows();
+    int numRows = children.length();
     if (index > numRows)
         return Exception { ExceptionCode::IndexSizeError };
-    Ref row = HTMLTableRowElement::create(trTag, protect(document()));
+    auto& row = HTMLTableRowElement::create(trTag, document());
     ExceptionOr<void> result;
     if (numRows == index || index == -1)
         result = appendChild(row);
     else
-        result = insertBefore(row, children->item(index));
+        result = insertBefore(row, children.item(index));
     if (result.hasException())
         return result.releaseException();
     return row;
@@ -81,8 +82,8 @@ ExceptionOr<Ref<HTMLTableRowElement>> HTMLTableSectionElement::insertRow(int ind
 
 ExceptionOr<void> HTMLTableSectionElement::deleteRow(int index)
 {
-    auto children = rows();
-    int numRows = children->length();
+    auto& children = rows();
+    int numRows = children.length();
     if (index == -1) {
         if (!numRows)
             return { };
@@ -90,7 +91,7 @@ ExceptionOr<void> HTMLTableSectionElement::deleteRow(int index)
     }
     if (index < 0 || index >= numRows)
         return Exception { ExceptionCode::IndexSizeError };
-    return removeChild(Ref { *children->item(index) });
+    return removeChild(*children.item(index));
 }
 
 int HTMLTableSectionElement::numRows() const
@@ -99,7 +100,7 @@ int HTMLTableSectionElement::numRows() const
     return std::distance(rows.begin(), { });
 }
 
-Ref<HTMLCollection> HTMLTableSectionElement::rows()
+HTMLCollection& HTMLTableSectionElement::rows()
 {
     return ensureRareData().ensureNodeLists().addCachedCollection<HTMLTSectionRowsCollection>(*this);
 }

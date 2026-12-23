@@ -55,7 +55,7 @@ protected:
     {
     }
 
-    Ref<WebCore::Element> createAnnotationElement() override;
+    WebCore::Element& createAnnotationElement() override;
     String value() const;
 
 private:

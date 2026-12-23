@@ -63,6 +63,7 @@ inline LocalFrameViewLayoutContext& RenderObject::layoutContext() const
 
 inline TreeScope& RenderObject::treeScopeForSVGReferences() const
 {
+    ASSERT(m_node);
     return m_node->treeScopeForSVGReferences();
 }
 

@@ -28,8 +28,8 @@
 #include "CSSImageValue.h"
 #include "CSSStyleValue.h"
 #include "DrawableImage.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/RefCounted.h>
-#include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -61,7 +61,7 @@ private:
     CSSStyleImageValue(Ref<CSSImageValue>&&, Document&);
 
     const Ref<CSSImageValue> m_cssValue;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 } // namespace WebCore

@@ -28,16 +28,17 @@
 
 #if ENABLE(WEBXR)
 
+#include "JSXRSessionEvent.h"
 #include "WebXRSession.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(XRSessionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XRSessionEvent);
 
-Ref<XRSessionEvent> XRSessionEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+XRSessionEvent& XRSessionEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new XRSessionEvent(type, WTF::move(initializer), isTrusted));
+    return *new XRSessionEvent(type, WTF::move(initializer), isTrusted);
 }
 
 XRSessionEvent::XRSessionEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)

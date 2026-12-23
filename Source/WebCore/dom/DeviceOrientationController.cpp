@@ -74,10 +74,10 @@ bool DeviceOrientationController::hasLastData()
     return protect(m_client)->lastOrientation();
 }
 
-RefPtr<Event> DeviceOrientationController::getLastEvent()
+Event* DeviceOrientationController::getLastEvent()
 {
     RefPtr orientation = protect(m_client)->lastOrientation();
-    return DeviceOrientationEvent::create(eventNames().deviceorientationEvent, orientation.get());
+    return &DeviceOrientationEvent::create(eventNames().deviceorientationEvent, orientation.get());
 }
 
 #endif // PLATFORM(IOS_FAMILY)

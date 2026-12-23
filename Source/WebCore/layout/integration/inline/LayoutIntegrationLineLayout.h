@@ -33,6 +33,7 @@
 #include "LayoutIntegrationBoxGeometryUpdater.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include <WebCore/FloatRect.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/InlineIteratorLineBox.h>
 #include <WebCore/InlineIteratorTextBox.h>
 #include <WebCore/LayoutPoint.h>
@@ -42,6 +43,7 @@
 
 namespace WebCore {
 
+class Document;
 class HitTestLocation;
 class HitTestRequest;
 class HitTestResult;
@@ -49,6 +51,7 @@ class RenderBlockFlow;
 class RenderBox;
 class RenderBoxModelObject;
 class RenderListItem;
+class WeakPtrImplWithEventTargetData;
 struct PaintInfo;
 struct SVGTextFragment;
 
@@ -223,7 +226,7 @@ private:
 
 private:
     CheckedPtr<Layout::ElementBox> m_rootLayoutBox;
-    CheckedPtr<Document> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     WeakPtr<Layout::LayoutState> m_layoutState;
     // Inline formatting context state, created on first use. The SVG text fast path does not need it.
     Layout::InlineContentCache* m_inlineContentCache { nullptr };

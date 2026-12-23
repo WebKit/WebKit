@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/DOMException.h>
 #include <WebCore/Document.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMCSSRulePrivate.h"
 #include "WebKitDOMCSSStyleDeclarationPrivate.h"
@@ -35,7 +36,7 @@
 #define WEBKIT_DOM_CSS_STYLE_DECLARATION_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_CSS_STYLE_DECLARATION, WebKitDOMCSSStyleDeclarationPrivate)
 
 typedef struct _WebKitDOMCSSStyleDeclarationPrivate {
-    RefPtr<WebCore::CSSStyleDeclaration> coreObject;
+    WebCore::GCPersistent<WebCore::CSSStyleDeclaration> coreObject;
 } WebKitDOMCSSStyleDeclarationPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;

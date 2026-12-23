@@ -35,25 +35,27 @@
 
 namespace WebCore {
 
-SplitTextNodeContainingElementCommand::SplitTextNodeContainingElementCommand(Ref<Text>&& text, int offset)
-    : CompositeEditCommand(text->document())
-    , m_text(WTF::move(text))
+SplitTextNodeContainingElementCommand::SplitTextNodeContainingElementCommand(Text& text, int offset)
+    : CompositeEditCommand(text.document())
+    , m_text(text)
     , m_offset(offset)
 {
     ASSERT(m_text->length() > 0);
 }
 
+SplitTextNodeContainingElementCommand::~SplitTextNodeContainingElementCommand() = default;
+
 void SplitTextNodeContainingElementCommand::doApply()
 {
     ASSERT(m_offset > 0);
 
-    splitTextNode(m_text, m_offset);
+    splitTextNode(*m_text, m_offset);
 
-    RefPtr parent = m_text->parentElement();
+    auto* parent = m_text->parentElement();
     if (!parent)
         return;
 
-    RefPtr parentParent = parent->parentElement();
+    auto* parentParent = parent->parentElement();
     if (!parentParent || !parentParent->hasEditableStyle())
         return;
 
@@ -64,13 +66,13 @@ void SplitTextNodeContainingElementCommand::doApply()
     }
     if (parentRendererIsNoneOrNotInline) {
         wrapContentsInDummySpan(*parent);
-        RefPtr firstChild = parent->firstChild();
+        auto* firstChild = parent->firstChild();
         if (!is<Element>(firstChild))
             return;
-        parent = downcast<Element>(WTF::move(firstChild));
+        parent = downcast<Element>(firstChild);
     }
 
-    splitElement(*parent, m_text);
+    splitElement(*parent, *m_text);
 }
 
 }

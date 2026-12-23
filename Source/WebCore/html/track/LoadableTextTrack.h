@@ -31,22 +31,25 @@
 #include "HTMLTrackElement.h"
 #include "TextTrack.h"
 #include "TextTrackLoader.h"
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
 class LoadableTextTrack final : public TextTrack, private TextTrackLoaderClient {
-    WTF_MAKE_TZONE_ALLOCATED(LoadableTextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(LoadableTextTrack);
+    WEBCORE_MAKE_GC_ALLOCATED(LoadableTextTrack);
 public:
-    static Ref<LoadableTextTrack> create(HTMLTrackElement&, const AtomString& kind, const AtomString& label, const AtomString& language);
+    using GCWeakPtrBases = GCWeakPtrBaseList<TextTrack::GCWeakPtrBases, TextTrackLoaderClient>;
+    friend struct GCWeakPtrBaseAccess;
+
+    static LoadableTextTrack& create(HTMLTrackElement&, const AtomString& kind, const AtomString& label, const AtomString& language);
 
     void scheduleLoad(const URL&);
 
     NODELETE size_t trackElementIndex();
     HTMLTrackElement* trackElement() const { return m_trackElement.get(); }
 
-    void ref() const final { TextTrack::ref(); }
-    void deref() const final { TextTrack::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
 private:
     LoadableTextTrack(HTMLTrackElement&, const AtomString& kind, const AtomString& label, const AtomString& language);
@@ -63,7 +66,7 @@ private:
     ASCIILiteral logClassName() const override { return "LoadableTextTrack"_s; }
 #endif
 
-    WeakPtr<HTMLTrackElement, WeakPtrImplWithEventTargetData> m_trackElement;
+    GCWeak<HTMLTrackElement, WeakPtrImplWithEventTargetData> m_trackElement;
     RefPtr<TextTrackLoader> m_loader;
     URL m_url;
     bool m_loadPending { false };

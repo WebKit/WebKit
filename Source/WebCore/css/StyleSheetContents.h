@@ -138,8 +138,8 @@ public:
 
     void registerClient(CSSStyleSheet*);
     void unregisterClient(CSSStyleSheet*);
-    bool hasOneClient() { return m_clients.size() == 1; }
-    Vector<CSSStyleSheet*> clients() const { return m_clients; }
+    bool hasOneClient() { return clientCount() == 1; }
+    Vector<CSSStyleSheet*> clients() const;
 
     bool isMutable() const { return m_isMutable; }
     void setMutable() { m_isMutable = true; }
@@ -186,7 +186,11 @@ private:
 
     CSSParserContext m_parserContext;
 
+    size_t clientCount() const { return m_clients.size() - m_unregisteredClientCount; }
+
     Vector<CSSStyleSheet*> m_clients;
+    unsigned m_unregisteredClientCount { 0 };
+    unsigned m_firstClientIndex { 0 };
 };
 
 } // namespace WebCore

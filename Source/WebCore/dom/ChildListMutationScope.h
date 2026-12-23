@@ -34,6 +34,8 @@
 #include "Document.h"
 #include "MutationObserverOptions.h"
 #include "NodeDocument.h"
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <memory>
 #include <wtf/Noncopyable.h>
 #include <wtf/RefCounted.h>
@@ -62,13 +64,13 @@ private:
     NODELETE bool isAddedNodeInOrder(Node&);
     NODELETE bool isRemovedNodeInOrder(Node&);
 
-    const Ref<ContainerNode> m_target;
+    const GCPersistent<ContainerNode> m_target;
 
-    Vector<Ref<Node>> m_removedNodes;
-    Vector<Ref<Node>> m_addedNodes;
-    RefPtr<Node> m_previousSibling;
-    RefPtr<Node> m_nextSibling;
-    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_lastAdded;
+    Vector<GCPersistent<Node>> m_removedNodes;
+    Vector<GCPersistent<Node>> m_addedNodes;
+    GCPersistent<Node> m_previousSibling;
+    GCPersistent<Node> m_nextSibling;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_lastAdded;
 
     const std::unique_ptr<MutationObserverInterestGroup> m_observers;
 };

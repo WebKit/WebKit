@@ -46,8 +46,8 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-InsertLineBreakCommand::InsertLineBreakCommand(Ref<Document>&& document)
-    : CompositeEditCommand(WTF::move(document))
+InsertLineBreakCommand::InsertLineBreakCommand(Document& document)
+    : CompositeEditCommand(document)
 {
 }
 
@@ -62,7 +62,7 @@ bool InsertLineBreakCommand::shouldUseBreakElement(const Position& position)
     // An editing position like [input, 0] actually refers to the position before
     // the input element, and in that case we need to check the input element's
     // parent's renderer.
-    RefPtr node = position.parentAnchoredEquivalent().deprecatedNode();
+    auto* node = position.parentAnchoredEquivalent().deprecatedNode();
     return node && node->renderer() && !node->renderer()->style().preserveNewline();
 }
 
@@ -87,46 +87,46 @@ void InsertLineBreakCommand::doApply()
     if (!isEditablePosition(position))
         return;
 
-    Ref document = this->document();
-    Ref nodeToInsert = [&] -> Ref<Node> {
+    auto& document = this->document();
+    Node& nodeToInsert = [&] -> Node& {
         if (shouldUseBreakElement(position))
             return HTMLBRElement::create(document);
-        return document->createTextNode("\n"_s);
+        return document.createTextNode("\n"_s);
     }();
 
     // FIXME: Need to merge text nodes when inserting just after or before text.
-    document->updateLayoutIgnorePendingStylesheets();
+    document.updateLayoutIgnorePendingStylesheets();
     if (isEndOfParagraph(caret) && !lineBreakExistsAtVisiblePosition(caret)) {
         bool needExtraLineBreak = !is<HTMLHRElement>(*position.deprecatedNode()) && !is<HTMLTableElement>(*position.deprecatedNode());
 
-        insertNodeAt(nodeToInsert.copyRef(), position);
+        insertNodeAt(nodeToInsert, position);
 
         if (needExtraLineBreak)
-            insertNodeBefore(nodeToInsert->cloneNode(CloneSubtree::No), nodeToInsert);
+            insertNodeBefore(nodeToInsert.cloneNode(CloneSubtree::No), nodeToInsert);
         
         VisiblePosition endingPosition(positionBeforeNode(nodeToInsert));
         setEndingSelection(VisibleSelection(endingPosition, endingSelection().directionality()));
-    } else if (position.deprecatedEditingOffset() <= caretMinOffset(*protect(position.deprecatedNode()))) {
-        insertNodeAt(nodeToInsert.copyRef(), position);
+    } else if (position.deprecatedEditingOffset() <= caretMinOffset(*position.deprecatedNode())) {
+        insertNodeAt(nodeToInsert, position);
         
         // Insert an extra br or '\n' if the just inserted one collapsed.
         if (!isStartOfParagraph(positionBeforeNode(nodeToInsert)))
-            insertNodeBefore(nodeToInsert->cloneNode(CloneSubtree::No), nodeToInsert);
+            insertNodeBefore(nodeToInsert.cloneNode(CloneSubtree::No), nodeToInsert);
         
         setEndingSelection(VisibleSelection(positionInParentAfterNode(nodeToInsert), Affinity::Downstream, endingSelection().directionality()));
     // If we're inserting after all of the rendered text in a text node, or into a non-text node,
     // a simple insertion is sufficient.
-    } else if (position.deprecatedEditingOffset() >= caretMaxOffset(*protect(position.deprecatedNode())) || !is<Text>(*position.deprecatedNode())) {
-        insertNodeAt(nodeToInsert.copyRef(), position);
+    } else if (position.deprecatedEditingOffset() >= caretMaxOffset(*position.deprecatedNode()) || !is<Text>(*position.deprecatedNode())) {
+        insertNodeAt(nodeToInsert, position);
         setEndingSelection(VisibleSelection(positionInParentAfterNode(nodeToInsert), Affinity::Downstream, endingSelection().directionality()));
-    } else if (RefPtr textNode = dynamicDowncast<Text>(*position.deprecatedNode())) {
+    } else if (auto* textNode = dynamicDowncast<Text>(*position.deprecatedNode())) {
         // Split a text node
         splitTextNode(*textNode, position.deprecatedEditingOffset());
-        insertNodeBefore(nodeToInsert.copyRef(), *textNode);
+        insertNodeBefore(nodeToInsert, *textNode);
         Position endingPosition = firstPositionInNode(*textNode);
 
         // Handle whitespace that occurs after the split
-        document->updateLayoutIgnorePendingStylesheets();
+        document.updateLayoutIgnorePendingStylesheets();
         if (!endingPosition.isRenderedCharacter()) {
             Position positionBeforeTextNode(positionInParentBeforeNode(*textNode));
             // Clear out all whitespace and insert one non-breaking space
@@ -136,8 +136,8 @@ void InsertLineBreakCommand::doApply()
             if (textNode->isConnected())
                 insertTextIntoNode(*textNode, 0, nonBreakingSpaceString());
             else {
-                auto nbspNode = document->createTextNode(String { nonBreakingSpaceString() });
-                insertNodeAt(nbspNode.copyRef(), positionBeforeTextNode);
+                auto& nbspNode = document.createTextNode(String { nonBreakingSpaceString() });
+                insertNodeAt(nbspNode, positionBeforeTextNode);
                 endingPosition = firstPositionInNode(nbspNode);
             }
         }
@@ -147,14 +147,14 @@ void InsertLineBreakCommand::doApply()
 
     // Handle the case where there is a typing style.
 
-    RefPtr<EditingStyle> typingStyle = document->selection().typingStyle();
+    RefPtr<EditingStyle> typingStyle = document.selection().typingStyle();
 
     if (typingStyle && !typingStyle->isEmpty()) {
         // Apply the typing style to the inserted line break, so that if the selection
         // leaves and then comes back, new input will have the right style.
         // FIXME: We shouldn't always apply the typing style to the line break here,
         // see <rdar://problem/5794462>.
-        applyStyle(typingStyle.get(), firstPositionInOrBeforeNode(nodeToInsert.ptr()), lastPositionInOrAfterNode(nodeToInsert.ptr()));
+        applyStyle(typingStyle.get(), firstPositionInOrBeforeNode(&nodeToInsert), lastPositionInOrAfterNode(&nodeToInsert));
         // Even though this applyStyle operates on a Range, it still sets an endingSelection().
         // It tries to set a VisibleSelection around the content it operated on. So, that VisibleSelection
         // will either (a) select the line break we inserted, or it will (b) be a caret just 

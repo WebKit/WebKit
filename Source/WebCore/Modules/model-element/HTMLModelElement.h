@@ -98,20 +98,26 @@ class HTMLModelElement final : public HTMLElement, private CachedRawResourceClie
     , public ImmersiveElement
 #endif
 {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLModelElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLModelElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLModelElement);
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     friend class ElementVolumetricScene;
 #endif
 public:
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient, ModelPlayerClient, ContextDestructionObserver, VisibilityChangeClient, ImmersiveElement>;
+#else
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient, ModelPlayerClient, ContextDestructionObserver, VisibilityChangeClient>;
+#endif
+    friend struct GCWeakPtrBaseAccess;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
-    static Ref<HTMLModelElement> create(const QualifiedName&, Document&);
+    static HTMLModelElement& create(const QualifiedName&, Document&);
     virtual ~HTMLModelElement();
 
     // ActiveDOMObject.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
 
     // VisibilityChangeClient.
     void visibilityStateChanged() final;
@@ -134,7 +140,7 @@ public:
 
     // MARK: DOM Functions and Attributes
 
-    using ReadyPromise = DOMPromiseProxyWithResolveCallback<IDLInterface<HTMLModelElement>>;
+    using ReadyPromise = DOMPromiseProxyWithResolveCallback<IDLGCInterface<HTMLModelElement>>;
     ReadyPromise& ready() LIFETIME_BOUND { return m_readyPromise.get(); }
 
     NODELETE WEBCORE_EXPORT RefPtr<Model> model() const;
@@ -287,8 +293,8 @@ private:
     void stop() final;
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
-    void refImmersiveElement() const final { HTMLElement::ref(); }
-    void derefImmersiveElement() const final { HTMLElement::deref(); }
+    void refImmersiveElement() const final { }
+    void derefImmersiveElement() const final { }
 
     HTMLElement& asHTMLElement() final { return *this; }
     bool isImmersiveEnabled() const final;
@@ -359,7 +365,7 @@ private:
     bool modelContainerSizeIsEmpty() const;
 
 #if ENABLE(SPATIAL_PORTAL)
-    RefPtr<const Element> findPortalAncestor() const;
+    const Element* findPortalAncestor() const;
     SpatialPortalController* findPortalController() const;
     void updateSpatialPortalController();
 #endif

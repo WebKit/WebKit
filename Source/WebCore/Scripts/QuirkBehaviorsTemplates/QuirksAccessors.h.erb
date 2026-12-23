@@ -48,7 +48,7 @@ public:
 <%- end -%>
 
     WEBCORE_EXPORT static bool elementMatchesSelectorCondition(const String& selector, const Node*);
-    WEBCORE_EXPORT static RefPtr<Element> firstElementMatchingSelectorCondition(const String& selector, Document&);
+    WEBCORE_EXPORT static Element* firstElementMatchingSelectorCondition(const String& selector, Document&);
 
 protected:
     explicit QuirksAccessors(Document&);
@@ -57,7 +57,7 @@ protected:
     NODELETE bool needsQuirks() const;
     bool behaviorAppliesToNode(QuirkBehaviorID, const Node*) const;
     bool behaviorAppliesToDocument(QuirkBehaviorID) const;
-    RefPtr<Element> elementMatchingDocumentSelectorCondition(QuirkBehaviorID) const;
+    Element* elementMatchingDocumentSelectorCondition(QuirkBehaviorID) const;
 
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
     mutable QuirksData m_quirksData;

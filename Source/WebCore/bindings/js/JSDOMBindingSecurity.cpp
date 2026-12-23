@@ -77,8 +77,8 @@ static inline bool canAccessTargetOrigin(JSC::JSGlobalObject* lexicalGlobalObjec
 {
     Ref active = activeDOMWindow(*lexicalGlobalObject);
 
-    Ref activeDocument = *active->document();
-    if (isPlatformObjectSameOrigin(protect(activeDocument->securityOrigin()), activeDocument->agentClusterIdentifier(), targetSecurityOrigin, targetAgentClusterIdentifier))
+    auto& activeDocument = *active->document();
+    if (isPlatformObjectSameOrigin(protect(activeDocument.securityOrigin()), activeDocument.agentClusterIdentifier(), targetSecurityOrigin, targetAgentClusterIdentifier))
         return true;
 
     switch (reportingOption) {
@@ -102,7 +102,7 @@ static inline bool canAccessTargetOrigin(JSC::JSGlobalObject* lexicalGlobalObjec
 // Documents that can reach each other's objects are in the same agent, so they need the same event loop.
 static bool hasSameAgentClusterAsActiveDocument(JSC::JSGlobalObject& lexicalGlobalObject, Document& targetDocument)
 {
-    RefPtr activeDocument = activeDOMWindow(lexicalGlobalObject).document();
+    auto* activeDocument = activeDOMWindow(lexicalGlobalObject).document();
     if (!activeDocument || activeDocument == &targetDocument || activeDocument->securityOrigin().hasUniversalAccess())
         return true;
     return activeDocument->agentClusterID() == targetDocument.agentClusterID();
@@ -119,7 +119,7 @@ static inline bool canAccessFrame(JSC::JSGlobalObject* lexicalGlobalObject, Fram
     bool canAccess = canAccessTargetOrigin(lexicalGlobalObject, protect(*targetFrame->frameDocumentSecurityOrigin()), targetFrame->frameAgentClusterIdentifier(), protect(targetFrame->window()), reportingOption);
 #if ASSERT_ENABLED
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(targetFrame); canAccess && localFrame && localFrame->document())
-        ASSERT(hasSameAgentClusterAsActiveDocument(*lexicalGlobalObject, *protect(localFrame->document())));
+        ASSERT(hasSameAgentClusterAsActiveDocument(*lexicalGlobalObject, *localFrame->document()));
 #endif
     return canAccess;
 }
@@ -165,7 +165,7 @@ bool BindingSecurity::shouldAllowAccessToDOMWindow(JSGlobalObject& lexicalGlobal
 
 bool BindingSecurity::shouldAllowAccessToDOMWindow(JSC::JSGlobalObject* lexicalGlobalObject, LocalDOMWindow& target, SecurityReportingOption reportingOption)
 {
-    return canAccessDocument(lexicalGlobalObject, protect(target.document()), reportingOption);
+    return canAccessDocument(lexicalGlobalObject, target.document(), reportingOption);
 }
 
 bool BindingSecurity::shouldAllowAccessToDOMWindow(JSC::JSGlobalObject* lexicalGlobalObject, LocalDOMWindow* target, SecurityReportingOption reportingOption)
@@ -206,7 +206,7 @@ bool BindingSecurity::shouldAllowAccessToDOMWindow(JSC::JSGlobalObject& lexicalG
 bool BindingSecurity::shouldAllowAccessToFrame(JSC::JSGlobalObject* lexicalGlobalObject, Frame* target, SecurityReportingOption reportingOption)
 {
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(target))
-        return canAccessDocument(lexicalGlobalObject, protect(localFrame->document()), reportingOption);
+        return canAccessDocument(lexicalGlobalObject, localFrame->document(), reportingOption);
 
     if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(target))
         return canAccessFrame(lexicalGlobalObject, target, reportingOption);
@@ -216,7 +216,7 @@ bool BindingSecurity::shouldAllowAccessToFrame(JSC::JSGlobalObject* lexicalGloba
 
 bool BindingSecurity::shouldAllowAccessToNode(JSC::JSGlobalObject& lexicalGlobalObject, Node* target)
 {
-    return !target || canAccessDocument(&lexicalGlobalObject, protect(&target->document()), LogSecurityError);
+    return !target || canAccessDocument(&lexicalGlobalObject, &target->document(), LogSecurityError);
 }
 
 } // namespace WebCore

@@ -33,6 +33,7 @@
 #include "ContainerNodeInlines.h"
 #include "ElementInlinesLight.h"
 #include "HTTPParsers.h"
+#include "JSMathMLElement.h"
 #include "MathMLNames.h"
 #include "RenderMathMLToken.h"
 #include "Settings.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLTokenElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLTokenElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -50,9 +51,9 @@ MathMLTokenElement::MathMLTokenElement(const QualifiedName& tagName, Document& d
 {
 }
 
-Ref<MathMLTokenElement> MathMLTokenElement::create(const QualifiedName& tagName, Document& document)
+MathMLTokenElement& MathMLTokenElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLTokenElement(tagName, document));
+    return *new MathMLTokenElement(tagName, document);
 }
 
 void MathMLTokenElement::didAttachRenderers()

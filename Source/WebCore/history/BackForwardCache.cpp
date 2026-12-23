@@ -109,7 +109,7 @@ static bool canCacheLocalFrame(LocalFrame& frame, DiagnosticLoggingClient& diagn
         return false;
     }
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document) {
         PCLOG("   -Frame has no document"_s);
         return false;
@@ -348,7 +348,7 @@ static bool canCachePage(Page& page, LoadWillContinueInAnotherProcess loadWillCo
     // `Clear-Site-Data: "cache"` HTTP header, then we shouldn't cache the current page.
     if (RefPtr provisionalDocumentLoader = localMainFrame->loader().provisionalDocumentLoader()) {
         if (provisionalDocumentLoader->responseClearSiteDataValues().contains(ClearSiteDataValue::Cache)) {
-            if (RefPtr topDocument = localMainFrame->document()) {
+            if (auto* topDocument = localMainFrame->document()) {
                 if (protect(topDocument->securityOrigin())->isSameOriginAs(SecurityOrigin::create(provisionalDocumentLoader->response().url()))) {
                     PCLOG("   -`Clear-Site-Data: cache` HTTP header is present"_s);
                     isCacheable = false;
@@ -381,8 +381,8 @@ void BackForwardCache::dump() const
     WTFLogAlways("Back/Forward Cache:");
     for (auto& item : borrow(m_cachedPageMap)) {
         if (auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&item.value)) {
-            RefPtr document = (*cachedPage)->document();
-            SAFE_WTFLOGALWAYS("  Page %p, document %p %s", protect((*cachedPage)->page()).ptr(), document.get(), document ? protect(document->url().string()) : ""_si);
+            auto* document = (*cachedPage)->document();
+            SAFE_WTFLOGALWAYS("  Page %p, document %p %s", protect((*cachedPage)->page()).ptr(), document, document ? protect(document->url().string()) : ""_si);
         }
     }
 }
@@ -494,7 +494,7 @@ static void firePageHideEventRecursively(Frame& frame)
 {
     std::optional<UnloadCountIncrementer> unloadCountIncrementer;
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame)) {
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             return;
 
@@ -502,7 +502,7 @@ static void firePageHideEventRecursively(Frame& frame)
         // that the parent document's ignore-opens-during-unload counter should be incremented while the
         // pagehide event is being fired in its subframes:
         // https://html.spec.whatwg.org/multipage/browsers.html#unload-a-document
-        unloadCountIncrementer.emplace(document.get());
+        unloadCountIncrementer.emplace(document);
 
         localFrame->loader().stopLoading(UnloadEventPolicy::UnloadAndPageHide);
     }

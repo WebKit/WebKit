@@ -41,6 +41,7 @@
 #include "DocumentView.h"
 #include "FrameLoader.h"
 #include "FrameLoaderStateMachine.h"
+#include "GCPersistent.h"
 #include "HistoryController.h"
 #include "HistoryItem.h"
 #include "IntegrityPolicy.h"
@@ -69,10 +70,10 @@ namespace WebCore {
 
 static inline bool canReferToParentFrameEncoding(const LocalFrame* frame, const LocalFrame* parentFrame) 
 {
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (is<XMLDocument>(document))
         return false;
-    return parentFrame && protect(protect(parentFrame->document())->securityOrigin())->isSameOriginDomain(protect(document->securityOrigin()));
+    return parentFrame && protect(parentFrame->document()->securityOrigin())->isSameOriginDomain(protect(document->securityOrigin()));
 }
     
 // This is only called by ScriptController::executeIfJavaScriptURL
@@ -88,7 +89,7 @@ void DocumentWriter::replaceDocumentWithResultOfExecutingJavascriptURL(const Str
     if (frame->documentIsBeingReplaced())
         return;
 
-    begin(protect(frame->document())->url(), true, ownerDocument);
+    begin(frame->document()->url(), true, ownerDocument);
 
     setEncoding("UTF-8"_s, IsEncodingUserChosen::No);
 
@@ -100,7 +101,7 @@ void DocumentWriter::replaceDocumentWithResultOfExecutingJavascriptURL(const Str
     if (!source.isNull()) {
         if (!m_hasReceivedSomeData) {
             m_hasReceivedSomeData = true;
-            protect(frame->document())->setCompatibilityMode(DocumentCompatibilityMode::NoQuirksMode);
+            frame->document()->setCompatibilityMode(DocumentCompatibilityMode::NoQuirksMode);
         }
 
         if (RefPtr parser = frame->document()->parser())
@@ -123,7 +124,7 @@ bool DocumentWriter::begin()
     return begin(URL());
 }
 
-Ref<Document> DocumentWriter::createDocument(const URL& url, std::optional<ScriptExecutionContextIdentifier> documentIdentifier)
+Document& DocumentWriter::createDocument(const URL& url, std::optional<ScriptExecutionContextIdentifier> documentIdentifier)
 {
     Ref frame = *m_frame;
     Ref frameLoader = frame->loader();
@@ -175,7 +176,7 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
 
     // Create a new document before clearing the frame, because it may need to
     // inherit an aliased security context.
-    Ref document = createDocument(url, documentIdentifier);
+    auto* document = &createDocument(url, documentIdentifier);
     
     Ref frame = *m_frame;
     Ref frameLoader = frame->loader();
@@ -183,10 +184,10 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
     // If the new document is for a Plugin but we're supposed to be sandboxed from Plugins,
     // then replace the document with one whose parser will ignore the incoming data (bug 39323)
     if (document->isPluginDocument() && document->isSandboxed(SandboxFlag::Plugins))
-        document = SinkDocument::create(frame, url);
+        document = &SinkDocument::create(frame, url);
 
-    // Keep the existing document alive through FrameLoader::detachCurrentDocument(), as FrameLoader::didBeginDocument() still uses the previous window's document.
-    RefPtr existingDocument = frame->document();
+    // Keep the existing document alive through FrameLoader::detachCurrentDocument(), as FrameLoader::didBeginDocument() passes it to Navigation::initializeForNewWindow().
+    auto* existingDocument = frame->document();
 
     if (ownerDocument) {
         // |document| is the result of evaluating a JavaScript URL.
@@ -197,7 +198,7 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
         document->setAgentClusterIdentifier(ownerDocument->agentClusterIdentifier());
         document->setIPAddressSpace(ownerDocument->ipAddressSpace());
 
-        document->setContentSecurityPolicy(makeUnique<ContentSecurityPolicy>(URL { url }, document));
+        document->setContentSecurityPolicy(makeUnique<ContentSecurityPolicy>(URL { url }, *document));
         CheckedRef contentSecurityPolicy = *document->contentSecurityPolicy();
         CheckedRef ownerContentSecurityPolicy = *ownerDocument->contentSecurityPolicy();
         contentSecurityPolicy->copyStateFrom(ownerContentSecurityPolicy.ptr());
@@ -219,7 +220,7 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
             RefPtr parentFrame = dynamicDowncast<LocalFrame>(frame->tree().parent());
             if (parentFrame && parentFrame->document()) {
                 document->inheritPolicyContainerFrom(parentFrame->document()->policyContainer());
-                protect(document->contentSecurityPolicy())->updateSourceSelf(protect(protect(parentFrame->document())->securityOrigin()));
+                protect(document->contentSecurityPolicy())->updateSourceSelf(protect(parentFrame->document()->securityOrigin()));
             }
         } else if (triggeringAction && triggeringAction->requester() && !isLoadingBrowserControlledHTML()) {
             document->inheritPolicyContainerFrom(triggeringAction->requester()->policyContainer);
@@ -264,7 +265,7 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
         if (auto* contentSecurityPolicy = documentLoader->contentSecurityPolicy(); contentSecurityPolicy && contentSecurityPolicy->sandboxFlags().contains(SandboxFlag::Origin))
             return false;
 
-        if (!canAccessAgentCluster(protect(protect(frame->document())->securityOrigin()), frame->document()->agentClusterIdentifier(), documentLoader->agentClusterAssignment().identifier))
+        if (!canAccessAgentCluster(protect(frame->document()->securityOrigin()), frame->document()->agentClusterIdentifier(), documentLoader->agentClusterAssignment().identifier))
             return false;
 
         return true;
@@ -272,14 +273,14 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
 
     RefPtr previousWindow = mayReuseDefaultView ? nullptr : frame->window();
 
-    Function<void()> handleDOMWindowCreation = [document, frame, shouldReuseDefaultView] {
+    Function<void()> handleDOMWindowCreation = [document = GCPersistent { document }, frame, shouldReuseDefaultView] {
         if (shouldReuseDefaultView)
-            document->takeDOMWindowFrom(*protect(frame->document()));
+            document->takeDOMWindowFrom(*frame->document());
         else
             document->createDOMWindow();
     };
 
-    frameLoader->detachCurrentDocument(document.ptr(), shouldReuseDefaultView ? ClearWindowProperties::No : ClearWindowProperties::Yes, shouldReuseDefaultView ? ClearScriptObjects::No : ClearScriptObjects::Yes, ClearFrameView::Yes, WTF::move(handleDOMWindowCreation));
+    frameLoader->detachCurrentDocument(document, shouldReuseDefaultView ? ClearWindowProperties::No : ClearWindowProperties::Yes, shouldReuseDefaultView ? ClearScriptObjects::No : ClearScriptObjects::Yes, ClearFrameView::Yes, WTF::move(handleDOMWindowCreation));
     clear();
 
     // frameLoader->detachCurrentDocument() might fire unload event which could remove the view of the document.
@@ -302,7 +303,7 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
 
         if (document->url().protocolIsInHTTPFamilyOrBlob()) {
             auto isSecureContext = document->isSecureContext() ? IsSecureContext::Yes : IsSecureContext::No;
-            document->setCrossOriginEmbedderPolicy(obtainCrossOriginEmbedderPolicy(documentLoader->response(), isSecureContext, credentiallessSupport(document->settingsValues()), document.ptr()));
+            document->setCrossOriginEmbedderPolicy(obtainCrossOriginEmbedderPolicy(documentLoader->response(), isSecureContext, credentiallessSupport(document->settingsValues()), document));
 
             if (auto ipAddressSpace = documentLoader->response().ipAddressSpace(); ipAddressSpace != IPAddressSpace::Unknown)
                 document->setIPAddressSpace(ipAddressSpace);
@@ -338,14 +339,14 @@ bool DocumentWriter::begin(const URL& urlReference, bool dispatch, Document* own
             document->setIntegrityPolicyReportOnly(WTF::move(integrityPolicyReportOnly));
     }
 
-    frame->setDocument(document.copyRef());
+    frame->setDocument(document);
 
     // Do not carry over sticky activation to the result of a javascript: URL, the only document
     // with an owner document, for now: it is never a reload.
     if (previousWindow && existingDocument && !ownerDocument)
-        carryOverStickyActivation(frameLoader, document, *previousWindow, *existingDocument);
+        carryOverStickyActivation(frameLoader, *document, *previousWindow, *existingDocument);
 
-    frameLoader->didBeginDocument(dispatch, previousWindow);
+    frameLoader->didBeginDocument(dispatch, previousWindow.get(), existingDocument);
 
     document->implicitOpen();
 
@@ -381,12 +382,12 @@ TextResourceDecoder& DocumentWriter::decoder()
             decoder->setHintEncoding(parentFrame->document()->decoder());
         if (m_encoding.isEmpty()) {
             if (canReferToParentFrameEncoding(frame.ptr(), parentFrame))
-                decoder->setEncoding(protect(parentFrame->document())->textEncoding(), TextResourceDecoder::EncodingSource::ParentFrame);
+                decoder->setEncoding(parentFrame->document()->textEncoding(), TextResourceDecoder::EncodingSource::ParentFrame);
         } else {
             decoder->setEncoding(m_encoding,
                 m_encodingWasChosenByUser ? TextResourceDecoder::EncodingSource::UserChosen : TextResourceDecoder::EncodingSource::HTTPHeader);
         }
-        protect(frame->document())->setDecoder(WTF::move(decoder));
+        frame->document()->setDecoder(WTF::move(decoder));
     }
     return *m_decoder;
 }
@@ -397,10 +398,10 @@ void DocumentWriter::reportDataReceived()
     if (m_hasReceivedSomeData)
         return;
     m_hasReceivedSomeData = true;
-    Ref document = *m_frame->document();
+    auto& document = *m_frame->document();
     if (m_decoder->encoding().usesVisualOrdering())
-        document->setVisuallyOrdered();
-    document->resolveStyle(Document::ResolveStyleType::Rebuild);
+        document.setVisuallyOrdered();
+    document.resolveStyle(Document::ResolveStyleType::Rebuild);
 }
 
 void DocumentWriter::addData(const SharedBuffer& data)

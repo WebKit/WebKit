@@ -43,7 +43,6 @@ typedef (Element or CanvasElementImage) CanvasElementImageSource;
 [
     ExportMacro=WEBCORE_EXPORT,
     ActiveDOMObject,
-    JSCustomMarkFunction,
     JSGenerateToNativeObject,
     Exposed=Window
 ] interface HTMLCanvasElement : HTMLElement {

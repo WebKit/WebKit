@@ -147,7 +147,7 @@ WorkerThreadStartMode WorkerInspectorProxy::workerStartMode(ScriptExecutionConte
 
 auto WorkerInspectorProxy::pageOrWorkerGlobalScopeIdentifier(ScriptExecutionContext& context) -> std::optional<PageOrWorkerGlobalScopeIdentifier>
 {
-    if (RefPtr document = dynamicDowncast<Document>(context)) {
+    if (auto* document = dynamicDowncast<Document>(context)) {
         if (RefPtr page = document->page(); page && page->identifier())
             return PageOrWorkerGlobalScopeIdentifier { *page->identifier() };
         return std::nullopt;
@@ -163,13 +163,13 @@ auto WorkerInspectorProxy::automationOwner() const -> std::optional<AutomationOw
     // https://bugs.webkit.org/show_bug.cgi?id=304305
     // Dedicated workers owned by other workers also remain unsupported.
     RefPtr context = scriptExecutionContext();
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context.get());
     if (!document)
         return std::nullopt;
 
     RefPtr frame = document->frame();
     RefPtr page = document->page();
-    if (!frame || frame->document() != document.get() || !frame->isMainFrame() || !page || !page->isControlledByAutomation())
+    if (!frame || frame->document() != document || !frame->isMainFrame() || !page || !page->isControlledByAutomation())
         return std::nullopt;
 
     return AutomationOwner { frame->frameID(), document->identifier() };

@@ -110,7 +110,7 @@ void ServiceWorkerInternals::schedulePushSubscriptionChangeEvent(PushSubscriptio
 
 void ServiceWorkerInternals::waitForFetchEventToFinish(FetchEvent& event, DOMPromiseDeferred<IDLInterface<FetchResponse>>&& promise)
 {
-    event.onResponse([promise = WTF::move(promise), event = Ref { event }](std::expected<Ref<FetchResponse>, std::optional<ResourceError>> result) mutable {
+    event.onResponse([promise = WTF::move(promise)](std::expected<Ref<FetchResponse>, std::optional<ResourceError>> result) mutable {
         if (!result.has_value()) {
             String description;
             if (auto& error = result.error())
@@ -122,10 +122,10 @@ void ServiceWorkerInternals::waitForFetchEventToFinish(FetchEvent& event, DOMPro
     });
 }
 
-Ref<FetchEvent> ServiceWorkerInternals::createBeingDispatchedFetchEvent(ScriptExecutionContext& context)
+FetchEvent& ServiceWorkerInternals::createBeingDispatchedFetchEvent(ScriptExecutionContext& context)
 {
-    auto event = FetchEvent::createForTesting(context);
-    event->setEventPhase(Event::CAPTURING_PHASE);
+    auto& event = FetchEvent::createForTesting(context);
+    event.setEventPhase(Event::CAPTURING_PHASE);
     return event;
 }
 

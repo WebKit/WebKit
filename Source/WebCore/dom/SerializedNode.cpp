@@ -77,7 +77,7 @@ static void addShadowRootIfNecessary(Element& element, std::optional<SerializedN
     ));
 }
 
-Ref<Node> SerializedNode::deserialize(SerializedNode&& serializedNode, WebCore::Document& document)
+Node& SerializedNode::deserialize(SerializedNode&& serializedNode, WebCore::Document& document)
 {
     auto serializedChildren = WTF::switchOn(serializedNode.data, [&] (SerializedNode::ContainerNode& containerNode) {
         return std::exchange(containerNode.children, { });
@@ -85,20 +85,20 @@ Ref<Node> SerializedNode::deserialize(SerializedNode&& serializedNode, WebCore::
         return Vector<SerializedNode> { };
     });
 
-    Ref node = WTF::switchOn(WTF::move(serializedNode.data), [&] (SerializedNode::Text&& text) -> Ref<Node> {
-        return WebCore::Text::create(document, WTF::move(text.data));
-    }, [&] (SerializedNode::ProcessingInstruction&& instruction) -> Ref<Node> {
-        return WebCore::ProcessingInstruction::createWithoutValidation(document, AtomString { WTF::move(instruction.target) }, WTF::move(instruction.data));
-    }, [&] (SerializedNode::DocumentType&& type) -> Ref<Node> {
-        return WebCore::DocumentType::create(document, type.name, type.publicId, type.systemId);
-    }, [&] (SerializedNode::Comment&& comment) -> Ref<Node> {
-        return WebCore::Comment::create(document, WTF::move(comment.data));
-    }, [&] (SerializedNode::CDATASection&& section) -> Ref<Node> {
-        return WebCore::CDATASection::create(document, WTF::move(section.data));
-    }, [&] (SerializedNode::Attr&& attr) -> Ref<Node> {
-        return WebCore::Attr::create(document, WTF::move(attr.name).qualifiedName(), AtomString(WTF::move(attr.value)));
-    }, [&] (SerializedNode::Document&& serializedDocument) -> Ref<Node> {
-        return WebCore::Document::createCloned(
+    auto* node = WTF::switchOn(WTF::move(serializedNode.data), [&](SerializedNode::Text&& text) -> Node* {
+        return &WebCore::Text::create(document, WTF::move(text.data));
+    }, [&](SerializedNode::ProcessingInstruction&& instruction) -> Node* {
+        return &WebCore::ProcessingInstruction::createWithoutValidation(document, AtomString { WTF::move(instruction.target) }, WTF::move(instruction.data));
+    }, [&](SerializedNode::DocumentType&& type) -> Node* {
+        return &WebCore::DocumentType::create(document, type.name, type.publicId, type.systemId);
+    }, [&](SerializedNode::Comment&& comment) -> Node* {
+        return &WebCore::Comment::create(document, WTF::move(comment.data));
+    }, [&](SerializedNode::CDATASection&& section) -> Node* {
+        return &WebCore::CDATASection::create(document, WTF::move(section.data));
+    }, [&](SerializedNode::Attr&& attr) -> Node* {
+        return &WebCore::Attr::create(document, WTF::move(attr.name).qualifiedName(), AtomString(WTF::move(attr.value)));
+    }, [&](SerializedNode::Document&& serializedDocument) -> Node* {
+        return &WebCore::Document::createCloned(
             serializedDocument.type,
             serializedDocument.url,
             serializedDocument.baseURL,
@@ -111,42 +111,41 @@ Ref<Node> SerializedNode::deserialize(SerializedNode&& serializedNode, WebCore::
             serializedDocument.contentType,
             protect(document.decoder()).get()
         );
-    }, [&] (SerializedNode::Element&& element) -> Ref<Node> {
+    }, [&](SerializedNode::Element&& element) -> Node* {
         constexpr bool createdByParser { false };
-        Ref result = document.createElement(WTF::move(element.name).qualifiedName(), createdByParser);
+        auto& result = document.createElement(WTF::move(element.name).qualifiedName(), createdByParser);
         setAttributes(result, WTF::move(element.attributes));
         addShadowRootIfNecessary(result, WTF::move(element.shadowRoot));
-        return result;
-    }, [&] (SerializedNode::HTMLTemplateElement&& element) -> Ref<Node> {
+        return &result;
+    }, [&](SerializedNode::HTMLTemplateElement&& element) -> Node* {
         ASSERT(!element.shadowRoot);
-        Ref result = WebCore::HTMLTemplateElement::create(WTF::move(element.name).qualifiedName(), document);
+        auto& result = WebCore::HTMLTemplateElement::create(WTF::move(element.name).qualifiedName(), document);
         setAttributes(result, WTF::move(element.attributes));
         if (element.content) {
-            Ref content = TemplateContentDocumentFragment::create(Ref { document.ensureTemplateDocument() }.get(), result);
+            auto& content = TemplateContentDocumentFragment::create(document.ensureTemplateDocument(), result);
             for (auto&& child : std::exchange(element.content->children, { })) {
-                if (RefPtr childNode = deserialize(WTF::move(child), document)) {
-                    childNode->setTreeScopeRecursively(protect(content->treeScope()));
-                    content->appendChildCommon(*childNode);
-                }
+                auto& childNode = deserialize(WTF::move(child), document);
+                childNode.setTreeScopeRecursively(content.treeScope());
+                content.appendChildCommon(childNode);
             }
-            result->adoptDeserializedContent(WTF::move(content));
+            result.adoptDeserializedContent(content);
         }
-        return result;
-    }, [&] (SerializedNode::DocumentFragment&&) -> Ref<Node> {
-        return WebCore::DocumentFragment::create(document);
-    }, [&] (SerializedNode::ShadowRoot&&) -> Ref<Node> {
+        return &result;
+    }, [&](SerializedNode::DocumentFragment&&) -> Node* {
+        return &WebCore::DocumentFragment::create(document);
+    }, [&](SerializedNode::ShadowRoot&&) -> Node* {
         // FIXME: Remove from variant and change the shape of the node cloning code to match.
         RELEASE_ASSERT_NOT_REACHED(); // ShadowRoot is never serialized directly on its own.
     });
 
-    RefPtr containerNode = dynamicDowncast<WebCore::ContainerNode>(node);
+    auto* containerNode = dynamicDowncast<WebCore::ContainerNode>(node);
     for (auto&& child : WTF::move(serializedChildren)) {
-        Ref childNode = deserialize(WTF::move(child), document);
-        childNode->setTreeScopeRecursively(protect(containerNode->treeScope()));
+        auto& childNode = deserialize(WTF::move(child), document);
+        childNode.setTreeScopeRecursively(containerNode->treeScope());
         containerNode->appendChildCommon(childNode);
     }
 
-    return node;
+    return *node;
 }
 
 JSC::JSValue SerializedNode::deserialize(SerializedNode&& serializedNode, JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* domGlobalObject, WebCore::Document& document)

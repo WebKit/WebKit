@@ -30,6 +30,7 @@
 #include "CachedResourceHandle.h"
 #include "FontTechnology.h"
 #include "ResourceLoaderOptions.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -58,7 +59,7 @@ private:
     NODELETE explicit CSSFontFaceSrcLocalValue(AtomString&&);
 
     AtomString m_fontFaceName;
-    WeakPtr<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_element;
 };
 
 inline ASCIILiteral cssTextFromFontTech(FontTechnology tech)

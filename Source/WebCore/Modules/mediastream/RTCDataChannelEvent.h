@@ -34,14 +34,14 @@
 namespace WebCore {
 
 class RTCDataChannelEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCDataChannelEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCDataChannelEvent);
 public:
     struct Init : EventInit {
         Ref<RTCDataChannel> channel;
     };
 
-    NODELETE static Ref<RTCDataChannelEvent> create(const AtomString& type, CanBubble, IsCancelable, Ref<RTCDataChannel>&&);
-    NODELETE static Ref<RTCDataChannelEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static RTCDataChannelEvent& create(const AtomString& type, CanBubble, IsCancelable, Ref<RTCDataChannel>&&);
+    NODELETE static RTCDataChannelEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     RTCDataChannel& channel() LIFETIME_BOUND { return m_channel; }
 

@@ -89,16 +89,16 @@ static JSValue getElementsArrayAttribute(JSGlobalObject& lexicalGlobalObject, co
         const_cast<JSElementInternals&>(thisObject).putDirect(vm, builtinNames(vm).cachedAttrAssociatedElementsPrivateName(), cachedObject);
     }
 
-    std::optional<Vector<Ref<Element>>> elements = thisObject.wrapped().getElementsArrayAttributeForBindings(attributeName);
+    std::optional<Vector<GCPersistent<Element>>> elements = thisObject.wrapped().getElementsArrayAttributeForBindings(attributeName);
     auto propertyName = PropertyName(Identifier::fromString(vm, attributeName.toString()));
     JSValue cachedValue = cachedObject->getDirect(vm, propertyName);
     if (!cachedValue.isEmpty()) {
-        auto cachedElements = convert<IDLNullable<IDLFrozenArray<IDLInterface<Element>>>>(lexicalGlobalObject, cachedValue);
+        auto cachedElements = convert<IDLNullable<IDLFrozenArray<IDLGCInterface<Element>>>>(lexicalGlobalObject, cachedValue);
         if (!cachedElements.hasException(throwScope) && elements == cachedElements.returnValue())
             return cachedValue;
     }
 
-    JSValue elementsValue = toJS<IDLNullable<IDLFrozenArray<IDLInterface<Element>>>>(lexicalGlobalObject, *thisObject.realm(), throwScope, elements);
+    JSValue elementsValue = toJS<IDLNullable<IDLFrozenArray<IDLGCInterface<Element>>>>(lexicalGlobalObject, *thisObject.realm(), throwScope, elements);
     cachedObject->putDirect(vm, propertyName, elementsValue);
     return elementsValue;
 }

@@ -27,15 +27,15 @@
 
 #if ENABLE(VIDEO)
 
+#include <WebCore/GCWeak.h>
 #include <wtf/MediaTime.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class HTMLMediaElement;
 
 struct CueMatch {
-    WeakPtr<HTMLMediaElement> mediaElement;
+    GCWeak<HTMLMediaElement> mediaElement;
     MediaTime seekTime;
 
     friend bool operator==(const CueMatch&, const CueMatch&) = default;

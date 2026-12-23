@@ -1120,6 +1120,20 @@ enum LayerType {
     any evaluateInWorldIgnoringException(DOMString name, DOMString source);
     undefined clearWorldWrappers(DOMString name);
 
+    GCTestObject createGCTestObject(optional DOMString name = "");
+    GCTestEventTarget createGCTestEventTarget(optional DOMString name = "");
+    unsigned long gcTestObjectLiveCount();
+    unsigned long gcTestEventTargetLiveCount();
+    undefined pinGCTestObject(GCTestObject object);
+    undefined unpinGCTestObjects();
+    sequence<DOMString> gcDOMPinnedObjects();
+    DOMString gcDebuggingHeapSnapshot();
+    sequence<DOMString> gcDOMPinnedCells();
+    DOMString gcCellAddressOfDocument(DOMString documentIdentifier);
+    readonly attribute unsigned long gcDOMReleasePinsBeforeVMDestructionCount;
+    readonly attribute unsigned long gcDOMRootedBufferCount;
+    DOMString evaluateInIsolatedWorldWithGCTestObject(DOMString worldName, GCTestObject object, DOMString source);
+
     undefined setUsesOverlayScrollbars(boolean enabled);
 
     undefined forceAXObjectCacheUpdate();

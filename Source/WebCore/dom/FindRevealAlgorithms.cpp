@@ -30,6 +30,7 @@
 #include "ElementInlines.h"
 #include "Event.h"
 #include "EventNames.h"
+#include "GCRootedContainers.h"
 #include "HTMLDetailsElement.h"
 #include "HTMLSlotElement.h"
 #include "NodeRenderStyle.h"
@@ -47,14 +48,14 @@ enum class RevealType : bool {
 // https://html.spec.whatwg.org/#ancestor-revealing-algorithm
 bool revealClosedDetailsAndHiddenUntilFoundAncestors(Node& node)
 {
-    protect(node.document())->updateStyleIfNeeded();
+    node.document().updateStyleIfNeeded();
 
     // Bail out if there is neither a hidden=until-found or details ancestor.
     if (node.renderStyle() && !node.renderStyle()->autoRevealsWhenFound())
         return false;
 
-    auto closedDetailsElementAncestor = [](Node& node) -> RefPtr<HTMLDetailsElement> {
-        RefPtr slot = node.assignedSlot();
+    auto closedDetailsElementAncestor = [](Node& node) -> HTMLDetailsElement* {
+        auto* slot = node.assignedSlot();
         if (slot && slot->userAgentPart() == UserAgentParts::detailsContent() && slot->shadowHost()) {
             auto& details = downcast<HTMLDetailsElement>(*slot->shadowHost());
             if (!details.hasAttributeWithoutSynchronization(HTMLNames::openAttr))
@@ -63,12 +64,12 @@ bool revealClosedDetailsAndHiddenUntilFoundAncestors(Node& node)
         return nullptr;
     };
 
-    Vector<std::pair<Ref<HTMLElement>, RevealType>> ancestors;
-    for (RefPtr ancestor = node; ancestor->parentElementInComposedTree(); ancestor = ancestor->parentElementInComposedTree()) {
-        if (RefPtr element = dynamicDowncast<HTMLElement>(*ancestor); element && element->isHiddenUntilFound())
-            ancestors.append({ element.releaseNonNull(), RevealType::HiddenUntilFound });
-        if (RefPtr details = closedDetailsElementAncestor(*ancestor))
-            ancestors.append({ details.releaseNonNull(), RevealType::ClosedDetails });
+    GCRootedVector<std::pair<HTMLElement*, RevealType>> ancestors;
+    for (Node* ancestor = &node; ancestor->parentElementInComposedTree(); ancestor = ancestor->parentElementInComposedTree()) {
+        if (auto* element = dynamicDowncast<HTMLElement>(*ancestor); element && element->isHiddenUntilFound())
+            ancestors.append(std::pair<HTMLElement*, RevealType> { element, RevealType::HiddenUntilFound });
+        if (auto* details = closedDetailsElementAncestor(*ancestor))
+            ancestors.append(std::pair<HTMLElement*, RevealType> { details, RevealType::ClosedDetails });
     }
 
     auto revealed = false;

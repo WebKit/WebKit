@@ -1,0 +1,26 @@
+NamedNodeMap (element.attributes), DOMStringMap (element.dataset) and ElementInternals (attachInternals()) are GC objects that their element traces and that trace their element: each keeps its identity and expandos across GC while the element lives, holding only the part keeps the element alive and usable, and element/part expando cycles (el.x = el.attributes) are collected, also in removed frames and frameless documents.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS identityFailures is ""
+PASS ownerFailures is ""
+
+ElementInternals that only their element references keep their expandos while the element lives:
+PASS internalsFailures is ""
+
+internals.states ([SameObject], setlike) keeps its identity, expandos and contents while the element lives:
+PASS statesFailures is ""
+
+Detached elements with element/part expando cycles are collected:
+PASS cycleFailures is ""
+
+Removed frames with element/part cycles are collected:
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+Frameless documents with element/part cycles are collected:
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

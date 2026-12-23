@@ -70,8 +70,8 @@ using namespace HTMLNames;
 static std::optional<Color> parseColorValue(StringView string, HTMLInputElement& context)
 {
     using namespace CSSPropertyParserHelpers;
-    Ref document = context.document();
-    auto parserContext = document->cssParserContext();
+    auto& document = context.document();
+    auto parserContext = document.cssParserContext();
     parserContext.mode = HTMLStandardMode;
     auto color = parseColorRawSimple(string, parserContext);
     if (color.isValid())
@@ -113,20 +113,25 @@ static String serializeColorValue(Color input, HTMLInputElement& context)
 
 ColorInputType::~ColorInputType()
 {
+    if (isInGCDestructor()) {
+        if (RefPtr chooser = m_chooser)
+            chooser->endChooser();
+        return;
+    }
     endColorChooser();
 }
 
 bool ColorInputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlFocusable();
+    return element()->isTextFormControlFocusable();
 }
 
 bool ColorInputType::isKeyboardFocusable(const FocusEventData&) const
 {
     ASSERT(element());
 #if PLATFORM(IOS_FAMILY)
-    return protect(element())->isTextFormControlFocusable();
+    return element()->isTextFormControlFocusable();
 #else
     return false;
 #endif
@@ -136,9 +141,9 @@ void ColorInputType::setPopupIsVisible(bool visible)
 {
     if (m_popupIsVisible == visible || !element())
         return;
-    Style::PseudoClassChangeInvalidation styleInvalidation(*protect(element()), CSSSelector::PseudoClass::Open, visible);
+    Style::PseudoClassChangeInvalidation styleInvalidation(*element(), CSSSelector::PseudoClass::Open, visible);
     m_popupIsVisible = visible;
-    protect(element())->invalidateRendererState();
+    element()->invalidateRendererState();
 }
 
 const AtomString& ColorInputType::formControlType() const
@@ -149,13 +154,13 @@ const AtomString& ColorInputType::formControlType() const
 ValueOrReference<String> ColorInputType::fallbackValue() const
 {
     ASSERT(element());
-    return serializeColorValue(Color::black, *protect(element()));
+    return serializeColorValue(Color::black, *element());
 }
 
 ValueOrReference<String> ColorInputType::sanitizeValue(const String& proposedValue LIFETIME_BOUND) const
 {
     ASSERT(element());
-    Ref input = *element();
+    auto& input = *element();
     auto color = parseColorValue(proposedValue, input);
 
     if (!color)
@@ -167,8 +172,8 @@ ValueOrReference<String> ColorInputType::sanitizeValue(const String& proposedVal
 Color ColorInputType::valueAsColor() const
 {
     ASSERT(element());
-    Ref input = *element();
-    auto color = parseColorValue(input->value().get(), input);
+    auto& input = *element();
+    auto color = parseColorValue(input.value().get(), input);
     ASSERT(!!color);
     // FIXME: This is a speculative fix for rdar://144872437.
     if (!color)
@@ -182,19 +187,19 @@ void ColorInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->shadowRoot());
 
-    Ref document = element()->document();
-    Ref wrapperElement = HTMLDivElement::create(document);
-    Ref colorSwatch = HTMLDivElement::create(document);
+    auto& document = element()->document();
+    auto& wrapperElement = HTMLDivElement::create(document);
+    auto& colorSwatch = HTMLDivElement::create(document);
 
-    Ref shadowRoot = *element()->userAgentShadowRoot();
+    auto& shadowRoot = *element()->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
-    shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, wrapperElement);
+    shadowRoot.appendChild(ContainerNode::ChildChange::Source::Parser, wrapperElement);
 
-    wrapperElement->appendChild(ContainerNode::ChildChange::Source::Parser, colorSwatch);
-    wrapperElement->setUserAgentPart(UserAgentParts::webkitColorSwatchWrapper());
-    colorSwatch->setUserAgentPart(UserAgentParts::webkitColorSwatch());
+    wrapperElement.appendChild(ContainerNode::ChildChange::Source::Parser, colorSwatch);
+    wrapperElement.setUserAgentPart(UserAgentParts::webkitColorSwatchWrapper());
+    colorSwatch.setUserAgentPart(UserAgentParts::webkitColorSwatch());
 
-    RenderTheme::singleton().createColorWellSwatchSubtree(colorSwatch.get());
+    RenderTheme::singleton().createColorWellSwatchSubtree(colorSwatch);
 
     updateColorSwatch();
 }
@@ -219,8 +224,8 @@ void ColorInputType::attributeChanged(const QualifiedName& name)
     if (name == valueAttr) {
         updateColorSwatch();
 
-        Ref input = *element();
-        if (CheckedPtr cache = protect(input->document())->existingAXObjectCache())
+        auto& input = *element();
+        if (CheckedPtr cache = input.document().existingAXObjectCache())
             cache->valueChanged(input);
     }
 
@@ -234,7 +239,7 @@ void ColorInputType::handleDOMActivateEvent(Event& event)
         return;
 
     if (!UserGestureIndicator::processingUserGesture()) {
-        protect(element()->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Color chooser dialog can only be shown with a user activation."_s);
+        element()->document().addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Color chooser dialog can only be shown with a user activation."_s);
         return;
     }
 
@@ -271,20 +276,20 @@ void ColorInputType::didChooseColor(const Color& color)
 {
     ASSERT(element());
 
-    Ref input = *element();
-    if (input->isDisabledFormControl())
+    auto& input = *element();
+    if (input.isDisabledFormControl())
         return;
 
     auto serializedColor = serializeColorValue(color, input);
-    if (serializedColor == input->value())
+    if (serializedColor == input.value())
         return;
 
     EventQueueScope scope;
-    input->setValueFromRenderer(serializedColor);
+    input.setValueFromRenderer(serializedColor);
     updateColorSwatch();
-    input->dispatchFormControlChangeEvent();
+    input.dispatchFormControlChangeEvent();
 
-    if (CheckedPtr cache = protect(input->document())->existingAXObjectCache())
+    if (CheckedPtr cache = input.document().existingAXObjectCache())
         cache->valueChanged(input);
 }
 
@@ -305,9 +310,9 @@ void ColorInputType::endColorChooser()
 
 void ColorInputType::updateColorSwatch()
 {
-    protect(element())->invalidateRendererState();
+    element()->invalidateRendererState();
 
-    RefPtr colorSwatch = shadowColorSwatch();
+    auto* colorSwatch = shadowColorSwatch();
     if (!colorSwatch)
         return;
 
@@ -328,7 +333,7 @@ HTMLElement* ColorInputType::shadowColorSwatch() const
 IntRect ColorInputType::elementRectRelativeToMainFrameView() const
 {
     ASSERT(element());
-    return protect(element())->boundingBoxInMainFrameViewCoordinates();
+    return element()->boundingBoxInMainFrameViewCoordinates();
 }
 
 std::optional<FrameIdentifier> ColorInputType::rootFrameID() const
@@ -346,10 +351,10 @@ Vector<Color> ColorInputType::suggestedColors() const
 {
     Vector<Color> suggestions;
     ASSERT(element());
-    Ref input = *element();
-    if (auto dataList = input->dataList()) {
-        for (Ref option : dataList->suggestions()) {
-            if (auto color = parseColorValue(option->value(), input))
+    auto& input = *element();
+    if (auto* dataList = input.dataList()) {
+        for (auto& option : dataList->suggestions()) {
+            if (auto color = parseColorValue(option.value(), input))
                 suggestions.append(*color);
         }
     }
@@ -359,7 +364,7 @@ Vector<Color> ColorInputType::suggestedColors() const
 void ColorInputType::selectColor(StringView string)
 {
     ASSERT(element());
-    if (auto color = parseColorValue(string, *protect(element())))
+    if (auto color = parseColorValue(string, *element()))
         didChooseColor(*color);
 }
 

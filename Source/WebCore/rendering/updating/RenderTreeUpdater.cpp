@@ -34,6 +34,7 @@
 #include "DocumentQuirks.h"
 #include "Element.h"
 #include "FrameSelection.h"
+#include "GCRootedContainers.h"
 #include "HTMLSlotElement.h"
 #include "LayoutState.h"
 #include "LayoutTreeBuilder.h"
@@ -66,6 +67,7 @@
 #include "StyleResolver.h"
 #include "StyleTreeResolver.h"
 #include "TextManipulationController.h"
+#include <ranges>
 #include <wtf/Scope.h>
 #include <wtf/SystemTracing.h>
 
@@ -102,18 +104,18 @@ RenderTreeUpdater::RenderTreeUpdater(Document& document, Style::PostResolutionCa
 
 RenderTreeUpdater::~RenderTreeUpdater() = default;
 
-NODELETE static RefPtr<Element> findRenderingAncestor(Node& node)
+NODELETE static Element* findRenderingAncestor(Node& node)
 {
     for (SUPPRESS_UNCOUNTED_LOCAL auto& ancestor : composedTreeAncestors(node)) {
         if (ancestor.renderer())
-            return ancestor;
+            return &ancestor;
         if (!ancestor.hasDisplayContents())
             return nullptr;
     }
     return nullptr;
 }
 
-NODELETE static RefPtr<ContainerNode> findRenderingRoot(ContainerNode& node)
+NODELETE static ContainerNode* findRenderingRoot(ContainerNode& node)
 {
     if (node.renderer())
         return &node;
@@ -122,7 +124,7 @@ NODELETE static RefPtr<ContainerNode> findRenderingRoot(ContainerNode& node)
 
 void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
 {
-    ASSERT(m_document.ptr() == &styleUpdate->document());
+    ASSERT(m_document.get() == &styleUpdate->document());
 
     if (!m_document->shouldCreateRenderers() || !m_document->renderView())
         return;
@@ -136,9 +138,9 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
     updateRenderViewStyle();
 
     for (auto& root : m_styleUpdate->roots()) {
-        if (&root->document() != m_document.ptr())
+        if (&root->document() != m_document.get())
             continue;
-        RefPtr renderingRoot = findRenderingRoot(root.get());
+        auto* renderingRoot = findRenderingRoot(*root);
         if (!renderingRoot)
             continue;
         updateRenderTree(*renderingRoot);
@@ -159,22 +161,25 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
 
 void RenderTreeUpdater::updateNonRenderedElementsRequiringStyle()
 {
-    ListHashSet<Ref<Element>> dependentElements;
-    for (Ref element : m_styleUpdate->nonRenderedElementsRequiringStyle()) {
+    GCRootedVector<Element*> dependentElements;
+    GCRootedHashSet<Element*> seenDependentElements;
+    for (auto& element : m_styleUpdate->nonRenderedElementsRequiringStyle()) {
         // Keep the style of an element the walk didn't reach or give a renderer. Only keep it if the parent has
         // a kept style or a renderer, which the parent got first since the elements are in tree order.
         auto parentHasStyle = [&] {
-            RefPtr parent = element->parentOrShadowHostElement();
+            auto* parent = element->parentOrShadowHostElement();
             return !parent || parent->renderOrDisplayContentsOrNoneStyle();
         };
-        if (auto* elementUpdate = m_styleUpdate->elementUpdate(element); elementUpdate && elementUpdate->style && !element->renderer() && parentHasStyle())
+        if (auto* elementUpdate = m_styleUpdate->elementUpdate(*element); elementUpdate && elementUpdate->style && !element->renderer() && parentHasStyle())
             element->storeDisplayContentsOrNoneStyle(WTF::move(elementUpdate->style));
-        if (RefPtr dependentElement = ElementState::elementWithRendererStateDependingOnStyle(element))
-            dependentElements.add(dependentElement.releaseNonNull());
+        if (auto* dependentElement = ElementState::elementWithRendererStateDependingOnStyle(*element)) {
+            if (seenDependentElements.add(dependentElement).isNewEntry)
+                dependentElements.append(dependentElement);
+        }
     }
-    for (auto& element : dependentElements) {
+    for (auto* element : dependentElements) {
         if (CheckedPtr renderer = element->renderer())
-            ElementState::update(element, *renderer);
+            ElementState::update(*element, *renderer);
     }
 }
 
@@ -193,8 +198,8 @@ void RenderTreeUpdater::updateAnimationsForNewlyRegisteredAnchors()
 
 void RenderTreeUpdater::updateRebuildRoots()
 {
-    auto findNewRebuildRoot = [&](auto& root) -> RefPtr<Element> {
-        RefPtr renderingAncestor = findRenderingAncestor(root);
+    auto findNewRebuildRoot = [&](auto& root) -> Element* {
+        auto* renderingAncestor = findRenderingAncestor(root);
         if (!renderingAncestor)
             return nullptr;
         CheckedPtr rootRenderer = root.renderer();
@@ -231,7 +236,7 @@ void RenderTreeUpdater::updateRebuildRoots()
         if (!existingStyle)
             return false;
 
-        RefPtr parent = composedTreeAncestors(element).first();
+        auto* parent = composedTreeAncestors(element).first();
         protect(*m_styleUpdate)->addElement(element, parent, Style::ElementUpdate {
             Style::ComputedStyle::cloneIncludingPseudoElements(*existingStyle).moveToUniquePtr(),
             Style::Change::Renderer
@@ -246,7 +251,7 @@ void RenderTreeUpdater::updateRebuildRoots()
         auto it = descendants.begin();
         auto end = descendants.end();
         while (it != end) {
-            RefPtr descendant = dynamicDowncast<Element>(*it);
+            auto* descendant = dynamicDowncast<Element>(*it);
             if (!descendant) {
                 it.traverseNext();
                 continue;
@@ -260,13 +265,14 @@ void RenderTreeUpdater::updateRebuildRoots()
     };
 
     while (true) {
-        auto rebuildRoots = m_styleUpdate->takeRebuildRoots();
-        if (rebuildRoots.isEmpty())
-            break;
-        for (auto& rebuildRoot : rebuildRoots) {
-            if (RefPtr newRebuildRoot = findNewRebuildRoot(rebuildRoot.get()))
+        bool hadRebuildRoots = false;
+        for (auto& rebuildRoot : m_styleUpdate->takeRebuildRoots()) {
+            hadRebuildRoots = true;
+            if (auto* newRebuildRoot = findNewRebuildRoot(*rebuildRoot))
                 addSubtreeForRebuild(*newRebuildRoot);
         }
+        if (!hadRebuildRoots)
+            break;
     }
 }
 
@@ -274,7 +280,7 @@ static bool shouldCreateRenderer(const Element& element, const RenderElement& pa
 {
     if (!parentRenderer.canHaveChildren() && !(element.isPseudoElement() && parentRenderer.canHaveGeneratedChildren()))
         return false;
-    if (parentRenderer.element() && !protect(parentRenderer.element())->childShouldCreateRenderer(element))
+    if (parentRenderer.element() && !parentRenderer.element()->childShouldCreateRenderer(element))
         return false;
     return true;
 }
@@ -296,14 +302,14 @@ void RenderTreeUpdater::updateRenderTree(ContainerNode& root)
     while (it != end) {
         popParentsToDepth(it.depth());
 
-        Ref node = *it;
+        auto& node = *it;
 
-        if (auto* renderer = node->renderer())
+        if (auto* renderer = node.renderer())
             renderTreePosition().invalidateNextSibling(*renderer);
-        else if (auto* element = dynamicDowncast<Element>(node.get()); element && element->hasDisplayContents())
+        else if (auto* element = dynamicDowncast<Element>(node); element && element->hasDisplayContents())
             renderTreePosition().invalidateNextSibling();
 
-        if (RefPtr text = dynamicDowncast<Text>(node.get())) {
+        if (auto* text = dynamicDowncast<Text>(node)) {
             auto* textUpdate = m_styleUpdate->textUpdate(*text);
             bool didCreateParent = parent().update && parent().update->changes.contains(Style::Change::Renderer);
             bool mayNeedUpdateWhitespaceOnlyRenderer = renderingParent().didCreateOrDestroyChildRenderer && text->containsOnlyASCIIWhitespace();
@@ -315,41 +321,41 @@ void RenderTreeUpdater::updateRenderTree(ContainerNode& root)
             continue;
         }
 
-        Ref element = Ref { downcast<Element>(node.get()) };
+        auto& element = downcast<Element>(node);
 
-        bool needsRendererStateUpdate = element->needsRendererStateUpdate();
+        bool needsRendererStateUpdate = element.needsRendererStateUpdate();
         if (needsRendererStateUpdate)
-            updateRendererState(element.get());
+            updateRendererState(element);
 
-        auto* elementUpdate = m_styleUpdate->elementUpdate(element.get());
+        auto* elementUpdate = m_styleUpdate->elementUpdate(element);
 
         // We hop through display: contents elements in findRenderingRoot, so
         // there may be other updates down the tree.
-        if (!elementUpdate && !element->hasDisplayContents() && !needsRendererStateUpdate) {
-            storePreviousRenderer(element.get());
+        if (!elementUpdate && !element.hasDisplayContents() && !needsRendererStateUpdate) {
+            storePreviousRenderer(element);
             it.traverseNextSkippingChildren();
             continue;
         }
 
         if (elementUpdate)
-            updateElementRenderer(element.get(), *elementUpdate);
+            updateElementRenderer(element, *elementUpdate);
 
-        storePreviousRenderer(element.get());
+        storePreviousRenderer(element);
 
         auto mayHaveRenderedDescendants = [&]() {
-            if (element->renderer())
-                return !(element->isInTopLayer() && protect(element->renderer())->isSkippedContent());
-            return element->hasDisplayContents() && shouldCreateRenderer(element.get(), protect(renderTreePosition().parent()));
+            if (element.renderer())
+                return !(element.isInTopLayer() && protect(element.renderer())->isSkippedContent());
+            return element.hasDisplayContents() && shouldCreateRenderer(element, protect(renderTreePosition().parent()));
         }();
 
         if (!mayHaveRenderedDescendants) {
             it.traverseNextSkippingChildren();
-            if (element.ptr() == element->document().documentElement())
+            if (&element == element.document().documentElement())
                 viewTransition().updatePseudoElementTree(nullptr, Style::DifferenceResult::Equal);
             continue;
         }
 
-        pushParent(element.get(), elementUpdate);
+        pushParent(element, elementUpdate);
 
         it.traverseNext();
     }
@@ -383,7 +389,7 @@ void RenderTreeUpdater::popParent()
 {
     auto& parent = m_parentStack.last();
     if (parent.element)
-        updateAfterDescendants(protect(*parent.element), parent.update);
+        updateAfterDescendants(*parent.element, parent.update);
 
     if (&parent != &renderingParent())
         renderTreePosition().invalidateNextSibling();
@@ -404,7 +410,7 @@ void RenderTreeUpdater::updateBeforeDescendants(Element& element, const Style::E
     if (update)
         generatedContent().updateBeforeOrAfterPseudoElement(element, *update, PseudoElementType::Before);
 
-    if (RefPtr before = element.beforePseudoElement())
+    if (auto* before = element.beforePseudoElement())
         storePreviousRenderer(*before);
 }
 
@@ -443,7 +449,7 @@ void RenderTreeUpdater::updateRendererStyle(RenderElement& renderer, UniqueRef<S
     m_builder.normalizeTreeAfterStyleChange(renderer, oldStyle);
     // The DOM invalidates control state only while the renderer has an appearance.
     if (!oldStyle->hasUsedAppearance() && renderer.style().hasUsedAppearance()) {
-        if (RefPtr element = renderer.element())
+        if (auto* element = renderer.element())
             ElementState::updateControl(*element, renderer);
     }
     // Drop the references to the old style data so the renderer's style data doesn't get shared.
@@ -489,7 +495,7 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
         return;
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
-    ContentChangeObserver::StyleChangeScope observingScope(m_document, element);
+    ContentChangeObserver::StyleChangeScope observingScope(*m_document, element);
 #endif
 
     auto elementUpdateStyle = cloneIncludingPseudoElements(protect(*elementUpdate.style));
@@ -538,7 +544,7 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
     // A <model> inside a spatial portal generates no renderer but drives a 3D entity from its resolved style, so a
     // copy is kept for it. Cloned, not moved, because createRenderer() below still consumes the original, and only
     // when the display:{contents|none} store above has not already taken it.
-    RefPtr modelInPortal = dynamicDowncast<HTMLModelElement>(element);
+    auto* modelInPortal = dynamicDowncast<HTMLModelElement>(element);
     if (modelInPortal && elementUpdate.changes.contains(Style::Change::Renderer) && modelInPortal->isInsidePortal())
         modelInPortal->displayInsidePortalMayHaveChanged();
 
@@ -632,7 +638,7 @@ bool RenderTreeUpdater::textRendererIsNeeded(const Text& textNode)
     auto& parentRenderer = renderingParent.renderTreePosition->parent();
     if (!parentRenderer.canHaveChildren())
         return false;
-    if (parentRenderer.element() && !protect(parentRenderer.element())->childShouldCreateRenderer(textNode))
+    if (parentRenderer.element() && !parentRenderer.element()->childShouldCreateRenderer(textNode))
         return false;
     if (textNode.isEditingText())
         return true;
@@ -821,8 +827,8 @@ RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
 void RenderTreeUpdater::updateRenderViewStyle()
 {
     CheckedRef renderView = *m_document->renderView();
-    renderView->setDocumentState(documentState(m_document));
-    renderView->setPageSettings(pageSettings(m_document));
+    renderView->setDocumentState(documentState(*m_document));
+    renderView->setPageSettings(pageSettings(*m_document));
 
     if (m_styleUpdate->initialContainingBlockUpdate()) {
         auto style = Style::ComputedStyle::clone(protect(*m_styleUpdate->initialContainingBlockUpdate()));
@@ -832,7 +838,7 @@ void RenderTreeUpdater::updateRenderViewStyle()
 
 static void invalidateRebuildRootIfNeeded(Node& node)
 {
-    RefPtr ancestor = findRenderingAncestor(node);
+    auto* ancestor = findRenderingAncestor(node);
     if (!ancestor)
         return;
     if (!RenderTreeBuilder::isRebuildRootForChildren(*ancestor->renderer()))
@@ -1018,7 +1024,7 @@ static std::optional<DidRepaintAndMarkContainingBlock> repaintAndMarkContainingB
 template<RenderTreeUpdater::TeardownScope scope>
 void RenderTreeUpdater::tearDownRenderersInternal(Element& root, TeardownType teardownType, RenderTreeBuilder& builder)
 {
-    Vector<Element*, 30> teardownStack;
+    GCRootedVector<Element*, 30> teardownStack;
 
     auto push = [&](Element& element) {
         if constexpr (scope == TeardownScope::DescendantsOnly) {
@@ -1034,32 +1040,32 @@ void RenderTreeUpdater::tearDownRenderersInternal(Element& root, TeardownType te
 
     auto pop = [&](unsigned depth, NeedsRepaintAndLayout needsRepaintAndLayout) {
         while (teardownStack.size() > depth) {
-            Ref element = *teardownStack.takeLast();
+            auto& element = *teardownStack.takeLast();
 
             if constexpr (scope == TeardownScope::DescendantsOnly) {
-                if (element.ptr() == &root)
+                if (&element == &root)
                     continue;
             }
 
-            auto styleable = Styleable::fromElement(element.get());
+            auto styleable = Styleable::fromElement(element);
 
             // Make sure we don't leave any renderers behind in nodes outside the composed tree.
             // See ComposedTreeIterator::ComposedTreeIterator().
-            if (is<HTMLSlotElement>(element.get()) || element->shadowRoot())
-                tearDownLeftoverChildrenOfComposedTree(element.get(), builder);
+            if (is<HTMLSlotElement>(element) || element.shadowRoot())
+                tearDownLeftoverChildrenOfComposedTree(element, builder);
 
             switch (teardownType) {
             case TeardownType::FullAfterShadowRootInsertion:
-                if (element.ptr() == &root) {
+                if (&element == &root) {
                     // Keep animations going on the host.
                     styleable.willChangeRenderer();
                     break;
                 }
-                element->clearHoverAndActiveStatusBeforeDetachingRenderer();
+                element.clearHoverAndActiveStatusBeforeDetachingRenderer();
                 break;
             case TeardownType::Full:
                 styleable.cancelStyleOriginatedAnimations();
-                element->clearHoverAndActiveStatusBeforeDetachingRenderer();
+                element.clearHoverAndActiveStatusBeforeDetachingRenderer();
                 break;
             case TeardownType::RendererUpdateCancelingAnimations:
                 styleable.cancelStyleOriginatedAnimations();
@@ -1069,42 +1075,42 @@ void RenderTreeUpdater::tearDownRenderersInternal(Element& root, TeardownType te
                 break;
             }
 
-            GeneratedContent::removeBeforePseudoElement(element.get(), builder);
-            GeneratedContent::removeAfterPseudoElement(element.get(), builder);
+            GeneratedContent::removeBeforePseudoElement(element, builder);
+            GeneratedContent::removeAfterPseudoElement(element, builder);
 
-            if (!is<PseudoElement>(element.get())) {
+            if (!is<PseudoElement>(element)) {
                 // ::before and ::after cannot have a ::marker pseudo-element addressable via
                 // CSS selectors, and as such cannot possibly have animations on them. Additionally,
                 // we cannot create a Styleable with a PseudoElement.
-                if (CheckedPtr renderListItem = dynamicDowncast<RenderListItem>(element->renderer())) {
+                if (CheckedPtr renderListItem = dynamicDowncast<RenderListItem>(element.renderer())) {
                     if (renderListItem->markerRenderer())
-                        Styleable(element.get(), Style::PseudoElementIdentifier { PseudoElementType::Marker }).cancelStyleOriginatedAnimations();
+                        Styleable(element, Style::PseudoElementIdentifier { PseudoElementType::Marker }).cancelStyleOriginatedAnimations();
                 }
             }
 
-            if (element->renderer()) {
+            if (element.renderer()) {
                 if (needsRepaintAndLayout == NeedsRepaintAndLayout::Yes) {
-                    CheckedPtr renderer = element->renderer();
+                    CheckedPtr renderer = element.renderer();
                     renderer->repaint();
                     if (CheckedPtr parent = renderer->parent()) {
                         parent->setChildNeedsLayout();
                         parent->invalidateContentLogicalWidths();
                     }
                 }
-                if (auto backdropRenderer = protect(element->renderer())->pseudoElementRenderer(PseudoElementType::Backdrop)) {
+                if (auto backdropRenderer = protect(element.renderer())->pseudoElementRenderer(PseudoElementType::Backdrop)) {
                     // The renderer is destroyed by this call, so it cannot be protected.
                     SUPPRESS_UNCHECKED_ARG builder.destroyAndCleanUpAnonymousWrappers(*backdropRenderer, nullptr);
                 }
                 // destroyAndCleanUpAnonymousWrappers() deletes the renderer, which may also be the root's renderer, so neither can be protected.
-                SUPPRESS_UNCHECKED_ARG builder.destroyAndCleanUpAnonymousWrappers(*element->renderer(), root.renderer());
-                element->setRenderer(nullptr);
+                SUPPRESS_UNCHECKED_ARG builder.destroyAndCleanUpAnonymousWrappers(*element.renderer(), root.renderer());
+                element.setRenderer(nullptr);
             }
 
             // The stored style is only valid while the render tree update reaches the element.
-            element->clearDisplayContentsOrNoneStyle();
+            element.clearDisplayContentsOrNoneStyle();
 
-            if (element->hasCustomStyleResolveCallbacks())
-                element->didDetachRenderers();
+            if (element.hasCustomStyleResolveCallbacks())
+                element.didDetachRenderers();
         }
     };
 
@@ -1116,7 +1122,7 @@ void RenderTreeUpdater::tearDownRenderersInternal(Element& root, TeardownType te
     for (auto it = descendants.begin(), end = descendants.end(); it != end; ++it) {
         pop(it.depth(), needsDescendantRepaintAndLayout);
 
-        if (RefPtr text = dynamicDowncast<Text>(*it)) {
+        if (auto* text = dynamicDowncast<Text>(*it)) {
             tearDownTextRenderer(*text, &root, builder, needsDescendantRepaintAndLayout);
             continue;
         }
@@ -1180,14 +1186,14 @@ void RenderTreeUpdater::tearDownLeftoverPaginationRenderersIfNeeded(Element& roo
 
 void RenderTreeUpdater::tearDownLeftoverChildrenOfComposedTree(Element& element, RenderTreeBuilder& builder)
 {
-    for (RefPtr child = element.firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = element.firstChild(); child; child = child->nextSibling()) {
         if (!child->renderer())
             continue;
-        if (RefPtr text = dynamicDowncast<Text>(*child)) {
+        if (auto* text = dynamicDowncast<Text>(*child)) {
             tearDownTextRenderer(*text, &element, builder, NeedsRepaintAndLayout::No);
             continue;
         }
-        if (RefPtr element = dynamicDowncast<Element>(*child))
+        if (auto* element = dynamicDowncast<Element>(*child))
             tearDownRenderers(*element, TeardownType::Full, builder);
     }
 }

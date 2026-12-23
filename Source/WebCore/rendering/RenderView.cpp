@@ -378,7 +378,7 @@ CheckedPtr<RenderElement> RenderView::rendererForRootBackground() const
     if (documentRenderer->shouldApplyAnyContainment())
         return nullptr;
 
-    if (RefPtr body = document().body()) {
+    if (auto* body = document().body()) {
         if (CheckedPtr renderer = body->renderer()) {
             if (!renderer->shouldApplyAnyContainment())
                 return renderer;
@@ -398,7 +398,7 @@ void RenderView::repaintRootContents()
     // If the root is not composited, repainting this RenderView should repaint it and
     // its background. But if it's composited, then the background doesn't get repainted
     // unless we explicitly repaint its layers.
-    if (RefPtr rootElement = document().documentElement()) {
+    if (auto* rootElement = document().documentElement()) {
         if (CheckedPtr rootRenderer = dynamicDowncast<RenderLayerModelObject>(rootElement->renderer())) {
             // Only repaint if its has its own backing. Otherwise, it paints into its
             // ancestor layer (this RenderView), which we're repainting anyway.
@@ -446,8 +446,8 @@ void RenderView::repaintViewRectangle(const LayoutRect& repaintRect)
     auto enclosingRect = enclosingIntRect(repaintRect);
     auto viewRect = this->viewRect();
 
-    Ref document = this->document();
-    if (RefPtr ownerElement = document->ownerElement()) {
+    auto& document = this->document();
+    if (auto* ownerElement = document.ownerElement()) {
         CheckedPtr ownerBox = ownerElement->renderBox();
         if (!ownerBox)
             return;
@@ -509,7 +509,7 @@ bool RenderView::accumulateRepaintRect(IntRect rect, IntRect viewRect)
 void RenderView::flushAccumulatedRepaintRegion() const
 {
     CheckedPtr<RenderBox> iframeOwnerRenderer;
-    if (RefPtr ownerElement = document().ownerElement()) {
+    if (auto* ownerElement = document().ownerElement()) {
         iframeOwnerRenderer = ownerElement->renderBox();
         if (!iframeOwnerRenderer) {
             m_accumulatedRepaintRegion = nullptr;
@@ -615,32 +615,32 @@ bool RenderView::rootBackgroundIsEntirelyFixed() const
 
 bool RenderView::shouldPaintBaseBackground() const
 {
-    Ref document = this->document();
+    auto& document = this->document();
     Ref frameView = this->frameView();
 
     // Fill with a base color if we're the root document.
     if (frameView->frame().isMainFrame())
         return !frameView->isTransparent();
 
-    if (auto* ownerElement = document->ownerElement(); ownerElement && ownerElement->hasTagName(HTMLNames::frameTag))
+    if (auto* ownerElement = document.ownerElement(); ownerElement && ownerElement->hasTagName(HTMLNames::frameTag))
         return true;
 
     // Locate the <body> element using the DOM. This is easier than trying
     // to crawl around a render tree with potential :before/:after content and
     // anonymous blocks created by inline <body> tags etc. We can locate the <body>
     // render object very easily via the DOM.
-    RefPtr body = document->bodyOrFrameset();
+    auto* body = document.bodyOrFrameset();
 
     // SVG documents and XML documents with SVG root nodes are transparent.
     if (!body)
-        return !document->hasSVGRootNode();
+        return !document.hasSVGRootNode();
 
     // Can't scroll a frameset document anyway.
     if (is<HTMLFrameSetElement>(*body))
         return true;
 
     if (RefPtr parentFrame = frameView->frame().parent()) {
-        if (auto* documentLoader = document->loader(); documentLoader && documentLoader->isInitialAboutBlank() == IsInitialAboutBlank::Yes) {
+        if (auto* documentLoader = document.loader(); documentLoader && documentLoader->isInitialAboutBlank() == IsInitialAboutBlank::Yes) {
             // https://github.com/w3c/csswg-drafts/issues/9624#issuecomment-1944425637
             // > RESOLVED: initial about:blank iframes are always transparent
             return false;
@@ -661,7 +661,7 @@ bool RenderView::shouldPaintBaseBackground() const
 
 bool RenderView::rootElementShouldPaintBaseBackground() const
 {
-    RefPtr documentElement = document().documentElement();
+    auto* documentElement = document().documentElement();
     if (RenderElement* rootRenderer = documentElement ? documentElement->renderer() : nullptr) {
         // The document element's renderer is currently forced to be a block, but may not always be.
         auto* rootBox = dynamicDowncast<RenderBox>(*rootRenderer);
@@ -736,7 +736,7 @@ void RenderView::setPageLogicalSize(LayoutSize size)
 
     m_pageLogicalSize = size;
     // Viewport units resolve against the page area while printing.
-    protect(document())->updateViewportUnitsOnResize();
+    document().updateViewportUnitsOnResize();
 }
 
 std::optional<LayoutSize> RenderView::printedPageAreaLogicalSize() const
@@ -781,10 +781,10 @@ void RenderView::updateHitTestResult(HitTestResult& result, const LayoutPoint& p
             return firstMultiColumnSet->updateHitTestResult(result, point);
     }
 
-    if (RefPtr node = nodeForHitTest()) {
-        result.setInnerNode(node.get());
+    if (auto* node = nodeForHitTest()) {
+        result.setInnerNode(node);
         if (!result.innerNonSharedNode())
-            result.setInnerNonSharedNode(node.get());
+            result.setInnerNonSharedNode(node);
 
         LayoutPoint adjustedPoint = point;
         offsetForContents(adjustedPoint);
@@ -896,7 +896,7 @@ void RenderView::updatePlayStateForAllAnimations(const IntRect& visibleRect)
         bool shouldPause = !hasPausedAnimation;
         bool hasAnimation = false;
 
-        RefPtr imageElement = dynamicDowncast<HTMLImageElement>(renderElement->element());
+        auto* imageElement = dynamicDowncast<HTMLImageElement>(renderElement->element());
         renderElement->forEachStyleImage([&](Style::Image& image) {
             if (image.drawsSVGImage()) {
                 if (shouldResume)
@@ -926,7 +926,7 @@ void RenderView::updatePlayStateForAllAnimations(const IntRect& visibleRect)
         if (needsRepaint)
             renderElement->repaint();
 
-        if (RefPtr svgSvgElement = svgSvgElementFrom(renderElement)) {
+        if (auto* svgSvgElement = svgSvgElementFrom(renderElement)) {
             if (shouldAnimate) {
                 svgSvgElement->unpauseAnimations();
                 m_SVGSVGElementsWithPausedImageAnimation.remove(*svgSvgElement);

@@ -49,10 +49,10 @@ NODELETE static bool requiresSupportedNetworks(unsigned version, const ApplePayR
 
 static Vector<String> convertAndValidate(Document& document, unsigned version, const Vector<String>& supportedNetworks, const PaymentCoordinator& paymentCoordinator)
 {
-    return WTF::compactMap(supportedNetworks, [document = protect(document), paymentCoordinator = protect(paymentCoordinator), version](const auto& supportedNetwork) {
+    return WTF::compactMap(supportedNetworks, [&document, paymentCoordinator = protect(paymentCoordinator), version](const auto& supportedNetwork) {
         auto validatedNetwork = paymentCoordinator->validatedPaymentNetwork(document, version, supportedNetwork);
         if (!validatedNetwork)
-            document->addConsoleMessage(MessageSource::PaymentRequest, MessageLevel::Warning, makeString("'"_s, supportedNetwork, "' is not a valid payment network."_s));
+            document.addConsoleMessage(MessageSource::PaymentRequest, MessageLevel::Warning, makeString("'"_s, supportedNetwork, "' is not a valid payment network."_s));
         return validatedNetwork;
     });
 }

@@ -37,22 +37,22 @@
 namespace WebCore {
 
 class OverconstrainedErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(OverconstrainedErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(OverconstrainedErrorEvent);
 public:
     virtual ~OverconstrainedErrorEvent() = default;
 
-    static Ref<OverconstrainedErrorEvent> create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, OverconstrainedError* error)
+    static OverconstrainedErrorEvent& create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, OverconstrainedError* error)
     {
-        return adoptRef(*new OverconstrainedErrorEvent(type, canBubble, cancelable, error));
+        return *new OverconstrainedErrorEvent(type, canBubble, cancelable, error);
     }
 
     struct Init : EventInit {
         RefPtr<OverconstrainedError> error;
     };
 
-    static Ref<OverconstrainedErrorEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static OverconstrainedErrorEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new OverconstrainedErrorEvent(type, initializer, isTrusted));
+        return *new OverconstrainedErrorEvent(type, initializer, isTrusted);
     }
 
     OverconstrainedError* error() const LIFETIME_BOUND { return m_error.get(); }

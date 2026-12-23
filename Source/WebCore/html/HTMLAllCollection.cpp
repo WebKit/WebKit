@@ -26,19 +26,21 @@
 #include "config.h"
 #include "HTMLAllCollection.h"
 
+#include "JSHTMLAllCollection.h"
+#include "JSHTMLCollection.h"
 #include "CachedHTMLCollectionInlines.h"
 #include "Element.h"
 #include "NodeRareDataInlines.h"
 #include <JavaScriptCore/Identifier.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAllNamedSubCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(HTMLAllCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(HTMLAllNamedSubCollection, HTMLCollection);
 
-Ref<HTMLAllCollection> HTMLAllCollection::create(Document& document, CollectionType type)
+HTMLAllCollection& HTMLAllCollection::create(Document& document, CollectionType type)
 {
-    return adoptRef(*new HTMLAllCollection(document, type));
+    return *new HTMLAllCollection(document, type);
 }
 
 inline HTMLAllCollection::HTMLAllCollection(Document& document, CollectionType type)
@@ -47,14 +49,14 @@ inline HTMLAllCollection::HTMLAllCollection(Document& document, CollectionType t
 }
 
 // https://html.spec.whatwg.org/multipage/infrastructure.html#dom-htmlallcollection-item
-std::optional<Variant<Ref<HTMLCollection>, Ref<Element>>> HTMLAllCollection::namedOrIndexedItemOrItems(const AtomString& nameOrIndex) const
+std::optional<Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>>> HTMLAllCollection::namedOrIndexedItemOrItems(const AtomString& nameOrIndex) const
 {
     if (nameOrIndex.isNull())
         return std::nullopt;
 
     if (auto index = JSC::parseIndex(*nameOrIndex.impl())) {
-        if (RefPtr element = item(index.value()))
-            return Variant<Ref<HTMLCollection>, Ref<Element>> { element.releaseNonNull() };
+        if (auto* element = item(index.value()))
+            return Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>> { GCPersistent<Element> { *element } };
         return std::nullopt;
     }
 
@@ -62,16 +64,16 @@ std::optional<Variant<Ref<HTMLCollection>, Ref<Element>>> HTMLAllCollection::nam
 }
 
 // https://html.spec.whatwg.org/multipage/infrastructure.html#concept-get-all-named
-std::optional<Variant<Ref<HTMLCollection>, Ref<Element>>> HTMLAllCollection::namedItemOrItems(const AtomString& name) const
+std::optional<Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>>> HTMLAllCollection::namedItemOrItems(const AtomString& name) const
 {
     auto namedItems = this->namedItems(name);
 
     if (namedItems.isEmpty())
         return std::nullopt;
     if (namedItems.size() == 1)
-        return Variant<Ref<HTMLCollection>, Ref<Element>> { Ref<Element> { WTF::move(namedItems[0]) } };
+        return Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>> { GCPersistent<Element> { namedItems[0] } };
 
-    return Variant<Ref<HTMLCollection>, Ref<Element>> { Ref<HTMLCollection> { downcast<Document>(ownerNode()).allFilteredByName(name) } };
+    return Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>> { GCPersistent<HTMLCollection> { downcast<Document>(ownerNode()).allFilteredByName(name) } };
 }
 
 HTMLAllNamedSubCollection::HTMLAllNamedSubCollection(Document& document, CollectionType type, const AtomString& name)
@@ -83,7 +85,6 @@ HTMLAllNamedSubCollection::HTMLAllNamedSubCollection(Document& document, Collect
 
 HTMLAllNamedSubCollection::~HTMLAllNamedSubCollection()
 {
-    ownerNode().nodeLists()->removeCachedCollection(this, m_name);
 }
 
 bool HTMLAllNamedSubCollection::elementMatches(Element& element) const

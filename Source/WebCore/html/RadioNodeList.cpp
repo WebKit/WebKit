@@ -30,15 +30,15 @@
 #include "HTMLFormElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLObjectElement.h"
+#include "JSRadioNodeList.h"
 #include "LiveNodeListInlines.h"
 #include "NodeRareData.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RadioNodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(RadioNodeList, RadioNodeList);
 
 RadioNodeList::RadioNodeList(ContainerNode& rootNode, const AtomString& name)
     : CachedLiveNodeList(rootNode, LiveNodeListType::RadioNodeList, NodeListInvalidationType::InvalidateForFormControls)
@@ -47,17 +47,16 @@ RadioNodeList::RadioNodeList(ContainerNode& rootNode, const AtomString& name)
 {
 }
 
-Ref<RadioNodeList> RadioNodeList::create(ContainerNode& rootNode, const AtomString& name)
+RadioNodeList& RadioNodeList::create(ContainerNode& rootNode, const AtomString& name)
 {
-    return adoptRef(*new RadioNodeList(rootNode, name));
+    return *new RadioNodeList(rootNode, name);
 }
 
 RadioNodeList::~RadioNodeList()
 {
-    ownerNode().nodeLists()->removeCacheWithAtomName(*this, m_name);
 }
 
-static RefPtr<HTMLInputElement> nonEmptyRadioButton(Node& node)
+static HTMLInputElement* nonEmptyRadioButton(Node& node)
 {
     auto* inputElement = dynamicDowncast<HTMLInputElement>(node);
     if (!inputElement)
@@ -72,8 +71,8 @@ String RadioNodeList::value() const
 {
     auto length = this->length();
     for (unsigned i = 0; i < length; ++i) {
-        Ref node = *item(i);
-        if (RefPtr button = nonEmptyRadioButton(node)) {
+        auto& node = *item(i);
+        if (auto* button = nonEmptyRadioButton(node)) {
             if (button->checked())
                 return button->value();
         }
@@ -85,8 +84,8 @@ void RadioNodeList::setValue(const String& value)
 {
     auto length = this->length();
     for (unsigned i = 0; i < length; ++i) {
-        Ref node = *item(i);
-        if (RefPtr button = nonEmptyRadioButton(node)) {
+        auto& node = *item(i);
+        if (auto* button = nonEmptyRadioButton(node)) {
             if (button->value() == value) {
                 button->setChecked(true);
                 return;

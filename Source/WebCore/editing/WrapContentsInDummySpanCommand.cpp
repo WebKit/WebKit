@@ -38,22 +38,24 @@ WrapContentsInDummySpanCommand::WrapContentsInDummySpanCommand(Element& element)
 {
 }
 
+WrapContentsInDummySpanCommand::~WrapContentsInDummySpanCommand() = default;
+
 void WrapContentsInDummySpanCommand::executeApply()
 {
-    Vector<Ref<Node>> children;
-    for (RefPtr child = m_element->firstChild(); child; child = child->nextSibling())
-        children.append(*child);
+    GCRootedVector<Node*> children;
+    for (auto* child = m_element->firstChild(); child; child = child->nextSibling())
+        children.append(child);
 
-    RefPtr dummySpan = m_dummySpan;
-    for (auto& child : borrow(children))
-        dummySpan->appendChild(child);
+    auto* dummySpan = m_dummySpan.get();
+    for (auto* child : children)
+        dummySpan->appendChild(*child);
 
     m_element->appendChild(*dummySpan);
 }
 
 void WrapContentsInDummySpanCommand::doApply()
 {
-    lazyInitialize(m_dummySpan, createStyleSpanElement(document()));
+    m_dummySpan = createStyleSpanElement(document());
     
     executeApply();
 }
@@ -66,13 +68,13 @@ void WrapContentsInDummySpanCommand::doUnapply()
     if (!m_element->hasEditableStyle())
         return;
 
-    Vector<Ref<Node>> children;
-    RefPtr dummySpan = m_dummySpan;
-    for (RefPtr child = dummySpan->firstChild(); child; child = child->nextSibling())
-        children.append(*child);
+    GCRootedVector<Node*> children;
+    auto* dummySpan = m_dummySpan.get();
+    for (auto* child = dummySpan->firstChild(); child; child = child->nextSibling())
+        children.append(child);
 
-    for (auto& child : borrow(children))
-        m_element->appendChild(child);
+    for (auto* child : children)
+        m_element->appendChild(*child);
 
     dummySpan->remove();
 }
@@ -88,7 +90,7 @@ void WrapContentsInDummySpanCommand::doReapply()
 #ifndef NDEBUG
 void WrapContentsInDummySpanCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_element.ptr(), nodes);
+    addNodeAndDescendants(m_element.get(), nodes);
     addNodeAndDescendants(m_dummySpan.get(), nodes);
 }
 #endif

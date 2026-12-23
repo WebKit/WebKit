@@ -26,13 +26,14 @@
 #pragma once
 
 #include "Element.h"
+#include "GCPersistent.h"
 #include "ScrollAxis.h"
 #include "ViewTimelineInsetValue.h"
 
 namespace WebCore {
 
 struct ViewTimelineOptions {
-    Ref<Element> subject;
+    GCPersistent<Element> subject;
     ScrollAxis axis;
     ViewTimelineInsetValue inset;
 };

@@ -68,10 +68,10 @@ VisitedLinkState::VisitedLinkState(Document& document)
 template<typename Predicate>
 static void invalidateStyleForLinksInShadowIncludingDescendants(ContainerNode& root, NOESCAPE const Predicate& predicate)
 {
-    for (Ref element : descendantsOfType<Element>(root)) {
-        if (element->isLink() && predicate(element.get()))
-            element->invalidateStyleForSubtree();
-        if (RefPtr shadowRoot = element->shadowRoot())
+    for (auto& element : descendantsOfType<Element>(root)) {
+        if (element.isLink() && predicate(element))
+            element.invalidateStyleForSubtree();
+        if (auto* shadowRoot = element.shadowRoot())
             invalidateStyleForLinksInShadowIncludingDescendants(*shadowRoot, predicate);
     }
 }
@@ -80,8 +80,8 @@ void VisitedLinkState::invalidateStyleForAllLinks()
 {
     if (m_linksCheckedForVisitedState.isEmpty())
         return;
-    Ref document = m_document.get();
-    invalidateStyleForLinksInShadowIncludingDescendants(document.get(), [](const Element&) {
+    auto& document = m_document.get();
+    invalidateStyleForLinksInShadowIncludingDescendants(document, [](const Element&) {
         return true;
     });
 }
@@ -99,8 +99,8 @@ void VisitedLinkState::invalidateStyleForLink(SharedStringHash linkHash)
 {
     if (!m_linksCheckedForVisitedState.contains(linkHash))
         return;
-    Ref document = m_document.get();
-    invalidateStyleForLinksInShadowIncludingDescendants(document.get(), [&](const Element& element) {
+    auto& document = m_document.get();
+    invalidateStyleForLinksInShadowIncludingDescendants(document, [&](const Element& element) {
         return linkHashForElement(element) == linkHash;
     });
 }

@@ -26,14 +26,14 @@
 #if PLATFORM(MAC) && ENABLE(VIDEO)
 
 #import <AppKit/NSWindowController.h>
-#import <wtf/RefPtr.h>
+#import <WebCore/GCPersistent.h>
 
 namespace WebCore {
 class HTMLVideoElement;
 }
 
 @interface WebVideoFullscreenController : NSWindowController {
-    RefPtr<WebCore::HTMLVideoElement> _videoElement;
+    WebCore::GCPersistent<WebCore::HTMLVideoElement> _videoElement;
 
     BOOL _isEndingFullscreen;
     BOOL _forceDisableAnimation;

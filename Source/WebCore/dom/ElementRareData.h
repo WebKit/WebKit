@@ -22,7 +22,9 @@
 #pragma once
 
 #include "AffineTransform.h"
+#include "Attr.h"
 #include "CSSCalcRandomCachingKeyMap.h"
+#include "CSSStyleDeclaration.h"
 #include "CustomElementDefaultARIA.h"
 #include "CustomElementReactionQueue.h"
 #include "CustomStateSet.h"
@@ -30,9 +32,11 @@
 #include "DatasetDOMStringMap.h"
 #include "Element.h"
 #include "ElementAnimationRareData.h"
+#include "ElementInternals.h"
 #include "EventTarget.h"
 #include "FormAssociatedCustomElement.h"
 #include "IntersectionObserver.h"
+#include "JSValueInWrappedObject.h"
 #include "KeyframeEffectStack.h"
 #include "LargestContentfulPaintData.h"
 #include "NamedNodeMap.h"
@@ -61,8 +65,8 @@ public:
     explicit ElementRareData();
     ~ElementRareData();
 
-    void setBeforePseudoElement(RefPtr<PseudoElement>&&);
-    void setAfterPseudoElement(RefPtr<PseudoElement>&&);
+    void setBeforePseudoElement(const Element& owner, PseudoElement*);
+    void setAfterPseudoElement(const Element& owner, PseudoElement*);
 
     PseudoElement* beforePseudoElement() const { return m_beforePseudoElement.get(); }
     PseudoElement* afterPseudoElement() const { return m_afterPseudoElement.get(); }
@@ -86,7 +90,32 @@ public:
     void initializeFormAssociatedCustomElement(const std::unique_ptr<FormAssociatedCustomElement>&& element) { lazyInitialize(m_formAssociatedCustomElement, std::move(element)); }
 
     NamedNodeMap* attributeMap() const LIFETIME_BOUND { return m_attributeMap.get(); }
-    void setAttributeMap(const std::unique_ptr<NamedNodeMap>&& attributeMap) { lazyInitialize(m_attributeMap, std::move(attributeMap)); }
+
+    GCMemberVector<Attr>& attrNodeList() LIFETIME_BOUND { return m_attrNodeList; }
+    const GCMemberVector<Attr>& attrNodeList() const LIFETIME_BOUND { return m_attrNodeList; }
+
+    unsigned attributeCountInElementRealm() const { return m_attributeCountInElementRealm; }
+    void setAttributeCountInElementRealm(unsigned count) { m_attributeCountInElementRealm = count; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, const Element& owner) const
+    {
+        m_beforePseudoElement.visit(visitor, owner);
+        m_afterPseudoElement.visit(visitor, owner);
+        m_attrNodeList.visit(visitor, owner);
+        m_classList.visit(visitor, owner);
+        m_partList.visit(visitor, owner);
+        m_inlineStyleCSSOMWrapper.visit(visitor, owner);
+        m_attributeMap.visit(visitor, owner);
+        m_dataset.visit(visitor, owner);
+        m_elementInternals.visit(visitor, owner);
+        Locker locker { nodeGCOwner(owner).lock() };
+        for (auto& animationRareData : m_animationRareData.values())
+            animationRareData->visitAnimationsInGCThread(visitor);
+    }
+
+    JSValueInWrappedObject& cachedAttributeStyleMap() LIFETIME_BOUND { return m_cachedAttributeStyleMap; }
+    const JSValueInWrappedObject& cachedAttributeStyleMap() const LIFETIME_BOUND { return m_cachedAttributeStyleMap; }
+    void setAttributeMap(const Element& owner, NamedNodeMap& attributeMap) { ASSERT(!m_attributeMap); m_attributeMap.set(owner, &attributeMap); }
 
     String userInfo() const { return m_userInfo; }
     void setUserInfo(String&& userInfo) { m_userInfo = WTF::move(userInfo); }
@@ -101,23 +130,29 @@ public:
     void setEffectiveLang(const AtomString& lang) { m_effectiveLang = lang; }
 
     DOMTokenList* classList() const LIFETIME_BOUND { return m_classList.get(); }
-    void setClassList(const std::unique_ptr<DOMTokenList>&& classList) { lazyInitialize(m_classList, std::move(classList)); }
+
+    CSSStyleDeclaration* inlineStyleCSSOMWrapper() const LIFETIME_BOUND { return m_inlineStyleCSSOMWrapper.get(); }
+    void setInlineStyleCSSOMWrapper(const Element& owner, CSSStyleDeclaration& wrapper) { m_inlineStyleCSSOMWrapper.set(owner, wrapper); }
+    void setClassList(const Element& owner, DOMTokenList& classList) { ASSERT(!m_classList); m_classList.set(owner, &classList); }
 
     DatasetDOMStringMap* dataset() const LIFETIME_BOUND { return m_dataset.get(); }
-    void setDataset(const std::unique_ptr<DatasetDOMStringMap>&& dataset) { lazyInitialize(m_dataset, std::move(dataset)); }
+    void setDataset(const Element& owner, DatasetDOMStringMap& dataset) { ASSERT(!m_dataset); m_dataset.set(owner, &dataset); }
+
+    ElementInternals* elementInternals() const LIFETIME_BOUND { return m_elementInternals.get(); }
+    void setElementInternals(const Element& owner, ElementInternals& internals) { ASSERT(!m_elementInternals); m_elementInternals.set(owner, &internals); }
 
     ScrollPosition savedLayerScrollPosition() const { return m_savedLayerScrollPosition; }
     void setSavedLayerScrollPosition(ScrollPosition position) { m_savedLayerScrollPosition = position; }
 
     bool hasAnimationRareData() const { return !m_animationRareData.isEmpty(); }
     ElementAnimationRareData* animationRareData(const std::optional<Style::PseudoElementIdentifier>&) const LIFETIME_BOUND;
-    ElementAnimationRareData& ensureAnimationRareData(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
+    ElementAnimationRareData& ensureAnimationRareData(const Element& owner, const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
 
     AtomString viewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&) const;
     void setViewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&, const AtomString&);
 
     DOMTokenList* partList() const LIFETIME_BOUND { return m_partList.get(); }
-    void setPartList(const std::unique_ptr<DOMTokenList>&& partList) { lazyInitialize(m_partList, std::move(partList)); }
+    void setPartList(const Element& owner, DOMTokenList& partList) { ASSERT(!m_partList); m_partList.set(owner, &partList); }
 
     const SpaceSplitString& partNames() const LIFETIME_BOUND { return m_partNames; }
     void setPartNames(SpaceSplitString&& partNames) { m_partNames = WTF::move(partNames); }
@@ -156,7 +191,7 @@ public:
     void setPopoverData(std::unique_ptr<PopoverData>&& popoverData) { m_popoverData = WTF::move(popoverData); }
 
     Element* invokedPopover() const { return m_invokedPopover.get(); }
-    void setInvokedPopover(RefPtr<Element>&& element) { m_invokedPopover = WTF::move(element); }
+    void setInvokedPopover(Element* element) { m_invokedPopover = element; }
 
     const std::optional<OptionSet<ContentRelevancy>>& contentRelevancy() const LIFETIME_BOUND { return m_contentRelevancy; }
     void setContentRelevancy(OptionSet<ContentRelevancy>& contentRelevancy) { m_contentRelevancy = contentRelevancy; }
@@ -264,12 +299,13 @@ private:
     std::unique_ptr<Style::ComputedStyle> m_displayContentsOrNoneStyle;
 
     AtomString m_effectiveLang;
-    const std::unique_ptr<DatasetDOMStringMap> m_dataset;
-    const std::unique_ptr<DOMTokenList> m_classList;
+    GCMember<DatasetDOMStringMap> m_dataset;
+    GCMember<DOMTokenList> m_classList;
     const std::unique_ptr<CustomElementReactionQueue> m_customElementReactionQueue;
     const std::unique_ptr<CustomElementDefaultARIA> m_customElementDefaultARIA;
     const std::unique_ptr<FormAssociatedCustomElement> m_formAssociatedCustomElement;
-    const std::unique_ptr<NamedNodeMap> m_attributeMap;
+    GCMember<NamedNodeMap> m_attributeMap;
+    GCMember<ElementInternals> m_elementInternals;
 
     const std::unique_ptr<IntersectionObserverData> m_intersectionObserverData;
     const std::unique_ptr<ResizeObserverData> m_resizeObserverData;
@@ -282,13 +318,19 @@ private:
 
     HashMap<std::optional<Style::PseudoElementIdentifier>, AtomString> m_viewTransitionCapturedName;
 
-    RefPtr<PseudoElement> m_beforePseudoElement;
-    RefPtr<PseudoElement> m_afterPseudoElement;
+    GCMember<PseudoElement> m_beforePseudoElement;
+    GCMember<PseudoElement> m_afterPseudoElement;
+
+    GCMemberVector<Attr> m_attrNodeList;
+    unsigned m_attributeCountInElementRealm { 0 };
+
+    JSValueInWrappedObject m_cachedAttributeStyleMap;
 
     const RefPtr<StylePropertyMap> m_attributeStyleMap;
     const RefPtr<StylePropertyMapReadOnly> m_computedStyleMap;
 
-    const std::unique_ptr<DOMTokenList> m_partList;
+    GCMember<DOMTokenList> m_partList;
+    GCMember<CSSStyleDeclaration> m_inlineStyleCSSOMWrapper;
     SpaceSplitString m_partNames;
 
     AtomString m_nonce;
@@ -299,7 +341,7 @@ private:
 
     std::unique_ptr<PopoverData> m_popoverData;
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_invokedPopover;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_invokedPopover;
 
     const RefPtr<CustomStateSet> m_customStateSet;
 
@@ -319,20 +361,18 @@ inline ElementRareData::ElementRareData()
 
 inline ElementRareData::~ElementRareData()
 {
-    ASSERT(!m_beforePseudoElement);
-    ASSERT(!m_afterPseudoElement);
 }
 
-inline void ElementRareData::setBeforePseudoElement(RefPtr<PseudoElement>&& pseudoElement)
+inline void ElementRareData::setBeforePseudoElement(const Element& owner, PseudoElement* pseudoElement)
 {
     ASSERT(!m_beforePseudoElement || !pseudoElement);
-    m_beforePseudoElement = WTF::move(pseudoElement);
+    m_beforePseudoElement.set(owner, pseudoElement);
 }
 
-inline void ElementRareData::setAfterPseudoElement(RefPtr<PseudoElement>&& pseudoElement)
+inline void ElementRareData::setAfterPseudoElement(const Element& owner, PseudoElement* pseudoElement)
 {
     ASSERT(!m_afterPseudoElement || !pseudoElement);
-    m_afterPseudoElement = WTF::move(pseudoElement);
+    m_afterPseudoElement.set(owner, pseudoElement);
 }
 
 inline void ElementRareData::resetComputedStyle()
@@ -357,12 +397,14 @@ inline ElementAnimationRareData* ElementRareData::animationRareData(const std::o
     return m_animationRareData.get(pseudoElementIdentifier);
 }
 
-inline ElementAnimationRareData& ElementRareData::ensureAnimationRareData(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
+inline ElementAnimationRareData& ElementRareData::ensureAnimationRareData(const Element& owner, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
     if (auto* animationRareData = this->animationRareData(pseudoElementIdentifier))
         return *animationRareData;
 
-    auto result = m_animationRareData.add(pseudoElementIdentifier, makeUnique<ElementAnimationRareData>());
+    auto animationRareData = makeUnique<ElementAnimationRareData>(owner);
+    Locker locker { nodeGCOwner(owner).lock() };
+    auto result = m_animationRareData.add(pseudoElementIdentifier, WTF::move(animationRareData));
     ASSERT(result.isNewEntry);
     return *result.iterator->value.get();
 }

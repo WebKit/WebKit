@@ -75,7 +75,7 @@ SVGImageElement& RenderSVGImage::imageElement() const
 
 FloatRect RenderSVGImage::calculateObjectBoundingBox() const
 {
-    return calculateSVGImageObjectBoundingBox(protect(imageElement()), *this, protect(styleImage()));
+    return calculateSVGImageObjectBoundingBox(imageElement(), *this, protect(styleImage()));
 }
 
 void RenderSVGImage::layout()
@@ -150,7 +150,7 @@ ImageDrawResult RenderSVGImage::paintIntoRect(PaintInfo& paintInfo, const FloatR
     if (!styleImage || !styleImage->canDrawAtSize(*this, rect.size()))
         return ImageDrawResult::DidNothing;
 
-    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(protect(document())->securityOrigin())))
+    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(document().securityOrigin())))
         return ImageDrawResult::DidNothing;
 
     auto descriptor = calculateSVGImageDrawDescriptor(*styleImage, *this, paintInfo.context(), imageRenderingSize, rect.size(), paintInfo.paintBehavior);
@@ -199,7 +199,7 @@ void RenderSVGImage::paintForeground(PaintInfo& paintInfo, const LayoutPoint& pa
 
         auto localVisibleRect = visibleRect;
         localVisibleRect.moveBy(-paintOffset);
-        protect(document())->didPaintImage(protect(imageElement()).get(), styleImage.get(), localVisibleRect);
+        document().didPaintImage(imageElement(), styleImage.get(), localVisibleRect);
     }
 }
 
@@ -236,7 +236,7 @@ bool RenderSVGImage::nodeAtPoint(const HitTestRequest& request, HitTestResult& r
         if (hitRules.canHitFill) {
             if (m_objectBoundingBox.contains(localPoint)) {
                 updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
-                if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, locationInContainer, visualOverflowRect) == HitTestProgress::Stop)
+                if (result.addNodeToListBasedTestResult(nodeForHitTest(), request, locationInContainer, visualOverflowRect) == HitTestProgress::Stop)
                     return true;
             }
         }
@@ -319,11 +319,11 @@ void RenderSVGImage::imageChanged(const Style::Image& image, const IntRect* rect
     repaintOrMarkForLayout(rect);
 
     if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->deferRecomputeIsIgnoredIfNeeded(protect(imageElement()).ptr());
+        cache->deferRecomputeIsIgnoredIfNeeded(&imageElement());
 
     if (RefPtr styleImage = m_styleImage; styleImage && styleImage->currentFrameIsComplete(this)) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, styleImage.get());
+            document().didLoadImage(styleable->element, styleImage.get());
     }
 }
 
@@ -365,12 +365,12 @@ bool RenderSVGImage::bufferForeground(PaintInfo& paintInfo, const LayoutPoint& p
 
 bool RenderSVGImage::needsHasSVGTransformFlags() const
 {
-    return protect(imageElement())->hasTransformRelatedAttributes();
+    return imageElement().hasTransformRelatedAttributes();
 }
 
 void RenderSVGImage::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
-    applySVGTransform(transform, protect(imageElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, imageElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 } // namespace WebCore

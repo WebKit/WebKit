@@ -129,7 +129,7 @@ bool ScrollLatchingController::latchingAllowsScrollingInFrame(const LocalFrame& 
     return false;
 }
 
-void ScrollLatchingController::updateAndFetchLatchingStateForFrame(LocalFrame& frame, const PlatformWheelEvent& wheelEvent, RefPtr<Element>& latchedElement, WeakPtr<ScrollableArea>& scrollableArea, bool& isOverWidget)
+void ScrollLatchingController::updateAndFetchLatchingStateForFrame(LocalFrame& frame, const PlatformWheelEvent& wheelEvent, Element*& latchedElement, WeakPtr<ScrollableArea>& scrollableArea, bool& isOverWidget)
 {
     if (wheelEvent.isGestureStart()) {
         // We can have existing state here because state is cleared on a timer.
@@ -166,12 +166,12 @@ void ScrollLatchingController::updateAndFetchLatchingStateForFrame(LocalFrame& f
             scrollableArea = state.scrollableArea;
             isOverWidget = state.isOverWidget;
 
-            LOG_WITH_STREAM(ScrollLatching, stream << "ScrollLatchingController::updateAndFetchLatchingStateForFrame() - using state for Frame " << &frame << " element " << latchedElement.get() << " scrollableArea " << scrollableArea);
+            LOG_WITH_STREAM(ScrollLatching, stream << "ScrollLatchingController::updateAndFetchLatchingStateForFrame() - using state for Frame " << &frame << " element " << latchedElement << " scrollableArea " << scrollableArea);
         }
     }
 }
 
-bool ScrollLatchingController::fetchLatchedStateIfIndependentOfHitTest(const LocalFrame& frame, const PlatformWheelEvent& wheelEvent, RefPtr<Element>& latchedElement, WeakPtr<ScrollableArea>& scrollableArea, bool& isOverWidget) const
+bool ScrollLatchingController::fetchLatchedStateIfIndependentOfHitTest(const LocalFrame& frame, const PlatformWheelEvent& wheelEvent, Element*& latchedElement, WeakPtr<ScrollableArea>& scrollableArea, bool& isOverWidget) const
 {
     // These events either start, reset, or don't use latching, so they require a hit test.
     if (!wheelEvent.useLatchedEventElement() || wheelEvent.isGestureStart() || wheelEvent.shouldResetLatching() || wheelEvent.isNonGestureEvent())
@@ -193,7 +193,7 @@ void ScrollLatchingController::removeLatchingStateForTarget(const Element& eleme
         return;
 
     auto findResult = m_frameStateStack.findIf([&element] (const auto& state) {
-        RefPtr wheelElement = state.wheelEventElement;
+        auto* wheelElement = state.wheelEventElement.get();
         return wheelElement && element.isEqualNode(wheelElement);
     });
     

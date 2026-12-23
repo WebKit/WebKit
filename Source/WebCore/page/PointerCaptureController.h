@@ -26,6 +26,8 @@
 
 #include <WebCore/DoublePoint.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/MouseEventTypes.h>
 #include <WebCore/PointerID.h>
 #include <wtf/HashMap.h>
@@ -62,7 +64,7 @@ public:
     void pointerLockWasApplied();
     void elementWasRemoved(Element&);
 
-    RefPtr<PointerEvent> pointerEventForMouseEvent(const MouseEvent&, PointerID, const String& pointerType);
+    PointerEvent* pointerEventForMouseEvent(const MouseEvent&, PointerID, const String& pointerType);
 
 #if ENABLE(TOUCH_EVENTS) && (PLATFORM(IOS_FAMILY) || PLATFORM(WPE) || PLATFORM(GTK))
     void dispatchEventForTouchAtIndex(EventTarget&, const PlatformTouchEvent&, unsigned, bool isPrimary, WindowProxy&, const DoublePoint&);
@@ -100,10 +102,10 @@ private:
             return adoptRef(*new CapturingData(pointerType));
         }
 
-        WeakPtr<Document, WeakPtrImplWithEventTargetData> activeDocument;
-        RefPtr<Element> pendingTargetOverride;
-        RefPtr<Element> targetOverride;
-        RefPtr<Element> previousTarget;
+        GCWeak<Document, WeakPtrImplWithEventTargetData> activeDocument;
+        GCPersistent<Element> pendingTargetOverride;
+        GCPersistent<Element> targetOverride;
+        GCPersistent<Element> previousTarget;
         bool hasAnyElement() const {
             return pendingTargetOverride || targetOverride || previousTarget;
         }
@@ -142,7 +144,7 @@ private:
     void elementWasRemovedSlow(Element&);
 
     static bool hierarchyHasCapturingEventListeners(Element*, const AtomString& eventName);
-    void dispatchBoundaryEvents(Element* previousTarget, Element* currentTarget, NOESCAPE const Function<Ref<PointerEvent>(const AtomString& eventType)>& createEvent);
+    void dispatchBoundaryEvents(Element* previousTarget, Element* currentTarget, NOESCAPE const Function<PointerEvent&(const AtomString& eventType)>& createEvent);
     void dispatchOverOrOutEvent(const AtomString&, EventTarget*, const PlatformTouchEvent&, unsigned index, bool isPrimary, WindowProxy&, DoublePoint);
     void dispatchEnterOrLeaveEvent(const AtomString&, Element&, const PlatformTouchEvent&, unsigned index, bool isPrimary, WindowProxy&, DoublePoint);
 #if PLATFORM(MAC)

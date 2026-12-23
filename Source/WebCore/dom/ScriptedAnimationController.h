@@ -84,7 +84,7 @@ private:
     };
     Vector<CallbackData> m_callbackDataList;
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     CallbackId m_nextCallbackId { 0 };
     int m_suspendCount { 0 };
 

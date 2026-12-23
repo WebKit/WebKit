@@ -823,12 +823,12 @@ AccessibilityObjectAtspi::TextAttributes AccessibilityObjectAtspi::textAttribute
 
     VisiblePosition offsetPosition = m_coreObject->visiblePositionForIndex(adjustInputOffset(*utf16Offset, m_hasListMarkerAtStart));
     auto deepPosition = offsetPosition.deepEquivalent();
-    RefPtr childNode = deepPosition.deprecatedNode();
+    auto* childNode = deepPosition.deprecatedNode();
     // visiblePositionForIndex() may canonicalize to an equivalent position in preceding content; use
     // the downstream position so childNode stays inside this object.
     if (childNode && !m_coreObject->node()->contains(*childNode)) {
-        if (RefPtr downstreamNode = deepPosition.downstream().deprecatedNode(); m_coreObject->node()->contains(downstreamNode.get()))
-            childNode = WTF::move(downstreamNode);
+        if (auto* downstreamNode = deepPosition.downstream().deprecatedNode(); m_coreObject->node()->contains(downstreamNode))
+            childNode = downstreamNode;
     }
     if (!childNode)
         return { WTF::move(defaultAttributes), -1, -1 };

@@ -24,31 +24,28 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/NodeFilter.h>
-#include <WebCore/ScriptWrappable.h>
 #include <WebCore/Traversal.h>
-#include <wtf/Lock.h>
-#include <wtf/RefCounted.h>
-#include <wtf/TZoneMalloc.h>
-#include <wtf/ThreadAssertions.h>
 
 namespace WebCore {
 
-class WebCoreOpaqueRoot;
 template<typename> class ExceptionOr;
 
-class TreeWalker final : public ScriptWrappable, public RefCounted<TreeWalker>, public NodeIteratorBase {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(TreeWalker, WEBCORE_EXPORT);
+class TreeWalker final : public GCObject, public NodeIteratorBase {
+    WEBCORE_MAKE_GC_ALLOCATED(TreeWalker);
 public:
-    static Ref<TreeWalker> create(Node& rootNode, unsigned long whatToShow, RefPtr<NodeFilter>&& filter)
+    using GCRootType = TreeWalker;
+
+    static TreeWalker& create(Node& rootNode, unsigned long whatToShow, RefPtr<NodeFilter>&& filter)
     {
-        return adoptRef(*new TreeWalker(rootNode, whatToShow, WTF::move(filter)));
-    }                            
+        return *new TreeWalker(rootNode, whatToShow, WTF::move(filter));
+    }
 
-    Node& currentNode() { assertIsOwnerThread(); return m_current.get(); }
-    const Node& currentNode() const { assertIsOwnerThread(); return m_current.get(); }
-
-    NODELETE WebCoreOpaqueRoot opaqueRootForCurrentNodeInGCThread() const;
+    Node& currentNode() { return *m_current; }
+    const Node& currentNode() const { return *m_current; }
 
     WEBCORE_EXPORT void setCurrentNode(Node&);
 
@@ -60,19 +57,24 @@ public:
     WEBCORE_EXPORT ExceptionOr<Node*> previousNode();
     WEBCORE_EXPORT ExceptionOr<Node*> nextNode();
 
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     TreeWalker(Node&, unsigned long whatToShow, RefPtr<NodeFilter>&&);
 
     enum class SiblingTraversalType { Previous, Next };
     template<SiblingTraversalType> ExceptionOr<Node*> traverseSiblings();
 
-    Node* setCurrent(Ref<Node>&&);
+    Node* setCurrent(Node&);
 
-    mutable Lock m_currentLock;
-    // Only mutated on the main thread while holding m_currentLock, so main-thread reads use
-    // assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    Ref<Node> m_current WTF_GUARDED_BY_LOCK(m_currentLock);
-    WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_currentLock, mainThreadLike);
+    GCMember<Node> m_current;
 };
+
+template<typename Visitor>
+void TreeWalker::visitGCMembers(Visitor& visitor) const
+{
+    NodeIteratorBase::visitGCMembers(visitor, *this);
+    m_current.visit(visitor, *this);
+}
 
 } // namespace WebCore

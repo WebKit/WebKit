@@ -43,6 +43,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "EventTargetInterfaces.h"
+#include "GCPersistent.h"
 #include "HTMLMediaElement.h"
 #include "InbandTextTrack.h"
 #include "InbandTextTrackPrivate.h"
@@ -250,7 +251,7 @@ MediaSource::~MediaSource()
 
 Ref<Logger> MediaSource::logger(ScriptExecutionContext& context)
 {
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         return document->logger();
 
     Ref logger = Logger::create(this);
@@ -713,7 +714,7 @@ ExceptionOr<Ref<SourceBuffer>> MediaSource::addSourceBuffer(const String& type)
     // 2. If type contains a MIME type that is not supported ..., then throw a
     // NotSupportedError exception and abort these steps.
     Vector<MIMEType> mediaContentTypesRequiringHardwareSupport;
-    RefPtr document = dynamicDowncast<Document>(*context);
+    auto* document = dynamicDowncast<Document>(*context);
     if (document)
         mediaContentTypesRequiringHardwareSupport.appendVector(document->settings().mediaContentTypesRequiringHardwareSupport());
 
@@ -797,7 +798,7 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
     ASSERT(scriptExecutionContext());
     if (!scriptExecutionContext()->activeDOMObjectsAreStopped()) {
         // 4. Let SourceBuffer audioTracks list equal the AudioTrackList object returned by sourceBuffer.audioTracks.
-        RefPtr audioTracks = buffer.audioTracksIfExists();
+        auto* audioTracks = buffer.audioTracksIfExists();
 
         // 5. If the SourceBuffer audioTracks list is not empty, then run the following steps:
         if (audioTracks && audioTracks->length()) {
@@ -808,28 +809,28 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
 
             // 5.3 For each AudioTrack object in the SourceBuffer audioTracks list, run the following steps:
             for (ssize_t index = audioTracks->length() - 1; index >= 0; index--) {
-                Ref track = audioTracks->item(index);
+                AudioTrack& track = audioTracks->item(index);
 
                 if (withDestruction) {
                     // 5.3.1 Set the sourceBuffer attribute on the AudioTrack object to null.
-                    track->setSourceBuffer(nullptr);
+                    track.setSourceBuffer(nullptr);
                 }
 
                 // 5.3.2 If the enabled attribute on the AudioTrack object is true, then set the removed enabled
                 // audio track flag to true.
-                if (track->enabled())
+                if (track.enabled())
                     removedEnabledAudioTrack = true;
 
                 // 5.3.3 Remove the AudioTrack object from the HTMLMediaElement audioTracks list.
                 // 5.3.4 Queue a task to fire a trusted event named removetrack, that does not bubble and is not
                 // cancelable, and that uses the TrackEvent interface, at the HTMLMediaElement audioTracks list.
                 if (isMainThread()) {
-                    ensureWeakOnHTMLMediaElementContext([track = track](auto& mediaElement) mutable {
+                    ensureWeakOnHTMLMediaElementContext([track = GCPersistent { track }](auto& mediaElement) mutable {
                         // FIXME: Need to send a mirror when we are in a worker.
-                        mediaElement.removeAudioTrack(WTF::move(track));
+                        mediaElement.removeAudioTrack(*track);
                     });
                 } else {
-                    ensureWeakOnHTMLMediaElementContext([trackID = track->trackId()](auto& mediaElement) mutable {
+                    ensureWeakOnHTMLMediaElementContext([trackID = track.trackId()](auto& mediaElement) mutable {
                         mediaElement.removeAudioTrack(trackID);
                     });
                 }
@@ -846,13 +847,13 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
             // named change at the HTMLMediaElement audioTracks list.
             if (removedEnabledAudioTrack) {
                 ensureWeakOnHTMLMediaElementContext([](auto& mediaElement) {
-                    protect(mediaElement.ensureAudioTracks())->scheduleChangeEvent();
+                    mediaElement.ensureAudioTracks().scheduleChangeEvent();
                 });
             }
         }
 
         // 6. Let SourceBuffer videoTracks list equal the VideoTrackList object returned by sourceBuffer.videoTracks.
-        RefPtr videoTracks = buffer.videoTracksIfExists();
+        auto* videoTracks = buffer.videoTracksIfExists();
 
         // 7. If the SourceBuffer videoTracks list is not empty, then run the following steps:
         if (videoTracks && videoTracks->length()) {
@@ -863,28 +864,28 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
 
             // 7.3 For each VideoTrack object in the SourceBuffer videoTracks list, run the following steps:
             for (ssize_t index = videoTracks->length() - 1; index >= 0; index--) {
-                Ref track = videoTracks->item(index);
+                VideoTrack& track = videoTracks->item(index);
 
                 if (withDestruction) {
                     // 7.3.1 Set the sourceBuffer attribute on the VideoTrack object to null.
-                    track->setSourceBuffer(nullptr);
+                    track.setSourceBuffer(nullptr);
                 }
 
                 // 7.3.2 If the selected attribute on the VideoTrack object is true, then set the removed selected
                 // video track flag to true.
-                if (track->selected())
+                if (track.selected())
                     removedSelectedVideoTrack = true;
 
                 // 7.3.3 Remove the VideoTrack object from the HTMLMediaElement videoTracks list.
                 // 7.3.4 Queue a task to fire a trusted event named removetrack, that does not bubble and is not
                 // cancelable, and that uses the TrackEvent interface, at the HTMLMediaElement videoTracks list.
                 if (isMainThread()) {
-                    ensureWeakOnHTMLMediaElementContext([track = track](auto& mediaElement) mutable {
+                    ensureWeakOnHTMLMediaElementContext([track = GCPersistent { track }](auto& mediaElement) mutable {
                         // FIXME: Need to send a mirror when we are in a worker.
-                        mediaElement.removeVideoTrack(WTF::move(track));
+                        mediaElement.removeVideoTrack(*track);
                     });
                 } else {
-                    ensureWeakOnHTMLMediaElementContext([trackID = track->trackId()](auto& mediaElement) mutable {
+                    ensureWeakOnHTMLMediaElementContext([trackID = track.trackId()](auto& mediaElement) mutable {
                         mediaElement.removeVideoTrack(trackID);
                     });
                 }
@@ -901,13 +902,13 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
             // named change at the HTMLMediaElement videoTracks list.
             if (removedSelectedVideoTrack) {
                 ensureWeakOnHTMLMediaElementContext([](auto& mediaElement) {
-                    protect(mediaElement.ensureVideoTracks())->scheduleChangeEvent();
+                    mediaElement.ensureVideoTracks().scheduleChangeEvent();
                 });
             }
         }
 
         // 8. Let SourceBuffer textTracks list equal the TextTrackList object returned by sourceBuffer.textTracks.
-        RefPtr textTracks = buffer.textTracksIfExists();
+        auto* textTracks = buffer.textTracksIfExists();
 
         // 9. If the SourceBuffer textTracks list is not empty, then run the following steps:
         if (textTracks && textTracks->length()) {
@@ -918,27 +919,27 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
 
             // 9.3 For each TextTrack object in the SourceBuffer textTracks list, run the following steps:
             for (ssize_t index = textTracks->length() - 1; index >= 0; index--) {
-                Ref track = *textTracks->item(index);
+                auto& track = *textTracks->item(index);
 
                 if (withDestruction) {
                     // 9.3.1 Set the sourceBuffer attribute on the TextTrack object to null.
-                    track->setSourceBuffer(nullptr);
+                    track.setSourceBuffer(nullptr);
                 }
 
                 // 9.3.2 If the mode attribute on the TextTrack object is set to "showing" or "hidden", then
                 // set the removed enabled text track flag to true.
-                if (track->mode() == TextTrack::Mode::Showing || track->mode() == TextTrack::Mode::Hidden)
+                if (track.mode() == TextTrack::Mode::Showing || track.mode() == TextTrack::Mode::Hidden)
                     removedEnabledTextTrack = true;
 
                 // 9.3.3 Remove the TextTrack object from the HTMLMediaElement textTracks list.
                 // 9.3.4 Queue a task to fire a trusted event named removetrack, that does not bubble and is not
                 // cancelable, and that uses the TrackEvent interface, at the HTMLMediaElement textTracks list.
                 if (isMainThread()) {
-                    ensureWeakOnHTMLMediaElementContext([track = track](HTMLMediaElement& mediaElement) mutable {
-                        mediaElement.removeTextTrack(WTF::move(track), HTMLMediaElement::ScheduleEvent::Yes);
+                    ensureWeakOnHTMLMediaElementContext([track = GCPersistent { track }](HTMLMediaElement& mediaElement) mutable {
+                        mediaElement.removeTextTrack(*track, HTMLMediaElement::ScheduleEvent::Yes);
                     });
                 } else {
-                    ensureWeakOnHTMLMediaElementContext([trackID = track->trackId()](auto& mediaElement) mutable {
+                    ensureWeakOnHTMLMediaElementContext([trackID = track.trackId()](auto& mediaElement) mutable {
                         mediaElement.removeTextTrack(trackID);
                     });
                 }
@@ -955,7 +956,7 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
             // named change at the HTMLMediaElement textTracks list.
             if (removedEnabledTextTrack) {
                 ensureWeakOnHTMLMediaElementContext([](auto& mediaElement) {
-                    protect(mediaElement.ensureTextTracks())->scheduleChangeEvent();
+                    mediaElement.ensureTextTracks().scheduleChangeEvent();
                 });
             }
         }
@@ -967,7 +968,7 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
 bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String& type)
 {
     Vector<MIMEType> mediaContentTypesRequiringHardwareSupport;
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         mediaContentTypesRequiringHardwareSupport.appendVector(document->settings().mediaContentTypesRequiringHardwareSupport());
 
     return isTypeSupported(context, type, WTF::move(mediaContentTypesRequiringHardwareSupport));
@@ -982,7 +983,7 @@ bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String&
         return false;
 
     auto mimeType = MIMEType::parse(type);
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context);
 
     // 2. If type does not contain a valid MIME type string, then return false.
     if (!mimeType)
@@ -1085,8 +1086,8 @@ void MediaSource::detachFromElement()
 
     // 3. Remove all the SourceBuffer objects from activeSourceBuffers.
     // 4. Queue a task to fire a simple event named removesourcebuffer at activeSourceBuffers.
-    // can be called from the destructor, where we may no longer have a scriptExecutionContext.
-    if (scriptExecutionContext()) {
+    // can be called from the destructor, where we may no longer have a scriptExecutionContext, and must not queue events.
+    if (scriptExecutionContext() && !m_isBeingDestroyed) {
         while (m_activeSourceBuffers->length()) {
             Ref buffer = m_activeSourceBuffers->item(0).releaseNonNull();
             if (detachable()) {
@@ -1096,7 +1097,7 @@ void MediaSource::detachFromElement()
                 removeSourceBuffer(buffer);
         }
     } else
-        m_activeSourceBuffers->replaceWith({ });
+        m_activeSourceBuffers->clearWithoutEvents();
 
     if (detachable()) {
         for (Ref sourceBuffer : m_sourceBuffers.get())
@@ -1118,15 +1119,15 @@ void MediaSource::removeAllSourceBuffersAndShutdownPrivate()
 {
     // 5. Remove all the SourceBuffer objects from sourceBuffers.
     // 6. Queue a task to fire a simple event named removesourcebuffer at sourceBuffers.
-    // can be called from the destructor, where we may no longer have a scriptExecutionContext.
-    if (scriptExecutionContext()) {
+    // can be called from the destructor, where we may no longer have a scriptExecutionContext, and must not queue events.
+    if (scriptExecutionContext() && !m_isBeingDestroyed) {
         while (m_sourceBuffers->length())
             removeSourceBuffer(*m_sourceBuffers->item(0));
     } else {
-        m_activeSourceBuffers->replaceWith({ });
+        m_activeSourceBuffers->clearWithoutEvents();
         for (Ref sourceBuffer : m_sourceBuffers.get())
             sourceBuffer->removedFromMediaSource();
-        m_sourceBuffers->replaceWith({ });
+        m_sourceBuffers->clearWithoutEvents();
     }
 
     if (RefPtr msp = m_private) {
@@ -1140,7 +1141,7 @@ void MediaSource::sourceBufferDidChangeActiveState(SourceBuffer&, bool)
     regenerateActiveSourceBuffers();
 }
 
-bool MediaSource::attachToElement(WeakPtr<HTMLMediaElement>&& element)
+bool MediaSource::attachToElement(GCWeak<HTMLMediaElement>&& element)
 {
     if (m_isAttached || !scriptExecutionContext())
         return false;
@@ -1267,7 +1268,7 @@ ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(con
     Ref msp = *m_private;
 
 #if ENABLE(MEDIA_RECORDER_WEBM)
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
 #endif
 
     RefPtr<SourceBufferPrivate> sourceBufferPrivate;
@@ -1350,7 +1351,7 @@ void MediaSource::notifyElementUpdateMediaState() const
 void MediaSource::ensureWeakOnHTMLMediaElementContext(Function<void(HTMLMediaElement&)>&& task) const
 {
     ensureOnMainThread([weakMediaElement = m_mediaElement, task = WTF::move(task)]() mutable {
-        if (RefPtr<HTMLMediaElement> mediaElement = weakMediaElement.get())
+        if (auto* mediaElement = weakMediaElement.get())
             task(*mediaElement);
     });
 }
@@ -1444,37 +1445,37 @@ void MediaSource::incrementDroppedFrameCount()
     });
 }
 
-void MediaSource::addAudioTrackToElement(Ref<AudioTrack>&& track)
+void MediaSource::addAudioTrackToElement(AudioTrack& track)
 {
-    ensureWeakOnHTMLMediaElementContext([track = WTF::move(track)](auto& mediaElement) mutable {
-        mediaElement.addAudioTrack(WTF::move(track));
+    ensureWeakOnHTMLMediaElementContext([track = GCPersistent { track }](auto& mediaElement) mutable {
+        mediaElement.addAudioTrack(*track);
     });
 }
 
-void MediaSource::addTextTrackToElement(Ref<TextTrack>&& track)
+void MediaSource::addTextTrackToElement(TextTrack& track)
 {
-    ensureWeakOnHTMLMediaElementContext([track = WTF::move(track)](auto& mediaElement) mutable {
-        mediaElement.addTextTrack(WTF::move(track));
+    ensureWeakOnHTMLMediaElementContext([track = GCPersistent { track }](auto& mediaElement) mutable {
+        mediaElement.addTextTrack(*track);
     });
 }
 
-void MediaSource::addVideoTrackToElement(Ref<VideoTrack>&& track)
+void MediaSource::addVideoTrackToElement(VideoTrack& track)
 {
-    ensureWeakOnHTMLMediaElementContext([track = WTF::move(track)](HTMLMediaElement& mediaElement) mutable {
+    ensureWeakOnHTMLMediaElementContext([track = GCPersistent { track }](HTMLMediaElement& mediaElement) mutable {
         // Select the first video track being added and unselect the next ones, since only one
         // video track can be selected at once.
-        RefPtr videoTracks = mediaElement.videoTracks();
+        auto* videoTracks = mediaElement.videoTracks();
         track->setSelected(!(videoTracks && videoTracks->length()));
-        mediaElement.addVideoTrack(WTF::move(track));
+        mediaElement.addVideoTrack(*track);
     });
 }
 
 void MediaSource::addAudioTrackMirrorToElement(Ref<AudioTrackPrivate>&& track, bool enabled)
 {
     ensureWeakOnHTMLMediaElementContext([track = WTF::move(track), enabled](HTMLMediaElement& mediaElement) mutable {
-        Ref audioTrack = AudioTrack::create(protect(mediaElement.scriptExecutionContext()).get(), track);
-        audioTrack->setEnabled(enabled);
-        mediaElement.addAudioTrack(WTF::move(audioTrack));
+        auto& audioTrack = AudioTrack::create(protect(mediaElement.scriptExecutionContext()).get(), track);
+        audioTrack.setEnabled(enabled);
+        mediaElement.addAudioTrack(audioTrack);
     });
 }
 
@@ -1490,9 +1491,9 @@ void MediaSource::addTextTrackMirrorToElement(Ref<InbandTextTrackPrivate>&& trac
 void MediaSource::addVideoTrackMirrorToElement(Ref<VideoTrackPrivate>&& track, bool selected)
 {
     ensureWeakOnHTMLMediaElementContext([track = WTF::move(track), selected](HTMLMediaElement& mediaElement) mutable {
-        auto videoTrack = VideoTrack::create(protect(mediaElement.scriptExecutionContext()).get(), track);
-        videoTrack->setSelected(selected);
-        mediaElement.addVideoTrack(WTF::move(videoTrack));
+        auto& videoTrack = VideoTrack::create(protect(mediaElement.scriptExecutionContext()).get(), track);
+        videoTrack.setSelected(selected);
+        mediaElement.addVideoTrack(videoTrack);
     });
 }
 

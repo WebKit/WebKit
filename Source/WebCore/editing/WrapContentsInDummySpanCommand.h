@@ -38,6 +38,8 @@ public:
         return adoptRef(*new WrapContentsInDummySpanCommand(element));
     }
 
+    ~WrapContentsInDummySpanCommand() override;
+
 private:
     explicit WrapContentsInDummySpanCommand(Element&);
 
@@ -50,8 +52,8 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<Element> m_element;
-    const RefPtr<HTMLElement> m_dummySpan;
+    const GCPersistent<Element> m_element;
+    GCPersistent<HTMLElement> m_dummySpan;
 };
 
 } // namespace WebCore

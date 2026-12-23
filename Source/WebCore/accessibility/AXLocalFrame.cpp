@@ -77,7 +77,7 @@ AccessibilityObject* AXLocalFrame::crossFrameChildObject() const
     if (!localFrame)
         return nullptr;
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return nullptr;
 

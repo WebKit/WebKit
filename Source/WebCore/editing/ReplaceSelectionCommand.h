@@ -28,7 +28,9 @@
 
 #include "CompositeEditCommand.h"
 #include "DocumentFragment.h"
+#include "GCPersistent.h"
 #include "NodeTraversal.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -47,9 +49,9 @@ public:
         IgnoreMailBlockquote = 1 << 6,
     };
 
-    static Ref<ReplaceSelectionCommand> create(Ref<Document>&& document, RefPtr<DocumentFragment>&& fragment, OptionSet<CommandOption> options, EditAction editingAction = EditAction::Insert)
+    static Ref<ReplaceSelectionCommand> create(Document& document, DocumentFragment* fragment, OptionSet<CommandOption> options, EditAction editingAction = EditAction::Insert)
     {
-        return adoptRef(*new ReplaceSelectionCommand(WTF::move(document), WTF::move(fragment), options, editingAction));
+        return adoptRef(*new ReplaceSelectionCommand(document, fragment, options, editingAction));
     }
 
     virtual ~ReplaceSelectionCommand();
@@ -60,14 +62,15 @@ public:
     std::optional<SimpleRange> insertedContentRange() const;
 
 private:
-    ReplaceSelectionCommand(Ref<Document>&&, RefPtr<DocumentFragment>&&, OptionSet<CommandOption>, EditAction);
+    ReplaceSelectionCommand(Document&, DocumentFragment*, OptionSet<CommandOption>, EditAction);
 
     String inputEventData() const final;
-    RefPtr<DataTransfer> inputEventDataTransfer() const final;
+    DataTransfer* inputEventDataTransfer() const final;
     bool willApplyCommand() final;
     void doApply() override;
 
     class InsertedNodes {
+        WTF_FORBID_HEAP_ALLOCATION;
     public:
         void respondToNodeInsertion(Node*);
         void willRemoveNodePreservingChildren(Node*);
@@ -76,7 +79,7 @@ private:
         void didReplaceNode(Node*, Node* newNode);
 
         NODELETE bool isEmpty() { return !m_firstNodeInserted; }
-        Node* firstNodeInserted() const LIFETIME_BOUND { return m_firstNodeInserted.get(); }
+        Node* firstNodeInserted() const LIFETIME_BOUND { return m_firstNodeInserted; }
         Node* lastLeafInserted() const
         {
             ASSERT(m_lastNodeInserted);
@@ -89,11 +92,11 @@ private:
         }
 
     private:
-        RefPtr<Node> m_firstNodeInserted;
-        RefPtr<Node> m_lastNodeInserted;
+        Node* m_firstNodeInserted { nullptr };
+        Node* m_lastNodeInserted { nullptr };
     };
 
-    RefPtr<Node> insertAsListItems(HTMLElement& listElement, Node* insertionNode, const Position&, InsertedNodes&);
+    Node* insertAsListItems(HTMLElement& listElement, Node* insertionNode, const Position&, InsertedNodes&);
 
     void updateNodesInserted(Node*);
     bool shouldRemoveEndBR(Node*, const VisiblePosition&);
@@ -136,7 +139,7 @@ private:
     bool m_selectReplacement;
     bool m_smartReplace;
     bool m_matchStyle;
-    const RefPtr<DocumentFragment> m_documentFragment;
+    const GCPersistent<DocumentFragment> m_documentFragment;
     const std::unique_ptr<ReplacementFragment> m_replacementFragment;
     String m_documentFragmentHTMLMarkup;
     String m_documentFragmentPlainText;

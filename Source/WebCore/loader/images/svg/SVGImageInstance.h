@@ -68,7 +68,7 @@ public:
     void updateRendering();
 
     Page* page() const LIFETIME_BOUND { return m_page.get(); }
-    RefPtr<SVGSVGElement> rootElement() const;
+    SVGSVGElement* rootElement() const;
     LocalFrameView* frameView() const;
 
     void startAnimation();

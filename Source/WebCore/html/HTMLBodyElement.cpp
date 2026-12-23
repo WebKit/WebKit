@@ -42,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLBodyElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLBodyElement);
 
 using namespace HTMLNames;
 
@@ -52,14 +52,14 @@ HTMLBodyElement::HTMLBodyElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(bodyTag));
 }
 
-Ref<HTMLBodyElement> HTMLBodyElement::create(Document& document)
+HTMLBodyElement& HTMLBodyElement::create(Document& document)
 {
-    return adoptRef(*new HTMLBodyElement(bodyTag, document));
+    return *new HTMLBodyElement(bodyTag, document);
 }
 
-Ref<HTMLBodyElement> HTMLBodyElement::create(const QualifiedName& tagName, Document& document)
+HTMLBodyElement& HTMLBodyElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLBodyElement(tagName, document));
+    return *new HTMLBodyElement(tagName, document);
 }
 
 HTMLBodyElement::~HTMLBodyElement() = default;
@@ -87,7 +87,7 @@ void HTMLBodyElement::collectPresentationalHintsForAttribute(const QualifiedName
     case AttributeNames::backgroundAttr: {
         auto url = value.string().trim(isASCIIWhitespace);
         if (!url.isEmpty())
-            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(protect(document())->encodingParseURL(url), AtomString { localName() })));
+            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(document().encodingParseURL(url), AtomString { localName() })));
         break;
     }
     case AttributeNames::marginwidthAttr:
@@ -126,40 +126,40 @@ const AtomString& HTMLBodyElement::eventNameForWindowEventHandlerAttribute(const
 
 void HTMLBodyElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     switch (name.nodeName()) {
     case AttributeNames::vlinkAttr:
         if (auto parsedColor = parseLegacyColorValue(newValue))
-            document->setVisitedLinkColor(*parsedColor);
+            document.setVisitedLinkColor(*parsedColor);
         else
-            document->resetVisitedLinkColor();
+            document.resetVisitedLinkColor();
         invalidateStyleForSubtree();
         return;
     case AttributeNames::alinkAttr:
         if (auto parsedColor = parseLegacyColorValue(newValue))
-            document->setActiveLinkColor(*parsedColor);
+            document.setActiveLinkColor(*parsedColor);
         else
-            document->resetActiveLinkColor();
+            document.resetActiveLinkColor();
         invalidateStyleForSubtree();
         return;
     case AttributeNames::linkAttr:
         if (auto parsedColor = parseLegacyColorValue(newValue))
-            document->setLinkColor(*parsedColor);
+            document.setLinkColor(*parsedColor);
         else
-            document->resetLinkColor();
+            document.resetLinkColor();
         invalidateStyleForSubtree();
         return;
     case AttributeNames::onselectionchangeAttr:
         // FIXME: Emit "selectionchange" event at <input> / <textarea> elements and remove this special-case.
         // https://bugs.webkit.org/show_bug.cgi?id=234348
-        document->setAttributeEventListener(eventNames().selectionchangeEvent, name, newValue, mainThreadNormalWorldSingleton());
+        document.setAttributeEventListener(eventNames().selectionchangeEvent, name, newValue, mainThreadNormalWorldSingleton());
         return;
     default:
         break;
     }
 
     if (auto& eventName = eventNameForWindowEventHandlerAttribute(name); !eventName.isNull()) {
-        document->setWindowAttributeEventListener(eventName, name, newValue, mainThreadNormalWorldSingleton());
+        document.setWindowAttributeEventListener(eventName, name, newValue, mainThreadNormalWorldSingleton());
         return;
     }
 
@@ -180,21 +180,21 @@ void HTMLBodyElement::postConnectionSteps()
 {
     // A DOM mutation could have happened in between the call to insertionSteps() and the
     // call to postConnectionSteps().
-    Ref document = this->document();
-    if (!is<HTMLFrameElementBase>(document->ownerElement()))
+    auto& document = this->document();
+    if (!is<HTMLFrameElementBase>(document.ownerElement()))
         return;
 
-    Ref ownerElement = *document->ownerElement();
+    auto& ownerElement = *document.ownerElement();
 
     // FIXME: It's surprising this is web compatible since it means marginwidth and marginheight attributes
     // appear or get overwritten on body elements of a document embedded through <iframe> or <frame>.
     // Better to find a way to do addHTMLLengthToStyle based on the attributes from the frame element,
     // without modifying the body element's attributes. Could also add code so we can respond to updates
     // to the frame element attributes.
-    auto marginWidth = ownerElement->attributeWithoutSynchronization(marginwidthAttr);
+    auto marginWidth = ownerElement.attributeWithoutSynchronization(marginwidthAttr);
     if (!marginWidth.isNull())
         setAttributeWithoutSynchronization(marginwidthAttr, marginWidth);
-    auto marginHeight = ownerElement->attributeWithoutSynchronization(marginheightAttr);
+    auto marginHeight = ownerElement.attributeWithoutSynchronization(marginheightAttr);
     if (!marginHeight.isNull())
         setAttributeWithoutSynchronization(marginheightAttr, marginHeight);
 }
@@ -213,7 +213,7 @@ void HTMLBodyElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) con
 {
     HTMLElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
+    addSubresourceURL(urls, document().encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
 }
 
 } // namespace WebCore

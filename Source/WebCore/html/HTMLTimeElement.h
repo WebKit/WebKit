@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class HTMLTimeElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTimeElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTimeElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTimeElement);
 public:
-    NODELETE static Ref<HTMLTimeElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLTimeElement& create(const QualifiedName&, Document&);
 
     ~HTMLTimeElement();
 

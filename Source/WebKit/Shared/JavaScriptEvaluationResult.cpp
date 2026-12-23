@@ -63,9 +63,9 @@ JSValueRef JavaScriptEvaluationResult::JSInserter::toJS(JSGlobalContextRef conte
         auto* lexicalGlobalObject = ::toJS(context);
         RELEASE_ASSERT(lexicalGlobalObject->template inherits<WebCore::JSDOMGlobalObject>());
         auto* domGlobalObject = uncheckedDowncast<WebCore::JSDOMGlobalObject>(lexicalGlobalObject);
-        RefPtr document = dynamicDowncast<WebCore::Document>(domGlobalObject->scriptExecutionContext());
+        auto* document = dynamicDowncast<WebCore::Document>(domGlobalObject->scriptExecutionContext());
         RELEASE_ASSERT(document);
-        return std::make_tuple(lexicalGlobalObject, domGlobalObject, WTF::move(document));
+        return std::make_tuple(lexicalGlobalObject, domGlobalObject, document);
     };
 
     return WTF::switchOn(WTF::move(root), [&] (EmptyType emptyType) -> JSValueRef {

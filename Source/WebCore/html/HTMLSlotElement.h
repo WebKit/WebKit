@@ -25,27 +25,27 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "HTMLElement.h"
 
 namespace WebCore {
 
 class HTMLSlotElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSlotElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSlotElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSlotElement);
 public:
-    using ElementOrText = Variant<Ref<Element>, Ref<Text>>;
+    using ElementOrText = Variant<GCPersistent<Element>, GCPersistent<Text>>;
 
-    NODELETE static Ref<HTMLSlotElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLSlotElement& create(const QualifiedName&, Document&);
 
-    const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* assignedNodes() const;
+    const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>* assignedNodes() const;
     struct AssignedNodesOptions {
         bool flatten;
     };
-    Vector<Ref<Node>> assignedNodes(const AssignedNodesOptions&) const;
-    Vector<Ref<Element>> assignedElements(const AssignedNodesOptions&) const;
+    Vector<GCPersistent<Node>> assignedNodes(const AssignedNodesOptions&) const;
+    Vector<GCPersistent<Element>> assignedElements(const AssignedNodesOptions&) const;
 
     void assign(FixedVector<ElementOrText>&&);
-    const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& manuallyAssignedNodes() const LIFETIME_BOUND { return m_manuallyAssignedNodes; }
+    const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& manuallyAssignedNodes() const LIFETIME_BOUND { return m_manuallyAssignedNodes; }
     void removeManuallyAssignedNode(Node&);
 
     void enqueueSlotChangeEvent();
@@ -67,7 +67,7 @@ private:
 
     bool m_inSignalSlotList { false };
     bool m_isInInsertedIntoAncestor { false };
-    Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>> m_manuallyAssignedNodes;
+    Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>> m_manuallyAssignedNodes;
 };
 
 } // namespace WebCore

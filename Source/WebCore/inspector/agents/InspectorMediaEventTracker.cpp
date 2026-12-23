@@ -36,6 +36,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
 #include "FrameTree.h"
+#include "GCRootedContainers.h"
 #include "HTMLMediaElement.h"
 #include "HTMLVideoElement.h"
 #include "LocalFrame.h"
@@ -48,7 +49,7 @@
 
 namespace WebCore {
 
-static void forEachInspectedNodeEventName(Node& node, const Function<void(const AtomString&)>& callback)
+static void forEachInspectedNodeEventName(Node& node, NOESCAPE const Function<void(const AtomString&)>& callback)
 {
 #if ENABLE(FULLSCREEN_API)
     if (isAnyOf<Document, HTMLMediaElement>(node))
@@ -124,8 +125,8 @@ void InspectorMediaEventTracker::addEventListenersToNode(Node& node)
 
     m_instrumentedNodes.add(node);
 
-    forEachInspectedNodeEventName(node, [node = Ref { node }, eventFiredCallback = Ref { *m_eventFiredCallback }](const AtomString& eventName) {
-        node->addEventListener(eventName, eventFiredCallback.copyRef());
+    forEachInspectedNodeEventName(node, [&node, eventFiredCallback = Ref { *m_eventFiredCallback }](const AtomString& eventName) {
+        node.addEventListener(eventName, eventFiredCallback.copyRef());
     });
 
     if (is<HTMLMediaElement>(node)) {
@@ -138,10 +139,12 @@ void InspectorMediaEventTracker::reset(RemoveEventListeners removeEventListeners
 {
     RefPtr eventFiredCallback = std::exchange(m_eventFiredCallback, nullptr);
     if (eventFiredCallback && removeEventListeners == RemoveEventListeners::Yes) {
-        for (Ref node : m_instrumentedNodes) {
-            forEachInspectedNodeEventName(node, [&](const AtomString& eventName) {
-                node->removeEventListener(eventName, *eventFiredCallback, { });
-            });
+        for (auto& weakNode : m_instrumentedNodes) {
+            if (auto* node = weakNode.get()) {
+                forEachInspectedNodeEventName(*node, [&](const AtomString& eventName) {
+                    node->removeEventListener(eventName, *eventFiredCallback, { });
+                });
+            }
         }
     }
 
@@ -159,11 +162,11 @@ void InspectorMediaEventTracker::eventDidResetAfterDispatch(const Event& event)
 
 void InspectorMediaEventTracker::handleEvent(Event& event)
 {
-    RefPtr currentTarget = dynamicDowncast<Node>(event.currentTarget());
+    auto* currentTarget = dynamicDowncast<Node>(event.currentTarget());
     if (!currentTarget || !m_instrumentedNodes.contains(*currentTarget))
         return;
 
-    RefPtr node = dynamicDowncast<Node>(event.target());
+    auto* node = dynamicDowncast<Node>(event.target());
     if (!node || m_dispatchedEvents.contains(event))
         return;
 
@@ -177,7 +180,7 @@ void InspectorMediaEventTracker::handleEvent(Event& event)
 
 #if ENABLE(FULLSCREEN_API)
     if (event.type() == eventNames().webkitfullscreenchangeEvent || event.type() == eventNames().fullscreenchangeEvent)
-        data->setBoolean("enabled"_s, !!protect(protect(node->document())->fullscreen())->fullscreenElement());
+        data->setBoolean("enabled"_s, !!protect(node->document().fullscreen())->fullscreenElement());
 #endif // ENABLE(FULLSCREEN_API)
 
     m_client->mediaEventDidFire(nodeId, event.type(), data->size() ? WTF::move(data) : nullptr);
@@ -185,10 +188,10 @@ void InspectorMediaEventTracker::handleEvent(Event& event)
 
 void InspectorMediaEventTracker::mediaMetricsTimerFired()
 {
-    Vector<Ref<HTMLMediaElement>> mediaElements;
-    for (Ref node : m_instrumentedNodes) {
-        if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(node))
-            mediaElements.append(mediaElement.releaseNonNull());
+    GCRootedVector<HTMLMediaElement*> mediaElements;
+    for (auto& weakNode : m_instrumentedNodes) {
+        if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(weakNode))
+            mediaElements.append(mediaElement);
     }
 
     if (mediaElements.isEmpty()) {
@@ -197,16 +200,16 @@ void InspectorMediaEventTracker::mediaMetricsTimerFired()
         return;
     }
 
-    for (auto& mediaElement : borrow(mediaElements).get()) {
+    for (auto* mediaElement : mediaElements) {
         if (!is<HTMLVideoElement>(mediaElement) || !mediaElement->isPlaying())
             continue;
 
         auto videoPlaybackQuality = mediaElement->getVideoPlaybackQuality();
         unsigned displayCompositedVideoFrames = videoPlaybackQuality->displayCompositedVideoFrames();
 
-        auto iterator = m_mediaMetrics.find(mediaElement);
+        auto iterator = m_mediaMetrics.find(*mediaElement);
         if (iterator == m_mediaMetrics.end()) {
-            m_mediaMetrics.set(mediaElement.get(), MediaMetrics { displayCompositedVideoFrames });
+            m_mediaMetrics.set(*mediaElement, MediaMetrics { displayCompositedVideoFrames });
             continue;
         }
 
@@ -214,7 +217,7 @@ void InspectorMediaEventTracker::mediaMetricsTimerFired()
         if (iterator->value.isPowerEfficient != isPowerEfficient) {
             iterator->value.isPowerEfficient = isPowerEfficient;
 
-            if (auto nodeId = m_client->pushNodePathForMediaEvent(mediaElement.get()))
+            if (auto nodeId = m_client->pushNodePathForMediaEvent(*mediaElement))
                 m_client->powerEfficientPlaybackStateDidChange(nodeId, isPowerEfficient);
         }
 

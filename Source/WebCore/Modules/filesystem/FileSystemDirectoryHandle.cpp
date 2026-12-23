@@ -29,6 +29,7 @@
 #include "ContextDestructionObserverInlines.h"
 #include "FileSystemHandleCloseScope.h"
 #include "FileSystemStorageConnection.h"
+#include "GCWeak.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMConvertNullable.h"
 #include "JSDOMConvertSequences.h"
@@ -71,7 +72,7 @@ void FileSystemDirectoryHandle::getFileHandle(const String& name, const FileSyst
             return promise.reject(Exception { ExceptionCode::InvalidStateError, "Handle is invalid"_s });
 
         Ref connection = protectedThis->connection();
-        connection->getFileHandle(protectedThis->identifier(), name, options.create, [weakContext = WeakPtr { *protectedThis->scriptExecutionContext() }, connection = WTF::move(connection), name, promise = WTF::move(promise)](auto result) mutable {
+        connection->getFileHandle(protectedThis->identifier(), name, options.create, [weakContext = GCWeak { *protectedThis->scriptExecutionContext() }, connection = WTF::move(connection), name, promise = WTF::move(promise)](auto result) mutable {
             if (result.hasException())
                 return promise.reject(result.releaseException());
 
@@ -97,7 +98,7 @@ void FileSystemDirectoryHandle::getDirectoryHandle(const String& name, const Fil
             return promise.reject(Exception { ExceptionCode::InvalidStateError, "Handle is invalid"_s });
 
         Ref connection = protectedThis->connection();
-        connection->getDirectoryHandle(protectedThis->identifier(), name, options.create, [weakContext = WeakPtr { *protectedThis->scriptExecutionContext() }, connection = WTF::move(connection), name, promise = WTF::move(promise)](auto result) mutable {
+        connection->getDirectoryHandle(protectedThis->identifier(), name, options.create, [weakContext = GCWeak { *protectedThis->scriptExecutionContext() }, connection = WTF::move(connection), name, promise = WTF::move(promise)](auto result) mutable {
             if (result.hasException())
                 return promise.reject(result.releaseException());
 
@@ -166,7 +167,7 @@ void FileSystemDirectoryHandle::getHandle(const String& name, CompletionHandler<
             return completionHandler(Exception { ExceptionCode::InvalidStateError, "Handle is invalid"_s });
 
         Ref connection = protectedThis->connection();
-        connection->getHandle(protectedThis->identifier(), name, [weakContext = WeakPtr { *protectedThis->scriptExecutionContext() }, name, connection = WTF::move(connection), completionHandler = WTF::move(completionHandler)](auto result) mutable {
+        connection->getHandle(protectedThis->identifier(), name, [weakContext = GCWeak { *protectedThis->scriptExecutionContext() }, name, connection = WTF::move(connection), completionHandler = WTF::move(completionHandler)](auto result) mutable {
             if (result.hasException())
                 return completionHandler(result.releaseException());
 

@@ -59,15 +59,15 @@ const AtomString& CustomElementDefaultARIA::valueForAttribute(const Element& thi
 
     return WTF::switchOn(it->value, [&](const AtomString& stringValue) -> const AtomString& {
         return stringValue;
-    }, [&](const WeakPtr<Element, WeakPtrImplWithEventTargetData>& weakElementValue) -> const AtomString& {
+    }, [&](const GCWeak<Element, WeakPtrImplWithEventTargetData>& weakElementValue) -> const AtomString& {
         auto* elementValue = weakElementValue.get();
         if (elementValue && isElementVisible(*elementValue, thisElement))
             return elementValue->attributeWithoutSynchronization(HTMLNames::idAttr);
         return nullAtom();
-    }, [&](const Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>>& elements) -> const AtomString& {
+    }, [&](const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>& elements) -> const AtomString& {
         StringBuilder idList;
         for (auto& weakElement : elements) {
-            RefPtr element = weakElement.get();
+            auto* element = weakElement.get();
             if (element && isElementVisible(*element, thisElement)) {
                 if (idList.length())
                     idList.append(' ');
@@ -84,21 +84,21 @@ bool CustomElementDefaultARIA::hasAttribute(const QualifiedName& name) const
     return m_map.find(name) != m_map.end();
 }
 
-RefPtr<Element> CustomElementDefaultARIA::elementForAttribute(const Element& thisElement, const QualifiedName& name) const
+Element* CustomElementDefaultARIA::elementForAttribute(const Element& thisElement, const QualifiedName& name) const
 {
     auto it = m_map.find(name);
     if (it == m_map.end())
         return nullptr;
 
-    RefPtr<Element> result;
+    Element* result = nullptr;
     WTF::switchOn(it->value, [&](const AtomString& stringValue) {
         if (thisElement.isInTreeScope())
-            result = protect(thisElement.treeScope())->elementByIdResolvingReferenceTarget(stringValue);
-    }, [&](const WeakPtr<Element, WeakPtrImplWithEventTargetData>& weakElementValue) {
-        RefPtr elementValue = weakElementValue.get();
+            result = thisElement.treeScope().elementByIdResolvingReferenceTarget(stringValue);
+    }, [&](const GCWeak<Element, WeakPtrImplWithEventTargetData>& weakElementValue) {
+        auto* elementValue = weakElementValue.get();
         if (elementValue && isElementVisible(*elementValue, thisElement))
-            result = WTF::move(elementValue);
-    }, [&](const Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>>&) {
+            result = elementValue;
+    }, [&](const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>&) {
         RELEASE_ASSERT_NOT_REACHED();
     });
     return result;
@@ -106,46 +106,47 @@ RefPtr<Element> CustomElementDefaultARIA::elementForAttribute(const Element& thi
 
 void CustomElementDefaultARIA::setElementForAttribute(const QualifiedName& name, Element* element)
 {
-    m_map.set(name, WeakPtr<Element, WeakPtrImplWithEventTargetData> { element });
+    m_map.set(name, GCWeak<Element, WeakPtrImplWithEventTargetData> { element });
 }
 
-std::optional<Vector<Ref<Element>>> CustomElementDefaultARIA::elementsForAttribute(const Element& thisElement, const QualifiedName& name) const
+std::optional<Vector<GCPersistent<Element>>> CustomElementDefaultARIA::elementsForAttribute(const Element& thisElement, const QualifiedName& name) const
 {
     auto it = m_map.find(name);
     if (it == m_map.end())
         return std::nullopt;
-    Vector<Ref<Element>> result;
+    Vector<GCPersistent<Element>> result;
     WTF::switchOn(it->value, [&](const AtomString& stringValue) {
         if (thisElement.isInTreeScope()) {
             SpaceSplitString idList { stringValue, SpaceSplitString::ShouldFoldCase::No };
-            result = WTF::compactMap(idList, [&](auto& id) {
-                RefPtr elementForId = protect(thisElement.treeScope())->getElementById(id);
-                return elementForId ? elementForId->resolveReferenceTarget() : nullptr;
-            });
+            for (auto& id : idList) {
+                auto* elementForId = thisElement.treeScope().getElementById(id);
+                if (auto* target = elementForId ? elementForId->resolveReferenceTarget() : nullptr)
+                    result.append(*target);
+            }
         }
-    }, [&](const WeakPtr<Element, WeakPtrImplWithEventTargetData>& weakElementValue) {
-        RefPtr element = weakElementValue.get();
+    }, [&](const GCWeak<Element, WeakPtrImplWithEventTargetData>& weakElementValue) {
+        auto* element = weakElementValue.get();
         if (element && isElementVisible(*element, thisElement))
-            result.append(element.releaseNonNull());
-    }, [&](const Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>>& elements) {
+            result.append(*element);
+    }, [&](const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>& elements) {
         result.reserveInitialCapacity(elements.size());
         for (auto& weakElement : elements) {
-            if (RefPtr element = weakElement.get(); element && isElementVisible(*element, thisElement))
-                result.append(element.releaseNonNull());
+            if (auto* element = weakElement.get(); element && isElementVisible(*element, thisElement))
+                result.append(*element);
         }
     });
     return result;
 }
 
-void CustomElementDefaultARIA::setElementsForAttribute(const QualifiedName& name, std::optional<Vector<Ref<Element>>>&& values)
+void CustomElementDefaultARIA::setElementsForAttribute(const QualifiedName& name, std::optional<Vector<GCPersistent<Element>>>&& values)
 {
     if (!values) {
         m_map.remove(name);
         return;
     }
-    Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>> elements;
+    Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>> elements;
     for (auto& element : *values)
-        elements.append(element);
+        elements.append(*element);
     m_map.set(name, WTF::move(elements));
 }
 

@@ -36,11 +36,13 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/DocumentFragment.h>
 #include <WebCore/EventTargetInterfaces.h>
-#include <WebCore/HTMLElement.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCWeak.h>
+#include <WebCore/HTMLDivElement.h>
 #include <wtf/JSONValues.h>
-#include <wtf/Lock.h>
 #include <wtf/MediaTime.h>
-#include <wtf/ThreadAssertions.h>
 
 namespace JSC {
 
@@ -54,11 +56,10 @@ class SpeechSynthesis;
 class TextTrack;
 class TextTrackCue;
 
-class TextTrackCueBox : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackCueBox);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrackCueBox);
+class TextTrackCueBox : public HTMLDivElement {
+    WEBCORE_MAKE_NODE_ALLOCATED(TextTrackCueBox);
 public:
-    static Ref<TextTrackCueBox> create(Document&, TextTrackCue&);
+    static TextTrackCueBox& create(Document&, TextTrackCue&);
 
     NODELETE TextTrackCue* getCue() const;
     virtual void applyCSSProperties() { }
@@ -73,28 +74,31 @@ protected:
 
 private:
 
-    WeakPtr<TextTrackCue, WeakPtrImplWithEventTargetData> m_cue;
+    GCWeak<TextTrackCue, WeakPtrImplWithEventTargetData> m_cue;
 };
 
-class TextTrackCue : public RefCounted<TextTrackCue>, public EventTarget, public ActiveDOMObject, public CanMakeCheckedPtr<TextTrackCue> {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackCue);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrackCue);
+class TextTrackCue : public EventTarget, public GCObject, public ActiveDOMObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackCue);
 public:
-    static ExceptionOr<Ref<TextTrackCue>> create(Document&, double start, double end, DocumentFragment&);
+    using GCRootType = TextTrackCue;
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
+    static ExceptionOr<TextTrackCue&> create(Document&, double start, double end, DocumentFragment&);
     ~TextTrackCue();
 
     // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(static_cast<const EventTarget*>(this)) - 16); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
     void didMoveToNewDocument(Document&);
 
     NODELETE TextTrack* track() const;
-    bool containsTrackAsOpaqueRootInGCThread(JSC::AbstractSlotVisitor&) const;
     NODELETE void setTrack(TextTrack*);
 
-    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     const AtomString& id() const LIFETIME_BOUND { return m_id; }
     void setId(const AtomString&);
@@ -132,10 +136,10 @@ public:
     void willChange();
     virtual void didChange(bool = false);
 
-    virtual RefPtr<TextTrackCueBox> getDisplayTree();
+    virtual TextTrackCueBox* getDisplayTree();
     virtual void removeDisplayTree();
 
-    virtual RefPtr<DocumentFragment> getCueAsHTML();
+    virtual DocumentFragment* getCueAsHTML();
     virtual const String& text() const { return emptyString(); }
 
     RefPtr<StringImpl> toJSONString() const;
@@ -162,11 +166,12 @@ protected:
     virtual void toJSON(JSON::Object&) const;
 
 private:
-    TextTrackCue(Document&, const MediaTime& start, const MediaTime& end, Ref<DocumentFragment>&&);
+    TextTrackCue(Document&, const MediaTime& start, const MediaTime& end, DocumentFragment&);
 
     // EventTarget
-    void refEventTarget() final { ref(); }
-    void derefEventTarget() final { deref(); }
+    void refEventTarget() final { }
+    void derefEventTarget() final { }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
     using EventTarget::dispatchEvent;
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::TextTrackCue; }
     ScriptExecutionContext* scriptExecutionContext() const final;
@@ -178,14 +183,10 @@ private:
     MediaTime m_endTime;
     int m_processingCueChanges { 0 };
 
-    mutable Lock m_trackLockForGC;
-    // Only mutated on the main thread while holding m_trackLockForGC, so main-thread reads use
-    // assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<TextTrack> m_track WTF_GUARDED_BY_LOCK(m_trackLockForGC);
-    WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_trackLockForGC, mainThreadLike);
+    GCMember<TextTrack> m_track;
 
-    const RefPtr<DocumentFragment> m_cueNode;
-    const RefPtr<TextTrackCueBox> m_displayTree;
+    GCMember<DocumentFragment> m_cueNode;
+    GCMember<TextTrackCueBox> m_displayTree;
 
     int m_fontSize { 0 };
     bool m_fontSizeIsImportant { false };

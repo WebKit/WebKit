@@ -29,8 +29,8 @@
 #if ENABLE(WEB_AUTHN)
 
 #include <WebCore/BasicCredential.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/RefCounted.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -43,7 +43,7 @@ struct CredentialRequestOptions;
 
 class CredentialsContainer : public RefCounted<CredentialsContainer> {
 public:
-    static Ref<CredentialsContainer> create(WeakPtr<Document, WeakPtrImplWithEventTargetData>&& document)
+    static Ref<CredentialsContainer> create(GCWeak<Document, WeakPtrImplWithEventTargetData>&& document)
     {
         return adoptRef(*new CredentialsContainer(WTF::move(document)));
     }
@@ -56,12 +56,12 @@ public:
 
     void preventSilentAccess(DOMPromiseDeferred<void>&&) const;
 
-    CredentialsContainer(WeakPtr<Document, WeakPtrImplWithEventTargetData>&&);
+    CredentialsContainer(GCWeak<Document, WeakPtrImplWithEventTargetData>&&);
 
     virtual ~CredentialsContainer() = default;
 
 private:
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 
 protected:
     const Document* document() const { return m_document.get(); }

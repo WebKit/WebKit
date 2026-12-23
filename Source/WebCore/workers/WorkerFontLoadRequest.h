@@ -31,6 +31,7 @@
 #include "ResourceLoaderOptions.h"
 #include "SharedBuffer.h"
 #include "ThreadableLoaderClient.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
 #include <wtf/WeakPtr.h>
@@ -85,7 +86,7 @@ private:
     bool m_errorOccurred { false };
     WeakPtr<FontLoadRequestClient> m_fontLoadRequestClient;
 
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     SharedBufferBuilder m_data;
     const RefPtr<FontCustomPlatformData> m_fontCustomPlatformData;
 };

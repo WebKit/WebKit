@@ -181,7 +181,7 @@
     _hitTestResult = coreFrame->eventHandler().hitTestResultAtPoint(WebCore::IntPoint(viewPoint), hitType);
     localMainFrame->eventHandler().setImmediateActionStage(WebCore::ImmediateActionStage::PerformedHitTest);
 
-    if (RefPtr element = _hitTestResult.targetElement())
+    if (auto* element = _hitTestResult.targetElement())
         _contentPreventsDefault = element->dispatchMouseForceWillBegin();
 }
 
@@ -302,7 +302,7 @@
         if (WTF::protocolIsInHTTPFamily(absoluteURLString)) {
             _type = WebImmediateActionLinkPreview;
 
-            auto linkRange = makeRangeSelectingNodeContents(*protect(_hitTestResult.URLElement()));
+            auto linkRange = makeRangeSelectingNodeContents(*_hitTestResult.URLElement());
             auto indicator = WebCore::TextIndicator::createWithRange(linkRange, { WebCore::TextIndicatorOption::UseBoundingRectAndPaintAllContentForComplexRanges }, WebCore::TextIndicatorPresentationTransition::FadeIn);
             if (indicator)
                 [protect(_webView) _setTextIndicator:*indicator withLifetime:WebCore::TextIndicatorLifetime::Permanent];
@@ -315,7 +315,7 @@
         }
     }
 
-    RefPtr node = _hitTestResult.innerNode();
+    auto* node = _hitTestResult.innerNode();
     if ((node && node->isTextNode()) || _hitTestResult.isOverTextInsideFormControlElement()) {
         if (auto animationController = [self _animationControllerForDataDetectedText]) {
             _type = WebImmediateActionDataDetectedItem;
@@ -412,11 +412,11 @@ static WebCore::IntRect elementBoundingBoxInWindowCoordinatesFromNode(WebCore::N
     if (!_webView)
         return NSZeroRect;
 
-    RefPtr node = _hitTestResult.innerNode();
+    auto* node = _hitTestResult.innerNode();
     if (!node)
         return NSZeroRect;
 
-    return elementBoundingBoxInWindowCoordinatesFromNode(node.get());
+    return elementBoundingBoxInWindowCoordinatesFromNode(node);
 }
 
 - (NSSize)menuItem:(NSMenuItem *)menuItem maxSizeForPoint:(NSPoint)point
@@ -450,7 +450,7 @@ static WebCore::IntRect elementBoundingBoxInWindowCoordinatesFromNode(WebCore::N
             detectedItem = { {
                 (WKDDActionContext *)actionContext.get(),
                 { }, // FIXME: Seems like an empty rect isn't really OK.
-                makeSimpleRange(*protect(core(customDataDetectorsRange)))
+                makeSimpleRange(*core(customDataDetectorsRange))
             } };
         }
     }
@@ -500,7 +500,7 @@ static WebCore::IntRect elementBoundingBoxInWindowCoordinatesFromNode(WebCore::N
     [actionContext setAltMode:YES];
     [actionContext setImmediate:YES];
 
-    auto linkRange = makeRangeSelectingNodeContents(*protect(_hitTestResult.URLElement()));
+    auto linkRange = makeRangeSelectingNodeContents(*_hitTestResult.URLElement());
     auto indicator = WebCore::TextIndicator::createWithRange(linkRange, { }, WebCore::TextIndicatorPresentationTransition::FadeIn);
 
     _currentActionContext = [actionContext contextForView:webView altMode:YES interactionStartedHandler:^() {
@@ -511,7 +511,7 @@ static WebCore::IntRect elementBoundingBoxInWindowCoordinatesFromNode(WebCore::N
         [webView _clearTextIndicatorWithAnimation:WebCore::TextIndicatorDismissalAnimation::FadeOut];
     }];
 
-    [_currentActionContext setHighlightFrame:[[webView window] convertRectToScreen:elementBoundingBoxInWindowCoordinatesFromNode(protect(_hitTestResult.URLElement()))]];
+    [_currentActionContext setHighlightFrame:[[webView window] convertRectToScreen:elementBoundingBoxInWindowCoordinatesFromNode(_hitTestResult.URLElement())]];
 
     RetainPtr menuItems = [[PAL::getDDActionsManagerClassSingleton() sharedManager] menuItemsForTargetURL:createNSString(_hitTestResult.absoluteLinkURL().string()).get() actionContext:_currentActionContext.get()];
     if ([menuItems.get() count] != 1)
@@ -580,7 +580,7 @@ static WebCore::IntRect elementBoundingBoxInWindowCoordinatesFromNode(WebCore::N
     if (!PAL::getLULookupDefinitionModuleClassSingleton())
         return nil;
 
-    RefPtr node = _hitTestResult.innerNode();
+    auto* node = _hitTestResult.innerNode();
     if (!node)
         return nil;
 

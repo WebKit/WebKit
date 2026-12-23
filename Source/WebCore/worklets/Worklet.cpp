@@ -73,7 +73,7 @@ Document* Worklet::document()
 // https://www.w3.org/TR/worklets-1/#dom-worklet-addmodule
 void Worklet::addModule(const String& moduleURLString, WorkletOptions&& options, DOMPromiseDeferred<void>&& promise)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->page()) {
         promise.reject(Exception { ExceptionCode::InvalidStateError, "This frame is detached"_s });
         return;

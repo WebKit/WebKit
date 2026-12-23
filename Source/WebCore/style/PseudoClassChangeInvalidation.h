@@ -33,6 +33,7 @@
 namespace WebCore::Style {
 
 class PseudoClassChangeInvalidation {
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
 public:
     PseudoClassChangeInvalidation(Element&, CSSSelector::PseudoClass, bool value, InvalidationScope = InvalidationScope::All);
     enum AnyValueTag { AnyValue };
@@ -50,7 +51,7 @@ private:
     void invalidateAfterChange();
 
     const bool m_isEnabled;
-    const RefPtr<Element> m_element;
+    Element* const m_element;
 
     Invalidator::MatchElementRuleSets m_beforeChangeRuleSets;
     Invalidator::MatchElementRuleSets m_afterChangeRuleSets;

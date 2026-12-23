@@ -31,6 +31,7 @@
 
 #if ENABLE(VIDEO)
 
+#include "GCWeak.h"
 #include "HTMLDivElement.h"
 #include "IntRect.h"
 #include "MediaControllerInterface.h"
@@ -47,7 +48,7 @@ class TextTrack;
 class TextTrackCue;
 class VTTCue;
 
-using CueInterval = PODInterval<MediaTime, CheckedPtr<TextTrackCue>>;
+using CueInterval = PODInterval<MediaTime, GCWeak<TextTrackCue, WeakPtrImplWithEventTargetData>>;
 using CueList = Vector<CueInterval>;
 
 class MediaControlTextTrackContainerElement final
@@ -57,10 +58,9 @@ class MediaControlTextTrackContainerElement final
     , private LoggerHelper
 #endif
 {
-    WTF_MAKE_TZONE_ALLOCATED(MediaControlTextTrackContainerElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MediaControlTextTrackContainerElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MediaControlTextTrackContainerElement);
 public:
-    static Ref<MediaControlTextTrackContainerElement> create(Document&, HTMLMediaElement&);
+    static MediaControlTextTrackContainerElement& create(Document&, HTMLMediaElement&);
     ~MediaControlTextTrackContainerElement();
 
     void captionPreferencesChanged();
@@ -77,6 +77,8 @@ public:
 
     void showCaptionDisplaySettingsPreview();
     void hideCaptionDisplaySettingsPreview();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     explicit MediaControlTextTrackContainerElement(Document&, HTMLMediaElement&);
@@ -118,15 +120,15 @@ private:
 
     std::unique_ptr<TextTrackRepresentation> m_textTrackRepresentation;
 
-    WeakPtr<HTMLMediaElement> m_mediaElement;
+    GCWeak<HTMLMediaElement> m_mediaElement;
     IntRect m_videoDisplaySize;
     int m_fontSize { 0 };
     bool m_fontSizeIsImportant { false };
     bool m_needsToGenerateTextTrackRepresentation { false };
     bool m_shouldShowCaptionPreviewCue { false };
 
-    const RefPtr<TextTrack> m_previewTrack;
-    const RefPtr<VTTCue> m_previewCue;
+    mutable GCMember<TextTrack> m_previewTrack;
+    mutable GCMember<VTTCue> m_previewCue;
 };
 
 } // namespace WebCore

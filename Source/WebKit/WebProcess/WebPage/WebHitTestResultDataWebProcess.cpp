@@ -88,7 +88,7 @@ static String imageSuggestedFilenameFromHitTestResult(const HitTestResult& hitTe
 
 static IntRect elementBoundingBoxInMainFrameViewCoordinates(const HitTestResult& hitTestResult)
 {
-    RefPtr node = hitTestResult.innerNonSharedNode();
+    auto* node = hitTestResult.innerNonSharedNode();
     if (!node)
         return IntRect();
 
@@ -157,7 +157,7 @@ static WebHitTestResultData makeWebHitTestResultData(const HitTestResult& hitTes
             data.imageSharedMemory = WebCore::SharedMemory::copyBuffer(*buffer);
     }
 
-    if (RefPtr target = hitTestResult.innerNonSharedNode()) {
+    if (auto* target = hitTestResult.innerNonSharedNode()) {
         if (CheckedPtr renderer = dynamicDowncast<RenderImage>(target->renderer())) {
             data.imageBitmap = renderer->createShareableBitmapForHitTestResult();
             if (RefPtr cachedImage = renderer->cachedImage()) {

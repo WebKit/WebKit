@@ -32,9 +32,9 @@
 namespace WebCore {
 
 class RadioNodeList final : public CachedLiveNodeList<RadioNodeList> {
-    WTF_MAKE_TZONE_ALLOCATED(RadioNodeList);
+    WEBCORE_MAKE_GC_ALLOCATED(RadioNodeList);
 public:
-    static Ref<RadioNodeList> create(ContainerNode& rootNode, const AtomString& name);
+    static RadioNodeList& create(ContainerNode& rootNode, const AtomString& name);
     virtual ~RadioNodeList();
 
     String value() const;

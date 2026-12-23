@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target"></div>
+<script>
+var target = document.getElementById("target");
+window.idleAnimation = new Animation(new KeyframeEffect(target, [{ opacity: 0 }, { opacity: 1 }], 1000), null);
+window.idleAnimation.effect.expando = "frame effect";
+(function() {
+    var animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 1000);
+    animation.cancel();
+    animation.effect.animation = animation;
+})();
+</script>
+</body>
+</html>

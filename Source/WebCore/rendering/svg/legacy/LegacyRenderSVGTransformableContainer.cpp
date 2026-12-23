@@ -44,19 +44,19 @@ LegacyRenderSVGTransformableContainer::~LegacyRenderSVGTransformableContainer() 
 
 bool LegacyRenderSVGTransformableContainer::calculateLocalTransform()
 {
-    Ref element = graphicsElement();
+    auto& element = graphicsElement();
 
     // If we're either the renderer for a <use> element, or for any <g> element inside the shadow
     // tree, that was created during the use/symbol/svg expansion in SVGUseElement. These containers
     // need to respect the translations induced by their corresponding use elements x/y attributes.
-    RefPtr useElement = dynamicDowncast<SVGUseElement>(element.get());
-    if (!useElement && element->isInShadowTree() && is<SVGGElement>(element)) {
-        if (RefPtr correspondingElement = dynamicDowncast<SVGUseElement>(element->correspondingElement()))
+    auto* useElement = dynamicDowncast<SVGUseElement>(element);
+    if (!useElement && element.isInShadowTree() && is<SVGGElement>(element)) {
+        if (auto* correspondingElement = dynamicDowncast<SVGUseElement>(element.correspondingElement()))
             useElement = correspondingElement;
     }
 
     if (useElement) {
-        SVGLengthContext lengthContext(element.ptr());
+        SVGLengthContext lengthContext(&element);
         FloatSize translation(useElement->x().value(lengthContext), useElement->y().value(lengthContext));
         if (translation != m_additionalTranslation)
             m_needsTransformUpdate = true;
@@ -73,7 +73,7 @@ bool LegacyRenderSVGTransformableContainer::calculateLocalTransform()
     if (!m_needsTransformUpdate)
         return false;
 
-    m_localTransform = element->animatedLocalTransform();
+    m_localTransform = element.animatedLocalTransform();
     m_localTransform.translate(m_additionalTranslation);
     m_needsTransformUpdate = false;
     return true;

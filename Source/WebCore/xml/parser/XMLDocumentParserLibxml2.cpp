@@ -489,7 +489,7 @@ static bool shouldAllowExternalLoad(const URL& url)
     RefPtr currentCachedResourceLoader = XMLDocumentParserScope::currentCachedResourceLoader().get();
     if (!currentCachedResourceLoader || !currentCachedResourceLoader->document())
         return false;
-    if (!protect(protect(currentCachedResourceLoader->document())->securityOrigin())->canRequest(url, OriginAccessPatternsForWebProcess::singleton())) {
+    if (!protect(currentCachedResourceLoader->document()->securityOrigin())->canRequest(url, OriginAccessPatternsForWebProcess::singleton())) {
         currentCachedResourceLoader->printAccessDeniedMessage(url);
         return false;
     }
@@ -506,7 +506,7 @@ static void* openFunc(const char* uri)
     if (!cachedResourceLoader)
         return &globalDescriptor;
 
-    RefPtr document = cachedResourceLoader->document();
+    auto* document = cachedResourceLoader->document();
     // Same logic as Document::completeURL(). Keep them in sync.
     auto* encoding = (document && document->decoder()) ? protect(document->decoder())->encodingForURLParsing() : nullptr;
     URL url(document ? document->fallbackBaseURL() : URL(), String::fromLatin1(uri).releaseImpl(), encoding);
@@ -669,7 +669,7 @@ XMLDocumentParser::XMLDocumentParser(Document& document, IsInFrameView isInFrame
 }
 
 XMLDocumentParser::XMLDocumentParser(DocumentFragment& fragment, HashMap<AtomString, AtomString>&& prefixToNamespaceMap, const AtomString& defaultNamespaceURI, OptionSet<ParserContentPolicy> parserContentPolicy)
-    : ScriptableDocumentParser(protect(fragment.document()), parserContentPolicy)
+    : ScriptableDocumentParser(fragment.document(), parserContentPolicy)
     , m_pendingCallbacks(makeUniqueRef<PendingCallbacks>())
     , m_currentNode(&fragment)
     , m_maxEntityExpansionCount(fragment.document().settings().maximumXMLParserEntityExpansionCount())
@@ -721,7 +721,7 @@ void XMLDocumentParser::doWrite(String&& parseString)
         // keep this alive until this function is done.
         Ref<XMLDocumentParser> protectedThis(*this);
 
-        XMLDocumentParserScope scope(&protect(document())->cachedResourceLoader());
+        XMLDocumentParserScope scope(&document()->cachedResourceLoader());
 
         // FIXME: Can we parse 8-bit strings directly as Latin-1 instead of upconverting to UTF-16?
         switchToUTF16(context->context());
@@ -838,8 +838,8 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
     AtomString localName = toAtomString(xmlLocalName);
     AtomString uri = toAtomString(xmlURI);
     AtomString prefix = toAtomString(xmlPrefix);
-    RefPtr currentNode = *m_currentNode;
-    RefPtr document = currentNode->document();
+    auto* currentNode = m_currentNode.get();
+    auto* document = &currentNode->document();
     auto namespaces = unsafeMakeSpan(reinterpret_cast<xmlSAX2Namespace*>(libxmlNamespaces), numNamespaces);
 
     if (m_parsingFragment && uri.isNull()) {
@@ -853,16 +853,16 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
                     return nullAtom();
             }
 
-            RefPtr<const Node> ancestorNode = currentNode;
+            const Node* ancestorNode = currentNode;
             while (ancestorNode) {
-                if (RefPtr ancestor = dynamicDowncast<Element>(ancestorNode)) {
+                if (auto* ancestor = dynamicDowncast<Element>(ancestorNode)) {
                     if (!ancestor->namespaceURI().isNull() && ancestor->prefix().isNull())
                         return ancestor->namespaceURI();
                     auto& xmlnsValue = ancestor->attributeWithoutSynchronization(XMLNSNames::xmlnsAttr);
                     if (!xmlnsValue.isNull())
                         return xmlnsValue.isEmpty() ? nullAtom() : xmlnsValue;
                     ancestorNode = ancestor->parentNode();
-                } else if (RefPtr templateContent = dynamicDowncast<TemplateContentDocumentFragment>(ancestorNode))
+                } else if (auto* templateContent = dynamicDowncast<TemplateContentDocumentFragment>(ancestorNode))
                     ancestorNode = templateContent->host();
                 else
                     break;
@@ -902,18 +902,18 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
         customElementReactionStack.emplace(document->globalObject());
     }
 
-    RefPtr registry = shouldUseNullCustomElementRegistry && uri == HTMLNames::xhtmlNamespaceURI ? nullptr : CustomElementRegistry::registryForNodeOrTreeScope(*currentNode, protect(currentNode->treeScope()));
-    auto newElement = document->createElement(qName, true, registry.get());
+    RefPtr registry = shouldUseNullCustomElementRegistry && uri == HTMLNames::xhtmlNamespaceURI ? nullptr : CustomElementRegistry::registryForNodeOrTreeScope(*currentNode, currentNode->treeScope());
+    auto& newElement = document->createElement(qName, true, registry.get());
     if (!registry && document->customElementRegistry() && currentNode->usesNullCustomElementRegistry()) [[unlikely]]
-        newElement->setUsesNullCustomElementRegistry();
+        newElement.setUsesNullCustomElementRegistry();
 
     if (!handledAttributes) {
-        setAttributes(newElement.ptr(), prefixedAttributes, parserContentPolicy());
+        setAttributes(&newElement, prefixedAttributes, parserContentPolicy());
         stopParsing();
         return;
     }
 
-    setAttributes(newElement.ptr(), prefixedAttributes, parserContentPolicy());
+    setAttributes(&newElement, prefixedAttributes, parserContentPolicy());
     if (!success) {
         stopParsing();
         return;
@@ -935,25 +935,26 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
         // runScriptsForPausedTreeBuilder. Switching to that would also fix the
         // spec-incorrect attribute-ordering above (we currently set attributes before
         // the constructor runs).
-        if (!m_currentNode || newElement->parentNode() || &newElement->document() != &m_currentNode->document()) {
+        auto* activeCurrentNode = m_currentNode.get();
+        if (!activeCurrentNode || newElement.parentNode() || &newElement.document() != &activeCurrentNode->document()) {
             stopParsing();
             return;
         }
     }
 
-    newElement->beginParsingChildren();
+    newElement.beginParsingChildren();
 
-    if (isScriptElement(newElement.get()))
+    if (isScriptElement(newElement))
         m_scriptStartPosition = textPosition();
 
     currentNode->parserAppendChild(newElement);
     if (!m_currentNode) // Synchronous DOM events may have removed the current node.
         return;
 
-    if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(newElement))
-        pushCurrentNode(&protect(templateElement->content()).get());
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(newElement))
+        pushCurrentNode(&templateElement->content());
     else
-        pushCurrentNode(newElement.ptr());
+        pushCurrentNode(&newElement);
 
     if (!m_parsingFragment && isFirstElement && document->frame())
         protect(document->frame())->injectUserScripts(UserScriptInjectionTime::DocumentStart);
@@ -976,8 +977,10 @@ void XMLDocumentParser::endElementNs()
     if (!updateLeafTextNode())
         return;
 
-    Ref node = *m_currentNode;
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* node = m_currentNode.get();
+    if (!node)
+        return;
+    auto* element = dynamicDowncast<Element>(node);
 
     if (element)
         element->finishParsingChildren();
@@ -1018,17 +1021,17 @@ void XMLDocumentParser::endElementNs()
     ASSERT(!m_pendingScript);
     m_requestingScript = true;
 
-    Ref document = *this->document();
-    document->performMicrotaskCheckpoint();
+    auto& document = *this->document();
+    document.performMicrotaskCheckpoint();
     if (scriptElement->prepareScript(m_scriptStartPosition)) {
         if (scriptElement->readyToBeParserExecuted()) {
-            if (!document->haveStylesheetsLoaded()) {
+            if (!document.haveStylesheetsLoaded()) {
                 m_scriptWaitingForStylesheets = PendingScript::create(*scriptElement, m_scriptStartPosition);
                 pauseParsing();
             } else if (scriptElement->scriptType() == ScriptType::Classic)
-                scriptElement->executeClassicScript(ScriptSourceCode(scriptElement->scriptContent(), scriptElement->sourceTaintedOrigin(), URL(document->url()), m_scriptStartPosition, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(*scriptElement)));
+                scriptElement->executeClassicScript(ScriptSourceCode(scriptElement->scriptContent(), scriptElement->sourceTaintedOrigin(), URL(document.url()), m_scriptStartPosition, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(*scriptElement)));
             else
-                scriptElement->registerImportMap(ScriptSourceCode(scriptElement->scriptContent(), scriptElement->sourceTaintedOrigin(), URL(document->url()), m_scriptStartPosition, JSC::SourceProviderSourceType::ImportMap));
+                scriptElement->registerImportMap(ScriptSourceCode(scriptElement->scriptContent(), scriptElement->sourceTaintedOrigin(), URL(document.url()), m_scriptStartPosition, JSC::SourceProviderSourceType::ImportMap));
         } else if (scriptElement->willBeParserExecuted() && scriptElement->loadableScript()) {
             m_pendingScript = PendingScript::create(*scriptElement, *protect(scriptElement->loadableScript()));
             protect(m_pendingScript)->setClient(*this);
@@ -1096,22 +1099,26 @@ void XMLDocumentParser::processingInstruction(const xmlChar* target, const xmlCh
     if (!updateLeafTextNode())
         return;
 
-    auto result = protect(m_currentNode->document())->createProcessingInstruction(toString(target), toString(data));
+    auto* currentNode = m_currentNode.get();
+    if (!currentNode)
+        return;
+
+    auto result = currentNode->document().createProcessingInstruction(toString(target), toString(data));
     if (result.hasException())
         return;
-    auto pi = result.releaseReturnValue();
+    auto& pi = *WTF::getPtr(result.releaseReturnValue());
 
-    pi->setCreatedByParser(true);
+    pi.setCreatedByParser(true);
 
-    protect(*m_currentNode)->parserAppendChild(pi);
+    currentNode->parserAppendChild(pi);
 
-    pi->setCreatedByParser(false);
+    pi.setCreatedByParser(false);
 
-    if (pi->isCSS())
+    if (pi.isCSS())
         m_sawCSS = true;
 
 #if ENABLE(XSLT)
-    m_sawXSLTransform = !m_sawFirstElement && pi->isXSL();
+    m_sawXSLTransform = !m_sawFirstElement && pi.isXSL();
     if (m_sawXSLTransform && !document()->transformSourceDocument())
         stopParsing();
 #endif
@@ -1130,7 +1137,8 @@ void XMLDocumentParser::cdataBlock(std::span<const xmlChar> s)
     if (!updateLeafTextNode())
         return;
 
-    protect(*m_currentNode)->parserAppendChild(CDATASection::create(protect(m_currentNode->document()), toString(s)));
+    if (auto* currentNode = m_currentNode.get())
+        currentNode->parserAppendChild(CDATASection::create(currentNode->document(), toString(s)));
 }
 
 void XMLDocumentParser::comment(const xmlChar* s)
@@ -1146,7 +1154,8 @@ void XMLDocumentParser::comment(const xmlChar* s)
     if (!updateLeafTextNode())
         return;
 
-    protect(*m_currentNode)->parserAppendChild(Comment::create(protect(m_currentNode->document()), toString(s)));
+    if (auto* currentNode = m_currentNode.get())
+        currentNode->parserAppendChild(Comment::create(currentNode->document(), toString(s)));
 }
 
 enum StandaloneInfo {
@@ -1165,11 +1174,11 @@ void XMLDocumentParser::startDocument(const xmlChar* version, const xmlChar* enc
     }
 
     if (version)
-        protect(document())->setXMLVersion(toString(version));
+        document()->setXMLVersion(toString(version));
     if (standalone != StandaloneUnspecified)
         document()->setXMLStandalone(standaloneInfo == StandaloneYes);
     if (encoding)
-        protect(document())->setXMLEncoding(toString(encoding));
+        document()->setXMLEncoding(toString(encoding));
     document()->setHasXMLDeclaration(true);
 }
 
@@ -1188,7 +1197,7 @@ void XMLDocumentParser::internalSubset(const xmlChar* name, const xmlChar* exter
         return;
     }
 
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->parserAppendChild(DocumentType::create(*document, toString(name), toString(externalID), toString(systemID)));
 }
 
@@ -1368,7 +1377,7 @@ void XMLDocumentParser::entityDecl(const xmlChar* name, int type, const xmlChar*
     // externalSubsetHandler does not call xmlSAX2ExternalSubset, and parameter entities never
     // resolve because sax.getParameterEntity is null.
     if (type == XML_EXTERNAL_GENERAL_PARSED_ENTITY) {
-        if (RefPtr document = this->document())
+        if (auto* document = this->document())
             document->logXMLExternalEntityDeprecationWarningIfNeeded();
     }
 
@@ -1561,7 +1570,7 @@ void XMLDocumentParser::doEnd()
         if (m_context) {
             // Tell libxml we're done.
             {
-                XMLDocumentParserScope scope(&protect(document())->cachedResourceLoader());
+                XMLDocumentParserScope scope(&document()->cachedResourceLoader());
                 xmlParseChunk(context(), nullptr, 0, 1);
             }
 
@@ -1573,7 +1582,7 @@ void XMLDocumentParser::doEnd()
     if (isDetached())
         return;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     bool xmlViewerMode = !m_sawError && !m_sawCSS && !m_sawXSLTransform && shouldRenderInXMLTreeViewerMode(*document);
     if (xmlViewerMode) {
         XMLTreeViewer xmlTreeViewer(*document);
@@ -1690,7 +1699,7 @@ bool XMLDocumentParser::appendFragmentSource(const String& chunk)
         return false;
 
     initializeParserContext(chunkAsUTF8);
-    XMLDocumentParserScope scope(&protect(document())->cachedResourceLoader());
+    XMLDocumentParserScope scope(&document()->cachedResourceLoader());
     xmlParseContent(context());
     endDocument(); // Close any open text nodes.
 

@@ -47,6 +47,8 @@
 #include "FetchRequestDestination.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
+#include "GCWeak.h"
 #include "HTMLSrcsetParser.h"
 #include "JSFetchRequestDestination.h"
 #include "LinkHeader.h"
@@ -84,8 +86,21 @@ LinkLoader::LinkLoader(LinkLoaderClient& client)
 
 LinkLoader::~LinkLoader()
 {
-    if (RefPtr cachedLinkResource = m_cachedLinkResource)
+    if (isInGCDestructor())
+        CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_cachedLinkResource));
+    else if (RefPtr cachedLinkResource = m_cachedLinkResource)
         cachedLinkResource->removeClient(*this);
+    if (isInGCDestructor()) {
+        if (m_preloadResourceClient || m_compressionDictionaryLoadResourceClient) {
+            deferUntilAfterSweep([preloadClient = WTF::move(m_preloadResourceClient), compressionDictionaryClient = WTF::move(m_compressionDictionaryLoadResourceClient)] {
+                if (preloadClient)
+                    preloadClient->clear();
+                if (compressionDictionaryClient)
+                    compressionDictionaryClient->clear();
+            });
+        }
+        return;
+    }
     if (RefPtr client = m_preloadResourceClient)
         client->clear();
     if (RefPtr client = m_compressionDictionaryLoadResourceClient)
@@ -369,8 +384,8 @@ void LinkLoader::preconnectIfNeeded(const LinkLoadParameters& params, Document& 
     if (equalLettersIgnoringASCIICase(params.crossOrigin, "anonymous"_s) && !protect(document.securityOrigin())->isSameOriginDomain(SecurityOrigin::create(params.href)))
         storageCredentialsPolicy = StoredCredentialsPolicy::DoNotUse;
     ASSERT(document.frame()->loader().networkingContext());
-    platformStrategies()->loaderStrategy()->preconnectTo(protect(document.frame()->loader()), WTF::move(request), storageCredentialsPolicy, LoaderStrategy::ShouldPreconnectAsFirstParty::No, [weakDocument = WeakPtr { document }, href = params.href](ResourceError error) {
-        RefPtr document = weakDocument.get();
+    platformStrategies()->loaderStrategy()->preconnectTo(protect(document.frame()->loader()), WTF::move(request), storageCredentialsPolicy, LoaderStrategy::ShouldPreconnectAsFirstParty::No, [weakDocument = GCWeak { document }, href = params.href](ResourceError error) {
+        auto* document = weakDocument.get();
         if (!document)
             return;
 
@@ -570,8 +585,8 @@ void LinkLoader::loadCompressionDictionaryLink(const LinkLoadParameters& params,
     if (!client || !client->shouldLoadLink())
         return;
 
-    document.queueCompressionDictionaryLoad([protectedThis = Ref { *this }, params, weakDocument = WeakPtr { document }] {
-        RefPtr document = weakDocument.get();
+    document.queueCompressionDictionaryLoad([protectedThis = Ref { *this }, params, weakDocument = GCWeak { document }] {
+        auto* document = weakDocument.get();
         if (!document)
             return;
         auto resourceClient = loadCompressionDictionaryIfNeeded(params, *document, protectedThis.ptr());

@@ -521,7 +521,7 @@ NaturalDimensions CrossfadeImage::naturalDimensions(const RenderElement& rendere
         // cross-fade interpolates between its inputs and lands between pixels -- and it belongs
         // with the caller that is about to rasterize.
         auto flooredToDevicePixels = [&](FloatSize size) {
-            return NaturalDimensions::fixed(floorSizeToDevicePixels(LayoutSize(size), protect(renderer.document())->deviceScaleFactor()));
+            return NaturalDimensions::fixed(floorSizeToDevicePixels(LayoutSize(size), renderer.document().deviceScaleFactor()));
         };
 
         // Rounding issues can cause transitions between images of equal size to return a

@@ -35,7 +35,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::HTMLTableCaptionElement>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::HTMLTableCaptionElement>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMHTMLTableCaptionElement
 

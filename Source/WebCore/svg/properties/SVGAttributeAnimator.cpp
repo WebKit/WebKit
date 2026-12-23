@@ -49,7 +49,6 @@ void SVGAttributeAnimator::invalidateStyle(SVGElement& targetElement)
 
 void SVGAttributeAnimator::applyAnimatedStylePropertyChange(SVGElement& element, CSSPropertyID id, const String& value)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(!element.deletionHasBegun());
     ASSERT(id != CSSPropertyID::Invalid);
     
     if (!protect(element.ensureAnimatedSMILStyleProperties())->setProperty(id, value))
@@ -71,13 +70,12 @@ void SVGAttributeAnimator::applyAnimatedStylePropertyChange(SVGElement& targetEl
     applyAnimatedStylePropertyChange(targetElement, id, value);
     
     // If the target element has instances, update them as well, w/o requiring the <use> tree to be rebuilt.
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(targetElement.instances()))
-        applyAnimatedStylePropertyChange(instance, id, value);
+    for (auto* instance : targetElement.instances())
+        applyAnimatedStylePropertyChange(*instance, id, value);
 }
     
 void SVGAttributeAnimator::removeAnimatedStyleProperty(SVGElement& element, CSSPropertyID id)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(!element.deletionHasBegun());
     ASSERT(id != CSSPropertyID::Invalid);
 
     RefPtr animatedSMILStyleProperties = element.animatedSMILStyleProperties();
@@ -97,13 +95,12 @@ void SVGAttributeAnimator::removeAnimatedStyleProperty(SVGElement& targetElement
     removeAnimatedStyleProperty(targetElement, id);
 
     // If the target element has instances, update them as well, w/o requiring the <use> tree to be rebuilt.
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(targetElement.instances()))
-        removeAnimatedStyleProperty(instance, id);
+    for (auto* instance : targetElement.instances())
+        removeAnimatedStyleProperty(*instance, id);
 }
     
 void SVGAttributeAnimator::applyAnimatedPropertyChange(SVGElement& element, const QualifiedName& attributeName)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(!element.deletionHasBegun());
     element.svgAttributeChanged(attributeName);
 }
 
@@ -119,8 +116,8 @@ void SVGAttributeAnimator::applyAnimatedPropertyChange(SVGElement& targetElement
     applyAnimatedPropertyChange(targetElement, m_attributeName);
 
     // If the target element has instances, update them as well, w/o requiring the <use> tree to be rebuilt.
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(targetElement.instances()))
-        applyAnimatedPropertyChange(instance, m_attributeName);
+    for (auto* instance : targetElement.instances())
+        applyAnimatedPropertyChange(*instance, m_attributeName);
 }
 
 } // namespace WebCore

@@ -33,14 +33,16 @@
 
 namespace WebCore {
 
-MoveSelectionCommand::MoveSelectionCommand(Ref<DocumentFragment>&& fragment, const Position& position, bool smartInsert, bool smartDelete)
+MoveSelectionCommand::MoveSelectionCommand(DocumentFragment& fragment, const Position& position, bool smartInsert, bool smartDelete)
     : CompositeEditCommand(position.anchorNode()->document())
-    , m_fragment(WTF::move(fragment))
+    , m_fragment(fragment)
     , m_position(position)
     , m_smartInsert(smartInsert)
     , m_smartDelete(smartDelete)
 {
 }
+
+MoveSelectionCommand::~MoveSelectionCommand() = default;
 
 void MoveSelectionCommand::doApply()
 {
@@ -88,7 +90,7 @@ void MoveSelectionCommand::doApply()
         options.add(ReplaceSelectionCommand::SmartReplace);
 
     {
-        auto replaceSelection = ReplaceSelectionCommand::create(document(), m_fragment.copyRef(), options, EditAction::InsertFromDrop);
+        auto replaceSelection = ReplaceSelectionCommand::create(document(), m_fragment.get(), options, EditAction::InsertFromDrop);
         replaceSelection->setParent(this);
         replaceSelection->apply();
         m_commands.append(WTF::move(replaceSelection));

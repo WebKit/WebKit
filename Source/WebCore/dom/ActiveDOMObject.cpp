@@ -33,9 +33,39 @@
 #include "EventLoop.h"
 #include "EventTargetInlines.h"
 #include "ScriptExecutionContextInlines.h"
+#include "GCAllocation.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
+
+bool GCMemberTraits<ActiveDOMObject>::isGCObject(const ActiveDOMObject& object)
+{
+    return !!object.gcCellForActiveDOMObject();
+}
+
+JSC::JSCell* GCMemberTraits<ActiveDOMObject>::gcCellForGCObject(const ActiveDOMObject& object)
+{
+    auto* cell = object.gcCellForActiveDOMObject();
+    ASSERT(cell);
+    return cell;
+}
+
+void GCMemberTraits<ActiveDOMObject>::ref(ActiveDOMObject& object)
+{
+    ASSERT(!object.gcCellForActiveDOMObject());
+    object.ref();
+}
+
+void GCMemberTraits<ActiveDOMObject>::deref(ActiveDOMObject& object)
+{
+    ASSERT(!object.gcCellForActiveDOMObject());
+    object.deref();
+}
+
+JSC::JSCell* ActiveDOMObject::gcCellForActiveDOMObject() const
+{
+    return nullptr;
+}
 
 NODELETE static inline ScriptExecutionContext* suitableScriptExecutionContext(ScriptExecutionContext* scriptExecutionContext)
 {
@@ -76,6 +106,9 @@ ActiveDOMObject::~ActiveDOMObject()
 {
     ASSERT(canCurrentThreadIDAccessThreadLocalData(m_creationThreadID));
 
+    if (isInGCDestructor())
+        return;
+
     // ActiveDOMObject may be inherited by a sub-class whose life-cycle
     // exceeds that of the associated ScriptExecutionContext. In those cases,
     // m_scriptExecutionContext would/should have been nullified by
@@ -115,9 +148,9 @@ void ActiveDOMObject::didMoveToNewDocument(Document& newDocument)
 {
     if (RefPtr context = scriptExecutionContext())
         context->willDestroyActiveDOMObject(*this);
-    Ref newScriptExecutionContext = newDocument.contextDocument();
-    observeContext(newScriptExecutionContext.ptr());
-    newScriptExecutionContext->didCreateActiveDOMObject(*this);
+    auto& newScriptExecutionContext = newDocument.contextDocument();
+    observeContext(&newScriptExecutionContext);
+    newScriptExecutionContext.didCreateActiveDOMObject(*this);
 }
 
 void ActiveDOMObject::suspend(ReasonForSuspension)
@@ -176,34 +209,34 @@ public:
     }
 
 private:
-    const Ref<ActiveDOMObject> m_object;
+    const GCPersistent<ActiveDOMObject> m_object;
     Function<void()> m_dispatchEvent;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ActiveDOMObjectEventDispatchTask);
 
-void ActiveDOMObject::queueTaskToDispatchEventInternal(EventTarget& target, TaskSource source, Ref<Event>&& event)
+void ActiveDOMObject::queueTaskToDispatchEventInternal(EventTarget& target, TaskSource source, Event& event)
 {
-    ASSERT(!event->target() || &target == event->target());
+    ASSERT(!event.target() || &target == event.target());
     RefPtr context = scriptExecutionContext();
     if (!context)
         return;
     CheckedRef eventLoopTaskGroup = context->eventLoop();
-    auto task = makeUnique<ActiveDOMObjectEventDispatchTask>(source, eventLoopTaskGroup, *this, [target = Ref { target }, event = WTF::move(event)] {
-        target->dispatchEvent(event);
+    auto task = makeUnique<ActiveDOMObjectEventDispatchTask>(source, eventLoopTaskGroup, *this, [target = GCPersistent { target }, event = GCPersistent { event }] {
+        target->dispatchEvent(*event);
     });
     eventLoopTaskGroup->queueTask(WTF::move(task));
 }
 
-void ActiveDOMObject::queueCancellableTaskToDispatchEventInternal(EventTarget& target, TaskSource source, TaskCancellationGroup& cancellationGroup, Ref<Event>&& event)
+void ActiveDOMObject::queueCancellableTaskToDispatchEventInternal(EventTarget& target, TaskSource source, TaskCancellationGroup& cancellationGroup, Event& event)
 {
-    ASSERT(!event->target() || &target == event->target());
+    ASSERT(!event.target() || &target == event.target());
     RefPtr context = scriptExecutionContext();
     if (!context)
         return;
     CheckedRef eventLoopTaskGroup = context->eventLoop();
-    auto task = makeUnique<ActiveDOMObjectEventDispatchTask>(source, eventLoopTaskGroup, *this, CancellableTask(cancellationGroup, [target = Ref { target }, event = WTF::move(event)] {
-        target->dispatchEvent(event);
+    auto task = makeUnique<ActiveDOMObjectEventDispatchTask>(source, eventLoopTaskGroup, *this, CancellableTask(cancellationGroup, [target = GCPersistent { target }, event = GCPersistent { event }] {
+        target->dispatchEvent(*event);
     }));
     eventLoopTaskGroup->queueTask(WTF::move(task));
 }

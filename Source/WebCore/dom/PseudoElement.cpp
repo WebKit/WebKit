@@ -30,6 +30,7 @@
 
 #include "DocumentPage.h"
 #include "InspectorInstrumentation.h"
+#include "JSElement.h"
 #include "KeyframeEffectStack.h"
 #include "PseudoElementUtilitiesInlines.h"
 #include "RenderElement.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PseudoElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(PseudoElement, Element);
 
 const QualifiedName& pseudoElementTagName()
 {
@@ -50,7 +51,7 @@ const QualifiedName& pseudoElementTagName()
 }
 
 PseudoElement::PseudoElement(Element& host, PseudoElementType pseudoElementType)
-    : Element(pseudoElementTagName(), protect(host.document()), { TypeFlag::IsPseudoElementOrSpecialInternalNode })
+    : Element(pseudoElementTagName(), host.document(), { TypeFlag::IsPseudoElementOrSpecialInternalNode })
     , m_hostElement(host)
     , m_pseudoElementType(pseudoElementType)
 {
@@ -63,11 +64,11 @@ PseudoElement::~PseudoElement()
     ASSERT(!m_hostElement);
 }
 
-Ref<PseudoElement> PseudoElement::create(Element& host, PseudoElementType pseudoElementType)
+PseudoElement& PseudoElement::create(Element& host, PseudoElementType pseudoElementType)
 {
-    Ref pseudoElement = adoptRef(*new PseudoElement(host, pseudoElementType));
+    auto& pseudoElement = *new PseudoElement(host, pseudoElementType);
 
-    InspectorInstrumentation::pseudoElementCreated(protect(host.document().page()).get(), pseudoElement.get());
+    InspectorInstrumentation::pseudoElementCreated(protect(host.document().page()).get(), pseudoElement);
 
     return pseudoElement;
 }
@@ -86,7 +87,7 @@ bool PseudoElement::rendererIsNeeded(const Style::ComputedStyle& style)
     if (Style::pseudoElementRendererIsNeeded(style))
         return true;
 
-    if (RefPtr element = m_hostElement.get()) {
+    if (auto* element = m_hostElement.get()) {
         if (auto* stack = element->keyframeEffectStack(Style::PseudoElementIdentifier { pseudoElementType() }))
             return stack->requiresPseudoElement();
     }

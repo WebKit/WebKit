@@ -283,17 +283,17 @@ void IDBDatabase::connectionToServerLost(const IDBError& error)
     for (auto& transaction : copyToVector(m_committingTransactions.values()))
         transaction->connectionClosedFromServer(error);
 
-    auto errorEvent = Event::create(eventNames().errorEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
-    errorEvent->setTarget(Ref { * this });
+    auto& errorEvent = Event::create(eventNames().errorEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
+    errorEvent.setTarget(Ref { * this });
 
     if (scriptExecutionContext())
-        queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(errorEvent));
+        queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, errorEvent);
 
-    auto closeEvent = Event::create(eventNames().closeEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
-    closeEvent->setTarget(Ref { * this });
+    auto& closeEvent = Event::create(eventNames().closeEvent, Event::CanBubble::Yes, Event::IsCancelable::No);
+    closeEvent.setTarget(Ref { * this });
 
     if (scriptExecutionContext())
-        queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(closeEvent));
+        queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, closeEvent);
 }
 
 void IDBDatabase::maybeCloseInServer()
@@ -477,8 +477,8 @@ void IDBDatabase::fireVersionChangeEvent(const IDBResourceIdentifier& requestIde
         return;
     }
     
-    Ref event = IDBVersionChangeEvent::create(requestIdentifier, currentVersion, requestedVersion, eventNames().versionchangeEvent);
-    queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(event));
+    auto& event = IDBVersionChangeEvent::create(requestIdentifier, currentVersion, requestedVersion, eventNames().versionchangeEvent);
+    queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, event);
 }
 
 void IDBDatabase::dispatchEvent(Event& event)

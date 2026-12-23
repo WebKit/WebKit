@@ -77,8 +77,8 @@ PlaybackSessionModelMediaElement::~PlaybackSessionModelMediaElement() = default;
 
 void PlaybackSessionModelMediaElement::setMediaElement(HTMLMediaElement* mediaElement)
 {
-    RefPtr oldMediaElement = m_mediaElement;
-    RefPtr newMediaElement = mediaElement;
+    auto* oldMediaElement = m_mediaElement.get();
+    auto* newMediaElement = mediaElement;
 
     if (oldMediaElement == newMediaElement) {
         if (oldMediaElement) {
@@ -126,20 +126,20 @@ void PlaybackSessionModelMediaElement::setMediaElement(HTMLMediaElement* mediaEl
         for (auto& eventName : observedEventNames())
             newMediaElement->addEventListener(eventName, *this);
 
-        Ref audioTracks = newMediaElement->ensureAudioTracks();
-        audioTracks->addEventListener(events.addtrackEvent, *this);
-        audioTracks->addEventListener(events.changeEvent, *this);
-        audioTracks->addEventListener(events.removetrackEvent, *this);
+        auto& audioTracks = newMediaElement->ensureAudioTracks();
+        audioTracks.addEventListener(events.addtrackEvent, *this);
+        audioTracks.addEventListener(events.changeEvent, *this);
+        audioTracks.addEventListener(events.removetrackEvent, *this);
 
-        Ref videoTracks = newMediaElement->ensureVideoTracks();
-        videoTracks->addEventListener(events.addtrackEvent, *this);
-        videoTracks->addEventListener(events.changeEvent, *this);
-        videoTracks->addEventListener(events.removetrackEvent, *this);
+        auto& videoTracks = newMediaElement->ensureVideoTracks();
+        videoTracks.addEventListener(events.addtrackEvent, *this);
+        videoTracks.addEventListener(events.changeEvent, *this);
+        videoTracks.addEventListener(events.removetrackEvent, *this);
 
-        Ref textTracks = newMediaElement->ensureTextTracks();
-        textTracks->addEventListener(events.addtrackEvent, *this);
-        textTracks->addEventListener(events.changeEvent, *this);
-        textTracks->addEventListener(events.removetrackEvent, *this);
+        auto& textTracks = newMediaElement->ensureTextTracks();
+        textTracks.addEventListener(events.addtrackEvent, *this);
+        textTracks.addEventListener(events.changeEvent, *this);
+        textTracks.addEventListener(events.removetrackEvent, *this);
         m_isListening = true;
     }
 
@@ -282,7 +282,7 @@ void PlaybackSessionModelMediaElement::removeClient(PlaybackSessionModelClient& 
 
 void PlaybackSessionModelMediaElement::play()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->play();
 
     // If the media element is already playing, it will not result in a "play"
@@ -293,7 +293,7 @@ void PlaybackSessionModelMediaElement::play()
 
 void PlaybackSessionModelMediaElement::pause()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->pause();
 
     // If the media element is already paused, it will not result in a "pause"
@@ -304,77 +304,77 @@ void PlaybackSessionModelMediaElement::pause()
 
 void PlaybackSessionModelMediaElement::togglePlayState()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->togglePlayState();
 }
 
 void PlaybackSessionModelMediaElement::beginScrubbing()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->beginScrubbing();
 }
 
 void PlaybackSessionModelMediaElement::endScrubbing()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->endScrubbing();
 }
 
 void PlaybackSessionModelMediaElement::seekToTime(double time, double toleranceBefore, double toleranceAfter)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setCurrentTimeWithTolerance(time, toleranceBefore, toleranceAfter);
 }
 
 void PlaybackSessionModelMediaElement::fastSeek(double time)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->fastSeek(time);
 }
 
 void PlaybackSessionModelMediaElement::beginScanningForward()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->beginScanning(MediaControllerInterface::Forward);
 }
 
 void PlaybackSessionModelMediaElement::beginScanningBackward()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->beginScanning(MediaControllerInterface::Backward);
 }
 
 void PlaybackSessionModelMediaElement::endScanning()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->endScanning();
 }
 
 void PlaybackSessionModelMediaElement::setDefaultPlaybackRate(double defaultPlaybackRate)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setDefaultPlaybackRate(defaultPlaybackRate);
 }
 
 void PlaybackSessionModelMediaElement::setPlaybackRate(double playbackRate)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setPlaybackRate(playbackRate);
 }
 
 void PlaybackSessionModelMediaElement::selectAudioMediaOption(uint64_t selectedAudioIndex)
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
     for (size_t i = 0, size = m_audioTracksForMenu.size(); i < size; ++i)
-        protect(m_audioTracksForMenu[i])->setEnabled(i == selectedAudioIndex);
+        m_audioTracksForMenu[i]->setEnabled(i == selectedAudioIndex);
 }
 
 void PlaybackSessionModelMediaElement::selectLegibleMediaOption(uint64_t index)
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -390,19 +390,19 @@ void PlaybackSessionModelMediaElement::selectLegibleMediaOption(uint64_t index)
     }
 #endif
 
-    RefPtr<TextTrack> textTrack;
+    TextTrack* textTrack = nullptr;
     if (index < m_legibleTracksForMenu.size())
-        textTrack = m_legibleTracksForMenu[static_cast<size_t>(index)].copyRef();
+        textTrack = m_legibleTracksForMenu[static_cast<size_t>(index)].get();
     else
-        textTrack = TextTrack::captionMenuOffItemSingleton();
+        textTrack = &TextTrack::captionMenuOffItemSingleton();
 
-    mediaElement->setSelectedTextTrack(textTrack.get());
+    mediaElement->setSelectedTextTrack(textTrack);
 }
 
 void PlaybackSessionModelMediaElement::togglePictureInPicture()
 {
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
     ASSERT(element);
     if (!element)
         return;
@@ -417,12 +417,12 @@ void PlaybackSessionModelMediaElement::togglePictureInPicture()
 void PlaybackSessionModelMediaElement::enterInWindowFullscreen()
 {
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
     ASSERT(element);
     if (!element)
         return;
 
-    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, protect(element->document()).ptr() };
+    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, &element->document() };
 
     if (element->fullscreenMode() != MediaPlayerEnums::VideoFullscreenModeInWindow)
         element->setPresentationModeIgnoringPermissionsPolicy(HTMLVideoElement::VideoPresentationMode::InWindow);
@@ -432,12 +432,12 @@ void PlaybackSessionModelMediaElement::enterInWindowFullscreen()
 void PlaybackSessionModelMediaElement::exitInWindowFullscreen()
 {
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
     ASSERT(element);
     if (!element)
         return;
 
-    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, protect(element->document()).ptr() };
+    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, &element->document() };
 
     if (element->fullscreenMode() == MediaPlayerEnums::VideoFullscreenModeInWindow)
         element->setPresentationMode(HTMLVideoElement::VideoPresentationMode::Inline);
@@ -446,18 +446,18 @@ void PlaybackSessionModelMediaElement::exitInWindowFullscreen()
 
 void PlaybackSessionModelMediaElement::enterFullscreen()
 {
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
     ASSERT(element);
     if (!element)
         return;
 
-    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, protect(element->document()).ptr() };
+    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, &element->document() };
     element->enterFullscreenIgnoringPermissionsPolicy();
 }
 
 void PlaybackSessionModelMediaElement::setPlayerIdentifierForVideoElement()
 {
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
     ASSERT(element);
     if (!element)
         return;
@@ -467,12 +467,12 @@ void PlaybackSessionModelMediaElement::setPlayerIdentifierForVideoElement()
 
 void PlaybackSessionModelMediaElement::exitFullscreen()
 {
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
     ASSERT(element);
     if (!element)
         return;
 
-    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, protect(element->document()).ptr() };
+    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, &element->document() };
     element->webkitExitFullscreen();
 }
 
@@ -483,53 +483,53 @@ void PlaybackSessionModelMediaElement::toggleMuted()
 
 void PlaybackSessionModelMediaElement::setMuted(bool muted)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setMuted(muted);
 }
 
 void PlaybackSessionModelMediaElement::setVolume(double volume)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setVolume(volume);
 }
 
 void PlaybackSessionModelMediaElement::setPlayingOnSecondScreen(bool value)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setPlayingOnSecondScreen(value);
 }
 
 #if HAVE(SPATIAL_TRACKING_LABEL)
 String PlaybackSessionModelMediaElement::spatialTrackingLabel() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->spatialTrackingLabel();
     return emptyString();
 }
 
 void PlaybackSessionModelMediaElement::setSpatialTrackingLabel(const String& spatialTrackingLabel)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setSpatialTrackingLabel(spatialTrackingLabel);
 }
 #endif
 
 void PlaybackSessionModelMediaElement::sendRemoteCommand(PlatformMediaSession::RemoteControlCommandType command, const PlatformMediaSession::RemoteCommandArgument& argument)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         protect(mediaElement->mediaSession())->didReceiveRemoteControlCommand(command, argument);
 }
 
 void PlaybackSessionModelMediaElement::updateMediaSelectionOptions()
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
     if (!mediaElement->document().page())
         return;
 
-    Ref captionPreferences = protect(protect(protect(mediaElement->document())->page())->group())->ensureCaptionPreferences();
+    Ref captionPreferences = protect(protect(mediaElement->document().page())->group())->ensureCaptionPreferences();
     auto* textTracks = mediaElement->textTracks();
     if (textTracks && textTracks->length())
         m_legibleTracksForMenu = captionPreferences->sortedTrackListForMenu(textTracks, { TextTrack::Kind::Subtitles, TextTrack::Kind::Captions, TextTrack::Kind::Descriptions });
@@ -557,11 +557,11 @@ void PlaybackSessionModelMediaElement::updateMediaSelectionOptions()
 
 void PlaybackSessionModelMediaElement::maybeUpdateVideoMetadata()
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
-    RefPtr videoTracks = mediaElement->videoTracks();
-    RefPtr selectedItem = videoTracks ? videoTracks->selectedItem() : nullptr;
+    auto* videoTracks = mediaElement->videoTracks();
+    auto* selectedItem = videoTracks ? videoTracks->selectedItem() : nullptr;
 
     // Occasionally, when tearing down an AVAssetTrack in a HLS stream, the tracks
     // exposed to web content are recreated, and a "removetrack" event is fired before
@@ -640,21 +640,21 @@ const AtomString&  PlaybackSessionModelMediaElement::eventNameAll()
 
 double PlaybackSessionModelMediaElement::duration() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->duration();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::currentTime() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->currentTime();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::bufferedTime() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->maxBufferedTime();
     return 0;
 }
@@ -671,76 +671,76 @@ auto PlaybackSessionModelMediaElement::playbackState() const -> OptionSet<Playba
 
 bool PlaybackSessionModelMediaElement::isPlaying() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return !mediaElement->paused();
     return false;
 }
 
 bool PlaybackSessionModelMediaElement::isStalled() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->readyState() <= HTMLMediaElement::HAVE_CURRENT_DATA;
     return false;
 }
 
 double PlaybackSessionModelMediaElement::defaultPlaybackRate() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->defaultPlaybackRate();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::playbackRate() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->playbackRate();
     return 0;
 }
 
 PlatformTimeRanges PlaybackSessionModelMediaElement::seekableRanges() const
 {
-    if (RefPtr mediaElement = m_mediaElement; mediaElement && mediaElement->supportsSeeking())
+    if (auto* mediaElement = m_mediaElement.get(); mediaElement && mediaElement->supportsSeeking())
         return mediaElement->platformSeekable();
     return { };
 }
 
 double PlaybackSessionModelMediaElement::seekableTimeRangesLastModifiedTime() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->seekableTimeRangesLastModifiedTime();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::liveUpdateInterval() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->liveUpdateInterval();
     return 0;
 }
 
 bool PlaybackSessionModelMediaElement::canPlayFastReverse() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->minFastReverseRate() < 0.0;
     return false;
 }
 
 Vector<MediaSelectionOption> PlaybackSessionModelMediaElement::audioMediaSelectionOptions() const
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement || !mediaElement->document().page())
         return { };
 
-    Ref captionPreferences = protect(protect(protect(mediaElement->document())->page())->group())->ensureCaptionPreferences();
+    Ref captionPreferences = protect(protect(mediaElement->document().page())->group())->ensureCaptionPreferences();
     return m_audioTracksForMenu.map([&](auto& audioTrack) {
-        return captionPreferences->mediaSelectionOptionForTrack(audioTrack.get());
+        return captionPreferences->mediaSelectionOptionForTrack(*audioTrack);
     });
 }
 
 uint64_t PlaybackSessionModelMediaElement::audioMediaSelectedIndex() const
 {
     for (size_t index = 0; index < m_audioTracksForMenu.size(); ++index) {
-        if (protect(m_audioTracksForMenu[index])->enabled())
+        if (m_audioTracksForMenu[index]->enabled())
             return index;
     }
     return std::numeric_limits<uint64_t>::max();
@@ -750,7 +750,7 @@ Vector<MediaSelectionOption> PlaybackSessionModelMediaElement::legibleMediaSelec
 {
     Vector<MediaSelectionOption> legibleOptions;
 
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement || !mediaElement->document().page())
         return { };
 
@@ -762,15 +762,15 @@ Vector<MediaSelectionOption> PlaybackSessionModelMediaElement::legibleMediaSelec
     }
 #endif
 
-    Ref captionPreferences = protect(protect(protect(mediaElement->document())->page())->group())->ensureCaptionPreferences();
+    Ref captionPreferences = protect(protect(mediaElement->document().page())->group())->ensureCaptionPreferences();
     return m_legibleTracksForMenu.map([&](auto& track) {
-        return captionPreferences->mediaSelectionOptionForTrack(track.get());
+        return captionPreferences->mediaSelectionOptionForTrack(*track);
     });
 }
 
 uint64_t PlaybackSessionModelMediaElement::legibleMediaSelectedIndex() const
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return std::numeric_limits<uint64_t>::max();
 
@@ -792,13 +792,13 @@ uint64_t PlaybackSessionModelMediaElement::legibleMediaSelectedIndex() const
     std::optional<uint64_t> offIndex;
 
     for (size_t index = 0; index < m_legibleTracksForMenu.size(); index++) {
-        auto& track = m_legibleTracksForMenu[index];
+        auto* track = m_legibleTracksForMenu[index].get();
 
-        if (track.ptr() == &TextTrack::captionMenuOffItemSingleton())
+        if (track == &TextTrack::captionMenuOffItemSingleton())
             offIndex = index;
 
         if (displayMode == MediaControlsHost::automaticKeyword()) {
-            if (track.ptr() == &TextTrack::captionMenuAutomaticItemSingleton())
+            if (track == &TextTrack::captionMenuAutomaticItemSingleton())
                 selectedIndex = index;
         } else {
             if (track->mode() == TextTrack::Mode::Showing)
@@ -814,14 +814,14 @@ uint64_t PlaybackSessionModelMediaElement::legibleMediaSelectedIndex() const
 
 bool PlaybackSessionModelMediaElement::externalPlaybackEnabled() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->webkitCurrentPlaybackTargetIsWireless();
     return false;
 }
 
 PlaybackSessionModel::ExternalPlaybackTargetType PlaybackSessionModelMediaElement::externalPlaybackTargetType() const
 {
-    RefPtr mediaElement = m_mediaElement;
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement || !mediaElement->mediaControlsHost())
         return ExternalPlaybackTargetType::TargetTypeNone;
 
@@ -840,42 +840,42 @@ PlaybackSessionModel::ExternalPlaybackTargetType PlaybackSessionModelMediaElemen
 
 String PlaybackSessionModelMediaElement::externalPlaybackLocalizedDeviceName() const
 {
-    if (RefPtr mediaElement = m_mediaElement; mediaElement && mediaElement->mediaControlsHost())
+    if (auto* mediaElement = m_mediaElement.get(); mediaElement && mediaElement->mediaControlsHost())
         return mediaElement->mediaControlsHost()->externalDeviceDisplayName();
     return emptyString();
 }
 
 String PlaybackSessionModelMediaElement::externalPlaybackLocalizedRouteName() const
 {
-    if (RefPtr mediaElement = m_mediaElement; mediaElement && mediaElement->mediaControlsHost())
+    if (auto* mediaElement = m_mediaElement.get(); mediaElement && mediaElement->mediaControlsHost())
         return mediaElement->mediaControlsHost()->externalDeviceRouteName();
     return emptyString();
 }
 
 bool PlaybackSessionModelMediaElement::wirelessVideoPlaybackDisabled() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return protect(mediaElement->mediaSession())->wirelessVideoPlaybackDisabled();
     return false;
 }
 
 bool PlaybackSessionModelMediaElement::isMuted() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->muted();
     return false;
 }
 
 double PlaybackSessionModelMediaElement::volume() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->volume();
     return 0;
 }
 
 bool PlaybackSessionModelMediaElement::isPictureInPictureSupported() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->isVideo();
     return false;
 }
@@ -941,14 +941,14 @@ void PlaybackSessionModelMediaElement::updateSeekableRanges()
 #if !RELEASE_LOG_DISABLED
 uint64_t PlaybackSessionModelMediaElement::logIdentifier() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->logIdentifier();
     return 0;
 }
 
 const Logger* PlaybackSessionModelMediaElement::loggerPtr() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return &mediaElement->logger();
     return nullptr;
 }

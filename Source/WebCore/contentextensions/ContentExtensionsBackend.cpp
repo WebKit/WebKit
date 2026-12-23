@@ -241,7 +241,7 @@ std::optional<String> customTrackerBlockingMessageForConsole(const ContentRuleLi
 
 ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(Page& page, const URL& url, OptionSet<ResourceType> resourceType, DocumentLoader& initiatingDocumentLoader, const URL& redirectFrom, NOESCAPE const RuleListFilter& ruleListFilter) const
 {
-    RefPtr<Document> currentDocument;
+    Document* currentDocument = nullptr;
     URL mainDocumentURL;
     URL frameURL;
     bool mainFrameContext = false;

@@ -32,21 +32,21 @@
 namespace WebCore {
 
 class WebKitPlaybackTargetAvailabilityEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(WebKitPlaybackTargetAvailabilityEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WebKitPlaybackTargetAvailabilityEvent);
 public:
 
-    static Ref<WebKitPlaybackTargetAvailabilityEvent> create(const AtomString& eventType, bool available)
+    static WebKitPlaybackTargetAvailabilityEvent& create(const AtomString& eventType, bool available)
     {
-        return adoptRef(*new WebKitPlaybackTargetAvailabilityEvent(eventType, available));
+        return *new WebKitPlaybackTargetAvailabilityEvent(eventType, available);
     }
 
     struct Init : EventInit {
         String availability;
     };
 
-    static Ref<WebKitPlaybackTargetAvailabilityEvent> create(const AtomString& eventType, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static WebKitPlaybackTargetAvailabilityEvent& create(const AtomString& eventType, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new WebKitPlaybackTargetAvailabilityEvent(eventType, WTF::move(initializer), isTrusted));
+        return *new WebKitPlaybackTargetAvailabilityEvent(eventType, WTF::move(initializer), isTrusted);
     }
 
     String availability() const { return m_availability; }

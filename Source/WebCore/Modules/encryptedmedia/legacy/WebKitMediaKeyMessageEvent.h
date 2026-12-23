@@ -35,13 +35,13 @@
 namespace WebCore {
 
 class WebKitMediaKeyMessageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(WebKitMediaKeyMessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WebKitMediaKeyMessageEvent);
 public:
     virtual ~WebKitMediaKeyMessageEvent();
 
-    static Ref<WebKitMediaKeyMessageEvent> create(const AtomString& type, Uint8Array* message, const String& destinationURL)
+    static WebKitMediaKeyMessageEvent& create(const AtomString& type, Uint8Array* message, const String& destinationURL)
     {
-        return adoptRef(*new WebKitMediaKeyMessageEvent(type, message, destinationURL));
+        return *new WebKitMediaKeyMessageEvent(type, message, destinationURL);
     }
 
     struct Init : EventInit {
@@ -49,14 +49,16 @@ public:
         String destinationURL;
     };
 
-    static Ref<WebKitMediaKeyMessageEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static WebKitMediaKeyMessageEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new WebKitMediaKeyMessageEvent(type, WTF::move(initializer), isTrusted));
+        return *new WebKitMediaKeyMessageEvent(type, WTF::move(initializer), isTrusted);
     }
 
     Uint8Array* message() const LIFETIME_BOUND { return m_message.get(); }
     WebCoreOpaqueRoot opaqueRoot() const { return WebCoreOpaqueRoot { static_cast<JSC::ArrayBufferView*>(m_message.get()) }; }
     String destinationURL() const { return m_destinationURL; }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     WebKitMediaKeyMessageEvent(const AtomString& type, Uint8Array* message, const String& destinationURL);

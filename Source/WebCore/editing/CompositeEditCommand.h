@@ -59,7 +59,7 @@ public:
     void postTextStateChangeNotificationForReapply(AXObjectCache*);
 
 private:
-    int indexForVisiblePosition(const VisiblePosition&, RefPtr<ContainerNode>&) const;
+    int indexForVisiblePosition(const VisiblePosition&, VisiblePositionIndex&) const;
     String textDeletedByUnapply();
     String textDeletedByReapply();
 
@@ -104,12 +104,12 @@ private:
     void didRemoveFromUndoManager() final { }
     NODELETE bool areRootEditabledElementsConnected();
 
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
     VisibleSelection m_startingSelection;
     VisibleSelection m_endingSelection;
     Vector<Ref<SimpleEditCommand>> m_commands;
-    RefPtr<Element> m_startingRootEditableElement;
-    RefPtr<Element> m_endingRootEditableElement;
+    GCPersistent<Element> m_startingRootEditableElement;
+    GCPersistent<Element> m_endingRootEditableElement;
     AccessibilityUndoReplacedText m_replacedText;
     EditAction m_editAction;
 };
@@ -134,37 +134,37 @@ public:
     virtual String inputEventData() const { return { }; }
     virtual bool isBeforeInputEventCancelable() const { return true; }
     virtual bool shouldDispatchInputEvents() const { return true; }
-    Vector<Ref<StaticRange>> targetRangesForBindings() const;
-    virtual RefPtr<DataTransfer> inputEventDataTransfer() const;
+    GCRootedVector<StaticRange*> targetRangesForBindings() const;
+    virtual DataTransfer* inputEventDataTransfer() const;
 
 protected:
-    explicit CompositeEditCommand(Ref<Document>&&, EditAction = EditAction::Unspecified);
+    explicit CompositeEditCommand(Document&, EditAction = EditAction::Unspecified);
 
     // If willApplyCommand returns false, we won't proceed with applying the command.
     virtual bool willApplyCommand();
     virtual void didApplyCommand();
 
-    virtual Vector<Ref<StaticRange>> targetRanges() const;
+    virtual GCRootedVector<StaticRange*> targetRanges() const;
 
     //
     // sugary-sweet convenience functions to help create and apply edit commands in composite commands
     //
-    void appendNode(Ref<Node>&&, Ref<ContainerNode>&& parent);
+    void appendNode(Node&, ContainerNode& parent);
     void applyCommandToComposite(Ref<EditCommand>&&);
     void applyCommandToComposite(Ref<CompositeEditCommand>&&, const VisibleSelection&);
     void applyStyle(const EditingStyle*, EditAction = EditAction::ChangeAttributes);
     void applyStyle(const EditingStyle*, const Position& start, const Position& end, EditAction = EditAction::ChangeAttributes, ApplyStylePropertyLevel = ApplyStylePropertyLevel::Default);
-    void applyStyledElement(Ref<Element>&&);
-    void removeStyledElement(Ref<Element>&&);
+    void applyStyledElement(Element&);
+    void removeStyledElement(Element&);
     void deleteSelection(bool smartDelete = false, bool mergeBlocksAfterDelete = true, bool replace = false, bool expandForSpecialElements = true, bool sanitizeMarkup = true);
     void deleteSelection(const VisibleSelection&, bool smartDelete = false, bool mergeBlocksAfterDelete = true, bool replace = false, bool expandForSpecialElements = true, bool sanitizeMarkup = true);
     virtual void deleteTextFromNode(Text&, unsigned offset, unsigned count);
     void inputText(const String&, bool selectInsertedText = false);
     bool isRemovableBlock(const Node*);
-    void insertNodeAfter(Ref<Node>&&, Node& refChild);
-    void insertNodeAt(Ref<Node>&&, const Position&);
-    void insertNodeAtTabSpanPosition(Ref<Node>&&, const Position&);
-    bool insertNodeBefore(Ref<Node>&&, Node& refChild, ShouldAssumeContentIsAlwaysEditable = DoNotAssumeContentIsAlwaysEditable);
+    void insertNodeAfter(Node&, Node& refChild);
+    void insertNodeAt(Node&, const Position&);
+    void insertNodeAtTabSpanPosition(Node&, const Position&);
+    bool insertNodeBefore(Node&, Node& refChild, ShouldAssumeContentIsAlwaysEditable = DoNotAssumeContentIsAlwaysEditable);
     void insertParagraphSeparatorAtPosition(const Position&, bool useDefaultParagraphElement = false, bool pasteBlockqutoeIntoUnquotedArea = false);
     void insertParagraphSeparator(bool useDefaultParagraphElement = false, bool pasteBlockqutoeIntoUnquotedArea = false);
     void insertLineBreak();
@@ -175,12 +175,12 @@ protected:
     void rebalanceWhitespaceOnTextSubstring(Text&, int startOffset, int endOffset);
     void prepareWhitespaceAtPositionForSplit(Position&);
     void replaceCollapsibleWhitespaceWithNonBreakingSpaceIfNeeded(const VisiblePosition&);
-    RefPtr<Text> textNodeForRebalance(const Position&) const;
+    Text* textNodeForRebalance(const Position&) const;
     NODELETE bool shouldRebalanceLeadingWhitespaceFor(const String&) const;
     void removeNodeAttribute(Element&, const QualifiedName& attribute);
     void removeChildrenInRange(Node&, unsigned from, unsigned to);
     virtual void removeNode(Node&, ShouldAssumeContentIsAlwaysEditable = DoNotAssumeContentIsAlwaysEditable);
-    RefPtr<HTMLElement> replaceElementWithSpanPreservingChildrenAndAttributes(HTMLElement&);
+    HTMLElement* replaceElementWithSpanPreservingChildrenAndAttributes(HTMLElement&);
     void removeNodePreservingChildren(Node&, ShouldAssumeContentIsAlwaysEditable = DoNotAssumeContentIsAlwaysEditable);
     void removeNodeAndPruneAncestors(Node&);
     void moveRemainingSiblingsToNewParent(Node*, Node* pastLastNodeToMove, Element& newParent);
@@ -201,14 +201,14 @@ protected:
     void deleteInsignificantText(const Position& start, const Position& end);
     void deleteInsignificantTextDownstream(const Position&);
 
-    RefPtr<Element> appendBlockPlaceholder(Ref<Element>&&);
-    RefPtr<Node> insertBlockPlaceholder(const Position&);
-    RefPtr<Node> addBlockPlaceholderIfNeeded(Element*);
+    Element* appendBlockPlaceholder(Element&);
+    Node* insertBlockPlaceholder(const Position&);
+    Node* addBlockPlaceholderIfNeeded(Element*);
     void removePlaceholderAt(const Position&);
 
-    Ref<HTMLElement> insertNewDefaultParagraphElementAt(const Position&);
+    HTMLElement& insertNewDefaultParagraphElementAt(const Position&);
 
-    RefPtr<Node> moveParagraphContentsToNewBlockIfNecessary(const Position&);
+    Node* moveParagraphContentsToNewBlockIfNecessary(const Position&);
     
     void pushAnchorElementDown(Element&);
     
@@ -224,7 +224,7 @@ protected:
     
     Position positionAvoidingSpecialElementBoundary(const Position&);
     
-    RefPtr<Node> splitTreeToNode(Node&, Node&, bool splitAncestor = false);
+    Node* splitTreeToNode(Node&, Node&, bool splitAncestor = false);
 
     Vector<RefPtr<EditCommand>> m_commands;
 

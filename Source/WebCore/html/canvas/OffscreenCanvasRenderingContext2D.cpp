@@ -187,14 +187,14 @@ bool OffscreenCanvasRenderingContext2D::commitToPlaceholder(PlaceholderRendering
 }
 #endif
 
-RefPtr<Document> OffscreenCanvasRenderingContext2D::documentForFilter() const
+Document* OffscreenCanvasRenderingContext2D::documentForFilter() const
 {
     return dynamicDowncast<Document>(protect(canvasBase())->scriptExecutionContext());
 }
 
 std::optional<Style::Filter> OffscreenCanvasRenderingContext2D::setFilterStringWithoutUpdatingStyle(const String& filterString)
 {
-    RefPtr document = documentForFilter();
+    auto* document = documentForFilter();
     if (!document || !document->settings().canvasFiltersEnabled())
         return std::nullopt;
 
@@ -215,7 +215,7 @@ IntOutsets OffscreenCanvasRenderingContext2D::calculateFilterOutsets(const Float
     if (state().filter.isNone())
         return { };
 
-    RefPtr document = documentForFilter();
+    auto* document = documentForFilter();
     if (!document)
         return { };
 
@@ -232,7 +232,7 @@ RefPtr<Filter> OffscreenCanvasRenderingContext2D::createFilter(const FloatRect& 
     if (!context)
         return nullptr;
 
-    RefPtr document = documentForFilter();
+    auto* document = documentForFilter();
     if (!document)
         return nullptr;
 

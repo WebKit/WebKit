@@ -21,6 +21,7 @@
 #pragma once
 
 #include "FocusDirection.h"
+#include "GCWeak.h"
 #include "HTMLFrameOwnerElement.h"
 #include "LayoutRect.h"
 #include "NodeDocument.h"
@@ -99,14 +100,14 @@ struct FocusCandidate {
     explicit FocusCandidate(HTMLAreaElement* area, FocusDirection);
     bool isNull() const { return !visibleNode; }
     bool inScrollableContainer() const { return visibleNode && enclosingScrollableBox; }
-    Document* document() const { return visibleNode ? &visibleNode->document() : 0; }
+    Document* document() const { auto* node = visibleNode.get(); return node ? &node->document() : nullptr; }
 
     // We handle differently visibleNode and FocusableNode to properly handle the areas of imagemaps,
     // where visibleNode would represent the image element and focusableNode would represent the area element.
     // In all other cases, visibleNode and focusableNode are one and the same.
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> visibleNode;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> focusableNode;
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> enclosingScrollableBox;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> visibleNode;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> focusableNode;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> enclosingScrollableBox;
     long long distance { maxDistance() };
     RectsAlignment alignment { RectsAlignment::None };
     LayoutRect rect;

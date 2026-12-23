@@ -22,7 +22,7 @@
 #pragma once
 
 #include <WebCore/CSSRule.h>
-#include <wtf/WeakPtr.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -76,7 +76,7 @@ private:
 
     Ref<StyleRule> m_styleRule;
     const Ref<DeclaredStylePropertyMap> m_styleMap;
-    const RefPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
+    GCWeak<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
 
     mutable Vector<RefPtr<CSSRule>> m_childRuleCSSOMWrappers;
     const std::unique_ptr<CSSRuleList> m_ruleListCSSOMWrapper;

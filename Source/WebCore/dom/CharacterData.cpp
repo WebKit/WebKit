@@ -42,12 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CharacterData);
-
-CharacterData::~CharacterData()
-{
-    willBeDeletedFrom(Ref<Document> { document() });
-}
+CharacterData::~CharacterData() = default;
 
 NODELETE static bool canUseSetDataOptimization(const CharacterData& node)
 {
@@ -62,14 +57,13 @@ void CharacterData::setData(const String& data)
     unsigned oldLength = length();
 
     if (m_data == nonNullData && canUseSetDataOptimization(*this)) {
-        Ref document = this->document();
-        document->textRemoved(*this, 0, oldLength);
-        if (RefPtr frame = document->frame())
+        auto& document = this->document();
+        document.textRemoved(*this, 0, oldLength);
+        if (RefPtr frame = document.frame())
             protect(frame->selection())->textWasReplaced(*this, 0, oldLength, oldLength);
         return;
     }
 
-    Ref protectedThis { *this };
     setDataAndUpdate(nonNullData, 0, oldLength, nonNullData.length());
 }
 
@@ -105,7 +99,7 @@ void CharacterData::parserAppendData(StringView string, StringBuilder& buffer)
 {
     auto childChange = makeChildChange(*this, false, ContainerNode::ChildChange::Source::Parser);
     std::optional<Style::ChildChangeInvalidation> styleInvalidation;
-    if (RefPtr parent = parentNode())
+    if (auto* parent = parentNode())
         styleInvalidation.emplace(*parent, childChange);
 
     unsigned oldLength = length();
@@ -197,7 +191,7 @@ void CharacterData::setDataAndUpdate(const String& newData, unsigned offsetOfRep
     String oldData;
     {
         std::optional<Style::ChildChangeInvalidation> styleInvalidation;
-        if (RefPtr parent = parentNode())
+        if (auto* parent = parentNode())
             styleInvalidation.emplace(*parent, childChange);
 
         oldData = WTF::move(m_data);
@@ -206,11 +200,11 @@ void CharacterData::setDataAndUpdate(const String& newData, unsigned offsetOfRep
 
     clearStateFlag(StateFlag::ContainsOnlyASCIIWhitespaceIsValid);
 
-    Ref document = this->document();
+    auto& document = this->document();
     if (oldLength && shouldUpdateLiveRanges != UpdateLiveRanges::No)
-        document->textRemoved(*this, offsetOfReplacedData, oldLength);
+        document.textRemoved(*this, offsetOfReplacedData, oldLength);
     if (newLength && shouldUpdateLiveRanges != UpdateLiveRanges::No)
-        document->textInserted(*this, offsetOfReplacedData, newLength);
+        document.textInserted(*this, offsetOfReplacedData, newLength);
 
     ASSERT(!renderer() || is<Text>(*this));
     if (auto text = dynamicDowncast<Text>(*this))
@@ -218,7 +212,7 @@ void CharacterData::setDataAndUpdate(const String& newData, unsigned offsetOfRep
     else if (auto processingIntruction = dynamicDowncast<ProcessingInstruction>(*this))
         processingIntruction->checkStyleSheet();
 
-    if (RefPtr frame = document->frame())
+    if (RefPtr frame = document.frame())
         protect(frame->selection())->textWasReplaced(*this, offsetOfReplacedData, oldLength, newLength);
 
     notifyParentAfterChange(childChange);
@@ -230,7 +224,7 @@ void CharacterData::notifyParentAfterChange(const ContainerNode::ChildChange& ch
 {
     document().incDOMTreeVersion();
 
-    RefPtr parentNode = this->parentNode();
+    auto* parentNode = this->parentNode();
     if (!parentNode)
         return;
 
@@ -248,7 +242,7 @@ void CharacterData::dispatchModifiedEvent(const String& oldData)
         dispatchSubtreeModifiedEvent();
     }
 
-    InspectorInstrumentation::characterDataModified(protect(document()), *this);
+    InspectorInstrumentation::characterDataModified(document(), *this);
 }
 
 bool CharacterData::containsOnlyASCIIWhitespace() const

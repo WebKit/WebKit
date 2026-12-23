@@ -33,6 +33,7 @@
 #include "CustomEffect.h"
 #include "CustomEffectCallback.h"
 #include "Document.h"
+#include "ElementAnimationRareData.h"
 #include "EventNames.h"
 #include "KeyframeEffect.h"
 #include "KeyframeEffectStack.h"
@@ -76,7 +77,7 @@ Document* DocumentTimeline::document() const { return m_document.get(); }
 
 AnimationTimelinesController* DocumentTimeline::controller() const
 {
-    if (RefPtr document = m_document.get())
+    if (auto* document = m_document.get())
         return &document->ensureTimelinesController();
     return nullptr;
 }
@@ -91,8 +92,8 @@ void DocumentTimeline::detachFromDocument()
 unsigned DocumentTimeline::numberOfActiveAnimationsForTesting() const
 {
     unsigned count = 0;
-    for (const auto& animation : m_animations) {
-        if (!animation->isSuspended())
+    for (auto& weakAnimation : m_animations) {
+        if (auto* animation = weakAnimation.get(); animation && !animation->isSuspended())
             ++count;
     }
     return count;
@@ -122,7 +123,7 @@ void DocumentTimeline::removeAnimation(WebAnimation& animation)
 {
     AnimationTimeline::removeAnimation(animation);
 
-    if (!m_animations.isEmpty())
+    if (hasRelevantAnimations())
         return;
 
     if (CheckedPtr controller = this->controller())
@@ -133,7 +134,10 @@ bool DocumentTimeline::animationCanBeRemoved(WebAnimation& animation)
 {
     // https://drafts.csswg.org/web-animations/#removing-replaced-animations
 
-    ASSERT(m_document);
+    auto* document = m_document.get();
+    ASSERT(document);
+    if (!document)
+        return false;
 
     // - is replaceable, and
     if (!animation.isReplaceable())
@@ -144,12 +148,12 @@ bool DocumentTimeline::animationCanBeRemoved(WebAnimation& animation)
         return false;
 
     // - has an associated animation effect whose target element is a descendant of doc, and
-    RefPtr keyframeEffect = animation.keyframeEffect();
+    auto* keyframeEffect = animation.keyframeEffect();
     if (!keyframeEffect)
         return false;
 
     auto target = keyframeEffect->targetStyleable();
-    if (!target || !target->element->isDescendantOf(*m_document))
+    if (!target || !target->element->isDescendantOf(*document))
         return false;
 
 IGNORE_GCC_WARNINGS_BEGIN("dangling-reference")
@@ -170,21 +174,20 @@ IGNORE_GCC_WARNINGS_END
     for (auto property : keyframeEffect->animatedProperties())
         propertiesToMatch.add(resolvedProperty(property));
 
-    const auto protectedAnimations = [&] -> Vector<RefPtr<WebAnimation>> {
-        if (auto* effectStack = target->keyframeEffectStack()) {
-            return effectStack->sortedEffects().map([](auto& effect) -> RefPtr<WebAnimation> {
-                return effect->animation();
-            });
+    GCRootedVector<WebAnimation*> protectedAnimations;
+    if (auto* effectStack = target->keyframeEffectStack()) {
+        for (auto& weakEffect : effectStack->sortedEffects()) {
+            auto* effect = weakEffect.get();
+            protectedAnimations.append(effect ? effect->animation() : nullptr);
         }
-        return { };
-    }();
+    }
 
-    for (auto& animationWithHigherCompositeOrder : protectedAnimations | std::views::reverse) {
+    for (auto* animationWithHigherCompositeOrder : protectedAnimations | std::views::reverse) {
         if (&animation == animationWithHigherCompositeOrder)
             break;
 
         if (animationWithHigherCompositeOrder && animationWithHigherCompositeOrder->isReplaceable()) {
-            if (RefPtr keyframeEffectWithHigherCompositeOrder = animationWithHigherCompositeOrder->keyframeEffect()) {
+            if (auto* keyframeEffectWithHigherCompositeOrder = animationWithHigherCompositeOrder->keyframeEffect()) {
                 for (auto property : keyframeEffectWithHigherCompositeOrder->animatedProperties()) {
                     if (propertiesToMatch.remove(resolvedProperty(property)) && propertiesToMatch.isEmpty())
                         break;
@@ -200,11 +203,11 @@ void DocumentTimeline::removeReplacedAnimations()
 {
     // https://drafts.csswg.org/web-animations/#removing-replaced-animations
     auto& eventNames = WebCore::eventNames();
-    Vector<Ref<WebAnimation>> animationsToRemove;
+    GCRootedVector<WebAnimation*> animationsToRemove;
 
     // When asked to remove replaced animations for a Document, doc, then for every animation, animation
-    for (Ref animation : m_animations) {
-        if (!animationCanBeRemoved(animation))
+    for (auto* animation : copyOfRelevantAnimations()) {
+        if (!animationCanBeRemoved(*animation))
             continue;
 
         // perform the following steps:
@@ -232,31 +235,30 @@ void DocumentTimeline::removeReplacedAnimations()
         }();
         animation->enqueueAnimationPlaybackEvent(eventNames.removeEvent, animationCurrentTime, scheduledTime);
 
-        animationsToRemove.append(animation.get());
+        animationsToRemove.append(animation);
     }
 
-    for (auto& animation : borrow(animationsToRemove)) {
+    for (auto* animation : animationsToRemove) {
         if (RefPtr timeline = animation->timeline())
-            timeline->removeAnimation(animation);
+            timeline->removeAnimation(*animation);
     }
 }
 
-void DocumentTimeline::transitionDidComplete(Ref<CSSTransition>&& transitionMoveIn)
+void DocumentTimeline::transitionDidComplete(CSSTransition& transition)
 {
-    Ref transition = WTF::move(transitionMoveIn);
-    removeAnimation(transition.get());
-    if (RefPtr keyframeEffect = transition->keyframeEffect()) {
+    removeAnimation(transition);
+    if (auto* keyframeEffect = transition.keyframeEffect()) {
         if (auto styleable = keyframeEffect->targetStyleable()) {
-            auto property = transition->property();
+            auto property = transition.property();
             if (styleable->hasRunningTransitionForProperty(property))
-                styleable->ensureCompletedTransitionsByProperty().set(property, WTF::move(transition));
+                styleable->ensureCompletedTransitionsByProperty().set(property, transition);
         }
     }
 }
 
-ExceptionOr<Ref<WebAnimation>> DocumentTimeline::animate(Ref<CustomEffectCallback>&& callback, Variant<double, CustomAnimationOptions>&& options)
+ExceptionOr<WebAnimation&> DocumentTimeline::animate(Ref<CustomEffectCallback>&& callback, Variant<double, CustomAnimationOptions>&& options)
 {
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document)
         return Exception { ExceptionCode::InvalidStateError };
 
@@ -278,11 +280,11 @@ ExceptionOr<Ref<WebAnimation>> DocumentTimeline::animate(Ref<CustomEffectCallbac
     if (customEffectResult.hasException())
         return customEffectResult.releaseException();
 
-    auto animation = WebAnimation::create(*document, &customEffectResult.returnValue().get());
-    animation->setId(WTF::move(id));
-    animation->setBindingsFrameRate(WTF::move(frameRate));
+    auto& animation = WebAnimation::create(*document, &customEffectResult.releaseReturnValue());
+    animation.setId(WTF::move(id));
+    animation.setBindingsFrameRate(WTF::move(frameRate));
 
-    auto animationPlayResult = animation->play();
+    auto animationPlayResult = animation.play();
     if (animationPlayResult.hasException())
         return animationPlayResult.releaseException();
 
@@ -291,9 +293,10 @@ ExceptionOr<Ref<WebAnimation>> DocumentTimeline::animate(Ref<CustomEffectCallbac
 
 std::optional<FramesPerSecond> DocumentTimeline::maximumFrameRate() const
 {
-    if (!m_document || !m_document->page())
+    auto* document = m_document.get();
+    if (!document || !document->page())
         return std::nullopt;
-    return m_document->page()->displayNominalFramesPerSecond();
+    return document->page()->displayNominalFramesPerSecond();
 }
 
 Seconds DocumentTimeline::convertTimelineTimeToOriginRelativeTime(Seconds timelineTime) const
@@ -305,7 +308,8 @@ Seconds DocumentTimeline::convertTimelineTimeToOriginRelativeTime(Seconds timeli
 #if ENABLE(THREADED_ANIMATIONS)
 bool DocumentTimeline::canBeAccelerated() const
 {
-    return m_document && m_document->window();
+    auto* document = m_document.get();
+    return document && document->window();
 }
 
 Ref<AcceleratedTimeline> DocumentTimeline::createAcceleratedRepresentation() const
@@ -313,10 +317,11 @@ Ref<AcceleratedTimeline> DocumentTimeline::createAcceleratedRepresentation() con
     // The origin time of a document timeline is relative to the time origin
     // of the document's associated performance object. We must convert this
     // origin time back to the time scale used in the remote layer tree.
-    ASSERT(m_document);
-    ASSERT(m_document->window());
-    ASSERT(m_document->settings().threadedTimeBasedAnimationsEnabled());
-    Ref window = *m_document->window();
+    auto* document = m_document.get();
+    ASSERT(document);
+    ASSERT(document->window());
+    ASSERT(document->settings().threadedTimeBasedAnimationsEnabled());
+    Ref window = *document->window();
     auto convertedOriginTime = protect(window->performance())->monotonicTimeFromOriginRelative(m_originTime).secondsSinceEpoch();
     return AcceleratedTimeline::create(m_acceleratedTimelineIdentifier, convertedOriginTime);
 }

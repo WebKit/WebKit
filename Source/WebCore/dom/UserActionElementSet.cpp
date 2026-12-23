@@ -34,8 +34,10 @@ namespace WebCore {
 
 void UserActionElementSet::clear()
 {
-    for (auto iterator = m_elements.begin(); iterator != m_elements.end(); ++iterator)
-        iterator->key.setUserActionElement(false);
+    for (auto iterator = m_elements.begin(); iterator != m_elements.end(); ++iterator) {
+        if (auto* element = iterator->key.get())
+            element->setUserActionElement(false);
+    }
     m_elements.clear();
 }
 

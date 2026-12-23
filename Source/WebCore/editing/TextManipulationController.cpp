@@ -79,6 +79,7 @@ inline bool TextManipulationControllerExclusionRule::match(const Element& elemen
 }
 
 class ExclusionRuleMatcher {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     using ExclusionRule = TextManipulationController::ExclusionRule;
     using Type = TextManipulationController::ExclusionRule::Type;
@@ -92,7 +93,7 @@ public:
         if (!node)
             return false;
 
-        RefPtr startingElement = dynamicDowncast<Element>(*node);
+        auto* startingElement = dynamicDowncast<Element>(*node);
         if (!startingElement)
             startingElement = node->parentElement();
 
@@ -100,18 +101,18 @@ public:
             return false;
 
         Type type = Type::Include;
-        RefPtr<Element> matchingElement;
-        for (Ref element : lineageOfType<Element>(*startingElement)) {
-            if (auto typeOrNullopt = typeForElement(element.get())) {
+        Element* matchingElement = nullptr;
+        for (auto& element : lineageOfType<Element>(*startingElement)) {
+            if (auto typeOrNullopt = typeForElement(element)) {
                 type = *typeOrNullopt;
-                matchingElement = WTF::move(element);
+                matchingElement = &element;
                 break;
             }
         }
 
-        for (Ref element : lineageOfType<Element>(*startingElement)) {
-            m_cache.set(element, type);
-            if (element.ptr() == matchingElement)
+        for (auto& element : lineageOfType<Element>(*startingElement)) {
+            m_cache.set(&element, type);
+            if (&element == matchingElement)
                 break;
         }
 
@@ -120,7 +121,7 @@ public:
 
     std::optional<Type> typeForElement(Element& element)
     {
-        if (auto type = m_cache.getOptional(element))
+        if (auto type = m_cache.getOptional(&element))
             return *type;
 
         for (auto& rule : borrow(m_rules)) {
@@ -133,7 +134,7 @@ public:
 
 private:
     const Vector<ExclusionRule>& m_rules;
-    HashMap<Ref<Element>, ExclusionRule::Type> m_cache;
+    GCRootedHashMap<Element*, ExclusionRule::Type> m_cache;
 };
 
 TextManipulationController::TextManipulationController(Document& document)
@@ -143,7 +144,7 @@ TextManipulationController::TextManipulationController(Document& document)
 
 void TextManipulationController::startObservingParagraphs(ManipulationItemCallback&& callback, Vector<ExclusionRule>&& exclusionRules)
 {
-    RefPtr document { m_document.get() };
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -173,6 +174,7 @@ NODELETE static bool isNotSpace(char16_t character)
 }
 
 class ParagraphContentIterator {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     ParagraphContentIterator(const Position& start, const Position& end)
         : m_iterator(*makeSimpleRange(start, end), TextIteratorBehavior::IgnoresStyleVisibility)
@@ -193,7 +195,9 @@ public:
     }
 
     struct CurrentContent {
-        RefPtr<Node> node;
+        WTF_FORBID_HEAP_ALLOCATION;
+    public:
+        Node* node { nullptr };
         Vector<String> text;
         bool isTextContent { false };
         bool isReplacedContent { false };
@@ -201,7 +205,7 @@ public:
 
     CurrentContent currentContent()
     {
-        CurrentContent content = { m_node.copyRef(), m_text ? m_text.value() : Vector<String> { }, !!m_text };
+        CurrentContent content = { m_node, m_text ? m_text.value() : Vector<String> { }, !!m_text };
         if (content.node) {
             if (auto* renderer = content.node->renderer()) {
                 if (renderer->isRenderReplaced()) {
@@ -221,7 +225,7 @@ private:
         if (m_iterator.atEnd())
             return false;
 
-        RefPtr iteratorNode = m_iterator.node();
+        auto* iteratorNode = m_iterator.node();
         return !iteratorNode || iteratorNode == m_node;
     }
 
@@ -266,8 +270,8 @@ private:
     }
 
     TextIterator m_iterator;
-    RefPtr<Node> m_node;
-    const RefPtr<Node> m_pastEndNode;
+    Node* m_node { nullptr };
+    Node* const m_pastEndNode { nullptr };
     std::optional<Vector<String>> m_text;
 };
 
@@ -311,8 +315,8 @@ static std::optional<TextManipulationTokenInfo> tokenInfo(Node* node)
         return std::nullopt;
 
     TextManipulationTokenInfo result;
-    result.documentURL = protect(node)->document().url();
-    RefPtr element = dynamicDowncast<Element>(*node);
+    result.documentURL = node->document().url();
+    auto* element = dynamicDowncast<Element>(*node);
     if (!element)
         element = node->parentElement();
     if (element) {
@@ -352,7 +356,7 @@ static bool isEnclosingItemBoundaryElement(const Element& element)
         if (isListItem && (floating == Float::Left || floating == Float::Right))
             return true;
 
-        for (RefPtr parent = element.parentElement(); parent; parent = parent->parentElement()) {
+        for (auto* parent = element.parentElement(); parent; parent = parent->parentElement()) {
             if (parent->hasTagName(HTMLNames::navTag) || role(*parent) == AccessibilityRole::LandmarkNavigation)
                 return true;
         }
@@ -385,7 +389,7 @@ NODELETE static bool shouldIgnoreNodeInTextField(const Node& node)
 
 TextManipulationController::ManipulationUnit TextManipulationController::createUnit(const Vector<String>& text, Node& textNode)
 {
-    ManipulationUnit unit = { textNode, { } };
+    ManipulationUnit unit = { &textNode, { } };
     for (auto& textEntry : borrow(text)) {
         if (!textEntry.isNull())
             parse(unit, textEntry, textNode);
@@ -461,7 +465,7 @@ void TextManipulationController::parse(ManipulationUnit& unit, const String& tex
     }
 }
 
-void TextManipulationController::addItemIfPossible(Vector<ManipulationUnit>&& units)
+void TextManipulationController::addItemIfPossible(GCRootedVector<ManipulationUnit>&& units)
 {
     if (units.isEmpty())
         return;
@@ -478,8 +482,8 @@ void TextManipulationController::addItemIfPossible(Vector<ManipulationUnit>&& un
         return;
 
     ASSERT(end);
-    auto startPosition = firstPositionInOrBeforeNode(protect(units[index].node).ptr());
-    auto endPosition = positionAfterNode(protect(units[end - 1].node));
+    auto startPosition = firstPositionInOrBeforeNode(units[index].node);
+    auto endPosition = positionAfterNode(*units[end - 1].node);
     Vector<TextManipulationToken> tokens;
     for (; index < end; ++index)
         tokens.appendVector(WTF::move(units[index].tokens));
@@ -489,7 +493,7 @@ void TextManipulationController::addItemIfPossible(Vector<ManipulationUnit>&& un
     if (auto range = makeSimpleRange(startPosition, endPosition)) {
         auto bounds = absoluteTextBounds(*range);
         proximityInfo = viewportProximityInfoForRange(*range, bounds);
-        mainFrameBoundingRect = boundingRectInMainFrameDocument(protect(range->startContainer().document()), bounds.unclipped);
+        mainFrameBoundingRect = boundingRectInMainFrameDocument(range->startContainer().document(), bounds.unclipped);
     }
 
     addItem(ManipulationItemData { startPosition, endPosition, nullptr, nullQName(), WTF::move(tokens), proximityInfo, mainFrameBoundingRect });
@@ -500,24 +504,24 @@ void TextManipulationController::observeParagraphs(const Position& start, const 
     if (start.isNull() || end.isNull() || start.isOrphan() || end.isOrphan())
         return;
 
-    RefPtr document { start.document() };
+    auto* document = start.document();
     ASSERT(document);
     // TextIterator's constructor may have updated the layout and executed arbitrary scripts.
     if (document != start.document() || document != end.document())
         return;
 
-    Vector<ManipulationUnit> unitsInCurrentParagraph;
-    Vector<Ref<Element>> enclosingItemBoundaryElements;
+    GCRootedVector<ManipulationUnit> unitsInCurrentParagraph;
+    GCRootedVector<Element*> enclosingItemBoundaryElements;
     ParagraphContentIterator iterator { start, end };
     for (; !iterator.atEnd(); iterator.advance()) {
         auto content = iterator.currentContent();
-        RefPtr contentNode = content.node;
+        auto* contentNode = content.node;
         ASSERT(contentNode);
 
-        if (RefPtr shadowRoot = contentNode->shadowRoot(); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent)
+        if (auto* shadowRoot = contentNode->shadowRoot(); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent)
             observeParagraphs(firstPositionInNode(*shadowRoot), lastPositionInNode(*shadowRoot));
 
-        while (!enclosingItemBoundaryElements.isEmpty() && !enclosingItemBoundaryElements.last()->contains(contentNode.get())) {
+        while (!enclosingItemBoundaryElements.isEmpty() && !enclosingItemBoundaryElements.last()->contains(contentNode)) {
             addItemIfPossible(std::exchange(unitsInCurrentParagraph, { }));
             enclosingItemBoundaryElements.removeLast();
         }
@@ -527,38 +531,38 @@ void TextManipulationController::observeParagraphs(const Position& start, const 
             continue;
         }
 
-        if (RefPtr currentElement = dynamicDowncast<Element>(*contentNode)) {
+        if (auto* currentElement = dynamicDowncast<Element>(*contentNode)) {
             auto elementBoundingRect = [&] -> std::optional<FloatRect> {
                 CheckedPtr renderer = currentElement->renderer();
                 if (!renderer)
                     return std::nullopt;
-                return boundingRectInMainFrameDocument(protect(currentElement->document()), renderer->absoluteBoundingBoxRect());
+                return boundingRectInMainFrameDocument(currentElement->document(), renderer->absoluteBoundingBoxRect());
             };
 
             if (!content.isTextContent && canPerformTextManipulationByReplacingEntireTextContent(*currentElement))
-                addItem(ManipulationItemData { Position(), Position(), *currentElement, nullQName(), { TextManipulationToken { TextManipulationTokenIdentifier::generate(), currentElement->textContent(), tokenInfo(currentElement.get()) } }, std::nullopt, elementBoundingRect() });
+                addItem(ManipulationItemData { Position(), Position(), *currentElement, nullQName(), { TextManipulationToken { TextManipulationTokenIdentifier::generate(), currentElement->textContent(), tokenInfo(currentElement) } }, std::nullopt, elementBoundingRect() });
 
             if (currentElement->hasAttributes()) {
                 for (auto& attribute : currentElement->attributes()) {
                     if (isAttributeForTextManipulation(attribute.name()))
-                        addItem(ManipulationItemData { Position(), Position(), *currentElement, attribute.name(), { TextManipulationToken { TextManipulationTokenIdentifier::generate(), attribute.value(), tokenInfo(currentElement.get()) } }, std::nullopt, elementBoundingRect() });
+                        addItem(ManipulationItemData { Position(), Position(), *currentElement, attribute.name(), { TextManipulationToken { TextManipulationTokenIdentifier::generate(), attribute.value(), tokenInfo(currentElement) } }, std::nullopt, elementBoundingRect() });
                 }
             }
 
-            if (RefPtr input = dynamicDowncast<HTMLInputElement>(*currentElement)) {
+            if (auto* input = dynamicDowncast<HTMLInputElement>(*currentElement)) {
                 if (shouldExtractValueForTextManipulation(*input))
-                    addItem(ManipulationItemData { { }, { }, *currentElement, HTMLNames::valueAttr, { TextManipulationToken { TextManipulationTokenIdentifier::generate(), input->value(), tokenInfo(currentElement.get()) } }, std::nullopt, elementBoundingRect() });
+                    addItem(ManipulationItemData { { }, { }, *currentElement, HTMLNames::valueAttr, { TextManipulationToken { TextManipulationTokenIdentifier::generate(), input->value(), tokenInfo(currentElement) } }, std::nullopt, elementBoundingRect() });
             }
 
             if (isEnclosingItemBoundaryElement(*currentElement)) {
                 addItemIfPossible(std::exchange(unitsInCurrentParagraph, { }));
-                enclosingItemBoundaryElements.append(*WTF::move(currentElement));
+                enclosingItemBoundaryElements.append(currentElement);
             }
         }
 
         if (content.isReplacedContent) {
             if (!unitsInCurrentParagraph.isEmpty())
-                unitsInCurrentParagraph.append(ManipulationUnit { *contentNode, { TextManipulationToken { TextManipulationTokenIdentifier::generate(), "[]"_s, tokenInfo(content.node.get()), true } } });
+                unitsInCurrentParagraph.append(ManipulationUnit { contentNode, { TextManipulationToken { TextManipulationTokenIdentifier::generate(), "[]"_s, tokenInfo(content.node), true } } });
             continue;
         }
 
@@ -600,7 +604,7 @@ void TextManipulationController::didAddOrCreateRendererForNode(Node& node)
     scheduleObservationUpdate();
 
     if (auto* pseudoElement = dynamicDowncast<PseudoElement>(node)) {
-        if (RefPtr host = pseudoElement->hostElement())
+        if (auto* host = pseudoElement->hostElement())
             m_addedOrNewlyRenderedNodes.add(*host);
     } else
         m_addedOrNewlyRenderedNodes.add(node);
@@ -616,26 +620,32 @@ void TextManipulationController::scheduleObservationUpdate()
 
     m_didScheduleObservationUpdate = true;
 
-    protect(m_document)->queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
+    m_document.get()->queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
         CheckedPtr controller = weakThis.get();
         if (!controller)
             return;
 
         controller->m_didScheduleObservationUpdate = false;
 
-        NodeSet nodesToObserve;
-        for (Ref text : controller->m_manipulatedNodesWithNewContent) {
-            if (!controller->m_manipulatedNodes.contains(text.get()))
+        GCRootedHashSet<Node*> nodesToObserve;
+        for (auto& weakText : controller->m_manipulatedNodesWithNewContent) {
+            auto* text = weakText.get();
+            if (!text)
                 continue;
-            if (shouldIgnoreNodeInTextField(text))
+            if (!controller->m_manipulatedNodes.contains(*text))
                 continue;
-            controller->m_manipulatedNodes.remove(text.get());
+            if (shouldIgnoreNodeInTextField(*text))
+                continue;
+            controller->m_manipulatedNodes.remove(*text);
             nodesToObserve.add(text);
         }
         controller->m_manipulatedNodesWithNewContent.clear();
 
-        for (Ref node : controller->m_addedOrNewlyRenderedNodes) {
-            if (shouldIgnoreNodeInTextField(node))
+        for (auto& weakNode : controller->m_addedOrNewlyRenderedNodes) {
+            auto* node = weakNode.get();
+            if (!node)
+                continue;
+            if (shouldIgnoreNodeInTextField(*node))
                 continue;
             nodesToObserve.add(node);
         }
@@ -644,8 +654,8 @@ void TextManipulationController::scheduleObservationUpdate()
         if (nodesToObserve.isEmpty())
             return;
 
-        RefPtr<Node> commonAncestor;
-        for (Ref node : nodesToObserve) {
+        Node* commonAncestor = nullptr;
+        for (auto* node : nodesToObserve) {
             if (!node->isConnected())
                 continue;
 
@@ -653,21 +663,21 @@ void TextManipulationController::scheduleObservationUpdate()
                 continue;
 
             if (!commonAncestor)
-                commonAncestor = is<ContainerNode>(node) ? node.ptr() : node->parentNode();
-            else if (!node->isDescendantOf(commonAncestor.get()))
-                commonAncestor = commonInclusiveAncestor<ComposedTree>(*commonAncestor, node.get());
+                commonAncestor = is<ContainerNode>(*node) ? node : node->parentNode();
+            else if (!node->isDescendantOf(commonAncestor))
+                commonAncestor = commonInclusiveAncestor<ComposedTree>(*commonAncestor, *node);
         }
 
         Position start;
-        if (RefPtr element = dynamicDowncast<Element>(commonAncestor)) {
+        if (auto* element = dynamicDowncast<Element>(commonAncestor)) {
             // Ensure to include the element in the range.
             if (canPerformTextManipulationByReplacingEntireTextContent(*element))
                 start = positionBeforeNode(*element);
         }
         if (start.isNull())
-            start = firstPositionInOrBeforeNode(commonAncestor.get());
+            start = firstPositionInOrBeforeNode(commonAncestor);
 
-        auto end = lastPositionInOrAfterNode(commonAncestor.get());
+        auto end = lastPositionInOrAfterNode(commonAncestor);
         controller->observeParagraphs(start, end);
 
         if (controller->m_items.isEmpty() && commonAncestor) {
@@ -683,13 +693,16 @@ void TextManipulationController::addItem(ManipulationItemData&& itemData)
 {
     const unsigned itemCallbackBatchingSize = 128;
 
-    ASSERT(m_document);
+    auto* document = m_document.get();
+    ASSERT(document);
+    if (!document)
+        return;
     ASSERT(!itemData.tokens.isEmpty());
     auto newID = TextManipulationItemIdentifier::generate();
     m_pendingItemsForCallback.append(TextManipulationItem {
-        m_document->frame()->frameID(),
-        !m_document->frame()->isMainFrame(),
-        !protect(protect(m_document)->topOrigin())->isSameSiteAs(protect(protect(m_document)->securityOrigin())),
+        document->frame()->frameID(),
+        !document->frame()->isMainFrame(),
+        !protect(document->topOrigin())->isSameSiteAs(protect(document->securityOrigin())),
         newID,
         itemData.tokens.map([](auto& token) { return token; }),
         itemData.viewportProximityInfo,
@@ -706,7 +719,10 @@ void TextManipulationController::flushPendingItemsForCallback()
     if (m_pendingItemsForCallback.isEmpty())
         return;
 
-    Ref document { *m_document };
+    auto* documentPtr = m_document.get();
+    if (!documentPtr)
+        return;
+    auto& document = *documentPtr;
     m_callback(document, m_pendingItemsForCallback);
     m_pendingItemsForCallback.clear();
 }
@@ -715,7 +731,7 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
 {
     Vector<ManipulationFailure> failures;
     Vector<uint64_t> succeededIndexes;
-    NodeSet containersWithoutVisualOverflowBeforeReplacement;
+    GCRootedHashSet<Node*> containersWithoutVisualOverflowBeforeReplacement;
     Borrow borrowedCompletionItems = completionItems;
     for (unsigned i = 0; i < completionItems.size(); ++i) {
         auto& itemToComplete = borrowedCompletionItems[i];
@@ -723,7 +739,8 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
         if (!frameID)
             continue;
         auto itemID = itemToComplete.identifier;
-        if (!m_document || !m_document->frame() || (frameID != m_document->frame()->frameID())) {
+        auto* document = m_document.get();
+        if (!document || !document->frame() || (frameID != document->frame()->frameID())) {
             failures.append(ManipulationFailure { *frameID, itemID, i, ManipulationFailure::Type::NotAvailable });
             continue;
         }
@@ -748,11 +765,11 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
     }
 
     if (!containersWithoutVisualOverflowBeforeReplacement.isEmpty()) {
-        if (RefPtr document = m_document.get())
+        if (auto* document = m_document.get())
             document->updateLayoutIgnorePendingStylesheets();
 
-        for (auto& container : containersWithoutVisualOverflowBeforeReplacement) {
-            RefPtr element = dynamicDowncast<StyledElement>(container);
+        for (auto* container : containersWithoutVisualOverflowBeforeReplacement) {
+            auto* element = dynamicDowncast<StyledElement>(*container);
             if (!element)
                 continue;
 
@@ -772,33 +789,30 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
 }
 
 struct TokenExchangeData {
-    RefPtr<Node> node;
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+public:
+    Node* node { nullptr };
     String originalContent;
     bool isExcluded { false };
     bool isConsumed { false };
 };
 
-struct ReplacementData {
-    Ref<Node> originalNode;
-    String newData;
-};
-
-Vector<Ref<Node>> TextManipulationController::getPath(Node* ancestor, Node* node)
+GCRootedVector<Node*> TextManipulationController::getPath(Node* ancestor, Node* node)
 {
-    Vector<Ref<Node>> path;
-    RefPtr containerNode = dynamicDowncast<ContainerNode>(*node);
+    GCRootedVector<Node*> path;
+    auto* containerNode = dynamicDowncast<ContainerNode>(*node);
     if (!containerNode)
         containerNode = node->parentNode();
     for (; containerNode && containerNode != ancestor; containerNode = containerNode->parentNode())
-        path.append(*containerNode);
+        path.append(containerNode);
     path.reverse();
     return path;
 }
 
-void TextManipulationController::updateInsertions(Vector<NodeEntry>& lastTopDownPath, const Vector<Ref<Node>>& currentTopDownPath, Node* currentNode, NodeSet& insertedNodes, Vector<NodeInsertion>& insertions)
+void TextManipulationController::updateInsertions(GCRootedVector<NodeEntry>& lastTopDownPath, const GCRootedVector<Node*>& currentTopDownPath, Node* currentNode, GCRootedHashSet<Node*>& insertedNodes, GCRootedVector<NodeInsertion>& insertions)
 {
     size_t i = 0;
-    while (i < lastTopDownPath.size() && i < currentTopDownPath.size() && lastTopDownPath[i].first.ptr() == currentTopDownPath[i].ptr())
+    while (i < lastTopDownPath.size() && i < currentTopDownPath.size() && lastTopDownPath[i].first == currentTopDownPath[i])
         ++i;
 
     if (i != lastTopDownPath.size() || i != currentTopDownPath.size()) {
@@ -806,20 +820,20 @@ void TextManipulationController::updateInsertions(Vector<NodeEntry>& lastTopDown
             lastTopDownPath.shrink(i);
 
         for (;i < currentTopDownPath.size(); ++i) {
-            Ref<Node> node = currentTopDownPath[i];
-            if (!insertedNodes.add(node.copyRef()).isNewEntry) {
-                auto clonedNode = node->cloneNode(CloneSubtree::No);
+            auto* node = currentTopDownPath[i];
+            if (!insertedNodes.add(node).isNewEntry) {
+                auto* clonedNode = &node->cloneNode(CloneSubtree::No);
                 if (auto* data = node->eventTargetData())
-                    data->eventListenerMap.copyEventListenersNotCreatedFromMarkupToTarget(clonedNode.ptr());
-                node = WTF::move(clonedNode);
+                    data->eventListenerMap.copyEventListenersNotCreatedFromMarkupToTarget(clonedNode);
+                node = clonedNode;
             }
-            insertions.append(NodeInsertion { lastTopDownPath.size() ? lastTopDownPath.last().second.ptr() : nullptr, node.copyRef() });
-            lastTopDownPath.append({ currentTopDownPath[i].copyRef(), WTF::move(node) });
+            insertions.append(NodeInsertion { lastTopDownPath.size() ? lastTopDownPath.last().second : nullptr, node });
+            lastTopDownPath.append(NodeEntry { currentTopDownPath[i], node });
         }
     }
 
     if (currentNode)
-        insertions.append(NodeInsertion { lastTopDownPath.size() ? lastTopDownPath.last().second.ptr() : nullptr, *currentNode });
+        insertions.append(NodeInsertion { lastTopDownPath.size() ? lastTopDownPath.last().second : nullptr, currentNode });
 }
 
 static void updateEnclosingBlockDirectionAfterReplacement(Node& replacedContentContainer, StringView replacementText)
@@ -828,7 +842,7 @@ static void updateEnclosingBlockDirectionAfterReplacement(Node& replacedContentC
     if (!newDirection)
         return;
 
-    RefPtr block = enclosingBlock(&replacedContentContainer);
+    auto* block = enclosingBlock(&replacedContentContainer);
     if (!block)
         return;
 
@@ -842,14 +856,14 @@ static void updateEnclosingBlockDirectionAfterReplacement(Node& replacedContentC
     block->setAttribute(HTMLNames::dirAttr, *newDirection == TextDirection::RTL ? rtlAtom() : ltrAtom());
 }
 
-auto TextManipulationController::replace(const ManipulationItemData& item, const Vector<TextManipulationToken>& replacementTokens, NodeSet& containersWithoutVisualOverflowBeforeReplacement) -> std::optional<ManipulationFailure::Type>
+auto TextManipulationController::replace(const ManipulationItemData& item, const Vector<TextManipulationToken>& replacementTokens, GCRootedHashSet<Node*>& containersWithoutVisualOverflowBeforeReplacement) -> std::optional<ManipulationFailure::Type>
 {
     if (item.start.isOrphan() || item.end.isOrphan())
         return ManipulationFailure::Type::ContentChanged;
 
     if (item.start.isNull() || item.end.isNull()) {
         RELEASE_ASSERT(item.tokens.size() == 1);
-        RefPtr element = { item.element.get() };
+        auto* element = item.element.get();
         if (!element)
             return ManipulationFailure::Type::ContentChanged;
         if (replacementTokens.size() > 1 && !canPerformTextManipulationByReplacingEntireTextContent(*element) && item.attributeName == nullQName())
@@ -865,7 +879,7 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
         }
         if (item.attributeName == nullQName())
             element->setTextContent(String { newValue.toString() });
-        else if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && item.attributeName == HTMLNames::valueAttr)
+        else if (auto* input = dynamicDowncast<HTMLInputElement>(*element); input && item.attributeName == HTMLNames::valueAttr)
             input->setValue(newValue.toString());
         else
             element->setAttribute(item.attributeName, newValue.toAtomString());
@@ -881,11 +895,11 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
         return ManipulationFailure::Type::ContentChanged;
 
     size_t currentTokenIndex = 0;
-    HashMap<TextManipulationTokenIdentifier, TokenExchangeData> tokenExchangeMap;
-    RefPtr<Node> commonAncestor;
-    RefPtr<Node> firstContentNode;
-    RefPtr<Node> lastChildOfCommonAncestorInRange;
-    NodeSet nodesToRemove;
+    GCRootedHashMap<TextManipulationTokenIdentifier, TokenExchangeData> tokenExchangeMap;
+    Node* commonAncestor = nullptr;
+    Node* firstContentNode = nullptr;
+    Node* lastChildOfCommonAncestorInRange = nullptr;
+    GCRootedHashSet<Node*> nodesToRemove;
     
     Borrow borrowedItemTokens = item.tokens;
     for (ParagraphContentIterator iterator { item.start, item.end }; !iterator.atEnd(); iterator.advance()) {
@@ -897,7 +911,7 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
             continue;
 
         lastChildOfCommonAncestorInRange = content.node;
-        nodesToRemove.add(*content.node);
+        nodesToRemove.add(content.node);
 
         if (!isReplacedOrTextContent)
             continue;
@@ -909,7 +923,7 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
 
             tokensInCurrentNode.append(borrowedItemTokens[currentTokenIndex]);
         } else
-            tokensInCurrentNode = createUnit(content.text, protect(*content.node)).tokens;
+            tokensInCurrentNode = createUnit(content.text, *content.node).tokens;
 
         bool isNodeIncluded = std::ranges::any_of(tokensInCurrentNode, [](auto& token) {
             return !token.isExcluded;
@@ -923,16 +937,16 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
             if (!content.isReplacedContent && !isContentUnchanged)
                 return ManipulationFailure::Type::ContentChanged;
 
-            tokenExchangeMap.set(currentToken.identifier, TokenExchangeData { content.node.copyRef(), currentToken.content, !isNodeIncluded });
+            tokenExchangeMap.set(currentToken.identifier, TokenExchangeData { content.node, currentToken.content, !isNodeIncluded });
         }
 
         if (!firstContentNode)
             firstContentNode = content.node;
 
-        RefPtr parentNode = content.node->parentNode();
+        auto* parentNode = content.node->parentNode();
         if (!commonAncestor)
             commonAncestor = parentNode;
-        else if (!parentNode->isDescendantOf(commonAncestor.get())) {
+        else if (!parentNode->isDescendantOf(commonAncestor)) {
             commonAncestor = commonInclusiveAncestor<ComposedTree>(*commonAncestor, *parentNode);
             ASSERT(commonAncestor);
         }
@@ -949,37 +963,38 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
         return ManipulationFailure::Type::ContentChanged;
     }
 
-    for (RefPtr node = commonAncestor; node; node = node->parentNode())
-        nodesToRemove.remove(*node);
+    for (auto* node = commonAncestor; node; node = node->parentNode())
+        nodesToRemove.remove(node);
 
-    NodeSet reusedOriginalNodes;
-    Vector<NodeInsertion> insertions;
-    auto startTopDownPath = getPath(commonAncestor.get(), firstContentNode.get());
+    GCRootedHashSet<Node*> reusedOriginalNodes;
+    GCRootedVector<NodeInsertion> insertions;
+    auto startTopDownPath = getPath(commonAncestor, firstContentNode);
     while (!startTopDownPath.isEmpty()) {
-        auto lastNode = startTopDownPath.last();
-        if (!downcast<ContainerNode>(lastNode.get()).hasOneChild())
+        auto* lastNode = startTopDownPath.last();
+        if (!downcast<ContainerNode>(*lastNode).hasOneChild())
             break;
         nodesToRemove.add(startTopDownPath.takeLast());
     }
-    auto lastTopDownPath = startTopDownPath.map([&](auto node) -> NodeEntry {
-        reusedOriginalNodes.add(node.copyRef());
-        return { node, node };
-    });
+    GCRootedVector<NodeEntry> lastTopDownPath;
+    lastTopDownPath.reserveInitialCapacity(startTopDownPath.size());
+    for (auto* node : startTopDownPath) {
+        reusedOriginalNodes.add(node);
+        lastTopDownPath.append(NodeEntry { node, node });
+    }
 
     Borrow borrowedReplacementTokens = replacementTokens;
     for (size_t index = 0; index < replacementTokens.size(); ++index) {
         auto& replacementToken = borrowedReplacementTokens[index];
-        Borrow borrowedTokenExchangeMap { tokenExchangeMap };
-        auto it = borrowedTokenExchangeMap->find(replacementToken.identifier);
-        if (it == borrowedTokenExchangeMap->end())
+        auto it = tokenExchangeMap.find(replacementToken.identifier);
+        if (it == tokenExchangeMap.end())
             return ManipulationFailure::Type::InvalidToken;
 
         auto& exchangeData = it->value;
-        RefPtr originalNode = exchangeData.node.get();
+        auto* originalNode = exchangeData.node;
         ASSERT(originalNode);
         auto replacementText = replacementToken.content;
 
-        RefPtr<Node> replacementNode;
+        Node* replacementNode = nullptr;
         if (exchangeData.isExcluded) {
             if (exchangeData.isConsumed)
                 return ManipulationFailure::Type::ExclusionViolation;
@@ -989,53 +1004,53 @@ auto TextManipulationController::replace(const ManipulationItemData& item, const
                 return ManipulationFailure::Type::ExclusionViolation;
 
             replacementNode = originalNode;
-            for (RefPtr descendentNode = NodeTraversal::next(*originalNode, originalNode.get()); descendentNode; descendentNode = NodeTraversal::next(*descendentNode, originalNode.get()))
-                nodesToRemove.remove(*descendentNode);
+            for (auto* descendentNode = NodeTraversal::next(*originalNode, originalNode); descendentNode; descendentNode = NodeTraversal::next(*descendentNode, originalNode))
+                nodesToRemove.remove(descendentNode);
         } else
-            replacementNode = Text::create(protect(commonAncestor->document()), WTF::move(replacementText));
+            replacementNode = &Text::create(commonAncestor->document(), WTF::move(replacementText));
 
-        auto topDownPath = getPath(commonAncestor.get(), originalNode.get());
-        updateInsertions(lastTopDownPath, topDownPath, replacementNode.get(), reusedOriginalNodes, insertions);
+        auto topDownPath = getPath(commonAncestor, originalNode);
+        updateInsertions(lastTopDownPath, topDownPath, replacementNode, reusedOriginalNodes, insertions);
     }
 
-    RefPtr<Node> node = item.end.firstNode();
-    if (node && lastChildOfCommonAncestorInRange->contains(node.get())) {
-        auto topDownPath = getPath(commonAncestor.get(), protect(node->parentNode()));
+    auto* node = item.end.firstNode();
+    if (node && lastChildOfCommonAncestorInRange->contains(node)) {
+        auto topDownPath = getPath(commonAncestor, node->parentNode());
         updateInsertions(lastTopDownPath, topDownPath, nullptr, reusedOriginalNodes, insertions);
     }
-    while (lastChildOfCommonAncestorInRange->contains(node.get())) {
-        Ref parentNode = *node->parentNode();
-        while (!lastTopDownPath.isEmpty() && lastTopDownPath.last().first.ptr() != parentNode.ptr())
+    while (lastChildOfCommonAncestorInRange->contains(node)) {
+        auto& parentNode = *node->parentNode();
+        while (!lastTopDownPath.isEmpty() && lastTopDownPath.last().first != &parentNode)
             lastTopDownPath.removeLast();
 
-        insertions.append(NodeInsertion { lastTopDownPath.size() ? lastTopDownPath.last().second.ptr() : nullptr, *node, IsNodeManipulated::No });
-        lastTopDownPath.append({ *node, *node });
+        insertions.append(NodeInsertion { lastTopDownPath.size() ? lastTopDownPath.last().second : nullptr, node, IsNodeManipulated::No });
+        lastTopDownPath.append(NodeEntry { node, node });
         node = NodeTraversal::next(*node);
     }
 
-    RefPtr<Node> insertionPointNode = lastChildOfCommonAncestorInRange->nextSibling();
+    auto* insertionPointNode = lastChildOfCommonAncestorInRange->nextSibling();
 
-    if (CheckedPtr cache = protect(commonAncestor->document())->existingAXObjectCache())
+    if (CheckedPtr cache = commonAncestor->document().existingAXObjectCache())
         cache->deferReRenderedContent(*commonAncestor);
 
-    for (auto& node : nodesToRemove)
+    for (auto* node : nodesToRemove)
         node->remove();
 
-    for (auto& insertion : borrow(insertions)) {
-        RefPtr parentContainer = insertion.parentIfDifferentFromCommonAncestor;
+    for (auto& insertion : insertions) {
+        auto* parentContainer = insertion.parentIfDifferentFromCommonAncestor;
         if (!parentContainer) {
             parentContainer = commonAncestor;
-            parentContainer->insertBefore(insertion.child, insertionPointNode.copyRef());
+            parentContainer->insertBefore(*insertion.child, insertionPointNode);
         } else
-            parentContainer->appendChild(insertion.child);
+            parentContainer->appendChild(*insertion.child);
 
         if (CheckedPtr box = parentContainer->renderBox()) {
             if (!box->hasVisualOverflow())
-                containersWithoutVisualOverflowBeforeReplacement.add(*parentContainer);
+                containersWithoutVisualOverflowBeforeReplacement.add(parentContainer);
         }
 
         if (insertion.isChildManipulated == IsNodeManipulated::Yes)
-            m_manipulatedNodes.add(insertion.child.get());
+            m_manipulatedNodes.add(*insertion.child);
     }
 
     if (commonAncestor) {

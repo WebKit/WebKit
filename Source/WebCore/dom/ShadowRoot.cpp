@@ -40,6 +40,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "GetHTMLOptions.h"
 #include "HTMLSlotElement.h"
+#include "JSShadowRoot.h"
 #if ENABLE(PICTURE_IN_PICTURE_API)
 #include "NotImplemented.h"
 #endif
@@ -55,9 +56,12 @@
 #include "markup.h"
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ShadowRoot);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(ShadowRoot);
 
 struct SameSizeAsShadowRoot : public DocumentFragment, public TreeScope {
     uint8_t flagsAndModes[4];
@@ -69,7 +73,9 @@ struct SameSizeAsShadowRoot : public DocumentFragment, public TreeScope {
     AtomString referenceTarget;
 };
 
+#if !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
 static_assert(sizeof(ShadowRoot) == sizeof(SameSizeAsShadowRoot), "shadowroot should stay small");
+#endif
 #if !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
 static_assert(sizeof(WeakPtr<Element, WeakPtrImplWithEventTargetData>) == sizeof(void*), "WeakPtr should be same size as raw pointer");
 #endif
@@ -106,37 +112,33 @@ ShadowRoot::ShadowRoot(Document& document, std::unique_ptr<SlotAssignment>&& slo
     setEventTargetFlag(EventTargetFlag::HasBeenInUserAgentShadowTree);
 }
 
+ShadowRoot::~ShadowRoot() = default;
 
-ShadowRoot::~ShadowRoot()
+template<typename Visitor>
+void ShadowRoot::visitGCMembers(Visitor& visitor) const
 {
-    if (isConnected())
-        protect(document())->didRemoveInDocumentShadowRoot(*this);
+    DocumentFragment::visitGCMembers(visitor);
+    m_host.visit(visitor);
+    m_styleSheetList.visit(visitor, *this);
+    visitTreeScopeGCMembers(visitor);
+}
 
-    if (RefPtr styleSheetList = m_styleSheetList)
-        styleSheetList->detach();
+template void ShadowRoot::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void ShadowRoot::visitGCMembers(JSC::SlotVisitor&) const;
 
-    // We cannot let ContainerNode destructor call willBeDeletedFrom()
-    // for this ShadowRoot instance because TreeScope destructor
-    // clears Node::m_treeScope thus ContainerNode is no longer able
-    // to access it Document reference after that.
-    willBeDeletedFrom(protect(document()));
-
-    RELEASE_ASSERT(!m_hasBegunDeletingDetachedChildren);
-    m_hasBegunDeletingDetachedChildren = true;
-
-    // We must remove all of our children first before the TreeScope destructor
-    // runs so we don't go through Node::setTreeScopeRecursively for each child with a
-    // destructed tree scope in each descendant.
-    removeDetachedChildren();
+void ShadowRoot::gcClearWeakPointersOfOwnedObjects() const
+{
+    if (auto* styleScope = m_styleScope.get())
+        gcClearWeakPtrFactories<CanMakeWeakPtr<Style::Scope>>(*styleScope);
 }
 
 Node::NeedsPostConnectionSteps ShadowRoot::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     DocumentFragment::insertionSteps(insertionType, parentOfInsertedTree);
     if (insertionType.connectedToDocument) {
-        protect(document())->didInsertInDocumentShadowRoot(*this);
+        document().didInsertInDocumentShadowRoot(*this);
         if (RefPtr registry = customElementRegistry(); registry && registry->isScoped())
-            registry->didAssociateWithDocument(protect(document()));
+            registry->didAssociateWithDocument(document());
     }
     if (!adoptedStyleSheets().empty() && document().frame())
         protect(styleScope())->didChangeActiveStyleSheetCandidates();
@@ -147,12 +149,12 @@ void ShadowRoot::removingSteps(RemovalType removalType, ContainerNode& oldParent
 {
     DocumentFragment::removingSteps(removalType, oldParentOfRemovedTree);
     if (removalType.disconnectedFromDocument)
-        protect(document())->didRemoveInDocumentShadowRoot(*this);
+        document().didRemoveInDocumentShadowRoot(*this);
 }
 
 void ShadowRoot::moveShadowRootToNewParentScope(TreeScope& newScope, Document& newDocument)
 {
-    Ref oldDocument = documentScope();
+    auto& oldDocument = documentScope();
     setParentTreeScope(newScope);
     moveShadowRootToNewDocument(oldDocument, newDocument);
 }
@@ -179,7 +181,7 @@ void ShadowRoot::moveShadowRootToNewDocument(Document& oldDocument, Document& ne
 StyleSheetList& ShadowRoot::styleSheets()
 {
     if (!m_styleSheetList)
-        lazyInitialize(m_styleSheetList, StyleSheetList::create(*this));
+        m_styleSheetList.set(*this, StyleSheetList::create(*this));
     return *m_styleSheetList;
 }
 
@@ -193,19 +195,20 @@ ExceptionOr<void> ShadowRoot::replaceChildrenWithMarkup(const String& markup, Op
         return { };
     }
 
-    auto fragment = createFragmentForInnerOuterHTML(*protect(host()), markup, policy, protect(customElementRegistry()), usesNullCustomElementRegistry() ? Element::CustomElementRegistryKind::Null : Element::CustomElementRegistryKind::Window);
+    auto fragment = createFragmentForInnerOuterHTML(*host(), markup, policy, protect(customElementRegistry()), usesNullCustomElementRegistry() ? Element::CustomElementRegistryKind::Null : Element::CustomElementRegistryKind::Window);
     if (fragment.hasException())
         return fragment.releaseException();
-    bool usedFastPath = fragment.returnValue()->hasWasParsedWithFastPath();
-    auto result = replaceChildrenWithFragment(*this, fragment.releaseReturnValue());
+    auto& fragmentNode = fragment.releaseReturnValue();
+    bool usedFastPath = fragmentNode.hasWasParsedWithFastPath();
+    auto result = replaceChildrenWithFragment(*this, fragmentNode);
     if (!result.hasException() && usedFastPath)
-        protect(document())->updateCachedSetInnerHTML(markup, *this, *protect(host()));
+        document().updateCachedSetInnerHTML(markup, *this, *host());
     return result;
 }
 
 ExceptionOr<void> ShadowRoot::setHTMLUnsafe(Variant<Ref<TrustedHTML>, String>&& html)
 {
-    auto stringValueHolder = trustedTypeCompliantString(protect(document().contextDocument()), WTF::move(html), "ShadowRoot setHTMLUnsafe"_s);
+    auto stringValueHolder = trustedTypeCompliantString(document().contextDocument(), WTF::move(html), "ShadowRoot setHTMLUnsafe"_s);
 
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
@@ -225,7 +228,7 @@ String ShadowRoot::innerHTML() const
 
 ExceptionOr<void> ShadowRoot::setInnerHTML(Variant<Ref<TrustedHTML>, String>&& html)
 {
-    auto stringValueHolder = trustedTypeCompliantString(protect(document().contextDocument()), WTF::move(html), "ShadowRoot innerHTML"_s);
+    auto stringValueHolder = trustedTypeCompliantString(document().contextDocument(), WTF::move(html), "ShadowRoot innerHTML"_s);
 
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
@@ -233,7 +236,7 @@ ExceptionOr<void> ShadowRoot::setInnerHTML(Variant<Ref<TrustedHTML>, String>&& h
     return replaceChildrenWithMarkup(stringValueHolder.releaseReturnValue(), { });
 }
 
-Ref<Node> ShadowRoot::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry*) const
+Node& ShadowRoot::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry*) const
 {
     RELEASE_ASSERT(m_mode != ShadowRootMode::UserAgent);
     ASSERT(m_isClonable);
@@ -286,7 +289,7 @@ SerializedNode ShadowRoot::serializeNode(CloningOperation type) const
 void ShadowRoot::removeAllEventListeners()
 {
     DocumentFragment::removeAllEventListeners();
-    for (RefPtr node = firstChild(); node; node = NodeTraversal::next(*node))
+    for (auto* node = firstChild(); node; node = NodeTraversal::next(*node))
         node->removeAllEventListeners();
 }
 
@@ -322,7 +325,7 @@ void ShadowRoot::removeSlotElementByName(const AtomString& name, HTMLSlotElement
     return m_slotAssignment->removeSlotElementByName(name, slot, &oldParentOfRemovedTree, *this);
 }
 
-void ShadowRoot::slotManualAssignmentDidChange(HTMLSlotElement& slot, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& current)
+void ShadowRoot::slotManualAssignmentDidChange(HTMLSlotElement& slot, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& current)
 {
     ASSERT(m_slotAssignment);
     m_slotAssignment->slotManualAssignmentDidChange(slot, previous, current, *this);
@@ -340,7 +343,7 @@ void ShadowRoot::slotFallbackDidChange(HTMLSlotElement& slot)
     return m_slotAssignment->slotFallbackDidChange(slot, *this);
 }
 
-const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* ShadowRoot::assignedNodesForSlot(const HTMLSlotElement& slot)
+const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>* ShadowRoot::assignedNodesForSlot(const HTMLSlotElement& slot)
 {
     return m_slotAssignment ? m_slotAssignment->assignedNodesForSlot(slot, *this) : nullptr;
 }
@@ -432,19 +435,19 @@ void ShadowRoot::invalidatePartMappings()
     m_partMappings = { };
 }
 
-Vector<Ref<ShadowRoot>> assignedShadowRootsIfSlotted(const Node& node)
+GCRootedVector<ShadowRoot*> assignedShadowRootsIfSlotted(const Node& node)
 {
-    Vector<Ref<ShadowRoot>> result;
-    for (CheckedPtr slot = node.assignedSlot(); slot; slot = slot->assignedSlot()) {
+    GCRootedVector<ShadowRoot*> result;
+    for (auto* slot = node.assignedSlot(); slot; slot = slot->assignedSlot()) {
         ASSERT(slot->containingShadowRoot());
-        result.append(protect(*slot->containingShadowRoot()));
+        result.append(slot->containingShadowRoot());
     }
     return result;
 }
 
-Vector<Ref<WebAnimation>> ShadowRoot::getAnimations()
+Vector<GCPersistent<WebAnimation>> ShadowRoot::getAnimations()
 {
-    return protect(document())->matchingAnimations([&](Element& target) {
+    return document().matchingAnimations([&](Element& target) {
         return target.containingShadowRoot() == this;
     });
 }

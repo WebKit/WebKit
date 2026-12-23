@@ -35,13 +35,13 @@
 #if ENABLE(VIDEO)
 
 #include "CommonAtomStrings.h"
+#include "JSVideoTrack.h"
 #include "ScriptExecutionContext.h"
 #include "VideoTrackClient.h"
 #include "VideoTrackConfiguration.h"
 #include "VideoTrackList.h"
 #include "VideoTrackPrivate.h"
 #include <wtf/NeverDestroyed.h>
-#include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(MEDIA_SOURCE)
 #include "SourceBuffer.h"
@@ -49,7 +49,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(VideoTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VideoTrack);
 
 const AtomString& VideoTrack::signKeyword()
 {
@@ -63,6 +63,7 @@ VideoTrack::VideoTrack(ScriptExecutionContext* context, VideoTrackPrivate& track
     , m_configuration(VideoTrackConfiguration::create())
     , m_selected(trackPrivate.selected())
 {
+    didConstructTrackGCRoot(this);
     addClientToTrackPrivateBase(*this, trackPrivate);
     updateKindFromPrivate();
     updateConfigurationFromPrivate();
@@ -70,7 +71,7 @@ VideoTrack::VideoTrack(ScriptExecutionContext* context, VideoTrackPrivate& track
 
 VideoTrack::~VideoTrack()
 {
-    removeClientFromTrackPrivateBase(Ref { m_private });
+    removeClientFromTrackPrivateBaseAfterSweep(WTF::move(m_private));
 }
 
 void VideoTrack::setPrivate(VideoTrackPrivate& trackPrivate)

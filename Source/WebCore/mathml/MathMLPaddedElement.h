@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class MathMLPaddedElement final : public MathMLRowElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLPaddedElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLPaddedElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLPaddedElement);
 public:
-    static Ref<MathMLPaddedElement> create(const QualifiedName& tagName, Document&);
+    static MathMLPaddedElement& create(const QualifiedName& tagName, Document&);
     // FIXME: Pseudo-units are not supported yet (https://bugs.webkit.org/show_bug.cgi?id=85730).
     Length width() const;
     Length height() const;

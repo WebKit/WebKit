@@ -27,7 +27,7 @@
 
 #include "AutosizeStatus.h"
 #include "RenderStyleConstants.h"
-#include <wtf/CheckedRef.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/OptionSet.h>
 
 namespace WebCore {
@@ -47,8 +47,9 @@ class ComputedStyle;
 class Update;
 
 class Adjuster {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    Adjuster(CheckedRef<const Document>&&, const Style::ComputedStyle& parentStyle, const Style::ComputedStyle* parentBoxStyle, Element*);
+    Adjuster(const Document&, const Style::ComputedStyle& parentStyle, const Style::ComputedStyle* parentBoxStyle, Element*);
 
     static void adjustFromBuilder(Style::ComputedStyle&);
     void adjust(Style::ComputedStyle&) const;
@@ -98,10 +99,10 @@ private:
 
     static OptionSet<EventListenerRegionType> computeEventListenerRegionTypes(const Document&, const Style::ComputedStyle&, const EventTarget&, OptionSet<EventListenerRegionType>);
 
-    const CheckedRef<const Document> m_document;
+    const Document& m_document;
     const CheckedRef<const Style::ComputedStyle> m_parentStyle;
     const CheckedRef<const Style::ComputedStyle> m_parentBoxStyle;
-    const RefPtr<Element> m_element;
+    Element* const m_element;
 };
 
 }

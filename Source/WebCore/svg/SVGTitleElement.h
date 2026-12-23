@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGTitleElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTitleElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTitleElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTitleElement);
 public:
-    static Ref<SVGTitleElement> create(const QualifiedName&, Document&);
+    static SVGTitleElement& create(const QualifiedName&, Document&);
 
 private:
     SVGTitleElement(const QualifiedName&, Document&);

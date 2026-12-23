@@ -304,8 +304,8 @@ void PageTimelineAgent::didComposite(const LocalFrame& frame)
         ASSERT(entry->type == TimelineRecordType::Composite);
 
         ASSERT(frame.document());
-        Ref document = *frame.document();
-        if (auto nodeId = nodeIdForDocument(document.get()))
+        auto& document = *frame.document();
+        if (auto nodeId = nodeIdForDocument(document))
             TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);
 
         didCompleteCurrentRecord(TimelineRecordType::Composite);
@@ -503,12 +503,12 @@ Inspector::Protocol::DOM::NodeId PageTimelineAgent::nodeIdForDocument(Document& 
 Inspector::Protocol::DOM::NodeId PageTimelineAgent::nodeIdForRenderer(const RenderObject& renderer) const
 {
     if (renderer.isRenderView())
-        return nodeIdForDocument(protect(renderer.document()).get());
+        return nodeIdForDocument(renderer.document());
 
     if (renderer.isAnonymous()) {
         for (CheckedPtr ancestor = renderer.parent(); ancestor; ancestor = ancestor->parent()) {
-            if (RefPtr element = ancestor->element())
-                return nodeIdForNode(element.get());
+            if (auto* element = ancestor->element())
+                return nodeIdForNode(element);
         }
         ASSERT_NOT_REACHED();
         return 0;
@@ -516,16 +516,16 @@ Inspector::Protocol::DOM::NodeId PageTimelineAgent::nodeIdForRenderer(const Rend
 
     if (CheckedPtr renderElement = dynamicDowncast<RenderElement>(renderer)) {
         if (renderElement->isPseudoElement()) {
-            RefPtr generatingElement = renderElement->generatingElement();
-            return nodeIdForNode(generatingElement.get());
+            auto* generatingElement = renderElement->generatingElement();
+            return nodeIdForNode(generatingElement);
         }
 
-        RefPtr element = renderElement->element();
-        return nodeIdForNode(element.get());
+        auto* element = renderElement->element();
+        return nodeIdForNode(element);
     }
 
-    RefPtr node = renderer.node();
-    return nodeIdForNode(node.get());
+    auto* node = renderer.node();
+    return nodeIdForNode(node);
 }
 
 } // namespace WebCore

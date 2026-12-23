@@ -27,6 +27,7 @@
 #include <WebCore/AttachmentAssociatedElement.h>
 #include <WebCore/DecodingOptions.h>
 #include <WebCore/FormAssociatedElement.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/GraphicsTypes.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/MediaQuery.h>
@@ -76,18 +77,24 @@ class HTMLImageElement
     , public ImmersiveElement
 #endif
     , public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLImageElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLImageElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLImageElement);
 public:
-    static Ref<HTMLImageElement> create(Document&);
-    static Ref<HTMLImageElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLImageElement> createForLegacyFactoryFunction(Document&, std::optional<unsigned> width, std::optional<unsigned> height);
+    void gcClearWeakPointersOfOwnedObjects() const;
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, ImmersiveElement>;
+#else
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+#endif
+    static HTMLImageElement& create(Document&);
+    static HTMLImageElement& create(const QualifiedName&, Document&);
+    static HTMLImageElement& createForLegacyFactoryFunction(Document&, std::optional<unsigned> width, std::optional<unsigned> height);
 
     virtual ~HTMLImageElement();
 
     // ActiveDOMObject.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
     void formOwnerRemovedFromTree(const Node& formRoot);
@@ -123,7 +130,7 @@ public:
     NODELETE void setLoadManually(bool);
 
     NODELETE bool matchesUsemap(const AtomString&) const;
-    RefPtr<HTMLMapElement> associatedMapElement() const;
+    HTMLMapElement* associatedMapElement() const;
 
     WEBCORE_EXPORT String crossOrigin() const;
     WEBCORE_EXPORT int x() const;
@@ -143,7 +150,7 @@ public:
 #endif
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    void setAttachmentElement(Ref<HTMLAttachmentElement>&&) final;
+    void setAttachmentElement(HTMLAttachmentElement&) final;
 #endif
 
     NODELETE WEBCORE_EXPORT size_t pendingDecodePromisesCountForTesting() const;
@@ -225,9 +232,9 @@ protected:
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) override;
 
 private:
-    void refFormAssociatedElement() const final { HTMLElement::ref(); }
-    void derefFormAssociatedElement() const final { HTMLElement::deref(); }
-    void setFormInternal(RefPtr<HTMLFormElement>&&) final;
+    void refFormAssociatedElement() const final { }
+    void derefFormAssociatedElement() const final { }
+    void setFormInternal(HTMLFormElement*) final;
 
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
     bool hasPresentationalHintsForAttribute(const QualifiedName&) const override;
@@ -235,7 +242,7 @@ private:
     void invalidateAttributeMapping();
     void collectExtraStyleForPresentationalHints(MutableStyleProperties&) override;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
 
     // ActiveDOMObject.
     bool virtualHasPendingActivity() const final;
@@ -243,8 +250,8 @@ private:
     void suspend(ReasonForSuspension) final;
     void stop() final;
 
-    void refImmersiveElement() const final { HTMLElement::ref(); }
-    void derefImmersiveElement() const final { HTMLElement::deref(); }
+    void refImmersiveElement() const final { }
+    void derefImmersiveElement() const final { }
 
     bool isImmersiveEnabled() const final;
     void prepareImmersivePresentation(CompletionHandler<void(ExceptionOr<void>)>&&) final;
@@ -272,6 +279,7 @@ private:
 
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) override;
     void removingSteps(RemovalType, ContainerNode&) override;
+    void updateIndividuallyPlayingAnimationRegistration();
     void movingSteps(MovingType, ContainerNode&, Node&) override;
 
     NODELETE bool isFormListedElement() const final { return false; }
@@ -280,8 +288,8 @@ private:
     const HTMLImageElement& asHTMLElement() const final { return *this; }
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    void refAttachmentAssociatedElement() const final { HTMLElement::ref(); }
-    void derefAttachmentAssociatedElement() const final { HTMLElement::deref(); }
+    void refAttachmentAssociatedElement() const final { }
+    void derefAttachmentAssociatedElement() const final { }
 
     AttachmentAssociatedElement* asAttachmentAssociatedElement() final { return this; }
 
@@ -329,9 +337,9 @@ private:
     bool m_prefersSpatialSceneLayer { false };
 #endif
 
-    WeakPtr<HTMLPictureElement, WeakPtrImplWithEventTargetData> m_pictureElement;
+    GCWeak<HTMLPictureElement, WeakPtrImplWithEventTargetData> m_pictureElement;
     // The source element that was selected to provide the source URL.
-    WeakPtr<HTMLSourceElement, WeakPtrImplWithEventTargetData> m_sourceElement;
+    GCWeak<HTMLSourceElement, WeakPtrImplWithEventTargetData> m_sourceElement;
 
     Vector<MQ::MediaQueryResult> m_dynamicMediaQueryResults;
 

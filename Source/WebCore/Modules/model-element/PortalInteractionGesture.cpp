@@ -82,7 +82,7 @@ std::optional<PortalInteractionGesture::Phase> PortalInteractionGesture::phaseFo
     }
 #endif
 
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
     if (!mouseEvent || mouseEvent->button() != MouseButton::Left)
         return std::nullopt;
 
@@ -97,7 +97,7 @@ std::optional<PortalInteractionGesture::Phase> PortalInteractionGesture::phaseFo
 
 bool PortalInteractionGesture::apply(Phase phase, Element& element, ModelPlayer& player, Event& event)
 {
-    Ref mouseEvent = mouseRelatedEvent(event);
+    auto& mouseEvent = mouseRelatedEvent(event);
 
     switch (phase) {
     case Phase::Began: {
@@ -152,7 +152,7 @@ void PortalInteractionGesture::end(ModelPlayer* player, MonotonicTime timeStamp)
     m_isActive = false;
     bool didDrag = std::exchange(m_didDrag, false);
 
-    if (RefPtr element = std::exchange(m_capturingElement, nullptr)) {
+    if (auto* element = std::exchange(m_capturingElement, nullptr).get()) {
         if (RefPtr frame = element->document().frame()) {
             if (didDrag)
                 frame->eventHandler().invalidateClick();
@@ -175,14 +175,14 @@ MouseRelatedEvent& PortalInteractionGesture::mouseRelatedEvent(Event& event)
 
 FloatPoint PortalInteractionGesture::offsetLocation(Event& event)
 {
-    Ref mouseEvent = mouseRelatedEvent(event);
-    return { static_cast<float>(mouseEvent->offsetX()), static_cast<float>(mouseEvent->offsetY()) };
+    auto& mouseEvent = mouseRelatedEvent(event);
+    return { static_cast<float>(mouseEvent.offsetX()), static_cast<float>(mouseEvent.offsetY()) };
 }
 
 LayoutPoint PortalInteractionGesture::flippedLocation(Element& element, MouseRelatedEvent& event)
 {
-    Ref document = element.document();
-    document->updateLayoutIgnorePendingStylesheets();
+    auto& document = element.document();
+    document.updateLayoutIgnorePendingStylesheets();
 
     CheckedPtr box = dynamicDowncast<RenderBox>(element.renderer());
     if (!box)
@@ -191,7 +191,7 @@ LayoutPoint PortalInteractionGesture::flippedLocation(Element& element, MouseRel
     auto location = box->absoluteToLocal(event.absoluteLocation(), MapCoordinatesMode::UseTransforms);
     location.move(-box->borderLeft().toFloat(), -box->borderTop().toFloat());
 
-    if (RefPtr view = document->view()) {
+    if (RefPtr view = document.view()) {
         if (float scaleFactor = view->documentToAbsoluteScaleFactor(); scaleFactor != 1)
             location.scale(1 / scaleFactor);
     }

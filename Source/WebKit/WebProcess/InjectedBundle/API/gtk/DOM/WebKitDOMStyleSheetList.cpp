@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/Document.h>
 #include <WebCore/ExceptionCode.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMPrivate.h"
 #include "WebKitDOMStyleSheetListPrivate.h"
@@ -35,7 +36,7 @@
 #define WEBKIT_DOM_STYLE_SHEET_LIST_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_STYLE_SHEET_LIST, WebKitDOMStyleSheetListPrivate)
 
 typedef struct _WebKitDOMStyleSheetListPrivate {
-    RefPtr<WebCore::StyleSheetList> coreObject;
+    WebCore::GCPersistent<WebCore::StyleSheetList> coreObject;
 } WebKitDOMStyleSheetListPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;

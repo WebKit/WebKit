@@ -167,7 +167,7 @@ static inline String targetReferenceFromResource(SVGElement& element)
     else
         ASSERT_NOT_REACHED();
 
-    return SVGURIReference::fragmentIdentifierFromIRIString(target, protect(element.document()));
+    return SVGURIReference::fragmentIdentifierFromIRIString(target, element.document());
 }
 
 NODELETE static inline bool isChainableResource(const SVGElement& element, const SVGElement& linkedResource)
@@ -207,11 +207,11 @@ static inline CheckedPtr<LegacyRenderSVGResourceContainer> paintingResourceFromS
     if (!paintURL)
         return nullptr;
 
-    Ref document = treeScope.documentScope();
+    auto& document = treeScope.documentScope();
 
-    if (auto externalDocument = protect(document->svgExtensions())->externalResourceDocument(*paintURL)) {
+    if (auto externalDocument = protect(document.svgExtensions())->externalResourceDocument(*paintURL)) {
         id = paintURL->resolved.fragmentIdentifier().toAtomString();
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = *externalDocument;
         if (id.isEmpty() || !resolvedDocument)
             return nullptr;
 
@@ -230,12 +230,12 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
     if (!renderer.element())
         return nullptr;
 
-    Ref element = downcast<SVGElement>(*renderer.element());
+    auto& element = downcast<SVGElement>(*renderer.element());
 
-    Ref treeScope = element->treeScopeForSVGReferences();
-    Ref document = treeScope->documentScope();
+    auto& treeScope = element.treeScopeForSVGReferences();
+    auto& document = treeScope.documentScope();
 
-    const AtomString& tagName = element->localName();
+    const AtomString& tagName = element.localName();
     if (tagName.isNull())
         return nullptr;
 
@@ -249,8 +249,8 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
     if (clipperFilterMaskerTags().contains(tagName)) {
         WTF::switchOn(style.clipPath(),
             [&](const Style::ReferencePath& clipPath) {
-                if (auto externalDocument = protect(document->svgExtensions())->externalResourceDocument(clipPath.url())) {
-                    if (RefPtr resolvedDocument = *externalDocument) {
+                if (auto externalDocument = protect(document.svgExtensions())->externalResourceDocument(clipPath.url())) {
+                    if (auto* resolvedDocument = *externalDocument) {
                         if (CheckedPtr clipper = getRenderSVGResourceById<LegacyRenderSVGResourceClipper>(*resolvedDocument, clipPath.fragment()))
                             ensureResources(foundResources).setClipper(clipper);
                     }
@@ -259,7 +259,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
                 if (CheckedPtr clipper = getRenderSVGResourceById<LegacyRenderSVGResourceClipper>(treeScope, clipPath.fragment()))
                     ensureResources(foundResources).setClipper(clipper);
                 else
-                    treeScope->addPendingSVGResource(clipPath.fragment(), element);
+                    treeScope.addPendingSVGResource(clipPath.fragment(), element);
             },
             [&](const auto&) { }
         );
@@ -268,8 +268,8 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
             WTF::switchOn(style.filter().first(),
                 [&](const Style::FilterReference& filterReference) {
                     auto& id = filterReference.cachedFragment;
-                    if (auto externalDocument = protect(document->svgExtensions())->externalResourceDocument(filterReference.url)) {
-                        if (RefPtr resolvedDocument = *externalDocument) {
+                    if (auto externalDocument = protect(document.svgExtensions())->externalResourceDocument(filterReference.url)) {
+                        if (auto* resolvedDocument = *externalDocument) {
                             if (CheckedPtr filter = getRenderSVGResourceById<LegacyRenderSVGResourceFilter>(*resolvedDocument, id))
                                 ensureResources(foundResources).setFilter(filter);
                         }
@@ -278,7 +278,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
                     if (CheckedPtr filter = getRenderSVGResourceById<LegacyRenderSVGResourceFilter>(treeScope, id))
                         ensureResources(foundResources).setFilter(filter);
                     else
-                        treeScope->addPendingSVGResource(id, element);
+                        treeScope.addPendingSVGResource(id, element);
                 },
                 []<CSSValueID C, typename T>(const FunctionNotation<C, T>&) { }
             );
@@ -291,7 +291,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
                 if (CheckedPtr masker = getRenderSVGResourceById<LegacyRenderSVGResourceMasker>(treeScope, resourceID))
                     ensureResources(foundResources).setMasker(masker);
                 else
-                    treeScope->addPendingSVGResource(resourceID, element);
+                    treeScope.addPendingSVGResource(resourceID, element);
             }
         }
     }
@@ -299,8 +299,8 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
     if (markerTags().contains(tagName) && style.hasMarkers()) {
         auto buildCachedMarkerResource = [&](const Style::SVGMarkerResource& markerResource, bool (SVGResources::*setMarker)(LegacyRenderSVGResourceMarker*)) {
             if (auto markerURL = markerResource.tryURL()) {
-                if (auto externalDocument = protect(document->svgExtensions())->externalResourceDocument(*markerURL)) {
-                    if (RefPtr resolvedDocument = *externalDocument) {
+                if (auto externalDocument = protect(document.svgExtensions())->externalResourceDocument(*markerURL)) {
+                    if (auto* resolvedDocument = *externalDocument) {
                         auto markerId = markerURL->resolved.fragmentIdentifier().toAtomString();
                         if (CheckedPtr marker = getRenderSVGResourceById<LegacyRenderSVGResourceMarker>(*resolvedDocument, markerId))
                             (ensureResources(foundResources).*setMarker)(marker);
@@ -312,7 +312,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
             if (CheckedPtr marker = getRenderSVGResourceById<LegacyRenderSVGResourceMarker>(treeScope, markerId))
                 (ensureResources(foundResources).*setMarker)(marker);
             else
-                treeScope->addPendingSVGResource(markerId, element);
+                treeScope.addPendingSVGResource(markerId, element);
         };
         buildCachedMarkerResource(style.markerStart(), &SVGResources::setMarkerStart);
         buildCachedMarkerResource(style.markerMid(), &SVGResources::setMarkerMid);
@@ -326,7 +326,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
             if (CheckedPtr fill = paintingResourceFromSVGPaint(treeScope, style.fill(), id, hasPendingResource))
                 ensureResources(foundResources).setFill(fill.get());
             else if (hasPendingResource)
-                treeScope->addPendingSVGResource(id, element);
+                treeScope.addPendingSVGResource(id, element);
         }
 
         if (!style.stroke().isNone()) {
@@ -335,7 +335,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
             if (CheckedPtr stroke = paintingResourceFromSVGPaint(treeScope, style.stroke(), id, hasPendingResource))
                 ensureResources(foundResources).setStroke(stroke.get());
             else if (hasPendingResource)
-                treeScope->addPendingSVGResource(id, element);
+                treeScope.addPendingSVGResource(id, element);
         }
     }
 
@@ -343,7 +343,7 @@ std::unique_ptr<SVGResources> SVGResources::buildCachedResources(const RenderEle
         AtomString id(targetReferenceFromResource(element));
         CheckedPtr linkedResource = getRenderSVGResourceContainerById(document, id);
         if (!linkedResource)
-            treeScope->addPendingSVGResource(id, element);
+            treeScope.addPendingSVGResource(id, element);
         else if (isChainableResource(element, linkedResource->element()))
             ensureResources(foundResources).setLinkedResource(linkedResource);
     }
@@ -393,7 +393,7 @@ bool SVGResources::markerReverseStart() const
 {
     return m_markerData
         && m_markerData->markerStart
-        && protect(m_markerData->markerStart->markerElement())->orientType() == SVGMarkerOrientAutoStartReverse;
+        && m_markerData->markerStart->markerElement().orientType() == SVGMarkerOrientAutoStartReverse;
 }
 
 void SVGResources::removeClientFromCacheAndMarkForInvalidation(RenderElement& renderer, bool markForInvalidation) const

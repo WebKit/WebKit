@@ -63,20 +63,23 @@ CheckboxSwitch::CheckboxSwitch(HTMLInputElement& element)
 
 CheckboxSwitch::~CheckboxSwitch()
 {
+    if (isInGCDestructor())
+        return;
     if (element())
         stopSwitchPointerTracking();
 }
 
 bool CheckboxSwitch::isSwitch() const
 {
-    return m_element && m_element->isSwitch();
+    auto* element = m_element.get();
+    return element && element->isSwitch();
 }
 
 void CheckboxSwitch::handleMouseDownEvent(MouseEvent& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (element->isDisabledFormControl() || !element->renderer())
+    auto& element = *this->element();
+    if (element.isDisabledFormControl() || !element.renderer())
         return;
     startSwitchPointerTracking(LayoutPoint(event.absoluteLocation()));
 }
@@ -112,12 +115,12 @@ void CheckboxSwitch::handleMouseUpEvent(MouseEvent& event)
         return;
 
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     bool releasedOutside = !m_hasSwitchVisuallyOnChanged && !switchContainsAbsoluteLocation(element, LayoutPoint(event.absoluteLocation()));
     if (!hasSwitchThumbReturned() && !releasedOutside)
         return;
 
-    if (RefPtr frame = element->document().frame())
+    if (RefPtr frame = element.document().frame())
         frame->eventHandler().invalidateClick();
     stopSwitchPointerTracking();
 }
@@ -140,7 +143,7 @@ Touch* CheckboxSwitch::subsequentTouchEventTouch(const TouchEvent& event) const
     if (!m_switchPointerTrackingTouchIdentifier)
         return nullptr;
 
-    RefPtr targetTouches = event.targetTouches();
+    auto* targetTouches = event.targetTouches();
     if (!targetTouches)
         return nullptr;
 
@@ -150,9 +153,9 @@ Touch* CheckboxSwitch::subsequentTouchEventTouch(const TouchEvent& event) const
 bool CheckboxSwitch::handleTouchEvent(TouchEvent& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
-    if (!event.isTrusted() || !isSwitch() || element->isDisabledFormControl() || !element->renderer()) {
+    if (!event.isTrusted() || !isSwitch() || element.isDisabledFormControl() || !element.renderer()) {
         stopSwitchPointerTracking();
         return false;
     }
@@ -160,14 +163,14 @@ bool CheckboxSwitch::handleTouchEvent(TouchEvent& event)
     const AtomString& eventType = event.type();
     auto& eventNames = WebCore::eventNames();
     if (eventType == eventNames.touchstartEvent) {
-        RefPtr targetTouches = event.targetTouches();
+        auto* targetTouches = event.targetTouches();
         if (!targetTouches || targetTouches->length() != 1)
             return false;
-        RefPtr touch = targetTouches->item(0);
+        auto* touch = targetTouches->item(0);
 
         m_switchPointerTrackingTouchIdentifier = touch->identifier();
         if (!m_switchHeldTimer) {
-            lazyInitialize(m_switchHeldTimer, makeUnique<Timer>([checkedThis = CheckedRef { *this }, touch] {
+            lazyInitialize(m_switchHeldTimer, makeUnique<Timer>([checkedThis = CheckedRef { *this }, touch = GCPersistent { touch }] {
                 if (!checkedThis->isSwitch() || !checkedThis->element() || !checkedThis->element()->renderer())
                     return;
                 checkedThis->startSwitchPointerTracking({ static_cast<float>(touch->pageX()), static_cast<float>(touch->pageY()) });
@@ -180,7 +183,7 @@ bool CheckboxSwitch::handleTouchEvent(TouchEvent& event)
     } else if (eventType == eventNames.touchmoveEvent) {
         if (!isSwitchPointerTracking())
             return false;
-        RefPtr touch = subsequentTouchEventTouch(event);
+        auto* touch = subsequentTouchEventTouch(event);
         if (!touch)
             return false;
 
@@ -188,7 +191,7 @@ bool CheckboxSwitch::handleTouchEvent(TouchEvent& event)
         event.setDefaultHandled();
     } else if (eventType == eventNames.touchendEvent || eventType == eventNames.touchcancelEvent) {
         // If our touch still exists, this is not our touchend/touchcancel.
-        RefPtr touch = subsequentTouchEventTouch(event);
+        auto* touch = subsequentTouchEventTouch(event);
         if (touch)
             return false;
 
@@ -247,12 +250,12 @@ static int switchPointerTrackingLogicalLeftPosition(Element& element, LayoutPoin
 void CheckboxSwitch::startSwitchPointerTracking(LayoutPoint absoluteLocation)
 {
     ASSERT(element());
-    Ref element = *this->element();
-    ASSERT(element->renderer());
-    if (RefPtr frame = element->document().frame()) {
-        frame->eventHandler().setCapturingMouseEventsElement(element.ptr());
-        m_isSwitchVisuallyOn = element->checked();
-        m_switchPointerTrackingLogicalLeftPositionStart = switchPointerTrackingLogicalLeftPosition(element.get(), absoluteLocation);
+    auto& element = *this->element();
+    ASSERT(element.renderer());
+    if (RefPtr frame = element.document().frame()) {
+        frame->eventHandler().setCapturingMouseEventsElement(&element);
+        m_isSwitchVisuallyOn = element.checked();
+        m_switchPointerTrackingLogicalLeftPositionStart = switchPointerTrackingLogicalLeftPosition(element, absoluteLocation);
     }
 }
 
@@ -266,7 +269,7 @@ void CheckboxSwitch::stopSwitchPointerTracking()
         frame->eventHandler().setCapturingMouseEventsElement(nullptr);
     m_hasSwitchVisuallyOnChanged = false;
     m_switchPointerTrackingLogicalLeftPositionStart = { };
-    protect(element())->invalidateRendererState();
+    element()->invalidateRendererState();
 }
 
 bool CheckboxSwitch::isSwitchPointerTracking() const
@@ -320,11 +323,11 @@ void CheckboxSwitch::performSwitchAnimation(SwitchAnimationType type)
 {
     ASSERT(isSwitch());
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->renderer() || !element->renderer()->style().hasUsedAppearance())
+    auto& element = *this->element();
+    if (!element.renderer() || !element.renderer()->style().hasUsedAppearance())
         return;
 
-    auto updateInterval = switchAnimationUpdateInterval(element.get());
+    auto updateInterval = switchAnimationUpdateInterval(element);
     auto duration = switchAnimationDuration(type);
 
     if (!m_switchAnimationTimer) {
@@ -344,7 +347,7 @@ void CheckboxSwitch::performSwitchAnimation(SwitchAnimationType type)
 
     setSwitchAnimationStartTime(type, MonotonicTime::now().secondsSinceEpoch() - startTimeOffset);
     m_switchAnimationTimer->startOneShot(updateInterval);
-    element->invalidateRendererState();
+    element.invalidateRendererState();
 }
 
 void CheckboxSwitch::performSwitchVisuallyOnAnimation(SwitchTrigger trigger)
@@ -365,14 +368,14 @@ void CheckboxSwitch::setIsSwitchHeld(bool isHeld)
 {
     m_isSwitchHeld = isHeld;
     performSwitchAnimation(SwitchAnimationType::Held);
-    if (RefPtr element = this->element())
+    if (auto* element = this->element())
         element->invalidateRendererState();
 }
 
 void CheckboxSwitch::stopSwitchAnimation(SwitchAnimationType type)
 {
     setSwitchAnimationStartTime(type, 0_s);
-    if (RefPtr element = this->element())
+    if (auto* element = this->element())
         element->invalidateRendererState();
 }
 
@@ -416,11 +419,11 @@ bool CheckboxSwitch::isSwitchHeld() const
 
 void CheckboxSwitch::updateIsSwitchVisuallyOnFromAbsoluteLocation(LayoutPoint absoluteLocation)
 {
-    Ref element = *this->element();
-    CheckedPtr renderer = element->renderBox();
+    auto& element = *this->element();
+    CheckedPtr renderer = element.renderBox();
     if (!renderer)
         return;
-    auto logicalLeftPosition = switchPointerTrackingLogicalLeftPosition(element.get(), absoluteLocation);
+    auto logicalLeftPosition = switchPointerTrackingLogicalLeftPosition(element, absoluteLocation);
     auto isSwitchVisuallyOn = m_isSwitchVisuallyOn;
     auto isRTL = renderer->writingMode().isBidiRTL();
     auto switchThumbIsLogicallyLeft = (!isRTL && !isSwitchVisuallyOn) || (isRTL && isSwitchVisuallyOn);
@@ -451,11 +454,11 @@ void CheckboxSwitch::switchAnimationTimerFired()
     if (!isSwitch())
         return;
 
-    Ref element = *this->element();
-    if (!element->renderer())
+    auto& element = *this->element();
+    if (!element.renderer())
         return;
 
-    auto updateInterval = switchAnimationUpdateInterval(element.get());
+    auto updateInterval = switchAnimationUpdateInterval(element);
     if (!(updateInterval > 0_s))
         return;
 
@@ -471,7 +474,7 @@ void CheckboxSwitch::switchAnimationTimerFired()
             stopSwitchAnimation(SwitchAnimationType::Held);
     }
 
-    element->invalidateRendererState();
+    element.invalidateRendererState();
 }
 
 } // namespace WebCore

@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class HTMLFontElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFontElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFontElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFontElement);
 public:
-    static Ref<HTMLFontElement> create(const QualifiedName&, Document&);
+    static HTMLFontElement& create(const QualifiedName&, Document&);
     
     static bool cssValueFromFontSizeNumber(const String&, CSSValueID&);
 

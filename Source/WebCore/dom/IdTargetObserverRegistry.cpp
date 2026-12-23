@@ -46,7 +46,7 @@ void IdTargetObserverRegistry::addObserver(const AtomString& id, IdTargetObserve
         return makeUnique<ObserverSet>();
     });
 
-    result.iterator->value->observers.add(observer);
+    result.iterator->value->observers.add(&observer);
 }
 
 void IdTargetObserverRegistry::removeObserver(const AtomString& id, IdTargetObserver& observer)
@@ -57,7 +57,7 @@ void IdTargetObserverRegistry::removeObserver(const AtomString& id, IdTargetObse
     IdToObserverSetMap::iterator iter = m_registry.find(id);
 
     CheckedPtr set = iter->value.get();
-    set->observers.remove(observer);
+    set->observers.remove(&observer);
     if (set->observers.isEmpty() && set != m_notifyingObserversInSet) {
         set = nullptr;
         m_registry.remove(iter);

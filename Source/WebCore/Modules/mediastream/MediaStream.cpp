@@ -35,6 +35,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "EventTargetInlines.h"
+#include "GCAllocation.h"
 #include "Logging.h"
 #include "MediaSessionManagerInterface.h"
 #include "MediaStreamTrackEvent.h"
@@ -131,11 +132,24 @@ MediaStream::~MediaStream()
     }
 }
 
+void MediaStream::deref() const
+{
+    // A GC destructor (e.g. an RTCTrackEvent being swept) may drop the last reference. ~MediaStream
+    // must not run then since it needs to dereference its GCWeak script execution context.
+    if (isInGCDestructor()) [[unlikely]] {
+        deferDeref(const_cast<MediaStream*>(this), [](void* stream) {
+            static_cast<MediaStream*>(stream)->RefCounted::deref();
+        });
+        return;
+    }
+    RefCounted::deref();
+}
+
 RefPtr<MediaStream> MediaStream::clone()
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -306,7 +320,7 @@ void MediaStream::mediaCanStart(Document& document)
 
 void MediaStream::startProducingData()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->page())
         return;
 
@@ -360,7 +374,7 @@ MediaProducerMediaStateFlags MediaStream::mediaState() const
 
 void MediaStream::statusDidChange()
 {
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (!m_isActive)
             return;
         document->updateIsPlayingMedia();
@@ -421,7 +435,7 @@ WTFLogChannel& MediaStream::logChannel() const
 
 RefPtr<MediaSessionManagerInterface> MediaStream::mediaSessionManager() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return nullptr;
 

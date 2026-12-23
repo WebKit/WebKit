@@ -117,7 +117,7 @@ std::optional<Exception> CSSStyleSheetObservableArray::shouldThrowWhenAddingShee
 {
     if (!sheet.wasConstructedByJS())
         return Exception { ExceptionCode::NotAllowedError, "Sheet needs to be constructed by JavaScript"_s };
-    RefPtr treeScope = this->treeScope();
+    auto* treeScope = this->treeScope();
     if (!treeScope || sheet.constructorDocument() != &treeScope->documentScope())
         return Exception { ExceptionCode::NotAllowedError, "Sheet constructor document doesn't match"_s };
     return std::nullopt;
@@ -125,17 +125,18 @@ std::optional<Exception> CSSStyleSheetObservableArray::shouldThrowWhenAddingShee
 
 TreeScope* CSSStyleSheetObservableArray::treeScope() const
 {
-    if (!m_treeScope)
+    auto* treeScope = m_treeScope.get();
+    if (!treeScope)
         return nullptr;
-    if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(*m_treeScope))
+    if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(*treeScope))
         return shadowRoot;
-    return &downcast<Document>(*m_treeScope);
+    return &downcast<Document>(*treeScope);
 }
 
 void CSSStyleSheetObservableArray::didAddSheet(CSSStyleSheet& sheet)
 {
     if (m_treeScope)
-        sheet.addAdoptingTreeScope(*protect(m_treeScope));
+        sheet.addAdoptingTreeScope(*m_treeScope.get());
 }
 
 void CSSStyleSheetObservableArray::didRemoveSheet(CSSStyleSheet& sheet)
@@ -144,7 +145,7 @@ void CSSStyleSheetObservableArray::didRemoveSheet(CSSStyleSheet& sheet)
         return;
     if (m_sheets.containsIf([&](auto& remainingSheet) { return remainingSheet.ptr() == &sheet; }))
         return;
-    sheet.removeAdoptingTreeScope(*protect(m_treeScope));
+    sheet.removeAdoptingTreeScope(*m_treeScope.get());
 }
 
 } // namespace WebCore

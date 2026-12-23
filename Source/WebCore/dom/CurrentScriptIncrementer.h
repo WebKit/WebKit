@@ -30,27 +30,28 @@
 
 #include "Document.h"
 #include "ScriptElement.h"
-#include <wtf/WeakRef.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
 class CurrentScriptIncrementer {
+    WTF_FORBID_HEAP_ALLOCATION;
     WTF_MAKE_NONCOPYABLE(CurrentScriptIncrementer);
 public:
     CurrentScriptIncrementer(Document& document, ScriptElement& scriptElement)
         : m_document(document)
     {
         bool shouldPushNullForCurrentScript = scriptElement.element().isInShadowTree() || scriptElement.scriptType() != ScriptType::Classic;
-        protect(m_document)->pushCurrentScript(shouldPushNullForCurrentScript ? nullptr : protect(scriptElement.element()).ptr());
+        m_document.pushCurrentScript(shouldPushNullForCurrentScript ? nullptr : &scriptElement.element());
     }
 
     ~CurrentScriptIncrementer()
     {
-        protect(m_document)->popCurrentScript();
+        m_document.popCurrentScript();
     }
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    Document& m_document;
 };
 
 } // namespace WebCore

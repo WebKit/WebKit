@@ -50,6 +50,21 @@ AnimationTimeline::AnimationTimeline(std::optional<WebAnimationTime> duration)
 
 AnimationTimeline::~AnimationTimeline() = default;
 
+GCRootedVector<WebAnimation*> AnimationTimeline::copyOfRelevantAnimations() const
+{
+    GCRootedVector<WebAnimation*> result;
+    for (auto& weakAnimation : m_animations) {
+        if (auto* animation = weakAnimation.get())
+            result.append(animation);
+    }
+    return result;
+}
+
+bool AnimationTimeline::hasRelevantAnimations() const
+{
+    return !m_animations.computeIsEmpty();
+}
+
 void AnimationTimeline::animationTimingDidChange(WebAnimation& animation)
 {
     updateGlobalPosition(animation);
@@ -64,7 +79,7 @@ void AnimationTimeline::animationTimingDidChange(WebAnimation& animation)
         if (timeline && timeline.get() != this)
             timeline->removeAnimation(animation);
         else if (timeline.get() == this) {
-            if (RefPtr keyframeEffect = animation.keyframeEffect()) {
+            if (auto* keyframeEffect = animation.keyframeEffect()) {
                 if (auto styleable = keyframeEffect->targetStyleable())
                     styleable->animationWasAdded(animation);
             }
@@ -83,7 +98,7 @@ void AnimationTimeline::removeAnimation(WebAnimation& animation)
 {
     ASSERT(!animation.timeline() || animation.timeline() == this);
     m_animations.remove(animation);
-    if (RefPtr keyframeEffect = animation.keyframeEffect()) {
+    if (auto* keyframeEffect = animation.keyframeEffect()) {
         if (auto styleable = keyframeEffect->targetStyleable()) {
             styleable->animationWasRemoved(animation);
             if (auto* effectStack = styleable->keyframeEffectStack())
@@ -98,20 +113,25 @@ void AnimationTimeline::detachFromDocument()
         controller->removeTimeline(*this);
 
     auto animationsToRemove = std::exchange(m_animations, { });
-    for (auto& animation : animationsToRemove)
-        Ref { animation }->remove();
-    ASSERT(m_animations.isEmpty());
+    GCRootedVector<WebAnimation*> protectedAnimations;
+    for (auto& weakAnimation : animationsToRemove) {
+        if (auto* animation = weakAnimation.get())
+            protectedAnimations.append(animation);
+    }
+    for (auto* animation : protectedAnimations)
+        animation->remove();
+    ASSERT(!hasRelevantAnimations());
 }
 
 void AnimationTimeline::suspendAnimations()
 {
-    for (Ref animation : m_animations)
+    for (auto* animation : copyOfRelevantAnimations())
         animation->setSuspended(true);
 }
 
 void AnimationTimeline::resumeAnimations()
 {
-    for (Ref animation : m_animations)
+    for (auto* animation : copyOfRelevantAnimations())
         animation->setSuspended(false);
 }
 
@@ -153,8 +173,11 @@ void AnimationTimeline::runPostRenderingUpdateTasks()
     if (m_couldBeAcceleratedDuringLastRenderingUpdate == previousCanBeAccelerated)
         return;
 
-    for (const auto& animation : m_animations) {
-        if (RefPtr keyframeEffect = animation->keyframeEffect())
+    for (auto& weakAnimation : m_animations) {
+        auto* animation = weakAnimation.get();
+        if (!animation)
+            continue;
+        if (auto* keyframeEffect = animation->keyframeEffect())
             keyframeEffect->timelineAccelerationAbilityDidChange();
     }
 }

@@ -39,13 +39,13 @@
 #include "AudioTrackList.h"
 #include "AudioTrackPrivate.h"
 #include "CommonAtomStrings.h"
+#include "JSAudioTrack.h"
 #include "ScriptExecutionContext.h"
 #include <wtf/NeverDestroyed.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AudioTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(AudioTrack);
 
 const AtomString& AudioTrack::descriptionKeyword()
 {
@@ -71,6 +71,7 @@ AudioTrack::AudioTrack(ScriptExecutionContext* context, AudioTrackPrivate& track
     , m_enabled(trackPrivate.enabled())
     , m_configuration(AudioTrackConfiguration::create())
 {
+    didConstructTrackGCRoot(this);
     addClientToTrackPrivateBase(*this, trackPrivate);
 
     updateKindFromPrivate();
@@ -79,7 +80,7 @@ AudioTrack::AudioTrack(ScriptExecutionContext* context, AudioTrackPrivate& track
 
 AudioTrack::~AudioTrack()
 {
-    removeClientFromTrackPrivateBase(protect(m_private));
+    removeClientFromTrackPrivateBaseAfterSweep(WTF::move(m_private));
 }
 
 void AudioTrack::setPrivate(AudioTrackPrivate& trackPrivate)

@@ -75,16 +75,16 @@ static const AtomString& imageControlsButtonIdentifier()
 
 bool hasImageControls(const HTMLElement& element)
 {
-    RefPtr shadowRoot = element.shadowRoot();
+    auto* shadowRoot = element.shadowRoot();
     if (!shadowRoot || shadowRoot->mode() != ShadowRootMode::UserAgent)
         return false;
 
     return shadowRoot->hasElementWithId(imageControlsElementIdentifier());
 }
 
-static RefPtr<HTMLElement> imageControlsHost(const Node& node)
+static HTMLElement* imageControlsHost(const Node& node)
 {
-    RefPtr host = dynamicDowncast<HTMLElement>(node.shadowHost());
+    auto* host = dynamicDowncast<HTMLElement>(node.shadowHost());
     if (!host)
         return nullptr;
 
@@ -98,7 +98,7 @@ bool isImageControlsButtonElement(const Element& element)
 
 bool isInsideImageControls(const Node& node)
 {
-    RefPtr host = imageControlsHost(node);
+    auto* host = imageControlsHost(node);
     if (!host)
         return false;
 
@@ -107,22 +107,22 @@ bool isInsideImageControls(const Node& node)
 
 void createImageControls(HTMLElement& element)
 {
-    Ref document = element.document();
-    Ref shadowRoot = element.ensureUserAgentShadowRoot();
-    Ref controlLayer = HTMLDivElement::create(document.get());
-    controlLayer->setIdAttribute(imageControlsElementIdentifier());
-    controlLayer->setAttributeWithoutSynchronization(HTMLNames::contenteditableAttr, falseAtom());
-    shadowRoot->appendChild(controlLayer);
+    auto& document = element.document();
+    auto& shadowRoot = element.ensureUserAgentShadowRoot();
+    auto& controlLayer = HTMLDivElement::create(document);
+    controlLayer.setIdAttribute(imageControlsElementIdentifier());
+    controlLayer.setAttributeWithoutSynchronization(HTMLNames::contenteditableAttr, falseAtom());
+    shadowRoot.appendChild(controlLayer);
     
     static MainThreadNeverDestroyed<const String> shadowStyle(StringImpl::createWithoutCopying(imageControlsMacUserAgentStyleSheet));
-    Ref style = HTMLStyleElement::create(HTMLNames::styleTag, document.get(), false);
-    style->setTextContent(String { shadowStyle });
-    shadowRoot->appendChild(WTF::move(style));
+    auto& style = HTMLStyleElement::create(HTMLNames::styleTag, document, false);
+    style.setTextContent(String { shadowStyle });
+    shadowRoot.appendChild(style);
     
-    Ref button = HTMLButtonElement::create(HTMLNames::buttonTag, protect(element.document()));
-    button->setIdAttribute(imageControlsButtonIdentifier());
-    controlLayer->appendChild(button);
-    controlLayer->setUserAgentPart(UserAgentParts::appleAttachmentControlsContainer());
+    auto& button = HTMLButtonElement::create(HTMLNames::buttonTag, element.document());
+    button.setIdAttribute(imageControlsButtonIdentifier());
+    controlLayer.appendChild(button);
+    controlLayer.setUserAgentPart(UserAgentParts::appleAttachmentControlsContainer());
     
     if (auto* renderImage = dynamicDowncast<RenderImage>(element.renderer()))
         renderImage->setHasShadowControls(true);
@@ -141,11 +141,11 @@ bool handleEvent(HTMLElement& element, Event& event)
     if (!page)
         return false;
     
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
     if (!mouseEvent)
         return false;
     
-    RefPtr target = dynamicDowncast<Element>(mouseEvent->target());
+    auto* target = dynamicDowncast<Element>(mouseEvent->target());
     if (!target)
         return false;
 
@@ -161,9 +161,9 @@ bool handleEvent(HTMLElement& element, Event& event)
         auto point = view->contentsToMainFrameView(renderer->absoluteBoundingBoxRect()).minXMaxYCorner();
 
         bool handled = false;
-        if (RefPtr shadowHost = dynamicDowncast<HTMLImageElement>(target->shadowHost()))
+        if (auto* shadowHost = dynamicDowncast<HTMLImageElement>(target->shadowHost()))
             handled = page->chrome().client().handleImageServiceClick(frame->frameID(), point, *shadowHost);
-        else if (RefPtr shadowHost = dynamicDowncast<HTMLAttachmentElement>(target->shadowHost()))
+        else if (auto* shadowHost = dynamicDowncast<HTMLAttachmentElement>(target->shadowHost()))
             handled = page->chrome().client().handlePDFServiceClick(frame->frameID(), point, *shadowHost);
 
         if (!handled)
@@ -195,8 +195,8 @@ void updateImageControls(HTMLElement& element)
     if (!element.document().settings().imageControlsEnabled())
         return;
 
-    protect(element.document())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
-        RefPtr protectedElement = weakElement.get();
+    element.document().queueTask(TaskSource::InternalAsyncTask, [weakElement = GCWeak { element }] {
+        auto* protectedElement = weakElement.get();
         if (!protectedElement)
             return;
         ASSERT(is<HTMLAttachmentElement>(*protectedElement) || is<HTMLImageElement>(*protectedElement));
@@ -218,12 +218,12 @@ void tryCreateImageControls(HTMLElement& element)
 
 void destroyImageControls(HTMLElement& element)
 {
-    RefPtr shadowRoot = element.userAgentShadowRoot();
+    auto* shadowRoot = element.userAgentShadowRoot();
     if (!shadowRoot)
         return;
 
-    if (RefPtr node = shadowRoot->firstChild()) {
-        RefPtr htmlElement = dynamicDowncast<HTMLElement>(node.releaseNonNull());
+    if (auto* node = shadowRoot->firstChild()) {
+        auto* htmlElement = dynamicDowncast<HTMLElement>(node);
         if (!htmlElement)
             return;
         RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(ImageControlsMac::hasImageControls(*htmlElement));

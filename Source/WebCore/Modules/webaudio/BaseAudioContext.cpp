@@ -301,7 +301,7 @@ void BaseAudioContext::stop()
     m_isStopScheduled = true;
 
     ASSERT(document());
-    protect(document())->updateIsPlayingMedia();
+    document()->updateIsPlayingMedia();
 
     uninitialize();
     clear();
@@ -320,7 +320,7 @@ bool BaseAudioContext::wouldTaintOrigin(const URL& url) const
     if (url.protocolIsData())
         return false;
 
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         return !protect(document->securityOrigin())->canRequest(url, OriginAccessPatternsForWebProcess::singleton());
 
     return false;
@@ -335,7 +335,7 @@ void BaseAudioContext::decodeAudioData(Ref<ArrayBuffer>&& audioDataMoveIn, RefPt
 {
     Ref audioData = WTF::move(audioDataMoveIn);
     Ref promise = WTF::move(promiseMoveIn);
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "Document is not fully active"_s });
         return;
@@ -609,7 +609,9 @@ void BaseAudioContext::derefFinishedSourceNodes()
 void BaseAudioContext::derefUnfinishedSourceNodes()
 {
     RELEASE_ASSERT(isMainThread() && isAudioThreadFinished());
-    m_referencedSourceNodes.clear();
+    auto nodes = std::exchange(m_referencedSourceNodes, { });
+    for (auto& node : nodes)
+        protect(node.get())->didLoseContextReference();
 }
 
 void BaseAudioContext::addDeferredDecrementConnectionCount(AudioNode* node)
@@ -1088,7 +1090,7 @@ WTFLogChannel& BaseAudioContext::logChannel() const
 
 RefPtr<MediaSessionManagerInterface> BaseAudioContext::mediaSessionManager() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 

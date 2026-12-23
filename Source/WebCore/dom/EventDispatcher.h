@@ -21,6 +21,7 @@
 #pragma once
 
 #include "Node.h"
+#include <WebCore/GCRootedContainers.h>
 #include <concepts>
 #include <wtf/Borrow.h>
 #include <wtf/Forward.h>
@@ -46,7 +47,7 @@ private:
     static void dispatchEventToTargets(std::span<EventTarget* const>, Event&);
 
     template<typename Target>
-    static void appendTargetAndParents(Vector<EventTarget*, 3>&, Target*, const Event&);
+    static void appendTargetAndParents(GCRootedVector<EventTarget*, 3>&, Target*, const Event&);
 };
 
 template<typename Target>
@@ -57,9 +58,9 @@ void EventDispatcher::dispatchEvent(Target& target, Event& event, EventTarget* l
         dispatchEventToNode(target, event);
     } else if constexpr (requires { target.eventParent(event); }) {
         ASSERT(!legacyTargetOverride);
-        Vector<EventTarget*, 3> path;
+        GCRootedVector<EventTarget*, 3> path;
         appendTargetAndParents(path, &target, event);
-        dispatchEventToTargets(borrow(path)->span(), event);
+        dispatchEventToTargets(path.span(), event);
     } else {
         if constexpr (std::same_as<Target, EventTarget>) {
             if (is<Node>(target)) {
@@ -73,7 +74,7 @@ void EventDispatcher::dispatchEvent(Target& target, Event& event, EventTarget* l
 }
 
 template<typename Target>
-void EventDispatcher::appendTargetAndParents(Vector<EventTarget*, 3>& path, Target* target, const Event& event)
+void EventDispatcher::appendTargetAndParents(GCRootedVector<EventTarget*, 3>& path, Target* target, const Event& event)
 {
     if (!target)
         return;

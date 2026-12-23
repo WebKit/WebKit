@@ -33,6 +33,7 @@
 #include "DocumentTimeline.h"
 #include "DocumentView.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
 #include "GraphicsContext.h"
 #include "ImageDrawDescriptor.h"
 #include "LegacyRenderSVGRoot.h"
@@ -124,10 +125,10 @@ Ref<SVGImageInstance> SVGImageInstance::create(SVGImage& image, const std::optio
     });
     activeDocumentLoader->writer().end();
 
-    protect(localMainFrame->document())->updateLayoutIgnorePendingStylesheets();
+    localMainFrame->document()->updateLayoutIgnorePendingStylesheets();
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-    instance->m_fallbackInvertContent = AXCustomColorModeController::shouldAdjustSVGImages(protect(*localMainFrame->document()));
+    instance->m_fallbackInvertContent = AXCustomColorModeController::shouldAdjustSVGImages(*localMainFrame->document());
     instance->m_appliedDocumentState.rendition.invertContent = instance->m_fallbackInvertContent ? InvertContent::Yes : InvertContent::No;
     settings->setAxCustomColorModeEnabled(instance->m_fallbackInvertContent);
     settings->setAxCustomColorModeAppearanceDetectionEnabled(false);
@@ -154,8 +155,10 @@ SVGImageInstance::SVGImageInstance(Ref<Page>&& page)
 
 SVGImageInstance::~SVGImageInstance()
 {
-    ScriptDisallowedScope::DisableAssertionsInScope disabledScope;
-    m_page = nullptr;
+    deferUntilAfterSweep([page = WTF::move(m_page)] mutable {
+        ScriptDisallowedScope::DisableAssertionsInScope disabledScope;
+        page = nullptr;
+    });
 }
 
 void SVGImageInstance::detachFromImage()
@@ -175,7 +178,7 @@ void SVGImageInstance::updateRendering()
         page->isolatedUpdateRendering();
 }
 
-RefPtr<SVGSVGElement> SVGImageInstance::rootElement() const
+SVGSVGElement* SVGImageInstance::rootElement() const
 {
     RefPtr page = this->page();
     if (!page)
@@ -203,70 +206,70 @@ LocalFrameView* SVGImageInstance::frameView() const
 
 void SVGImageInstance::startAnimation()
 {
-    if (RefPtr rootElement = this->rootElement(); rootElement && rootElement->animationsPaused())
+    if (auto* rootElement = this->rootElement(); rootElement && rootElement->animationsPaused())
         rootElement->unpauseAnimations();
 }
 
 void SVGImageInstance::stopAnimation()
 {
-    if (RefPtr rootElement = this->rootElement())
+    if (auto* rootElement = this->rootElement())
         rootElement->pauseAnimations();
 }
 
 void SVGImageInstance::resetAnimation()
 {
-    if (RefPtr rootElement = this->rootElement())
+    if (auto* rootElement = this->rootElement())
         rootElement->setCurrentTime(0);
 }
 
 bool SVGImageInstance::isAnimating() const
 {
-    RefPtr rootElement = this->rootElement();
+    auto* rootElement = this->rootElement();
     if (!rootElement)
         return false;
 
-    Ref document = rootElement->document();
-    if (CheckedPtr svgExtensions = document->svgExtensionsIfExists()) {
+    auto& document = rootElement->document();
+    if (CheckedPtr svgExtensions = document.svgExtensionsIfExists()) {
         if (svgExtensions->hasActiveSMILAnimations())
             return true;
     }
 
-    RefPtr timeline = document->existingTimeline();
-    return timeline && !timeline->animationsAreSuspended() && !timeline->relevantAnimations().isEmpty();
+    RefPtr timeline = document.existingTimeline();
+    return timeline && !timeline->animationsAreSuspended() && timeline->hasRelevantAnimations();
 }
 
 bool SVGImageInstance::isAnimationPaused() const
 {
-    RefPtr rootElement = this->rootElement();
+    auto* rootElement = this->rootElement();
     return rootElement && rootElement->animationsPaused();
 }
 
 void SVGImageInstance::copyAnimationTimes(const SVGImageInstance& source)
 {
-    RefPtr rootElement = this->rootElement();
+    auto* rootElement = this->rootElement();
     if (!rootElement)
         return;
-    RefPtr sourceRootElement = source.rootElement();
+    auto* sourceRootElement = source.rootElement();
     if (!sourceRootElement)
         return;
 
     rootElement->setCurrentTime(sourceRootElement->getCurrentTime());
 
     // Both documents are parsed from the same data, so their animations should pair up in order.
-    auto animations = protect(rootElement->document())->getAnimations();
-    auto sourceAnimations = protect(sourceRootElement->document())->getAnimations();
+    auto animations = rootElement->document().getAnimations();
+    auto sourceAnimations = sourceRootElement->document().getAnimations();
     for (auto [animation, sourceAnimation] : zippedRange(animations, sourceAnimations))
         std::ignore = animation->setCurrentTime(sourceAnimation->currentTime());
 }
 
 size_t SVGImageInstance::approximateMemoryCost() const
 {
-    RefPtr localTopDocument = m_page ? protect(m_page)->localTopDocument() : nullptr;
+    auto* localTopDocument = m_page ? protect(m_page)->localTopDocument() : nullptr;
     if (!localTopDocument)
         return 0;
 
     size_t cost = 0;
-    for (RefPtr<Node> node = localTopDocument; node; node = NodeTraversal::next(*node))
+    for (Node* node = localTopDocument; node; node = NodeTraversal::next(*node))
         cost += node->approximateMemoryCost();
     return cost;
 }
@@ -277,7 +280,7 @@ bool SVGImageInstance::hasHDRContent() const
     if (!m_page)
         return false;
 
-    if (RefPtr localTopDocument = protect(m_page)->localTopDocument())
+    if (auto* localTopDocument = protect(m_page)->localTopDocument())
         return localTopDocument->hasHDRContent();
 #endif
 
@@ -286,7 +289,7 @@ bool SVGImageInstance::hasHDRContent() const
 
 void SVGImageInstance::setContainerSize(const FloatSize& size)
 {
-    RefPtr rootElement = this->rootElement();
+    auto* rootElement = this->rootElement();
     if (!rootElement || !rootElement->renderer() || !rootElement->renderer()->isRenderOrLegacyRenderSVGRoot())
         return;
 
@@ -326,7 +329,7 @@ void SVGImageInstance::applyDocumentState(const DocumentState& state)
     RefPtr localMainFrame = page->localMainFrame();
     if (!localMainFrame)
         return;
-    RefPtr document = localMainFrame->document();
+    auto* document = localMainFrame->document();
     if (!document)
         return;
     RefPtr frameView = localMainFrame->view();
@@ -376,7 +379,7 @@ void SVGImageInstance::applyDocumentState(const DocumentState& state)
         if (state.rendition.fragmentURL != m_appliedDocumentState.rendition.fragmentURL)
             frameView->scrollToFragment(state.rendition.fragmentURL);
 
-        if (RefPtr rootElement = this->rootElement()) {
+        if (auto* rootElement = this->rootElement()) {
             rootElement->setIgnoresPreserveAspectRatioForSVGImage(state.rendition.ignoreRootPreserveAspectRatio == IgnoreRootPreserveAspectRatio::Yes);
             if (CheckedPtr renderer = rootElement->renderer())
                 rootElement->invalidateCurrentView(*renderer);

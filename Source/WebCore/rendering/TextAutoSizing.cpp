@@ -30,6 +30,7 @@
 #include "CSSFontSelector.h"
 #include "Document.h"
 #include "FontCascade.h"
+#include "GCPersistent.h"
 #include "Logging.h"
 #include "RenderBlock.h"
 #include "RenderElementInlines.h"
@@ -72,7 +73,7 @@ public:
 private:
     void reset();
 
-    HashSet<Ref<Text>> m_autoSizedNodes;
+    HashSet<GCPersistent<Text>> m_autoSizedNodes;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(TextAutoSizingValue);
@@ -182,7 +183,7 @@ static UniqueRef<Style::ComputedStyle> cloneRenderStyleWithFirstLetterStyle(cons
 void TextAutoSizingValue::addTextNode(Text& node, float size)
 {
     node.renderer()->setCandidateComputedTextSize(size);
-    m_autoSizedNodes.add(node);
+    m_autoSizedNodes.add(GCPersistent<Text> { node });
 }
 
 auto TextAutoSizingValue::adjustTextNodeSizes() -> StillHasNodes
@@ -226,7 +227,7 @@ auto TextAutoSizingValue::adjustTextNodeSizes() -> StillHasNodes
             scaleChange = averageSize / computedSize;
         }
 
-        LOG(TextAutosizing, "  adjust node size %p firstPass=%d averageSize=%f scaleChange=%f", node.ptr(), firstPass, averageSize, scaleChange);
+        LOG(TextAutosizing, "  adjust node size %p firstPass=%d averageSize=%f scaleChange=%f", node.get(), firstPass, averageSize, scaleChange);
 
         CheckedPtr parentRenderer = renderer->parent();
         // updateAfterDescendants() below may destroy the text renderer.

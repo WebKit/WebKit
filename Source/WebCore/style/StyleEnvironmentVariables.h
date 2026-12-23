@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/HashMap.h>
 #include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
@@ -99,7 +100,7 @@ private:
 
     LinkParameterValues m_linkParameterValues;
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
 };
 
 } // namespace Style

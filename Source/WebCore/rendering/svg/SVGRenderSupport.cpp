@@ -325,7 +325,7 @@ void SVGRenderSupport::layoutChildren(RenderElement& start, bool selfNeedsLayout
 
         if (layoutSizeChanged) {
             // When selfNeedsLayout is false and the layout size changed, we have to check whether this child uses relative lengths
-            if (RefPtr element = dynamicDowncast<SVGElement>(child->node()); element && element->hasRelativeLengths()) {
+            if (auto* element = dynamicDowncast<SVGElement>(child->node()); element && element->hasRelativeLengths()) {
                 // When the layout size changed and when using relative values tell the LegacyRenderSVGShape to update its shape object
                 if (auto* shape = dynamicDowncast<LegacyRenderSVGShape>(child))
                     shape->setNeedsShapeUpdate();
@@ -458,7 +458,7 @@ inline FloatRect clipPathReferenceBox(const RenderElement& renderer, CSSBoxType 
         break;
     case CSSBoxType::ViewBox:
         if (renderer.element()) {
-            auto viewportSize = SVGLengthContext(downcast<SVGElement>(protect(renderer.element()))).viewportSize();
+            auto viewportSize = SVGLengthContext(downcast<SVGElement>(renderer.element())).viewportSize();
             if (viewportSize) {
                 referenceBox.setSize(*viewportSize);
                 isBoxRelativeToRendererGeometry = false;
@@ -548,14 +548,14 @@ AffineTransform SVGRenderSupport::legacyNonScalingStrokeTransform(const SVGEleme
     // and at the outermost <svg>, use localToAbsolute (point-mapping only) which
     // correctly discards the rotation/scale components of HTML ancestor CSS transforms.
     AffineTransform ctm;
-    RefPtr<const SVGSVGElement> outermostSVG;
-    for (RefPtr<const Element> current = &element; current; current = current->parentOrShadowHostElement()) {
-        RefPtr svgElement = dynamicDowncast<SVGElement>(*current);
+    const SVGSVGElement* outermostSVG = nullptr;
+    for (const Element* current = &element; current; current = current->parentOrShadowHostElement()) {
+        auto* svgElement = dynamicDowncast<SVGElement>(*current);
         if (!svgElement)
             break;
         ctm = svgElement->localCoordinateSpaceTransform(CTMScope::NearestViewportScope).multiply(ctm);
-        if (RefPtr svgSVGElement = dynamicDowncast<SVGSVGElement>(*svgElement))
-            outermostSVG = WTF::move(svgSVGElement);
+        if (auto* svgSVGElement = dynamicDowncast<SVGSVGElement>(*svgElement))
+            outermostSVG = svgSVGElement;
     }
 
     // Now add the outermost SVG's screen position as a translation.
@@ -576,14 +576,14 @@ AffineTransform SVGRenderSupport::legacyNonScalingStrokeTransform(const SVGEleme
 
 void SVGRenderSupport::applyStrokeStyleToContext(GraphicsContext& context, const Style::ComputedStyle& style, const RenderElement& renderer)
 {
-    auto element = dynamicDowncast<SVGElement>(protect(renderer.element()));
+    auto* element = dynamicDowncast<SVGElement>(renderer.element());
     if (!element) {
         ASSERT_NOT_REACHED();
         return;
     }
 
     auto usedZoom = style.usedZoomForLength();
-    SVGLengthContext lengthContext(element.get());
+    SVGLengthContext lengthContext(element);
     context.setStrokeThickness(lengthContext.valueForLength(style.strokeWidth(), usedZoom));
     context.setLineCap(style.capStyle());
     context.setLineJoin(style.joinStyle());
@@ -685,15 +685,15 @@ bool SVGRenderSupport::isolatesBlending(const Style::ComputedStyle& style)
 
 void SVGRenderSupport::updateMaskedAncestorShouldIsolateBlending(const RenderElement& renderer)
 {
-    RefPtr element = renderer.element();
+    auto* element = renderer.element();
     ASSERT(element);
     ASSERT(element->isSVGElement());
-    for (Ref ancestor : ancestorsOfType<SVGGraphicsElement>(*element)) {
-        CheckedPtr style = ancestor->computedStyle();
+    for (auto& ancestor : ancestorsOfType<SVGGraphicsElement>(*element)) {
+        CheckedPtr style = ancestor.computedStyle();
         if (!style || !isolatesBlending(*style))
             continue;
         if (style->hasPositionedMask())
-            ancestor->setShouldIsolateBlending(renderer.style().usedBlendMode() != BlendMode::Normal);
+            ancestor.setShouldIsolateBlending(renderer.style().usedBlendMode() != BlendMode::Normal);
         return;
     }
 }

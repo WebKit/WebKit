@@ -31,6 +31,7 @@
 #include "PDFPluginBase.h"
 #include "UnifiedPDFPlugin.h"
 #include <PDFKit/PDFKit.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/WeakObjCPtr.h>
@@ -47,7 +48,7 @@ class WeakPtrImplWithEventTargetData;
     RetainPtr<NSMutableArray> _axElements;
 }
 
-@property (assign) WeakPtr<WebCore::HTMLPlugInElement, WebCore::WeakPtrImplWithEventTargetData> pluginElement;
+@property (assign) WebCore::GCWeak<WebCore::HTMLPlugInElement, WebCore::WeakPtrImplWithEventTargetData> pluginElement;
 
 - (id)initWithPDFDocument:(RetainPtr<PDFDocument>)document andElement:(WebCore::HTMLPlugInElement*)element;
 - (void)setParent:(NSObject *)parent;

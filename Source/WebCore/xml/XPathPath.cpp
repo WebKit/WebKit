@@ -30,6 +30,7 @@
 
 #include "Attr.h"
 #include "Document.h"
+#include "GCRootedMalloc.h"
 #include "NodeInlines.h"
 #include "XPathPredicate.h"
 #include "XPathStep.h"
@@ -66,11 +67,11 @@ Value Filter::evaluate() const
         evaluationContext.position = 0;
 
         for (auto& node : nodes) {
-            evaluationContext.node = node.ptr();
+            evaluationContext.node = node.get();
             ++evaluationContext.position;
 
             if (evaluatePredicate(*predicate))
-                newNodes.append(node.copyRef());
+                newNodes.append(*node);
         }
         nodes = WTF::move(newNodes);
     }
@@ -92,15 +93,15 @@ Value LocationPath::evaluate() const
     // "A / by itself selects the root node of the document containing the context node."
     // For a node in a detached or shadow tree, / selects the root of that tree instead, like Firefox.
     // An attribute is in its owner element's tree, so without an owner element there is no root to select.
-    RefPtr context = evaluationContext.node;
+    auto* context = evaluationContext.node.get();
     if (m_isAbsolute) {
-        if (RefPtr attr = dynamicDowncast<Attr>(*context); attr && !attr->ownerElement())
+        if (auto* attr = dynamicDowncast<Attr>(*context); attr && !attr->ownerElement())
             return Value(NodeSet { });
         context = &treeRoot(*context);
     }
 
     NodeSet nodes;
-    nodes.append(context.releaseNonNull());
+    nodes.append(*context);
     evaluate(nodes);
     
     evaluationContext = backupContext;
@@ -113,7 +114,7 @@ void LocationPath::evaluate(NodeSet& nodes) const
 
     for (auto& step : borrow(m_steps)) {
         NodeSet newNodes;
-        HashSet<Ref<Node>> newNodesSet;
+        GCRootedHashSet<Node*> newNodesSet;
 
         bool needToCheckForDuplicateNodes = !nodes.subtreesAreDisjoint() || (step->axis() != Step::ChildAxis && step->axis() != Step::SelfAxis
             && step->axis() != Step::DescendantAxis && step->axis() != Step::DescendantOrSelfAxis && step->axis() != Step::AttributeAxis);
@@ -125,16 +126,16 @@ void LocationPath::evaluate(NodeSet& nodes) const
         if (nodes.subtreesAreDisjoint() && (step->axis() == Step::ChildAxis || step->axis() == Step::SelfAxis))
             newNodes.markSubtreesDisjoint(true);
 
-        for (Ref node : nodes) {
+        for (auto& node : nodes) {
             NodeSet matches;
-            step->evaluate(node.get(), matches);
+            step->evaluate(*node, matches);
 
             if (!matches.isSorted())
                 resultIsSorted = false;
 
             for (auto& match : matches) {
                 if (!needToCheckForDuplicateNodes || newNodesSet.add(match.get()).isNewEntry)
-                    newNodes.append(match.copyRef());
+                    newNodes.append(*match);
             }
         }
         

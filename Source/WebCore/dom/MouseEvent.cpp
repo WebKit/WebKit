@@ -30,6 +30,7 @@
 #include "JSDOMConvertNullable.h"
 #include "JSEventTarget.h"
 #include "JSEventTargetCustom.h"
+#include "JSMouseEvent.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "PlatformMouseEvent.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MouseEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MouseEvent);
 
 static bool hasNoButton(std::expected<MouseButton, MouseButtonState> button)
 {
@@ -67,17 +68,17 @@ bool isAnyClick(const Event& event)
     return isAnyClick(event.type());
 }
 
-Ref<MouseEvent> MouseEvent::create(const AtomString& type, const MouseEventInit& initializer)
+MouseEvent& MouseEvent::create(const AtomString& type, const MouseEventInit& initializer)
 {
-    return adoptRef(*new MouseEvent(EventInterfaceType::MouseEvent, type, initializer, IsTrusted::No));
+    return *new MouseEvent(EventInterfaceType::MouseEvent, type, initializer, IsTrusted::No);
 }
 
-Ref<MouseEvent> MouseEvent::create(
+MouseEvent& MouseEvent::create(
     const AtomString& eventType,
     RefPtr<WindowProxy>&& view,
     const PlatformMouseEvent& event,
-    const Vector<Ref<MouseEvent>>& coalescedEvents,
-    const Vector<Ref<MouseEvent>>& predictedEvents,
+    const Vector<GCPersistent<MouseEvent>>& coalescedEvents,
+    const Vector<GCPersistent<MouseEvent>>& predictedEvents,
     int detail,
     Node* relatedTarget
 )
@@ -112,7 +113,7 @@ Ref<MouseEvent> MouseEvent::create(
     );
 }
 
-Ref<MouseEvent> MouseEvent::create(
+MouseEvent& MouseEvent::create(
     const AtomString& type,
     CanBubble canBubble,
     IsCancelable isCancelable,
@@ -130,43 +131,41 @@ Ref<MouseEvent> MouseEvent::create(
     RefPtr<EventTarget>&& relatedTarget,
     double force,
     SyntheticClickType syntheticClickType,
-    const Vector<Ref<MouseEvent>>& coalescedEvents,
-    const Vector<Ref<MouseEvent>>& predictedEvents,
+    const Vector<GCPersistent<MouseEvent>>& coalescedEvents,
+    const Vector<GCPersistent<MouseEvent>>& predictedEvents,
     const std::optional<MouseEventInputSource>& inputSource,
     IsSimulated isSimulated,
     IsTrusted isTrusted
 )
 {
-    return adoptRef(
-        *new MouseEvent(
-            EventInterfaceType::MouseEvent,
-            type,
-            canBubble,
-            isCancelable,
-            isComposed,
-            timestamp,
-            WTF::move(view),
-            detail,
-            screenLocation,
-            windowLocation,
-            movementX,
-            movementY,
-            modifiers,
-            button,
-            buttons,
-            WTF::move(relatedTarget),
-            force,
-            syntheticClickType,
-            coalescedEvents,
-            predictedEvents,
-            inputSource,
-            isSimulated,
-            isTrusted
-        )
+    return *new MouseEvent(
+        EventInterfaceType::MouseEvent,
+        type,
+        canBubble,
+        isCancelable,
+        isComposed,
+        timestamp,
+        WTF::move(view),
+        detail,
+        screenLocation,
+        windowLocation,
+        movementX,
+        movementY,
+        modifiers,
+        button,
+        buttons,
+        WTF::move(relatedTarget),
+        force,
+        syntheticClickType,
+        coalescedEvents,
+        predictedEvents,
+        inputSource,
+        isSimulated,
+        isTrusted
     );
 }
 
-Ref<MouseEvent> MouseEvent::create(
+MouseEvent& MouseEvent::create(
     const AtomString& eventType,
     CanBubble canBubble,
     IsCancelable isCancelable,
@@ -194,32 +193,30 @@ Ref<MouseEvent> MouseEvent::create(
     if (!std::isfinite(screenY))
         screenY = 0;
 
-    return adoptRef(
-        *new MouseEvent(
-            EventInterfaceType::MouseEvent,
-            eventType,
-            canBubble,
-            isCancelable,
-            isComposed,
-            timestamp,
-            WTF::move(view),
-            detail,
-            { screenX, screenY },
-            { clientX, clientY },
-            0,
-            0,
-            modifiers,
-            button,
-            buttons,
-            syntheticClickType,
-            WTF::move(relatedTarget)
-        )
+    return *new MouseEvent(
+        EventInterfaceType::MouseEvent,
+        eventType,
+        canBubble,
+        isCancelable,
+        isComposed,
+        timestamp,
+        WTF::move(view),
+        detail,
+        { screenX, screenY },
+        { clientX, clientY },
+        0,
+        0,
+        modifiers,
+        button,
+        buttons,
+        syntheticClickType,
+        WTF::move(relatedTarget)
     );
 }
 
-Ref<MouseEvent> MouseEvent::createForBindings()
+MouseEvent& MouseEvent::createForBindings()
 {
-    return adoptRef(*new MouseEvent(EventInterfaceType::MouseEvent));
+    return *new MouseEvent(EventInterfaceType::MouseEvent);
 }
 
 MouseEvent::MouseEvent(enum EventInterfaceType eventInterface)
@@ -246,8 +243,8 @@ MouseEvent::MouseEvent(
     RefPtr<EventTarget>&& relatedTarget,
     double force,
     SyntheticClickType syntheticClickType,
-    const Vector<Ref<MouseEvent>>& coalescedEvents,
-    const Vector<Ref<MouseEvent>>& predictedEvents,
+    const Vector<GCPersistent<MouseEvent>>& coalescedEvents,
+    const Vector<GCPersistent<MouseEvent>>& predictedEvents,
     const std::optional<MouseEventInputSource>& inputSource,
     IsSimulated isSimulated,
     IsTrusted isTrusted
@@ -273,12 +270,12 @@ MouseEvent::MouseEvent(
     , m_buttons(buttons)
     , m_syntheticClickType(hasNoButton(button) ? SyntheticClickType::NoTap : syntheticClickType)
     , m_buttonDown(!hasNoButton(button))
-    , m_relatedTarget(WTF::move(relatedTarget))
+    , m_relatedTarget(*this, relatedTarget.get())
     , m_force(force)
-    , m_coalescedEvents(coalescedEvents)
-    , m_predictedEvents(predictedEvents)
     , m_inputSource(inputSource)
 {
+    m_coalescedEvents.set(*this, coalescedEvents);
+    m_predictedEvents.set(*this, predictedEvents);
 }
 
 MouseEvent::MouseEvent(
@@ -320,7 +317,7 @@ MouseEvent::MouseEvent(
     , m_buttons(buttons)
     , m_syntheticClickType(hasNoButton(button) ? SyntheticClickType::NoTap : syntheticClickType)
     , m_buttonDown(!hasNoButton(button))
-    , m_relatedTarget(WTF::move(relatedTarget))
+    , m_relatedTarget(*this, relatedTarget.get())
 {
     initCoordinates(clientLocation);
 }
@@ -335,7 +332,7 @@ MouseEvent::MouseEvent(
     , m_button(initializer.button)
     , m_buttons(initializer.buttons)
     , m_buttonDown(true)
-    , m_relatedTarget(initializer.relatedTarget)
+    , m_relatedTarget(*this, initializer.relatedTarget.get())
 {
     initCoordinates({ initializer.clientX, initializer.clientY });
 }
@@ -379,7 +376,7 @@ void MouseEvent::initMouseEvent(
     m_button = button;
     m_syntheticClickType = SyntheticClickType::NoTap;
     m_buttonDown = true;
-    m_relatedTarget = WTF::move(relatedTarget);
+    m_relatedTarget.set(*this, WTF::move(relatedTarget));
 
     initCoordinates({ clientX, clientY });
 
@@ -411,33 +408,29 @@ unsigned MouseEvent::which() const
     return static_cast<unsigned>(m_button + 1);
 }
 
-RefPtr<Node> MouseEvent::toElement() const
+Node* MouseEvent::toElement() const
 {
     // MSIE extension - "the object toward which the user is moving the mouse pointer"
-    RefPtr<EventTarget> target;
     auto& eventNames = WebCore::eventNames();
-    if (type() == eventNames.mouseoutEvent || type() == eventNames.mouseleaveEvent)
-        target = relatedTarget();
-    else
-        target = this->target();
-    return dynamicDowncast<Node>(WTF::move(target));
+    auto* target = (type() == eventNames.mouseoutEvent || type() == eventNames.mouseleaveEvent)
+        ? relatedTarget()
+        : this->target();
+    return dynamicDowncast<Node>(target);
 }
 
-RefPtr<Node> MouseEvent::fromElement() const
+Node* MouseEvent::fromElement() const
 {
     // MSIE extension - "object from which activation or the mouse pointer is exiting during the event" (huh?)
-    RefPtr<EventTarget> target;
     auto& eventNames = WebCore::eventNames();
-    if (type() == eventNames.mouseoutEvent || type() == eventNames.mouseleaveEvent)
-        target = this->target();
-    else
-        target = relatedTarget();
-    return dynamicDowncast<Node>(WTF::move(target));
+    auto* target = (type() == eventNames.mouseoutEvent || type() == eventNames.mouseleaveEvent)
+        ? this->target()
+        : relatedTarget();
+    return dynamicDowncast<Node>(target);
 }
 
-void MouseEvent::setRelatedTarget(RefPtr<EventTarget>&& relatedTarget)
+void MouseEvent::setRelatedTarget(EventTarget* relatedTarget)
 {
-    m_relatedTarget = WTF::move(relatedTarget);
+    m_relatedTarget.set(*this, relatedTarget);
 }
 
 } // namespace WebCore

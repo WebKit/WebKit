@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include <wtf/WeakPtr.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/WTFString.h>
 
@@ -34,12 +34,12 @@ public:
     NODELETE static Ref<DOMParser> create(Document& contextDocument);
     ~DOMParser();
 
-    ExceptionOr<Ref<Document>> parseFromString(Variant<Ref<TrustedHTML>, String>&&, const AtomString& contentType);
+    ExceptionOr<Document&> parseFromString(Variant<Ref<TrustedHTML>, String>&&, const AtomString& contentType);
 
 private:
     explicit DOMParser(Document& contextDocument);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_contextDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_contextDocument;
 };
 
 }

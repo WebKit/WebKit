@@ -30,6 +30,7 @@
 
 #include <WebCore/ContextMenuContext.h>
 #include <WebCore/ContextMenuItem.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HitTestRequest.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/OptionSet.h>
@@ -119,7 +120,7 @@ private:
     ContextMenuContext m_context;
 
     struct SpellingAndGrammarTarget {
-        Ref<Range> range;
+        GCPersistent<Range> range;
         String text;
     };
     // The unselected word that spelling and grammar items act on.

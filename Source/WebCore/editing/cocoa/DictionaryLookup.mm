@@ -293,7 +293,7 @@ std::optional<SimpleRange> DictionaryLookup::rangeAtHitTestResult(const HitTestR
     if (!canCreateRevealItems())
         return std::nullopt;
     
-    RefPtr node = hitTestResult.innerNonSharedNode();
+    auto* node = hitTestResult.innerNonSharedNode();
     if (!node || !node->renderer())
         return std::nullopt;
 
@@ -308,7 +308,7 @@ std::optional<SimpleRange> DictionaryLookup::rangeAtHitTestResult(const HitTestR
 
     auto position = frame->visiblePositionForPoint(framePoint);
     if (position.isNull())
-        position = firstPositionInOrBeforeNode(node.get());
+        position = firstPositionInOrBeforeNode(node);
 
 
     // The frame with focus might be in another process.

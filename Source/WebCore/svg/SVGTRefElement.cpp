@@ -26,6 +26,8 @@
 #include "ElementRareData.h"
 #include "EventListener.h"
 #include "EventNames.h"
+#include "GCWeak.h"
+#include "JSSVGElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "MutationEvent.h"
 #include "RenderSVGInline.h"
@@ -40,12 +42,12 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTRefElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGTRefElement, SVGElement);
 
-Ref<SVGTRefElement> SVGTRefElement::create(const QualifiedName& tagName, Document& document)
+SVGTRefElement& SVGTRefElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref element = adoptRef(*new SVGTRefElement(tagName, document));
-    element->ensureUserAgentShadowRoot();
+    auto& element = *new SVGTRefElement(tagName, document);
+    element.ensureUserAgentShadowRoot();
     return element;
 }
 
@@ -56,9 +58,9 @@ public:
         return adoptRef(*new SVGTRefTargetEventListener(trefElement));
     }
 
-    void attach(RefPtr<Element>&& target);
+    void attach(Element* target);
     void detach();
-    NODELETE bool isAttached() const { return m_target.get(); }
+    NODELETE bool isAttached() const { return !m_target.isNull(); }
 
 private:
     explicit SVGTRefTargetEventListener(SVGTRefElement& trefElement);
@@ -66,8 +68,8 @@ private:
     void handleEvent(ScriptExecutionContext&, Event&) final;
     bool operator==(const EventListener&) const final;
 
-    WeakRef<SVGTRefElement, WeakPtrImplWithEventTargetData> m_trefElement;
-    RefPtr<Element> m_target;
+    GCWeak<SVGTRefElement, WeakPtrImplWithEventTargetData> m_trefElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_target;
 };
 
 SVGTRefTargetEventListener::SVGTRefTargetEventListener(SVGTRefElement& trefElement)
@@ -76,16 +78,15 @@ SVGTRefTargetEventListener::SVGTRefTargetEventListener(SVGTRefElement& trefEleme
 {
 }
 
-void SVGTRefTargetEventListener::attach(RefPtr<Element>&& targetMoveIn)
+void SVGTRefTargetEventListener::attach(Element* target)
 {
-    RefPtr target = WTF::move(targetMoveIn);
     ASSERT(!isAttached());
-    ASSERT(target.get());
+    ASSERT(target);
     ASSERT(target->isConnected());
 
     target->addEventListener(eventNames().DOMSubtreeModifiedEvent, *this);
     target->addEventListener(eventNames().DOMNodeRemovedFromDocumentEvent, *this);
-    m_target = WTF::move(target);
+    m_target = target;
 }
 
 void SVGTRefTargetEventListener::detach()
@@ -93,7 +94,7 @@ void SVGTRefTargetEventListener::detach()
     if (!isAttached())
         return;
 
-    RefPtr target = m_target;
+    auto* target = m_target.get();
     target->removeEventListener(eventNames().DOMSubtreeModifiedEvent, *this, { .capture = false });
     target->removeEventListener(eventNames().DOMNodeRemovedFromDocumentEvent, *this, { .capture = false });
     m_target = nullptr;
@@ -111,10 +112,14 @@ void SVGTRefTargetEventListener::handleEvent(ScriptExecutionContext&, Event& eve
     if (!isAttached())
         return;
 
-    if (event.type() == eventNames().DOMSubtreeModifiedEvent && m_trefElement.ptr() != event.target())
-        protect(m_trefElement)->updateReferencedText(protect(m_target).get());
+    auto* trefElement = m_trefElement.get();
+    if (!trefElement)
+        return;
+
+    if (event.type() == eventNames().DOMSubtreeModifiedEvent && trefElement != event.target())
+        trefElement->updateReferencedText(m_target.get());
     else if (event.type() == eventNames().DOMNodeRemovedFromDocumentEvent)
-        protect(m_trefElement)->detachTarget();
+        trefElement->detachTarget();
 }
 
 inline SVGTRefElement::SVGTRefElement(const QualifiedName& tagName, Document& document)
@@ -127,7 +132,7 @@ inline SVGTRefElement::SVGTRefElement(const QualifiedName& tagName, Document& do
 
 SVGTRefElement::~SVGTRefElement()
 {
-    protect(m_targetListener)->detach();
+    ASSERT(isConnected() || !m_targetListener->isAttached());
 }
 
 void SVGTRefElement::updateReferencedText(Element* target)
@@ -136,14 +141,14 @@ void SVGTRefElement::updateReferencedText(Element* target)
     if (target)
         textContent = target->textContent();
 
-    RefPtr root = userAgentShadowRoot();
+    auto* root = userAgentShadowRoot();
     ASSERT(root);
     ScriptDisallowedScope::EventAllowedScope allowedScope(*root);
     if (!root->firstChild())
-        root->appendChild(Text::create(protect(document()), WTF::move(textContent)));
+        root->appendChild(Text::create(document(), WTF::move(textContent)));
     else {
         ASSERT(root->firstChild()->isTextNode());
-        protect(root->firstChild())->setTextContent(WTF::move(textContent));
+        root->firstChild()->setTextContent(WTF::move(textContent));
     }
 }
 
@@ -153,7 +158,7 @@ void SVGTRefElement::detachTarget()
     protect(m_targetListener)->detach();
 
     ASSERT(shadowRoot());
-    RefPtr container = shadowRoot()->firstChild();
+    auto* container = shadowRoot()->firstChild();
     if (container)
         container->setTextContent(String { });
 
@@ -161,9 +166,9 @@ void SVGTRefElement::detachTarget()
         return;
 
     // Mark the referenced ID as pending.
-    auto target = SVGURIReference::targetElementFromIRIString(href(), protect(document()));
+    auto target = SVGURIReference::targetElementFromIRIString(href(), document());
     if (!target.identifier.isEmpty())
-        protect(treeScopeForSVGReferences())->addPendingSVGResource(target.identifier, protect(*this));
+        treeScopeForSVGReferences().addPendingSVGResource(target.identifier, *this);
 }
 
 void SVGTRefElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -219,12 +224,12 @@ void SVGTRefElement::buildPendingResource()
     if (!isConnected())
         return;
 
-    auto target = SVGURIReference::targetElementFromIRIString(href(), protect(treeScopeForSVGReferences()));
+    auto target = SVGURIReference::targetElementFromIRIString(href(), treeScopeForSVGReferences());
     if (!target.element) {
         if (target.identifier.isEmpty())
             return;
 
-        protect(treeScopeForSVGReferences())->addPendingSVGResource(target.identifier, protect(*this));
+        treeScopeForSVGReferences().addPendingSVGResource(target.identifier, *this);
         ASSERT(hasPendingResources());
         return;
     }
@@ -234,7 +239,7 @@ void SVGTRefElement::buildPendingResource()
     // expects every element instance to have an associated shadow tree element - which is not the
     // case when we land here from SVGUseElement::buildShadowTree().
     if (!isInShadowTree())
-        protect(m_targetListener)->attach(target.element.copyRef());
+        protect(m_targetListener)->attach(target.element.get());
 
     updateReferencedText(target.element.get());
 }

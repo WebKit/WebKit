@@ -21,12 +21,11 @@
 #pragma once
 
 #include "EventContext.h"
+#include "GCRootedMalloc.h"
 #include "PseudoElement.h"
 #include "SVGElement.h"
 #include "SVGUseElement.h"
-#include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
-#include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
@@ -34,13 +33,13 @@ namespace WebCore {
 
 class Touch;
 
-class EventPath final : public CanMakeSingleThreadWeakPtr<EventPath>, public CanMakeCheckedPtr<EventPath> {
-    WTF_MAKE_TZONE_ALLOCATED(EventPath);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(EventPath);
+class EventPath {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     EventPath(Node& origin, Event&);
     explicit EventPath(std::span<EventTarget* const>);
     explicit EventPath(EventTarget&);
+    ~EventPath() = default;
 
     bool isEmpty() const { return m_path.isEmpty(); }
     size_t size() const { return m_path.size(); }
@@ -51,12 +50,16 @@ public:
 
     void adjustForDisabledFormControl();
 
-    Vector<Ref<EventTarget>> computePathUnclosedToTarget(const EventTarget&) const;
-    Vector<Ref<EventTarget>> computePathTreatingAllShadowRootsAsOpen() const;
+    Vector<GCPersistent<EventTarget>> computePathUnclosedToTarget(const EventTarget&) const;
+    Vector<GCPersistent<EventTarget>> computePathTreatingAllShadowRootsAsOpen() const;
 
     static Node* eventTargetRespectingTargetRules(Node&);
 
 private:
+    static constexpr size_t inlineCapacity = 32;
+
+    void append(EventContext&&);
+
     void buildPath(Node& origin, Event&);
     void setRelatedTarget(Node& origin, Node&);
 
@@ -66,7 +69,7 @@ private:
     void retargetTouchLists(const TouchEvent&);
 #endif
 
-    Vector<EventContext, 32> m_path;
+    Vector<EventContext, inlineCapacity, CrashOnOverflow, 16, GCRootedMalloc> m_path;
 };
 
 inline Node* EventPath::eventTargetRespectingTargetRules(Node& referenceNode)

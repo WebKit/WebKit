@@ -28,8 +28,9 @@
 #include <JavaScriptCore/JSGlobalObject.h>
 #include <WebCore/CustomElementFormValue.h>
 #include <WebCore/Element.h>
-#include <WebCore/GCReachableRef.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/QualifiedName.h>
+#include <span>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -70,13 +71,13 @@ public:
     };
 
     struct AdoptedPayload {
-        Ref<Document> oldDocument;
-        Ref<Document> newDocument;
+        GCPersistent<Document> oldDocument;
+        GCPersistent<Document> newDocument;
         ~AdoptedPayload();
     };
 
     struct FormAssociatedPayload {
-        RefPtr<HTMLFormElement> form;
+        GCPersistent<HTMLFormElement> form;
         ~FormAssociatedPayload();
     };
 
@@ -109,12 +110,12 @@ public:
     void add(Element&);
     WEBCORE_EXPORT void processQueue(JSC::JSGlobalObject*);
 
-    Vector<Ref<Element>, 4> takeElements();
+    Vector<GCPersistent<Element>, 4> takeElements();
 
 private:
     void invokeAll();
 
-    Vector<Ref<Element>, 4> m_elements;
+    Vector<GCPersistent<Element>, 4> m_elements;
     bool m_invoking { false };
 };
 
@@ -155,7 +156,7 @@ public:
 
     static void processBackupQueue(CustomElementQueue&);
 
-    static void enqueueElementsOnAppropriateElementQueue(const Vector<Ref<Element>>&);
+    static void enqueueElementsOnAppropriateElementQueue(std::span<Element* const>);
 
 private:
     static void enqueueElementOnAppropriateElementQueue(Element&);
@@ -235,7 +236,7 @@ public:
         s_currentProcessingStack = m_previousProcessingStack;
     }
 
-    Vector<Ref<Element>, 4> takeElements() { return m_queue.takeElements(); }
+    Vector<GCPersistent<Element>, 4> takeElements() { return m_queue.takeElements(); }
 
 private:
     CustomElementQueue m_queue;

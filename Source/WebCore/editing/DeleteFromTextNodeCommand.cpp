@@ -34,9 +34,9 @@
 
 namespace WebCore {
 
-DeleteFromTextNodeCommand::DeleteFromTextNodeCommand(Ref<Text>&& node, unsigned offset, unsigned count, EditAction editingAction)
-    : SimpleEditCommand(node->document(), editingAction)
-    , m_node(WTF::move(node))
+DeleteFromTextNodeCommand::DeleteFromTextNodeCommand(Text& node, unsigned offset, unsigned count, EditAction editingAction)
+    : SimpleEditCommand(node.document(), editingAction)
+    , m_node(node)
     , m_offset(offset)
     , m_count(count)
 {
@@ -44,9 +44,11 @@ DeleteFromTextNodeCommand::DeleteFromTextNodeCommand(Ref<Text>&& node, unsigned 
     ASSERT(m_offset + m_count <= m_node->length());
 }
 
+DeleteFromTextNodeCommand::~DeleteFromTextNodeCommand() = default;
+
 void DeleteFromTextNodeCommand::doApply()
 {
-    if (!isEditableNode(m_node))
+    if (!isEditableNode(*m_node))
         return;
 
     auto result = m_node->substringData(m_offset, m_count);
@@ -67,7 +69,7 @@ void DeleteFromTextNodeCommand::doUnapply()
 #ifndef NDEBUG
 void DeleteFromTextNodeCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_node.ptr(), nodes);
+    addNodeAndDescendants(m_node.get(), nodes);
 }
 #endif
 

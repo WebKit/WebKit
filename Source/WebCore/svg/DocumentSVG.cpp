@@ -32,7 +32,7 @@
 
 namespace WebCore {
 
-RefPtr<SVGSVGElement> DocumentSVG::rootElement(const Document& document)
+SVGSVGElement* DocumentSVG::rootElement(const Document& document)
 {
     return dynamicDowncast<SVGSVGElement>(document.documentElement());
 }

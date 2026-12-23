@@ -42,6 +42,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCPersistent.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSRTCPeerConnection.h"
 #include "JSRTCSessionDescriptionInit.h"
@@ -650,7 +651,7 @@ ExceptionOr<Vector<MediaEndpointConfiguration::IceServerInfo>> RTCPeerConnection
 ExceptionOr<Vector<MediaEndpointConfiguration::CertificatePEM>> RTCPeerConnection::certificatesFromConfiguration(const RTCConfiguration& configuration)
 {
     auto currentMilliSeconds = WallTime::now().secondsSinceEpoch().milliseconds();
-    Ref origin = protect(document())->securityOrigin();
+    Ref origin = document()->securityOrigin();
 
     Vector<MediaEndpointConfiguration::CertificatePEM> certificates(ReserveCapacityTag { }, configuration.certificates.size());
     for (auto& certificate : borrow(configuration.certificates)) {
@@ -670,7 +671,7 @@ ExceptionOr<void> RTCPeerConnection::initializeWithConfiguration(RTCConfiguratio
     INFO_LOG(LOGIDENTIFIER);
 
 #if !RELEASE_LOG_DISABLED
-    RefPtr document = this->document();
+    auto* document = this->document();
     RefPtr page = document->page();
     ALWAYS_LOG_IF(page && !page->settings().webRTCEncryptionEnabled(), LOGIDENTIFIER, "encryption is disabled");
 #endif
@@ -802,7 +803,7 @@ ExceptionOr<Ref<RTCDataChannel>> RTCPeerConnection::createDataChannel(String&& l
     if (!channelHandler)
         return Exception { ExceptionCode::OperationError };
 
-    Ref channel = RTCDataChannel::create(*protect(document()), WTF::move(channelHandler), WTF::move(label), WTF::move(options), RTCDataChannelState::Connecting);
+    Ref channel = RTCDataChannel::create(*document(), WTF::move(channelHandler), WTF::move(label), WTF::move(options), RTCDataChannelState::Connecting);
 
     m_channels.append(channel->identifier());
     return channel;
@@ -1099,12 +1100,12 @@ void RTCPeerConnection::updateNegotiationNeededFlag(std::optional<uint32_t> even
     });
 }
 
-void RTCPeerConnection::scheduleEvent(Ref<Event>&& event)
+void RTCPeerConnection::scheduleEvent(Event& event)
 {
-    queueTaskKeepingObjectAlive(*this, TaskSource::Networking, [event = WTF::move(event)](auto& connection) mutable {
+    queueTaskKeepingObjectAlive(*this, TaskSource::Networking, [event = GCPersistent { event }](auto& connection) mutable {
         if (connection.isClosed())
             return;
-        connection.dispatchEvent(event);
+        connection.dispatchEvent(*event);
     });
 }
 
@@ -1120,7 +1121,7 @@ void RTCPeerConnection::dispatchDataChannelEvent(UniqueRef<RTCDataChannelHandler
         if (connection.isClosed())
             return;
 
-        Ref channel = RTCDataChannel::create(protect(*connection.document()), channelHandler.moveToUniquePtr(), WTF::move(label), WTF::move(channelInit), RTCDataChannelState::Open);
+        Ref channel = RTCDataChannel::create(*connection.document(), channelHandler.moveToUniquePtr(), WTF::move(label), WTF::move(channelInit), RTCDataChannelState::Open);
         connection.m_channels.append(channel->identifier());
         ALWAYS_LOG_WITH_THIS(&connection, LOGIDENTIFIER_WITH_THIS(&connection), makeString("Dispatching data-channel event for channel "_s, channel->label()));
         connection.dispatchEvent(RTCDataChannelEvent::create(eventNames().datachannelEvent, Event::CanBubble::No, Event::IsCancelable::No, Ref { channel }));
@@ -1193,8 +1194,8 @@ void RTCPeerConnection::generateCertificate(JSC::JSGlobalObject& lexicalGlobalOb
         promise.reject(parameters.releaseException());
         return;
     }
-    Ref document = downcast<Document>(*downcast<JSDOMGlobalObject>(lexicalGlobalObject).scriptExecutionContext());
-    PeerConnectionBackend::generateCertificate(document.get(), parameters.returnValue(), WTF::move(promise));
+    auto& document = downcast<Document>(*downcast<JSDOMGlobalObject>(lexicalGlobalObject).scriptExecutionContext());
+    PeerConnectionBackend::generateCertificate(document, parameters.returnValue(), WTF::move(promise));
 }
 
 Vector<std::reference_wrapper<RTCRtpSender>> RTCPeerConnection::getSenders() const

@@ -622,12 +622,12 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
     if (paintPhase == PaintPhase::EventRegion) {
         auto borderRect = LayoutRect(paintOffset, box.borderBoxSize());
 
-        Ref document = block->document();
+        auto& document = block->document();
         CheckedPtr eventRegionContext = paintInfo.eventRegionContext();
         if (paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeBackground) && block->visibleToHitTesting()) {
             auto borderShape = BorderShapePainter::shapeForBorderRect(block->usedStyle(), borderRect);
             LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " uniting region " << borderShape.deprecatedRoundedRect() << " event listener types " << block->style().eventListenerRegionTypes());
-            bool overrideUserModifyIsEditable = block->isRenderTextControl() && protect(downcast<RenderTextControl>(block).textFormControlElement())->isInnerTextElementEditable();
+            bool overrideUserModifyIsEditable = block->isRenderTextControl() && downcast<RenderTextControl>(block).textFormControlElement().isInnerTextElementEditable();
             eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(block->documentState().deviceScaleFactor), block, protect(block->style()), overrideUserModifyIsEditable);
         }
 
@@ -638,12 +638,12 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " needsTraverseDescendants for event region: hasVisualOverflow: " << block->hasVisualOverflow() << " containsFloats: "
             << block->containsFloats() <<  " border box is outside current region: " << !eventRegionContext->contains(enclosingIntRect(borderRect)) << " needsEventRegionUpdateForNonCompositedFrame:" << block->view().needsEventRegionUpdateForNonCompositedFrame());
 #if ENABLE(TOUCH_ACTION_REGIONS)
-        needsTraverseDescendants |= document->mayHaveElementsWithNonAutoTouchAction();
-        LOG_WITH_STREAM(EventRegions, stream << "  may have touch-action elements: " << document->mayHaveElementsWithNonAutoTouchAction());
+        needsTraverseDescendants |= document.mayHaveElementsWithNonAutoTouchAction();
+        LOG_WITH_STREAM(EventRegions, stream << "  may have touch-action elements: " << document.mayHaveElementsWithNonAutoTouchAction());
 #endif
 #if ENABLE(WHEEL_EVENT_REGIONS)
-        needsTraverseDescendants |= document->hasWheelEventHandlers() || document->mayHaveListBoxes();
-        LOG_WITH_STREAM(EventRegions, stream << "  has wheel event handlers: " << document->hasWheelEventHandlers() << " may have list boxes: " << document->mayHaveListBoxes());
+        needsTraverseDescendants |= document.hasWheelEventHandlers() || document.mayHaveListBoxes();
+        LOG_WITH_STREAM(EventRegions, stream << "  has wheel event handlers: " << document.hasWheelEventHandlers() << " may have list boxes: " << document.mayHaveListBoxes());
 #endif
 
 #if ENABLE(EDITABLE_REGION)
@@ -651,8 +651,8 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         // though it's actually the inner text element of the control that is editable.
         // So, no need to traverse to find the inner text element in this case.
         if (!block->isRenderTextControl()) {
-            needsTraverseDescendants |= document->mayHaveEditableElements() && protect(block->page())->shouldBuildEditableRegion();
-            LOG_WITH_STREAM(EventRegions, stream << "  needs editable event region: " << (document->mayHaveEditableElements() && block->page().shouldBuildEditableRegion()));
+            needsTraverseDescendants |= document.mayHaveEditableElements() && protect(block->page())->shouldBuildEditableRegion();
+            LOG_WITH_STREAM(EventRegions, stream << "  needs editable event region: " << (document.mayHaveEditableElements() && block->page().shouldBuildEditableRegion()));
         }
 #endif
 
@@ -673,7 +673,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         // 3. The touch listener regions already cover the clipped border box for those types. By
         //    (1) and (2), they then also cover each descendant's touch rect, so we don't have to
         //    traverse descendants to discover their touch rects.
-        if (!needsTraverseDescendants && document->shouldUseTouchEventRegions() && document->hasTouchEventHandlers()) {
+        if (!needsTraverseDescendants && document.shouldUseTouchEventRegions() && document.hasTouchEventHandlers()) {
             needsTraverseDescendants = eventRegionContext->mayHaveDescendantTouchEventTargets(block)
                 || !eventRegionContext->touchEventListenerRegionsContain(enclosingIntRect(borderRect), block->style().eventListenerRegionTypes());
             LOG_WITH_STREAM(EventRegions, stream << "  needs to traverse descendants for touch event listeners: " << needsTraverseDescendants);

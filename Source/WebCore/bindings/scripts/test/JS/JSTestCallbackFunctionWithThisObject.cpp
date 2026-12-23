@@ -45,6 +45,15 @@ JSTestCallbackFunctionWithThisObject::JSTestCallbackFunctionWithThisObject(JSObj
 
 JSTestCallbackFunctionWithThisObject::~JSTestCallbackFunctionWithThisObject()
 {
+    // A GC object that holds this callback can drop it from its destructor, at sweep, where the context's weak
+    // pointer must not be read. Sweep runs on the thread of the heap that owns the callback's global object.
+    if (isInGCDestructor()) {
+        delete m_data;
+#ifndef NDEBUG
+        m_data = nullptr;
+#endif
+        return;
+    }
     SUPPRESS_UNCOUNTED_LOCAL ScriptExecutionContext* context = scriptExecutionContext();
     // When the context is destroyed, all tasks with a reference to a callback
     // should be deleted. So if the context is 0, we are on the context thread.
@@ -58,7 +67,7 @@ JSTestCallbackFunctionWithThisObject::~JSTestCallbackFunctionWithThisObject()
 #endif
 }
 
-CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunctionWithThisObject::invoke(typename IDLInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLInterface<TestNode>>::ParameterType parameter)
+CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunctionWithThisObject::invoke(typename IDLGCInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLGCInterface<TestNode>>::ParameterType parameter)
 {
     if (!canInvokeCallback())
         return CallbackResultType::UnableToExecute;
@@ -70,9 +79,9 @@ CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunction
 
     JSLockHolder lock(vm);
     auto& lexicalGlobalObject = globalObject;
-    JSValue thisValue = toJS<IDLInterface<TestNode>>(lexicalGlobalObject, globalObject, thisObject);
+    JSValue thisValue = toJS<IDLGCInterface<TestNode>>(lexicalGlobalObject, globalObject, thisObject);
     MarkedArgumentBuffer args;
-    args.append(toJS<IDLSequence<IDLInterface<TestNode>>>(lexicalGlobalObject, globalObject, parameter));
+    args.append(toJS<IDLSequence<IDLGCInterface<TestNode>>>(lexicalGlobalObject, globalObject, parameter));
     ASSERT(!args.hasOverflowed());
 
     NakedPtr<JSC::Exception> returnedException;
@@ -87,7 +96,7 @@ CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunction
     return { };
 }
 
-CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunctionWithThisObject::invokeRethrowingException(typename IDLInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLInterface<TestNode>>::ParameterType parameter)
+CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunctionWithThisObject::invokeRethrowingException(typename IDLGCInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLGCInterface<TestNode>>::ParameterType parameter)
 {
     if (!canInvokeCallback())
         return CallbackResultType::UnableToExecute;
@@ -99,9 +108,9 @@ CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestCallbackFunction
 
     JSLockHolder lock(vm);
     auto& lexicalGlobalObject = globalObject;
-    JSValue thisValue = toJS<IDLInterface<TestNode>>(lexicalGlobalObject, globalObject, thisObject);
+    JSValue thisValue = toJS<IDLGCInterface<TestNode>>(lexicalGlobalObject, globalObject, thisObject);
     MarkedArgumentBuffer args;
-    args.append(toJS<IDLSequence<IDLInterface<TestNode>>>(lexicalGlobalObject, globalObject, parameter));
+    args.append(toJS<IDLSequence<IDLGCInterface<TestNode>>>(lexicalGlobalObject, globalObject, parameter));
     ASSERT(!args.hasOverflowed());
 
     NakedPtr<JSC::Exception> returnedException;

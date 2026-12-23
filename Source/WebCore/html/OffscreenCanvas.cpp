@@ -116,8 +116,8 @@ bool OffscreenCanvas::enabledForContext(ScriptExecutionContext& context)
 Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecutionContext, unsigned width, unsigned height)
 {
     auto canvas = adoptRef(*new OffscreenCanvas(scriptExecutionContext, { static_cast<int>(width), static_cast<int>(height) }, nullptr));
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
-        if (RefPtr documentElement = document->documentElement()) {
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext)) {
+        if (auto* documentElement = document->documentElement()) {
             canvas->m_inheritedLanguage = documentElement->effectiveLang();
             canvas->m_inheritedDirection = documentElement->effectiveTextDirection();
         }
@@ -140,9 +140,9 @@ Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecu
 Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecutionContext, PlaceholderRenderingContext& placeholder)
 {
     Ref offscreen = adoptRef(*new OffscreenCanvas(scriptExecutionContext, placeholder.size(), PlaceholderRenderingContextSource::create(placeholder)));
-    Ref canvas = placeholder.canvas();
-    offscreen->m_inheritedLanguage = canvas->effectiveLang();
-    offscreen->m_inheritedDirection = canvas->effectiveTextDirection();
+    auto& canvas = placeholder.canvas();
+    offscreen->m_inheritedLanguage = canvas.effectiveLang();
+    offscreen->m_inheritedDirection = canvas.effectiveTextDirection();
     offscreen->suspendIfNeeded();
     return offscreen;
 }
@@ -271,10 +271,10 @@ ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContex
             if (RefPtr globalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext)) {
                 if (RefPtr gpu = protect(globalScope->navigator())->gpu())
                     m_context = GPUCanvasContext::create(*this, *gpu, nullptr);
-            } else if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
+            } else if (auto* document = dynamicDowncast<Document>(scriptExecutionContext)) {
                 if (RefPtr window = document->window()) {
                     if (RefPtr gpu = protect(window->navigator())->gpu())
-                        m_context = GPUCanvasContext::create(*this, *gpu, document.get());
+                        m_context = GPUCanvasContext::create(*this, *gpu, document);
                 }
             }
         }

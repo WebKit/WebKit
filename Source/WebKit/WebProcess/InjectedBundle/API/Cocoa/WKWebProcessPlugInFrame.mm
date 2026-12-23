@@ -174,14 +174,14 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInFrame);
     RefPtr coreFrame = _frame->coreLocalFrame();
     if (!coreFrame)
         return nil;
-    return protect(protect(coreFrame->document())->securityOrigin())->toString().createNSString().autorelease();
+    return protect(coreFrame->document()->securityOrigin())->toString().createNSString().autorelease();
 }
 
 static RetainPtr<NSArray> collectIcons(WebCore::LocalFrame* frame, OptionSet<WebCore::LinkIconType> iconTypes)
 {
     if (!frame)
         return @[];
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return @[];
     return createNSArray(WebCore::LinkIconCollector(*document).iconsOfTypes(iconTypes), [] (auto&& icon) {

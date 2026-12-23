@@ -92,7 +92,7 @@ auto ToCSS<URL>::operator()(const URL& url, const Style::ComputedStyle&) -> CSS:
 
 auto ToStyle<CSS::URL>::operator()(const CSS::URL& url, const BuilderState& state) -> URL
 {
-    return toStyleWithScriptExecutionContext(url, protect(state.document()));
+    return toStyleWithScriptExecutionContext(url, state.document());
 }
 
 Ref<CSSValue> CSSValueCreation<URL>::operator()(CSSValuePool& pool, const Style::ComputedStyle& style, const URL& value)

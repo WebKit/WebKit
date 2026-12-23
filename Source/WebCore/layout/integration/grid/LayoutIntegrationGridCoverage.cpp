@@ -566,8 +566,9 @@ static void printTextForSubtree(const RenderElement& renderer, size_t& character
 static Vector<const RenderGrid*> collectGridsForCurrentPage()
 {
     Vector<const RenderGrid*> grids;
-    for (auto document : Document::allDocuments()) {
-        if (!document->renderView() || document->backForwardCacheState() != Document::NotInBackForwardCache)
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (!document || !document->renderView() || document->backForwardCacheState() != Document::NotInBackForwardCache)
             continue;
         if (!document->isHTMLDocument() && !document->isXHTMLDocument())
             continue;

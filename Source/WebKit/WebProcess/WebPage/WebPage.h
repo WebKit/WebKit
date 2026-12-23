@@ -48,6 +48,8 @@
 #include <WebCore/FrameGeometrySyncData.h>
 #include <WebCore/FrameLoaderTypes.h>
 #include <WebCore/FrameTreeSyncData.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HighlightVisibility.h>
 #include <WebCore/IntDegrees.h>
 #include <WebCore/IntRectHash.h>
@@ -938,7 +940,7 @@ public:
     WebCore::FrameView* mainFrameView() const;
     WebCore::LocalFrameView* localMainFrameView() const;
     NODELETE RefPtr<WebCore::LocalFrame> localMainFrame() const;
-    RefPtr<WebCore::Document> localTopDocument() const;
+    WebCore::Document* localTopDocument() const;
 
     void createRemoteSubframe(WebCore::FrameIdentifier parentID, WebCore::FrameIdentifier newChildID, const String& newChildFrameName, WebCore::ProcessIdentifier hostingProcessID, Ref<WebCore::FrameTreeSyncData>&&);
 
@@ -2044,7 +2046,7 @@ public:
 
     void configureLoggingChannel(const String&, WTFLogChannelState, WTFLogLevel);
 
-    RefPtr<WebCore::Element> elementForContext(const WebCore::ElementContext&) const;
+    WebCore::Element* elementForContext(const WebCore::ElementContext&) const;
     std::optional<WebCore::ElementContext> contextForElement(const WebCore::Element&) const;
 
     void startTextManipulations(Vector<WebCore::TextManipulationControllerExclusionRule>&&, bool includesSubframes, CompletionHandler<void()>&&);
@@ -2086,7 +2088,7 @@ public:
 
     static bool isAssistableElement(WebCore::Element&);
 
-    static RefPtr<WebCore::HTMLAnchorElement> containingLinkAnchorElement(WebCore::Element&);
+    static WebCore::HTMLAnchorElement* containingLinkAnchorElement(WebCore::Element&);
 #endif
 
 #if PLATFORM(IOS_FAMILY)
@@ -2137,7 +2139,7 @@ public:
     URL adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const URL&, const URL& navigationSourceURL);
 
 #if ENABLE(IMAGE_ANALYSIS)
-    void requestTextRecognition(WebCore::Element&, WebCore::TextRecognitionOptions&&, CompletionHandler<void(RefPtr<WebCore::Element>&&)>&& = { });
+    void requestTextRecognition(WebCore::Element&, WebCore::TextRecognitionOptions&&, CompletionHandler<void(WebCore::Element*)>&& = { });
     void updateWithTextRecognitionResult(const WebCore::TextRecognitionResult&, const WebCore::ElementContext&, const WebCore::FloatPoint& location, CompletionHandler<void(TextRecognitionUpdateResult)>&&);
     void startVisualTranslation(const String& sourceLanguageIdentifier, const String& targetLanguageIdentifier);
 #endif
@@ -2420,7 +2422,7 @@ public:
 
     bool isPopup() const { return m_isPopup; }
 
-    RefPtr<WebCore::Element> focusedElement() const { return m_focusedElement; }
+    WebCore::Element* focusedElement() const { return m_focusedElement.get(); }
 
 #if HAVE(SANDBOX_STATE_FLAGS)
     static void setHasLaunchedWebContentProcess();
@@ -2927,7 +2929,7 @@ private:
     void pdfSnapshotAtSize(WebCore::LocalFrame&, WebCore::GraphicsContext&, const WebCore::IntRect& snapshotRect, SnapshotOptions);
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    RefPtr<WebCore::HTMLAttachmentElement> attachmentElementWithIdentifier(const String& identifier) const;
+    WebCore::HTMLAttachmentElement* attachmentElementWithIdentifier(const String& identifier) const;
 #endif
 
     bool canShowMIMEType(const String&, NOESCAPE const Function<bool(const String&, WebCore::PluginData::AllowedPluginTypes)>& supportsPlugin) const;
@@ -3125,7 +3127,7 @@ private:
     bool m_alwaysShowsHorizontalScroller { false };
     bool m_alwaysShowsVerticalScroller { false };
 
-    WeakHashSet<WebCore::Document, WebCore::WeakPtrImplWithEventTargetData> m_notifiedLoginDetectionDocuments;
+    WebCore::GCWeakHashSet<WebCore::Document, WebCore::WeakPtrImplWithEventTargetData> m_notifiedLoginDetectionDocuments;
 
 #if !PLATFORM(COCOA)
     bool m_shouldRenderDOMInGPUProcess { false };
@@ -3328,7 +3330,7 @@ private:
 #endif
 
 #if PLATFORM(IOS_FAMILY) && ENABLE(DRAG_SUPPORT)
-    HashSet<Ref<WebCore::HTMLImageElement>> m_pendingImageElementsForDropSnapshot;
+    HashSet<WebCore::GCPersistent<WebCore::HTMLImageElement>> m_pendingImageElementsForDropSnapshot;
     std::optional<WebCore::SimpleRange> m_rangeForDropSnapshot;
 #endif
 
@@ -3398,8 +3400,8 @@ private:
 
     bool m_needsScrollGeometryUpdates { false };
 
-    RefPtr<WebCore::Element> m_focusedElement;
-    RefPtr<WebCore::Element> m_recentlyBlurredElement;
+    WebCore::GCPersistent<WebCore::Element> m_focusedElement;
+    WebCore::GCPersistent<WebCore::Element> m_recentlyBlurredElement;
     bool m_hasPendingInputContextUpdateAfterBlurringAndRefocusingElement { false };
     bool m_pendingThemeColorChange { false };
 
@@ -3445,7 +3447,7 @@ private:
 #endif
 
 #if ENABLE(TWO_PHASE_CLICKS)
-    RefPtr<WebCore::Node> m_potentialTapNode;
+    WebCore::GCPersistent<WebCore::Node> m_potentialTapNode;
     WebCore::FloatPoint m_potentialTapLocation;
     RefPtr<WebCore::SecurityOrigin> m_potentialTapSecurityOrigin;
     std::optional<WebCore::FrameIdentifier> m_potentialTapSecurityOriginRootFrameID;
@@ -3454,9 +3456,9 @@ private:
     bool m_completingSyntheticClick { false };
     bool m_hasHandledSyntheticClick { false };
     CompletionHandler<void(WebCore::SyntheticClickResult)> m_pendingSyntheticClickCallback;
-    RefPtr<WebCore::Node> m_pendingSyntheticClickNode;
+    WebCore::GCPersistent<WebCore::Node> m_pendingSyntheticClickNode;
 #if HAVE(APPKIT_GESTURES_SUPPORT)
-    WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementHoverActivatedByClick;
+    WebCore::GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementHoverActivatedByClick;
 #endif
     WebCore::FloatPoint m_pendingSyntheticClickLocation;
     OptionSet<WebKit::WebEventModifier> m_pendingSyntheticClickModifiers;
@@ -3469,7 +3471,7 @@ private:
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-    RefPtr<WebCore::Node> m_interactionNode;
+    WebCore::GCPersistent<WebCore::Node> m_interactionNode;
     WebCore::DoublePoint m_lastInteractionLocation;
 
     bool m_isShowingInputViewForFocusedElement { false };
@@ -3504,11 +3506,11 @@ private:
     std::unique_ptr<WebCore::IgnoreSelectionChangeForScope> m_ignoreSelectionChangeScopeForDictation;
 
     struct PendingFocusedElementUpdate {
-        WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> element;
+        WebCore::GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> element;
         WebCore::FocusOptions options;
         bool userIsInteracting { false };
         bool isFocusingWithValidationMessage { false };
-        RefPtr<WebCore::Element> recentlyBlurredElementSnapshot;
+        WebCore::GCPersistent<WebCore::Element> recentlyBlurredElementSnapshot;
         OptionSet<WebCore::ActivityState> activityStateChanges;
         RefPtr<API::Object> userData;
     };
@@ -3558,7 +3560,7 @@ private:
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     std::optional<InputMethodState> m_inputMethodState;
-    WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_focusedElementBeforePageBlur;
+    WebCore::GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_focusedElementBeforePageBlur;
 #endif
 
 #if USE(OS_STATE)
@@ -3654,7 +3656,7 @@ private:
     bool m_shouldRescheduleLayoutViewportHeightExpansionTimer { false };
 #endif
 
-    WeakPtr<WebCore::Node, WebCore::WeakPtrImplWithEventTargetData> m_lastNodeBeforeWritingSuggestions;
+    WebCore::GCWeak<WebCore::Node, WebCore::WeakPtrImplWithEventTargetData> m_lastNodeBeforeWritingSuggestions;
 
     bool m_textManipulationIncludesSubframes { false };
 
@@ -3678,7 +3680,7 @@ private:
 #endif
 
 #if ENABLE(IMAGE_ANALYSIS)
-    Vector<std::pair<WeakPtr<WebCore::HTMLElement, WebCore::WeakPtrImplWithEventTargetData>, Vector<CompletionHandler<void(RefPtr<WebCore::Element>&&)>>>> m_elementsPendingTextRecognition;
+    Vector<std::pair<WebCore::GCWeak<WebCore::HTMLElement, WebCore::WeakPtrImplWithEventTargetData>, Vector<CompletionHandler<void(WebCore::Element*)>>>> m_elementsPendingTextRecognition;
     std::optional<WebCore::HTMLMediaElementIdentifier> m_elementIsPerformingTextRecognitionInElementFullScreen;
 #endif
 
@@ -3693,7 +3695,7 @@ private:
     const Ref<WebHistoryItemClient> m_historyItemClient;
 
 #if ENABLE(IMAGE_ANALYSIS)
-    WeakHashSet<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementsToExcludeFromRemoveBackground;
+    WebCore::GCWeakHashSet<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementsToExcludeFromRemoveBackground;
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
@@ -3718,7 +3720,7 @@ private:
     // then has nothing to dismiss and must cancel the request instead of racing it.
     enum class VolumetricSceneState : uint8_t { Pending, CancelledWhilePending, Presented, Dismissing };
     struct VolumetricSceneRequest {
-        WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> element;
+        WebCore::GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> element;
         VolumetricSceneState state { VolumetricSceneState::Pending };
         bool needsReconnection { false };
         Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>> interactionRegionContexts;

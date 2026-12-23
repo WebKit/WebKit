@@ -154,7 +154,7 @@ Ref<Inspector::Protocol::LayerTree::Layer> LayerTreeInspectionState::buildObject
 {
     RenderElement* renderer = &renderLayer->renderer();
     RenderLayerBacking* backing = renderLayer->backing();
-    RefPtr<Node> node = renderer->element();
+    Node* node = renderer->element();
 
     bool isReflection = renderLayer->isReflection();
     bool isGenerated = (isReflection ? renderer->parent() : renderer)->isBeforeOrAfterContent();
@@ -172,7 +172,7 @@ Ref<Inspector::Protocol::LayerTree::Layer> LayerTreeInspectionState::buildObject
     // Basic set of properties.
     auto layerObject = Inspector::Protocol::LayerTree::Layer::create()
         .setLayerId(bind(renderLayer))
-        .setNodeId(nodeIdProvider(node.get()))
+        .setNodeId(nodeIdProvider(node))
         .setBounds(buildObjectForIntRect(rectInScope(renderLayer->renderer(), renderer->absoluteBoundingBoxRect(), m_scope, rootView)))
         .setMemory(backing->backingStoreMemoryEstimate())
         .setCompositedBounds(buildObjectForIntRect(enclosingIntRect(backing->compositedBounds())))
@@ -195,7 +195,7 @@ Ref<Inspector::Protocol::LayerTree::Layer> LayerTreeInspectionState::buildObject
         if (isReflection)
             renderer = renderer->parent();
         layerObject->setIsGeneratedContent(true);
-        layerObject->setPseudoElementId(bindPseudoElement(RefPtr { downcast<PseudoElement>(renderer->element()) }.get()));
+        layerObject->setPseudoElementId(bindPseudoElement(downcast<PseudoElement>(renderer->element())));
         if (renderer->isBeforeContent())
             layerObject->setPseudoElement("before"_s);
         else if (renderer->isAfterContent())

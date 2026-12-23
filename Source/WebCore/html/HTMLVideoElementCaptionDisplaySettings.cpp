@@ -26,6 +26,8 @@
 #include "config.h"
 #include "HTMLVideoElementCaptionDisplaySettings.h"
 
+#include "GCWeak.h"
+
 #if ENABLE(VIDEO)
 
 #include "CSSParserContext.h"
@@ -148,7 +150,7 @@ void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVide
 
     ResolvedCaptionDisplaySettingsOptions resolvedOptions;
     if (options) {
-        if (RefPtr anchorElement = dynamicDowncast<Element>(options->anchorNode.get()))
+        if (auto* anchorElement = dynamicDowncast<Element>(options->anchorNode))
             resolvedOptions.anchorBounds = anchorElement->boundingBoxInMainFrameViewCoordinates();
         if (!options->positionArea.isEmpty())
             parsePositionAreaString(options->positionArea, resolvedOptions);
@@ -171,16 +173,16 @@ void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVide
                 return FloatRect::narrowPrecision(point.x(), point.y(), 0, 0);
             };
 
-            if (RefPtr currentEvent = JSDOMWindowBase->currentEvent()) {
-                if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(currentEvent))
+            if (auto* currentEvent = JSDOMWindowBase->currentEvent()) {
+                if (auto* mouseEvent = dynamicDowncast<MouseEvent>(currentEvent))
                     return locationToRect(mouseEvent->locationInMainFrameViewCoordinates());
 
 #if ENABLE(IOS_TOUCH_EVENTS) || ENABLE(TOUCH_EVENTS)
-                if (RefPtr touchEvent = dynamicDowncast<TouchEvent>(currentEvent))
+                if (auto* touchEvent = dynamicDowncast<TouchEvent>(currentEvent))
                     return locationToRect(touchEvent->locationInMainFrameViewCoordinates());
 #endif
 
-                if (RefPtr currentElement = downcast<Element>(currentEvent->currentTarget()))
+                if (auto* currentElement = downcast<Element>(currentEvent->currentTarget()))
                     return currentElement->boundingBoxInMainFrameViewCoordinates();
             }
 
@@ -198,9 +200,9 @@ void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVide
 
     element.showCaptionDisplaySettingsPreview();
 
-    page->showCaptionDisplaySettings(element, resolvedOptions, [weakElement = WeakPtr { element }, promise = WTF::move(promise)] (ExceptionOr<void>&& result) {
+    page->showCaptionDisplaySettings(element, resolvedOptions, [weakElement = GCWeak { element }, promise = WTF::move(promise)](ExceptionOr<void>&& result) {
 
-        if (RefPtr element = weakElement.get())
+        if (auto* element = weakElement.get())
             element->hideCaptionDisplaySettingsPreview();
 
         if (result.hasException())

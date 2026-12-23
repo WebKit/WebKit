@@ -19,15 +19,14 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "SVGElement.h"
-#include <wtf/WeakHashSet.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class SVGVisitedElementTracking {
 public:
-    using VisitedSet = WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>;
+    using VisitedSet = GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>;
 
     enum class ForgetVisitedElement : bool { WhenScopeEnds, WhenOutermostScopeEnds };
 
@@ -58,13 +57,13 @@ public:
                 return;
             }
 
-            if (RefPtr element = m_element.get())
+            if (auto* element = m_element.get())
                 m_tracking.removeUnique(*element);
         }
 
     private:
         SVGVisitedElementTracking& m_tracking;
-        WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_element;
+        GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_element;
         bool m_isOutermost { false };
     };
 

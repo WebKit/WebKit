@@ -37,10 +37,10 @@
 
 namespace WebCore {
 
-AppendNodeCommand::AppendNodeCommand(Ref<ContainerNode>&& parent, Ref<Node>&& node, EditAction editingAction)
-    : SimpleEditCommand(parent->document(), editingAction)
-    , m_parent(WTF::move(parent))
-    , m_node(WTF::move(node))
+AppendNodeCommand::AppendNodeCommand(ContainerNode& parent, Node& node, EditAction editingAction)
+    : SimpleEditCommand(parent.document(), editingAction)
+    , m_parent(parent)
+    , m_node(node)
 {
     ASSERT(!m_node->parentNode());
 }
@@ -50,7 +50,7 @@ void AppendNodeCommand::doApply()
     if (!m_parent->hasEditableStyle() && m_parent->renderer())
         return;
 
-    m_parent->appendChild(m_node);
+    m_parent->appendChild(*m_node);
 }
 
 void AppendNodeCommand::doUnapply()
@@ -64,8 +64,8 @@ void AppendNodeCommand::doUnapply()
 #ifndef NDEBUG
 void AppendNodeCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_parent.ptr(), nodes);
-    addNodeAndDescendants(m_node.ptr(), nodes);
+    addNodeAndDescendants(m_parent.get(), nodes);
+    addNodeAndDescendants(m_node.get(), nodes);
 }
 #endif
 

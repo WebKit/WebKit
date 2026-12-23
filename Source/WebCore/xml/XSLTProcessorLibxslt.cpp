@@ -47,6 +47,7 @@
 #include "XSLTExtensions.h"
 #include "XSLTUnicodeSort.h"
 #include "markup.h"
+#include <WebCore/GCPersistent.h>
 #include <libxslt/imports.h>
 #include <libxslt/security.h>
 #include <libxslt/variables.h>
@@ -94,7 +95,11 @@ void XSLTProcessor::parseErrorFunc(void* userData, xmlError* error)
 }
 
 // FIXME: There seems to be no way to control the ctxt pointer for loading here, thus we have globals.
-static XSLTProcessor* globalProcessor = nullptr;
+NODELETE static GCPersistent<XSLTProcessor>& globalProcessor()
+{
+    static NeverDestroyed<GCPersistent<XSLTProcessor>> globalProcessor;
+    return globalProcessor;
+}
 NODELETE static WeakPtr<CachedResourceLoader>& globalCachedResourceLoader()
 {
     static NeverDestroyed<WeakPtr<CachedResourceLoader>> globalCachedResourceLoader;
@@ -106,7 +111,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
                                void* ctxt,
                                xsltLoadType type)
 {
-    if (!globalProcessor)
+    if (!globalProcessor())
         return nullptr;
 
     switch (type) {
@@ -121,7 +126,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
         RefPtr<SharedBuffer> data;
         RefPtr cachedResourceLoader = globalCachedResourceLoader().get();
 
-        RefPtr cachedResourceLoaderDocument = cachedResourceLoader->document();
+        auto* cachedResourceLoaderDocument = cachedResourceLoader->document();
         bool requestAllowed = cachedResourceLoader && cachedResourceLoader->frame() && protect(cachedResourceLoaderDocument->securityOrigin())->canRequest(url, OriginAccessPatternsForWebProcess::singleton());
         if (requestAllowed) {
             FetchOptions options;
@@ -145,7 +150,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
             return nullptr;
 
         FrameConsoleClient* console = nullptr;
-        if (RefPtr frame = protect(protect(globalProcessor->xslStylesheet())->ownerDocument())->frame())
+        if (RefPtr frame = protect(globalProcessor()->xslStylesheet())->ownerDocument()->frame())
             console = &frame->console();
         XMLDocumentParserScope scope(cachedResourceLoader.get(), XSLTProcessor::genericErrorFunc, XSLTProcessor::parseErrorFunc, console);
 
@@ -157,7 +162,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
         return xmlReadMemory(dataSpan.data(), static_cast<int>(dataSpan.size()), byteCast<char>(uri), nullptr, options);
     }
     case XSLT_LOAD_STYLESHEET:
-        return protect(globalProcessor->xslStylesheet())->locateStylesheetSubResource(((xsltStylesheetPtr)ctxt)->doc, uri);
+        return protect(globalProcessor()->xslStylesheet())->locateStylesheetSubResource(((xsltStylesheetPtr)ctxt)->doc, uri);
     default:
         break;
     }
@@ -168,7 +173,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
 static inline void setXSLTLoadCallBack(xsltDocLoaderFunc func, XSLTProcessor* processor, CachedResourceLoader* cachedResourceLoader)
 {
     xsltSetLoaderFunc(func);
-    globalProcessor = processor;
+    globalProcessor() = processor;
     globalCachedResourceLoader() = cachedResourceLoader;
 }
 
@@ -244,11 +249,11 @@ static void freeXsltParamsInArray(std::span<const char*> params)
 static xsltStylesheetPtr xsltStylesheetPointer(RefPtr<XSLStyleSheet>& cachedStylesheet, Node* stylesheetRootNode)
 {
     if (!cachedStylesheet && stylesheetRootNode) {
-        RefPtr parentNode = stylesheetRootNode->parentNode() ? stylesheetRootNode->parentNode() : stylesheetRootNode;
-        Ref doc = stylesheetRootNode->document();
-        cachedStylesheet = XSLStyleSheet::createForXSLTProcessor(parentNode.get(),
-            doc->url().string(),
-            doc->url()); // FIXME: Should we use baseURL here?
+        auto* parentNode = stylesheetRootNode->parentNode() ? stylesheetRootNode->parentNode() : stylesheetRootNode;
+        auto& doc = stylesheetRootNode->document();
+        cachedStylesheet = XSLStyleSheet::createForXSLTProcessor(parentNode,
+            doc.url().string(),
+            doc.url()); // FIXME: Should we use baseURL here?
 
         // According to Mozilla documentation, the node must be a Document node, an xsl:stylesheet or xsl:transform element.
         // But we just use text content regardless of node type.
@@ -263,15 +268,15 @@ static xsltStylesheetPtr xsltStylesheetPointer(RefPtr<XSLStyleSheet>& cachedStyl
 
 static inline xmlDocPtr xmlDocPtrFromNode(Node& sourceNode, bool& shouldDelete)
 {
-    Ref<Document> ownerDocument(sourceNode.document());
-    bool sourceIsDocument = (&sourceNode == &ownerDocument.get());
+    Document& ownerDocument = sourceNode.document();
+    bool sourceIsDocument = (&sourceNode == &ownerDocument);
 
     xmlDocPtr sourceDoc = nullptr;
-    if (sourceIsDocument && ownerDocument->transformSource())
-        sourceDoc = ownerDocument->transformSource()->platformSource();
+    if (sourceIsDocument && ownerDocument.transformSource())
+        sourceDoc = ownerDocument.transformSource()->platformSource();
     if (!sourceDoc) {
-        sourceDoc = xmlDocPtrForString(protect(ownerDocument->cachedResourceLoader()), serializeFragment(sourceNode, SerializedNodes::SubtreeIncludingNode),
-            sourceIsDocument ? ownerDocument->url().string() : String());
+        sourceDoc = xmlDocPtrForString(protect(ownerDocument.cachedResourceLoader()), serializeFragment(sourceNode, SerializedNodes::SubtreeIncludingNode),
+            sourceIsDocument ? ownerDocument.url().string() : String());
         shouldDelete = sourceDoc;
     }
     return sourceDoc;
@@ -298,10 +303,10 @@ static inline String resultMIMEType(xmlDocPtr resultDoc, xsltStylesheetPtr sheet
 
 bool XSLTProcessor::transformToString(Node& sourceNode, String& mimeType, String& resultString, String& resultEncoding)
 {
-    Ref<Document> ownerDocument(sourceNode.document());
+    Document& ownerDocument = sourceNode.document();
 
-    setXSLTLoadCallBack(docLoaderFunc, this, &protect(ownerDocument->cachedResourceLoader()).get());
-    xsltStylesheetPtr sheet = xsltStylesheetPointer(m_stylesheet, protect(m_stylesheetRootNode).get());
+    setXSLTLoadCallBack(docLoaderFunc, this, &protect(ownerDocument.cachedResourceLoader()).get());
+    xsltStylesheetPtr sheet = xsltStylesheetPointer(m_stylesheet, m_stylesheetRootNode.get());
     if (!sheet) {
         setXSLTLoadCallBack(nullptr, nullptr, nullptr);
         // Clear dangling document pointers in the stylesheet tree. When compilation

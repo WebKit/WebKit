@@ -29,6 +29,7 @@
 #include "CSSTransitionEvent.h"
 #include "DocumentTimeline.h"
 #include "InspectorInstrumentation.h"
+#include "JSCSSTransition.h"
 #include "KeyframeEffect.h"
 #include "StyleResolver.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -39,15 +40,16 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSTransition);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSTransition);
+static_assert(GCMemberTraits<AnimationEffect>::kind == GCMemberKind::GCAllocated, "WebAnimation::visitGCMembers() must trace the effect");
 
-Ref<CSSTransition> CSSTransition::create(const Styleable& owningElement, const AnimatableCSSProperty& property, MonotonicTime generationTime, const Style::Transition& backingStyleTransition, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, Seconds delay, Seconds duration, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor)
+CSSTransition& CSSTransition::create(const Styleable& owningElement, const AnimatableCSSProperty& property, MonotonicTime generationTime, const Style::Transition& backingStyleTransition, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, Seconds delay, Seconds duration, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor)
 {
-    auto result = adoptRef(*new CSSTransition(owningElement, property, generationTime, backingStyleTransition, newStyle, reversingAdjustedStartStyle, reversingShorteningFactor));
-    result->initialize(&oldStyle, newStyle, { nullptr });
-    result->setTimingProperties(delay, duration);
+    auto& result = *new CSSTransition(owningElement, property, generationTime, backingStyleTransition, newStyle, reversingAdjustedStartStyle, reversingShorteningFactor);
+    result.initialize(&oldStyle, newStyle, { nullptr });
+    result.setTimingProperties(delay, duration);
 
-    InspectorInstrumentation::didCreateWebAnimation(result.get());
+    InspectorInstrumentation::didCreateWebAnimation(result);
 
     return result;
 }
@@ -71,8 +73,8 @@ void CSSTransition::animationDidFinish()
 
     if (auto owningElement = this->owningElement()) {
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
-        Ref document = protect(owningElement->element)->document();
-        protect(document->contentChangeObserver())->didFinishTransition(*this);
+        auto& document = owningElement->element->document();
+        protect(document.contentChangeObserver())->didFinishTransition(*this);
 #endif
         owningElement->removeStyleOriginatedAnimationFromListsForOwningElement(*this);
     }
@@ -84,8 +86,8 @@ void CSSTransition::cancel(WebAnimation::Silently silently)
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
     if (auto owningElement = this->owningElement()) {
-        Ref document = protect(owningElement->element)->document();
-        protect(document->contentChangeObserver())->didRemoveTransition(*this);
+        auto& document = owningElement->element->document();
+        protect(document.contentChangeObserver())->didRemoveTransition(*this);
     }
 #endif
 }
@@ -95,20 +97,20 @@ void CSSTransition::setTimingProperties(Seconds delay, Seconds duration)
     suspendEffectInvalidation();
 
     // This method is only called from CSSTransition::create() where we're guaranteed to have an effect.
-    Ref animationEffect = *effect();
+    auto& animationEffect = *effect();
 
     // In order for CSS Transitions to be seeked backwards, they need to have their fill mode set to backwards
     // such that the original CSS value applied prior to the transition is used for a negative current time.
-    animationEffect->setFill(FillMode::Backwards);
-    animationEffect->setDelay(delay);
-    animationEffect->setIterationDuration(duration);
-    animationEffect->setTimingFunction(m_backingStyleTransition.timingFunction().value.ptr());
+    animationEffect.setFill(FillMode::Backwards);
+    animationEffect.setDelay(delay);
+    animationEffect.setIterationDuration(duration);
+    animationEffect.setTimingFunction(m_backingStyleTransition.timingFunction().value.ptr());
     effectTimingDidChange();
 
     unsuspendEffectInvalidation();
 }
 
-Ref<StyleOriginatedAnimationEvent> CSSTransition::createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
+StyleOriginatedAnimationEvent& CSSTransition::createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
     return CSSTransitionEvent::create(eventType, this, scheduledTime, elapsedTime, pseudoElementIdentifier, transitionProperty());
 }

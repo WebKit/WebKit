@@ -292,8 +292,8 @@ GPUDevice::LostPromise& GPUDevice::lost()
     // When the backing calls back, queue a global task on the WebGPU task source to settle the promise
     // (https://www.w3.org/TR/webgpu/#webgpu-task-source).
     RefPtr context = scriptExecutionContext();
-    m_backing->resolveDeviceLostPromise([weakContext = WeakPtr { context }, weakThis = WeakPtr { *this }](WebGPU::DeviceLostReason reason, String&& message) mutable {
-        RefPtr context = weakContext;
+    m_backing->resolveDeviceLostPromise([weakContext = GCWeak { context }, weakThis = WeakPtr { *this }](WebGPU::DeviceLostReason reason, String&& message) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [weakThis = WTF::move(weakThis), reason, message = WTF::move(message)] mutable {
@@ -515,15 +515,15 @@ GPUExternalTexture* GPUDevice::externalTextureForDescriptor(const GPUExternalTex
     m_videoElementToExternalTextureMap.removeNullReferences();
 
 #if ENABLE(WEB_CODECS)
-    auto* videoElement = std::get_if<Ref<HTMLVideoElement>>(&descriptor.source);
+    auto* videoElement = std::get_if<GCPersistent<HTMLVideoElement>>(&descriptor.source);
     if (!videoElement)
         return nullptr;
-    Ref videoElementRef = *videoElement;
+    auto& videoElementRef = **videoElement;
 #else
-    Ref videoElementRef = descriptor.source;
+    auto& videoElementRef = *descriptor.source;
 #endif
 
-    if (m_previouslyImportedExternalTexture.first == videoElementRef.ptr())
+    if (m_previouslyImportedExternalTexture.first == &videoElementRef)
         return m_previouslyImportedExternalTexture.second.get();
 
     auto it = m_videoElementToExternalTextureMap.find(videoElementRef);
@@ -556,7 +556,7 @@ private:
     CallbackResult<void> invoke(double, const VideoFrameMetadata&) override
     {
         m_externalTexture->setVideoFrameCallbackIdentifier(std::nullopt);
-        RefPtr videoElement { m_videoElement };
+        auto* videoElement = m_videoElement.get();
         if (!videoElement)
             return { };
         RefPtr gpuDevice { m_gpuDevice };
@@ -573,7 +573,7 @@ private:
     }
 
     const Ref<GPUExternalTexture> m_externalTexture;
-    const WeakPtr<HTMLVideoElement> m_videoElement;
+    const GCWeak<HTMLVideoElement> m_videoElement;
     const WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData> m_gpuDevice;
 };
 #endif
@@ -616,11 +616,11 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importExternalTexture(ScriptExec
 
 #if ENABLE(VIDEO)
 #if ENABLE(WEB_CODECS)
-    RefPtr<HTMLVideoElement> videoElement;
-    if (auto* element = std::get_if<Ref<HTMLVideoElement>>(&externalTextureDescriptor.source))
-        videoElement = element->ptr();
+    HTMLVideoElement* videoElement = nullptr;
+    if (auto* element = std::get_if<GCPersistent<HTMLVideoElement>>(&externalTextureDescriptor.source))
+        videoElement = element->get();
 #else
-    RefPtr<HTMLVideoElement> videoElement = externalTextureDescriptor.source.ptr();
+    HTMLVideoElement* videoElement = externalTextureDescriptor.source.get();
 #endif
     if (videoElement) {
         if (RefPtr securityOrigin = context.securityOrigin(); securityOrigin && videoElement->taintsOrigin(*securityOrigin))
@@ -637,15 +637,15 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importExternalTexture(ScriptExec
     if (!videoElement || externalTexture->isActive())
         return externalTexture;
 
-    Ref videoElementRef = videoElement.releaseNonNull();
+    auto& videoElementRef = *videoElement;
     auto cancelPendingVideoFrameCallback = [&](RefPtr<GPUExternalTexture>&& texture) {
         if (!texture)
             return;
         if (auto callbackIdentifier = texture->takeVideoFrameCallbackIdentifier())
-            videoElementRef->cancelVideoFrameCallback(*callbackIdentifier);
+            videoElementRef.cancelVideoFrameCallback(*callbackIdentifier);
     };
-    cancelPendingVideoFrameCallback(m_videoElementToExternalTextureMap.get(videoElementRef));
-    if (m_previouslyImportedExternalTexture.first == videoElementRef.ptr())
+    cancelPendingVideoFrameCallback(m_videoElementToExternalTextureMap.get(&videoElementRef));
+    if (m_previouslyImportedExternalTexture.first == &videoElementRef)
         cancelPendingVideoFrameCallback(m_previouslyImportedExternalTexture.second.get());
     cancelPendingVideoFrameCallback(externalTexture.ptr());
 
@@ -654,11 +654,11 @@ ExceptionOr<Ref<GPUExternalTexture>> GPUDevice::importExternalTexture(ScriptExec
         externalTexture->deactivate();
     });
 
-    m_videoElementToExternalTextureMap.set(videoElementRef, externalTexture.get());
-    m_previouslyImportedExternalTexture.first = videoElementRef.ptr();
+    m_videoElementToExternalTextureMap.set(&videoElementRef, externalTexture.get());
+    m_previouslyImportedExternalTexture.first = &videoElementRef;
     m_previouslyImportedExternalTexture.second = externalTexture.ptr();
 
-    externalTexture->setVideoFrameCallbackIdentifier(videoElementRef->requestVideoFrameCallback(GPUDeviceVideoFrameRequestCallback::create(externalTexture.get(), videoElementRef, *this, &context)));
+    externalTexture->setVideoFrameCallbackIdentifier(videoElementRef.requestVideoFrameCallback(GPUDeviceVideoFrameRequestCallback::create(externalTexture.get(), videoElementRef, *this, &context)));
     queueTaskKeepingObjectAlive(*this, TaskSource::WebGPU, [externalTexture](auto&) {
         externalTexture->destroy();
     });
@@ -816,8 +816,8 @@ void GPUDevice::createComputePipelineAsync(UniquelyAnnotatedDescriptor<GPUComput
     }
     auto descriptor = computePipelineDescriptor->convertToBacking(*m_autoPipelineLayout);
     auto shaderModuleDescriptor = computePipelineDescriptor->compute.module->descriptor();
-    WebCore::createComputePipelineAsync(m_backing, descriptor, [weakContext = WeakPtr { context }, promise = WTF::move(promise), weakThis = WeakPtr { *this }, descriptor, shaderModuleDescriptor = WTF::move(shaderModuleDescriptor), autogeneratedId = computePipelineDescriptor.uniqueAutogeneratedId()](std::expected<Ref<WebGPU::ComputePipeline>, ::WebGPU::PipelineError>&& computePipeline) mutable {
-        RefPtr context = weakContext;
+    WebCore::createComputePipelineAsync(m_backing, descriptor, [weakContext = GCWeak { context }, promise = WTF::move(promise), weakThis = WeakPtr { *this }, descriptor, shaderModuleDescriptor = WTF::move(shaderModuleDescriptor), autogeneratedId = computePipelineDescriptor.uniqueAutogeneratedId()](std::expected<Ref<WebGPU::ComputePipeline>, ::WebGPU::PipelineError>&& computePipeline) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), weakThis = WTF::move(weakThis), descriptor = WTF::move(descriptor), shaderModuleDescriptor = WTF::move(shaderModuleDescriptor), autogeneratedId, computePipeline = WTF::move(computePipeline)] mutable {
@@ -859,8 +859,8 @@ ExceptionOr<void> GPUDevice::createRenderPipelineAsync(UniquelyAnnotatedDescript
     }
 
     RefPtr context = scriptExecutionContext();
-    WebCore::createRenderPipelineAsync(m_backing, descriptor, [weakContext = WeakPtr { context }, promise = WTF::move(promise), weakThis = WeakPtr { *this }, descriptor, vertexShaderModuleDescriptor = WTF::move(vertexShaderModuleDescriptor), fragmentShaderModuleDescriptor = WTF::move(fragmentShaderModuleDescriptor), sharesVertexFragmentShader, autogeneratedId = renderPipelineDescriptor.uniqueAutogeneratedId()](std::expected<Ref<WebGPU::RenderPipeline>, ::WebGPU::PipelineError>&& renderPipeline) mutable {
-        RefPtr context = weakContext;
+    WebCore::createRenderPipelineAsync(m_backing, descriptor, [weakContext = GCWeak { context }, promise = WTF::move(promise), weakThis = WeakPtr { *this }, descriptor, vertexShaderModuleDescriptor = WTF::move(vertexShaderModuleDescriptor), fragmentShaderModuleDescriptor = WTF::move(fragmentShaderModuleDescriptor), sharesVertexFragmentShader, autogeneratedId = renderPipelineDescriptor.uniqueAutogeneratedId()](std::expected<Ref<WebGPU::RenderPipeline>, ::WebGPU::PipelineError>&& renderPipeline) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), weakThis = WTF::move(weakThis), descriptor = WTF::move(descriptor), vertexShaderModuleDescriptor = WTF::move(vertexShaderModuleDescriptor), fragmentShaderModuleDescriptor = WTF::move(fragmentShaderModuleDescriptor), sharesVertexFragmentShader, autogeneratedId, renderPipeline = WTF::move(renderPipeline)] mutable {
@@ -954,8 +954,8 @@ static Ref<GPUError> createGPUErrorFromWebGPUError(::WebGPU::Error&& error)
 void GPUDevice::popErrorScope(ErrorScopePromise&& errorScopePromise)
 {
     RefPtr context = scriptExecutionContext();
-    m_backing->popErrorScope([weakContext = WeakPtr { context }, promise = WTF::move(errorScopePromise)](bool success, std::optional<::WebGPU::Error>&& error) mutable {
-        RefPtr context = weakContext;
+    m_backing->popErrorScope([weakContext = GCWeak { context }, promise = WTF::move(errorScopePromise)](bool success, std::optional<::WebGPU::Error>&& error) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), success, error = WTF::move(error)] mutable {

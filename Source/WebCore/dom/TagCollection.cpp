@@ -24,15 +24,15 @@
 #include "config.h"
 #include "TagCollection.h"
 
+#include "JSHTMLCollection.h"
 #include "CachedHTMLCollectionInlines.h"
 #include "NodeRareDataInlines.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TagCollection);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TagCollectionNS);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTagCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(TagCollection, HTMLCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(TagCollectionNS, HTMLCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(HTMLTagCollection, HTMLCollection);
 
 TagCollectionNS::TagCollectionNS(ContainerNode& rootNode, const AtomString& namespaceURI, const AtomString& localName)
     : CachedHTMLCollection(rootNode, CollectionType::ByTag)
@@ -44,7 +44,6 @@ TagCollectionNS::TagCollectionNS(ContainerNode& rootNode, const AtomString& name
 
 TagCollectionNS::~TagCollectionNS()
 {
-    ownerNode().nodeLists()->removeCachedTagCollectionNS(*this, m_namespaceURI, m_localName);
 }
 
 TagCollection::TagCollection(ContainerNode& rootNode, const AtomString& qualifiedName)
@@ -56,7 +55,6 @@ TagCollection::TagCollection(ContainerNode& rootNode, const AtomString& qualifie
 
 TagCollection::~TagCollection()
 {
-    ownerNode().nodeLists()->removeCachedCollection(this, m_qualifiedName);
 }
 
 HTMLTagCollection::HTMLTagCollection(ContainerNode& rootNode, const AtomString& qualifiedName)
@@ -69,7 +67,6 @@ HTMLTagCollection::HTMLTagCollection(ContainerNode& rootNode, const AtomString& 
 
 HTMLTagCollection::~HTMLTagCollection()
 {
-    ownerNode().nodeLists()->removeCachedCollection(this, m_qualifiedName);
 }
 
 } // namespace WebCore

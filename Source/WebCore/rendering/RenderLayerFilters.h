@@ -31,6 +31,7 @@
 #pragma once
 
 #include "FilterRenderingMode.h"
+#include "GCPersistent.h"
 #include "RenderLayer.h"
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -77,7 +78,7 @@ private:
     void resetDirtySourceRect() { m_dirtySourceRect = LayoutRect(); }
 
     InlineWeakPtr<RenderLayer> m_layer;
-    Vector<Ref<Element>> m_internalSVGReferences;
+    Vector<GCPersistent<Element>> m_internalSVGReferences;
 
     LayoutRect m_dirtySourceRect;
     LayoutRect m_repaintRect;

@@ -51,7 +51,6 @@
 #include "TouchEvent.h"
 #include "page/LocalDOMWindow.h"
 #include <wtf/Scope.h>
-#include <wtf/UniqueRef.h>
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
@@ -59,9 +58,9 @@ namespace WebCore {
 void EventDispatcher::dispatchScopedEvent(Node& node, Event& event)
 {
     // Need to set the target here so the scoped event queue knows which node to dispatch to.
-    RefPtr target = EventPath::eventTargetRespectingTargetRules(node);
+    auto* target = EventPath::eventTargetRespectingTargetRules(node);
     ASSERT(target);
-    event.setTarget(target.copyRef());
+    event.setTarget(target);
     ScopedEventQueue::singleton().enqueueEvent({ event, *target });
 }
 
@@ -71,8 +70,8 @@ static void callDefaultEventHandlersInBubblingOrder(Event& event, const EventPat
         return;
 
     // Non-bubbling events call only one default event handler, the one for the target.
-    Ref rootNode { *path.contextAt(0).node() };
-    rootNode->defaultEventHandler(event);
+    auto& rootNode = *path.contextAt(0).node();
+    rootNode.defaultEventHandler(event);
 
     if (event.defaultHandled() || !event.bubbles() || event.defaultPrevented())
         return;
@@ -82,8 +81,8 @@ static void callDefaultEventHandlersInBubblingOrder(Event& event, const EventPat
         auto& eventContext = path.contextAt(i);
         if (eventContext.isWindowContext())
             continue;
-        Ref currentNode { *eventContext.node() };
-        currentNode->defaultEventHandler(event);
+        auto& currentNode = *eventContext.node();
+        currentNode.defaultEventHandler(event);
         if (event.defaultPrevented() || event.defaultHandled())
             return;
     }
@@ -146,7 +145,7 @@ static bool shouldSuppressEventDispatchInDOM(Node& node, Event& event)
     return isAnyOf<CompositionEvent, InputEvent, KeyboardEvent>(event);
 }
 
-static RefPtr<HTMLInputElement> findInputElementInEventPath(const EventPath& path)
+static HTMLInputElement* findInputElementInEventPath(const EventPath& path)
 {
     // The legacy pre-activation behavior only applies to the event's activation target, which is
     // the innermost node in the event path that has activation behavior. If that node is an input
@@ -154,10 +153,10 @@ static RefPtr<HTMLInputElement> findInputElementInEventPath(const EventPath& pat
     // https://dom.spec.whatwg.org/#eventtarget-activation-behavior
     size_t size = path.size();
     for (size_t i = 0; i < size; ++i) {
-        RefPtr node = path.contextAt(i).node();
+        auto* node = path.contextAt(i).node();
         if (!node || !node->hasActivationBehavior())
             continue;
-        return dynamicDowncast<HTMLInputElement>(node.releaseNonNull());
+        return dynamicDowncast<HTMLInputElement>(*node);
     }
     return nullptr;
 }
@@ -194,10 +193,10 @@ void EventDispatcher::dispatchEventToNode(Node& node, Event& event)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(node));
 
-    Ref document = node.document();
-    if (document->shouldDeferLifecycleEventForDebugger(event)) [[unlikely]] {
-        document->queueTaskToDispatchDeferredLifecycleEvent(node, [event = Ref { event }](Node& queuedNode) {
-            dispatchEventWithoutDebuggerDeferral(queuedNode, event);
+    auto& document = node.document();
+    if (document.shouldDeferLifecycleEventForDebugger(event)) [[unlikely]] {
+        document.queueTaskToDispatchDeferredLifecycleEvent(node, [event = GCPersistent { event }](Node& queuedNode) {
+            dispatchEventWithoutDebuggerDeferral(queuedNode, *event);
         });
         return;
     }
@@ -209,18 +208,17 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
 {
     LOG_WITH_STREAM(Events, stream << "EventDispatcher::dispatchEvent " << event << " on node " << node);
 
-    Ref protectedNode { node };
-    Ref document = node.document();
-    RefPtr protectedView { document->view() };
+    auto& document = node.document();
+    RefPtr protectedView { document.view() };
 
     auto typeInfo = eventNames().typeInfoForEvent(event.type());
     auto listenerCounts = eventListenerCounts(document, event);
 
-    RefPtr window = document->window();
+    RefPtr window = document.window();
     std::optional<PerformanceEventTimingCandidate> pendingEventTiming;
-    if (typeInfo.isInCategory(EventCategory::EventTimingEligible) && window && document->settings().eventTimingEnabled() && event.isTrusted())
+    if (typeInfo.isInCategory(EventCategory::EventTimingEligible) && window && document.settings().eventTimingEnabled() && event.isTrusted())
         pendingEventTiming = window->initializeEventTiming(event, typeInfo.type());
-    auto finalizeEntry(WTF::makeScopeExit([&, event = Ref(event)] {
+    auto finalizeEntry(WTF::makeScopeExit([&] {
         if (pendingEventTiming)
             window->markEndOfProcessingForEventTiming(*pendingEventTiming, event, typeInfo.type());
     }));
@@ -230,20 +228,20 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
     bool hasNoEventListenerOrDefaultEventHandler = !listenerCounts.hasAny() && !typeInfo.hasDefaultEventHandler() && !node.document().hasConnectedPluginElements();
     if (hasNoEventListenerOrDefaultEventHandler && !targetOrRelatedTargetIsInShadowTree) {
         event.resetBeforeDispatch();
-        event.setTarget(RefPtr { EventPath::eventTargetRespectingTargetRules(node) });
+        event.setTarget(EventPath::eventTargetRespectingTargetRules(node));
         return;
     }
 
-    auto eventPath = makeUniqueRef<EventPath>(node, event);
+    EventPath eventPath { node, event };
 
     if (event.isTrusted() && is<MouseEvent>(event)
         && (typeInfo.type() == EventType::mousedown || typeInfo.type() == EventType::mouseup || typeInfo.type() == EventType::click || typeInfo.type() == EventType::dblclick)) {
-        eventPath->adjustForDisabledFormControl();
+        eventPath.adjustForDisabledFormControl();
     }
 
     bool shouldClearTargetsAfterDispatch = false;
-    for (size_t i = eventPath->size(); i > 0; --i) {
-        const EventContext& eventContext = eventPath->contextAt(i - 1);
+    for (size_t i = eventPath.size(); i > 0; --i) {
+        const EventContext& eventContext = eventPath.contextAt(i - 1);
         // FIXME: We should also set shouldClearTargetsAfterDispatch to true if an EventTarget object in eventContext's touch target list
         // is a node and its root is a shadow root.
         if (eventContext.target()) {
@@ -257,8 +255,8 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
         // Use the retargeted target from the outermost event path context,
         // since the EventPath applies retargeting across shadow boundaries.
         // The path may be empty if adjustForDisabledFormControl() truncated it.
-        if (!eventPath->isEmpty()) {
-            event.setTarget(RefPtr { eventPath->last().target() });
+        if (!eventPath.isEmpty()) {
+            event.setTarget(eventPath.last().target());
             if (shouldClearTargetsAfterDispatch)
                 resetAfterDispatchInShadowTree(event);
         }
@@ -267,14 +265,14 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
 
     event.resetBeforeDispatch();
 
-    event.setTarget(RefPtr { EventPath::eventTargetRespectingTargetRules(node) });
+    event.setTarget(EventPath::eventTargetRespectingTargetRules(node));
     if (!event.target())
         return;
 
     InputElementClickState clickHandlingState;
     clickHandlingState.trusted = event.isTrusted();
 
-    RefPtr inputForLegacyPreActivationBehavior = dynamicDowncast<HTMLInputElement>(node);
+    auto* inputForLegacyPreActivationBehavior = dynamicDowncast<HTMLInputElement>(node);
     if (!inputForLegacyPreActivationBehavior && event.bubbles() && isAnyClick(event))
         inputForLegacyPreActivationBehavior = findInputElementInEventPath(eventPath);
     if (inputForLegacyPreActivationBehavior
@@ -283,11 +281,11 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
     }
 
     if (event.isTrusted() && (typeInfo.type() == EventType::click || typeInfo.type() == EventType::keydown)) {
-        if (CheckedPtr cache = document->existingAXObjectCache())
+        if (CheckedPtr cache = document.existingAXObjectCache())
             cache->onTrustedUserInputWillDispatch(node, event);
     }
 
-    if (!eventPath->isEmpty() && !shouldSuppressEventDispatchInDOM(node, event) && listenerCounts.hasAny()) {
+    if (!eventPath.isEmpty() && !shouldSuppressEventDispatchInDOM(node, event) && listenerCounts.hasAny()) {
         event.setEventPath(eventPath);
         dispatchEventInDOM(event, eventPath, listenerCounts);
     }
@@ -304,9 +302,9 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
         // FIXME: Not clear why we need to reset the target for the default event handlers.
         // We should research this, and remove this code if possible.
         RefPtr finalTarget = event.target();
-        event.setTarget(RefPtr { EventPath::eventTargetRespectingTargetRules(node) });
+        event.setTarget(EventPath::eventTargetRespectingTargetRules(node));
         callDefaultEventHandlersInBubblingOrder(event, eventPath);
-        event.setTarget(WTF::move(finalTarget));
+        event.setTarget(finalTarget.get());
     }
 
     if (shouldClearTargetsAfterDispatch)
@@ -319,7 +317,7 @@ static void dispatchEventWithType(std::span<T* const> targets, Event& event)
     ASSERT(targets.size() >= 1);
     ASSERT(targets.front());
 
-    auto eventPath = makeUniqueRef<EventPath>(targets);
+    EventPath eventPath { targets };
     event.setTarget(RefPtr { targets.front() });
     event.setEventPath(eventPath);
     event.resetBeforeDispatch();
@@ -332,7 +330,7 @@ void EventDispatcher::dispatchEventToTarget(EventTarget& target, Event& event, E
 {
     ASSERT(!is<Node>(target));
 
-    auto eventPath = makeUniqueRef<EventPath>(target);
+    EventPath eventPath { target };
     event.setTarget(legacyTargetOverride ? legacyTargetOverride : &target);
     event.setCurrentTarget(&target);
     event.setEventPhase(Event::AT_TARGET);

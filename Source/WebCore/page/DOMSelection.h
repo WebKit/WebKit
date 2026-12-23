@@ -60,9 +60,9 @@ public:
 
     // The anchor and focus are the start and end of the selection, and
     // reflect the direction in which the selection was made by the user.
-    RefPtr<Node> anchorNode() const;
+    Node* anchorNode() const;
     unsigned anchorOffset() const;
-    RefPtr<Node> focusNode() const;
+    Node* focusNode() const;
     unsigned focusOffset() const;
     bool isCollapsed() const;
     unsigned rangeCount() const;
@@ -70,12 +70,12 @@ public:
     ExceptionOr<void> collapseToEnd();
     ExceptionOr<void> collapseToStart();
     ExceptionOr<void> extend(Node&, unsigned offset);
-    ExceptionOr<Ref<Range>> getRangeAt(unsigned);
+    ExceptionOr<Range&> getRangeAt(unsigned);
     void removeAllRanges();
     void addRange(Range&);
     ExceptionOr<void> removeRange(Range&);
 
-    Vector<Ref<StaticRange>> getComposedRanges(Variant<Ref<ShadowRoot>, GetComposedRangesOptions>&& options, FixedVector<std::reference_wrapper<ShadowRoot>>&& = { });
+    Vector<GCPersistent<StaticRange>> getComposedRanges(Variant<GCPersistent<ShadowRoot>, GetComposedRangesOptions>&& options, FixedVector<GCPersistent<ShadowRoot>>&& = { });
 
     void deleteFromDocument();
     bool containsNode(Node&, bool partlyContained) const;

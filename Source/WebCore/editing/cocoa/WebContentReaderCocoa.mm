@@ -42,6 +42,7 @@
 #import "ElementInlines.h"
 #import "File.h"
 #import "FrameLoader.h"
+#import "GCRootedContainers.h"
 #import "HTMLAnchorElement.h"
 #import "HTMLAttachmentElement.h"
 #import "HTMLBRElement.h"
@@ -150,7 +151,7 @@ static NSDictionary *attributesForAttributedStringConversion(bool useInterchange
 static FragmentAndResources createFragmentInternal(LocalFrame& frame, NSAttributedString *string, OptionSet<FragmentCreationOptions> fragmentCreationOptions)
 {
     FragmentAndResources result;
-    Ref document = *frame.document();
+    auto& document = *frame.document();
 
 #if PLATFORM(MAC)
     RefPtr view = frame.view();
@@ -160,12 +161,12 @@ static FragmentAndResources createFragmentInternal(LocalFrame& frame, NSAttribut
     NSArray *subresources = nil;
     RetainPtr<NSString> fragmentString = [string _htmlDocumentFragmentString:NSMakeRange(0, [string length]) documentAttributes:protect(attributesForAttributedStringConversion(!fragmentCreationOptions.contains(FragmentCreationOptions::NoInterchangeNewlines))) subresources:&subresources];
 
-    Ref fragment = DocumentFragment::create(document.get());
-    Ref dummyBodyToForceInBodyInsertionMode = HTMLBodyElement::create(document.get());
-    auto markup = fragmentCreationOptions.contains(FragmentCreationOptions::SanitizeMarkup) ? sanitizeMarkup(fragmentString.get(), document.ptr()) : String(fragmentString.get());
-    fragment->parseHTML(markup, dummyBodyToForceInBodyInsertionMode, { });
+    auto& fragment = DocumentFragment::create(document);
+    auto& dummyBodyToForceInBodyInsertionMode = HTMLBodyElement::create(document);
+    auto markup = fragmentCreationOptions.contains(FragmentCreationOptions::SanitizeMarkup) ? sanitizeMarkup(fragmentString.get(), &document) : String(fragmentString.get());
+    fragment.parseHTML(markup, dummyBodyToForceInBodyInsertionMode, { });
 
-    result.fragment = WTF::move(fragment);
+    result.fragment = &fragment;
     for (WebArchiveResourceFromNSAttributedString *resource in subresources)
         result.resources.append(protect(*resource->resource));
 
@@ -188,7 +189,7 @@ class DeferredLoadingScope {
 public:
     DeferredLoadingScope(LocalFrame& frame)
         : m_frame(frame)
-        , m_cachedResourceLoader(protect(frame.document())->cachedResourceLoader())
+        , m_cachedResourceLoader(frame.document()->cachedResourceLoader())
     {
         if (!frame.page()->defersLoading()) {
             protect(frame.page())->setDefersLoading(true);
@@ -261,33 +262,33 @@ static bool supportsClientSideAttachmentData(const LocalFrame& frame)
 
 #endif
 
-static Ref<DocumentFragment> createFragmentForImageAttachment(LocalFrame& frame, Document& document, Ref<FragmentedSharedBuffer>&& bufferMoveIn, const String& contentType, PresentationSize preferredSize)
+static DocumentFragment& createFragmentForImageAttachment(LocalFrame& frame, Document& document, Ref<FragmentedSharedBuffer>&& bufferMoveIn, const String& contentType, PresentationSize preferredSize)
 {
     const Ref buffer = WTF::move(bufferMoveIn);
 #if ENABLE(ATTACHMENT_ELEMENT)
-    auto attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
+    auto& attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
     // FIXME: This fallback image name needs to be a localized string.
     constexpr ASCIILiteral defaultImageAttachmentName { "image"_s };
 
-    auto fragment = document.createDocumentFragment();
+    auto& fragment = document.createDocumentFragment();
     if (supportsClientSideAttachmentData(frame)) {
-        protect(frame.editor())->registerAttachmentIdentifier(attachment->ensureUniqueIdentifier(), contentType, defaultImageAttachmentName, buffer.copyRef());
+        protect(frame.editor())->registerAttachmentIdentifier(attachment.ensureUniqueIdentifier(), contentType, defaultImageAttachmentName, buffer.copyRef());
         if (contentTypeIsSuitableForInlineImageRepresentation(contentType)) {
-            auto image = HTMLImageElement::create(document);
-            image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(&document, buffer->extractData(), contentType)) });
-            image->setAttachmentElement(WTF::move(attachment));
+            auto& image = HTMLImageElement::create(document);
+            image.setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(&document, buffer->extractData(), contentType)) });
+            image.setAttachmentElement(attachment);
             if (preferredSize.width)
-                image->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
+                image.setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
             if (preferredSize.height)
-                image->setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
-            fragment->appendChild(WTF::move(image));
+                image.setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
+            fragment.appendChild(image);
         } else {
-            attachment->updateAttributes(buffer->size(), AtomString { contentType }, defaultImageAttachmentName);
-            fragment->appendChild(WTF::move(attachment));
+            attachment.updateAttributes(buffer->size(), AtomString { contentType }, defaultImageAttachmentName);
+            fragment.appendChild(attachment);
         }
     } else {
-        attachment->setFile(File::create(&document, Blob::create(&document, buffer->extractData(), contentType), defaultImageAttachmentName), HTMLAttachmentElement::UpdateDisplayAttributes::Yes);
-        fragment->appendChild(WTF::move(attachment));
+        attachment.setFile(File::create(&document, Blob::create(&document, buffer->extractData(), contentType), defaultImageAttachmentName), HTMLAttachmentElement::UpdateDisplayAttributes::Yes);
+        fragment.appendChild(attachment);
     }
     return fragment;
 #else
@@ -296,16 +297,20 @@ static Ref<DocumentFragment> createFragmentForImageAttachment(LocalFrame& frame,
 #endif
 }
 
+#if ENABLE(ATTACHMENT_ELEMENT)
+struct AttachmentInsertionInfo {
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+public:
+    String fileName;
+    String contentType;
+    Ref<SharedBuffer> data;
+    Element* originalElement { nullptr };
+};
+#endif
+
 static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragment& fragment, const Vector<Ref<ArchiveResource>>& subresources)
 {
 #if ENABLE(ATTACHMENT_ELEMENT)
-    struct AttachmentInsertionInfo {
-        String fileName;
-        String contentType;
-        Ref<SharedBuffer> data;
-        Ref<Element> originalElement;
-    };
-
     Ref editor = protect(frame)->editor();
 
     ASSERT(DeprecatedGlobalSettings::attachmentElementEnabled());
@@ -318,8 +323,8 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         urlToResourceMap.set(AtomString { subresource->url().string() }, subresource.copyRef());
 
     Vector<SerializedAttachmentData> serializedAttachmentData;
-    for (Ref attachment : descendantsOfType<HTMLAttachmentElement>(fragment)) {
-        auto resourceURL = HTMLAttachmentElement::archiveResourceURL(attachment->uniqueIdentifier());
+    for (auto& attachment : descendantsOfType<HTMLAttachmentElement>(fragment)) {
+        auto resourceURL = HTMLAttachmentElement::archiveResourceURL(attachment.uniqueIdentifier());
         AtomString resourceURLAtom = toExistingAtomString(resourceURL.string());
         if (resourceURLAtom.isNull())
             continue;
@@ -327,16 +332,16 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         if (!resource)
             continue;
 
-        serializedAttachmentData.append({ attachment->uniqueIdentifier(), resource->mimeType(), protect(resource->data())->makeContiguous() });
+        serializedAttachmentData.append({ attachment.uniqueIdentifier(), resource->mimeType(), protect(resource->data())->makeContiguous() });
     }
 
     if (!serializedAttachmentData.isEmpty())
         editor->registerAttachments(WTF::move(serializedAttachmentData));
 
-    Vector<Ref<Element>> elementsToRemove;
-    Vector<AttachmentInsertionInfo> attachmentInsertionInfo;
-    for (Ref image : descendantsOfType<HTMLImageElement>(fragment)) {
-        auto resourceURLString = image->attributeWithoutSynchronization(HTMLNames::srcAttr);
+    GCRootedVector<Element*> elementsToRemove;
+    GCRootedVector<AttachmentInsertionInfo> attachmentInsertionInfo;
+    for (auto& image : descendantsOfType<HTMLImageElement>(fragment)) {
+        auto resourceURLString = image.attributeWithoutSynchronization(HTMLNames::srcAttr);
         if (resourceURLString.isEmpty())
             continue;
 
@@ -344,19 +349,19 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         if (!resource)
             continue;
 
-        String name = image->attributeWithoutSynchronization(HTMLNames::altAttr);
+        String name = image.attributeWithoutSynchronization(HTMLNames::altAttr);
         if (name.isEmpty())
             name = URL({ }, resourceURLString.impl()).lastPathComponent().toString();
         if (name.isEmpty())
             name = "media"_s;
 
-        attachmentInsertionInfo.append({ WTF::move(name), resource->mimeType(), protect(resource->data())->makeContiguous(), image.get() });
+        attachmentInsertionInfo.append(AttachmentInsertionInfo { WTF::move(name), resource->mimeType(), protect(resource->data())->makeContiguous(), &image });
     }
 
-    for (Ref object : descendantsOfType<HTMLObjectElement>(fragment)) {
-        auto resourceURLString = object->attributeWithoutSynchronization(HTMLNames::dataAttr);
+    for (auto& object : descendantsOfType<HTMLObjectElement>(fragment)) {
+        auto resourceURLString = object.attributeWithoutSynchronization(HTMLNames::dataAttr);
         if (resourceURLString.isEmpty()) {
-            elementsToRemove.append(object.get());
+            elementsToRemove.append(&object);
             continue;
         }
 
@@ -368,13 +373,13 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         if (name.isEmpty())
             name = "file"_s;
 
-        attachmentInsertionInfo.append({ WTF::move(name), resource->mimeType(), protect(resource->data())->makeContiguous(), object });
+        attachmentInsertionInfo.append(AttachmentInsertionInfo { WTF::move(name), resource->mimeType(), protect(resource->data())->makeContiguous(), &object });
     }
 
-    for (Ref source : descendantsOfType<HTMLSourceElement>(fragment)) {
-        auto resourceURLString = source->attributeWithoutSynchronization(HTMLNames::srcsetAttr);
+    for (auto& source : descendantsOfType<HTMLSourceElement>(fragment)) {
+        auto resourceURLString = source.attributeWithoutSynchronization(HTMLNames::srcsetAttr);
         if (resourceURLString.isEmpty()) {
-            elementsToRemove.append(source.get());
+            elementsToRemove.append(&source);
             continue;
         }
 
@@ -386,51 +391,51 @@ static void replaceRichContentWithAttachments(LocalFrame& frame, DocumentFragmen
         if (name.isEmpty())
             name = "media"_s;
 
-        attachmentInsertionInfo.append({ WTF::move(name), resource->mimeType(), protect(resource->data())->makeContiguous(), source });
+        attachmentInsertionInfo.append(AttachmentInsertionInfo { WTF::move(name), resource->mimeType(), protect(resource->data())->makeContiguous(), &source });
     }
 
-    for (auto& info : borrow(attachmentInsertionInfo)) {
-        auto originalElement = WTF::move(info.originalElement);
-        RefPtr parent { originalElement->parentNode() };
+    for (auto& info : attachmentInsertionInfo) {
+        auto* originalElement = info.originalElement;
+        auto* parent = originalElement->parentNode();
         if (!parent)
             continue;
 
         // If the filename begins with this sentinel value, this means that an existing attachment should be used.
         // See `HTMLConverter.mm` for more details.
         if (info.fileName.startsWith(WebContentReader::placeholderAttachmentFilenamePrefix)) {
-            RefPtr document = frame.document();
-            if (RefPtr existingAttachment = document->attachmentForIdentifier({ byteCast<Latin1Character>(protect(info.data)->span()) })) {
-                parent->replaceChild(*existingAttachment.get(), WTF::move(originalElement));
+            auto* document = frame.document();
+            if (auto* existingAttachment = document->attachmentForIdentifier({ byteCast<Latin1Character>(protect(info.data)->span()) })) {
+                parent->replaceChild(*existingAttachment, *originalElement);
                 continue;
             }
         }
 
-        auto attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, protect(fragment.document()));
+        auto& attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, fragment.document());
         if (supportsClientSideAttachmentData(frame)) {
-            if (RefPtr image = dynamicDowncast<HTMLImageElement>(originalElement); image && contentTypeIsSuitableForInlineImageRepresentation(info.contentType)) {
-                RefPtr document = frame.document();
+            if (auto* image = dynamicDowncast<HTMLImageElement>(originalElement); image && contentTypeIsSuitableForInlineImageRepresentation(info.contentType)) {
+                auto* document = frame.document();
                 Ref data = info.data;
-                image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(*document, Blob::create(document.get(), data->copyData(), info.contentType)) });
-                image->setAttachmentElement(attachment.copyRef());
-            } else if (RefPtr source = dynamicDowncast<HTMLSourceElement>(originalElement); source && contentTypeIsSuitableForInlineImageRepresentation(info.contentType)) {
-                RefPtr document = frame.document();
+                image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(*document, Blob::create(document, data->copyData(), info.contentType)) });
+                image->setAttachmentElement(attachment);
+            } else if (auto* source = dynamicDowncast<HTMLSourceElement>(originalElement); source && contentTypeIsSuitableForInlineImageRepresentation(info.contentType)) {
+                auto* document = frame.document();
                 Ref data = info.data;
-                source->setAttributeWithoutSynchronization(HTMLNames::srcsetAttr, AtomString { DOMURL::createObjectURL(*document, Blob::create(document.get(), data->copyData(), info.contentType)) });
-                source->setAttachmentElement(attachment.copyRef());
+                source->setAttributeWithoutSynchronization(HTMLNames::srcsetAttr, AtomString { DOMURL::createObjectURL(*document, Blob::create(document, data->copyData(), info.contentType)) });
+                source->setAttachmentElement(attachment);
             } else {
-                attachment->updateAttributes(info.data->size(), AtomString { info.contentType }, AtomString { info.fileName });
-                parent->replaceChild(attachment, WTF::move(originalElement));
+                attachment.updateAttributes(info.data->size(), AtomString { info.contentType }, AtomString { info.fileName });
+                parent->replaceChild(attachment, *originalElement);
             }
-            editor->registerAttachmentIdentifier(attachment->ensureUniqueIdentifier(), WTF::move(info.contentType), WTF::move(info.fileName), WTF::move(info.data));
+            editor->registerAttachmentIdentifier(attachment.ensureUniqueIdentifier(), WTF::move(info.contentType), WTF::move(info.fileName), WTF::move(info.data));
         } else {
-            RefPtr document = frame.document();
+            auto* document = frame.document();
             Ref data = info.data;
-            attachment->setFile(File::create(document.get(), Blob::create(document.get(), data->copyData(), WTF::move(info.contentType)), WTF::move(info.fileName)), HTMLAttachmentElement::UpdateDisplayAttributes::Yes);
-            parent->replaceChild(WTF::move(attachment), WTF::move(originalElement));
+            attachment.setFile(File::create(document, Blob::create(document, data->copyData(), WTF::move(info.contentType)), WTF::move(info.fileName)), HTMLAttachmentElement::UpdateDisplayAttributes::Yes);
+            parent->replaceChild(attachment, *originalElement);
         }
     }
 
-    for (auto& elementToRemove : borrow(elementsToRemove))
+    for (auto* elementToRemove : elementsToRemove)
         elementToRemove->remove();
 #else
     UNUSED_PARAM(fragment);
@@ -460,27 +465,27 @@ static void simplifyFragmentForSingleTextAttachment(NSAttributedString *string, 
     if (stringLength == 2 && [plainText characterAtIndex:1] != newlineCharacter)
         return;
 
-    RefPtr pictureOrImage = [&] -> RefPtr<HTMLElement> {
+    auto* pictureOrImage = [&] -> HTMLElement* {
         for (auto& element : descendantsOfType<HTMLElement>(fragment)) {
             if (isAnyOf<HTMLPictureElement, HTMLImageElement>(element))
                 return &element;
         }
-        return { };
+        return nullptr;
     }();
 
     if (!pictureOrImage)
         return;
 
     fragment.removeChildren();
-    fragment.appendChild(pictureOrImage.releaseNonNull());
+    fragment.appendChild(*pictureOrImage);
 }
 
-RefPtr<DocumentFragment> createFragment(LocalFrame& frame, NSAttributedString *string, OptionSet<FragmentCreationOptions> fragmentCreationOptions)
+DocumentFragment* createFragment(LocalFrame& frame, NSAttributedString *string, OptionSet<FragmentCreationOptions> fragmentCreationOptions)
 {
     if (!frame.page())
         return nullptr;
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return nullptr;
 
@@ -493,32 +498,32 @@ RefPtr<DocumentFragment> createFragment(LocalFrame& frame, NSAttributedString *s
         return nullptr;
 
     if (fragmentCreationOptions.contains(FragmentCreationOptions::IgnoreResources))
-        return fragmentAndResources.fragment;
+        return fragmentAndResources.fragment.get();
 
     if (!DeprecatedGlobalSettings::customPasteboardDataEnabled()) {
         if (RefPtr loader = frame.loader().documentLoader()) {
             for (auto& resource : borrow(fragmentAndResources.resources))
                 loader->addArchiveResource(resource.copyRef());
         }
-        return WTF::move(fragmentAndResources.fragment);
+        return fragmentAndResources.fragment.get();
     }
 
     if (shouldReplaceRichContentWithAttachments()) {
-        replaceRichContentWithAttachments(frame, protect(*fragmentAndResources.fragment), fragmentAndResources.resources);
-        return WTF::move(fragmentAndResources.fragment);
+        replaceRichContentWithAttachments(frame, *fragmentAndResources.fragment, fragmentAndResources.resources);
+        return fragmentAndResources.fragment.get();
     }
 
     HashMap<AtomString, AtomString> blobURLMap;
     for (auto& subresource : borrow(fragmentAndResources.resources)) {
         Ref data = subresource->data();
-        Ref blob = Blob::create(document.get(), data->copyData(), subresource->mimeType());
+        Ref blob = Blob::create(document, data->copyData(), subresource->mimeType());
         String blobURL = DOMURL::createObjectURL(*document, blob);
         blobURLMap.set(AtomString { subresource->url().string() }, AtomString { blobURL });
     }
 
     replaceSubresourceURLs(*fragmentAndResources.fragment, WTF::move(blobURLMap));
-    simplifyFragmentForSingleTextAttachment(string, protect(*fragmentAndResources.fragment));
-    return WTF::move(fragmentAndResources.fragment);
+    simplifyFragmentForSingleTextAttachment(string, *fragmentAndResources.fragment);
+    return fragmentAndResources.fragment.get();
 }
 
 struct MarkupAndArchive {
@@ -547,15 +552,15 @@ static std::optional<MarkupAndArchive> extractMarkupAndArchive(SharedBuffer& buf
 static String sanitizeMarkupWithArchive(LocalFrame& frame, Document& destinationDocument, MarkupAndArchive& markupAndArchive, MSOListQuirks msoListQuirks, NOESCAPE const std::function<bool(const String)>& canShowMIMETypeAsHTML)
 {
     Ref page = createPageForSanitizingWebContent(&destinationDocument);
-    RefPtr stagingDocument = page->localTopDocument();
+    auto* stagingDocument = page->localTopDocument();
     if (!stagingDocument)
         return String();
 
-    auto fragment = createFragmentFromMarkup(*stagingDocument, markupAndArchive.markup, markupAndArchive.mainResource->url().string(), { });
+    auto& fragment = createFragmentFromMarkup(*stagingDocument, markupAndArchive.markup, markupAndArchive.mainResource->url().string(), { });
 
     if (shouldReplaceRichContentWithAttachments()) {
         replaceRichContentWithAttachments(frame, fragment, markupAndArchive.archive->subresources());
-        return sanitizedMarkupForFragmentInDocument(WTF::move(fragment), *stagingDocument, msoListQuirks, markupAndArchive.markup);
+        return sanitizedMarkupForFragmentInDocument(fragment, *stagingDocument, msoListQuirks, markupAndArchive.markup);
     }
 
     HashMap<AtomString, AtomString> blobOrDataURLMap;
@@ -599,9 +604,9 @@ static String sanitizeMarkupWithArchive(LocalFrame& frame, Document& destination
         blobOrDataURLMap.set(AtomString { subframeURL.string() }, AtomString { subframeBlobURL });
     }
 
-    replaceSubresourceURLs(fragment.get(), WTF::move(blobOrDataURLMap));
+    replaceSubresourceURLs(fragment, WTF::move(blobOrDataURLMap));
 
-    return sanitizedMarkupForFragmentInDocument(WTF::move(fragment), *stagingDocument, msoListQuirks, markupAndArchive.markup);
+    return sanitizedMarkupForFragmentInDocument(fragment, *stagingDocument, msoListQuirks, markupAndArchive.markup);
 }
 
 bool WebContentReader::readWebArchive(SharedBuffer& buffer)
@@ -617,25 +622,25 @@ bool WebContentReader::readWebArchive(SharedBuffer& buffer)
     if (!result)
         return false;
     
-    Ref frameDocument = *frame->document();
+    auto& frameDocument = *frame->document();
     if (!DeprecatedGlobalSettings::customPasteboardDataEnabled()) {
-        m_fragment = createFragmentFromMarkup(frameDocument, result->markup, result->mainResource->url().string(), { });
+        m_fragment = &createFragmentFromMarkup(frameDocument, result->markup, result->mainResource->url().string(), { });
         if (RefPtr loader = frame->loader().documentLoader())
             loader->addAllArchiveResources(result->archive.get());
         return true;
     }
 
     if (!shouldSanitize()) {
-        m_fragment = createFragmentFromMarkup(frameDocument, result->markup, result->mainResource->url().string(), { });
+        m_fragment = &createFragmentFromMarkup(frameDocument, result->markup, result->mainResource->url().string(), { });
         return true;
     }
 
     String sanitizedMarkup = sanitizeMarkupWithArchive(frame, frameDocument, *result, msoListQuirksForMarkup(), [&] (const String& type) {
         return frame->loader().client().canShowMIMETypeAsHTML(type);
     });
-    m_fragment = createFragmentFromMarkup(frameDocument, sanitizedMarkup, aboutBlankURL().string(), { });
+    m_fragment = &createFragmentFromMarkup(frameDocument, sanitizedMarkup, aboutBlankURL().string(), { });
 
-    return m_fragment;
+    return static_cast<bool>(m_fragment);
 }
 
 bool WebContentMarkupReader::readWebArchive(SharedBuffer& buffer)
@@ -655,7 +660,7 @@ bool WebContentMarkupReader::readWebArchive(SharedBuffer& buffer)
         return true;
     }
 
-    m_markup = sanitizeMarkupWithArchive(frame, *protect(frame->document()), *result, msoListQuirksForMarkup(), [&] (const String& type) {
+    m_markup = sanitizeMarkupWithArchive(frame, *frame->document(), *result, msoListQuirksForMarkup(), [&](const String& type) {
         return frame->loader().client().canShowMIMETypeAsHTML(type);
     });
 
@@ -681,7 +686,7 @@ bool WebContentReader::readHTML(const String& string)
 {
     if (frame().settings().preferMIMETypeForImages() || !frame().document())
         return false;
-    Ref document = *frame().document();
+    auto& document = *frame().document();
 
     String stringOmittingMicrosoftPrefix = stripMicrosoftPrefix(string);
     if (stringOmittingMicrosoftPrefix.isEmpty())
@@ -689,7 +694,7 @@ bool WebContentReader::readHTML(const String& string)
 
     String markup;
     if (DeprecatedGlobalSettings::customPasteboardDataEnabled() && shouldSanitize()) {
-        markup = sanitizeMarkup(stringOmittingMicrosoftPrefix, document.ptr(), msoListQuirksForMarkup(), WTF::Function<void (DocumentFragment&)> { [] (DocumentFragment& fragment) {
+        markup = sanitizeMarkup(stringOmittingMicrosoftPrefix, &document, msoListQuirksForMarkup(), WTF::Function<void (DocumentFragment&)> { [](DocumentFragment& fragment) {
             removeSubresourceURLAttributes(fragment, [](auto& url) {
                 return url.protocolIsFile();
             });
@@ -708,7 +713,7 @@ bool WebContentMarkupReader::readHTML(const String& string)
 
     String rawHTML = stripMicrosoftPrefix(string);
     if (shouldSanitize()) {
-        m_markup = sanitizeMarkup(rawHTML, protect(frame().document()).get(), msoListQuirksForMarkup(), WTF::Function<void (DocumentFragment&)> { [] (DocumentFragment& fragment) {
+        m_markup = sanitizeMarkup(rawHTML, frame().document(), msoListQuirksForMarkup(), WTF::Function<void (DocumentFragment&)> { [](DocumentFragment& fragment) {
             removeSubresourceURLAttributes(fragment, [](auto& url) {
                 return url.protocolIsFile();
             });
@@ -726,10 +731,10 @@ bool WebContentReader::readRTFD(SharedBuffer& buffer)
         return false;
 
     RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFDTextDocumentType } documentAttributes:nil error:nil]);
-    auto fragment = createFragment(frame, string.get());
+    auto* fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
-    addFragment(fragment.releaseNonNull());
+    addFragment(*fragment);
 
     return true;
 }
@@ -740,7 +745,7 @@ bool WebContentMarkupReader::readRTFD(SharedBuffer& buffer)
     if (!frame->document())
         return false;
     RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFDTextDocumentType } documentAttributes:nil error:nil]);
-    auto fragment = createFragment(frame, string.get());
+    auto* fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
 
@@ -755,10 +760,10 @@ bool WebContentReader::readRTF(SharedBuffer& buffer)
         return false;
 
     RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFTextDocumentType } documentAttributes:nil error:nil]);
-    auto fragment = createFragment(frame, string.get());
+    auto* fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
-    addFragment(fragment.releaseNonNull());
+    addFragment(*fragment);
 
     return true;
 }
@@ -769,7 +774,7 @@ bool WebContentMarkupReader::readRTF(SharedBuffer& buffer)
     if (!frame->document())
         return false;
     RetainPtr string = adoptNS([[NSAttributedString alloc] initWithData:buffer.createNSData().get() options:@{ NSDocumentTypeDocumentOption: NSRTFTextDocumentType } documentAttributes:nil error:nil]);
-    auto fragment = createFragment(frame, string.get());
+    auto* fragment = createFragment(frame, string.get());
     if (!fragment)
         return false;
     m_markup = serializeFragment(*fragment, SerializedNodes::SubtreeIncludingNode);
@@ -796,7 +801,7 @@ bool WebContentReader::readImage(Ref<FragmentedSharedBuffer>&& bufferMoveIn, con
     Ref buffer = WTF::move(bufferMoveIn);
     ASSERT(frame().document());
     Ref frame = this->frame();
-    Ref document = *frame->document();
+    auto& document = *frame->document();
     if (shouldReplaceRichContentWithAttachments())
         addFragment(createFragmentForImageAttachment(frame, document, WTF::move(buffer), type, preferredPresentationSize));
     else {
@@ -804,11 +809,11 @@ bool WebContentReader::readImage(Ref<FragmentedSharedBuffer>&& bufferMoveIn, con
         if (linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::DataURLForPastedImages))
             imageURL = dataURLForImageData(buffer->makeContiguous()->span(), type);
         else
-            imageURL = DOMURL::createObjectURL(document, Blob::create(document.ptr(), buffer->extractData(), type));
+            imageURL = DOMURL::createObjectURL(document, Blob::create(&document, buffer->extractData(), type));
         addFragment(createFragmentForImageAndURL(document, imageURL, preferredPresentationSize));
     }
 
-    return m_fragment;
+    return static_cast<bool>(m_fragment);
 }
 
 #if ENABLE(ATTACHMENT_ELEMENT)
@@ -822,12 +827,12 @@ static String typeForAttachmentElement(const String& contentType)
     return mimeType.isEmpty() ? contentType : mimeType;
 }
 
-static Ref<HTMLElement> attachmentForFilePath(LocalFrame& frame, const String& path, PresentationSize preferredSize, const String& explicitContentType)
+static HTMLElement& attachmentForFilePath(LocalFrame& frame, const String& path, PresentationSize preferredSize, const String& explicitContentType)
 {
-    Ref document = *frame.document();
-    auto attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
+    auto& document = *frame.document();
+    auto& attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
     if (!supportsClientSideAttachmentData(frame)) {
-        attachment->setFile(File::create(document.ptr(), path), HTMLAttachmentElement::UpdateDisplayAttributes::Yes);
+        attachment.setFile(File::create(&document, path), HTMLAttachmentElement::UpdateDisplayAttributes::Yes);
         return attachment;
     }
 
@@ -848,29 +853,29 @@ static Ref<HTMLElement> attachmentForFilePath(LocalFrame& frame, const String& p
     if (fileType && !isDirectory)
         fileSizeForDisplay = FileSystem::fileSize(path.impl()).value_or(0);
 
-    protect(protect(frame)->editor())->registerAttachmentIdentifier(attachment->ensureUniqueIdentifier(), contentType, path);
+    protect(protect(frame)->editor())->registerAttachmentIdentifier(attachment.ensureUniqueIdentifier(), contentType, path);
 
     if (!fileType)
-        attachment->setAttributeWithoutSynchronization(HTMLNames::progressAttr, AtomString::number(0));
+        attachment.setAttributeWithoutSynchronization(HTMLNames::progressAttr, AtomString::number(0));
     else if (contentTypeIsSuitableForInlineImageRepresentation(contentType)) {
-        auto image = HTMLImageElement::create(document);
-        image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, File::create(document.ptr(), path)) });
-        image->setAttachmentElement(WTF::move(attachment));
+        auto& image = HTMLImageElement::create(document);
+        image.setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, File::create(&document, path)) });
+        image.setAttachmentElement(attachment);
         if (preferredSize.width)
-            image->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
+            image.setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
         if (preferredSize.height)
-            image->setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
+            image.setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
         return image;
     }
 
-    attachment->updateAttributes(WTF::move(fileSizeForDisplay), AtomString { contentType }, AtomString { FileSystem::pathFileName(path.impl()).get() });
+    attachment.updateAttributes(WTF::move(fileSizeForDisplay), AtomString { contentType }, AtomString { FileSystem::pathFileName(path.impl()).get() });
     return attachment;
 }
 
-static Ref<HTMLElement> attachmentForData(LocalFrame& frame, FragmentedSharedBuffer& buffer, const String& contentType, const AtomString& name, PresentationSize preferredSize)
+static HTMLElement& attachmentForData(LocalFrame& frame, FragmentedSharedBuffer& buffer, const String& contentType, const AtomString& name, PresentationSize preferredSize)
 {
-    Ref document = *frame.document();
-    auto attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
+    auto& document = *frame.document();
+    auto& attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
     auto attachmentType = typeForAttachmentElement(contentType);
 
     // FIXME: We should instead ask CoreServices for a preferred name corresponding to the given content type.
@@ -883,24 +888,24 @@ static Ref<HTMLElement> attachmentForData(LocalFrame& frame, FragmentedSharedBuf
         fileName = name;
 
     if (!supportsClientSideAttachmentData(frame)) {
-        attachment->setFile(File::create(document.ptr(), Blob::create(document.ptr(), buffer.copyData(), WTF::move(attachmentType)), fileName));
+        attachment.setFile(File::create(&document, Blob::create(&document, buffer.copyData(), WTF::move(attachmentType)), fileName));
         return attachment;
     }
 
-    protect(protect(frame)->editor())->registerAttachmentIdentifier(attachment->ensureUniqueIdentifier(), attachmentType, fileName, buffer);
+    protect(protect(frame)->editor())->registerAttachmentIdentifier(attachment.ensureUniqueIdentifier(), attachmentType, fileName, buffer);
 
     if (contentTypeIsSuitableForInlineImageRepresentation(attachmentType)) {
-        auto image = HTMLImageElement::create(document);
-        image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, File::create(document.ptr(), Blob::create(document.ptr(), buffer.copyData(), WTF::move(attachmentType)), WTF::move(fileName))) });
-        image->setAttachmentElement(WTF::move(attachment));
+        auto& image = HTMLImageElement::create(document);
+        image.setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, File::create(&document, Blob::create(&document, buffer.copyData(), WTF::move(attachmentType)), WTF::move(fileName))) });
+        image.setAttachmentElement(attachment);
         if (preferredSize.width)
-            image->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
+            image.setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
         if (preferredSize.height)
-            image->setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
+            image.setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
         return image;
     }
 
-    attachment->updateAttributes({ buffer.size() }, AtomString { attachmentType }, WTF::move(fileName));
+    attachment.updateAttributes({ buffer.size() }, AtomString { attachmentType }, WTF::move(fileName));
     return attachment;
 }
 
@@ -912,13 +917,13 @@ bool WebContentReader::readFilePath(const String& path, PresentationSize preferr
     if (path.isEmpty() || !frame->document())
         return false;
 
-    Ref document = *frame->document();
+    auto& document = *frame->document();
     if (!m_fragment)
-        m_fragment = document->createDocumentFragment();
+        m_fragment = &document.createDocumentFragment();
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     if (DeprecatedGlobalSettings::attachmentElementEnabled())
-        protect(fragment())->appendChild(attachmentForFilePath(frame, path, preferredPresentationSize, contentType));
+        fragment()->appendChild(attachmentForFilePath(frame, path, preferredPresentationSize, contentType));
 #endif
 
     return true;
@@ -947,18 +952,18 @@ bool WebContentReader::readURL(const URL& url, const String& title)
         return url;
     }().string();
 
-    Ref document = *frame->document();
-    auto anchor = HTMLAnchorElement::create(document.get());
-    anchor->setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { sanitizedURLString.get() });
+    auto& document = *frame->document();
+    auto& anchor = HTMLAnchorElement::create(document);
+    anchor.setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { sanitizedURLString.get() });
 
     RetainPtr linkText = title.isEmpty() ? createNSString(sanitizedURLString) : title.createNSString();
-    anchor->appendChild(document->createTextNode([linkText precomposedStringWithCanonicalMapping]));
+    anchor.appendChild(document.createTextNode([linkText precomposedStringWithCanonicalMapping]));
 
-    auto newFragment = document->createDocumentFragment();
+    auto& newFragment = document.createDocumentFragment();
     if (m_fragment)
-        newFragment->appendChild(HTMLBRElement::create(document.get()));
-    newFragment->appendChild(anchor);
-    addFragment(WTF::move(newFragment));
+        newFragment.appendChild(HTMLBRElement::create(document));
+    newFragment.appendChild(anchor);
+    addFragment(newFragment);
     return true;
 }
 
@@ -971,15 +976,15 @@ bool WebContentReader::readDataBuffer(SharedBuffer& buffer, const String& type, 
         return false;
 
     Ref frame = this->frame();
-    RefPtr document { frame->document() };
+    auto* document = frame->document();
     if (!document)
         return false;
 
     if (!m_fragment)
-        m_fragment = document->createDocumentFragment();
+        m_fragment = &document->createDocumentFragment();
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    protect(fragment())->appendChild(attachmentForData(frame, buffer, type, name, preferredPresentationSize));
+    fragment()->appendChild(attachmentForData(frame, buffer, type, name, preferredPresentationSize));
 #else
     UNUSED_PARAM(type);
     UNUSED_PARAM(name);

@@ -28,30 +28,33 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/AnimationFrameRate.h>
 #include <WebCore/AnimationFrameRatePreset.h>
+#include <WebCore/AnimationTimeline.h>
 #include <WebCore/AnimationTriggerAction.h>
 #include <WebCore/CSSNumericValue.h>
 #include <WebCore/CSSOMKeywordValue.h>
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IDLTypes.h>
 #include <WebCore/ResolvableTimelineRange.h>
 #include <WebCore/Styleable.h>
 #include <WebCore/TimelineRangeValue.h>
 #include <WebCore/WebAnimationTypes.h>
-#include <wtf/CheckedPtr.h>
 #include <wtf/Forward.h>
 #include <wtf/Markable.h>
-#include <wtf/RefCounted.h>
 #include <wtf/Seconds.h>
 #include <wtf/UniqueRef.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class AnimationEffect;
 class AnimationEventBase;
-class AnimationTimeline;
 class AnimationTrigger;
 enum class AnimationTriggerTransition : bool;
 class Document;
@@ -64,20 +67,26 @@ class ComputedStyle;
 struct ResolutionContext;
 }
 
-class WebAnimation : public RefCounted<WebAnimation>, public EventTarget, public ActiveDOMObject, public CanMakeCheckedPtr<WebAnimation> {
-    WTF_MAKE_TZONE_ALLOCATED(WebAnimation);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebAnimation);
+class WebAnimation : public EventTarget, public GCObject, public ActiveDOMObject {
+    WEBCORE_MAKE_GC_ALLOCATED(WebAnimation);
 public:
-    static Ref<WebAnimation> create(Document&, AnimationEffect*);
-    static Ref<WebAnimation> create(Document&, AnimationEffect*, AnimationTimeline*);
+    using GCRootType = WebAnimation;
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
+    static WebAnimation& create(Document&, AnimationEffect*);
+    static WebAnimation& create(Document&, AnimationEffect*, AnimationTimeline*);
     ~WebAnimation();
 
     // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(static_cast<const EventTarget*>(this)) - 16); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
-    NODELETE WEBCORE_EXPORT static HashSet<CheckedRef<WebAnimation>>& instances();
+    NODELETE WEBCORE_EXPORT static GCWeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData>& instances();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     virtual bool isStyleOriginatedAnimation() const { return false; }
     virtual bool isCSSAnimation() const { return false; }
@@ -89,9 +98,9 @@ public:
     void setId(String&&);
 
     AnimationEffect* bindingsEffect() const { return effect(); }
-    virtual void setBindingsEffect(RefPtr<AnimationEffect>&&);
-    AnimationEffect* effect() const LIFETIME_BOUND { return m_effect.get(); }
-    void setEffect(RefPtr<AnimationEffect>&&);
+    virtual void setBindingsEffect(AnimationEffect*);
+    WEBCORE_EXPORT AnimationEffect* effect() const LIFETIME_BOUND;
+    void setEffect(AnimationEffect*);
     NODELETE KeyframeEffect* keyframeEffect() const;
 
     virtual AnimationTimeline* bindingsTimeline() const;
@@ -114,10 +123,10 @@ public:
 
     bool pending() const { return hasPendingPauseTask() || hasPendingPlayTask(); }
 
-    using ReadyPromise = DOMPromiseProxyWithResolveCallback<IDLInterface<WebAnimation>>;
+    using ReadyPromise = DOMPromiseProxyWithResolveCallback<IDLGCInterface<WebAnimation>>;
     ReadyPromise& ready() LIFETIME_BOUND { return m_readyPromise.get(); }
 
-    using FinishedPromise = DOMPromiseProxyWithResolveCallback<IDLInterface<WebAnimation>>;
+    using FinishedPromise = DOMPromiseProxyWithResolveCallback<IDLGCInterface<WebAnimation>>;
     FinishedPromise& finished() LIFETIME_BOUND { return m_finishedPromise.get(); }
 
     enum class Silently : bool { No, Yes };
@@ -210,7 +219,7 @@ protected:
     explicit WebAnimation(Document&);
 
     void initialize();
-    void enqueueAnimationEvent(Ref<AnimationEventBase>&&);
+    void enqueueAnimationEvent(AnimationEventBase&);
     virtual void animationDidFinish();
     NODELETE WebAnimationTime zeroTime() const;
 
@@ -238,7 +247,7 @@ private:
     void runPendingPauseTask();
     void runPendingPlayTask();
     void resetPendingTasks();
-    void setEffectInternal(RefPtr<AnimationEffect>&&, bool = false);
+    void setEffectInternal(AnimationEffect*, bool = false);
     void setTimelineInternal(RefPtr<AnimationTimeline>&&);
     bool computeRelevance();
     void invalidateEffect();
@@ -258,11 +267,12 @@ private:
 
     // EventTarget
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::WebAnimation; }
-    void refEventTarget() final { ref(); }
-    void derefEventTarget() final { deref(); }
+    void refEventTarget() final { }
+    void derefEventTarget() final { }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
 
-    RefPtr<AnimationEffect> m_effect;
-    RefPtr<AnimationTimeline> m_timeline;
+    GCMember<AnimationEffect> m_effect;
+    GCMember<AnimationTimeline> m_timeline;
     UniqueRef<ReadyPromise> m_readyPromise;
     UniqueRef<FinishedPromise> m_finishedPromise;
     std::optional<WebAnimationTime> m_previousCurrentTime;
@@ -295,6 +305,12 @@ private:
     RefPtr<AnimationTrigger> m_trigger;
     std::pair<AnimationTriggerAction, AnimationTriggerAction> m_triggerActions { AnimationTriggerAction::None, AnimationTriggerAction::None };
 };
+
+template<typename Visitor>
+void WebAnimation::visitGCMembers(Visitor& visitor) const
+{
+    m_effect.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

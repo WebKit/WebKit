@@ -62,7 +62,7 @@ ImageBitmapCanvas ImageBitmapRenderingContext::canvas()
     if (RefPtr offscreenCanvas = dynamicDowncast<OffscreenCanvas>(base.get()))
         return offscreenCanvas.releaseNonNull();
 #endif
-    return downcast<HTMLCanvasElement>(base.get());
+    return GCPersistent<HTMLCanvasElement> { downcast<HTMLCanvasElement>(base.get()) };
 }
 
 ExceptionOr<void> ImageBitmapRenderingContext::transferFromImageBitmap(RefPtr<ImageBitmap> imageBitmap)

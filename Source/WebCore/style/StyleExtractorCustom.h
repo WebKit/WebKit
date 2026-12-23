@@ -543,8 +543,8 @@ template<CSSPropertyID propertyID> struct PreferredSizeSharedAdaptor {
                 // because the bounding box may be empty when only one dimension is set. Per the
                 // SVG2 sizing spec, keywords like 'auto' resolve to 0 for these elements; that
                 // happens via SVGLengthContext's non-numeric fallback path.
-                if (RefPtr svgElement = dynamicDowncast<SVGElement>(state.element.get())) {
-                    SVGLengthContext lengthContext(svgElement.get());
+                if (auto* svgElement = dynamicDowncast<SVGElement>(state.element)) {
+                    SVGLengthContext lengthContext(svgElement);
                     if constexpr (propertyID == CSSPropertyID::Width)
                         return functor(Length<> { lengthContext.valueForLength(state.style->width(), ZoomFactor::none(), SVGLengthMode::Width) });
                     else if constexpr (propertyID == CSSPropertyID::Height)
@@ -669,7 +669,7 @@ inline float fontSizeIncludingTextZoom(const ExtractorState& state)
     auto size = state.style->fontDescription().unzoomedUsedSize();
     if (is<SVGElement>(state.element))
         return size;
-    return size * textZoomFactorForFontSize(state.style, state.element->document());
+    return size * textZoomFactorForFontSize(state.style, state.element.document());
 }
 
 // MARK: - Adaptors
@@ -681,7 +681,7 @@ template<CSSPropertyID> struct PropertyExtractorAdaptor;
 template<> struct PropertyExtractorAdaptor<CSSPropertyID::Direction> {
     template<typename F> decltype(auto) computedValue(ExtractorState& state, NOESCAPE const F& functor) const
     {
-        if (state.element.ptr() == state.element->document().documentElement() && !state.style->hasExplicitlySetDirection())
+        if (&state.element == state.element.document().documentElement() && !state.style->hasExplicitlySetDirection())
             return functor(ComputedStyle::initialDirection());
         return functor(state.style->writingMode().computedTextDirection());
     }
@@ -690,7 +690,7 @@ template<> struct PropertyExtractorAdaptor<CSSPropertyID::Direction> {
 template<> struct PropertyExtractorAdaptor<CSSPropertyID::WritingMode> {
     template<typename F> decltype(auto) computedValue(ExtractorState& state, NOESCAPE const F& functor) const
     {
-        if (state.element.ptr() == state.element->document().documentElement() && !state.style->hasExplicitlySetWritingMode())
+        if (&state.element == state.element.document().documentElement() && !state.style->hasExplicitlySetWritingMode())
             return functor(ComputedStyle::initialWritingMode());
         return functor(state.style->writingMode().computedWritingMode());
     }
@@ -2017,7 +2017,7 @@ template<CSSPropertyID property> inline Ref<CSSValue> extractFillLayerPropertySh
     static_assert(property == CSSPropertyID::Background || property == CSSPropertyID::Mask);
 
     auto computeRenderStyle = [&](std::unique_ptr<ComputedStyle>& ownedStyle) -> const ComputedStyle* {
-        if (CheckedPtr renderer = state.element->renderer(); renderer && renderer->isComposited() && Interpolation::isAccelerated(property, protect(state.element->document().settings()))) {
+        if (CheckedPtr renderer = state.element.renderer(); renderer && renderer->isComposited() && Interpolation::isAccelerated(property, protect(state.element.document().settings()))) {
             ownedStyle = renderer->animatedStyle();
             if (state.pseudoElementIdentifier) {
                 // FIXME: This cached pseudo style will only exist if the animation has been run at least once.
@@ -2026,7 +2026,7 @@ template<CSSPropertyID property> inline Ref<CSSValue> extractFillLayerPropertySh
             return ownedStyle.get();
         }
 
-        return state.element->computedStyle(state.pseudoElementIdentifier);
+        return state.element.computedStyle(state.pseudoElementIdentifier);
     };
 
     auto layerCount = [&] -> size_t {

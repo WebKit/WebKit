@@ -46,12 +46,12 @@ void JSResizeObserver::visitAdditionalChildrenInGCThread(Visitor& visitor)
 
     for (const auto& weakTarget : wrapped().activeObservationTargets()) {
         SUPPRESS_UNCHECKED_LOCAL if (auto* element = weakTarget.get())
-            addWebCoreOpaqueRoot(visitor, element);
+            visitGCNode(visitor, element);
     }
 
     for (const auto& weakTarget : wrapped().targetsWaitingForFirstObservation()) {
         SUPPRESS_UNCHECKED_LOCAL if (auto* element = weakTarget.get())
-            addWebCoreOpaqueRoot(visitor, element);
+            visitGCNode(visitor, element);
     }
 }
 

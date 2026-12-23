@@ -140,11 +140,11 @@ void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldCla
 
     if (mayAffectStyleInShadowTree) {
         // FIXME: We should do fine-grained invalidation for shadow tree.
-        m_element->invalidateStyleForSubtree();
+        m_element.invalidateStyleForSubtree();
     }
 
     if (shouldInvalidateCurrent)
-        m_element->invalidateStyle();
+        m_element.invalidateStyle();
 
     auto collect = [&](auto& ruleSets, std::optional<MatchElement::Relation> onlyRelation = { }) {
         addClassPrefixChangesIfNeeded(ruleSets.features());
@@ -161,9 +161,9 @@ void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldCla
         }
     };
 
-    collect(m_element->styleResolver().ruleSets());
+    collect(m_element.styleResolver().ruleSets());
 
-    if (RefPtr shadowRoot = m_element->shadowRoot())
+    if (auto* shadowRoot = m_element.shadowRoot())
         collect(protect(shadowRoot->styleScope())->resolver().ruleSets(), MatchElement::Relation::Host);
 }
 

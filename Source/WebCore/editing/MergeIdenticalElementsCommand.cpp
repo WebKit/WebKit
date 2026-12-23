@@ -31,55 +31,58 @@
 
 namespace WebCore {
 
-MergeIdenticalElementsCommand::MergeIdenticalElementsCommand(Ref<Element>&& first, Ref<Element>&& second)
-    : SimpleEditCommand(first->document())
-    , m_element1(WTF::move(first))
-    , m_element2(WTF::move(second))
+MergeIdenticalElementsCommand::MergeIdenticalElementsCommand(Element& first, Element& second)
+    : SimpleEditCommand(first.document())
+    , m_element1(first)
+    , m_element2(second)
 {
-    ASSERT(m_element1->nextSibling() == m_element2.ptr());
+    ASSERT(m_element1->nextSibling() == m_element2.get());
 }
+
+MergeIdenticalElementsCommand::~MergeIdenticalElementsCommand() = default;
 
 void MergeIdenticalElementsCommand::doApply()
 {
-    if (m_element1->nextSibling() != m_element2.ptr() || !m_element1->hasEditableStyle() || !m_element2->hasEditableStyle())
+    if (m_element1->nextSibling() != m_element2.get() || !m_element1->hasEditableStyle() || !m_element2->hasEditableStyle())
         return;
 
     m_atChild = m_element2->firstChild();
 
-    Vector<Ref<Node>> children;
-    for (RefPtr child = m_element1->firstChild(); child; child = child->nextSibling())
-        children.append(*child);
+    GCRootedVector<Node*> children;
+    for (auto* child = m_element1->firstChild(); child; child = child->nextSibling())
+        children.append(child);
 
-    for (Ref child : children)
-        m_element2->insertBefore(child, m_atChild.copyRef());
+    for (auto* child : children)
+        m_element2->insertBefore(*child, m_atChild.get());
 
     m_element1->remove();
 }
 
 void MergeIdenticalElementsCommand::doUnapply()
 {
-    RefPtr<Node> atChild = WTF::move(m_atChild);
+    auto* atChild = m_atChild.get();
+    m_atChild = nullptr;
 
-    RefPtr parent = m_element2->parentNode();
+    auto* parent = m_element2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
 
-    if (parent->insertBefore(m_element1, m_element2.copyRef()).hasException())
+    if (parent->insertBefore(*m_element1, m_element2.get()).hasException())
         return;
 
-    Vector<Ref<Node>> children;
-    for (RefPtr child = m_element2->firstChild(); child && child != atChild; child = child->nextSibling())
-        children.append(*child);
+    GCRootedVector<Node*> children;
+    for (auto* child = m_element2->firstChild(); child && child != atChild; child = child->nextSibling())
+        children.append(child);
 
-    for (Ref child : children)
-        m_element1->appendChild(child);
+    for (auto* child : children)
+        m_element1->appendChild(*child);
 }
 
 #ifndef NDEBUG
 void MergeIdenticalElementsCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_element1.ptr(), nodes);
-    addNodeAndDescendants(m_element2.ptr(), nodes);
+    addNodeAndDescendants(m_element1.get(), nodes);
+    addNodeAndDescendants(m_element2.get(), nodes);
 }
 #endif
 

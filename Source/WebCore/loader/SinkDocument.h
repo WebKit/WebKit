@@ -31,13 +31,12 @@
 namespace WebCore {
 
 class SinkDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(SinkDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SinkDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(SinkDocument);
 public:
-    static Ref<SinkDocument> create(LocalFrame& frame, const URL& url)
+    static SinkDocument& create(LocalFrame& frame, const URL& url)
     {
-        auto document = adoptRef(*new SinkDocument(frame, url));
-        document->addToContextsMap();
+        auto& document = *new SinkDocument(frame, url);
+        document.addToContextsMap();
         return document;
     }
 

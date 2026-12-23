@@ -39,15 +39,16 @@ class HTMLSourceElement final
     , public AttachmentAssociatedElement
 #endif
     , public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSourceElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSourceElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSourceElement);
 public:
-    static Ref<HTMLSourceElement> create(Document&);
-    static Ref<HTMLSourceElement> create(const QualifiedName&, Document&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static HTMLSourceElement& create(Document&);
+    static HTMLSourceElement& create(const QualifiedName&, Document&);
 
     // ActiveDOMObject.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
     void scheduleErrorEvent();
@@ -75,15 +76,15 @@ private:
     HTMLSourceElement& asHTMLElement() final { return *this; }
     const HTMLSourceElement& asHTMLElement() const final { return *this; }
 
-    void refAttachmentAssociatedElement() const final { HTMLElement::ref(); }
-    void derefAttachmentAssociatedElement() const final { HTMLElement::deref(); }
+    void refAttachmentAssociatedElement() const final { }
+    void derefAttachmentAssociatedElement() const final { }
 
     AttachmentAssociatedElement* asAttachmentAssociatedElement() final { return this; }
 
     AttachmentAssociatedElementType attachmentAssociatedElementType() const final { return AttachmentAssociatedElementType::Source; }
 #endif
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
     void copyNonAttributePropertiesFromElement(const Element&) final;
 
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;

@@ -34,10 +34,10 @@ class RenderIFrame;
 class TrustedHTML;
 
 class HTMLIFrameElement final : public HTMLFrameElementBase {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLIFrameElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLIFrameElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLIFrameElement);
 public:
-    static Ref<HTMLIFrameElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    static HTMLIFrameElement& create(const QualifiedName&, Document&);
     ~HTMLIFrameElement();
 
     DOMTokenList& sandbox();
@@ -82,7 +82,7 @@ private:
     bool shouldLoadFrameLazily() final;
     bool shouldDelayOwnerDocumentLoadEvent() const final;
 
-    const std::unique_ptr<DOMTokenList> m_sandbox;
+    GCMember<DOMTokenList> m_sandbox;
     AtomString m_deferredFrameURL;
     ReferrerPolicy m_deferredReferrerPolicy { ReferrerPolicy::EmptyString };
     bool m_isLazyLoading { false };

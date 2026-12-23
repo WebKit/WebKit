@@ -33,11 +33,11 @@ class RenderTextControlMultiLine;
 enum class SelectionRestorationMode : uint8_t;
 
 class HTMLTextAreaElement final : public HTMLTextFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTextAreaElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTextAreaElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTextAreaElement);
 public:
-    WEBCORE_EXPORT static Ref<HTMLTextAreaElement> create(Document&);
-    static Ref<HTMLTextAreaElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    WEBCORE_EXPORT static HTMLTextAreaElement& create(Document&);
+    static HTMLTextAreaElement& create(const QualifiedName&, Document&);
 
     unsigned rows() const { return m_rows; }
     WEBCORE_EXPORT void setRows(unsigned);
@@ -52,7 +52,7 @@ public:
 
     void setSelectionRangeForBindings(unsigned start, unsigned end, const String& direction);
 
-    WEBCORE_EXPORT RefPtr<TextControlInnerTextElement> innerTextElement() const final;
+    WEBCORE_EXPORT TextControlInnerTextElement* innerTextElement() const final;
 
     bool shouldSaveAndRestoreFormControlState() const final { return true; }
 
@@ -125,7 +125,7 @@ private:
     bool tooShort(StringView valueOverride, NeedsToCheckDirtyFlag) const;
     bool tooLong(StringView valueOverride, NeedsToCheckDirtyFlag) const;
 
-    RefPtr<TextControlInnerTextElement> innerTextElementCreatingShadowSubtreeIfNeeded() final;
+    TextControlInnerTextElement* innerTextElementCreatingShadowSubtreeIfNeeded() final;
     UniqueRef<Style::ComputedStyle> createInnerTextStyle(const Style::ComputedStyle&) final;
     void copyNonAttributePropertiesFromElement(const Element&) final;
 
@@ -140,7 +140,7 @@ private:
 
     unsigned m_rows { defaultRows };
     unsigned m_cols { defaultCols };
-    RefPtr<HTMLElement> m_placeholder;
+    GCMember<HTMLElement> m_placeholder;
     mutable String m_value;
     WrapMethod m_wrap { SoftWrap };
     mutable uint8_t m_isDirty { false }; // uint8_t for better packing on Windows

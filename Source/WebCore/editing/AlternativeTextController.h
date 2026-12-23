@@ -29,6 +29,8 @@
 #include "DocumentMarker.h"
 #include "EventLoop.h"
 #include "Position.h"
+#include <WebCore/GCObject.h>
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
@@ -66,6 +68,8 @@ class AlternativeTextController final : public CanMakeWeakPtr<AlternativeTextCon
 public:
     explicit AlternativeTextController(Document& document) UNLESS_ENABLED(: m_document(document) { })
     ~AlternativeTextController() UNLESS_ENABLED({ })
+
+    void gcClearWeakPointersBecauseDocumentDied() const { gcClearWeakPtrFactories<CanMakeWeakPtr<AlternativeTextController>>(*this); }
 
     void startAlternativeTextUITimer(AlternativeTextType) UNLESS_ENABLED({ })
     void stopAlternativeTextUITimer() UNLESS_ENABLED({ })
@@ -143,7 +147,7 @@ private:
 #endif
     void removeCorrectionIndicatorMarkers();
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
 };
 
 #undef UNLESS_ENABLED

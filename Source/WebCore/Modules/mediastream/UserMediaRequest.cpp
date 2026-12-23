@@ -110,8 +110,8 @@ void UserMediaRequest::start()
     // 4. If the current settings object's responsible document is NOT allowed to use the feature indicated by
     //    attribute name allowusermedia, return a promise rejected with a DOMException object whose name
     //    attribute has the value SecurityError.
-    Ref document = downcast<Document>(*context);
-    auto* controller = UserMediaController::from(protect(document->page()).get());
+    auto& document = downcast<Document>(*context);
+    auto* controller = UserMediaController::from(protect(document.page()).get());
     if (!controller) {
         deny(MediaAccessDenialReason::UserMediaDisabled);
         return;
@@ -126,21 +126,21 @@ void UserMediaRequest::start()
     switch (m_request.type) {
     case MediaStreamRequest::Type::DisplayMedia:
     case MediaStreamRequest::Type::DisplayMediaWithAudio:
-        if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::DisplayCapture, document.get())) {
+        if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::DisplayCapture, document)) {
             deny(MediaAccessDenialReason::PermissionDenied);
-            controller->logGetDisplayMediaDenial(document.get());
+            controller->logGetDisplayMediaDenial(document);
             return;
         }
         break;
     case MediaStreamRequest::Type::UserMedia:
-        if (m_request.audioConstraints.isValid && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, document.get())) {
+        if (m_request.audioConstraints.isValid && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, document)) {
             deny(MediaAccessDenialReason::PermissionDenied);
-            controller->logGetUserMediaDenial(document.get());
+            controller->logGetUserMediaDenial(document);
             return;
         }
-        if (m_request.videoConstraints.isValid && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Camera, document.get())) {
+        if (m_request.videoConstraints.isValid && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Camera, document)) {
             deny(MediaAccessDenialReason::PermissionDenied);
-            controller->logGetUserMediaDenial(document.get());
+            controller->logGetUserMediaDenial(document);
             return;
         }
         break;
@@ -163,8 +163,8 @@ void UserMediaRequest::allow(CaptureDevice&& audioDevice, CaptureDevice&& videoD
 {
     RELEASE_LOG(MediaStream, "UserMediaRequest::allow %s %s", audioDevice ? audioDevice.persistentId() : ""_si, videoDevice ? videoDevice.persistentId() : ""_si);
 
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    RefPtr localWindow = document->window();
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    RefPtr localWindow = document.window();
     RefPtr mediaDevices = localWindow ? NavigatorMediaDevices::mediaDevices(protect(localWindow->navigator())) : nullptr;
     if (mediaDevices)
         mediaDevices->willStartMediaCapture(!!audioDevice, !!videoDevice);
@@ -194,8 +194,8 @@ void UserMediaRequest::allow(CaptureDevice&& audioDevice, CaptureDevice&& videoD
             }
             auto privateStream = WTF::move(privateStreamOrError).value();
 
-            Ref document = downcast<Document>(*protectedThis->scriptExecutionContext());
-            privateStream->monitorOrientation(document->orientationNotifier());
+            auto& document = downcast<Document>(*protectedThis->scriptExecutionContext());
+            privateStream->monitorOrientation(document.orientationNotifier());
 
             Ref stream = MediaStream::create(document, WTF::move(privateStream));
             stream->startProducingData();
@@ -208,7 +208,7 @@ void UserMediaRequest::allow(CaptureDevice&& audioDevice, CaptureDevice&& videoD
             RefPtr<GenericPromise> sessionActivated;
             if (RefPtr audioTrack = stream->getFirstAudioTrack()) {
 #if USE(AUDIO_SESSION)
-                if (RefPtr page = document->page()) {
+                if (RefPtr page = document.page()) {
                     if (RefPtr manager = page->mediaSessionManager())
                         sessionActivated = manager->audioCaptureSourceStateChanged(MediaSessionManagerInterface::IsCaptureStarting::Yes);
                 }
@@ -221,8 +221,8 @@ void UserMediaRequest::allow(CaptureDevice&& audioDevice, CaptureDevice&& videoD
                     videoTrack->setConstraints(std::get<MediaTrackConstraints>(WTF::move(protectedThis->m_videoConstraints)));
             }
 
-            ASSERT(document->isCapturing());
-            document->setHasCaptureMediaStreamTrack();
+            ASSERT(document.isCapturing());
+            document.setHasCaptureMediaStreamTrack();
 
             if (!sessionActivated) {
                 protectedThis->m_promise->resolve(WTF::move(stream));
@@ -237,14 +237,14 @@ void UserMediaRequest::allow(CaptureDevice&& audioDevice, CaptureDevice&& videoD
             });
         };
 
-        Ref document = downcast<Document>(*request.scriptExecutionContext());
-        RealtimeMediaSourceCenter::singleton().createMediaStream(document->logger(), WTF::move(callback), WTF::move(deviceIdentifierHashSalt), WTF::move(audioDevice), WTF::move(videoDevice), request.m_request);
+        auto& document = downcast<Document>(*request.scriptExecutionContext());
+        RealtimeMediaSourceCenter::singleton().createMediaStream(document.logger(), WTF::move(callback), WTF::move(deviceIdentifierHashSalt), WTF::move(audioDevice), WTF::move(videoDevice), request.m_request);
 
         if (!request.scriptExecutionContext())
             return;
 
 #if ENABLE(WEB_RTC)
-        if (RefPtr page = document->page())
+        if (RefPtr page = document.page())
             page->rtcController().disableICECandidateFilteringForDocument(document);
 #endif
     });
@@ -303,8 +303,8 @@ void UserMediaRequest::deny(MediaAccessDenialReason reason, const String& messag
 
 void UserMediaRequest::stop()
 {
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    if (auto* controller = UserMediaController::from(protect(document->page()).get()))
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    if (auto* controller = UserMediaController::from(protect(document.page()).get()))
         controller->cancelUserMediaAccessRequest(*this);
 }
 

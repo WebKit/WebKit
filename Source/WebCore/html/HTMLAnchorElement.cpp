@@ -40,11 +40,13 @@
 #include "FrameLoader.h"
 #include "FrameLoaderTypes.h"
 #include "FrameSelection.h"
+#include "GCWeak.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLPictureElement.h"
+#include "JSHTMLAnchorElement.h"
 #include "KeyboardEvent.h"
 #include "LoaderStrategy.h"
 #include "LocalFrameInlines.h"
@@ -80,7 +82,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAnchorElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLAnchorElement);
 
 using namespace HTMLNames;
 
@@ -89,14 +91,14 @@ HTMLAnchorElement::HTMLAnchorElement(const QualifiedName& tagName, Document& doc
 {
 }
 
-Ref<HTMLAnchorElement> HTMLAnchorElement::create(Document& document)
+HTMLAnchorElement& HTMLAnchorElement::create(Document& document)
 {
-    return adoptRef(*new HTMLAnchorElement(aTag, document));
+    return *new HTMLAnchorElement(aTag, document);
 }
 
-Ref<HTMLAnchorElement> HTMLAnchorElement::create(const QualifiedName& tagName, Document& document)
+HTMLAnchorElement& HTMLAnchorElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLAnchorElement(tagName, document));
+    return *new HTMLAnchorElement(tagName, document);
 }
 
 HTMLAnchorElement::~HTMLAnchorElement() = default;
@@ -113,7 +115,7 @@ bool HTMLAnchorElement::isMouseFocusable() const
 {
 #if !(PLATFORM(GTK) || PLATFORM(WPE))
     // Only allow links with tabIndex or contentEditable to be mouse focusable.
-    if (isLink() && !protect(document())->quirks().needsAnchorToBeMouseFocusable(*this))
+    if (isLink() && !document().quirks().needsAnchorToBeMouseFocusable(*this))
         return HTMLElement::supportsFocus();
 #endif
 
@@ -149,7 +151,7 @@ static void appendServerMapMousePosition(StringBuilder& url, Event& event)
     if (!mouseEvent)
         return;
 
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(mouseEvent->target());
+    auto* imageElement = dynamicDowncast<HTMLImageElement>(mouseEvent->target());
     if (!imageElement)
         return;
 
@@ -168,15 +170,15 @@ static void appendServerMapMousePosition(StringBuilder& url, Event& event)
 void HTMLAnchorElement::defaultEventHandler(Event& event)
 {
     if (m_prefetchEagerness == PrefetchEagerness::Conservative && (event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent))
-        protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy);
+        document().prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy);
     else if (m_prefetchEagerness == PrefetchEagerness::None
         && document().settings().speculationRulesPrefetchEnabled()
         && (event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent)) {
         // Lazy matching for conservative rules: evaluate at interaction time
         // instead of scanning all links on every style recalculation.
-        if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this)) {
+        if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(document(), *this)) {
             if (prefetchRule->eagerness != SpeculationRules::Eagerness::Immediate)
-                protect(document())->prefetch(href(), prefetchRule->tags, prefetchRule->referrerPolicy);
+                document().prefetch(href(), prefetchRule->tags, prefetchRule->referrerPolicy);
         }
     }
 
@@ -197,7 +199,7 @@ void HTMLAnchorElement::defaultEventHandler(Event& event)
             // for the LiveWhenNotFocused editable link behavior
             auto& eventNames = WebCore::eventNames();
             if (auto* mouseEvent = dynamicDowncast<MouseEvent>(event); event.type() == eventNames.mousedownEvent && mouseEvent && mouseEvent->button() != MouseButton::Right && document().frame()) {
-                setRootEditableElementForSelectionOnMouseDown(protect(document().frame()->selection().selection().rootEditableElement()).get());
+                setRootEditableElementForSelectionOnMouseDown(document().frame()->selection().selection().rootEditableElement());
                 m_wasShiftKeyDownOnMouseDown = mouseEvent->shiftKey();
             } else if (event.type() == eventNames.mouseoverEvent) {
                 // These are cleared on mouseover and not mouseout because their values are needed for drag events,
@@ -246,7 +248,7 @@ void HTMLAnchorElement::attributeChanged(const QualifiedName& name, const AtomSt
         if (m_relList)
             m_relList->associatedAttributeValueChanged();
     } else if (name == nameAttr)
-        protect(document())->processInternalResourceLinks(this);
+        document().processInternalResourceLinks(this);
 
     // Check speculation rules for any attribute change to catch either an href attribute change
     // or anything that can impact CSS selectors.
@@ -278,7 +280,7 @@ bool HTMLAnchorElement::draggable() const
 
 URL HTMLAnchorElement::href() const
 {
-    return protect(document())->encodingParseURL(attributeWithoutSynchronization(hrefAttr));
+    return document().encodingParseURL(attributeWithoutSynchronization(hrefAttr));
 }
 
 bool HTMLAnchorElement::hasRel(Relation relation) const
@@ -289,7 +291,7 @@ bool HTMLAnchorElement::hasRel(Relation relation) const
 DOMTokenList& HTMLAnchorElement::relList()
 {
     if (!m_relList) {
-        lazyInitialize(m_relList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::relAttr, isSupportedRelToken));
+        m_relList.set(*this, DOMTokenList::create(*this, HTMLNames::relAttr, isSupportedRelToken));
     }
     return *m_relList;
 }
@@ -332,10 +334,10 @@ bool HTMLAnchorElement::isSystemPreviewLink()
 
     static NeverDestroyed<const AtomString> systemPreviewRelValue("ar"_s);
 
-    if (!protect(relList())->contains(systemPreviewRelValue))
+    if (!relList().contains(systemPreviewRelValue))
         return false;
 
-    if (RefPtr child = firstElementChild()) {
+    if (auto* child = firstElementChild()) {
 #if ENABLE(GPU_PROCESS_MODEL) || ENABLE(MODEL_PROCESS)
         if (isAnyOf<HTMLImageElement, HTMLPictureElement, HTMLModelElement>(child)) {
 #else
@@ -357,19 +359,19 @@ std::optional<URL> HTMLAnchorElement::attributionDestinationURLForPCM() const
     if (destinationURL.isValid() && destinationURL.protocolIsInHTTPFamily())
         return destinationURL;
 
-    protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
+    document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
     return std::nullopt;
 }
 
 std::optional<RegistrableDomain> HTMLAnchorElement::mainDocumentRegistrableDomainForPCM() const
 {
-    Ref document = this->document();
-    if (RefPtr page = document->page()) {
+    auto& document = this->document();
+    if (RefPtr page = document.page()) {
         if (auto mainFrameURL = page->mainFrameURL(); !mainFrameURL.isEmpty())
             return RegistrableDomain(mainFrameURL);
     }
 
-    document->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
+    document.addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
     return std::nullopt;
 }
 
@@ -381,7 +383,7 @@ std::optional<PCM::EphemeralNonce> HTMLAnchorElement::attributionSourceNonceForP
 
     auto ephemeralNonce = PCM::EphemeralNonce { attributionSourceNonceAttr };
     if (!ephemeralNonce.isValid()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourcenonce was not valid."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourcenonce was not valid."_s);
         return std::nullopt;
     }
 
@@ -454,36 +456,36 @@ std::optional<PrivateClickMeasurement> HTMLAnchorElement::parsePrivateClickMeasu
     auto attributionDestinationAttr = attributeWithoutSynchronization(attributiondestinationAttr);
 
     if (!hasAttributionSourceIDAttr || !hasAttributionDestinationAttr || attributionSourceIDAttr.isEmpty() || attributionDestinationAttr.isEmpty()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Both attributionsourceid and attributiondestination need to be set for Private Click Measurement to work."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Both attributionsourceid and attributiondestination need to be set for Private Click Measurement to work."_s);
         return std::nullopt;
     }
 
     auto attributionSourceID = parseHTMLNonNegativeInteger(attributionSourceIDAttr);
     if (!attributionSourceID) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourceid is not a non-negative integer which is required for Private Click Measurement."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourceid is not a non-negative integer which is required for Private Click Measurement."_s);
         return std::nullopt;
     }
     
     if (attributionSourceID.value() > std::numeric_limits<uint8_t>::max()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, makeString("attributionsourceid must have a non-negative value less than or equal to "_s, std::numeric_limits<uint8_t>::max(), " for Private Click Measurement."_s));
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, makeString("attributionsourceid must have a non-negative value less than or equal to "_s, std::numeric_limits<uint8_t>::max(), " for Private Click Measurement."_s));
         return std::nullopt;
     }
 
     URL destinationURL { attributionDestinationAttr.impl() };
     if (!destinationURL.isValid() || !destinationURL.protocolIsInHTTPFamily()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
         return std::nullopt;
     }
 
     auto& mainURL = page->mainFrameURL();
     if (mainURL.isEmpty()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
         return std::nullopt;
     }
 
     RegistrableDomain mainDocumentRegistrableDomain = RegistrableDomain { mainURL };
     if (mainDocumentRegistrableDomain.matches(destinationURL)) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination can not be the same site as the current website."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination can not be the same site as the current website."_s);
         return std::nullopt;
     }
 
@@ -512,8 +514,8 @@ void HTMLAnchorElement::handleClick(Event& event)
 {
     event.setDefaultHandled();
 
-    Ref document = this->document();
-    RefPtr frame { document->frame() };
+    auto& document = this->document();
+    RefPtr frame { document.frame() };
     if (!frame)
         return;
 
@@ -523,7 +525,7 @@ void HTMLAnchorElement::handleClick(Event& event)
     StringBuilder url;
     url.append(StringView(attributeWithoutSynchronization(hrefAttr).string()).trim(isASCIIWhitespace));
     appendServerMapMousePosition(url, event);
-    URL completedURL = document->encodingParseURL(url.toString());
+    URL completedURL = document.encodingParseURL(url.toString());
 
 #if ENABLE(DATA_DETECTION) && PLATFORM(MAC)
     if (DataDetection::handleClickOnDataDetectorLink(*this, event))
@@ -532,7 +534,7 @@ void HTMLAnchorElement::handleClick(Event& event)
 
 #if ENABLE(DATA_DETECTION) && PLATFORM(IOS_FAMILY)
     if (DataDetection::canPresentDataDetectorsUIForElement(*this)) {
-        if (RefPtr page = document->page()) {
+        if (RefPtr page = document.page()) {
             if (page->chrome().client().showDataDetectorsUIForElement(*this, event))
                 return;
         }
@@ -543,17 +545,17 @@ void HTMLAnchorElement::handleClick(Event& event)
 
     SystemPreviewInfo systemPreviewInfo;
 #if USE(SYSTEM_PREVIEW)
-    systemPreviewInfo.isPreview = isSystemPreviewLink() && document->settings().systemPreviewEnabled();
+    systemPreviewInfo.isPreview = isSystemPreviewLink() && document.settings().systemPreviewEnabled();
 
     if (systemPreviewInfo.isPreview) {
         systemPreviewInfo.element.nodeIdentifier = nodeIdentifier();
-        systemPreviewInfo.element.documentIdentifier = document->identifier();
-        systemPreviewInfo.element.webPageIdentifier = document->pageID();
-        if (RefPtr child = firstElementChild())
+        systemPreviewInfo.element.documentIdentifier = document.identifier();
+        systemPreviewInfo.element.webPageIdentifier = document.pageID();
+        if (auto* child = firstElementChild())
             systemPreviewInfo.previewRect = child->boundsInMainFrameViewSpace();
 
-        if (RefPtr page = document->page())
-            page->beginSystemPreview(completedURL, document->topOrigin().data(), WTF::move(systemPreviewInfo), [keepBlobAlive = URLKeepingBlobAlive(completedURL, document->topOrigin().data())] { });
+        if (RefPtr page = document.page())
+            page->beginSystemPreview(completedURL, document.topOrigin().data(), WTF::move(systemPreviewInfo), [keepBlobAlive = URLKeepingBlobAlive(completedURL, document.topOrigin().data())] { });
         return;
     }
 #endif
@@ -572,7 +574,7 @@ void HTMLAnchorElement::handleClick(Event& event)
     sendPings(*this, pingAttr, completedURL);
 
     // Preconnect to the link's target for improved page load time.
-    if (completedURL.protocolIsInHTTPFamily() && document->settings().linkPreconnectEnabled() && ((frame->isMainFrame() && isSelfTargetFrameName(effectiveTarget)) || isBlankTargetFrameName(effectiveTarget))) {
+    if (completedURL.protocolIsInHTTPFamily() && document.settings().linkPreconnectEnabled() && ((frame->isMainFrame() && isSelfTargetFrameName(effectiveTarget)) || isBlankTargetFrameName(effectiveTarget))) {
         auto storageCredentialsPolicy = frame->page() && frame->page()->canUseCredentialStorage() ? StoredCredentialsPolicy::Use : StoredCredentialsPolicy::DoNotUse;
         platformStrategies()->loaderStrategy()->preconnectTo(frame->loader(), ResourceRequest { WTF::move(completedURL) }, storageCredentialsPolicy, LoaderStrategy::ShouldPreconnectAsFirstParty::Yes, [] (ResourceError) { });
     }
@@ -637,7 +639,7 @@ bool HTMLAnchorElement::hasActivationBehavior() const
 
 NODELETE static auto& rootEditableElementMap()
 {
-    static NeverDestroyed<WeakHashMap<HTMLAnchorElement, WeakPtr<Element, WeakPtrImplWithEventTargetData>, WeakPtrImplWithEventTargetData>> map;
+    static NeverDestroyed<GCWeakHashMap<HTMLAnchorElement, GCWeak<Element, WeakPtrImplWithEventTargetData>, WeakPtrImplWithEventTargetData>> map;
     return map.get();
 }
 
@@ -680,7 +682,7 @@ ReferrerPolicy HTMLAnchorElement::referrerPolicy() const
 Node::NeedsPostConnectionSteps HTMLAnchorElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
-    protect(document())->processInternalResourceLinks(this);
+    document().processInternalResourceLinks(this);
     if (insertionType.connectedToDocument && document().settings().speculationRulesPrefetchEnabled())
         return NeedsPostConnectionSteps::Yes;
     return NeedsPostConnectionSteps::No;
@@ -706,7 +708,7 @@ void HTMLAnchorElement::setShouldBePrefetched(SpeculationRules::Eagerness eagern
     m_speculationRulesTags = WTF::move(tags);
     m_prefetchReferrerPolicy = WTF::move(referrerPolicy);
     if (m_prefetchEagerness == PrefetchEagerness::Immediate)
-        protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true);
+        document().prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true);
 }
 
 String HTMLAnchorElement::prefetchEagernessForTesting() const
@@ -733,7 +735,7 @@ void HTMLAnchorElement::checkForSpeculationRules()
         m_prefetchReferrerPolicy = std::nullopt;
         return;
     }
-    if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this))
+    if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(document(), *this))
         setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy));
     else {
         m_prefetchEagerness = PrefetchEagerness::None;
@@ -741,5 +743,15 @@ void HTMLAnchorElement::checkForSpeculationRules()
         m_prefetchReferrerPolicy = std::nullopt;
     }
 }
+
+template<typename Visitor>
+void HTMLAnchorElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_relList.visit(visitor, *this);
+}
+
+template void HTMLAnchorElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLAnchorElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

@@ -24,10 +24,12 @@
 #pragma once
 
 #include "Document.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
 class ShouldNotFireMutationEventsScope {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     ShouldNotFireMutationEventsScope(Document& document)
         : m_document(document)
@@ -38,11 +40,11 @@ public:
 
     ~ShouldNotFireMutationEventsScope()
     {
-        m_document->setShouldNotFireMutationEvents(m_previousValue);
+        m_document.setShouldNotFireMutationEvents(m_previousValue);
     }
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    Document& m_document;
     bool m_previousValue;
 };
 

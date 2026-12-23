@@ -29,16 +29,16 @@
 namespace WebCore {
 
 class BeforeUnloadEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BeforeUnloadEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BeforeUnloadEvent);
 public:
-    static Ref<BeforeUnloadEvent> create()
+    static BeforeUnloadEvent& create()
     {
-        return adoptRef(*new BeforeUnloadEvent);
+        return *new BeforeUnloadEvent;
     }
 
-    static Ref<BeforeUnloadEvent> createForBindings()
+    static BeforeUnloadEvent& createForBindings()
     {
-        return adoptRef(*new BeforeUnloadEvent { ForBindings });
+        return *new BeforeUnloadEvent { ForBindings };
     }
 
     String returnValue() const { return m_returnValue; }

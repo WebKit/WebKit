@@ -26,24 +26,68 @@
 
 #pragma once
 
+#include <bit>
+#include <concepts>
+#include <cstdint>
+#include <type_traits>
+#include <wtf/Assertions.h>
+
 namespace WebCore {
+
+class Document;
+class HTMLCanvasElement;
+class Node;
 
 class WebCoreOpaqueRoot {
 public:
     template<typename T>
         requires (!std::same_as<T, void>)
     explicit WebCoreOpaqueRoot(T* pointer)
-        : m_pointer(static_cast<void*>(pointer))
+        : m_bits(std::bit_cast<uintptr_t>(static_cast<void*>(pointer)))
     {
+        static_assert(!std::is_base_of_v<Node, std::remove_cv_t<T>>, "A node has no opaque root; use WebCoreOpaqueRoot::forNode()");
+        ASSERT(!(m_bits & nodeTag));
     }
 
     WebCoreOpaqueRoot(std::nullptr_t) { }
 
-    void* pointer() const { return m_pointer; }
+    static WebCoreOpaqueRoot forNode(const Node& node)
+    {
+        auto bits = std::bit_cast<uintptr_t>(&node);
+        ASSERT(!(bits & nodeTag));
+        return WebCoreOpaqueRoot { NodeBits, bits | nodeTag };
+    }
+
+    bool isNull() const { return !m_bits; }
+    bool isNode() const { return m_bits & nodeTag; }
+
+    Node* node() const
+    {
+        ASSERT(isNode());
+        return std::bit_cast<Node*>(m_bits & ~nodeTag);
+    }
+
+    void* pointer() const
+    {
+        ASSERT(!isNode());
+        return std::bit_cast<void*>(m_bits);
+    }
 
 private:
-    void* m_pointer { nullptr };
+    static constexpr uintptr_t nodeTag = 1;
+
+    enum NodeBitsTag { NodeBits };
+    WebCoreOpaqueRoot(NodeBitsTag, uintptr_t bits)
+        : m_bits(bits)
+    {
+    }
+
+    uintptr_t m_bits { 0 };
 };
+
+WebCoreOpaqueRoot root(const Node*) = delete;
+WebCoreOpaqueRoot root(const Document*) = delete;
+WebCoreOpaqueRoot root(const HTMLCanvasElement*) = delete;
 
 template<typename Visitor>
 inline void addWebCoreOpaqueRoot(Visitor&, WebCoreOpaqueRoot);

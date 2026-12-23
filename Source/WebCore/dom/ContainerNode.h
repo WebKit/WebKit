@@ -25,6 +25,7 @@
 
 #include <WebCore/DocumentEnums.h>
 #include <WebCore/Node.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -36,10 +37,11 @@ struct SerializedNode;
 enum class CollectionType : uint8_t;
 
 class ContainerNode : public Node {
-    WTF_MAKE_TZONE_ALLOCATED(ContainerNode);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ContainerNode);
+    WEBCORE_MAKE_NODE_ALLOCATED(ContainerNode);
 public:
     WEBCORE_EXPORT virtual ~ContainerNode();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     Node* firstChild() const { return m_firstChild; }
     static constexpr ptrdiff_t firstChildMemoryOffset() { return OBJECT_OFFSETOF(ContainerNode, m_firstChild); }
@@ -54,7 +56,7 @@ public:
     NODELETE WEBCORE_EXPORT unsigned countChildNodes() const;
     NODELETE WEBCORE_EXPORT Node* traverseToChildAt(unsigned) const;
 
-    ExceptionOr<void> insertBefore(Node& newChild, RefPtr<Node>&& refChild);
+    ExceptionOr<void> insertBefore(Node& newChild, Node* refChild);
     ExceptionOr<void> replaceChild(Node& newChild, Node& oldChild);
     WEBCORE_EXPORT ExceptionOr<void> removeChild(Node& child);
     WEBCORE_EXPORT ExceptionOr<void> appendChild(Node& newChild);
@@ -86,8 +88,9 @@ public:
     void cloneSubtreeForFastParser(Document&, ContainerNode& clone, size_t currentDepth = 0) const;
     Vector<SerializedNode> serializeChildNodes(size_t currentDepth = 0) const;
 
-    enum class CanDelayNodeDeletion : uint8_t { No, Yes, Unknown };
     struct ChildChange {
+        WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+    public:
         enum class Type : uint8_t { ElementInserted, ElementRemoved, ElementMovedInto, ElementMovedFrom, ElementAndTextInserted, TextInserted, TextRemoved, TextChanged, TextMovedFrom, TextMovedInto, AllChildrenRemoved, NonContentsChildRemoved, NonContentsChildInserted, NonContentsChildMovedInto, NonContentsChildMovedFrom, AllChildrenReplaced };
         enum class Source : uint8_t { Parser, API, Clone };
         enum class AffectsElements : uint8_t { Unknown, No, Yes };
@@ -141,15 +144,15 @@ public:
     virtual LayoutRect absoluteEventHandlerBounds(bool& /* includesFixedPositionElements */);
 
     WEBCORE_EXPORT ExceptionOr<Element*> querySelector(const String& selectors);
-    WEBCORE_EXPORT ExceptionOr<Ref<NodeList>> querySelectorAll(const String& selectors);
+    WEBCORE_EXPORT ExceptionOr<NodeList&> querySelectorAll(const String& selectors);
 
-    WEBCORE_EXPORT Ref<HTMLCollection> getElementsByTagName(const AtomString&);
-    WEBCORE_EXPORT Ref<HTMLCollection> getElementsByTagNameNS(const AtomString& namespaceURI, const AtomString& localName);
-    WEBCORE_EXPORT Ref<HTMLCollection> getElementsByClassName(const AtomString& classNames);
-    Ref<RadioNodeList> radioNodeList(const AtomString&);
+    WEBCORE_EXPORT HTMLCollection& getElementsByTagName(const AtomString&);
+    WEBCORE_EXPORT HTMLCollection& getElementsByTagNameNS(const AtomString& namespaceURI, const AtomString& localName);
+    WEBCORE_EXPORT HTMLCollection& getElementsByClassName(const AtomString& classNames);
+    RadioNodeList& radioNodeList(const AtomString&);
 
     // From the ParentNode interface - https://dom.spec.whatwg.org/#interface-parentnode
-    WEBCORE_EXPORT Ref<HTMLCollection> children();
+    WEBCORE_EXPORT HTMLCollection& children();
     NODELETE WEBCORE_EXPORT Element* firstElementChild() const;
     NODELETE WEBCORE_EXPORT Element* lastElementChild() const;
     NODELETE WEBCORE_EXPORT unsigned childElementCount() const;
@@ -159,7 +162,7 @@ public:
     ExceptionOr<void> replaceChildren(FixedVector<NodeOrString>&&);
     void replaceChildrenWithoutValidityCheck(NodeVector&&);
 
-    ExceptionOr<void> moveBefore(Node&, RefPtr<Node>&& refChild);
+    ExceptionOr<void> moveBefore(Node&, Node* refChild);
 
     ExceptionOr<void> ensurePreInsertionValidity(Node& newChild, Node* refChild);
     ExceptionOr<void> ensurePreInsertionValidityForPhantomDocumentFragment(NodeVector& newChildren, Node* refChild = nullptr, AcceptChildOperation = AcceptChildOperation::InsertOrAdd);
@@ -193,11 +196,8 @@ public:
 protected:
     explicit inline ContainerNode(Document&, NodeType, OptionSet<TypeFlag> = { });
 
-    friend void removeDetachedChildrenInContainer(ContainerNode&);
-
-    void removeDetachedChildren();
-    void setFirstChild(Node* child) { m_firstChild = child; }
-    void setLastChild(Node* child) { m_lastChild = child; }
+    void setFirstChild(Node* child) { m_firstChild.set(*this, child); }
+    void setLastChild(Node* child) { m_lastChild.set(*this, child); }
 
     HTMLCollection* cachedHTMLCollection(CollectionType);
 
@@ -207,13 +207,7 @@ private:
     void executePreparedChildrenRemoval();
     enum class DeferChildrenChanged : bool { No, Yes };
     enum class DidRemoveElements : bool { No, Yes };
-    struct RemoveAllChildrenResult {
-        unsigned subTreeSize;
-        DidRemoveElements didRemoveElements;
-        CanDelayNodeDeletion canBeDelayed;
-    };
-    RemoveAllChildrenResult removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
-    RemoveAllChildrenResult removeAllChildrenWithScriptAssertion(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
+    DidRemoveElements removeAllChildrenWithScriptAssertion(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
     bool removeNodeWithScriptAssertion(Node&, ChildChange::Source);
     ExceptionOr<void> removeSelfOrChildNodesForInsertion(Node&, NodeVector&);
 
@@ -229,8 +223,8 @@ private:
 
     bool isContainerNode() const = delete;
 
-    CheckedPtr<Node> m_firstChild;
-    CheckedPtr<Node> m_lastChild;
+    NodeLink<Node> m_firstChild;
+    NodeLink<Node, GCLinkPolicy::Untraced> m_lastChild;
 };
 
 NODELETE bool containsIncludingHostElements(const Node& possibleAncestor, const Node&);

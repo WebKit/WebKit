@@ -25,15 +25,17 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/Node.h>
 
 namespace WebCore {
 
 struct BoundaryPoint {
-    Ref<Node> container;
+    GCPersistent<Node> container;
     unsigned offset { 0 };
 
-    BoundaryPoint(Ref<Node>&&, unsigned);
+    BoundaryPoint(Node&, unsigned);
 
     inline Document& document() const; // Defined in BoundaryPointInlines.h
 
@@ -54,15 +56,15 @@ BoundaryPoint makeBoundaryPointAfterNodeContents(Node&);
 
 WEBCORE_EXPORT std::partial_ordering treeOrderForTesting(TreeType, const BoundaryPoint&, const BoundaryPoint&);
 
-inline BoundaryPoint::BoundaryPoint(Ref<Node>&& container, unsigned offset)
-    : container(WTF::move(container))
+inline BoundaryPoint::BoundaryPoint(Node& container, unsigned offset)
+    : container(container)
     , offset(offset)
 {
 }
 
 inline bool operator==(const BoundaryPoint& a, const BoundaryPoint& b)
 {
-    return a.container.ptr() == b.container.ptr() && a.offset == b.offset;
+    return a.container.get() == b.container.get() && a.offset == b.offset;
 }
 
 inline BoundaryPoint makeBoundaryPointBeforeNodeContents(Node& node)
@@ -73,13 +75,13 @@ inline BoundaryPoint makeBoundaryPointBeforeNodeContents(Node& node)
 inline BoundaryPoint makeBoundaryPointAfterNodeContents(Node&);
 
 struct WeakBoundaryPoint {
-    WeakPtr<Node, Node::WeakPtrImplType> container;
+    GCWeak<Node, Node::WeakPtrImplType> container;
     unsigned offset { 0 };
 
-    WeakBoundaryPoint(WeakPtr<Node, Node::WeakPtrImplType>&&, unsigned);
+    WeakBoundaryPoint(GCWeak<Node, Node::WeakPtrImplType>&&, unsigned);
 };
 
-inline WeakBoundaryPoint::WeakBoundaryPoint(WeakPtr<Node, Node::WeakPtrImplType>&& container, unsigned offset)
+inline WeakBoundaryPoint::WeakBoundaryPoint(GCWeak<Node, Node::WeakPtrImplType>&& container, unsigned offset)
     : container(WTF::move(container))
     , offset(offset)
 {

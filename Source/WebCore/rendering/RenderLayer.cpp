@@ -446,7 +446,7 @@ void RenderLayer::removeClipperClientIfNeeded() const
 {
     WTF::switchOn(renderer().style().clipPath(),
         [&](const Style::ReferencePath& clipPath) {
-            if (CheckedPtr clipperRenderer = ReferencedSVGResources::referencedClipperRenderer(protect(renderer().treeScopeForSVGReferences()), clipPath))
+            if (CheckedPtr clipperRenderer = ReferencedSVGResources::referencedClipperRenderer(renderer().treeScopeForSVGReferences(), clipPath))
                 clipperRenderer->removeClientFromCache(renderer());
         },
         [](const auto&) { }
@@ -3261,7 +3261,7 @@ void RenderLayer::resize(const PlatformMouseEvent& evt, const LayoutSize& oldOff
         return;
 
     // FIXME: This should be possible on all elements but is not right now.
-    RefPtr styledElement = dynamicDowncast<StyledElement>(renderer().element());
+    auto* styledElement = dynamicDowncast<StyledElement>(renderer().element());
     if (!styledElement)
         return;
 
@@ -3269,13 +3269,13 @@ void RenderLayer::resize(const PlatformMouseEvent& evt, const LayoutSize& oldOff
     // If they do it would still be better to deal with them explicitly.
     CheckedPtr renderer = downcast<RenderBox>(styledElement->renderer());
 
-    Ref document = styledElement->document();
-    if (!document->frame()->eventHandler().mousePressed())
+    auto& document = styledElement->document();
+    if (!document.frame()->eventHandler().mousePressed())
         return;
 
     float zoomFactor = renderer->style().usedZoom();
 
-    auto absolutePoint = protect(document->view())->windowToContents(evt.position());
+    auto absolutePoint = protect(document.view())->windowToContents(evt.position());
     auto localPoint = roundedIntPoint(absoluteToContents(LayoutPoint(absolutePoint)));
 
     LayoutSize newOffset = offsetFromResizeCorner(localPoint);
@@ -3292,7 +3292,7 @@ void RenderLayer::resize(const PlatformMouseEvent& evt, const LayoutSize& oldOff
 
     LayoutSize difference = (currentSize + newOffset - adjustedOldOffset).expandedTo(minimumSizeForResizing(zoomFactor)) - currentSize;
 
-    StyleAttributeMutationScope mutationScope { styledElement.get() };
+    StyleAttributeMutationScope mutationScope { styledElement };
     bool isBoxSizingBorder = renderer->style().boxSizing() == BoxSizing::BorderBox;
 
     auto resize = renderer->style().resize();
@@ -3326,7 +3326,7 @@ void RenderLayer::resize(const PlatformMouseEvent& evt, const LayoutSize& oldOff
         mutationScope.enqueueMutationRecord();
     }
 
-    document->updateLayout();
+    document.updateLayout();
 
     // FIXME (Radar 4118564): We should also autoscroll the window as necessary to keep the point under the cursor in view.
 }
@@ -4912,9 +4912,9 @@ bool RenderLayer::hitTest(const HitTestRequest& request, const HitTestLocation& 
     }
 
     // Now determine if the result is inside an anchor - if the urlElement isn't already set.
-    RefPtr node = result.innerNode();
+    auto* node = result.innerNode();
     if (node && !result.URLElement())
-        result.setURLElement(protect(node->enclosingLinkEventParentOrSelf()).get());
+        result.setURLElement(node->enclosingLinkEventParentOrSelf());
 
     // Now return whether we were inside this layer (this will always be true for the root
     // layer).
@@ -5042,7 +5042,7 @@ bool RenderLayer::depthSortsSpatialPortalScene() const
         return false;
 
     CheckedPtr portalLayer = RenderLayerCompositor::spatialPortalReachableFrom(*this);
-    RefPtr portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
+    auto* portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
     CheckedPtr controller = portalElement ? portalElement->spatialPortalController() : nullptr;
     return controller && controller->hasPromotedChildren();
 }
@@ -5133,7 +5133,7 @@ std::optional<TransformationMatrix> RenderLayer::hostedPortalContentProjection(c
     TransformationMatrix projection;
     projection.translate(portalOffset.width(), portalOffset.height());
 
-    RefPtr element = renderer().element();
+    auto* element = renderer().element();
     if (auto anchoredProjection = element ? controller->anchoredPromotedChildProjection(element->nodeIdentifier()) : std::nullopt) {
         projection.multiply(*anchoredProjection);
         auto offsetInPortal = rendererOffsetInPortal(renderer(), portalRenderer);
@@ -5146,11 +5146,11 @@ std::optional<TransformationMatrix> RenderLayer::hostedPortalContentProjection(c
 }
 #endif
 
-static RefPtr<Element> flattenedParent(Element* element)
+static Element* flattenedParent(Element* element)
 {
     if (!element)
         return nullptr;
-    RefPtr parent = element->parentElementInComposedTree();
+    auto* parent = element->parentElementInComposedTree();
     while (parent) {
         if (!parent->isConnected() || parent->computedStyle()->display() != Style::DisplayType::Contents)
             break;
@@ -5163,8 +5163,8 @@ bool RenderLayer::ancestorLayerIsDOMParent(const RenderLayer* ancestor) const
 {
     if (!ancestor)
         return false;
-    RefPtr element = renderer().element();
-    auto parent = flattenedParent(element.get());
+    auto* element = renderer().element();
+    auto* parent = flattenedParent(element);
     if (parent && ancestor->renderer().element() == parent)
         return true;
     if (renderer().style().pseudoElementType()) {
@@ -5545,7 +5545,7 @@ bool RenderLayer::hitTestCanvasDrawableElements(const HitTestRequest& request, H
     if (hitTestFilter == HitTestFilter::Self)
         return false;
 
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(renderer().element());
+    auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(renderer().element());
     if (!canvasElement || !canvasElement->hasDrawableContent())
         return false;
 
@@ -5553,7 +5553,10 @@ bool RenderLayer::hitTestCanvasDrawableElements(const HitTestRequest& request, H
     if (hitTestLocation.isRectBasedTest())
         return false;
 
-    for (Ref drawableElement : canvasElement->hitTestableDrawableElements()) {
+    for (auto& weakDrawableElement : canvasElement->hitTestableDrawableElements()) {
+        auto* drawableElement = weakDrawableElement.get();
+        if (!drawableElement)
+            continue;
         CheckedPtr elementRenderer = dynamicDowncast<RenderBox>(drawableElement->renderer());
         if (!elementRenderer || !elementRenderer->hasLayer())
             continue;
@@ -5611,7 +5614,7 @@ bool RenderLayer::hitTestContents(const HitTestRequest& request, HitTestResult& 
     // the content in the layer has an element. So just walk up
     // the tree.
     if (!result.innerNode() || !result.innerNonSharedNode()) {
-        RefPtr e = enclosingElement();
+        auto* e = enclosingElement();
         if (!result.innerNode())
             result.setInnerNode(e);
         if (!result.innerNonSharedNode())
@@ -6835,7 +6838,7 @@ void RenderLayer::determineNonLayerDescendantsPaintedContent(PaintedContentReque
 #if HAVE(SUPPORT_HDR_DISPLAY)
 bool RenderLayer::rendererHasHDRContent() const
 {
-    if (RefPtr imageDocument = dynamicDowncast<ImageDocument>(renderer().document()))
+    if (auto* imageDocument = dynamicDowncast<ImageDocument>(renderer().document()))
         return imageDocument->drawsHDRContent();
     return WebCore::rendererHasHDRContent(renderer());
 }
@@ -7010,7 +7013,7 @@ bool RenderLayer::isReflectionLayer(const RenderLayer& layer) const
 void RenderLayer::createReflection()
 {
     ASSERT(!m_reflection);
-    m_reflection = createRenderer<RenderReplica>(protect(renderer().document()), createReflectionStyle());
+    m_reflection = createRenderer<RenderReplica>(renderer().document(), createReflectionStyle());
     // FIXME: A renderer should be a child of its parent!
     m_reflection->setParent(&renderer()); // We create a 1-way connection.
     protect(m_reflection)->initializeStyle();

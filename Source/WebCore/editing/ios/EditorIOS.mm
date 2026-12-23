@@ -62,7 +62,7 @@ void Editor::removeUnchangeableStyles()
 {
     // This function removes styles that the user cannot modify by applying their default values.
     
-    auto editingStyle = EditingStyle::create(protect(protect(document())->bodyOrFrameset()));
+    auto editingStyle = EditingStyle::create(document().bodyOrFrameset());
     auto defaultStyle = protect(editingStyle->style())->mutableCopy();
     
     // Text widgets implement background color via the UIView property. Their body element will not have one.
@@ -98,7 +98,7 @@ void Editor::writeImageToPasteboard(Pasteboard& pasteboard, Element& imageElemen
 
     PasteboardImage pasteboardImage;
 
-    auto imageSourceURL = protect(imageElement.document())->encodingParseURL(imageElement.imageSourceURL());
+    auto imageSourceURL = imageElement.document().encodingParseURL(imageElement.imageSourceURL());
 
     auto pasteboardImageURL = url.isEmpty() ? imageSourceURL : url;
     if (!pasteboardImageURL.protocolIsFile()) {
@@ -128,13 +128,13 @@ void Editor::pasteWithPasteboard(Pasteboard* pasteboard, OptionSet<PasteOption> 
     CheckedPtr client = this->client();
     int numberOfPasteboardItems = client->getPasteboardItemsCount();
     for (int i = 0; i < numberOfPasteboardItems; ++i) {
-        auto fragment = client->documentFragmentFromDelegate(i);
+        auto* fragment = client->documentFragmentFromDelegate(i);
         if (!fragment)
             continue;
-        reader.addFragment(fragment.releaseNonNull());
+        reader.addFragment(*fragment);
     }
 
-    auto fragment = reader.takeFragment();
+    auto* fragment = reader.takeFragment();
     if (!fragment) {
         bool chosePlainTextIgnored;
         fragment = webContentFromPasteboard(*pasteboard, *range, allowPlainText, chosePlainTextIgnored);
@@ -144,7 +144,7 @@ void Editor::pasteWithPasteboard(Pasteboard* pasteboard, OptionSet<PasteOption> 
         quoteFragmentForPasting(*fragment);
 
     if (fragment && shouldInsertFragment(*fragment, range, EditorInsertAction::Pasted))
-        pasteAsFragment(fragment.releaseNonNull(), canSmartReplaceWithPasteboard(*pasteboard), false, options.contains(PasteOption::IgnoreMailBlockquote) ? MailBlockquoteHandling::IgnoreBlockquote : MailBlockquoteHandling::RespectBlockquote);
+        pasteAsFragment(*fragment, canSmartReplaceWithPasteboard(*pasteboard), false, options.contains(PasteOption::IgnoreMailBlockquote) ? MailBlockquoteHandling::IgnoreBlockquote : MailBlockquoteHandling::RespectBlockquote);
 }
 
 void Editor::platformCopyFont()
@@ -157,14 +157,14 @@ void Editor::platformPasteFont()
 
 void Editor::insertDictationPhrases(Vector<Vector<String>>&& dictationPhrases, id metadata)
 {
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return;
 
     if (dictationPhrases.isEmpty())
         return;
 
-    DictationCommandIOS::create(WTF::move(document), WTF::move(dictationPhrases), metadata)->apply();
+    DictationCommandIOS::create(document, WTF::move(dictationPhrases), metadata)->apply();
 }
 
 void Editor::setDictationPhrasesAsChildOfElement(const Vector<Vector<String>>& dictationPhrases, id metadata, Element& element)
@@ -176,8 +176,8 @@ void Editor::setDictationPhrasesAsChildOfElement(const Vector<Vector<String>>& d
     // Some day we could make them Undoable, and let callers clear the Undo stack explicitly if they wish.
     clearUndoRedoOperations();
 
-    Ref document = this->document();
-    document->selection().clear();
+    auto& document = this->document();
+    document.selection().clear();
 
     element.removeChildren();
 
@@ -195,15 +195,15 @@ void Editor::setDictationPhrasesAsChildOfElement(const Vector<Vector<String>>& d
 
     element.appendChild(createFragmentFromText(context, dictationPhrasesBuilder.toString()));
 
-    WeakPtr weakElement { element };
+    GCWeak weakElement { element };
 
     // We need a layout in order to add markers below.
-    document->updateLayout();
+    document.updateLayout();
 
     if (!weakElement)
         return;
 
-    RefPtr textNode = dynamicDowncast<Text>(*element.firstChild());
+    auto* textNode = dynamicDowncast<Text>(*element.firstChild());
     ASSERT(textNode);
     if (!textNode)
         return;
@@ -225,12 +225,12 @@ void Editor::confirmMarkedText()
 {
     // FIXME: This is a hacky workaround for the keyboard calling this method too late -
     // after the selection and focus have already changed. See <rdar://problem/5975559>.
-    Ref document = this->document();
-    RefPtr focused = document->focusedElement();
-    RefPtr composition = compositionNode();
+    auto& document = this->document();
+    auto* focused = document.focusedElement();
+    auto* composition = compositionNode();
     if (composition && focused && !composition->isShadowIncludingDescendantOf(*focused)) {
         cancelComposition();
-        document->setFocusedElement(focused.get());
+        document.setFocusedElement(focused);
     } else
         confirmComposition();
 }
@@ -251,15 +251,15 @@ void Editor::setTextAsChildOfElement(String&& text, Element& element)
 
     // As a side effect this function sets a caret selection after the inserted content.
     // What follows is more expensive if there is a selection, so clear it since it's going to change anyway.
-    Ref document = this->document();
-    document->selection().clear();
+    auto& document = this->document();
+    document.selection().clear();
 
     element.stringReplaceAll(WTF::move(text));
 
     VisiblePosition afterContents = makeContainerOffsetPosition(&element, element.countChildNodes());
     if (afterContents.isNull())
         return;
-    document->selection().setSelection(afterContents);
+    document.selection().setSelection(afterContents);
 
     protect(client())->respondToChangedContents();
 }
@@ -268,8 +268,8 @@ void Editor::setTextAsChildOfElement(String&& text, Element& element)
 // have a stale selection.
 void Editor::ensureLastEditCommandHasCurrentSelectionIfOpenForMoreTyping()
 {
-    Ref document = this->document();
-    TypingCommand::ensureLastEditCommandHasCurrentSelectionIfOpenForMoreTyping(document, document->selection().selection());
+    auto& document = this->document();
+    TypingCommand::ensureLastEditCommandHasCurrentSelectionIfOpenForMoreTyping(document, document.selection().selection());
 }
 
 bool Editor::writingSuggestionsSupportsSuffix()

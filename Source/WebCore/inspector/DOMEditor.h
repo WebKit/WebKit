@@ -52,17 +52,17 @@ public:
     NODELETE explicit DOMEditor(InspectorHistory&);
     NODELETE ~DOMEditor();
 
-    ExceptionOr<void> insertBefore(ContainerNode& parentNode, Ref<Node>&&, Node* anchorNode);
+    ExceptionOr<void> insertBefore(ContainerNode& parentNode, Node&, Node* anchorNode);
     ExceptionOr<void> removeChild(ContainerNode& parentNode, Node&);
     ExceptionOr<void> setAttribute(Element&, const AtomString& name, const AtomString& value);
     ExceptionOr<void> removeAttribute(Element&, const AtomString& name);
     ExceptionOr<void> setOuterHTML(Node&, const String& html, Node*& newNode);
     ExceptionOr<void> replaceWholeText(Text&, const String& text);
-    ExceptionOr<void> replaceChild(ContainerNode& parentNode, Ref<Node>&& newNode, Node& oldNode);
+    ExceptionOr<void> replaceChild(ContainerNode& parentNode, Node& newNode, Node& oldNode);
     ExceptionOr<void> setNodeValue(Node&, const String& value);
     ExceptionOr<void> insertAdjacentHTML(Element&, const String& where, const String& html);
 
-    bool insertBefore(ContainerNode& parentNode, Ref<Node>&&, Node* anchorNode, ErrorString&);
+    bool insertBefore(ContainerNode& parentNode, Node&, Node* anchorNode, ErrorString&);
     bool removeChild(ContainerNode& parentNode, Node&, ErrorString&);
     bool setAttribute(Element&, const AtomString& name, const AtomString& value, ErrorString&);
     bool removeAttribute(Element&, const AtomString& name, ErrorString&);

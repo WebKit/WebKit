@@ -190,14 +190,19 @@ void AudioScheduledSourceNode::eventListenersDidChange()
 void AudioScheduledSourceNode::finish()
 {
     ASSERT(!hasFinished());
-    // Let the context dereference this AudioNode.
-    context().sourceNodeDidFinishPlayback(*this);
-    m_playbackState = FINISHED_STATE;
 
     // Heap allocations are forbidden on the audio thread for performance reasons so we need to
     // explicitly allow the following allocation(s).
     DisableMallocRestrictionsForCurrentThreadScope disableMallocRestrictions;
-    callOnMainThread([this, protectedThis = Ref { *this }, pendingActivity = makePendingActivity(*this)] {
+
+    RefPtr<PendingActivity<AudioScheduledSourceNode>> pendingActivity;
+    if (hasPendingActivity())
+        pendingActivity = makePendingActivity(*this);
+
+    context().sourceNodeDidFinishPlayback(*this);
+    m_playbackState = FINISHED_STATE;
+
+    callOnMainThread([this, protectedThis = Ref { *this }, pendingActivity = WTF::move(pendingActivity)] {
         if (context().isStopped())
             return;
         this->dispatchEvent(Event::create(eventNames().endedEvent, Event::CanBubble::No, Event::IsCancelable::No));

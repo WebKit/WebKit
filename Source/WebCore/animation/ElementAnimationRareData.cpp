@@ -28,19 +28,125 @@
 
 #include "CSSAnimation.h"
 #include "CSSTransition.h"
+#include "Element.h"
 #include "KeyframeEffect.h"
 #include "KeyframeEffectStack.h"
+#include "NodeLink.h"
 #include "ScriptExecutionContext.h"
 #include "StyleComputedStyle.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+#include <wtf/Locker.h>
 
 namespace WebCore {
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ElementAnimationRareData);
 
-ElementAnimationRareData::ElementAnimationRareData() = default;
+#define LOCK_ANIMATION_OWNER(owner) Locker locker { nodeGCOwner(owner).lock() }
+
+template<typename T> void ElementAnimationSet<T>::add(T& value)
+{
+    {
+        LOCK_ANIMATION_OWNER(m_owner.get());
+        m_set.add(value);
+    }
+    nodeWriteBarrier(m_owner.get());
+}
+
+template<typename T> void ElementAnimationSet<T>::remove(T& value)
+{
+    LOCK_ANIMATION_OWNER(m_owner.get());
+    m_set.remove(value);
+}
+
+template<typename T> void ElementAnimationSet<T>::replace(OrderedHashSet<GCPersistent<T>>&& values)
+{
+    {
+        LOCK_ANIMATION_OWNER(m_owner.get());
+        m_set.clear();
+        for (auto& value : values)
+            m_set.add(*value);
+    }
+    nodeWriteBarrier(m_owner.get());
+    values.clear();
+}
+
+template<typename T> template<typename Visitor> void ElementAnimationSet<T>::visitInGCThread(Visitor& visitor) const
+{
+    for (auto& value : m_set)
+        visitor.appendUnbarriered(gcCell(value.get()));
+}
+
+template class ElementAnimationSet<WebAnimation>;
+template class ElementAnimationSet<CSSAnimation>;
+
+ElementTransitionMap::ElementTransitionMap(const Element& owner)
+    : m_owner(owner)
+{
+}
+
+ElementTransitionMap::~ElementTransitionMap() = default;
+
+CSSTransition* ElementTransitionMap::get(const AnimatableCSSProperty& property) const
+{
+    return m_map.get(property);
+}
+
+GCRootedVector<CSSTransition*> ElementTransitionMap::values() const
+{
+    GCRootedVector<CSSTransition*> result;
+    result.reserveInitialCapacity(m_map.size());
+    for (auto& entry : m_map)
+        result.append(entry.value.ptr());
+    return result;
+}
+
+void ElementTransitionMap::set(const AnimatableCSSProperty& property, CSSTransition& transition)
+{
+    {
+        LOCK_ANIMATION_OWNER(m_owner.get());
+        m_map.set(property, transition);
+    }
+    nodeWriteBarrier(m_owner.get());
+}
+
+void ElementTransitionMap::remove(const AnimatableCSSProperty& property)
+{
+    LOCK_ANIMATION_OWNER(m_owner.get());
+    m_map.remove(property);
+}
+
+bool ElementTransitionMap::removeTransition(CSSTransition& transition)
+{
+    LOCK_ANIMATION_OWNER(m_owner.get());
+    auto iterator = m_map.find(transition.property());
+    if (iterator == m_map.end() || iterator->value.ptr() != &transition)
+        return false;
+    m_map.remove(iterator);
+    return true;
+}
+
+CSSTransition* ElementTransitionMap::take(const AnimatableCSSProperty& property)
+{
+    LOCK_ANIMATION_OWNER(m_owner.get());
+    return m_map.take(property);
+}
+
+template<typename Visitor> void ElementTransitionMap::visitInGCThread(Visitor& visitor) const
+{
+    for (auto& value : m_map.values())
+        visitor.appendUnbarriered(gcCell(value.get()));
+}
+
+ElementAnimationRareData::ElementAnimationRareData(const Element& owner)
+    : m_animations(owner)
+    , m_animationsCreatedByMarkup(owner)
+    , m_completedTransitionsByProperty(owner)
+    , m_runningTransitionsByProperty(owner)
+{
+}
 
 ElementAnimationRareData::~ElementAnimationRareData()
 {
-    ASSERT(!m_keyframeEffectStack || !m_keyframeEffectStack->hasEffects());
 }
 
 KeyframeEffectStack& ElementAnimationRareData::ensureKeyframeEffectStack()
@@ -54,13 +160,24 @@ void ElementAnimationRareData::setAnimationsCreatedByMarkup(CSSAnimationCollecti
 {
     if (m_keyframeEffectStack) {
         for (auto& animation : m_animationsCreatedByMarkup) {
-            if (RefPtr keyframeEffect = animation->keyframeEffect())
+            if (auto* keyframeEffect = animation->keyframeEffect())
                 m_keyframeEffectStack->removeEffect(*keyframeEffect);
         }
     }
 
-    m_animationsCreatedByMarkup = WTF::move(animations);
+    m_animationsCreatedByMarkup.replace(WTF::move(animations));
 }
+
+template<typename Visitor> void ElementAnimationRareData::visitAnimationsInGCThread(Visitor& visitor) const
+{
+    m_animations.visitInGCThread(visitor);
+    m_animationsCreatedByMarkup.visitInGCThread(visitor);
+    m_completedTransitionsByProperty.visitInGCThread(visitor);
+    m_runningTransitionsByProperty.visitInGCThread(visitor);
+}
+
+template void ElementAnimationRareData::visitAnimationsInGCThread(JSC::SlotVisitor&) const;
+template void ElementAnimationRareData::visitAnimationsInGCThread(JSC::AbstractSlotVisitor&) const;
 
 void ElementAnimationRareData::setLastStyleChangeEventStyle(std::unique_ptr<const Style::ComputedStyle>&& style)
 {

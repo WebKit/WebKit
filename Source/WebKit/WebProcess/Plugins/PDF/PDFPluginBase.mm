@@ -194,7 +194,7 @@ void PDFPluginBase::teardown()
         teardownPasswordEntryForm();
 
     if (m_pdfTestCallback) {
-        if (RefPtr element = m_element.get())
+        if (auto* element = m_element.get())
             element->pluginDestroyedWithPendingPDFTestCallback(WTF::move(m_pdfTestCallback));
     }
 }
@@ -690,7 +690,7 @@ void PDFPluginBase::addArchiveResource()
 
     RetainPtr data = originalData();
     auto resource = ArchiveResource::create(SharedBuffer::create(data.get()), view->mainResourceURL(), "application/pdf"_s, String(), String(), synthesizedResponse);
-    protect(protect(protect(view->frame())->document())->loader())->addArchiveResource(resource.releaseNonNull());
+    protect(protect(view->frame())->document()->loader())->addArchiveResource(resource.releaseNonNull());
 }
 
 void PDFPluginBase::tryRunScriptsInPDFDocument()
@@ -853,10 +853,11 @@ IntRect PDFPluginBase::scrollCornerRect() const
 
 ScrollableArea* PDFPluginBase::enclosingScrollableArea() const
 {
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return nullptr;
 
-    RefPtr renderer = dynamicDowncast<RenderEmbeddedObject>(m_element->renderer());
+    RefPtr renderer = dynamicDowncast<RenderEmbeddedObject>(element->renderer());
     if (!renderer)
         return nullptr;
 
@@ -1164,7 +1165,7 @@ void PDFPluginBase::destroyScrollbar(ScrollbarOrientation orientation)
 
 void PDFPluginBase::wantsWheelEventsChanged()
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -1172,7 +1173,7 @@ void PDFPluginBase::wantsWheelEventsChanged()
     if (!frame || !frame->coreLocalFrame())
         return;
 
-    RefPtr document = frame->coreLocalFrame()->document();
+    auto* document = frame->coreLocalFrame()->document();
     if (!document)
         return;
 
@@ -1236,7 +1237,7 @@ void PDFPluginBase::writeItemsToGeneralPasteboard(Vector<PasteboardItem>&& paste
     auto originIdentifier = [frame = m_frame] -> String {
         if (!frame || !frame->coreLocalFrame())
             return { };
-        RefPtr document = frame->coreLocalFrame()->document();
+        auto* document = frame->coreLocalFrame()->document();
         if (!document)
             return { };
         return document->originIdentifierForPasteboard();
@@ -1245,7 +1246,7 @@ void PDFPluginBase::writeItemsToGeneralPasteboard(Vector<PasteboardItem>&& paste
     auto applyLinkDecorationFiltering = [frame = m_frame](const URL& url) {
         if (!frame || !frame->coreLocalFrame())
             return url;
-        RefPtr document = frame->coreLocalFrame()->document();
+        auto* document = frame->coreLocalFrame()->document();
         if (!document)
             return url;
         RefPtr page = document->page();
@@ -1426,7 +1427,7 @@ WebCore::AXObjectCache* PDFPluginBase::axObjectCache() const
     if (!coreFrame)
         return nullptr;
 
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return nullptr;
 
@@ -1450,13 +1451,13 @@ void PDFPluginBase::navigateToURL(const URL& url, std::optional<PlatformMouseEve
     if (!coreFrame)
         return;
 
-    RefPtr<Event> coreEvent;
+    Event* coreEvent = nullptr;
     if (event || m_lastMouseEvent) {
         auto platformEvent = event ? WTF::move(*event) : *m_lastMouseEvent;
-        coreEvent = MouseEvent::create(eventNames().clickEvent, &coreFrame->windowProxy(), platformEvent, { }, { }, 0, 0);
+        coreEvent = &MouseEvent::create(eventNames().clickEvent, &coreFrame->windowProxy(), platformEvent, { }, { }, 0, 0);
     }
 
-    coreFrame->loader().changeLocation(url, emptyAtom(), coreEvent.get(), ReferrerPolicy::NoReferrer, ShouldOpenExternalURLsPolicy::ShouldAllow);
+    coreFrame->loader().changeLocation(url, emptyAtom(), coreEvent, ReferrerPolicy::NoReferrer, ShouldOpenExternalURLsPolicy::ShouldAllow);
 }
 
 id PDFPluginBase::accessibilityAssociatedPluginParentForElement(Element* element) const
@@ -1686,9 +1687,8 @@ String PDFPluginBase::annotationStyle() const
 Color PDFPluginBase::pluginBackgroundColor() const
 {
 #if HAVE(LIQUID_GLASS)
-    RefPtr element = m_element.get();
     OptionSet<WebCore::StyleColorOptions> options;
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         options = protect(element->renderer())->styleColorOptions(WebCore::StyleColorOptionsPurpose::Rendering);
     return WebCore::RenderTheme::singleton().systemColor(CSSValueID::AppleSystemBackground, WTF::move(options));
 #else
@@ -1702,12 +1702,12 @@ void PDFPluginBase::updateFullFramePluginBackgroundColor()
     if (!isFullFramePlugin())
         return;
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
-    Ref document = element->document();
-    if (RefPtr body = document->bodyOrFrameset())
+    auto& document = element->document();
+    if (auto* body = document.bodyOrFrameset())
         body->setInlineStyleProperty(CSSPropertyID::BackgroundColor, serializationForHTML(pluginBackgroundColor()));
 }
 

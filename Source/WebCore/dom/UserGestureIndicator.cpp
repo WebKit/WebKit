@@ -86,7 +86,7 @@ UserGestureToken::UserGestureToken(const UserGestureTokenData& data, Frame* docu
     m_data.frameID = documentFrame->frameID();
 
     for (Ref localAncestor : ancestorFrames<LocalFrame>(*documentFrame)) {
-        if (RefPtr ancestorDocument = localAncestor->document())
+        if (auto* ancestorDocument = localAncestor->document())
             m_documentsImpactedByUserGesture.add(*ancestorDocument);
     }
 
@@ -98,7 +98,7 @@ UserGestureToken::UserGestureToken(const UserGestureTokenData& data, Frame* docu
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr frameDocument = localFrame->document();
+        auto* frameDocument = localFrame->document();
         if (!frameDocument)
             continue;
         Ref frameOrigin = frameDocument->securityOrigin();
@@ -137,17 +137,17 @@ Ref<UserGestureToken> UserGestureToken::create(const UserGestureTokenData& data,
         return top->tree().descendantByFrameID(*data.frameID);
     }();
 
-    RefPtr document = [&] -> RefPtr<Document> {
+    auto* document = [&] -> Document* {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             return nullptr;
-        RefPtr frameDocument = localFrame->document();
+        auto* frameDocument = localFrame->document();
         if (!frameDocument || frameDocument->identifier() != data.documentID)
             return nullptr;
         return frameDocument;
     }();
 
-    return adoptRef(*new UserGestureToken(data, frame.get(), document.get()));
+    return adoptRef(*new UserGestureToken(data, frame.get(), document));
 }
 
 void UserGestureToken::didGrantForcedActivation(LocalDOMWindow& window)
@@ -269,7 +269,7 @@ UserGestureIndicator::UserGestureIndicator(std::optional<IsProcessingUserGesture
             for (Ref ancestor : inclusiveAncestorFrames(*frame)) {
                 if (RefPtr localAncestor = dynamicDowncast<LocalFrame>(ancestor.get())) {
                     localAncestor->setHasHadUserInteraction();
-                    if (RefPtr ancestorDocument = localAncestor->document())
+                    if (auto* ancestorDocument = localAncestor->document())
                         ancestorDocument->updateLastHandledUserGestureTimestamp(currentToken(vm)->startTime());
                 } else
                     hasRemoteAncestor = true;

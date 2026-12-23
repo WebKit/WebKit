@@ -31,12 +31,12 @@
 namespace WebCore {
 
 class BackgroundFetchEvent : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(BackgroundFetchEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BackgroundFetchEvent);
 public:
     ~BackgroundFetchEvent();
 
     using Init = BackgroundFetchEventInit;
-    static Ref<BackgroundFetchEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static BackgroundFetchEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
 
     NODELETE BackgroundFetchRegistration& registration() const;
 

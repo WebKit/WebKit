@@ -203,11 +203,11 @@ UniqueRef<Style::ComputedStyle> RenderListItem::computeMarkerStyle() const
 
     // A disclosure triangle is drawn from the system font rather than from the one the marker inherited, so that is the
     // font the marker has: it is what the glyph is measured with too, the way it is for every other marker.
-    if (listMarkerIsDisclosure(markerStyle, protect(document()))) {
+    if (listMarkerIsDisclosure(markerStyle, document())) {
         auto fontDescription = FontCascadeDescription { markerStyle->fontDescription() };
         fontDescription.setFamilies({ { "system-ui"_s, FontFamilyKind::Generic } });
         markerStyle->setFontDescription(WTF::move(fontDescription));
-        markerStyle->fontCascade().update(&protect(document())->fontSelector());
+        markerStyle->fontCascade().update(&document().fontSelector());
     }
 
     // The marker box is a text-decoration boundary: the originating element's text-decoration must
@@ -248,7 +248,7 @@ static Element* enclosingList(const RenderListItem& listItem)
 
 static CheckedPtr<RenderListItem> nextListItemHelper(const Element& list, const Element& element)
 {
-    RefPtr current = &element;
+    auto* current = &element;
     auto advance = [&] {
         if (!current->renderOrDisplayContentsStyle())
             current = ElementTraversal::nextIncludingPseudoSkippingChildren(*current, &list);
@@ -262,7 +262,7 @@ static CheckedPtr<RenderListItem> nextListItemHelper(const Element& list, const 
             advance();
             continue;
         }
-        RefPtr otherList = enclosingList(*item);
+        auto* otherList = enclosingList(*item);
         if (!otherList) {
             advance();
             continue;
@@ -281,7 +281,7 @@ static CheckedPtr<RenderListItem> nextListItemHelper(const Element& list, const 
 
 static inline CheckedPtr<RenderListItem> nextListItem(const Element& list, const RenderListItem& item)
 {
-    return nextListItemHelper(list, protect(*item.element()));
+    return nextListItemHelper(list, *item.element());
 }
 
 static inline CheckedPtr<RenderListItem> firstListItem(const Element& list)
@@ -291,7 +291,7 @@ static inline CheckedPtr<RenderListItem> firstListItem(const Element& list)
 
 static CheckedPtr<RenderListItem> previousListItem(const Element& list, const RenderListItem& item)
 {
-    RefPtr current = item.element();
+    auto* current = item.element();
     auto advance = [&] {
         current = ElementTraversal::previousIncludingPseudo(*current, &list);
     };
@@ -302,7 +302,7 @@ static CheckedPtr<RenderListItem> previousListItem(const Element& list, const Re
             advance();
             continue;
         }
-        RefPtr otherList = enclosingList(*item);
+        auto* otherList = enclosingList(*item);
         if (!otherList) {
             advance();
             continue;
@@ -349,8 +349,8 @@ int RenderListItem::startForReversedOrderedList(const HTMLOListElement& list)
 
 void RenderListItem::updateValueNow() const
 {
-    RefPtr list = enclosingList(*this);
-    RefPtr orderedList = dynamicDowncast<HTMLOListElement>(list);
+    auto* list = enclosingList(*this);
+    auto* orderedList = dynamicDowncast<HTMLOListElement>(list);
 
     // The start item is either the closest item before this one in the list that already has a value,
     // or the first item in the list if none have before this have values yet.
@@ -547,8 +547,8 @@ void RenderListItem::imageChanged(const Style::Image& changedImage, const IntRec
     if (CheckedPtr marker = outsideMarker(); marker && image.get() == &changedImage) {
         if (image->errorOccurred()) {
             // A failed image turns this into a text marker, and that text needs renderers the marker was not built with.
-            RefPtr element = this->element();
-            if (RefPtr pseudoElement = dynamicDowncast<PseudoElement>(element))
+            auto* element = this->element();
+            if (auto* pseudoElement = dynamicDowncast<PseudoElement>(element))
                 element = pseudoElement->hostElement();
             if (element)
                 element->invalidateStyleAndRenderersForSubtree();
@@ -760,7 +760,7 @@ void RenderListItem::usedCounterDirectivesChanged()
         marker->setNeedsLayoutAndInvalidateContentLogicalWidths();
 
     updateValueAndMarkerContent();
-    RefPtr list = enclosingList(*this);
+    auto* list = enclosingList(*this);
     if (!list)
         return;
     CheckedPtr item = this;
@@ -770,7 +770,7 @@ void RenderListItem::usedCounterDirectivesChanged()
 
 Vector<CheckedRef<RenderListItem>> RenderListItem::updateListMarkerNumbers()
 {
-    RefPtr list = enclosingList(*this);
+    auto* list = enclosingList(*this);
     if (!list)
         return { };
 
@@ -794,7 +794,7 @@ Vector<CheckedRef<RenderListItem>> RenderListItem::updateListMarkerNumbers()
 
 bool RenderListItem::isInReversedOrderedList() const
 {
-    RefPtr list = dynamicDowncast<HTMLOListElement>(enclosingList(*this));
+    auto* list = dynamicDowncast<HTMLOListElement>(enclosingList(*this));
     return list && list->isReversed();
 }
 
@@ -972,7 +972,7 @@ bool listMarkerIsDisclosure(const RenderElement* renderer)
 {
     if (!renderer || !renderer->style().isListMarkerStyle())
         return false;
-    return listMarkerIsDisclosure(protect(renderer->style()), protect(renderer->document()));
+    return listMarkerIsDisclosure(protect(renderer->style()), renderer->document());
 }
 
 RefPtr<Style::Image> listMarkerImage(const Style::ComputedStyle& markerStyle)

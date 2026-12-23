@@ -105,10 +105,10 @@ void RemoteFrame::didFinishLoadInAnotherProcess()
 {
     m_preventsParentFromBeingComplete = false;
 
-    if (RefPtr ownerElement = this->ownerElement()) {
-        Ref document = ownerElement->document();
-        document->checkCompleted();
-        document->checkLoadComplete();
+    if (auto* ownerElement = this->ownerElement()) {
+        auto& document = ownerElement->document();
+        document.checkCompleted();
+        document.checkLoadComplete();
     }
 }
 
@@ -236,7 +236,7 @@ bool RemoteFrame::allowPrivacyProxy() const
 
 void RemoteFrame::updateScrollingMode()
 {
-    if (RefPtr ownerElement = this->ownerElement())
+    if (auto* ownerElement = this->ownerElement())
         m_client->updateScrollingMode(ownerElement->scrollingMode());
 }
 

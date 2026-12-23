@@ -78,7 +78,7 @@ std::optional<JSHandleInfo> WebFrameLoaderClient::jsHandleInfoForHitTestResult(c
     if (!hitTestResult)
         return std::nullopt;
 
-    RefPtr node = hitTestResult->innerNonSharedNode();
+    auto* node = hitTestResult->innerNonSharedNode();
     if (!node)
         return std::nullopt;
 
@@ -130,7 +130,7 @@ std::optional<NavigationActionData> WebFrameLoaderClient::navigationActionData(c
         parentFrameID = parentFrame->frameID();
 
     RefPtr coreLocalFrame = m_frame->coreLocalFrame();
-    RefPtr document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
+    auto* document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
 
     auto originator = m_frame->isMainFrame() ? webPage->takeMainFrameNavigationInitiator() : nullptr;
 
@@ -239,7 +239,7 @@ void WebFrameLoaderClient::dispatchDecidePolicyForNavigationAction(const Navigat
     SingleThreadWeakPtr<WebCore::DocumentLoader> downloadAttributePolicyDocumentLoader;
     if (!navigationAction.downloadAttribute().isNull() && redirectResponse.isNull()) {
         if (RefPtr localFrame = m_frame->coreLocalFrame()) {
-            if (RefPtr document = localFrame->document())
+            if (auto* document = localFrame->document())
                 downloadAttributeInitiatingDocument = document->identifier();
             downloadAttributePolicyDocumentLoader = localFrame->loader().policyDocumentLoader();
         }

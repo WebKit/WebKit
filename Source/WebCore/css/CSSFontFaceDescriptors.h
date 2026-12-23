@@ -31,11 +31,11 @@ namespace WebCore {
 class CSSFontFaceRule;
 
 class CSSFontFaceDescriptors final : public PropertySetCSSDescriptors {
-    WTF_MAKE_TZONE_ALLOCATED(CSSFontFaceDescriptors);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSFontFaceDescriptors);
 public:
-    static Ref<CSSFontFaceDescriptors> create(MutableStyleProperties& propertySet, CSSFontFaceRule& parentRule)
+    static CSSFontFaceDescriptors& create(MutableStyleProperties& propertySet, CSSFontFaceRule& parentRule)
     {
-        return adoptRef(*new CSSFontFaceDescriptors(propertySet, parentRule));
+        return *new CSSFontFaceDescriptors(propertySet, parentRule);
     }
     virtual ~CSSFontFaceDescriptors();
 

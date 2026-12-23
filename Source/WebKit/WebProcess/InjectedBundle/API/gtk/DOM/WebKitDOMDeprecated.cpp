@@ -78,8 +78,8 @@ WebKitDOMNodeList* webkit_dom_document_get_elements_by_tag_name(WebKitDOMDocumen
 
     WebCore::JSMainThreadNullState state;
     WebCore::Document* document = WebKit::core(self);
-    RefPtr<WebCore::NodeList> nodeList = WTF::getPtr(document->getElementsByTagName(AtomString::fromUTF8(tagName)));
-    return WebKit::kit(nodeList.get());
+    WebCore::NodeList* nodeList = WTF::getPtr(document->getElementsByTagName(AtomString::fromUTF8(tagName)));
+    return WebKit::kit(nodeList);
 }
 
 WebKitDOMNodeList* webkit_dom_document_get_elements_by_tag_name_ns(WebKitDOMDocument* self, const gchar* namespaceURI, const gchar* tagName)
@@ -90,8 +90,8 @@ WebKitDOMNodeList* webkit_dom_document_get_elements_by_tag_name_ns(WebKitDOMDocu
 
     WebCore::JSMainThreadNullState state;
     WebCore::Document* document = WebKit::core(self);
-    RefPtr<WebCore::NodeList> nodeList = WTF::getPtr(document->getElementsByTagNameNS(AtomString::fromUTF8(namespaceURI), AtomString::fromUTF8(tagName)));
-    return WebKit::kit(nodeList.get());
+    WebCore::NodeList* nodeList = WTF::getPtr(document->getElementsByTagNameNS(AtomString::fromUTF8(namespaceURI), AtomString::fromUTF8(tagName)));
+    return WebKit::kit(nodeList);
 }
 
 WebKitDOMNodeList* webkit_dom_document_get_elements_by_class_name(WebKitDOMDocument* self, const gchar* className)
@@ -101,8 +101,8 @@ WebKitDOMNodeList* webkit_dom_document_get_elements_by_class_name(WebKitDOMDocum
 
     WebCore::JSMainThreadNullState state;
     WebCore::Document* document = WebKit::core(self);
-    RefPtr<WebCore::NodeList> nodeList = WTF::getPtr(document->getElementsByClassName(AtomString::fromUTF8(className)));
-    return WebKit::kit(nodeList.get());
+    WebCore::NodeList* nodeList = WTF::getPtr(document->getElementsByClassName(AtomString::fromUTF8(className)));
+    return WebKit::kit(nodeList);
 }
 
 WebKitDOMNodeList* webkit_dom_element_get_elements_by_tag_name(WebKitDOMElement* self, const gchar* tagName)
@@ -112,8 +112,8 @@ WebKitDOMNodeList* webkit_dom_element_get_elements_by_tag_name(WebKitDOMElement*
 
     WebCore::JSMainThreadNullState state;
     WebCore::Element* element = WebKit::core(self);
-    RefPtr<WebCore::NodeList> nodeList = WTF::getPtr(element->getElementsByTagName(AtomString::fromUTF8(tagName)));
-    return WebKit::kit(nodeList.get());
+    WebCore::NodeList* nodeList = WTF::getPtr(element->getElementsByTagName(AtomString::fromUTF8(tagName)));
+    return WebKit::kit(nodeList);
 }
 
 WebKitDOMNodeList* webkit_dom_element_get_elements_by_tag_name_ns(WebKitDOMElement* self, const gchar* namespaceURI, const gchar* tagName)
@@ -124,8 +124,8 @@ WebKitDOMNodeList* webkit_dom_element_get_elements_by_tag_name_ns(WebKitDOMEleme
 
     WebCore::JSMainThreadNullState state;
     WebCore::Element* element = WebKit::core(self);
-    RefPtr<WebCore::NodeList> nodeList = WTF::getPtr(element->getElementsByTagNameNS(AtomString::fromUTF8(namespaceURI), AtomString::fromUTF8(tagName)));
-    return WebKit::kit(nodeList.get());
+    WebCore::NodeList* nodeList = WTF::getPtr(element->getElementsByTagNameNS(AtomString::fromUTF8(namespaceURI), AtomString::fromUTF8(tagName)));
+    return WebKit::kit(nodeList);
 }
 
 WebKitDOMNodeList* webkit_dom_element_get_elements_by_class_name(WebKitDOMElement* self, const gchar* className)
@@ -135,8 +135,8 @@ WebKitDOMNodeList* webkit_dom_element_get_elements_by_class_name(WebKitDOMElemen
 
     WebCore::JSMainThreadNullState state;
     WebCore::Element* element = WebKit::core(self);
-    RefPtr<WebCore::NodeList> nodeList = WTF::getPtr(element->getElementsByClassName(AtomString::fromUTF8(className)));
-    return WebKit::kit(nodeList.get());
+    WebCore::NodeList* nodeList = WTF::getPtr(element->getElementsByClassName(AtomString::fromUTF8(className)));
+    return WebKit::kit(nodeList);
 }
 
 WebKitDOMNode* webkit_dom_node_clone_node(WebKitDOMNode* self, gboolean deep)
@@ -157,7 +157,7 @@ WebKitDOMText* webkit_dom_text_replace_whole_text(WebKitDOMText* self, const gch
     g_return_val_if_fail(!error || !*error, nullptr);
 
     WebCore::JSMainThreadNullState state;
-    protect(WebKit::core(self))->replaceWholeText(WTF::String::fromUTF8(content));
+    WebKit::core(self)->replaceWholeText(WTF::String::fromUTF8(content));
     return self;
 }
 

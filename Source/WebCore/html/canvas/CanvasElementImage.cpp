@@ -41,7 +41,7 @@ CanvasElementImage::CanvasElementImage(CanvasElementSnapshot&& snapshot, Element
 {
 }
 
-RefPtr<Element> CanvasElementImage::element() const
+Element* CanvasElementImage::element() const
 {
     return m_element.get();
 }

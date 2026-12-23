@@ -265,7 +265,7 @@ static NSString* NSStringOrNil(const String& coreString)
 
 - (NSNumber *)_isLiveLink
 {
-    RefPtr urlElement = _result->URLElement();
+    auto* urlElement = _result->URLElement();
     return [NSNumber numberWithBool:(urlElement && isDraggableLink(*urlElement))];
 }
 

@@ -26,6 +26,7 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/ContainerNode.h>
 #include <WebCore/ContentSecurityPolicy.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LoadableScript.h>
 #include <WebCore/ReferrerPolicy.h>
 #include <WebCore/RequestPriority.h>
@@ -91,6 +92,7 @@ public:
 
     // ActiveDOMObject
     bool virtualHasPendingActivity() const final;
+    JSC::JSCell* gcCellForActiveDOMObject() const final;
 
 protected:
     ScriptElement(Element&, bool createdByParser, bool isEvaluated);
@@ -143,7 +145,7 @@ private:
 
     virtual bool isScriptPreventedByAttributes() const { return false; }
 
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Element> m_element;
     TextPosition m_startPosition { TextPosition::belowRangePosition() };
     JSC::SourceTaintedness m_taintedOrigin;
     ParserInserted m_parserInserted : bitWidthOfParserInserted;

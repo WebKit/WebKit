@@ -66,7 +66,7 @@ public:
     bool isShowingImageVisiblyInDocument(const Image&, const Document&) const;
     bool allowsImageAnimation(const Image&) const;
 
-    void collectElementsShowingImage(const Image&, HashSet<Ref<Element>>&) const;
+    void collectElementsShowingImage(const Image&, HashSet<GCPersistent<Element>>&) const;
 
 private:
     void forEach(NOESCAPE const auto&) const;

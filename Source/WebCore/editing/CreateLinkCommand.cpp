@@ -32,8 +32,8 @@
 
 namespace WebCore {
 
-CreateLinkCommand::CreateLinkCommand(Ref<Document>&& document, const String& url)
-    : CompositeEditCommand(WTF::move(document))
+CreateLinkCommand::CreateLinkCommand(Document& document, const String& url)
+    : CompositeEditCommand(document)
     , m_url(url)
 {
 }
@@ -43,15 +43,15 @@ void CreateLinkCommand::doApply()
     if (endingSelection().isNoneOrOrphaned())
         return;
 
-    Ref document = this->document();
-    Ref anchorElement = HTMLAnchorElement::create(document);
-    anchorElement->setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { m_url });
+    auto& document = this->document();
+    auto& anchorElement = HTMLAnchorElement::create(document);
+    anchorElement.setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { m_url });
 
     if (endingSelection().isRange())
-        applyStyledElement(WTF::move(anchorElement));
+        applyStyledElement(anchorElement);
     else {
-        insertNodeAt(anchorElement.copyRef(), endingSelection().start());
-        appendNode(Text::create(document, String { m_url }), anchorElement.copyRef());
+        insertNodeAt(anchorElement, endingSelection().start());
+        appendNode(Text::create(document, String { m_url }), anchorElement);
         setEndingSelection(VisibleSelection(
             positionInParentBeforeNode(anchorElement),
             positionInParentAfterNode(anchorElement),

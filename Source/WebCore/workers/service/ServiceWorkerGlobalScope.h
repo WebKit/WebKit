@@ -28,6 +28,7 @@
 #include "CookieStore.h"
 #include "EventTargetInterfaces.h"
 #include "FetchIdentifier.h"
+#include "GCPersistent.h"
 #include "NotificationClient.h"
 #include "ScriptExecutionContextIdentifier.h"
 #include "ServiceWorkerContextData.h"
@@ -145,7 +146,7 @@ private:
     const Ref<ServiceWorkerRegistration> m_registration;
     const Ref<ServiceWorker> m_serviceWorker;
     const Ref<ServiceWorkerClients> m_clients;
-    Vector<Ref<ExtendableEvent>> m_extendedEvents;
+    Vector<GCPersistent<ExtendableEvent>> m_extendedEvents;
 
     uint64_t m_lastRequestIdentifier { 0 };
     HashMap<uint64_t, Ref<DeferredPromise>> m_pendingSkipWaitingPromises;
@@ -153,9 +154,9 @@ private:
     bool m_hasPendingSilentPushEvent { false };
     bool m_isProcessingUserGesture { false };
     Timer m_userGestureTimer;
-    RefPtr<PushEvent> m_pushEvent;
+    GCPersistent<PushEvent> m_pushEvent;
 #if ENABLE(DECLARATIVE_WEB_PUSH)
-    RefPtr<PushEvent> m_declarativePushEvent;
+    GCPersistent<PushEvent> m_declarativePushEvent;
 #endif
     MonotonicTime m_lastPushEventTime;
     bool m_consoleMessageReportingEnabled { false };
@@ -164,7 +165,7 @@ private:
 
     struct FetchTask {
         RefPtr<ServiceWorkerFetch::Client> client;
-        Variant<std::nullptr_t, Ref<FetchEvent>, UniqueRef<ResourceError>, UniqueRef<ResourceResponse>> navigationPreload;
+        Variant<std::nullptr_t, GCPersistent<FetchEvent>, UniqueRef<ResourceError>, UniqueRef<ResourceResponse>> navigationPreload;
     };
     HashMap<FetchKey, FetchTask> m_ongoingFetchTasks;
 };

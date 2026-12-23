@@ -32,13 +32,13 @@
 namespace WebCore {
 
 class CameraMovedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CameraMovedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CameraMovedEvent);
 public:
     virtual ~CameraMovedEvent();
 
-    static Ref<CameraMovedEvent> create(const AtomString& type, double yaw, double pitch, double fieldOfView)
+    static CameraMovedEvent& create(const AtomString& type, double yaw, double pitch, double fieldOfView)
     {
-        return adoptRef(*new CameraMovedEvent(type, yaw, pitch, fieldOfView));
+        return *new CameraMovedEvent(type, yaw, pitch, fieldOfView);
     }
 
     struct Init : public EventInit {
@@ -47,9 +47,9 @@ public:
         double fieldOfView { 0 };
     };
 
-    static Ref<CameraMovedEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static CameraMovedEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new CameraMovedEvent(type, WTF::move(initializer), isTrusted));
+        return *new CameraMovedEvent(type, WTF::move(initializer), isTrusted);
     }
 
     double yaw() const { return m_yaw; }

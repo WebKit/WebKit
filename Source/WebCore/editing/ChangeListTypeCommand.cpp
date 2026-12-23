@@ -41,25 +41,25 @@
 
 namespace WebCore {
 
-static std::optional<std::pair<ChangeListTypeCommand::Type, Ref<HTMLElement>>> listConversionTypeForSelection(const VisibleSelection& selection)
+static std::optional<std::pair<ChangeListTypeCommand::Type, HTMLElement*>> listConversionTypeForSelection(const VisibleSelection& selection)
 {
-    RefPtr startNode = selection.start().containerNode();
-    RefPtr endNode = selection.end().containerNode();
+    auto* startNode = selection.start().containerNode();
+    auto* endNode = selection.end().containerNode();
     if (!startNode || !endNode)
         return { };
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(*startNode, *endNode);
+    auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(*startNode, *endNode);
 
-    RefPtr<HTMLElement> listToReplace;
-    if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(commonAncestor); isAnyOf<HTMLUListElement, HTMLOListElement>(htmlElement))
+    HTMLElement* listToReplace = nullptr;
+    if (auto* htmlElement = dynamicDowncast<HTMLElement>(commonAncestor); isAnyOf<HTMLUListElement, HTMLOListElement>(htmlElement))
         listToReplace = htmlElement;
     else
         listToReplace = enclosingList(commonAncestor);
 
     if (is<HTMLUListElement>(listToReplace))
-        return {{ ChangeListTypeCommand::Type::ConvertToOrderedList, listToReplace.releaseNonNull() }};
+        return { { ChangeListTypeCommand::Type::ConvertToOrderedList, listToReplace } };
 
     if (is<HTMLOListElement>(listToReplace))
-        return {{ ChangeListTypeCommand::Type::ConvertToUnorderedList, listToReplace.releaseNonNull() }};
+        return { { ChangeListTypeCommand::Type::ConvertToUnorderedList, listToReplace } };
 
     return std::nullopt;
 }
@@ -83,13 +83,13 @@ static void removeSourceListAttributes(const HTMLElement& listToReplace, HTMLEle
     }
     list.removeInlineStyleProperty(CSSPropertyID::ListStyleType);
 
-    Ref classList = list.classList();
-    bool sourceHasClassNameForSmartList = classList->contains(AppleDecimalListClass) || classList->contains(AppleDiscListClass) || classList->contains(AppleDashListClass);
+    auto& classList = list.classList();
+    bool sourceHasClassNameForSmartList = classList.contains(AppleDecimalListClass) || classList.contains(AppleDiscListClass) || classList.contains(AppleDashListClass);
 
     if (sourceHasClassNameForSmartList) {
         FixedVector<AtomString> classNamesToRemove { AppleDashListClass, (convertToUnorderedList ? AppleDecimalListClass : AppleDiscListClass) };
-        classList->remove(classNamesToRemove);
-        classList->add(convertToUnorderedList ? AppleDiscListClass : AppleDecimalListClass);
+        classList.remove(classNamesToRemove);
+        classList.add(convertToUnorderedList ? AppleDiscListClass : AppleDecimalListClass);
     }
 
     RefPtr existingInlineStyle = listToReplace.inlineStyle();
@@ -97,18 +97,18 @@ static void removeSourceListAttributes(const HTMLElement& listToReplace, HTMLEle
         list.setInlineStyleProperty(CSSPropertyID::ListStyleType, (convertToUnorderedList ? CSSValueID::Disc : CSSValueID::Decimal));
 }
 
-Ref<HTMLElement> ChangeListTypeCommand::createNewList(const HTMLElement& listToReplace)
+HTMLElement& ChangeListTypeCommand::createNewList(const HTMLElement& listToReplace)
 {
-    RefPtr<HTMLElement> list;
+    HTMLElement* list = nullptr;
     if (m_type == Type::ConvertToOrderedList)
-        list = HTMLOListElement::create(document());
+        list = &HTMLOListElement::create(document());
     else
-        list = HTMLUListElement::create(document());
+        list = &HTMLUListElement::create(document());
     list->cloneDataFromElement(listToReplace);
 
     removeSourceListAttributes(listToReplace, *list, m_type);
 
-    return list.releaseNonNull();
+    return *list;
 }
 
 void ChangeListTypeCommand::doApply()
@@ -117,12 +117,12 @@ void ChangeListTypeCommand::doApply()
     if (!typeAndElement || typeAndElement->first != m_type)
         return;
 
-    Ref listToReplace = WTF::move(typeAndElement->second);
-    Ref newList = createNewList(listToReplace);
-    insertNodeBefore(newList.copyRef(), listToReplace);
-    moveRemainingSiblingsToNewParent(protect(listToReplace->firstChild()).get(), nullptr, newList);
+    auto& listToReplace = *typeAndElement->second;
+    auto& newList = createNewList(listToReplace);
+    insertNodeBefore(newList, listToReplace);
+    moveRemainingSiblingsToNewParent(listToReplace.firstChild(), nullptr, newList);
     removeNode(listToReplace);
-    setEndingSelection({ Position { newList.ptr(), Position::PositionIsAfterChildren }});
+    setEndingSelection({ Position { &newList, Position::PositionIsAfterChildren } });
 }
 
 } // namespace WebCore

@@ -73,10 +73,10 @@ bool DeviceMotionController::hasLastData()
     return protect(m_client)->lastMotion();
 }
 
-RefPtr<Event> DeviceMotionController::getLastEvent()
+Event* DeviceMotionController::getLastEvent()
 {
     RefPtr lastMotion = protect(m_client)->lastMotion();
-    return DeviceMotionEvent::create(eventNames().devicemotionEvent, lastMotion.get());
+    return &DeviceMotionEvent::create(eventNames().devicemotionEvent, lastMotion.get());
 }
 
 DeviceMotionController* DeviceMotionController::from(Page* page)

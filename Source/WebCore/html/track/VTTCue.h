@@ -34,6 +34,9 @@
 #if ENABLE(VIDEO)
 
 #include <WebCore/CSSValueKeywords.h>
+#include <WebCore/DocumentFragment.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/HTMLDivElement.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/SpeechSynthesisUtterance.h>
 #include <WebCore/TextTrackCue.h>
@@ -43,8 +46,6 @@
 
 namespace WebCore {
 
-class DocumentFragment;
-class HTMLDivElement;
 class HTMLSpanElement;
 class VTTCue;
 class VTTScanner;
@@ -91,10 +92,9 @@ enum class VTTAlignSetting : uint8_t {
 // ----------------------------
 
 class VTTCueBox : public TextTrackCueBox {
-    WTF_MAKE_TZONE_ALLOCATED(VTTCueBox);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(VTTCueBox);
+    WEBCORE_MAKE_NODE_ALLOCATED(VTTCueBox);
 public:
-    static Ref<VTTCueBox> create(Document&, VTTCue&);
+    static VTTCueBox& create(Document&, VTTCue&);
 
     void applyCSSProperties() override;
     void applyCSSPropertiesWithRegion();
@@ -113,13 +113,22 @@ class VTTCue
     , private LoggerHelper
 #endif
 {
-    WTF_MAKE_TZONE_ALLOCATED(VTTCue);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(VTTCue);
+    WEBCORE_MAKE_GC_ALLOCATED(VTTCue);
 public:
-    static ExceptionOr<Ref<VTTCue>> create(Document&, double start, double end, String&& content);
-    static Ref<VTTCue> create(Document&, Ref<WebVTTCueData>&&);
+    static ExceptionOr<VTTCue&> create(Document&, double start, double end, String&& content);
+    static VTTCue& create(Document&, Ref<WebVTTCueData>&&);
 
     virtual ~VTTCue();
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        TextTrackCue::visitGCMembers(visitor);
+        m_region.visit(visitor, *this);
+        m_webVTTNodeTree.visit(visitor, *this);
+        m_cueHighlightBox.visit(visitor, *this);
+        m_cueBackdropBox.visit(visitor, *this);
+        m_displayTree.visit(visitor, *this);
+    }
 
     enum AutoKeyword { Auto };
     using LineAndPositionSetting = Variant<double, AutoKeyword>;
@@ -165,8 +174,8 @@ public:
     const String& cueSettings() const LIFETIME_BOUND { return m_settings; }
     void setCueSettings(const String&);
 
-    RefPtr<DocumentFragment> getCueAsHTML() final;
-    RefPtr<DocumentFragment> createCueRenderingTree();
+    DocumentFragment* getCueAsHTML() final;
+    DocumentFragment* createCueRenderingTree();
     String textWithoutMarkup();
 
     NODELETE void notifyRegionWhenRemovingDisplayTree(bool);
@@ -178,10 +187,10 @@ public:
 
     void setIsActive(bool) override;
 
-    bool hasDisplayTree() const { return m_displayTree; }
-    RefPtr<TextTrackCueBox> getDisplayTree() final;
-    HTMLSpanElement& element() const LIFETIME_BOUND { return m_cueHighlightBox; }
-    HTMLDivElement& backdrop() const LIFETIME_BOUND { return m_cueBackdropBox; }
+    bool hasDisplayTree() const { return !!m_displayTree; }
+    TextTrackCueBox* getDisplayTree() final;
+    HTMLSpanElement& element() const LIFETIME_BOUND;
+    HTMLDivElement& backdrop() const LIFETIME_BOUND { return *m_cueBackdropBox; }
 
     void updateDisplayTree(const MediaTime&) final;
     void removeDisplayTree() final;
@@ -228,7 +237,7 @@ protected:
 
     bool cueContentsMatch(const TextTrackCue&) const override;
 
-    virtual RefPtr<VTTCueBox> createDisplayTree();
+    virtual VTTCueBox* createDisplayTree();
     VTTCueBox* displayTreeInternal();
 
     void toJSON(JSON::Object&) const override;
@@ -236,7 +245,7 @@ protected:
 private:
     VTTCue(Document&, Ref<WebVTTCueData>&&);
 
-    RefPtr<DocumentFragment> getOrCreateWebVTTNodeTree();
+    DocumentFragment* getOrCreateWebVTTNodeTree();
 
     void determineTextDirection();
     void calculateDisplayParameters();
@@ -277,13 +286,13 @@ private:
     AlignSetting m_cueAlignment { AlignSetting::Center };
     CSSValueID m_displayDirection { CSSValueID::Ltr };
 
-    RefPtr<VTTRegion> m_region;
+    GCMember<VTTRegion> m_region;
     String m_parsedRegionId;
 
-    RefPtr<DocumentFragment> m_webVTTNodeTree;
-    const Ref<HTMLSpanElement> m_cueHighlightBox;
-    const Ref<HTMLDivElement> m_cueBackdropBox;
-    const RefPtr<VTTCueBox> m_displayTree;
+    GCMember<DocumentFragment> m_webVTTNodeTree;
+    GCMember<HTMLElement> m_cueHighlightBox;
+    GCMember<HTMLDivElement> m_cueBackdropBox;
+    GCMember<VTTCueBox> m_displayTree;
 #if ENABLE(SPEECH_SYNTHESIS)
     RefPtr<SpeechSynthesis> m_speechSynthesis;
     RefPtr<SpeechSynthesisUtterance> m_speechUtterance;

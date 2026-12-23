@@ -140,8 +140,8 @@ void WebTransportSendStreamSink::close(JSDOMGlobalObject& globalObject, DOMPromi
 
     // Defer the FIN so a racing abort() can suppress it and reset the stream instead.
     // FIXME: Validate this abort-after-close behavior. https://bugs.webkit.org/show_bug.cgi?id=320232
-    context->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }, context = Ref { *context }] {
-        protectedThis->sendFin(context.get());
+    context->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }, context = GCPersistent { *context }] {
+        protectedThis->sendFin(*context);
     });
 }
 

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ShadowRoot.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
@@ -54,12 +55,12 @@ public:
     inline void willRemoveAllChildren();
 
     NODELETE virtual HTMLSlotElement* findAssignedSlot(const Node&) = 0;
-    virtual const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&, ShadowRoot&) = 0;
+    virtual const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&, ShadowRoot&) = 0;
 
     virtual void renameSlotElement(HTMLSlotElement&, const AtomString& oldName, const AtomString& newName, ShadowRoot&) = 0;
     virtual void addSlotElementByName(const AtomString&, HTMLSlotElement&, ShadowRoot&) = 0;
     virtual void removeSlotElementByName(const AtomString&, HTMLSlotElement&, ContainerNode* oldParentOfRemovedTreeForRemoval, ShadowRoot&) = 0;
-    virtual void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& current, ShadowRoot&) = 0;
+    virtual void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& current, ShadowRoot&) = 0;
     virtual void didRemoveManuallyAssignedNode(HTMLSlotElement&, const Node&, ShadowRoot&) = 0;
     virtual void slotFallbackDidChange(HTMLSlotElement&, ShadowRoot&) = 0;
 
@@ -99,7 +100,7 @@ protected:
     void didReassignSlottable(Element&, const AtomString& oldSlotName, ShadowRoot&);
 
     // The first node assigned to the slot, if the assignments are still valid. Call before didChangeSlot() to get the state before the change.
-    std::optional<RefPtr<Node>> firstAssignedNodeBeforeChange(const AtomString& slotName) const;
+    std::optional<Node*> firstAssignedNodeBeforeChange(const AtomString& slotName) const;
 
     void hostChildElementDidChangeSlotAttribute(Element&, const AtomString& oldValue, const AtomString& newValue, ShadowRoot&) override;
 
@@ -109,11 +110,11 @@ private:
     void renameSlotElement(HTMLSlotElement&, const AtomString& oldName, const AtomString& newName, ShadowRoot&) final;
     void addSlotElementByName(const AtomString&, HTMLSlotElement&, ShadowRoot&) final;
     void removeSlotElementByName(const AtomString&, HTMLSlotElement&, ContainerNode* oldParentOfRemovedTreeForRemoval, ShadowRoot&) final;
-    void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& current, ShadowRoot&) final;
+    void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& current, ShadowRoot&) final;
     void didRemoveManuallyAssignedNode(HTMLSlotElement&, const Node&, ShadowRoot&) final;
     void slotFallbackDidChange(HTMLSlotElement&, ShadowRoot&) final;
 
-    const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&, ShadowRoot&) final;
+    const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&, ShadowRoot&) final;
     void willRemoveAssignedNode(Node&, ShadowRoot&) final;
 
     void didRemoveAllChildrenOfShadowHost(ShadowRoot&) final;
@@ -129,11 +130,11 @@ private:
         bool hasDuplicatedSlotElements() { return elementCount > 1; }
         bool shouldResolveSlotElement() { return !element && elementCount; }
 
-        WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> element;
-        WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> oldElement; // Set by resolveSlotsAfterSlotMutation to dispatch slotchange in tree order.
+        GCWeak<HTMLSlotElement, WeakPtrImplWithEventTargetData> element;
+        GCWeak<HTMLSlotElement, WeakPtrImplWithEventTargetData> oldElement; // Set by resolveSlotsAfterSlotMutation to dispatch slotchange in tree order.
         unsigned elementCount { 0 };
         bool seenFirstElement { false }; // Used in resolveSlotsAfterSlotMutation.
-        Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>> assignedNodes;
+        Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>> assignedNodes;
     };
 
     bool hasAssignedNodes(ShadowRoot&, Slot&);
@@ -153,7 +154,7 @@ private:
     HashMap<AtomString, std::unique_ptr<Slot>> m_slots;
 
 #if ASSERT_ENABLED
-    WeakHashSet<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_slotElementsForConsistencyCheck;
+    GCWeakHashSet<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_slotElementsForConsistencyCheck;
 #endif
 };
 
@@ -163,11 +164,11 @@ public:
 
     NODELETE HTMLSlotElement* findAssignedSlot(const Node&) final;
 
-    const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&, ShadowRoot&) final;
+    const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&, ShadowRoot&) final;
     void renameSlotElement(HTMLSlotElement&, const AtomString&, const AtomString&, ShadowRoot&) final;
     void addSlotElementByName(const AtomString&, HTMLSlotElement&, ShadowRoot&) final;
     void removeSlotElementByName(const AtomString&, HTMLSlotElement&, ContainerNode*, ShadowRoot&) final;
-    void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& current, ShadowRoot&) final;
+    void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& current, ShadowRoot&) final;
     void didRemoveManuallyAssignedNode(HTMLSlotElement&, const Node&, ShadowRoot&) final;
     void slotFallbackDidChange(HTMLSlotElement&, ShadowRoot&) final;
 
@@ -180,10 +181,10 @@ public:
 
 private:
     struct Slot {
-        Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>> cachedAssignment;
+        Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>> cachedAssignment;
         uint64_t cachedVersion { 0 };
     };
-    WeakHashMap<HTMLSlotElement, Slot, WeakPtrImplWithEventTargetData> m_slots;
+    GCWeakHashMap<HTMLSlotElement, Slot, WeakPtrImplWithEventTargetData> m_slots;
     uint64_t m_slottableVersion { 0 };
     unsigned m_slotElementCount { 0 };
 };

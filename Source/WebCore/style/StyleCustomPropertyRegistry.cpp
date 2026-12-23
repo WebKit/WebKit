@@ -182,9 +182,12 @@ void CustomPropertyRegistry::invalidate(const AtomString& customProperty)
 void CustomPropertyRegistry::notifyAnimationsOfCustomPropertyRegistration(const AtomString& customProperty)
 {
     auto& document = m_scope->document();
-    for (auto& animation : WebAnimation::instances()) {
-        if (RefPtr keyframeEffect = animation->keyframeEffect()) {
-            if (RefPtr target = keyframeEffect->target()) {
+    for (auto& weakAnimation : WebAnimation::instances()) {
+        auto* animation = weakAnimation.get();
+        if (!animation)
+            continue;
+        if (auto* keyframeEffect = animation->keyframeEffect()) {
+            if (auto* target = keyframeEffect->target()) {
                 if (&target->document() == &document)
                     keyframeEffect->customPropertyRegistrationDidChange(customProperty);
             }

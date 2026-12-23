@@ -40,6 +40,7 @@
 #include "DOMTokenList.h"
 #include "ElementChildIteratorInlines.h"
 #include "HTMLDivElement.h"
+#include "JSVTTRegion.h"
 #include "Logging.h"
 #include "RenderElement.h"
 #include "UserAgentParts.h"
@@ -57,6 +58,8 @@ namespace WebCore {
 static const float lineHeight = 6;
 
 // Default scrolling animation time period (s).
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VTTRegion);
+
 static const Seconds scrollTime { 433_ms };
 
 VTTRegion::VTTRegion(ScriptExecutionContext& context)
@@ -68,6 +71,7 @@ VTTRegion::VTTRegion(ScriptExecutionContext& context)
     , m_logIdentifier(uniqueLogIdentifier())
 #endif
 {
+    didConstructUnpinnedGCRoot(this);
 }
 
 VTTRegion::~VTTRegion() = default;
@@ -254,12 +258,11 @@ const AtomString& VTTRegion::textTrackCueContainerScrollingClass()
     return trackRegionCueContainerScrollingClass;
 }
 
-void VTTRegion::appendTextTrackCueBox(Ref<TextTrackCueBox>&& displayBoxMoveIn)
+void VTTRegion::appendTextTrackCueBox(TextTrackCueBox& displayBox)
 {
-    const Ref displayBox = WTF::move(displayBoxMoveIn);
     ASSERT(m_cueContainer);
 
-    if (m_cueContainer->contains(displayBox.ptr()))
+    if (m_cueContainer->contains(&displayBox))
         return;
 
     m_cueContainer->appendChild(displayBox);
@@ -276,13 +279,13 @@ void VTTRegion::displayLastTextTrackCueBox()
 
     // If it's a scrolling region, add the scrolling class.
     if (scroll() == ScrollSetting::Up)
-        protect(m_cueContainer->classList())->add(textTrackCueContainerScrollingClass());
+        m_cueContainer->classList().add(textTrackCueContainerScrollingClass());
 
     float regionBottom = m_regionDisplayTree->boundingClientRect().maxY();
 
     // Find first cue that is not entirely displayed and scroll it upwards.
-    for (Ref child : childrenOfType<Element>(*m_cueContainer)) {
-        auto rect = child->boundingClientRect();
+    for (auto& child : childrenOfType<Element>(*m_cueContainer)) {
+        auto rect = child.boundingClientRect();
         float childTop = rect.y();
         float childBottom = rect.maxY();
 
@@ -306,7 +309,7 @@ void VTTRegion::willRemoveTextTrackCueBox(VTTCueBox* box)
 
     double boxHeight = box->boundingClientRect().height();
 
-    protect(m_cueContainer->classList())->remove(textTrackCueContainerScrollingClass());
+    m_cueContainer->classList().remove(textTrackCueContainerScrollingClass());
 
     m_currentTop += boxHeight;
     m_cueContainer->setInlineStyleProperty(CSSPropertyID::Top, m_currentTop, CSSUnitType::Px);
@@ -315,7 +318,7 @@ void VTTRegion::willRemoveTextTrackCueBox(VTTCueBox* box)
 HTMLDivElement& VTTRegion::getDisplayTree()
 {
     if (!m_regionDisplayTree) {
-        lazyInitialize(m_regionDisplayTree, HTMLDivElement::create(*protect(document())));
+        m_regionDisplayTree.set(*this, &HTMLDivElement::create(*document()));
         m_regionDisplayTree->setUserAgentPart(UserAgentParts::webkitMediaTextTrackRegion());
         m_recalculateStyles = true;
     }
@@ -338,7 +341,7 @@ void VTTRegion::prepareRegionDisplayTree()
     // The cue container is used to wrap the cues and it is the object which is
     // gradually scrolled out as multiple cues are appended to the region.
     if (!m_cueContainer) {
-        lazyInitialize(m_cueContainer, HTMLDivElement::create(*protect(document())));
+        m_cueContainer.set(*this, &HTMLDivElement::create(*document()));
         m_cueContainer->setUserAgentPart(UserAgentParts::webkitMediaTextTrackRegionContainer());
         m_regionDisplayTree->appendChild(*m_cueContainer);
     }

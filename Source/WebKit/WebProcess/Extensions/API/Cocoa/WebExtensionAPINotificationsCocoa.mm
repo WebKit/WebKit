@@ -230,7 +230,7 @@ void WebExtensionContextProxy::dispatchNotificationsClickedEvent(const String& i
     RetainPtr nsIdentifier = identifier.createNSString();
     enumerateFramesAndNamespaceObjects([&](auto& frame, auto& namespaceObject) {
         RefPtr coreFrame = frame.coreLocalFrame();
-        WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, protect(coreFrame ? coreFrame->document() : nullptr));
+        WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, coreFrame ? coreFrame->document() : nullptr);
         protect(protect(namespaceObject.notifications())->onClicked())->invokeListenersWithArgument(nsIdentifier.get());
     });
 }
@@ -242,7 +242,7 @@ void WebExtensionContextProxy::dispatchNotificationsButtonClickedEvent(const Str
     RetainPtr nsIdentifier = identifier.createNSString();
     enumerateFramesAndNamespaceObjects([&](auto& frame, auto& namespaceObject) {
         RefPtr coreFrame = frame.coreLocalFrame();
-        WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, protect(coreFrame ? coreFrame->document() : nullptr));
+        WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, coreFrame ? coreFrame->document() : nullptr);
         protect(protect(namespaceObject.notifications())->onButtonClicked())->invokeListenersWithArgument(nsIdentifier.get(), @(buttonIndex));
     });
 }

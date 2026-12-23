@@ -22,6 +22,7 @@
 #include "SVGFEDropShadowElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGFEDropShadowElement.h"
 #include "NodeName.h"
 #include "RenderElement.h"
 #include "SVGElementTypeHelpers.h"
@@ -35,7 +36,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEDropShadowElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEDropShadowElement);
 
 inline SVGFEDropShadowElement::SVGFEDropShadowElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -52,9 +53,9 @@ inline SVGFEDropShadowElement::SVGFEDropShadowElement(const QualifiedName& tagNa
     }
 }
 
-Ref<SVGFEDropShadowElement> SVGFEDropShadowElement::create(const QualifiedName& tagName, Document& document)
+SVGFEDropShadowElement& SVGFEDropShadowElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEDropShadowElement(tagName, document));
+    return *new SVGFEDropShadowElement(tagName, document);
 }
 
 void SVGFEDropShadowElement::setStdDeviation(float x, float y)

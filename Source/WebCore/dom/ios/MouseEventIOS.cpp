@@ -91,37 +91,35 @@ DoublePoint MouseEvent::screenLocationForTouchAtIndex(const PlatformTouchEvent& 
     return localRootView->convertToRootViewAcrossIsolatedFrames(FloatPoint { location });
 }
 
-Ref<MouseEvent> MouseEvent::create(const PlatformTouchEvent& event, unsigned index, Ref<WindowProxy>&& view, IsCancelable cancelable, ShouldComputeMovementDelta shouldComputeMovementDelta)
+MouseEvent& MouseEvent::create(const PlatformTouchEvent& event, unsigned index, Ref<WindowProxy>&& view, IsCancelable cancelable, ShouldComputeMovementDelta shouldComputeMovementDelta)
 {
     const auto movementDelta = shouldComputeMovementDelta == ShouldComputeMovementDelta::Yes ? computeMovementDelta(event, index) : DoublePoint { };
     auto screenLocation = screenLocationForTouchAtIndex(event, index, view);
 
-    return adoptRef(
-        *new MouseEvent(
-            EventInterfaceType::MouseEvent,
-            mouseEventType(event.touchPhaseAtIndex(index)),
-            CanBubble::Yes,
-            cancelable,
-            IsComposed::Yes,
-            event.timestamp(),
-            WTF::move(view),
-            0,
-            screenLocation,
-            event.touchLocationInRootViewAtIndex(index),
-            movementDelta.x(),
-            movementDelta.y(),
-            event.modifiers(),
-            MouseButton::Left,
-            0,
-            nullptr,
-            0,
-            SyntheticClickType::NoTap,
-            { },
-            { },
-            std::nullopt,
-            IsSimulated::No,
-            IsTrusted::Yes
-        )
+    return *new MouseEvent(
+        EventInterfaceType::MouseEvent,
+        mouseEventType(event.touchPhaseAtIndex(index)),
+        CanBubble::Yes,
+        cancelable,
+        IsComposed::Yes,
+        event.timestamp(),
+        WTF::move(view),
+        0,
+        screenLocation,
+        event.touchLocationInRootViewAtIndex(index),
+        movementDelta.x(),
+        movementDelta.y(),
+        event.modifiers(),
+        MouseButton::Left,
+        0,
+        nullptr,
+        0,
+        SyntheticClickType::NoTap,
+        { },
+        { },
+        std::nullopt,
+        IsSimulated::No,
+        IsTrusted::Yes
     );
 }
 

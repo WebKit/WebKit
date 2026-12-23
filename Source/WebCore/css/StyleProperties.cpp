@@ -384,20 +384,22 @@ Ref<MutableStyleProperties> StyleProperties::copyProperties(std::span<const CSSP
     return MutableStyleProperties::create(WTF::move(vector));
 }
 
-CSSStyleProperties* MutableStyleProperties::cssStyleProperties()
-{
-    return m_cssomWrapper.get();
-}
-
 CSSStyleProperties& MutableStyleProperties::ensureCSSStyleProperties()
 {
-    if (m_cssomWrapper) {
-        ASSERT(!static_cast<CSSStyleProperties*>(m_cssomWrapper.get())->parentRule());
-        ASSERT(!m_cssomWrapper->parentElement());
-        return *m_cssomWrapper;
+    if (SUPPRESS_UNCOUNTED_LOCAL auto* wrapper = m_cssomWrapper.get()) {
+        ASSERT(!static_cast<CSSStyleDeclaration&>(*wrapper).parentRule());
+        ASSERT(!wrapper->parentElement());
+        return *wrapper;
     }
-    lazyInitialize(m_cssomWrapper, makeUniqueWithoutRefCountedCheck<PropertySetCSSStyleProperties>(*this));
-    return *m_cssomWrapper;
+    auto& wrapper = PropertySetCSSStyleProperties::create(*this);
+    m_cssomWrapper = &wrapper;
+    return wrapper;
+}
+
+void MutableStyleProperties::setInlineCSSOMWrapper(InlineCSSStyleProperties& wrapper)
+{
+    ASSERT(!m_cssomWrapper);
+    m_cssomWrapper = &wrapper;
 }
 
 unsigned StyleProperties::averageSizeInBytes()

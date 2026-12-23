@@ -56,40 +56,40 @@ void PDFPluginChoiceAnnotation::updateGeometry()
 {
     PDFPluginAnnotation::updateGeometry();
 
-    Ref styledElement = downcast<StyledElement>(*element());
-    styledElement->setInlineStyleProperty(CSSPropertyID::FontSize, protect(annotation()).get().font.pointSize * plugin()->contentScaleFactor(), CSSUnitType::Px);
+    auto& styledElement = downcast<StyledElement>(*element());
+    styledElement.setInlineStyleProperty(CSSPropertyID::FontSize, protect(annotation()).get().font.pointSize * plugin()->contentScaleFactor(), CSSUnitType::Px);
 }
 
 void PDFPluginChoiceAnnotation::commit()
 {
-    protect(annotation()).get().widgetStringValue = downcast<HTMLSelectElement>(protect(element()))->value().createNSString().get();
+    protect(annotation()).get().widgetStringValue = downcast<HTMLSelectElement>(*element()).value().createNSString().get();
 
     PDFPluginAnnotation::commit();
 }
 
-Ref<Element> PDFPluginChoiceAnnotation::createAnnotationElement()
+Element& PDFPluginChoiceAnnotation::createAnnotationElement()
 {
-    Ref document = parent()->document();
+    auto& document = parent()->document();
     RetainPtr choiceAnnotation = annotation();
 
-    Ref element = downcast<StyledElement>(document->createElement(selectTag, false));
+    auto& element = downcast<StyledElement>(document.createElement(selectTag, false));
 
     // FIXME: Match font weight and style as well?
-    element->setInlineStyleProperty(CSSPropertyID::Color, serializationForHTML(colorFromCocoaColor([choiceAnnotation fontColor])));
-    element->setInlineStyleProperty(CSSPropertyID::FontFamily, [[choiceAnnotation font] familyName]);
+    element.setInlineStyleProperty(CSSPropertyID::Color, serializationForHTML(colorFromCocoaColor([choiceAnnotation fontColor])));
+    element.setInlineStyleProperty(CSSPropertyID::FontFamily, [[choiceAnnotation font] familyName]);
 
     RetainPtr<NSArray> choices = [choiceAnnotation choices];
     RetainPtr<NSString> selectedChoice = [choiceAnnotation widgetStringValue];
 
     for (NSString *choice in choices.get()) {
-        auto choiceOption = document->createElement(optionTag, false);
-        choiceOption->setAttributeWithoutSynchronization(valueAttr, choice);
-        choiceOption->setTextContent(choice);
+        auto& choiceOption = document.createElement(optionTag, false);
+        choiceOption.setAttributeWithoutSynchronization(valueAttr, choice);
+        choiceOption.setTextContent(choice);
 
         if ([choice isEqualToString:selectedChoice])
-            choiceOption->setAttributeWithoutSynchronization(selectedAttr, "selected"_s);
+            choiceOption.setAttributeWithoutSynchronization(selectedAttr, "selected"_s);
 
-        element->appendChild(choiceOption);
+        element.appendChild(choiceOption);
     }
 
     return element;

@@ -1,0 +1,29 @@
+GC-allocated Range and StaticRange: identity, expandos, traced boundary points and mutation updates survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.range.expando is "range expando"
+PASS holder.range.toString() is "rstsecondthi"
+PASS holder.range.toString() is "rstthi"
+PASS holder.range.startOffset is 4
+PASS holder.range.endContainer is c.lastChild
+PASS holder.range.endOffset is 2
+PASS holder.range.startContainer.nodeName is "#text"
+PASS holder.detachedRange.startContainer.expando is "detached expando"
+PASS holder.detachedRange.toString() is "onetwo"
+PASS getSelection().getRangeAt(0).expando is "selection expando"
+PASS getSelection().getRangeAt(0) === getSelection().getRangeAt(0) is true
+PASS staticHolder.range.expando is 7
+PASS staticHolder.range.startContainer is a
+PASS staticHolder.range.collapsed is false
+PASS staticHolder.detached.startContainer.expando is "static detached expando"
+PASS staticHolder.detached.endOffset is 3
+PASS staticHolder.range instanceof AbstractRange is true
+PASS holder.range instanceof AbstractRange is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+first
+
+third

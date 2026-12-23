@@ -31,26 +31,26 @@
 #include "Document.h"
 #include "ExceptionOr.h"
 #include "InbandTextTrackPrivate.h"
+#include "JSTextTrack.h"
 #include "Logging.h"
 #include "ScriptExecutionContext.h"
 #include "VTTCue.h"
 #include "VTTRegionList.h"
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CString.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandWebVTTTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(InbandWebVTTTextTrack, TextTrack);
 
 inline InbandWebVTTTextTrack::InbandWebVTTTextTrack(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
     : InbandTextTrack(context, trackPrivate)
 {
 }
 
-Ref<InbandTextTrack> InbandWebVTTTextTrack::create(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
+InbandTextTrack& InbandWebVTTTextTrack::create(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
 {
-    auto textTrack = adoptRef(*new InbandWebVTTTextTrack(context, trackPrivate));
-    textTrack->suspendIfNeeded();
+    auto& textTrack = *new InbandWebVTTTextTrack(context, trackPrivate);
+    textTrack.suspendIfNeeded();
     return textTrack;
 }
 
@@ -60,7 +60,7 @@ WebVTTParser& InbandWebVTTTextTrack::parser()
 {
     ASSERT(is<Document>(scriptExecutionContext()));
     if (!m_webVTTParser)
-        lazyInitialize(m_webVTTParser, makeUnique<WebVTTParser>(static_cast<WebVTTParserClient&>(*this), protect(downcast<Document>(*scriptExecutionContext()))));
+        lazyInitialize(m_webVTTParser, makeUnique<WebVTTParser>(static_cast<WebVTTParserClient&>(*this), downcast<Document>(*scriptExecutionContext())));
     return *m_webVTTParser;
 }
 
@@ -81,34 +81,34 @@ void InbandWebVTTTextTrack::parseWebVTTCueData(ISOWebVTTCue&& cueData)
 
 void InbandWebVTTTextTrack::newCuesParsed()
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
     for (auto&& cueData : parser().takeCues()) {
-        auto cue = VTTCue::create(*document, WTF::move(cueData));
-        auto existingCue = matchCue(cue, TextTrackCue::IgnoreDuration);
+        auto& cue = VTTCue::create(*document, WTF::move(cueData));
+        auto* existingCue = matchCue(cue, TextTrackCue::IgnoreDuration);
         if (!existingCue) {
-            INFO_LOG(LOGIDENTIFIER, cue.get());
-            addCue(WTF::move(cue));
+            INFO_LOG(LOGIDENTIFIER, cue);
+            addCue(cue);
             continue;
         }
 
-        if (existingCue->endTime() >= cue->endTime()) {
-            INFO_LOG(LOGIDENTIFIER, "ignoring already added cue: ", cue.get());
+        if (existingCue->endTime() >= cue.endTime()) {
+            INFO_LOG(LOGIDENTIFIER, "ignoring already added cue: ", cue);
             continue;
         }
 
-        ALWAYS_LOG(LOGIDENTIFIER, "extending endTime of existing cue: ", *existingCue, " to ", cue->endTime());
-        existingCue->setEndTime(cue->endTime());
+        ALWAYS_LOG(LOGIDENTIFIER, "extending endTime of existing cue: ", *existingCue, " to ", cue.endTime());
+        existingCue->setEndTime(cue.endTime());
     }
 }
     
 void InbandWebVTTTextTrack::newRegionsParsed()
 {
-    RefPtr regions = this->regions();
+    auto* regions = this->regions();
     for (auto& region : parser().takeRegions())
-        regions->add(WTF::move(region));
+        regions->add(*region);
 }
 
 void InbandWebVTTTextTrack::newStyleSheetsParsed()

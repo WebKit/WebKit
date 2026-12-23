@@ -29,7 +29,7 @@
 #include <WebKitAdditions/DocumentTouchIOS.h>
 #elif ENABLE(TOUCH_EVENTS)
 
-#include <functional>
+#include <WebCore/GCPersistent.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Forward.h>
 
@@ -43,8 +43,8 @@ class WindowProxy;
 
 class DocumentTouch {
 public:
-    static Ref<Touch> createTouch(Document&, RefPtr<WindowProxy>&&, EventTarget*, int identifier, double pageX, double pageY, double screenX, double screenY, double radiusX, double radiusY, float rotationAngle, float force);
-    static Ref<TouchList> createTouchList(Document&, FixedVector<std::reference_wrapper<Touch>>&&);
+    static Touch& createTouch(Document&, RefPtr<WindowProxy>&&, EventTarget*, int identifier, double pageX, double pageY, double screenX, double screenY, double radiusX, double radiusY, float rotationAngle, float force);
+    static TouchList& createTouchList(Document&, FixedVector<GCPersistent<Touch>>&&);
 };
 
 }

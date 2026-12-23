@@ -36,7 +36,7 @@ class DeviceMotionData;
 template<typename IDLType> class DOMPromiseDeferred;
 
 class DeviceMotionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(DeviceMotionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(DeviceMotionEvent);
 public:
     virtual ~DeviceMotionEvent();
 
@@ -54,14 +54,14 @@ public:
         std::optional<double> gamma;
     };
 
-    static Ref<DeviceMotionEvent> create(const AtomString& eventType, DeviceMotionData* deviceMotionData)
+    static DeviceMotionEvent& create(const AtomString& eventType, DeviceMotionData* deviceMotionData)
     {
-        return adoptRef(*new DeviceMotionEvent(eventType, deviceMotionData));
+        return *new DeviceMotionEvent(eventType, deviceMotionData);
     }
 
-    static Ref<DeviceMotionEvent> createForBindings()
+    static DeviceMotionEvent& createForBindings()
     {
-        return adoptRef(*new DeviceMotionEvent);
+        return *new DeviceMotionEvent;
     }
 
     NODELETE std::optional<Acceleration> acceleration() const;

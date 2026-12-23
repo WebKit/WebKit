@@ -1,0 +1,12 @@
+Ref-forwarding parts ([GCPartOf]) do not keep their owners alive: expando cycles such as el.x = el.attributes in a removed frame or a detached document are collected.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS frameDocumentIdentifiers.length is removedFramesCount
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS internals.isDocumentAlive(detachedDocumentIdentifier) is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -43,11 +43,11 @@ struct CollectionClassTraits<HTMLOptionsCollection> {
 namespace WebCore {
 
 class HTMLOptionsCollection final : public CachedHTMLCollection<HTMLOptionsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(HTMLOptionsCollection, WEBCORE_EXPORT);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLOptionsCollection);
 public:
     using Base = CachedHTMLCollection<HTMLOptionsCollection>;
 
-    static Ref<HTMLOptionsCollection> create(HTMLSelectElement&, CollectionType);
+    static HTMLOptionsCollection& create(HTMLSelectElement&, CollectionType);
 
     inline HTMLSelectElement& selectElement();
     inline const HTMLSelectElement& selectElement() const;
@@ -58,8 +58,8 @@ public:
     
     ExceptionOr<void> setItem(unsigned index, HTMLOptionElement*);
     
-    using OptionOrOptGroupElement = Variant<Ref<HTMLOptionElement>, Ref<HTMLOptGroupElement>>;
-    using HTMLElementOrInt = Variant<Ref<HTMLElement>, int>;
+    using OptionOrOptGroupElement = Variant<GCPersistent<HTMLOptionElement>, GCPersistent<HTMLOptGroupElement>>;
+    using HTMLElementOrInt = Variant<GCPersistent<HTMLElement>, int>;
     WEBCORE_EXPORT ExceptionOr<void> add(const OptionOrOptGroupElement&, const std::optional<HTMLElementOrInt>& before);
     WEBCORE_EXPORT void remove(int index);
 

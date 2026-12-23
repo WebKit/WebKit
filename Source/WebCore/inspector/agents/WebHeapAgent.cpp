@@ -161,9 +161,9 @@ String WebHeapAgent::heapSnapshotBuilderOverrideClassName(const JSC::HeapSnapsho
 {
     if (currentClassName == "HTMLElement"_s) {
         if (auto* jsElement = dynamicDowncast<JSElement>(cell)) {
-            Ref element = jsElement->wrapped();
-            if (element->isDefinedCustomElement()) {
-                if (RefPtr customElementRegistry = element->customElementRegistry()) {
+            auto& element = jsElement->wrapped();
+            if (element.isDefinedCustomElement()) {
+                if (RefPtr customElementRegistry = element.customElementRegistry()) {
                     if (RefPtr customElementInterface = customElementRegistry->findInterface(element)) {
                         if (JSC::JSObject* customElementConstructorObject = customElementInterface->constructor()) {
                             if (JSC::JSFunction* customElementConstructorFunction = dynamicDowncast<JSC::JSFunction>(customElementConstructorObject)) {

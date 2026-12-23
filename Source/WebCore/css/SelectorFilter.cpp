@@ -35,6 +35,7 @@
 #include "HTMLNames.h"
 #include "ShadowRoot.h"
 #include "StyledElement.h"
+#include <WebCore/GCRootedContainers.h>
 
 namespace WebCore {
 
@@ -80,12 +81,12 @@ bool SelectorFilter::parentStackIsConsistent(const ContainerNode* parentNode) co
 
 void SelectorFilter::initializeParentStack(Element& parent)
 {
-    Vector<Element*, 20> ancestors;
-    for (CheckedPtr ancestor = &parent; ancestor; ancestor = ancestor->parentElement())
-        ancestors.append(ancestor.get());
+    GCRootedVector<Element*, 20> ancestors;
+    for (auto* ancestor = &parent; ancestor; ancestor = ancestor->parentElement())
+        ancestors.append(ancestor);
     m_parentStack.reserveCapacity(ancestors.size());
     for (unsigned i = ancestors.size(); i--;)
-        pushParent(protect(ancestors[i]));
+        pushParent(ancestors[i]);
 }
 
 void SelectorFilter::pushParent(Element* parent)

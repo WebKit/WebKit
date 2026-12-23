@@ -23,16 +23,16 @@
 #include "config.h"
 #include "NameNodeList.h"
 
+#include "JSNodeList.h"
 #include "ElementInlines.h"
 #include "LiveNodeListInlines.h"
 #include "NodeRareData.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NameNodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(NameNodeList, NodeList);
 
 NameNodeList::NameNodeList(ContainerNode& rootNode, const AtomString& name)
     : CachedLiveNodeList(rootNode, LiveNodeListType::NameNodeList, NodeListInvalidationType::InvalidateOnNameAttrChange)
@@ -40,14 +40,13 @@ NameNodeList::NameNodeList(ContainerNode& rootNode, const AtomString& name)
 {
 }
 
-Ref<NameNodeList> NameNodeList::create(ContainerNode& rootNode, const AtomString& name)
+NameNodeList& NameNodeList::create(ContainerNode& rootNode, const AtomString& name)
 {
-    return adoptRef(*new NameNodeList(rootNode, name));
+    return *new NameNodeList(rootNode, name);
 }
 
 NameNodeList::~NameNodeList()
 {
-    ownerNode().nodeLists()->removeCacheWithAtomName(*this, m_name);
 }
 
 bool NameNodeList::elementMatches(Element& element) const

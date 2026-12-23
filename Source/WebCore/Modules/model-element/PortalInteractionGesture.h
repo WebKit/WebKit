@@ -28,6 +28,7 @@
 #if ENABLE(MODEL_ELEMENT)
 
 #include <WebCore/FloatPoint.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/LayoutPoint.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/Noncopyable.h>
@@ -81,7 +82,7 @@ private:
     static FloatPoint offsetLocation(Event&);
     static LayoutPoint flippedLocation(Element&, MouseRelatedEvent&);
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_capturingElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_capturingElement;
     LayoutPoint m_startLocation;
     LayoutPoint m_lastLocation;
     bool m_isActive { false };

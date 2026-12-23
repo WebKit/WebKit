@@ -20,26 +20,27 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/Forward.h>
-#include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class Document;
-class HTMLStyleElement;
 class Node;
 class ShadowRoot;
 class StyleSheet;
 class CSSStyleSheet;
-class WeakPtrImplWithEventTargetData;
 
-class StyleSheetList final : public RefCounted<StyleSheetList> {
+class StyleSheetList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(StyleSheetList);
 public:
-    static Ref<StyleSheetList> create(Document& document) { return adoptRef(*new StyleSheetList(document)); }
-    static Ref<StyleSheetList> create(ShadowRoot& shadowRoot) { return adoptRef(*new StyleSheetList(shadowRoot)); }
-    WEBCORE_EXPORT ~StyleSheetList();
+    using GCRootType = StyleSheetList;
+    static StyleSheetList& create(Document&);
+    static StyleSheetList& create(ShadowRoot&);
+    ~StyleSheetList();
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
     WEBCORE_EXPORT unsigned length() const;
@@ -51,18 +52,21 @@ public:
 
     NODELETE Node* ownerNode() const;
 
-    void detach();
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        m_document.visit(visitor, *this);
+        m_shadowRoot.visit(visitor, *this);
+    }
 
 private:
-    StyleSheetList(Document&);
-    StyleSheetList(ShadowRoot&);
+    explicit StyleSheetList(Document&);
+    explicit StyleSheetList(ShadowRoot&);
 
     template<typename Func>
     auto callOnStyleSheets(NOESCAPE const Func&) const;
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
-    WeakPtr<ShadowRoot, WeakPtrImplWithEventTargetData> m_shadowRoot;
-    Vector<Ref<StyleSheet>> m_detachedStyleSheets;
+    GCMember<Document> m_document;
+    GCMember<ShadowRoot> m_shadowRoot;
 };
 
 } // namespace WebCore

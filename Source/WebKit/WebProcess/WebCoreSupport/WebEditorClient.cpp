@@ -444,7 +444,7 @@ void WebEditorClient::handleInputMethodKeydown(KeyboardEvent&)
 
 void WebEditorClient::textFieldDidBeginEditing(Element& element)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element);
     if (!inputElement)
         return;
 
@@ -458,7 +458,7 @@ void WebEditorClient::textFieldDidBeginEditing(Element& element)
 
 void WebEditorClient::textFieldDidEndEditing(Element& element)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element);
     if (!inputElement)
         return;
 
@@ -471,7 +471,7 @@ void WebEditorClient::textFieldDidEndEditing(Element& element)
 
 void WebEditorClient::textDidChangeInTextField(Element& element)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element);
     if (!inputElement)
         return;
 
@@ -496,7 +496,7 @@ void WebEditorClient::textDidChangeInTextField(Element& element)
 
 void WebEditorClient::textDidChangeInTextArea(Element& element)
 {
-    RefPtr textAreaElement = dynamicDowncast<HTMLTextAreaElement>(element);
+    auto* textAreaElement = dynamicDowncast<HTMLTextAreaElement>(element);
     if (!textAreaElement)
         return;
 
@@ -600,7 +600,7 @@ NODELETE static API::InjectedBundle::FormClient::InputFieldAction toInputFieldAc
 
 bool WebEditorClient::doTextFieldCommandFromEvent(Element& element, KeyboardEvent* event)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element);
     if (!inputElement)
         return false;
 
@@ -617,7 +617,7 @@ bool WebEditorClient::doTextFieldCommandFromEvent(Element& element, KeyboardEven
 
 void WebEditorClient::textWillBeDeletedInTextField(Element& element)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element);
     if (!inputElement)
         return;
 

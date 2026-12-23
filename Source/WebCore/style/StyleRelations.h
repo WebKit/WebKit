@@ -25,8 +25,13 @@
 
 #pragma once
 
+#include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedMalloc.h>
 #include <wtf/Forward.h>
 #include <wtf/OptionSet.h>
+#include <wtf/Ref.h>
+#include <wtf/Vector.h>
 
 namespace WebCore {
 
@@ -55,8 +60,8 @@ struct Relation {
         AffectedByHasWithForwardSiblingRelationship,
         AffectedByHasWithAdjacentSiblingRelationship,
     };
-    // Raw because the CSS selector JIT stores into this field directly (see SelectorCompiler.cpp).
-    SUPPRESS_UNCHECKED_MEMBER SUPPRESS_UNCOUNTED_MEMBER const ContainerNode* node;
+    // Raw 8-byte pointer because the CSS selector JIT stores directly into this field with storePtr
+    SUPPRESS_UNCHECKED_MEMBER SUPPRESS_UNCOUNTED_MEMBER SUPPRESS_UNTRACED_GC_MEMBER const ContainerNode* node;
     Type type;
     unsigned value;
 
@@ -67,7 +72,7 @@ struct Relation {
     { }
 };
 
-using Relations = Vector<Relation, 8>;
+using Relations = Vector<Relation, 8, CrashOnOverflow, 16, GCRootedMalloc>;
 
 enum class ElementResolutionFlag : uint8_t {
     UsesViewportUnits = 1 << 0,
@@ -75,7 +80,16 @@ enum class ElementResolutionFlag : uint8_t {
     DisallowsFastPathInheritance = 1 << 2,
 };
 
-void commitRelations(std::unique_ptr<Relations>);
+struct CommittedRelation {
+    GCPersistent<const ContainerNode> node;
+    Relation::Type type;
+    unsigned value;
+};
+
+using CommittedRelations = Vector<CommittedRelation>;
+
+std::unique_ptr<CommittedRelations> makeCommittedRelations(const Relations&);
+void commitRelations(std::unique_ptr<CommittedRelations>);
 void commitElementResolutionFlags(const Element&, const ComputedStyle&, OptionSet<ElementResolutionFlag>);
 
 }

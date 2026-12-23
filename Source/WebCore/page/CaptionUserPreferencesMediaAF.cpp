@@ -36,6 +36,8 @@
 #include "CommonAtomStrings.h"
 #include "FloatConversion.h"
 #include "FontCacheCoreText.h"
+#include "GCPersistent.h"
+#include "GCRootedMalloc.h"
 #include "LocalizedStrings.h"
 #include "Logging.h"
 #include "TextTrackList.h"
@@ -829,37 +831,39 @@ String CaptionUserPreferencesMediaAF::displayNameForTrack(const TextTrack& track
     return trackDisplayName(track, userPreferredLanguages(ShouldMinimizeLanguages::No));
 }
 
-Vector<Ref<AudioTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(AudioTrackList* trackList)
+Vector<GCPersistent<AudioTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(AudioTrackList* trackList)
 {
     ASSERT(trackList);
 
-    Vector<Ref<AudioTrack>> tracksForMenu;
+    GCRootedVector<AudioTrack*> tracksForMenu;
 
     for (unsigned i = 0, length = trackList->length(); i < length; ++i) {
-        Ref track = trackList->item(i);
-        String language = displayNameForLanguageLocale(track->validBCP47Language().impl());
-        tracksForMenu.append(WTF::move(track));
+        auto& track = trackList->item(i);
+        String language = displayNameForLanguageLocale(track.validBCP47Language().impl());
+        tracksForMenu.append(&track);
     }
 
     Collator collator;
 
     auto preferredLanguages = userPreferredLanguages(ShouldMinimizeLanguages::No);
 
-    std::ranges::sort(tracksForMenu, [&] (auto& a, auto& b) {
-        if (auto trackDisplayComparison = collator.collate(trackDisplayName(a, preferredLanguages), trackDisplayName(b, preferredLanguages)))
+    std::ranges::sort(tracksForMenu, [&](auto* a, auto* b) {
+        if (auto trackDisplayComparison = collator.collate(trackDisplayName(*a, preferredLanguages), trackDisplayName(*b, preferredLanguages)))
             return trackDisplayComparison < 0;
 
         return a->uniqueId() < b->uniqueId();
     });
 
-    return tracksForMenu;
+    return WTF::map(tracksForMenu, [](auto* track) {
+        return GCPersistent { *track };
+    });
 }
 
-Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(TextTrackList* trackList, HashSet<TextTrack::Kind> kinds)
+Vector<GCPersistent<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(TextTrackList* trackList, HashSet<TextTrack::Kind> kinds)
 {
     ASSERT(trackList);
 
-    Vector<Ref<TextTrack>> tracksForMenu;
+    GCRootedVector<TextTrack*> tracksForMenu;
     HashSet<String> languagesIncluded;
     CaptionDisplayMode displayMode = captionDisplayMode();
     bool prefersAccessibilityTracks = userPrefersCaptions();
@@ -867,56 +871,56 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
     bool requestingCaptionsOrDescriptionsOrSubtitles = kinds.contains(TextTrack::Kind::Subtitles) || kinds.contains(TextTrack::Kind::Captions) || kinds.contains(TextTrack::Kind::Descriptions);
 
     for (unsigned i = 0, length = trackList->length(); i < length; ++i) {
-        Ref track = *trackList->item(i);
-        if (!kinds.contains(track->kind()))
+        auto& track = *trackList->item(i);
+        if (!kinds.contains(track.kind()))
             continue;
 
-        String language = displayNameForLanguageLocale(track->validBCP47Language().impl());
+        String language = displayNameForLanguageLocale(track.validBCP47Language().impl());
 
         if (displayMode == CaptionDisplayMode::Manual) {
-            LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because selection mode is 'manual'"_s);
-            tracksForMenu.append(WTF::move(track));
+            LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because selection mode is 'manual'"_s);
+            tracksForMenu.append(&track);
             continue;
         }
 
         if (requestingCaptionsOrDescriptionsOrSubtitles) {
-            if (track->containsOnlyForcedSubtitles()) {
-                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it contains only forced subtitles"_s);
+            if (track.containsOnlyForcedSubtitles()) {
+                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it contains only forced subtitles"_s);
                 continue;
             }
 
-            if (track->isEasyToRead()) {
-                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it is 'easy to read'"_s);
+            if (track.isEasyToRead()) {
+                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it is 'easy to read'"_s);
                 if (!language.isEmpty())
                     languagesIncluded.add(language);
-                tracksForMenu.append(WTF::move(track));
+                tracksForMenu.append(&track);
                 continue;
             }
 
-            if (track->mode() == TextTrack::Mode::Showing) {
-                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it is already visible"_s);
+            if (track.mode() == TextTrack::Mode::Showing) {
+                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it is already visible"_s);
                 if (!language.isEmpty())
                     languagesIncluded.add(language);
-                tracksForMenu.append(WTF::move(track));
+                tracksForMenu.append(&track);
                 continue;
             }
 
-            if (!language.isEmpty() && track->isMainProgramContent()) {
-                bool isAccessibilityTrack = track->kind() == TextTrack::Kind::Captions;
+            if (!language.isEmpty() && track.isMainProgramContent()) {
+                bool isAccessibilityTrack = track.kind() == TextTrack::Kind::Captions;
                 if (prefersAccessibilityTracks) {
                     // In the first pass, include only caption tracks if the user prefers accessibility tracks.
                     if (!isAccessibilityTrack && filterTrackList) {
-                        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it is NOT an accessibility track"_s);
+                        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it is NOT an accessibility track"_s);
                         continue;
                     }
                 } else {
                     // In the first pass, only include the first non-CC or SDH track with each language if the user prefers translation tracks.
                     if (isAccessibilityTrack && filterTrackList) {
-                        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it is an accessibility track"_s);
+                        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it is an accessibility track"_s);
                         continue;
                     }
                     if (languagesIncluded.contains(language) && filterTrackList) {
-                        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it is not the first with this language"_s);
+                        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - skipping '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it is not the first with this language"_s);
                         continue;
                     }
                 }
@@ -926,40 +930,40 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
                 languagesIncluded.add(language);
         }
 
-        tracksForMenu.append(track);
+        tracksForMenu.append(&track);
 
-        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "', is"_s << (track->isMainProgramContent() ? "" : " NOT") << " main program content"_s);
+        LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "', is"_s << (track.isMainProgramContent() ? "" : " NOT") << " main program content"_s);
     }
 
     if (requestingCaptionsOrDescriptionsOrSubtitles) {
         // Now that we have filtered for the user's accessibility/translation preference, add  all tracks with a unique language without regard to track type.
         for (unsigned i = 0, length = trackList->length(); i < length; ++i) {
-            Ref track = *trackList->item(i);
-            String language = displayNameForLanguageLocale(track->language().impl());
+            auto& track = *trackList->item(i);
+            String language = displayNameForLanguageLocale(track.language().impl());
 
-            if (tracksForMenu.contains(track.ptr()))
+            if (tracksForMenu.contains(&track))
                 continue;
 
-            if (!kinds.contains(track->kind()))
+            if (!kinds.contains(track.kind()))
                 continue;
 
             // All candidates with no languge were added the first time through.
             if (language.isEmpty())
                 continue;
 
-            if (track->containsOnlyForcedSubtitles())
+            if (track.containsOnlyForcedSubtitles())
                 continue;
 
-            if (!languagesIncluded.contains(language) && track->isMainProgramContent()) {
+            if (!languagesIncluded.contains(language) && track.isMainProgramContent()) {
                 languagesIncluded.add(language);
-                tracksForMenu.append(track);
-                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track->kindKeyword().string() << "' track with language '"_s << language << "' because it is the only track with this language"_s);
+                tracksForMenu.append(&track);
+                LOG_WITH_STREAM(Media, stream << "CaptionUserPreferencesMediaAF::sortedTrackListForMenu - adding '"_s << track.kindKeyword().string() << "' track with language '"_s << language << "' because it is the only track with this language"_s);
             }
         }
     }
 
     if (tracksForMenu.isEmpty())
-        return tracksForMenu;
+        return { };
 
     struct TextTrackData {
         bool exactMatch { false };
@@ -969,18 +973,18 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
         bool isMainContent { false };
         bool isCC { false };
         int uniqueId { 0 };
-        Ref<TextTrack> track;
+        GCPersistent<TextTrack> track;
     };
 
-    auto textTrackDatas = tracksForMenu.map([preferredLanguages = userPreferredLanguages(ShouldMinimizeLanguages::No)](auto& track) {
+    auto textTrackDatas = WTF::map(tracksForMenu, [preferredLanguages = userPreferredLanguages(ShouldMinimizeLanguages::No)](auto* track) {
         bool exactMatch = false;
         auto userLanguageIndex = indexOfBestMatchingLanguageInList(track->validBCP47Language().impl(), preferredLanguages, exactMatch);
-        auto displayName = trackDisplayName(track, preferredLanguages);
+        auto displayName = trackDisplayName(*track, preferredLanguages);
         String languageDisplayName = displayNameForLanguageLocale(languageIdentifier(track->validBCP47Language()).impl());
         auto isMainContent = track->isMainProgramContent();
         auto isCC = track->isClosedCaptions();
         auto uniqueId = track->uniqueId();
-        return TextTrackData { exactMatch, userLanguageIndex, displayName, languageDisplayName, isMainContent, isCC, uniqueId, track.copyRef() };
+        return TextTrackData { exactMatch, userLanguageIndex, displayName, languageDisplayName, isMainContent, isCC, uniqueId, track };
     });
 
     std::ranges::sort(textTrackDatas, [](const auto& a, const auto& b) {
@@ -1011,14 +1015,18 @@ Vector<Ref<TextTrack>> CaptionUserPreferencesMediaAF::sortedTrackListForMenu(Tex
         return a.uniqueId < b.uniqueId;
     });
 
-    tracksForMenu = textTrackDatas.map([] (auto& data) { return data.track; });
-
+    GCRootedVector<TextTrack*> result;
+    result.reserveInitialCapacity(textTrackDatas.size() + (requestingCaptionsOrDescriptionsOrSubtitles ? 2 : 0));
     if (requestingCaptionsOrDescriptionsOrSubtitles) {
-        tracksForMenu.insert(0, TextTrack::captionMenuOffItemSingleton());
-        tracksForMenu.insert(1, TextTrack::captionMenuAutomaticItemSingleton());
+        result.append(&TextTrack::captionMenuOffItemSingleton());
+        result.append(&TextTrack::captionMenuAutomaticItemSingleton());
     }
+    for (auto& data : textTrackDatas)
+        result.append(data.track.get());
 
-    return tracksForMenu;
+    return WTF::map(result, [](auto* track) {
+        return GCPersistent { *track };
+    });
 }
 
 Vector<String> CaptionUserPreferencesMediaAF::platformProfileIDs()

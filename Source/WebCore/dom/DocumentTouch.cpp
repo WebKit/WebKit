@@ -37,7 +37,7 @@
 
 namespace WebCore {
 
-Ref<Touch> DocumentTouch::createTouch(Document& document, RefPtr<WindowProxy>&& window, EventTarget* target, int identifier, double pageX, double pageY, double screenX, double screenY, double radiusX, double radiusY, float rotationAngle, float force)
+Touch& DocumentTouch::createTouch(Document& document, RefPtr<WindowProxy>&& window, EventTarget* target, int identifier, double pageX, double pageY, double screenX, double screenY, double radiusX, double radiusY, float rotationAngle, float force)
 {
     RefPtr<LocalFrame> frame;
     if (window)
@@ -71,7 +71,7 @@ Ref<Touch> DocumentTouch::createTouch(Document& document, RefPtr<WindowProxy>&& 
     return Touch::create(frame.get(), target, identifier, DoublePoint(screenX, screenY), DoublePoint(pageX, pageY), DoubleSize(radiusX, radiusY), rotationAngle, force);
 }
 
-Ref<TouchList> DocumentTouch::createTouchList(Document&, FixedVector<std::reference_wrapper<Touch>>&& touches)
+TouchList& DocumentTouch::createTouchList(Document&, FixedVector<GCPersistent<Touch>>&& touches)
 {
     return TouchList::create(WTF::move(touches));
 }

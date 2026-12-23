@@ -29,58 +29,99 @@
 #if ENABLE(VIDEO)
 
 #include "TextTrackCueList.h"
+
+#include "JSTextTrackCueList.h"
 #include <algorithm>
-#include <ranges>
-#include <wtf/Borrow.h>
 
 // Checking sorting is too slow for general use; turn it on explicitly when working on this class.
 #undef CHECK_SORTING
 
-#ifdef CHECK_SORTING
-#define ASSERT_SORTED(range) ASSERT(std::ranges::is_sorted(range, cueSortsBefore))
-#else
-#define ASSERT_SORTED(range) ((void)0)
-#endif
-
 namespace WebCore {
 
-NODELETE static inline bool cueSortsBefore(const Ref<TextTrackCue>& a, const Ref<TextTrackCue>& b)
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextTrackCueList);
+
+static_assert(GCMemberTraits<TextTrackCue>::kind == GCMemberKind::GCAllocated, "TextTrackCueList::visitGCMembers() must trace its cues");
+
+NODELETE static inline bool cueSortsBefore(const TextTrackCue& a, const TextTrackCue& b)
 {
-    if (a->startMediaTime() < b->startMediaTime())
+    if (a.startMediaTime() < b.startMediaTime())
         return true;
 
-    return a->startMediaTime() == b->startMediaTime() && a->endMediaTime() > b->endMediaTime();
+    return a.startMediaTime() == b.startMediaTime() && a.endMediaTime() > b.endMediaTime();
 }
 
-Ref<TextTrackCueList> TextTrackCueList::create()
+static size_t upperBound(const GCMemberVector<TextTrackCue>& cues, size_t begin, size_t end, const TextTrackCue& cue)
 {
-    return adoptRef(*new TextTrackCueList);
+    while (begin < end) {
+        size_t middle = begin + (end - begin) / 2;
+        if (cueSortsBefore(cue, cues[middle]))
+            end = middle;
+        else
+            begin = middle + 1;
+    }
+    return begin;
 }
+
+#ifdef CHECK_SORTING
+static bool isSorted(const GCMemberVector<TextTrackCue>& cues)
+{
+    for (size_t i = 1; i < cues.size(); ++i) {
+        if (cueSortsBefore(cues[i], cues[i - 1]))
+            return false;
+    }
+    return true;
+}
+#define ASSERT_SORTED(cues) ASSERT(isSorted(cues))
+#else
+#define ASSERT_SORTED(cues) ((void)0)
+#endif
+
+TextTrackCueList::TextTrackCueList()
+{
+    didConstructUnpinnedGCRoot(this);
+}
+
+TextTrackCueList::~TextTrackCueList() = default;
+
+TextTrackCueList& TextTrackCueList::create()
+{
+    return *new TextTrackCueList;
+}
+
+template<typename Visitor>
+void TextTrackCueList::visitGCMembers(Visitor& visitor) const
+{
+    m_vector.visit(visitor, *this);
+    m_activeCues.visit(visitor, *this);
+}
+
+template void TextTrackCueList::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TextTrackCueList::visitGCMembers(JSC::SlotVisitor&) const;
 
 void TextTrackCueList::didMoveToNewDocument(Document& newDocument)
 {
-    for (Ref cue : m_vector)
+    for (auto& cue : m_vector.toPersistentVector())
         cue->didMoveToNewDocument(newDocument);
 }
 
 unsigned TextTrackCueList::cueIndex(const TextTrackCue& cue) const
 {
-    ASSERT(m_vector.contains(&cue));
-    return m_vector.find(&cue);
+    ASSERT(m_vector.contains(cue));
+    return m_vector.find(cue);
 }
 
 TextTrackCue* TextTrackCueList::item(unsigned index) const
 {
     if (index >= m_vector.size())
         return nullptr;
-    return m_vector[index].ptr();
+    return m_vector.at(index);
 }
 
 TextTrackCue* TextTrackCueList::getCueById(const String& id) const
 {
     for (auto& cue : m_vector) {
-        if (cue->id() == id)
-            return cue.ptr();
+        if (cue.id() == id)
+            return &cue;
     }
     return nullptr;
 }
@@ -88,66 +129,48 @@ TextTrackCue* TextTrackCueList::getCueById(const String& id) const
 TextTrackCueList& TextTrackCueList::activeCues()
 {
     if (!m_activeCues)
-        lazyInitialize(m_activeCues, create());
-
-    Vector<Ref<TextTrackCue>> activeCuesVector;
-    for (auto& cue : borrow(m_vector)) {
-        if (cue->isActive())
-            activeCuesVector.append(cue.copyRef());
+        m_activeCues.set(*this, create());
+    m_activeCues->m_vector.clear(*m_activeCues);
+    for (auto& cue : m_vector) {
+        if (cue.isActive())
+            m_activeCues->m_vector.append(*m_activeCues, cue);
     }
-    ASSERT_SORTED(activeCuesVector);
-    m_activeCues->m_vector = WTF::move(activeCuesVector);
+    ASSERT_SORTED(m_activeCues->m_vector);
 
     // FIXME: This list of active cues is not updated as cues are added, removed, become active, and become inactive.
     // Instead it is only updated each time this function is called again. That is not consistent with other dynamic DOM lists.
     return *m_activeCues;
 }
 
-void TextTrackCueList::add(Ref<TextTrackCue>&& cue)
+void TextTrackCueList::add(TextTrackCue& cue)
 {
-    ASSERT(!m_vector.contains(cue.ptr()));
-
-    unsigned insertionPosition = std::ranges::upper_bound(m_vector, cue, cueSortsBefore) - m_vector.begin();
+    ASSERT(!m_vector.contains(cue));
     ASSERT_SORTED(m_vector);
-    m_vector.insert(insertionPosition, WTF::move(cue));
+    m_vector.insert(*this, upperBound(m_vector, 0, m_vector.size(), cue), cue);
     ASSERT_SORTED(m_vector);
 }
 
 void TextTrackCueList::remove(TextTrackCue& cue)
 {
     ASSERT_SORTED(m_vector);
-    m_vector.removeAt(cueIndex(cue));
+    m_vector.removeAt(*this, cueIndex(cue));
     ASSERT_SORTED(m_vector);
 }
 
 void TextTrackCueList::clear()
 {
-    m_vector.clear();
+    m_vector.clear(*this);
     if (m_activeCues)
-        m_activeCues->m_vector.clear();
+        m_activeCues->m_vector.clear(*m_activeCues);
 }
 
 void TextTrackCueList::updateCueIndex(const TextTrackCue& cue)
 {
     auto cueIndex = this->cueIndex(cue);
-    std::optional<size_t> newIndex;
-    {
-        Borrow vector { m_vector };
-        auto vectorSpan = vector->span();
-        auto valuesUntilCue = vectorSpan.first(cueIndex);
-        auto& movedCue = vectorSpan[cueIndex];
-        auto valuesAfterCue = vectorSpan.subspan(cueIndex + 1);
-        ASSERT_SORTED(valuesUntilCue);
-        ASSERT_SORTED(valuesAfterCue);
-
-        if (auto earlier = std::ranges::upper_bound(valuesUntilCue, movedCue, cueSortsBefore); earlier != valuesUntilCue.end())
-            newIndex = earlier - valuesUntilCue.begin();
-        else if (auto later = std::ranges::upper_bound(valuesAfterCue, movedCue, cueSortsBefore); later != valuesAfterCue.begin())
-            newIndex = cueIndex + (later - valuesAfterCue.begin());
-    }
-
-    if (newIndex)
-        m_vector.moveTo(cueIndex, *newIndex);
+    if (auto earlier = upperBound(m_vector, 0, cueIndex, cue); earlier != cueIndex)
+        m_vector.moveTo(*this, cueIndex, earlier);
+    else if (auto later = upperBound(m_vector, cueIndex + 1, m_vector.size(), cue); later != cueIndex + 1)
+        m_vector.moveTo(*this, cueIndex, later - 1);
 
     ASSERT_SORTED(m_vector);
 }

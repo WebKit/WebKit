@@ -65,8 +65,8 @@ SVGElement& SVGURIReference::contextElement() const
 void SVGURIReference::parseAttribute(const QualifiedName& name, const AtomString& value)
 {
     if (name.matches(SVGNames::hrefAttr))
-        m_href->setBaseValInternal(value.isNull() ? protect(contextElement())->getAttribute(XLinkNames::hrefAttr) : value);
-    else if (name.matches(XLinkNames::hrefAttr) && !protect(contextElement())->hasAttribute(SVGNames::hrefAttr))
+        m_href->setBaseValInternal(value.isNull() ? contextElement().getAttribute(XLinkNames::hrefAttr) : value);
+    else if (name.matches(XLinkNames::hrefAttr) && !contextElement().hasAttribute(SVGNames::hrefAttr))
         m_href->setBaseValInternal(value);
 }
 
@@ -98,7 +98,7 @@ AtomString SVGURIReference::fragmentIdentifierFromIRIString(const Style::SVGMark
     return emptyAtom();
 }
 
-auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeScope& treeScope, RefPtr<Document> externalDocument) -> TargetElementResult
+auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeScope& treeScope, Document* externalDocument) -> TargetElementResult
 {
     // SVG 2 allows <use href="file.svg"> (no fragment) to reference the root
     // element of the external document. This only applies when an external
@@ -117,8 +117,8 @@ auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeSc
     if (id.isEmpty())
         return { };
 
-    Ref document = treeScope.documentScope();
-    auto url = document->encodingParseURL(iri);
+    auto& document = treeScope.documentScope();
+    auto url = document.encodingParseURL(iri);
     if (externalDocument) {
         // Enforce that the referenced url matches the url of the document that we've loaded for it!
         ASSERT(equalIgnoringFragmentIdentifier(url, externalDocument->url()));
@@ -127,7 +127,7 @@ auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeSc
 
     if (url.protocolIsData()) {
         // FIXME: We need to load the data url in a Document to be able to get the target element.
-        if (!equalIgnoringFragmentIdentifier(url, document->url()))
+        if (!equalIgnoringFragmentIdentifier(url, document.url()))
             return { nullptr, WTF::move(id) };
     }
 
@@ -135,25 +135,25 @@ auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeSc
     if (isExternalURIReference(iri, document))
         return { nullptr, WTF::move(id) };
 
-    RefPtr shadowHost = treeScope.rootNode().shadowHost();
+    auto* shadowHost = treeScope.rootNode().shadowHost();
     if (is<SVGUseElement>(shadowHost))
-        return { protect(shadowHost->treeScope())->getElementById(id), WTF::move(id) };
+        return { shadowHost->treeScope().getElementById(id), WTF::move(id) };
 
     return { treeScope.getElementById(id), WTF::move(id) };
 }
 
-auto SVGURIReference::targetElementFromIRIString(const Style::URL& iri, const TreeScope& treeScope, RefPtr<Document> externalDocument) -> TargetElementResult
+auto SVGURIReference::targetElementFromIRIString(const Style::URL& iri, const TreeScope& treeScope, Document* externalDocument) -> TargetElementResult
 {
-    return targetElementFromIRIString(iri.resolved.string(), treeScope, WTF::move(externalDocument));
+    return targetElementFromIRIString(iri.resolved.string(), treeScope, externalDocument);
 }
 
 bool SVGURIReference::haveLoadedRequiredResources() const
 {
     if (href().isEmpty())
         return true;
-    if (protect(contextElement().document())->encodingParseURL(href()).protocolIsData())
+    if (contextElement().document().encodingParseURL(href()).protocolIsData())
         return true;
-    if (!isExternalURIReference(href(), protect(contextElement().document())))
+    if (!isExternalURIReference(href(), contextElement().document()))
         return true;
     return errorOccurred() || haveFiredLoadEvent();
 }
@@ -167,7 +167,7 @@ void SVGURIReference::dispatchLoadEvent()
     setHaveFiredLoadEvent(true);
     ASSERT(contextElement().haveLoadedRequiredResources());
 
-    protect(contextElement())->dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    contextElement().dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 }

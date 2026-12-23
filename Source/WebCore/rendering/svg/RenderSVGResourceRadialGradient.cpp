@@ -45,10 +45,10 @@ void RenderSVGResourceRadialGradient::collectGradientAttributesIfNeeded()
     if (m_attributes.has_value())
         return;
 
-    Ref radialGradientElement = this->radialGradientElement();
+    auto& radialGradientElement = this->radialGradientElement();
 
     auto attributes = RadialGradientAttributes { };
-    if (radialGradientElement->collectGradientAttributes(attributes))
+    if (radialGradientElement.collectGradientAttributes(attributes))
         m_attributes = WTF::move(attributes);
 }
 
@@ -57,12 +57,12 @@ RefPtr<const Gradient> RenderSVGResourceRadialGradient::createGradient(const Sty
     if (!m_attributes)
         return nullptr;
 
-    Ref radialGradientElement = this->radialGradientElement();
-    auto centerPoint = SVGLengthContext::resolvePoint(radialGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->cx(), m_attributes->cy());
-    auto radius = SVGLengthContext::resolveLength(radialGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->r());
+    auto& radialGradientElement = this->radialGradientElement();
+    auto centerPoint = SVGLengthContext::resolvePoint(&radialGradientElement, m_attributes->gradientUnits(), m_attributes->cx(), m_attributes->cy());
+    auto radius = SVGLengthContext::resolveLength(&radialGradientElement, m_attributes->gradientUnits(), m_attributes->r());
 
-    auto focalPoint = SVGLengthContext::resolvePoint(radialGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->fx(), m_attributes->fy());
-    auto focalRadius = SVGLengthContext::resolveLength(radialGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->fr());
+    auto focalPoint = SVGLengthContext::resolvePoint(&radialGradientElement, m_attributes->gradientUnits(), m_attributes->fx(), m_attributes->fy());
+    auto focalRadius = SVGLengthContext::resolveLength(&radialGradientElement, m_attributes->gradientUnits(), m_attributes->fr());
 
     return Gradient::create(
         Gradient::RadialData { focalPoint, centerPoint, focalRadius, radius, 1 },

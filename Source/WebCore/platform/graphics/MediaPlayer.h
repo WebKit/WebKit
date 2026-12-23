@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <wtf/Platform.h>
 #if ENABLE(VIDEO)
 
@@ -194,6 +195,7 @@ struct MediaPlayerLoadOptions {
 
 class WEBCORE_EXPORT MediaPlayerClient : public AbstractRefCountedAndCanMakeWeakPtr<MediaPlayerClient> {
 public:
+    void weakPtrFactoryDidCreateImpl() const;
     virtual ~MediaPlayerClient() = default;
 
     // the network state has changed
@@ -369,6 +371,11 @@ public:
     virtual MediaPlaybackTargetType playbackTargetType() const { return MediaPlaybackTargetType::None; }
 #endif
 };
+
+inline void MediaPlayerClient::weakPtrFactoryDidCreateImpl() const
+{
+    gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory());
+}
 
 class WEBCORE_EXPORT MediaPlayer : public MediaPlayerEnums, public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<MediaPlayer, WTF::DestructionThread::Main> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(MediaPlayer, WEBCORE_EXPORT);
@@ -836,7 +843,7 @@ private:
     MediaPlayer(MediaPlayerClient&);
     MediaPlayer(MediaPlayerClient&, MediaPlayerEnums::MediaEngineIdentifier);
 
-    MediaPlayerClient& client() const { return *m_client; }
+    MediaPlayerClient& client() const;
 
 
     CheckedPtr<const MediaPlayerFactory> nextBestMediaEngine(const MediaPlayerFactory*);

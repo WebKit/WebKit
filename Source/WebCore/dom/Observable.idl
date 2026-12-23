@@ -28,6 +28,7 @@ typedef (SubscriptionObserverCallback or ObservableInspector) ObservableInspecto
 
 [
   Exposed=(Window,Worker),
+  JSCustomMarkFunction,
   EnabledBySetting=ObservableEnabled
 ]
 interface Observable {

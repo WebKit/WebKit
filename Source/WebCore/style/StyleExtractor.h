@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "StyleExtractorState.h"
 #include <WebCore/PseudoElementIdentifier.h>
 #include <span>
@@ -113,7 +114,7 @@ private:
     // The ComputedStyle we should use for resolving custom properties.
     CheckedPtr<const Style::ComputedStyle> computeStyleForCustomProperty(std::unique_ptr<Style::ComputedStyle>&) const;
 
-    const RefPtr<Element> m_element;
+    const GCPersistent<Element> m_element;
     std::optional<Style::PseudoElementIdentifier> m_pseudoElementIdentifier;
     bool m_allowVisitedStyle;
 };

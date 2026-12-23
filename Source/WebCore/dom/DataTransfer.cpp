@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "DataTransfer.h"
+#include "HTMLInputElement.h"
 
 #include "CachedImage.h"
 #include "CachedImageClient.h"
@@ -43,9 +44,11 @@
 #include "FileList.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
 #include "HTMLImageElement.h"
 #include "HostWindow.h"
 #include "Image.h"
+#include "JSDataTransfer.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "NativeImage.h"
@@ -84,13 +87,15 @@ private:
 
     void imageChanged(CachedImage*, const IntRect*) override;
 
-    WeakPtr<DataTransfer> m_dataTransfer;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<DataTransfer> m_dataTransfer;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DragImageLoader);
 
 #endif
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DataTransfer);
 
 DataTransfer::DataTransfer(StoreMode mode, std::unique_ptr<Pasteboard> pasteboard, Type type, String&& effectAllowed)
     : m_storeMode(mode)
@@ -102,30 +107,40 @@ DataTransfer::DataTransfer(StoreMode mode, std::unique_ptr<Pasteboard> pasteboar
     , m_shouldUpdateDragImage(false)
 #endif
 {
+    didConstructUnpinnedGCRoot(this);
 #if !ENABLE(DRAG_SUPPORT)
     UNUSED_PARAM(effectAllowed);
     ASSERT_UNUSED(type, type != Type::DragAndDropData && type != Type::DragAndDropFiles);
 #endif
 }
 
-Ref<DataTransfer> DataTransfer::createForCopyAndPaste(const Document& document, StoreMode storeMode, std::unique_ptr<Pasteboard>&& pasteboard)
+DataTransfer& DataTransfer::createForCopyAndPaste(const Document& document, StoreMode storeMode, std::unique_ptr<Pasteboard>&& pasteboard)
 {
-    auto dataTransfer = adoptRef(*new DataTransfer(storeMode, WTF::move(pasteboard)));
-    dataTransfer->m_originIdentifier = document.originIdentifierForPasteboard();
+    auto& dataTransfer = *new DataTransfer(storeMode, WTF::move(pasteboard));
+    dataTransfer.m_originIdentifier = document.originIdentifierForPasteboard();
     return dataTransfer;
 }
 
-Ref<DataTransfer> DataTransfer::create()
+DataTransfer& DataTransfer::create()
 {
-    return adoptRef(*new DataTransfer(StoreMode::ReadWrite, makeUnique<StaticPasteboard>(), Type::CopyAndPaste, "none"_s));
+    return *new DataTransfer(StoreMode::ReadWrite, makeUnique<StaticPasteboard>(), Type::CopyAndPaste, "none"_s);
 }
 
 DataTransfer::~DataTransfer()
 {
 #if ENABLE(DRAG_SUPPORT)
-    if (RefPtr dragImageLoader = m_dragImageLoader; dragImageLoader && m_dragImage)
-        dragImageLoader->stopLoading(m_dragImage);
+    if (m_dragImageLoader && m_dragImage) {
+        deferUntilAfterSweep([dragImageLoader = m_dragImageLoader.releaseNonNull(), dragImage = WTF::move(m_dragImage)] mutable {
+            dragImageLoader->stopLoading(dragImage);
+        });
+    }
 #endif
+}
+
+void DataTransfer::gcClearWeakPointersOfOwnedObjects() const
+{
+    if (auto* itemList = m_itemList.get())
+        itemList->gcClearWeakPointersBecauseDataTransferDied();
 }
 
 bool DataTransfer::canReadTypes() const
@@ -504,12 +519,12 @@ bool DataTransfer::hasStringOfType(Document& document, const String& type)
     return !type.isNull() && types(document).contains(type);
 }
 
-Ref<DataTransfer> DataTransfer::createForInputEvent(const String& plainText, const String& htmlText)
+DataTransfer& DataTransfer::createForInputEvent(const String& plainText, const String& htmlText)
 {
     auto pasteboard = makeUnique<StaticPasteboard>();
     pasteboard->writeString(textPlainContentTypeAtom(), plainText);
     pasteboard->writeString(textHTMLContentTypeAtom(), htmlText);
-    return adoptRef(*new DataTransfer(StoreMode::Readonly, WTF::move(pasteboard), Type::InputEvent));
+    return *new DataTransfer(StoreMode::Readonly, WTF::move(pasteboard), Type::InputEvent);
 }
 
 void DataTransfer::commitToPasteboard(Pasteboard& nativePasteboard)
@@ -568,35 +583,35 @@ void DataTransfer::setDragImage(Ref<Element>&&, int, int)
 
 #else
 
-Ref<DataTransfer> DataTransfer::createForDrag(const Document& document)
+DataTransfer& DataTransfer::createForDrag(const Document& document)
 {
-    return adoptRef(*new DataTransfer(StoreMode::ReadWrite, Pasteboard::createForDragAndDrop(PagePasteboardContext::create(document.pageID())), Type::DragAndDropData));
+    return *new DataTransfer(StoreMode::ReadWrite, Pasteboard::createForDragAndDrop(PagePasteboardContext::create(document.pageID())), Type::DragAndDropData);
 }
 
-Ref<DataTransfer> DataTransfer::createForDragStartEvent(const Document& document)
+DataTransfer& DataTransfer::createForDragStartEvent(const Document& document)
 {
-    auto dataTransfer = adoptRef(*new DataTransfer(StoreMode::ReadWrite, makeUnique<StaticPasteboard>(), Type::DragAndDropData));
-    dataTransfer->m_originIdentifier = document.originIdentifierForPasteboard();
+    auto& dataTransfer = *new DataTransfer(StoreMode::ReadWrite, makeUnique<StaticPasteboard>(), Type::DragAndDropData);
+    dataTransfer.m_originIdentifier = document.originIdentifierForPasteboard();
     return dataTransfer;
 }
 
-Ref<DataTransfer> DataTransfer::createForDrop(const Document& document, std::unique_ptr<Pasteboard>&& pasteboard, OptionSet<DragOperation> sourceOperationMask, bool draggingFiles)
+DataTransfer& DataTransfer::createForDrop(const Document& document, std::unique_ptr<Pasteboard>&& pasteboard, OptionSet<DragOperation> sourceOperationMask, bool draggingFiles)
 {
-    auto dataTransfer = adoptRef(*new DataTransfer(DataTransfer::StoreMode::Readonly, WTF::move(pasteboard), draggingFiles ? Type::DragAndDropFiles : Type::DragAndDropData));
-    dataTransfer->setSourceOperationMask(sourceOperationMask);
-    dataTransfer->m_originIdentifier = document.originIdentifierForPasteboard();
+    auto& dataTransfer = *new DataTransfer(DataTransfer::StoreMode::Readonly, WTF::move(pasteboard), draggingFiles ? Type::DragAndDropFiles : Type::DragAndDropData);
+    dataTransfer.setSourceOperationMask(sourceOperationMask);
+    dataTransfer.m_originIdentifier = document.originIdentifierForPasteboard();
     return dataTransfer;
 }
 
-Ref<DataTransfer> DataTransfer::createForUpdatingDropTarget(const Document& document, std::unique_ptr<Pasteboard>&& pasteboard, OptionSet<DragOperation> sourceOperationMask, bool draggingFiles)
+DataTransfer& DataTransfer::createForUpdatingDropTarget(const Document& document, std::unique_ptr<Pasteboard>&& pasteboard, OptionSet<DragOperation> sourceOperationMask, bool draggingFiles)
 {
-    auto dataTransfer = adoptRef(*new DataTransfer(DataTransfer::StoreMode::Protected, WTF::move(pasteboard), draggingFiles ? Type::DragAndDropFiles : Type::DragAndDropData));
-    dataTransfer->setSourceOperationMask(sourceOperationMask);
-    dataTransfer->m_originIdentifier = document.originIdentifierForPasteboard();
+    auto& dataTransfer = *new DataTransfer(DataTransfer::StoreMode::Protected, WTF::move(pasteboard), draggingFiles ? Type::DragAndDropFiles : Type::DragAndDropData);
+    dataTransfer.setSourceOperationMask(sourceOperationMask);
+    dataTransfer.m_originIdentifier = document.originIdentifierForPasteboard();
     return dataTransfer;
 }
 
-void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
+void DataTransfer::setDragImage(Element& element, int x, int y)
 {
     if (!forDrag() || !canWriteData())
         return;
@@ -604,7 +619,7 @@ void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
     CachedResourceHandle<CachedImage> image;
     float density = 1;
     ImageRenditionOptions rendition;
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element); imageElement && !imageElement->isConnected()) {
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element); imageElement && !imageElement->isConnected()) {
         image = imageElement->cachedImage();
         density = imageElement->currentPixelDensity();
         rendition = imageElement->renditionOptionsForSourceImage();
@@ -612,7 +627,7 @@ void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
 
     m_dragLocation = IntPoint(x, y);
 
-    Ref document = element->document();
+    auto& document = element.document();
     if (RefPtr dragImageLoader = m_dragImageLoader; dragImageLoader && m_dragImage)
         dragImageLoader->stopLoading(m_dragImage);
     m_dragImage = image;
@@ -625,11 +640,11 @@ void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
     }
 
     if (image)
-        m_dragImageElement = nullptr;
+        m_dragImageElement.clear(*this);
     else
-        m_dragImageElement = WTF::move(element);
+        m_dragImageElement.set(*this, element);
 
-    updateDragImage(document.ptr());
+    updateDragImage(&document);
 }
 
 void DataTransfer::updateDragImage(const Document* document)
@@ -646,9 +661,9 @@ void DataTransfer::updateDragImage(const Document* document)
     m_pasteboard->setDragImage(WTF::move(computedImage), computedHotSpot);
 }
 
-RefPtr<Element> DataTransfer::dragImageElement() const
+Element* DataTransfer::dragImageElement() const
 {
-    return m_dragImageElement;
+    return m_dragImageElement.get();
 }
 
 std::pair<DragImage, IntPoint> DataTransfer::createDragImage(const Document* document) const
@@ -674,7 +689,7 @@ std::pair<DragImage, IntPoint> DataTransfer::createDragImage(const Document* doc
 
         IntRect imageRect;
         IntRect elementRect;
-        auto result = DragController::dragImageForImage(*frame, dragImageElement().releaseNonNull(), imageRect, elementRect);
+        auto result = DragController::dragImageForImage(*frame, *dragImageElement(), imageRect, elementRect);
         auto hotSpot = DragImage::platformAdjustDragImageHotSpot(m_dragLocation + (elementRect.location() - imageRect.location()), imageRect.size());
         return { WTF::move(result), hotSpot };
     }
@@ -712,9 +727,9 @@ void DragImageLoader::stopLoading(CachedResourceHandle<WebCore::CachedImage>& im
 
 void DragImageLoader::imageChanged(CachedImage*, const IntRect*)
 {
-    RefPtr document = m_document.get();
-    if (RefPtr dataTransfer = m_dataTransfer.get())
-        dataTransfer->updateDragImage(document.get());
+    auto* document = m_document.get();
+    if (auto* dataTransfer = m_dataTransfer.get())
+        dataTransfer->updateDragImage(document);
 }
 
 static OptionSet<DragOperation> dragOpFromIEOp(const String& operation)
@@ -828,22 +843,22 @@ void DataTransfer::setEffectAllowed(const String& effect)
     m_effectAllowed = effect;
 }
 
-void DataTransfer::moveDragState(Ref<DataTransfer>&& otherMoveIn)
+void DataTransfer::moveDragState(DataTransfer& other)
 {
-    const Ref other = WTF::move(otherMoveIn);
-    RELEASE_ASSERT(is<StaticPasteboard>(other->pasteboard()));
-    other->commitToPasteboard(*m_pasteboard);
+    RELEASE_ASSERT(is<StaticPasteboard>(other.pasteboard()));
+    other.commitToPasteboard(*m_pasteboard);
 
-    m_dropEffect = other->m_dropEffect;
-    m_effectAllowed = other->m_effectAllowed;
-    m_dragLocation = other->m_dragLocation;
-    m_dragImage = other->m_dragImage;
-    m_dragImageRendition = WTF::move(other->m_dragImageRendition);
-    m_dragImageElement = WTF::move(other->m_dragImageElement);
-    m_dragImageLoader = WTF::move(other->m_dragImageLoader);
+    m_dropEffect = other.m_dropEffect;
+    m_effectAllowed = other.m_effectAllowed;
+    m_dragLocation = other.m_dragLocation;
+    m_dragImage = other.m_dragImage;
+    m_dragImageRendition = WTF::move(other.m_dragImageRendition);
+    m_dragImageElement.set(*this, other.m_dragImageElement.get());
+    other.m_dragImageElement.clear(other);
+    m_dragImageLoader = WTF::move(other.m_dragImageLoader);
     if (auto* dragImageLoader = m_dragImageLoader.get())
         dragImageLoader->moveToDataTransfer(*this);
-    m_fileList = WTF::move(other->m_fileList);
+    m_fileList = WTF::move(other.m_fileList);
 }
 
 bool DataTransfer::hasDragImage() const

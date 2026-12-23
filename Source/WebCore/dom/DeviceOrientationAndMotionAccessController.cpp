@@ -61,12 +61,12 @@ DeviceOrientationOrMotionPermissionState DeviceOrientationAndMotionAccessControl
     if (!page)
         return DeviceOrientationOrMotionPermissionState::Denied;
 
-    RefPtr topDocument = page->localTopDocument();
+    auto* topDocument = page->localTopDocument();
     bool topDocumentInAnotherProcess = !topDocument;
     if (topDocumentInAnotherProcess)
         return DeviceOrientationOrMotionPermissionState::Prompt;
 
-    if (&document == topDocument.get() || protect(document.securityOrigin())->isSameOriginAs(protect(topDocument->securityOrigin()))) {
+    if (&document == topDocument || protect(document.securityOrigin())->isSameOriginAs(protect(topDocument->securityOrigin()))) {
         auto* frame = topDocument->frame();
         if (auto* documentLoader = frame ? frame->loader().documentLoader() : nullptr)
             return documentLoader->deviceOrientationAndMotionAccessState();

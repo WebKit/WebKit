@@ -86,7 +86,7 @@ DOMAudioSession::~DOMAudioSession()
 
 ExceptionOr<void> DOMAudioSession::setType(Type type)
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (!document)
         return Exception { ExceptionCode::InvalidStateError };
 
@@ -117,8 +117,8 @@ void DOMAudioSession::applyTypeToAudioSessionCategoryOverride(Type type)
 
 DOMAudioSession::Type DOMAudioSession::type() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
-    return typeForDocument(document.get());
+    auto* document = downcast<Document>(scriptExecutionContext());
+    return typeForDocument(document);
 }
 
 DOMAudioSession::Type DOMAudioSession::typeForDocument(const Document* document)
@@ -145,7 +145,7 @@ static DOMAudioSession::State computeAudioSessionState()
 
 DOMAudioSession::State DOMAudioSession::state() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (!document || !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, *document, PermissionsPolicy::ShouldReportViolation::No))
         return DOMAudioSession::State::Inactive;
 
@@ -159,7 +159,7 @@ DOMAudioSession::State DOMAudioSession::state() const
 // it reads the state the top document synchronized to it.
 DOMAudioSession::State DOMAudioSession::currentState() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     RefPtr page = document ? document->page() : nullptr;
     if (page && !page->localMainFrame())
         return page->audioSessionState();
@@ -211,7 +211,7 @@ void DOMAudioSession::audioSessionActiveStateChanged()
 
 void DOMAudioSession::scheduleStateChangeEvent()
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (document && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, *document, PermissionsPolicy::ShouldReportViolation::No))
         return;
 

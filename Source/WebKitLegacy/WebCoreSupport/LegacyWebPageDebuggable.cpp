@@ -48,7 +48,7 @@ RefPtr<StringImpl> LegacyWebPageDebuggable::name() const
     String result;
     callOnMainThreadAndWait([this, protectedThis = Ref { *this }, &result] {
         if (RefPtr page = m_page) {
-            if (RefPtr document = page->localTopDocument())
+            if (auto* document = page->localTopDocument())
                 result = document->title();
         }
     });

@@ -31,6 +31,7 @@
 #include "SVGElementTypeHelpers.h"
 #include "SVGResourceElementClient.h"
 #include "SVGVisitedElementTracking.h"
+#include <ranges>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -105,20 +106,19 @@ static inline void notifyResourceChanged(SVGElement& element)
 
 void RenderSVGResourceContainer::registerResource()
 {
-    Ref treeScope = this->treeScopeForSVGReferences();
-    if (!treeScope->isIdOfPendingSVGResource(m_id))
+    auto& treeScope = this->treeScopeForSVGReferences();
+    if (!treeScope.isIdOfPendingSVGResource(m_id))
         return;
 
     bool needsRepaintAllClients = false;
-    auto elements = copyToVectorOf<Ref<SVGElement>>(treeScope->removePendingSVGResource(m_id));
-    for (auto& element : elements) {
+    for (auto& element : treeScope.removePendingSVGResource(m_id)) {
         ASSERT(element->hasPendingResources());
         if (CheckedPtr clientRenderer = element->renderer()) {
-            Ref svgElement = this->element();
-            needsRepaintAllClients |= clientRenderer->addReferencedSVGResourceIfNeeded(svgElement.get(), m_id);
+            auto& svgElement = this->element();
+            needsRepaintAllClients |= clientRenderer->addReferencedSVGResourceIfNeeded(svgElement, m_id);
         }
-        treeScope->clearHasPendingSVGResourcesIfPossible(element);
-        notifyResourceChanged(element.get());
+        treeScope.clearHasPendingSVGResourcesIfPossible(*element);
+        notifyResourceChanged(*element);
     }
     // If we were appended after the render tree was created and we had pending clients then repaint them.
     if (needsRepaintAllClients)
@@ -127,8 +127,8 @@ void RenderSVGResourceContainer::registerResource()
 
 void RenderSVGResourceContainer::repaintAllClients() const
 {
-    Ref svgElement = element();
-    notifyResourceChanged(svgElement.get());
+    auto& svgElement = element();
+    notifyResourceChanged(svgElement);
 }
 
 }

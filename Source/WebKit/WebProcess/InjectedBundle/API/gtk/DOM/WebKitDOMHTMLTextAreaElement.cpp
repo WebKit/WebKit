@@ -407,8 +407,8 @@ WebKitDOMHTMLFormElement* webkit_dom_html_text_area_element_get_form(WebKitDOMHT
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TEXT_AREA_ELEMENT(self), 0);
     WebCore::HTMLTextAreaElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLFormElement> gobjectResult = WTF::getPtr(item->form());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLFormElement* gobjectResult = WTF::getPtr(item->form());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_text_area_element_get_name(WebKitDOMHTMLTextAreaElement* self)

@@ -46,7 +46,7 @@ class MediaSessionCoordinator
     , public MediaSessionCoordinatorClient
     , public MediaSessionObserver
     , public ActiveDOMObject
-    , public EventTarget  {
+    , public ScriptWrappableEventTarget  {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(MediaSessionCoordinator, WEBCORE_EXPORT);
 public:
     void ref() const final { RefCounted::ref(); }

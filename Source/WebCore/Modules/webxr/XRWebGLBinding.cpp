@@ -88,7 +88,9 @@ ExceptionOr<Ref<XRWebGLBinding>> XRWebGLBinding::create(Ref<WebXRSession>&& sess
 
 XRWebGLBinding::XRWebGLBinding(Ref<WebXRSession>&& session, WebXRWebGLRenderingContext&& context)
     : m_session(WTF::move(session))
-    , m_context(WTF::move(context))
+    , m_context(WTF::switchOn(context,
+        [](const Ref<WebGLRenderingContext>& gl) -> Variant<GCPersistent<WebGLRenderingContext>, GCPersistent<WebGL2RenderingContext>> { return GCPersistent { gl.get() }; },
+        [](const Ref<WebGL2RenderingContext>& gl2) -> Variant<GCPersistent<WebGLRenderingContext>, GCPersistent<WebGL2RenderingContext>> { return GCPersistent { gl2.get() }; }))
 {
 }
 
@@ -117,10 +119,10 @@ ExceptionOr<XRLayerLayout> XRWebGLBinding::determineLayout(XRTextureType texture
         return layout;
     };
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGL2RenderingContext>&) -> ExceptionOr<XRLayerLayout> {
+        [&](const GCPersistent<WebGL2RenderingContext>&) -> ExceptionOr<XRLayerLayout> {
             return determineLayoutInternal();
         },
-        [&](const Ref<WebGLRenderingContext>&) -> ExceptionOr<XRLayerLayout> {
+        [&](const GCPersistent<WebGLRenderingContext>&) -> ExceptionOr<XRLayerLayout> {
             if (textureType == XRTextureType::TextureArray)
                 return Exception { ExceptionCode::TypeError };
             return determineLayoutInternal();
@@ -136,11 +138,11 @@ bool XRWebGLBinding::colorFormatIsSupportedForProjectionLayer(GCGLenum textureFo
 {
     Vector<GCGLenum> supportedFormats = { GL::RGBA, GL::RGB };
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGL2RenderingContext>&) -> bool {
+        [&](const GCPersistent<WebGL2RenderingContext>&) -> bool {
             const Vector<GCGLenum> supportedWebGL2Formats = { GL::RGBA8, GL::RGB8, GL::SRGB8, GL::SRGB8_ALPHA8 };
             return supportedFormats.contains(textureFormat) || supportedWebGL2Formats.contains(textureFormat);
         },
-        [&](const Ref<WebGLRenderingContext>& context) -> bool {
+        [&](const GCPersistent<WebGLRenderingContext>& context) -> bool {
             const Vector<GCGLenum> additionalWebGLFormats = { GL::SRGB_EXT, GL::SRGB_ALPHA_EXT };
             return supportedFormats.contains(textureFormat) || (additionalWebGLFormats.contains(textureFormat) && context->extensionIsEnabled("EXT_sRGB"_s));
         },
@@ -155,11 +157,11 @@ bool XRWebGLBinding::depthFormatIsSupportedForProjectionLayer(GCGLenum textureFo
 {
     Vector<GCGLenum> supportedFormats = { GL::DEPTH_COMPONENT, GL::DEPTH_STENCIL };
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGL2RenderingContext>&) -> bool {
+        [&](const GCPersistent<WebGL2RenderingContext>&) -> bool {
             const Vector<GCGLenum> supportedWebGL2Formats = { GL::DEPTH_COMPONENT24, GL::DEPTH24_STENCIL8 };
             return supportedFormats.contains(textureFormat) || supportedWebGL2Formats.contains(textureFormat);
         },
-        [&](const Ref<WebGLRenderingContext>& context) -> bool {
+        [&](const GCPersistent<WebGLRenderingContext>& context) -> bool {
             return supportedFormats.contains(textureFormat) && context->extensionIsEnabled("WEBGL_depth_texture"_s);
         },
         [](std::monostate) {
@@ -176,7 +178,7 @@ bool XRWebGLBinding::colorFormatIsSupportedForNonProjectionLayer(GCGLenum textur
         return true;
 
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& context) -> bool {
+        [&](const auto& context) -> bool {
             if (context->extensionIsEnabled("WEBGL_compressed_texture_etc"_s)) {
                 const Vector<GCGLenum> etcFormats = { GL::COMPRESSED_RGB8_ETC2, GL::COMPRESSED_RGB8_PUNCHTHROUGH_ALPHA1_ETC2, GL::COMPRESSED_RGBA8_ETC2_EAC, GL::COMPRESSED_SRGB8_ETC2, GL::COMPRESSED_SRGB8_PUNCHTHROUGH_ALPHA1_ETC2, GL::COMPRESSED_SRGB8_ALPHA8_ETC2_EAC };
                 if (etcFormats.contains(textureFormat))
@@ -208,7 +210,7 @@ ExceptionOr<Ref<XRProjectionLayer>> XRWebGLBinding::createProjectionLayer(Script
         return Exception { ExceptionCode::InvalidStateError, "Cannot create an projection layer with an XRSession that has ended."_s };
 
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Ref<XRProjectionLayer>> {
+        [&](const auto& baseContext) -> ExceptionOr<Ref<XRProjectionLayer>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a projection layer with a lost WebGL context"_s };
 
@@ -225,7 +227,7 @@ ExceptionOr<Ref<XRProjectionLayer>> XRWebGLBinding::createProjectionLayer(Script
             if (init.depthFormat && !depthFormatIsSupportedForProjectionLayer(init.depthFormat))
                 return Exception { ExceptionCode::NotSupportedError, "Unsupported depth texture format."_s };
 
-            auto createBackingResult = XRWebGLProjectionLayerBacking::create(m_session, baseContext, init);
+            auto createBackingResult = XRWebGLProjectionLayerBacking::create(m_session, *baseContext, init);
             if (createBackingResult.hasException())
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
@@ -255,7 +257,7 @@ ExceptionOr<Ref<XRProjectionLayer>> XRWebGLBinding::createProjectionLayer(Script
 ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> XRWebGLBinding::allocateColorTexturesForLayer(XRCompositionLayer& layer)
 {
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
+        [&](const auto& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a layer with a lost WebGL context"_s };
 
@@ -283,7 +285,7 @@ ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> XRWebGLBinding::allocateColorTex
 ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> XRWebGLBinding::allocateDepthTexturesForLayer(XRCompositionLayer& layer, const XRLayerInit& init)
 {
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
+        [&](const auto& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create depth textures with a lost WebGL context"_s };
 
@@ -325,7 +327,7 @@ ExceptionOr<void> XRWebGLBinding::validateCompositionLayerDimensions(const XRLay
         return Exception { ExceptionCode::TypeError, "Layer dimensions must be greater than 0."_s };
 
     uint64_t maxTextureSize = WTF::switchOn(m_context,
-        [](const Ref<WebGLRenderingContextBase>& baseContext) -> uint64_t {
+        [](const auto& baseContext) -> uint64_t {
             RefPtr context = baseContext->graphicsContextGL();
             return context ? std::max(context->maxTextureSize(), 0) : 0;
         });
@@ -350,8 +352,8 @@ ExceptionOr<void> XRWebGLBinding::validateCompositionLayerInitParameters(const X
     // as the allocation happens lazily when getSubImage() is called.
     if (init.textureType == XRTextureType::TextureArray) {
         bool isWebGL2Context = WTF::switchOn(m_context,
-            [](const Ref<WebGL2RenderingContext>&) { return true; },
-            [](const Ref<WebGLRenderingContext>&) { return false; },
+            [](const GCPersistent<WebGL2RenderingContext>&) { return true; },
+            [](const GCPersistent<WebGLRenderingContext>&) { return false; },
             [](std::monostate) {
                 return false;
             });
@@ -387,7 +389,7 @@ ExceptionOr<Ref<XRQuadLayer>> XRWebGLBinding::createQuadLayer(ScriptExecutionCon
         return Exception { ExceptionCode::InvalidStateError, "Cannot create a quad layer with an XRSession that has ended."_s };
 
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Ref<XRQuadLayer>> {
+        [&](const auto& baseContext) -> ExceptionOr<Ref<XRQuadLayer>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a quad layer with a lost WebGL context"_s };
 
@@ -407,7 +409,7 @@ ExceptionOr<Ref<XRQuadLayer>> XRWebGLBinding::createQuadLayer(ScriptExecutionCon
             if (validateDimensionsResult.hasException())
                 return validateDimensionsResult.releaseException();
 
-            auto createBackingResult = XRWebGLQuadLayerBacking::create(m_session, baseContext, init);
+            auto createBackingResult = XRWebGLQuadLayerBacking::create(m_session, *baseContext, init);
             if (createBackingResult.hasException())
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
@@ -471,7 +473,7 @@ IntRect XRWebGLBinding::rectForView(const XRProjectionLayer& layer, const XRText
 ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> XRWebGLBinding::allocateColorTexturesForProjectionLayer(XRProjectionLayer& layer, XRTextureType textureType, GCGLenum textureFormat, double scaleFactor)
 {
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
+        [&](const auto& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a projection layer with a lost WebGL context"_s };
 
@@ -513,7 +515,7 @@ ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> XRWebGLBinding::allocateColorTex
 ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> XRWebGLBinding::allocateDepthTexturesForProjectionLayer(XRProjectionLayer& layer, XRTextureType textureType, GCGLenum textureFormat, double scaleFactor)
 {
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
+        [&](const auto& baseContext) -> ExceptionOr<Vector<RefPtr<WebGLOpaqueTexture>>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a projection layer with a lost WebGL context"_s };
 
@@ -567,7 +569,7 @@ ExceptionOr<Ref<XREquirectLayer>> XRWebGLBinding::createEquirectLayer(ScriptExec
         return Exception { ExceptionCode::InvalidStateError, "Cannot create an equirect layer with an XRSession that has ended."_s };
 
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Ref<XREquirectLayer>> {
+        [&](const auto& baseContext) -> ExceptionOr<Ref<XREquirectLayer>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create an equirect layer with a lost WebGL context"_s };
 
@@ -590,7 +592,7 @@ ExceptionOr<Ref<XREquirectLayer>> XRWebGLBinding::createEquirectLayer(ScriptExec
             if (validateDimensionsResult.hasException())
                 return validateDimensionsResult.releaseException();
 
-            auto createBackingResult = XRWebGLEquirectLayerBacking::create(m_session, baseContext, init);
+            auto createBackingResult = XRWebGLEquirectLayerBacking::create(m_session, *baseContext, init);
             if (createBackingResult.hasException())
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
@@ -623,7 +625,7 @@ ExceptionOr<Ref<XRCylinderLayer>> XRWebGLBinding::createCylinderLayer(ScriptExec
         return Exception { ExceptionCode::InvalidStateError, "Cannot create a cylinder layer with an XRSession that has ended."_s };
 
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) -> ExceptionOr<Ref<XRCylinderLayer>> {
+        [&](const auto& baseContext) -> ExceptionOr<Ref<XRCylinderLayer>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a cylinder layer with a lost WebGL context"_s };
 
@@ -659,7 +661,7 @@ ExceptionOr<Ref<XRCylinderLayer>> XRWebGLBinding::createCylinderLayer(ScriptExec
             if (validateDimensionsResult.hasException())
                 return validateDimensionsResult.releaseException();
 
-            auto createBackingResult = XRWebGLCylinderLayerBacking::create(m_session, baseContext, init);
+            auto createBackingResult = XRWebGLCylinderLayerBacking::create(m_session, *baseContext, init);
             if (createBackingResult.hasException())
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();
@@ -692,10 +694,10 @@ ExceptionOr<Ref<XRCubeLayer>> XRWebGLBinding::createCubeLayer(ScriptExecutionCon
         return Exception { ExceptionCode::InvalidStateError, "Cannot create a cube layer with an XRSession that has ended."_s };
 
     return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContext>&) -> ExceptionOr<Ref<XRCubeLayer>> {
+        [&](const GCPersistent<WebGLRenderingContext>&) -> ExceptionOr<Ref<XRCubeLayer>> {
             return Exception { ExceptionCode::InvalidStateError, "Cube layers are only supported on WebGL2 contexts."_s };
         },
-        [&](const Ref<WebGL2RenderingContext>& baseContext) -> ExceptionOr<Ref<XRCubeLayer>> {
+        [&](const GCPersistent<WebGL2RenderingContext>& baseContext) -> ExceptionOr<Ref<XRCubeLayer>> {
             if (baseContext->isContextLost())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot create a cube layer with a lost WebGL context"_s };
 
@@ -720,7 +722,7 @@ ExceptionOr<Ref<XRCubeLayer>> XRWebGLBinding::createCubeLayer(ScriptExecutionCon
             if (validateDimensionsResult.hasException())
                 return validateDimensionsResult.releaseException();
 
-            auto createBackingResult = XRWebGLCubeLayerBacking::create(m_session, baseContext, init);
+            auto createBackingResult = XRWebGLCubeLayerBacking::create(m_session, *baseContext, init);
             if (createBackingResult.hasException())
                 return createBackingResult.releaseException();
             Ref backing = createBackingResult.releaseReturnValue();

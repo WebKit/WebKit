@@ -86,16 +86,16 @@ NODELETE inline bool hasRel(OptionSet<Relation> linkRelations, Relation relation
 
 AtomString parseDownloadAttribute(const Element& element, const URL& completedURL, const QualifiedName& downloadAttr)
 {
-    Ref document = element.document();
-    if (!document->settings().downloadAttributeEnabled())
+    auto& document = element.document();
+    if (!document.settings().downloadAttributeEnabled())
         return nullAtom();
 
-    bool isSameOrigin = completedURL.protocolIsData() || protect(document->securityOrigin())->canRequest(completedURL, OriginAccessPatternsForWebProcess::singleton());
+    bool isSameOrigin = completedURL.protocolIsData() || protect(document.securityOrigin())->canRequest(completedURL, OriginAccessPatternsForWebProcess::singleton());
     if (isSameOrigin)
         return AtomString { ResourceResponse::sanitizeSuggestedFilename(element.attributeWithoutSynchronization(downloadAttr)) };
 
     if (element.hasAttributeWithoutSynchronization(downloadAttr))
-        document->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "The download attribute on anchor was ignored because its href URL has a different security origin."_s);
+        document.addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "The download attribute on anchor was ignored because its href URL has a different security origin."_s);
 
     return nullAtom();
 }
@@ -106,14 +106,14 @@ void sendPings(const Element& element, const QualifiedName& pingAttr, const URL&
     if (pingValue.isNull())
         return;
 
-    Ref document = element.document();
-    RefPtr frame = document->frame();
+    auto& document = element.document();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
     SpaceSplitString pingURLs(pingValue, SpaceSplitString::ShouldFoldCase::No);
     for (auto& pingURL : pingURLs)
-        PingLoader::sendPing(*frame, document->encodingParseURL(pingURL), destinationURL);
+        PingLoader::sendPing(*frame, document.encodingParseURL(pingURL), destinationURL);
 }
 
 ReferrerPolicy effectiveReferrerPolicy(OptionSet<Relation> relations, ReferrerPolicy explicitPolicy)
@@ -133,8 +133,8 @@ void navigateHyperlink(
     const AtomString& downloadAttribute,
     std::optional<PrivateClickMeasurement>&& privateClickMeasurement)
 {
-    Ref document = sourceElement.document();
-    RefPtr frame = document->frame();
+    auto& document = sourceElement.document();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
@@ -150,7 +150,7 @@ void navigateHyperlink(
         target,
         &event,
         referrerPolicy,
-        document->shouldOpenExternalURLsPolicyToPropagate(),
+        document.shouldOpenExternalURLsPolicyToPropagate(),
         newFrameOpenerPolicy,
         downloadAttribute,
         WTF::move(privateClickMeasurement),

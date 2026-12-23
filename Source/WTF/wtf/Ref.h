@@ -61,21 +61,42 @@ template<typename T> struct DefaultRefDerefTraits {
 
     static ALWAYS_INLINE T* refIfNotNull(T* ptr)
     {
-        if (ptr) [[likely]]
-            ptr->ref();
-        return ptr;
+#if defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (WTF::HasGCAllocatedMarker<T>)
+            return ptr;
+        else
+#endif
+        {
+            if (ptr) [[likely]]
+                ptr->ref();
+            return ptr;
+        }
     }
 
     static ALWAYS_INLINE T& ref(T& ref)
     {
-        ref.ref();
-        return ref;
+#if defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (WTF::HasGCAllocatedMarker<T>)
+            return ref;
+        else
+#endif
+        {
+            ref.ref();
+            return ref;
+        }
     }
 
     static ALWAYS_INLINE void derefIfNotNull(T* ptr)
     {
-        if (ptr) [[likely]]
-            ptr->deref();
+#if defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (WTF::HasGCAllocatedMarker<T>)
+            return;
+        else
+#endif
+        {
+            if (ptr) [[likely]]
+                ptr->deref();
+        }
     }
 };
 
@@ -97,8 +118,16 @@ public:
     using PtrTraits = _PtrTraits;
     static constexpr bool isRef = true;
 
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+    static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "Ref<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+
     ~Ref()
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "Ref<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
 #if ASAN_ENABLED
         if (__asan_address_is_poisoned(this))
             __asan_unpoison_memory_region(this, sizeof(*this));
@@ -110,6 +139,10 @@ public:
     Ref(T& object)
         : m_ptr(&RefDerefTraits::ref(object))
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "Ref<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
     }
 
     Ref(const Ref& other)
@@ -179,9 +212,17 @@ public:
     const T* ptrAllowingHashTableEmptyValue() const LIFETIME_BOUND { ASSERT(m_ptr || isHashTableEmptyValue()); return PtrTraits::unwrap(m_ptr); }
     T* ptrAllowingHashTableEmptyValue() LIFETIME_BOUND { ASSERT(m_ptr || isHashTableEmptyValue()); return PtrTraits::unwrap(m_ptr); }
 
-    T* operator->() const LIFETIME_BOUND { ASSERT(m_ptr); return PtrTraits::unwrap(m_ptr); }
-    T* ptr() const LIFETIME_BOUND RETURNS_NONNULL { ASSERT(m_ptr); return PtrTraits::unwrap(m_ptr); }
-    T& get() const LIFETIME_BOUND { ASSERT(m_ptr); return *PtrTraits::unwrap(m_ptr); }
+    T* operator->() const LIFETIME_BOUND { ASSERT(m_ptr); return ptr(); }
+    T* ptr() const LIFETIME_BOUND RETURNS_NONNULL
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "Ref<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+        ASSERT(m_ptr);
+        return PtrTraits::unwrap(m_ptr);
+    }
+    T& get() const LIFETIME_BOUND { ASSERT(m_ptr); return *ptr(); }
     operator T&() const LIFETIME_BOUND { ASSERT(m_ptr); return *PtrTraits::unwrap(m_ptr); }
     bool operator!() const { ASSERT(m_ptr); return !*m_ptr; }
 
@@ -214,6 +255,10 @@ private:
     Ref(T& object, AdoptTag)
         : m_ptr(&object)
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "Ref<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
     }
 
     typename PtrTraits::StorageType m_ptr;

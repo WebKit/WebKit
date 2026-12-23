@@ -105,17 +105,17 @@ void StyleOriginatedTimelinesController::registerNamedViewTimeline(const Style::
 
 std::optional<Style::ScopedName> StyleOriginatedTimelinesController::resolutionScopedNameForAnimation(const CSSAnimation& animation) const
 {
-    return protect(animation)->backingStyleAnimation().timeline().tryScopedName();
+    return animation.backingStyleAnimation().timeline().tryScopedName();
 }
 
 void StyleOriginatedTimelinesController::syncAnimationWithScopedTimelines(CSSAnimation& animation) const
 {
-    protect(animation)->syncStyleOriginatedTimeline();
+    animation.syncStyleOriginatedTimeline();
 }
 
 void StyleOriginatedTimelinesController::scopedTimelineWasResolvedForAnimation(CSSAnimation& animation, RefPtr<ScrollTimeline>&& timeline) const
 {
-    protect(animation)->scopedTimelineWasResolved(WTF::move(timeline));
+    animation.scopedTimelineWasResolved(WTF::move(timeline));
 }
 
 } // namespace WebCore

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "DebuggerPauseSessionIdentifier.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashSet.h>
 #include <wtf/Noncopyable.h>
@@ -68,7 +69,7 @@ private:
     void releaseDocument(Document&);
 
     WeakRef<Page> m_page;
-    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_heldDocuments;
+    GCWeakHashSet<Document, WeakPtrImplWithEventTargetData> m_heldDocuments;
     WeakHashSet<LocalFrame> m_pausedFrames;
     HashSet<DebuggerPauseSessionIdentifier> m_sessionHolds;
 };

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/LayoutPoint.h>
 #include <WebCore/LayoutSize.h>
 #include <WebCore/Path.h>
@@ -61,7 +62,7 @@ public:
     struct Area {
         Area(HTMLAreaElement&, ImageMapAreaShape&&);
 
-        WeakPtr<HTMLAreaElement, WeakPtrImplWithEventTargetData> element;
+        GCWeak<HTMLAreaElement, WeakPtrImplWithEventTargetData> element;
         ImageMapAreaShape shape;
         // Empty for the default shape.
         Path path;
@@ -75,7 +76,7 @@ public:
 
     // The first area containing the location, in the coordinates of the unzoomed image. A default area applies
     // when no other area does.
-    RefPtr<HTMLAreaElement> areaAt(const LayoutPoint&) const;
+    HTMLAreaElement* areaAt(const LayoutPoint&) const;
 
     bool operator==(const ImageMap&) const;
 

@@ -26,6 +26,7 @@
 
 #include "DataTransfer.h"
 #include "EventNames.h"
+#include "JSWheelEvent.h"
 #include "MouseEventTypes.h"
 #include "Node.h"
 #include <wtf/MathExtras.h>
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WheelEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(WheelEvent);
 
 NODELETE inline static unsigned determineDeltaMode(const PlatformWheelEvent& event)
 {
@@ -93,23 +94,23 @@ inline WheelEvent::WheelEvent(const PlatformWheelEvent& event, RefPtr<WindowProx
     , m_deltaX(-event.deltaX())
     , m_deltaY(-event.deltaY())
     , m_deltaMode(determineDeltaMode(event))
-    , m_underlyingPlatformEvent(event)
+    , m_underlyingPlatformEvent(makeUniqueWithoutFastMallocCheck<PlatformWheelEvent>(event))
 {
 }
 
-Ref<WheelEvent> WheelEvent::create(const PlatformWheelEvent& event, RefPtr<WindowProxy>&& view, IsCancelable isCancelable)
+WheelEvent& WheelEvent::create(const PlatformWheelEvent& event, RefPtr<WindowProxy>&& view, IsCancelable isCancelable)
 {
-    return adoptRef(*new WheelEvent(event, WTF::move(view), isCancelable));
+    return *new WheelEvent(event, WTF::move(view), isCancelable);
 }
 
-Ref<WheelEvent> WheelEvent::createForBindings()
+WheelEvent& WheelEvent::createForBindings()
 {
-    return adoptRef(*new WheelEvent);
+    return *new WheelEvent;
 }
 
-Ref<WheelEvent> WheelEvent::create(const AtomString& type, const Init& initializer)
+WheelEvent& WheelEvent::create(const AtomString& type, const Init& initializer)
 {
-    return adoptRef(*new WheelEvent(type, initializer));
+    return *new WheelEvent(type, initializer);
 }
 
 } // namespace WebCore

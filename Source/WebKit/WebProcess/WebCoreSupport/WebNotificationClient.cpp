@@ -132,7 +132,7 @@ NotificationClient::Permission WebNotificationClient::checkPermission(ScriptExec
         return hasRequestedPermission ? NotificationClient::Permission::Denied : NotificationClient::Permission::Default;
 
     NotificationClient::Permission resultPermission;
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (auto* document = dynamicDowncast<Document>(*context)) {
         RELEASE_ASSERT(isMainRunLoop());
         RefPtr documentPage = document->page();
         RefPtr page = documentPage ? WebPage::fromCorePage(*documentPage) : nullptr;

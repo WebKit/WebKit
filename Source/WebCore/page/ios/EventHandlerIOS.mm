@@ -391,7 +391,7 @@ bool EventHandler::passSubframeEventToSubframe(MouseEventWithHitTestResults& eve
         return true;
     }
     case WebEventMouseDown: {
-        RefPtr node = event.targetNode();
+        auto* node = event.targetNode();
         if (!node)
             return false;
         RefPtr renderer = dynamicDowncast<RenderWidget>(node->renderer());
@@ -509,9 +509,9 @@ void EventHandler::mouseMoved(WebEvent *event)
         return;
 
     BEGIN_BLOCK_OBJC_EXCEPTIONS
-    Ref document = *m_frame->document();
+    auto& document = *m_frame->document();
     // Ensure we start mouse move event dispatching on a clear tree.
-    document->updateStyleIfNeeded();
+    document.updateStyleIfNeeded();
     CurrentEventScope scope(event);
     {
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
@@ -519,11 +519,11 @@ void EventHandler::mouseMoved(WebEvent *event)
 #endif
         event.wasHandled = mouseMoved(currentPlatformMouseEvent()).wasHandled();
         // Run style recalc to be able to capture content changes as the result of the mouse move event.
-        document->updateStyleIfNeeded();
+        document.updateStyleIfNeeded();
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
         callOnMainThread([frame = protect(m_frame)] {
             // This is called by WebKitLegacy only.
-            if (RefPtr document = frame->document())
+            if (auto* document = frame->document())
                 protect(document->contentChangeObserver())->willNotProceedWithFixedObservationTimeWindow();
         });
 #endif
@@ -678,7 +678,7 @@ InteractiveModelElementHitTestResult EventHandler::requestInteractiveModelElemen
 {
     Ref frame = m_frame.get();
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     RefPtr frameView = frame->view();
     if (!document || !frameView)
         return std::nullopt;
@@ -706,11 +706,11 @@ InteractiveModelElementHitTestResult EventHandler::requestInteractiveModelElemen
     if (RefPtr localSubframe = dynamicDowncast<LocalFrame>(subframe))
         return localSubframe->eventHandler().requestInteractiveModelElementAtPoint(adjustedClientPosition, interactionLocation);
 
-    RefPtr targetElement = hitTestedMouseEvent.hitTestResult().targetElement();
+    auto* targetElement = hitTestedMouseEvent.hitTestResult().targetElement();
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (CheckedPtr controller = SpatialPortalController::interactiveControllerForHitTestedElement(targetElement.get())) {
-        if (RefPtr portalElement = controller->portalElement()) {
+    if (CheckedPtr controller = SpatialPortalController::interactiveControllerForHitTestedElement(targetElement)) {
+        if (auto* portalElement = controller->portalElement()) {
             auto transform = TransformationMatrix::identity;
             transform.translate(interactionLocation.x(), interactionLocation.y());
 
@@ -720,7 +720,7 @@ InteractiveModelElementHitTestResult EventHandler::requestInteractiveModelElemen
     }
 #endif
 
-    if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(targetElement)) {
+    if (auto* modelElement = dynamicDowncast<HTMLModelElement>(targetElement)) {
         if (modelElement->supportsStageModeInteraction()) {
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
             if (modelElement->isPresentedInVolumetricScene())
@@ -739,12 +739,12 @@ InteractiveModelElementHitTestResult EventHandler::requestInteractiveModelElemen
 
 void EventHandler::stageModeSessionDidBegin(NodeIdentifier nodeID, const TransformationMatrix& transform)
 {
-    RefPtr node = Node::fromIdentifier(nodeID);
+    auto* node = Node::fromIdentifier(nodeID);
     if (!node)
         return;
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = dynamicDowncast<Element>(node.get())) {
+    if (auto* element = dynamicDowncast<Element>(node)) {
         if (CheckedPtr controller = element->spatialPortalController(); controller && controller->supportsInteraction()) {
             controller->beginStageModeTransform(transform);
             return;
@@ -752,7 +752,7 @@ void EventHandler::stageModeSessionDidBegin(NodeIdentifier nodeID, const Transfo
     }
 #endif
 
-    RefPtr modelElement = dynamicDowncast<HTMLModelElement>(node);
+    auto* modelElement = dynamicDowncast<HTMLModelElement>(node);
     if (!modelElement)
         return;
 
@@ -767,12 +767,12 @@ void EventHandler::stageModeSessionDidUpdate(std::optional<NodeIdentifier> nodeI
     if (!nodeID)
         return;
 
-    RefPtr node = Node::fromIdentifier(*nodeID);
+    auto* node = Node::fromIdentifier(*nodeID);
     if (!node)
         return;
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = dynamicDowncast<Element>(node.get())) {
+    if (auto* element = dynamicDowncast<Element>(node)) {
         if (CheckedPtr controller = element->spatialPortalController(); controller && controller->supportsInteraction()) {
             controller->updateStageModeTransform(transform);
             return;
@@ -780,7 +780,7 @@ void EventHandler::stageModeSessionDidUpdate(std::optional<NodeIdentifier> nodeI
     }
 #endif
 
-    RefPtr modelElement = dynamicDowncast<HTMLModelElement>(node);
+    auto* modelElement = dynamicDowncast<HTMLModelElement>(node);
     if (!modelElement)
         return;
 
@@ -796,12 +796,12 @@ void EventHandler::stageModeSessionDidEnd(std::optional<NodeIdentifier> nodeID)
     if (!nodeID)
         return;
 
-    RefPtr node = Node::fromIdentifier(*nodeID);
+    auto* node = Node::fromIdentifier(*nodeID);
     if (!node)
         return;
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = dynamicDowncast<Element>(node.get())) {
+    if (auto* element = dynamicDowncast<Element>(node)) {
         if (CheckedPtr controller = element->spatialPortalController(); controller && controller->supportsInteraction()) {
             controller->endStageModeInteraction();
             return;
@@ -809,7 +809,7 @@ void EventHandler::stageModeSessionDidEnd(std::optional<NodeIdentifier> nodeID)
     }
 #endif
 
-    RefPtr modelElement = dynamicDowncast<HTMLModelElement>(node);
+    auto* modelElement = dynamicDowncast<HTMLModelElement>(node);
     if (!modelElement)
         return;
 
@@ -832,7 +832,7 @@ void EventHandler::tryToBeginDragAtPoint(const IntPoint& clientPosition, const I
 {
     Ref frame = m_frame.get();
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return completionHandler(false);
 
@@ -882,8 +882,8 @@ void EventHandler::tryToBeginDragAtPoint(const IntPoint& clientPosition, const I
     m_mousePressed = false;
 
 #if ENABLE(MODEL_ELEMENT_STAGE_MODE_INTERACTION)
-    RefPtr targetElement = hitTestedMouseEvent.hitTestResult().targetElement();
-    if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(targetElement))
+    auto* targetElement = hitTestedMouseEvent.hitTestResult().targetElement();
+    if (auto* modelElement = dynamicDowncast<HTMLModelElement>(targetElement))
         return modelElement->tryAnimateModelToFitPortal(handledDrag, WTF::move(completionHandler));
 #endif
 

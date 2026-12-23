@@ -95,13 +95,13 @@ sub generateImplementation()
     print F "\n";
     print F "namespace WebCore {\n";
     print F "\n";
-    # FIXME: Why does Event need toNewlyCreated but EventTarget need toJS?
     if ($factoryFunction eq "toNewlyCreated") {
-        print F "JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<${namespace}>&& impl)\n";
+        print F "#if ASSERT_ENABLED\n";
+        print F "\n";
+        print F "const JSC::ClassInfo* expectedJSClassInfoFor${namespace}Interface(${namespace}InterfaceType type)\n";
         print F "{\n";
-        print F "    switch (impl->interfaceType()) {\n";
-        print F "    case EventInterfaceType::Invalid:\n";
-        print F "        ASSERT_NOT_REACHED();\n";
+        print F "    switch (type) {\n";
+        print F "    case ${namespace}InterfaceType::Invalid:\n";
         print F "        break;\n";
     } else {
         print F "JSC::JSValue toJS(JSC::JSGlobalObject* state, JSDOMGlobalObject* globalObject, ${namespace}& impl)\n";
@@ -134,7 +134,7 @@ sub generateImplementation()
         }
         if ($factoryFunction eq "toNewlyCreated") {
             print F "    case ${namespace}InterfaceType::${interfaceName}:\n";
-            print F "        return createWrapper<$interfaceName$suffix>(globalObject, WTF::move(impl));\n";
+            print F "        return JS${interfaceName}${suffix}::info();\n";
         } else {
             print F "    case ${namespace}InterfaceType::${interfaceName}:\n";
             print F "        return toJS(state, globalObject, downcast<$interfaceName>(impl));\n";
@@ -144,11 +144,14 @@ sub generateImplementation()
 
     print F "    }\n";
     if ($factoryFunction eq "toNewlyCreated") {
-        print F "    return createWrapper<$namespace>(globalObject, WTF::move(impl));\n";
+        print F "    return nullptr;\n";
+        print F "}\n";
+        print F "\n";
+        print F "#endif // ASSERT_ENABLED\n";
     } else {
         print F "    return wrap(state, globalObject, impl);\n";
+        print F "}\n";
     }
-    print F "}\n";
     print F "\n";
     print F "} // namespace WebCore\n";
 

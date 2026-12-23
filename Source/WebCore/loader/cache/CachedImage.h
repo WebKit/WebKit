@@ -24,6 +24,7 @@
 
 #include <WebCore/CachedResource.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/Image.h>
 #include <WebCore/ImageObserver.h>
 #include <WebCore/IntRect.h>
@@ -182,7 +183,7 @@ private:
 
     MonotonicTime m_lastUpdateImageDataTime;
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_skippingRevalidationDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_skippingRevalidationDocument;
     RefPtr<const Settings> m_settings;
 
     static constexpr unsigned maxUpdateImageDataCount = 4;

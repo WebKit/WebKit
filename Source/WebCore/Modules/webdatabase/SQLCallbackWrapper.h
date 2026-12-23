@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "ScriptExecutionContext.h"
 #include <wtf/Lock.h>
 
@@ -55,7 +56,7 @@ public:
 
     void clear()
     {
-        RefPtr<ScriptExecutionContext> scriptExecutionContextToRelease;
+        GCPersistent<ScriptExecutionContext> scriptExecutionContextToRelease;
         RefPtr<T> callbackToRelease;
         {
             Locker locker { m_lock };
@@ -63,7 +64,7 @@ public:
                 ASSERT(!m_scriptExecutionContext);
                 return;
             }
-            if (CheckedRef { *m_scriptExecutionContext }->isContextThread()) {
+            if (m_scriptExecutionContext->isContextThread()) {
                 m_callback = nullptr;
                 m_scriptExecutionContext = nullptr;
                 return;
@@ -71,7 +72,7 @@ public:
             scriptExecutionContextToRelease = std::exchange(m_scriptExecutionContext, nullptr);
             callbackToRelease = std::exchange(m_callback, nullptr);
         }
-        CheckedPtr context = scriptExecutionContextToRelease.get();
+        auto* context = scriptExecutionContextToRelease.get();
         context->postTask({
             ScriptExecutionContext::Task::CleanupTask,
             [callbackToRelease = WTF::move(callbackToRelease), scriptExecutionContextToRelease = WTF::move(scriptExecutionContextToRelease)](ScriptExecutionContext& context) {
@@ -83,7 +84,7 @@ public:
     RefPtr<T> unwrap()
     {
         Locker locker { m_lock };
-        RELEASE_ASSERT(!m_callback || protect(m_scriptExecutionContext)->isContextThread());
+        RELEASE_ASSERT(!m_callback || m_scriptExecutionContext->isContextThread());
         m_scriptExecutionContext = nullptr;
         return WTF::move(m_callback);
     }
@@ -95,7 +96,7 @@ public:
 private:
     Lock m_lock;
     RefPtr<T> m_callback WTF_GUARDED_BY_LOCK(m_lock);
-    RefPtr<ScriptExecutionContext> m_scriptExecutionContext WTF_GUARDED_BY_LOCK(m_lock);
+    GCPersistent<ScriptExecutionContext> m_scriptExecutionContext WTF_GUARDED_BY_LOCK(m_lock);
 };
 
 } // namespace WebCore

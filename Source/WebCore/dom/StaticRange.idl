@@ -27,7 +27,6 @@
     ExportMacro=WEBCORE_EXPORT,
     Exposed=Window,
     JSGenerateToNativeObject,
-    JSCustomMarkFunction,
 ] interface StaticRange : AbstractRange {
     constructor(StaticRangeInit init);
 };

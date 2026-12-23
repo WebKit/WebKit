@@ -29,6 +29,7 @@
 #include "CSSToLengthConversionData.h"
 #include "Document.h"
 #include "FontTaggedSettings.h"
+#include "GCPersistent.h"
 #include "PropertyCascade.h"
 #include "RuleSet.h"
 #include "SelectorChecker.h"
@@ -91,13 +92,13 @@ struct RegisteredSubstitutionAttribute {
 };
 
 struct BuilderContext {
-    const Ref<const Document> document;
+    const GCPersistent<const Document> document;
     CheckedPtr<const Style::ComputedStyle> parentStyle { };
     // For highlight pseudo-elements: the corresponding highlight pseudo-element style of the
     // originating element's parent, if any. https://drafts.csswg.org/css-pseudo-4/#highlight-cascade
     CheckedPtr<const Style::ComputedStyle> parentHighlightStyle { };
     CheckedPtr<const Style::ComputedStyle> rootElementStyle { };
-    RefPtr<const Element> element { };
+    GCPersistent<const Element> element { };
     CheckedPtr<TreeResolutionState> treeResolutionState { };
     std::optional<BuilderPositionTryFallback> positionTryFallback { };
     const LocalPropertyRegistry* localPropertyRegistry { nullptr };
@@ -138,7 +139,7 @@ public:
 
     const Style::ComputedStyle* rootElementStyle() const LIFETIME_BOUND { return m_context.rootElementStyle.get(); }
 
-    const Document& document() const { return m_context.document; }
+    const Document& document() const { return *m_context.document; }
     const Element* element() const { return m_context.element.get(); }
 
     const CSSRegisteredCustomProperty* registeredProperty(const AtomString&) const;

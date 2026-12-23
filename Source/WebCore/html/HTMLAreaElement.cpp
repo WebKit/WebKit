@@ -29,6 +29,7 @@
 #include "HTMLImageElement.h"
 #include "HTMLMapElement.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLAreaElement.h"
 #include "LocalFrame.h"
 #include "NodeName.h"
 #include "Path.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAreaElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLAreaElement);
 
 using namespace HTMLNames;
 
@@ -51,18 +52,18 @@ inline HTMLAreaElement::HTMLAreaElement(const QualifiedName& tagName, Document& 
 
 HTMLAreaElement::~HTMLAreaElement() = default;
 
-Ref<HTMLAreaElement> HTMLAreaElement::create(const QualifiedName& tagName, Document& document)
+HTMLAreaElement& HTMLAreaElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLAreaElement(tagName, document));
+    return *new HTMLAreaElement(tagName, document);
 }
 
 // An image map uses the areas anywhere inside the <map>, including those of nested maps.
 static void notifyEnclosingMaps(Node& node)
 {
-    if (RefPtr map = dynamicDowncast<HTMLMapElement>(node))
+    if (auto* map = dynamicDowncast<HTMLMapElement>(node))
         map->areasChanged();
-    for (Ref map : ancestorsOfType<HTMLMapElement>(node))
-        map->areasChanged();
+    for (auto& map : ancestorsOfType<HTMLMapElement>(node))
+        map.areasChanged();
 }
 
 void HTMLAreaElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -143,9 +144,9 @@ LayoutRect HTMLAreaElement::computeRect(const RenderObject* renderer) const
     return enclosingLayoutRect(computePath(downcast<RenderElement>(*renderer)).fastBoundingRect());
 }
 
-RefPtr<HTMLImageElement> HTMLAreaElement::imageElement() const
+HTMLImageElement* HTMLAreaElement::imageElement() const
 {
-    if (RefPtr mapElement = dynamicDowncast<HTMLMapElement>(parentNode()))
+    if (auto* mapElement = dynamicDowncast<HTMLMapElement>(parentNode()))
         return mapElement->imageElement();
     return nullptr;
 }
@@ -162,7 +163,7 @@ bool HTMLAreaElement::isMouseFocusable() const
 
 bool HTMLAreaElement::isFocusable() const
 {
-    RefPtr image = imageElement();
+    auto* image = imageElement();
     if (!image || !image->hasFocusableStyle())
         return false;
 
@@ -176,11 +177,11 @@ void HTMLAreaElement::setFocus(bool shouldBeFocused, FocusVisibility visibility)
 
     HTMLAnchorElement::setFocus(shouldBeFocused, visibility);
 
-    if (RefPtr imageElement = this->imageElement())
+    if (auto* imageElement = this->imageElement())
         imageElement->invalidateRendererState();
 }
 
-RefPtr<Element> HTMLAreaElement::focusAppearanceUpdateTarget()
+Element* HTMLAreaElement::focusAppearanceUpdateTarget()
 {
     if (!isFocusable())
         return nullptr;

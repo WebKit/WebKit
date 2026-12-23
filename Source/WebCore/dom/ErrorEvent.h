@@ -39,26 +39,28 @@
 namespace WebCore {
 
 class ErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ErrorEvent);
 public:
-    static Ref<ErrorEvent> create(JSC::JSGlobalObject& globalObject, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
+    static ErrorEvent& create(JSC::JSGlobalObject& globalObject, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
     {
-        return adoptRef(*new ErrorEvent(globalObject, message, fileName, lineNumber, columnNumber, error));
+        EventAllocationScope allocationScope(globalObject);
+        return *new ErrorEvent(globalObject, message, fileName, lineNumber, columnNumber, error);
     }
 
-    static Ref<ErrorEvent> create(const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber)
+    static ErrorEvent& create(const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber)
     {
-        return adoptRef(*new ErrorEvent(message, fileName, lineNumber, columnNumber));
+        return *new ErrorEvent(message, fileName, lineNumber, columnNumber);
     }
 
-    static Ref<ErrorEvent> create(const AtomString& type, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber)
+    static ErrorEvent& create(const AtomString& type, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber)
     {
-        return adoptRef(*new ErrorEvent(type, message, fileName, lineNumber, columnNumber));
+        return *new ErrorEvent(type, message, fileName, lineNumber, columnNumber);
     }
 
-    static Ref<ErrorEvent> create(JSC::JSGlobalObject& globalObject, const AtomString& type, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
+    static ErrorEvent& create(JSC::JSGlobalObject& globalObject, const AtomString& type, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
     {
-        return adoptRef(*new ErrorEvent(globalObject, type, message, fileName, lineNumber, columnNumber, error));
+        EventAllocationScope allocationScope(globalObject);
+        return *new ErrorEvent(globalObject, type, message, fileName, lineNumber, columnNumber, error);
     }
 
     struct Init : EventInit {
@@ -69,9 +71,10 @@ public:
         JSC::JSValue error { JSC::jsUndefined() };
     };
 
-    static Ref<ErrorEvent> create(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static ErrorEvent& create(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new ErrorEvent(globalObject, type, initializer, isTrusted));
+        EventAllocationScope allocationScope(globalObject);
+        return *new ErrorEvent(globalObject, type, initializer, isTrusted);
     }
 
     virtual ~ErrorEvent();

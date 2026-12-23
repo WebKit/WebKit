@@ -45,7 +45,7 @@ void IDBActiveDOMObject::performCallbackOnOriginThread(Ref<T>&& objectMoveIn, vo
     std::optional<ScriptExecutionContextIdentifier> contextIdentifier;
     {
         Locker<Lock> lock(m_scriptExecutionContextLock);
-        if (CheckedPtr context = scriptExecutionContext())
+        if (SUPPRESS_UNCOUNTED_LOCAL auto* context = scriptExecutionContext())
             contextIdentifier = context->identifier();
     }
 

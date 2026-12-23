@@ -103,7 +103,7 @@ private:
     bool advanceFocusDirectionally(FocusDirection, const FocusEventData&);
     bool advanceFocusInDocumentOrder(FocusDirection, const FocusEventData&, InitialFocus);
 
-    FocusableElementSearchResult findFocusableElementInDocumentOrderStartingWithFrame(Ref<LocalFrame>, RefPtr<Node> scopeNode, RefPtr<Node> startingNode, FocusDirection, const FocusEventData&, InitialFocus, ContinuingRemoteSearch, ShouldFocusElement = ShouldFocusElement::Yes);
+    FocusableElementSearchResult findFocusableElementInDocumentOrderStartingWithFrame(Ref<LocalFrame>, Node* scopeNode, Node* startingNode, FocusDirection, const FocusEventData&, InitialFocus, ContinuingRemoteSearch, ShouldFocusElement = ShouldFocusElement::Yes);
 
     FocusableElementSearchResult findFocusableElementAcrossFocusScope(FocusDirection, const FocusNavigationScope& startScope, Node* start, const FocusEventData&, ShouldFocusElement);
 
@@ -124,12 +124,12 @@ private:
     // @return The focus node that comes after/before start node.
     //
     // See http://www.w3.org/TR/html4/interact/forms.html#h-17.11.1
-    RefPtr<Element> findFocusableElementOrScopeOwner(FocusDirection, const FocusNavigationScope&, Node* start, const FocusEventData&);
+    Element* findFocusableElementOrScopeOwner(FocusDirection, const FocusNavigationScope&, Node* start, const FocusEventData&);
 
-    RefPtr<Element> findElementWithExactTabIndex(const FocusNavigationScope&, Node* start, int tabIndex, const FocusEventData&, FocusDirection);
+    Element* findElementWithExactTabIndex(const FocusNavigationScope&, Node* start, int tabIndex, const FocusEventData&, FocusDirection);
     
-    RefPtr<Element> nextFocusableElementOrScopeOwner(const FocusNavigationScope&, Node* start, const FocusEventData&);
-    RefPtr<Element> previousFocusableElementOrScopeOwner(const FocusNavigationScope&, Node* start, const FocusEventData&);
+    Element* nextFocusableElementOrScopeOwner(const FocusNavigationScope&, Node* start, const FocusEventData&);
+    Element* previousFocusableElementOrScopeOwner(const FocusNavigationScope&, Node* start, const FocusEventData&);
 
     bool advanceFocusDirectionallyInContainer(const ContainerNode&, const LayoutRect& startingRect, FocusDirection, const FocusEventData&);
     void findFocusCandidateInContainer(const ContainerNode&, const LayoutRect& startingRect, FocusDirection, const FocusEventData&, FocusCandidate& closest);

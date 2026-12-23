@@ -31,9 +31,12 @@
 #include "Event.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
+#include "GCPersistent.h"
+#include "GCWeak.h"
 #include "MediaControllerInterface.h"
 #include "Timer.h"
 #include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
 
 namespace PAL {
 class Clock;
@@ -47,7 +50,7 @@ class MediaController final
     : public RefCounted<MediaController>
     , public MediaControllerInterface
     , public ContextDestructionObserver
-    , public EventTarget {
+    , public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(MediaController);
 public:
     NODELETE static Ref<MediaController> create(ScriptExecutionContext&);
@@ -107,6 +110,7 @@ private:
 
     void addMediaElement(HTMLMediaElement&);
     void removeMediaElement(HTMLMediaElement&);
+    void removeMediaElementsClearedByGC();
 
     bool supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenMode) const final { return false; }
     bool isFullscreen() const final { return false; }
@@ -133,16 +137,16 @@ private:
 
     ReadyState readyState() const final { return m_readyState; }
 
-    void forEachElement(NOESCAPE const Function<void(Ref<HTMLMediaElement>&&)>&) const;
-    bool anyElement(NOESCAPE const Function<bool(Ref<HTMLMediaElement>&&)>&) const;
-    bool everyElement(NOESCAPE const Function<bool(Ref<HTMLMediaElement>&&)>&) const;
+    void forEachElement(NOESCAPE const Function<void(HTMLMediaElement*)>&) const;
+    bool anyElement(NOESCAPE const Function<bool(HTMLMediaElement*)>&) const;
+    bool everyElement(NOESCAPE const Function<bool(HTMLMediaElement*)>&) const;
 
     enum PlaybackState { WAITING, PLAYING, ENDED };
 
     friend class HTMLMediaElement;
     friend class MediaControllerEventListener;
 
-    Vector<CheckedPtr<HTMLMediaElement>> m_mediaElements;
+    Vector<GCWeak<HTMLMediaElement>> m_mediaElements;
     bool m_paused;
     double m_defaultPlaybackRate;
     double m_volume;
@@ -150,7 +154,7 @@ private:
     bool m_muted;
     ReadyState m_readyState;
     PlaybackState m_playbackState;
-    Vector<Ref<Event>> m_pendingEvents;
+    Vector<GCPersistent<Event>> m_pendingEvents;
     Timer m_asyncEventTimer;
     mutable Timer m_clearPositionTimer;
     bool m_closedCaptionsVisible;

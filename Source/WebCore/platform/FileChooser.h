@@ -71,7 +71,7 @@ public:
 
     virtual void filesChosen(const Vector<FileChooserFileInfo>&, const String& displayString = { }, Icon* = nullptr) = 0;
     virtual void fileChoosingCancelled() = 0;
-    virtual RefPtr<Element> fileChooserElement() const = 0;
+    virtual Element* fileChooserElement() const = 0;
 };
 
 class FileChooser : public RefCounted<FileChooser> {
@@ -96,7 +96,7 @@ public:
     const FileChooserSettings& settings() const LIFETIME_BOUND { return m_settings; }
 
     // The element that asked for the chooser, if there is one and it is still waiting.
-    WEBCORE_EXPORT RefPtr<Element> element() const;
+    WEBCORE_EXPORT Element* element() const;
 
 private:
     FileChooser(FileChooserClient&, const FileChooserSettings&);

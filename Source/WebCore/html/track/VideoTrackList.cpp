@@ -30,11 +30,13 @@
 
 #include "ContextDestructionObserverInlines.h"
 #include "EventTargetInterfaces.h"
+#include "JSVideoTrackList.h"
 #include "ScriptExecutionContext.h"
 #include "VideoTrack.h"
-#include <wtf/Borrow.h>
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VideoTrackList);
 
 VideoTrackList::VideoTrackList(ScriptExecutionContext* context)
     : TrackListBase(context)
@@ -43,28 +45,27 @@ VideoTrackList::VideoTrackList(ScriptExecutionContext* context)
 
 VideoTrackList::~VideoTrackList() = default;
 
-void VideoTrackList::append(Ref<VideoTrack>&& trackMoveIn)
+void VideoTrackList::append(VideoTrack& track)
 {
-    Ref track = WTF::move(trackMoveIn);
     // Insert tracks in the media file order.
-    size_t index = track->inbandTrackIndex();
+    size_t index = track.inbandTrackIndex();
     size_t insertionIndex;
     for (insertionIndex = 0; insertionIndex < m_inbandTracks.size(); ++insertionIndex) {
-        Ref otherTrack = downcast<VideoTrack>(m_inbandTracks[insertionIndex]);
-        if (otherTrack->inbandTrackIndex() > index)
+        auto& otherTrack = downcast<VideoTrack>(m_inbandTracks[insertionIndex]);
+        if (otherTrack.inbandTrackIndex() > index)
             break;
     }
-    m_inbandTracks.insert(insertionIndex, track.copyRef());
+    m_inbandTracks.insert(*this, insertionIndex, track);
 
-    if (!track->trackList())
-        track->setTrackList(*this);
+    if (!track.trackList())
+        track.setTrackList(*this);
 
-    scheduleAddTrackEvent(WTF::move(track));
+    scheduleAddTrackEvent(track);
 }
 
 VideoTrack& VideoTrackList::item(unsigned index) const
 {
-    return downcast<VideoTrack>(m_inbandTracks[index].get());
+    return downcast<VideoTrack>(m_inbandTracks[index]);
 }
 
 VideoTrack* VideoTrackList::itemForBindings(unsigned index) const
@@ -74,22 +75,22 @@ VideoTrack* VideoTrackList::itemForBindings(unsigned index) const
     return nullptr;
 }
 
-RefPtr<VideoTrack> VideoTrackList::getTrackById(const AtomString& id) const
+VideoTrack* VideoTrackList::getTrackById(const AtomString& id) const
 {
-    for (auto& inbandTrack : borrow(m_inbandTracks)) {
-        Ref track = downcast<VideoTrack>(inbandTrack);
-        if (track->id() == id)
-            return track;
+    for (auto& inbandTrack : m_inbandTracks) {
+        auto& track = downcast<VideoTrack>(inbandTrack);
+        if (track.id() == id)
+            return &track;
     }
     return nullptr;
 }
 
-RefPtr<VideoTrack> VideoTrackList::getTrackById(TrackID id) const
+VideoTrack* VideoTrackList::getTrackById(TrackID id) const
 {
-    for (auto& inbandTrack : borrow(m_inbandTracks)) {
-        Ref track = downcast<VideoTrack>(inbandTrack);
-        if (track->trackId() == id)
-            return track;
+    for (auto& inbandTrack : m_inbandTracks) {
+        auto& track = downcast<VideoTrack>(inbandTrack);
+        if (track.trackId() == id)
+            return &track;
     }
     return nullptr;
 }
@@ -102,7 +103,7 @@ int VideoTrackList::selectedIndex() const
     // currently represent any tracks, or if none of the tracks are selected,
     // it must instead return −1.
     for (unsigned i = 0; i < length(); ++i) {
-        if (downcast<VideoTrack>(m_inbandTracks[i].get()).selected())
+        if (downcast<VideoTrack>(m_inbandTracks[i]).selected())
             return i;
     }
     return -1;

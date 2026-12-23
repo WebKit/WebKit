@@ -100,14 +100,14 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
     SVGFilterEffectGraph graph(SourceGraphic::create(colorSpace), SourceAlpha::create(colorSpace));
     FilterEffectGeometryMap effectGeometryMap;
 
-    for (Ref effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
-        auto inputs = graph.getNamedNodes(effectElement->filterEffectInputsNames());
+    for (auto& effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
+        auto inputs = graph.getNamedNodes(effectElement.filterEffectInputsNames());
         if (!inputs)
             return std::nullopt;
 
         std::optional<FilterEffectGeometry> effectGeometry;
-        if (auto flags = effectElement->effectGeometryFlags()) {
-            auto effectBoundaries = SVGLengthContext::resolveRectangle(contextElement, effectElement.get(), filter.primitiveUnits(), filter.referenceBox());
+        if (auto flags = effectElement.effectGeometryFlags()) {
+            auto effectBoundaries = SVGLengthContext::resolveRectangle(contextElement, effectElement, filter.primitiveUnits(), filter.referenceBox());
             // For primitiveUnits=userSpaceOnUse, resolveRectangle ignores viewport.location and
             // returns coordinates in raw user space. Translate into the inner filter's
             // coordinate system. Zero for SVG-element-applied filters (rendering happens in
@@ -118,22 +118,22 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
         }
 
         FilterEffectPlacement placement;
-        if (effectElement->effectDependsOnPlacement()) {
+        if (effectElement.effectDependsOnPlacement()) {
             ASSERT(inputs->isEmpty());
             placement = { effectGeometry ? effectGeometry->primitiveSubregion(filter.filterRegion()) : filter.filterRegion(), filter.filterRegion(), filter.filterScale() };
         }
 
-        auto effect = effectElement->filterEffect(*inputs, destinationContext, placement);
+        auto effect = effectElement.filterEffect(*inputs, destinationContext, placement);
         if (!effect)
             return std::nullopt;
 
         if (effectGeometry)
             effectGeometryMap.add(*effect, *effectGeometry);
 
-        if (effectElement->colorInterpolation() == ColorInterpolation::LinearRGB)
+        if (effectElement.colorInterpolation() == ColorInterpolation::LinearRGB)
             effect->setOperatingColorSpace(ColorSpace::LinearSRGB());
 
-        graph.addNamedNode(AtomString { effectElement->result() }, { *effect });
+        graph.addNamedNode(AtomString { effectElement.result() }, { *effect });
         graph.setNodeInputs(*effect, WTF::move(*inputs));
     }
 
@@ -183,10 +183,10 @@ static std::optional<SVGFilterPrimitiveGraph> buildFilterPrimitiveGraph(SVGFilte
 
     SVGFilterPrimitiveGraph graph;
 
-    for (Ref effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
+    for (auto& effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
         // We should not be strict about not finding the input primitives here because SourceGraphic and SourceAlpha do not have primitives.
-        auto inputs = graph.getNamedNodes(effectElement->filterEffectInputsNames()).value_or(SVGFilterPrimitiveGraph::NodeVector());
-        graph.addNamedNode(AtomString { effectElement->result() }, effectElement.copyRef());
+        auto inputs = graph.getNamedNodes(effectElement.filterEffectInputsNames()).value_or(SVGFilterPrimitiveGraph::NodeVector());
+        graph.addNamedNode(AtomString { effectElement.result() }, effectElement);
         graph.setNodeInputs(effectElement, WTF::move(inputs));
     }
 
@@ -216,7 +216,7 @@ bool SVGFilterRenderer::hasFEImageTaintingOrigin(SVGFilterElement& filterElement
 
     bool hasFEImageTaintingOrigin = false;
     graph->visit([&](SVGFilterPrimitiveStandardAttributes& primitive, unsigned) {
-        if (RefPtr feImage = dynamicDowncast<SVGFEImageElement>(primitive)) {
+        if (auto* feImage = dynamicDowncast<SVGFEImageElement>(primitive)) {
             if (!feImage->isOriginClean(origin))
                 hasFEImageTaintingOrigin = true;
         }

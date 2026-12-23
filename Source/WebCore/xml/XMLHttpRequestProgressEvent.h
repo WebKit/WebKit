@@ -31,11 +31,11 @@
 namespace WebCore {
 
 class XMLHttpRequestProgressEvent final : public ProgressEvent {
-    WTF_MAKE_TZONE_ALLOCATED(XMLHttpRequestProgressEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XMLHttpRequestProgressEvent);
 public:
-    static Ref<XMLHttpRequestProgressEvent> create(const AtomString& type, bool lengthComputable = false, unsigned long long loaded = 0, unsigned long long total = 0)
+    static XMLHttpRequestProgressEvent& create(const AtomString& type, bool lengthComputable = false, unsigned long long loaded = 0, unsigned long long total = 0)
     {
-        return adoptRef(*new XMLHttpRequestProgressEvent(type, lengthComputable, loaded, total));
+        return *new XMLHttpRequestProgressEvent(type, lengthComputable, loaded, total);
     }
     // Those 2 synonyms are included for compatibility with Firefox.
     unsigned long long position() const { return loaded(); }

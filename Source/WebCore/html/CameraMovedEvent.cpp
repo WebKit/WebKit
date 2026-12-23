@@ -28,11 +28,11 @@
 
 #if ENABLE(VIDEO)
 
-#include <wtf/TZoneMallocInlines.h>
+#include "JSCameraMovedEvent.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CameraMovedEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CameraMovedEvent);
 
 CameraMovedEvent::CameraMovedEvent(const AtomString& type, double yaw, double pitch, double fieldOfView)
     : Event(EventInterfaceType::CameraMovedEvent, type, CanBubble::No, IsCancelable::No)

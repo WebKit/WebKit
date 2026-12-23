@@ -177,23 +177,23 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(IgnoreSelectionChangeForScope);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Editor);
 
 static bool dispatchBeforeInputEvent(Element& element, const AtomString& inputType, IsInputMethodComposing isInputMethodComposing, const String& data = { },
-    RefPtr<DataTransfer>&& dataTransfer = nullptr, const Vector<Ref<StaticRange>>& targetRanges = { }, Event::IsCancelable cancelable = Event::IsCancelable::Yes)
+    DataTransfer* dataTransfer = nullptr, std::span<StaticRange* const> targetRanges = { }, Event::IsCancelable cancelable = Event::IsCancelable::Yes)
 {
-    auto event = InputEvent::create(eventNames().beforeinputEvent, inputType, cancelable, element.document().windowProxy(), data,
-        WTF::move(dataTransfer), targetRanges, 0, isInputMethodComposing);
+    auto& event = InputEvent::create(eventNames().beforeinputEvent, inputType, cancelable, element.document().windowProxy(), data,
+        dataTransfer, targetRanges, 0, isInputMethodComposing);
     element.dispatchEvent(event);
-    return !event->defaultPrevented();
+    return !event.defaultPrevented();
 }
 
 static void dispatchInputEvent(Element& element, const AtomString& inputType, IsInputMethodComposing isInputMethodComposing, const String& data = { },
-    RefPtr<DataTransfer>&& dataTransfer = nullptr, const Vector<Ref<StaticRange>>& targetRanges = { })
+    DataTransfer* dataTransfer = nullptr, std::span<StaticRange* const> targetRanges = { })
 {
     // FIXME: We should not be dispatching to the scoped queue here. Normally, input events are dispatched in CompositeEditCommand::apply after the end of the scope,
     // but TypingCommands are special in that existing TypingCommands that are applied again fire input events *from within* the scope by calling typingAddedToOpenCommand.
     // Instead, TypingCommands should always dispatch events synchronously after the end of the scoped queue in CompositeEditCommand::apply. To work around this for the
     // time being, just revert back to calling dispatchScopedEvent.
     element.dispatchScopedEvent(InputEvent::create(eventNames().inputEvent, inputType, Event::IsCancelable::No, element.document().windowProxy(), data,
-        WTF::move(dataTransfer), targetRanges, 0, isInputMethodComposing));
+        dataTransfer, targetRanges, 0, isInputMethodComposing));
 }
 
 static String inputEventDataForEditingStyleAndAction(const StyleProperties* style, EditAction action)
@@ -221,15 +221,15 @@ static String inputEventDataForEditingStyleAndAction(EditingStyle& style, EditAc
 
 class ClearTextCommand : public DeleteSelectionCommand {
 public:
-    ClearTextCommand(Ref<Document>&&);
-    static void CreateAndApply(Ref<Document>&&);
+    ClearTextCommand(Document&);
+    static void CreateAndApply(Document&);
 
 private:
     EditAction editingAction() const override;
 };
 
-ClearTextCommand::ClearTextCommand(Ref<Document>&& document)
-    : DeleteSelectionCommand(WTF::move(document), false, true, false, false, true)
+ClearTextCommand::ClearTextCommand(Document& document)
+    : DeleteSelectionCommand(document, false, true, false, false, true)
 {
 }
 
@@ -238,18 +238,17 @@ EditAction ClearTextCommand::editingAction() const
     return EditAction::Delete;
 }
 
-void ClearTextCommand::CreateAndApply(Ref<Document>&& documentMoveIn)
+void ClearTextCommand::CreateAndApply(Document& document)
 {
-    Ref document = WTF::move(documentMoveIn);
-    if (document->selection().isNone())
+    if (document.selection().isNone())
         return;
 
     // Don't leave around stale composition state.
-    protect(document->editor())->clear();
+    protect(document.editor())->clear();
     
-    const VisibleSelection oldSelection = document->selection().selection();
-    document->selection().selectAll();
-    auto clearCommand = adoptRef(*new ClearTextCommand(WTF::move(document)));
+    const VisibleSelection oldSelection = document.selection().selection();
+    document.selection().selectAll();
+    Ref clearCommand = adoptRef(*new ClearTextCommand(document));
     clearCommand->setStartingSelection(oldSelection);
     clearCommand->apply();
 }
@@ -285,8 +284,10 @@ TemporarySelectionChange::TemporarySelectionChange(Document& document, std::opti
 
 void TemporarySelectionChange::invalidate()
 {
-    if (RefPtr document = std::exchange(m_document, nullptr))
+    if (auto* document = m_document.get()) {
+        m_document = nullptr;
         protect(document->editor())->setIgnoreSelectionChanges(false, Editor::RevealSelection::No);
+    }
 }
 
 TemporarySelectionChange::~TemporarySelectionChange()
@@ -299,7 +300,7 @@ TemporarySelectionChange::~TemporarySelectionChange()
 
     if (m_options & TemporarySelectionOption::IgnoreSelectionChanges) {
         auto revealSelection = m_options & TemporarySelectionOption::RevealSelection ? Editor::RevealSelection::Yes : Editor::RevealSelection::No;
-        protect(protect(m_document)->editor())->setIgnoreSelectionChanges(m_wasIgnoringSelectionChanges, revealSelection);
+        protect(m_document.get()->editor())->setIgnoreSelectionChanges(m_wasIgnoringSelectionChanges, revealSelection);
     }
 
 #if PLATFORM(IOS_FAMILY)
@@ -337,7 +338,7 @@ void TemporarySelectionChange::setSelection(const VisibleSelection& selection, I
 }
 
 IgnoreSelectionChangeForScope::IgnoreSelectionChangeForScope(LocalFrame& frame)
-    : m_selectionChange(*protect(frame.document()), std::nullopt, TemporarySelectionOption::IgnoreSelectionChanges)
+    : m_selectionChange(*frame.document(), std::nullopt, TemporarySelectionOption::IgnoreSelectionChanges)
 {
 }
 
@@ -352,7 +353,7 @@ VisibleSelection Editor::selectionForCommand(Event* event)
         return selection;
     // If the target is a text control, and the current selection is outside of its shadow tree,
     // then use the saved selection for that text control.
-    if (RefPtr target = dynamicDowncast<HTMLTextFormControlElement>(event->target()); target && target->isTextField()) {
+    if (auto* target = dynamicDowncast<HTMLTextFormControlElement>(event->target()); target && target->isTextField()) {
         auto start = selection.start();
         if (start.isNull() || event->target() != enclosingTextFormControl(start)) {
             if (auto range = target->selection())
@@ -414,10 +415,10 @@ bool Editor::handleTextEvent(TextEvent& event)
         auto action = event.isRemoveBackground() ? EditAction::RemoveBackground : EditAction::Paste;
         if (event.pastingFragment()) {
 #if PLATFORM(IOS_FAMILY)
-            if (protect(client())->performsTwoStepPaste(protect(event.pastingFragment())))
+            if (protect(client())->performsTwoStepPaste(event.pastingFragment()))
                 return true;
 #endif
-            replaceSelectionWithFragment(*protect(event.pastingFragment()), SelectReplacement::No, event.shouldSmartReplace() ? SmartReplace::Yes : SmartReplace::No, event.shouldMatchStyle() ? MatchStyle::Yes : MatchStyle::No, action, event.mailBlockquoteHandling());
+            replaceSelectionWithFragment(*event.pastingFragment(), SelectReplacement::No, event.shouldSmartReplace() ? SmartReplace::Yes : SmartReplace::No, event.shouldMatchStyle() ? MatchStyle::Yes : MatchStyle::No, action, event.mailBlockquoteHandling());
         } else
             replaceSelectionWithText(event.data(), SelectReplacement::No, event.shouldSmartReplace() ? SmartReplace::Yes : SmartReplace::No, action);
         return true;
@@ -467,7 +468,7 @@ static AtomString eventNameForClipboardEvent(ClipboardEventKind kind)
     return { };
 }
 
-static Ref<DataTransfer> createDataTransferForClipboardEvent(Document& document, ClipboardEventKind kind)
+static DataTransfer& createDataTransferForClipboardEvent(Document& document, ClipboardEventKind kind)
 {
     switch (kind) {
     case ClipboardEventKind::Copy:
@@ -499,32 +500,30 @@ static Ref<DataTransfer> createDataTransferForClipboardEvent(Document& document,
 // Returns whether caller should continue with "the default processing", which is the same as
 // the event handler NOT setting the return value to false
 // https://w3c.github.io/clipboard-apis/#fire-a-clipboard-event
-bool Editor::dispatchClipboardEvent(RefPtr<Element>&& targetMoveIn, ClipboardEventKind kind, Ref<DataTransfer>&& dataTransferMoveIn)
+bool Editor::dispatchClipboardEvent(Element* target, ClipboardEventKind kind, DataTransfer& dataTransfer)
 {
-    const RefPtr target = WTF::move(targetMoveIn);
-    const Ref dataTransfer = WTF::move(dataTransferMoveIn);
     // FIXME: Move the target selection code here.
     if (!target)
         return true;
 
-    auto event = ClipboardEvent::create(eventNameForClipboardEvent(kind), dataTransfer.copyRef());
+    auto& event = ClipboardEvent::create(eventNameForClipboardEvent(kind), dataTransfer);
 
     target->dispatchEvent(event);
-    bool noDefaultProcessing = event->defaultPrevented();
-    if (noDefaultProcessing && (kind == ClipboardEventKind::Copy || kind == ClipboardEventKind::Cut) && dataTransfer->pasteboard().hasData())
-        dataTransfer->commitToPasteboard(*Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(target->document().pageID())));
+    bool noDefaultProcessing = event.defaultPrevented();
+    if (noDefaultProcessing && (kind == ClipboardEventKind::Copy || kind == ClipboardEventKind::Cut) && dataTransfer.pasteboard().hasData())
+        dataTransfer.commitToPasteboard(*Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(target->document().pageID())));
 
-    dataTransfer->makeInvalidForSecurity();
+    dataTransfer.makeInvalidForSecurity();
 
     return !noDefaultProcessing;
 }
 
-bool Editor::dispatchClipboardEvent(RefPtr<Element>&& target, ClipboardEventKind kind)
+bool Editor::dispatchClipboardEvent(Element* target, ClipboardEventKind kind)
 {
     if (!target)
         return true;
 
-    return Editor::dispatchClipboardEvent(WTF::move(target), kind, createDataTransferForClipboardEvent(protect(target->document()), kind));
+    return Editor::dispatchClipboardEvent(target, kind, createDataTransferForClipboardEvent(target->document(), kind));
 }
 
 // WinIE uses onbeforecut and onbeforepaste to enables the cut and paste menu items.  They
@@ -562,13 +561,13 @@ static HTMLImageElement* imageElementFromImageDocument(Document& document)
     if (!document.isImageDocument())
         return nullptr;
     
-    RefPtr body = document.bodyOrFrameset();
+    auto* body = document.bodyOrFrameset();
     return body ? dynamicDowncast<HTMLImageElement>(body->firstChild()) : nullptr;
 }
 
 bool Editor::canCopy() const
 {
-    if (imageElementFromImageDocument(protect(document())))
+    if (imageElementFromImageDocument(document()))
         return true;
     const VisibleSelection& selection = document().selection().selection();
     return selection.isRange() && (!selection.isInPasswordField() || selection.isInAutoFilledAndViewableField());
@@ -582,13 +581,13 @@ bool Editor::canDelete() const
 
 bool Editor::canDeleteRange(const SimpleRange& range) const
 {
-    if (!protect(range.start.container)->hasEditableStyle() || !protect(range.end.container)->hasEditableStyle())
+    if (!range.start.container->hasEditableStyle() || !range.end.container->hasEditableStyle())
         return false;
 
     if (range.collapsed()) {
         // FIXME: We sometimes allow deletions at the start of editable roots, like when the caret is in an empty list item.
         auto previous = VisiblePosition { makeDeprecatedLegacyPosition(range.start) }.previous();
-        if (previous.isNull() || protect(previous.deepEquivalent().deprecatedNode())->rootEditableElement() != protect(range.start.container)->rootEditableElement())
+        if (previous.isNull() || previous.deepEquivalent().deprecatedNode()->rootEditableElement() != range.start.container->rootEditableElement())
             return false;
     }
 
@@ -625,10 +624,10 @@ bool Editor::deleteWithDirection(SelectionDirection direction, TextGranularity g
     if (!canEdit())
         return false;
 
-    Ref document = this->document();
-    if (document->selection().isRange()) {
+    auto& document = this->document();
+    if (document.selection().isRange()) {
         if (isTypingAction) {
-            TypingCommand::deleteKeyPressed(WTF::move(document), canSmartCopyOrDelete() ? TypingCommand::Option::SmartDelete : OptionSet<TypingCommand::Option> { }, granularity);
+            TypingCommand::deleteKeyPressed(document, canSmartCopyOrDelete() ? TypingCommand::Option::SmartDelete : OptionSet<TypingCommand::Option> { }, granularity);
             revealSelectionAfterEditingOperation();
         } else {
             if (shouldAddToKillRing)
@@ -645,11 +644,11 @@ bool Editor::deleteWithDirection(SelectionDirection direction, TextGranularity g
         switch (direction) {
         case SelectionDirection::Forward:
         case SelectionDirection::Right:
-            TypingCommand::forwardDeleteKeyPressed(WTF::move(document), options, granularity);
+            TypingCommand::forwardDeleteKeyPressed(document, options, granularity);
             break;
         case SelectionDirection::Backward:
         case SelectionDirection::Left:
-            TypingCommand::deleteKeyPressed(WTF::move(document), options, granularity);
+            TypingCommand::deleteKeyPressed(document, options, granularity);
             break;
         }
         revealSelectionAfterEditingOperation();
@@ -666,39 +665,39 @@ bool Editor::deleteWithDirection(SelectionDirection direction, TextGranularity g
 
 void Editor::deleteSelectionWithSmartDelete(bool smartDelete, EditAction editingAction)
 {
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return;
 
-    DeleteSelectionCommand::create(WTF::move(document), smartDelete, true, false, false, true, editingAction)->apply();
+    DeleteSelectionCommand::create(document, smartDelete, true, false, false, true, editingAction)->apply();
 }
 
 void Editor::clearText()
 {
-    ClearTextCommand::CreateAndApply(protect(document()));
+    ClearTextCommand::CreateAndApply(document());
 }
 
 void Editor::pasteAsPlainText(const String& pastingText, bool smartReplace)
 {
-    auto target = findEventTargetFromSelection();
+    auto* target = findEventTargetFromSelection();
     if (!target)
         return;
     auto sanitizedText = pastingText;
-    Ref document = this->document();
-    if (RefPtr page = document->page())
+    auto& document = this->document();
+    if (RefPtr page = document.page())
         sanitizedText = page->applyLinkDecorationFiltering(sanitizedText, LinkDecorationFilteringTrigger::Paste);
-    target->dispatchEvent(TextEvent::createForPlainTextPaste(document->windowProxy(), WTF::move(sanitizedText), smartReplace));
+    target->dispatchEvent(TextEvent::createForPlainTextPaste(document.windowProxy(), WTF::move(sanitizedText), smartReplace));
 }
 
-void Editor::pasteAsFragment(Ref<DocumentFragment>&& pastingFragment, bool smartReplace, bool matchStyle, MailBlockquoteHandling respectsMailBlockquote, EditAction action)
+void Editor::pasteAsFragment(DocumentFragment& pastingFragment, bool smartReplace, bool matchStyle, MailBlockquoteHandling respectsMailBlockquote, EditAction action)
 {
-    auto target = findEventTargetFromSelection();
+    auto* target = findEventTargetFromSelection();
     if (!target)
         return;
 
     ASSERT(action == EditAction::RemoveBackground || action == EditAction::Paste);
     auto type = action == EditAction::RemoveBackground ? TextEventInputRemoveBackground : TextEventInputPaste;
-    target->dispatchEvent(TextEvent::createForFragmentPaste(document().windowProxy(), WTF::move(pastingFragment), type, smartReplace, matchStyle, respectsMailBlockquote));
+    target->dispatchEvent(TextEvent::createForFragmentPaste(document().windowProxy(), &pastingFragment, type, smartReplace, matchStyle, respectsMailBlockquote));
 }
 
 void Editor::pasteAsPlainTextBypassingDHTML()
@@ -742,7 +741,7 @@ bool Editor::shouldInsertFragment(DocumentFragment& fragment, const std::optiona
     if (!client)
         return false;
 
-    if (RefPtr child = dynamicDowncast<CharacterData>(fragment.firstChild()); child && fragment.lastChild() == fragment.firstChild())
+    if (auto* child = dynamicDowncast<CharacterData>(fragment.firstChild()); child && fragment.lastChild() == fragment.firstChild())
         return client->shouldInsertText(child->data(), replacingDOMRange, givenAction);
 
     return client->shouldInsertNode(fragment, replacingDOMRange, givenAction);
@@ -750,8 +749,8 @@ bool Editor::shouldInsertFragment(DocumentFragment& fragment, const std::optiona
 
 void Editor::replaceSelectionWithFragment(DocumentFragment& fragment, SelectReplacement selectReplacement, SmartReplace smartReplace, MatchStyle matchStyle, EditAction editingAction, MailBlockquoteHandling mailBlockquoteHandling)
 {
-    Ref document = this->document();
-    VisibleSelection selection = document->selection().selection();
+    auto& document = this->document();
+    VisibleSelection selection = document.selection().selection();
     if (selection.isNone() || !selection.isContentEditable())
         return;
 
@@ -769,36 +768,38 @@ void Editor::replaceSelectionWithFragment(DocumentFragment& fragment, SelectRepl
     if (mailBlockquoteHandling == MailBlockquoteHandling::IgnoreBlockquote)
         options.add(ReplaceSelectionCommand::IgnoreMailBlockquote);
 
-    auto command = ReplaceSelectionCommand::create(document.copyRef(), &fragment, options, editingAction);
+    auto command = ReplaceSelectionCommand::create(document, &fragment, options, editingAction);
     command->apply();
 
     m_imageElementsToLoadBeforeRevealingSelection.clear();
-    if (auto insertionRange = command->insertedContentRange())
-        m_imageElementsToLoadBeforeRevealingSelection = visibleImageElementsInRangeWithNonLoadedImages(*insertionRange);
+    if (auto insertionRange = command->insertedContentRange()) {
+        for (auto& image : visibleImageElementsInRangeWithNonLoadedImages(*insertionRange))
+            m_imageElementsToLoadBeforeRevealingSelection.add(image.get());
+    }
 
-    if (m_imageElementsToLoadBeforeRevealingSelection.isEmpty())
+    if (m_imageElementsToLoadBeforeRevealingSelection.computeIsEmpty())
         revealSelectionAfterEditingOperation();
 
-    selection = document->selection().selection();
+    selection = document.selection().selection();
     if (selection.isInPasswordField())
         return;
 
     if (AXObjectCache::accessibilityEnabled() && editingAction == EditAction::Paste) {
         String text = AccessibilityObject::stringForVisiblePositionRange(command->visibleSelectionForInsertedText());
-        replacedText.postTextStateChangeNotification(protect(document->existingAXObjectCache()), AXTextEditType::Paste, text, document->selection().selection());
+        replacedText.postTextStateChangeNotification(protect(document.existingAXObjectCache()), AXTextEditType::Paste, text, document.selection().selection());
         protect(command->composition())->setRangeDeletedByUnapply(replacedText.replacedRange());
     }
 
     if (AXObjectCache::accessibilityEnabled() && editingAction == EditAction::Insert) {
         String text = command->documentFragmentPlainText();
-        replacedText.postTextStateChangeNotification(protect(document->existingAXObjectCache()), AXTextEditType::Insert, text, document->selection().selection());
+        replacedText.postTextStateChangeNotification(protect(document.existingAXObjectCache()), AXTextEditType::Insert, text, document.selection().selection());
         protect(command->composition())->setRangeDeletedByUnapply(replacedText.replacedRange());
     }
 
     if (!isContinuousSpellCheckingEnabled())
         return;
 
-    RefPtr nodeToCheck { selection.rootEditableElement() };
+    auto* nodeToCheck = selection.rootEditableElement();
     if (!nodeToCheck)
         return;
 
@@ -846,7 +847,7 @@ bool Editor::tryDHTMLCut()
 bool Editor::shouldInsertText(const String& text, const std::optional<SimpleRange>& range, EditorInsertAction action) const
 {
     // FIXME(273431): shouldSuppressTextInputFromEditing does not work with site isolation.
-    RefPtr localFrame = protect(document())->localMainFrame();
+    RefPtr localFrame = document().localMainFrame();
     if (localFrame && localFrame->loader().shouldSuppressTextInputFromEditing() && action == EditorInsertAction::Typed)
         return false;
 
@@ -857,9 +858,9 @@ bool Editor::shouldInsertText(const String& text, const std::optional<SimpleRang
 void Editor::respondToChangedContents(const VisibleSelection& endingSelection)
 {
     if (AXObjectCache::accessibilityEnabled()) {
-        if (RefPtr node = endingSelection.start().deprecatedNode()) {
-            if (CheckedPtr cache = protect(document())->existingAXObjectCache())
-                cache->onEditableTextValueChanged(*node.get());
+        if (auto* node = endingSelection.start().deprecatedNode()) {
+            if (CheckedPtr cache = document().existingAXObjectCache())
+                cache->onEditableTextValueChanged(*node);
         }
     }
 
@@ -871,18 +872,18 @@ void Editor::respondToChangedContents(const VisibleSelection& endingSelection)
 
 bool Editor::hasBidiSelection() const
 {
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return false;
 
-    RefPtr<Node> startNode;
-    if (document->selection().isRange()) {
-        startNode = document->selection().selection().start().downstream().deprecatedNode();
-        RefPtr endNode = document->selection().selection().end().upstream().deprecatedNode();
-        if (enclosingBlock(startNode.get()) != enclosingBlock(endNode.get()))
+    Node* startNode = nullptr;
+    if (document.selection().isRange()) {
+        startNode = document.selection().selection().start().downstream().deprecatedNode();
+        auto* endNode = document.selection().selection().end().upstream().deprecatedNode();
+        if (enclosingBlock(startNode) != enclosingBlock(endNode))
             return false;
     } else
-        startNode = document->selection().selection().visibleStart().deepEquivalent().deprecatedNode();
+        startNode = document.selection().selection().visibleStart().deepEquivalent().deprecatedNode();
 
     if (!startNode || !startNode->renderer())
         return false;
@@ -896,13 +897,13 @@ bool Editor::hasBidiSelection() const
 
 TriState Editor::selectionUnorderedListState() const
 {
-    Ref document = this->document();
-    if (document->selection().isCaret()) {
-        if (enclosingElementWithTag(document->selection().selection().start(), ulTag))
+    auto& document = this->document();
+    if (document.selection().isCaret()) {
+        if (enclosingElementWithTag(document.selection().selection().start(), ulTag))
             return TriState::True;
-    } else if (document->selection().isRange()) {
-        RefPtr startNode { enclosingElementWithTag(document->selection().selection().start(), ulTag) };
-        RefPtr endNode { enclosingElementWithTag(document->selection().selection().end(), ulTag) };
+    } else if (document.selection().isRange()) {
+        auto* startNode = enclosingElementWithTag(document.selection().selection().start(), ulTag);
+        auto* endNode = enclosingElementWithTag(document.selection().selection().end(), ulTag);
         if (startNode && endNode && startNode == endNode)
             return TriState::True;
     }
@@ -912,13 +913,13 @@ TriState Editor::selectionUnorderedListState() const
 
 TriState Editor::selectionOrderedListState() const
 {
-    Ref document = this->document();
-    if (document->selection().isCaret()) {
-        if (enclosingElementWithTag(document->selection().selection().start(), olTag))
+    auto& document = this->document();
+    if (document.selection().isCaret()) {
+        if (enclosingElementWithTag(document.selection().selection().start(), olTag))
             return TriState::True;
-    } else if (document->selection().isRange()) {
-        RefPtr startNode { enclosingElementWithTag(document->selection().selection().start(), olTag) };
-        RefPtr endNode { enclosingElementWithTag(document->selection().selection().end(), olTag) };
+    } else if (document.selection().isRange()) {
+        auto* startNode = enclosingElementWithTag(document.selection().selection().start(), olTag);
+        auto* endNode = enclosingElementWithTag(document.selection().selection().end(), olTag);
         if (startNode && endNode && startNode == endNode)
             return TriState::True;
     }
@@ -926,82 +927,82 @@ TriState Editor::selectionOrderedListState() const
     return TriState::False;
 }
 
-RefPtr<Node> Editor::insertOrderedList()
+Node* Editor::insertOrderedList()
 {
     if (!canEditRichly())
         return nullptr;
         
-    auto newList = InsertListCommand::insertList(protect(document()), InsertListCommand::Type::OrderedList);
+    auto* newList = InsertListCommand::insertList(document(), InsertListCommand::Type::OrderedList);
     revealSelectionAfterEditingOperation();
     return newList;
 }
 
-RefPtr<Node> Editor::insertUnorderedList()
+Node* Editor::insertUnorderedList()
 {
     if (!canEditRichly())
         return nullptr;
         
-    auto newList = InsertListCommand::insertList(protect(document()), InsertListCommand::Type::UnorderedList);
+    auto* newList = InsertListCommand::insertList(document(), InsertListCommand::Type::UnorderedList);
     revealSelectionAfterEditingOperation();
     return newList;
 }
 
 bool Editor::canIncreaseSelectionListLevel()
 {
-    return canEditRichly() && IncreaseSelectionListLevelCommand::canIncreaseSelectionListLevel(protect(&document()));
+    return canEditRichly() && IncreaseSelectionListLevelCommand::canIncreaseSelectionListLevel(&document());
 }
 
 bool Editor::canDecreaseSelectionListLevel()
 {
-    return canEditRichly() && DecreaseSelectionListLevelCommand::canDecreaseSelectionListLevel(protect(&document()));
+    return canEditRichly() && DecreaseSelectionListLevelCommand::canDecreaseSelectionListLevel(&document());
 }
 
-RefPtr<Node> Editor::increaseSelectionListLevel()
+Node* Editor::increaseSelectionListLevel()
 {
-    Ref document = this->document();
-    if (!canEditRichly() || document->selection().isNone())
+    auto& document = this->document();
+    if (!canEditRichly() || document.selection().isNone())
         return nullptr;
-    
-    RefPtr<Node> newList = IncreaseSelectionListLevelCommand::increaseSelectionListLevel(document.ptr());
+
+    auto* newList = IncreaseSelectionListLevelCommand::increaseSelectionListLevel(&document);
     revealSelectionAfterEditingOperation();
     return newList;
 }
 
-RefPtr<Node> Editor::increaseSelectionListLevelOrdered()
+Node* Editor::increaseSelectionListLevelOrdered()
 {
-    Ref document = this->document();
-    if (!canEditRichly() || document->selection().isNone())
+    auto& document = this->document();
+    if (!canEditRichly() || document.selection().isNone())
         return nullptr;
-    
-    RefPtr<Node> newList = IncreaseSelectionListLevelCommand::increaseSelectionListLevelOrdered(document.ptr());
+
+    auto* newList = IncreaseSelectionListLevelCommand::increaseSelectionListLevelOrdered(&document);
     revealSelectionAfterEditingOperation();
     return newList;
 }
 
-RefPtr<Node> Editor::increaseSelectionListLevelUnordered()
+Node* Editor::increaseSelectionListLevelUnordered()
 {
-    Ref document = this->document();
-    if (!canEditRichly() || document->selection().isNone())
+    auto& document = this->document();
+    if (!canEditRichly() || document.selection().isNone())
         return nullptr;
-    
-    RefPtr<Node> newList = IncreaseSelectionListLevelCommand::increaseSelectionListLevelUnordered(document.ptr());
+
+    auto* newList = IncreaseSelectionListLevelCommand::increaseSelectionListLevelUnordered(&document);
     revealSelectionAfterEditingOperation();
     return newList;
 }
 
 void Editor::decreaseSelectionListLevel()
 {
-    Ref document = this->document();
-    if (!canEditRichly() || document->selection().isNone())
+    auto& document = this->document();
+    if (!canEditRichly() || document.selection().isNone())
         return;
-    
-    DecreaseSelectionListLevelCommand::decreaseSelectionListLevel(document.ptr());
+
+    DecreaseSelectionListLevelCommand::decreaseSelectionListLevel(&document);
     revealSelectionAfterEditingOperation();
 }
 
 void Editor::removeFormattingAndStyle()
 {
-    RemoveFormatCommand::create(protect(document()))->apply();
+    RemoveFormatCommand::create(document())->apply();
 }
 
 void Editor::clearLastEditCommand() 
@@ -1009,16 +1010,16 @@ void Editor::clearLastEditCommand()
     m_lastEditCommand = nullptr;
 }
 
-RefPtr<Element> Editor::findEventTargetFrom(const VisibleSelection& selection) const
+Element* Editor::findEventTargetFrom(const VisibleSelection& selection) const
 {
-    RefPtr target { selection.start().anchorElementAncestor() };
+    auto* target = selection.start().anchorElementAncestor();
     if (!target)
         target = document().bodyOrFrameset();
 
     return target;
 }
 
-RefPtr<Element> Editor::findEventTargetFromSelection() const
+Element* Editor::findEventTargetFromSelection() const
 {
     // https://www.w3.org/TR/clipboard-apis/#fire-a-clipboard-event says:
     // If the context is editable, then
@@ -1043,26 +1044,26 @@ void Editor::applyStyle(RefPtr<EditingStyle>&& styleMoveIn, EditAction editingAc
     if (!style)
         return;
 
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return;
 
     AtomString inputTypeName = inputTypeNameForEditingAction(editingAction);
     auto isInputMethodComposing = isInputMethodComposingForEditingAction(editingAction) ? IsInputMethodComposing::Yes : IsInputMethodComposing::No;
     String inputEventData = inputEventDataForEditingStyleAndAction(*style, editingAction);
-    RefPtr element { document->selection().selection().rootEditableElement() };
+    auto* element = document.selection().selection().rootEditableElement();
 
     if (element && !dispatchBeforeInputEvent(*element, inputTypeName, isInputMethodComposing, inputEventData))
         return;
 
-    if (document->selection().isNone())
+    if (document.selection().isNone())
         return;
 
     auto styleToApply = colorFilterMode == ColorFilterMode::InvertColor ? style->inverseTransformColorIfNeeded(*element) : style.releaseNonNull();
-    if (document->selection().isCaret())
+    if (document.selection().isCaret())
         computeAndSetTypingStyle(styleToApply, editingAction);
     else
-        ApplyStyleCommand::create(WTF::move(document), styleToApply.ptr(), editingAction)->apply();
+        ApplyStyleCommand::create(document, styleToApply.ptr(), editingAction)->apply();
 
     if (CheckedPtr client = this->client())
         client->didApplyStyle();
@@ -1080,20 +1081,20 @@ void Editor::applyParagraphStyle(StyleProperties* style, EditAction editingActio
     if (!style)
         return;
 
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return;
 
     AtomString inputTypeName = inputTypeNameForEditingAction(editingAction);
     auto isInputMethodComposing = isInputMethodComposingForEditingAction(editingAction) ? IsInputMethodComposing::Yes : IsInputMethodComposing::No;
     String inputEventData = inputEventDataForEditingStyleAndAction(style, editingAction);
-    RefPtr element { document->selection().selection().rootEditableElement() };
+    auto* element = document.selection().selection().rootEditableElement();
     if (element && !dispatchBeforeInputEvent(*element, inputTypeName, isInputMethodComposing, inputEventData))
         return;
-    if (document->selection().isNone())
+    if (document.selection().isNone())
         return;
 
-    ApplyStyleCommand::create(WTF::move(document), EditingStyle::create(style).ptr(), editingAction, ApplyStylePropertyLevel::ForceBlock)->apply();
+    ApplyStyleCommand::create(document, EditingStyle::create(style).ptr(), editingAction, ApplyStylePropertyLevel::ForceBlock)->apply();
 
     if (CheckedPtr client = this->client())
         client->didApplyStyle();
@@ -1150,8 +1151,8 @@ TriState Editor::selectionHasStyle(CSSPropertyID propertyID, const String& value
 
 String Editor::selectionStartCSSPropertyValue(CSSPropertyID propertyID)
 {
-    Ref document = this->document();
-    RefPtr<EditingStyle> selectionStyle = EditingStyle::styleAtSelectionStart(document->selection().selection(),
+    auto& document = this->document();
+    RefPtr<EditingStyle> selectionStyle = EditingStyle::styleAtSelectionStart(document.selection().selection(),
         propertyID == CSSPropertyID::BackgroundColor);
     if (!selectionStyle || !selectionStyle->style())
         return String();
@@ -1163,8 +1164,8 @@ String Editor::selectionStartCSSPropertyValue(CSSPropertyID propertyID)
 
 static void notifyTextFromControls(Element* startRoot, Element* endRoot, bool wasUserEdit = true)
 {
-    RefPtr startingTextControl { enclosingTextFormControl(firstPositionInOrBeforeNode(startRoot)) };
-    RefPtr endingTextControl { enclosingTextFormControl(firstPositionInOrBeforeNode(endRoot)) };
+    auto* startingTextControl = enclosingTextFormControl(firstPositionInOrBeforeNode(startRoot));
+    auto* endingTextControl = enclosingTextFormControl(firstPositionInOrBeforeNode(endRoot));
     if (startingTextControl)
         startingTextControl->didEditInnerTextValue(wasUserEdit);
     if (endingTextControl && startingTextControl != endingTextControl)
@@ -1226,27 +1227,27 @@ NODELETE static inline void adjustMarkerTypesToRemoveForWordsAffectedByEditing(O
 #endif
 }
 
-static bool dispatchBeforeInputEvents(RefPtr<Element> startRoot, RefPtr<Element> endRoot, const AtomString& inputTypeName, IsInputMethodComposing isInputMethodComposing,
-    const String& data = { }, RefPtr<DataTransfer>&& dataTransfer = nullptr, const Vector<Ref<StaticRange>>& targetRanges = { }, Event::IsCancelable cancelable = Event::IsCancelable::Yes)
+static bool dispatchBeforeInputEvents(Element* startRoot, Element* endRoot, const AtomString& inputTypeName, IsInputMethodComposing isInputMethodComposing,
+    const String& data = { }, DataTransfer* dataTransfer = nullptr, std::span<StaticRange* const> targetRanges = { }, Event::IsCancelable cancelable = Event::IsCancelable::Yes)
 {
     bool continueWithDefaultBehavior = true;
     if (startRoot)
-        continueWithDefaultBehavior &= dispatchBeforeInputEvent(*startRoot, inputTypeName, isInputMethodComposing, data, WTF::move(dataTransfer), targetRanges, cancelable);
+        continueWithDefaultBehavior &= dispatchBeforeInputEvent(*startRoot, inputTypeName, isInputMethodComposing, data, dataTransfer, targetRanges, cancelable);
     if (endRoot && endRoot != startRoot)
-        continueWithDefaultBehavior &= dispatchBeforeInputEvent(*endRoot, inputTypeName, isInputMethodComposing, data, WTF::move(dataTransfer), targetRanges, cancelable);
+        continueWithDefaultBehavior &= dispatchBeforeInputEvent(*endRoot, inputTypeName, isInputMethodComposing, data, dataTransfer, targetRanges, cancelable);
     return continueWithDefaultBehavior;
 }
 
-static void dispatchInputEvents(RefPtr<Element> startRoot, RefPtr<Element> endRoot, const AtomString& inputTypeName, IsInputMethodComposing isInputMethodComposing,
-    const String& data = { }, RefPtr<DataTransfer>&& dataTransfer = nullptr, const Vector<Ref<StaticRange>>& targetRanges = { })
+static void dispatchInputEvents(Element* startRoot, Element* endRoot, const AtomString& inputTypeName, IsInputMethodComposing isInputMethodComposing,
+    const String& data = { }, DataTransfer* dataTransfer = nullptr, std::span<StaticRange* const> targetRanges = { })
 {
     if (startRoot)
-        dispatchInputEvent(*startRoot, inputTypeName, isInputMethodComposing, data, dataTransfer.copyRef(), targetRanges);
+        dispatchInputEvent(*startRoot, inputTypeName, isInputMethodComposing, data, dataTransfer, targetRanges);
     if (endRoot && endRoot != startRoot)
-        dispatchInputEvent(*endRoot, inputTypeName, isInputMethodComposing, data, WTF::move(dataTransfer), targetRanges);
+        dispatchInputEvent(*endRoot, inputTypeName, isInputMethodComposing, data, dataTransfer, targetRanges);
 }
 
-bool Editor::willApplyEditing(CompositeEditCommand& command, Vector<Ref<StaticRange>>&& targetRanges)
+bool Editor::willApplyEditing(CompositeEditCommand& command, GCRootedVector<StaticRange*>&& targetRanges)
 {
 #if ENABLE(WRITING_TOOLS)
     if (suppressEditingForWritingTools()) {
@@ -1269,15 +1270,15 @@ bool Editor::willApplyEditing(CompositeEditCommand& command, Vector<Ref<StaticRa
 
     auto isInputMethodComposing = command.isInputMethodComposing() ? IsInputMethodComposing::Yes : IsInputMethodComposing::No;
     return dispatchBeforeInputEvents(composition->startingRootEditableElement(), composition->endingRootEditableElement(), command.inputEventTypeName(), isInputMethodComposing,
-        command.inputEventData(), command.inputEventDataTransfer(), targetRanges, command.isBeforeInputEventCancelable() ? Event::IsCancelable::Yes : Event::IsCancelable::No);
+        command.inputEventData(), command.inputEventDataTransfer(), targetRanges.span(), command.isBeforeInputEventCancelable() ? Event::IsCancelable::Yes : Event::IsCancelable::No);
 }
 
 void Editor::appliedEditing(CompositeEditCommand& command)
 {
     LOG(Editing, "Editor %p appliedEditing", this);
 
-    Ref document = this->document();
-    document->updateLayout();
+    auto& document = this->document();
+    document.updateLayout();
 
     ASSERT(command.composition());
     Ref composition = *command.composition();
@@ -1287,7 +1288,7 @@ void Editor::appliedEditing(CompositeEditCommand& command)
         auto* typingCommand = dynamicDowncast<TypingCommand>(command);
         return !typingCommand || !typingCommand->triggeringEventIsUntrusted();
     }();
-    notifyTextFromControls(protect(composition->startingRootEditableElement()), protect(composition->endingRootEditableElement()), wasUserEdit);
+    notifyTextFromControls(composition->startingRootEditableElement(), composition->endingRootEditableElement(), wasUserEdit);
 
     if (command.isTopLevelCommand()) {
         // Don't clear the typing style with this selection change. We do those things elsewhere if necessary.
@@ -1310,7 +1311,7 @@ void Editor::appliedEditing(CompositeEditCommand& command)
         m_alternativeTextController->respondToAppliedEditing(&command);
 
         if (!command.preservesTypingStyle())
-            document->selection().clearTypingStyle();
+            document.selection().clearTypingStyle();
 
         // Command will be equal to last edit command only in the case of typing
         if (m_lastEditCommand.get() == &command)
@@ -1331,15 +1332,15 @@ void Editor::appliedEditing(CompositeEditCommand& command)
 
 bool Editor::willUnapplyEditing(const EditCommandComposition& composition) const
 {
-    TypingCommand::closeTyping(protect(document()));
+    TypingCommand::closeTyping(document());
     return dispatchBeforeInputEvents(composition.startingRootEditableElement(), composition.endingRootEditableElement(), "historyUndo"_s, IsInputMethodComposing::No);
 }
 
 void Editor::unappliedEditing(EditCommandComposition& composition)
 {
-    protect(document())->updateLayout();
+    document().updateLayout();
 
-    notifyTextFromControls(protect(composition.startingRootEditableElement()), protect(composition.endingRootEditableElement()));
+    notifyTextFromControls(composition.startingRootEditableElement(), composition.endingRootEditableElement());
 
     VisibleSelection newSelection(composition.startingSelection());
     changeSelectionAfterCommand(newSelection, FrameSelection::defaultSetSelectionOptions());
@@ -1366,9 +1367,9 @@ bool Editor::willReapplyEditing(const EditCommandComposition& composition) const
 
 void Editor::reappliedEditing(EditCommandComposition& composition)
 {
-    protect(document())->updateLayout();
+    document().updateLayout();
 
-    notifyTextFromControls(protect(composition.startingRootEditableElement()), protect(composition.endingRootEditableElement()));
+    notifyTextFromControls(composition.startingRootEditableElement(), composition.endingRootEditableElement());
 
     VisibleSelection newSelection(composition.endingSelection());
     changeSelectionAfterCommand(newSelection, FrameSelection::defaultSetSelectionOptions());
@@ -1412,13 +1413,20 @@ void Editor::deref() const
     m_document->deref();
 }
 
+void Editor::gcClearWeakPointersBecauseDocumentDied() const
+{
+    gcClearWeakPtrFactories<CanMakeWeakPtr<Editor>>(*this);
+    m_alternativeTextController->gcClearWeakPointersBecauseDocumentDied();
+    m_spellChecker->gcClearWeakPointersBecauseDocumentDied();
+}
+
 void Editor::clear()
 {
     m_lastEditCommand = nullptr;
     if (m_compositionNode) {
-        m_compositionNode = nullptr;
+        m_compositionNode.clear(this->document());
         if (CheckedPtr client = this->client())
-            client->discardedComposition(protect(document()));
+            client->discardedComposition(document());
     }
     m_customCompositionUnderlines.clear();
     m_customCompositionHighlights.clear();
@@ -1480,19 +1488,19 @@ bool Editor::insertTextWithoutSendingTextEvent(const String& text, bool selectIn
     if (text.length() == 1 && u_ispunct(text[0]) && !isAmbiguousBoundaryCharacter(text[0]))
         shouldConsiderApplyingAutocorrection = true;
 
-    bool autocorrectionWasApplied = shouldConsiderApplyingAutocorrection && didApplyAutocorrection(protect(document()), m_alternativeTextController);
+    bool autocorrectionWasApplied = shouldConsiderApplyingAutocorrection && didApplyAutocorrection(document(), m_alternativeTextController);
 
     // Get the selection to use for the event that triggered this insertText.
     // If the event handler changed the selection, we may want to use a different selection
     // that is contained in the event target.
     selection = selectionForCommand(triggeringEvent);
     if (selection.isContentEditable()) {
-        if (RefPtr selectionStart = selection.start().deprecatedNode()) {
-            Ref document = selectionStart->document();
+        if (auto* selectionStart = selection.start().deprecatedNode()) {
+            auto& document = selectionStart->document();
 
             // Insert the text
             if (triggeringEvent && triggeringEvent->isDictation())
-                DictationCommand::insertText(document.copyRef(), text, triggeringEvent->dictationAlternatives(), selection);
+                DictationCommand::insertText(document, text, triggeringEvent->dictationAlternatives(), selection);
             else {
                 auto options = OptionSet { TypingCommand::Option::RetainAutocorrectionIndicator };
                 if (selectInsertedText)
@@ -1502,7 +1510,7 @@ bool Editor::insertTextWithoutSendingTextEvent(const String& text, bool selectIn
                 if (shouldRemoveAutocorrectionIndicator(shouldConsiderApplyingAutocorrection, autocorrectionWasApplied, options.contains(TypingCommand::Option::IsAutocompletion)))
                     options.remove(TypingCommand::Option::RetainAutocorrectionIndicator);
                 auto compositionType = triggeringEvent && triggeringEvent->isComposition() ? TypingCommand::TextCompositionType::Final : TypingCommand::TextCompositionType::None;
-                TypingCommand::insertText(document.copyRef(), text, triggeringEvent, selection, options, compositionType);
+                TypingCommand::insertText(document, text, triggeringEvent, selection, options, compositionType);
             }
 
             // Reveal the current selection. Note that focus may have changed after insertion.
@@ -1511,7 +1519,7 @@ bool Editor::insertTextWithoutSendingTextEvent(const String& text, bool selectIn
             // then this code should conditionalize revealing selection on whether the ignoreSelectionChanges() bit
             // is set for the newly focused frame.
             if (CheckedPtr client = this->client(); (!triggeringEvent || triggeringEvent->isTrusted()) && client && client->shouldRevealCurrentSelectionAfterInsertion()) {
-                if (RefPtr page = document->page())
+                if (RefPtr page = document.page())
                     page->revealCurrentSelection();
             }
         }
@@ -1525,14 +1533,14 @@ bool Editor::insertLineBreak()
     if (!canEdit())
         return false;
 
-    Ref document = this->document();
-    if (!shouldInsertText("\n"_s, document->selection().selection().toNormalizedRange(), EditorInsertAction::Typed))
+    auto& document = this->document();
+    if (!shouldInsertText("\n"_s, document.selection().selection().toNormalizedRange(), EditorInsertAction::Typed))
         return true;
 
-    VisiblePosition caret = document->selection().selection().visibleStart();
+    VisiblePosition caret = document.selection().selection().visibleStart();
     bool alignToEdge = isEndOfEditableOrNonEditableContent(caret);
     bool autocorrectionIsApplied = m_alternativeTextController->applyAutocorrectionBeforeTypingIfAppropriate();
-    TypingCommand::insertLineBreak(WTF::move(document), autocorrectionIsApplied ? TypingCommand::Option::RetainAutocorrectionIndicator : OptionSet<TypingCommand::Option> { });
+    TypingCommand::insertLineBreak(document, autocorrectionIsApplied ? TypingCommand::Option::RetainAutocorrectionIndicator : OptionSet<TypingCommand::Option> { });
     revealSelectionAfterEditingOperation(alignToEdge ? ScrollAlignment::alignToEdgeIfNeeded : ScrollAlignment::alignCenterIfNeeded);
 
     return true;
@@ -1546,14 +1554,14 @@ bool Editor::insertParagraphSeparator()
     if (!canEditRichly())
         return insertLineBreak();
     
-    Ref document = this->document();
-    if (!shouldInsertText("\n"_s, document->selection().selection().toNormalizedRange(), EditorInsertAction::Typed))
+    auto& document = this->document();
+    if (!shouldInsertText("\n"_s, document.selection().selection().toNormalizedRange(), EditorInsertAction::Typed))
         return true;
 
-    VisiblePosition caret = document->selection().selection().visibleStart();
+    VisiblePosition caret = document.selection().selection().visibleStart();
     bool alignToEdge = isEndOfEditableOrNonEditableContent(caret);
     bool autocorrectionIsApplied = m_alternativeTextController->applyAutocorrectionBeforeTypingIfAppropriate();
-    TypingCommand::insertParagraphSeparator(WTF::move(document), autocorrectionIsApplied ? TypingCommand::Option::RetainAutocorrectionIndicator : OptionSet<TypingCommand::Option> { });
+    TypingCommand::insertParagraphSeparator(document, autocorrectionIsApplied ? TypingCommand::Option::RetainAutocorrectionIndicator : OptionSet<TypingCommand::Option> { });
     revealSelectionAfterEditingOperation(alignToEdge ? ScrollAlignment::alignToEdgeIfNeeded : ScrollAlignment::alignCenterIfNeeded);
 
     return true;
@@ -1562,7 +1570,7 @@ bool Editor::insertParagraphSeparator()
 bool Editor::insertParagraphSeparatorInQuotedContent()
 {
     // FIXME: Why is this missing calls to canEdit, canEditRichly, etc.?
-    TypingCommand::insertParagraphSeparatorInQuotedContent(protect(document()));
+    TypingCommand::insertParagraphSeparatorInQuotedContent(document());
     revealSelectionAfterEditingOperation();
     return true;
 }
@@ -1624,10 +1632,10 @@ void Editor::postTextStateChangeNotificationForCut(const String& text, const Vis
         return;
     if (!text.length())
         return;
-    CheckedPtr cache = protect(document())->existingAXObjectCache();
+    CheckedPtr cache = document().existingAXObjectCache();
     if (!cache)
         return;
-    cache->postTextStateChangeNotification(protect(selection.start().anchorNode()), AXTextEditType::Cut, text, selection.start());
+    cache->postTextStateChangeNotification(selection.start().anchorNode(), AXTextEditType::Cut, text, selection.start());
 }
 
 void Editor::performCutOrCopy(EditorActionSpecifier action)
@@ -1641,23 +1649,23 @@ void Editor::performCutOrCopy(EditorActionSpecifier action)
         updateMarkersForWordsAffectedByEditing(true);
     }
 
-    Ref document = this->document();
-    if (enclosingTextFormControl(document->selection().selection().start()))
-        Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document->pageID()))->writePlainText(selectedTextForDataTransfer(), canSmartCopyOrDelete() ? Pasteboard::CanSmartReplace : Pasteboard::CannotSmartReplace);
+    auto& document = this->document();
+    if (enclosingTextFormControl(document.selection().selection().start()))
+        Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document.pageID()))->writePlainText(selectedTextForDataTransfer(), canSmartCopyOrDelete() ? Pasteboard::CanSmartReplace : Pasteboard::CannotSmartReplace);
     else {
-        RefPtr<HTMLImageElement> imageElement;
+        HTMLImageElement* imageElement = nullptr;
         bool isSelectionInImageOverlay = selection && !selection->collapsed() && ImageOverlay::isInsideOverlay(*selection);
         if (action == CopyAction && !isSelectionInImageOverlay)
             imageElement = imageElementFromImageDocument(document);
 
         if (imageElement)
-            writeImageToPasteboard(*Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document->pageID())), *imageElement, document->url(), document->title());
+            writeImageToPasteboard(*Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document.pageID())), *imageElement, document.url(), document.title());
         else {
 #if !PLATFORM(WIN)
-            writeSelectionToPasteboard(*Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document->pageID())));
+            writeSelectionToPasteboard(*Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document.pageID())));
 #else
             // FIXME: Delete after <http://webkit.org/b/177618> lands.
-            Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document->pageID()))->writeSelection(selection, canSmartCopyOrDelete(), *document->frame(), IncludeImageAltTextForDataTransfer);
+            Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document.pageID()))->writeSelection(selection, canSmartCopyOrDelete(), *document.frame(), IncludeImageAltTextForDataTransfer);
 #endif
         }
     }
@@ -1666,10 +1674,10 @@ void Editor::performCutOrCopy(EditorActionSpecifier action)
     if (action == CutAction) {
         String text;
         if (AXObjectCache::accessibilityEnabled())
-            text = AccessibilityObject::stringForVisiblePositionRange(document->selection().selection());
+            text = AccessibilityObject::stringForVisiblePositionRange(document.selection().selection());
         deleteSelectionWithSmartDelete(canSmartCopyOrDelete(), EditAction::Cut);
         if (AXObjectCache::accessibilityEnabled())
-            postTextStateChangeNotificationForCut(text, document->selection().selection());
+            postTextStateChangeNotificationForCut(text, document.selection().selection());
     }
 }
 
@@ -1687,7 +1695,7 @@ void Editor::paste(Pasteboard& pasteboard, FromMenuOrKeyBinding fromMenuOrKeyBin
     if (!canEdit())
         return;
     updateMarkersForWordsAffectedByEditing(false);
-    ResourceCacheValidationSuppressor validationSuppressor(protect(document())->cachedResourceLoader());
+    ResourceCacheValidationSuppressor validationSuppressor(document().cachedResourceLoader());
     if (document().selection().selection().isContentRichlyEditable())
         pasteWithPasteboard(&pasteboard, { PasteOption::AllowPlainText });
     else
@@ -1715,10 +1723,10 @@ void Editor::pasteAsQuotation(FromMenuOrKeyBinding fromMenuOrKeyBinding)
     if (!canEdit())
         return;
     updateMarkersForWordsAffectedByEditing(false);
-    Ref document = this->document();
-    ResourceCacheValidationSuppressor validationSuppressor(document->cachedResourceLoader());
-    auto pasteboard = Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document->pageID()));
-    if (document->selection().selection().isContentRichlyEditable())
+    auto& document = this->document();
+    ResourceCacheValidationSuppressor validationSuppressor(document.cachedResourceLoader());
+    auto pasteboard = Pasteboard::createForCopyAndPaste(PagePasteboardContext::create(document.pageID()));
+    if (document.selection().selection().isContentRichlyEditable())
         pasteWithPasteboard(pasteboard.get(), { PasteOption::AllowPlainText, PasteOption::AsQuotation });
     else
         pasteAsPlainTextWithPasteboard(*pasteboard);
@@ -1733,26 +1741,26 @@ void Editor::pasteFont(FromMenuOrKeyBinding fromMenuOrKeyBinding)
     if (!canEdit())
         return;
     updateMarkersForWordsAffectedByEditing(false);
-    ResourceCacheValidationSuppressor validationSuppressor(protect(document())->cachedResourceLoader());
+    ResourceCacheValidationSuppressor validationSuppressor(document().cachedResourceLoader());
     platformPasteFont();
 }
 
 void Editor::quoteFragmentForPasting(DocumentFragment& fragment)
 {
-    Ref document = this->document();
-    auto blockQuote = HTMLQuoteElement::create(blockquoteTag, document);
-    blockQuote->setAttributeWithoutSynchronization(typeAttr, "cite"_s);
-    blockQuote->setAttributeWithoutSynchronization(classAttr, ApplePasteAsQuotation);
+    auto& document = this->document();
+    auto& blockQuote = HTMLQuoteElement::create(blockquoteTag, document);
+    blockQuote.setAttributeWithoutSynchronization(typeAttr, "cite"_s);
+    blockQuote.setAttributeWithoutSynchronization(classAttr, ApplePasteAsQuotation);
 
-    RefPtr childNode = fragment.firstChild();
+    auto* childNode = fragment.firstChild();
 
     if (childNode) {
         while (childNode) {
-            blockQuote->appendChild(*childNode);
+            blockQuote.appendChild(*childNode);
             childNode = fragment.firstChild();
         }
     } else
-        blockQuote->appendChild(HTMLBRElement::create(document));
+        blockQuote.appendChild(HTMLBRElement::create(document));
 
     fragment.appendChild(blockQuote);
 }
@@ -1774,9 +1782,9 @@ void Editor::performDelete()
 
 void Editor::changeSelectionListType()
 {
-    Ref document = this->document();
+    auto& document = this->document();
     if (auto type = ChangeListTypeCommand::listConversionType(document))
-        ChangeListTypeCommand::create(WTF::move(document), *type)->apply();
+        ChangeListTypeCommand::create(document, *type)->apply();
 }
 
 void Editor::applyBlockPresentationIntent(const BlockPresentationIntent& intent)
@@ -1788,7 +1796,7 @@ void Editor::applyBlockPresentationIntent(const BlockPresentationIntent& intent)
     if (intent.kind == BlockPresentationIntent::Kind::ListItem)
         return;
 
-    ApplyBlockPresentationIntentCommand::create(protect(document()), intent)->apply();
+    ApplyBlockPresentationIntentCommand::create(document(), intent)->apply();
     revealSelectionAfterEditingOperation();
 }
 
@@ -1797,14 +1805,14 @@ void Editor::simplifyMarkup(Node* startNode, Node* endNode)
     if (!startNode)
         return;
 
-    RefPtr<Node> pastEndNode;
+    Node* pastEndNode = nullptr;
     if (endNode) {
         if (!is_lt(treeOrder(*startNode, *endNode)))
             return;
         pastEndNode = NodeTraversal::next(*endNode);
     }
-    
-    SimplifyMarkupCommand::create(protect(document()), startNode, pastEndNode.get())->apply();
+
+    SimplifyMarkupCommand::create(document(), startNode, pastEndNode)->apply();
 }
 
 void Editor::copyURL(const URL& url, const String& title)
@@ -1844,7 +1852,7 @@ PasteboardWriterData::URLData Editor::pasteboardWriterURL(const URL& url, const 
 
 void Editor::copyImage(const HitTestResult& result)
 {
-    RefPtr element { result.innerNonSharedElement() };
+    auto* element = result.innerNonSharedElement();
     if (!element)
         return;
 
@@ -1857,28 +1865,28 @@ void Editor::copyImage(const HitTestResult& result)
 
 void Editor::revealSelectionIfNeededAfterLoadingImageForElement(HTMLImageElement& element)
 {
-    if (m_imageElementsToLoadBeforeRevealingSelection.isEmpty())
+    if (m_imageElementsToLoadBeforeRevealingSelection.computeIsEmpty())
         return;
 
-    if (!m_imageElementsToLoadBeforeRevealingSelection.remove(&element))
+    if (!m_imageElementsToLoadBeforeRevealingSelection.remove(element))
         return;
 
-    if (!m_imageElementsToLoadBeforeRevealingSelection.isEmpty())
+    if (!m_imageElementsToLoadBeforeRevealingSelection.computeIsEmpty())
         return;
 
     // FIXME: This should be queued as a task for the next rendering update.
-    Ref document = this->document();
-    document->updateLayout();
-    document->selection().setCaretRectNeedsUpdate();
+    auto& document = this->document();
+    document.updateLayout();
+    document.selection().setCaretRectNeedsUpdate();
     revealSelectionAfterEditingOperation();
 }
 
 void Editor::renderLayerDidScroll(const RenderLayer& layer)
 {
-    if (m_imageElementsToLoadBeforeRevealingSelection.isEmpty())
+    if (m_imageElementsToLoadBeforeRevealingSelection.computeIsEmpty())
         return;
 
-    RefPtr startContainer { document().selection().selection().start().containerNode() };
+    auto* startContainer = document().selection().selection().start().containerNode();
     if (!startContainer)
         return;
 
@@ -2080,8 +2088,8 @@ void Editor::toggleAutomaticSpellingCorrection()
 
 void Editor::toggleSmartLists()
 {
-    Ref document = this->document();
-    if (!document->settings().smartListsAvailable())
+    auto& document = this->document();
+    if (!document.settings().smartListsAvailable())
         return;
 
     if (CheckedPtr client = this->client())
@@ -2098,8 +2106,8 @@ bool Editor::isAlternativeTextUIActive() const
 #if PLATFORM(COCOA)
 bool Editor::isSmartListsEnabled()
 {
-    Ref document = this->document();
-    if (!document->settings().smartListsAvailable())
+    auto& document = this->document();
+    if (!document.settings().smartListsAvailable())
         return false;
 
 #if PLATFORM(MAC)
@@ -2206,8 +2214,8 @@ void Editor::setTextAlignmentForChangedBaseWritingDirection(WritingDirection dir
     // If the text has left or right alignment, flip left->right and right->left.
     // Otherwise, do nothing.
 
-    Ref document = this->document();
-    RefPtr selectionStyle = EditingStyle::styleAtSelectionStart(document->selection().selection());
+    auto& document = this->document();
+    RefPtr selectionStyle = EditingStyle::styleAtSelectionStart(document.selection().selection());
     if (!selectionStyle || !selectionStyle->style())
         return;
 
@@ -2256,10 +2264,10 @@ void Editor::setTextAlignmentForChangedBaseWritingDirection(WritingDirection dir
         return is<HTMLTextAreaElement>(focusedElement);
     };
 
-    if (RefPtr focusedElement = document->focusedElement(); isTextControl(focusedElement.get())) {
+    if (auto* focusedElement = document.focusedElement(); isTextControl(focusedElement)) {
         if (direction != WritingDirection::Natural) {
             focusedElement->setAttributeWithoutSynchronization(alignAttr, nameString(newValue));
-            document->updateStyleIfNeeded();
+            document.updateStyleIfNeeded();
         }
         return;
     }
@@ -2271,14 +2279,14 @@ void Editor::setTextAlignmentForChangedBaseWritingDirection(WritingDirection dir
 
 void Editor::setBaseWritingDirection(WritingDirection direction)
 {
-    Ref document = this->document();
+    auto& document = this->document();
 #if PLATFORM(IOS_FAMILY)
-    if (inSameParagraph(document->selection().selection().visibleStart(), document->selection().selection().visibleEnd())
+    if (inSameParagraph(document.selection().selection().visibleStart(), document.selection().selection().visibleEnd())
         && baseWritingDirectionForSelectionStart() == direction)
         return;
 #endif
 
-    if (RefPtr focusedElement = dynamicDowncast<HTMLTextFormControlElement>(document->focusedElement()); focusedElement && focusedElement->isTextField()) {
+    if (auto* focusedElement = dynamicDowncast<HTMLTextFormControlElement>(document.focusedElement()); focusedElement && focusedElement->isTextField()) {
         if (direction == WritingDirection::Natural)
             return;
 
@@ -2289,7 +2297,7 @@ void Editor::setBaseWritingDirection(WritingDirection direction)
 
         focusedElement->setAttributeWithoutSynchronization(dirAttr, directionValue);
         dispatchInputEvent(*focusedElement, writingDirectionInputTypeName, IsInputMethodComposing::No, directionValue);
-        document->updateStyleIfNeeded();
+        document.updateStyleIfNeeded();
         return;
     }
 
@@ -2303,7 +2311,7 @@ WritingDirection Editor::baseWritingDirectionForSelectionStart() const
     auto result = WritingDirection::LeftToRight;
 
     Position pos = document().selection().selection().visibleStart().deepEquivalent();
-    RefPtr node = pos.deprecatedNode();
+    auto* node = pos.deprecatedNode();
     if (!node)
         return result;
 
@@ -2341,16 +2349,16 @@ void Editor::selectComposition()
 
 Node* Editor::nodeBeforeWritingSuggestions() const
 {
-    Ref document = this->document();
-    if (!document->selection().isCaret())
+    auto& document = this->document();
+    if (!document.selection().isCaret())
         return nullptr;
 
-    auto position = document->selection().selection().end();
-    RefPtr container = position.containerNode();
+    auto position = document.selection().selection().end();
+    auto* container = position.containerNode();
     if (!container)
         return nullptr;
 
-    if (auto* text = dynamicDowncast<Text>(container.get()))
+    if (auto* text = dynamicDowncast<Text>(container))
         return text;
 
     return position.computeNodeBeforePosition();
@@ -2358,7 +2366,7 @@ Node* Editor::nodeBeforeWritingSuggestions() const
 
 Element* Editor::writingSuggestionsContainerElement() const
 {
-    RefPtr node = nodeBeforeWritingSuggestions();
+    auto* node = nodeBeforeWritingSuggestions();
     if (!node)
         return nullptr;
 
@@ -2367,13 +2375,13 @@ Element* Editor::writingSuggestionsContainerElement() const
 
 void Editor::removeWritingSuggestionIfNeeded()
 {
-    Ref document = this->document();
-    document->updateStyleIfNeeded();
+    auto& document = this->document();
+    document.updateStyleIfNeeded();
 
     m_customCompositionAnnotations = { };
     m_isHandlingAcceptedCandidate = false;
 
-    RefPtr selectedElement = writingSuggestionsContainerElement();
+    auto* selectedElement = writingSuggestionsContainerElement();
     if (!selectedElement)
         return;
 
@@ -2420,8 +2428,8 @@ void Editor::confirmOrCancelCompositionAndNotifyClient()
     if (!hasComposition())
         return;
 
-    Ref document = this->document();
-    RefPtr frame = document->frame();
+    auto& document = this->document();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
@@ -2467,23 +2475,24 @@ void Editor::confirmComposition(const String& text)
 }
 
 class SetCompositionScope {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    SetCompositionScope(Ref<Document>&& document)
-        : m_document(WTF::move(document))
-        , m_typingGestureIndicator(*protect(m_document->frame()))
+    SetCompositionScope(Document& document)
+        : m_document(document)
+        , m_typingGestureIndicator(*protect(m_document.frame()))
     {
-        protect(m_document->editor())->setIgnoreSelectionChanges(true);
+        protect(m_document.editor())->setIgnoreSelectionChanges(true);
     }
 
     ~SetCompositionScope()
     {
-        Ref editor = m_document->editor();
+        Ref editor = m_document.editor();
         editor->setIgnoreSelectionChanges(false);
         if (CheckedPtr editorClient = editor->client())
             editorClient->didUpdateComposition();
     }
 
-    const RefPtr<Document> m_document;
+    Document& m_document;
     UserTypingGestureIndicator m_typingGestureIndicator;
 };
 
@@ -2493,8 +2502,8 @@ void Editor::setComposition(const String& passedText, SetCompositionMode mode)
 
     auto text = passedText;
 
-    Ref document = this->document();
-    SetCompositionScope setCompositionScope(document.copyRef());
+    auto& document = this->document();
+    SetCompositionScope setCompositionScope(document);
 
     if (mode == CancelComposition)
         ASSERT(text == emptyString());
@@ -2505,39 +2514,39 @@ void Editor::setComposition(const String& passedText, SetCompositionMode mode)
     // compositionend event has to report the text that is left behind rather than the empty string.
     String textForCompositionEndEvent = mode == CancelComposition ? compositionText() : text;
 
-    RefPtr previousCompositionNode = m_compositionNode;
-    m_compositionNode = nullptr;
+    auto* previousCompositionNode = m_compositionNode.get();
+    m_compositionNode.clear(this->document());
     m_customCompositionUnderlines.clear();
     m_customCompositionHighlights.clear();
     m_customCompositionAnnotations.clear();
 
-    if (CheckedPtr cache = document->existingAXObjectCache(); cache && previousCompositionNode)
+    if (CheckedPtr cache = document.existingAXObjectCache(); cache && previousCompositionNode)
         cache->onTextCompositionChange(*previousCompositionNode, CompositionState::Ended, false, text, m_compositionStart, m_isHandlingAcceptedCandidate);
 
-    if (document->selection().isNone())
+    if (document.selection().isNone())
         return;
 
     // Always delete the current composition before inserting the finalized composition text if we're confirming our composition.
     // Our default behavior (if the beforeinput event is not prevented) is to insert the finalized composition text back in.
     // We pass TypingCommand::TextCompositionType::Pending here to indicate that we are deleting the pending composition.
     if (mode != CancelComposition)
-        TypingCommand::deleteSelection(document.copyRef(), { }, TypingCommand::TextCompositionType::Pending);
+        TypingCommand::deleteSelection(document, { }, TypingCommand::TextCompositionType::Pending);
 
     insertTextForConfirmedComposition(text);
 
     // Clicking outside the editable element moves focus away before the composition is torn down, so
     // there is no focused element left to dispatch to. Fall back to the element the composition belongs
     // to rather than dropping the compositionend event altogether.
-    RefPtr<Element> target = document->focusedElement();
+    Element* target = document.focusedElement();
     if (!target && previousCompositionNode) {
-        if (RefPtr textControl = enclosingTextFormControl(firstPositionInOrBeforeNode(previousCompositionNode.get())))
-            target = WTF::move(textControl);
+        if (auto* textControl = enclosingTextFormControl(firstPositionInOrBeforeNode(previousCompositionNode)))
+            target = textControl;
         else
             target = previousCompositionNode->rootEditableElement();
     }
 
     if (target)
-        target->dispatchEvent(CompositionEvent::create(eventNames().compositionendEvent, document->windowProxy(), textForCompositionEndEvent));
+        target->dispatchEvent(CompositionEvent::create(eventNames().compositionendEvent, document.windowProxy(), textForCompositionEndEvent));
 
     if (mode == CancelComposition) {
         // An open typing command that disagrees about current selection would cause issues with typing later on.
@@ -2547,7 +2556,7 @@ void Editor::setComposition(const String& passedText, SetCompositionMode mode)
 
 void Editor::closeTyping()
 {
-    TypingCommand::closeTyping(protect(m_document));
+    TypingCommand::closeTyping(m_document.get());
 }
 
 RenderBoxModelObject* Editor::writingSuggestionRenderer() const
@@ -2563,17 +2572,17 @@ void Editor::setWritingSuggestionRenderer(RenderBoxModelObject& renderer)
 #if PLATFORM(COCOA)
 void Editor::setWritingSuggestion(const String& fullTextWithPrediction, const CharacterRange& selection)
 {
-    Ref document = this->document();
-    document->updateStyleIfNeeded();
+    auto& document = this->document();
+    document.updateStyleIfNeeded();
 
-    RefPtr selectedElement = writingSuggestionsContainerElement();
+    auto* selectedElement = writingSuggestionsContainerElement();
     if (!selectedElement)
         return;
 
     if (!selectedElement->hasEditableStyle())
         return;
 
-    auto range = document->selection().selection().firstRange();
+    auto range = document.selection().selection().firstRange();
     if (!range)
         return;
 
@@ -2623,28 +2632,28 @@ void Editor::setWritingSuggestion(const String& fullTextWithPrediction, const Ch
 
 void Editor::setComposition(const String& text, const Vector<CompositionUnderline>& underlines, const Vector<CompositionHighlight>& highlights, const HashMap<String, Vector<CharacterRange>>& annotations, unsigned selectionStart, unsigned selectionEnd)
 {
-    Ref document = this->document();
-    SetCompositionScope setCompositionScope(document.copyRef());
+    auto& document = this->document();
+    SetCompositionScope setCompositionScope(document);
 
     // Updates styles before setting selection for composition to prevent
     // inserting the previous composition text into text nodes oddly.
     // See https://bugs.webkit.org/show_bug.cgi?id=46868
-    document->updateStyleIfNeeded();
+    document.updateStyleIfNeeded();
 
     selectComposition();
 
-    if (document->selection().isNone())
+    if (document.selection().isNone())
         return;
 
     String originalText = selectedText();
     bool isStartingToRecomposeExistingRange = !text.isEmpty() && selectionStart < selectionEnd && !hasComposition();
     if (isStartingToRecomposeExistingRange) {
         // We pass TypingCommand::TextCompositionType::Final here to indicate that we are removing composition text that has been finalized.
-        TypingCommand::deleteSelection(document.copyRef(), { }, TypingCommand::TextCompositionType::Final);
-        const VisibleSelection& currentSelection = document->selection().selection();
+        TypingCommand::deleteSelection(document, { }, TypingCommand::TextCompositionType::Final);
+        const VisibleSelection& currentSelection = document.selection().selection();
         if (currentSelection.isRange()) {
             // If deletion was prevented, then we need to collapse the selection to the end so that the original text will not be recomposed.
-            document->selection().setSelection({ currentSelection.end(), currentSelection.end() });
+            document.selection().setSelection({ currentSelection.end(), currentSelection.end() });
         }
     }
 
@@ -2652,8 +2661,8 @@ void Editor::setComposition(const String& text, const Vector<CompositionUnderlin
     protect(client())->startDelayingAndCoalescingContentChangeNotifications();
 #endif
 
-    RefPtr<CompositionEvent> event;
-    RefPtr target { document->focusedElement() };
+    CompositionEvent* event = nullptr;
+    auto* target = document.focusedElement();
     if (target) {
         // Dispatch an appropriate composition event to the focused node.
         // We check the composition status and choose an appropriate composition event since this
@@ -2677,11 +2686,11 @@ void Editor::setComposition(const String& text, const Vector<CompositionUnderlin
                 // When an inline predicition is being offered, there will be text and a non-zero amount of highlights.
                 m_isHandlingAcceptedCandidate = !highlights.isEmpty();
 
-                target->dispatchEvent(CompositionEvent::create(eventNames().compositionstartEvent, document->windowProxy(), originalText));
-                event = CompositionEvent::create(eventNames().compositionupdateEvent, document->windowProxy(), text);
+                target->dispatchEvent(CompositionEvent::create(eventNames().compositionstartEvent, document.windowProxy(), originalText));
+                event = &CompositionEvent::create(eventNames().compositionupdateEvent, document.windowProxy(), text);
             }
         } else if (!text.isEmpty())
-            event = CompositionEvent::create(eventNames().compositionupdateEvent, document->windowProxy(), text);
+            event = &CompositionEvent::create(eventNames().compositionupdateEvent, document.windowProxy(), text);
 
         if (event)
             target->dispatchEvent(*event);
@@ -2693,31 +2702,31 @@ void Editor::setComposition(const String& text, const Vector<CompositionUnderlin
         // The absence of text implies that there are currently no inline predicitions being offered.
         m_isHandlingAcceptedCandidate = false;
 
-        TypingCommand::deleteSelection(document.copyRef(), TypingCommand::Option::PreventSpellChecking, TypingCommand::TextCompositionType::Pending);
+        TypingCommand::deleteSelection(document, TypingCommand::Option::PreventSpellChecking, TypingCommand::TextCompositionType::Pending);
         if (target)
-            target->dispatchEvent(CompositionEvent::create(eventNames().compositionendEvent, document->windowProxy(), text));
+            target->dispatchEvent(CompositionEvent::create(eventNames().compositionendEvent, document.windowProxy(), text));
     }
 
-    RefPtr previousCompositionNode = m_compositionNode;
-    m_compositionNode = nullptr;
+    auto* previousCompositionNode = m_compositionNode.get();
+    m_compositionNode.clear(this->document());
     m_customCompositionUnderlines.clear();
     m_customCompositionHighlights.clear();
     m_customCompositionAnnotations.clear();
 
     if (!text.isEmpty()) {
-        document->updateLayoutIgnorePendingStylesheets();
-        TypingCommand::insertText(document.copyRef(), text, event.get(), OptionSet { TypingCommand::Option::SelectInsertedText, TypingCommand::Option::PreventSpellChecking }, TypingCommand::TextCompositionType::Pending);
+        document.updateLayoutIgnorePendingStylesheets();
+        TypingCommand::insertText(document, text, event, OptionSet { TypingCommand::Option::SelectInsertedText, TypingCommand::Option::PreventSpellChecking }, TypingCommand::TextCompositionType::Pending);
 
         // Find out what node has the composition now.
-        Position base = document->selection().selection().base().downstream();
-        Position extent = document->selection().selection().extent();
-        RefPtr baseNode = base.deprecatedNode();
+        Position base = document.selection().selection().base().downstream();
+        Position extent = document.selection().selection().extent();
+        auto* baseNode = base.deprecatedNode();
         unsigned baseOffset = base.deprecatedEditingOffset();
-        RefPtr extentNode = extent.deprecatedNode();
+        auto* extentNode = extent.deprecatedNode();
         unsigned extentOffset = extent.deprecatedEditingOffset();
 
-        if (RefPtr baseTextNode = dynamicDowncast<Text>(baseNode); baseTextNode && baseNode == extentNode && baseOffset + text.length() == extentOffset) {
-            m_compositionNode = baseTextNode;
+        if (auto* baseTextNode = dynamicDowncast<Text>(baseNode); baseTextNode && baseNode == extentNode && baseOffset + text.length() == extentOffset) {
+            m_compositionNode.set(this->document(), baseTextNode);
             m_compositionStart = baseOffset;
             m_compositionEnd = extentOffset;
             m_customCompositionUnderlines = underlines;
@@ -2743,16 +2752,16 @@ void Editor::setComposition(const String& text, const Vector<CompositionUnderlin
             unsigned start = std::min(baseOffset + selectionStart, extentOffset);
             unsigned end = std::min(std::max(start, baseOffset + selectionEnd), extentOffset);
             auto range = SimpleRange { { *baseTextNode, start }, { *baseTextNode, end } };
-            document->selection().setSelectedRange(range, Affinity::Downstream, FrameSelection::ShouldCloseTyping::No);
+            document.selection().setSelectedRange(range, Affinity::Downstream, FrameSelection::ShouldCloseTyping::No);
         }
     }
 
-    if (CheckedPtr cache = document->existingAXObjectCache()) {
-        if (previousCompositionNode && previousCompositionNode != m_compositionNode) {
+    if (CheckedPtr cache = document.existingAXObjectCache()) {
+        if (previousCompositionNode && previousCompositionNode != m_compositionNode.get()) {
             auto state = m_compositionNode ? CompositionState::InProgress : CompositionState::Ended;
             cache->onTextCompositionChange(*previousCompositionNode, state, true, text, m_compositionStart, m_isHandlingAcceptedCandidate);
         }
-        if (RefPtr compositionNode = this->compositionNode()) {
+        if (auto* compositionNode = this->compositionNode()) {
             auto state = previousCompositionNode ? CompositionState::InProgress : CompositionState::Started;
             cache->onTextCompositionChange(*compositionNode, state, true, text, m_compositionStart, m_isHandlingAcceptedCandidate);
         }
@@ -2795,14 +2804,14 @@ void Editor::learnSpelling(const std::optional<SimpleRange>& range)
 
 void Editor::advanceToNextMisspelling(bool startBeforeSelection)
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
     // The basic approach is to search in two phases: from the selection end to the end of the document, and
     // then we wrap and search from the document start to (approximately) where we started.
 
     // Start at the end of the selection, search to edge of document.
     // Starting at the selection end makes repeated "check spelling" commands work.
-    VisibleSelection selection(document->selection().selection());
+    VisibleSelection selection(document.selection().selection());
     auto spellingSearchRange = makeRangeSelectingNodeContents(document);
 
     bool startedWithSelection = false;
@@ -2827,7 +2836,7 @@ void Editor::advanceToNextMisspelling(bool startBeforeSelection)
         // when spell checking the whole document before sending the message.
         // In that case the document might not be editable, but there are editable pockets that need to be spell checked.
 
-        position = VisiblePosition(firstEditablePositionAfterPositionInRoot(position, protect(document->documentElement()))).deepEquivalent();
+        position = VisiblePosition(firstEditablePositionAfterPositionInRoot(position, document.documentElement())).deepEquivalent();
         if (position.isNull())
             return;
         
@@ -2837,7 +2846,7 @@ void Editor::advanceToNextMisspelling(bool startBeforeSelection)
     }
 
     // topNode defines the whole range we want to operate on 
-    RefPtr topNode { highestEditableRoot(position) };
+    auto* topNode = highestEditableRoot(position);
     if (topNode)
         spellingSearchRange.end = makeBoundaryPointAfterNodeContents(*topNode);
 
@@ -2926,18 +2935,18 @@ void Editor::advanceToNextMisspelling(bool startBeforeSelection)
         
         // FIXME 4859190: This gets confused with doubled punctuation at the end of a paragraph.
         auto badGrammarRange = resolveCharacterRange(grammarSearchRange, { ungrammaticalPhrase.offset + ungrammaticalPhrase.detail.range.location, ungrammaticalPhrase.detail.range.length });
-        document->selection().setSelection(VisibleSelection(badGrammarRange));
-        document->selection().revealSelection();
+        document.selection().setSelection(VisibleSelection(badGrammarRange));
+        document.selection().revealSelection();
         
         client->updateSpellingUIWithGrammarString(ungrammaticalPhrase.phrase, ungrammaticalPhrase.detail);
         addMarker(badGrammarRange, DocumentMarkerType::Grammar, DocumentMarker::GrammarData { ungrammaticalPhrase.detail.userDescription, ungrammaticalPhrase.detail.uuid });
     } else if (!misspelledWord.word.isEmpty()) {
         // We found a misspelling, but not any earlier bad grammar. Select the misspelling, update the spelling panel, and store
         // a marker so we draw the red squiggle later.
-        
+
         auto misspellingRange = resolveCharacterRange(spellingSearchRange, { misspelledWord.offset, misspelledWord.word.length() });
-        document->selection().setSelection(VisibleSelection(misspellingRange));
-        document->selection().revealSelection();
+        document.selection().setSelection(VisibleSelection(misspellingRange));
+        document.selection().revealSelection();
         
         client->updateSpellingUIWithMisspelledWord(misspelledWord.word);
         addMarker(misspellingRange, DocumentMarkerType::Spelling);
@@ -3029,7 +3038,7 @@ TextCheckingGuesses Editor::guessesForMisspelledOrUngrammatical()
         return TextCheckingHelper(*protect(client()), *range).guessesForMisspelledWordOrUngrammaticalPhrase(isGrammarCheckingEnabled());
     }
 
-    auto misspelledWord = behavior().shouldAllowSpellingSuggestionsWithoutSelection() ? misspelledWordAtCaretOrRange(protect(document().focusedElement())) : misspelledSelectionString();
+    auto misspelledWord = behavior().shouldAllowSpellingSuggestionsWithoutSelection() ? misspelledWordAtCaretOrRange(document().focusedElement()) : misspelledSelectionString();
     if (misspelledWord.isEmpty())
         return { };
     return { guessesForMisspelledWord(misspelledWord), true, false };
@@ -3083,8 +3092,6 @@ void Editor::markMisspellingsAndBadGrammar(const VisibleSelection &movingSelecti
 
 void Editor::markMisspellingsAfterTypingToWord(const VisiblePosition& wordStart, const VisibleSelection& selectionAfterTyping, AllowTextReplacement allowTextReplacement)
 {
-    Ref document = this->document();
-
     if (platformOrClientDrivenTextCheckerEnabled())
         return;
 
@@ -3164,8 +3171,8 @@ void Editor::markMisspellingsAfterTypingToWord(const VisiblePosition& wordStart,
             if (previousPosition.isNull() || previousPosition == spellCheckingStart)
                 break;
 
-            RefPtr container = previousPosition.deepEquivalent().downstream().containerNode();
-            RefPtr containerElement = dynamicDowncast<Element>(container);
+            auto* container = previousPosition.deepEquivalent().downstream().containerNode();
+            auto* containerElement = dynamicDowncast<Element>(container);
             if (!containerElement)
                 containerElement = container->parentElement();
             if (containerElement && !containerElement->isSpellCheckingEnabled())
@@ -3179,7 +3186,7 @@ void Editor::markMisspellingsAfterTypingToWord(const VisiblePosition& wordStart,
             if (nextPosition.isNull() || nextPosition == spellCheckingEnd)
                 break;
 
-            if (RefPtr containerElement = nextPosition.deepEquivalent().upstream().containerOrParentElement()) {
+            if (auto* containerElement = nextPosition.deepEquivalent().upstream().containerOrParentElement()) {
                 if (!containerElement->isSpellCheckingEnabled())
                     break;
             }
@@ -3239,11 +3246,11 @@ std::optional<SimpleRange> Editor::markMisspellingsOrBadGrammar(const VisibleSel
         return std::nullopt;
     
     // If we're not in an editable node, bail.
-    Ref editableNode = searchRange->startContainer();
-    if (!editableNode->hasEditableStyle())
+    auto& editableNode = searchRange->startContainer();
+    if (!editableNode.hasEditableStyle())
         return std::nullopt;
 
-    if (!isSpellCheckingEnabledFor(editableNode.ptr()))
+    if (!isSpellCheckingEnabledFor(&editableNode))
         return std::nullopt;
 
     // Get the spell checker if it is available
@@ -3267,13 +3274,13 @@ bool Editor::isSpellCheckingEnabledFor(Node* node) const
 {
     if (!node)
         return false;
-    RefPtr element = dynamicDowncast<Element>(*node);
+    auto* element = dynamicDowncast<Element>(*node);
     if (!element)
         element = node->parentElement();
     if (!element)
         return false;
     if (element->isInUserAgentShadowTree()) {
-        if (RefPtr textControl = enclosingTextFormControl(firstPositionInOrBeforeNode(element.get())))
+        if (auto* textControl = enclosingTextFormControl(firstPositionInOrBeforeNode(element)))
             return textControl->isSpellCheckingEnabled();
     }
     return element->isSpellCheckingEnabled();
@@ -3281,7 +3288,7 @@ bool Editor::isSpellCheckingEnabledFor(Node* node) const
 
 bool Editor::isSpellCheckingEnabledInFocusedNode() const
 {
-    return isSpellCheckingEnabledFor(protect(document().selection().selection().start().deprecatedNode()));
+    return isSpellCheckingEnabledFor(document().selection().selection().start().deprecatedNode());
 }
 
 std::optional<SimpleRange> Editor::markMisspellings(const VisibleSelection& selection)
@@ -3316,11 +3323,11 @@ void Editor::markAllMisspellingsAndBadGrammarInRanges(OptionSet<TextCheckingType
         return;
 
     // If we're not in an editable node, bail.
-    Ref editableNode = spellingRange->startContainer();
-    if (!editableNode->hasEditableStyle())
+    auto& editableNode = spellingRange->startContainer();
+    if (!editableNode.hasEditableStyle())
         return;
 
-    if (!isSpellCheckingEnabledFor(editableNode.ptr()))
+    if (!isSpellCheckingEnabledFor(&editableNode))
         return;
 
     auto& rangeToCheck = shouldMarkGrammar ? *grammarRange : *spellingRange;
@@ -3385,7 +3392,7 @@ void Editor::replaceRangeForSpellChecking(const SimpleRange& rangeToReplace, con
 
 static void correctSpellcheckingPreservingTextCheckingParagraph(TextCheckingParagraph& paragraph, const SimpleRange& rangeToReplace, const String& replacement, CharacterRange resultCharacterRange)
 {
-    Ref scopeNode = downcast<ContainerNode>(paragraph.paragraphRange().startContainer().rootNode());
+    auto& scopeNode = downcast<ContainerNode>(paragraph.paragraphRange().startContainer().rootNode());
     auto paragraphCharacterRange = characterRange(makeBoundaryPointBeforeNodeContents(scopeNode), paragraph.paragraphRange());
 
     SpellingCorrectionCommand::create(rangeToReplace, replacement)->apply();
@@ -3401,7 +3408,7 @@ static void correctSpellcheckingPreservingTextCheckingParagraph(TextCheckingPara
 
 void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<TextCheckingResult>& results)
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
     auto textCheckingOptions = request.data().checkingTypes();
     TextCheckingParagraph paragraph(request.checkingRange(), request.automaticReplacementRange(), request.paragraphRange());
@@ -3423,9 +3430,9 @@ void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<Te
     bool restoreSelectionAfterChange = false;
 
     if (shouldPerformReplacement || shouldMarkSpelling || shouldCheckForCorrection) {
-        if (document->selection().isCaret()) {
+        if (document.selection().isCaret()) {
             // Attempt to save the caret position so we can restore it later if needed
-            Position caretPosition = document->selection().selection().end();
+            Position caretPosition = document.selection().selection().end();
             selectionOffset = paragraph.offsetTo(caretPosition).releaseReturnValue();
             restoreSelectionAfterChange = true;
             if (selectionOffset > 0 && selectionOffset <= paragraph.text().length() && isAmbiguousBoundaryCharacter(paragraph.text()[selectionOffset - 1]))
@@ -3527,23 +3534,23 @@ void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<Te
             }
 
             VisibleSelection selectionToReplace(rangeToReplace);
-            if (selectionToReplace != document->selection().selection()) {
-                if (!document->selection().shouldChangeSelection(selectionToReplace))
+            if (selectionToReplace != document.selection().selection()) {
+                if (!document.selection().shouldChangeSelection(selectionToReplace))
                     continue;
             }
 
             if (resultType == TextCheckingType::Link) {
-                document->selection().setSelection(selectionToReplace);
+                document.selection().setSelection(selectionToReplace);
                 selectionChanged = true;
                 restoreSelectionAfterChange = false;
                 if (canEditRichly())
-                    CreateLinkCommand::create(document.copyRef(), replacement)->apply();
+                    CreateLinkCommand::create(document, replacement)->apply();
             } else if (canEdit() && shouldInsertText(replacement, rangeToReplace, EditorInsertAction::Typed)) {
                 correctSpellcheckingPreservingTextCheckingParagraph(paragraph, rangeToReplace, replacement, { resultLocation, resultLength });
 
-                if (CheckedPtr cache = document->existingAXObjectCache()) {
-                    if (RefPtr root = document->selection().selection().rootEditableElement())
-                        cache->onAutocorrectionOccured(*root.get());
+                if (CheckedPtr cache = document.existingAXObjectCache()) {
+                    if (auto* root = document.selection().selection().rootEditableElement())
+                        cache->onAutocorrectionOccured(*root);
                 }
 
                 // Skip all other results for the replaced text.
@@ -3572,11 +3579,11 @@ void Editor::markAndReplaceFor(const SpellCheckRequest& request, const Vector<Te
         extendedParagraph.expandRangeToNextEnd();
         if (restoreSelectionAfterChange && selectionOffset <= extendedParagraph.rangeLength()) {
             auto selectionRange = extendedParagraph.subrange({ 0, selectionOffset });
-            document->selection().moveTo(makeContainerOffsetPosition(selectionRange.end), Affinity::Downstream);
+            document.selection().moveTo(makeContainerOffsetPosition(selectionRange.end), Affinity::Downstream);
         } else {
             // If this fails for any reason, the fallback is to go one position beyond the last replacement
-            document->selection().moveTo(document->selection().selection().end());
-            document->selection().modify(FrameSelection::Alteration::Move, SelectionDirection::Forward, TextGranularity::CharacterGranularity);
+            document.selection().moveTo(document.selection().selection().end());
+            document.selection().modify(FrameSelection::Alteration::Move, SelectionDirection::Forward, TextGranularity::CharacterGranularity);
         }
     }
 }
@@ -3636,8 +3643,8 @@ void Editor::unappliedSpellCorrection(const VisibleSelection& selectionOfCorrect
 
 void Editor::updateMarkersForWordsAffectedByEditing(bool doNotRemoveIfSelectionAtWordBoundary)
 {
-    Ref document = this->document();
-    CheckedPtr markers = document->markersIfExists();
+    auto& document = this->document();
+    CheckedPtr markers = document.markersIfExists();
     if (!markers || !markers->hasMarkers())
         return;
 
@@ -3654,8 +3661,8 @@ void Editor::updateMarkersForWordsAffectedByEditing(bool doNotRemoveIfSelectionA
     // Of course, if current selection is a range, we potentially will edit two words that fall on the boundaries of
     // selection, and remove words between the selection boundaries.
     //
-    VisiblePosition startOfSelection = document->selection().selection().start();
-    VisiblePosition endOfSelection = document->selection().selection().end();
+    VisiblePosition startOfSelection = document.selection().selection().start();
+    VisiblePosition endOfSelection = document.selection().selection().end();
     if (startOfSelection.isNull())
         return;
     // First word is the word that ends after or on the start of selection.
@@ -3735,7 +3742,7 @@ void Editor::deletedAutocorrectionAtPosition(const Position& position, const Str
 
 std::optional<SimpleRange> Editor::rangeForPoint(const IntPoint& windowPoint)
 {
-    RefPtr document = protect(this->document().frame())->documentAtPoint(windowPoint);
+    auto* document = protect(this->document().frame())->documentAtPoint(windowPoint);
     if (!document)
         return std::nullopt;
     RefPtr frame = document->frame();
@@ -3753,8 +3760,8 @@ void Editor::revealSelectionAfterEditingOperation(const ScrollAlignment& alignme
         return;
 
     SelectionRevealMode revealMode = SelectionRevealMode::Reveal;
-    Ref document = this->document();
-    document->selection().revealSelection({ revealMode, alignment, revealExtentOption });
+    auto& document = this->document();
+    document.selection().revealSelection({ revealMode, alignment, revealExtentOption });
 }
 
 void Editor::setIgnoreSelectionChanges(bool ignore, RevealSelection shouldRevealExistingSelection)
@@ -3788,13 +3795,13 @@ bool Editor::getCompositionSelection(unsigned& selectionStart, unsigned& selecti
 {
     if (!m_compositionNode)
         return false;
-    Ref document = this->document();
-    const VisibleSelection& selection = document->selection().selection();
+    auto& document = this->document();
+    const VisibleSelection& selection = document.selection().selection();
     Position start = selection.start();
-    if (start.deprecatedNode() != m_compositionNode)
+    if (start.deprecatedNode() != m_compositionNode.get())
         return false;
     Position end = selection.end();
-    if (end.deprecatedNode() != m_compositionNode)
+    if (end.deprecatedNode() != m_compositionNode.get())
         return false;
 
     if (static_cast<unsigned>(start.deprecatedEditingOffset()) < m_compositionStart)
@@ -3812,8 +3819,8 @@ void Editor::transpose()
     if (!canEdit())
         return;
 
-    Ref document = this->document();
-    VisibleSelection selection = document->selection().selection();
+    auto& document = this->document();
+    VisibleSelection selection = document.selection().selection();
     if (!selection.isCaret())
         return;
 
@@ -3840,10 +3847,10 @@ void Editor::transpose()
     String transposed = makeString(text[1], text[0]);
 
     // Select the two characters.
-    if (newSelection != document->selection().selection()) {
-        if (!document->selection().shouldChangeSelection(newSelection))
+    if (newSelection != document.selection().selection()) {
+        if (!document.selection().shouldChangeSelection(newSelection))
             return;
-        document->selection().setSelection(newSelection);
+        document.selection().setSelection(newSelection);
     }
 
     // Insert the transposed characters.
@@ -3895,20 +3902,20 @@ void Editor::dismissCorrectionPanelAsIgnored()
 
 void Editor::changeSelectionAfterCommand(const VisibleSelection& newSelection, OptionSet<FrameSelection::SetSelectionOption> options)
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
-    if (newSelection.isOrphan() || newSelection.document() != document.ptr())
+    if (newSelection.isOrphan() || newSelection.document() != &document)
         return;
 
     // If there is no selection change, don't bother sending shouldChangeSelection, but still call setSelection,
     // because there is work that it must do in this situation.
     // The old selection can be invalid here and calling shouldChangeSelection can produce some strange calls.
     // See <rdar://problem/5729315> Some shouldChangeSelectedDOMRange contain Ranges for selections that are no longer valid
-    bool selectionDidNotChangeDOMPosition = newSelection == document->selection().selection();
-    if (selectionDidNotChangeDOMPosition || document->selection().shouldChangeSelection(newSelection))
-        document->selection().setSelection(newSelection, options);
+    bool selectionDidNotChangeDOMPosition = newSelection == document.selection().selection();
+    if (selectionDidNotChangeDOMPosition || document.selection().shouldChangeSelection(newSelection))
+        document.selection().setSelection(newSelection, options);
 
-    ASSERT_WITH_SECURITY_IMPLICATION(!document->selection().selection().isOrphan());
+    ASSERT_WITH_SECURITY_IMPLICATION(!document.selection().selection().isOrphan());
 
     // Some editing operations change the selection visually without affecting its position within the DOM.
     // For example when you press return in the following (the caret is marked by ^):
@@ -3923,13 +3930,13 @@ void Editor::changeSelectionAfterCommand(const VisibleSelection& newSelection, O
         return;
 #endif
     if (CheckedPtr client = this->client(); selectionDidNotChangeDOMPosition && client)
-        client->respondToChangedSelection(protect(document->frame()));
+        client->respondToChangedSelection(protect(document.frame()));
 }
 
 String Editor::selectedText() const
 {
     auto options = OptionSet { TextIteratorBehavior::TraversesFlatTree };
-    if (!protect(document())->quirks().needsToCopyUserSelectNoneQuirk())
+    if (!document().quirks().needsToCopyUserSelectNoneQuirk())
         options.add(TextIteratorBehavior::IgnoresUserSelectNone);
     return selectedText(options);
 }
@@ -3937,7 +3944,7 @@ String Editor::selectedText() const
 String Editor::selectedTextForDataTransfer() const
 {
     auto options = OptionSet { TextIteratorBehavior::EmitsImageAltText, TextIteratorBehavior::TraversesFlatTree };
-    if (!protect(document())->quirks().needsToCopyUserSelectNoneQuirk())
+    if (!document().quirks().needsToCopyUserSelectNoneQuirk())
         options.add(TextIteratorBehavior::IgnoresUserSelectNone);
     return selectedText(options);
 }
@@ -3949,57 +3956,57 @@ String Editor::selectedText(TextIteratorBehaviors behaviors) const
     return range ? makeStringByReplacingAll(plainText(*range, behaviors), '\0', ""_s) : emptyString();
 }
 
-RefPtr<TextPlaceholderElement> Editor::insertTextPlaceholder(const IntSize& size)
+TextPlaceholderElement* Editor::insertTextPlaceholder(const IntSize& size)
 {
-    Ref document = this->document();
-    if (document->selection().isNone() || !document->selection().selection().isContentEditable())
+    auto& document = this->document();
+    if (document.selection().isNone() || !document.selection().selection().isContentEditable())
         return nullptr;
 
     // FIXME: Write in terms of replaceSelectionWithFragment(). See <https://bugs.webkit.org/show_bug.cgi?id=208744>.
     deleteSelectionWithSmartDelete(false);
 
-    auto range = document->selection().selection().toNormalizedRange();
+    auto range = document.selection().selection().toNormalizedRange();
     if (!range)
         return nullptr;
 
-    auto placeholder = TextPlaceholderElement::create(document, size);
-    createLiveRange(*range)->insertNode(placeholder.copyRef());
+    auto& placeholder = TextPlaceholderElement::create(document, size);
+    createLiveRange(*range).insertNode(placeholder);
 
     // Inserting the placeholder can run arbitrary JavaScript. Check that it still has a parent.
-    if (!placeholder->parentNode())
+    if (!placeholder.parentNode())
         return nullptr;
 
-    document->selection().addCaretVisibilitySuppressionReason(CaretVisibilitySuppressionReason::TextPlaceholderIsShowing);
+    document.selection().addCaretVisibilitySuppressionReason(CaretVisibilitySuppressionReason::TextPlaceholderIsShowing);
 
-    document->selection().setSelection(VisibleSelection { positionInParentBeforeNode(placeholder) }, FrameSelection::defaultSetSelectionOptions(UserTriggered::Yes));
+    document.selection().setSelection(VisibleSelection { positionInParentBeforeNode(placeholder) }, FrameSelection::defaultSetSelectionOptions(UserTriggered::Yes));
 
 #if ENABLE(WRITING_TOOLS)
     // For Writing Tools, we need the snapshot of the last inserted placeholder.
-    if (auto placeholderRange = makeRangeSelectingNode(placeholder.get()))
-        document->page()->chrome().client().saveSnapshotOfTextPlaceholderForAnimation(*placeholderRange);
+    if (auto placeholderRange = makeRangeSelectingNode(placeholder))
+        document.page()->chrome().client().saveSnapshotOfTextPlaceholderForAnimation(*placeholderRange);
 #endif
 
-    return placeholder;
+    return &placeholder;
 }
 
 void Editor::removeTextPlaceholder(TextPlaceholderElement& placeholder)
 {
     ASSERT(placeholder.isConnected());
 
-    Ref document = this->document();
+    auto& document = this->document();
 
     // Save off state so that we can set the text insertion position to just before the placeholder element after removal.
-    RefPtr savedRootEditableElement { placeholder.rootEditableElement() };
+    auto* savedRootEditableElement = placeholder.rootEditableElement();
     auto savedPositionBeforePlaceholder = positionInParentBeforeNode(placeholder);
 
     // FIXME: Save the current selection if it has changed since the placeholder was inserted
     // and restore it after text insertion.
     placeholder.remove();
     // To match the Legacy WebKit implementation, set the text insertion point to be before where the placeholder used to be.
-    if (document->selection().isFocusedAndActive() && document->focusedElement() == savedRootEditableElement)
-        document->selection().setSelection(VisibleSelection { savedPositionBeforePlaceholder }, FrameSelection::defaultSetSelectionOptions(UserTriggered::Yes));
+    if (document.selection().isFocusedAndActive() && document.focusedElement() == savedRootEditableElement)
+        document.selection().setSelection(VisibleSelection { savedPositionBeforePlaceholder }, FrameSelection::defaultSetSelectionOptions(UserTriggered::Yes));
 
-    document->selection().removeCaretVisibilitySuppressionReason(CaretVisibilitySuppressionReason::TextPlaceholderIsShowing);
+    document.selection().removeCaretVisibilitySuppressionReason(CaretVisibilitySuppressionReason::TextPlaceholderIsShowing);
 }
 
 static inline void collapseCaretWidth(IntRect& rect)
@@ -4013,7 +4020,7 @@ static inline void collapseCaretWidth(IntRect& rect)
 
 IntRect Editor::firstRectForRange(const SimpleRange& range) const
 {
-    protect(range.start.document())->updateLayout();
+    range.start.document().updateLayout();
 
     VisiblePosition start(makeDeprecatedLegacyPosition(range.start));
 
@@ -4045,27 +4052,27 @@ bool Editor::shouldChangeSelection(const VisibleSelection& oldSelection, const V
 
 void Editor::computeAndSetTypingStyle(EditingStyle& style, EditAction editingAction)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     if (style.isEmpty()) {
-        document->selection().clearTypingStyle();
+        document.selection().clearTypingStyle();
         return;
     }
 
     // Calculate the current typing style.
     RefPtr<EditingStyle> typingStyle;
-    if (RefPtr existingTypingStyle = document->selection().typingStyle())
+    if (RefPtr existingTypingStyle = document.selection().typingStyle())
         typingStyle = existingTypingStyle->copy();
     else
         typingStyle = EditingStyle::create();
-    typingStyle->overrideTypingStyleAt(style, document->selection().selection().visibleStart().deepEquivalent());
+    typingStyle->overrideTypingStyleAt(style, document.selection().selection().visibleStart().deepEquivalent());
 
     // Handle block styles, substracting these from the typing style.
     RefPtr<EditingStyle> blockStyle = typingStyle->extractAndRemoveBlockProperties();
     if (!blockStyle->isEmpty())
-        ApplyStyleCommand::create(document.copyRef(), blockStyle.get(), editingAction)->apply();
+        ApplyStyleCommand::create(document, blockStyle.get(), editingAction)->apply();
 
     // Set the remaining style as the typing style.
-    document->selection().setTypingStyle(WTF::move(typingStyle));
+    document.selection().setTypingStyle(WTF::move(typingStyle));
 }
 
 void Editor::computeAndSetTypingStyle(StyleProperties& properties, EditAction editingAction)
@@ -4114,7 +4121,7 @@ void Editor::textDidChangeInTextArea(Element& e)
 
 void Editor::applyEditingStyleToBodyElement() const
 {
-    RefPtr body { document().body() };
+    auto* body = document().body();
     if (!body)
         return;
     body->setInlineStyleProperty(CSSPropertyID::OverflowWrap, CSSValueID::BreakWord);
@@ -4124,11 +4131,11 @@ void Editor::applyEditingStyleToBodyElement() const
 
 std::optional<SimpleRange> Editor::findString(const String& target, FindOptions options)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     std::optional<SimpleRange> resultRange;
     {
         Style::PostResolutionCallbackDisabler disabler(document);
-        VisibleSelection selection = document->selection().selection();
+        VisibleSelection selection = document.selection().selection();
         auto referenceRange = selection.firstRange();
         if (!referenceRange || referenceRange->collapsed())
             referenceRange = selection.range();
@@ -4146,10 +4153,10 @@ std::optional<SimpleRange> Editor::findString(const String& target, FindOptions 
         return std::nullopt;
 
     if (!options.contains(FindOption::DoNotSetSelection))
-        document->selection().setSelection(VisibleSelection(*resultRange));
+        document.selection().setSelection(VisibleSelection(*resultRange));
 
     if (!(options.contains(FindOption::DoNotRevealSelection)))
-        document->selection().revealSelection();
+        document.selection().revealSelection();
 
     return resultRange;
 }
@@ -4190,9 +4197,9 @@ std::optional<SimpleRange> Editor::rangeOfString(const String& target, const std
     // is used depends on whether we're searching forward or backward, and whether startInSelection is set.
 
     bool startInReferenceRange = referenceRange && options.contains(FindOption::StartInSelection);
-    RefPtr shadowTreeRoot = referenceRange ? referenceRange->startContainer().containingShadowRoot() : nullptr;
+    auto* shadowTreeRoot = referenceRange ? referenceRange->startContainer().containingShadowRoot() : nullptr;
 
-    Ref document = this->document();
+    auto& document = this->document();
     auto searchRange = makeRangeSelectingNodeContents(document);
     if (referenceRange)
         start(searchRange, options) = startInReferenceRange ? start(*referenceRange, options) : end(*referenceRange, options);
@@ -4217,7 +4224,7 @@ std::optional<SimpleRange> Editor::rangeOfString(const String& target, const std
     // If nothing was found in the shadow tree, search in main content following the shadow tree.
     if (resultRange.collapsed() && shadowTreeRoot) {
         searchRange = makeRangeSelectingNodeContents(document);
-        if (RefPtr host = shadowTreeRoot->shadowHost())
+        if (auto* host = shadowTreeRoot->shadowHost())
             start(searchRange, options) = *makeBoundaryPointAfterNode(*host, options);
         resultRange = collapseIfRootsDiffer(findPlainText(searchRange, target, options));
     }
@@ -4236,7 +4243,7 @@ std::optional<SimpleRange> Editor::rangeOfString(const String& target, const std
 
 static bool isFrameInRange(LocalFrame& frame, const SimpleRange& range)
 {
-    for (RefPtr ownerElement = frame.ownerElement(); ownerElement; ownerElement = ownerElement->document().ownerElement()) {
+    for (auto* ownerElement = frame.ownerElement(); ownerElement; ownerElement = ownerElement->document().ownerElement()) {
         if (&ownerElement->document() == &range.start.document())
             return intersects<ComposedTree>(range, *ownerElement);
     }
@@ -4245,7 +4252,7 @@ static bool isFrameInRange(LocalFrame& frame, const SimpleRange& range)
 
 Vector<SimpleRange> Editor::findAllMatches(const String& searchText, const std::optional<SimpleRange>& searchRange, FindOptions searchOptions, std::optional<unsigned> optionalLimit)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     if (!m_matchFinder)
         m_matchFinder = WTF::makeUnique<CachedMatchFinder>(document);
 
@@ -4263,13 +4270,13 @@ unsigned Editor::countMatchesForText(const String& searchText, const std::option
     if (searchText.isEmpty())
         return 0;
 
-    Ref document = this->document();
+    auto& document = this->document();
 
     std::optional<SimpleRange> searchRange;
     if (range) {
-        if (&range->start.document() == document.ptr())
+        if (&range->start.document() == &document)
             searchRange = *range;
-        else if (!isFrameInRange(*protect(document->frame()), *range))
+        else if (!isFrameInRange(*protect(document.frame()), *range))
             return 0;
     }
     if (!searchRange)
@@ -4296,7 +4303,7 @@ unsigned Editor::markAllMatchesForText(const String& searchText, FindOptions opt
     if (searchText.isEmpty())
         return 0;
 
-    Ref document = this->document();
+    auto& document = this->document();
 
     if (!m_matchFinder)
         m_matchFinder = WTF::makeUnique<CachedMatchFinder>(document);
@@ -4306,7 +4313,7 @@ unsigned Editor::markAllMatchesForText(const String& searchText, FindOptions opt
 
     auto allMatches = findAllMatches(searchText, std::nullopt, searchOptions, optionalLimit);
 
-    if (CheckedPtr markers = document->markersIfExists())
+    if (CheckedPtr markers = document.markersIfExists())
         markers->removeMarkers(DocumentMarkerType::TextMatch);
     for (const auto& match : borrow(allMatches))
         addMarker(match, DocumentMarkerType::TextMatch);
@@ -4347,14 +4354,14 @@ void Editor::respondToChangedSelection(const VisibleSelection&, OptionSet<FrameS
         return;
 #endif
 
-    Ref document = this->document();
+    auto& document = this->document();
 
 #if PLATFORM(IOS_FAMILY)
     auto continueDisplayingSuggestion = [&] {
         if (!m_writingSuggestionData)
             return false;
 
-        auto newSelection = document->selection().selection();
+        auto newSelection = document.selection().selection();
 
         auto range = newSelection.firstRange();
         if (!range)
@@ -4384,7 +4391,7 @@ void Editor::respondToChangedSelection(const VisibleSelection&, OptionSet<FrameS
 #endif
 
     if (CheckedPtr client = this->client())
-        client->respondToChangedSelection(protect(document->frame()));
+        client->respondToChangedSelection(protect(document.frame()));
 
 #if ENABLE(TELEPHONE_NUMBER_DETECTION) && !PLATFORM(IOS_FAMILY)
     if (shouldDetectTelephoneNumbers())
@@ -4394,7 +4401,7 @@ void Editor::respondToChangedSelection(const VisibleSelection&, OptionSet<FrameS
     setStartNewKillRingSequence(true);
     m_imageElementsToLoadBeforeRevealingSelection.clear();
 
-    if (!m_hasHandledAnyEditing && !document->hasHadUserInteraction() && !document->isTopDocument())
+    if (!m_hasHandledAnyEditing && !document.hasHadUserInteraction() && !document.isTopDocument())
         return;
 
     if (m_editorUIUpdateTimer.isActive())
@@ -4416,7 +4423,7 @@ bool Editor::shouldDetectTelephoneNumbers() const
 static Vector<SimpleRange> scanForTelephoneNumbers(const SimpleRange& range)
 {
     // Don't scan for phone numbers inside editable regions.
-    if (Ref startNode = range.startContainer(); startNode->hasEditableStyle())
+    if (auto& startNode = range.startContainer(); startNode.hasEditableStyle())
         return { };
 
     if (ImageOverlay::isInsideOverlay(range))
@@ -4506,13 +4513,13 @@ void Editor::editorUIUpdateTimerFired()
     
     bool isContinuousSpellCheckingEnabled = this->isContinuousSpellCheckingEnabled();
     bool isContinuousGrammarCheckingEnabled = isContinuousSpellCheckingEnabled && isGrammarCheckingEnabled();
-    Ref document = this->document();
+    auto& document = this->document();
     if (isContinuousSpellCheckingEnabled) {
         VisibleSelection newAdjacentWords;
         VisibleSelection newSelectedSentence;
-        bool caretBrowsing = document->settings().caretBrowsingEnabled();
-        if (document->selection().selection().isContentEditable() || caretBrowsing) {
-            VisiblePosition newStart(document->selection().selection().visibleStart());
+        bool caretBrowsing = document.settings().caretBrowsingEnabled();
+        if (document.selection().selection().isContentEditable() || caretBrowsing) {
+            VisiblePosition newStart(document.selection().selection().visibleStart());
 #if !PLATFORM(IOS_FAMILY)
             newAdjacentWords = VisibleSelection(startOfWord(newStart, WordSide::LeftWordIfOnBoundary), endOfWord(newStart, WordSide::RightWordIfOnBoundary));
 #else
@@ -4557,7 +4564,7 @@ void Editor::editorUIUpdateTimerFired()
     }
 
     // When continuous spell checking is off, existing markers disappear after the selection changes.
-    if (CheckedPtr markers = document->markersIfExists()) {
+    if (CheckedPtr markers = document.markersIfExists()) {
         if (!isContinuousSpellCheckingEnabled)
             markers->removeMarkers(DocumentMarkerType::Spelling);
         if (!isContinuousGrammarCheckingEnabled)
@@ -4567,16 +4574,16 @@ void Editor::editorUIUpdateTimerFired()
     if (!m_editorUIUpdateTimerWasTriggeredByDictation)
         m_alternativeTextController->respondToChangedSelection(oldSelection);
 
-    m_oldSelectionForEditorUIUpdate = document->selection().selection();
+    m_oldSelectionForEditorUIUpdate = document.selection().selection();
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     notifyClientOfAttachmentUpdates();
 #endif
 }
 
-static RefPtr<Node> findFirstMarkable(Node* startingNode)
+static Node* findFirstMarkable(Node* startingNode)
 {
-    RefPtr node { startingNode };
+    auto* node = startingNode;
     while (node) {
         {
             ScriptDisallowedScope::InMainThread scriptDisallowedScope;
@@ -4585,7 +4592,7 @@ static RefPtr<Node> findFirstMarkable(Node* startingNode)
             if (node->renderer()->isRenderTextOrLineBreak())
                 return node;
         }
-        if (RefPtr element = dynamicDowncast<HTMLTextFormControlElement>(*node); element && element->isTextField())
+        if (auto* element = dynamicDowncast<HTMLTextFormControlElement>(*node); element && element->isTextField())
             node = element->visiblePositionForIndex(1).deepEquivalent().deprecatedNode();
         else if (node->firstChild())
             node = node->firstChild();
@@ -4598,7 +4605,7 @@ static RefPtr<Node> findFirstMarkable(Node* startingNode)
 
 bool Editor::selectionStartHasMarkerFor(DocumentMarkerType markerType, int from, int length) const
 {
-    auto node = findFirstMarkable(protect(document().selection().selection().start().deprecatedNode()).get());
+    auto* node = findFirstMarkable(document().selection().selection().start().deprecatedNode());
     if (!node)
         return false;
 
@@ -4618,15 +4625,15 @@ bool Editor::selectionStartHasMarkerFor(DocumentMarkerType markerType, int from,
 
 void Editor::selectionStartSetMarkerForTesting(DocumentMarkerType markerType, int from, int length, const String& data)
 {
-    RefPtr node = findFirstMarkable(protect(document().selection().selection().start().deprecatedNode()).get());
+    auto* node = findFirstMarkable(document().selection().selection().start().deprecatedNode());
     if (!node)
         return;
 
-    RefPtr text = dynamicDowncast<Text>(node);
+    auto* text = dynamicDowncast<Text>(node);
     if (!text)
         return;
 
-    CheckedRef markers = protect(document())->markers();
+    CheckedRef markers = document().markers();
 
     unsigned unsignedFrom = static_cast<unsigned>(from);
     unsigned unsignedLength = static_cast<unsigned>(length);
@@ -4758,29 +4765,29 @@ String Editor::platformContentTypeForBlobType(const String& type) const
 
 static Vector<TextList> editableTextListsAtPositionInDescendingOrder(const Position& position)
 {
-    RefPtr startContainer { position.containerNode() };
+    auto* startContainer = position.containerNode();
     if (!startContainer)
         return { };
 
-    auto editableRoot = highestEditableRoot(firstPositionInOrBeforeNode(startContainer.get()));
+    auto* editableRoot = highestEditableRoot(firstPositionInOrBeforeNode(startContainer));
     if (!editableRoot)
         return { };
 
-    Vector<Ref<HTMLElement>> enclosingLists;
-    for (Ref ancestor : ancestorsOfType<HTMLElement>(*startContainer)) {
-        if (ancestor.ptr() == editableRoot.get())
+    GCRootedVector<HTMLElement*> enclosingLists;
+    for (auto& ancestor : ancestorsOfType<HTMLElement>(*startContainer)) {
+        if (&ancestor == editableRoot)
             break;
 
-        if (!ancestor->renderer())
+        if (!ancestor.renderer())
             continue;
 
         if (isAnyOf<HTMLUListElement, HTMLOListElement>(ancestor))
-            enclosingLists.append(WTF::move(ancestor));
+            enclosingLists.append(&ancestor);
     }
 
     Vector<TextList> textLists(ReserveCapacityTag { }, enclosingLists.size());
-    for (Ref list : borrow(enclosingLists).get() | std::views::reverse) {
-        RefPtr orderedList = dynamicDowncast<HTMLOListElement>(list);
+    for (auto* list : enclosingLists | std::views::reverse) {
+        auto* orderedList = dynamicDowncast<HTMLOListElement>(*list);
         if (!list->renderer())
             continue;
         auto style = list->renderer()->style().listStyleType();
@@ -4795,7 +4802,7 @@ FontAttributes Editor::fontAttributesAtSelectionStart()
     FontAttributes attributes;
     attributes.font = fontForSelection(attributes.hasMultipleFonts);
 
-    RefPtr<Node> nodeToRemove;
+    Node* nodeToRemove = nullptr;
     auto nodeRemovalScope = makeScopeExit([&nodeToRemove]() {
         if (nodeToRemove)
             nodeToRemove->remove();
@@ -4905,7 +4912,7 @@ PromisedAttachmentInfo Editor::promisedAttachmentInfo(Element& element)
     if (!client || !client->supportsClientSideAttachmentData())
         return { };
 
-    RefPtr<HTMLAttachmentElement> attachment;
+    HTMLAttachmentElement* attachment = nullptr;
     if (auto* possibleAttachment = dynamicDowncast<HTMLAttachmentElement>(element))
         attachment = possibleAttachment;
     else if (auto* image = dynamicDowncast<HTMLImageElement>(element))
@@ -4947,7 +4954,7 @@ void Editor::registerAttachmentIdentifier(const String& identifier, const Attach
         return;
 
     auto attachmentInfo = [&]() -> std::optional<std::tuple<String, String, Ref<FragmentedSharedBuffer>>> {
-        RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element.asHTMLElement());
+        auto* imageElement = dynamicDowncast<HTMLImageElement>(element.asHTMLElement());
         if (!imageElement)
             return std::nullopt;
 
@@ -4972,7 +4979,7 @@ void Editor::registerAttachmentIdentifier(const String& identifier, const Attach
 
         String name = imageElement->attributeWithoutSynchronization(altAttr);
         if (name.isEmpty())
-            name = protect(imageElement->document())->encodingParseURL(imageElement->imageSourceURL()).lastPathComponent().toString();
+            name = imageElement->document().encodingParseURL(imageElement->imageSourceURL()).lastPathComponent().toString();
 
         if (name.isEmpty())
             return std::nullopt;
@@ -5027,7 +5034,7 @@ void Editor::notifyClientOfAttachmentUpdates()
         client->didRemoveAttachmentWithIdentifier(identifier);
 
     for (auto& identifier : insertedAttachmentIdentifiers) {
-        if (auto attachment = protect(document())->attachmentForIdentifier(identifier))
+        if (auto* attachment = document().attachmentForIdentifier(identifier))
             client->didInsertAttachmentWithIdentifier(identifier, attachment->attributeWithoutSynchronization(HTMLNames::srcAttr), attachment->associatedElementType());
         else
             ASSERT_NOT_REACHED();
@@ -5036,15 +5043,15 @@ void Editor::notifyClientOfAttachmentUpdates()
 
 void Editor::insertAttachment(const String& identifier, std::optional<uint64_t>&& fileSize, const AtomString& fileName, const AtomString& contentType)
 {
-    Ref document = this->document();
-    auto attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
-    attachment->setUniqueIdentifier(identifier);
-    attachment->updateAttributes(WTF::move(fileSize), contentType, fileName);
+    auto& document = this->document();
+    auto& attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
+    attachment.setUniqueIdentifier(identifier);
+    attachment.updateAttributes(WTF::move(fileSize), contentType, fileName);
 
-    auto fragmentToInsert = document->createDocumentFragment();
-    fragmentToInsert->appendChild(attachment.get());
+    auto& fragmentToInsert = document.createDocumentFragment();
+    fragmentToInsert.appendChild(attachment);
 
-    replaceSelectionWithFragment(fragmentToInsert.get(), SelectReplacement::No, SmartReplace::No, MatchStyle::Yes);
+    replaceSelectionWithFragment(fragmentToInsert, SelectReplacement::No, SmartReplace::No, MatchStyle::Yes);
 }
 
 #endif // ENABLE(ATTACHMENT_ELEMENT)
@@ -5093,8 +5100,8 @@ std::optional<SimpleRange> Editor::adjustedSelectionRange()
     // FIXME: Why do we need to adjust the selection to include the anchor tag it's in? Whoever wrote this code originally forgot to leave us a comment explaining the rationale.
     auto range = selectedRange();
     if (range) {
-        if (RefPtr enclosingAnchor = enclosingElementWithTag(firstPositionInNode(*protect(commonInclusiveAncestor<ComposedTree>(*range))), HTMLNames::aTag)) {
-            if (firstPositionInOrBeforeNode(range->start.container.ptr()) >= makeDeprecatedLegacyPosition(range->start))
+        if (auto* enclosingAnchor = enclosingElementWithTag(firstPositionInNode(*commonInclusiveAncestor<ComposedTree>(*range)), HTMLNames::aTag)) {
+            if (firstPositionInOrBeforeNode(range->start.container.get()) >= makeDeprecatedLegacyPosition(range->start))
                 range->start = makeBoundaryPointBeforeNodeContents(*enclosingAnchor);
         }
     }
@@ -5102,19 +5109,19 @@ std::optional<SimpleRange> Editor::adjustedSelectionRange()
 }
 
 // FIXME: This figures out the current style by inserting a <span>!
-const Style::ComputedStyle* Editor::styleForSelectionStart(RefPtr<Node>& nodeToRemove)
+const Style::ComputedStyle* Editor::styleForSelectionStart(Node*& nodeToRemove)
 {
     nodeToRemove = nullptr;
 
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return nullptr;
 
-    Position position = adjustedSelectionStartForStyleComputation(document->selection().selection());
+    Position position = adjustedSelectionStartForStyleComputation(document.selection().selection());
     if (!position.isCandidate() || position.isNull())
         return nullptr;
 
-    RefPtr typingStyle { document->selection().typingStyle() };
+    RefPtr typingStyle { document.selection().typingStyle() };
     if (!typingStyle || !typingStyle->style()) {
         // Callers read non-inherited properties like the background color. For text these are its parent's.
         if (CheckedPtr text = dynamicDowncast<RenderText>(position.deprecatedNode()->renderer()))
@@ -5122,32 +5129,32 @@ const Style::ComputedStyle* Editor::styleForSelectionStart(RefPtr<Node>& nodeToR
         return &position.deprecatedNode()->renderer()->style();
     }
 
-    auto styleElement = HTMLSpanElement::create(document);
+    auto& styleElement = HTMLSpanElement::create(document);
 
     auto styleText = makeAtomString(protect(typingStyle->style())->asText(CSS::defaultSerializationContext()), " display: inline"_s);
-    styleElement->setAttribute(HTMLNames::styleAttr, styleText);
+    styleElement.setAttribute(HTMLNames::styleAttr, styleText);
 
-    styleElement->appendChild(document->createEditingTextNode(String { emptyString() }));
+    styleElement.appendChild(document.createEditingTextNode(String { emptyString() }));
 
-    RefPtr positionNode = position.deprecatedNode();
+    auto* positionNode = position.deprecatedNode();
     ASSERT(positionNode);
-    RefPtr parent { positionNode->parentNode() };
-    if (!parent || parent->appendChild(styleElement.get()).hasException())
+    auto* parent = positionNode->parentNode();
+    if (!parent || parent->appendChild(styleElement).hasException())
         return nullptr;
 
-    nodeToRemove = styleElement.ptr();
+    nodeToRemove = &styleElement;
 
-    document->updateStyleIfNeeded();
-    return styleElement->renderer() ? &styleElement->renderer()->style() : nullptr;
+    document.updateStyleIfNeeded();
+    return styleElement.renderer() ? &styleElement.renderer()->style() : nullptr;
 }
 
 RefPtr<Font> Editor::fontForSelection(bool& hasMultipleFonts)
 {
     hasMultipleFonts = false;
 
-    Ref document = this->document();
-    if (!document->selection().isRange()) {
-        RefPtr<Node> nodeToRemove;
+    auto& document = this->document();
+    if (!document.selection().isRange()) {
+        Node* nodeToRemove = nullptr;
         RefPtr<Font> font;
         {
             CheckedPtr style = styleForSelectionStart(nodeToRemove);
@@ -5163,12 +5170,12 @@ RefPtr<Font> Editor::fontForSelection(bool& hasMultipleFonts)
         return font;
     }
 
-    auto range = document->selection().selection().toNormalizedRange();
+    auto range = document.selection().selection().toNormalizedRange();
     if (!range)
         return nullptr;
 
     // FIXME: Adjusting the start may move it past the end. In that case the iterator below will go on to the end of the document.
-    auto adjustedStart = makeBoundaryPoint(adjustedSelectionStartForStyleComputation(document->selection().selection()));
+    auto adjustedStart = makeBoundaryPoint(adjustedSelectionStartForStyleComputation(document.selection().selection()));
     if (!adjustedStart)
         return nullptr;
     range->start = *adjustedStart;
@@ -5177,8 +5184,8 @@ RefPtr<Font> Editor::fontForSelection(bool& hasMultipleFonts)
 
     RefPtr<Font> font;
     RefPtr<Font> lineBreakFont;
-    for (Ref node : intersectingNodes(*range)) {
-        CheckedPtr renderer = node->renderer();
+    for (auto& node : intersectingNodes(*range)) {
+        CheckedPtr renderer = node.renderer();
         if (!renderer)
             continue;
 
@@ -5192,7 +5199,7 @@ RefPtr<Font> Editor::fontForSelection(bool& hasMultipleFonts)
         }
 
         // The font of intermediate nodes that don't affect the rendering of text are not necessary to report, so limit to only such nodes.
-        if (!node->isTextNode() && !TextNodeTraversal::firstChild(node))
+        if (!node.isTextNode() && !TextNodeTraversal::firstChild(node))
             continue;
         Ref primaryFont = renderer->style().fontCascade().primaryFont();
         if (!font) {

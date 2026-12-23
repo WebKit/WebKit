@@ -48,13 +48,13 @@ public:
         Complete
     };
 
-    static Ref<WritingToolsCompositionCommand> create(Ref<Document>&& document, const SimpleRange& endingContextRange)
+    static Ref<WritingToolsCompositionCommand> create(Document& document, const SimpleRange& endingContextRange)
     {
-        return adoptRef(*new WritingToolsCompositionCommand(WTF::move(document), endingContextRange));
+        return adoptRef(*new WritingToolsCompositionCommand(document, endingContextRange));
     }
 
     // This method is used to add each "piece" (aka Replace selection command) of the Writing Tools composition command.
-    void replaceContentsOfRangeWithFragment(RefPtr<DocumentFragment>&&, const SimpleRange&, MatchStyle, State);
+    void replaceContentsOfRangeWithFragment(DocumentFragment*, const SimpleRange&, MatchStyle, State);
 
     using CompositeEditCommand::document;
 
@@ -66,7 +66,7 @@ public:
     void commit();
 
 private:
-    WritingToolsCompositionCommand(Ref<Document>&&, const SimpleRange&);
+    WritingToolsCompositionCommand(Document&, const SimpleRange&);
 
     void doApply() override { }
 

@@ -33,6 +33,7 @@
 #include "EventNames.h"
 #include "EventSender.h"
 #include "HTMLNames.h"
+#include "JSHTMLStyleElement.h"
 #include "MediaQueryParser.h"
 #include "NodeDocument.h"
 #include "NodeName.h"
@@ -47,7 +48,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLStyleElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLStyleElement);
 
 using namespace HTMLNames;
 
@@ -66,19 +67,17 @@ inline HTMLStyleElement::HTMLStyleElement(const QualifiedName& tagName, Document
 
 HTMLStyleElement::~HTMLStyleElement()
 {
-    m_styleSheetOwner.clearDocumentData(*this);
-
-    styleLoadEventSenderSingleton().cancelEvent(*this);
+    ASSERT(isConnected() || !m_styleSheetOwner.sheet());
 }
 
-Ref<HTMLStyleElement> HTMLStyleElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+HTMLStyleElement& HTMLStyleElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
 {
-    return adoptRef(*new HTMLStyleElement(tagName, document, createdByParser));
+    return *new HTMLStyleElement(tagName, document, createdByParser);
 }
 
-Ref<HTMLStyleElement> HTMLStyleElement::create(Document& document)
+HTMLStyleElement& HTMLStyleElement::create(Document& document)
 {
-    return adoptRef(*new HTMLStyleElement(styleTag, document, false));
+    return *new HTMLStyleElement(styleTag, document, false);
 }
 
 void HTMLStyleElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -91,7 +90,7 @@ void HTMLStyleElement::attributeChanged(const QualifiedName& name, const AtomStr
     case AttributeNames::mediaAttr:
         m_styleSheetOwner.setMedia(newValue);
         if (RefPtr sheet = this->sheet()) {
-            sheet->setMediaQueries(MQ::MediaQueryParser::parse(newValue, protect(document())->cssParserContext()));
+            sheet->setMediaQueries(MQ::MediaQueryParser::parse(newValue, document().cssParserContext()));
             if (CheckedPtr scope = m_styleSheetOwner.styleScope())
                 scope->didChangeStyleSheetContents();
         } else
@@ -119,7 +118,7 @@ void HTMLStyleElement::attributeChanged(const QualifiedName& name, const AtomStr
 DOMTokenList& HTMLStyleElement::blocking()
 {
     if (!m_blockingList) {
-        lazyInitialize(m_blockingList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::blockingAttr, [](Document&, StringView token) {
+        m_blockingList.set(*this, DOMTokenList::create(*this, HTMLNames::blockingAttr, [](Document&, StringView token) {
             if (equalLettersIgnoringASCIICase(token, "render"_s))
                 return true;
             return false;
@@ -195,5 +194,15 @@ void HTMLStyleElement::setDisabled(bool disabled)
     if (RefPtr sheet = this->sheet())
         sheet->setDisabled(disabled);
 }
+
+template<typename Visitor>
+void HTMLStyleElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_blockingList.visit(visitor, *this);
+}
+
+template void HTMLStyleElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLStyleElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

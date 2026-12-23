@@ -25,14 +25,14 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "ShadowRoot.h"
-#include <wtf/Ref.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
 struct HighlightsFromPointOptions {
-    Vector<Ref<ShadowRoot>> shadowRoots;
+    Vector<GCPersistent<ShadowRoot>> shadowRoots;
 };
 
 } // namespace WebCore

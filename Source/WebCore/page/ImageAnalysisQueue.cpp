@@ -147,9 +147,9 @@ void ImageAnalysisQueue::enqueueAllImagesRecursive(Frame& frame)
 {
     RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
     if (localFrame) {
-        if (RefPtr document = localFrame->document()) {
-            for (Ref image : descendantsOfType<HTMLImageElement>(*document))
-                enqueueIfNeeded(image.get());
+        if (auto* document = localFrame->document()) {
+            for (auto& image : descendantsOfType<HTMLImageElement>(*document))
+                enqueueIfNeeded(image);
         }
     }
 
@@ -163,7 +163,7 @@ void ImageAnalysisQueue::resumeProcessing()
         return;
 
     while (!m_queue.isEmpty() && m_pendingRequestCount < maximumPendingImageAnalysisCount) {
-        RefPtr element = m_queue.dequeue().element.get();
+        auto* element = m_queue.dequeue().element.get();
         if (!element || !element->isConnected())
             continue;
 

@@ -45,6 +45,7 @@
 #include "EventRegion.h"
 #include "FontCascade.h"
 #include "FontSelector.h"
+#include "GCRootedContainers.h"
 #include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "GraphicsLayer.h"
@@ -168,7 +169,7 @@ CanvasCompositingStrategy canvasCompositingStrategy(const RenderObject& renderer
 {
     ASSERT(renderer.isRenderHTMLCanvas());
     CheckedRef canvasRenderer = downcast<RenderHTMLCanvas>(renderer);
-    RefPtr context = protect(canvasRenderer->canvasElement())->renderingContext();
+    RefPtr context = canvasRenderer->canvasElement().renderingContext();
     if (canvasRenderer->hasDrawableContent() && !(context && context->delegatesDisplay()))
         return CanvasPaintedToLayer;
     if (!context)
@@ -365,7 +366,7 @@ RenderLayerBacking::RenderLayerBacking(RenderLayer& layer)
         RefPtr documentFullscreen = box->document().fullscreenIfExists();
         if (!documentFullscreen)
             return false;
-        RefPtr fullscreenElement = documentFullscreen->fullscreenElement();
+        auto* fullscreenElement = documentFullscreen->fullscreenElement();
         if (!fullscreenElement || !fullscreenElement->renderer() || protect(fullscreenElement->renderer())->pseudoElementRenderer(PseudoElementType::Backdrop) != &renderer)
             return false;
 
@@ -714,7 +715,7 @@ void RenderLayerBacking::createPrimaryGraphicsLayer()
 
 #if USE(CA)
     if (!compositor().acceleratedDrawingEnabled() && renderer().isRenderHTMLCanvas()) {
-        const RefPtr canvas = downcast<HTMLCanvasElement>(renderer().element());
+        auto* const canvas = downcast<HTMLCanvasElement>(renderer().element());
         if (canvas->shouldAccelerate())
             graphicsLayer->setAcceleratesDrawing(true);
     }
@@ -769,7 +770,7 @@ void RenderLayerBacking::destroyGraphicsLayers()
 {
     if (RefPtr graphicsLayer = m_graphicsLayer) {
         if (graphicsLayer->hasContentsDisplayDelegate()) {
-            if (RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(renderer().element())) {
+            if (auto* canvas = dynamicDowncast<HTMLCanvasElement>(renderer().element())) {
                 if (RefPtr context = canvas->renderingContext())
                     context->clearContentsFromLayer();
             }
@@ -1204,7 +1205,7 @@ void RenderLayerBacking::updateAppleVisualEffect(const Style::ComputedStyle& sty
 
     visualEffectData.effect = style.appleVisualEffect();
     visualEffectData.contextEffect = style.usedAppleVisualEffectForSubtree();
-    visualEffectData.colorScheme = protect(renderer().document())->useDarkAppearance(&style) ? AppleVisualEffectData::ColorScheme::Dark : AppleVisualEffectData::ColorScheme::Light;
+    visualEffectData.colorScheme = renderer().document().useDarkAppearance(&style) ? AppleVisualEffectData::ColorScheme::Dark : AppleVisualEffectData::ColorScheme::Light;
 
 #if HAVE(MATERIAL_HOSTING)
     if (appleVisualEffectIsHostedMaterial(style.appleVisualEffect())) {
@@ -1594,24 +1595,24 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
 
 #if ENABLE(VIDEO)
     else if (CheckedPtr renderVideo = dynamicDowncast<RenderVideo>(renderer); renderVideo && renderVideo->shouldDisplayVideo()) {
-        Ref videoElement = downcast<HTMLVideoElement>(*renderer->element());
+        auto& videoElement = downcast<HTMLVideoElement>(*renderer->element());
         if (graphicsLayer->layerMode() == GraphicsLayer::LayerMode::LayerHostingContextId
 #if ENABLE(GPU_PROCESS)
-            && videoElement->document().settings().blockMediaLayerRehostingInWebContentProcess()
-            && videoElement->document().page()
-            && videoElement->document().page()->chrome().client().isUsingUISideCompositing()
+            && videoElement.document().settings().blockMediaLayerRehostingInWebContentProcess()
+            && videoElement.document().page()
+            && videoElement.document().page()->chrome().client().isUsingUISideCompositing()
 #endif
             )
             graphicsLayer->setContentsToVideoElement(videoElement, GraphicsLayer::ContentsLayerPurpose::Media);
         else
-            graphicsLayer->setContentsToMediaPlayer(protect(videoElement->player()), GraphicsLayer::ContentsLayerPurpose::Media);
+            graphicsLayer->setContentsToMediaPlayer(protect(videoElement.player()), GraphicsLayer::ContentsLayerPurpose::Media);
         updateContentsRects();
     }
 #endif
     else if (RefPtr remoteFrame = is<RenderWidget>(renderer) ? downcast<RenderWidget>(renderer).remoteFrame() : nullptr; remoteFrame && remoteFrame->layerHostingContextIdentifier())
         graphicsLayer->setContentsToPlatformLayerHost(*remoteFrame->layerHostingContextIdentifier());
     else if (shouldSetContentsDisplayDelegate()) {
-        RefPtr canvas = downcast<HTMLCanvasElement>(renderer->element());
+        auto* canvas = downcast<HTMLCanvasElement>(renderer->element());
         if (RefPtr context = canvas->renderingContext())
             context->setContentsToLayer(graphicsLayer);
 
@@ -1619,7 +1620,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
     }
 #if ENABLE(MODEL_ELEMENT)
     else if (is<RenderModel>(renderer)) {
-        RefPtr element = downcast<HTMLModelElement>(renderer->element());
+        auto* element = downcast<HTMLModelElement>(renderer->element());
 
         auto modelBackgroundColor = blendSourceOver(renderer->theme().systemColor(CSSValueID::Canvas, renderer->styleColorOptions(StyleColorOptionsPurpose::Rendering)), rendererBackgroundColor());
         element->configureGraphicsLayer(graphicsLayer, modelBackgroundColor);
@@ -1630,7 +1631,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
 #endif // ENABLE(MODEL_ELEMENT)
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = renderer->element()) {
+    if (auto* element = renderer->element()) {
         if (CheckedPtr controller = element->spatialPortalController()) {
             configureSpatialPortalLayer(*controller);
             layerConfigChanged = true;
@@ -2191,11 +2192,11 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
 
 #if ENABLE(MODEL_ELEMENT)
     if (is<RenderModel>(renderer))
-        protect(downcast<HTMLModelElement>(renderer->element()))->sizeMayHaveChanged();
+        downcast<HTMLModelElement>(renderer->element())->sizeMayHaveChanged();
 #endif
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = renderer->element()) {
+    if (auto* element = renderer->element()) {
         if (CheckedPtr controller = element->spatialPortalController())
             controller->sizeMayHaveChanged();
     }
@@ -2294,7 +2295,7 @@ void RenderLayerBacking::updateAfterDescendants()
     }
 
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr element = renderer().element()) {
+    if (auto* element = renderer().element()) {
         if (CheckedPtr controller = element->spatialPortalController())
             updatePortalPromotedChildren(*controller);
     }
@@ -2326,7 +2327,7 @@ static bool collectPortalHostedLayers(RenderLayer& promotedChild, NodeIdentifier
         RefPtr graphicsLayer = backing->graphicsLayer();
 #if ENABLE(VIDEO)
         if (isHostedVideo && compositedWithOwnBackingStore(layer)) {
-            RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(layer.renderer().element());
+            auto* videoElement = dynamicDowncast<HTMLVideoElement>(layer.renderer().element());
             if (!videoElement || backing->tiledBacking() || !SpatialPortalController::canHostPromotedChild(layer.renderer()))
                 return false;
 
@@ -2400,7 +2401,7 @@ static bool collectPortalHostedLayers(RenderLayer& promotedChild, NodeIdentifier
         } else
 #endif
         if (compositedWithOwnBackingStore(layer) && graphicsLayer->drawsContent()) {
-            RefPtr element = layer.renderer().element();
+            auto* element = layer.renderer().element();
             if (!element || backing->tiledBacking() || !SpatialPortalController::canHostPromotedChild(layer.renderer()))
                 return false;
 
@@ -2497,7 +2498,7 @@ void RenderLayerBacking::updatePortalPromotedChildren(SpatialPortalController& c
     Vector<PortalPromotedChild> children;
     CheckedRef owningLayer = *m_owningLayer;
     forEachPromotedChild(owningLayer, [&](RenderLayer& childLayer) {
-        RefPtr childElement = childLayer.renderer().element();
+        auto* childElement = childLayer.renderer().element();
         if (!childElement || !compositedWithOwnBackingStore(childLayer) || childLayer.paintsIntoProvidedBacking() || !canHostAncestorsOfPromotedChild(childLayer, owningLayer))
             return;
 
@@ -2528,7 +2529,7 @@ void RenderLayerBacking::updateIsHostedInSpatialPortalScene()
 
 static SpatialPortalController* spatialPortalControllerForPortalLayer(const RenderLayer& portalLayer)
 {
-    RefPtr portalElement = portalLayer.renderer().element();
+    auto* portalElement = portalLayer.renderer().element();
     return portalElement ? portalElement->spatialPortalController() : nullptr;
 }
 
@@ -2549,7 +2550,7 @@ CheckedPtr<SpatialPortalController> RenderLayerBacking::hostingSpatialPortalCont
         return nullptr;
 
     CheckedPtr controller = spatialPortalControllerForPortalLayer(*portalLayer);
-    RefPtr element = renderer().element();
+    auto* element = renderer().element();
     if (!element || !controller || !controller->hostsPromotedChild(element->nodeIdentifier()))
         return nullptr;
 
@@ -2820,7 +2821,7 @@ void RenderLayerBacking::updateDrawsContent(PaintedContentsInfo& contentsInfo)
     }
 
 #if HAVE(SUPPORT_HDR_DISPLAY)
-    if (protect(renderer().document())->drawsHDRContent())
+    if (renderer().document().drawsHDRContent())
         contentsInfo.setDetectsHDRContent();
 #endif
 
@@ -2880,7 +2881,7 @@ bool RenderLayerBacking::maintainsEventRegion() const
 #endif
 #if ENABLE(TOUCH_EVENT_REGIONS)
     if (renderer().document().shouldUseTouchEventRegions()) {
-        if (protect(renderer().document())->hasTouchEventHandlers())
+        if (renderer().document().hasTouchEventHandlers())
             return true;
         if (renderer().document().needsPointerEventHandlingForPopoverOrDialog())
             return true;
@@ -3728,7 +3729,7 @@ bool RenderLayerBacking::needsSystemPreviewBadgeLayer() const
     CheckedPtr renderModel = dynamicDowncast<RenderModel>(renderer());
     if (!renderModel)
         return false;
-    RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(renderModel->modelElement().parentElement());
+    auto* anchor = dynamicDowncast<HTMLAnchorElement>(renderModel->modelElement().parentElement());
     return anchor && anchor->isSystemPreviewLink();
 #else
     // On other platforms the inline paint in RenderModel::paintReplaced is sufficient.
@@ -4843,7 +4844,7 @@ GraphicsLayer* RenderLayerBacking::childForSuperlayers() const
     if (m_owningLayer->isRenderViewLayer()) {
         // If the document element is captured, then the RenderView's layer will get attached
         // into the view-transition tree, and we instead want to attach the root of the VT tree to our ancestor.
-        if (protect(m_owningLayer->renderer().document())->activeViewTransitionCapturedDocumentElement()) {
+        if (m_owningLayer->renderer().document().activeViewTransitionCapturedDocumentElement()) {
             if (WeakPtr viewTransitionContainingBlock = m_owningLayer->renderer().view().viewTransitionContainingBlock(); viewTransitionContainingBlock && viewTransitionContainingBlock->hasLayer() && viewTransitionContainingBlock->layer()->backing())
                 return viewTransitionContainingBlock->layer()->backing()->childForSuperlayers();
         }
@@ -5845,7 +5846,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
     OptionSet<AcceleratedEffectProperty> replacedAcceleratedProperties;
 
     AcceleratedEffects acceleratedEffects;
-    Vector<std::pair<Ref<AcceleratedEffect>, Ref<KeyframeEffect>>> filterEffects;
+    GCRootedVector<std::pair<Ref<AcceleratedEffect>, KeyframeEffect*>> filterEffects;
     HashSet<Ref<AcceleratedTimeline>> effectTimelines;
     if (auto* effectStack = target->keyframeEffectStack()) {
         if (effectStack->allowsAcceleration()) {
@@ -5859,7 +5860,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
                 disallowedAcceleratedProperties.add(transformRelatedAcceleratedProperties);
 
             for (const auto& weakEffect : effectStack->sortedEffects() | std::views::reverse) {
-                RefPtr effect = weakEffect;
+                auto* effect = weakEffect.get();
                 if (!effect || !effect->canHaveAcceleratedRepresentation() || !effect->canBeAccelerated())
                     continue;
                 if (!disallowedAcceleratedProperties.containsAll(transformRelatedAcceleratedProperties)) {
@@ -5903,7 +5904,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
                     hasEffectAffectingBackdropFilter = true;
                 }
                 if (acceleratedProperties.contains(AcceleratedEffectProperty::Filter))
-                    filterEffects.append(std::pair { acceleratedEffect, Ref { *effect } });
+                    filterEffects.append(std::pair { acceleratedEffect, effect });
                 effectTimelines.add(Ref { *acceleratedEffect->timeline() });
                 acceleratedEffects.append(WTF::move(acceleratedEffect));
             }

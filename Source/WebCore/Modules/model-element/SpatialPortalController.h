@@ -27,6 +27,7 @@
 
 #if ENABLE(SPATIAL_PORTAL)
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LayoutSize.h>
 #include <WebCore/ModelPlayer.h>
 #include <WebCore/NodeIdentifier.h>
@@ -220,9 +221,9 @@ private:
     void unloadAllChildModels();
     void saveChildState(NodeIdentifier, HostedModel&, bool onSuspend);
     HTMLModelElement* hostedModelElement(NodeIdentifier) const;
-    Vector<Ref<HTMLModelElement>> hostedModelsInTreeOrder() const;
+    Vector<GCPersistent<HTMLModelElement>> hostedModelsInTreeOrder() const;
     void updateAnchors();
-    static AnchorsByName collectAnchorNames(const Vector<Ref<HTMLModelElement>>& modelsInTreeOrder);
+    static AnchorsByName collectAnchorNames(const Vector<GCPersistent<HTMLModelElement>>& modelsInTreeOrder);
     AnchorResolution resolvedAnchorNode(const Element&, const Style::ComputedStyle&, const AnchorsByName&) const;
     ResolvedAnchor resolvedAnchor(const Element&, const Style::ComputedStyle&, const AnchorsByName&, bool& warningIssued) const;
     void updateAnchorForChild(const HTMLModelElement&, HostedModel&, const Style::ComputedStyle&, const AnchorsByName&);

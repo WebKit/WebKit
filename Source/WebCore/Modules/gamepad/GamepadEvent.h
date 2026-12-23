@@ -34,20 +34,20 @@
 namespace WebCore {
 
 class GamepadEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(GamepadEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(GamepadEvent);
 public:
-    static Ref<GamepadEvent> create(const AtomString& eventType, Ref<Gamepad>&& gamepad)
+    static GamepadEvent& create(const AtomString& eventType, Ref<Gamepad>&& gamepad)
     {
-        return adoptRef(*new GamepadEvent(eventType, WTF::move(gamepad)));
+        return *new GamepadEvent(eventType, WTF::move(gamepad));
     }
 
     struct Init : EventInit {
         RefPtr<Gamepad> gamepad;
     };
 
-    static Ref<GamepadEvent> create(const AtomString& eventType, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static GamepadEvent& create(const AtomString& eventType, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new GamepadEvent(eventType, WTF::move(initializer), isTrusted));
+        return *new GamepadEvent(eventType, WTF::move(initializer), isTrusted);
     }
 
     Gamepad* gamepad() const LIFETIME_BOUND { return m_gamepad; }

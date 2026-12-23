@@ -72,7 +72,7 @@ MathMLOperatorElement& RenderMathMLOperator::element() const
 
 char32_t RenderMathMLOperator::singleCharCodePoint() const
 {
-    auto operatorChar = protect(element())->operatorChar();
+    auto operatorChar = element().operatorChar();
     if (operatorChar.hasTwoCharacters)
         return 0;
     return operatorChar.character;
@@ -87,7 +87,7 @@ bool RenderMathMLOperator::isInvisibleOperator() const
 
 bool RenderMathMLOperator::hasOperatorFlag(MathMLOperatorDictionary::Flag flag) const
 {
-    return protect(element())->hasProperty(flag);
+    return element().hasProperty(flag);
 }
 
 bool RenderMathMLOperator::isLargeOperatorInDisplayStyle() const
@@ -99,8 +99,8 @@ LayoutUnit RenderMathMLOperator::leadingSpace() const
 {
     // FIXME: Negative leading spaces must be implemented (https://webkit.org/b/124830).
     CheckedRef style = this->style();
-    LayoutUnit leadingSpace = toUserUnits(protect(element())->defaultLeadingSpace(), style, 0);
-    leadingSpace = toUserUnits(protect(element())->leadingSpace(), style, leadingSpace);
+    LayoutUnit leadingSpace = toUserUnits(element().defaultLeadingSpace(), style, 0);
+    leadingSpace = toUserUnits(element().leadingSpace(), style, leadingSpace);
     return std::max<LayoutUnit>(0, leadingSpace);
 }
 
@@ -108,8 +108,8 @@ LayoutUnit RenderMathMLOperator::trailingSpace() const
 {
     // FIXME: Negative trailing spaces must be implemented (https://webkit.org/b/124830).
     CheckedRef style = this->style();
-    LayoutUnit trailingSpace = toUserUnits(protect(element())->defaultTrailingSpace(), style, 0);
-    trailingSpace = toUserUnits(protect(element())->trailingSpace(), style, trailingSpace);
+    LayoutUnit trailingSpace = toUserUnits(element().defaultTrailingSpace(), style, 0);
+    trailingSpace = toUserUnits(element().trailingSpace(), style, trailingSpace);
     return std::max<LayoutUnit>(0, trailingSpace);
 }
 
@@ -119,14 +119,14 @@ LayoutUnit RenderMathMLOperator::minSize() const
     // percentage values are relative to the unstretched size ("height of g").
     // If the unstretched size is unavailable (e.g. base glyph not found),
     // percentages and the default resolve to 0 (no constraint).
-    return toUserUnits(protect(element())->minSize(), protect(style()), m_mathOperator.unstretchedSize());
+    return toUserUnits(element().minSize(), protect(style()), m_mathOperator.unstretchedSize());
 }
 
 LayoutUnit RenderMathMLOperator::maxSize() const
 {
     // Default maxsize is infinity. Percentages are relative to the unstretched size.
-    Ref protectedElement = element();
-    const auto& length = protectedElement->maxSize();
+    auto& protectedElement = element();
+    auto length = protectedElement.maxSize();
     if (length.type == MathMLElement::LengthType::ParsingFailed)
         return intMaxForLayoutUnit;
 
@@ -135,7 +135,7 @@ LayoutUnit RenderMathMLOperator::maxSize() const
 
 bool RenderMathMLOperator::isVertical() const
 {
-    return protect(element())->operatorChar().isVertical;
+    return element().operatorChar().isVertical;
 }
 
 

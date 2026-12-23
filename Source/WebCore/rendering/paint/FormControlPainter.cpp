@@ -203,7 +203,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
         auto description = itemFont.fontDescription();
         description.setWeight(description.bolderWeight());
         itemFont = FontCascade(WTF::move(description), itemFont);
-        itemFont.update(&protect(listBox.document())->fontSelector());
+        itemFont.update(&listBox.document().fontSelector());
     }
 
     // Draw the item text
@@ -282,7 +282,7 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
         else
             contentLogicalLeft -= control->textIndentOffset();
 
-        RefPtr button = control->uploadButton();
+        auto* button = control->uploadButton();
         if (!button)
             return;
 

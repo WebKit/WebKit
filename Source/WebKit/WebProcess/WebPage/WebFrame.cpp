@@ -96,6 +96,7 @@
 #include <WebCore/FrameInlines.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/FrameSnapshotting.h>
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/HTMLFormElement.h>
 #include <WebCore/HTMLFrameOwnerElement.h>
 #include <WebCore/HTMLInputElement.h>
@@ -174,7 +175,7 @@ Ref<WebFrame> WebFrame::createSubframe(WebPage& page, WebFrame& parent, const At
     auto effectiveSandboxFlags = ownerElement.sandboxFlags();
     if (RefPtr parentLocalFrame = parent.coreLocalFrame())
         effectiveSandboxFlags.add(parentLocalFrame->effectiveSandboxFlags());
-    auto effectiveReferrerPolicy = resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), protect(ownerElement.document())->referrerPolicy());
+    auto effectiveReferrerPolicy = resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), ownerElement.document().referrerPolicy());
 
     auto frameID = WebCore::generateFrameIdentifier();
     auto frame = create(page, frameID);
@@ -305,7 +306,7 @@ FrameInfoData WebFrame::info() const
 {
     RefPtr coreFrame = this->coreFrame();
     RefPtr coreLocalFrame = this->coreLocalFrame();
-    RefPtr document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
+    auto* document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
     RefPtr loadingFrame = m_provisionalFrame ? m_provisionalFrame : coreLocalFrame;
 
     WebFrameMetrics metrics;
@@ -404,7 +405,7 @@ bool WebFrame::initiatingDocumentIsStillCurrent(const PolicyCheck& policyCheck) 
     RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get());
     if (!localFrame || !localFrame->page())
         return false;
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     return document && document->identifier() == policyCheck.initiatingDocument;
 }
 
@@ -433,7 +434,7 @@ DidCacheOutgoingDocument WebFrame::loadDidCommitInAnotherProcess(WebCore::Proces
     }
 
     RefPtr parent = localFrame->tree().parent();
-    RefPtr ownerElement = localFrame->ownerElement();
+    auto* ownerElement = localFrame->ownerElement();
 
     // Subframes in the back/forward cache are detached from their parents.
     if (!parent && !localFrame->isMainFrame()) {
@@ -448,7 +449,7 @@ DidCacheOutgoingDocument WebFrame::loadDidCommitInAnotherProcess(WebCore::Proces
 
     // loadDidCommitInAnotherProcess implies the new frame is cross-origin to the current frame.
     // Cross-origin navigation doesn't trigger view transitions, and does not provide any activation information.
-    protect(localFrame->document())->dispatchPageswapEvent(CanTriggerCrossDocumentViewTransition::No, nullptr);
+    localFrame->document()->dispatchPageswapEvent(CanTriggerCrossDocumentViewTransition::No, nullptr);
 
     // Must precede setMainFrame() because CachedPage captures the page's current main frame.
     bool didCache = false;
@@ -541,7 +542,7 @@ void WebFrame::createProvisionalFrame(ProvisionalFrameCreationParameters&& param
     m_frameIDBeforeProvisionalNavigation = parameters.frameIDBeforeProvisionalNavigation;
     localFrame->init();
     if (!localFrame->isMainFrame())
-        protect(localFrame->document())->setURL(URL { aboutBlankURL() });
+        localFrame->document()->setURL(URL { aboutBlankURL() });
 
     // If network/page instrumentation was enabled via WebPageCreationParameters (before
     // this frame existed), create the per-frame proxies for it now. Under Site Isolation
@@ -619,7 +620,7 @@ static bool shouldClearWindowNameOnReplacement(const WebCore::RemoteFrame& remot
     if (!remoteFrame.isMainFrame() || remoteFrame.opener())
         return false;
 
-    RefPtr document = localFrame.document();
+    auto* document = localFrame.document();
     return !document || !protect(document->securityOrigin())->isSameOriginAs(protect(remoteFrame.frameDocumentSecurityOriginOrOpaque()));
 }
 
@@ -688,7 +689,7 @@ void WebFrame::commitProvisionalFrame()
     }
 
     RefPtr parent = remoteFrame->tree().parent();
-    RefPtr ownerElement = remoteFrame->ownerElement();
+    auto* ownerElement = remoteFrame->ownerElement();
     RefPtr ownerRenderer = remoteFrame->ownerRenderer();
 
     if (parent)
@@ -704,13 +705,13 @@ void WebFrame::commitProvisionalFrame()
     if (ownerRenderer)
         ownerRenderer->setWidget(localFrame->view());
 
-    localFrame->setOwnerElement(ownerElement.get());
+    localFrame->setOwnerElement(ownerElement);
     // Reading the owner zoom needs the parent and owner element set above.
     localFrame->frameOwnerZoomDidChange();
     if (remoteFrame->isMainFrame())
         corePage->setMainFrame(*localFrame);
     localFrame->takeWindowProxyAndOpenerFrom(*remoteFrame);
-    if (RefPtr document = localFrame->document())
+    if (auto* document = localFrame->document())
         document->didBecomeCurrentDocumentInFrame();
 
     if (corePage->focusController().focusedFrame() == remoteFrame.get())
@@ -910,7 +911,7 @@ void WebFrame::startDownload(const WebCore::ResourceRequest& request, const Stri
         return;
     }
     RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get());
-    auto topOrigin = localFrame && localFrame->document() ? std::optional { protect(localFrame->document())->topOrigin().data() } : std::nullopt;
+    auto topOrigin = localFrame && localFrame->document() ? std::optional { localFrame->document()->topOrigin().data() } : std::nullopt;
     auto policyDownloadID = *std::exchange(m_policyDownloadID, std::nullopt);
 
     std::optional<NavigatingToAppBoundDomain> isAppBound = NavigatingToAppBoundDomain::No;
@@ -932,7 +933,7 @@ void WebFrame::convertMainResourceLoadToDownload(DocumentLoader* documentLoader,
     RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get());
     if (!localFrame)
         localFrame = m_provisionalFrame.get();
-    auto topOrigin = localFrame && localFrame->document() ? std::optional { protect(localFrame->document())->topOrigin().data() } : std::nullopt;
+    auto topOrigin = localFrame && localFrame->document() ? std::optional { localFrame->document()->topOrigin().data() } : std::nullopt;
     auto policyDownloadID = *std::exchange(m_policyDownloadID, std::nullopt);
 
     RefPtr mainResourceLoader = documentLoader->mainResourceLoader();
@@ -959,7 +960,7 @@ void WebFrame::addConsoleMessage(MessageSource messageSource, MessageLevel messa
     if (!localFrame)
         return;
 
-    if (RefPtr document = localFrame->document())
+    if (auto* document = localFrame->document())
         document->addConsoleMessage(messageSource, messageLevel, message, requestID);
 }
 
@@ -968,7 +969,7 @@ String WebFrame::source() const
     RefPtr localFrame = dynamicDowncast<LocalFrame>(m_coreFrame.get());
     if (!localFrame)
         return String();
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return String();
     RefPtr decoder = document->decoder();
@@ -1006,11 +1007,11 @@ String WebFrame::contentsAsString() const
         return builder.toString();
     }
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return String();
 
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return String();
 
@@ -1045,7 +1046,7 @@ bool WebFrame::isFrameSet() const
     if (!localFrame)
         return false;
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return false;
     return document->isFrameSet();
@@ -1107,7 +1108,7 @@ String WebFrame::innerText() const
     if (!localFrame->document()->documentElement())
         return String();
 
-    return protect(protect(localFrame->document())->documentElement())->innerText();
+    return localFrame->document()->documentElement()->innerText();
 }
 
 RefPtr<WebFrame> WebFrame::parentFrame() const
@@ -1160,7 +1161,7 @@ unsigned WebFrame::pendingUnloadCount() const
     if (!localFrame)
         return 0;
 
-    return protect(protect(localFrame->document())->window())->pendingUnloadEventListeners();
+    return protect(localFrame->document()->window())->pendingUnloadEventListeners();
 }
 
 bool WebFrame::allowsFollowingLink(const URL& url) const
@@ -1169,7 +1170,7 @@ bool WebFrame::allowsFollowingLink(const URL& url) const
     if (!localFrame)
         return true;
 
-    return protect(protect(localFrame->document())->securityOrigin())->canDisplay(url, WebCore::OriginAccessPatternsForWebProcess::singleton());
+    return protect(localFrame->document()->securityOrigin())->canDisplay(url, WebCore::OriginAccessPatternsForWebProcess::singleton());
 }
 
 JSGlobalContextRef WebFrame::jsContext()
@@ -1217,7 +1218,7 @@ void WebFrame::setAccessibleName(const AtomString& accessibleName)
     if (!localFrame)
         return;
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return;
 
@@ -1355,11 +1356,11 @@ bool WebFrame::containsAnyFormControls() const
     if (!localFrame)
         return false;
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return false;
 
-    for (Ref child : childrenOfType<Element>(*document)) {
+    for (auto& child : childrenOfType<Element>(*document)) {
         if (is<HTMLTextFormControlElement>(child) || is<HTMLSelectElement>(child))
             return true;
     }
@@ -1417,8 +1418,8 @@ JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleNodeHandle* nodeHandle, Inj
         return nullptr;
 
     JSC::JSLockHolder lock(globalObject);
-    RefPtr coreNode = nodeHandle->coreNode();
-    return toRef(globalObject, coreNode ? toJS(globalObject, globalObject, coreNode.releaseNonNull()) : JSC::jsNull());
+    auto* coreNode = nodeHandle->coreNode();
+    return toRef(globalObject, coreNode ? toJS(globalObject, globalObject, *coreNode) : JSC::jsNull());
 }
 
 JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleRangeHandle* rangeHandle, InjectedBundleScriptWorld* world)
@@ -1432,7 +1433,7 @@ JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleRangeHandle* rangeHandle, I
         return nullptr;
 
     JSC::JSLockHolder lock(globalObject);
-    return toRef(globalObject, toJS(globalObject, globalObject, Ref { rangeHandle->coreRange() }.get()));
+    return toRef(globalObject, toJS(globalObject, globalObject, rangeHandle->coreRange()));
 }
 
 String WebFrame::counterValue(JSObjectRef element)
@@ -1440,8 +1441,8 @@ String WebFrame::counterValue(JSObjectRef element)
     if (!toJS(element)->inherits<JSElement>())
         return String();
 
-    Ref coreElement = downcast<JSElement>(toJS(element))->wrapped();
-    return counterValueForElement(coreElement.ptr());
+    auto& coreElement = downcast<JSElement>(toJS(element))->wrapped();
+    return counterValueForElement(&coreElement);
 }
 
 String WebFrame::provisionalURL() const
@@ -1519,7 +1520,7 @@ static void scheduleTextAutosizingResetAfterLayout(LocalFrame& rootFrame)
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame || &localFrame->rootFrame() != &rootFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         if (CheckedPtr renderView = document->renderView())
@@ -1553,7 +1554,7 @@ void WebFrame::updateLocalFrameRect(WebCore::LocalFrame& localFrame, WebCore::In
 
     if (rectChanged) {
         if (isInitialFrameRect == IsInitialFrameRect::Yes) {
-            RefPtr document = localFrame.document();
+            auto* document = localFrame.document();
             bool loadedWhileHidden = document && document->loadEventFinished() && !frameView->ownerHasRendererInParentFrameProcess();
             if (!loadedWhileHidden)
                 frameView->primeResizeEventBaseline(loadedWhileHidden ? IntSize { } : newRect.size());
@@ -1602,7 +1603,7 @@ void WebFrame::setTextDirection(const String& direction)
 #if PLATFORM(COCOA)
 RetainPtr<CFDataRef> WebFrame::webArchiveData(FrameFilterFunction callback, void* context)
 {
-    Ref document = *coreLocalFrame()->document();
+    auto& document = *coreLocalFrame()->document();
     LegacyWebArchive::ArchiveOptions options {
         LegacyWebArchive::ShouldSaveScriptsFromMemoryCache::Yes,
         LegacyWebArchive::ShouldArchiveSubframes::Yes
@@ -1669,11 +1670,11 @@ inline DocumentLoader* WebFrame::policySourceDocumentLoader() const
     if (!coreFrame)
         return nullptr;
 
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return nullptr;
 
-    RefPtr mainFrameDocument = document->mainFrameDocument();
+    auto* mainFrameDocument = document->mainFrameDocument();
     if (!mainFrameDocument)
         return document->loader();
 
@@ -1856,11 +1857,11 @@ String WebFrame::frameTextForTesting(bool includeSubframes)
     // Use plainText() directly instead of innerText() to avoid the WHATWG
     // spec-compliant newline changes (e.g. blank lines around <p>) that
     // would require rebaselining hundreds of layout tests.
-    Ref documentElement = *protect(protect(localFrame->document())->documentElement());
-    protect(localFrame->document())->updateLayoutIgnorePendingStylesheets();
-    String text = documentElement->renderer()
+    auto& documentElement = *localFrame->document()->documentElement();
+    localFrame->document()->updateLayoutIgnorePendingStylesheets();
+    String text = documentElement.renderer()
         ? plainText(makeRangeSelectingNodeContents(documentElement))
-        : documentElement->textContent(true);
+        : documentElement.textContent(true);
     if (text.isNull())
         return { };
 
@@ -1891,8 +1892,8 @@ String WebFrame::frameTextForTesting(bool includeSubframes)
 
 static RefPtr<WebKitJSHandle> createJSHandle(Node& node, DOMWrapperWorld& world)
 {
-    Ref document = node.document();
-    RefPtr frame = document->frame();
+    auto& document = node.document();
+    RefPtr frame = document.frame();
     if (!frame)
         return { };
 
@@ -2032,17 +2033,17 @@ void WebFrame::scrollRectToVisibleContinuingFromFrameInternal(WebCore::FrameIden
     });
 }
 
-static RefPtr<Node> nodeFromJSHandleIdentifier(JSHandleIdentifier identifier)
+static Node* nodeFromJSHandleIdentifier(JSHandleIdentifier identifier)
 {
     auto* object = WebKitJSHandle::objectForIdentifier(identifier);
     if (!object)
-        return { };
+        return nullptr;
 
     auto* jsNode = dynamicDowncast<JSNode>(object);
     if (!jsNode)
-        return { };
+        return nullptr;
 
-    return jsNode->wrapped();
+    return &jsNode->wrapped();
 }
 
 static RefPtr<ImageData> imageDataFromJSHandleIdentifier(JSHandleIdentifier identifier)
@@ -2103,8 +2104,8 @@ void WebFrame::takeSnapshotOfNode(JSHandleIdentifier identifier, CompletionHandl
         return completion({ });
 
     RefPtr<ShareableBitmap> bitmap;
-    if (RefPtr node = nodeFromJSHandleIdentifier(identifier)) {
-        protect(node->document())->updateLayoutIgnorePendingStylesheets();
+    if (auto* node = nodeFromJSHandleIdentifier(identifier)) {
+        node->document().updateLayoutIgnorePendingStylesheets();
         bitmap = page->shareableBitmapForNodeIncludingOffscreen(*node);
     }
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -2244,7 +2245,7 @@ static TextExtraction::Interaction interactionWithResolvedTargetNode(TextExtract
     if (interaction.nodeIdentifier || !interaction.targetNodeHandleIdentifier)
         return interaction;
 
-    if (RefPtr node = nodeFromJSHandleIdentifier(*interaction.targetNodeHandleIdentifier))
+    if (auto* node = nodeFromJSHandleIdentifier(*interaction.targetNodeHandleIdentifier))
         interaction.nodeIdentifier = node->nodeIdentifier();
 
     return interaction;
@@ -2282,7 +2283,7 @@ void WebFrame::requestJSHandleForExtractedText(TextExtraction::ExtractedText&& e
     if (!frame)
         return completion({ });
 
-    RefPtr element = TextExtraction::elementForExtractedText(*frame, WTF::move(extractedText));
+    auto* element = WTF::getPtr(TextExtraction::elementForExtractedText(*frame, WTF::move(extractedText)));
     if (!element)
         return completion({ });
 
@@ -2299,7 +2300,7 @@ void WebFrame::requestContainerJSHandleForExtractedText(TextExtraction::Extracte
     if (!frame)
         return completion({ });
 
-    RefPtr element = TextExtraction::containerElementForExtractedText(*frame, WTF::move(extractedText));
+    auto* element = WTF::getPtr(TextExtraction::containerElementForExtractedText(*frame, WTF::move(extractedText)));
     if (!element)
         return completion({ });
 
@@ -2316,7 +2317,7 @@ void WebFrame::requestContainerJSHandleForSearchTexts(Vector<String>&& searchTex
     if (!frame)
         return completion({ });
 
-    RefPtr element = TextExtraction::containerElementForSearchTexts(*frame, WTF::move(searchTexts), WTF::move(targetNodeIdentifier));
+    auto* element = WTF::getPtr(TextExtraction::containerElementForSearchTexts(*frame, WTF::move(searchTexts), WTF::move(targetNodeIdentifier)));
     if (!element)
         return completion({ });
 
@@ -2339,22 +2340,20 @@ static CheckedPtr<RenderLayer> nextLayerInPreOrder(RenderLayer& layer, const Ren
     return { };
 }
 
-static Vector<Ref<Element>> outOfFlowElements(const RenderView& renderView)
+static void collectOutOfFlowElements(const RenderView& renderView, GCRootedVector<Element*>& elements)
 {
-    Vector<Ref<Element>> elements;
     CheckedPtr rootLayer = renderView.layer();
     if (!rootLayer)
-        return elements;
+        return;
 
     for (CheckedPtr layer = rootLayer; layer; layer = nextLayerInPreOrder(*layer, *rootLayer)) {
         CheckedRef renderer = layer->renderer();
         if (!renderer->isOutOfFlowPositioned() && !renderer->isStickilyPositioned())
             continue;
 
-        if (RefPtr element = renderer->element(); element && !element->isPseudoElement())
-            elements.append(element.releaseNonNull());
+        if (auto* element = renderer->element(); element && !element->isPseudoElement())
+            elements.append(element);
     }
-    return elements;
 }
 
 void WebFrame::requestJSHandlesForOutOfFlowElements(const ContentWorldData& worldData, CompletionHandler<void(Vector<JSHandleInfo>&&)>&& completion)
@@ -2371,7 +2370,7 @@ void WebFrame::requestJSHandlesForOutOfFlowElements(const ContentWorldData& worl
     if (!world)
         return completion({ });
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return completion({ });
 
@@ -2381,9 +2380,10 @@ void WebFrame::requestJSHandlesForOutOfFlowElements(const ContentWorldData& worl
     if (!renderView)
         return completion({ });
 
-    auto elements = outOfFlowElements(*renderView);
-    completion(WTF::compactMap(elements, [&](const Ref<Element>& element) -> std::optional<JSHandleInfo> {
-        auto handleAndInfo = createAndPrepareToSendJSHandle(element.get(), *world);
+    GCRootedVector<Element*> elements;
+    collectOutOfFlowElements(*renderView, elements);
+    completion(WTF::compactMap(elements, [&](Element* element) -> std::optional<JSHandleInfo> {
+        auto handleAndInfo = createAndPrepareToSendJSHandle(*element, *world);
         if (!handleAndInfo)
             return std::nullopt;
         return WTF::move(handleAndInfo->second);
@@ -2398,9 +2398,12 @@ void WebFrame::requestContentFrameIdentifierForNode(NodeIdentifier nodeIdentifie
 void WebFrame::findFirstConnectedNode(Vector<NodeIdentifier>&& candidatesMoveIn, CompletionHandler<void(std::optional<NodeIdentifier>)>&& completion)
 {
     const auto candidates = WTF::move(candidatesMoveIn);
+    RefPtr frame = coreLocalFrame();
     for (auto& candidate : candidates) {
-        RefPtr node = Node::fromIdentifier(candidate);
-        if (node && node->isConnected())
+        // Nodes of a document this frame navigated away from stay alive until they are garbage
+        // collected, and are still connected within that document.
+        auto* node = Node::fromIdentifier(candidate);
+        if (node && node->isConnected() && frame && node->document().frame() == frame.get())
             return completion(candidate);
     }
 
@@ -2409,11 +2412,11 @@ void WebFrame::findFirstConnectedNode(Vector<NodeIdentifier>&& candidatesMoveIn,
 
 void WebFrame::getSelectorPathsForNode(JSHandleInfo&& handle, CompletionHandler<void(Vector<HashSet<String>>&&)>&& completion)
 {
-    RefPtr node = nodeFromJSHandleIdentifier(handle.identifier);
+    auto* node = nodeFromJSHandleIdentifier(handle.identifier);
     if (!node)
         return completion({ });
 
-    RefPtr element = dynamicDowncast<Element>(*node) ?: node->parentElementInComposedTree();
+    auto* element = dynamicDowncast<Element>(*node) ?: node->parentElementInComposedTree();
     if (!element)
         return completion({ });
 
@@ -2426,11 +2429,11 @@ void WebFrame::getNodeForSelectorPaths(Vector<HashSet<String>>&& selectors, Comp
     if (!frame)
         return completion({ });
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return completion({ });
 
-    RefPtr element = ElementTargetingController::elementFromSelectors(*document, selectors);
+    auto* element = WTF::getPtr(ElementTargetingController::elementFromSelectors(*document, selectors));
     if (!element)
         return completion({ });
 

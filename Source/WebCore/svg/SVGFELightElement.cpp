@@ -42,8 +42,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFELightElement);
-
 SVGFELightElement::SVGFELightElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
 {
@@ -119,7 +117,7 @@ void SVGFELightElement::svgAttributeChanged(const QualifiedName& attrName)
             || attrName == SVGNames::zAttr || attrName == SVGNames::pointsAtXAttr || attrName == SVGNames::pointsAtYAttr || attrName == SVGNames::pointsAtZAttr
             || attrName == SVGNames::specularExponentAttr || attrName == SVGNames::limitingConeAngleAttr);
 
-        RefPtr parent = parentElement();
+        auto* parent = parentElement();
         if (!parent)
             return;
 
@@ -127,10 +125,10 @@ void SVGFELightElement::svgAttributeChanged(const QualifiedName& attrName)
         if (!renderer || !renderer->isRenderOrLegacyRenderSVGResourceFilterPrimitive())
             return;
 
-        if (CheckedPtr lightingElement = dynamicDowncast<SVGFEDiffuseLightingElement>(*parent)) {
+        if (auto* lightingElement = dynamicDowncast<SVGFEDiffuseLightingElement>(*parent)) {
             InstanceInvalidationGuard guard(*this);
             lightingElement->lightElementAttributeChanged(this, attrName);
-        } else if (CheckedPtr lightingElement = dynamicDowncast<SVGFESpecularLightingElement>(*parent)) {
+        } else if (auto* lightingElement = dynamicDowncast<SVGFESpecularLightingElement>(*parent)) {
             InstanceInvalidationGuard guard(*this);
             lightingElement->lightElementAttributeChanged(this, attrName);
         }

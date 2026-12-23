@@ -26,7 +26,7 @@
 #pragma once
 
 #include "StylePropertyMap.h"
-#include <wtf/WeakPtr.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -53,7 +53,7 @@ public:
 private:
     explicit InlineStylePropertyMap(StyledElement&);
 
-    WeakPtr<StyledElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<StyledElement, WeakPtrImplWithEventTargetData> m_element;
 };
 
 } // namespace WebCore

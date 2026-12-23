@@ -189,8 +189,8 @@ Color RenderReplaced::calculateHighlightColor() const
     if (auto appHighlightRegistry = document().appHighlightRegistryIfExists()) {
         if (appHighlightRegistry->highlightsVisibility() == HighlightVisibility::Visible) {
             for (auto& highlight : appHighlightRegistry->map()) {
-                Ref highlightValue = highlight.value;
-                for (Ref highlightRange : highlightValue->highlightRangesFor(*this)) {
+                auto& highlightValue = highlightFromMapValue(highlight.value);
+                for (Ref highlightRange : highlightValue.highlightRangesFor(*this)) {
                     if (!renderHighlight.setRenderRange(highlightRange))
                         continue;
 
@@ -207,8 +207,8 @@ Color RenderReplaced::calculateHighlightColor() const
 #endif
     if (auto highlightRegistry = document().highlightRegistryIfExists()) {
         for (auto& highlight : highlightRegistry->map()) {
-            Ref highlightValue = highlight.value;
-            for (Ref highlightRange : highlightValue->highlightRangesFor(*this)) {
+            auto& highlightValue = highlightFromMapValue(highlight.value);
+            for (Ref highlightRange : highlightValue.highlightRangesFor(*this)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
 
@@ -225,8 +225,8 @@ Color RenderReplaced::calculateHighlightColor() const
     if (document().settings().scrollToTextFragmentEnabled()) {
         if (auto highlightRegistry = document().fragmentHighlightRegistryIfExists()) {
             for (auto& highlight : highlightRegistry->map()) {
-                Ref highlightValue = highlight.value;
-                for (Ref highlightRange : highlightValue->highlightRangesFor(*this)) {
+                auto& highlightValue = highlightFromMapValue(highlight.value);
+                for (Ref highlightRange : highlightValue.highlightRangesFor(*this)) {
                     if (!renderHighlight.setRenderRange(highlightRange))
                         continue;
 

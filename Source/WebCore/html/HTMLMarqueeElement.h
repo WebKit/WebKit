@@ -30,14 +30,15 @@ namespace WebCore {
 class RenderMarquee;
 
 class HTMLMarqueeElement final : public HTMLElement, public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMarqueeElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMarqueeElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMarqueeElement);
 public:
-    static Ref<HTMLMarqueeElement> create(const QualifiedName&, Document&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static HTMLMarqueeElement& create(const QualifiedName&, Document&);
 
     // ActiveDOMObject.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
 
     NODELETE int minimumDelay() const;
 

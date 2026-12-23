@@ -27,6 +27,7 @@
 #pragma once
 
 #include "HTMLStackItem.h"
+#include <WebCore/GCPersistent.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/Ref.h>
@@ -157,9 +158,9 @@ private:
     // FIXME: We don't currently require type-specific information about
     // these elements so we haven't yet bothered to plumb the types all the
     // way down through createElement, etc.
-    CheckedPtr<ContainerNode> m_rootNode;
-    CheckedPtr<Element> m_headElement;
-    CheckedPtr<Element> m_bodyElement;
+    GCPersistent<ContainerNode> m_rootNode;
+    GCPersistent<Element> m_headElement;
+    GCPersistent<Element> m_bodyElement;
     unsigned m_stackDepth { 0 };
     unsigned m_templateElementCount { 0 };
 };

@@ -77,6 +77,9 @@
 #include <WebCore/FrameInlines.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/FrameTree.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLDataListElement.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/HTMLFrameElement.h>
@@ -204,7 +207,7 @@ static void whenSettled(JSC::JSGlobalObject& globalObject, JSC::JSPromise& promi
 struct ScriptTarget {
     Ref<WebFrame> frame;
     Ref<WebCore::LocalFrame> coreFrame;
-    Ref<WebCore::Document> document;
+    WebCore::Document& document;
 };
 
 static std::expected<ScriptTarget, ErrorMessage> scriptTarget(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, ErrorMessage frameNotFoundError)
@@ -216,11 +219,11 @@ static std::expected<ScriptTarget, ErrorMessage> scriptTarget(WebCore::PageIdent
     RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : &page->mainWebFrame();
     RefPtr coreFrame = frame ? frame->coreLocalFrame() : nullptr;
     RefPtr window = coreFrame ? coreFrame->window() : nullptr;
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     if (!window || !window->frame() || !document)
         return makeUnexpected(frameNotFoundError);
 
-    return ScriptTarget { frame.releaseNonNull(), coreFrame.releaseNonNull(), document.releaseNonNull() };
+    return ScriptTarget { frame.releaseNonNull(), coreFrame.releaseNonNull(), *document };
 }
 
 // A script command whose result can come later: from a promise that the script returned, from the callback of Execute
@@ -270,7 +273,7 @@ private:
     WebAutomationSessionProxy::JSCallbackIdentifier m_callbackID;
     RunLoop::Timer m_timeoutTimer;
     double m_timeout { 0 };
-    WeakPtr<WebCore::Document, WebCore::WeakPtrImplWithEventTargetData> m_document;
+    WebCore::GCWeak<WebCore::Document, WebCore::WeakPtrImplWithEventTargetData> m_document;
     bool m_isFinished { false };
 };
 
@@ -292,11 +295,11 @@ void WebAutomationScriptEvaluation::timeoutTimerFired()
     // The script's results are reported from promise reactions, which run at the document's next microtask checkpoint.
     // The timeout is reported from a microtask too, queued by a task, so that a result that's already waiting for that
     // checkpoint comes first, as it did when the timeout was a setTimeout() racing the script's promise.
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (m_isFinished || !document)
         return;
 
-    protect(document->eventLoop())->queueTask(WebCore::TaskSource::Timer, [weakThis = WeakPtr { *this }, document] {
+    protect(document->eventLoop())->queueTask(WebCore::TaskSource::Timer, [weakThis = WeakPtr { *this }, document = WebCore::GCPersistent { document }] {
         protect(document->eventLoop())->queueMicrotask(WebCore::commonVM(), [weakThis] {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || protectedThis->m_isFinished)
@@ -382,7 +385,7 @@ void WebAutomationSessionProxy::addKnownReference(WebCore::FrameIdentifier frame
 static std::optional<std::pair<String, String>> accessibilityPropertiesForElement(WebCore::Element& element, bool includeRole, bool includeName, bool updateCache)
 {
     WebCore::AXObjectCache::enableAccessibility();
-    CheckedPtr axObjectCache = protect(element.document())->axObjectCache();
+    CheckedPtr axObjectCache = element.document().axObjectCache();
     if (!axObjectCache)
         return std::nullopt;
 
@@ -409,7 +412,7 @@ std::optional<WebAutomationScriptState> WebAutomationSessionProxy::ensureScriptS
     return globalObject ? WebAutomationScriptState::ensure(*this, frame.frameID(), *globalObject) : std::nullopt;
 }
 
-std::expected<Ref<WebCore::Element>, String> WebAutomationSessionProxy::elementForNodeHandle(WebFrame& frame, const String& nodeHandle)
+std::expected<WebCore::Element*, String> WebAutomationSessionProxy::elementForNodeHandle(WebFrame& frame, const String& nodeHandle)
 {
     JSC::JSLockHolder locker(WebCore::commonVM());
     // Without state, every handle this frame issued belongs to a previous document.
@@ -425,10 +428,10 @@ std::expected<Ref<WebCore::Element>, String> WebAutomationSessionProxy::elementF
     auto* elementWrapper = dynamicDowncast<WebCore::JSElement>(*node);
     if (!elementWrapper)
         return makeUnexpected(getEnumConstantValue(ErrorMessage::InvalidNodeIdentifier));
-    return Ref { elementWrapper->wrapped() };
+    return &elementWrapper->wrapped();
 }
 
-RefPtr<WebCore::Node> WebAutomationSessionProxy::nodeForNodeHandle(WebFrame& frame, const String& nodeHandle)
+WebCore::Node* WebAutomationSessionProxy::nodeForNodeHandle(WebFrame& frame, const String& nodeHandle)
 {
     JSC::JSLockHolder locker(WebCore::commonVM());
     auto state = existingScriptState(frame);
@@ -477,16 +480,16 @@ WebCore::AccessibilityObject* WebAutomationSessionProxy::getAccessibilityObjectF
         errorType = coreElementOrError.error();
         return nullptr;
     }
-    Ref coreElement = WTF::move(*coreElementOrError);
+    auto& coreElement = **coreElementOrError;
 
     WebCore::AXObjectCache::enableAccessibility();
 
-    if (CheckedPtr axObjectCache = protect(coreElement->document())->axObjectCache()) {
+    if (CheckedPtr axObjectCache = coreElement.document().axObjectCache()) {
         // Force a layout and cache update. If we don't, and this request has come in before the render tree was built,
         // the accessibility object for this element will not be created (because it doesn't yet have its renderer).
         axObjectCache->performDeferredCacheUpdate(ForceLayout::Yes);
 
-        if (auto* axObject = axObjectCache->exportedGetOrCreate(coreElement.get()))
+        if (auto* axObject = axObjectCache->exportedGetOrCreate(coreElement))
             return axObject;
     }
 
@@ -598,16 +601,16 @@ public:
     {
     }
 
-    using NodesOrError = std::expected<Vector<Ref<WebCore::Node>>, WebAutomationScriptError>;
-    NodesOrError locate(WebCore::Document&, const JSON::Object& locator, const Vector<Ref<WebCore::Node>>& contextNodes);
+    using NodesOrError = std::expected<WebCore::GCRootedVector<WebCore::Node*>, WebAutomationScriptError>;
+    NodesOrError locate(WebCore::Document&, const JSON::Object& locator, const WebCore::GCRootedVector<WebCore::Node*>& contextNodes);
 
 private:
     bool hasReachedMaxNodeCount(size_t count) const { return m_maxNodeCount && count >= *m_maxNodeCount; }
-    NodesOrError locateUsingCSS(const Vector<Ref<WebCore::Node>>&, const String& selector);
-    NodesOrError locateUsingXPath(WebCore::Document&, const Vector<Ref<WebCore::Node>>&, const String& expression);
-    Vector<Ref<WebCore::Node>> locateUsingInnerText(const Vector<Ref<WebCore::Node>>&, const String& searchText, std::optional<double> maxDepth, bool partialMatch, bool ignoreCase);
-    bool collectUsingAccessibilityAttributes(const Vector<Ref<WebCore::Node>>&, Vector<Ref<WebCore::Node>>& returnedNodes);
-    static Vector<Ref<WebCore::Node>> elementChildren(WebCore::Node&);
+    NodesOrError locateUsingCSS(const WebCore::GCRootedVector<WebCore::Node*>&, const String& selector);
+    NodesOrError locateUsingXPath(WebCore::Document&, const WebCore::GCRootedVector<WebCore::Node*>&, const String& expression);
+    WebCore::GCRootedVector<WebCore::Node*> locateUsingInnerText(const WebCore::GCRootedVector<WebCore::Node*>&, const String& searchText, std::optional<double> maxDepth, bool partialMatch, bool ignoreCase);
+    bool collectUsingAccessibilityAttributes(const WebCore::GCRootedVector<WebCore::Node*>&, WebCore::GCRootedVector<WebCore::Node*>& returnedNodes);
+    static WebCore::GCRootedVector<WebCore::Node*> elementChildren(WebCore::Node&);
     bool isSafeToRecurse();
 
     std::optional<uint64_t> m_maxNodeCount;
@@ -626,32 +629,32 @@ static String messageForException(const WebCore::Exception& exception)
     return exception.message().isEmpty() ? String { WebCore::DOMException::message(exception.code()) } : exception.message();
 }
 
-Vector<Ref<WebCore::Node>> BidiNodeLocator::elementChildren(WebCore::Node& node)
+WebCore::GCRootedVector<WebCore::Node*> BidiNodeLocator::elementChildren(WebCore::Node& node)
 {
-    Vector<Ref<WebCore::Node>> children;
-    if (RefPtr container = dynamicDowncast<WebCore::ContainerNode>(node)) {
-        for (Ref child : WebCore::childrenOfType<WebCore::Element>(*container))
-            children.append(WTF::move(child));
+    WebCore::GCRootedVector<WebCore::Node*> children;
+    if (auto* container = dynamicDowncast<WebCore::ContainerNode>(node)) {
+        for (auto& child : WebCore::childrenOfType<WebCore::Element>(*container))
+            children.append(&child);
     }
     return children;
 }
 
 // https://w3c.github.io/webdriver-bidi/#locate-nodes-using-css
-BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingCSS(const Vector<Ref<WebCore::Node>>& contextNodes, const String& selector)
+BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingCSS(const WebCore::GCRootedVector<WebCore::Node*>& contextNodes, const String& selector)
 {
-    Vector<Ref<WebCore::Node>> returnedNodes;
-    for (auto& contextNode : borrow(contextNodes)) {
-        RefPtr container = dynamicDowncast<WebCore::ContainerNode>(contextNode);
+    WebCore::GCRootedVector<WebCore::Node*> returnedNodes;
+    for (auto* contextNode : contextNodes) {
+        auto* container = dynamicDowncast<WebCore::ContainerNode>(contextNode);
         if (!container)
             continue;
         auto elements = container->querySelectorAll(selector);
         if (elements.hasException())
             return makeUnexpected(WebAutomationScriptError { ErrorMessage::InvalidSelector, makeString("Invalid CSS selector: "_s, messageForException(elements.exception())) });
 
-        Ref list = elements.releaseReturnValue();
-        for (unsigned i = 0; i < list->length(); ++i) {
-            if (RefPtr element = list->item(i))
-                returnedNodes.append(element.releaseNonNull());
+        auto& list = elements.releaseReturnValue();
+        for (unsigned i = 0; i < list.length(); ++i) {
+            if (auto* element = list.item(i))
+                returnedNodes.append(element);
             if (hasReachedMaxNodeCount(returnedNodes.size()))
                 return returnedNodes;
         }
@@ -660,13 +663,13 @@ BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingCSS(const Vector<Ref<W
 }
 
 // https://w3c.github.io/webdriver-bidi/#locate-nodes-using-xpath
-BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingXPath(WebCore::Document& document, const Vector<Ref<WebCore::Node>>& contextNodes, const String& expression)
+BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingXPath(WebCore::Document& document, const WebCore::GCRootedVector<WebCore::Node*>& contextNodes, const String& expression)
 {
     static constexpr unsigned short orderedNodeSnapshotType = 7;
 
-    Vector<Ref<WebCore::Node>> returnedNodes;
-    for (auto& contextNode : borrow(contextNodes)) {
-        auto result = document.evaluate(expression, contextNode, nullptr, orderedNodeSnapshotType, nullptr);
+    WebCore::GCRootedVector<WebCore::Node*> returnedNodes;
+    for (auto* contextNode : contextNodes) {
+        auto result = document.evaluate(expression, *contextNode, nullptr, orderedNodeSnapshotType, nullptr);
         if (result.hasException()) {
             auto& exception = result.exception();
             if (exception.code() == WebCore::ExceptionCode::SyntaxError)
@@ -674,12 +677,12 @@ BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingXPath(WebCore::Documen
             return makeUnexpected(WebAutomationScriptError { ErrorMessage::InternalError, makeString("Evaluating the XPath expression failed: "_s, messageForException(exception)) });
         }
 
-        Ref snapshot = result.releaseReturnValue();
-        auto length = snapshot->snapshotLength();
+        auto& snapshot = result.releaseReturnValue();
+        auto length = snapshot.snapshotLength();
         for (unsigned i = 0; !length.hasException() && i < length.returnValue(); ++i) {
-            auto item = snapshot->snapshotItem(i);
-            if (RefPtr node = !item.hasException() ? item.returnValue() : nullptr)
-                returnedNodes.append(node.releaseNonNull());
+            auto item = snapshot.snapshotItem(i);
+            if (auto* node = !item.hasException() ? item.returnValue() : nullptr)
+                returnedNodes.append(node);
             if (hasReachedMaxNodeCount(returnedNodes.size()))
                 return returnedNodes;
         }
@@ -697,19 +700,19 @@ bool BidiNodeLocator::isSafeToRecurse()
 
 // https://w3c.github.io/webdriver-bidi/#locate-nodes-using-inner-text. "Children" are element children, as in other
 // implementations and the WPT expectations.
-Vector<Ref<WebCore::Node>> BidiNodeLocator::locateUsingInnerText(const Vector<Ref<WebCore::Node>>& contextNodes, const String& searchText, std::optional<double> maxDepth, bool partialMatch, bool ignoreCase)
+WebCore::GCRootedVector<WebCore::Node*> BidiNodeLocator::locateUsingInnerText(const WebCore::GCRootedVector<WebCore::Node*>& contextNodes, const String& searchText, std::optional<double> maxDepth, bool partialMatch, bool ignoreCase)
 {
-    Vector<Ref<WebCore::Node>> returnedNodes;
+    WebCore::GCRootedVector<WebCore::Node*> returnedNodes;
     if (!isSafeToRecurse()) [[unlikely]]
         return returnedNodes;
-    for (auto& contextNode : borrow(contextNodes)) {
+    for (auto* contextNode : contextNodes) {
         if (is<WebCore::Document>(contextNode) || is<WebCore::DocumentFragment>(contextNode)) {
             // Max depth isn't decreased, so searching a document matches searching its document element.
-            returnedNodes.appendVector(locateUsingInnerText(elementChildren(contextNode), searchText, maxDepth, partialMatch, ignoreCase));
+            returnedNodes.appendVector(locateUsingInnerText(elementChildren(*contextNode), searchText, maxDepth, partialMatch, ignoreCase));
             continue;
         }
 
-        RefPtr element = dynamicDowncast<WebCore::Element>(contextNode);
+        auto* element = dynamicDowncast<WebCore::Element>(contextNode);
         if (!element)
             continue;
 
@@ -722,14 +725,14 @@ Vector<Ref<WebCore::Node>> BidiNodeLocator::locateUsingInnerText(const Vector<Re
         auto childNodes = elementChildren(*element);
         if (childNodes.isEmpty() || (maxDepth && !*maxDepth)) {
             if (partialMatch || nodeText == searchText)
-                returnedNodes.append(*element);
+                returnedNodes.append(element);
             continue;
         }
 
         auto childMaxDepth = maxDepth ? std::optional { *maxDepth - 1 } : std::nullopt;
         auto childNodeMatches = locateUsingInnerText(childNodes, searchText, childMaxDepth, partialMatch, ignoreCase);
         if (childNodeMatches.isEmpty() && partialMatch)
-            returnedNodes.append(*element);
+            returnedNodes.append(element);
         else
             returnedNodes.appendVector(WTF::move(childNodeMatches));
     }
@@ -741,14 +744,14 @@ Vector<Ref<WebCore::Node>> BidiNodeLocator::locateUsingInnerText(const Vector<Re
 
 // https://w3c.github.io/webdriver-bidi/#collect-nodes-using-accessibility-attributes. Returns true once the maximum node
 // count is reached, so the whole walk stops.
-bool BidiNodeLocator::collectUsingAccessibilityAttributes(const Vector<Ref<WebCore::Node>>& contextNodes, Vector<Ref<WebCore::Node>>& returnedNodes)
+bool BidiNodeLocator::collectUsingAccessibilityAttributes(const WebCore::GCRootedVector<WebCore::Node*>& contextNodes, WebCore::GCRootedVector<WebCore::Node*>& returnedNodes)
 {
     if (!isSafeToRecurse()) [[unlikely]]
         return true;
 
-    for (auto& contextNode : borrow(contextNodes)) {
+    for (auto* contextNode : contextNodes) {
         bool match = false;
-        if (RefPtr element = dynamicDowncast<WebCore::Element>(contextNode)) {
+        if (auto* element = dynamicDowncast<WebCore::Element>(contextNode)) {
             auto properties = accessibilityPropertiesForElement(*element, m_includeRole, m_includeName, m_needsAccessibilityCacheUpdate);
             m_needsAccessibilityCacheUpdate = false;
             match = properties
@@ -762,13 +765,13 @@ bool BidiNodeLocator::collectUsingAccessibilityAttributes(const Vector<Ref<WebCo
                 return true;
         }
 
-        if (collectUsingAccessibilityAttributes(elementChildren(contextNode), returnedNodes))
+        if (collectUsingAccessibilityAttributes(elementChildren(*contextNode), returnedNodes))
             return true;
     }
     return false;
 }
 
-BidiNodeLocator::NodesOrError BidiNodeLocator::locate(WebCore::Document& document, const JSON::Object& locator, const Vector<Ref<WebCore::Node>>& contextNodes)
+BidiNodeLocator::NodesOrError BidiNodeLocator::locate(WebCore::Document& document, const JSON::Object& locator, const WebCore::GCRootedVector<WebCore::Node*>& contextNodes)
 {
     String type = locator.getString("type"_s);
     if (type == "css"_s)
@@ -800,7 +803,7 @@ BidiNodeLocator::NodesOrError BidiNodeLocator::locate(WebCore::Document& documen
                 m_name = name->asString();
             }
         }
-        Vector<Ref<WebCore::Node>> returnedNodes;
+        WebCore::GCRootedVector<WebCore::Node*> returnedNodes;
         collectUsingAccessibilityAttributes(contextNodes, returnedNodes);
         if (m_exceededStackLimit) [[unlikely]]
             return makeUnexpected(WebAutomationScriptError { ErrorMessage::InternalError, "The document is nested too deeply to search."_s });
@@ -823,7 +826,7 @@ String WebAutomationSessionProxy::locateNodesForBidiResult(WebAutomationScriptSt
         return result->toJSONString();
     };
 
-    RefPtr document = state.document();
+    auto* document = state.document();
     auto* globalObject = dynamicDowncast<WebCore::JSDOMGlobalObject>(&state.globalObject());
     if (!document || !globalObject)
         return errorResult({ ErrorMessage::InternalError, { } });
@@ -851,7 +854,7 @@ String WebAutomationSessionProxy::locateNodesForBidiResult(WebAutomationScriptSt
     if (!locator)
         return errorResult({ ErrorMessage::InternalError, "Invalid locator."_s });
 
-    Vector<Ref<WebCore::Node>> contextNodes;
+    WebCore::GCRootedVector<WebCore::Node*> contextNodes;
     if (parameters.startNodeIdentifiers) {
         // https://w3c.github.io/webdriver-bidi/#deserialize-shared-reference
         // FIXME: Look up nodes serialized in other same origin-domain frames of the browsing context group too. <https://webkit.org/b/333203>
@@ -859,18 +862,18 @@ String WebAutomationSessionProxy::locateNodesForBidiResult(WebAutomationScriptSt
             auto node = state.nodeForNodeHandle(identifier);
             if (!node)
                 return errorResult({ ErrorMessage::NodeNotFound, makeString("No node with sharedId '"_s, identifier, "' was found in this browsing context."_s) });
-            contextNodes.append(protect((*node)->wrapped()));
+            contextNodes.append(&(*node)->wrapped());
         }
     } else
-        contextNodes.append(*document);
+        contextNodes.append(document);
 
-    Vector<Ref<WebCore::Node>> nodes;
+    WebCore::GCRootedVector<WebCore::Node*> nodes;
     if (equal(locator->getString("type"_s).get(), "context"_s)) {
         // The UI process checked that the context is a child of this one.
         if (parameters.startNodeIdentifiers)
             return errorResult({ ErrorMessage::InvalidParameter, "The context locator can't be used with startNodes."_s });
         if (parameters.containerElement)
-            nodes.append(protect(*parameters.containerElement));
+            nodes.append(parameters.containerElement);
     } else {
         BidiNodeLocator nodeLocator { parameters.maxNodeCount };
         auto locatedNodes = nodeLocator.locate(*document, *locator, contextNodes);
@@ -881,8 +884,8 @@ String WebAutomationSessionProxy::locateNodesForBidiResult(WebAutomationScriptSt
 
     // Each node gets its own serialization internal map.
     auto serializedNodes = JSON::Array::create();
-    for (auto& node : borrow(nodes)) {
-        auto wrapper = WebCore::toJS(globalObject, globalObject, node.get());
+    for (auto* node : nodes) {
+        auto wrapper = WebCore::toJS(globalObject, globalObject, *node);
         RefPtr serializedNode = !scope.exception() ? serializeBidiRemoteValue(state, wrapper, parameters.serializationOptions) : nullptr;
         if (scope.exception() || !serializedNode) [[unlikely]] {
             scope.clearExceptionExceptTermination();
@@ -912,7 +915,7 @@ void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifi
     Ref evaluation = startScriptEvaluation(WebAutomationScriptEvaluationKind::Classic, target->frame->frameID(), target->document, callbackTimeout, WTF::move(completionHandler));
 
     auto isProcessingUserGesture = forceUserGesture ? std::optional { WebCore::IsProcessingUserGesture::Yes } : std::nullopt;
-    WebCore::UserGestureIndicator gestureIndicator { isProcessingUserGesture, target->document.ptr() };
+    WebCore::UserGestureIndicator gestureIndicator { isProcessingUserGesture, &target->document };
     runClassicScript(*state, evaluation, function, arguments, expectsImplicitCallbackArgument);
 }
 
@@ -1288,16 +1291,16 @@ void WebAutomationSessionProxy::locateNodesForBidi(WebCore::PageIdentifier pageI
     // https://w3c.github.io/webdriver-bidi/#locate-the-container-element
     // The context locator names a child frame, which may be in another process. Its owner element is in this frame's
     // document, possibly in a closed shadow tree that script can't reach.
-    RefPtr<WebCore::Element> containerElement;
+    WebCore::Element* containerElement = nullptr;
     if (containerFrameID) {
         RefPtr childFrame = WebProcess::singleton().webFrame(*containerFrameID);
         RefPtr coreChildFrame = childFrame ? childFrame->coreFrame() : nullptr;
-        RefPtr ownerElement = coreChildFrame ? coreChildFrame->ownerElement() : nullptr;
+        auto* ownerElement = coreChildFrame ? coreChildFrame->ownerElement() : nullptr;
         if (ownerElement && ownerElement->document().frame() == target->coreFrame.ptr())
-            containerElement = WTF::move(ownerElement);
+            containerElement = ownerElement;
     }
 
-    completionHandler(locateNodesForBidiResult(*state, { locator, WTF::move(startNodeIdentifiers), maxNodeCount, { maxObjectDepth, maxDomDepth, parseIncludeShadowTree(includeShadowTree) }, WTF::move(containerElement) }), { });
+    completionHandler(locateNodesForBidiResult(*state, { locator, WTF::move(startNodeIdentifiers), maxNodeCount, { maxObjectDepth, maxDomDepth, parseIncludeShadowTree(includeShadowTree) }, containerElement }), { });
 #else
     UNUSED_PARAM(pageID);
     UNUSED_PARAM(optionalFrameID);
@@ -1378,9 +1381,9 @@ void WebAutomationSessionProxy::resolveChildFrameWithNodeHandle(WebCore::PageIde
         completionHandler(coreElementOrError.error(), std::nullopt);
         return;
     }
-    Ref coreElement = WTF::move(*coreElementOrError);
+    auto& coreElement = **coreElementOrError;
 
-    RefPtr frameElementBase = dynamicDowncast<WebCore::HTMLFrameElementBase>(coreElement.get());
+    auto* frameElementBase = dynamicDowncast<WebCore::HTMLFrameElementBase>(coreElement);
     if (!frameElementBase) {
         completionHandler(frameNotFoundErrorType, std::nullopt);
         return;
@@ -1549,9 +1552,9 @@ void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pag
         return;
     }
 
-    RefPtr<WebCore::Element> resolvedElement;
+    WebCore::Element* resolvedElement = nullptr;
     if (isSharedReference) {
-        RefPtr node = nodeForNodeHandle(*frame, nodeHandle);
+        auto* node = nodeForNodeHandle(*frame, nodeHandle);
         if (!node) {
             completionHandler(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::NodeNotFound), { }, std::nullopt, false);
             return;
@@ -1573,11 +1576,11 @@ void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pag
             completionHandler(coreElementOrError.error(), { }, std::nullopt, false);
             return;
         }
-        resolvedElement = WTF::move(*coreElementOrError);
+        resolvedElement = *coreElementOrError;
     }
-    Ref coreElement = resolvedElement.releaseNonNull();
+    auto& coreElement = *resolvedElement;
 
-    RefPtr containerElement = containerElementForElement(coreElement.get());
+    auto* containerElement = containerElementForElement(coreElement);
     if (scrollIntoViewIfNeeded && containerElement) {
         // §14.1 Element Click. Step 4. Scroll into view the element’s container.
         // https://w3c.github.io/webdriver/webdriver-spec.html#element-click
@@ -1599,10 +1602,10 @@ void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pag
 
     switch (coordinateSystem) {
     case CoordinateSystem::Page:
-        resultElementBounds = coreElement->boundingClientRect();
+        resultElementBounds = coreElement.boundingClientRect();
         break;
     case CoordinateSystem::LayoutViewport: {
-        auto elementBoundsInMainFrameView = convertRectFromFrameClientToMainFrameView(frameView.get(), coreElement->boundingClientRect());
+        auto elementBoundsInMainFrameView = convertRectFromFrameClientToMainFrameView(frameView.get(), coreElement.boundingClientRect());
         resultElementBounds = mainFrameView->absoluteToLayoutViewportRect(mainFrameView->rootViewToContents(elementBoundsInMainFrameView));
         break;
     }
@@ -1638,9 +1641,9 @@ void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pag
     }
 
     auto elementInViewCenterPoint = visiblePortionOfElementRect.center();
-    auto elementList = protect(containerElement->treeScope())->elementsFromPoint(elementInViewCenterPoint.x(), elementInViewCenterPoint.y(), WebCore::HitTestSource::User);
+    auto elementList = containerElement->treeScope().elementsFromPoint(elementInViewCenterPoint.x(), elementInViewCenterPoint.y(), WebCore::HitTestSource::User);
     auto index = elementList.findIf([containerElement](auto& item) {
-        return item.ptr() == containerElement;
+        return item.get() == containerElement;
     });
     if (elementList.isEmpty() || index == notFound) {
         // We hit this case if the element is visibility:hidden or opacity:0, in which case it will not hit test
@@ -1655,7 +1658,7 @@ void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pag
     // Check the case where a non-descendant element hit tests before the target element. For example, a child <option>
     // of a <select> does not obscure the <select>, but two sibling <div> that overlap at the IVCP will obscure each other.
     // Node::isDescendantOf() is not self-inclusive, so that is explicitly checked here.
-    isObscured = elementList[0].ptr() != containerElement && !elementList[0]->isShadowIncludingDescendantOf(containerElement.get());
+    isObscured = elementList[0].get() != containerElement && !elementList[0]->isShadowIncludingDescendantOf(containerElement);
 
     switch (coordinateSystem) {
     case CoordinateSystem::Page:
@@ -1751,7 +1754,7 @@ void WebAutomationSessionProxy::nodeHandleForActiveFileChooser(WebCore::PageIden
     // An empty handle tells the UI process that there is no element to report.
     RefPtr page = WebProcess::singleton().webPage(pageID);
     RefPtr listener = page ? page->activeOpenPanelResultListener() : nullptr;
-    RefPtr element = listener ? protect(listener->fileChooser())->element() : nullptr;
+    auto* element = listener ? WTF::getPtr(protect(listener->fileChooser())->element()) : nullptr;
     RefPtr coreFrame = element ? element->document().frame() : nullptr;
 
     // A document in the back/forward cache keeps its frame, so also check that the frame still shows the element's document.
@@ -1795,30 +1798,30 @@ void WebAutomationSessionProxy::selectOptionElement(WebCore::PageIdentifier page
         completionHandler(coreElementOrError.error());
         return;
     }
-    Ref coreElement = WTF::move(*coreElementOrError);
-    if (!is<WebCore::HTMLOptionElement>(coreElement.get()) && !is<WebCore::HTMLOptGroupElement>(coreElement.get())) {
+    auto& coreElement = **coreElementOrError;
+    if (!is<WebCore::HTMLOptionElement>(coreElement) && !is<WebCore::HTMLOptGroupElement>(coreElement)) {
         String nodeNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::NodeNotFound);
         completionHandler(nodeNotFoundErrorType);
         return;
     }
 
     String elementNotInteractableErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::ElementNotInteractable);
-    if (is<WebCore::HTMLOptGroupElement>(coreElement.get())) {
+    if (is<WebCore::HTMLOptGroupElement>(coreElement)) {
         completionHandler(elementNotInteractableErrorType);
         return;
     }
 
-    Ref optionElement = downcast<WebCore::HTMLOptionElement>(coreElement.get());
-    RefPtr selectElement = optionElement->ownerSelectElement();
+    auto& optionElement = downcast<WebCore::HTMLOptionElement>(coreElement);
+    auto* selectElement = optionElement.ownerSelectElement();
     if (!selectElement) {
         completionHandler(elementNotInteractableErrorType);
         return;
     }
 
-    if (!selectElement->isDisabledFormControl() && !optionElement->isDisabledFormControl()) {
+    if (!selectElement->isDisabledFormControl() && !optionElement.isDisabledFormControl()) {
         // FIXME: According to the spec we should fire mouse over, move and down events, then input and change, and finally mouse up and click.
         // optionSelectedByUser() will fire input and change events if needed, but all other events should be fired manually here.
-        selectElement->optionSelectedByUser(optionElement->index(), true, selectElement->multiple());
+        selectElement->optionSelectedByUser(optionElement.index(), true, selectElement->multiple());
     }
     completionHandler(std::nullopt);
 }
@@ -1845,7 +1848,7 @@ void WebAutomationSessionProxy::setFilesForInputFileUpload(WebCore::PageIdentifi
         completionHandler(coreElementOrError.error());
         return;
     }
-    RefPtr inputElement = dynamicDowncast<WebCore::HTMLInputElement>(coreElementOrError->get());
+    auto* inputElement = dynamicDowncast<WebCore::HTMLInputElement>(*coreElementOrError);
     if (!inputElement || !inputElement->isFileUpload()) {
         String nodeNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::NodeNotFound);
         completionHandler(nodeNotFoundErrorType);
@@ -1858,7 +1861,7 @@ void WebAutomationSessionProxy::setFilesForInputFileUpload(WebCore::PageIdentifi
             fileObjects.appendVector(files->files());
     }
     fileObjects.appendContainerWithMapping(filenames, [&](auto& path) {
-        return WebCore::File::create(protect(inputElement->document()).ptr(), path);
+        return WebCore::File::create(&inputElement->document(), path);
     });
     inputElement->setFiles(WebCore::FileList::create(WTF::move(fileObjects)));
 
@@ -1866,7 +1869,7 @@ void WebAutomationSessionProxy::setFilesForInputFileUpload(WebCore::PageIdentifi
 }
 
 // https://w3c.github.io/webdriver-bidi/#command-input-setFiles
-std::expected<Ref<WebCore::HTMLInputElement>, String> WebAutomationSessionProxy::fileInputForBidi(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, uint64_t fileCount)
+std::expected<WebCore::HTMLInputElement*, String> WebAutomationSessionProxy::fileInputForBidi(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, uint64_t fileCount)
 {
     RefPtr page = WebProcess::singleton().webPage(pageID);
     if (!page)
@@ -1877,16 +1880,16 @@ std::expected<Ref<WebCore::HTMLInputElement>, String> WebAutomationSessionProxy:
     if (!coreLocalFrame || !coreLocalFrame->view())
         return makeUnexpected(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::FrameNotFound));
 
-    RefPtr node = nodeForNodeHandle(*frame, nodeHandle);
+    auto* node = nodeForNodeHandle(*frame, nodeHandle);
     if (!node)
         return makeUnexpected(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::NodeNotFound));
     if (!is<WebCore::Element>(*node))
         return makeUnexpected(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::NodeIsNotAnElement));
-    RefPtr inputElement = dynamicDowncast<WebCore::HTMLInputElement>(*node);
+    auto* inputElement = dynamicDowncast<WebCore::HTMLInputElement>(*node);
     if (!inputElement || !inputElement->isFileUpload() || inputElement->isDisabledFormControl() || (fileCount > 1 && !inputElement->multiple()))
         return makeUnexpected(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::UnableToSetFileInput));
 
-    return inputElement.releaseNonNull();
+    return inputElement;
 }
 
 void WebAutomationSessionProxy::validateFileInputForBidi(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, uint64_t fileCount, CompletionHandler<void(std::expected<void, String>)>&& completionHandler)
@@ -1908,11 +1911,11 @@ void WebAutomationSessionProxy::setFilesForBidi(WebCore::PageIdentifier pageID, 
         return;
     }
 
-    Ref inputElement = WTF::move(*inputElementOrError);
+    auto& inputElement = **inputElementOrError;
     Vector<Ref<WebCore::File>> fileObjects = paths.map([&](auto& path) {
-        return WebCore::File::create(protect(inputElement->document()).ptr(), path);
+        return WebCore::File::create(&inputElement.document(), path);
     });
-    inputElement->setFiles(WebCore::FileList::create(WTF::move(fileObjects)));
+    inputElement.setFiles(WebCore::FileList::create(WTF::move(fileObjects)));
 
     completionHandler({ });
 }
@@ -1994,7 +1997,7 @@ void WebAutomationSessionProxy::documentRectForScreenshot(WebCore::PageIdentifie
         return;
     }
 
-    RefPtr<WebCore::Element> coreElement;
+    WebCore::Element* coreElement = nullptr;
     if (!nodeHandle.isEmpty()) {
         if (!WebAutomationScriptState::isValidNodeHandle(nodeHandle)) {
             String invalidNodeIdentifierrrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::InvalidNodeIdentifier);
@@ -2007,14 +2010,14 @@ void WebAutomationSessionProxy::documentRectForScreenshot(WebCore::PageIdentifie
             completionHandler(coreElementOrError.error(), { });
             return;
         }
-        coreElement = coreElementOrError->ptr();
+        coreElement = *coreElementOrError;
     }
 
     if (coreElement && scrollIntoViewIfNeeded)
         coreElement->scrollIntoViewIfNotVisible(false);
 
     String screenshotErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::ScreenshotError);
-    WebCore::IntRect snapshotRect = snapshotElementRectForScreenshot(*page, coreElement.get(), clipToViewport);
+    WebCore::IntRect snapshotRect = snapshotElementRectForScreenshot(*page, coreElement, clipToViewport);
     if (snapshotRect.isEmpty()) {
         completionHandler(screenshotErrorType, { });
         return;
@@ -2034,7 +2037,7 @@ void WebAutomationSessionProxy::getCookiesForFrame(WebCore::PageIdentifier pageI
 
     RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : &page->mainWebFrame();
     RefPtr coreLocalFrame = frame ? frame->coreLocalFrame() : nullptr;
-    RefPtr document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
+    auto* document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
     if (!document) {
         String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
         completionHandler(windowNotFoundErrorType, Vector<WebCore::Cookie>());
@@ -2060,7 +2063,7 @@ void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std
 
     RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : &page->mainWebFrame();
     RefPtr coreLocalFrame = frame ? frame->coreLocalFrame() : nullptr;
-    RefPtr document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
+    auto* document = coreLocalFrame ? coreLocalFrame->document() : nullptr;
     if (!document) {
         String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
         completionHandler(windowNotFoundErrorType);
@@ -2193,7 +2196,7 @@ void WebAutomationSessionProxy::runPreloadScriptsForFrame(WebFrame& frame)
     if (preloadScripts.sessionIdentifier != m_sessionIdentifier || preloadScripts.functionDeclarations.isEmpty())
         return;
 
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     RefPtr window = document ? document->window() : nullptr;
     if (!window || m_windowsWithPreloadsRun.contains(*window))
         return;
@@ -2368,7 +2371,7 @@ void WebAutomationSessionProxy::scriptDedicatedWorkerRealmCreated(const String& 
         return;
 
     RefPtr coreFrame = ownerFrame->coreLocalFrame();
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     RefPtr page = document ? document->page() : nullptr;
     if (!document || document->identifier() != ownerDocumentIdentifier || !page || !page->isControlledByAutomation())
         return;
@@ -2482,7 +2485,7 @@ void WebAutomationSessionProxy::rectForBidiScreenshot(WebCore::PageIdentifier pa
     RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : &page->mainWebFrame();
     RefPtr coreFrame = frame && frame->page() == page ? frame->coreLocalFrame() : nullptr;
     RefPtr frameView = coreFrame ? coreFrame->view() : nullptr;
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     if (!frameView || !document)
         return completionHandler(errorType(Inspector::Protocol::Automation::ErrorMessage::FrameNotFound), { }, { });
 

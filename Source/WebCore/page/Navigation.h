@@ -29,6 +29,7 @@
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
 #include "FrameIdentifier.h"
+#include "GCPersistent.h"
 #include "JSDOMPromiseDeferredForward.h"
 #include "LocalDOMWindowProperty.h"
 #include "NavigateEvent.h"
@@ -47,6 +48,7 @@
 
 namespace WebCore {
 
+class Document;
 class DocumentLoader;
 class FormState;
 class HistoryItem;
@@ -120,7 +122,7 @@ enum class ShouldCopyStateObjectFromCurrentEntry : bool { No, Yes };
 enum class ShouldNotifyCommitted : bool { No, Yes };
 enum class URLRewritingRestriction : uint8_t { SchemeUsernamePasswordHostOrPort, Path, PathOrQuery };
 
-class Navigation final : public RefCounted<Navigation>, public EventTarget, public LocalDOMWindowProperty {
+class Navigation final : public RefCounted<Navigation>, public ScriptWrappableEventTarget, public LocalDOMWindowProperty {
     WTF_MAKE_TZONE_ALLOCATED(Navigation);
 public:
     ~Navigation();
@@ -147,7 +149,7 @@ public:
     bool canGoBack() const;
     bool canGoForward() const;
 
-    void initializeForNewWindow(std::optional<NavigationNavigationType>, LocalDOMWindow* previousWindow);
+    void initializeForNewWindow(std::optional<NavigationNavigationType>, LocalDOMWindow* previousWindow, Document* previousDocument = nullptr);
 
     Result navigate(JSC::JSGlobalObject&, const String& url, NavigationNavigateOptions&&, Ref<DeferredPromise>&&, Ref<DeferredPromise>&&);
 
@@ -329,7 +331,7 @@ private:
     RefPtr<NavigationActivation> m_activation;
     Vector<Ref<NavigationHistoryEntry>> m_entries;
 
-    RefPtr<NavigateEvent> m_ongoingNavigateEvent;
+    GCPersistent<NavigateEvent> m_ongoingNavigateEvent;
     FocusDidChange m_focusChangedDuringOngoingNavigation { FocusDidChange::No };
     bool m_suppressNormalScrollRestorationDuringOngoingNavigation { false };
     MethodTrackerRegistry m_methodTrackers;

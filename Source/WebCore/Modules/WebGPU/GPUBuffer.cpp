@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBGPU)
 
+#include "GCWeak.h"
 #include "GPUDevice.h"
 #include "JSDOMConvertNull.h"
 #include "JSDOMPromiseDeferred.h"
@@ -99,8 +100,8 @@ void GPUBuffer::mapAsync(ScriptExecutionContext& scriptExecutionContext, GPUMapM
     // FIXME: Should this capture a weak pointer to |this| instead?
     // The buffer stays pending until the task that settles the promise, where the specification runs
     // the map success and map failure steps.
-    m_backing->mapAsync(convertMapModeFlagsToBacking(mode), offset, effectiveSize, [weakContext = WeakPtr { scriptExecutionContext }, promise = WTF::move(promise), protectedThis = protect(*this), offset, size](bool success) mutable {
-        RefPtr context = weakContext;
+    m_backing->mapAsync(convertMapModeFlagsToBacking(mode), offset, effectiveSize, [weakContext = GCWeak { scriptExecutionContext }, promise = WTF::move(promise), protectedThis = protect(*this), offset, size](bool success) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), protectedThis = WTF::move(protectedThis), offset, size, success] mutable {

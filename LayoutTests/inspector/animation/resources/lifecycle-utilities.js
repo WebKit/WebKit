@@ -35,11 +35,20 @@ function destroyAnimations() {
 
     // Force GC to make sure the animation and it's target are both destroyed, as otherwise the
     // frontend will not receive Animation.animationDestroyed events.
-    // Use requestAnimationFrame to ensure any pending style changes (such as removing a class
-    // that triggers animation cancellation) are fully processed before forcing GC.
-    requestAnimationFrame(() => {
-        GCController.collect();
-    });
+    // Animations are garbage collected, so they are only destroyed by a GC that runs after the
+    // last reference to them is dropped. Pending style changes (such as removing a class that
+    // cancels a CSS transition) are resolved after requestAnimationFrame callbacks, and the
+    // resulting cancel events keep the animation alive until they are dispatched on a later
+    // frame. Collect on several consecutive frames so one of them runs after all of that.
+    let remainingCollections = 5;
+    function collectOnNextFrame() {
+        requestAnimationFrame(() => {
+            GCController.collect();
+            if (--remainingCollections)
+                collectOnNextFrame();
+        });
+    }
+    collectOnNextFrame();
 }
 
 TestPage.registerInitializer(() => {

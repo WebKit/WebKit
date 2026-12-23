@@ -44,7 +44,6 @@ public:
     WEBCORE_EXPORT Vector<AtomString> formElementsState(const Document&) const;
     WEBCORE_EXPORT void setStateForNewFormElements(const Vector<AtomString>& stateVector);
 
-    void willDeleteForm(HTMLFormElement&);
     void restoreControlStateFor(ValidatedFormListedElement&);
     void restoreControlStateIn(HTMLFormElement&);
     NODELETE bool hasFormStateToRestore() const;

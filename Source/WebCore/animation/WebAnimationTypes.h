@@ -27,12 +27,15 @@
 
 #include <WebCore/CSSPropertyNames.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/WebAnimationTime.h>
 #include <wtf/BitSet.h>
 #include <wtf/HashMap.h>
 #include <wtf/Markable.h>
 #include <wtf/OptionSet.h>
 #include <wtf/OrderedHashSet.h>
+#include <wtf/WeakListHashSet.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/AtomStringHash.h>
@@ -57,12 +60,16 @@ enum class EndpointInclusiveActiveInterval : bool { No, Yes };
 
 enum class WebAnimationType : uint8_t { CSSAnimation, CSSTransition, WebAnimation };
 
-using WeakStyleOriginatedAnimations = Vector<WeakPtr<StyleOriginatedAnimation, WeakPtrImplWithEventTargetData>>;
-using AnimationCollection = OrderedHashSet<Ref<WebAnimation>>;
-using CSSAnimationCollection = OrderedHashSet<Ref<CSSAnimation>>;
+using WeakStyleOriginatedAnimations = Vector<GCWeak<StyleOriginatedAnimation, WeakPtrImplWithEventTargetData>>;
+template<typename> class ElementAnimationSet;
+class ElementTransitionMap;
+using AnimationCollection = ElementAnimationSet<WebAnimation>;
+using WeakAnimationCollection = GCWeakListHashSet<WebAnimation, WeakPtrImplWithEventTargetData>;
+using CSSAnimationCollection = OrderedHashSet<GCPersistent<CSSAnimation>>;
+using ElementCSSAnimationCollection = ElementAnimationSet<CSSAnimation>;
 
 using AnimatableCSSProperty = Variant<CSSPropertyID, AtomString>;
-using AnimatableCSSPropertyToTransitionMap = HashMap<AnimatableCSSProperty, Ref<CSSTransition>>;
+using AnimatableCSSPropertyToTransitionMap = ElementTransitionMap;
 
 enum class AcceleratedEffectProperty : uint16_t {
     Opacity = 1 << 1,

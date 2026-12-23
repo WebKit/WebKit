@@ -36,11 +36,11 @@
 namespace WebCore {
 
 class CloseEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CloseEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CloseEvent);
 public:
-    static Ref<CloseEvent> create(bool wasClean, unsigned short code, const String& reason)
+    static CloseEvent& create(bool wasClean, unsigned short code, const String& reason)
     {
-        return adoptRef(*new CloseEvent(wasClean, code, reason));
+        return *new CloseEvent(wasClean, code, reason);
     }
 
     struct Init : EventInit {
@@ -49,9 +49,9 @@ public:
         String reason { emptyString() };
     };
 
-    static Ref<CloseEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static CloseEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new CloseEvent(type, WTF::move(initializer), isTrusted));
+        return *new CloseEvent(type, WTF::move(initializer), isTrusted);
     }
 
     bool wasClean() const { return m_wasClean; }

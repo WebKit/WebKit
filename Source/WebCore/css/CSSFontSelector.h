@@ -35,6 +35,7 @@
 #include "StyleRule.h"
 #include "Timer.h"
 #include "WebKitFontFamilyNames.h"
+#include <WebCore/GCWeak.h>
 #include <memory>
 #include <wtf/Forward.h>
 #include <wtf/HashSet.h>
@@ -121,7 +122,7 @@ private:
     };
     Vector<PendingFontFaceRule> m_stagingArea;
 
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     const RefPtr<FontFaceSet> m_fontFaceSet;
     const Ref<CSSFontFaceSet> m_cssFontFaceSet;
     HashSet<FontSelectorClient*> m_clients;

@@ -23,11 +23,12 @@
 #include "config.h"
 #include "MutationEvent.h"
 
+#include "JSMutationEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MutationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MutationEvent);
 
 MutationEvent::MutationEvent()
     : Event(EventInterfaceType::MutationEvent)
@@ -36,7 +37,7 @@ MutationEvent::MutationEvent()
 
 MutationEvent::MutationEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Node* relatedNode, const String& prevValue, const String& newValue)
     : Event(EventInterfaceType::MutationEvent, type, canBubble, cancelable)
-    , m_relatedNode(relatedNode)
+    , m_relatedNode(*this, relatedNode)
     , m_prevValue(prevValue)
     , m_newValue(newValue)
 {
@@ -49,7 +50,7 @@ void MutationEvent::initMutationEvent(const AtomString& type, bool canBubble, bo
 
     initEvent(type, canBubble, cancelable);
 
-    m_relatedNode = relatedNode;
+    m_relatedNode.set(*this, relatedNode);
     m_prevValue = prevValue;
     m_newValue = newValue;
     m_attrName = attrName;

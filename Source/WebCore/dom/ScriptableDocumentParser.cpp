@@ -59,7 +59,7 @@ void ScriptableDocumentParser::scriptsWaitingForStylesheetsExecutionTimerFired()
 {
     ASSERT(!isDetached());
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document->styleScope().hasPendingSheets())
         executeScriptsWaitingForStylesheets();
 

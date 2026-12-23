@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
@@ -33,6 +34,7 @@ class Document;
 
 class MediaCanStartListener : public AbstractRefCountedAndCanMakeWeakPtr<MediaCanStartListener> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual void mediaCanStart(Document&) = 0;
 protected:
     virtual ~MediaCanStartListener() = default;

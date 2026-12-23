@@ -1,0 +1,10 @@
+Registers WebKitTestRunner callbacks that never run: two scroll completion callbacks (the second replaces the first; no wheel event is sent) and a text field callback. WebKitTestRunner protects them, and must release them when the test is reset; otherwise this document is reported by --world-leaks.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS registered the callbacks
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

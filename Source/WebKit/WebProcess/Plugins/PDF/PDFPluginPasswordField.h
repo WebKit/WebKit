@@ -46,7 +46,7 @@ private:
     {
     }
 
-    Ref<WebCore::Element> createAnnotationElement() override;
+    WebCore::Element& createAnnotationElement() override;
 
     bool handleEvent(WebCore::Event&) override;
 };

@@ -69,7 +69,7 @@ RenderTextFragment::~RenderTextFragment()
 
 bool RenderTextFragment::canBeSelectionLeaf() const
 {
-    if (RefPtr textNode = this->textNode()) {
+    if (auto* textNode = this->textNode()) {
         // Remaining (trailing) text fragments with first-letter are always selectable,
         // matching the base RenderText::canBeSelectionLeaf() behavior.
         return firstLetter() || textNode->hasEditableStyle();

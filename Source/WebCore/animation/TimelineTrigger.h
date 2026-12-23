@@ -82,7 +82,7 @@ private:
     RefPtr<AnimationTimeline> m_timeline;
     Style::ScopedName m_name;
     WeakStyleable m_declaringStyleable;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_scopeElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_scopeElement;
     Style::SingleAnimationTimeline m_source { CSS::Keyword::None { } };
     ResolvableTimelineRange m_activationRange;
     ResolvableTimelineRange m_activeRange;

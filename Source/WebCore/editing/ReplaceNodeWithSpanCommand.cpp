@@ -39,23 +39,25 @@
 
 namespace WebCore {
 
-ReplaceNodeWithSpanCommand::ReplaceNodeWithSpanCommand(Ref<HTMLElement>&& element)
-    : SimpleEditCommand(element->document())
-    , m_elementToReplace(WTF::move(element))
+ReplaceNodeWithSpanCommand::ReplaceNodeWithSpanCommand(HTMLElement& element)
+    : SimpleEditCommand(element.document())
+    , m_elementToReplace(element)
 {
 }
 
-static void swapInNodePreservingAttributesAndChildren(Ref<HTMLElement> newNode, HTMLElement& nodeToReplace)
+ReplaceNodeWithSpanCommand::~ReplaceNodeWithSpanCommand() = default;
+
+static void swapInNodePreservingAttributesAndChildren(HTMLElement& newNode, HTMLElement& nodeToReplace)
 {
     ASSERT(nodeToReplace.isConnected());
-    RefPtr parentNode = nodeToReplace.parentNode();
+    auto* parentNode = nodeToReplace.parentNode();
 
     // FIXME: Fix this to send the proper MutationRecords when MutationObservers are present.
-    newNode->cloneDataFromElement(nodeToReplace);
+    newNode.cloneDataFromElement(nodeToReplace);
     NodeVector children;
     collectChildNodes(nodeToReplace, children);
-    for (auto& child : borrow(children))
-        newNode->appendChild(child);
+    for (auto* child : children)
+        newNode.appendChild(*child);
 
     parentNode->insertBefore(newNode, &nodeToReplace);
     parentNode->removeChild(nodeToReplace);
@@ -66,22 +68,22 @@ void ReplaceNodeWithSpanCommand::doApply()
     if (!m_elementToReplace->isConnected())
         return;
     if (!m_spanElement)
-        lazyInitialize(m_spanElement, HTMLSpanElement::create(protect(m_elementToReplace->document())));
-    swapInNodePreservingAttributesAndChildren(protect(spanElement()).releaseNonNull(), m_elementToReplace);
+        m_spanElement = &HTMLSpanElement::create(m_elementToReplace->document());
+    swapInNodePreservingAttributesAndChildren(*spanElement(), *m_elementToReplace);
 }
 
 void ReplaceNodeWithSpanCommand::doUnapply()
 {
-    RefPtr spanElement = m_spanElement;
+    auto* spanElement = m_spanElement.get();
     if (!spanElement || !spanElement->isConnected())
         return;
-    swapInNodePreservingAttributesAndChildren(m_elementToReplace, *spanElement);
+    swapInNodePreservingAttributesAndChildren(*m_elementToReplace, *spanElement);
 }
 
 #ifndef NDEBUG
 void ReplaceNodeWithSpanCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_elementToReplace.ptr(), nodes);
+    addNodeAndDescendants(m_elementToReplace.get(), nodes);
     addNodeAndDescendants(m_spanElement.get(), nodes);
 }
 #endif

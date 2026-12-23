@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/PluginReplacement.h>
 #include <wtf/HashMap.h>
 #include <wtf/WeakPtr.h>
@@ -55,11 +56,11 @@ private:
 
     AtomString youTubeURL(const AtomString& rawURL);
 
-    bool willCreateRenderer() final { return m_embedShadowElement; }
+    bool willCreateRenderer() final;
     RenderPtr<RenderElement> createElementRenderer(HTMLPlugInElement&, UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
 
-    WeakPtr<HTMLPlugInElement, WeakPtrImplWithEventTargetData> m_parentElement;
-    const RefPtr<YouTubeEmbedShadowElement> m_embedShadowElement;
+    GCWeak<HTMLPlugInElement, WeakPtrImplWithEventTargetData> m_parentElement;
+    GCWeak<YouTubeEmbedShadowElement, WeakPtrImplWithEventTargetData> m_embedShadowElement;
     HashMap<AtomString, AtomString> m_attributes;
 };
 

@@ -31,12 +31,14 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
 
 class LinkLoaderClient : public AbstractRefCountedAndCanMakeWeakPtr<LinkLoaderClient> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~LinkLoaderClient() = default;
 
     virtual bool shouldLoadLink() = 0;

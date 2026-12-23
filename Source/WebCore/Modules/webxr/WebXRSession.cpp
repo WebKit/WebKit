@@ -320,7 +320,7 @@ void WebXRSession::requestReferenceSpace(XRReferenceSpaceType type, RequestRefer
                     promise.reject(Exception { ExceptionCode::InvalidStateError });
                     return;
                 }
-                Ref document = downcast<Document>(*session.scriptExecutionContext());
+                auto& document = downcast<Document>(*session.scriptExecutionContext());
                 // 2.4. Create a reference space, referenceSpace, with type and session.
                 // https://immersive-web.github.io/webxr/#create-a-reference-space
                 RefPtr<WebXRReferenceSpace> referenceSpace;
@@ -515,8 +515,8 @@ void WebXRSession::didCompleteShutdown()
 
     // From https://immersive-web.github.io/webxr/#shut-down-the-session
     // 7. Queue a task that fires an XRSessionEvent named end on session.
-    Ref event = XRSessionEvent::create(eventNames().endEvent, { { false, false, false }, protect(*this) });
-    queueTaskToDispatchEvent(*this, TaskSource::WebXR, WTF::move(event));
+    auto& event = XRSessionEvent::create(eventNames().endEvent, { { false, false, false }, protect(*this) });
+    queueTaskToDispatchEvent(*this, TaskSource::WebXR, event);
 }
 
 ScriptExecutionContext* WebXRSession::scriptExecutionContext() const
@@ -597,8 +597,8 @@ void WebXRSession::updateSessionVisibilityState(PlatformXR::VisibilityState visi
     // From https://immersive-web.github.io/webxr/#event-types
     // A user agent MUST dispatch a visibilitychange event on an XRSession each time the
     // visibility state of the XRSession has changed. The event MUST be of type XRSessionEvent.
-    Ref event = XRSessionEvent::create(eventNames().visibilitychangeEvent, { { false, false, false }, protect(*this) });
-    queueTaskToDispatchEvent(*this, TaskSource::WebXR, WTF::move(event));
+    auto& event = XRSessionEvent::create(eventNames().visibilitychangeEvent, { { false, false, false }, protect(*this) });
+    queueTaskToDispatchEvent(*this, TaskSource::WebXR, event);
 }
 
 void WebXRSession::sessionDidInitializeRendering(uint32_t width, uint32_t height, uint32_t arrayLength)
@@ -663,7 +663,7 @@ void WebXRSession::applyPendingRenderState()
     // 6.8 Set activeState’s composition enabled and output canvas as follows:
     if (m_mode == XRSessionMode::Inline && is<WebXRWebGLLayer>(baseLayer) && !baseLayer->isCompositionEnabled()) {
         m_activeRenderState->setCompositionEnabled(false);
-        protect(m_activeRenderState)->setOutputCanvas(protect(baseLayer->canvas()).get());
+        protect(m_activeRenderState)->setOutputCanvas(baseLayer->canvas());
     } else {
         m_activeRenderState->setCompositionEnabled(true);
         protect(m_activeRenderState)->setOutputCanvas(nullptr);
@@ -693,7 +693,7 @@ void WebXRSession::minimalUpdateRendering()
     if (!m_shouldServiceRequestVideoFrameCallbacks)
         return;
 
-    RefPtr sessionDocument = downcast<Document>(scriptExecutionContext());
+    auto* sessionDocument = downcast<Document>(scriptExecutionContext());
     if (!sessionDocument)
         return;
 
@@ -706,7 +706,7 @@ void WebXRSession::minimalUpdateRendering()
 
 DOMHighResTimeStamp WebXRSession::relativeTimeFromTimeOrigin(MonotonicTime time) const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     RefPtr window = document ? document->window() : nullptr;
     return window ? protect(window->performance())->relativeTimeFromTimeOriginInReducedResolution(time) : 0;
 }
@@ -780,7 +780,7 @@ void WebXRSession::updateDetectedPlanes(DOMHighResTimeStamp time)
     if (!m_requestedFeatures.contains(PlatformXR::SessionFeature::PlaneDetection))
         return;
 
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
@@ -971,7 +971,7 @@ void WebXRSession::onFrame(PlatformXR::FrameData&& frameData)
 bool WebXRSession::posesCanBeReported(const Document& document) const
 {
     // 1. If session’s relevant global object is not the current global object, return false.
-    RefPtr sessionDocument = downcast<Document>(scriptExecutionContext());
+    auto* sessionDocument = downcast<Document>(scriptExecutionContext());
     if (!sessionDocument || sessionDocument->window() != document.window())
         return false;
 
@@ -1110,7 +1110,7 @@ void WebXRSession::initializeTrackingAndRendering(std::optional<XRCanvasConfigur
         return;
     m_hasInitializedTrackingAndRendering = true;
 
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     RefPtr device = this->device();
     if (document && device)
         device->initializeTrackingAndRendering(document->securityOrigin().data(), m_mode, m_requestedFeatures, WTF::move(init));
@@ -1120,7 +1120,7 @@ void WebXRSession::initializeTrackingAndRendering(std::optional<XRCanvasConfigur
 
 void WebXRSession::visibilityStateChanged()
 {
-    RefPtr sessionDocument = downcast<Document>(scriptExecutionContext());
+    auto* sessionDocument = downcast<Document>(scriptExecutionContext());
     if (!sessionDocument)
         return;
 

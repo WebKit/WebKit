@@ -26,13 +26,16 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HitTestSource.h>
+#include <WebCore/JSValueInWrappedObject.h>
+#include <WebCore/NodeLink.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/NoVirtualDestructorBase.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakHashSet.h>
 #include <wtf/text/AtomString.h>
 
 namespace JSC {
@@ -73,70 +76,61 @@ public:
     TreeScope* parentTreeScope() const { return m_parentTreeScope.get(); }
     void setParentTreeScope(TreeScope&);
 
-    NODELETE WEBCORE_EXPORT void ref() const;
-    WEBCORE_EXPORT void deref() const;
-
-    uint32_t checkedPtrCount() const;
-    uint32_t checkedPtrCountWithoutThreadCheck() const;
-    NODELETE void incrementCheckedPtrCount() const;
-    NODELETE void decrementCheckedPtrCount() const;
-    void setDidBeginCheckedPtrDeletion();
-
     NODELETE Element* focusedElementInScope();
     NODELETE Element* pointerLockElement() const;
 
     void setCustomElementRegistry(RefPtr<CustomElementRegistry>&&);
     CustomElementRegistry* customElementRegistry() const LIFETIME_BOUND { return m_customElementRegistry.get(); }
 
-    WEBCORE_EXPORT RefPtr<Element> getElementById(const AtomString&) const;
-    WEBCORE_EXPORT RefPtr<Element> getElementById(const String&) const;
-    RefPtr<Element> getElementById(StringView) const;
-    RefPtr<Element> elementByIdResolvingReferenceTarget(const AtomString&) const;
-    const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* getAllElementsById(const AtomString&) const;
+    WEBCORE_EXPORT Element* getElementById(const AtomString&) const;
+    WEBCORE_EXPORT Element* getElementById(const String&) const;
+    Element* getElementById(StringView) const;
+    Element* elementByIdResolvingReferenceTarget(const AtomString&) const;
+    const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* getAllElementsById(const AtomString&) const;
     inline bool hasElementWithId(const AtomString&) const; // Defined in TreeScopeInlines.h.
     inline bool containsMultipleElementsWithId(const AtomString& id) const; // Defined in TreeScopeInlines.h.
     void addElementById(const AtomString& elementId, Element&, bool notifyObservers = true);
     void removeElementById(const AtomString& elementId, Element&, bool notifyObservers = true);
 
-    WEBCORE_EXPORT RefPtr<Element> getElementByName(const AtomString&) const;
+    WEBCORE_EXPORT Element* getElementByName(const AtomString&) const;
     inline bool hasElementWithName(const AtomString&) const; // Defined in TreeScopeInlines.h.
     inline bool containsMultipleElementsWithName(const AtomString&) const; // Defined in TreeScopeInlines.h.
     void addElementByName(const AtomString&, Element&);
     void removeElementByName(const AtomString&, Element&);
 
-    NODELETE Document& documentScope() const { return m_documentScope.get(); }
+    NODELETE Document& documentScope() const { return *m_documentScope.get(); }
     static constexpr ptrdiff_t documentScopeMemoryOffset() { return OBJECT_OFFSETOF(TreeScope, m_documentScope); }
 
     // https://dom.spec.whatwg.org/#retarget
-    NODELETE Ref<Node> retargetToScope(Node&) const;
+    NODELETE Node& retargetToScope(Node&) const;
 
     NODELETE WEBCORE_EXPORT Node* ancestorNodeInThisScope(Node*) const;
     NODELETE WEBCORE_EXPORT Element* ancestorElementInThisScope(Element*) const;
 
     void addImageMap(HTMLMapElement&, const AtomString& name, const AtomString& id);
     void removeImageMap(HTMLMapElement&, const AtomString& name, const AtomString& id);
-    RefPtr<HTMLMapElement> getImageMap(const AtomString&) const;
+    HTMLMapElement* getImageMap(const AtomString&) const;
 
     void addImageElementByUsemap(const AtomString&, HTMLImageElement&);
     void removeImageElementByUsemap(const AtomString&, HTMLImageElement&);
-    RefPtr<HTMLImageElement> imageElementByUsemap(const AtomString&) const;
+    HTMLImageElement* imageElementByUsemap(const AtomString&) const;
     void invalidateRendererStateOfImagesUsingMap(const AtomString& name, const AtomString& id) const;
 
     // For accessibility.
     bool shouldCacheLabelsByForAttribute() const { return !!m_labelsByForAttribute; }
     void addLabel(const AtomString& forAttributeValue, HTMLLabelElement&);
     void removeLabel(const AtomString& forAttributeValue, HTMLLabelElement&);
-    const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* labelElementsForId(const AtomString& forAttributeValue);
+    const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* labelElementsForId(const AtomString& forAttributeValue);
 
-    WEBCORE_EXPORT RefPtr<Element> elementFromPoint(double clientX, double clientY, HitTestSource = HitTestSource::Script);
-    WEBCORE_EXPORT Vector<Ref<Element>> elementsFromPoint(double clientX, double clientY, HitTestSource = HitTestSource::Script);
+    WEBCORE_EXPORT Element* elementFromPoint(double clientX, double clientY, HitTestSource = HitTestSource::Script);
+    WEBCORE_EXPORT Vector<GCPersistent<Element>> elementsFromPoint(double clientX, double clientY, HitTestSource = HitTestSource::Script);
 
     // Find first anchor with the given name.
     // First searches for an element with the given ID, but if that fails, then looks
     // for an anchor with the given name. ID matching is always case sensitive, but
     // Anchor name matching is case sensitive in strict mode and not case sensitive in
     // quirks mode for historical compatibility reasons.
-    RefPtr<Element> findAnchor(StringView name);
+    Element* findAnchor(StringView name);
     NODELETE bool isMatchingAnchor(HTMLAnchorElement&, StringView name);
 
     inline ContainerNode& rootNode() const LIFETIME_BOUND; // Defined in TreeScopeInlines.h
@@ -149,6 +143,8 @@ public:
     JSC::JSValue adoptedStyleSheetWrapper(JSDOMGlobalObject&);
     NODELETE std::span<const Ref<CSSStyleSheet>> adoptedStyleSheets() const;
     ExceptionOr<void> setAdoptedStyleSheets(Vector<Ref<CSSStyleSheet>>&&);
+    JSValueInWrappedObject& cachedAdoptedStyleSheets() LIFETIME_BOUND { return m_cachedAdoptedStyleSheets; }
+    const JSValueInWrappedObject& cachedAdoptedStyleSheets() const LIFETIME_BOUND { return m_cachedAdoptedStyleSheets; }
 
     void addSVGResource(const AtomString& id, LegacyRenderSVGResourceContainer&);
     void removeSVGResource(const AtomString& id, LegacyRenderSVGResourceContainer&);
@@ -159,9 +155,9 @@ public:
     bool isPendingSVGResource(SVGElement&, const AtomString& id) const;
     void clearHasPendingSVGResourcesIfPossible(SVGElement&);
     void removeElementFromPendingSVGResources(SVGElement&);
-    WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> removePendingSVGResource(const AtomString&);
+    Vector<GCPersistent<SVGElement>> removePendingSVGResource(const AtomString&);
     void markPendingSVGResourcesForRemoval(const AtomString&);
-    RefPtr<SVGElement> takeElementFromPendingSVGResourcesForRemovalMap(const AtomString&);
+    SVGElement* takeElementFromPendingSVGResourcesForRemovalMap(const AtomString&);
 
     // FIXME: Add a ThreadSafetyAnalysis annotated Lock subclass that allows for asserted reads from the mutator
     static ALWAYS_INLINE Lock& treeScopeMutationLock();
@@ -174,7 +170,13 @@ protected:
     void destroyTreeScopeData();
     inline void setDocumentScope(Document&);
 
-    RefPtr<Node> nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource);
+    template<typename Visitor> void visitTreeScopeGCMembers(Visitor& visitor) const
+    {
+        m_documentScope.visit(visitor);
+        m_parentTreeScope.visit(visitor);
+    }
+
+    Node* nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource);
 
 private:
     IdTargetObserverRegistry& ensureIdTargetObserverRegistry();
@@ -186,9 +188,9 @@ private:
     SVGResourcesMap& svgResourcesMap() const;
     bool isElementWithPendingSVGResources(SVGElement&) const;
 
-    const CheckedRef<ContainerNode> m_rootNode;
-    std::reference_wrapper<Document> m_documentScope;
-    CheckedPtr<TreeScope> m_parentTreeScope;
+    SUPPRESS_UNTRACED_GC_MEMBER const GCOwnedRef<ContainerNode> m_rootNode;
+    NodeLink<Document> m_documentScope;
+    NodeLink<TreeScope> m_parentTreeScope;
 
     RefPtr<CustomElementRegistry> m_customElementRegistry;
 
@@ -196,7 +198,7 @@ private:
     std::unique_ptr<TreeScopeOrderedMap> m_elementsByName;
     std::unique_ptr<TreeScopeOrderedMap> m_imageMapsByName;
     // Unlike a TreeScopeOrderedMap, this can be used during tree mutations.
-    std::unique_ptr<HashMap<AtomString, WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData>>> m_imagesByUsemap;
+    std::unique_ptr<HashMap<AtomString, GCWeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData>>> m_imagesByUsemap;
     std::unique_ptr<TreeScopeOrderedMap> m_labelsByForAttribute;
 
     const std::unique_ptr<IdTargetObserverRegistry> m_idTargetObserverRegistry;
@@ -205,8 +207,17 @@ private:
     const RefPtr<CSSStyleSheetObservableArray> m_adoptedStyleSheets;
 
     const std::unique_ptr<SVGResourcesMap> m_svgResourcesMap;
+
+    JSValueInWrappedObject m_cachedAdoptedStyleSheets;
 };
 
 NODELETE TreeScope* commonTreeScope(Node*, Node*);
 
 } // namespace WebCore
+
+namespace WTF {
+
+template<>
+struct IsGCAllocatedType<WebCore::TreeScope> : std::true_type { };
+
+} // namespace WTF

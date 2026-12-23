@@ -26,6 +26,7 @@
 #pragma once
 
 #include "AffineTransform.h"
+#include "GCPersistent.h"
 #include "InlineDisplayContent.h"
 #include <wtf/CheckedRef.h>
 #include <wtf/Vector.h>
@@ -101,7 +102,7 @@ private:
 
     struct TextContentElement {
         CheckedRef<const Layout::ElementBox> elementBox;
-        RefPtr<const SVGTextContentElement> element;
+        GCPersistent<const SVGTextContentElement> element;
         unsigned start { 0 };
         unsigned end { 0 };
         bool isTextPath { false };

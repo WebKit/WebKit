@@ -27,6 +27,7 @@
 
 #include <JavaScriptCore/InspectorAgentRegistry.h>
 #include <JavaScriptCore/InspectorEnvironment.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/InspectorOverlay.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
@@ -102,7 +103,7 @@ public:
     WEBCORE_EXPORT void inspect(Node&);
 
     // The node that this frame's DOM agent gave this protocol id, if it still has one.
-    WEBCORE_EXPORT RefPtr<Node> nodeForId(int nodeId) const;
+    WEBCORE_EXPORT Node* nodeForId(int nodeId) const;
 
     InstrumentingAgents& instrumentingAgents() const LIFETIME_BOUND { return m_instrumentingAgents.get(); }
     WebInjectedScriptManager& injectedScriptManager() const LIFETIME_BOUND { return m_injectedScriptManager.get(); }
@@ -152,7 +153,7 @@ private:
     CheckedPtr<FrameDOMAgent> m_domAgent;
 
     // Weak so a node never keeps its document alive; see inspect().
-    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_pendingNodeToInspect;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_pendingNodeToInspect;
 };
 
 } // namespace WebCore

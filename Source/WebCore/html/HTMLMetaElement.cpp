@@ -35,6 +35,7 @@
 #include "HTMLHeadElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLMetaElement.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "MediaQueryEvaluator.h"
@@ -48,7 +49,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMetaElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMetaElement);
 
 using namespace HTMLNames;
 
@@ -58,14 +59,14 @@ inline HTMLMetaElement::HTMLMetaElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(metaTag));
 }
 
-Ref<HTMLMetaElement> HTMLMetaElement::create(Document& document)
+HTMLMetaElement& HTMLMetaElement::create(Document& document)
 {
-    return adoptRef(*new HTMLMetaElement(metaTag, document));
+    return *new HTMLMetaElement(metaTag, document);
 }
 
-Ref<HTMLMetaElement> HTMLMetaElement::create(const QualifiedName& tagName, Document& document)
+HTMLMetaElement& HTMLMetaElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLMetaElement(tagName, document));
+    return *new HTMLMetaElement(tagName, document);
 }
 
 #if ENABLE(DARK_MODE_CSS)
@@ -82,15 +83,15 @@ static bool isNameTextScale(const AtomString& nameValue)
 
 bool HTMLMetaElement::mediaAttributeMatches()
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
     if (!m_mediaQueryList) {
         auto mediaText = attributeWithoutSynchronization(mediaAttr).convertToASCIILowercase();
-        m_mediaQueryList = MQ::MediaQueryParser::parse(mediaText, document->cssParserContext());
+        m_mediaQueryList = MQ::MediaQueryParser::parse(mediaText, document.cssParserContext());
     }
 
     AtomString mediaType;
-    if (RefPtr frame = document->frame()) {
+    if (RefPtr frame = document.frame()) {
         if (RefPtr frameView = frame->view())
             mediaType = frameView->mediaType();
     }
@@ -115,7 +116,7 @@ void HTMLMetaElement::attributeChanged(const QualifiedName& name, const AtomStri
         process(oldValue);
         if (isInDocumentTree()) {
             if (equalLettersIgnoringASCIICase(oldValue, "theme-color"_s) && !equalLettersIgnoringASCIICase(newValue, "theme-color"_s))
-                protect(document())->metaElementThemeColorChanged(*this);
+                document().metaElementThemeColorChanged(*this);
         }
         break;
     case AttributeNames::contentAttr:
@@ -152,13 +153,13 @@ void HTMLMetaElement::removingSteps(RemovalType removalType, ContainerNode& oldP
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument && equalLettersIgnoringASCIICase(name(), "theme-color"_s))
-        protect(oldParentOfRemovedTree.document())->metaElementThemeColorChanged(*this);
+        oldParentOfRemovedTree.document().metaElementThemeColorChanged(*this);
 #if ENABLE(DARK_MODE_CSS)
     else if (removalType.disconnectedFromDocument && isNameColorScheme(name()))
-        protect(oldParentOfRemovedTree.document())->metaElementColorSchemeChanged();
+        oldParentOfRemovedTree.document().metaElementColorSchemeChanged();
 #endif
     else if (removalType.disconnectedFromDocument && isNameTextScale(name()))
-        protect(oldParentOfRemovedTree.document())->metaElementTextScaleChanged();
+        oldParentOfRemovedTree.document().metaElementTextScaleChanged();
 }
 
 void HTMLMetaElement::process(const AtomString& oldValue)
@@ -168,14 +169,14 @@ void HTMLMetaElement::process(const AtomString& oldValue)
         return;
 
     const AtomString& nameValue = attributeWithoutSynchronization(nameAttr);
-    Ref document = this->document();
+    auto& document = this->document();
 #if ENABLE(DARK_MODE_CSS)
     if (isNameColorScheme(nameValue) || (!oldValue.isNull() && isNameColorScheme(oldValue)))
-        document->metaElementColorSchemeChanged();
+        document.metaElementColorSchemeChanged();
 #endif
 
     if (isNameTextScale(nameValue) || (!oldValue.isNull() && isNameTextScale(oldValue)))
-        document->metaElementTextScaleChanged();
+        document.metaElementTextScaleChanged();
 
     // https://html.spec.whatwg.org/multipage/semantics.html#the-meta-element
     // All below situations require a content attribute (which can be the empty string).
@@ -188,27 +189,27 @@ void HTMLMetaElement::process(const AtomString& oldValue)
     // tree (changing a meta tag while it's not in the tree shouldn't have any effect
     // on the document)
     if (!httpEquivValue.isNull())
-        document->processMetaHttpEquiv(httpEquivValue, contentValue, isDescendantOf(document->head()));
+        document.processMetaHttpEquiv(httpEquivValue, contentValue, isDescendantOf(document.head()));
     
     if (nameValue.isNull())
         return;
 
     if (equalLettersIgnoringASCIICase(nameValue, "viewport"_s))
-        document->processViewport(contentValue, ViewportArguments::Type::ViewportMeta);
-    else if (document->settings().disabledAdaptationsMetaTagEnabled() && equalLettersIgnoringASCIICase(nameValue, "disabled-adaptations"_s))
-        document->processDisabledAdaptations(contentValue);
+        document.processViewport(contentValue, ViewportArguments::Type::ViewportMeta);
+    else if (document.settings().disabledAdaptationsMetaTagEnabled() && equalLettersIgnoringASCIICase(nameValue, "disabled-adaptations"_s))
+        document.processDisabledAdaptations(contentValue);
     else if (equalLettersIgnoringASCIICase(nameValue, "theme-color"_s))
-        document->metaElementThemeColorChanged(*this);
+        document.metaElementThemeColorChanged(*this);
 #if PLATFORM(IOS_FAMILY)
     else if (equalLettersIgnoringASCIICase(nameValue, "format-detection"_s))
-        document->processFormatDetection(contentValue);
+        document.processFormatDetection(contentValue);
     else if (equalLettersIgnoringASCIICase(nameValue, "apple-mobile-web-app-orientations"_s))
-        document->processWebAppOrientations();
+        document.processWebAppOrientations();
 #endif
     else if (equalLettersIgnoringASCIICase(nameValue, "referrer"_s))
-        document->processReferrerPolicy(contentValue, ReferrerPolicySource::MetaTag);
+        document.processReferrerPolicy(contentValue, ReferrerPolicySource::MetaTag);
     else if (equalLettersIgnoringASCIICase(nameValue, "confluence-request-time"_s))
-        document->quirks().setNeedsToCopyUserSelectNoneQuirk();
+        document.quirks().setNeedsToCopyUserSelectNoneQuirk();
 }
 
 const AtomString& HTMLMetaElement::content() const

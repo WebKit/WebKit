@@ -98,7 +98,7 @@ void FileChooser::chooseFiles(const Vector<FileChooserFileInfo>& files)
         m_client->filesChosen(files);
 }
 
-RefPtr<Element> FileChooser::element() const
+Element* FileChooser::element() const
 {
     return m_client ? m_client->fileChooserElement() : nullptr;
 }

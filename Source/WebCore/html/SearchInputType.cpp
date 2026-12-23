@@ -77,7 +77,7 @@ SearchInputType::~SearchInputType() = default;
 void SearchInputType::valueChanged(unsigned listIndex, bool fireEvents)
 {
     ASSERT(static_cast<int>(listIndex) < listSize());
-    RefPtr inputElement = element();
+    auto* inputElement = element();
     if (static_cast<int>(listIndex) == (listSize() - 1)) {
         if (fireEvents) {
             m_recentSearches.clear();
@@ -168,12 +168,12 @@ LayoutUnit SearchInputType::clientPaddingRight() const
 
 FontSelector* SearchInputType::fontSelector() const
 {
-    return &protect(protect(element())->document())->fontSelector();
+    return &element()->document().fontSelector();
 }
 
 HostWindow* SearchInputType::hostWindow() const
 {
-    if (CheckedPtr renderer = protect(element())->renderer())
+    if (CheckedPtr renderer = element()->renderer())
         return renderer->hostWindow();
     return nullptr;
 }
@@ -212,14 +212,14 @@ bool SearchInputType::itemIsSelected(unsigned) const
 #if !PLATFORM(COCOA)
 void SearchInputType::setTextFromItem(unsigned listIndex)
 {
-    protect(element())->setValue(itemText(listIndex));
+    element()->setValue(itemText(listIndex));
 }
 #endif
 
 void SearchInputType::addSearchResult()
 {
 #if !PLATFORM(IOS_FAMILY)
-    RefPtr inputElement = element();
+    auto* inputElement = element();
     if (inputElement->maxResults() <= 0)
         return;
 
@@ -247,7 +247,7 @@ void SearchInputType::addSearchResult()
 SearchPopupMenu* SearchInputType::searchPopup()
 {
     if (!m_searchPopup) {
-        RefPtr element = this->element();
+        auto* element = this->element();
         RefPtr page = element ? element->document().page() : nullptr;
         if (!page)
             return nullptr;
@@ -259,13 +259,13 @@ SearchPopupMenu* SearchInputType::searchPopup()
 void SearchInputType::saveRecentSearches()
 {
     if (RefPtr popup = searchPopup())
-        popup->saveRecentSearches(protect(element())->attributeWithoutSynchronization(nameAttr), m_recentSearches);
+        popup->saveRecentSearches(element()->attributeWithoutSynchronization(nameAttr), m_recentSearches);
 }
 
 std::span<const RecentSearch> SearchInputType::recentSearches()
 {
     if (RefPtr popup = searchPopup())
-        popup->loadRecentSearches(protect(element())->attributeWithoutSynchronization(nameAttr), m_recentSearches);
+        popup->loadRecentSearches(element()->attributeWithoutSynchronization(nameAttr), m_recentSearches);
     return m_recentSearches.span();
 }
 
@@ -274,7 +274,7 @@ void SearchInputType::showPopup()
     if (m_searchPopupIsVisible)
         return;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     CheckedPtr renderer = element ? element->renderer() : nullptr;
     RefPtr frameView = element ? element->document().view() : nullptr;
     RefPtr popup = searchPopup();
@@ -283,7 +283,7 @@ void SearchInputType::showPopup()
 
     m_searchPopupIsVisible = true;
 
-    const AtomString& name = element->attributeWithoutSynchronization(nameAttr);
+    AtomString name = element->attributeWithoutSynchronization(nameAttr);
     popup->loadRecentSearches(name, m_recentSearches);
 
     // Trim the recent searches list if the maximum size has changed since we last saved.
@@ -333,11 +333,11 @@ static void updateResultButtonPseudoType(SearchFieldResultsButtonElement& result
 void SearchInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == resultsAttr) {
-        if (RefPtr resultsButton = m_resultsButton) {
-            if (RefPtr input = element())
+        if (auto* resultsButton = m_resultsButton.get()) {
+            if (auto* input = element())
                 updateResultButtonPseudoType(*resultsButton, input->maxResults());
         }
-        if (RefPtr input = element())
+        if (auto* input = element())
             input->invalidateRendererState();
     }
     BaseTextInputType::attributeChanged(name);
@@ -346,7 +346,7 @@ void SearchInputType::attributeChanged(const QualifiedName& name)
 RenderPtr<RenderElement> SearchInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return createRenderer<RenderSearchField>(*protect(element()), WTF::move(style));
+    return createRenderer<RenderSearchField>(*element(), WTF::move(style));
 }
 
 const AtomString& SearchInputType::formControlType() const
@@ -367,22 +367,22 @@ void SearchInputType::createShadowSubtree()
     ASSERT(element());
 
     TextFieldInputType::createShadowSubtree();
-    Ref document = element()->document();
-    RefPtr container = containerElement();
-    RefPtr textWrapper = innerBlockElement();
+    auto& document = element()->document();
+    auto* container = containerElement();
+    auto* textWrapper = innerBlockElement();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { *container };
     ASSERT(container);
     ASSERT(textWrapper);
 
     // Always created, since it is also the ::-webkit-search-decoration element when there is no results attribute.
-    Ref resultsButton = SearchFieldResultsButtonElement::create(document);
-    container->insertBefore(resultsButton, textWrapper.copyRef());
+    auto& resultsButton = SearchFieldResultsButtonElement::create(document);
+    container->insertBefore(resultsButton, textWrapper);
     updateResultButtonPseudoType(resultsButton, element()->maxResults());
-    m_resultsButton = WTF::move(resultsButton);
+    m_resultsButton = &resultsButton;
 
-    Ref cancelButton = SearchFieldCancelButtonElement::create(document);
-    container->insertBefore(cancelButton, protect(textWrapper->nextSibling()));
-    m_cancelButton = WTF::move(cancelButton);
+    auto& cancelButton = SearchFieldCancelButtonElement::create(document);
+    container->insertBefore(cancelButton, textWrapper->nextSibling());
+    m_cancelButton = &cancelButton;
 }
 
 HTMLElement* SearchInputType::resultsButtonElement() const
@@ -398,13 +398,13 @@ HTMLElement* SearchInputType::cancelButtonElement() const
 auto SearchInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->isMutable())
+    auto& element = *this->element();
+    if (!element.isMutable())
         return TextFieldInputType::handleKeydownEvent(event);
 
     const String& key = event.keyIdentifier();
     if (key == "U+001B"_s) {
-        element->setValue(emptyString(), DispatchChangeEvent);
+        element.setValue(emptyString(), DispatchChangeEvent);
         event.setDefaultHandled();
         return ShouldCallBaseEventHandler::Yes;
     }
@@ -423,7 +423,7 @@ void SearchInputType::didSetValueByUserEdit()
 {
     ASSERT(element());
     // The cancel button's visibility depends on whether the value is empty; see SearchFieldCancelButtonElement::resolveCustomStyle().
-    if (RefPtr cancelButton = m_cancelButton)
+    if (auto* cancelButton = m_cancelButton.get())
         cancelButton->invalidateStyle();
 
     TextFieldInputType::didSetValueByUserEdit();
@@ -432,28 +432,28 @@ void SearchInputType::didSetValueByUserEdit()
 bool SearchInputType::sizeShouldIncludeDecoration(int, int& preferredSize) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    preferredSize = element->size();
+    auto& element = *this->element();
+    preferredSize = element.size();
     // https://html.spec.whatwg.org/multipage/input.html#the-size-attribute
     // If the attribute is present, then its value must be parsed using the rules for parsing non-negative integers, and if the
     // result is a number greater than zero, then the user agent should ensure that at least that many characters are visible.
-    if (!element->hasAttributeWithoutSynchronization(sizeAttr))
+    if (!element.hasAttributeWithoutSynchronization(sizeAttr))
         return false;
-    if (auto parsedSize = parseHTMLNonNegativeInteger(element->attributeWithoutSynchronization(sizeAttr)))
+    if (auto parsedSize = parseHTMLNonNegativeInteger(element.attributeWithoutSynchronization(sizeAttr)))
         return static_cast<int>(parsedSize.value()) == preferredSize;
     return false;
 }
 
 void SearchInputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection selection)
 {
-    bool emptinessChanged = valueChanged && sanitizedValue.isEmpty() != protect(element())->value()->isEmpty();
+    bool emptinessChanged = valueChanged && sanitizedValue.isEmpty() != element()->value()->isEmpty();
 
     BaseTextInputType::setValue(sanitizedValue, valueChanged, eventBehavior, selection);
 
     if (!emptinessChanged)
         return;
 
-    if (RefPtr cancelButton = m_cancelButton)
+    if (auto* cancelButton = m_cancelButton.get())
         cancelButton->invalidateStyle();
 }
 

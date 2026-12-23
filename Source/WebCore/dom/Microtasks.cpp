@@ -105,7 +105,10 @@ void MicrotaskQueue::performMicrotaskCheckpoint(JSC::VM& vm)
         }
     }
 
-    // https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint (step 4).
+    // https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint (step 4). Only when a context
+    if (!m_hasRejectedPromisesToNotify || vm.executionForbidden())
+        return;
+    m_hasRejectedPromisesToNotify = false;
     Ref { *m_eventLoop }->forEachAssociatedContext([&vm](auto& context) {
         if (vm.executionForbidden()) [[unlikely]]
             return;

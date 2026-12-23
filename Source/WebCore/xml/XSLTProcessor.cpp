@@ -32,6 +32,7 @@
 #include "DocumentFragment.h"
 #include "DocumentView.h"
 #include "FrameLoader.h"
+#include "JSXSLTProcessor.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
@@ -46,6 +47,8 @@
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XSLTProcessor);
 
 static inline void transformTextStringToXHTMLDocumentString(String& text)
 {
@@ -62,25 +65,32 @@ static inline void transformTextStringToXHTMLDocumentString(String& text)
         "</html>\n"_s);
 }
 
+XSLTProcessor::XSLTProcessor()
+{
+    didConstructUnpinnedGCRoot(this);
+}
+
 XSLTProcessor::~XSLTProcessor()
 {
     // Stylesheet shouldn't outlive its root node.
     ASSERT(!m_stylesheetRootNode || !m_stylesheet || m_stylesheet->hasOneRef());
+    if (m_stylesheet)
+        deferUntilAfterSweep([stylesheet = WTF::move(m_stylesheet)] { });
 }
 
-Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString,
+Document& XSLTProcessor::createDocumentFromSource(const String& sourceString,
     const String& sourceEncoding, const String& sourceMIMEType, Node* sourceNode, LocalFrame* frame)
 {
-    Ref<Document> ownerDocument(sourceNode->document());
-    bool sourceIsDocument = (sourceNode == &ownerDocument.get());
+    Document& ownerDocument = sourceNode->document();
+    bool sourceIsDocument = (sourceNode == &ownerDocument);
     String documentSource = sourceString;
 
-    RefPtr<Document> result;
+    Document* result = nullptr;
     if (sourceMIMEType == textPlainContentTypeAtom()) {
-        result = XMLDocument::createXHTML(frame, ownerDocument->settings(), sourceIsDocument ? ownerDocument->url() : URL());
+        result = &XMLDocument::createXHTML(frame, ownerDocument.settings(), sourceIsDocument ? ownerDocument.url() : URL());
         transformTextStringToXHTMLDocumentString(documentSource);
     } else
-        result = DOMImplementation::createDocument(sourceMIMEType, frame, ownerDocument->settings(), sourceIsDocument ? ownerDocument->url() : URL());
+        result = WTF::getPtr(DOMImplementation::createDocument(sourceMIMEType, frame, ownerDocument.settings(), sourceIsDocument ? ownerDocument.url() : URL()));
 
     // Before parsing, we need to save & detach the old document and get the new document
     // in place. We have to do this only if we're rendering the result document.
@@ -88,8 +98,8 @@ Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString
         if (RefPtr view = frame->view())
             view->clear();
 
-        if (RefPtr oldDocument = frame->document()) {
-            result->setTransformSourceDocument(oldDocument.get());
+        if (auto* oldDocument = frame->document()) {
+            result->setTransformSourceDocument(oldDocument);
             result->takeDOMWindowFrom(*oldDocument);
             result->setSecurityOriginPolicy(oldDocument->securityOriginPolicy());
             result->setIsOriginKeyed(oldDocument->isOriginKeyed());
@@ -104,7 +114,7 @@ Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString
             resultCSP->copyUpgradeInsecureRequestStateFrom(oldDocumentCSP);
         }
 
-        frame->setDocument(result.copyRef());
+        frame->setDocument(result);
     }
 
     Ref decoder = TextResourceDecoder::create(TextResourceDecoder::contentTypeForMIMEType(sourceMIMEType));
@@ -113,10 +123,10 @@ Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString
 
     result->setMarkupUnsafe(documentSource, { ParserContentPolicy::AllowDeclarativeShadowRoots });
 
-    return result.releaseNonNull();
+    return *result;
 }
 
-RefPtr<Document> XSLTProcessor::transformToDocument(Document& callerDocument, Node& sourceNode)
+Document* XSLTProcessor::transformToDocument(Document& callerDocument, Node& sourceNode)
 {
     callerDocument.logXSLTDeprecationWarningIfNeeded();
 
@@ -125,10 +135,10 @@ RefPtr<Document> XSLTProcessor::transformToDocument(Document& callerDocument, No
     String resultEncoding;
     if (!transformToString(sourceNode, resultMIMEType, resultString, resultEncoding))
         return nullptr;
-    return createDocumentFromSource(resultString, resultEncoding, resultMIMEType, &sourceNode, nullptr);
+    return &createDocumentFromSource(resultString, resultEncoding, resultMIMEType, &sourceNode, nullptr);
 }
 
-RefPtr<DocumentFragment> XSLTProcessor::transformToFragment(Document& callerDocument, Node& sourceNode, Document& outputDocument)
+DocumentFragment* XSLTProcessor::transformToFragment(Document& callerDocument, Node& sourceNode, Document& outputDocument)
 {
     callerDocument.logXSLTDeprecationWarningIfNeeded();
 
@@ -142,7 +152,7 @@ RefPtr<DocumentFragment> XSLTProcessor::transformToFragment(Document& callerDocu
 
     if (!transformToString(sourceNode, resultMIMEType, resultString, resultEncoding))
         return nullptr;
-    return createFragmentForTransformToFragment(outputDocument, WTF::move(resultString), WTF::move(resultMIMEType));
+    return WTF::getPtr(createFragmentForTransformToFragment(outputDocument, WTF::move(resultString), WTF::move(resultMIMEType)));
 }
 
 void XSLTProcessor::setParameter(const String& /*namespaceURI*/, const String& localName, const String& value)
@@ -177,7 +187,7 @@ void XSLTProcessor::removeParameter(const String& /*namespaceURI*/, const String
 void XSLTProcessor::reset()
 {
     m_stylesheet = nullptr;
-    m_stylesheetRootNode = nullptr;
+    m_stylesheetRootNode.clear(*this);
     m_parameters.clear();
 }
 

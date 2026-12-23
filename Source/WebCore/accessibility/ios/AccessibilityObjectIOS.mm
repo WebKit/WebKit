@@ -96,7 +96,7 @@ unsigned AccessibilityObject::accessibilitySecureFieldLength()
     if (!renderer || !isSecureField())
         return 0;
 
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(renderer->node());
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(renderer->node());
     return inputElement ? inputElement->value()->length() : 0;
 }
 
@@ -123,7 +123,7 @@ bool AccessibilityObject::hasTouchEventListener() const
     auto& eventNames = WebCore::eventNames();
     // If the node is in a shadowRoot, going up the node parent tree will stop and
     // not check the entire chain of ancestors. Thus, use the parentInComposedTree instead.
-    for (RefPtr node = this->node(); node; node = node->parentInComposedTree()) {
+    for (auto* node = this->node(); node; node = node->parentInComposedTree()) {
         if (node->containsMatchingEventListener([&](const AtomString& name, auto&) {
             return eventNames.typeInfoForEvent(name).isInCategory(EventCategory::TouchRelated);
         }))
@@ -215,7 +215,7 @@ static void attributeStringSetLanguage(NSMutableAttributedString *attrString, Re
     if (!renderer)
         return;
 
-    RefPtr object = protect(protect(renderer->document())->axObjectCache())->getOrCreate(*renderer);
+    RefPtr object = protect(renderer->document().axObjectCache())->getOrCreate(*renderer);
     RetainPtr language = object->languageIncludingAncestors().createNSString();
     if (language.get().length)
         [attrString addAttribute:PAL::UIAccessibilityTokenLanguage value:language.get() range:range];
@@ -261,7 +261,7 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
         attributedStringSetNumber(attrString, PAL::UIAccessibilityTokenUnderline, @YES, range);
 
     // Add code context if this node is within a <code> block.
-    RefPtr object = protect(protect(renderer->document())->axObjectCache())->getOrCreate(*renderer);
+    RefPtr object = protect(renderer->document().axObjectCache())->getOrCreate(*renderer);
     auto matchFunc = [] (const auto& axObject) {
         return axObject.isCode();
     };
@@ -278,7 +278,7 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
 
 static void attributedStringSetInvalidSpelling(NSMutableAttributedString *attributedString, RenderObject& renderer, const NSRange& range)
 {
-    CheckedPtr cache = protect(renderer.document())->axObjectCache();
+    CheckedPtr cache = renderer.document().axObjectCache();
     RefPtr object = cache ? cache->getOrCreate(renderer) : nullptr;
     if (!object)
         return;
@@ -296,7 +296,7 @@ static void attributedStringSetCompositionAttributes(NSMutableAttributedString *
     if (!renderer)
         return;
 
-    RefPtr object = protect(protect(renderer->document())->axObjectCache())->getOrCreate(*renderer);
+    RefPtr object = protect(renderer->document().axObjectCache())->getOrCreate(*renderer);
 
     if (!object)
         return;

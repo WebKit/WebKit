@@ -102,6 +102,10 @@ inline void populateJITOperations() { }
 
 TEST_SUPPORT_EXPORT bool testDocumentFragmentParseXML(const String&, OptionSet<WebCore::ParserContentPolicy>);
 
+TEST_SUPPORT_EXPORT Vector<String> gcDOMPinnedObjects();
+
+TEST_SUPPORT_EXPORT void dumpGCDOMRetainingPathsOfFramelessDocumentsIfRequested(const String& label);
+
 #if HAVE(TEXT_SCALE_FACTOR)
 TEST_SUPPORT_EXPORT double textScaleFactorForContentSizeCategory(const String&);
 #endif

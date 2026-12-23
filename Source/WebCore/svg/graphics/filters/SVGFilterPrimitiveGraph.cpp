@@ -31,15 +31,15 @@
 
 namespace WebCore {
 
-void SVGFilterPrimitiveGraph::addNamedNode(const AtomString& name, Ref<SVGFilterPrimitiveStandardAttributes>&& node)
+void SVGFilterPrimitiveGraph::addNamedNode(const AtomString& name, SVGFilterPrimitiveStandardAttributes& node)
 {
     if (name.isEmpty()) {
-        m_lastNode = WTF::move(node);
+        m_lastNode = &node;
         return;
     }
 
-    m_lastNode = WTF::move(node);
-    m_namedNodes.set(name, protect(*m_lastNode));
+    m_lastNode = &node;
+    m_namedNodes.set(name, node);
 }
 
 } // namespace WebCore

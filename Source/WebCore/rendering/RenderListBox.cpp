@@ -89,7 +89,7 @@ RenderListBox::RenderListBox(HTMLSelectElement& element, UniqueRef<Style::Comput
     : RenderBlockFlow(Type::ListBox, element, WTF::move(style))
 {
     protect(view().frameView())->addScrollableArea(this);
-    protect(document())->setMayHaveListBoxes();
+    document().setMayHaveListBoxes();
 }
 
 // Do not add any code in below destructor. Add it to willBeDestroyed() instead.
@@ -136,7 +136,7 @@ void RenderListBox::updateOptionsWidth()
         if (text.isEmpty())
             continue;
         if (isGroupLabel && !boldFont) {
-            FontCascade bolderFont = bolder(protect(document()), style->fontCascade());
+            FontCascade bolderFont = bolder(document(), style->fontCascade());
             boldFont = WTF::move(bolderFont);
         }
         auto& font = isGroupLabel ? *boldFont : style->fontCascade();
@@ -614,7 +614,7 @@ void RenderListBox::scrollTo(const ScrollPosition& position)
     computeFirstIndexesVisibleInPaddingBeforeAfterAreas();
 
     repaint();
-    protect(document())->addPendingScrollEventTarget(protect(selectElement()), ScrollEventType::Scroll);
+    document().addPendingScrollEventTarget(selectElement(), ScrollEventType::Scroll);
 }
 
 LayoutUnit RenderListBox::itemLogicalHeight() const
@@ -899,7 +899,7 @@ bool RenderListBox::mockScrollbarsControllerEnabled() const
 
 void RenderListBox::logMockScrollbarsControllerMessage(const String& message) const
 {
-    protect(document())->addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("RenderListBox: "_s, message));
+    document().addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("RenderListBox: "_s, message));
 }
 
 String RenderListBox::debugDescription() const
@@ -917,7 +917,7 @@ Ref<Scrollbar> RenderListBox::createScrollbar(ScrollbarOrientation orientation)
     RefPtr<Scrollbar> widget;
     bool usesLegacyScrollbarStyle = style().usesLegacyScrollbarStyle();
     if (usesLegacyScrollbarStyle)
-        widget = RenderScrollbar::createCustomScrollbar(*this, orientation, protect(&selectElement()));
+        widget = RenderScrollbar::createCustomScrollbar(*this, orientation, &selectElement());
     else {
         widget = Scrollbar::createNativeScrollbar(*this, orientation, theme().scrollbarWidthStyleForPart(StyleAppearance::Listbox));
         didAddScrollbar(widget.get(), orientation);
@@ -971,7 +971,7 @@ void RenderListBox::scrollDidEnd()
 {
     if (ScrollAnimator* scrollAnimator = existingScrollAnimator(); scrollAnimator && !scrollAnimator->isUserScrollInProgress() && !isAwaitingScrollend()) {
         setIsAwaitingScrollend(false);
-        protect(selectElement().document())->addPendingScrollEventTarget(protect(selectElement()), ScrollEventType::Scrollend);
+        selectElement().document().addPendingScrollEventTarget(selectElement(), ScrollEventType::Scrollend);
     }
 }
 

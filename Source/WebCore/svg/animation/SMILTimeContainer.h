@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "QualifiedName.h"
 #include "SMILTime.h"
 #include "Timer.h"
@@ -74,13 +75,13 @@ private:
     void startTimer(SMILTime elapsed, SMILTime fireTime, SMILTime minimumDelay = 0);
     void updateAnimations(SMILTime elapsed, bool seekToTime = false);
 
-    using ElementAttributePair = std::pair<SVGElement*, QualifiedName>;
-    using AnimationsVector = Vector<WeakRef<SVGSMILElement, WeakPtrImplWithEventTargetData>>;
-    using GroupedAnimationsMap = HashMap<ElementAttributePair, AnimationsVector>;
+    using AnimationsVector = Vector<GCWeak<SVGSMILElement, WeakPtrImplWithEventTargetData>>;
+    using AttributeAnimationsMap = HashMap<QualifiedName, AnimationsVector>;
+    using GroupedAnimationsMap = GCWeakHashMap<SVGElement, AttributeAnimationsMap, WeakPtrImplWithEventTargetData>;
 
     void processScheduledAnimations(NOESCAPE const Function<void(SVGSMILElement&)>&);
     NODELETE void updateDocumentOrderIndexes();
-    void sortByPriority(AnimationsVector& smilElements, SMILTime elapsed);
+    void sortByPriority(std::span<SVGSMILElement*> smilElements, SMILTime elapsed);
     MonotonicTime lastResumeTime() const { return m_resumeTime ? m_resumeTime : m_beginTime; }
 
     MonotonicTime m_beginTime;
@@ -92,7 +93,7 @@ private:
     bool m_documentOrderIndexesDirty { false };
     Timer m_timer;
     GroupedAnimationsMap m_scheduledAnimations;
-    WeakRef<SVGSVGElement, WeakPtrImplWithEventTargetData> m_ownerSVGElement;
+    GCWeak<SVGSVGElement, WeakPtrImplWithEventTargetData> m_ownerSVGElement;
 };
 
 } // namespace WebCore

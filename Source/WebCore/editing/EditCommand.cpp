@@ -139,16 +139,16 @@ bool isInputMethodComposingForEditingAction(EditAction action)
     return false;
 }
 
-EditCommand::EditCommand(Ref<Document>&& document, EditAction editingAction)
-    : m_document { WTF::move(document) }
+EditCommand::EditCommand(Document& document, EditAction editingAction)
+    : m_document { document }
     , m_startingSelection { m_document->selection().selection() }
     , m_endingSelection { m_startingSelection }
     , m_editingAction { editingAction }
 {
 }
 
-EditCommand::EditCommand(Ref<Document>&& document, const VisibleSelection& startingSelection, const VisibleSelection& endingSelection)
-    : m_document { WTF::move(document) }
+EditCommand::EditCommand(Document& document, const VisibleSelection& startingSelection, const VisibleSelection& endingSelection)
+    : m_document { document }
     , m_startingSelection { startingSelection }
     , m_endingSelection { endingSelection }
 {
@@ -218,12 +218,12 @@ void EditCommand::postTextStateChangeNotification(AXTextEditType type, const Str
     CheckedPtr cache = document().existingAXObjectCache();
     if (!cache)
         return;
-    RefPtr node { highestEditableRoot(position.deepEquivalent(), EditableType::AXRole) };
-    cache->postTextStateChangeNotification(node.get(), type, text, position);
+    auto* node = highestEditableRoot(position.deepEquivalent(), EditableType::AXRole);
+    cache->postTextStateChangeNotification(node, type, text, position);
 }
 
-SimpleEditCommand::SimpleEditCommand(Ref<Document>&& document, EditAction editingAction)
-    : EditCommand(WTF::move(document), editingAction)
+SimpleEditCommand::SimpleEditCommand(Document& document, EditAction editingAction)
+    : EditCommand(document, editingAction)
 {
 }
 
@@ -235,8 +235,8 @@ void SimpleEditCommand::doReapply()
 #ifndef NDEBUG
 void SimpleEditCommand::addNodeAndDescendants(Node* startNode, NodeSet& nodes)
 {
-    for (RefPtr node = startNode; node; node = NodeTraversal::next(*node, startNode))
-        nodes.add(*node);
+    for (auto* node = startNode; node; node = NodeTraversal::next(*node, startNode))
+        nodes.add(node);
 }
 #endif
 

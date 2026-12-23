@@ -29,15 +29,15 @@
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/JSCellInlines.h>
 #include <WebCore/CSSStyleDeclaration.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/JSCSSStyleDeclaration.h>
-#include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/WeakRef.h>
 
 namespace WebKit {
 using namespace WebCore;
 
-using DOMStyleDeclarationHandleCache = HashMap<SingleThreadWeakRef<CSSStyleDeclaration>, WeakRef<InjectedBundleCSSStyleDeclarationHandle>>;
+using DOMStyleDeclarationHandleCache = GCWeakHashMap<CSSStyleDeclaration, WeakRef<InjectedBundleCSSStyleDeclarationHandle>>;
 
 NODELETE static DOMStyleDeclarationHandleCache& domStyleDeclarationHandleCache()
 {
@@ -47,8 +47,8 @@ NODELETE static DOMStyleDeclarationHandleCache& domStyleDeclarationHandleCache()
 
 RefPtr<InjectedBundleCSSStyleDeclarationHandle> InjectedBundleCSSStyleDeclarationHandle::getOrCreate(JSContextRef, JSObjectRef object)
 {
-    RefPtr cssStyleDeclaration = JSCSSStyleDeclaration::toWrapped(toJS(object)->vm(), toJS(object));
-    return getOrCreate(cssStyleDeclaration.get());
+    auto* cssStyleDeclaration = JSCSSStyleDeclaration::toWrapped(toJS(object)->vm(), toJS(object));
+    return getOrCreate(cssStyleDeclaration);
 }
 
 RefPtr<InjectedBundleCSSStyleDeclarationHandle> InjectedBundleCSSStyleDeclarationHandle::getOrCreate(CSSStyleDeclaration* styleDeclaration)
@@ -70,7 +70,7 @@ InjectedBundleCSSStyleDeclarationHandle::InjectedBundleCSSStyleDeclarationHandle
 
 InjectedBundleCSSStyleDeclarationHandle::~InjectedBundleCSSStyleDeclarationHandle()
 {
-    domStyleDeclarationHandleCache().remove(m_styleDeclaration.get());
+    domStyleDeclarationHandleCache().remove(*m_styleDeclaration);
 }
 
 } // namespace WebKit

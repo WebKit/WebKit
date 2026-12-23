@@ -30,10 +30,9 @@ namespace WebCore {
 class SVGComponentTransferFunctionElement;
 
 class SVGFEComponentTransferElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEComponentTransferElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEComponentTransferElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEComponentTransferElement);
 public:
-    static Ref<SVGFEComponentTransferElement> create(const QualifiedName&, Document&);
+    static SVGFEComponentTransferElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }

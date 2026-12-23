@@ -29,14 +29,15 @@
 #include "DataTransfer.h"
 #include "DragActions.h"
 #include "Element.h"
+#include "GCPersistent.h"
 
 namespace WebCore {
 
 struct DragState {
-    RefPtr<Element> source; // Element that may be a drag source, for the current mouse gesture.
+    GCPersistent<Element> source; // Element that may be a drag source, for the current mouse gesture.
     bool shouldDispatchEvents;
     OptionSet<DragSourceAction> type; // Should be std::optional<>. See bug 213086.
-    RefPtr<DataTransfer> dataTransfer; // Used on only the source side of dragging.
+    GCPersistent<DataTransfer> dataTransfer; // Used on only the source side of dragging.
     RefPtr<SecurityOrigin> restrictedOriginForImageData;
 };
 

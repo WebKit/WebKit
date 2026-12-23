@@ -27,15 +27,27 @@
 #include "DatasetDOMStringMap.h"
 
 #include "ElementInlines.h"
-#include "ScriptWrappableInlines.h"
+#include "JSDOMStringMap.h"
 #include <wtf/ASCIICType.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DatasetDOMStringMap);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DatasetDOMStringMap);
+
+static_assert(GCMemberTraits<DatasetDOMStringMap>::kind == GCMemberKind::GCAllocated);
+
+DatasetDOMStringMap& DatasetDOMStringMap::create(Element& element)
+{
+    return *new DatasetDOMStringMap(element);
+}
+
+DatasetDOMStringMap::DatasetDOMStringMap(Element& element)
+{
+    didConstructUnpinnedGCRoot(this);
+    m_element.set(*this, element);
+}
 
 static bool isValidAttributeName(const String& name)
 {
@@ -114,23 +126,13 @@ static AtomString convertPropertyNameToAttributeName(const String& name)
     return convertPropertyNameToAttributeName<char16_t>(*nameImpl);
 }
 
-void DatasetDOMStringMap::ref()
-{
-    m_element->ref();
-}
-
-void DatasetDOMStringMap::deref()
-{
-    m_element->deref();
-}
-
 bool DatasetDOMStringMap::isSupportedPropertyName(const String& propertyName) const
 {
-    Ref element = m_element.get();
-    if (!element->hasAttributes())
+    auto& element = *m_element;
+    if (!element.hasAttributes())
         return false;
 
-    auto attributes = element->attributes();
+    auto attributes = element.attributes();
     if (attributes.size() == 1) {
         // Avoid creating AtomString when there is only one attribute.
         auto& attribute = attributes[0];
@@ -153,11 +155,11 @@ Vector<String> DatasetDOMStringMap::supportedPropertyNames() const
 {
     Vector<String> names;
 
-    Ref element = m_element.get();
-    if (!element->hasAttributes())
+    auto& element = *m_element;
+    if (!element.hasAttributes())
         return names;
 
-    for (auto& attribute : element->attributes()) {
+    for (auto& attribute : element.attributes()) {
         if (isValidAttributeName(attribute.localName()))
             names.append(convertAttributeNameToPropertyName(attribute.localName()));
     }
@@ -165,50 +167,46 @@ Vector<String> DatasetDOMStringMap::supportedPropertyNames() const
     return names;
 }
 
-const AtomString* DatasetDOMStringMap::item(const String& propertyName) const
+AtomString DatasetDOMStringMap::item(const String& propertyName) const
 {
-    Ref element = m_element.get();
-    if (element->hasAttributes()) {
-        auto attributes = element->attributes();
+    auto& element = *m_element;
+    if (element.hasAttributes()) {
+        auto attributes = element.attributes();
 
         if (attributes.size() == 1) {
             // Avoid creating AtomString when there is only one attribute.
             auto& attribute = attributes[0];
             if (isValidAttributeName(attribute.localName()) && convertAttributeNameToPropertyName(attribute.localName()) == propertyName)
-                return &attribute.value();
+                return attribute.value();
         } else {
             if (!isValidPropertyName(propertyName))
-                return nullptr;
+                return nullAtom();
             AtomString attributeName = convertPropertyNameToAttributeName(propertyName);
             for (auto& attribute : attributes) {
                 if (attribute.localName() == attributeName)
-                    return &attribute.value();
+                    return attribute.value();
             }
         }
     }
 
-    return nullptr;
+    return nullAtom();
 }
 
 String DatasetDOMStringMap::namedItem(const AtomString& name) const
 {
-    if (const auto* value = item(name))
-        return *value;
-    return String { };
+    return item(name);
 }
 
 ExceptionOr<void> DatasetDOMStringMap::setNamedItem(const String& name, const AtomString& value)
 {
     if (!isValidPropertyName(name))
         return Exception { ExceptionCode::SyntaxError };
-    return protect(element())->setAttribute(convertPropertyNameToAttributeName(name), value);
+    return element().setAttribute(convertPropertyNameToAttributeName(name), value);
 }
 
 bool DatasetDOMStringMap::deleteNamedProperty(const String& name)
 {
-    return protect(element())->removeAttribute(convertPropertyNameToAttributeName(name));
+    return element().removeAttribute(convertPropertyNameToAttributeName(name));
 }
-
-DatasetDOMStringMap::~DatasetDOMStringMap() = default;
 
 } // namespace WebCore

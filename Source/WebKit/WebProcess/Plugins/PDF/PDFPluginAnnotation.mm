@@ -73,21 +73,22 @@ void PDFPluginAnnotation::attach(Element* parent)
     ASSERT(!m_parent);
 
     m_parent = parent;
-    Ref element = createAnnotationElement();
-    lazyInitialize(m_element, element.copyRef());
+    auto& element = createAnnotationElement();
+    ASSERT(!m_element);
+    m_element = &element;
 
-    if (!element->hasClass())
-        element->setAttributeWithoutSynchronization(classAttr, "annotation"_s);
-    element->setAttributeWithoutSynchronization(x_apple_pdf_annotationAttr, trueAtom());
-    element->addEventListener(eventNames().changeEvent, *m_eventListener);
-    element->addEventListener(eventNames().blurEvent, *m_eventListener);
+    if (!element.hasClass())
+        element.setAttributeWithoutSynchronization(classAttr, "annotation"_s);
+    element.setAttributeWithoutSynchronization(x_apple_pdf_annotationAttr, trueAtom());
+    element.addEventListener(eventNames().changeEvent, *m_eventListener);
+    element.addEventListener(eventNames().blurEvent, *m_eventListener);
 
     updateGeometry();
 
-    protect(m_parent.get())->appendChild(element);
+    m_parent.get()->appendChild(element);
 
     // FIXME: The text cursor doesn't blink after this. Why?
-    element->focus();
+    element.focus();
 }
 
 void PDFPluginAnnotation::commit()
@@ -97,14 +98,14 @@ void PDFPluginAnnotation::commit()
 
 PDFPluginAnnotation::~PDFPluginAnnotation()
 {
-    Ref element = *m_element;
-    element->removeEventListener(eventNames().changeEvent, *m_eventListener, { .capture = false });
-    element->removeEventListener(eventNames().blurEvent, *m_eventListener, { .capture = false });
+    auto& element = *m_element;
+    element.removeEventListener(eventNames().changeEvent, *m_eventListener, { .capture = false });
+    element.removeEventListener(eventNames().blurEvent, *m_eventListener, { .capture = false });
 
     m_eventListener->setAnnotation(nullptr);
 
-    protect(element->document())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr<Node, WeakPtrImplWithEventTargetData> { element.get() }] {
-        if (RefPtr element = weakElement.get())
+    element.document().queueTask(TaskSource::InternalAsyncTask, [weakElement = WebCore::GCWeak<Node, WeakPtrImplWithEventTargetData> { element }] {
+        if (auto* element = weakElement.get())
             element->remove();
     });
 }
@@ -113,11 +114,11 @@ void PDFPluginAnnotation::updateGeometry()
 {
     auto annotationRect = m_plugin->pluginBoundsForAnnotation(m_annotation.get());
 
-    Ref styledElement = downcast<StyledElement>(*element());
-    styledElement->setInlineStyleProperty(CSSPropertyID::Width, annotationRect.size.width, CSSUnitType::Px);
-    styledElement->setInlineStyleProperty(CSSPropertyID::Height, annotationRect.size.height, CSSUnitType::Px);
-    styledElement->setInlineStyleProperty(CSSPropertyID::Left, annotationRect.origin.x, CSSUnitType::Px);
-    styledElement->setInlineStyleProperty(CSSPropertyID::Top, annotationRect.origin.y, CSSUnitType::Px);
+    auto& styledElement = downcast<StyledElement>(*element());
+    styledElement.setInlineStyleProperty(CSSPropertyID::Width, annotationRect.size.width, CSSUnitType::Px);
+    styledElement.setInlineStyleProperty(CSSPropertyID::Height, annotationRect.size.height, CSSUnitType::Px);
+    styledElement.setInlineStyleProperty(CSSPropertyID::Left, annotationRect.origin.x, CSSUnitType::Px);
+    styledElement.setInlineStyleProperty(CSSPropertyID::Top, annotationRect.origin.y, CSSUnitType::Px);
 }
 
 bool PDFPluginAnnotation::handleEvent(Event& event)

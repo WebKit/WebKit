@@ -27,6 +27,9 @@
 
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/FrameRateAligner.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/GraphicsLayer.h>
 #include <WebCore/Timer.h>
 #include <WebCore/WebAnimationTypes.h>
@@ -54,7 +57,7 @@ class AcceleratedEffectStackUpdater;
 #endif
 
 struct PendingAnimationEvent {
-    Ref<AnimationEventBase> event;
+    GCPersistent<AnimationEventBase> event;
     RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
 };
 
@@ -123,13 +126,13 @@ private:
 
     Timer m_cachedCurrentTimeClearanceTimer;
     Timer m_tickScheduleTimer;
-    HashSet<Ref<WebAnimation>> m_acceleratedAnimationsPendingRunningStateChange;
+    HashSet<GCPersistent<WebAnimation>> m_acceleratedAnimationsPendingRunningStateChange;
     Vector<PendingAnimationEvent> m_pendingAnimationEvents;
     Vector<Ref<ScrollTimeline>> m_updatedScrollTimelines;
     WeakHashSet<AnimationTimeline> m_timelines;
-    WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_pendingAnimations;
+    GCWeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_pendingAnimations;
     TaskCancellationGroup m_pendingAnimationsProcessingTaskCancellationGroup;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
     FrameRateAligner m_frameRateAligner;
     Markable<ReducedResolutionSeconds> m_cachedCurrentTime;
     unsigned m_numberOfAnimationTimelineInvalidationsForTesting { 0 };

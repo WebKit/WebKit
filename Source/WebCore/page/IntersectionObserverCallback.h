@@ -27,6 +27,7 @@
 
 #include "ActiveDOMCallback.h"
 #include "CallbackResult.h"
+#include "GCPersistent.h"
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
 
@@ -46,8 +47,8 @@ public:
     virtual bool hasCallback() const = 0;
     virtual bool isJSIntersectionObserverCallback() const { return false; }
 
-    virtual CallbackResult<void> invoke(IntersectionObserver&, const Vector<Ref<IntersectionObserverEntry>>&, IntersectionObserver&) = 0;
-    virtual CallbackResult<void> invokeRethrowingException(IntersectionObserver&, const Vector<Ref<IntersectionObserverEntry>>&, IntersectionObserver&) = 0;
+    virtual CallbackResult<void> invoke(IntersectionObserver&, const Vector<GCPersistent<IntersectionObserverEntry>>&, IntersectionObserver&) = 0;
+    virtual CallbackResult<void> invokeRethrowingException(IntersectionObserver&, const Vector<GCPersistent<IntersectionObserverEntry>>&, IntersectionObserver&) = 0;
 };
 
 } // namespace WebCore

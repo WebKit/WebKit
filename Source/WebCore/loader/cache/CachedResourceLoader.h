@@ -31,6 +31,7 @@
 #include <WebCore/CachedResourceRequest.h>
 #include <WebCore/ContentSecurityPolicy.h>
 #include <WebCore/Document.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/KeepaliveRequestTracker.h>
 #include <WebCore/MixedContentChecker.h>
 #include <WebCore/ResourceTimingInformation.h>
@@ -220,7 +221,7 @@ private:
     WeakHashSet<CachedImage> m_imagesNeedingRenderingUpdate;
     mutable DocumentResourceMap m_documentResources;
     HashMap<String, String> m_documentResourceFragmentIdentifiers;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     SingleThreadWeakPtr<DocumentLoader> m_documentLoader;
 
     int m_requestCount { 0 };

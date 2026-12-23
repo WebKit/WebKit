@@ -51,8 +51,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFrameElementBase);
-
 using namespace HTMLNames;
 
 HTMLFrameElementBase::HTMLFrameElementBase(const QualifiedName& tagName, Document& document)
@@ -74,17 +72,17 @@ bool HTMLFrameElementBase::canLoad() const
 
 bool HTMLFrameElementBase::canLoadURL(const String& relativeURL) const
 {
-    return canLoadURL(protect(document())->encodingParseURL(relativeURL));
+    return canLoadURL(document().encodingParseURL(relativeURL));
 }
 
 // Note that unlike HTMLPlugInElement::canLoadURL this uses ScriptController::canAccessFromCurrentOrigin.
 bool HTMLFrameElementBase::canLoadURL(const URL& completeURL) const
 {
     if (completeURL.protocolIsJavaScript()) {
-        RefPtr contentDocument = this->contentDocument();
-        if (contentDocument && !ScriptController::canAccessFromCurrentOrigin(protect(contentDocument->frame()).get(), protect(document()).get()))
+        auto* contentDocument = this->contentDocument();
+        if (contentDocument && !ScriptController::canAccessFromCurrentOrigin(protect(contentDocument->frame()).get(), document()))
             return false;
-        else if (RefPtr contentFrame = this->contentFrame(); contentFrame && !ScriptController::canAccessFromCurrentOrigin(contentFrame, protect(document()).get()))
+        if (RefPtr contentFrame = this->contentFrame(); contentFrame && !ScriptController::canAccessFromCurrentOrigin(contentFrame, document()))
             return false;
     }
 
@@ -99,20 +97,20 @@ void HTMLFrameElementBase::openURL(LockHistory lockHistory, LockBackForwardList 
     if (m_frameURL.isEmpty())
         m_frameURL = AtomString { aboutBlankURL().string() };
 
-    Ref document = this->document();
-    RefPtr parentFrame { document->frame() };
+    auto& document = this->document();
+    RefPtr parentFrame { document.frame() };
     if (!parentFrame)
         return;
 
     auto frameName = getNameAttribute();
     if (frameName.isNull()) {
-        if (document->settings().needsFrameNameFallbackToIdQuirk()) [[unlikely]]
+        if (document.settings().needsFrameNameFallbackToIdQuirk()) [[unlikely]]
             frameName = getIdAttribute();
     }
 
-    auto completeURL = document->encodingParseURL(m_frameURL);
-    auto finishOpeningURL = [weakThis = WeakPtr { *this }, frameName, lockHistory, lockBackForwardList, parentFrame = WTF::move(parentFrame), completeURL] {
-        RefPtr protectedThis = weakThis.get();
+    auto completeURL = document.encodingParseURL(m_frameURL);
+    auto finishOpeningURL = [weakThis = GCWeak { *this }, frameName, lockHistory, lockBackForwardList, parentFrame = WTF::move(parentFrame), completeURL] {
+        auto* protectedThis = weakThis.get();
         if (!protectedThis)
             return;
         if (protectedThis->shouldLoadFrameLazily()) {
@@ -120,11 +118,11 @@ void HTMLFrameElementBase::openURL(LockHistory lockHistory, LockBackForwardList 
             return;
         }
 
-        protect(protectedThis->document())->willLoadFrameElement(completeURL);
+        protectedThis->document().willLoadFrameElement(completeURL);
         parentFrame->loader().subframeLoader().requestFrame(*protectedThis, completeURL.string(), frameName, lockHistory, lockBackForwardList);
     };
 
-    document->quirks().triggerOptionalStorageAccessIframeQuirk(completeURL, WTF::move(finishOpeningURL));
+    document.quirks().triggerOptionalStorageAccessIframeQuirk(completeURL, WTF::move(finishOpeningURL));
 }
 
 void HTMLFrameElementBase::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -140,8 +138,8 @@ void HTMLFrameElementBase::attributeChanged(const QualifiedName& name, const Ato
     else if (name == scrollingAttr && contentFrame())
         protect(contentFrame())->updateScrollingMode();
     else if (name == marginwidthAttr || name == marginheightAttr) {
-        if (RefPtr contentDocument = this->contentDocument()) {
-            if (RefPtr body = contentDocument->body()) {
+        if (auto* contentDocument = this->contentDocument()) {
+            if (auto* body = contentDocument->body()) {
                 if (newValue.isNull())
                     body->removeAttribute(name);
                 else
@@ -166,8 +164,8 @@ void HTMLFrameElementBase::postConnectionSteps()
         return;
 
     // DocumentFragments don't kick off any loads.
-    Ref document = this->document();
-    if (!document->frame())
+    auto& document = this->document();
+    if (!document.frame())
         return;
 
     if (!SubframeLoadingDisabler::canLoadFrame(*this))
@@ -176,8 +174,8 @@ void HTMLFrameElementBase::postConnectionSteps()
     if (!renderer())
         invalidateStyleAndRenderersForSubtree();
 
-    auto work = [weakThis = WeakPtr { *this }] {
-        RefPtr protectedThis = weakThis.get();
+    auto work = [weakThis = GCWeak { *this }] {
+        auto* protectedThis = weakThis.get();
         if (!protectedThis)
             return;
         SetForScope openingURLAfterInserting(protectedThis->m_openingURLAfterInserting, true);
@@ -187,7 +185,7 @@ void HTMLFrameElementBase::postConnectionSteps()
     if (!m_openingURLAfterInserting)
         work();
     else
-        document->queueTask(TaskSource::DOMManipulation, WTF::move(work));
+        document.queueTask(TaskSource::DOMManipulation, WTF::move(work));
 }
 
 void HTMLFrameElementBase::didAttachRenderers()

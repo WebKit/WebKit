@@ -38,8 +38,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTextPositioningElement);
-
 SVGTextPositioningElement::SVGTextPositioningElement(const QualifiedName& tagName, Document& document, const SVGPropertyRegistry& propertyRegistry)
     : SVGTextContentElement(tagName, document, propertyRegistry)
 {
@@ -99,16 +97,16 @@ void SVGTextPositioningElement::svgAttributeChanged(const QualifiedName& attrNam
     SVGTextContentElement::svgAttributeChanged(attrName);
 }
 
-RefPtr<SVGTextPositioningElement> SVGTextPositioningElement::elementFromRenderer(RenderBoxModelObject& renderer)
+SVGTextPositioningElement* SVGTextPositioningElement::elementFromRenderer(RenderBoxModelObject& renderer)
 {
     if (!is<RenderSVGText>(renderer) && !is<RenderSVGInline>(renderer))
         return nullptr;
 
-    RefPtr element = dynamicDowncast<SVGElement>(renderer.element());
+    auto* element = dynamicDowncast<SVGElement>(renderer.element());
     if (!element)
         return nullptr;
 
-    return dynamicDowncast<SVGTextPositioningElement>(WTF::move(element));
+    return dynamicDowncast<SVGTextPositioningElement>(element);
 }
 
 }

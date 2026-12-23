@@ -53,7 +53,7 @@ template <typename TraverseFunction>
 inline void traverseRuleFeaturesForSlotted(Element& element, NOESCAPE const TraverseFunction& function)
 {
     auto assignedShadowRoots = assignedShadowRootsIfSlotted(element);
-    for (auto& assignedShadowRoot : assignedShadowRoots) {
+    for (auto* assignedShadowRoot : assignedShadowRoots) {
         auto& ruleSets = protect(assignedShadowRoot->styleScope())->resolver().ruleSets();
         if (!ruleSets.hasMatchingUserOrAuthorStyle([] (auto& style) { return !style.slottedPseudoElementRules().isEmpty(); }))
             continue;
@@ -86,8 +86,8 @@ inline void traverseRuleFeatures(Element& element, NOESCAPE const TraverseFuncti
 
     // Ensure that the containing tree resolver also exists so it doesn't get created in the middle of invalidation.
     if (element.isInShadowTree() && element.containingShadowRoot()) {
-        Ref host = *element.containingShadowRoot()->host();
-        if (host->isConnected())
+        auto& host = *element.containingShadowRoot()->host();
+        if (host.isConnected())
             protect(Style::Scope::forNode(host))->resolver();
     }
 }

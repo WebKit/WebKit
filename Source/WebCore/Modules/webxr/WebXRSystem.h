@@ -55,7 +55,7 @@ class WebXRSession;
 class SecurityOriginData;
 struct XRSessionInit;
 
-class WebXRSystem final : public RefCounted<WebXRSystem>, public WebXRSessionListener, public EventTarget, public ActiveDOMObject {
+class WebXRSystem final : public RefCounted<WebXRSystem>, public WebXRSessionListener, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(WebXRSystem);
 public:
     using IsSessionSupportedPromise = DOMPromiseDeferred<IDLBoolean>;

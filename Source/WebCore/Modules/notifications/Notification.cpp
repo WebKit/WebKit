@@ -43,6 +43,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCPersistent.h"
 #include "JSDOMConvertEnumeration.h"
 #include "JSDOMConvertStrings.h"
 #include "JSDOMPromiseDeferred.h"
@@ -418,7 +419,7 @@ auto Notification::permission(ScriptExecutionContext& context) -> Permission
 
 void Notification::requestPermission(Document& document, RefPtr<NotificationPermissionCallback>&& callback, Ref<DeferredPromise>&& promise)
 {
-    auto resolvePromiseAndCallback = [document = protect(document), callback = WTF::move(callback), promise = WTF::move(promise)](Permission permission) mutable {
+    auto resolvePromiseAndCallback = [document = GCPersistent { document }, callback = WTF::move(callback), promise = WTF::move(promise)](Permission permission) mutable {
         document->queueTask(TaskSource::DOMManipulation, [callback = WTF::move(callback), promise = WTF::move(promise), permission] mutable {
             if (callback)
                 callback->invoke(permission);

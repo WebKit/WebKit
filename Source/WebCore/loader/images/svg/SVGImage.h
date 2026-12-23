@@ -56,7 +56,7 @@ public:
     RenderReplaced* defaultInstanceEmbeddedSVGRoot() const;
     LocalFrameView* defaultInstanceFrameView() const;
 
-    RefPtr<SVGSVGElement> rootElement(const ImageDrawDescriptor&);
+    SVGSVGElement* rootElement(const ImageDrawDescriptor&);
 
     void subresourcesAreFinished(Document*, CompletionHandler<void()>&&) final;
 
@@ -87,7 +87,7 @@ private:
     NaturalDimensions unorientedNaturalDimensions(const ImageRenditionOptions&) const final;
     bool usesConcreteObjectSizeAsViewport() const final { return true; }
 
-    RefPtr<SVGSVGElement> defaultInstanceRootElement() const;
+    SVGSVGElement* defaultInstanceRootElement() const;
 
     RefPtr<SVGImageInstance> instanceForDraw(const ImageDrawDescriptor&);
     void didCreateInstance(SVGImageInstance&);

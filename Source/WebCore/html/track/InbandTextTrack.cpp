@@ -38,9 +38,8 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandTextTrack);
 
-Ref<InbandTextTrack> InbandTextTrack::create(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
+InbandTextTrack& InbandTextTrack::create(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
 {
     switch (trackPrivate.cueFormat()) {
     case InbandTextTrackPrivate::CueFormat::Data:
@@ -54,8 +53,8 @@ Ref<InbandTextTrack> InbandTextTrack::create(ScriptExecutionContext& context, In
     }
 
     ASSERT_NOT_REACHED();
-    auto textTrack = InbandDataTextTrack::create(context, trackPrivate);
-    textTrack->suspendIfNeeded();
+    auto& textTrack = InbandDataTextTrack::create(context, trackPrivate);
+    textTrack.suspendIfNeeded();
     return textTrack;
 }
 
@@ -69,7 +68,7 @@ InbandTextTrack::InbandTextTrack(ScriptExecutionContext& context, InbandTextTrac
 
 InbandTextTrack::~InbandTextTrack()
 {
-    removeClientFromTrackPrivateBase(Ref { m_private });
+    removeClientFromTrackPrivateBaseAfterSweep(WTF::move(m_private));
 }
 
 void InbandTextTrack::setPrivate(InbandTextTrackPrivate& trackPrivate)

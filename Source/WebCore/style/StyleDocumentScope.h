@@ -64,8 +64,8 @@ public:
     EnvironmentVariables& environmentVariables() const LIFETIME_BOUND;
 
     struct LayoutDependencyUpdateContext {
-        WeakHashSet<const Element, WeakPtrImplWithEventTargetData> invalidatedContainers;
-        WeakHashSet<const Element, WeakPtrImplWithEventTargetData> invalidatedAnchorPositioned;
+        GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData> invalidatedContainers;
+        GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData> invalidatedAnchorPositioned;
 #if ENABLE(ADAPTIVE_DARK_MODE)
         bool didUpdateForSmartImageResizer { false };
 #endif
@@ -97,7 +97,7 @@ public:
 
     // Query containers whose descendants the current style resolution pass left unresolved.
     // Style-interleaved layout sizes them without laying out their content.
-    void setQueryContainersWithUnresolvedDescendants(WeakHashSet<const Element, WeakPtrImplWithEventTargetData>&& containers) { m_queryContainersWithUnresolvedDescendants = WTF::move(containers); }
+    void setQueryContainersWithUnresolvedDescendants(GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData>&& containers) { m_queryContainersWithUnresolvedDescendants = WTF::move(containers); }
     bool isQueryContainerWithUnresolvedDescendants(const Element* element) const { return element && m_queryContainersWithUnresolvedDescendants.contains(*element); }
 
     std::optional<size_t> lastSuccessfulPositionOptionIndexFor(const Styleable&);
@@ -123,8 +123,8 @@ private:
     Vector<Ref<StyleRuleKeyframes>> m_viewTransitionKeyframes;
 
     std::optional<MediaQueryViewportState> m_viewportStateOnPreviousMediaQueryEvaluation;
-    WeakHashMap<Element, LayoutSize, WeakPtrImplWithEventTargetData> m_queryContainerDimensionsOnLastUpdate;
-    WeakHashMap<Element, ScrollState, WeakPtrImplWithEventTargetData> m_queryContainerScrollStatesOnLastUpdate;
+    GCWeakHashMap<Element, LayoutSize, WeakPtrImplWithEventTargetData> m_queryContainerDimensionsOnLastUpdate;
+    GCWeakHashMap<Element, ScrollState, WeakPtrImplWithEventTargetData> m_queryContainerScrollStatesOnLastUpdate;
 
     struct AnchorPosition {
         LayoutRect absoluteRect;
@@ -145,7 +145,7 @@ private:
 
     AnchorPositionedToAnchorMap m_anchorPositionedToAnchorMap;
 
-    WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_queryContainersWithUnresolvedDescendants;
+    GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_queryContainersWithUnresolvedDescendants;
 };
 
 }

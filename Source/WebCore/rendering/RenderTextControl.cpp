@@ -141,9 +141,9 @@ void RenderTextControl::hitInnerTextElement(HitTestResult& result, const LayoutP
         return;
 
     LayoutPoint localPoint = pointInContainer - toLayoutSize(origin + innerTextBox->location()) + toLayoutSize(scrollPosition());
-    RefPtr innerText = innerTextBox->element();
-    result.setInnerNode(innerText.get());
-    result.setInnerNonSharedNode(innerText.get());
+    auto* innerText = innerTextBox->element();
+    result.setInnerNode(innerText);
+    result.setInnerNonSharedNode(innerText);
     result.setLocalPoint(localPoint);
 }
 

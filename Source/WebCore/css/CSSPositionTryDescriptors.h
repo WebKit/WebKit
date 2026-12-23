@@ -32,11 +32,11 @@ class CSSPositionTryRule;
 struct CSSParserContext;
 
 class CSSPositionTryDescriptors final : public PropertySetCSSDescriptors {
-    WTF_MAKE_TZONE_ALLOCATED(CSSPositionTryDescriptors);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSPositionTryDescriptors);
 public:
-    static Ref<CSSPositionTryDescriptors> create(MutableStyleProperties& propertySet, CSSPositionTryRule& parentRule)
+    static CSSPositionTryDescriptors& create(MutableStyleProperties& propertySet, CSSPositionTryRule& parentRule)
     {
-        return adoptRef(*new CSSPositionTryDescriptors(propertySet, parentRule));
+        return *new CSSPositionTryDescriptors(propertySet, parentRule);
     }
     virtual ~CSSPositionTryDescriptors();
 

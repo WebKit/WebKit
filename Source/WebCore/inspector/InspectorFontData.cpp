@@ -390,13 +390,13 @@ private:
 
 std::optional<FontData> getFontData(Node& node)
 {
-    Ref document = node.document();
-    RefPtr view = document->view();
-    if (!view || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
+    auto& document = node.document();
+    RefPtr view = document.view();
+    if (!view || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document.inStyleRecalc() || document.isResolvingTreeStyle())
         return std::nullopt;
 
     view->updateLayoutAndStyleIfNeededRecursive({ LayoutOptions::IgnorePendingStylesheets });
-    if (document->view() != view.get() || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
+    if (document.view() != view.get() || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document.inStyleRecalc() || document.isResolvingTreeStyle())
         return std::nullopt;
 
     InspectorFontUsageRecorder recorder;

@@ -95,7 +95,7 @@ static inline SVGResourcesCache& resourcesCacheFromRenderer(const RenderElement&
     if (renderer.pageSettings().layerBasedSVGEngineEnabled)
         RELEASE_ASSERT_NOT_REACHED();
 
-    return protect(renderer.document())->svgExtensions().resourcesCache();
+    return renderer.document().svgExtensions().resourcesCache();
 }
 
 SVGResources* SVGResourcesCache::cachedResourcesForRenderer(const RenderElement& renderer)
@@ -294,8 +294,8 @@ void SVGResourcesCache::resourceDestroyed(LegacyRenderSVGResourceContainer& reso
         }
 
         // Mark users of destroyed resources as pending resolution based on the id of the old resource.
-        Ref clientElement = *client->element();
-        protect(clientElement->treeScopeForSVGReferences())->addPendingSVGResource(resource.element().getIdAttribute(), downcast<SVGElement>(clientElement));
+        auto& clientElement = *client->element();
+        clientElement.treeScopeForSVGReferences().addPendingSVGResource(resource.element().getIdAttribute(), downcast<SVGElement>(clientElement));
     }
 }
 

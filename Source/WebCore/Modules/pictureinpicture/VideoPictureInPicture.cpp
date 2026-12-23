@@ -50,7 +50,7 @@ bool VideoPictureInPicture::pictureInPictureEnabled(Document&)
 void VideoPictureInPicture::exitPictureInPicture(Document& document, Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    RefPtr element = document.pictureInPictureElement();
+    auto* element = document.pictureInPictureElement();
 
     if (!element) {
         promise->reject(ExceptionCode::InvalidStateError);

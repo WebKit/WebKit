@@ -28,9 +28,9 @@
 
 #include "ContextDestructionObserverInlines.h"
 #include "Document.h"
+#include "GCAllocation.h"
 #include "Logging.h"
 #include "TrackListBase.h"
-#include "TrackOpaqueRoot.h"
 #include "TrackPrivateBase.h"
 #include "TrackPrivateBaseClient.h"
 #include <JavaScriptCore/ConsoleTypes.h>
@@ -48,9 +48,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TrackBase);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaTrackBase);
-
 static int s_uniqueId = 0;
 
 static bool isValidBCP47LanguageTag(const String&);
@@ -67,9 +64,8 @@ static Ref<Logger> nullLogger(TrackBase& track)
 }
 #endif
 
-TrackBase::TrackBase(ScriptExecutionContext* context, Type type, const std::optional<AtomString>& id, TrackID trackId, const AtomString& label, const AtomString& language)
-    : ContextDestructionObserver(context)
-    , m_uniqueId(++s_uniqueId)
+TrackBase::TrackBase(Type type, const std::optional<AtomString>& id, TrackID trackId, const AtomString& label, const AtomString& language)
+    : m_uniqueId(++s_uniqueId)
     , m_id(id ? *id : AtomString::number(trackId))
     , m_trackId(trackId)
     , m_label(label)
@@ -88,25 +84,6 @@ TrackBase::TrackBase(ScriptExecutionContext* context, Type type, const std::opti
 
 TrackBase::~TrackBase() = default;
 
-void TrackBase::didMoveToNewDocument(Document& newDocument)
-{
-    observeContext(protect(newDocument.contextDocument()).ptr());
-}
-
-void TrackBase::setOpaqueRoot(TrackOpaqueRoot& opaqueRoot)
-{
-    Locker locker { m_trackOpaqueRootLock };
-    m_trackOpaqueRoot = opaqueRoot;
-}
-
-SUPPRESS_NODELETE WebCoreOpaqueRoot TrackBase::opaqueRoot() const
-{
-    Locker locker { m_trackOpaqueRootLock };
-    if (RefPtr trackOpaqueRoot = m_trackOpaqueRoot)
-        return trackOpaqueRoot->opaqueRoot();
-    return WebCoreOpaqueRoot { const_cast<TrackBase*>(this) };
-}
-
 #if ENABLE(MEDIA_SOURCE)
 SourceBuffer* TrackBase::sourceBuffer() const
 {
@@ -122,15 +99,11 @@ void TrackBase::setSourceBuffer(SourceBuffer* buffer)
 void TrackBase::setTrackList(TrackListBase& trackList)
 {
     m_trackList = trackList;
-    Locker locker { m_trackOpaqueRootLock };
-    m_trackOpaqueRoot = trackList.trackOpaqueRoot();
 }
 
 void TrackBase::clearTrackList()
 {
     m_trackList = nullptr;
-    Locker locker { m_trackOpaqueRootLock };
-    m_trackOpaqueRoot = nullptr;
 }
 
 TrackListBase* TrackBase::trackList() const
@@ -236,7 +209,15 @@ void TrackBase::addClientToTrackPrivateBase(TrackPrivateBaseClient& client, Trac
 
 void TrackBase::removeClientFromTrackPrivateBase(TrackPrivateBase& track)
 {
+    ASSERT(!isInGCDestructor());
     track.removeClient(m_clientRegistrationId);
+}
+
+void TrackBase::removeClientFromTrackPrivateBaseAfterSweep(Ref<TrackPrivateBase>&& track)
+{
+    deferUntilAfterSweep([track = WTF::move(track), registrationId = std::exchange(m_clientRegistrationId, 0)] {
+        track->removeClient(registrationId);
+    });
 }
 
 static std::optional<AtomString> trackUID(const std::optional<String>& id)
@@ -247,8 +228,19 @@ static std::optional<AtomString> trackUID(const std::optional<String>& id)
 }
 
 MediaTrackBase::MediaTrackBase(ScriptExecutionContext* context, Type type, const std::optional<String>& id, TrackID trackId, const String& label, const String& language)
-    : TrackBase(context, type, trackUID(id), trackId, AtomString { label }, AtomString { language })
+    : TrackBase(type, trackUID(id), trackId, AtomString { label }, AtomString { language })
+    , ContextDestructionObserver(context)
 {
+}
+
+ScriptExecutionContext* MediaTrackBase::scriptExecutionContext() const
+{
+    return ContextDestructionObserver::scriptExecutionContext();
+}
+
+void MediaTrackBase::didMoveToNewDocument(Document& newDocument)
+{
+    observeContext(&newDocument.contextDocument());
 }
 
 void MediaTrackBase::setKind(const AtomString& kind)

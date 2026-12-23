@@ -32,6 +32,8 @@
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/FontLoadRequest.h>
 #include <WebCore/FontSelectionAlgorithm.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/ScriptExecutionContext.h>
 #include <wtf/text/MakeString.h>
 
@@ -49,8 +51,15 @@ public:
 
     ~CachedFontLoadRequest()
     {
-        if (m_fontLoadRequestClient)
-            protect(m_font)->removeClient(*this);
+        if (!m_fontLoadRequestClient)
+            return;
+        // CachedResource::removeClient() must not run during GC sweep. Our entry in the resource's
+        // weak client set goes away with us, so only the last-client bookkeeping needs deferring.
+        if (isInGCDestructor()) [[unlikely]] {
+            CachedResource::removeClientsDestroyedByGCAfterSweep(m_font.get());
+            return;
+        }
+        protect(m_font)->removeClient(*this);
     }
 
     // CachedResourceClient.
@@ -92,9 +101,18 @@ private:
     void setClient(FontLoadRequestClient* client) final
     {
         WeakPtr oldClient = std::exchange(m_fontLoadRequestClient, client);
-        if (!client && oldClient)
+        if (!client && oldClient) {
+            // A GC destructor (e.g. a CSSFontFaceSource released while sweeping its owner) may clear
+            // the client. CachedResource::removeClient() must not run during GC sweep, so defer it.
+            if (isInGCDestructor()) [[unlikely]] {
+                deferUntilAfterSweep([protectedThis = Ref { *this }] {
+                    if (!protectedThis->m_fontLoadRequestClient)
+                        protect(protectedThis->m_font)->removeClient(protectedThis.get());
+                });
+                return;
+            }
             protect(m_font)->removeClient(*this);
-        else if (client && !oldClient)
+        } else if (client && !oldClient)
             protect(m_font)->addClient(*this);
     }
 
@@ -113,7 +131,7 @@ private:
 
     CachedResourceHandle<CachedFont> m_font;
     WeakPtr<FontLoadRequestClient> m_fontLoadRequestClient;
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     bool m_fontLoadedProcessed { false };
 };
 

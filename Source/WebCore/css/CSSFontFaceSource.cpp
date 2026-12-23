@@ -178,8 +178,8 @@ void CSSFontFaceSource::load(DownloadableBinaryFontTrustedTypes trustedTypes, Do
         bool success = false;
         // SafeFontParser does not support OpenType (OTF) fonts, so we can fail early here instead of having it converted and failing later at the parsing.
         if (m_hasSVGFontFaceElement && trustedTypes != DownloadableBinaryFontTrustedTypes::SafeFontParser) {
-            if (m_svgFontFaceElement) {
-                if (RefPtr fontElement = dynamicDowncast<SVGFontElement>(m_svgFontFaceElement->parentNode())) {
+            if (auto* svgFontFaceElement = m_svgFontFaceElement.get()) {
+                if (auto* fontElement = dynamicDowncast<SVGFontElement>(svgFontFaceElement->parentNode())) {
                     ASSERT(!m_inDocumentCustomPlatformData);
                     if (auto otfFont = convertSVGToOTFFont(*fontElement))
                         lazyInitialize(m_generatedOTFBuffer, SharedBuffer::create(WTF::move(otfFont.value())));
@@ -246,12 +246,13 @@ RefPtr<Font> CSSFontFaceSource::font(const FontDescription& fontDescription, boo
     if (!usesInDocumentSVGFont)
         return nullptr;
 
-    if (!m_svgFontFaceElement || !is<SVGFontElement>(m_svgFontFaceElement->parentNode()))
+    auto* svgFontFaceElement = m_svgFontFaceElement.get();
+    if (!svgFontFaceElement || !is<SVGFontElement>(svgFontFaceElement->parentNode()))
         return nullptr;
     if (!m_inDocumentCustomPlatformData)
         return nullptr;
 
-    auto isSmallCapsFace = protect(*m_svgFontFaceElement)->supportsVariantCaps(FontVariantCaps::Small) ? Font::IsSmallCapsFace::Yes : Font::IsSmallCapsFace::No;
+    auto isSmallCapsFace = svgFontFaceElement->supportsVariantCaps(FontVariantCaps::Small) ? Font::IsSmallCapsFace::Yes : Font::IsSmallCapsFace::No;
     return Font::create(protect(*m_inDocumentCustomPlatformData)->fontPlatformData(fontDescription, fontCreationContext), Font::Origin::Remote, Font::IsInterstitial::No, Font::Visibility::Visible, Font::IsOrientationFallback::No, isSmallCapsFace);
 }
 

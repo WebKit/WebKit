@@ -24,24 +24,25 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/NodeFilter.h>
-#include <WebCore/ScriptWrappable.h>
 #include <WebCore/Traversal.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
-#include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
 template<typename> class ExceptionOr;
 
-class NodeIterator final : public ScriptWrappable, public RefCountedAndCanMakeWeakPtr<NodeIterator>, public NodeIteratorBase {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(NodeIterator, WEBCORE_EXPORT);
+class NodeIterator final : public GCObjectAndCanMakeWeakPtr<NodeIterator>, public NodeIteratorBase {
+    WEBCORE_MAKE_GC_ALLOCATED(NodeIterator);
 public:
-    static Ref<NodeIterator> create(Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
-    WEBCORE_EXPORT ~NodeIterator();
+    using GCRootType = NodeIterator;
 
-    WEBCORE_EXPORT ExceptionOr<RefPtr<Node>> nextNode();
-    WEBCORE_EXPORT ExceptionOr<RefPtr<Node>> previousNode();
+    static NodeIterator& create(Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
+
+    WEBCORE_EXPORT ExceptionOr<Node*> nextNode();
+    WEBCORE_EXPORT ExceptionOr<Node*> previousNode();
     void detach() { } // This is now a no-op as per the DOM specification.
 
     Node* referenceNode() const LIFETIME_BOUND { return m_referenceNode.node.get(); }
@@ -50,25 +51,38 @@ public:
     // This function is called before any node is removed from the document tree.
     void nodeWillBeRemoved(Node&);
 
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     NodeIterator(Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
 
     struct NodePointer {
-        RefPtr<Node> node;
+        WTF_MAKE_NONCOPYABLE(NodePointer);
+    public:
+        GCMember<Node> node;
         bool isPointerBeforeNode { true };
 
         NodePointer() = default;
-        NODELETE NodePointer(Node&, bool);
+        NodePointer(GCOwner, Node&, bool);
 
-        void clear();
-        bool moveToNext(Node& root);
-        bool moveToPrevious(Node& root);
+        void set(GCOwner, const NodePointer&);
+        void clear(GCOwner);
+        bool moveToNext(GCOwner, Node& root);
+        bool moveToPrevious(GCOwner, Node& root);
     };
 
-    void updateForNodeRemoval(Node& nodeToBeRemoved, NodePointer&) const;
+    void updateForNodeRemoval(Node& nodeToBeRemoved, NodePointer&);
 
     NodePointer m_referenceNode;
     NodePointer m_candidateNode;
 };
+
+template<typename Visitor>
+void NodeIterator::visitGCMembers(Visitor& visitor) const
+{
+    NodeIteratorBase::visitGCMembers(visitor, *this);
+    m_referenceNode.node.visit(visitor, *this);
+    m_candidateNode.node.visit(visitor, *this);
+}
 
 } // namespace WebCore

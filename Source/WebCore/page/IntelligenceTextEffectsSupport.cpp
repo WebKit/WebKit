@@ -49,12 +49,12 @@ Vector<FloatRect> writingToolsTextSuggestionRectsInRootViewCoordinates(Document&
     Vector<FloatRect> textRectsInRootViewCoordinates;
 
     CheckedRef markers = document.markers();
-    markers->forEach(resolvedRange, { DocumentMarkerType::WritingToolsTextSuggestion }, [&textRectsInRootViewCoordinates, document = Ref { document }](auto& node, auto& marker) {
+    markers->forEach(resolvedRange, { DocumentMarkerType::WritingToolsTextSuggestion }, [&textRectsInRootViewCoordinates, &document](auto& node, auto& marker) {
         auto data = std::get<DocumentMarker::WritingToolsTextSuggestionData>(marker.data());
 
         auto markerRange = makeSimpleRange(node, marker);
 
-        auto rect = protect(document->view())->contentsToMainFrameView(unionRect(RenderObject::absoluteTextRects(markerRange, { })));
+        auto rect = protect(document.view())->contentsToMainFrameView(unionRect(RenderObject::absoluteTextRects(markerRange, { })));
         textRectsInRootViewCoordinates.append(WTF::move(rect));
 
         return false;

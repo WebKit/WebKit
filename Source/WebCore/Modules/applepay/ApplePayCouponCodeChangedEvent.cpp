@@ -28,11 +28,12 @@
 
 #if ENABLE(APPLE_PAY_COUPON_CODE)
 
+#include "JSApplePayCouponCodeChangedEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ApplePayCouponCodeChangedEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ApplePayCouponCodeChangedEvent);
 
 ApplePayCouponCodeChangedEvent::ApplePayCouponCodeChangedEvent(const AtomString& type, String&& couponCode)
     : Event(EventInterfaceType::ApplePayCouponCodeChangedEvent, type, CanBubble::No, IsCancelable::No)

@@ -278,7 +278,7 @@ RefPtr<WebCore::Page> WebChromeClient::createWindow(WebCore::LocalFrame& frame, 
     RetainPtr<WebView> newWebView;
 
 #if ENABLE(FULLSCREEN_API)
-    if (RefPtr document = frame.document()) {
+    if (auto* document = frame.document()) {
         if (RefPtr documentFullscreen = document->fullscreenIfExists()) {
             if (documentFullscreen->fullscreenElement())
                 documentFullscreen->fullyExitFullscreen();
@@ -690,7 +690,7 @@ void WebChromeClient::exceededDatabaseQuota(WebCore::LocalFrame& frame, const St
 {
     BEGIN_BLOCK_OBJC_EXCEPTIONS
 
-    RetainPtr webOrigin = adoptNS([[WebSecurityOrigin alloc] _initWithWebCoreSecurityOrigin:protect(protect(frame.document())->securityOrigin()).ptr()]);
+    RetainPtr webOrigin = adoptNS([[WebSecurityOrigin alloc] _initWithWebCoreSecurityOrigin:protect(frame.document()->securityOrigin()).ptr()]);
     CallUIDelegate(protect(m_webView), @selector(webView:frame:exceededDatabaseQuotaForSecurityOrigin:database:), protect(kit(&frame)), webOrigin.get(), databaseName.createNSString().get());
 
     END_BLOCK_OBJC_EXCEPTIONS

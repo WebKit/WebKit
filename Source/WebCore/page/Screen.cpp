@@ -62,7 +62,7 @@ static bool shouldApplyScreenFingerprintingProtections(const LocalFrame& frame)
     if (!page)
         return false;
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return false;
 
@@ -71,7 +71,7 @@ static bool shouldApplyScreenFingerprintingProtections(const LocalFrame& frame)
 
 static bool shouldFlipScreenDimensions(const LocalFrame& frame)
 {
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     return document && document->quirks().shouldFlipScreenDimensions();
 }
 
@@ -86,7 +86,7 @@ int Screen::height() const
     if (!frame)
         return 0;
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::Height);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::Height);
 
     if (shouldFlipScreenDimensions(*frame))
         return static_cast<int>(frame->screenSize().width());
@@ -100,7 +100,7 @@ int Screen::width() const
     if (!frame)
         return 0;
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::Width);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::Width);
 
     if (shouldFlipScreenDimensions(*frame))
         return static_cast<int>(frame->screenSize().height());
@@ -114,7 +114,7 @@ unsigned Screen::colorDepth() const
     if (!frame)
         return 24;
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::ColorDepth);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::ColorDepth);
     return static_cast<unsigned>(screenDepth(protect(frame->view()).get()));
 }
 
@@ -125,7 +125,7 @@ int Screen::availLeft() const
         return 0;
 
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::AvailLeft);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::AvailLeft);
 
     if (shouldApplyScreenFingerprintingProtections(*frame))
         return 0;
@@ -140,7 +140,7 @@ int Screen::availTop() const
         return 0;
 
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::AvailTop);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::AvailTop);
 
     if (shouldApplyScreenFingerprintingProtections(*frame))
         return 0;
@@ -155,7 +155,7 @@ int Screen::availHeight() const
         return 0;
 
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::AvailHeight);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::AvailHeight);
 
     if (shouldReportScreenSizeAsAvailableScreenSize(*frame))
         return static_cast<int>(frame->screenSize().height());
@@ -170,7 +170,7 @@ int Screen::availWidth() const
         return 0;
 
     if (frame->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logScreenAPIAccessed(*protect(frame->document()), ScreenAPIsAccessed::AvailWidth);
+        ResourceLoadObserver::singleton().logScreenAPIAccessed(*frame->document(), ScreenAPIsAccessed::AvailWidth);
 
     if (shouldReportScreenSizeAsAvailableScreenSize(*frame))
         return static_cast<int>(frame->screenSize().width());
@@ -181,7 +181,7 @@ int Screen::availWidth() const
 ScreenOrientation& Screen::orientation()
 {
     if (!m_screenOrientation)
-        lazyInitialize(m_screenOrientation, ScreenOrientation::create(window() ? protect(window()->document()).get() : nullptr));
+        lazyInitialize(m_screenOrientation, ScreenOrientation::create(window() ? window()->document() : nullptr));
     return *m_screenOrientation;
 }
 

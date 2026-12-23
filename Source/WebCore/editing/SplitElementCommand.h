@@ -31,13 +31,15 @@ namespace WebCore {
 
 class SplitElementCommand : public SimpleEditCommand {
 public:
-    static Ref<SplitElementCommand> create(Ref<Element>&& element, Ref<Node>&& splitPointChild)
+    static Ref<SplitElementCommand> create(Element& element, Node& splitPointChild)
     {
-        return adoptRef(*new SplitElementCommand(WTF::move(element), WTF::move(splitPointChild)));
+        return adoptRef(*new SplitElementCommand(element, splitPointChild));
     }
 
+    ~SplitElementCommand() override;
+
 private:
-    SplitElementCommand(Ref<Element>&&, Ref<Node>&& splitPointChild);
+    SplitElementCommand(Element&, Node& splitPointChild);
 
     void doApply() override;
     void doUnapply() override;
@@ -48,9 +50,9 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const RefPtr<Element> m_element1;
-    const Ref<Element> m_element2;
-    const Ref<Node> m_atChild;
+    GCPersistent<Element> m_element1;
+    const GCPersistent<Element> m_element2;
+    const GCPersistent<Node> m_atChild;
 };
 
 } // namespace WebCore

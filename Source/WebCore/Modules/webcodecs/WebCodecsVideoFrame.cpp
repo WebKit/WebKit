@@ -108,13 +108,19 @@ WebCodecsVideoFrame::~WebCodecsVideoFrame()
 ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, CanvasImageSource&& source, Init&& init)
 {
     return WTF::switchOn(WTF::move(source), [&](auto&& image) -> ExceptionOr<Ref<WebCodecsVideoFrame>> {
+        auto& imageRef = [&] -> auto& {
+            if constexpr (std::is_pointer_v<decltype(image.get())>)
+                return *image;
+            else
+                return image.get();
+        }();
         // 1. Check the usability of the image argument. If this throws an exception or returns
         //    bad, then throw an InvalidStateError DOMException.
-        if (!isUsable(image.get()))
+        if (!isUsable(imageRef))
             return Exception { ExceptionCode::InvalidStateError, "Image is not usable"_s };
 
         // 2. If image is not origin-clean, then throw a SecurityError DOMException.
-        if (!isOriginClean(image.get(), *protect(context.securityOrigin())))
+        if (!isOriginClean(imageRef, *protect(context.securityOrigin())))
             return Exception { ExceptionCode::SecurityError, "Image is not origin-clean"_s };
 
         // 3. Let frame be a new VideoFrame.
@@ -164,18 +170,18 @@ ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::createFromImageElemen
     return initializeFrameWithResourceAndSize(context, resource.releaseNonNull(), WTF::move(init), flooredIntSize(defaultDisplaySize));
 }
 
-ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, Ref<HTMLImageElement>&& image, Init&& init)
+ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, GCPersistent<HTMLImageElement>&& image, Init&& init)
 {
-    return createFromImageElement(context, Ref { WTF::move(image) }.get(), WTF::move(init));
+    return createFromImageElement(context, *image, WTF::move(init));
 }
 
-ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, Ref<SVGImageElement>&& image, Init&& init)
+ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, GCPersistent<SVGImageElement>&& image, Init&& init)
 {
-    return createFromImageElement(context, Ref { WTF::move(image) }.get(), WTF::move(init));
+    return createFromImageElement(context, *image, WTF::move(init));
 }
 
 #if ENABLE(VIDEO)
-ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, Ref<HTMLVideoElement>&& image, Init&& init)
+ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, GCPersistent<HTMLVideoElement>&& image, Init&& init)
 {
     // 1. If image's networkState attribute is NETWORK_EMPTY, then throw an InvalidStateError
     //    DOMException.
@@ -196,9 +202,9 @@ ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutio
 }
 #endif
 
-ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, Ref<HTMLCanvasElement>&& imageMoveIn, Init&& init)
+ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::create(ScriptExecutionContext& context, GCPersistent<HTMLCanvasElement>&& imageMoveIn, Init&& init)
 {
-    const Ref image = WTF::move(imageMoveIn);
+    const auto image = WTF::move(imageMoveIn);
     // 1. If timestamp does not exist in init, throw a TypeError.
     if (!init.timestamp)
         return Exception { ExceptionCode::TypeError, "timestamp is not provided"_s };

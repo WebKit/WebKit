@@ -283,9 +283,9 @@ void TextBoxPainter::paint()
 #endif
             if (m_containsComposition && !m_compositionWithCustomUnderlines)
                 return true;
-            if (auto* markers = m_document->markersIfExists(); markers && markers->hasMarkers())
+            if (auto* markers = m_document.markersIfExists(); markers && markers->hasMarkers())
                 return true;
-            if (m_document->hasHighlight())
+            if (m_document.hasHighlight())
                 return true;
             return false;
         };
@@ -310,7 +310,7 @@ void TextBoxPainter::paint()
             return content.lines.size() == 1 && content.boxes.size() == 2;
         }();
 
-        m_document->didPaintText(protect(textBox().formattingContextRoot()), textBox().blockStartRelativePhysicalRect(), isOnlyTextBoxForElement);
+        m_document.didPaintText(protect(textBox().formattingContextRoot()), textBox().blockStartRelativePhysicalRect(), isOnlyTextBoxForElement);
     }
 
     if (glyphRotation) {
@@ -391,7 +391,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
 {
     auto shouldPaintSelectionForeground = m_haveSelection && !m_compositionWithCustomUnderlines;
     auto hasTextDecoration = !m_style->textDecorationLineInEffect().isNone();
-    auto hasHighlightDecoration = m_document->hasHighlight() && !MarkedText::collectForHighlights(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Decoration).isEmpty();
+    auto hasHighlightDecoration = m_document.hasHighlight() && !MarkedText::collectForHighlights(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Decoration).isEmpty();
 
     auto hasSpellingOrGrammarDecoration = [&] {
         auto markedTexts = MarkedText::collectForDocumentMarkers(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Decoration, m_paintInfo.paintBehavior);
@@ -433,9 +433,9 @@ void TextBoxPainter::paintForegroundAndDecorations()
             return true;
         if (shouldPaintSelectionForeground)
             return true;
-        if (auto* markers = m_document->markersIfExists(); markers && markers->hasMarkers())
+        if (auto* markers = m_document.markersIfExists(); markers && markers->hasMarkers())
             return true;
-        if (m_document->hasHighlight())
+        if (m_document.hasHighlight())
             return true;
         return false;
     };
@@ -969,7 +969,7 @@ static inline bool isAlwaysDecoratingBoxForBackground(const InlineIterator::Inli
 {
     // <font> and <a> are always considered decorating boxes, so a propagated under/overline is drawn at their
     // position, not only at the root inline box.
-    RefPtr element = inlineBox.renderer().element();
+    auto* element = inlineBox.renderer().element();
     return element && (is<HTMLAnchorElement>(*element) || element->hasTagName(HTMLNames::fontTag));
 }
 

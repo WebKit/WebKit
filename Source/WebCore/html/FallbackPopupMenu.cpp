@@ -161,7 +161,7 @@ public:
             }
             return;
         }
-        RefPtr target = dynamicDowncast<Node>(event.target());
+        auto* target = dynamicDowncast<Node>(event.target());
         if (!target)
             return;
         menu->maybeClose(*target, event);
@@ -198,7 +198,7 @@ void FallbackPopupMenu::show(const IntRect& rect, LocalFrameView& frameView, int
 void FallbackPopupMenu::hide()
 {
     deletePopupTree();
-    if (RefPtr element = m_element.get()) {
+    if (auto* element = m_element.get()) {
         element->setActive(false);
         element->popupDidHide();
     }
@@ -208,7 +208,7 @@ void FallbackPopupMenu::updateFromElement()
 {
     if (!m_container)
         return;
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element || !element->renderer())
         return;
     if (element->document().inStyleRecalc()) {
@@ -236,18 +236,17 @@ void FallbackPopupMenu::disconnectClient()
 
 void FallbackPopupMenu::itemClicked(int listIndex)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element || element->itemIsLabel(listIndex))
         return;
-    Ref protectedElement = *element;
     element->valueChanged(listIndex);
     hide();
 }
 
 void FallbackPopupMenu::maybeClose(Node& target, Event& event)
 {
-    if (RefPtr element = m_element.get()) {
-        if (element.get() == &target || element->contains(&target)) {
+    if (auto* element = m_element.get()) {
+        if (element == &target || element->contains(&target)) {
             // Shadow DOM retargets clicks on popup items so they appear with target == SELECT at the document level.
             // Use coordinates to distinguish when a popup item click lands outside the SELECT's bounding rect.
             event.setDefaultHandled();
@@ -265,7 +264,7 @@ void FallbackPopupMenu::maybeClose(Node& target, Event& event)
 
 void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameView& frameView)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -273,20 +272,20 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
     auto scrollY = frameView.scrollY();
     auto viewportHeight = frameView.visibleContentRect().height();
 
-    Ref shadowRoot = element->ensureUserAgentShadowRoot();
+    auto& shadowRoot = element->ensureUserAgentShadowRoot();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
 
-    Ref document = element->document();
+    auto& document = element->document();
 
-    Ref container = HTMLDivElement::create(document.get());
-    shadowRoot->appendChild(container);
-    container->setUserAgentPart(UserAgentParts::internalFallbackPopupMenu());
+    auto& container = HTMLDivElement::create(document);
+    shadowRoot.appendChild(container);
+    container.setUserAgentPart(UserAgentParts::internalFallbackPopupMenu());
     applyMenuStyle(container, element->menuStyle());
-    container->setInlineStyleProperty(CSSPropertyID::Position, CSSValueID::Fixed);
-    container->setInlineStyleProperty(CSSPropertyID::Left, elementRect.x() - scrollX, CSSUnitType::Px);
-    container->setInlineStyleProperty(CSSPropertyID::Width, elementRect.width(), CSSUnitType::Px);
+    container.setInlineStyleProperty(CSSPropertyID::Position, CSSValueID::Fixed);
+    container.setInlineStyleProperty(CSSPropertyID::Left, elementRect.x() - scrollX, CSSUnitType::Px);
+    container.setInlineStyleProperty(CSSPropertyID::Width, elementRect.width(), CSSUnitType::Px);
 
     if (viewportHeight) {
         // There are some heuristics here to try and position the popup in a pleasing way.
@@ -302,21 +301,21 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
         static constexpr int minSpaceBelow = 96;
         static constexpr int popupPadding = 12; // It doesn't look nice to touch the edges of the viewport.
         if (spaceBelow < minSpaceBelow) {
-            container->setInlineStyleProperty(CSSPropertyID::Bottom, viewportHeight - elementTop, CSSUnitType::Px);
-            container->setInlineStyleProperty(CSSPropertyID::MaxHeight, std::min(spaceAbove - popupPadding, halfViewport), CSSUnitType::Px);
+            container.setInlineStyleProperty(CSSPropertyID::Bottom, viewportHeight - elementTop, CSSUnitType::Px);
+            container.setInlineStyleProperty(CSSPropertyID::MaxHeight, std::min(spaceAbove - popupPadding, halfViewport), CSSUnitType::Px);
         } else {
-            container->setInlineStyleProperty(CSSPropertyID::Top, elementBottom, CSSUnitType::Px);
-            container->setInlineStyleProperty(CSSPropertyID::MaxHeight, std::min(spaceBelow - popupPadding, halfViewport), CSSUnitType::Px);
+            container.setInlineStyleProperty(CSSPropertyID::Top, elementBottom, CSSUnitType::Px);
+            container.setInlineStyleProperty(CSSPropertyID::MaxHeight, std::min(spaceBelow - popupPadding, halfViewport), CSSUnitType::Px);
         }
     } else
-        container->setInlineStyleProperty(CSSPropertyID::Top, elementRect.maxY() - scrollY, CSSUnitType::Px);
+        container.setInlineStyleProperty(CSSPropertyID::Top, elementRect.maxY() - scrollY, CSSUnitType::Px);
 
     int size = element->listSize();
     for (int i = 0; i < size; ++i) {
         if (element->itemIsSeparator(i)) {
-            Ref item = HTMLDivElement::create(document.get());
-            container->appendChild(item);
-            item->setUserAgentPart(UserAgentParts::internalFallbackPopupMenuSeparator());
+            auto& item = HTMLDivElement::create(document);
+            container.appendChild(item);
+            item.setUserAgentPart(UserAgentParts::internalFallbackPopupMenuSeparator());
             continue;
         }
 
@@ -324,37 +323,37 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
         if (style.isDisplayNone() || !style.isVisible())
             continue;
 
-        Ref item = HTMLDivElement::create(document.get());
-        container->appendChild(item);
+        auto& item = HTMLDivElement::create(document);
+        container.appendChild(item);
 
         if (element->itemIsLabel(i))
-            item->setUserAgentPart(UserAgentParts::internalFallbackPopupMenuGroupLabel());
+            item.setUserAgentPart(UserAgentParts::internalFallbackPopupMenuGroupLabel());
         else {
             bool selected = element->itemIsSelected(i);
-            item->setUserAgentPart(selected ? UserAgentParts::internalFallbackPopupMenuItemSelected() : UserAgentParts::internalFallbackPopupMenuItem());
+            item.setUserAgentPart(selected ? UserAgentParts::internalFallbackPopupMenuItemSelected() : UserAgentParts::internalFallbackPopupMenuItem());
             Ref itemListener = FallbackPopupMenuItemEventListener::create(*this, i);
-            item->addEventListener(eventNames().mouseupEvent, WTF::move(itemListener));
+            item.addEventListener(eventNames().mouseupEvent, WTF::move(itemListener));
         }
 
         if (auto accessibilityText = element->itemAccessibilityText(i); !accessibilityText.isEmpty())
-            item->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { accessibilityText });
+            item.setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { accessibilityText });
 
         if (auto toolTip = element->itemToolTip(i); !toolTip.isEmpty())
-            item->setAttributeWithoutSynchronization(HTMLNames::titleAttr, AtomString { toolTip });
+            item.setAttributeWithoutSynchronization(HTMLNames::titleAttr, AtomString { toolTip });
 
         applyItemStyle(item, style);
 
-        item->appendChild(Text::create(document.get(), element->itemText(i)));
+        item.appendChild(Text::create(document, element->itemText(i)));
     }
-    m_container = WTF::move(container);
+    m_container = &container;
 
     Ref dismissListener = FallbackPopupMenuDismissListener::create(*this);
     AddEventListenerOptions captureOptions;
     captureOptions.capture = true;
-    document->addEventListener(eventNames().mousedownEvent, dismissListener, captureOptions);
-    document->addEventListener(eventNames().keydownEvent, dismissListener, captureOptions);
-    document->addEventListener(eventNames().scrollEvent, dismissListener, captureOptions);
-    if (RefPtr window = document->window())
+    document.addEventListener(eventNames().mousedownEvent, dismissListener, captureOptions);
+    document.addEventListener(eventNames().keydownEvent, dismissListener, captureOptions);
+    document.addEventListener(eventNames().scrollEvent, dismissListener, captureOptions);
+    if (RefPtr window = document.window())
         window->addEventListener(eventNames().resizeEvent, dismissListener, captureOptions);
     m_dismissListener = WTF::move(dismissListener);
 }
@@ -363,24 +362,24 @@ void FallbackPopupMenu::deletePopupTree()
 {
     if (m_dismissListener) {
         Ref dismissListener = m_dismissListener.releaseNonNull();
-        if (RefPtr element = m_element.get()) {
-            Ref document = element->document();
+        if (auto* element = m_element.get()) {
+            auto& document = element->document();
             EventListenerOptions captureOptions;
             captureOptions.capture = true;
-            document->removeEventListener(eventNames().mousedownEvent, dismissListener, captureOptions);
-            document->removeEventListener(eventNames().keydownEvent, dismissListener, captureOptions);
-            document->removeEventListener(eventNames().scrollEvent, dismissListener, captureOptions);
+            document.removeEventListener(eventNames().mousedownEvent, dismissListener, captureOptions);
+            document.removeEventListener(eventNames().keydownEvent, dismissListener, captureOptions);
+            document.removeEventListener(eventNames().scrollEvent, dismissListener, captureOptions);
             if (RefPtr window = element->document().window())
                 window->removeEventListener(eventNames().resizeEvent, dismissListener, captureOptions);
         }
     }
 
-    if (m_container) {
-        Ref container = m_container.releaseNonNull();
-        if (RefPtr element = m_element.get()) {
-            if (RefPtr shadowRoot = element->userAgentShadowRoot()) {
+    if (auto* container = m_container.get()) {
+        m_container = nullptr;
+        if (auto* element = m_element.get()) {
+            if (auto* shadowRoot = element->userAgentShadowRoot()) {
                 ScriptDisallowedScope::EventAllowedScope allowedScope(*shadowRoot);
-                shadowRoot->removeChild(container);
+                shadowRoot->removeChild(*container);
             }
         }
     }

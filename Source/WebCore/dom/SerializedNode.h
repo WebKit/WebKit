@@ -113,7 +113,7 @@ struct SerializedNode {
     Variant<Attr, CDATASection, Comment, Document, DocumentFragment, DocumentType, Element, ProcessingInstruction, ShadowRoot, Text, HTMLTemplateElement> data;
 
     WEBCORE_EXPORT static JSC::JSValue deserialize(SerializedNode&&, JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject*, WebCore::Document&);
-    static Ref<WebCore::Node> deserialize(SerializedNode&&, WebCore::Document&);
+    static WebCore::Node& deserialize(SerializedNode&&, WebCore::Document&);
 };
 
 }

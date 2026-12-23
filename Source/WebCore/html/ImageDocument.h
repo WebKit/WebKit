@@ -25,6 +25,7 @@
 #pragma once
 
 #include <WebCore/DocumentSettingsValues.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLDocument.h>
 #include <wtf/Platform.h>
 
@@ -35,13 +36,12 @@ class HTMLImageElement;
 class LayoutSize;
 
 class ImageDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(ImageDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ImageDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(ImageDocument);
 public:
-    static Ref<ImageDocument> create(LocalFrame& frame, const URL& url)
+    static ImageDocument& create(LocalFrame& frame, const URL& url)
     {
-        Ref document = adoptRef(*new ImageDocument(frame, url));
-        document->addToContextsMap();
+        auto& document = *new ImageDocument(frame, url);
+        document.addToContextsMap();
         return document;
     }
 
@@ -74,7 +74,7 @@ private:
 
     void imageUpdated();
 
-    WeakPtr<ImageDocumentElement, WeakPtrImplWithEventTargetData> m_imageElement;
+    GCWeak<ImageDocumentElement, WeakPtrImplWithEventTargetData> m_imageElement;
 
     // Whether enough of the image has been loaded to determine its size.
     bool m_imageSizeIsKnown;

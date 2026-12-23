@@ -27,6 +27,7 @@
 
 #include <WebCore/EventModifierInit.h>
 #include <WebCore/EventTargetInlines.h>
+#include <WebCore/GCPersistent.h>
 
 namespace WebCore {
 
@@ -37,7 +38,7 @@ struct MouseEventInit : EventModifierInit {
     double clientY { 0 };
     int16_t button { 0 };
     unsigned short buttons { 0 };
-    RefPtr<EventTarget> relatedTarget;
+    GCPersistent<EventTarget> relatedTarget;
     double movementX { 0 };
     double movementY { 0 };
 };

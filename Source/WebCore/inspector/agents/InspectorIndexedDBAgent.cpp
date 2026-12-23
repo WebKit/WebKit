@@ -65,6 +65,7 @@
 #include <JavaScriptCore/InjectedScriptManager.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
 #include <JavaScriptCore/InspectorFrontendRouter.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/NeverDestroyed.h>
@@ -90,7 +91,7 @@ public:
     virtual BackendDispatcher::CallbackBase& requestCallback() = 0;
     NODELETE ScriptExecutionContext* context() const { return m_context.get(); }
 private:
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
 };
 
 class OpenDatabaseCallback final : public EventListener {
@@ -531,13 +532,13 @@ Inspector::Protocol::ErrorStringOr<void> InspectorIndexedDBAgent::disable()
     return { };
 }
 
-static Inspector::Protocol::ErrorStringOr<RefPtr<Document>> documentFromFrame(LocalFrame* frame)
+static Inspector::Protocol::ErrorStringOr<Document*> documentFromFrame(LocalFrame* frame)
 {
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     if (!document)
         return makeUnexpected("Missing document for given frame"_s);
     
-    return { WTF::move(document) };
+    return document;
 }
 
 static Inspector::Protocol::ErrorStringOr<RefPtr<IDBFactory>> IDBFactoryFromDocument(Document* document)
@@ -553,7 +554,7 @@ static Inspector::Protocol::ErrorStringOr<RefPtr<IDBFactory>> IDBFactoryFromDocu
     return { WTF::move(idbFactory) };
 }
 
-static bool getDocumentAndIDBFactoryFromFrameOrSendFailure(LocalFrame* frame, RefPtr<Document>& outDocument, RefPtr<IDBFactory>& outIDBFactory, BackendDispatcher::CallbackBase& callback)
+static bool getDocumentAndIDBFactoryFromFrameOrSendFailure(LocalFrame* frame, Document*& outDocument, RefPtr<IDBFactory>& outIDBFactory, BackendDispatcher::CallbackBase& callback)
 {
     auto document = documentFromFrame(frame);
     if (!document.has_value()) {
@@ -566,13 +567,13 @@ static bool getDocumentAndIDBFactoryFromFrameOrSendFailure(LocalFrame* frame, Re
         return false;
     }
 
-    auto idbFactory = IDBFactoryFromDocument(RefPtr { document.value() }.get());
+    auto idbFactory = IDBFactoryFromDocument(document.value());
     if (!idbFactory.has_value()) {
         callback.sendFailure(idbFactory.error());
         return false;
     }
     
-    outDocument = document.value().get();
+    outDocument = document.value();
     outIDBFactory = idbFactory.value().get();
     return true;
 }
@@ -586,7 +587,7 @@ void InspectorIndexedDBAgent::requestDatabaseNames(const String& securityOrigin,
         return;
     }
 
-    RefPtr<Document> document;
+    Document* document = nullptr;
     RefPtr<IDBFactory> idbFactory;
     if (!getDocumentAndIDBFactoryFromFrameOrSendFailure(frame->ptr(), document, idbFactory, callback))
         return;
@@ -612,7 +613,7 @@ void InspectorIndexedDBAgent::requestDatabase(const String& securityOrigin, cons
         return;
     }
 
-    RefPtr<Document> document;
+    Document* document = nullptr;
     RefPtr<IDBFactory> idbFactory;
     if (!getDocumentAndIDBFactoryFromFrameOrSendFailure(frame->ptr(), document, idbFactory, callback))
         return;
@@ -631,7 +632,7 @@ void InspectorIndexedDBAgent::requestData(const String& securityOrigin, const St
         return;
     }
 
-    RefPtr<Document> document;
+    Document* document = nullptr;
     RefPtr<IDBFactory> idbFactory;
     if (!getDocumentAndIDBFactoryFromFrameOrSendFailure(frame->ptr(), document, idbFactory, callback))
         return;
@@ -742,7 +743,7 @@ void InspectorIndexedDBAgent::clearObjectStore(const String& securityOrigin, con
         return;
     }
 
-    RefPtr<Document> document;
+    Document* document = nullptr;
     RefPtr<IDBFactory> idbFactory;
     if (!getDocumentAndIDBFactoryFromFrameOrSendFailure(frame->ptr(), document, idbFactory, callback))
         return;

@@ -639,7 +639,7 @@ void RenderTreeUpdater::GeneratedContent::createContentRenderers(RenderTreeBuild
     }
 
     if (auto* contentData = style.content().tryData()) {
-        Ref document = pseudoRenderer.document();
+        auto& document = pseudoRenderer.document();
         for (auto& contentItem : contentData->visible) {
             WTF::switchOn(contentItem,
                 [&](const auto& item) {
@@ -660,8 +660,8 @@ void RenderTreeUpdater::GeneratedContent::createContentRenderers(RenderTreeBuild
 
         // The only valid scenario where this method is called without the "content" property being set
         // is the case where a pseudo-element has animations set on it via the Web Animations API.
-        if (RefPtr pseudoElement = dynamicDowncast<PseudoElement>(pseudoRenderer.element())) {
-            RefPtr hostElement = pseudoElement->hostElement();
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(pseudoRenderer.element())) {
+            auto* hostElement = pseudoElement->hostElement();
             ASSERT(!is<PseudoElement>(hostElement));
             ASSERT(elementIsTargetedByKeyframeEffectRequiringPseudoElement(*hostElement, pseudoElementType));
         }
@@ -686,7 +686,7 @@ void RenderTreeUpdater::GeneratedContent::updateBeforeOrAfterPseudoElement(Eleme
 {
     ASSERT(pseudoElementType == PseudoElementType::Before || pseudoElementType == PseudoElementType::After);
 
-    RefPtr pseudoElement = pseudoElementType == PseudoElementType::Before ? current.beforePseudoElement() : current.afterPseudoElement();
+    auto* pseudoElement = pseudoElementType == PseudoElementType::Before ? current.beforePseudoElement() : current.afterPseudoElement();
 
     if (auto* renderer = pseudoElement ? pseudoElement->renderer() : nullptr)
         m_updater.renderTreePosition().invalidateNextSibling(*renderer);
@@ -787,7 +787,7 @@ void RenderTreeUpdater::GeneratedContent::updateBackdropRenderer(RenderElement& 
     if (CheckedPtr backdropRenderer = renderer.pseudoElementRenderer(PseudoElementType::Backdrop).get())
         backdropRenderer->setStyle(WTF::move(newStyle), minimalStyleDifference);
     else {
-        auto newBackdropRenderer = WebCore::createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, protect(m_updater.m_document).get(), WTF::move(newStyle));
+        auto newBackdropRenderer = WebCore::createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, *m_updater.m_document, WTF::move(newStyle));
         newBackdropRenderer->initializeStyle();
         renderer.setPseudoElementRenderer(PseudoElementType::Backdrop, *newBackdropRenderer.get());
         m_updater.m_builder.attach(protect(renderer.view()), WTF::move(newBackdropRenderer));
@@ -808,7 +808,7 @@ bool RenderTreeUpdater::GeneratedContent::needsPseudoElement(const Style::Comput
 
 void RenderTreeUpdater::GeneratedContent::removeBeforePseudoElement(Element& element, RenderTreeBuilder& builder)
 {
-    RefPtr pseudoElement = element.beforePseudoElement();
+    auto* pseudoElement = element.beforePseudoElement();
     if (!pseudoElement)
         return;
     tearDownRenderers(*pseudoElement, TeardownType::Full, builder);
@@ -817,7 +817,7 @@ void RenderTreeUpdater::GeneratedContent::removeBeforePseudoElement(Element& ele
 
 void RenderTreeUpdater::GeneratedContent::removeAfterPseudoElement(Element& element, RenderTreeBuilder& builder)
 {
-    RefPtr pseudoElement = element.afterPseudoElement();
+    auto* pseudoElement = element.afterPseudoElement();
     if (!pseudoElement)
         return;
     tearDownRenderers(*pseudoElement, TeardownType::Full, builder);
@@ -830,7 +830,7 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
         if (!renderer.element())
             return;
 
-        Ref editor = protect(m_updater.m_document)->editor();
+        Ref editor = m_updater.m_document->editor();
 
         if (WeakPtr writingSuggestionsRenderer = editor->writingSuggestionRenderer())
             // The renderer is destroyed by this call, so it cannot be protected.
@@ -843,8 +843,8 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
     if (!renderer.element())
         return;
 
-    Ref editor = protect(m_updater.m_document)->editor();
-    RefPtr nodeBeforeWritingSuggestions = editor->nodeBeforeWritingSuggestions();
+    Ref editor = m_updater.m_document->editor();
+    auto* nodeBeforeWritingSuggestions = editor->nodeBeforeWritingSuggestions();
     if (!nodeBeforeWritingSuggestions)
         return;
 
@@ -917,12 +917,12 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
             return;
         }
     } else {
-        auto newWritingSuggestionsRenderer = WebCore::createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, protect(m_updater.m_document).get(), WTF::move(newStyle));
+        auto newWritingSuggestionsRenderer = WebCore::createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, *m_updater.m_document, WTF::move(newStyle));
         newWritingSuggestionsRenderer->initializeStyle();
 
         WeakPtr rendererAfterWritingSuggestions = nodeBeforeWritingSuggestionsTextRenderer->nextSibling();
 
-        auto writingSuggestionsText = WebCore::createRenderer<RenderText>(RenderObject::Type::Text, protect(m_updater.m_document).get(), writingSuggestionData->content());
+        auto writingSuggestionsText = WebCore::createRenderer<RenderText>(RenderObject::Type::Text, *m_updater.m_document, writingSuggestionData->content());
         m_updater.m_builder.attach(*newWritingSuggestionsRenderer, WTF::move(writingSuggestionsText));
 
         editor->setWritingSuggestionRenderer(*newWritingSuggestionsRenderer.get());
@@ -934,7 +934,7 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
             return;
         }
 
-        RefPtr prefixNode = nodeBeforeWritingSuggestionsTextRenderer->textNode();
+        auto* prefixNode = nodeBeforeWritingSuggestionsTextRenderer->textNode();
         if (!prefixNode) {
             ASSERT_NOT_REACHED();
             destroyWritingSuggestionsIfNeeded();

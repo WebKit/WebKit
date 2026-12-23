@@ -46,7 +46,7 @@ JSValue JSKeyframeEffect::getKeyframes(JSGlobalObject& lexicalGlobalObject, Call
         return jsUndefined();
 
     auto& domGlobalObject = downcast<JSDOMGlobalObject>(lexicalGlobalObject);
-    auto computedKeyframes = protect(wrapped())->getKeyframes();
+    auto computedKeyframes = wrapped().getKeyframes();
     auto keyframeObjects = computedKeyframes.map([&](auto& computedKeyframe) -> Strong<JSObject> {
         auto keyframeObject = convertDictionaryToJS(lexicalGlobalObject, domGlobalObject, { computedKeyframe });
         for (auto& [customProperty, propertyValue] : borrow(computedKeyframe.customStyleStrings)) {

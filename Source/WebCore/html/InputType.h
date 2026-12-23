@@ -32,6 +32,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLInputElement.h>
 #include <WebCore/HTMLTextFormControlElement.h>
 #include <WebCore/RenderPtr.h>
@@ -178,7 +179,11 @@ public:
     // scattered code with special cases for various types.
 
     bool isCheckbox() const { return m_type == Type::Checkbox; }
-    bool isSwitch() const { return isCheckbox() && m_element && m_element->hasSwitchAttribute(); }
+    bool isSwitch() const
+    {
+        auto* element = m_element.get();
+        return isCheckbox() && element && element->hasSwitchAttribute();
+    }
     bool isColorControl() const { return m_type == Type::Color; }
     bool isDateField() const { return m_type == Type::Date; }
     bool isDateTimeLocalField() const { return m_type == Type::DateTimeLocal; }
@@ -327,7 +332,7 @@ public:
 
     virtual HTMLElement* containerElement() const { return nullptr; }
     virtual HTMLElement* innerBlockElement() const { return nullptr; }
-    virtual RefPtr<TextControlInnerTextElement> innerTextElement() const;
+    virtual TextControlInnerTextElement* innerTextElement() const;
     virtual HTMLElement* innerSpinButtonElement() const { return nullptr; }
     virtual HTMLElement* autoFillButtonElement() const { return nullptr; }
     virtual HTMLElement* resultsButtonElement() const { return nullptr; }
@@ -336,7 +341,7 @@ public:
     virtual HTMLElement* sliderTrackElement() const { return nullptr; }
     NODELETE virtual HTMLElement* placeholderElement() const;
     virtual HTMLElement* dataListButtonElement() const { return nullptr; }
-    RefPtr<TextControlInnerTextElement> innerTextElementCreatingShadowSubtreeIfNeeded();
+    TextControlInnerTextElement* innerTextElementCreatingShadowSubtreeIfNeeded();
 
     // Miscellaneous functions.
 
@@ -411,7 +416,7 @@ protected:
     {
     }
 
-    HTMLInputElement* element() const { return m_element; }
+    HTMLInputElement* element() const { return m_element.get(); }
     NODELETE Chrome* chrome() const;
     Decimal parseToNumberOrNaN(StringView) const;
     Decimal extractStepRangeBound(const QualifiedName& attributeName, const Decimal& defaultValue, RangeLimitations&) const;
@@ -427,7 +432,7 @@ private:
     const Type m_type;
     bool m_hasCreatedShadowSubtree { false };
     // m_element is null if this InputType is no longer associated with an element (either the element died or changed input type).
-    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<HTMLInputElement, WeakPtrImplWithEventTargetData> m_element;
 };
 
 } // namespace WebCore

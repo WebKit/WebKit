@@ -25,6 +25,7 @@
  
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LocalDOMWindow.h>
 #include <WebCore/ScriptCachedFrameData.h>
 #include <wtf/RefPtr.h>
@@ -61,7 +62,7 @@ protected:
 
     void pruneDetachedChildFrames();
 
-    RefPtr<Document> m_document;
+    GCPersistent<Document> m_document;
     RefPtr<DocumentLoader> m_documentLoader;
     RefPtr<FrameView> m_view;
     URL m_url;

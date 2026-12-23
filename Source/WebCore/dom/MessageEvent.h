@@ -42,16 +42,16 @@ class SecurityOrigin;
 using MessageEventSource = Variant<Ref<WindowProxy>, Ref<MessagePort>, Ref<ServiceWorker>>;
 
 class MessageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MessageEvent);
 public:
     struct JSValueTag { };
     using DataType = Variant<JSValueTag, String, Ref<Blob>, Ref<ArrayBuffer>>;
-    static Ref<MessageEvent> create(const AtomString& type, DataType&&, RefPtr<SecurityOrigin>&& origin = nullptr, const String& lastEventId = { }, std::optional<MessageEventSource>&& = std::nullopt, Vector<Ref<MessagePort>>&& = { });
-    static Ref<MessageEvent> create(DataType&&, RefPtr<SecurityOrigin>&& origin = nullptr, const String& lastEventId = { }, std::optional<MessageEventSource>&& = std::nullopt, Vector<Ref<MessagePort>>&& = { });
-    static Ref<MessageEvent> createForBindings();
+    static MessageEvent& create(const AtomString& type, DataType&&, RefPtr<SecurityOrigin>&& origin = nullptr, const String& lastEventId = { }, std::optional<MessageEventSource>&& = std::nullopt, Vector<Ref<MessagePort>>&& = { });
+    static MessageEvent& create(DataType&&, RefPtr<SecurityOrigin>&& origin = nullptr, const String& lastEventId = { }, std::optional<MessageEventSource>&& = std::nullopt, Vector<Ref<MessagePort>>&& = { });
+    static MessageEvent& createForBindings();
 
     struct MessageEventWithStrongData {
-        const Ref<MessageEvent> event;
+        GCPersistent<MessageEvent> event;
         JSC::Strong<JSC::JSObject> strongWrapper; // Keep the wrapper alive until the event is fired, since it is what keeps `data` alive.
     };
 
@@ -64,7 +64,7 @@ public:
         std::optional<MessageEventSource> source;
         Vector<Ref<MessagePort>> ports;
     };
-    static Ref<MessageEvent> create(JSC::JSGlobalObject&, const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    static MessageEvent& create(JSC::JSGlobalObject&, const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     virtual ~MessageEvent();
 
@@ -90,6 +90,8 @@ public:
     size_t memoryCost() const;
 
 private:
+    void reportExtraMemoryCost();
+
     MessageEvent();
     MessageEvent(JSC::JSGlobalObject&, const AtomString& type, Init&&, IsTrusted);
     MessageEvent(const AtomString& type, DataType&&, RefPtr<SecurityOrigin>&& origin, const String& lastEventId = { }, std::optional<MessageEventSource>&& = std::nullopt, Vector<Ref<MessagePort>>&& = { });

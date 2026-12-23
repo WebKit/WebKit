@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/AnchorPositionEvaluator.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LayoutUnit.h>
 #include <WebCore/RenderLayerModelObject.h>
 #include <WebCore/SubtreeScrollbarChangesState.h>
@@ -364,7 +365,7 @@ public:
     ~RepaintBlocker();
 
 private:
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
 };
 
 class ListItemOutsideMarkerScope {

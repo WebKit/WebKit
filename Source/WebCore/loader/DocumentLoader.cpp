@@ -341,7 +341,7 @@ void DocumentLoader::stopLoading()
     if (m_committed) {
         // Attempt to stop the frame if the document loader is loading, or if it is done loading but
         // still  parsing. Failure to do so can cause a world leak.
-        RefPtr document = frame->document();
+        auto* document = frame->document();
         if (loading || document->parsing())
             frame->loader().stopLoading(UnloadEventPolicy::None);
     }
@@ -362,7 +362,7 @@ void DocumentLoader::stopLoading()
     // Always cancel multipart loaders
     cancelAll(m_multipartSubresourceLoaders);
 
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->suspendFontLoading();
     
 #if ENABLE(WEB_ARCHIVE) || ENABLE(MHTML)
@@ -404,7 +404,7 @@ void DocumentLoader::stopLoading()
     // We always need to explicitly cancel the Document's parser when stopping the load.
     // Otherwise cancelling the parser while starting the next page load might result
     // in unexpected side effects such as erroneous event dispatch. ( http://webkit.org/b/117112 )
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->cancelParsing();
     
     stopLoadingSubresources();
@@ -460,7 +460,7 @@ void DocumentLoader::notifyFinished(CachedResource& resource, const NetworkLoadM
 
     hideRedirectTimingForNoReferrerNavigation(*this, *metrics);
 
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (RefPtr window = document->window())
             protect(window->performance())->documentLoadFinished(*metrics);
     }
@@ -498,8 +498,8 @@ void DocumentLoader::finishedLoading()
             if (RefPtr resource = MemoryCache::singleton().resourceForRequest(ResourceRequest { URL { request.url() } }, page->sessionID()))
                 MemoryCache::singleton().remove(*resource);
         }
-        Ref document = *frame->document();
-        FrameLoadRequest frameLoadRequest { document.copyRef(), protect(document->securityOrigin()), WTF::move(request), { }, InitiatedByMainFrame::Unknown };
+        auto& document = *frame->document();
+        FrameLoadRequest frameLoadRequest { document, protect(document.securityOrigin()), WTF::move(request), { }, InitiatedByMainFrame::Unknown };
         frameLoadRequest.setIsRequestFromClientOrUserInput();
         frameLoadRequest.setShouldTreatAsContinuingLoad(ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted);
         if (auto navigationID = takeNavigationID())
@@ -627,7 +627,7 @@ void DocumentLoader::matchRegistration(const URL& url, SWClientConnection::Regis
     }
 
     RefPtr frame = m_frame.get();
-    auto origin = (!frame->isMainFrame() && frame->document() && !hasUnpartitionedStorageAccess(url)) ? protect(frame->document())->topOrigin().data() : SecurityOriginData::fromURL(url);
+    auto origin = (!frame->isMainFrame() && frame->document() && !hasUnpartitionedStorageAccess(url)) ? frame->document()->topOrigin().data() : SecurityOriginData::fromURL(url);
     if (!ServiceWorkerProvider::singleton().serviceWorkerConnection()->mayHaveServiceWorkerRegisteredForOrigin(origin)) {
         callback(std::nullopt);
         return;
@@ -673,7 +673,7 @@ void DocumentLoader::updateRequestForUnpartitionedStorageAccess(ResourceRequest&
     request.setIsTopSite(isUnpartitioned);
     if (!isUnpartitioned) {
         if (RefPtr frame = m_frame.get(); frame && frame->document())
-            request.setFirstPartyForCookies(FrameLoader::partitionedFirstPartyForCookiesForSubframeNavigation(*protect(frame->document())));
+            request.setFirstPartyForCookies(FrameLoader::partitionedFirstPartyForCookiesForSubframeNavigation(*frame->document()));
     }
 
     if (isRedirect)
@@ -702,7 +702,7 @@ void DocumentLoader::willSendRequest(ResourceRequest&& newRequest, const Resourc
     RefPtr frame = m_frame.get();
     if (auto requester = m_triggeringAction.requester(); requester && requester->documentIdentifier) {
         if (frame && Document::isNavigationBlockedByThirdPartyIFrameRedirectBlocking(*requester, *frame, newRequest.url())) {
-            if (RefPtr document = frame->document()) {
+            if (auto* document = frame->document()) {
                 auto message = makeString("Unsafe JavaScript attempt to initiate navigation for frame with URL '"_s
                     , protect(document->url().string())
                     , "' from frame with URL '"_s
@@ -721,7 +721,7 @@ void DocumentLoader::willSendRequest(ResourceRequest&& newRequest, const Resourc
             DOCUMENTLOADER_RELEASE_LOG("willSendRequest: canceling - redirecting URL scheme is not allowed");
             loadErrorDocument();
             if (frame && frame->document())
-                protect(frame->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to redirect to "_s, newRequest.url().stringCenterEllipsizedToLength(), " due to its scheme"_s));
+                frame->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to redirect to "_s, newRequest.url().stringCenterEllipsizedToLength(), " due to its scheme"_s));
 
             if (RefPtr frameLoader = this->frameLoader())
                 cancelMainResourceLoad(frameLoader->blockedError(newRequest));
@@ -756,7 +756,7 @@ void DocumentLoader::willSendRequest(ResourceRequest&& newRequest, const Resourc
 
     RefPtr topFrame = frame->tree().top();
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     ASSERT(document);
 
     if (!didReceiveRedirectResponse && !isContinuingLoadAfterProvisionalLoadStarted())
@@ -771,7 +771,7 @@ void DocumentLoader::willSendRequest(ResourceRequest&& newRequest, const Resourc
     else
         updateRequestForUnpartitionedStorageAccess(newRequest, isContinuingLoadAfterProvisionalLoadStarted());
 
-    FrameLoader::addSameSiteInfoToRequestIfNeeded(newRequest, document.get());
+    FrameLoader::addSameSiteInfoToRequestIfNeeded(newRequest, document);
 
     if (!didReceiveRedirectResponse)
         protect(frameLoader()->client())->dispatchWillChangeDocument(document->url(), newRequest.url());
@@ -865,13 +865,13 @@ std::optional<CrossOriginOpenerPolicyEnforcementResult> DocumentLoader::doCrossO
     if (!frame->isMainFrame())
         return std::nullopt;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document || !frame->document()->settings().crossOriginOpenerPolicyEnabled())
         return std::nullopt;
 
     URL openerURL;
     if (RefPtr openerFrame = dynamicDowncast<LocalFrame>(frame->opener()))
-        openerURL = openerFrame->document() ? protect(openerFrame->document())->url() : URL();
+        openerURL = openerFrame->document() ? openerFrame->document()->url() : URL();
 
     auto currentCoopEnforcementResult = CrossOriginOpenerPolicyEnforcementResult::from(document->url(), document->securityOrigin(), document->crossOriginOpenerPolicy(), m_triggeringAction.requester(), openerURL);
 
@@ -985,7 +985,7 @@ void DocumentLoader::responseReceived(const CachedResource& resource, const Reso
 
     // FIXME(218779): Remove this quirk once microsoft.com completes their login flow redesign.
     if (frame && frame->document()) {
-        Ref document = *frame->document();
+        auto& document = *frame->document();
         if (Quirks::isMicrosoftTeamsRedirectURL(response.url())) {
             auto firstPartyDomain = RegistrableDomain(response.url());
             if (auto loginDomains = subResourceDomainsInNeedOfStorageAccessForFirstParty(firstPartyDomain)) {
@@ -1047,7 +1047,7 @@ void DocumentLoader::responseReceived(ResourceResponse&& response, CompletionHan
             if (!frameOptions.isNull()) {
                 if (protect(frameLoader())->shouldInterruptLoadForXFrameOptions(frameOptions, url, identifier)) {
                     auto message = makeString("Refused to display '"_s, url.stringCenterEllipsizedToLength(), "' in a frame because it set 'X-Frame-Options' to '"_s, frameOptions, "'."_s);
-                    protect(frame->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, message, identifier.toUInt64());
+                    frame->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, message, identifier.toUInt64());
                     stopLoadingAfterXFrameOptionsOrContentSecurityPolicyDenied(identifier, response);
                     return;
                 }
@@ -1162,7 +1162,7 @@ bool DocumentLoader::disallowDataRequest() const
     if (!frame() || !frame()->isMainFrame() || allowsDataURLsForMainFrame() || frame()->settings().allowTopNavigationToDataURLs())
         return false;
 
-    if (RefPtr currentDocument = frame()->document()) {
+    if (auto* currentDocument = frame()->document()) {
         ResourceLoaderIdentifier identifier = m_identifierForLoadWithoutResourceLoader ? *m_identifierForLoadWithoutResourceLoader : *m_mainResource->resourceLoaderIdentifier();
         currentDocument->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to navigate top frame to data URL '"_s, m_response.url().stringCenterEllipsizedToLength(), "'."_s), identifier.toUInt64());
     }
@@ -1217,7 +1217,7 @@ void DocumentLoader::continueAfterContentPolicy(PolicyAction policy, CompletionH
                 protect(frameLoader()->client())->startDownload(m_request);
             } else
                 protect(frameLoader()->client())->convertMainResourceLoadToDownload(this, m_request, m_response);
-        } else if (RefPtr document = frame->document())
+        } else if (auto* document = frame->document())
             document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not allowed to download due to sandboxing"_s);
 
         // The main resource might be loading from the memory cache, or its loader might have gone missing.
@@ -1367,16 +1367,16 @@ void DocumentLoader::commitData(const SharedBuffer& data)
         m_writer.setDocumentWasLoadedAsPartOfNavigation();
 
         RefPtr frame = m_frame.get();
-        RefPtr documentOrNull = frame ? frame->document() : nullptr;
+        auto* documentOrNull = frame ? frame->document() : nullptr;
 
         auto scope = makeScopeExit([this, protectedThis = Ref { *this }, documentOrNull] {
             if (auto createdCallback = std::exchange(m_whenDocumentIsCreatedCallback, { }))
-                createdCallback(isInFinishedLoadingOfEmptyDocument() ? nullptr : documentOrNull.get());
+                createdCallback(isInFinishedLoadingOfEmptyDocument() ? nullptr : documentOrNull);
         });
 
         if (!documentOrNull)
             return;
-        Ref document = *documentOrNull;
+        auto& document = *documentOrNull;
         ASSERT(frame);
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -1384,7 +1384,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
             URL url = documentURL();
 
             if (!url.isEmpty() && url.protocolIsInHTTPFamily())
-                protect(document->resourceMonitor())->setDocumentURL(WTF::move(url));
+                protect(document.resourceMonitor())->setDocumentURL(WTF::move(url));
         }
 #endif
 
@@ -1393,7 +1393,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
             // load local resources. See https://bugs.webkit.org/show_bug.cgi?id=16756
             // and https://bugs.webkit.org/show_bug.cgi?id=19760 for further
             // discussion.
-            document->securityOrigin().grantLoadLocalResources();
+            document.securityOrigin().grantLoadLocalResources();
         }
 
         if (frameLoader()->stateMachine().creatingInitialEmptyDocument())
@@ -1401,31 +1401,31 @@ void DocumentLoader::commitData(const SharedBuffer& data)
 
 #if ENABLE(WEB_ARCHIVE) || ENABLE(MHTML)
         if (RefPtr archive = m_archive; archive && archive->shouldOverrideBaseURL())
-            document->setBaseURLOverride(archive->mainResource()->url());
+            document.setBaseURLOverride(archive->mainResource()->url());
 #endif
         if (m_canUseServiceWorkers) {
-            if (!document->securityOrigin().isOpaque()) {
+            if (!document.securityOrigin().isOpaque()) {
                 if (m_serviceWorkerRegistrationData && m_serviceWorkerRegistrationData->activeWorker) {
-                    document->setActiveServiceWorker(ServiceWorker::getOrCreate(document, WTF::move(m_serviceWorkerRegistrationData->activeWorker.value())));
+                    document.setActiveServiceWorker(ServiceWorker::getOrCreate(document, WTF::move(m_serviceWorkerRegistrationData->activeWorker.value())));
                     m_serviceWorkerRegistrationData = { };
-                } else if (RefPtr parent = document->parentDocument()) {
+                } else if (auto* parent = document.parentDocument()) {
                     if (shouldUseActiveServiceWorkerFromParent(document, *parent))
-                        document->setActiveServiceWorker(parent->activeServiceWorker());
+                        document.setActiveServiceWorker(parent->activeServiceWorker());
                 }
             } else if (m_hasReservedServiceWorkerClient) {
                 // In case document has an opaque origin, say due to sandboxing, we should have created a new context, let's create a new identifier instead.
-                if (document->securityOrigin().isOpaque())
-                    document->createNewIdentifier();
+                if (document.securityOrigin().isOpaque())
+                    document.createNewIdentifier();
             }
 
-            if (m_frame->document()->activeServiceWorker() || document->url().protocolIsInHTTPFamily() || LegacySchemeRegistry::shouldTreatURLSchemeAsAllowingServiceWorkerClients(document->url().protocol()) || (document->page() && document->page()->isServiceWorkerPage()) || (document->parentDocument() && shouldUseActiveServiceWorkerFromParent(document, *protect(document->parentDocument()))))
-                document->setServiceWorkerConnection(ServiceWorkerProvider::singleton().serviceWorkerConnection());
+            if (m_frame->document()->activeServiceWorker() || document.url().protocolIsInHTTPFamily() || LegacySchemeRegistry::shouldTreatURLSchemeAsAllowingServiceWorkerClients(document.url().protocol()) || (document.page() && document.page()->isServiceWorkerPage()) || (document.parentDocument() && shouldUseActiveServiceWorkerFromParent(document, *document.parentDocument())))
+                document.setServiceWorkerConnection(ServiceWorkerProvider::singleton().serviceWorkerConnection());
 
-            if (m_resultingClientId && *m_resultingClientId != document->identifier())
+            if (m_resultingClientId && *m_resultingClientId != document.identifier())
                 unregisterReservedServiceWorkerClient();
         }
         if (m_resultingClientId) {
-            protect(frameLoader()->client())->documentCommitted(*m_resultingClientId, document->identifier());
+            protect(frameLoader()->client())->documentCommitted(*m_resultingClientId, document.identifier());
             scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
             m_resultingClientId = std::nullopt;
             m_hasReservedServiceWorkerClient = false;
@@ -1444,9 +1444,9 @@ void DocumentLoader::commitData(const SharedBuffer& data)
         // frame tree via commitProvisionalFrame(), setting the correct parent. Re-register
         // the service worker client so ancestorOrigins reflects the updated frame tree.
         if (m_canUseServiceWorkers && frameHadNoTreeParent && frame->tree().parent())
-            document->updateServiceWorkerClientData();
+            document.updateServiceWorkerClientData();
 
-        if (RefPtr window = document->window()) {
+        if (RefPtr window = document.window()) {
             window->prewarmLocalStorageIfNecessary();
 
             if (m_mainResource) {
@@ -1483,7 +1483,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
 
 #if ENABLE(CONTENT_EXTENSIONS)
     if (!m_pendingNamedContentExtensionStyleSheets.isEmpty() || !m_pendingContentExtensionDisplayNoneSelectors.isEmpty()) {
-        CheckedRef extensionStyleSheets = protect(m_frame->document())->extensionStyleSheets();
+        CheckedRef extensionStyleSheets = m_frame->document()->extensionStyleSheets();
         for (auto& pendingStyleSheet : borrow(m_pendingNamedContentExtensionStyleSheets))
             extensionStyleSheets->maybeAddContentExtensionSheet(pendingStyleSheet.key, Ref { pendingStyleSheet.value });
         for (auto& pendingSelectorEntry : borrow(m_pendingContentExtensionDisplayNoneSelectors)) {
@@ -1554,7 +1554,7 @@ void DocumentLoader::checkLoadComplete()
     if (this != frameLoader()->activeDocumentLoader())
         return;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return;
 
@@ -1702,7 +1702,7 @@ void DocumentLoader::loadApplicationManifest(CompletionHandler<void(const std::o
     if (isLoading)
         return;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -1712,25 +1712,25 @@ void DocumentLoader::loadApplicationManifest(CompletionHandler<void(const std::o
     if (document->url().isEmpty() || document->url().protocolIsAbout())
         return;
 
-    RefPtr head = document->head();
+    auto* head = document->head();
     if (!head)
         return;
 
     URL manifestURL;
     bool useCredentials = false;
-    for (Ref link : childrenOfType<HTMLLinkElement>(*head)) {
-        if (!link->isApplicationManifest())
+    for (auto& link : childrenOfType<HTMLLinkElement>(*head)) {
+        if (!link.isApplicationManifest())
             continue;
 
-        auto href = link->href();
+        auto href = link.href();
         if (href.isEmpty() || !href.isValid())
             continue;
 
-        if (!link->mediaAttributeMatches())
+        if (!link.mediaAttributeMatches())
             continue;
 
         manifestURL = href;
-        useCredentials = equalLettersIgnoringASCIICase(link->attributeWithoutSynchronization(HTMLNames::crossoriginAttr), "use-credentials"_s);
+        useCredentials = equalLettersIgnoringASCIICase(link.attributeWithoutSynchronization(HTMLNames::crossoriginAttr), "use-credentials"_s);
         break;
     }
 
@@ -1775,18 +1775,18 @@ bool DocumentLoader::isLoadingInAPISense() const
     // but we still need to consider subframes.
     if (frameLoader()->state() != FrameState::Complete) {
         ASSERT(m_frame->document());
-        Ref document = *m_frame->document();
-        if ((isLoadingMainResource() || !document->loadEventFinished()) && isLoading())
+        auto& document = *m_frame->document();
+        if ((isLoadingMainResource() || !document.loadEventFinished()) && isLoading())
             return true;
         if (m_cachedResourceLoader->requestCount())
             return true;
-        if (document->isDelayingLoadEvent())
+        if (document.isDelayingLoadEvent())
             return true;
-        if (document->processingLoadEvent())
+        if (document.processingLoadEvent())
             return true;
-        if (document->hasActiveParser())
+        if (document.hasActiveParser())
             return true;
-        RefPtr scriptableParser = document->scriptableDocumentParser();
+        RefPtr scriptableParser = document.scriptableDocumentParser();
         if (scriptableParser && scriptableParser->hasScriptsWaitingForStylesheets())
             return true;
     }
@@ -2164,7 +2164,7 @@ void DocumentLoader::removePlugInStreamLoader(ResourceLoader& loader)
     ASSERT(m_plugInStreamLoaders.contains(&loader));
     m_plugInStreamLoaders.remove(&loader);
     if (m_frame && m_frame->document()) {
-        protect(m_frame->document())->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }] {
+        m_frame->document()->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }] {
             protectedThis->checkLoadComplete();
         });
     }
@@ -2220,7 +2220,7 @@ void DocumentLoader::loadErrorDocument()
         return;
 
     commitData(SharedBuffer::create());
-    protect(protect(m_frame)->document())->enforceSandboxFlags(SandboxFlag::Origin);
+    protect(m_frame)->document()->enforceSandboxFlags(SandboxFlag::Origin);
     m_writer.end();
 }
 
@@ -2399,7 +2399,7 @@ void DocumentLoader::loadMainResource(ResourceRequest&& request)
 
     CachedResourceRequest mainResourceRequest(WTF::move(request), mainResourceLoadOptions);
     if (!frame->isMainFrame() && frame->document())
-        mainResourceRequest.resourceRequest().setShouldBlockThirdPartyStorage(protect(frame->document())->shouldBlockThirdPartyStorage());
+        mainResourceRequest.resourceRequest().setShouldBlockThirdPartyStorage(frame->document()->shouldBlockThirdPartyStorage());
     else
         mainResourceRequest.resourceRequest().setShouldBlockThirdPartyStorage(frameLoader()->frame().settings().storageBlockingPolicy() == StorageBlockingPolicy::BlockThirdParty);
 
@@ -2490,7 +2490,7 @@ void DocumentLoader::cancelPolicyCheckIfNeeded()
     // The current document stays, so it stops holding its rendering for a transition that will not happen.
     if (std::exchange(m_waitingForOutboundViewTransitionCapture, false)) {
         RefPtr frame = m_frame.get();
-        if (RefPtr document = frame ? frame->document() : nullptr) {
+        if (auto* document = frame ? frame->document() : nullptr) {
             if (RefPtr viewTransition = document->activeViewTransition())
                 viewTransition->skipTransition();
         }
@@ -2568,7 +2568,7 @@ void DocumentLoader::startIconLoading()
 {
     static uint64_t nextIconCallbackID = 1;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -2643,7 +2643,7 @@ ShouldOpenExternalURLsPolicy DocumentLoader::shouldOpenExternalURLsPolicyToPropa
     if (m_frame->isMainFrame())
         return m_shouldOpenExternalURLsPolicy;
 
-    if (RefPtr document = this->document(); document && document->isSameOriginAsTopDocument())
+    if (auto* document = this->document(); document && document->isSameOriginAsTopDocument())
         return m_shouldOpenExternalURLsPolicy;
 
     return ShouldOpenExternalURLsPolicy::ShouldNotAllow;
@@ -2737,12 +2737,12 @@ PreviewConverter* DocumentLoader::previewConverter() const
 
 void DocumentLoader::addConsoleMessage(MessageSource messageSource, MessageLevel messageLevel, const String& message, unsigned long requestIdentifier)
 {
-    protect(protect(frame())->document())->addConsoleMessage(messageSource, messageLevel, message, requestIdentifier);
+    protect(frame())->document()->addConsoleMessage(messageSource, messageLevel, message, requestIdentifier);
 }
 
 void DocumentLoader::enqueueSecurityPolicyViolationEvent(SecurityPolicyViolationEventInit&& eventInit)
 {
-    protect(protect(frame())->document())->enqueueSecurityPolicyViolationEvent(WTF::move(eventInit));
+    protect(frame())->document()->enqueueSecurityPolicyViolationEvent(WTF::move(eventInit));
 }
 
 #if ENABLE(CONTENT_FILTERING)

@@ -129,8 +129,11 @@ public:
 
     bool hasActiveInspectorCanvasCallTracer() const
     {
-        RefPtr context = m_context.load(std::memory_order::relaxed);
-        return context && context->hasActiveInspectorCanvasCallTracer();
+        auto* rawContext = m_context.load(std::memory_order::relaxed);
+        if (!rawContext || rawContext->canvasWasFoundDeadByGC())
+            return false;
+        Ref context = *rawContext;
+        return context->hasActiveInspectorCanvasCallTracer();
     }
 
 protected:
@@ -139,10 +142,14 @@ protected:
         , m_context(&context)
     {
     }
-    bool isContextLost() const { return !m_context.load(std::memory_order::relaxed); }
+    bool isContextLost() const
+    {
+        auto* context = m_context.load(std::memory_order::relaxed);
+        return !context || context->canvasWasFoundDeadByGC();
+    }
 
 private:
-    std::atomic<T*> m_context;
+    SUPPRESS_UNTRACED_GC_MEMBER std::atomic<T*> m_context;
 };
 
 } // namespace WebCore

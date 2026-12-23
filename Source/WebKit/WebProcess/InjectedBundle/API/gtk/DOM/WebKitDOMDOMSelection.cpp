@@ -369,7 +369,7 @@ WebKitDOMRange* webkit_dom_dom_selection_get_range_at(WebKitDOMDOMSelection* sel
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 void webkit_dom_dom_selection_remove_all_ranges(WebKitDOMDOMSelection* self)
@@ -439,8 +439,8 @@ WebKitDOMNode* webkit_dom_dom_selection_get_anchor_node(WebKitDOMDOMSelection* s
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOM_SELECTION(self), 0);
     WebCore::DOMSelection* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->anchorNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->anchorNode());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_dom_selection_get_anchor_offset(WebKitDOMDOMSelection* self)
@@ -457,8 +457,8 @@ WebKitDOMNode* webkit_dom_dom_selection_get_focus_node(WebKitDOMDOMSelection* se
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOM_SELECTION(self), 0);
     WebCore::DOMSelection* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->focusNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->focusNode());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_dom_selection_get_focus_offset(WebKitDOMDOMSelection* self)
@@ -502,8 +502,8 @@ WebKitDOMNode* webkit_dom_dom_selection_get_base_node(WebKitDOMDOMSelection* sel
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOM_SELECTION(self), 0);
     WebCore::DOMSelection* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->anchorNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->anchorNode());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_dom_selection_get_base_offset(WebKitDOMDOMSelection* self)
@@ -520,8 +520,8 @@ WebKitDOMNode* webkit_dom_dom_selection_get_extent_node(WebKitDOMDOMSelection* s
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOM_SELECTION(self), 0);
     WebCore::DOMSelection* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->focusNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->focusNode());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_dom_selection_get_extent_offset(WebKitDOMDOMSelection* self)

@@ -81,7 +81,7 @@ void Observable::subscribe(ScriptExecutionContext& context, ObserverUnion&& obse
 
 void Observable::subscribeInternal(ScriptExecutionContext& context, Ref<InternalObserver>&& observer, SubscribeOptions&& options)
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context);
     if (document && !document->isFullyActive())
         return;
 
@@ -182,5 +182,13 @@ Observable::Observable(Ref<SubscriberCallback> callback)
 }
 
 Observable::~Observable() = default;
+
+template<typename Visitor>
+void Observable::visitAdditionalChildrenInGCThread(Visitor& visitor)
+{
+    SUPPRESS_UNRETAINED_ARG m_subscriberCallback->visitJSFunctionInGCThread(visitor);
+}
+
+DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(Observable);
 
 } // namespace WebCore

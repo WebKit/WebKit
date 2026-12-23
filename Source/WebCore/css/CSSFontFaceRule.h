@@ -22,6 +22,7 @@
 #pragma once
 
 #include <WebCore/CSSRule.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -46,7 +47,7 @@ private:
     void reattach(StyleRuleBase&) final;
 
     Ref<StyleRuleFontFace> m_fontFaceRule;
-    const RefPtr<CSSFontFaceDescriptors> m_propertiesCSSOMWrapper;
+    GCWeak<CSSFontFaceDescriptors> m_propertiesCSSOMWrapper;
 };
 
 } // namespace WebCore

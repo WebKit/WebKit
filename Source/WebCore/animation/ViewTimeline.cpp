@@ -60,8 +60,8 @@ ExceptionOr<Ref<ViewTimeline>> ViewTimeline::create(Document& document, ViewTime
 
     auto viewTimeline = ViewTimeline::create({ nullAtom() }, options.axis, WTF::move(*insets), Style::ZoomFactor::none());
 
-    viewTimeline->setSubject(protect(options.subject).ptr());
-    protect(options.subject->document())->updateLayoutIgnorePendingStylesheets();
+    viewTimeline->setSubject(options.subject.get());
+    options.subject->document().updateLayoutIgnorePendingStylesheets();
     viewTimeline->cacheCurrentTime();
 
     return viewTimeline;
@@ -90,7 +90,7 @@ void ViewTimeline::setSubject(Element* subject)
     if (subject)
         setSubject(Styleable::fromElement(*subject));
     else {
-        removeTimelineFromDocument(protect(m_subject.element().get()));
+        removeTimelineFromDocument(m_subject.element().get());
         m_subject = WeakStyleable();
     }
 }
@@ -100,21 +100,21 @@ void ViewTimeline::setSubject(const Styleable& styleable)
     if (m_subject == styleable)
         return;
 
-    auto previousSubject = m_subject.element();
+    auto* previousSubject = m_subject.element().get();
     m_subject = styleable;
 
     if (previousSubject && &previousSubject->document() == &styleable.element->document())
         return;
 
-    removeTimelineFromDocument(protect(previousSubject.get()));
+    removeTimelineFromDocument(previousSubject);
 
-    protect(protect(styleable.element->document())->ensureTimelinesController())->addTimeline(*this);
+    protect(styleable.element->document().ensureTimelinesController())->addTimeline(*this);
 }
 
 AnimationTimelinesController* ViewTimeline::controller() const
 {
     if (auto subject = m_subject.styleable())
-        return &protect(subject->element->document())->ensureTimelinesController();
+        return &subject->element->document().ensureTimelinesController();
     return nullptr;
 }
 
@@ -225,7 +225,7 @@ void ViewTimeline::cacheCurrentTime()
             return { };
 
         CheckedPtr sourceRenderer = downcast<RenderBox>(this->sourceRenderer());
-        CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(sourceRenderer.get(), protect(subject->element->document()));
+        CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(sourceRenderer.get(), subject->element->document());
         if (!sourceScrollableArea)
             return { };
 
@@ -329,7 +329,7 @@ WebAnimationTime ViewTimeline::epsilon() const
 AnimationTimeline::ShouldUpdateAnimationsAndSendEvents ViewTimeline::documentWillUpdateAnimationsAndSendEvents()
 {
     cacheCurrentTime();
-    if (m_subject.element() && m_subject.element()->isConnected())
+    if (auto* subject = m_subject.element().get(); subject && subject->isConnected())
         return AnimationTimeline::ShouldUpdateAnimationsAndSendEvents::Yes;
     return AnimationTimeline::ShouldUpdateAnimationsAndSendEvents::No;
 }
@@ -339,14 +339,14 @@ Style::SingleAnimationRange ViewTimeline::defaultRange() const
     return Style::SingleAnimationRange::defaultForViewTimeline();
 }
 
-RefPtr<Element> ViewTimeline::bindingsSource() const
+Element* ViewTimeline::bindingsSource() const
 {
     if (auto subject = m_subject.styleable())
-        protect(subject->element->document())->updateStyleIfNeeded();
+        subject->element->document().updateStyleIfNeeded();
     return ScrollTimeline::bindingsSource();
 }
 
-RefPtr<Element> ViewTimeline::source() const
+Element* ViewTimeline::source() const
 {
     if (CheckedPtr sourceRender = sourceRenderer())
         return sourceRender->element();

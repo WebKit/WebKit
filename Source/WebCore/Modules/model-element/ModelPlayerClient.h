@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
 #include <WebCore/LayerHostingContextIdentifier.h>
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/PlatformLayerIdentifier.h>
@@ -45,6 +46,7 @@ class ResourceError;
 
 class WEBCORE_EXPORT ModelPlayerClient : public AbstractRefCountedAndCanMakeWeakPtr<ModelPlayerClient> {
 public:
+    void weakPtrFactoryDidCreateImpl() const;
     virtual ~ModelPlayerClient();
 
     virtual void didFinishLoading(ModelPlayer&, NodeIdentifier) = 0;
@@ -78,5 +80,10 @@ public:
     virtual bool isVisible() const = 0;
     virtual void logWarning(ModelPlayer&, const String& warningMessage) = 0;
 };
+
+inline void ModelPlayerClient::weakPtrFactoryDidCreateImpl() const
+{
+    gcWeakPtrBaseDidCreateImpl(*this);
+}
 
 }

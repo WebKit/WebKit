@@ -396,6 +396,48 @@ class RunTest(unittest.TestCase, StreamTestingMixin):
         self.assertNotIn('Ignoring invalid', captured.root.log.getvalue())
         self.assertEqual(port.disabled_keys(), ['3SAR', 'Key-5', 'RC_REMOVE_FOO(3)'])
 
+    GC_STRESS_RELEASE_ENV_VARS = [
+        'JSC_slowPathAllocsBetweenGCs=97', '__XPC_JSC_slowPathAllocsBetweenGCs=97',
+        'JSC_sweepSynchronously=1', '__XPC_JSC_sweepSynchronously=1',
+        'JSC_forceGCSlowPaths=1', '__XPC_JSC_forceGCSlowPaths=1',
+        'JSC_scribbleFreeCells=1', '__XPC_JSC_scribbleFreeCells=1',
+        'JSC_verifyGC=1', '__XPC_JSC_verifyGC=1',
+    ]
+
+    def gc_stress_options(self, extra_args):
+        options, _ = run_webkit_tests.parse_args(extra_args)
+        port = MockHost().port_factory.get('test', options)
+        with OutputCapture():
+            run_webkit_tests._set_up_derived_options(port, options)
+        return options, port
+
+    def test_gc_stress_option_default_is_off(self):
+        options, _ = self.gc_stress_options(['--release'])
+        self.assertFalse(options.gc_stress)
+        self.assertFalse([each for each in options.additional_env_var if 'JSC_' in each])
+
+    def test_gc_stress_sets_jsc_and_xpc_options_in_release(self):
+        options, _ = self.gc_stress_options(['--release', '--gc-stress'])
+        self.assertEqual(options.additional_env_var, self.GC_STRESS_RELEASE_ENV_VARS)
+
+    def test_gc_stress_also_verifies_embedder_tracing_in_debug(self):
+        options, _ = self.gc_stress_options(['--debug', '--gc-stress'])
+        self.assertEqual(options.additional_env_var, self.GC_STRESS_RELEASE_ENV_VARS + ['JSC_verifyEmbedderTracing=1', '__XPC_JSC_verifyEmbedderTracing=1'])
+
+    def test_gc_stress_does_not_override_additional_env_vars(self):
+        options, port = self.gc_stress_options(['--release', '--gc-stress', '--additional-env-var=JSC_slowPathAllocsBetweenGCs=1'])
+        self.assertEqual(options.additional_env_var, ['JSC_slowPathAllocsBetweenGCs=1'] + self.GC_STRESS_RELEASE_ENV_VARS[1:])
+        with OutputCapture():
+            run_webkit_tests._set_up_derived_options(port, options)
+        self.assertEqual(options.additional_env_var, ['JSC_slowPathAllocsBetweenGCs=1'] + self.GC_STRESS_RELEASE_ENV_VARS[1:])
+
+    def test_gc_stress_env_vars_reach_the_test_environment(self):
+        _, port = self.gc_stress_options(['--release', '--gc-stress'])
+        environment = port.setup_environ_for_server()
+        for variable in self.GC_STRESS_RELEASE_ENV_VARS:
+            name, value = variable.split('=', 1)
+            self.assertEqual(environment[name], value)
+
     def serial_test_full_results_html(self):
         # FIXME: verify html?
         details, _, _ = logging_run(['--full-results-html'])

@@ -33,6 +33,7 @@
 
 #include <WebCore/CSSPropertyNames.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
 
 namespace WebCore {
 
@@ -69,7 +70,7 @@ private:
     const CheckedPtr<const Style::ComputedStyle> m_rootStyle;
     const CheckedPtr<const Style::ComputedStyle> m_parentStyle;
     const CheckedPtr<const RenderView> m_renderView;
-    const RefPtr<const Element> m_elementForContainerUnitResolution;
+    const GCPersistent<const Element> m_elementForContainerUnitResolution;
     CSSPropertyID m_property { CSSPropertyID::Invalid };
     const CheckedPtr<Style::BuilderState> m_styleBuilderState;
 };

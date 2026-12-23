@@ -23,6 +23,7 @@
 #include "WebKitFrame.h"
 #include "WebKitScriptWorld.h"
 #include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
 #include <wtf/glib/GRefPtr.h>
@@ -30,5 +31,5 @@
 WebKitFrame* webkitFrameCreate(WebKit::WebFrame*);
 WebKit::WebFrame* webkitFrameGetWebFrame(WebKitFrame*);
 GRefPtr<JSCValue> webkitFrameGetJSCValueForElementInWorld(WebKitFrame*, WebCore::Element&, WebKitScriptWorld*);
-Vector<GRefPtr<JSCValue>> webkitFrameGetJSCValuesForElementsInWorld(WebKitFrame*, const Vector<Ref<WebCore::Element>>&, WebKitScriptWorld*);
+Vector<GRefPtr<JSCValue>> webkitFrameGetJSCValuesForElementsInWorld(WebKitFrame*, const Vector<WebCore::GCPersistent<WebCore::Element>>&, WebKitScriptWorld*);
 void webkitFrameSetURI(WebKitFrame*, const UTF8CString&);

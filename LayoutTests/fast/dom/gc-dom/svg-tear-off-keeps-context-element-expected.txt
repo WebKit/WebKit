@@ -1,0 +1,15 @@
+The wrapper of an SVG property tear-off (an SVGAnimated* property, a list or a list item) keeps its context element alive, so a garbage collection never detaches the properties of an element that script can still reach through them: changing the tear-off changes the element's attribute, and inserting an attached item into another list inserts a clone.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS The context elements are alive
+PASS Changing an SVGLength changes its element's attribute
+PASS Changing a list item changes its element's attribute
+PASS Changing the matrix of a transform list item changes its element's attribute
+PASS Changing the baseVal of an SVGAnimatedLength changes its element's attribute
+PASS Inserting an attached item into another list inserts a clone
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

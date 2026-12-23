@@ -27,6 +27,7 @@
 #include "SVGToOTFFontConversion.h"
 
 #include "ElementChildIteratorInlines.h"
+#include "GCWeak.h"
 #include "Glyph.h"
 #include "HTMLParserIdioms.h"
 #include "SVGElementTypeHelpers.h"
@@ -86,7 +87,7 @@ private:
         FloatRect boundingBox;
         Vector<char> charString;
         String codepoints;
-        WeakPtr<const SVGElement, WeakPtrImplWithEventTargetData> glyphElement;
+        GCWeak<const SVGElement, WeakPtrImplWithEventTargetData> glyphElement;
         float horizontalAdvance;
         float verticalAdvance;
     };
@@ -250,9 +251,9 @@ private:
     Vector<uint8_t> m_result;
     Vector<char, 17> m_emptyGlyphCharString;
     FloatRect m_boundingBox;
-    WeakRef<const SVGFontElement, WeakPtrImplWithEventTargetData> m_fontElement;
-    WeakPtr<const SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_fontFaceElement;
-    WeakPtr<const SVGElement, WeakPtrImplWithEventTargetData> m_missingGlyphElement;
+    const GCPersistent<const SVGFontElement> m_fontElement;
+    GCWeak<const SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_fontFaceElement;
+    GCWeak<const SVGElement, WeakPtrImplWithEventTargetData> m_missingGlyphElement;
     String m_fontFamily;
     float m_advanceWidthMax;
     float m_advanceHeightMax;
@@ -492,8 +493,10 @@ void SVGToOTFFontConverter::appendOS2Table()
 {
     int16_t averageAdvance = s_outputUnitsPerEm;
     auto horizAdvX = parseHTMLInteger(m_fontElement->attributeWithoutSynchronization(SVGNames::horiz_adv_xAttr));
-    if (!horizAdvX && m_missingGlyphElement)
-        horizAdvX = parseHTMLInteger(m_missingGlyphElement->attributeWithoutSynchronization(SVGNames::horiz_adv_xAttr));
+    if (!horizAdvX) {
+        if (auto* missingGlyphElement = m_missingGlyphElement.get())
+            horizAdvX = parseHTMLInteger(missingGlyphElement->attributeWithoutSynchronization(SVGNames::horiz_adv_xAttr));
+    }
     if (horizAdvX)
         averageAdvance = clampTo<int16_t>(scaleUnitsPerEm(*horizAdvX));
 
@@ -518,8 +521,8 @@ void SVGToOTFFontConverter::appendOS2Table()
     unsigned numPanoseBytes = 0;
     constexpr unsigned panoseSize = 10;
     std::array<char, panoseSize> panoseBytes;
-    if (m_fontFaceElement) {
-        auto segments = StringView(m_fontFaceElement->attributeWithoutSynchronization(SVGNames::panose_1Attr)).split(' ');
+    if (auto* fontFaceElement = m_fontFaceElement.get()) {
+        auto segments = StringView(fontFaceElement->attributeWithoutSynchronization(SVGNames::panose_1Attr)).split(' ');
         for (auto segment : segments) {
             if (numPanoseBytes == panoseSize) {
                 ++numPanoseBytes;
@@ -609,8 +612,8 @@ void SVGToOTFFontConverter::appendCFFTable()
     appendValidCFFString(fontName);
 
     String weight;
-    if (m_fontFaceElement) {
-        auto& potentialWeight = m_fontFaceElement->attributeWithoutSynchronization(SVGNames::font_weightAttr);
+    if (auto* fontFaceElement = m_fontFaceElement.get()) {
+        auto& potentialWeight = fontFaceElement->attributeWithoutSynchronization(SVGNames::font_weightAttr);
         if (isValidStringForCFF(potentialWeight))
             weight = potentialWeight;
     }
@@ -813,7 +816,7 @@ void SVGToOTFFontConverter::appendArabicReplacementSubtable(size_t subtableRecor
     for (auto& pair : m_codepointsToIndicesMap) {
         for (auto glyphIndex : pair.value) {
             auto& glyph = m_glyphs[glyphIndex];
-            if (glyph.glyphElement && equalIgnoringASCIICase(glyph.glyphElement->attributeWithoutSynchronization(SVGNames::arabic_formAttr), arabicForm))
+            if (auto* glyphElement = glyph.glyphElement.get(); glyphElement && equalIgnoringASCIICase(glyphElement->attributeWithoutSynchronization(SVGNames::arabic_formAttr), arabicForm))
                 arabicFinalReplacements.append(std::make_pair(pair.value[0], glyphIndex));
         }
     }
@@ -948,14 +951,16 @@ void SVGToOTFFontConverter::appendVORGTable()
     append16(0); // Minor version
 
     auto vertOriginY = parseHTMLInteger(m_fontElement->attributeWithoutSynchronization(SVGNames::vert_origin_yAttr));
-    if (!vertOriginY && m_missingGlyphElement)
-        vertOriginY = parseHTMLInteger(m_missingGlyphElement->attributeWithoutSynchronization(SVGNames::vert_origin_yAttr));
+    if (!vertOriginY) {
+        if (auto* missingGlyphElement = m_missingGlyphElement.get())
+            vertOriginY = parseHTMLInteger(missingGlyphElement->attributeWithoutSynchronization(SVGNames::vert_origin_yAttr));
+    }
     append16(clampTo<int16_t>(scaleUnitsPerEm(vertOriginY.value_or(0))));
 
     auto tableSizeOffset = m_result.size();
     append16(0); // Place to write table size.
     for (Glyph i = 0; i < m_glyphs.size(); ++i) {
-        if (auto& glyph = m_glyphs[i].glyphElement) {
+        if (auto* glyph = m_glyphs[i].glyphElement.get()) {
             if (auto verticalOriginY = parseHTMLInteger(glyph->attributeWithoutSynchronization(SVGNames::vert_origin_yAttr))) {
                 append16(i);
                 append16(clampTo<int16_t>(scaleUnitsPerEm(*verticalOriginY)));
@@ -1058,8 +1063,8 @@ void SVGToOTFFontConverter::addKerningPair(Vector<KerningData>& data, SVGKerning
 template<typename T> inline size_t SVGToOTFFontConverter::appendKERNSubtable(std::optional<SVGKerningPair> (T::*buildKerningPair)() const, uint16_t coverage)
 {
     Vector<KerningData> kerningData;
-    for (Ref element : childrenOfType<T>(m_fontElement)) {
-        if (auto kerningPair = (element.get().*buildKerningPair)())
+    for (auto& element : childrenOfType<T>(*m_fontElement)) {
+        if (auto kerningPair = (element.*buildKerningPair)())
             addKerningPair(kerningData, WTF::move(*kerningPair));
     }
     return finishAppendingKERNSubtable(WTF::move(kerningData), coverage);
@@ -1253,10 +1258,10 @@ Vector<char> SVGToOTFFontConverter::transcodeGlyphPaths(float width, const SVGEl
     bool ok;
     float horizontalOriginX = scaleUnitsPerEm(glyphOrMissingGlyphElement.attributeWithoutSynchronization(SVGNames::horiz_origin_xAttr).toFloat(&ok));
     if (!ok && m_fontFaceElement)
-        horizontalOriginX = scaleUnitsPerEm(protect(m_fontFaceElement)->horizontalOriginX());
+        horizontalOriginX = scaleUnitsPerEm(m_fontFaceElement.get()->horizontalOriginX());
     float horizontalOriginY = scaleUnitsPerEm(glyphOrMissingGlyphElement.attributeWithoutSynchronization(SVGNames::horiz_origin_yAttr).toFloat(&ok));
     if (!ok && m_fontFaceElement)
-        horizontalOriginY = scaleUnitsPerEm(protect(m_fontFaceElement)->horizontalOriginY());
+        horizontalOriginY = scaleUnitsPerEm(m_fontFaceElement.get()->horizontalOriginY());
 
     auto builder = makeUniqueRef<CFFBuilder>(result, width, FloatPoint(horizontalOriginX, horizontalOriginY), static_cast<float>(s_outputUnitsPerEm) / m_inputUnitsPerEm);
     auto source = makeUniqueRef<SVGPathStringViewSource>(dAttribute);
@@ -1348,8 +1353,10 @@ bool SVGToOTFFontConverter::compareCodepointsLexicographically(const GlyphData& 
     }
 
     if (iterator1 == codePoints1.end() && iterator2 == codePoints2.end()) {
-        bool firstIsIsolated = data1.glyphElement && equalLettersIgnoringASCIICase(data1.glyphElement->attributeWithoutSynchronization(SVGNames::arabic_formAttr), "isolated"_s);
-        bool secondIsIsolated = data2.glyphElement && equalLettersIgnoringASCIICase(data2.glyphElement->attributeWithoutSynchronization(SVGNames::arabic_formAttr), "isolated"_s);
+        auto* glyphElement1 = data1.glyphElement.get();
+        auto* glyphElement2 = data2.glyphElement.get();
+        bool firstIsIsolated = glyphElement1 && equalLettersIgnoringASCIICase(glyphElement1->attributeWithoutSynchronization(SVGNames::arabic_formAttr), "isolated"_s);
+        bool secondIsIsolated = glyphElement2 && equalLettersIgnoringASCIICase(glyphElement2->attributeWithoutSynchronization(SVGNames::arabic_formAttr), "isolated"_s);
         return firstIsIsolated && !secondIsIsolated;
     }
     return iterator1 == codePoints1.end();
@@ -1393,7 +1400,7 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
         m_xHeight = s_outputUnitsPerEm;
         m_capHeight = m_ascent;
     } else {
-        RefPtr fontFaceElement = m_fontFaceElement.get();
+        auto* fontFaceElement = m_fontFaceElement.get();
         m_inputUnitsPerEm = fontFaceElement->unitsPerEm();
         m_ascent = scaleUnitsPerEm(fontFaceElement->ascent());
         m_descent = scaleUnitsPerEm(fontFaceElement->descent());
@@ -1409,27 +1416,27 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
             m_descent = 1;
     }
 
-    float defaultHorizontalAdvance = m_fontFaceElement ? scaleUnitsPerEm(protect(m_fontFaceElement)->horizontalAdvanceX()) : 0;
-    float defaultVerticalAdvance = m_fontFaceElement ? scaleUnitsPerEm(protect(m_fontFaceElement)->verticalAdvanceY()) : 0;
+    float defaultHorizontalAdvance = m_fontFaceElement ? scaleUnitsPerEm(m_fontFaceElement.get()->horizontalAdvanceX()) : 0;
+    float defaultVerticalAdvance = m_fontFaceElement ? scaleUnitsPerEm(m_fontFaceElement.get()->verticalAdvanceY()) : 0;
 
     m_lineGap = s_outputUnitsPerEm / 10;
 
     populateEmptyGlyphCharString(m_emptyGlyphCharString, s_outputUnitsPerEm);
 
     std::optional<FloatRect> boundingBox;
-    if (RefPtr missingGlyphElement = m_missingGlyphElement.get())
+    if (auto* missingGlyphElement = m_missingGlyphElement.get())
         processGlyphElement(*missingGlyphElement, nullptr, defaultHorizontalAdvance, defaultVerticalAdvance, String(), boundingBox);
     else {
         m_glyphs.append(GlyphData(Vector<char>(m_emptyGlyphCharString), nullptr, s_outputUnitsPerEm, s_outputUnitsPerEm, FloatRect(), String()));
         boundingBox = FloatRect(0, 0, s_outputUnitsPerEm, s_outputUnitsPerEm);
     }
 
-    for (Ref glyphElement : childrenOfType<SVGElement>(m_fontElement)) {
-        if (!glyphElement->hasTagName(SVGNames::glyphTag))
+    for (auto& glyphElement : childrenOfType<SVGElement>(*m_fontElement)) {
+        if (!glyphElement.hasTagName(SVGNames::glyphTag))
             continue;
-        auto& unicodeAttribute = glyphElement->attributeWithoutSynchronization(SVGNames::unicodeAttr);
+        auto& unicodeAttribute = glyphElement.attributeWithoutSynchronization(SVGNames::unicodeAttr);
         if (!unicodeAttribute.isEmpty()) // If we can never actually trigger this glyph, ignore it completely
-            processGlyphElement(glyphElement.get(), glyphElement.ptr(), defaultHorizontalAdvance, defaultVerticalAdvance, unicodeAttribute, boundingBox);
+            processGlyphElement(glyphElement, &glyphElement, defaultHorizontalAdvance, defaultVerticalAdvance, unicodeAttribute, boundingBox);
     }
 
     m_boundingBox = valueOrDefault(boundingBox);
@@ -1445,15 +1452,16 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
 
     for (Glyph i = 0; i < m_glyphs.size(); ++i) {
         GlyphData& glyph = m_glyphs[i];
-        if (glyph.glyphElement) {
-            auto& glyphName = glyph.glyphElement->attributeWithoutSynchronization(SVGNames::glyph_nameAttr);
+        auto* glyphElement = glyph.glyphElement.get();
+        if (glyphElement) {
+            auto& glyphName = glyphElement->attributeWithoutSynchronization(SVGNames::glyph_nameAttr);
             if (!glyphName.isNull())
                 m_glyphNameToIndexMap.add(glyphName, i);
         }
         if (!glyph.codepoints.isNull()) {
             auto& glyphVector = m_codepointsToIndicesMap.add(glyph.codepoints, Vector<Glyph, 1>()).iterator->value;
             // Prefer isolated arabic forms
-            if (glyph.glyphElement && equalLettersIgnoringASCIICase(glyph.glyphElement->attributeWithoutSynchronization(SVGNames::arabic_formAttr), "isolated"_s))
+            if (glyphElement && equalLettersIgnoringASCIICase(glyphElement->attributeWithoutSynchronization(SVGNames::arabic_formAttr), "isolated"_s))
                 glyphVector.insert(0, i);
             else
                 glyphVector.append(i);
@@ -1461,8 +1469,8 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
     }
 
     // FIXME: Handle commas.
-    if (m_fontFaceElement) {
-        for (auto segment : StringView(m_fontFaceElement->attributeWithoutSynchronization(SVGNames::font_weightAttr)).split(' ')) {
+    if (auto* fontFaceElement = m_fontFaceElement.get()) {
+        for (auto segment : StringView(fontFaceElement->attributeWithoutSynchronization(SVGNames::font_weightAttr)).split(' ')) {
             if (equalLettersIgnoringASCIICase(segment, "bold"_s)) {
                 m_weight = 7;
                 break;
@@ -1472,7 +1480,7 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
                 break;
             }
         }
-        for (auto segment : StringView(m_fontFaceElement->attributeWithoutSynchronization(SVGNames::font_styleAttr)).split(' ')) {
+        for (auto segment : StringView(fontFaceElement->attributeWithoutSynchronization(SVGNames::font_styleAttr)).split(' ')) {
             if (equalLettersIgnoringASCIICase(segment, "italic"_s) || equalLettersIgnoringASCIICase(segment, "oblique"_s)) {
                 m_italic = true;
                 break;
@@ -1481,7 +1489,7 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
     }
 
     if (m_fontFaceElement)
-        m_fontFamily = protect(m_fontFaceElement)->fontFamily();
+        m_fontFamily = m_fontFaceElement.get()->fontFamily();
 }
 
 NODELETE static inline bool isFourByteAligned(size_t x)

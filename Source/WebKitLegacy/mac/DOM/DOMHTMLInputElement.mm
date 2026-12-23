@@ -69,7 +69,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::HTMLInputElement>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::HTMLInputElement>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMHTMLInputElement
 
@@ -597,7 +597,7 @@
 - (NSString *)altDisplayString
 {
     WebCore::JSMainThreadNullState state;
-    return WebCore::displayString(IMPL->attributeWithoutSynchronization(WebCore::HTMLNames::altAttr), protect(core(self))).createNSString().autorelease();
+    return WebCore::displayString(IMPL->attributeWithoutSynchronization(WebCore::HTMLNames::altAttr), core(self)).createNSString().autorelease();
 }
 
 - (NSURL *)absoluteImageURL
@@ -700,7 +700,7 @@
 - (void)insertTextSuggestion:(UITextAutofillSuggestion *)credentialSuggestion
 {
     WebCore::JSMainThreadNullState state;
-    if (is<WebCore::HTMLInputElement>(IMPL.get())) {
+    if (is<WebCore::HTMLInputElement>(IMPL)) {
         if (auto autofillElements = WebCore::AutofillElements::computeAutofillElements(*IMPL))
             autofillElements->autofill(credentialSuggestion.username, credentialSuggestion.password);
     }

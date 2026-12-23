@@ -33,6 +33,7 @@
 #include "Color.h"
 #include "ElementAncestorIteratorInlines.h"
 #include "ElementChildIteratorInlines.h"
+#include "GCRootedContainers.h"
 #include "HTMLTableCaptionElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableElement.h"
@@ -54,8 +55,8 @@ using namespace HTMLNames;
 
 bool appendCaptionTextIfNecessary(Element& element, Vector<AccessibilityText>& textOrder)
 {
-    if (RefPtr tableElement = dynamicDowncast<HTMLTableElement>(element)) {
-        RefPtr caption = tableElement->caption();
+    if (auto* tableElement = dynamicDowncast<HTMLTableElement>(element)) {
+        auto* caption = WTF::getPtr(tableElement->caption());
         if (String captionText = caption ? caption->innerText() : emptyString(); !captionText.isEmpty()) {
             textOrder.append(AccessibilityText(WTF::move(captionText), AccessibilityTextSource::LabelByElement));
             return true;
@@ -137,7 +138,7 @@ HTMLTableElement* tableElementIncludingAncestors(Node* node, RenderObject* rende
     if (auto* childTable = dynamicDowncast<HTMLTableElement>(firstChild->node()))
         return childTable;
     // FIXME: This might find an unrelated parent table element.
-    return ancestorsOfType<HTMLTableElement>(protect(*(firstChild->node()))).first();
+    return ancestorsOfType<HTMLTableElement>(*(firstChild->node())).first();
 }
 
 bool tableElementIndicatesAccessibleTable(HTMLTableElement& tableElement)
@@ -210,7 +211,7 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
     unsigned cellsWithLeftBorder = 0;
     unsigned cellsWithRightBorder = 0;
 
-    HashMap<Node*, unsigned> cellCountForEachRow;
+    GCRootedHashMap<Node*, unsigned> cellCountForEachRow;
     std::array<Color, 5> alternatingRowColors;
     int alternatingRowColorCount = 0;
     unsigned rowCount = 0;
@@ -222,31 +223,30 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
     };
 
     bool firstColumnHasAllHeaderCells = true;
-    RefPtr<HTMLTableRowElement> firstRow;
-    RefPtr<HTMLTableSectionElement> firstBody;
-    RefPtr<HTMLTableSectionElement> firstFoot;
+    HTMLTableRowElement* firstRow = nullptr;
+    HTMLTableSectionElement* firstBody = nullptr;
+    HTMLTableSectionElement* firstFoot = nullptr;
 
     // Do a breadth-first search to determine if this is a data table.
-    std::queue<RefPtr<Element>> elementsToVisit;
-    elementsToVisit.push(tableElement);
-    while (!elementsToVisit.empty()) {
-        RefPtr currentParent = elementsToVisit.front();
-        elementsToVisit.pop();
+    GCRootedDeque<Element*> elementsToVisit;
+    elementsToVisit.append(&tableElement);
+    while (!elementsToVisit.isEmpty()) {
+        auto* currentParent = elementsToVisit.takeFirst();
         bool rowIsAllTableHeaderCells = true;
-        for (RefPtr currentElement = currentParent ? currentParent->firstElementChild() : nullptr; currentElement; currentElement = currentElement->nextElementSibling()) {
-            if (RefPtr tableSectionElement = dynamicDowncast<HTMLTableSectionElement>(currentElement)) {
+        for (auto* currentElement = currentParent ? currentParent->firstElementChild() : nullptr; currentElement; currentElement = currentElement->nextElementSibling()) {
+            if (auto* tableSectionElement = dynamicDowncast<HTMLTableSectionElement>(currentElement)) {
                 auto elementName = tableSectionElement->elementName();
                 if (elementName == ElementName::HTML_thead) {
                     if (topSectionIndicatesLayoutTable(tableSectionElement))
                         return false;
                 } else if (elementName == ElementName::HTML_tbody)
-                    firstBody = firstBody ? firstBody : RefPtr { tableSectionElement };
+                    firstBody = firstBody ? firstBody : tableSectionElement;
                 else {
                     ASSERT_WITH_MESSAGE(elementName == ElementName::HTML_tfoot, "table section elements should always have either thead, tbody, or tfoot tag");
-                    firstFoot = firstFoot ? firstFoot : RefPtr { tableSectionElement };
+                    firstFoot = firstFoot ? firstFoot : tableSectionElement;
                 }
-            } else if (RefPtr tableRow = dynamicDowncast<HTMLTableRowElement>(currentElement)) {
-                firstRow = firstRow ? firstRow : RefPtr { tableRow };
+            } else if (auto* tableRow = dynamicDowncast<HTMLTableRowElement>(currentElement)) {
+                firstRow = firstRow ? firstRow : tableRow;
 
                 rowCount += 1;
                 if (isDataTableBasedOnRowColumnCount())
@@ -262,14 +262,14 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
                         alternatingRowColorCount++;
                     }
                 }
-            } else if (RefPtr cell = dynamicDowncast<HTMLTableCellElement>(currentElement)) {
+            } else if (auto* cell = dynamicDowncast<HTMLTableCellElement>(currentElement)) {
                 cellCount++;
 
                 bool isTHCell = cell->elementName() == ElementName::HTML_th;
                 if (!isTHCell && rowIsAllTableHeaderCells)
                     rowIsAllTableHeaderCells = false;
-                if (RefPtr parentNode = cell->parentNode()) {
-                    auto cellCountForRowIterator = cellCountForEachRow.ensure(parentNode.get(), [&] {
+                if (auto* parentNode = cell->parentNode()) {
+                    auto cellCountForRowIterator = cellCountForEachRow.ensure(parentNode, [&] {
                         // If we don't have an entry for this parent yet, it must be the first column.
                         if (!isTHCell && firstColumnHasAllHeaderCells)
                             firstColumnHasAllHeaderCells = false;
@@ -338,11 +338,11 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
                 // Do not descend into nested tables. (Implemented by continuing before pushing the current element into the BFS elementsToVisit queue)
                 continue;
             }
-            elementsToVisit.push(currentElement);
+            elementsToVisit.append(currentElement);
         }
 
         // If the first row of a multi-row table is comprised of all <th> tags, assume it is a data table.
-        if (firstRow && currentParent == firstRow && rowIsAllTableHeaderCells && cellCountForEachRow.get(currentParent.get()) >= 1 && rowCount >= 2)
+        if (firstRow && currentParent == firstRow && rowIsAllTableHeaderCells && cellCountForEachRow.get(currentParent) >= 1 && rowCount >= 2)
             return true;
     }
 
@@ -350,7 +350,7 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
     if (cellCount <= 1)
         return false;
 
-    if (topSectionIndicatesLayoutTable(firstBody.get()) || topSectionIndicatesLayoutTable(firstFoot.get()))
+    if (topSectionIndicatesLayoutTable(firstBody) || topSectionIndicatesLayoutTable(firstFoot))
         return false;
 
     if (firstColumnHasAllHeaderCells && rowCount >= 2)

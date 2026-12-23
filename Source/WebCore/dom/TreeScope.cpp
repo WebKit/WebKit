@@ -39,6 +39,7 @@
 #include "FocusController.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
+#include "GCRootedContainers.h"
 #include "HTMLAnchorElement.h"
 #include "HTMLAreaElement.h"
 #include "HTMLFrameOwnerElement.h"
@@ -52,6 +53,7 @@
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
+#include "NodeLink.h"
 #include "NodeRareData.h"
 #include "Page.h"
 #include "PointerLockController.h"
@@ -67,6 +69,7 @@
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
 #include <JavaScriptCore/StructureInlines.h>
 #include <algorithm>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/CString.h>
@@ -75,13 +78,15 @@ namespace WebCore {
 
 struct SameSizeAsTreeScope {
     void* pointers[13];
+    JSValueInWrappedObject cachedAdoptedStyleSheets;
 };
 
 static_assert(sizeof(TreeScope) == sizeof(SameSizeAsTreeScope), "treescope should stay small");
+static_assert(sizeof(ContainerNode) == treeScopeOffsetInRoot, "Update treeScopeOffsetInRoot (GCMemberTraits.h)");
 
 using namespace HTMLNames;
 
-using WeakSVGElementSet = WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>;
+using WeakSVGElementSet = GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>;
 struct SVGResourcesMap {
     WTF_MAKE_NONCOPYABLE(SVGResourcesMap);
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(SVGResourcesMap);
@@ -93,6 +98,8 @@ struct SVGResourcesMap {
 };
 
 struct NodesInCommonTreeScope {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     SUPPRESS_UNCOUNTED_MEMBER TreeScope* treeScope { nullptr };
     SUPPRESS_UNCOUNTED_MEMBER Node* nodeA { nullptr };
     SUPPRESS_UNCOUNTED_MEMBER Node* nodeB { nullptr };
@@ -101,38 +108,23 @@ NODELETE static NodesInCommonTreeScope findNodesInCommonTreeScope(Node*, Node*);
 
 TreeScope::TreeScope(ShadowRoot& shadowRoot, Document& document, RefPtr<CustomElementRegistry>&& registry)
     : m_rootNode(shadowRoot)
-    , m_documentScope(document)
-    , m_parentTreeScope(&document)
+    , m_documentScope(shadowRoot, &document)
+    , m_parentTreeScope(shadowRoot, &document)
     , m_customElementRegistry(WTF::move(registry))
 {
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(this) - std::bit_cast<uintptr_t>(static_cast<Node*>(&shadowRoot)) == treeScopeOffsetInRoot);
     shadowRoot.setTreeScope(*this);
 }
 
 TreeScope::TreeScope(Document& document)
     : m_rootNode(document)
-    , m_documentScope(document)
-    , m_parentTreeScope(nullptr)
+    , m_documentScope(document, &document)
 {
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(this) - std::bit_cast<uintptr_t>(static_cast<Node*>(&document)) == treeScopeOffsetInRoot);
     document.setTreeScope(*this);
 }
 
 TreeScope::~TreeScope() = default;
-
-void TreeScope::ref() const
-{
-    if (auto* document = dynamicDowncast<Document>(m_rootNode.get()))
-        document->ref();
-    else
-        downcast<ShadowRoot>(m_rootNode.get()).ref();
-}
-
-void TreeScope::deref() const
-{
-    if (auto* document = dynamicDowncast<Document>(m_rootNode.get()))
-        document->deref();
-    else
-        downcast<ShadowRoot>(m_rootNode.get()).deref();
-}
 
 IdTargetObserverRegistry& TreeScope::ensureIdTargetObserverRegistry()
 {
@@ -155,7 +147,7 @@ void TreeScope::setParentTreeScope(TreeScope& newParentScope)
     // A document node cannot be re-parented.
     ASSERT(!m_rootNode->isDocumentNode());
 
-    m_parentTreeScope = &newParentScope;
+    m_parentTreeScope.set(m_rootNode.get(), &newParentScope);
     setDocumentScope(newParentScope.documentScope());
 }
 
@@ -164,7 +156,7 @@ void TreeScope::setCustomElementRegistry(RefPtr<CustomElementRegistry>&& registr
     m_customElementRegistry = WTF::move(registry);
 }
 
-RefPtr<Element> TreeScope::getElementById(const AtomString& elementId) const
+Element* TreeScope::getElementById(const AtomString& elementId) const
 {
     if (elementId.isEmpty())
         return nullptr;
@@ -173,7 +165,7 @@ RefPtr<Element> TreeScope::getElementById(const AtomString& elementId) const
     return m_elementsById->getElementById(elementId, *this);
 }
 
-RefPtr<Element> TreeScope::getElementById(const String& elementId) const
+Element* TreeScope::getElementById(const String& elementId) const
 {
     if (!m_elementsById)
         return nullptr;
@@ -184,7 +176,7 @@ RefPtr<Element> TreeScope::getElementById(const String& elementId) const
     return nullptr;
 }
 
-RefPtr<Element> TreeScope::getElementById(StringView elementId) const
+Element* TreeScope::getElementById(StringView elementId) const
 {
     if (!m_elementsById)
         return nullptr;
@@ -195,13 +187,13 @@ RefPtr<Element> TreeScope::getElementById(StringView elementId) const
     return nullptr;
 }
 
-RefPtr<Element> TreeScope::elementByIdResolvingReferenceTarget(const AtomString& elementId) const
+Element* TreeScope::elementByIdResolvingReferenceTarget(const AtomString& elementId) const
 {
-    RefPtr elementForId = getElementById(elementId);
+    auto* elementForId = getElementById(elementId);
     return elementForId ? elementForId->resolveReferenceTarget() : nullptr;
 }
 
-const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScope::getAllElementsById(const AtomString& elementId) const
+const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* TreeScope::getAllElementsById(const AtomString& elementId) const
 {
     if (elementId.isEmpty())
         return nullptr;
@@ -228,7 +220,7 @@ void TreeScope::removeElementById(const AtomString& elementId, Element& element,
         m_idTargetObserverRegistry->notifyObservers(element, elementId);
 }
 
-RefPtr<Element> TreeScope::getElementByName(const AtomString& name) const
+Element* TreeScope::getElementByName(const AtomString& name) const
 {
     if (name.isEmpty())
         return nullptr;
@@ -251,7 +243,7 @@ void TreeScope::removeElementByName(const AtomString& name, Element& element)
     m_elementsByName->remove(name, element);
 }
 
-Ref<Node> TreeScope::retargetToScope(Node& node) const
+Node& TreeScope::retargetToScope(Node& node) const
 {
     ASSERT(findNodesInCommonTreeScope(&rootNode(), &node).nodeB == findNodesInCommonTreeScope(&node, &rootNode()).nodeA);
     auto* nodeInCommonAncestorTreeScope = findNodesInCommonTreeScope(&rootNode(), &node).nodeB;
@@ -308,7 +300,7 @@ void TreeScope::removeImageMap(HTMLMapElement& imageMap, const AtomString& name,
     invalidateRendererStateOfImagesUsingMap(name, id);
 }
 
-RefPtr<HTMLMapElement> TreeScope::getImageMap(const AtomString& name) const
+HTMLMapElement* TreeScope::getImageMap(const AtomString& name) const
 {
     if (!m_imageMapsByName || name.isNull())
         return nullptr;
@@ -318,9 +310,9 @@ RefPtr<HTMLMapElement> TreeScope::getImageMap(const AtomString& name) const
 void TreeScope::addImageElementByUsemap(const AtomString& name, HTMLImageElement& element)
 {
     if (!m_imagesByUsemap)
-        m_imagesByUsemap = makeUnique<HashMap<AtomString, WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData>>>();
+        m_imagesByUsemap = makeUnique<HashMap<AtomString, GCWeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData>>>();
     m_imagesByUsemap->ensure(name, [] {
-        return WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData> { };
+        return GCWeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData> { };
     }).iterator->value.add(element);
 
     invalidateRendererStateOfImagesForFocusRing(name);
@@ -334,13 +326,13 @@ void TreeScope::removeImageElementByUsemap(const AtomString& name, HTMLImageElem
     if (it == m_imagesByUsemap->end())
         return;
     it->value.remove(element);
-    if (it->value.isEmptyIgnoringNullReferences())
+    if (it->value.computeIsEmpty())
         m_imagesByUsemap->remove(it);
 
     invalidateRendererStateOfImagesForFocusRing(name);
 }
 
-RefPtr<HTMLImageElement> TreeScope::imageElementByUsemap(const AtomString& name) const
+HTMLImageElement* TreeScope::imageElementByUsemap(const AtomString& name) const
 {
     if (!m_imagesByUsemap || name.isNull())
         return nullptr;
@@ -348,10 +340,13 @@ RefPtr<HTMLImageElement> TreeScope::imageElementByUsemap(const AtomString& name)
     if (it == m_imagesByUsemap->end())
         return nullptr;
     // FIXME: HTML5 specification says we should match both image and object elements.
-    RefPtr<HTMLImageElement> first;
-    for (Ref image : it->value) {
-        if (!first || is_lt(treeOrder<Tree>(image.get(), *first)))
-            first = WTF::move(image);
+    HTMLImageElement* first = nullptr;
+    for (auto& weakImage : it->value) {
+        auto* image = weakImage.get();
+        if (!image)
+            continue;
+        if (!first || is_lt(treeOrder<Tree>(*image, *first)))
+            first = image;
     }
     return first;
 }
@@ -378,10 +373,12 @@ void TreeScope::invalidateRendererStateOfImagesByUsemap(const AtomString& name) 
     auto it = m_imagesByUsemap->find(name);
     if (it == m_imagesByUsemap->end())
         return;
-    Vector<Ref<HTMLImageElement>> images;
-    for (Ref image : it->value)
-        images.append(WTF::move(image));
-    for (auto& image : images)
+    GCRootedVector<HTMLImageElement*> images;
+    for (auto& weakImage : it->value) {
+        if (auto* image = weakImage.get())
+            images.append(image);
+    }
+    for (auto* image : images)
         image->invalidateRendererState();
 }
 
@@ -397,7 +394,7 @@ void TreeScope::removeLabel(const AtomString& forAttributeValue, HTMLLabelElemen
     m_labelsByForAttribute->remove(forAttributeValue, element);
 }
 
-const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScope::labelElementsForId(const AtomString& forAttributeValue)
+const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* TreeScope::labelElementsForId(const AtomString& forAttributeValue)
 {
     if (forAttributeValue.isEmpty())
         return nullptr;
@@ -406,8 +403,8 @@ const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScope::label
         // Populate the map on first access.
         m_labelsByForAttribute = makeUnique<TreeScopeOrderedMap>();
 
-        for (Ref label : descendantsOfType<HTMLLabelElement>(m_rootNode.get())) {
-            const AtomString& forValue = label->attributeWithoutSynchronization(forAttr);
+        for (auto& label : descendantsOfType<HTMLLabelElement>(m_rootNode.get())) {
+            const AtomString& forValue = label.attributeWithoutSynchronization(forAttr);
             if (!forValue.isEmpty())
                 addLabel(forValue, label);
         }
@@ -453,46 +450,46 @@ static std::optional<LayoutPoint> absolutePointIfNotClipped(Document& document, 
     return std::nullopt;
 }
 
-RefPtr<Node> TreeScope::nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource source)
+Node* TreeScope::nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource source)
 {
-    Ref document = documentScope();
+    auto& document = documentScope();
     auto absolutePoint = absolutePointIfNotClipped(document, clientPoint);
     if (!absolutePoint)
         return nullptr;
 
     HitTestResult result(absolutePoint.value());
-    document->hitTest({ source, HitTestRequest::defaultTypes }, result);
+    document.hitTest({ source, HitTestRequest::defaultTypes }, result);
     if (localPoint)
         *localPoint = result.localPoint();
     return result.innerNode();
 }
 
-RefPtr<Element> TreeScope::elementFromPoint(double clientX, double clientY, HitTestSource source)
+Element* TreeScope::elementFromPoint(double clientX, double clientY, HitTestSource source)
 {
     if (documentScope().renderTreeState() != Document::RenderTreeState::Built)
         return nullptr;
 
-    auto node = nodeFromPoint(LayoutPoint { clientX, clientY }, nullptr, source);
+    auto* node = nodeFromPoint(LayoutPoint { clientX, clientY }, nullptr, source);
     if (!node)
         return nullptr;
 
-    node = retargetToScope(*node);
+    node = &retargetToScope(*node);
     while (!is<Element>(*node)) {
         node = node->parentInComposedTree();
         if (!node)
             break;
-        node = retargetToScope(*node);
+        node = &retargetToScope(*node);
     }
 
-    return uncheckedDowncast<Element>(WTF::move(node));
+    return uncheckedDowncast<Element>(node);
 }
 
-Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY, HitTestSource source)
+Vector<GCPersistent<Element>> TreeScope::elementsFromPoint(double clientX, double clientY, HitTestSource source)
 {
-    Vector<Ref<Element>> elements;
+    Vector<GCPersistent<Element>> elements;
 
-    Ref document = documentScope();
-    if (document->renderTreeState() != Document::RenderTreeState::Built)
+    auto& document = documentScope();
+    if (document.renderTreeState() != Document::RenderTreeState::Built)
         return elements;
 
     auto absolutePoint = absolutePointIfNotClipped(document, LayoutPoint(clientX, clientY));
@@ -508,24 +505,24 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
     };
 
     HitTestResult result { absolutePoint.value() };
-    document->hitTest({ source, hitTypes }, result);
+    document.hitTest({ source, hitTypes }, result);
 
-    RefPtr<Node> lastNode;
+    Node* lastNode = nullptr;
     auto& nodeSet = result.listBasedTestResult();
     elements.reserveInitialCapacity(nodeSet.size());
     for (auto& listBasedNode : nodeSet) {
-        RefPtr<Node> node = retargetToScope(listBasedNode);
+        auto* node = &retargetToScope(*listBasedNode);
         while (!is<Element>(node)) {
             node = node->parentInComposedTree();
             if (!node)
                 break;
-            node = retargetToScope(*node);
+            node = &retargetToScope(*node);
         }
 
         if (!node)
             continue;
 
-        if (RefPtr pseudoElement = dynamicDowncast<PseudoElement>(*node))
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(*node))
             node = pseudoElement->hostElement();
 
         // Prune duplicate entries. A pseudo ::before content above its parent
@@ -538,8 +535,8 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
     }
 
     if (auto* rootDocument = dynamicDowncast<Document>(m_rootNode.get())) {
-        if (RefPtr rootElement = rootDocument->documentElement()) {
-            if (elements.isEmpty() || elements.last().ptr() != rootElement)
+        if (auto* rootElement = rootDocument->documentElement()) {
+            if (elements.isEmpty() || elements.last().get() != rootElement)
                 elements.append(*rootElement);
         }
     }
@@ -549,13 +546,13 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
 
 // FIXME: Would be nice to change this to take a StringView, since that's what callers have
 // and there is no particular advantage to already having a String.
-RefPtr<Element> TreeScope::findAnchor(StringView name)
+Element* TreeScope::findAnchor(StringView name)
 {
     if (name.isEmpty())
         return nullptr;
-    if (RefPtr element = getElementById(name))
+    if (auto* element = getElementById(name))
         return element;
-    Ref rootNode = m_rootNode.get();
+    auto& rootNode = m_rootNode.get();
     for (auto& anchor : descendantsOfType<HTMLAnchorElement>(rootNode)) {
         if (isMatchingAnchor(anchor, name))
             return &anchor;
@@ -758,7 +755,7 @@ void TreeScope::addPendingSVGResource(const AtomString& id, SVGElement& element)
     if (id.isEmpty())
         return;
 
-    auto result = svgResourcesMap().pendingResources.add(id, WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> { });
+    auto result = svgResourcesMap().pendingResources.add(id, WeakSVGElementSet { });
     result.iterator->value.add(element);
 
     element.setHasPendingResources();
@@ -827,9 +824,15 @@ void TreeScope::removeElementFromPendingSVGResources(SVGElement& element)
     }
 }
 
-WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> TreeScope::removePendingSVGResource(const AtomString& id)
+Vector<GCPersistent<SVGElement>> TreeScope::removePendingSVGResource(const AtomString& id)
 {
-    return svgResourcesMap().pendingResources.take(id);
+    auto removedSet = svgResourcesMap().pendingResources.take(id);
+    Vector<GCPersistent<SVGElement>> result;
+    for (auto& weakElement : removedSet) {
+        if (auto* element = weakElement.get())
+            result.append(*element);
+    }
+    return result;
 }
 
 void TreeScope::markPendingSVGResourcesForRemoval(const AtomString& id)
@@ -844,7 +847,7 @@ void TreeScope::markPendingSVGResourcesForRemoval(const AtomString& id)
         svgResourcesMap().pendingResourcesForRemoval.add(id, WTF::move(existing));
 }
 
-RefPtr<SVGElement> TreeScope::takeElementFromPendingSVGResourcesForRemovalMap(const AtomString& id)
+SVGElement* TreeScope::takeElementFromPendingSVGResourcesForRemovalMap(const AtomString& id)
 {
     if (id.isEmpty())
         return nullptr;
@@ -854,11 +857,11 @@ RefPtr<SVGElement> TreeScope::takeElementFromPendingSVGResourcesForRemovalMap(co
         return nullptr;
 
     auto& resourceSet = it->value;
-    RefPtr firstElement = resourceSet.begin().get();
-    if (!firstElement)
+    auto* firstElement = resourceSet.takeAny();
+    if (!firstElement) {
+        svgResourcesMap().pendingResourcesForRemoval.remove(id);
         return nullptr;
-
-    resourceSet.remove(*firstElement);
+    }
 
     if (resourceSet.computeIsEmpty())
         svgResourcesMap().pendingResourcesForRemoval.remove(id);

@@ -28,21 +28,22 @@
 
 #if ENABLE(WEB_RTC)
 
+#include "JSRTCDataChannelEvent.h"
 #include "RTCDataChannel.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCDataChannelEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCDataChannelEvent);
 
-Ref<RTCDataChannelEvent> RTCDataChannelEvent::create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<RTCDataChannel>&& channel)
+RTCDataChannelEvent& RTCDataChannelEvent::create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<RTCDataChannel>&& channel)
 {
-    return adoptRef(*new RTCDataChannelEvent(type, canBubble, cancelable, WTF::move(channel)));
+    return *new RTCDataChannelEvent(type, canBubble, cancelable, WTF::move(channel));
 }
 
-Ref<RTCDataChannelEvent> RTCDataChannelEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+RTCDataChannelEvent& RTCDataChannelEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new RTCDataChannelEvent(type, WTF::move(initializer), isTrusted));
+    return *new RTCDataChannelEvent(type, WTF::move(initializer), isTrusted);
 }
 
 RTCDataChannelEvent::RTCDataChannelEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<RTCDataChannel>&& channel)

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "FloatSize.h"
+#include "GCWeak.h"
 #include "ScrollTypes.h"
 #include "Timer.h"
 #include <wtf/CanMakeWeakPtr.h>
@@ -68,9 +69,9 @@ public:
     // Returns true if no frame is latched, or latching is in the given frame (in which case latchedScroller will be non-null).
     NODELETE bool latchingAllowsScrollingInFrame(const LocalFrame&, WeakPtr<ScrollableArea>& latchedScroller) const;
 
-    void updateAndFetchLatchingStateForFrame(LocalFrame&, const PlatformWheelEvent&, RefPtr<Element>& latchedElement, WeakPtr<ScrollableArea>&, bool& isOverWidget);
+    void updateAndFetchLatchingStateForFrame(LocalFrame&, const PlatformWheelEvent&, Element*& latchedElement, WeakPtr<ScrollableArea>&, bool& isOverWidget);
 
-    bool fetchLatchedStateIfIndependentOfHitTest(const LocalFrame&, const PlatformWheelEvent&, RefPtr<Element>& latchedElement, WeakPtr<ScrollableArea>&, bool& isOverWidget) const;
+    bool fetchLatchedStateIfIndependentOfHitTest(const LocalFrame&, const PlatformWheelEvent&, Element*& latchedElement, WeakPtr<ScrollableArea>&, bool& isOverWidget) const;
 
     void removeLatchingStateForTarget(const Element&);
     void removeLatchingStateForFrame(const LocalFrame&);
@@ -79,7 +80,7 @@ public:
 
 private:
     struct FrameState {
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> wheelEventElement;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> wheelEventElement;
         WeakPtr<ScrollableArea> scrollableArea;
         WeakPtr<LocalFrame> frame;
         bool isOverWidget { false };

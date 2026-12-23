@@ -37,7 +37,7 @@ void JSNavigateEvent::visitAdditionalChildrenInGCThread(Visitor& visitor)
     // Cannot ref on the GC thread.
     SUPPRESS_UNCOUNTED_LOCAL auto& event = wrapped();
     event.infoWrapper().visitInGCThread(visitor);
-    addWebCoreOpaqueRoot(visitor, &event.signal());
+    addWebCoreOpaqueRoot(visitor, event.signalForGCThread());
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSNavigateEvent);

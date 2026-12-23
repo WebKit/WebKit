@@ -79,7 +79,7 @@ void WebXRInputSource::update(MonotonicTime timestamp, const PlatformXR::FrameDa
     if (auto gripOrigin = source.gripOrigin) {
         if (m_gripSpace)
             m_gripSpace->setPose(*gripOrigin);
-        else if (RefPtr document = downcast<Document>(session->scriptExecutionContext())) {
+        else if (auto* document = downcast<Document>(session->scriptExecutionContext())) {
             m_gripSpace = WebXRInputSpace::create(*document, *session, *gripOrigin, handle());
 #if ENABLE(WEBXR_HIT_TEST)
             m_gripSpace->setType(PlatformXR::InputSourceSpaceType::Grip);
@@ -123,19 +123,19 @@ void WebXRInputSource::disconnect()
 #endif
 }
 
-void WebXRInputSource::pollEvents(Vector<Ref<XRInputSourceEvent>>& events)
+void WebXRInputSource::pollEvents(GCRootedVector<XRInputSourceEvent*>& events)
 {
     RefPtr session { m_session };
     if (!session)
         return;
 
-    auto createEvent = [protectedThis = Ref { *this }, session](const AtomString& name) -> Ref<XRInputSourceEvent> {
+    auto createEvent = [protectedThis = Ref { *this }, session](const AtomString& name) -> XRInputSourceEvent* {
         auto init = XRInputSourceEvent::Init {
             { false, false, false },
             WebXRFrame::create(*session, WebXRFrame::IsAnimationFrame::No),
             protectedThis.copyRef()
         };
-        return XRInputSourceEvent::create(name, WTF::move(init));
+        return &XRInputSourceEvent::create(name, WTF::move(init));
     };
 
     if (!m_connected) {

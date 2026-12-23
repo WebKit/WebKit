@@ -20,56 +20,54 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/SVGPropertyOwner.h>
+#include <wtf/Lock.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
+class WeakPtrImplWithEventTargetData;
+
 enum class SVGPropertyAccess : uint8_t { ReadWrite, ReadOnly };
 enum class SVGPropertyState : uint8_t { Clean, Dirty };
 
+WEBCORE_EXPORT Lock& svgPropertyOwnerLock();
+
 class SVGProperty : public ThreadSafeRefCounted<SVGProperty> {
 public:
-    virtual ~SVGProperty() = default;
+    WEBCORE_EXPORT virtual ~SVGProperty();
 
     // Managing the relationship with the owner.
-    bool isAttached() const { return m_owner; }
+    WEBCORE_EXPORT bool isAttached() const;
     virtual void attach(SVGPropertyOwner* owner, SVGPropertyAccess access)
     {
-        ASSERT(!m_owner);
+        ASSERT(!isAttached());
         ASSERT(m_state == SVGPropertyState::Clean);
-        m_owner = owner;
+        setOwner(owner);
         m_access = access;
     }
 
     virtual void detach()
     {
-        m_owner = nullptr;
+        setOwner(nullptr);
         m_access = SVGPropertyAccess::ReadWrite;
         m_state = SVGPropertyState::Clean;
     }
 
     void reattach(SVGPropertyOwner* owner, SVGPropertyAccess access)
     {
-        ASSERT_UNUSED(owner, owner == m_owner);
+        ASSERT_UNUSED(owner, owner == propertyOwner());
         m_access = access;
         m_state = SVGPropertyState::Clean;
     }
 
-    const SVGElement* contextElement() const
-    {
-        if (!m_owner)
-            return nullptr;
-        return m_owner->attributeContextElement();
-    }
+    WEBCORE_EXPORT const SVGElement* contextElement() const;
 
-    void commitChange()
-    {
-        if (!m_owner)
-            return;
-        m_owner->commitPropertyChange(this);
-    }
+    WEBCORE_EXPORT const SVGElement* contextElementConcurrently() const;
+
+    WEBCORE_EXPORT void commitChange();
 
     // DOM access.
     SVGPropertyAccess access() const { return m_access; }
@@ -89,14 +87,17 @@ public:
     // This is used when calling setAttribute().
     virtual String valueAsString() const { return emptyString(); }
 
+private:
+    WEBCORE_EXPORT void setOwner(SVGPropertyOwner*);
+
 protected:
-    SVGProperty(SVGPropertyOwner* owner = nullptr, SVGPropertyAccess access = SVGPropertyAccess::ReadWrite)
-        : m_owner(owner)
-        , m_access(access)
-    {
-    }
+    WEBCORE_EXPORT explicit SVGProperty(SVGPropertyOwner* = nullptr, SVGPropertyAccess = SVGPropertyAccess::ReadWrite);
+
+    WEBCORE_EXPORT SVGPropertyOwner* propertyOwner() const;
+    WEBCORE_EXPORT const SVGElement* contextElementConcurrentlyLocked() const;
 
     SVGPropertyOwner* m_owner { nullptr };
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_ownerElement;
     SVGPropertyAccess m_access { SVGPropertyAccess::ReadWrite };
     SVGPropertyState m_state { SVGPropertyState::Clean };
 };

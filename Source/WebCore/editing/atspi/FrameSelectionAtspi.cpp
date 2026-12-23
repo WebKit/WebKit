@@ -35,7 +35,11 @@ void FrameSelection::notifyAccessibilityForSelectionChange(const AXTextStateChan
     if (!m_selection.start().isNotNull() || !m_selection.end().isNotNull())
         return;
 
-    if (AXObjectCache* cache = m_document->existingAXObjectCache())
+    auto* document = m_document.get();
+    if (!document)
+        return;
+
+    if (AXObjectCache* cache = document->existingAXObjectCache())
         cache->postTextStateChangeNotification(m_selection.start(), intent, m_selection);
 }
 

@@ -467,7 +467,7 @@ sub printConstructorSignature
 {
     my ($F, $elementKey, $constructorName, $constructorTagName) = @_;
 
-    print F "static Ref<$parameters{namespace}Element> ${constructorName}Constructor(const QualifiedName& $constructorTagName, Document& document";
+    print F "static $parameters{namespace}Element& ${constructorName}Constructor(const QualifiedName& $constructorTagName, Document& document";
     print F ", bool";
     print F " createdByParser" if $allElements{$elementKey}{constructorNeedsCreatedByParser};
     print F ")\n{\n";
@@ -609,9 +609,9 @@ sub printTagNameCases
 
         print F "    case TagName::$allElements{$elementKey}{tagEnumValue}:\n";
         if ($usePassedName) {
-            print F "        return $tagConstructorMap{$elementKey}Constructor(name, $argumentList);\n";
+            print F "        return &$tagConstructorMap{$elementKey}Constructor(name, $argumentList);\n";
         } else {
-            print F "        return $tagConstructorMap{$elementKey}Constructor($parameters{namespace}Names::$allElements{$elementKey}{identifier}Tag, $argumentList);\n";
+            print F "        return &$tagConstructorMap{$elementKey}Constructor($parameters{namespace}Names::$allElements{$elementKey}{identifier}Tag, $argumentList);\n";
         }
 
         if ($conditional) {
@@ -1746,7 +1746,7 @@ END
 
     print F <<END;
 
-RefPtr<$parameters{namespace}Element> $parameters{namespace}ElementFactory::createKnownElement(TagName tagName, Document& document, bool createdByParser)
+$parameters{namespace}Element* $parameters{namespace}ElementFactory::createKnownElement(TagName tagName, Document& document, bool createdByParser)
 {
     switch (tagName) {
 END
@@ -1759,7 +1759,7 @@ END
     }
 }
 
-RefPtr<$parameters{namespace}Element> $parameters{namespace}ElementFactory::createKnownElementWithName(TagName tagName, const QualifiedName& name, Document& document, bool createdByParser)
+$parameters{namespace}Element* $parameters{namespace}ElementFactory::createKnownElementWithName(TagName tagName, const QualifiedName& name, Document& document, bool createdByParser)
 {
     switch (tagName) {
 END
@@ -1772,30 +1772,30 @@ END
     }
 }
 
-RefPtr<$parameters{namespace}Element> $parameters{namespace}ElementFactory::createKnownElement(const AtomString& localName, Document& document, bool createdByParser)
+$parameters{namespace}Element* $parameters{namespace}ElementFactory::createKnownElement(const AtomString& localName, Document& document, bool createdByParser)
 {
     return createKnownElement(tagNameForElementName(find$parameters{namespace}ElementName(localName)), $argumentList);
 }
 
-RefPtr<$parameters{namespace}Element> $parameters{namespace}ElementFactory::createKnownElement(const QualifiedName& name, Document& document, bool createdByParser)
+$parameters{namespace}Element* $parameters{namespace}ElementFactory::createKnownElement(const QualifiedName& name, Document& document, bool createdByParser)
 {
     return createKnownElementWithName(tagNameForElementName(name.nodeName()), name, $argumentList);
 }
 
-Ref<$parameters{namespace}Element> $parameters{namespace}ElementFactory::createElement(const AtomString& localName, Document& document, bool createdByParser)
+$parameters{namespace}Element& $parameters{namespace}ElementFactory::createElement(const AtomString& localName, Document& document, bool createdByParser)
 {
     auto elementName = find$parameters{namespace}ElementName(localName);
     if (elementName != ElementName::Unknown)
-        return createKnownElement(tagNameForElementName(elementName), $argumentList).releaseNonNull();
+        return *createKnownElement(tagNameForElementName(elementName), $argumentList);
     return $parameters{fallbackInterfaceName}::create(QualifiedName(nullAtom(), localName, $parameters{namespace}Names::${lowercaseNamespacePrefix}NamespaceURI), document);
 }
 
-Ref<$parameters{namespace}Element> $parameters{namespace}ElementFactory::createElement(const QualifiedName& name, Document& document, bool createdByParser)
+$parameters{namespace}Element& $parameters{namespace}ElementFactory::createElement(const QualifiedName& name, Document& document, bool createdByParser)
 {
     auto elementName = name.nodeName();
     if (elementName != ElementName::Unknown) {
-        if (auto result = createKnownElementWithName(tagNameForElementName(elementName), name, $argumentList))
-            return result.releaseNonNull();
+        if (auto* result = createKnownElementWithName(tagNameForElementName(elementName), name, $argumentList))
+            return *result;
     }
     return $parameters{fallbackInterfaceName}::create(name, document);
 }
@@ -1835,12 +1835,12 @@ class $parameters{namespace}ElementFactory {
 public:
 END
 
-print F "    static RefPtr<$parameters{namespace}Element> createKnownElement(const AtomString&, Document&, bool createdByParser = false);\n";
-print F "    static RefPtr<$parameters{namespace}Element> createKnownElement(const QualifiedName&, Document&, bool createdByParser = false);\n";
-print F "    static RefPtr<$parameters{namespace}Element> createKnownElement(TagName, Document&, bool createdByParser = false);\n";
-print F "    static RefPtr<$parameters{namespace}Element> createKnownElementWithName(TagName, const QualifiedName&, Document&, bool createdByParser = false);\n";
-print F "    static Ref<$parameters{namespace}Element> createElement(const AtomString&, Document&, bool createdByParser = false);\n";
-print F "    static Ref<$parameters{namespace}Element> createElement(const QualifiedName&, Document&, bool createdByParser = false);\n";
+print F "    static $parameters{namespace}Element* createKnownElement(const AtomString&, Document&, bool createdByParser = false);\n";
+print F "    static $parameters{namespace}Element* createKnownElement(const QualifiedName&, Document&, bool createdByParser = false);\n";
+print F "    static $parameters{namespace}Element* createKnownElement(TagName, Document&, bool createdByParser = false);\n";
+print F "    static $parameters{namespace}Element* createKnownElementWithName(TagName, const QualifiedName&, Document&, bool createdByParser = false);\n";
+print F "    static $parameters{namespace}Element& createElement(const AtomString&, Document&, bool createdByParser = false);\n";
+print F "    static $parameters{namespace}Element& createElement(const QualifiedName&, Document&, bool createdByParser = false);\n";
 
 printf F <<END;
 };
@@ -1862,67 +1862,58 @@ sub usesDefaultJSWrapper
     return $allElements{$elementKey}{JSInterfaceName} eq $parameters{namespace} . "Element";
 }
 
-sub printWrapperFunctions
+sub wrapperClassInfoExpression
+{
+    my $elementKey = shift;
+
+    my $JSInterfaceName = $allElements{$elementKey}{JSInterfaceName};
+    my $fallback;
+    if ($allElements{$elementKey}{wrapperOnlyIfMediaIsAvailable} || $allElements{$elementKey}{settingsConditional}) {
+        $fallback = $parameters{fallbackInterfaceName};
+    } elsif ($allElements{$elementKey}{deprecatedGlobalSettingsConditional}) {
+        $fallback = $parameters{fallbackJSInterfaceName};
+    }
+    return "JS${JSInterfaceName}::info()" unless $fallback;
+    return "element.is$parameters{fallbackInterfaceName}() ? JS${fallback}::info() : JS${JSInterfaceName}::info()";
+}
+
+sub printWrapperClassInfoTable
 {
     my $F = shift;
 
-    my %tagsSeen;
+    print F <<END;
+
+const JSC::ClassInfo* expectedJSClassInfoFor$parameters{namespace}Element(const $parameters{namespace}Element& element)
+{
+    switch (element.elementName()) {
+END
+
     for my $elementKey (sort keys %allElements) {
-        # Avoid defining the same wrapper method twice.
-        my $JSInterfaceName = $allElements{$elementKey}{JSInterfaceName};
-        next if ($tagsSeen{$JSInterfaceName} || (usesDefaultJSWrapper($elementKey) && ($parameters{fallbackJSInterfaceName} eq $parameters{namespace} . "Element"))) && !$allElements{$elementKey}{settingsConditional};
-        $tagsSeen{$JSInterfaceName} = 1;
+        next if usesDefaultJSWrapper($elementKey) && ($parameters{fallbackJSInterfaceName} eq $parameters{namespace} . "Element");
 
         my $conditional = $allElements{$elementKey}{conditional};
         if ($conditional) {
             my $conditionalString = "ENABLE(" . join(") && ENABLE(", split(/&/, $conditional)) . ")";
-            print F "#if ${conditionalString}\n\n";
+            print F "#if ${conditionalString}\n";
         }
-
-        if ($allElements{$elementKey}{wrapperOnlyIfMediaIsAvailable}) {
-            print F <<END;
-static JSDOMObject* create${JSInterfaceName}Wrapper(JSDOMGlobalObject* globalObject, Ref<$parameters{namespace}Element>&& element)
-{
-    if (element->is$parameters{fallbackInterfaceName}())
-        return createWrapper<$parameters{fallbackInterfaceName}>(globalObject, WTF::move(element));
-    return createWrapper<${JSInterfaceName}>(globalObject, WTF::move(element));
-}
-
-END
-        } elsif ($allElements{$elementKey}{settingsConditional}) {
-            print F <<END;
-static JSDOMObject* create$allElements{$elementKey}{interfaceName}Wrapper(JSDOMGlobalObject* globalObject, Ref<$parameters{namespace}Element>&& element)
-{
-    if (element->is$parameters{fallbackInterfaceName}())
-        return createWrapper<$parameters{fallbackInterfaceName}>(globalObject, WTF::move(element));
-    return createWrapper<${JSInterfaceName}>(globalObject, WTF::move(element));
-}
-
-END
-        } elsif ($allElements{$elementKey}{deprecatedGlobalSettingsConditional}) {
-            my $deprecatedGlobalSettingsConditional = $allElements{$elementKey}{deprecatedGlobalSettingsConditional};
-            print F <<END;
-static JSDOMObject* create${JSInterfaceName}Wrapper(JSDOMGlobalObject* globalObject, Ref<$parameters{namespace}Element>&& element)
-{
-    if (element->is$parameters{fallbackInterfaceName}())
-        return createWrapper<$parameters{fallbackJSInterfaceName}>(globalObject, WTF::move(element));
-    return createWrapper<${JSInterfaceName}>(globalObject, WTF::move(element));
-}
-END
-        } else {
-            print F <<END;
-static JSDOMObject* create${JSInterfaceName}Wrapper(JSDOMGlobalObject* globalObject, Ref<$parameters{namespace}Element>&& element)
-{
-    return createWrapper<${JSInterfaceName}>(globalObject, WTF::move(element));
-}
-
-END
-        }
-
-        if ($conditional) {
-            print F "#endif\n\n";
-        }
+        print F "    case NodeName::" . $parameters{namespace} . "_" . $allElements{$elementKey}{identifier} . ":\n";
+        print F "        return " . wrapperClassInfoExpression($elementKey) . ";\n";
+        print F "#endif\n" if $conditional;
     }
+    print F "    default:\n";
+    print F "        break;\n";
+    print F "    }\n";
+    if ($parameters{customElementInterfaceName}) {
+        print F <<END;
+    if (!element.isUnknownElement())
+        return JS$parameters{customElementInterfaceName}::info();
+END
+    }
+    print F <<END;
+    return JS$parameters{fallbackJSInterfaceName}::info();
+}
+
+END
 }
 
 sub printWrapperFactoryCppFile
@@ -1962,61 +1953,9 @@ namespace WebCore {
 
 END
 
-    printWrapperFunctions($F);
-
-    my $firstTagIdentifier;
-    for my $elementKey (sort keys %allElements) {
-        $firstTagIdentifier = $allElements{$elementKey}{identifier};
-        last;
-    }
+    printWrapperClassInfoTable($F);
 
     print F <<END;
-
-JSDOMObject* createJS$parameters{namespace}Wrapper(JSDOMGlobalObject* globalObject, Ref<$parameters{namespace}Element>&& element)
-{
-    switch (element->elementName()) {
-END
-
-    for my $elementKey (sort keys %allElements) {
-        # Do not add the name to the map if it does not have a JS wrapper constructor or uses the default wrapper.
-        next if usesDefaultJSWrapper($elementKey) && ($parameters{fallbackJSInterfaceName} eq $parameters{namespace} . "Element");
-
-        my $conditional = $allElements{$elementKey}{conditional};
-        if ($conditional) {
-            my $conditionalString = "ENABLE(" . join(") && ENABLE(", split(/&/, $conditional)) . ")";
-            print F "#if ${conditionalString}\n";
-        }
-
-        my $ucName;
-        if ($allElements{$elementKey}{settingsConditional}) {
-            $ucName = $allElements{$elementKey}{interfaceName};
-        } else {
-            $ucName = $allElements{$elementKey}{JSInterfaceName};
-        }
-        print F "    case NodeName::" . $parameters{namespace} . "_" . $allElements{$elementKey}{identifier} . ":\n";
-        print F "        return create${ucName}Wrapper(globalObject, WTF::move(element));\n";
-        print F "#endif\n" if $conditional;
-    }
-    print F "    default:\n";
-    print F "        break;\n";
-    print F "    }\n";
-    if ($parameters{customElementInterfaceName}) {
-        print F <<END;
-    if (!element->isUnknownElement())
-        return createWrapper<$parameters{customElementInterfaceName}>(globalObject, WTF::move(element));
-END
-    }
-
-    if ("$parameters{namespace}Element" eq $parameters{fallbackJSInterfaceName}) {
-        print F <<END;
-    ASSERT(element->is$parameters{fallbackJSInterfaceName}());
-END
-    }
-
-    print F <<END;
-    return createWrapper<$parameters{fallbackJSInterfaceName}>(globalObject, WTF::move(element));
-}
-
 }
 END
     print F "\n#endif\n" if $parameters{guardFactoryWith};
@@ -2038,13 +1977,16 @@ sub printWrapperFactoryHeaderFile
     print F <<END;
 #include <wtf/Forward.h>
 
+namespace JSC {
+    struct ClassInfo;
+}
+
 namespace WebCore {
 
-    class JSDOMObject;
-    class JSDOMGlobalObject;
     class $parameters{namespace}Element;
 
-    JSDOMObject* createJS$parameters{namespace}Wrapper(JSDOMGlobalObject*, Ref<$parameters{namespace}Element>&&);
+    // The JS class this element's wrapper must have (phase3-spec §3.3).
+    const JSC::ClassInfo* expectedJSClassInfoFor$parameters{namespace}Element(const $parameters{namespace}Element&);
 
 }
 

@@ -35,21 +35,11 @@ SimpleRange makeSimpleRange(const AbstractRange& range)
     return { { range.startContainer(), range.startOffset() }, { range.endContainer(), range.endOffset() } };
 }
 
-SimpleRange makeSimpleRange(const Ref<AbstractRange>& range)
-{
-    return makeSimpleRange(range.get());
-}
-
 std::optional<SimpleRange> makeSimpleRange(const AbstractRange* range)
 {
     if (!range)
         return std::nullopt;
     return makeSimpleRange(*range);
-}
-
-std::optional<SimpleRange> makeSimpleRange(const RefPtr<AbstractRange>& range)
-{
-    return makeSimpleRange(range.get());
 }
 
 }

@@ -180,7 +180,7 @@ int InjectedBundle::pageNumberForElementById(WebFrame* frame, const String& id, 
     if (!coreFrame)
         return -1;
 
-    RefPtr element = protect(coreFrame->document())->getElementById(id);
+    auto* element = WTF::getPtr(coreFrame->document()->getElementById(id));
     if (!element)
         return -1;
 
@@ -189,7 +189,7 @@ int InjectedBundle::pageNumberForElementById(WebFrame* frame, const String& id, 
     if (!pageHeightInPixels)
         pageHeightInPixels = protect(coreFrame->view())->height();
 
-    return PrintContext::pageNumberForElement(element.get(), FloatSize(pageWidthInPixels, pageHeightInPixels));
+    return PrintContext::pageNumberForElement(element, FloatSize(pageWidthInPixels, pageHeightInPixels));
 }
 
 String InjectedBundle::pageSizeAndMarginsInPixels(WebFrame* frame, int pageIndex, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft)
@@ -300,8 +300,10 @@ InjectedBundle::DocumentIDToURLMap InjectedBundle::liveDocumentURLs(bool exclude
 {
     DocumentIDToURLMap result;
 
-    for (auto& document : Document::allDocuments())
-        result.add(document->identifier().object(), document->url().string());
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            result.add(document->identifier().object(), document->url().string());
+    }
 
     if (excludeDocumentsInPageGroupPages) {
         Page::forEachPage([&](Page& page) {
@@ -309,7 +311,7 @@ InjectedBundle::DocumentIDToURLMap InjectedBundle::liveDocumentURLs(bool exclude
                 RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
                 if (!localFrame)
                     continue;
-                RefPtr document = localFrame->document();
+                auto* document = localFrame->document();
                 if (!document)
                     continue;
                 result.remove(document->identifier().object());

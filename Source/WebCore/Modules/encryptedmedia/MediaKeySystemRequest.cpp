@@ -69,7 +69,7 @@ SecurityOrigin* MediaKeySystemRequest::topLevelDocumentOrigin() const
 
 void MediaKeySystemRequest::start()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     ASSERT(document);
     if (!document) {
         deny();
@@ -114,8 +114,8 @@ void MediaKeySystemRequest::deny(const String& message)
 
 void MediaKeySystemRequest::stop()
 {
-    Ref document = *this->document();
-    if (auto* controller = MediaKeySystemController::from(protect(document->page()).get()))
+    auto& document = *this->document();
+    if (auto* controller = MediaKeySystemController::from(protect(document.page()).get()))
         controller->cancelMediaKeySystemRequest(*this);
 }
 

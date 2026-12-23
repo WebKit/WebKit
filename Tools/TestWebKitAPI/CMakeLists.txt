@@ -308,6 +308,7 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/FlowModeTests.cpp
         Tests/WebCore/FontCascade.cpp
         Tests/WebCore/FontShadowTests.cpp
+        Tests/WebCore/GCDOM.cpp
         Tests/WebCore/GeolocationPositionData.cpp
         Tests/WebCore/GradientColorStopsTests.cpp
         Tests/WebCore/GridPosition.cpp

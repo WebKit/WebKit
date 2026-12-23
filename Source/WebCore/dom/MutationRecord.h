@@ -31,15 +31,12 @@
 
 #pragma once
 
-#include <wtf/RefCounted.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
+#include <wtf/Forward.h>
+#include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
 #include <wtf/text/WTFString.h>
-
-namespace JSC {
-
-class AbstractSlotVisitor;
-
-}
 
 namespace WebCore {
 
@@ -50,13 +47,16 @@ class Node;
 class NodeList;
 class QualifiedName;
 
-class MutationRecord : public RefCounted<MutationRecord> {
+class MutationRecord : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(MutationRecord);
 public:
-    NODELETE static Ref<MutationRecord> createChildList(ContainerNode& target, Ref<NodeList>&& added, Ref<NodeList>&& removed, RefPtr<Node>&& previousSibling, RefPtr<Node>&& nextSibling);
-    NODELETE static Ref<MutationRecord> createAttributes(Element& target, const QualifiedName&, const AtomString& oldValue);
-    NODELETE static Ref<MutationRecord> createCharacterData(CharacterData& target, const String& oldValue);
+    using GCRootType = MutationRecord;
 
-    NODELETE static Ref<MutationRecord> createWithNullOldValue(MutationRecord&);
+    static MutationRecord& createChildList(ContainerNode& target, NodeList& added, NodeList& removed, Node* previousSibling, Node* nextSibling);
+    static MutationRecord& createAttributes(Element& target, const QualifiedName&, const AtomString& oldValue);
+    static MutationRecord& createCharacterData(CharacterData& target, const String& oldValue);
+
+    static MutationRecord& createWithNullOldValue(MutationRecord&);
 
     virtual ~MutationRecord();
 
@@ -73,7 +73,10 @@ public:
 
     virtual String oldValue() { return String(); }
 
-    virtual void visitNodesInGCThread(JSC::AbstractSlotVisitor&) const = 0;
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
+protected:
+    MutationRecord() { didConstructUnpinnedGCRoot(this); }
 };
 
 } // namespace WebCore

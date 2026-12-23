@@ -50,7 +50,7 @@ namespace WebCore {
 class Node;
 
 class PointerEvent : public MouseEvent {
-    WTF_MAKE_TZONE_ALLOCATED(PointerEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PointerEvent);
 public:
     struct Init : MouseEventInit {
         long pointerId { mousePointerID };
@@ -65,18 +65,18 @@ public:
         double azimuthAngle { 0 };
         String pointerType { mousePointerEventType() };
         bool isPrimary { false };
-        Vector<Ref<PointerEvent>> coalescedEvents;
-        Vector<Ref<PointerEvent>> predictedEvents;
+        Vector<GCPersistent<PointerEvent>> coalescedEvents;
+        Vector<GCPersistent<PointerEvent>> predictedEvents;
     };
 
     enum class IsPrimary : bool { No, Yes };
 
-    static Ref<PointerEvent> create(const AtomString& type, Init&& initializer)
+    static PointerEvent& create(const AtomString& type, Init&& initializer)
     {
-        return adoptRef(*new PointerEvent(type, WTF::move(initializer), IsTrusted::No));
+        return *new PointerEvent(type, WTF::move(initializer), IsTrusted::No);
     }
 
-    static Ref<PointerEvent> createForPointerCapture(const AtomString& type, PointerID pointerId, bool isPrimary, const String& pointerType)
+    static PointerEvent& createForPointerCapture(const AtomString& type, PointerID pointerId, bool isPrimary, const String& pointerType)
     {
         Init initializer;
         initializer.bubbles = true;
@@ -84,25 +84,25 @@ public:
         initializer.isPrimary = isPrimary;
         initializer.pointerType = pointerType;
         initializer.composed = true;
-        return adoptRef(*new PointerEvent(type, WTF::move(initializer), IsTrusted::Yes));
+        return *new PointerEvent(type, WTF::move(initializer), IsTrusted::Yes);
     }
 
-    static Ref<PointerEvent> createForBindings()
+    static PointerEvent& createForBindings()
     {
-        return adoptRef(*new PointerEvent);
+        return *new PointerEvent;
     }
 
     static AtomString typeFromMouseEventType(const AtomString&);
 
-    static RefPtr<PointerEvent> create(std::expected<MouseButton, MouseButtonState>, const MouseEvent&, PointerID, const String& pointerType);
-    static Ref<PointerEvent> create(const AtomString& type, std::expected<MouseButton, MouseButtonState>, const MouseEvent&, PointerID, const String& pointerType);
-    static Ref<PointerEvent> create(const AtomString& type, std::expected<MouseButton, MouseButtonState>, const MouseEvent&, PointerID, const String& pointerType, CanBubble, IsCancelable);
-    NODELETE static Ref<PointerEvent> create(const AtomString& type, PointerID, const String& pointerType, IsPrimary = IsPrimary::No);
+    static PointerEvent* create(std::expected<MouseButton, MouseButtonState>, const MouseEvent&, PointerID, const String& pointerType);
+    static PointerEvent& create(const AtomString& type, std::expected<MouseButton, MouseButtonState>, const MouseEvent&, PointerID, const String& pointerType);
+    static PointerEvent& create(const AtomString& type, std::expected<MouseButton, MouseButtonState>, const MouseEvent&, PointerID, const String& pointerType, CanBubble, IsCancelable);
+    NODELETE static PointerEvent& create(const AtomString& type, PointerID, const String& pointerType, IsPrimary = IsPrimary::No);
 
 #if ENABLE(TOUCH_EVENTS) && (PLATFORM(IOS_FAMILY) || PLATFORM(WPE) || PLATFORM(GTK))
-    static Ref<PointerEvent> create(const PlatformTouchEvent&, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&&, const DoublePoint& touchDelta = { });
-    static Ref<PointerEvent> create(const PlatformTouchEvent&, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, CanBubble, IsCancelable, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta = { });
-    static Ref<PointerEvent> create(const AtomString& type, const PlatformTouchEvent&, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&&, const DoublePoint& touchDelta = { });
+    static PointerEvent& create(const PlatformTouchEvent&, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&&, const DoublePoint& touchDelta = { });
+    static PointerEvent& create(const PlatformTouchEvent&, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, CanBubble, IsCancelable, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta = { });
+    static PointerEvent& create(const AtomString& type, const PlatformTouchEvent&, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&&, const DoublePoint& touchDelta = { });
 #endif
 
 #if ENABLE(TOUCH_EVENTS) && (PLATFORM(WPE) || PLATFORM(GTK))
@@ -135,9 +135,11 @@ public:
     double pageX() const override { return adjustedCoordinateForType(pageLocation().x()); }
     double pageY() const override { return adjustedCoordinateForType(pageLocation().y()); }
 
-    Vector<Ref<PointerEvent>> getCoalescedEvents() const;
+    Vector<GCPersistent<PointerEvent>> getCoalescedEvents() const;
 
-    Vector<Ref<PointerEvent>> getPredictedEvents() const;
+    Vector<GCPersistent<PointerEvent>> getPredictedEvents() const;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     void receivedTarget() final;
 
@@ -146,8 +148,8 @@ public:
     // support legacy content. In those user agents, the values of those (inherited) attributes in
     // PointerEvents must be null to encourage the use of the standardized alternates (i.e. target
     // and relatedTarget).
-    RefPtr<Node> toElement() const final { return nullptr; }
-    RefPtr<Node> fromElement() const final { return nullptr; }
+    Node* toElement() const final { return nullptr; }
+    Node* fromElement() const final { return nullptr; }
 
     static bool typeRequiresResolvedButton(const AtomString& type);
     static std::expected<MouseButton, MouseButtonState> buttonForType(const AtomString& type)
@@ -200,7 +202,7 @@ private:
     PointerEvent(const AtomString&, Init&&, IsTrusted);
     PointerEvent(const AtomString& type, PointerID, const String& pointerType, IsPrimary);
 #if ENABLE(TOUCH_EVENTS) && (PLATFORM(IOS_FAMILY) || PLATFORM(WPE) || PLATFORM(GTK))
-    PointerEvent(const AtomString& type, const PlatformTouchEvent&, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, CanBubble canBubble, IsCancelable isCancelable, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&&, const DoublePoint& touchDelta = { });
+    PointerEvent(const AtomString& type, const PlatformTouchEvent&, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, CanBubble canBubble, IsCancelable isCancelable, unsigned touchIndex, bool isPrimary, Ref<WindowProxy>&&, const DoublePoint& touchDelta = { });
 #endif
 
     PointerID m_pointerId { mousePointerID };
@@ -216,9 +218,18 @@ private:
     String m_pointerType { mousePointerEventType() };
     bool m_isPrimary { false };
     bool m_fractionalCoordinatesAllowed { true };
-    Vector<Ref<PointerEvent>> m_coalescedEvents;
-    Vector<Ref<PointerEvent>> m_predictedEvents;
+    GCMemberVector<PointerEvent> m_coalescedEvents;
+    GCMemberVector<PointerEvent> m_predictedEvents;
 };
+
+template<typename Visitor>
+void PointerEvent::visitGCMembers(Visitor& visitor) const
+{
+    static_assert(GCMemberTraits<PointerEvent>::kind == GCMemberKind::GCAllocated);
+    MouseEvent::visitGCMembers(visitor);
+    m_coalescedEvents.visit(visitor, *this);
+    m_predictedEvents.visit(visitor, *this);
+}
 
 inline bool PointerEvent::typeIsEnterOrLeave(const AtomString& type)
 {

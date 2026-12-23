@@ -87,8 +87,8 @@ public:
     static RefPtr<CaptionUserPreferencesMediaAF> extractCaptionUserPreferencesMediaAF(void* observer);
 
     WEBCORE_EXPORT String captionsStyleSheetOverride() const override;
-    Vector<Ref<AudioTrack>> sortedTrackListForMenu(AudioTrackList*) override;
-    Vector<Ref<TextTrack>> sortedTrackListForMenu(TextTrackList*, HashSet<TextTrack::Kind>) override;
+    Vector<GCPersistent<AudioTrack>> sortedTrackListForMenu(AudioTrackList*) override;
+    Vector<GCPersistent<TextTrack>> sortedTrackListForMenu(TextTrackList*, HashSet<TextTrack::Kind>) override;
     String displayNameForTrack(const AudioTrack&) const override;
     String displayNameForTrack(const TextTrack&) const override;
     String captionPreviewProfileID() const override;

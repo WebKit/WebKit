@@ -28,22 +28,23 @@
 #if ENABLE(WEB_RTC)
 
 #include "EventNames.h"
+#include "JSRTCPeerConnectionIceEvent.h"
 #include "RTCIceCandidate.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCPeerConnectionIceEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCPeerConnectionIceEvent);
 
-Ref<RTCPeerConnectionIceEvent> RTCPeerConnectionIceEvent::create(CanBubble canBubble, IsCancelable cancelable, RefPtr<RTCIceCandidate>&& candidate, String&& serverURL)
+RTCPeerConnectionIceEvent& RTCPeerConnectionIceEvent::create(CanBubble canBubble, IsCancelable cancelable, RefPtr<RTCIceCandidate>&& candidate, String&& serverURL)
 {
-    return adoptRef(*new RTCPeerConnectionIceEvent(eventNames().icecandidateEvent, canBubble, cancelable, WTF::move(candidate), WTF::move(serverURL)));
+    return *new RTCPeerConnectionIceEvent(eventNames().icecandidateEvent, canBubble, cancelable, WTF::move(candidate), WTF::move(serverURL));
 }
 
-Ref<RTCPeerConnectionIceEvent> RTCPeerConnectionIceEvent::create(const AtomString& type, Init&& init)
+RTCPeerConnectionIceEvent& RTCPeerConnectionIceEvent::create(const AtomString& type, Init&& init)
 {
-    return adoptRef(*new RTCPeerConnectionIceEvent(type, init.bubbles ? CanBubble::Yes : CanBubble::No,
-        init.cancelable ? IsCancelable::Yes : IsCancelable::No, WTF::move(init.candidate).value_or(RefPtr<RTCIceCandidate> { }), WTF::move(init.url).value_or(String { })));
+    return *new RTCPeerConnectionIceEvent(type, init.bubbles ? CanBubble::Yes : CanBubble::No,
+        init.cancelable ? IsCancelable::Yes : IsCancelable::No, WTF::move(init.candidate).value_or(RefPtr<RTCIceCandidate> { }), WTF::move(init.url).value_or(String { }));
 }
 
 RTCPeerConnectionIceEvent::RTCPeerConnectionIceEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, RefPtr<RTCIceCandidate>&& candidate, String&& serverURL)

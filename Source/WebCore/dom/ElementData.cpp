@@ -41,7 +41,7 @@ namespace WebCore {
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ElementData);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(ShareableElementData);
 
-void ElementData::destroy()
+void ElementData::destroy() const
 {
     if (auto* uniqueData = dynamicDowncast<UniqueElementData>(*this))
         delete uniqueData;

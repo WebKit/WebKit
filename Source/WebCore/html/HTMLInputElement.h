@@ -40,6 +40,7 @@ class HTMLImageLoader;
 class HTMLOptionElement;
 class Icon;
 class InputType;
+class JSValueInWrappedObject;
 class ListAttributeTargetObserver;
 class RadioButtonGroups;
 class StepRange;
@@ -52,22 +53,24 @@ enum class MediaCaptureType : uint8_t;
 enum class SelectionRestorationMode : uint8_t;
 
 struct InputElementClickState {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     bool stateful { false };
     bool checked { false };
     bool indeterminate { false };
     bool trusted { false };
-    RefPtr<HTMLInputElement> checkedRadioButton;
+    HTMLInputElement* checkedRadioButton { nullptr };
 };
 
 enum class WasSetByJavaScript : bool { No, Yes };
 
 class HTMLInputElement final : public HTMLTextFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLInputElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLInputElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLInputElement);
 public:
+    void gcClearWeakPointersOfOwnedObjects() const;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
-    static Ref<HTMLInputElement> create(const QualifiedName&, Document&, bool createdByParser);
+    static HTMLInputElement& create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLInputElement();
 
     NODELETE WEBCORE_EXPORT bool alpha() const;
@@ -81,7 +84,7 @@ public:
     WEBCORE_EXPORT unsigned height() const;
     bool indeterminate() const { return m_isIndeterminate; }
     WEBCORE_EXPORT void setIndeterminate(bool);
-    WEBCORE_EXPORT RefPtr<HTMLElement> list() const;
+    WEBCORE_EXPORT HTMLElement* list() const;
     unsigned size() const { return m_size; }
     WEBCORE_EXPORT ExceptionOr<void> setSize(unsigned);
     WEBCORE_EXPORT ValueOrReference<String> value() const final;
@@ -178,8 +181,8 @@ public:
 
     HTMLElement* containerElement() const;
 
-    RefPtr<TextControlInnerTextElement> innerTextElement() const final;
-    RefPtr<TextControlInnerTextElement> innerTextElementCreatingShadowSubtreeIfNeeded() final;
+    TextControlInnerTextElement* innerTextElement() const final;
+    TextControlInnerTextElement* innerTextElementCreatingShadowSubtreeIfNeeded() final;
     UniqueRef<Style::ComputedStyle> createInnerTextStyle(const Style::ComputedStyle&) final;
 
     HTMLElement* innerBlockElement() const;
@@ -295,12 +298,12 @@ public:
 
     WEBCORE_EXPORT bool isFocusingWithDataListDropdown() const;
     bool hasDataList() const;
-    RefPtr<HTMLDataListElement> dataList() const;
+    HTMLDataListElement* dataList() const;
     void dataListMayHaveChanged();
     void scheduleDataListMayHaveChanged();
 
-    Vector<Ref<HTMLInputElement>> radioButtonGroup() const;
-    RefPtr<HTMLInputElement> checkedRadioButtonForGroup() const;
+    Vector<GCPersistent<HTMLInputElement>> radioButtonGroup() const;
+    HTMLInputElement* checkedRadioButtonForGroup() const;
     // Returns null if this isn't associated with any radio button group.
     RadioButtonGroups* radioButtonGroups() const;
     // Functions for InputType classes.
@@ -369,13 +372,16 @@ public:
     void updateTouchEventHandler();
 #endif
 
+    JSValueInWrappedObject& cachedWebkitEntries();
+    template<typename Visitor> void visitCachedWebkitEntriesInGCThread(Visitor&) const;
+
 private:
     enum class CreationType : uint8_t { Normal, ByParser, ByCloning };
     HTMLInputElement(const QualifiedName&, Document&, CreationType);
 
     void defaultEventHandler(Event&) final;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const override;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const override;
 
     enum AutoCompleteSetting : uint8_t { Uninitialized, On, Off };
     static constexpr int defaultSize = 20;
@@ -519,12 +525,13 @@ private:
     bool m_hasEverBeenPasswordField : 1 { false };
     bool m_isHiddenFromScreenCapture : 1 { false };
     RefPtr<InputType> m_inputType;
-    TaskCancellationGroup m_dataListMayHaveChangedTaskCancellationGroup;
+    std::unique_ptr<TaskCancellationGroup> m_dataListMayHaveChangedTaskCancellationGroup;
     // The ImageLoader must be owned by this element because the loader code assumes
     // that it lives as long as its owning element lives. If we move the loader into
     // the ImageInput object we may delete the loader while this element lives on.
     const std::unique_ptr<HTMLImageLoader> m_imageLoader;
     std::unique_ptr<ListAttributeTargetObserver> m_listAttributeTargetObserver;
+    std::unique_ptr<JSValueInWrappedObject> m_cachedWebkitEntries;
 };
 
 }

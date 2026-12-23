@@ -67,13 +67,13 @@ FocusCandidate::FocusCandidate(Element* element, FocusDirection direction)
     , isOffscreen(true)
     , isOffscreenAfterScrolling(true)
 {
-    if (CheckedPtr area = dynamicDowncast<HTMLAreaElement>(element)) {
-        RefPtr image = area->imageElement();
+    if (auto* area = dynamicDowncast<HTMLAreaElement>(element)) {
+        auto* image = WTF::getPtr(area->imageElement());
         if (!image || !image->renderer())
             return;
 
-        visibleNode = image.get();
-        rect = virtualRectForAreaElementAndDirection(area.get(), direction);
+        visibleNode = image;
+        rect = virtualRectForAreaElementAndDirection(area, direction);
     } else {
         if (!element->renderer())
             return;
@@ -83,7 +83,7 @@ FocusCandidate::FocusCandidate(Element* element, FocusDirection direction)
     }
 
     focusableNode = element;
-    RefPtr protectedVisibleNode { visibleNode.get() };
+    auto* protectedVisibleNode = visibleNode.get();
     isOffscreen = hasOffscreenRect(*protectedVisibleNode);
     isOffscreenAfterScrolling = hasOffscreenRect(*protectedVisibleNode, direction);
 }
@@ -332,7 +332,7 @@ bool scrollInDirection(LocalFrame* frame, FocusDirection direction)
 {
     ASSERT(frame);
 
-    if (frame && canScrollInDirection(*protect(frame->document()), direction)) {
+    if (frame && canScrollInDirection(*frame->document(), direction)) {
         LayoutUnit dx;
         LayoutUnit dy;
         switch (direction) {
@@ -503,7 +503,7 @@ static LayoutRect rectToAbsoluteCoordinates(LocalFrame* initialFrame, const Layo
 {
     LayoutRect rect = initialRect;
     for (Ref frame : inclusiveAncestorFrames(initialFrame)) {
-        if (RefPtr<Element> element = frame->ownerElement()) {
+        if (Element* element = frame->ownerElement()) {
             do {
                 rect.move(LayoutUnit(element->offsetLeft()), LayoutUnit(element->offsetTop()));
             } while ((element = element->offsetParent()));
@@ -603,19 +603,21 @@ bool areElementsOnSameLine(const FocusCandidate& firstCandidate, const FocusCand
     if (firstCandidate.isNull() || secondCandidate.isNull())
         return false;
 
-    if (!firstCandidate.visibleNode->renderer() || !secondCandidate.visibleNode->renderer())
+    auto* firstVisibleNode = firstCandidate.visibleNode.get();
+    auto* secondVisibleNode = secondCandidate.visibleNode.get();
+    if (!firstVisibleNode || !secondVisibleNode || !firstVisibleNode->renderer() || !secondVisibleNode->renderer())
         return false;
 
     if (!firstCandidate.rect.intersects(secondCandidate.rect))
         return false;
 
-    if (is<HTMLAreaElement>(*firstCandidate.focusableNode) || is<HTMLAreaElement>(*secondCandidate.focusableNode))
+    if (is<HTMLAreaElement>(firstCandidate.focusableNode) || is<HTMLAreaElement>(secondCandidate.focusableNode))
         return false;
 
-    if (!firstCandidate.visibleNode->renderer()->isInlineBox() || !secondCandidate.visibleNode->renderer()->isInlineBox())
+    if (!firstVisibleNode->renderer()->isInlineBox() || !secondVisibleNode->renderer()->isInlineBox())
         return false;
 
-    if (protect(firstCandidate.visibleNode->renderer())->containingBlock() != protect(secondCandidate.visibleNode->renderer())->containingBlock())
+    if (protect(firstVisibleNode->renderer())->containingBlock() != protect(secondVisibleNode->renderer())->containingBlock())
         return false;
 
     return true;
@@ -698,7 +700,10 @@ void distanceDataForNode(FocusDirection direction, const FocusCandidate& current
 
     float distance = euclidianDistance + sameAxisDistance + 2 * otherAxisDistance;
     candidate.distance = roundf(distance);
-    RefPtr localMainFrame = dynamicDowncast<LocalFrame>(candidate.visibleNode->document().page()->mainFrame());
+    auto* visibleNode = candidate.visibleNode.get();
+    if (!visibleNode)
+        return;
+    RefPtr localMainFrame = dynamicDowncast<LocalFrame>(visibleNode->document().page()->mainFrame());
     if (!localMainFrame)
         return;
     LayoutSize viewSize = protect(localMainFrame->view())->visibleContentRect().size();
@@ -707,9 +712,10 @@ void distanceDataForNode(FocusDirection direction, const FocusCandidate& current
 
 bool canBeScrolledIntoView(FocusDirection direction, const FocusCandidate& candidate)
 {
-    ASSERT(candidate.visibleNode && candidate.isOffscreen);
+    auto* visibleNode = candidate.visibleNode.get();
+    ASSERT(visibleNode && candidate.isOffscreen);
     LayoutRect candidateRect = candidate.rect;
-    for (RefPtr<ContainerNode> parentNode = candidate.visibleNode->parentNode(); parentNode; parentNode = parentNode->parentNode()) {
+    for (ContainerNode* parentNode = visibleNode->parentNode(); parentNode; parentNode = parentNode->parentNode()) {
         if (!parentNode->renderer())
             continue;
         LayoutRect parentRect = nodeRectInAbsoluteCoordinates(*parentNode);
@@ -718,7 +724,7 @@ bool canBeScrolledIntoView(FocusDirection direction, const FocusCandidate& candi
                 || ((direction == FocusDirection::Up || direction == FocusDirection::Down) && parentNode->renderer()->style().overflowY() == Overflow::Hidden))
                 return false;
         }
-        if (parentNode == candidate.enclosingScrollableBox)
+        if (parentNode == candidate.enclosingScrollableBox.get())
             return canScrollInDirection(*parentNode, direction);
     }
     return true;

@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/ElementIterator.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -62,6 +63,7 @@ public:
 };
 
 template<typename ElementType> class ElementDescendantRange {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     inline ElementDescendantRange(const ContainerNode& root);
     inline ElementDescendantIterator<ElementType> begin() const;
@@ -73,10 +75,11 @@ public:
     inline ElementType* last() const;
 
 private:
-    CheckedRef<const ContainerNode> m_root;
+    const ContainerNode& m_root;
 };
 
 template<typename ElementType> class InclusiveElementDescendantRange {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     inline InclusiveElementDescendantRange(const ContainerNode& root);
     inline ElementDescendantIterator<ElementType> begin() const;
@@ -88,10 +91,11 @@ public:
     inline ElementType* last() const;
 
 private:
-    CheckedRef<const ContainerNode> m_root;
+    const ContainerNode& m_root;
 };
 
 template<typename ElementType> class DoubleElementDescendantRange {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     typedef ElementDescendantRange<ElementType> SingleAdapter;
     typedef DoubleElementDescendantIterator<ElementType> Iterator;
@@ -105,6 +109,7 @@ private:
 };
 
 template<typename ElementType> class DoubleElementDescendantIterator {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     typedef ElementDescendantIterator<ElementType> SingleIterator;
     typedef std::pair<ElementType&, ElementType&> ReferenceProxy;
@@ -125,6 +130,7 @@ public:
 };
 
 template<typename ElementType, bool filter(const ElementType&)> class FilteredElementDescendantRange {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     using Iterator = FilteredElementDescendantIterator<ElementType, filter>;
 
@@ -132,10 +138,10 @@ public:
     inline Iterator begin() const;
     static constexpr std::nullptr_t end() { return nullptr; }
 
-    inline RefPtr<ElementType> first() const;
+    inline ElementType* first() const;
 
 private:
-    CheckedRef<const ContainerNode> m_root;
+    const ContainerNode& m_root;
 };
 
 // ElementDescendantIterator

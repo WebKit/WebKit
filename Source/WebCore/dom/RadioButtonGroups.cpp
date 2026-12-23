@@ -42,9 +42,9 @@ NODELETE inline bool RadioButtonGroup::isEmpty() const
     return m_members.computeIsEmpty();
 }
 
-NODELETE inline RefPtr<HTMLInputElement> RadioButtonGroup::checkedButton() const
+NODELETE inline HTMLInputElement* RadioButtonGroup::checkedButton() const
 {
-    return m_checkedButton;
+    return m_checkedButton.get();
 }
 
 NODELETE inline bool RadioButtonGroup::isValid() const
@@ -52,20 +52,22 @@ NODELETE inline bool RadioButtonGroup::isValid() const
     return !isRequired() || m_checkedButton;
 }
 
-Vector<Ref<HTMLInputElement>> RadioButtonGroup::members() const
+Vector<GCPersistent<HTMLInputElement>> RadioButtonGroup::members() const
 {
-    auto sortedMembers = WTF::map(m_members, [](auto& element) -> Ref<HTMLInputElement> {
-        return element;
-    });
+    Vector<GCPersistent<HTMLInputElement>> sortedMembers;
+    for (auto& weakElement : m_members) {
+        if (auto* element = weakElement.get())
+            sortedMembers.append(*element);
+    }
     std::ranges::sort(sortedMembers, [](auto& a, auto& b) {
-        return is_lt(treeOrder<ComposedTree>(a, b));
+        return is_lt(treeOrder<ComposedTree>(*a, *b));
     });
     return sortedMembers;
 }
 
 void RadioButtonGroup::setCheckedButton(HTMLInputElement* button)
 {
-    RefPtr oldCheckedButton = m_checkedButton.get();
+    auto* oldCheckedButton = m_checkedButton.get();
     if (oldCheckedButton == button)
         return;
 
@@ -164,17 +166,21 @@ void RadioButtonGroup::remove(HTMLInputElement& button)
 
 void RadioButtonGroup::setNeedsStyleRecalcForAllButtons()
 {
-    for (Ref button : m_members) {
-        ASSERT(button->isRadioButton());
-        button->invalidateStyleForSubtree();
+    for (auto& weakButton : m_members) {
+        if (auto* button = weakButton.get()) {
+            ASSERT(button->isRadioButton());
+            button->invalidateStyleForSubtree();
+        }
     }
 }
 
 void RadioButtonGroup::updateValidityForAllButtons()
 {
-    for (Ref button : m_members) {
-        ASSERT(button->isRadioButton());
-        button->updateValidity();
+    for (auto& weakButton : m_members) {
+        if (auto* button = weakButton.get()) {
+            ASSERT(button->isRadioButton());
+            button->updateValidity();
+        }
     }
 }
 
@@ -211,7 +217,7 @@ void RadioButtonGroups::addButton(HTMLInputElement& element)
         cache->onRadioGroupMembershipChanged(element);
 }
 
-Vector<Ref<HTMLInputElement>> RadioButtonGroups::groupMembers(const HTMLInputElement& element) const
+Vector<GCPersistent<HTMLInputElement>> RadioButtonGroups::groupMembers(const HTMLInputElement& element) const
 {
     ASSERT(element.isRadioButton());
     if (!element.isRadioButton())
@@ -223,7 +229,7 @@ Vector<Ref<HTMLInputElement>> RadioButtonGroups::groupMembers(const HTMLInputEle
 
     Borrow nameToGroupMap { m_nameToGroupMap };
     auto* group = nameToGroupMap->get(name);
-    return group ? group->members() : Vector<Ref<HTMLInputElement>> { };
+    return group ? group->members() : Vector<GCPersistent<HTMLInputElement>> { };
 }
 
 void RadioButtonGroups::updateCheckedState(HTMLInputElement& element)
@@ -246,7 +252,7 @@ void RadioButtonGroups::requiredStateChanged(HTMLInputElement& element)
         group->requiredStateChanged(element);
 }
 
-RefPtr<HTMLInputElement> RadioButtonGroups::checkedButtonForGroup(const AtomString& name) const
+HTMLInputElement* RadioButtonGroups::checkedButtonForGroup(const AtomString& name) const
 {
     m_nameToGroupMap.checkConsistency();
     Borrow nameToGroupMap { m_nameToGroupMap };

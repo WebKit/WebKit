@@ -33,14 +33,14 @@
 namespace WebCore {
 
 class RTCErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCErrorEvent);
 public:
     struct Init : EventInit {
         Ref<RTCError> error;
     };
 
-    NODELETE static Ref<RTCErrorEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
-    NODELETE static Ref<RTCErrorEvent> create(const AtomString& type, Ref<RTCError>&&);
+    NODELETE static RTCErrorEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static RTCErrorEvent& create(const AtomString& type, Ref<RTCError>&&);
 
     RTCError& error() const LIFETIME_BOUND { return m_error.get(); }
 

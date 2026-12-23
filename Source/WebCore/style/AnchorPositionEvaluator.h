@@ -26,6 +26,8 @@
 
 #include <WebCore/CSSValueKeywords.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/LayoutPoint.h>
 #include <WebCore/LayoutSize.h>
 #include <WebCore/LayoutUnit.h>
@@ -150,7 +152,7 @@ enum class AnchorPositionResolutionStage : uint8_t {
     Positioned,
 };
 
-using AnchorElements = HashMap<ResolvedScopedName, WeakPtr<Element, WeakPtrImplWithEventTargetData>>;
+using AnchorElements = HashMap<ResolvedScopedName, GCWeak<Element, WeakPtrImplWithEventTargetData>>;
 
 struct AnchorPositionedState {
     AnchorElements anchorElements;
@@ -190,7 +192,7 @@ struct AnchorPositionedToAnchorEntry {
 };
 
 using AnchorPositionedToAnchorMap = SingleThreadWeakHashMap<const RenderElement, AnchorPositionedToAnchorEntry>;
-using AnchorToAnchorPositionedMap = SingleThreadWeakHashMap<const RenderBoxModelObject, Vector<Ref<Element>>>;
+using AnchorToAnchorPositionedMap = SingleThreadWeakHashMap<const RenderBoxModelObject, Vector<GCPersistent<Element>>>;
 
 class AnchorPositionEvaluator {
 public:
@@ -234,7 +236,7 @@ public:
 
 private:
     static CheckedPtr<RenderBoxModelObject> findAnchorForAnchorFunctionAndAttemptResolution(BuilderState&, std::optional<ScopedName> elementName);
-    static RefPtr<const Element> anchorPositionedElementOrPseudoElement(BuilderState&);
+    static const Element* anchorPositionedElementOrPseudoElement(BuilderState&);
     static void addAnchorFunctionScrollCompensatedAxis(Style::ComputedStyle&, const RenderBox& anchored, const RenderBoxModelObject& anchor, BoxAxis);
 };
 

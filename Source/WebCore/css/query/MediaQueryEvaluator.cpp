@@ -73,7 +73,7 @@ bool MediaQueryEvaluator::evaluate(const MediaQuery& query) const
         if (!query.condition)
             return EvaluationResult::True;
 
-        RefPtr document = m_document.get();
+        auto* document = m_document.get();
         if (!document)
             return m_staticMediaConditionResult;
 

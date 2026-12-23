@@ -48,9 +48,9 @@ private:
     {
     }
 
-    Ref<WebCore::Element> createAnnotationElement() override;
+    WebCore::Element& createAnnotationElement() override;
 
-    const RefPtr<WebCore::Element> m_subtitleElement;
+    WebCore::GCPersistent<WebCore::Element> m_subtitleElement;
 };
 
 } // namespace WebKit

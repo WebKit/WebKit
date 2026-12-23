@@ -25,6 +25,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGTransformList {
     readonly attribute unsigned long length;

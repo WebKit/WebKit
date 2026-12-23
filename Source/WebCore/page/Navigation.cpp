@@ -211,7 +211,7 @@ NODELETE static std::optional<size_t> getEntryIndexOfHistoryItem(const Vector<Re
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#initialize-the-navigation-api-entries-for-a-new-document
-void Navigation::initializeForNewWindow(std::optional<NavigationNavigationType> navigationType, LocalDOMWindow* previousWindow)
+void Navigation::initializeForNewWindow(std::optional<NavigationNavigationType> navigationType, LocalDOMWindow* previousWindow, Document* previousDocument)
 {
     ASSERT(m_entries.isEmpty());
     ASSERT(!m_currentEntryIndex);
@@ -237,7 +237,11 @@ void Navigation::initializeForNewWindow(std::optional<NavigationNavigationType> 
             if (!previousNavigation->m_entries.size())
                 return false;
 
-            if (!protect(protect(frame()->document())->securityOrigin())->isSameOriginAs(protect(protect(previousWindow->document())->securityOrigin())))
+            auto* resolvedPreviousDocument = previousDocument ? previousDocument : previousWindow->document();
+            if (!resolvedPreviousDocument)
+                return false;
+
+            if (!protect(frame()->document()->securityOrigin())->isSameOriginAs(protect(resolvedPreviousDocument->securityOrigin())))
                 return false;
 
             return true;
@@ -296,7 +300,7 @@ void Navigation::setActivation(HistoryItem* previousItem, std::optional<Navigati
     if (wasAboutBlank) // FIXME: For navigations on the initial about blank this should already be the type.
         type = NavigationNavigationType::Replace;
 
-    bool isSameOrigin = frame()->document() && previousItem && SecurityOrigin::create(previousItem->url())->isSameOriginAs(protect(protect(frame()->document())->securityOrigin()));
+    bool isSameOrigin = frame()->document() && previousItem && SecurityOrigin::create(previousItem->url())->isSameOriginAs(protect(frame()->document()->securityOrigin()));
     auto previousEntryIndex = previousItem ? getEntryIndexOfHistoryItem(m_entries, *previousItem) : std::nullopt;
 
     RefPtr<NavigationHistoryEntry> previousEntry = nullptr;
@@ -318,7 +322,7 @@ RefPtr<NavigationActivation> Navigation::createForPageswapEvent(HistoryItem* new
         return nullptr;
 
     // Skip cross-origin requests, or if any cross-origin redirects have been made.
-    bool isSameOrigin = SecurityOrigin::create(documentLoader->documentURL())->isSameOriginAs(protect(protect(window()->document())->securityOrigin()));
+    bool isSameOrigin = SecurityOrigin::create(documentLoader->documentURL())->isSameOriginAs(protect(window()->document()->securityOrigin()));
     if (!isSameOrigin || (!documentLoader->request().isSameSite() && !fromBackForwardCache))
         return nullptr;
 
@@ -467,7 +471,7 @@ Navigation::Result Navigation::reload(JSC::JSGlobalObject& globalObject, Navigat
         state = currentEntry()->associatedHistoryItem().navigationAPIStateObject();
 
     RefPtr window = this->window();
-    if (RefPtr document = window->document(); !document->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || document->unloadCounter())
+    if (auto* document = window->document(); !document->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || document->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
 
     RefPtr apiMethodTracker = maybeSetUpcomingNonTraversalTracker(globalObject, WTF::move(committed), WTF::move(finished), WTF::move(options.info), WTF::move(state));
@@ -475,7 +479,7 @@ Navigation::Result Navigation::reload(JSC::JSGlobalObject& globalObject, Navigat
     RefPtr lexicalFrame = lexicalFrameFromCommonVM();
     auto initiatedByMainFrame = lexicalFrame && lexicalFrame->isMainFrame() ? InitiatedByMainFrame::Yes : InitiatedByMainFrame::Unknown;
     RefPtr frame = this->frame();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     ResourceRequest resourceRequest { URL { document->url() }, frame->loader().outgoingReferrer(), ResourceRequestCachePolicy::ReloadIgnoringCacheData };
     FrameLoadRequest frameLoadRequest { *document, protect(document->securityOrigin()), WTF::move(resourceRequest), selfTargetFrameName(), initiatedByMainFrame };
     frameLoadRequest.setLockHistory(LockHistory::Yes);
@@ -491,7 +495,7 @@ Navigation::Result Navigation::reload(JSC::JSGlobalObject& globalObject, Navigat
 Navigation::Result Navigation::navigate(JSC::JSGlobalObject& globalObject, const String& url, NavigationNavigateOptions&& options, Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished)
 {
     RefPtr window = this->window();
-    auto newURL = protect(window->document())->parseURL(url);
+    auto newURL = window->document()->parseURL(url);
     const URL& currentURL = protect(scriptExecutionContext())->url();
 
     if (!newURL.isValid())
@@ -508,7 +512,7 @@ Navigation::Result Navigation::navigate(JSC::JSGlobalObject& globalObject, const
     if (serializedState.hasException())
         return createErrorResult(WTF::move(committed), WTF::move(finished), serializedState.releaseException());
 
-    if (!protect(window->document())->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || window->document()->unloadCounter())
+    if (!window->document()->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || window->document()->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
 
     RefPtr apiMethodTracker = maybeSetUpcomingNonTraversalTracker(globalObject, WTF::move(committed), WTF::move(finished), WTF::move(options.info), serializedState.releaseReturnValue());
@@ -532,14 +536,14 @@ Navigation::Result Navigation::performTraversal(JSC::JSGlobalObject& globalObjec
     Ref committed = WTF::move(committedMoveIn);
     Ref finished = WTF::move(finishedMoveIn);
     RefPtr window = this->window();
-    if (!protect(window->document())->isFullyActive() || window->document()->unloadCounter())
+    if (!window->document()->isFullyActive() || window->document()->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
 
     if (!hasEntryWithKey(key))
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::AbortError, "Navigation aborted"_s);
 
     RefPtr frame = this->frame();
-    if (!frame->isMainFrame() && protect(window->document())->canNavigate(protect(frame->page()->mainFrame()).ptr()) != CanNavigateState::Able)
+    if (!frame->isMainFrame() && window->document()->canNavigate(protect(frame->page()->mainFrame()).ptr()) != CanNavigateState::Able)
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::SecurityError, "Invalid state"_s);
 
     RefPtr current = currentEntry();
@@ -639,7 +643,7 @@ ExceptionOr<void> Navigation::updateCurrentEntry(UpdateCurrentEntryOptions&& opt
 
     current->setState(WTF::move(serializedState));
 
-    auto currentEntryChangeEvent = NavigationCurrentEntryChangeEvent::create(eventNames().currententrychangeEvent, {
+    auto& currentEntryChangeEvent = NavigationCurrentEntryChangeEvent::create(eventNames().currententrychangeEvent, {
         { false, false, false },
         std::nullopt,
         current.releaseNonNull()
@@ -656,7 +660,7 @@ bool Navigation::hasEntriesAndEventsDisabled() const
     if (!window)
         return true;
 
-    RefPtr document = window->document();
+    auto* document = window->document();
     if (!document || !document->isFullyActive())
         return true;
     if (document->loader() && document->loader()->isInitialAboutBlank() == IsInitialAboutBlank::Yes)
@@ -844,7 +848,7 @@ void Navigation::updateForNavigation(Ref<HistoryItem>&& item, NavigationNavigati
     if (ongoingAPIMethodTracker && shouldNotifyCommitted == ShouldNotifyCommitted::Yes)
         notifyCommittedToEntry(ongoingAPIMethodTracker.get(), protect(currentEntry()).get(), navigationType);
 
-    auto currentEntryChangeEvent = NavigationCurrentEntryChangeEvent::create(eventNames().currententrychangeEvent, {
+    auto& currentEntryChangeEvent = NavigationCurrentEntryChangeEvent::create(eventNames().currententrychangeEvent, {
         { false, false, false },
         navigationType,
         oldCurrentEntry.releaseNonNull()
@@ -1294,18 +1298,20 @@ std::optional<NavigateEventDispatchResult> Navigation::handleSameDocumentNavigat
         notifyCommittedToEntry(apiMethodTracker, protect(currentEntry()).get(), navigationType);
 
     // https://webidl.spec.whatwg.org/#wait-for-all
-    auto successSteps = [navigationType, weakThis = WeakPtr { this }, abortController = Ref { abortController }, document = Ref { document }, apiMethodTracker = RefPtr { apiMethodTracker }]() mutable {
+    auto successSteps = [navigationType, weakThis = WeakPtr { this }, abortController = Ref { abortController }, weakDocument = GCWeak { document }, apiMethodTracker = RefPtr { apiMethodTracker }] mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive() || !protectedThis->m_ongoingNavigateEvent)
+        auto* document = weakDocument.get();
+        if (!protectedThis || !document || abortController->signal().aborted() || !document->isFullyActive() || !protectedThis->m_ongoingNavigateEvent)
             return;
 
         auto focusChanged = std::exchange(protectedThis->m_focusChangedDuringOngoingNavigation, FocusDidChange::No);
-        protect(protectedThis->ongoingNavigateEvent())->finish(document, InterceptionHandlersDidFulfill::Yes, focusChanged);
+        protectedThis->ongoingNavigateEvent()->finish(*document, InterceptionHandlersDidFulfill::Yes, focusChanged);
         protectedThis->m_ongoingNavigateEvent = nullptr;
 
-        auto dispatchSuccess = [weakThis, abortController, document, apiMethodTracker]() mutable {
+        auto dispatchSuccess = [weakThis, abortController, weakDocument, apiMethodTracker] mutable {
             RefPtr protectedThis = weakThis.get();
-            if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive())
+            auto* document = weakDocument.get();
+            if (!protectedThis || !document || abortController->signal().aborted() || !document->isFullyActive())
                 return;
 
             protectedThis->dispatchEvent(Event::create(eventNames().navigatesuccessEvent, { }));
@@ -1326,13 +1332,14 @@ std::optional<NavigateEventDispatchResult> Navigation::handleSameDocumentNavigat
             dispatchSuccess();
     };
 
-    auto failureSteps = [weakThis = WeakPtr { this }, abortController = Ref { abortController }, document = Ref { document }, apiMethodTracker = RefPtr { apiMethodTracker }](JSC::JSValue result) mutable {
+    auto failureSteps = [weakThis = WeakPtr { this }, abortController = Ref { abortController }, weakDocument = GCWeak { document }, apiMethodTracker = RefPtr { apiMethodTracker }](JSC::JSValue result) mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive() || !protectedThis->m_ongoingNavigateEvent)
+        auto* document = weakDocument.get();
+        if (!protectedThis || !document || abortController->signal().aborted() || !document->isFullyActive() || !protectedThis->m_ongoingNavigateEvent)
             return;
 
         auto focusChanged = std::exchange(protectedThis->m_focusChangedDuringOngoingNavigation, FocusDidChange::No);
-        protect(protectedThis->ongoingNavigateEvent())->finish(document, InterceptionHandlersDidFulfill::No, focusChanged);
+        protectedThis->ongoingNavigateEvent()->finish(*document, InterceptionHandlersDidFulfill::No, focusChanged);
 
         abortController->signal().signalAbort(result);
 
@@ -1390,23 +1397,27 @@ void Navigation::runNavigatePrecommitHandlers(NavigateEvent& event, NavigationAP
         return;
     }
 
-    auto successSteps = [weakThis = WeakPtr { this }, event = Ref { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, document = Ref { document }, classicHistoryAPIState = WTF::move(classicHistoryAPIState)]() mutable {
+    auto successSteps = [weakThis = WeakPtr { this }, weakEvent = GCWeak { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, weakDocument = GCWeak { document }, classicHistoryAPIState = WTF::move(classicHistoryAPIState)] mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event.ptr())
+        auto* event = weakEvent.get();
+        auto* document = weakDocument.get();
+        if (!protectedThis || !event || !document || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event)
             return;
 
-        protectedThis->setupInterceptionState(event.get(), event->navigationType(), event->destination(), document.get(), classicHistoryAPIState.get());
+        protectedThis->setupInterceptionState(*event, event->navigationType(), event->destination(), *document, classicHistoryAPIState.get());
 
-        auto dispatchResult = protectedThis->handleSameDocumentNavigation(event.get(), event->navigationType(), apiMethodTracker.get(), abortController.get(), document.get());
+        auto dispatchResult = protectedThis->handleSameDocumentNavigation(*event, event->navigationType(), apiMethodTracker.get(), abortController.get(), *document);
         if (dispatchResult && dispatchResult->isAborted())
             return;
 
         protectedThis->resumeDeferredTraversalIfNeeded();
     };
 
-    auto failureSteps = [weakThis = WeakPtr { this }, event = Ref { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, document = Ref { document }](JSC::JSValue result) mutable {
+    auto failureSteps = [weakThis = WeakPtr { this }, weakEvent = GCWeak { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, weakDocument = GCWeak { document }](JSC::JSValue result) mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event.ptr())
+        auto* event = weakEvent.get();
+        auto* document = weakDocument.get();
+        if (!protectedThis || !event || !document || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event)
             return;
 
         // The navigation has not been committed yet (interception state is still "intercepted"), so unlike
@@ -1473,7 +1484,7 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
         // Log a warning once per window when the limit is reached.
         if (!m_rateLimiter.wasReported()) {
             m_rateLimiter.markReported();
-            if (RefPtr document = window()->document())
+            if (auto* document = window()->document())
                 document->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "Excessive navigation attempts blocked."_s);
         }
 
@@ -1483,7 +1494,7 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
         return NavigateEventDispatchResult::aborted();
     }
 
-    RefPtr document = window()->document();
+    auto* document = window()->document();
 
     // FIXME: this should not be needed, we should pass it into FrameLoader.
     if (apiMethodTracker && apiMethodTracker->serializedState())
@@ -1498,24 +1509,24 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
 
     RefPtr scriptExecutionContext = this->scriptExecutionContext();
     RefPtr<DOMFormData> formData = nullptr;
-    RefPtr updatedSourceElement = sourceElement;
+    auto* updatedSourceElement = sourceElement;
     if (RefPtr state = formState) {
-        RefPtr submitter = state->submitter();
-        Ref form = state->form();
+        auto* submitter = state->submitter();
+        auto& form = state->form();
 
-        if (form->isMethodPost() && (navigationType == NavigationNavigationType::Push || navigationType == NavigationNavigationType::Replace)) {
-            if (auto domFormData = DOMFormData::create(*scriptExecutionContext, form.ptr(), submitter.get()); !domFormData.hasException())
+        if (form.isMethodPost() && (navigationType == NavigationNavigationType::Push || navigationType == NavigationNavigationType::Replace)) {
+            if (auto domFormData = DOMFormData::create(*scriptExecutionContext, &form, submitter); !domFormData.hasException())
                 formData = domFormData.releaseReturnValue();
         }
 
-        updatedSourceElement = submitter.get();
+        updatedSourceElement = submitter;
         if (!updatedSourceElement)
-            updatedSourceElement = form.ptr();
+            updatedSourceElement = &form;
     }
 
     if (updatedSourceElement) {
-        Ref sourceDocument = updatedSourceElement->document();
-        if (!isPlatformObjectSameOrigin(protect(document->securityOrigin()), document->agentClusterIdentifier(), protect(sourceDocument->securityOrigin()), sourceDocument->agentClusterIdentifier()))
+        auto& sourceDocument = updatedSourceElement->document();
+        if (!isPlatformObjectSameOrigin(protect(document->securityOrigin()), document->agentClusterIdentifier(), protect(sourceDocument.securityOrigin()), sourceDocument.agentClusterIdentifier()))
             updatedSourceElement = nullptr;
     }
 
@@ -1526,22 +1537,22 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
         navigationType,
         destination,
         canIntercept,
-        UserGestureIndicator::processingUserGesture(document.get()),
+        UserGestureIndicator::processingUserGesture(document),
         hashChange,
         Ref { abortController->signal() },
         formData,
         downloadRequestFilename,
         info,
         document->page() && document->page()->isInSwipeAnimation(),
-        updatedSourceElement.get(),
+        updatedSourceElement,
     };
 
     // Free up no longer needed info.
     if (apiMethodTracker)
         apiMethodTracker->info().clear();
 
-    Ref event = NavigateEvent::create(WTF::move(world), eventNames().navigateEvent, WTF::move(init), abortController.get());
-    m_ongoingNavigateEvent = event.ptr();
+    auto& event = NavigateEvent::create(WTF::move(world), eventNames().navigateEvent, WTF::move(init), abortController.get());
+    m_ongoingNavigateEvent = &event;
     m_focusChangedDuringOngoingNavigation = FocusDidChange::No;
     m_suppressNormalScrollRestorationDuringOngoingNavigation = false;
 
@@ -1553,36 +1564,36 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
         return NavigateEventDispatchResult::aborted();
     }
 
-    if (event->defaultPrevented()) {
+    if (event.defaultPrevented()) {
         // FIXME: If navigationType is "traverse", then consume history-action user activation.
-        if (!event->signal().aborted())
+        if (!event.signal().aborted())
             abortOngoingNavigation(event);
         return NavigateEventDispatchResult::aborted();
     }
 
-    bool endResultIsSameDocument = event->wasIntercepted() || destination->sameDocument();
+    bool endResultIsSameDocument = event.wasIntercepted() || destination->sameDocument();
 
     // FIXME: Prepare to run script given navigation's relevant settings object.
 
-    if (event->wasIntercepted() && !createTransitionForInterception(event.get(), navigationType, *document))
+    if (event.wasIntercepted() && !createTransitionForInterception(event, navigationType, *document))
         return NavigateEventDispatchResult::aborted();
 
-    if (document->settings().navigationAPIPrecommitHandlerEnabled() && !event->precommitHandlers().isEmpty()) {
-        runNavigatePrecommitHandlers(event.get(), apiMethodTracker.get(), *abortController, *document, RefPtr { classicHistoryAPIState });
+    if (document->settings().navigationAPIPrecommitHandlerEnabled() && !event.precommitHandlers().isEmpty()) {
+        runNavigatePrecommitHandlers(event, apiMethodTracker.get(), *abortController, *document, RefPtr { classicHistoryAPIState });
 
         // If a new event has been dispatched in a precommit handler then we were aborted above.
-        if (m_ongoingNavigateEvent != event.ptr())
+        if (m_ongoingNavigateEvent != &event)
             return NavigateEventDispatchResult::aborted();
 
         return NavigateEventDispatchResult::deferredCommit();
     }
 
     // Step 32:
-    if (event->wasIntercepted())
-        setupInterceptionState(event.get(), navigationType, destination.get(), *document, classicHistoryAPIState);
+    if (event.wasIntercepted())
+        setupInterceptionState(event, navigationType, destination.get(), *document, classicHistoryAPIState);
 
     if (endResultIsSameDocument) {
-        if (auto result = handleSameDocumentNavigation(event.get(), navigationType, apiMethodTracker.get(), *abortController, *document))
+        if (auto result = handleSameDocumentNavigation(event, navigationType, apiMethodTracker.get(), *abortController, *document))
             return *result;
     } else if (apiMethodTracker) {
         // For cross-document navigations, don't cleanup the tracker immediately.
@@ -1597,7 +1608,7 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
 
     // FIXME: Step 35 Clean up after running script
 
-    return event->wasIntercepted() ? NavigateEventDispatchResult::intercepted() : NavigateEventDispatchResult::completed(event->identifier());
+    return event.wasIntercepted() ? NavigateEventDispatchResult::intercepted() : NavigateEventDispatchResult::completed(event.identifier());
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#fire-a-traverse-navigate-event
@@ -1648,7 +1659,7 @@ bool Navigation::dispatchDownloadNavigateEvent(const URL& url, const String& dow
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#inform-the-navigation-api-about-aborting-navigation
 void Navigation::abortOngoingNavigationIfNeeded()
 {
-    while (RefPtr ongoingNavigateEvent = m_ongoingNavigateEvent) {
+    while (auto* ongoingNavigateEvent = m_ongoingNavigateEvent.get()) {
         abortOngoingNavigation(*ongoingNavigateEvent);
         // abortOngoingNavigation() bails without clearing the event when there is no global object.
         if (m_ongoingNavigateEvent == ongoingNavigateEvent)
@@ -1658,7 +1669,7 @@ void Navigation::abortOngoingNavigationIfNeeded()
 
 void Navigation::abortOngoingNavigationIfStartedBy(NavigateEventIdentifier navigateEventIdentifier)
 {
-    if (RefPtr ongoingNavigateEvent = m_ongoingNavigateEvent; ongoingNavigateEvent && ongoingNavigateEvent->identifier() == navigateEventIdentifier)
+    if (auto* ongoingNavigateEvent = m_ongoingNavigateEvent.get(); ongoingNavigateEvent && ongoingNavigateEvent->identifier() == navigateEventIdentifier)
         abortOngoingNavigation(*ongoingNavigateEvent);
 }
 

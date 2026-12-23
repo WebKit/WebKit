@@ -29,6 +29,8 @@
 #include "CanvasBase.h"
 #include "CanvasObserver.h"
 #include "FrameRateMonitor.h"
+#include "GCPersistent.h"
+#include "GCWeak.h"
 #include "MediaStreamTrack.h"
 #include "Timer.h"
 #include <wtf/CheckedRef.h>
@@ -48,14 +50,16 @@ class HTMLCanvasElement;
 class CanvasCaptureMediaStreamTrack final : public MediaStreamTrack {
     WTF_MAKE_TZONE_ALLOCATED(CanvasCaptureMediaStreamTrack);
 public:
-    static Ref<CanvasCaptureMediaStreamTrack> create(Document&, Ref<HTMLCanvasElement>&&, std::optional<double>&& frameRequestRate);
+    static Ref<CanvasCaptureMediaStreamTrack> create(Document&, HTMLCanvasElement&, std::optional<double>&& frameRequestRate);
 
-    HTMLCanvasElement& canvas() LIFETIME_BOUND { return m_canvas.get(); }
+    HTMLCanvasElement* canvas() const;
     NODELETE void requestFrame();
 
     RefPtr<VideoFrame> grabFrame();
 
     RefPtr<MediaStreamTrack> clone() final;
+
+    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
 
 private:
     class Source final : public RealtimeMediaSource, private CanvasObserver, private CanvasDisplayBufferObserver, public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Source, WTF::DestructionThread::MainRunLoop>, public CanMakeThreadSafeCheckedPtr<Source> {
@@ -80,6 +84,7 @@ private:
         void canvasContentsWillChange(CanvasBase&, const FloatRect&) final;
         void canvasResized(CanvasBase&) final;
         void canvasDestroyed(CanvasBase&) final;
+        void canvasDidDie();
 
         // CanvasDisplayBufferObserver overrides.
         void canvasDisplayBufferPrepared(CanvasBase&) final;
@@ -102,18 +107,25 @@ private:
         Timer m_captureCanvasTimer;
         FrameRateMonitor m_frameRateMonitor { [](auto) { } };
         std::optional<RealtimeMediaSourceSettings> m_currentSettings;
-        WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvas;
+        GCWeak<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvas;
 #if USE(GSTREAMER)
         GRefPtr<GstClock> m_clock;
 #endif
     };
 
-    CanvasCaptureMediaStreamTrack(Document&, Ref<HTMLCanvasElement>&&, Ref<Source>&&);
-    CanvasCaptureMediaStreamTrack(Document&, Ref<HTMLCanvasElement>&&, Ref<MediaStreamTrackPrivate>&&);
+    CanvasCaptureMediaStreamTrack(Document&, HTMLCanvasElement&, Ref<Source>&&);
+    CanvasCaptureMediaStreamTrack(Document&, HTMLCanvasElement&, Ref<MediaStreamTrackPrivate>&&);
 
     bool isCanvas() const final { return true; }
 
-    const Ref<HTMLCanvasElement> m_canvas;
+    void stop() final;
+
+    void releaseCanvas();
+
+    GCWeak<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvas;
+    GCPersistent<HTMLCanvasElement> m_canvasUntilStopped;
+    mutable Lock m_canvasLockForGC;
+    GCWeak<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvasForGC WTF_GUARDED_BY_LOCK(m_canvasLockForGC);
 };
 
 }

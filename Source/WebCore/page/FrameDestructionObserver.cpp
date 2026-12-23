@@ -26,6 +26,7 @@
 #include "config.h"
 #include "FrameDestructionObserver.h"
 
+#include "GCAllocation.h"
 #include "LocalFrame.h"
 
 namespace WebCore {
@@ -38,6 +39,10 @@ FrameDestructionObserver::FrameDestructionObserver(LocalFrame* frame)
 
 FrameDestructionObserver::~FrameDestructionObserver()
 {
+    if (isInGCDestructor()) {
+        ASSERT(!m_frame);
+        return;
+    }
     observeFrame(nullptr);
 }
 

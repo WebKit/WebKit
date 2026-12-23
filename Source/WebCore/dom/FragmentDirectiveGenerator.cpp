@@ -66,7 +66,7 @@ static bool positionsHaveSameBlockAncestor(const VisiblePosition& a, const Visib
 static VisiblePosition beforeStartOfCurrentBlock(const VisiblePosition& visiblePosition)
 {
     auto position = visiblePosition.deepEquivalent();
-    Ref blockContainer = nearestBlockAncestor(*position.containerNode());
+    auto& blockContainer = nearestBlockAncestor(*position.containerNode());
     VisiblePosition firstPositionInBlock = firstPositionInNode(blockContainer);
     if (firstPositionInBlock == visiblePosition)
         return visiblePosition.previous();
@@ -76,7 +76,7 @@ static VisiblePosition beforeStartOfCurrentBlock(const VisiblePosition& visibleP
 static VisiblePosition afterEndOfCurrentBlock(const VisiblePosition& visiblePosition)
 {
     auto position = visiblePosition.deepEquivalent();
-    Ref blockContainer = nearestBlockAncestor(*position.containerNode());
+    auto& blockContainer = nearestBlockAncestor(*position.containerNode());
     VisiblePosition lastPositionInBlock = lastPositionInNode(blockContainer);
     if (lastPositionInBlock == visiblePosition)
         return visiblePosition.next();
@@ -113,17 +113,17 @@ static String previousWordsFromPositionInSameBlock(unsigned numberOfWords, Visib
         previousPosition = potentialPreviousPosition;
     }
 
-    RefPtr document = startPosition.deepEquivalent().document();
+    auto* document = startPosition.deepEquivalent().document();
     if (!document)
         return { };
 
-    Ref range = Range::create(*document);
-    RefPtr startNode = previousPosition.deepEquivalent().containerNode();
-    range->setStart(startNode.releaseNonNull(), previousPosition.deepEquivalent().computeOffsetInContainerNode());
-    RefPtr endNode = startPosition.deepEquivalent().containerNode();
-    range->setEnd(endNode.releaseNonNull(), startPosition.deepEquivalent().computeOffsetInContainerNode());
+    auto& range = Range::create(*document);
+    auto* startNode = previousPosition.deepEquivalent().containerNode();
+    range.setStart(*startNode, previousPosition.deepEquivalent().computeOffsetInContainerNode());
+    auto* endNode = startPosition.deepEquivalent().containerNode();
+    range.setEnd(*endNode, startPosition.deepEquivalent().computeOffsetInContainerNode());
 
-    return range->toString().trim(isHTMLSpaceButNotLineBreak).simplifyWhiteSpace(isASCIIWhitespace);
+    return range.toString().trim(isHTMLSpaceButNotLineBreak).simplifyWhiteSpace(isASCIIWhitespace);
 }
 
 static String nextWordsFromPositionInSameBlock(unsigned numberOfWords, VisiblePosition& startPosition)
@@ -136,17 +136,17 @@ static String nextWordsFromPositionInSameBlock(unsigned numberOfWords, VisiblePo
         nextPosition = potentialNextPosition;
     }
 
-    RefPtr document = nextPosition.deepEquivalent().document();
+    auto* document = nextPosition.deepEquivalent().document();
     if (!document)
         return { };
 
-    Ref range = Range::create(*document);
-    RefPtr startNode = startPosition.deepEquivalent().containerNode();
-    range->setStart(startNode.releaseNonNull(), startPosition.deepEquivalent().computeOffsetInContainerNode());
-    RefPtr endNode = nextPosition.deepEquivalent().containerNode();
-    range->setEnd(endNode.releaseNonNull(), nextPosition.deepEquivalent().computeOffsetInContainerNode());
+    auto& range = Range::create(*document);
+    auto* startNode = startPosition.deepEquivalent().containerNode();
+    range.setStart(*startNode, startPosition.deepEquivalent().computeOffsetInContainerNode());
+    auto* endNode = nextPosition.deepEquivalent().containerNode();
+    range.setEnd(*endNode, nextPosition.deepEquivalent().computeOffsetInContainerNode());
 
-    return range->toString().trim(isHTMLSpaceButNotLineBreak).simplifyWhiteSpace(isASCIIWhitespace);
+    return range.toString().trim(isHTMLSpaceButNotLineBreak).simplifyWhiteSpace(isASCIIWhitespace);
 }
 
 // https://wicg.github.io/scroll-to-text-fragment/#generating-text-fragment-directives
@@ -154,11 +154,11 @@ void FragmentDirectiveGenerator::generateFragmentDirective(const SimpleRange& te
 {
     LOG_WITH_STREAM(TextFragment, stream << " generateFragmentDirective: ");
 
-    Ref document = textFragmentRange.startContainer().document();
-    document->updateLayoutIgnorePendingStylesheets();
+    auto& document = textFragmentRange.startContainer().document();
+    document.updateLayoutIgnorePendingStylesheets();
 
-    auto url = document->url();
-    auto textFromRange = createLiveRange(textFragmentRange)->toString().simplifyWhiteSpace(isASCIIWhitespace);
+    auto url = document.url();
+    auto textFromRange = createLiveRange(textFragmentRange).toString().simplifyWhiteSpace(isASCIIWhitespace);
     VisiblePosition visibleStartPosition = startVisiblePositionForRangeRemovingLeadingWhitespace(textFragmentRange);
     VisiblePosition visibleEndPosition = endVisiblePositionForRangeRemovingTrailingWhitespace(textFragmentRange);
 
@@ -182,7 +182,7 @@ void FragmentDirectiveGenerator::generateFragmentDirective(const SimpleRange& te
         return directive;
     };
     auto testDirective = [&] (ParsedTextDirective directive) {
-        auto foundRange = FragmentDirectiveRangeFinder::findRangeFromTextDirective(directive, document.get());
+        auto foundRange = FragmentDirectiveRangeFinder::findRangeFromTextDirective(directive, document);
         if (!foundRange)
             return false;
 

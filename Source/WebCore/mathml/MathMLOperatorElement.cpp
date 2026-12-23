@@ -31,6 +31,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "ElementInlines.h"
+#include "JSMathMLElement.h"
 #include "NodeName.h"
 #include "RenderMathMLOperator.h"
 #include "RenderObjectInlines.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLOperatorElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLOperatorElement, MathMLElement);
 
 using namespace MathMLNames;
 using namespace MathMLOperatorDictionary;
@@ -51,9 +52,9 @@ MathMLOperatorElement::MathMLOperatorElement(const QualifiedName& tagName, Docum
     ASSERT(hasTagName(MathMLNames::moTag));
 }
 
-Ref<MathMLOperatorElement> MathMLOperatorElement::create(const QualifiedName& tagName, Document& document)
+MathMLOperatorElement& MathMLOperatorElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLOperatorElement(tagName, document));
+    return *new MathMLOperatorElement(tagName, document);
 }
 
 MathMLOperatorElement::OperatorChar MathMLOperatorElement::parseOperatorChar(StringView string)

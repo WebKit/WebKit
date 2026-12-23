@@ -35,10 +35,9 @@ namespace WebCore {
 
 // A "generic" cue is a non-WebVTT cue, so it is not positioned/sized with the WebVTT logic.
 class TextTrackCueGeneric final : public VTTCue {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(TextTrackCueGeneric, WEBCORE_EXPORT);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrackCueGeneric);
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackCueGeneric);
 public:
-    WEBCORE_EXPORT static Ref<TextTrackCueGeneric> create(ScriptExecutionContext&, const MediaTime& start, const MediaTime& end, const String& content);
+    WEBCORE_EXPORT static TextTrackCueGeneric& create(ScriptExecutionContext&, const MediaTime& start, const MediaTime& end, const String& content);
     ~TextTrackCueGeneric();
 
     ExceptionOr<void> setPosition(const LineAndPositionSetting&) final;
@@ -72,7 +71,7 @@ private:
     bool isOrderedBefore(const TextTrackCue*) const final;
     bool isPositionedAbove(const TextTrackCue*) const final;
 
-    RefPtr<VTTCueBox> createDisplayTree() final;
+    VTTCueBox* createDisplayTree() final;
 
     bool cueContentsMatch(const TextTrackCue&) const final;
 

@@ -33,6 +33,9 @@
 #include <JavaScriptCore/Breakpoint.h>
 #include <JavaScriptCore/InspectorBackendDispatchers.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -70,7 +73,7 @@ class FrameDOMAgent final : public InspectorAgentBase, public Inspector::DOMBack
 #if ENABLE(VIDEO)
     , public InspectorMediaEventTracker::Client
 #endif
-    , public CanMakeCheckedPtr<FrameDOMAgent> {
+    , public CanMakeWeakPtr<FrameDOMAgent>, public CanMakeCheckedPtr<FrameDOMAgent> {
     WTF_MAKE_NONCOPYABLE(FrameDOMAgent);
     WTF_MAKE_TZONE_ALLOCATED(FrameDOMAgent);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(FrameDOMAgent);
@@ -147,7 +150,6 @@ public:
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
     void frameOwnerContentFrameChanged(HTMLFrameOwnerElement&);
-    void willDestroyDOMNode(Node&);
     NODELETE void willModifyDOMAttr(Element&, const AtomString& oldValue, const AtomString& newValue);
     void didModifyDOMAttr(Element&, const AtomString& name, const AtomString& value);
     void didRemoveDOMAttr(Element&, const AtomString& name);
@@ -173,9 +175,9 @@ public:
 
     // Public accessors
     Node* nodeForId(Inspector::Protocol::DOM::NodeId);
-    RefPtr<Node> assertNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Node* assertNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
     Inspector::Protocol::DOM::NodeId boundNodeId(const Node*);
-    Vector<Ref<Node>> boundNodes() const;
+    GCRootedVector<Node*> boundNodes() const;
     Inspector::Protocol::DOM::NodeId pushNodePathToFrontend(Node*);
     Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> pushStyleablePathToFrontend(const Styleable&);
     Inspector::Protocol::DOM::NodeId pushStyleableElementToFrontend(const Styleable&);
@@ -195,14 +197,15 @@ private:
 
     Inspector::Protocol::DOM::NodeId bind(Node&);
     void unbind(Node&);
+    void boundNodeDied(Inspector::Protocol::DOM::NodeId);
     void discardBindings();
 
-    RefPtr<Element> assertElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<Node> assertEditableNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<Element> assertEditableElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<HTMLFrameOwnerElement> assertChildFrameOwner(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&);
+    Element* assertElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Node* assertEditableNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Element* assertEditableElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    HTMLFrameOwnerElement* assertChildFrameOwner(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&);
 
-    RefPtr<Node> nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId&);
+    Node* nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId&);
     RefPtr<Inspector::Protocol::Runtime::RemoteObject> resolveNodeInternal(Node*, const String& objectGroup);
 
     Ref<Inspector::Protocol::DOM::AccessibilityProperties> buildObjectForAccessibilityProperties(Node&);
@@ -221,7 +224,7 @@ private:
     void reset();
     void destroyedNodesTimerFired();
 
-    RefPtr<Node> nodeForPath(const String& path);
+    Node* nodeForPath(const String& path);
 
     void innerHighlightQuad(std::unique_ptr<FloatQuad>, RefPtr<JSON::Object>&& color, RefPtr<JSON::Object>&& outlineColor, std::optional<bool>&& usePageCoordinates);
     Inspector::CommandResult<void> innerHighlightNode(std::optional<int>&& nodeId, const String& objectId, Ref<JSON::Object>&& highlightConfig, RefPtr<JSON::Object>&& gridOverlayConfig, RefPtr<JSON::Object>&& flexOverlayConfig, std::optional<bool>&& showRulers);
@@ -235,7 +238,7 @@ private:
 
     struct InspectorEventListener {
         Inspector::Protocol::DOM::EventListenerId identifier { 1 };
-        RefPtr<EventTarget> eventTarget;
+        GCPersistent<EventTarget> eventTarget;
         RefPtr<EventListener> eventListener;
         AtomString eventType;
         bool useCapture { false };
@@ -276,14 +279,14 @@ private:
     WeakRef<InspectorOverlay> m_overlay;
     const CheckedRef<Inspector::InjectedScriptManager> m_injectedScriptManager;
 
-    WeakHashMap<Node, Inspector::Protocol::DOM::NodeId, WeakPtrImplWithEventTargetData> m_nodeToId;
-    HashMap<Inspector::Protocol::DOM::NodeId, WeakPtr<Node, WeakPtrImplWithEventTargetData>> m_idToNode;
+    GCWeakHashMap<Node, Inspector::Protocol::DOM::NodeId, WeakPtrImplWithEventTargetData> m_nodeToId;
+    HashMap<Inspector::Protocol::DOM::NodeId, GCWeak<Node, WeakPtrImplWithEventTargetData>> m_idToNode;
     HashSet<Inspector::Protocol::DOM::NodeId> m_childrenRequested;
     Inspector::Protocol::DOM::NodeId m_lastNodeId { 1 };
-    RefPtr<Document> m_document;
-    RefPtr<Node> m_inspectedNode;
-    RefPtr<Node> m_mousedOverNode;
-    RefPtr<Node> m_nodeToFocus;
+    GCPersistent<Document> m_document;
+    GCPersistent<Node> m_inspectedNode;
+    GCPersistent<Node> m_mousedOverNode;
+    GCPersistent<Node> m_nodeToFocus;
 
     std::unique_ptr<InspectorOverlay::Highlight::Config> m_inspectModeHighlightConfig;
     std::optional<InspectorOverlay::Grid::Config> m_inspectModeGridOverlayConfig;
@@ -296,7 +299,7 @@ private:
     Timer m_destroyedNodesTimer;
     Timer m_focusNodeTimer;
 
-    using SearchResults = HashMap<String, Vector<RefPtr<Node>>>;
+    using SearchResults = HashMap<String, Vector<GCPersistent<Node>>>;
     SearchResults m_searchResults;
 
     HashMap<Inspector::Protocol::DOM::EventListenerId, InspectorEventListener> m_eventListenerEntries;

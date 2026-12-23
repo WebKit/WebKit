@@ -228,7 +228,7 @@ bool LegacyRenderSVGPath::shouldGenerateMarkerPositions() const
     if (!style().hasMarkers())
         return false;
 
-    if (!protect(graphicsElement())->supportsMarkers())
+    if (!graphicsElement().supportsMarkers())
         return false;
 
     auto* resources = SVGResourcesCache::cachedResourcesForRenderer(*this);

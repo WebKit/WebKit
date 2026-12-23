@@ -57,7 +57,7 @@ struct MediaTrackSupportedConstraints;
 
 template<typename IDLType> class DOMPromiseDeferred;
 
-class MediaDevices final : public RefCounted<MediaDevices>, public ActiveDOMObject, public EventTarget {
+class MediaDevices final : public RefCounted<MediaDevices>, public ActiveDOMObject, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(MediaDevices);
 public:
     static Ref<MediaDevices> create(Document&);

@@ -277,14 +277,14 @@ void RenderThemeIOS::adjustTextFieldStyle(Style::ComputedStyle& style, const Ele
     bool hasTextfieldAppearance = false;
     // Do not force a background color for elements that have a textfield
     // appearance by default, so that their background color can be styled.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*element)) {
         // <input type=search> is the only TextFieldInputType that has a
         // non-textfield appearance value.
         hasTextfieldAppearance = input->isTextField() && !input->isSearchField();
     }
 
     auto adjustBackgroundColor = [&] {
-        auto styleColorOptions = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
+        auto styleColorOptions = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
         if (style.backgroundColor() != systemColor(CSSValueID::AppleSystemOpaqueTertiaryFill, styleColorOptions))
             return;
 
@@ -440,15 +440,15 @@ void RenderThemeIOS::adjustControlBorderRadius(Style::ComputedStyle& style, cons
     auto usesLargeButtonRadius = [&] {
         if (is<HTMLButtonElement>(element))
             return true;
-        if (RefPtr select = dynamicDowncast<HTMLSelectElement>(element))
+        if (auto* select = dynamicDowncast<HTMLSelectElement>(element))
             return select->boxType(&style) == HTMLSelectElement::BoxType::DropdownBox;
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(element))
+        if (auto* input = dynamicDowncast<HTMLInputElement>(element))
             return input->isTextButton();
         return false;
     };
 
     auto isPill = [&] {
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(element); input && input->isSearchField())
+        if (auto* input = dynamicDowncast<HTMLInputElement>(element); input && input->isSearchField())
             return true;
 #if ENABLE(FORM_CONTROL_REFRESH)
         if (element.document().settings().formControlRefreshEnabled())
@@ -559,7 +559,7 @@ void RenderThemeIOS::adjustMenuListButtonStyle(Style::ComputedStyle& style, cons
     // "-webkit-appearance: menulist-button".
     if (is<HTMLSelectElement>(*element) && !element->hasAttributeWithoutSynchronization(HTMLNames::multipleAttr))
         adjustSelectListButtonStyle(style);
-    else if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element))
+    else if (auto* input = dynamicDowncast<HTMLInputElement>(*element))
         adjustInputElementButtonStyle(style, *input);
 }
 
@@ -929,7 +929,7 @@ void RenderThemeIOS::adjustButtonLikeControlStyle(Style::ComputedStyle& style, c
         return;
 
     if (!style.accentColor().isAuto()) {
-        auto tintColor = style.usedAccentColor(protect(element.document())->styleColorOptions(&style, StyleColorOptionsPurpose::Rendering));
+        auto tintColor = style.usedAccentColor(element.document().styleColorOptions(&style, StyleColorOptionsPurpose::Rendering));
         if (isSubmitStyleButton(&element))
             style.setOverrideBackgroundColor(WTF::move(tintColor));
         else
@@ -1035,7 +1035,7 @@ Color RenderThemeIOS::insertionPointColor()
 
 Color RenderThemeIOS::autocorrectionReplacementMarkerColor(const RenderText& renderer) const
 {
-    auto caretColor = CaretBase::computeCaretColor(protect(renderer.style()), protect(renderer.textNode()));
+    auto caretColor = CaretBase::computeCaretColor(protect(renderer.style()), renderer.textNode());
     if (!caretColor.isValid())
         caretColor = insertionPointColor();
 

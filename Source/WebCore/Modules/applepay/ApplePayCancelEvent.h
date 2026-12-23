@@ -28,6 +28,7 @@
 #if ENABLE(APPLE_PAY)
 
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 #include "PaymentSessionError.h"
 
 namespace WebCore {
@@ -35,19 +36,23 @@ namespace WebCore {
 class PaymentSessionError;
 
 class ApplePayCancelEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayCancelEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayCancelEvent);
 public:
-    static Ref<ApplePayCancelEvent> create(const AtomString& type, PaymentSessionError&& sessionError)
+    static ApplePayCancelEvent& create(const AtomString& type, PaymentSessionError&& sessionError)
     {
-        return adoptRef(*new ApplePayCancelEvent(type, WTF::move(sessionError)));
+        return *new ApplePayCancelEvent(type, WTF::move(sessionError));
     }
 
     ApplePaySessionError sessionError() const;
+
+    JSValueInWrappedObject& cachedSessionError() LIFETIME_BOUND { return m_cachedSessionError; }
 
 private:
     explicit ApplePayCancelEvent(const AtomString&, PaymentSessionError&&);
 
     PaymentSessionError m_sessionError;
+
+    JSValueInWrappedObject m_cachedSessionError;
 };
 
 } // namespace WebCore

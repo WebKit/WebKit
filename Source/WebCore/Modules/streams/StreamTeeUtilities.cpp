@@ -28,6 +28,7 @@
 #include "StreamTeeUtilities.h"
 
 #include "ContextDestructionObserverInlines.h"
+#include "GCWeak.h"
 #include "JSDOMConvertBufferSource.h"
 #include "JSDOMPromise.h"
 #include "JSDOMPromiseDeferred.h"
@@ -160,7 +161,7 @@ public:
 
     void queueMicrotaskWithValue(JSC::JSValue value, Function<void(JSC::JSValue)>&& task)
     {
-        RefPtr context = m_context;
+        RefPtr context = m_context.lock();
         if (!context)
             return;
 
@@ -198,7 +199,7 @@ private:
         clearReasons();
     }
 
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     const Ref<ReadableStream> m_stream;
     RefPtr<ReadableStreamDefaultReader> m_defaultReader;
     RefPtr<ReadableStreamBYOBReader> m_byobReader;

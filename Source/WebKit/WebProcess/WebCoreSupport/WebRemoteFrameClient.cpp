@@ -74,7 +74,7 @@ void WebRemoteFrameClient::frameDetached()
         return;
     }
 
-    RefPtr ownerElement = coreFrame->ownerElement();
+    auto* ownerElement = coreFrame->ownerElement();
 
     if (RefPtr parent = coreFrame->tree().parent()) {
         coreFrame->tree().detachFromParent();
@@ -83,7 +83,7 @@ void WebRemoteFrameClient::frameDetached()
     m_frame->invalidate();
 
     if (ownerElement)
-        protect(ownerElement->document())->checkCompleted();
+        ownerElement->document().checkCompleted();
 }
 
 void WebRemoteFrameClient::destroyProvisionalFrame()
@@ -150,7 +150,7 @@ void WebRemoteFrameClient::postMessageToRemote(FrameIdentifier source, const Sec
 
 void WebRemoteFrameClient::changeLocation(FrameLoadRequest&& request, std::optional<PrivateClickMeasurement>&& privateClickMeasurement)
 {
-    if (RefPtr page = protect(request.requester())->page())
+    if (RefPtr page = request.requester().page())
         request.resourceRequest().setIsAppInitiated(page->topDocumentLastNavigationWasAppInitiated());
 
     NavigationAction action(request);

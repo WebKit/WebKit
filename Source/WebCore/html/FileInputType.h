@@ -95,7 +95,7 @@ private:
     void filesChosen(const Vector<FileChooserFileInfo>&, const String& displayString = { }, Icon* = nullptr) final;
     void filesChosen(const Vector<String>& paths, const Vector<String>& replacementPaths = { });
     void fileChoosingCancelled();
-    RefPtr<Element> fileChooserElement() const final;
+    Element* fileChooserElement() const final;
 
     // FileIconLoaderClient implementation.
     void iconLoaded(RefPtr<Icon>&&) final;

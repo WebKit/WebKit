@@ -37,6 +37,8 @@
 #include <WebCore/EventTarget.h>
 #include <WebCore/FindOptions.h>
 #include <WebCore/FloatRect.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/PlatformMouseEvent.h>
 #include <WebCore/PluginData.h>
@@ -516,7 +518,7 @@ protected:
 
     SingleThreadWeakPtr<PluginView> m_view;
     WeakPtr<WebFrame> m_frame;
-    WeakPtr<WebCore::HTMLPlugInElement, WebCore::WeakPtrImplWithEventTargetData> m_element;
+    WebCore::GCWeak<WebCore::HTMLPlugInElement, WebCore::WeakPtrImplWithEventTargetData> m_element;
 
     // m_data grows as we receive data in the primary request (PDFPluginBase::streamDidReceiveData())
     // but also as byte range requests are received via m_incrementalLoader, so it may have "holes"
@@ -552,7 +554,7 @@ protected:
 #if PLATFORM(MAC)
     RefPtr<PDFPluginAnnotation> m_activeAnnotation;
 #endif
-    RefPtr<WebCore::Element> m_annotationContainer;
+    WebCore::GCPersistent<WebCore::Element> m_annotationContainer;
     bool m_pdfDocumentWasMutated { false };
 
 #if HAVE(INCREMENTAL_PDF_APIS)

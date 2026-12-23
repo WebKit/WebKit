@@ -27,11 +27,13 @@
 #include "config.h"
 #include "RejectedPromiseTracker.h"
 
+#include "EventLoop.h"
 #include "EventNames.h"
 #include "EventTarget.h"
 #include "EventTargetInlines.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromise.h"
+#include "Microtasks.h"
 #include "Node.h"
 #include "PromiseRejectionEvent.h"
 #include "ScriptExecutionContext.h"
@@ -134,6 +136,7 @@ void RejectedPromiseTracker::promiseRejected(JSDOMGlobalObject& globalObject, JS
     // Remove it first so that the new entry is ordered by its own rejection.
     m_aboutToBeNotifiedRejectedPromises.remove(&promise);
     m_aboutToBeNotifiedRejectedPromises.add(&promise, UnhandledPromise { globalObject, promise, createScriptCallStackFromReason(globalObject, reason), WTF::move(unmaskedURL) });
+    m_context->eventLoop().microtaskQueue().didQueueRejectedPromiseNotification();
 }
 
 void RejectedPromiseTracker::promiseHandled(JSDOMGlobalObject& globalObject, JSPromise& promise)
@@ -189,11 +192,11 @@ void RejectedPromiseTracker::reportUnhandledRejections(UnhandledPromiseMap&& unh
             WTF::move(domPromise),
             promise.result(),
         };
-        Ref event = PromiseRejectionEvent::create(lexicalGlobalObject, eventNames().unhandledrejectionEvent, WTF::move(initializer));
+        auto& event = PromiseRejectionEvent::create(lexicalGlobalObject, eventNames().unhandledrejectionEvent, WTF::move(initializer));
         RefPtr target = m_context->errorEventTarget();
         target->dispatchEvent(event);
 
-        if (!event->defaultPrevented())
+        if (!event.defaultPrevented())
             m_context->reportUnhandledPromiseRejection(lexicalGlobalObject, promise, unhandledPromise.callStack(), unhandledPromise.unmaskedSourceURL());
 
         if (!promise.isHandled())
@@ -222,7 +225,7 @@ void RejectedPromiseTracker::reportRejectionHandled(Ref<DOMPromise>&& rejectedPr
         WTF::move(rejectedPromise),
         promise.result(),
     };
-    Ref event = PromiseRejectionEvent::create(*globalObject, eventNames().rejectionhandledEvent, WTF::move(initializer));
+    auto& event = PromiseRejectionEvent::create(*globalObject, eventNames().rejectionhandledEvent, WTF::move(initializer));
     RefPtr target = m_context->errorEventTarget();
     target->dispatchEvent(event);
 }

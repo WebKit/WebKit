@@ -20,9 +20,9 @@
 
 [
     ExportToWrappedFunction,
+    GCAllocated,
     GenerateIsReachable=ImplOwnerNodeRoot,
     LegacyUnenumerableNamedProperties,
-    ReportExtraMemoryCost,
     Exposed=Window
 ] interface HTMLCollection {
     readonly attribute unsigned long length;

@@ -54,33 +54,26 @@ class Scope;
 }
 
 class ShadowRoot final : public DocumentFragment, public TreeScope {
-    WTF_MAKE_TZONE_ALLOCATED(ShadowRoot);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ShadowRoot);
+    WEBCORE_MAKE_NODE_ALLOCATED(ShadowRoot);
 public:
-    using DocumentFragment::checkedPtrCount;
-    using DocumentFragment::checkedPtrCountWithoutThreadCheck;
-    using DocumentFragment::decrementCheckedPtrCount;
-    using DocumentFragment::incrementCheckedPtrCount;
-    using DocumentFragment::setDidBeginCheckedPtrDeletion;
-
     enum class Clonable : bool { No, Yes };
 
-    static Ref<ShadowRoot> create(Document& document, ShadowRootMode type, SlotAssignmentMode assignmentMode = SlotAssignmentMode::Named,
+    static ShadowRoot& create(Document& document, ShadowRootMode type, SlotAssignmentMode assignmentMode = SlotAssignmentMode::Named,
         ShadowRootDelegatesFocus delegatesFocus = ShadowRootDelegatesFocus::No, Clonable clonable = Clonable::No, ShadowRootSerializable serializable = ShadowRootSerializable::No, ShadowRootAvailableToElementInternals availableToElementInternals = ShadowRootAvailableToElementInternals::No,
         RefPtr<CustomElementRegistry>&& registry = nullptr, ShadowRootKeepsCustomElementRegistryNull keepsRegistryNull = ShadowRootKeepsCustomElementRegistryNull::No, const AtomString& referenceTarget = nullAtom())
     {
-        return adoptRef(*new ShadowRoot(document, type, assignmentMode, delegatesFocus, clonable, serializable, availableToElementInternals, WTF::move(registry), keepsRegistryNull, referenceTarget));
+        return *new ShadowRoot(document, type, assignmentMode, delegatesFocus, clonable, serializable, availableToElementInternals, WTF::move(registry), keepsRegistryNull, referenceTarget);
     }
 
-    static Ref<ShadowRoot> create(Document& document, std::unique_ptr<SlotAssignment>&& assignment)
+    static ShadowRoot& create(Document& document, std::unique_ptr<SlotAssignment>&& assignment)
     {
-        return adoptRef(*new ShadowRoot(document, WTF::move(assignment)));
+        return *new ShadowRoot(document, WTF::move(assignment));
     }
 
     virtual ~ShadowRoot();
 
-    using DocumentFragment::ref;
-    using DocumentFragment::deref;
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    void gcClearWeakPointersOfOwnedObjects() const;
 
     using TreeScope::getElementById;
     using TreeScope::rootNode;
@@ -102,7 +95,7 @@ public:
 
     Element* host() const { return m_host; }
     Element& hostForBindings() const { return *m_host; }
-    void setHost(WeakPtr<Element, WeakPtrImplWithEventTargetData>&& host) { m_host = WTF::move(host); }
+    void setHost(Element* host) { m_host.set(*this, host); }
 
     bool keepsCustomElementRegistryNull() const { return m_keepsCustomElementRegistryNull; }
 
@@ -112,7 +105,7 @@ public:
     String innerHTML() const;
     ExceptionOr<void> setInnerHTML(Variant<Ref<TrustedHTML>, String>&&);
 
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
 
     Element* activeElement() const;
@@ -128,7 +121,7 @@ public:
     void renameSlotElement(HTMLSlotElement&, const AtomString& oldName, const AtomString& newName);
     void addSlotElementByName(const AtomString&, HTMLSlotElement&);
     void removeSlotElementByName(const AtomString&, HTMLSlotElement&, ContainerNode& oldParentOfRemovedTree);
-    void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>& current);
+    void slotManualAssignmentDidChange(HTMLSlotElement&, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& previous, Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>& current);
     void didRemoveManuallyAssignedNode(HTMLSlotElement&, const Node&);
     void slotFallbackDidChange(HTMLSlotElement&);
     NODELETE inline void resolveSlotsBeforeNodeInsertionOrRemoval(); // Defined in SlotAssignment.h
@@ -141,7 +134,7 @@ public:
     inline void hostChildElementDidChange(const Element&); // Defined in SlotAssignment.h
     inline void hostChildElementDidChangeSlotAttribute(Element&, const AtomString& oldValue, const AtomString& newValue); // Defined in SlotAssignment.h
 
-    const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&);
+    const Vector<GCWeak<Node, WeakPtrImplWithEventTargetData>>* assignedNodesForSlot(const HTMLSlotElement&);
 
     void moveShadowRootToNewParentScope(TreeScope&, Document&);
     void moveShadowRootToNewDocument(Document& oldDocument, Document& newDocument);
@@ -150,12 +143,12 @@ public:
     const PartMappings& partMappings() const LIFETIME_BOUND;
     void invalidatePartMappings();
 
-    Vector<Ref<WebAnimation>> getAnimations();
+    Vector<GCPersistent<WebAnimation>> getAnimations();
 
     bool hasReferenceTarget() const { return !m_referenceTarget.isNull(); }
     const AtomString& referenceTarget() const LIFETIME_BOUND { return m_referenceTarget; }
     void setReferenceTarget(const AtomString&);
-    RefPtr<Element> referenceTargetElement() const
+    Element* referenceTargetElement() const
     {
         return m_referenceTarget.isNull() ? nullptr : getElementById(m_referenceTarget);
     }
@@ -183,8 +176,8 @@ private:
     ShadowRootMode m_mode { ShadowRootMode::UserAgent };
     SlotAssignmentMode m_slotAssignmentMode { SlotAssignmentMode::Named };
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_host;
-    const RefPtr<StyleSheetList> m_styleSheetList;
+    NodeLink<Element> m_host;
+    GCMember<StyleSheetList> m_styleSheetList;
 
     std::unique_ptr<Style::Scope> m_styleScope;
     const std::unique_ptr<SlotAssignment> m_slotAssignment;
@@ -203,7 +196,7 @@ inline bool hasShadowRootParent(const Node& node)
     return node.parentNode() && node.parentNode()->isShadowRoot();
 }
 
-Vector<Ref<ShadowRoot>> assignedShadowRootsIfSlotted(const Node&);
+GCRootedVector<ShadowRoot*> assignedShadowRootsIfSlotted(const Node&);
 
 } // namespace WebCore
 

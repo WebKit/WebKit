@@ -62,7 +62,7 @@ public:
     WEBCORE_EXPORT void createTextIndicatorForTextEffectID(const WTF::UUID&, CompletionHandler<void(RefPtr<TextIndicator>&&)>&&);
 
 private:
-    RefPtr<Document> document() const;
+    Document* document() const;
     std::optional<SimpleRange> rangeForTextEffectID(const WTF::UUID&) const;
     void removeTransparentMarkersForTextEffectID(const WTF::UUID&);
 

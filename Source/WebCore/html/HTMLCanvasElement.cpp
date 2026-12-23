@@ -43,6 +43,7 @@
 #include "ElementInlines.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCAllocation.h"
 #include "GPU.h"
 #include "GPUBasedCanvasRenderingContext.h"
 #include "GPUCanvasContext.h"
@@ -58,7 +59,7 @@
 #include "ImageUtilities.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMConvertDictionary.h"
-#include "JSNodeCustomInlines.h"
+#include "JSHTMLCanvasElement.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "Logging.h"
@@ -77,7 +78,10 @@
 #include "StringAdaptors.h"
 #include "UpdateElementGeometryOptions.h"
 #include "WebCoreOpaqueRoot.h"
+#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
 #include <JavaScriptCore/JSCInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
 #include <math.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RAMSize.h>
@@ -112,7 +116,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLCanvasElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLCanvasElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLCanvasElement>());
 
 using namespace HTMLNames;
 
@@ -128,28 +134,24 @@ HTMLCanvasElement::HTMLCanvasElement(const QualifiedName& tagName, Document& doc
     ASSERT(hasTagName(canvasTag));
 }
 
-Ref<HTMLCanvasElement> HTMLCanvasElement::create(Document& document)
+HTMLCanvasElement& HTMLCanvasElement::create(Document& document)
 {
-    auto canvas = adoptRef(*new HTMLCanvasElement(canvasTag, document));
-    canvas->suspendIfNeeded();
+    auto& canvas = *new HTMLCanvasElement(canvasTag, document);
+    canvas.suspendIfNeeded();
     return canvas;
 }
 
-Ref<HTMLCanvasElement> HTMLCanvasElement::create(const QualifiedName& tagName, Document& document)
+HTMLCanvasElement& HTMLCanvasElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto canvas = adoptRef(*new HTMLCanvasElement(tagName, document));
-    canvas->suspendIfNeeded();
+    auto& canvas = *new HTMLCanvasElement(tagName, document);
+    canvas.suspendIfNeeded();
     return canvas;
 }
 
 HTMLCanvasElement::~HTMLCanvasElement()
 {
-    // FIXME: This has to be called here because Style::CanvasImage::canvasDestroyed()
-    // downcasts the CanvasBase object to HTMLCanvasElement. That invokes virtual methods, which should be
-    // avoided in destructors, but works as long as it's done before HTMLCanvasElement destructs completely.
-    notifyObserversCanvasDestroyed();
-    removeCanvasNeedingPreparationForDisplayOrFlush();
-    protect(document())->cancelCanvasPaintEvent(*this);
+    if (m_context)
+        deferUntilAfterSweep([context = WTF::move(m_context)] { });
 }
 
 bool HTMLCanvasElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const
@@ -250,15 +252,15 @@ bool HTMLCanvasElement::hasDrawableContent() const
 
 void HTMLCanvasElement::requestPaint()
 {
-    protect(document())->requestCanvasPaintEvent(*this);
+    document().requestCanvasPaintEvent(*this);
 }
 
 void HTMLCanvasElement::dispatchPaintEvent()
 {
-    Vector<Ref<Element>> changedElements;
-    for (Ref element : std::exchange(m_changedDrawableElements, { })) {
-        if (element->isDescendantOf(*this) && element->isCanvasDrawable())
-            changedElements.append(WTF::move(element));
+    Vector<GCPersistent<Element>> changedElements;
+    for (auto& weakElement : std::exchange(m_changedDrawableElements, { })) {
+        if (auto* element = weakElement.get(); element && element->isDescendantOf(*this) && element->isCanvasDrawable())
+            changedElements.append(*element);
     }
 
     CanvasPaintEvent::Init init;
@@ -269,7 +271,7 @@ void HTMLCanvasElement::dispatchPaintEvent()
 void HTMLCanvasElement::drawableElementDidChange(Element& drawableElement)
 {
     m_changedDrawableElements.add(drawableElement);
-    protect(document())->requestCanvasPaintEvent(*this);
+    document().requestCanvasPaintEvent(*this);
 }
 
 std::optional<CanvasElementSnapshot> HTMLCanvasElement::canvasDrawableSnapshot(Element& element) const
@@ -293,23 +295,23 @@ ExceptionOr<Ref<CanvasElementImage>> HTMLCanvasElement::captureElementImage(Elem
     return Exception { ExceptionCode::InvalidStateError };
 }
 
-ExceptionOr<Ref<Element>> HTMLCanvasElement::canvasDrawableElement(const CanvasElementImageSource& source) const
+ExceptionOr<Element&> HTMLCanvasElement::canvasDrawableElement(const CanvasElementImageSource& source) const
 {
     return WTF::switchOn(source,
-        [&](const Ref<Element>& element) -> ExceptionOr<Ref<Element>> {
+        [&](const GCPersistent<Element>& element) -> ExceptionOr<Element&> {
             if (!element->isCanvasDrawableIntoCanvas(*this))
                 return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element is not canvas drawable."_s };
-            return Ref { element };
+            return *element;
         },
-        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<Ref<Element>> {
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<Element&> {
             if (!elementImage->snapshot())
                 return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: elementImage is closed."_s };
-            RefPtr element = elementImage->element();
+            auto* element = elementImage->element();
             if (!element)
                 return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element of elementImage was deleted."_s };
             if (!element->isCanvasDrawableIntoCanvas(*this))
                 return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element is not canvas drawable."_s };
-            return element.releaseNonNull();
+            return *element;
         }
     );
 }
@@ -342,17 +344,14 @@ FloatSize HTMLCanvasElement::paintScaleFactor() const
 
 ExceptionOr<void> HTMLCanvasElement::updateElementCanvasTransform(Element& element, const std::optional<TransformationMatrix>& canvasTransform)
 {
-    Ref protectedElement = element;
-
     if (!canvasTransform) {
-        protectedElement->setCanvasTransform(canvasTransform);
+        element.setCanvasTransform(canvasTransform);
         return { };
     }
 
     // Forced layout can make arbitrary DOM mutations.
-    Ref protectedThis { *this };
-    Ref document = protectedElement->document();
-    document->updateLayout();
+    auto& document = element.document();
+    document.updateLayout();
 
     auto effectiveCanvasTransform = [&] -> TransformationMatrix {
         CheckedPtr canvasRenderer = dynamicDowncast<RenderHTMLCanvas>(renderer());
@@ -361,7 +360,7 @@ ExceptionOr<void> HTMLCanvasElement::updateElementCanvasTransform(Element& eleme
 
         // Cancel out localToCanvasTransform in canvasTransform, so the element
         // lands exactly where it was drawn.
-        if (auto localToCanvasTransform = canvasRenderer->localToCanvasTransform(protectedElement)) {
+        if (auto localToCanvasTransform = canvasRenderer->localToCanvasTransform(element)) {
             if (auto inverse = localToCanvasTransform->inverse())
                 return inverse->multiply(*canvasTransform);
         }
@@ -369,11 +368,11 @@ ExceptionOr<void> HTMLCanvasElement::updateElementCanvasTransform(Element& eleme
         return *canvasTransform;
     }();
 
-    protectedElement->setCanvasTransform(effectiveCanvasTransform);
+    element.setCanvasTransform(effectiveCanvasTransform);
     return { };
 }
 
-ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Ref<Element>&& element, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder)
+ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Element& element, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder)
 {
     if (canvasTransform) {
         auto result = updateElementCanvasTransform(element, canvasTransform);
@@ -407,7 +406,7 @@ ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(const CanvasElementIm
     return updateElementGeometry(element.releaseReturnValue(), canvasTransform, options.preserveHitTestOrder);
 }
 
-ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(Ref<Element>&& element)
+ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(Element& element)
 {
     // FIXME: Clear the element's canvasClip also.
     auto result = updateElementCanvasTransform(element, std::nullopt);
@@ -428,12 +427,12 @@ ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(const CanvasElementIma
 
 ExceptionOr<Ref<DOMMatrix>> HTMLCanvasElement::getElementTransform(const Element& element)
 {
-    Ref protectedElement = element;
+    auto& protectedElement = element;
 
-    if (!protectedElement->isDescendantOf(*this) || !protectedElement->isCanvasDrawable())
+    if (!protectedElement.isDescendantOf(*this) || !protectedElement.isCanvasDrawable())
         return Exception { ExceptionCode::InvalidStateError };
 
-    if (auto canvasTransform = protectedElement->canvasTransform())
+    if (auto canvasTransform = protectedElement.canvasTransform())
         return DOMMatrix::create(WTF::move(*canvasTransform), canvasTransform->isAffine() ? DOMMatrixReadOnly::Is2D::Yes : DOMMatrixReadOnly::Is2D::No);
 
     return DOMMatrix::create(TransformationMatrix::identity, DOMMatrixReadOnly::Is2D::Yes);
@@ -625,7 +624,7 @@ RefPtr<CanvasRenderingContext2D> HTMLCanvasElement::createContext2d(const String
     context->setDynamicRangeLimit(m_dynamicRangeLimit);
 #if HAVE(SUPPORT_HDR_DISPLAY)
     if (context->isHDR())
-        protect(document())->setHasHDRContent();
+        document().setHasHDRContent();
 #endif
 #endif // ENABLE(PIXEL_FORMAT_RGBA16F)
 
@@ -769,8 +768,8 @@ GPUCanvasContext* HTMLCanvasElement::createContextWebGPU(const String& type, GPU
     if (!document().settings().webGPUEnabled() || !gpu)
         return nullptr;
 
-    Ref document = this->document();
-    m_context = GPUCanvasContext::create(*this, *gpu, document.ptr());
+    auto& document = this->document();
+    m_context = GPUCanvasContext::create(*this, *gpu, &document);
 
     if (m_context) {
         // Need to make sure a RenderLayer and compositing layer get created for the Canvas.
@@ -890,7 +889,7 @@ void HTMLCanvasElement::paint(GraphicsContext& context, const LayoutRect& r)
     clearPendingEntireContentsUpdate();
 
     if (!context.paintingDisabled()) {
-        bool isPrinting = protect(document())->printing();
+        bool isPrinting = document().printing();
         // Keep the bitmap for pixelated and crisp-edges image rendering.
         bool drewRecording = isPrinting && context.imageInterpolationQuality() != InterpolationQuality::DoNotInterpolate && renderingContext->drawRecordingForPrinting(context, snappedIntRect(r));
         if (!drewRecording && (!usesContentsAsLayerContents() || isPrinting || m_isSnapshotting)) {
@@ -938,14 +937,14 @@ ExceptionOr<UncachedString> HTMLCanvasElement::toDataURL(const String& mimeType,
 
     if (size().isEmpty())
         return UncachedString { "data:,"_s };
-    Ref document = this->document();
-    if (document->settings().webAPIStatisticsEnabled())
+    auto& document = this->document();
+    if (document.settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logCanvasRead(document);
 
     auto encodingMIMEType = MIMETypeRegistry::imageMIMETypeForEncoding(mimeType);
     auto quality = qualityFromJSValue(qualityValue);
 
-    if (document->requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::Canvas))
+    if (document.requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::Canvas))
         return UncachedString { encodeDataURL(createImageForNoiseInjection(), encodingMIMEType, quality) };
 
 #if USE(CG)
@@ -954,7 +953,7 @@ ExceptionOr<UncachedString> HTMLCanvasElement::toDataURL(const String& mimeType,
         return UncachedString { encodeDataURL(imageData->byteArrayPixelBuffer().get(), encodingMIMEType, quality) };
 #endif
 
-    if (auto url = document->quirks().advancedPrivacyProtectionSubstituteDataURLForScriptWithFeatures(lastFillText(), width(), height()); !url.isNull()) {
+    if (auto url = document.quirks().advancedPrivacyProtectionSubstituteDataURLForScriptWithFeatures(lastFillText(), width(), height()); !url.isNull()) {
         RELEASE_LOG_INFO(FingerprintingMitigation, "HTMLCanvasElement::toDataURL: Quirking returned URL for identified fingerprinting script");
         auto consoleMessage = "Detected fingerprinting script. Quirking value returned from HTMLCanvasElement.toDataURL()"_s;
         protect(canvasBaseScriptExecutionContext())->addConsoleMessage(MessageSource::Rendering, MessageLevel::Info, consoleMessage);
@@ -974,18 +973,18 @@ ExceptionOr<void> HTMLCanvasElement::toBlob(Ref<BlobCallback>&& callbackMoveIn, 
     if (!originClean())
         return Exception { ExceptionCode::SecurityError };
 
-    Ref document = this->document();
+    auto& document = this->document();
     if (size().isEmpty()) {
         callback->scheduleCallback(document, nullptr);
         return { };
     }
-    if (document->settings().webAPIStatisticsEnabled())
+    if (document.settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logCanvasRead(document);
 
     auto encodingMIMEType = MIMETypeRegistry::imageMIMETypeForEncoding(mimeType);
     auto quality = qualityFromJSValue(qualityValue);
     Vector<uint8_t> blobData;
-    if (document->requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::Canvas))
+    if (document.requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::Canvas))
         blobData = encodeData(createImageForNoiseInjection(), encodingMIMEType, quality);
 #if USE(CG)
     else if (auto imageData = getImageData())
@@ -996,7 +995,7 @@ ExceptionOr<void> HTMLCanvasElement::toBlob(Ref<BlobCallback>&& callbackMoveIn, 
 
     RefPtr<Blob> blob;
     if (!blobData.isEmpty())
-        blob = Blob::create(document.ptr(), WTF::move(blobData), encodingMIMEType);
+        blob = Blob::create(&document, WTF::move(blobData), encodingMIMEType);
     callback->scheduleCallback(document, WTF::move(blob));
     return { };
 }
@@ -1008,7 +1007,7 @@ ExceptionOr<Ref<OffscreenCanvas>> HTMLCanvasElement::transferControlToOffscreen(
         return Exception { ExceptionCode::InvalidStateError };
 
     std::unique_ptr placeholderContext = PlaceholderRenderingContext::create(*this);
-    Ref offscreen = OffscreenCanvas::create(protect(document()).get(), *placeholderContext);
+    Ref offscreen = OffscreenCanvas::create(document(), *placeholderContext);
     m_context = WTF::move(placeholderContext);
     if (protect(m_context.get())->delegatesDisplay())
         invalidateStyleAndLayerComposition();
@@ -1023,9 +1022,9 @@ RefPtr<ImageData> HTMLCanvasElement::getImageData()
     if (!context)
         return nullptr;
 
-    Ref document = this->document();
-    if (document->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logCanvasRead(document.get());
+    auto& document = this->document();
+    if (document.settings().webAPIStatisticsEnabled())
+        ResourceLoadObserver::singleton().logCanvasRead(document);
 
     RefPtr pixelBuffer = context->drawingBufferToPixelBuffer();
     if (!pixelBuffer)
@@ -1043,10 +1042,10 @@ RefPtr<ImageData> HTMLCanvasElement::getImageData()
 RefPtr<VideoFrame> HTMLCanvasElement::toVideoFrame()
 {
 #if PLATFORM(COCOA) || USE(GSTREAMER)
-    Ref document = this->document();
+    auto& document = this->document();
 
-    if (document->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logCanvasRead(document.get());
+    if (document.settings().webAPIStatisticsEnabled())
+        ResourceLoadObserver::singleton().logCanvasRead(document);
     if (!shouldInjectNoiseBeforeReadback()) {
 #if ENABLE(WEBGL)
         if (RefPtr context = dynamicDowncast<WebGLRenderingContextBase>(m_context))
@@ -1088,15 +1087,15 @@ ExceptionOr<Ref<MediaStream>> HTMLCanvasElement::captureStream(std::optional<dou
 {
     if (!originClean())
         return Exception(ExceptionCode::SecurityError, "Canvas is tainted"_s);
-    Ref document = this->document();
-    if (document->settings().webAPIStatisticsEnabled())
-        ResourceLoadObserver::singleton().logCanvasRead(document.get());
+    auto& document = this->document();
+    if (document.settings().webAPIStatisticsEnabled())
+        ResourceLoadObserver::singleton().logCanvasRead(document);
 
     if (frameRequestRate && frameRequestRate.value() < 0)
         return Exception(ExceptionCode::NotSupportedError, "frameRequestRate is negative"_s);
 
-    auto track = CanvasCaptureMediaStreamTrack::create(document.get(), *this, WTF::move(frameRequestRate));
-    auto stream = MediaStream::create(document.get());
+    auto track = CanvasCaptureMediaStreamTrack::create(document, *this, WTF::move(frameRequestRate));
+    auto stream = MediaStream::create(document);
     stream->addTrack(track);
     return stream;
 }
@@ -1104,7 +1103,7 @@ ExceptionOr<Ref<MediaStream>> HTMLCanvasElement::captureStream(std::optional<dou
 
 SecurityOrigin* HTMLCanvasElement::securityOrigin() const
 {
-    return &protect(document())->securityOrigin();
+    return &document().securityOrigin();
 }
 
 NativeImage* HTMLCanvasElement::copiedImage() const
@@ -1218,12 +1217,23 @@ void HTMLCanvasElement::dispatchEvent(Event& event)
 
 std::unique_ptr<CSSParserContext> HTMLCanvasElement::createCSSParserContext() const
 {
-    return makeUnique<CSSParserContext>(protect(document()).get());
+    return makeUnique<CSSParserContext>(document());
 }
 
-WebCoreOpaqueRoot root(HTMLCanvasElement* canvas)
+template<typename Visitor>
+void HTMLCanvasElement::visitGCMembers(Visitor& visitor) const
 {
-    return root(static_cast<Node*>(canvas));
+    HTMLElement::visitGCMembers(visitor);
+    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, const_cast<CanvasBase&>(static_cast<const CanvasBase&>(*this)));
+}
+
+template void HTMLCanvasElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLCanvasElement::visitGCMembers(JSC::SlotVisitor&) const;
+
+void HTMLCanvasElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    if (auto* context = m_context.get())
+        context->gcClearWeakPointersBecauseCanvasDied();
 }
 
 }

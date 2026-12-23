@@ -146,7 +146,7 @@ void RenderSVGText::layout()
     // We update the transform now because updateScaledFont() needs it, but we do it a second time at the end of the layout,
     // since the transform reference box may change because of the font change.
     if (!isLayerBasedSVGEngineEnabled() && m_needsTransformUpdate) {
-        m_localTransform = protect(textElement())->animatedLocalTransform();
+        m_localTransform = textElement().animatedLocalTransform();
         updateCachedBoundariesInParents = true;
     }
 
@@ -212,7 +212,7 @@ void RenderSVGText::layout()
     } else {
         if (m_needsTransformUpdate) {
             if (previousReferenceBoxRect != transformReferenceBoxRect())
-                m_localTransform = protect(textElement())->animatedLocalTransform();
+                m_localTransform = textElement().animatedLocalTransform();
             m_needsTransformUpdate = false;
         }
         if (!updateCachedBoundariesInParents)
@@ -318,7 +318,7 @@ bool RenderSVGText::nodeAtFloatPoint(const HitTestRequest& request, HitTestResul
     PointerEventsHitRules hitRules(PointerEventsHitRules::HitTestingTargetType::SVGText, request, usedPointerEvents());
     if (hitRules.canHitBoundingBox && objectBoundingBox().contains(localPoint)) {
         updateHitTestResult(result, LayoutPoint { localPoint });
-        if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, hitTestLocation) == HitTestProgress::Stop)
+        if (result.addNodeToListBasedTestResult(nodeForHitTest(), request, hitTestLocation) == HitTestProgress::Stop)
             return true;
     }
 
@@ -365,7 +365,7 @@ bool RenderSVGText::nodeAtPoint(const HitTestRequest& request, HitTestResult& re
     PointerEventsHitRules hitRules(PointerEventsHitRules::HitTestingTargetType::SVGText, request, usedPointerEvents());
     if (hitRules.canHitBoundingBox && objectBoundingBox().contains(localPoint)) {
         updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
-        if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, locationInContainer, objectBoundingBox()) == HitTestProgress::Stop)
+        if (result.addNodeToListBasedTestResult(nodeForHitTest(), request, locationInContainer, objectBoundingBox()) == HitTestProgress::Stop)
             return true;
     }
 
@@ -411,7 +411,7 @@ bool RenderSVGText::hitTestInlineChildren(const HitTestRequest& request, HitTest
                     continue;
 
                 renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(accumulatedOffset));
-                if (result.addNodeToListBasedTestResult(protect(renderer->nodeForHitTest()).get(), request, locationInContainer, rect) == HitTestProgress::Stop)
+                if (result.addNodeToListBasedTestResult(renderer->nodeForHitTest(), request, locationInContainer, rect) == HitTestProgress::Stop)
                     return true;
             }
         }
@@ -430,7 +430,7 @@ bool RenderSVGText::hitTestInlineChildren(const HitTestRequest& request, HitTest
 void RenderSVGText::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
     ASSERT(pageSettings().layerBasedSVGEngineEnabled);
-    applySVGTransform(transform, protect(textElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, textElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 PositionWithAffinity RenderSVGText::positionForPoint(const LayoutPoint& pointInContents, HitTestSource source, const RenderFragmentContainer* fragment)
@@ -600,8 +600,8 @@ FloatRect RenderSVGText::strokeBoundingBox() const
     if (style().stroke().isNone())
         return strokeBoundaries;
 
-    Ref textElement = this->textElement();
-    SVGLengthContext lengthContext(textElement.ptr());
+    auto& textElement = this->textElement();
+    SVGLengthContext lengthContext(&textElement);
     auto strokeWidth = lengthContext.valueForLength(style().strokeWidth(), style().usedZoomForLength());
     if (strokeWidth <= 0)
         return strokeBoundaries;

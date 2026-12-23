@@ -31,6 +31,7 @@
 #include "Document.h"
 #include "ExceptionOr.h"
 #include "InbandTextTrackPrivate.h"
+#include "JSTextTrack.h"
 #include "Logging.h"
 #include "ScriptExecutionContext.h"
 #include "StyleSheetContents.h"
@@ -38,17 +39,34 @@
 #include "TextTrackList.h"
 #include "VTTRegionList.h"
 #include <math.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CString.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandGenericTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(InbandGenericTextTrack, TextTrack);
 
-void GenericTextTrackCueMap::add(InbandGenericCueIdentifier inbandCueIdentifier, TextTrackCueGeneric& publicCue)
+void GenericTextTrackCueMap::add(GCOwner owner, InbandGenericCueIdentifier inbandCueIdentifier, TextTrackCueGeneric& publicCue)
 {
-    m_dataToCueMap.add(inbandCueIdentifier, publicCue);
+    if (!m_dataToCueMap.add(inbandCueIdentifier, GCWeak { publicCue }).isNewEntry)
+        return;
     m_cueToDataMap.add(publicCue, inbandCueIdentifier);
+    m_cues.append(owner, publicCue);
+}
+
+void GenericTextTrackCueMap::remove(GCOwner owner, InbandGenericCueIdentifier inbandCueIdentifier)
+{
+    if (auto* publicCue = m_dataToCueMap.take(inbandCueIdentifier).get()) {
+        m_cueToDataMap.remove(*publicCue);
+        m_cues.removeFirst(owner, *publicCue);
+    }
+}
+
+void GenericTextTrackCueMap::remove(GCOwner owner, TextTrackCue& publicCue)
+{
+    if (auto cueIdentifier = m_cueToDataMap.takeOptional(publicCue)) {
+        if (auto* cue = m_dataToCueMap.take(*cueIdentifier).get())
+            m_cues.removeFirst(owner, *cue);
+    }
 }
 
 TextTrackCueGeneric* GenericTextTrackCueMap::find(InbandGenericCueIdentifier inbandCueIdentifier)
@@ -56,31 +74,29 @@ TextTrackCueGeneric* GenericTextTrackCueMap::find(InbandGenericCueIdentifier inb
     return m_dataToCueMap.get(inbandCueIdentifier);
 }
 
-void GenericTextTrackCueMap::remove(InbandGenericCueIdentifier inbandCueIdentifier)
-{
-    if (auto publicCue = m_dataToCueMap.take(inbandCueIdentifier))
-        m_cueToDataMap.remove(publicCue.get());
-}
-
-void GenericTextTrackCueMap::remove(TextTrackCue& publicCue)
-{
-    if (auto cueIdentifier = m_cueToDataMap.takeOptional(Ref { publicCue }))
-        m_dataToCueMap.remove(*cueIdentifier);
-}
-
 inline InbandGenericTextTrack::InbandGenericTextTrack(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
     : InbandTextTrack(context, trackPrivate)
 {
 }
 
-Ref<InbandGenericTextTrack> InbandGenericTextTrack::create(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
+InbandGenericTextTrack& InbandGenericTextTrack::create(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
 {
-    auto textTrack = adoptRef(*new InbandGenericTextTrack(context, trackPrivate));
-    textTrack->suspendIfNeeded();
+    auto& textTrack = *new InbandGenericTextTrack(context, trackPrivate);
+    textTrack.suspendIfNeeded();
     return textTrack;
 }
 
 InbandGenericTextTrack::~InbandGenericTextTrack() = default;
+
+template<typename Visitor>
+void InbandGenericTextTrack::visitGCMembers(Visitor& visitor) const
+{
+    TextTrack::visitGCMembers(visitor);
+    m_cueMap.visit(visitor, *this);
+}
+
+template void InbandGenericTextTrack::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void InbandGenericTextTrack::visitGCMembers(JSC::SlotVisitor&) const;
 
 void InbandGenericTextTrack::updateCueFromCueData(TextTrackCueGeneric& cue, InbandGenericCue& inbandCue)
 {
@@ -142,36 +158,36 @@ void InbandGenericTextTrack::addGenericCue(InbandGenericCue& inbandCue)
     if (m_cueMap.find(inbandCue.uniqueId()))
         return;
 
-    auto cue = TextTrackCueGeneric::create(*RefPtr { scriptExecutionContext() }, inbandCue.startTime(), inbandCue.endTime(), inbandCue.content());
-    updateCueFromCueData(cue.get(), inbandCue);
+    auto& cue = TextTrackCueGeneric::create(*RefPtr { scriptExecutionContext() }, inbandCue.startTime(), inbandCue.endTime(), inbandCue.content());
+    updateCueFromCueData(cue, inbandCue);
     if (hasCue(cue, TextTrackCue::IgnoreDuration)) {
-        INFO_LOG(LOGIDENTIFIER, "ignoring already added cue: ", cue.get());
+        INFO_LOG(LOGIDENTIFIER, "ignoring already added cue: ", cue);
         return;
     }
 
-    INFO_LOG(LOGIDENTIFIER, "added cue: ", cue.get());
+    INFO_LOG(LOGIDENTIFIER, "added cue: ", cue);
 
     if (inbandCue.status() != GenericCueData::Status::Complete)
-        m_cueMap.add(inbandCue.uniqueId(), cue);
+        m_cueMap.add(*this, inbandCue.uniqueId(), cue);
 
-    addCue(WTF::move(cue));
+    addCue(cue);
 }
 
 void InbandGenericTextTrack::updateGenericCue(InbandGenericCue& inbandCue)
 {
-    RefPtr cue = m_cueMap.find(inbandCue.uniqueId());
+    auto* cue = m_cueMap.find(inbandCue.uniqueId());
     if (!cue)
         return;
 
     updateCueFromCueData(*cue, inbandCue);
 
     if (inbandCue.status() == GenericCueData::Status::Complete)
-        m_cueMap.remove(inbandCue.uniqueId());
+        m_cueMap.remove(*this, inbandCue.uniqueId());
 }
 
 void InbandGenericTextTrack::removeGenericCue(InbandGenericCue& inbandCue)
 {
-    RefPtr cue = m_cueMap.find(inbandCue.uniqueId());
+    auto* cue = m_cueMap.find(inbandCue.uniqueId());
     if (cue) {
         INFO_LOG(LOGIDENTIFIER, *cue);
         removeCue(*cue);
@@ -184,7 +200,7 @@ ExceptionOr<void> InbandGenericTextTrack::removeCue(TextTrackCue& cue)
 {
     auto result = TextTrack::removeCue(cue);
     if (!result.hasException())
-        m_cueMap.remove(cue);
+        m_cueMap.remove(*this, cue);
     return result;
 }
 
@@ -192,7 +208,7 @@ WebVTTParser& InbandGenericTextTrack::parser()
 {
     ASSERT(is<Document>(scriptExecutionContext()));
     if (!m_webVTTParser)
-        lazyInitialize(m_webVTTParser, makeUnique<WebVTTParser>(static_cast<WebVTTParserClient&>(*this), Ref { downcast<Document>(*scriptExecutionContext()) }));
+        lazyInitialize(m_webVTTParser, makeUnique<WebVTTParser>(static_cast<WebVTTParserClient&>(*this), downcast<Document>(*scriptExecutionContext())));
     return *m_webVTTParser;
 }
 
@@ -206,7 +222,7 @@ void InbandGenericTextTrack::parseWebVTTFileHeader(String&& header)
     parser().parseFileHeader(WTF::move(header));
 }
 
-RefPtr<TextTrackCue> InbandGenericTextTrack::cueToExtend(TextTrackCue& newCue)
+TextTrackCue* InbandGenericTextTrack::cueToExtend(TextTrackCue& newCue)
 {
     if (newCue.startMediaTime() < MediaTime::zeroTime() || newCue.endMediaTime() < MediaTime::zeroTime())
         return nullptr;
@@ -214,9 +230,9 @@ RefPtr<TextTrackCue> InbandGenericTextTrack::cueToExtend(TextTrackCue& newCue)
     if (!m_cues || m_cues->length() < 2)
         return nullptr;
 
-    return [this, &newCue]() -> RefPtr<TextTrackCue> {
+    return [this, &newCue] -> TextTrackCue* {
         for (size_t i = 0; i < m_cues->length(); ++i) {
-            RefPtr existingCue = m_cues->item(i);
+            auto* existingCue = m_cues->item(i);
             ASSERT(existingCue->track() == this);
 
             if (abs(newCue.startMediaTime() - existingCue->startMediaTime()) > startTimeVariance())
@@ -235,38 +251,38 @@ RefPtr<TextTrackCue> InbandGenericTextTrack::cueToExtend(TextTrackCue& newCue)
 
 void InbandGenericTextTrack::newCuesParsed()
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
     for (auto&& cueData : parser().takeCues()) {
-        auto cue = VTTCue::create(*document, WTF::move(cueData));
+        auto& cue = VTTCue::create(*document, WTF::move(cueData));
 
-        auto existingCue = cueToExtend(cue);
+        auto* existingCue = cueToExtend(cue);
         if (!existingCue)
             existingCue = matchCue(cue, TextTrackCue::IgnoreDuration);
 
         if (!existingCue) {
-            INFO_LOG(LOGIDENTIFIER, cue.get());
-            addCue(WTF::move(cue));
+            INFO_LOG(LOGIDENTIFIER, cue);
+            addCue(cue);
             continue;
         }
 
-        if (existingCue->endTime() >= cue->endTime()) {
-            INFO_LOG(LOGIDENTIFIER, "ignoring already added cue: ", cue.get());
+        if (existingCue->endTime() >= cue.endTime()) {
+            INFO_LOG(LOGIDENTIFIER, "ignoring already added cue: ", cue);
             continue;
         }
 
-        ALWAYS_LOG(LOGIDENTIFIER, "extending endTime of existing cue: ", *existingCue, " to ", cue->endTime());
-        existingCue->setEndTime(cue->endTime());
+        ALWAYS_LOG(LOGIDENTIFIER, "extending endTime of existing cue: ", *existingCue, " to ", cue.endTime());
+        existingCue->setEndTime(cue.endTime());
     }
 }
 
 void InbandGenericTextTrack::newRegionsParsed()
 {
-    RefPtr regions = this->regions();
+    auto* regions = this->regions();
     for (auto& region : parser().takeRegions())
-        regions->add(WTF::move(region));
+        regions->add(*region);
 }
 
 void InbandGenericTextTrack::newStyleSheetsParsed()

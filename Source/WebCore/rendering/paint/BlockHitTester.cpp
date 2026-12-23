@@ -125,7 +125,7 @@ bool BlockHitTester::hitTestBlock(const DisplayIterator::BlockBox& box, const Hi
     if (isBackgroundAction(action) && block->visibleToHitTesting(request) && isPointInOverflowControl(block, result, location.point(), origin)) {
         block->updateHitTestResult(result, location.point() - localOffset);
         // FIXME: isPointInOverflowControl() doesn't handle rect-based tests yet.
-        if (result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), request, location) == HitTestProgress::Stop)
+        if (result.addNodeToListBasedTestResult(block->nodeForHitTest(), request, location) == HitTestProgress::Stop)
             return true;
     }
 
@@ -150,7 +150,7 @@ bool BlockHitTester::hitTestBlock(const DisplayIterator::BlockBox& box, const Hi
         auto boundsRect = BoxHitTester::hitTestableBorderBounds(box, LayoutRect(origin, box.borderBoxSize()));
         if (block->visibleToHitTesting(request) && location.intersects(boundsRect)) {
             block->updateHitTestResult(result, block->physicalToBlockStartRelative(location.point() - localOffset));
-            if (result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), request, location, boundsRect) == HitTestProgress::Stop)
+            if (result.addNodeToListBasedTestResult(block->nodeForHitTest(), request, location, boundsRect) == HitTestProgress::Stop)
                 return true;
         }
     }
@@ -374,7 +374,7 @@ bool BlockHitTester::hitTestSubtree()
             if (isBackgroundAction(action) && block->visibleToHitTesting(m_request) && isPointInOverflowControl(block, m_result, m_location.point(), adjustedLocation)) {
                 block->updateHitTestResult(m_result, m_location.point() - localOffset);
                 // FIXME: isPointInOverflowControl() doesn't handle rect-based tests yet.
-                if (m_result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), m_request, m_location) == HitTestProgress::Stop) {
+                if (m_result.addNodeToListBasedTestResult(block->nodeForHitTest(), m_request, m_location) == HitTestProgress::Stop) {
                     updateEnclosingBlocks(depth - 1);
                     return true;
                 }
@@ -436,7 +436,7 @@ bool BlockHitTester::hitTestSubtree()
                 auto boundsRect = BoxHitTester::hitTestableBorderBounds(iterator.blockBox(), LayoutRect(adjustedLocation, iterator.blockBox().borderBoxSize()));
                 if (block->visibleToHitTesting(m_request) && m_location.intersects(boundsRect)) {
                     block->updateHitTestResult(m_result, block->physicalToBlockStartRelative(m_location.point() - localOffset));
-                    if (m_result.addNodeToListBasedTestResult(protect(block->nodeForHitTest()).get(), m_request, m_location, boundsRect) == HitTestProgress::Stop) {
+                    if (m_result.addNodeToListBasedTestResult(block->nodeForHitTest(), m_request, m_location, boundsRect) == HitTestProgress::Stop) {
                         updateEnclosingBlocks(depth - 1);
                         return true;
                     }

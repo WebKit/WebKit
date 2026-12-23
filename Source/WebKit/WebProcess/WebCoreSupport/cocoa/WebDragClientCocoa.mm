@@ -181,7 +181,7 @@ void WebDragClient::declareAndWriteDragImage(const String& pasteboardName, Eleme
             filename = downloadFilename;
     }
 
-    m_page->send(Messages::WebPageProxy::SetPromisedDataForImage(pasteboardName, imageData->makeContiguous(), imageUTI, WTF::move(tiffData), filename, extension, title, String([[response URL] absoluteString]), WTF::userVisibleString(url.createNSURL().get()), WTF::move(archiveData), protect(element.document())->originIdentifierForPasteboard()));
+    m_page->send(Messages::WebPageProxy::SetPromisedDataForImage(pasteboardName, imageData->makeContiguous(), imageUTI, WTF::move(tiffData), filename, extension, title, String([[response URL] absoluteString]), WTF::userVisibleString(url.createNSURL().get()), WTF::move(archiveData), element.document().originIdentifierForPasteboard()));
 }
 
 #else

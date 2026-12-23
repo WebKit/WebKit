@@ -198,9 +198,9 @@ void WebKitMediaKeySession::addKeyTimerFired()
 
         // 2.7. If did store key is true, queue a task to fire a simple event named keyadded at the MediaKeySession object.
         if (didStoreKey) {
-            auto keyaddedEvent = Event::create(eventNames().webkitkeyaddedEvent, Event::CanBubble::No, Event::IsCancelable::No);
-            keyaddedEvent->setTarget(this);
-            queueTaskToDispatchEvent(*this, TaskSource::Networking, WTF::move(keyaddedEvent));
+            auto& keyaddedEvent = Event::create(eventNames().webkitkeyaddedEvent, Event::CanBubble::No, Event::IsCancelable::No);
+            keyaddedEvent.setTarget(this);
+            queueTaskToDispatchEvent(*this, TaskSource::Networking, keyaddedEvent);
 
             Ref { *m_keys }->keyAdded();
         }
@@ -222,9 +222,9 @@ void WebKitMediaKeySession::addKeyTimerFired()
 void WebKitMediaKeySession::sendMessage(Uint8Array* message, const String& destinationURL)
 {
     ALWAYS_LOG(LOGIDENTIFIER);
-    auto event = WebKitMediaKeyMessageEvent::create(eventNames().webkitkeymessageEvent, message, destinationURL);
-    event->setTarget(this);
-    queueTaskToDispatchEvent(*this, TaskSource::Networking, WTF::move(event));
+    auto& event = WebKitMediaKeyMessageEvent::create(eventNames().webkitkeymessageEvent, message, destinationURL);
+    event.setTarget(this);
+    queueTaskToDispatchEvent(*this, TaskSource::Networking, event);
 }
 
 void WebKitMediaKeySession::sendError(MediaKeyErrorCode errorCode, uint32_t systemCode)
@@ -232,14 +232,14 @@ void WebKitMediaKeySession::sendError(MediaKeyErrorCode errorCode, uint32_t syst
     ALWAYS_LOG(LOGIDENTIFIER, "errorCode: ", (unsigned)errorCode, ", systemCode: ", systemCode);
     m_error = WebKitMediaKeyError::create(errorCode, systemCode);
 
-    auto keyerrorEvent = Event::create(eventNames().webkitkeyerrorEvent, Event::CanBubble::No, Event::IsCancelable::No);
-    keyerrorEvent->setTarget(this);
-    queueTaskToDispatchEvent(*this, TaskSource::Networking, WTF::move(keyerrorEvent));
+    auto& keyerrorEvent = Event::create(eventNames().webkitkeyerrorEvent, Event::CanBubble::No, Event::IsCancelable::No);
+    keyerrorEvent.setTarget(this);
+    queueTaskToDispatchEvent(*this, TaskSource::Networking, keyerrorEvent);
 }
 
 String WebKitMediaKeySession::mediaKeysStorageDirectory() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     return document ? document->mediaKeysStorageDirectory() : emptyString();
 }
 

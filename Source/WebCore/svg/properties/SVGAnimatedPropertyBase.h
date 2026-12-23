@@ -25,7 +25,9 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "SVGAttributeAnimator.h"
+#include "SVGProperty.h"
 #include "SVGPropertyOwner.h"
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/WeakHashSet.h>
@@ -46,8 +48,9 @@ public:
 
     // Manage the relationship with the owner.
     bool isAttached() const { return !!m_contextElement; }
-    void detach() { m_contextElement = nullptr; }
     NODELETE SVGElement* contextElement() const;
+
+    WEBCORE_EXPORT const SVGElement* contextElementConcurrently() const;
 
     virtual String baseValAsString() const { return emptyString(); }
     virtual String animValAsString() const { return emptyString(); }
@@ -65,13 +68,14 @@ public:
 protected:
     explicit SVGAnimatedPropertyBase(SVGElement*);
     NODELETE SVGPropertyOwner* owner() const override;
+    const SVGElement* attributeContextElementConcurrently() const override;
     void commitPropertyChange(SVGProperty*) override;
 
     // Defined in the .cpp file because it calls into SVGElement, which this header only
     // forward-declares. Same for commitPropertyChange() above.
     void resetBaseValToInitialValue();
 
-    WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_contextElement;
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_contextElement;
     WeakHashSet<SVGAttributeAnimator> m_animators;
 };
 

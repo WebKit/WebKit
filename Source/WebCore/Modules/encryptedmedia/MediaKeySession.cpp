@@ -136,7 +136,7 @@ const String& MediaKeySession::sessionId() const
 bool MediaKeySession::hasSecurityOrigin(const String& origin) const
 {
     String sessionOrigin;
-    if (RefPtr document = downcast<Document>(scriptExecutionContext()))
+    if (auto* document = downcast<Document>(scriptExecutionContext()))
         sessionOrigin = protect(document->securityOrigin())->toString();
     return origin == sessionOrigin;
 }
@@ -335,7 +335,7 @@ void MediaKeySession::load(const String& sessionId, Ref<DeferredPromise>&& promi
         }
 
         String origin;
-        if (RefPtr document = downcast<Document>(session.scriptExecutionContext()))
+        if (auto* document = downcast<Document>(session.scriptExecutionContext()))
             origin = protect(document->securityOrigin())->toString();
 
         // 8.3. If there is a MediaKeySession object that is not closed in this object's Document whose sessionId attribute is sanitized session ID, reject promise with a QuotaExceededError.
@@ -714,8 +714,8 @@ void MediaKeySession::enqueueMessage(MediaKeyMessageType messageType, const Shar
     RefPtr buffer = message.tryCreateArrayBuffer();
     if (!buffer)
         return;
-    auto messageEvent = MediaKeyMessageEvent::create(eventNames().messageEvent, MediaKeyMessageEventInit { { }, messageType, buffer.releaseNonNull() }, Event::IsTrusted::Yes);
-    queueTaskToDispatchEvent(*this, TaskSource::Networking, WTF::move(messageEvent));
+    auto& messageEvent = MediaKeyMessageEvent::create(eventNames().messageEvent, MediaKeyMessageEventInit { { }, messageType, buffer.releaseNonNull() }, Event::IsTrusted::Yes);
+    queueTaskToDispatchEvent(*this, TaskSource::Networking, messageEvent);
 }
 
 void MediaKeySession::updateKeyStatuses(CDMInstanceSession::KeyStatusVector&& inputStatuses)
@@ -862,7 +862,7 @@ void MediaKeySession::sessionClosed()
 
 String MediaKeySession::mediaKeysStorageDirectory() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     return document ? document->mediaKeysStorageDirectory() : emptyString();
 }
 

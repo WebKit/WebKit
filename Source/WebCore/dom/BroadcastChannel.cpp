@@ -104,7 +104,7 @@ void BroadcastChannel::MainThreadBridge::ensureOnMainThread(BroadcastChannel& ch
         return;
     RELEASE_ASSERT(context->isContextThread());
 
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (auto* document = dynamicDowncast<Document>(*context)) {
         task(protect(document->page()).get());
         return;
     }
@@ -257,7 +257,7 @@ void BroadcastChannel::dispatchMessage(Ref<SerializedScriptValue>&& message, Com
             return;
         }
 
-        channel.dispatchEvent(event.event);
+        channel.dispatchEvent(*event.event);
     });
 }
 
@@ -283,7 +283,7 @@ bool BroadcastChannel::isEligibleForMessaging() const
     if (!context)
         return false;
 
-    if (RefPtr document = dynamicDowncast<Document>(*context))
+    if (auto* document = dynamicDowncast<Document>(*context))
         return document->isFullyActive();
 
     return !downcast<WorkerGlobalScope>(*context).isClosing();

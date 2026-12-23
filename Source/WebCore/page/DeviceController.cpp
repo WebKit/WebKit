@@ -83,7 +83,7 @@ bool DeviceController::hasDeviceEventListener(LocalDOMWindow& window) const
 void DeviceController::dispatchDeviceEvent(Event& event)
 {
     for (auto& listener : copyToVector(m_listeners.values())) {
-        RefPtr document = listener->document();
+        auto* document = listener->document();
         if (document && !document->activeDOMObjectsAreSuspended() && !document->activeDOMObjectsAreStopped())
             listener->dispatchEvent(event);
     }
@@ -97,9 +97,9 @@ void DeviceController::fireDeviceEvent()
     auto listenerVector = copyToVector(m_lastEventListeners.values());
     m_lastEventListeners.clear();
     for (auto& listener : borrow(listenerVector)) {
-        RefPtr document = listener->document();
+        auto* document = listener->document();
         if (document && !document->activeDOMObjectsAreSuspended() && !document->activeDOMObjectsAreStopped()) {
-            if (RefPtr lastEvent = getLastEvent())
+            if (auto* lastEvent = WTF::getPtr(getLastEvent()))
                 listener->dispatchEvent(*lastEvent);
         }
     }

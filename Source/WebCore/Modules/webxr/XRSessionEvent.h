@@ -33,13 +33,13 @@
 namespace WebCore {
 
 class XRSessionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRSessionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRSessionEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRSession> session;
     };
 
-    static Ref<XRSessionEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static XRSessionEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRSessionEvent();
 
     const WebXRSession& session() const;

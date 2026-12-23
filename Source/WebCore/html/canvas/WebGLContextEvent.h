@@ -32,20 +32,20 @@
 namespace WebCore {
 
 class WebGLContextEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(WebGLContextEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WebGLContextEvent);
 public:
-    static Ref<WebGLContextEvent> create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, const String& statusMessage)
+    static WebGLContextEvent& create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, const String& statusMessage)
     {
-        return adoptRef(*new WebGLContextEvent(type, canBubble, cancelable, statusMessage));
+        return *new WebGLContextEvent(type, canBubble, cancelable, statusMessage);
     }
 
     struct Init : EventInit {
         String statusMessage;
     };
 
-    static Ref<WebGLContextEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static WebGLContextEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new WebGLContextEvent(type, initializer, isTrusted));
+        return *new WebGLContextEvent(type, initializer, isTrusted);
     }
     virtual ~WebGLContextEvent();
 

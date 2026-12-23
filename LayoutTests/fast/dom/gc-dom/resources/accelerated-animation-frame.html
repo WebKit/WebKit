@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+div { will-change: transform; position: absolute; width: 100px; height: 100px; background-color: black; }
+</style>
+<div id="target"></div>
+<script>
+var animation = document.getElementById("target").animate({ opacity: [0, 1] }, { duration: 1000 * 1000 });
+animation.expando = document;
+var timeline = document.timeline;
+var isRunningAccelerated = (async () => {
+    await animation.ready;
+    for (var i = 0; i < 3; ++i)
+        await new Promise(requestAnimationFrame);
+    return internals.acceleratedAnimationsForElement(document.getElementById("target")).length == 1;
+})();
+</script>
+</body>
+</html>

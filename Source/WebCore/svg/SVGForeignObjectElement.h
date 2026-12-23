@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGForeignObjectElement final : public SVGGraphicsElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGForeignObjectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGForeignObjectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGForeignObjectElement);
 public:
-    static Ref<SVGForeignObjectElement> create(const QualifiedName&, Document&);
+    static SVGForeignObjectElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& x() const LIFETIME_BOUND { return m_x->currentValue(); }
     const SVGLengthValue& y() const LIFETIME_BOUND { return m_y->currentValue(); }

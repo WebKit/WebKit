@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/ElementIterator.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -46,6 +47,7 @@ public:
 
 template <typename ElementType>
 class ElementChildRange {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     ElementChildRange(const ContainerNode& parent);
 
@@ -57,7 +59,7 @@ public:
     inline ElementType* last() const;
 
 private:
-    CheckedRef<const ContainerNode> m_parent;
+    const ContainerNode& m_parent;
 };
 
 // ElementChildIterator

@@ -30,10 +30,9 @@ namespace WebCore {
 struct LinearGradientAttributes;
 
 class SVGLinearGradientElement final : public SVGGradientElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGLinearGradientElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGLinearGradientElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGLinearGradientElement);
 public:
-    static Ref<SVGLinearGradientElement> create(const QualifiedName&, Document&);
+    static SVGLinearGradientElement& create(const QualifiedName&, Document&);
 
     bool collectGradientAttributes(LinearGradientAttributes&);
 

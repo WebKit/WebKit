@@ -26,5 +26,5 @@
 // https://drafts.css-houdini.org/css-typed-om/#declared-stylepropertymap-objects
 
 partial interface mixin ElementCSSInlineStyle {
-  [ImplementedAs=ensureAttributeStyleMap, SameObject, CachedAttribute] readonly attribute StylePropertyMap attributeStyleMap;
+  [ImplementedAs=ensureAttributeStyleMap, SameObject, CachedAttribute=OutOfCell] readonly attribute StylePropertyMap attributeStyleMap;
 };

@@ -32,7 +32,7 @@
 
 namespace WebCore {
 
-class VisualViewport final : public RefCounted<VisualViewport>, public EventTarget, public LocalDOMWindowProperty {
+class VisualViewport final : public RefCounted<VisualViewport>, public ScriptWrappableEventTarget, public LocalDOMWindowProperty {
     WTF_MAKE_TZONE_ALLOCATED(VisualViewport);
 public:
     static Ref<VisualViewport> create(LocalDOMWindow& window) { return adoptRef(*new VisualViewport(window)); }

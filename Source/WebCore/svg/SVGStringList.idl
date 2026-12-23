@@ -24,6 +24,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGStringList {
     readonly attribute unsigned long length;

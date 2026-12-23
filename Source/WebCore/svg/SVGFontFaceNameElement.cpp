@@ -21,6 +21,7 @@
 #include "SVGFontFaceNameElement.h"
 
 #include "CSSFontFaceSrcValue.h"
+#include "JSSVGElement.h"
 #include "SVGElementInlines.h"
 #include "SVGNames.h"
 #include "SVGPropertyOwnerRegistry.h"
@@ -28,7 +29,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFontFaceNameElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGFontFaceNameElement, SVGElement);
     
 inline SVGFontFaceNameElement::SVGFontFaceNameElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -36,9 +37,9 @@ inline SVGFontFaceNameElement::SVGFontFaceNameElement(const QualifiedName& tagNa
     ASSERT(hasTagName(SVGNames::font_face_nameTag));
 }
 
-Ref<SVGFontFaceNameElement> SVGFontFaceNameElement::create(const QualifiedName& tagName, Document& document)
+SVGFontFaceNameElement& SVGFontFaceNameElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFontFaceNameElement(tagName, document));
+    return *new SVGFontFaceNameElement(tagName, document);
 }
 
 Ref<CSSFontFaceSrcLocalValue> SVGFontFaceNameElement::createSrcValue() const

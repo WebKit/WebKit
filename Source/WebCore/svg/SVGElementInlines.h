@@ -32,11 +32,6 @@
 
 namespace WebCore {
 
-inline void SVGElement::detachAllProperties()
-{
-    propertyRegistry().detachAllProperties(*this);
-}
-
 inline void SVGElement::setAnimatedSVGAttributesAreDirty()
 {
     ensureUniqueElementData().setAnimatedSVGAttributesAreDirty(true);

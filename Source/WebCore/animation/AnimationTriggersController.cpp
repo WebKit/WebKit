@@ -106,10 +106,9 @@ void AnimationTriggersController::forEachTrigger(NOESCAPE const Function<bool(Ti
 
 std::optional<Style::ScopedName> AnimationTriggersController::resolutionScopedNameForAnimation(const CSSAnimation& animation) const
 {
-    Ref protectedAnimation = animation;
-    if (!protectedAnimation->hasStyleOriginatedTrigger())
+    if (!animation.hasStyleOriginatedTrigger())
         return std::nullopt;
-    auto& trigger = protectedAnimation->backingStyleAnimation().trigger();
+    auto& trigger = animation.backingStyleAnimation().trigger();
     ASSERT(trigger.size());
     return trigger[0].name;
 }
@@ -121,7 +120,7 @@ void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& 
         RefPtr sourceTimeline = dynamicDowncast<ScrollTimeline>(trigger.timeline());
         if (!sourceTimeline || sourceTimeline->sourceScrollableArea() != &scrollableArea)
             return false;
-        for (Ref animation : trigger.animations()) {
+        for (auto* animation : trigger.animations()) {
             if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline())) {
                 if (CheckedPtr timelinesController = documentTimeline->controller())
                     timelinesController->scheduleUpdateForTriggeredAnimation();
@@ -143,7 +142,7 @@ void AnimationTriggersController::resolveNamedSources()
     auto triggersPendingNamedSourceResolution = std::exchange(m_triggersPendingNamedSourceResolution, { });
 
     auto namedTimelinesVersion = [&] -> uint64_t {
-        CheckedPtr styleOriginatedTimelinesController = protect(m_document.get())->styleOriginatedTimelinesController();
+        CheckedPtr styleOriginatedTimelinesController = m_document->styleOriginatedTimelinesController();
         return styleOriginatedTimelinesController ? styleOriginatedTimelinesController->namedTimelinesVersion() : 0;
     }();
 
@@ -168,16 +167,16 @@ void AnimationTriggersController::updateNamedTimelineMapForTriggerScope(const St
 
     // Updating the scope only updates the triggers declared within the scope element, but animations within
     // the scope element may no longer see the triggers they used to, so their triggers are resolved again.
-    Vector<Ref<CSSAnimation>> triggeredCSSAnimations;
+    GCRootedVector<CSSAnimation*> triggeredCSSAnimations;
     forEachTrigger([&](TimelineTrigger& trigger) {
-        for (Ref animation : trigger.animations()) {
-            if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation); cssAnimation && cssAnimation->owningElement())
-                triggeredCSSAnimations.append(cssAnimation.releaseNonNull());
+        for (auto* animation : trigger.animations()) {
+            if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation); cssAnimation && cssAnimation->owningElement())
+                triggeredCSSAnimations.append(cssAnimation);
         }
         return false;
     });
-    for (Ref cssAnimation : triggeredCSSAnimations)
-        syncAnimationWithScopedTimelines(cssAnimation);
+    for (auto* cssAnimation : triggeredCSSAnimations)
+        syncAnimationWithScopedTimelines(*cssAnimation);
 }
 
 void AnimationTriggersController::updateTriggers()
@@ -190,12 +189,12 @@ void AnimationTriggersController::updateTriggers()
 
 void AnimationTriggersController::syncAnimationWithScopedTimelines(CSSAnimation& animation) const
 {
-    protect(animation)->syncTrigger();
+    animation.syncTrigger();
 }
 
 void AnimationTriggersController::scopedTimelineWasResolvedForAnimation(CSSAnimation& animation, RefPtr<TimelineTrigger>&& trigger) const
 {
-    protect(animation)->scopedTriggerWasResolved(WTF::move(trigger));
+    animation.scopedTriggerWasResolved(WTF::move(trigger));
 }
 
 bool AnimationTriggersController::isAwaitingScopedTimelineResolution(const CSSAnimation& animation) const

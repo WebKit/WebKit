@@ -31,17 +31,19 @@ namespace WebCore {
 
 class SplitTextNodeContainingElementCommand : public CompositeEditCommand {
 public:
-    static Ref<SplitTextNodeContainingElementCommand> create(Ref<Text>&& node, int offset)
+    static Ref<SplitTextNodeContainingElementCommand> create(Text& node, int offset)
     {
-        return adoptRef(*new SplitTextNodeContainingElementCommand(WTF::move(node), offset));
+        return adoptRef(*new SplitTextNodeContainingElementCommand(node, offset));
     }
 
+    ~SplitTextNodeContainingElementCommand() override;
+
 private:
-    SplitTextNodeContainingElementCommand(Ref<Text>&&, int offset);
+    SplitTextNodeContainingElementCommand(Text&, int offset);
 
     void doApply() override;
 
-    const Ref<Text> m_text;
+    const GCPersistent<Text> m_text;
     int m_offset;
 };
 

@@ -208,7 +208,7 @@ static std::optional<StyleRangeValue> evaluateStyleRangeValue(const Vector<CSSPa
     auto& conversionData = context.conversionData;
 
     auto parserState = CSS::PropertyParserState {
-        .context = protect(context.document.get())->cssParserContext(),
+        .context = context.document->cssParserContext(),
         .treeCountingFunctionsAllowed = true,
     };
 
@@ -315,7 +315,7 @@ struct StyleFeatureSchema : public FeatureSchema {
 
             // Resolve the queried custom property value for var() references, css-wide keywords and registered properties.
             auto builderContext = Style::BuilderContext {
-                .document = context.document.get(),
+                .document = *context.document,
                 .parentStyle = context.conversionData.parentStyle(),
                 .rootElementStyle = context.conversionData.rootStyle(),
                 .element = context.conversionData.elementForContainerUnitResolution(),
@@ -351,7 +351,7 @@ struct StyleFeatureSchema : public FeatureSchema {
         auto ensureBuilder = [&]() -> Style::Builder& {
             if (!styleBuilder) {
                 auto builderContext = Style::BuilderContext {
-                    .document = context.document.get(),
+                    .document = *context.document,
                     .parentStyle = context.conversionData.parentStyle(),
                     .rootElementStyle = context.conversionData.rootStyle(),
                     .element = context.conversionData.elementForContainerUnitResolution(),
@@ -442,7 +442,7 @@ static EvaluationResult evaluateScrollStateDirectionFeature(const MQ::Feature& f
 {
     RectEdges<bool> directions;
     if (CheckedPtr renderer = context.renderer) {
-        if (CheckedPtr containerElement = renderer->element())
+        if (auto* containerElement = renderer->element())
             directions = extract(protect(context.document->styleScope())->scrollStateSnapshotFor(*containerElement));
     }
 

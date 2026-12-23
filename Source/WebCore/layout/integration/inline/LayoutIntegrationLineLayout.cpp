@@ -229,7 +229,8 @@ LineLayout::~LineLayout()
     CheckedRef rootRenderer = flow();
     auto shouldPopulateBreakingPositionCache = [&] {
         auto mayHaveInvalidContent = isDamaged() || !m_inlineContent;
-        if (m_document->renderTreeState() == Document::RenderTreeState::BeingDestroyed || mayHaveInvalidContent || !m_inlineContentCache)
+        auto* document = m_document.get();
+        if (!document || document->renderTreeState() == Document::RenderTreeState::BeingDestroyed || mayHaveInvalidContent || !m_inlineContentCache)
             return false;
         // 'white-space-trim' discards inline items, so the breaking positions would be missing the discarded white space.
         if (m_inlineContentCache->inlineItems().hasWhiteSpaceTrim())
@@ -239,7 +240,7 @@ LineLayout::~LineLayout()
     if (shouldPopulateBreakingPositionCache()) {
         auto& inlineItems = m_inlineContentCache->inlineItems();
         auto contentMayAdjustWidths = inlineItems.requiresVisualReordering() || inlineItems.hasTextAutospace();
-        Layout::InlineItemsBuilder::populateBreakingPositionCache(inlineItems.content(), protect(rootRenderer->document()), contentMayAdjustWidths);
+        Layout::InlineItemsBuilder::populateBreakingPositionCache(inlineItems.content(), rootRenderer->document(), contentMayAdjustWidths);
     }
 
     auto prepareAndDetachInlineContent = [&] {
@@ -1638,7 +1639,7 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
             continue;
 
         renderer->updateHitTestResult(result, flow().physicalToBlockStartRelative(locationInContainer.point() - toLayoutSize(accumulatedOffset)));
-        if (result.addNodeToListBasedTestResult(protect(renderer->nodeForHitTest()).get(), request, locationInContainer, boxRect) == HitTestProgress::Stop)
+        if (result.addNodeToListBasedTestResult(renderer->nodeForHitTest(), request, locationInContainer, boxRect) == HitTestProgress::Stop)
             return true;
     }
 

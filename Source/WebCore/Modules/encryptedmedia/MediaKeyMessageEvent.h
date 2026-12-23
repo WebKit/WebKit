@@ -39,16 +39,16 @@ namespace WebCore {
 struct MediaKeyMessageEventInit;
 
 class MediaKeyMessageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaKeyMessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaKeyMessageEvent);
 public:
     using Type = MediaKeyMessageType;
     using Init = MediaKeyMessageEventInit;
 
     virtual ~MediaKeyMessageEvent();
 
-    static Ref<MediaKeyMessageEvent> create(const AtomString& type, const MediaKeyMessageEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static MediaKeyMessageEvent& create(const AtomString& type, const MediaKeyMessageEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new MediaKeyMessageEvent(type, initializer, isTrusted));
+        return *new MediaKeyMessageEvent(type, initializer, isTrusted);
     }
 
     Type messageType() const { return m_messageType; }

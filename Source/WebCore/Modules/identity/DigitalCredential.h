@@ -72,7 +72,7 @@ private:
 
     static ExceptionOr<Vector<ValidatedDigitalCredentialRequest>> validateRequests(const Document&, Vector<UnvalidatedDigitalCredentialRequest>&&);
     static ExceptionOr<Vector<UnvalidatedDigitalCredentialRequest>> convertObjectsToDigitalPresentationRequests(const Document&, const Vector<DigitalCredentialGetRequest>&);
-    static bool parseResponseData(RefPtr<Document>, const String&, JSC::JSObject*&);
+    static bool parseResponseData(Document*, const String&, JSC::JSObject*&);
 
     Type credentialType() const final { return Type::DigitalCredential; }
 

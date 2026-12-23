@@ -29,8 +29,8 @@
 #if ENABLE(VIDEO)
 
 #include <WebCore/AudioTrackPrivateClient.h>
+#include <WebCore/GCAllocation.h>
 #include <WebCore/TrackBase.h>
-#include <wtf/TZoneMalloc.h>
 #include <wtf/WeakHashSet.h>
 
 namespace WebCore {
@@ -39,17 +39,22 @@ class AudioTrackClient;
 class AudioTrackConfiguration;
 
 class AudioTrack final : public MediaTrackBase, private AudioTrackPrivateClient {
-    WTF_MAKE_TZONE_ALLOCATED(AudioTrack);
+    WEBCORE_MAKE_GC_ALLOCATED(AudioTrack);
 public:
-    static Ref<AudioTrack> create(ScriptExecutionContext* context, AudioTrackPrivate& trackPrivate)
+    using GCRootType = AudioTrack;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, TrackPrivateBaseClient>;
+    friend struct GCWeakPtrBaseAccess;
+
+    static AudioTrack& create(ScriptExecutionContext* context, AudioTrackPrivate& trackPrivate)
     {
-        return adoptRef(*new AudioTrack(context, trackPrivate));
+        return *new AudioTrack(context, trackPrivate);
     }
     WEBCORE_EXPORT virtual ~AudioTrack();
 
-    // AudioTrackPrivateClient.
-    void ref() const final { MediaTrackBase::ref(); }
-    void deref() const final { MediaTrackBase::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
 
     static const AtomString& descriptionKeyword();
     static const AtomString& mainDescKeyword();

@@ -38,7 +38,7 @@
 #import <WebCore/WebScriptObjectPrivate.h>
 #import <wtf/GetPtr.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::TreeWalker*>(_internal))
+#define IMPL reinterpret_cast<WebCore::TreeWalker*>(_internal)
 
 @implementation DOMTreeWalker
 
@@ -48,7 +48,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -88,7 +88,7 @@
 
     if (!core(newCurrentNode))
         raiseTypeErrorException();
-    IMPL->setCurrentNode(protect(*core(newCurrentNode)));
+    IMPL->setCurrentNode(*core(newCurrentNode));
 }
 
 - (DOMNode *)parentNode
@@ -179,7 +179,7 @@ SUPPRESS_NODELETE DOMTreeWalker *kit(WebCore::TreeWalker* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMTreeWalker alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video"></video>
+<script>
+var cue = new DataCue(0, 100, { document: document }, "org.webkit.test");
+var metadataTrack = document.getElementById("video").addTextTrack("metadata", "data", "en");
+metadataTrack.addCue(new DataCue(0, 100, document, "org.webkit.test"));
+</script>
+</body>
+</html>

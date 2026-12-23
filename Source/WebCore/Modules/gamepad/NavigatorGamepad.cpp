@@ -50,7 +50,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(NavigatorGamepad);
 NavigatorGamepad::NavigatorGamepad(Navigator& navigator)
     : m_navigator(navigator)
 {
-    RefPtr document = navigator.document();
+    auto* document = navigator.document();
     if (document && document->settingsValues().gamepadsEnabled)
         GamepadManager::singleton().registerNavigator(navigator);
 }
@@ -75,14 +75,14 @@ Ref<Gamepad> NavigatorGamepad::gamepadFromPlatformGamepad(PlatformGamepad& platf
 {
     unsigned index = platformGamepad.index();
     if (index >= m_gamepads.size() || !m_gamepads[index])
-        return Gamepad::create(protect(m_navigator->document()).get(), platformGamepad);
+        return Gamepad::create(m_navigator->document(), platformGamepad);
 
     return *m_gamepads[index];
 }
 
 ExceptionOr<const Vector<RefPtr<Gamepad>>&> NavigatorGamepad::getGamepads(Navigator& navigator)
 {
-    RefPtr document = navigator.document() ? navigator.document() : nullptr;
+    auto* document = navigator.document() ? navigator.document() : nullptr;
     if (!document || !document->isFullyActive()) {
         static NeverDestroyed<Vector<RefPtr<Gamepad>>> emptyGamepads;
         return { emptyGamepads.get() };
@@ -153,7 +153,7 @@ void NavigatorGamepad::gamepadsBecameVisible()
 
     for (size_t i = 0; i < platformGamepads.size(); ++i) {
         if (CheckedPtr gamepad = platformGamepads[i].get())
-            borrow(m_gamepads)[i] = Gamepad::create(protect(m_navigator->document()).get(), *gamepad);
+            borrow(m_gamepads)[i] = Gamepad::create(m_navigator->document(), *gamepad);
     }
 }
 
@@ -172,9 +172,9 @@ void NavigatorGamepad::gamepadConnected(PlatformGamepad& platformGamepad)
     ASSERT(index <= m_gamepads.size());
 
     if (index < m_gamepads.size())
-        borrow(m_gamepads)[index] = Gamepad::create(protect(m_navigator->document()).get(), platformGamepad);
+        borrow(m_gamepads)[index] = Gamepad::create(m_navigator->document(), platformGamepad);
     else if (index == m_gamepads.size())
-        m_gamepads.append(Gamepad::create(protect(m_navigator->document()).get(), platformGamepad));
+        m_gamepads.append(Gamepad::create(m_navigator->document(), platformGamepad));
 }
 
 void NavigatorGamepad::gamepadDisconnected(PlatformGamepad& platformGamepad)

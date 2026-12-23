@@ -30,12 +30,12 @@ namespace WebCore {
 class HTMLFormElement;
 
 class HTMLObjectElement final : public HTMLPlugInElement, public FormListedElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLObjectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLObjectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLObjectElement);
 public:
     USING_CAN_MAKE_WEAKPTR(HTMLPlugInElement);
+    using GCWeakPtrBases = GCWeakPtrBaseList<FormListedElement>;
 
-    static Ref<HTMLObjectElement> create(const QualifiedName&, Document&);
+    static HTMLObjectElement& create(const QualifiedName&, Document&);
 
     NODELETE bool hasFallbackContent() const;
     bool useFallbackContent() const final { return m_useFallbackContent; }
@@ -79,8 +79,8 @@ private:
     // FIXME: Better share code between <object> and <embed>.
     void parametersForPlugin(Vector<AtomString>& paramNames, Vector<AtomString>& paramValues);
 
-    void refFormAssociatedElement() const final { ref(); }
-    void derefFormAssociatedElement() const final { deref(); }
+    void refFormAssociatedElement() const final { }
+    void derefFormAssociatedElement() const final { }
 
     NODELETE FormAssociatedElement* asFormAssociatedElement() final { return this; }
     NODELETE FormListedElement* asFormListedElement() final { return this; }

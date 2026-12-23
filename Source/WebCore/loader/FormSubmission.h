@@ -32,6 +32,7 @@
 
 #include <WebCore/FormState.h>
 #include <WebCore/FrameLoaderTypes.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/ReferrerPolicy.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/URL.h>
@@ -79,6 +80,7 @@ public:
     };
 
     static RefPtr<FormSubmission> create(HTMLFormElement&, HTMLFormControlElement* overrideSubmitter, const Attributes&, Event*, LockHistory, FormSubmissionTrigger);
+    WEBCORE_EXPORT ~FormSubmission();
 
     void populateFrameLoadRequest(FrameLoadRequest&);
     URL requestURL() const;
@@ -128,7 +130,7 @@ private:
     const RefPtr<FormData> m_formData;
     String m_boundary;
     LockHistory m_lockHistory;
-    const RefPtr<Event> m_event;
+    const GCPersistent<Event> m_event;
     String m_referrer;
     String m_origin;
 

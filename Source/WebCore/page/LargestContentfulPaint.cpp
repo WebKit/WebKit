@@ -106,7 +106,7 @@ void LargestContentfulPaint::setURLString(const String& urlString)
 
 Element* LargestContentfulPaint::element() const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return nullptr;
 
@@ -115,7 +115,7 @@ Element* LargestContentfulPaint::element() const
     if (!LargestContentfulPaintData::isExposedForPaintTiming(*element))
         return nullptr;
 
-    ASSERT(m_element == element.get());
+    ASSERT(m_element == element);
     return m_element.get();
 }
 

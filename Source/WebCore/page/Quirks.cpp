@@ -48,6 +48,7 @@
 #include "ElementInlines.h"
 #include "ElementTargetingTypes.h"
 #include "EventNames.h"
+#include "GCRootedMalloc.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
 #include "HTMLArticleElement.h"
@@ -215,11 +216,11 @@ bool Quirks::needsAutoplayPlayPauseEvents() const
     if (m_quirksData.isBehaviorEnabled(QuirkBehaviorID::ShouldDispatchPlayPauseEventsOnResume))
         return true;
 
-    Ref document = *m_document;
+    auto& document = *m_document;
     if (allowedAutoplayQuirks(document).contains(AutoplayQuirk::SynthesizedPauseEvents))
         return true;
 
-    return allowedAutoplayQuirks(document->mainFrameDocument()).contains(AutoplayQuirk::SynthesizedPauseEvents);
+    return allowedAutoplayQuirks(document.mainFrameDocument()).contains(AutoplayQuirk::SynthesizedPauseEvents);
 }
 
 // netflix.com https://bugs.webkit.org/show_bug.cgi?id=193301
@@ -228,8 +229,8 @@ bool Quirks::needsPerDocumentAutoplayBehavior() const
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
 
 #if PLATFORM(MAC)
-    Ref document = *m_document;
-    ASSERT(document->isTopDocument());
+    auto& document = *m_document;
+    ASSERT(document.isTopDocument());
     return allowedAutoplayQuirks(document).contains(AutoplayQuirk::PerDocumentAutoplayBehavior);
 #else
     return m_quirksData.isBehaviorEnabled(QuirkBehaviorID::NeedsPerDocumentAutoplayBehaviorQuirk);
@@ -454,7 +455,7 @@ bool Quirks::shouldOpenAsAboutBlank(const String& stringToOpen) const
     if (!m_quirksData.isBehaviorEnabled(QuirkBehaviorID::ShouldOpenAsAboutBlankQuirk))
         return false;
 
-    auto openerURL = protect(m_document)->url();
+    auto openerURL = m_document->url();
     if (!m_document->frame() || !protect(m_document->frame()->loader())->userAgent(openerURL).contains("Macintosh"_s))
         return false;
 
@@ -477,14 +478,14 @@ bool Quirks::shouldBypassBackForwardCache() const
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
 
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
 
     if (m_quirksData.isBehaviorEnabled(QuirkBehaviorID::ShouldBypassBackForwardCacheForNoStoreQuirk) && topDocumentURL().protocolIs("https"_s)) {
         if (RefPtr documentLoader = document->frame() ? document->frame()->loader().documentLoader() : nullptr; documentLoader && documentLoader->response().cacheControlContainsNoStore())
             return true;
     }
 
-    if (RefPtr element = elementMatchingDocumentSelectorCondition(QuirkBehaviorID::ShouldBypassBackForwardCacheWhenRenderedElementMatchesQuirk); element && element->renderer())
+    if (auto* element = WTF::getPtr(elementMatchingDocumentSelectorCondition(QuirkBehaviorID::ShouldBypassBackForwardCacheWhenRenderedElementMatchesQuirk)); element && element->renderer())
         return true;
 
     if (behaviorAppliesToDocument(QuirkBehaviorID::ShouldBypassBackForwardCacheWhenElementMatchesQuirk))
@@ -520,7 +521,7 @@ bool Quirks::shouldMakeEventListenerPassive(const EventTarget& eventTarget, cons
 
     if (eventType.isInCategory(EventCategory::TouchScrollBlocking)) {
         if (eventTargetIsRoot(eventTarget)) {
-            if (RefPtr document = documentFromEventTarget(eventTarget))
+            if (auto* document = documentFromEventTarget(eventTarget))
                 return document->settings().passiveTouchListenersAsDefaultOnDocument();
         }
         return false;
@@ -528,7 +529,7 @@ bool Quirks::shouldMakeEventListenerPassive(const EventTarget& eventTarget, cons
 
     if (eventType.isInCategory(EventCategory::Wheel)) {
         if (eventTargetIsRoot(eventTarget)) {
-            if (RefPtr document = documentFromEventTarget(eventTarget))
+            if (auto* document = documentFromEventTarget(eventTarget))
                 return document->settings().passiveWheelListenersAsDefaultOnDocument();
         }
         return false;
@@ -537,28 +538,26 @@ bool Quirks::shouldMakeEventListenerPassive(const EventTarget& eventTarget, cons
     return false;
 }
 
-static Ref<Element> createFacebookFlagElement(Document& document, ASCIILiteral value)
+static Element& createFacebookFlagElement(Document& document, ASCIILiteral value)
 {
-    Ref text = Text::create(document, makeString("{\"require\":[[\"HasteSupportData\",\"handle\",null,[{\"gkxData\":{\""_s, value, "\":{\"result\":true,\"hash\":null}}}]]]}"_s));
+    auto& text = Text::create(document, makeString("{\"require\":[[\"HasteSupportData\",\"handle\",null,[{\"gkxData\":{\""_s, value, "\":{\"result\":true,\"hash\":null}}}]]]}"_s));
 
-    Ref script = HTMLScriptElement::create(HTMLNames::scriptTag, document, false);
-    Ref { script->dataset() }->setNamedItem("contentLen"_s, AtomString { makeString(text->length()) });
-    script->appendChild(text);
+    auto& script = HTMLScriptElement::create(HTMLNames::scriptTag, document, false);
+    script.dataset().setNamedItem("contentLen"_s, AtomString { makeString(text.length()) });
+    script.appendChild(text);
 
     return script;
 }
 
-static Vector<Ref<Element>> copyElements(const NodeList& nodeList)
+static void copyElements(const NodeList& nodeList, GCRootedVector<Element*>& elements)
 {
-    Vector<Ref<Element>> elements;
     for (size_t cptr = 0; cptr < nodeList.length(); ++cptr) {
-        if (RefPtr element = dynamicDowncast<Element>(nodeList.item(cptr)))
-            elements.append(element.releaseNonNull());
+        if (auto* element = dynamicDowncast<Element>(nodeList.item(cptr)))
+            elements.append(element);
     }
-    return elements;
 }
 
-Ref<NodeList> Quirks::applyFacebookFlagQuirk(Document& document, NodeList& nodeList)
+NodeList& Quirks::applyFacebookFlagQuirk(Document& document, NodeList& nodeList)
 {
     if (m_didApplyFacebookFlagQuirk)
         return nodeList;
@@ -567,10 +566,11 @@ Ref<NodeList> Quirks::applyFacebookFlagQuirk(Document& document, NodeList& nodeL
     if (!document.settings().facebookLiveRecordingQuirkEnabled())
         return nodeList;
 
-    auto elements = copyElements(nodeList);
+    GCRootedVector<Element*> elements;
+    copyElements(nodeList, elements);
     // Live Streaming flag activation
-    elements.append(createFacebookFlagElement(document, "23460"_s));
-    return StaticElementList::create(WTF::move(elements));
+    elements.append(&createFacebookFlagElement(document, "23460"_s));
+    return StaticElementList::createFromUnpinned(elements.span());
 }
 
 bool Quirks::shouldEnableRTCEncodedStreamsQuirk() const
@@ -641,7 +641,7 @@ const HashSet<RegistrableDomain>& Quirks::domainsWhoseUserInteractionEnablesAQui
 
 Quirks::StorageAccessResult Quirks::requestStorageAccessAndHandleClick(CompletionHandler<void(ShouldDispatchClick)>&& completionHandler) const
 {
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     auto firstPartyDomain = RegistrableDomain(topDocumentURL());
     auto domainsInNeedOfStorageAccess = subResourceDomainsInNeedOfStorageAccessForFirstParty(firstPartyDomain);
     if (!domainsInNeedOfStorageAccess || domainsInNeedOfStorageAccess->isEmpty())
@@ -679,11 +679,11 @@ Quirks::StorageAccessResult Quirks::requestStorageAccessAndHandleClick(Completio
 
 void Quirks::triggerOptionalStorageAccessIframeQuirk(const URL& frameURL, CompletionHandler<void()>&& completionHandler) const
 {
-    if (RefPtr document = m_document.get()) {
+    if (auto* document = m_document.get()) {
         if (document->frame() && !m_document->frame()->isMainFrame()) {
             Ref mainFrame = document->frame()->mainFrame();
             if (RefPtr localMainFrame = dynamicDowncast<LocalFrame>(mainFrame); localMainFrame && localMainFrame->document()) {
-                protect(localMainFrame->document())->quirks().triggerOptionalStorageAccessIframeQuirk(frameURL, WTF::move(completionHandler));
+                localMainFrame->document()->quirks().triggerOptionalStorageAccessIframeQuirk(frameURL, WTF::move(completionHandler));
                 return;
             }
         }
@@ -711,7 +711,7 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
     static NeverDestroyed<String> loginPopupWindowFeatureString = "toolbar=no,location=yes,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no,width=599,height=600,top=420,left=980.5"_s;
 
     if (isAnyClick(eventType)) {
-        RefPtr document = m_document.get();
+        auto* document = m_document.get();
         if (!document)
             return Quirks::StorageAccessResult::ShouldNotCancelEvent;
 
@@ -773,13 +773,13 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
 
         // If the click is synthetic, the user has already gone through the storage access flow and we should not request again.
         if (behaviorAppliesToNode(QuirkBehaviorID::NeedsStorageAccessOnLoginButtonClickQuirk, &element) && isSyntheticClick == IsSyntheticClick::No) {
-            return requestStorageAccessAndHandleClick([element = WeakPtr { element }, platformEvent, eventType, detail, relatedTarget = WeakPtr { relatedTarget }] (ShouldDispatchClick shouldDispatchClick) mutable {
-                RefPtr protectedElement = element.get();
+            return requestStorageAccessAndHandleClick([element = GCWeak { element }, platformEvent, eventType, detail, relatedTarget = GCWeak { relatedTarget }](ShouldDispatchClick shouldDispatchClick) mutable {
+                auto* protectedElement = element.get();
                 if (!protectedElement)
                     return;
 
                 if (shouldDispatchClick == ShouldDispatchClick::Yes)
-                    protectedElement->dispatchMouseEvent(platformEvent, eventType, detail, RefPtr { relatedTarget.get() }.get(), IsSyntheticClick::Yes);
+                    protectedElement->dispatchMouseEvent(platformEvent, eventType, detail, relatedTarget.get(), IsSyntheticClick::Yes);
             });
         }
     }
@@ -827,17 +827,17 @@ String Quirks::advancedPrivacyProtectionSubstituteDataURLForScriptWithFeatures(c
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE({ });
 
-    Ref document = *m_document;
-    if (!document->settings().canvasFingerprintingQuirkEnabled() || !document->noiseInjectionHashSalt())
+    auto& document = *m_document;
+    if (!document.settings().canvasFingerprintingQuirkEnabled() || !document.noiseInjectionHashSalt())
         return { };
 
     if ("<@nv45. F1n63r,Pr1n71n6!"_s != lastDrawnText || canvasWidth != 280 || canvasHeight != 60)
         return { };
 
-    if (!document->globalObject())
+    if (!document.globalObject())
         return { };
 
-    Ref vm = document->globalObject()->vm();
+    Ref vm = document.globalObject()->vm();
     auto* callFrame = vm->topCallFrame;
     if (!callFrame)
         return { };
@@ -875,7 +875,7 @@ bool Quirks::needsDisableDOMPasteAccessQuirk() const
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
 
     return isBehaviorEnabledAfterProbing(QuirkBehaviorID::NeedsDisableDOMPasteAccessQuirk, [&] {
-        RefPtr document = m_document.get();
+        auto* document = m_document.get();
         if (!document)
             return false;
         auto* globalObject = document->globalObject();
@@ -990,7 +990,7 @@ bool Quirks::needsPopupFromMicrosoftOfficeToOneDrive(const String& targetURLStri
     if (!m_quirksData.isBehaviorEnabled(id))
         return false;
 
-    return m_quirksData.behaviorAppliesToURL(id, protect(m_document)->encodingParseURL(targetURLString));
+    return m_quirksData.behaviorAppliesToURL(id, m_document->encodingParseURL(targetURLString));
 }
 
 static ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForTesting(const URL& sourceURL, const URL& destinationURL, bool isPrivateBrowsing)
@@ -1053,7 +1053,7 @@ ConsistentQueryParameterFilteringLevel Quirks::consistentQueryParameterFiltering
 
     if (level != ConsistentQueryParameterFilteringLevel::Disabled && !wasLoggedOnce) {
         RELEASE_LOG(Loading, "Quirks::consistentQueryParameterFilteringLevel: Enabling consistent privacy protections");
-        protect(m_document)->addConsoleMessage(MessageSource::Security, MessageLevel::Info, "Enabling consistent privacy protections"_s);
+        m_document->addConsoleMessage(MessageSource::Security, MessageLevel::Info, "Enabling consistent privacy protections"_s);
         wasLoggedOnce = true;
     }
 
@@ -1164,7 +1164,7 @@ Vector<String> Quirks::styleSheetsToInject()
 
 void Quirks::updateInjectedStyleSheets()
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document || !document->frame() || !needsQuirks())
         return;
 
@@ -1205,20 +1205,20 @@ bool Quirks::needsPointerTouchCompatibility(const Element& target) const
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
 
     if (WTF::IOSApplication::isFeedly()) {
-        RefPtr pageContainer = [&target] -> RefPtr<const HTMLElement> {
-            for (Ref ancestor : lineageOfType<HTMLElement>(target)) {
-                if (ancestor->hasClassName("PageContainer"_s))
-                    return WTF::move(ancestor);
+        auto* pageContainer = [&target] -> const HTMLElement* {
+            for (auto& ancestor : lineageOfType<HTMLElement>(target)) {
+                if (ancestor.hasClassName("PageContainer"_s))
+                    return &ancestor;
             }
             return nullptr;
         }();
         if (pageContainer) {
-            if (RefPtr article = descendantsOfType<HTMLArticleElement>(*pageContainer).first())
+            if (auto* article = descendantsOfType<HTMLArticleElement>(*pageContainer).first())
                 return article->hasClassName("MobileFullEntry"_s);
         }
     } else if (WTF::IOSApplication::isAmazon()) {
-        for (Ref ancestor : lineageOfType<HTMLElement>(target)) {
-            if (ancestor->hasClassName("a-gesture-horizontal"_s))
+        for (auto& ancestor : lineageOfType<HTMLElement>(target)) {
+            if (ancestor.hasClassName("a-gesture-horizontal"_s))
                 return true;
         }
     }
@@ -1289,15 +1289,15 @@ bool Quirks::needsFacebookStoriesCreationFormQuirk(const Element& element, const
         return false;
     }
 
-    Ref document = element.document();
-    RefPtr loader = document->loader();
+    auto& document = element.document();
+    RefPtr loader = document.loader();
     if (!loader) [[unlikely]]
         return false;
 
     if (loader->metaViewportPolicy() != MetaViewportPolicy::Ignore)
         return false;
 
-    RefPtr view = document->view();
+    RefPtr view = document.view();
     if (!view) [[unlikely]]
         return false;
 
@@ -1423,7 +1423,7 @@ void Quirks::clearLogoutSurvivingIdentityCookiesIfNeeded(const URL& fetchURL, in
     if (httpStatusCode < 200 || httpStatusCode >= 300)
         return;
 
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -1513,8 +1513,8 @@ bool Quirks::shouldPreventKeyframeEffectAcceleration(const KeyframeEffect& effec
     if (!target)
         return false;
 
-    Ref element = target->element;
-    return behaviorAppliesToNode(QuirkBehaviorID::ShouldPreventKeyframeEffectAccelerationQuirk, element.ptr());
+    auto& element = target->element.get();
+    return behaviorAppliesToNode(QuirkBehaviorID::ShouldPreventKeyframeEffectAccelerationQuirk, &element);
 }
 
 URL Quirks::topDocumentURL() const
@@ -1522,9 +1522,9 @@ URL Quirks::topDocumentURL() const
     if (!m_topDocumentURLForTesting.isEmpty()) [[unlikely]]
         return m_topDocumentURLForTesting;
 
-    Ref document = *protect(m_document);
-    auto url = document->topURL();
-    if (RefPtr page = document->page(); page && !page->quirksTopDocumentHostForTesting().isEmpty()) [[unlikely]]
+    auto& document = *m_document;
+    auto url = document.topURL();
+    if (RefPtr page = document.page(); page && !page->quirksTopDocumentHostForTesting().isEmpty()) [[unlikely]]
         url.setHost(page->quirksTopDocumentHostForTesting());
 
     return url;
@@ -1532,21 +1532,21 @@ URL Quirks::topDocumentURL() const
 
 URL Quirks::documentURL() const
 {
-    Ref document = *protect(m_document);
+    auto& document = *m_document;
 
-    if (!document->isTopDocument()) [[unlikely]] {
-        if (RefPtr page = document->page(); page && !page->quirksSubframeURLForTesting().isEmpty())
+    if (!document.isTopDocument()) [[unlikely]] {
+        if (RefPtr page = document.page(); page && !page->quirksSubframeURLForTesting().isEmpty())
             return page->quirksSubframeURLForTesting();
     }
 
-    return document->url();
+    return document.url();
 }
 
 void Quirks::setTopDocumentURLForTesting(URL&& url)
 {
     m_topDocumentURLForTesting = WTF::move(url);
     determineRelevantQuirks();
-    protect(*m_document)->invalidateCachedCSSParserContext();
+    m_document->invalidateCachedCSSParserContext();
     updateInjectedStyleSheets();
 }
 
@@ -1581,8 +1581,8 @@ void Quirks::determineRelevantQuirks()
     if (quirksURL.isEmpty())
         return;
 
-    Ref document = *protect(m_document);
-    m_quirksData.merge(resolveSiteSpecificQuirks(quirksURL, documentURL(), document->isTopDocument() ? IsTopDocument::Yes : IsTopDocument::No));
+    auto& document = *m_document;
+    m_quirksData.merge(resolveSiteSpecificQuirks(quirksURL, documentURL(), document.isTopDocument() ? IsTopDocument::Yes : IsTopDocument::No));
 
 #if PLATFORM(IOS)
     // Use the opt-in Document tracks while parsing and freezes afterwards, rather than the live
@@ -1593,9 +1593,9 @@ void Quirks::determineRelevantQuirks()
     // whatever its embedder did. Note a subframe's viewport-fit has no effect on the insets the
     // platform actually reports, so for a subframe this is a declaration of intent rather than a
     // description of the platform state.
-    if (document->settings().fullscreenSafeAreaQuirkEnabled()
+    if (document.settings().fullscreenSafeAreaQuirkEnabled()
         && !m_quirksData.isBehaviorEnabled(QuirkBehaviorID::ShouldDisableElementFullscreenQuirk)
-        && document->safeAreaInsetOptIn() == Document::SafeAreaInsetOptIn::NotOptedIn)
+        && document.safeAreaInsetOptIn() == Document::SafeAreaInsetOptIn::NotOptedIn)
         m_quirksData.setEnabled(QuirkBehaviorID::ShouldDisableElementFullscreenQuirk, true);
 #endif
 }
@@ -1606,14 +1606,14 @@ void Quirks::urlsDidChange()
     determineRelevantQuirks();
 
     if (!m_quirksData.hasSameBehaviorFlags(previousQuirksData))
-        protect(m_document)->scheduleFullStyleRebuild();
+        m_document->scheduleFullStyleRebuild();
 
     updateInjectedStyleSheets();
 }
 
 void Quirks::logQuirksToConsoleIfNecessary() const
 {
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document)
         return;
 

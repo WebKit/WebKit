@@ -87,7 +87,7 @@ static Color adjustColorForVisibilityOnBackground(const Color& textColor, const 
 // A punched out background paints as transparent, stranding text that was only legible against it.
 static Color adjustColorForPunchedOutBackground(const Color& textColor, const RenderText& renderer, const Style::ComputedStyle& lineStyle)
 {
-    Ref document = renderer.document();
+    auto& document = renderer.document();
     if (!renderer.pageSettings().punchOutWhiteBackgroundsInDarkMode) [[likely]]
         return textColor;
 
@@ -96,11 +96,11 @@ static Color adjustColorForPunchedOutBackground(const Color& textColor, const Re
     if (!lineStyle.hasExplicitlySetColor())
         return textColor;
 
-    RefPtr frameView = document->view();
+    RefPtr frameView = document.view();
     if (!frameView)
         return textColor;
 
-    auto styleColorOptions = document->styleColorOptions(&lineStyle, StyleColorOptionsPurpose::Rendering);
+    auto styleColorOptions = document.styleColorOptions(&lineStyle, StyleColorOptionsPurpose::Rendering);
 
     auto backdropColor = frameView->documentBackgroundColor();
     if (!backdropColor.isOpaque())
@@ -114,7 +114,7 @@ static Color adjustColorForPunchedOutBackground(const Color& textColor, const Re
         if (!backgroundColor.isVisible())
             continue;
 
-        if (!document->backgroundColorIsPunchedOut(backgroundColor, *ancestor))
+        if (!document.backgroundColorIsPunchedOut(backgroundColor, *ancestor))
             return textColor;
 
         return RenderTheme::singleton().systemColor(CSSValueID::Canvastext, styleColorOptions);

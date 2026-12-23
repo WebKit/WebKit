@@ -31,14 +31,14 @@ namespace WebCore {
 
 class InsertNodeBeforeCommand : public SimpleEditCommand {
 public:
-    static Ref<InsertNodeBeforeCommand> create(Ref<Node>&& childToInsert, Node& childToInsertBefore,
+    static Ref<InsertNodeBeforeCommand> create(Node& childToInsert, Node& childToInsertBefore,
         ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction = EditAction::Insert)
     {
-        return adoptRef(*new InsertNodeBeforeCommand(WTF::move(childToInsert), childToInsertBefore, shouldAssumeContentIsAlwaysEditable, editingAction));
+        return adoptRef(*new InsertNodeBeforeCommand(childToInsert, childToInsertBefore, shouldAssumeContentIsAlwaysEditable, editingAction));
     }
 
 protected:
-    InsertNodeBeforeCommand(Ref<Node>&& childToInsert, Node& childToInsertBefore, ShouldAssumeContentIsAlwaysEditable, EditAction);
+    InsertNodeBeforeCommand(Node& childToInsert, Node& childToInsertBefore, ShouldAssumeContentIsAlwaysEditable, EditAction);
 
 private:
     void doApply() override;
@@ -48,8 +48,8 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<Node> m_insertChild;
-    const Ref<Node> m_refChild;
+    const GCPersistent<Node> m_insertChild;
+    const GCPersistent<Node> m_refChild;
     ShouldAssumeContentIsAlwaysEditable m_shouldAssumeContentIsAlwaysEditable;
 };
 

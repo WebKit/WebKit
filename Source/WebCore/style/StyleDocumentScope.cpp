@@ -40,6 +40,7 @@
 #include "ElementAncestorIteratorInlines.h"
 #include "ElementChildIteratorInlines.h"
 #include "ElementRareData.h"
+#include "GCRootedContainers.h"
 #include "InspectorInstrumentation.h"
 #include "LocalFrameView.h"
 #include "MatchResultCache.h"
@@ -121,8 +122,9 @@ void DocumentScope::addViewTransitionKeyframes(Ref<StyleRuleKeyframes>&& rule)
 void DocumentScope::releaseMemory()
 {
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-        protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->releaseMemory();
+    for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+        if (auto* descendantShadowRoot = weakShadowRoot.get())
+            protect(descendantShadowRoot->styleScope())->releaseMemory();
     }
 
     Scope::releaseMemory();
@@ -181,8 +183,11 @@ auto DocumentScope::collectResolverScopes() -> ResolverScopes
         resolverScopes.add(*resolver, Vector<WeakPtr<Scope>> { this });
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref shadowRoot : m_document->inDocumentShadowRoots()) {
-        CheckedRef scope = const_cast<ShadowRoot&>(shadowRoot.get()).styleScope();
+    for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+        auto* shadowRoot = weakShadowRoot.get();
+        if (!shadowRoot)
+            continue;
+        CheckedRef scope = shadowRoot->styleScope();
 
         if (RefPtr resolver = scope->resolverIfExists())
             resolverScopes.add(*resolver, Vector<WeakPtr<Scope>> { }).iterator->value.append(scope.ptr());
@@ -228,8 +233,9 @@ void DocumentScope::didChangeStyleSheetEnvironment()
     m_sharedShadowTreeResolvers.clear();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-        protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->scheduleUpdate(UpdateType::ContentsOrInterpretation);
+    for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+        if (auto* descendantShadowRoot = weakShadowRoot.get())
+            protect(descendantShadowRoot->styleScope())->scheduleUpdate(UpdateType::ContentsOrInterpretation);
     }
 
     m_document->invalidateCachedCSSParserContext();
@@ -244,8 +250,9 @@ void DocumentScope::didChangeExtensionStyleSheets()
     // content extension processing. In this case we schedule an asyncronous full stylesheet update.
     // FIXME: We should defer all resource loading after style resolution completes.
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-        protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->scheduleUpdate(UpdateType::FullForExtensionStyleSheets);
+    for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+        if (auto* descendantShadowRoot = weakShadowRoot.get())
+            protect(descendantShadowRoot->styleScope())->scheduleUpdate(UpdateType::FullForExtensionStyleSheets);
     }
 
     scheduleUpdate(UpdateType::FullForExtensionStyleSheets);
@@ -297,13 +304,13 @@ bool DocumentScope::invalidateForContainerDependencies(LayoutDependencyUpdateCon
     auto previousQueryContainerDimensions = WTF::move(m_queryContainerDimensionsOnLastUpdate);
     m_queryContainerDimensionsOnLastUpdate.clear();
 
-    Vector<CheckedPtr<Element>> containersToInvalidate;
+    GCRootedVector<Element*> containersToInvalidate;
 
     for (CheckedRef containerRenderer : m_document->renderView()->containerQueryBoxes()) {
-        CheckedPtr containerElement = containerRenderer->element();
+        auto* containerElement = containerRenderer->element();
 
         // Invalidation uses real elements, replace ::before/::after with its host.
-        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(containerElement.get()))
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(containerElement))
             containerElement = pseudoElement->hostElement();
 
         if (!containerElement)
@@ -389,10 +396,10 @@ void DocumentScope::updateScrollStateSnapshots()
     auto previousScrollStates = WTF::move(m_queryContainerScrollStatesOnLastUpdate);
     m_queryContainerScrollStatesOnLastUpdate.clear();
 
-    Vector<CheckedPtr<Element>> containersToInvalidate;
+    GCRootedVector<Element*> containersToInvalidate;
 
     for (CheckedRef containerRenderer : renderView->scrollStateQueryBoxes()) {
-        CheckedPtr containerElement = containerRenderer->element();
+        auto* containerElement = containerRenderer->element();
         if (!containerElement)
             continue;
 
@@ -427,7 +434,7 @@ bool DocumentScope::invalidateForAnchorDependencies(LayoutDependencyUpdateContex
     auto previousAnchorPositions = WTF::move(m_anchorPositionsOnLastUpdate);
     m_anchorPositionsOnLastUpdate.clear();
 
-    Vector<CheckedRef<Element>> anchoredElementsToInvalidate;
+    GCRootedVector<Element*> anchoredElementsToInvalidate;
 
     if (m_document->renderView()->anchors().computeIsEmpty())
         return false;
@@ -460,9 +467,9 @@ bool DocumentScope::invalidateForAnchorDependencies(LayoutDependencyUpdateContex
             continue;
 
         for (auto& anchoredElement : *anchoredElements) {
-            if (!context.invalidatedAnchorPositioned.add(anchoredElement.get()).isNewEntry)
+            if (!context.invalidatedAnchorPositioned.add(*anchoredElement).isNewEntry)
                 continue;
-            anchoredElementsToInvalidate.append(anchoredElement);
+            anchoredElementsToInvalidate.append(anchoredElement.get());
         }
     }
 
@@ -487,8 +494,8 @@ bool DocumentScope::invalidateForPositionTryFallbacks(LayoutDependencyUpdateCont
         if (!AnchorPositionEvaluator::overflowsInsetModifiedContainingBlock(box))
             continue;
 
-        CheckedPtr element = box->element();
-        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(element.get()))
+        auto* element = box->element();
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(element))
             element = pseudoElement->hostElement();
 
         if (element) {

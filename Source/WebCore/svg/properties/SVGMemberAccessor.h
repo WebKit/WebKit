@@ -39,7 +39,6 @@ class SVGMemberAccessor {
 public:
     virtual ~SVGMemberAccessor() = default;
 
-    virtual void detach(const OwnerType&) const { }
     virtual bool isAnimatedProperty() const { return false; }
     virtual bool isAnimatedLength() const { return false; }
 

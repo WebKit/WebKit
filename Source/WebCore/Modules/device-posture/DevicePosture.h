@@ -36,7 +36,7 @@ namespace WebCore {
 
 class Navigator;
 
-class DevicePosture : public RefCounted<DevicePosture>, public ActiveDOMObject, public EventTarget {
+class DevicePosture : public RefCounted<DevicePosture>, public ActiveDOMObject, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(DevicePosture);
 public:
     void ref() const final { RefCounted::ref(); }

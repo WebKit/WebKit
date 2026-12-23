@@ -356,16 +356,6 @@ public:
         });
     }
 
-    // Detach all the properties recursively from their OwnerTypes.
-    void detachAllProperties(const SVGElement& element) const override
-    {
-        enumerateRecursively([&](const auto& entry) -> bool {
-            entry.value->detach(owner(element));
-            return true;
-        });
-    }
-
-
     // Finds the property whose name is attributeName and returns the synchronize
     // string through the associated SVGMemberAccessor.
     std::optional<String> synchronize(const SVGElement& element, const QualifiedName& attributeName) const override

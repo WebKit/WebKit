@@ -390,7 +390,7 @@ void WebChromeClient::focusedElementChanged(Element* element, LocalFrame* frame,
     RefPtr webFrame = coreFrame ? WebFrame::fromCoreFrame(*coreFrame) : nullptr;
     RefPtr page = m_page.get();
 
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(element);
     if (!inputElement || !inputElement->isText())
         return;
 
@@ -411,7 +411,7 @@ void WebChromeClient::focusedFrameChanged(Frame* frame)
 RefPtr<Page> WebChromeClient::createWindow(LocalFrame& frame, const String& openedMainFrameName, const WindowFeatures& windowFeatures, const NavigationAction& navigationAction)
 {
 #if ENABLE(FULLSCREEN_API)
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         protect(document->fullscreen())->fullyExitFullscreen();
 #endif
 
@@ -791,7 +791,7 @@ void WebChromeClient::invalidateContentsAndRootView(const IntRect& rect)
     if (!corePage)
         return;
 
-    if (RefPtr document = corePage->localTopDocument()) {
+    if (auto* document = corePage->localTopDocument()) {
         if (document->printing())
             return;
     }
@@ -809,7 +809,7 @@ void WebChromeClient::invalidateContentsForSlowScroll(const IntRect& rect)
     if (!corePage)
         return;
 
-    if (RefPtr document = corePage->localTopDocument()) {
+    if (auto* document = corePage->localTopDocument()) {
         if (document->printing())
             return;
     }
@@ -1197,7 +1197,7 @@ RefPtr<Icon> WebChromeClient::createIconForFiles(const Vector<String>& filenames
 
 #endif
 
-void WebChromeClient::didAssociateFormControls(const Vector<Ref<Element>>& elements, WebCore::LocalFrame& frame)
+void WebChromeClient::didAssociateFormControls(const Vector<GCPersistent<Element>>& elements, WebCore::LocalFrame& frame)
 {
     RefPtr webFrame = WebFrame::fromCoreFrame(frame);
     ASSERT(webFrame);
@@ -1582,7 +1582,7 @@ static std::optional<WebCore::FrameIdentifier> parentFrameIDForBlockedLoad(WebCo
     RefPtr coreFrame = webFrame ? webFrame->coreLocalFrame() : nullptr;
     if (!coreFrame)
         return std::nullopt;
-    RefPtr ownerElement = coreFrame->ownerElement();
+    auto* ownerElement = coreFrame->ownerElement();
     if (!ownerElement)
         return std::nullopt;
     RefPtr parentFrame = ownerElement->document().frame();
@@ -1848,7 +1848,7 @@ void WebChromeClient::enterFullScreenForElement(Element& element, HTMLMediaEleme
     ASSERT(page);
     protect(page->fullScreenManager())->enterFullScreenForElement(element, mode, WTF::move(willEnterFullscreen), WTF::move(didEnterFullscreen));
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-    if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(element); videoElement && mode == HTMLMediaElementEnums::VideoFullscreenModeInWindow)
+    if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(element); videoElement && mode == HTMLMediaElementEnums::VideoFullscreenModeInWindow)
         setVideoFullscreenMode(*videoElement, mode);
 #endif
 }
@@ -2487,11 +2487,11 @@ void WebChromeClient::changeUniversalAccessZoomFocus(const WebCore::IntRect& vie
 
 #if ENABLE(IMAGE_ANALYSIS)
 
-void WebChromeClient::requestTextRecognition(Element& element, TextRecognitionOptions&& options, CompletionHandler<void(RefPtr<Element>&&)>&& completion)
+void WebChromeClient::requestTextRecognition(Element& element, TextRecognitionOptions&& options, CompletionHandler<void(Element*)>&& completion)
 {
     if (RefPtr page = m_page.get())
         page->requestTextRecognition(element, WTF::move(options), WTF::move(completion));
-    else
+    else if (completion)
         completion(nullptr);
 }
 

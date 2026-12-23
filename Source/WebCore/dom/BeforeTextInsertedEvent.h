@@ -30,13 +30,13 @@
 namespace WebCore {
 
 class BeforeTextInsertedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BeforeTextInsertedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BeforeTextInsertedEvent);
 public:
     virtual ~BeforeTextInsertedEvent();
 
-    static Ref<BeforeTextInsertedEvent> create(const String& text)
+    static BeforeTextInsertedEvent& create(const String& text)
     {
-        return adoptRef(*new BeforeTextInsertedEvent(text));
+        return *new BeforeTextInsertedEvent(text);
     }
 
     const String& text() const LIFETIME_BOUND { return m_text; }

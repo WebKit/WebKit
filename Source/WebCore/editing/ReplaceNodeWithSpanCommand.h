@@ -39,15 +39,17 @@ class HTMLElement;
 // More accurately, this is ReplaceElementWithSpanPreservingChildrenAndAttributesCommand
 class ReplaceNodeWithSpanCommand : public SimpleEditCommand {
 public:
-    static Ref<ReplaceNodeWithSpanCommand> create(Ref<HTMLElement>&& element)
+    static Ref<ReplaceNodeWithSpanCommand> create(HTMLElement& element)
     {
-        return adoptRef(*new ReplaceNodeWithSpanCommand(WTF::move(element)));
+        return adoptRef(*new ReplaceNodeWithSpanCommand(element));
     }
 
-    HTMLElement* spanElement() LIFETIME_BOUND { return m_spanElement.get(); }
+    ~ReplaceNodeWithSpanCommand() override;
+
+    HTMLElement* spanElement() { return m_spanElement.get(); }
 
 private:
-    explicit ReplaceNodeWithSpanCommand(Ref<HTMLElement>&&);
+    explicit ReplaceNodeWithSpanCommand(HTMLElement&);
 
     void doApply() override;
     void doUnapply() override;
@@ -56,8 +58,8 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<HTMLElement> m_elementToReplace;
-    const RefPtr<HTMLElement> m_spanElement;
+    const GCPersistent<HTMLElement> m_elementToReplace;
+    GCPersistent<HTMLElement> m_spanElement;
 };
 
 } // namespace WebCore

@@ -27,7 +27,7 @@
 
 #include "PropertyCascade.h"
 #include "ResolvedStyle.h"
-#include <wtf/WeakHashMap.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -61,7 +61,7 @@ public:
 private:
     struct Entry;
 
-    WeakHashMap<const Element, UniqueRef<Entry>, WeakPtrImplWithEventTargetData> m_entries;
+    GCWeakHashMap<const Element, UniqueRef<Entry>, WeakPtrImplWithEventTargetData> m_entries;
 };
 
 }

@@ -30,6 +30,7 @@
 #include "Connection.h"
 #include "MessageReceiver.h"
 #include <WebCore/EventListener.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/VideoPresentationModelVideoElement.h>
@@ -157,7 +158,7 @@ public:
     void setupRemoteLayerHosting(WebCore::HTMLVideoElement&);
     void willRemoveLayerForID(WebCore::MediaPlayerClientIdentifier);
 
-    RefPtr<WebCore::HTMLVideoElement> videoElementForContext(WebCore::MediaPlayerClientIdentifier) const;
+    WebCore::HTMLVideoElement* videoElementForContext(WebCore::MediaPlayerClientIdentifier) const;
 
     void swapFullscreenModes(WebCore::HTMLVideoElement&, WebCore::HTMLVideoElement&);
 
@@ -244,10 +245,10 @@ protected:
 
     WeakPtr<WebPage> m_page;
     const Ref<PlaybackSessionManager> m_playbackSessionManager;
-    WeakHashMap<WebCore::HTMLVideoElement, WebCore::MediaPlayerClientIdentifier> m_videoElements;
+    WebCore::GCWeakHashMap<WebCore::HTMLVideoElement, WebCore::MediaPlayerClientIdentifier> m_videoElements;
     HashMap<WebCore::MediaPlayerClientIdentifier, ModelInterfaceTuple> m_contextMap;
     HashMap<WebCore::MediaPlayerClientIdentifier, int> m_clientCounts;
-    WeakPtr<WebCore::HTMLVideoElement> m_videoElementInPictureInPicture;
+    WebCore::GCWeak<WebCore::HTMLVideoElement> m_videoElementInPictureInPicture;
     WebCore::HTMLMediaElementEnums::VideoFullscreenMode m_currentVideoFullscreenMode { WebCore::HTMLMediaElementEnums::VideoFullscreenModeNone };
 };
 

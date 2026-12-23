@@ -28,12 +28,13 @@
 
 #if ENABLE(APPLE_PAY)
 
+#include "JSApplePayPaymentMethodSelectedEvent.h"
 #include "PaymentMethod.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ApplePayPaymentMethodSelectedEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ApplePayPaymentMethodSelectedEvent);
 
 ApplePayPaymentMethodSelectedEvent::ApplePayPaymentMethodSelectedEvent(const AtomString& type, const PaymentMethod& paymentMethod)
     : Event(EventInterfaceType::ApplePayPaymentMethodSelectedEvent, type, CanBubble::No, IsCancelable::No)

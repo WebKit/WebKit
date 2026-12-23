@@ -671,8 +671,8 @@ ExceptionOr<void> ApplePaySession::completeMerchantValidation(JSC::JSGlobalObjec
     if (!merchantSessionValue.isObject())
         return Exception { ExceptionCode::TypeError };
 
-    Ref document = *downcast<Document>(scriptExecutionContext());
-    Ref window = *document->window();
+    auto& document = *downcast<Document>(scriptExecutionContext());
+    Ref window = *document.window();
 
     String errorMessage;
     auto merchantSession = PaymentMerchantSession::fromJS(state, asObject(merchantSessionValue), errorMessage);
@@ -922,8 +922,8 @@ void ApplePaySession::validateMerchant(URL&& validationURL)
 
     m_merchantValidationState = MerchantValidationState::ValidatingMerchant;
 
-    auto event = ApplePayValidateMerchantEvent::create(eventNames().validatemerchantEvent, WTF::move(validationURL));
-    dispatchEvent(event.get());
+    auto& event = ApplePayValidateMerchantEvent::create(eventNames().validatemerchantEvent, WTF::move(validationURL));
+    dispatchEvent(event);
 }
 
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
@@ -958,8 +958,8 @@ void ApplePaySession::didAuthorizePayment(const Payment& payment)
 
     m_state = State::Authorized;
 
-    auto event = ApplePayPaymentAuthorizedEvent::create(eventNames().paymentauthorizedEvent, version(), payment);
-    dispatchEvent(event.get());
+    auto& event = ApplePayPaymentAuthorizedEvent::create(eventNames().paymentauthorizedEvent, version(), payment);
+    dispatchEvent(event);
 }
 
 void ApplePaySession::didSelectShippingMethod(const ApplePayShippingMethod& shippingMethod)
@@ -972,8 +972,8 @@ void ApplePaySession::didSelectShippingMethod(const ApplePayShippingMethod& ship
     }
 
     m_state = State::ShippingMethodSelected;
-    auto event = ApplePayShippingMethodSelectedEvent::create(eventNames().shippingmethodselectedEvent, shippingMethod);
-    dispatchEvent(event.get());
+    auto& event = ApplePayShippingMethodSelectedEvent::create(eventNames().shippingmethodselectedEvent, shippingMethod);
+    dispatchEvent(event);
 }
 
 void ApplePaySession::didSelectShippingContact(const PaymentContact& shippingContact)
@@ -986,8 +986,8 @@ void ApplePaySession::didSelectShippingContact(const PaymentContact& shippingCon
     }
 
     m_state = State::ShippingContactSelected;
-    auto event = ApplePayShippingContactSelectedEvent::create(eventNames().shippingcontactselectedEvent, version(), shippingContact);
-    dispatchEvent(event.get());
+    auto& event = ApplePayShippingContactSelectedEvent::create(eventNames().shippingcontactselectedEvent, version(), shippingContact);
+    dispatchEvent(event);
 }
 
 void ApplePaySession::didSelectPaymentMethod(const PaymentMethod& paymentMethod)
@@ -1000,8 +1000,8 @@ void ApplePaySession::didSelectPaymentMethod(const PaymentMethod& paymentMethod)
     }
 
     m_state = State::PaymentMethodSelected;
-    auto event = ApplePayPaymentMethodSelectedEvent::create(eventNames().paymentmethodselectedEvent, paymentMethod);
-    dispatchEvent(event.get());
+    auto& event = ApplePayPaymentMethodSelectedEvent::create(eventNames().paymentmethodselectedEvent, paymentMethod);
+    dispatchEvent(event);
 }
 
 #if ENABLE(APPLE_PAY_COUPON_CODE)
@@ -1016,8 +1016,8 @@ void ApplePaySession::didChangeCouponCode(String&& couponCode)
     }
 
     m_state = State::CouponCodeChanged;
-    auto event = ApplePayCouponCodeChangedEvent::create(eventNames().couponcodechangedEvent, WTF::move(couponCode));
-    dispatchEvent(event.get());
+    auto& event = ApplePayCouponCodeChangedEvent::create(eventNames().couponcodechangedEvent, WTF::move(couponCode));
+    dispatchEvent(event);
 }
 
 #endif // ENABLE(APPLE_PAY_COUPON_CODE)
@@ -1028,8 +1028,8 @@ void ApplePaySession::didCancelPaymentSession(PaymentSessionError&& error)
 
     m_state = State::Canceled;
 
-    auto event = ApplePayCancelEvent::create(eventNames().cancelEvent, WTF::move(error));
-    dispatchEvent(event.get());
+    auto& event = ApplePayCancelEvent::create(eventNames().cancelEvent, WTF::move(error));
+    dispatchEvent(event);
 }
 
 bool ApplePaySession::canSuspendWithoutCanceling() const

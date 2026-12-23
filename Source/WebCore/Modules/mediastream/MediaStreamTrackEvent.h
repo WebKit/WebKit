@@ -34,16 +34,16 @@ namespace WebCore {
 class MediaStreamTrack;
 
 class MediaStreamTrackEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaStreamTrackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaStreamTrackEvent);
 public:
     virtual ~MediaStreamTrackEvent();
 
-    NODELETE static Ref<MediaStreamTrackEvent> create(const AtomString& type, CanBubble, IsCancelable, Ref<MediaStreamTrack>&&);
+    NODELETE static MediaStreamTrackEvent& create(const AtomString& type, CanBubble, IsCancelable, Ref<MediaStreamTrack>&&);
 
     struct Init : EventInit {
         Ref<MediaStreamTrack> track;
     };
-    NODELETE static Ref<MediaStreamTrackEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static MediaStreamTrackEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     NODELETE MediaStreamTrack& track() const;
 

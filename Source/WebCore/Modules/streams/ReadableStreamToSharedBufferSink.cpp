@@ -30,6 +30,7 @@
 
 #include "DOMException.h"
 #include "ExceptionOr.h"
+#include "GCWeak.h"
 #include "JSDOMConvertBufferSource.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromise.h"
@@ -102,7 +103,7 @@ private:
     }
 
     WeakPtr<ReadableStreamToSharedBufferSink> m_sink;
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
 };
 
 ReadableStreamToSharedBufferSink::ReadableStreamToSharedBufferSink(Callback&& callback, std::optional<size_t> backpressureThreshold)

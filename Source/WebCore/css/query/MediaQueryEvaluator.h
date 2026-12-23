@@ -26,6 +26,7 @@
 
 #include "GenericMediaQueryEvaluator.h"
 #include "MediaQuery.h"
+#include <WebCore/GCWeak.h>
 
 namespace WebCore::MQ {
 
@@ -46,7 +47,7 @@ public:
 
 private:
     AtomString m_mediaType;
-    WeakPtr<const Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<const Document, WeakPtrImplWithEventTargetData> m_document;
     EvaluationResult m_staticMediaConditionResult { EvaluationResult::Unknown };
 };
 

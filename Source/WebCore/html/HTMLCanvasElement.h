@@ -34,6 +34,7 @@
 #include <WebCore/CanvasElementImage.h>
 #include <WebCore/Document.h>
 #include <WebCore/FloatRect.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/GraphicsTypes.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/PlatformDynamicRangeLimit.h>
@@ -62,20 +63,21 @@ class NativeImage;
 class OffscreenCanvas;
 class VideoFrame;
 class WebGLRenderingContextBase;
-class WebCoreOpaqueRoot;
 struct CanvasRenderingContext2DSettings;
 struct ImageBitmapRenderingContextSettings;
 struct UncachedString;
 struct UpdateElementGeometryOptions;
 
 class HTMLCanvasElement final : public HTMLElement, public ActiveDOMObject, public CanvasBase {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLCanvasElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLCanvasElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLCanvasElement);
 public:
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, CanvasBase>;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
+    void gcClearWeakPointersOfOwnedObjects() const;
 
-    static Ref<HTMLCanvasElement> create(Document&);
-    static Ref<HTMLCanvasElement> create(const QualifiedName&, Document&);
+    static HTMLCanvasElement& create(Document&);
+    static HTMLCanvasElement& create(const QualifiedName&, Document&);
     virtual ~HTMLCanvasElement();
 
     WEBCORE_EXPORT ExceptionOr<void> setWidth(unsigned);
@@ -92,18 +94,18 @@ public:
     std::optional<CanvasElementSnapshot> canvasDrawableSnapshot(Element&) const;
     ExceptionOr<Ref<CanvasElementImage>> captureElementImage(Element&) const;
 
-    ExceptionOr<Ref<Element>> canvasDrawableElement(const CanvasElementImageSource&) const;
+    ExceptionOr<Element&> canvasDrawableElement(const CanvasElementImageSource&) const;
     FloatSize paintOffset() const;
     FloatSize paintScaleFactor() const;
     ExceptionOr<void> updateElementCanvasTransform(Element&, const std::optional<TransformationMatrix>& canvasTransform);
-    ExceptionOr<void> updateElementGeometry(Ref<Element>&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
-    ExceptionOr<void> clearElementGeometry(Ref<Element>&&);
+    ExceptionOr<void> updateElementGeometry(Element&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
+    ExceptionOr<void> clearElementGeometry(Element&);
 
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
 
-    WeakListHashSet<Element, WeakPtrImplWithEventTargetData>& hitTestableDrawableElements() { return m_hitTestableDrawableElements; }
+    GCWeakListHashSet<Element, WeakPtrImplWithEventTargetData>& hitTestableDrawableElements() { return m_hitTestableDrawableElements; }
 
     NODELETE CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
     ExceptionOr<std::optional<RenderingContext>> getContext(JSC::JSGlobalObject&, const String& contextId, JSC::JSValue options);
@@ -174,8 +176,9 @@ public:
     void dispatchEvent(Event&) final;
 
     // ActiveDOMObject.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
 
     using HTMLElement::scriptExecutionContext;
 
@@ -217,13 +220,11 @@ private:
     bool m_isSnapshotting { false };
 
     std::unique_ptr<CanvasRenderingContext> m_context;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_changedDrawableElements;
-    WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_hitTestableDrawableElements;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_changedDrawableElements;
+    GCWeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_hitTestableDrawableElements;
     PlatformDynamicRangeLimit m_dynamicRangeLimit { PlatformDynamicRangeLimit::initialValue() };
     mutable RefPtr<NativeImage> m_copiedImage; // For CSSCanvasValue.
 };
-
-NODELETE WebCoreOpaqueRoot root(HTMLCanvasElement*);
 
 } // namespace WebCore
 

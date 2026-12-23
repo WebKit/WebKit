@@ -254,7 +254,7 @@ RefPtr<Frame> FrameTree::scopedChild(unsigned index) const
     RefPtr localFrame = dynamicDowncast<LocalFrame>(m_thisFrame.get());
     if (!localFrame)
         return nullptr;
-    return scopedChild(index, protect(localFrame->document()).get());
+    return scopedChild(index, localFrame->document());
 }
 
 RefPtr<Frame> FrameTree::scopedChildByUniqueName(const AtomString& uniqueName) const
@@ -264,7 +264,7 @@ RefPtr<Frame> FrameTree::scopedChildByUniqueName(const AtomString& uniqueName) c
         return nullptr;
     return scopedChild([&](auto& frameTree) {
         return frameTree.uniqueName() == uniqueName;
-    }, protect(localFrame->document()).get());
+    }, localFrame->document());
 }
 
 RefPtr<Frame> FrameTree::scopedChildBySpecifiedName(const AtomString& specifiedName) const
@@ -274,7 +274,7 @@ RefPtr<Frame> FrameTree::scopedChildBySpecifiedName(const AtomString& specifiedN
         return childBySpecifiedName(specifiedName);
     return scopedChild([&](auto& frameTree) {
         return frameTree.specifiedName() == specifiedName;
-    }, protect(localFrame->document()).get());
+    }, localFrame->document());
 }
 
 unsigned FrameTree::scopedChildCount() const

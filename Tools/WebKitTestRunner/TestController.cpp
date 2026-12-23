@@ -2055,6 +2055,15 @@ void TestController::checkForWorldLeaks()
     if (!m_checkForWorldLeaks || !TestController::singleton().mainWebView())
         return;
 
+    static uintptr_t lastRequest;
+    static bool gotPresentationUpdate;
+    gotPresentationUpdate = false;
+    WKPageCallAfterNextPresentationUpdate(mainWebView()->page(), reinterpret_cast<void*>(++lastRequest), [](WKErrorRef, void* context) {
+        if (reinterpret_cast<uintptr_t>(context) == lastRequest)
+            gotPresentationUpdate = true;
+    });
+    runUntil(gotPresentationUpdate, defaultShortTimeout);
+
     m_abandonedDocumentInfoIsAfterGC = AsyncTask([] {
         // This runs at the end of a series of tests. It clears caches, runs a GC and then fetches the list of documents.
         WKPagePostMessageToInjectedBundle(TestController::singleton().mainWebView()->page(), toWK("CheckForWorldLeaks").get(), nullptr);

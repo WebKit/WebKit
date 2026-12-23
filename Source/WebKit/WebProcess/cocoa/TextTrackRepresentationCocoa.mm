@@ -45,7 +45,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebTextTrackRepresentationCocoa);
 
 WebTextTrackRepresentationCocoa::WebTextTrackRepresentationCocoa(WebCore::TextTrackRepresentationClient& client, WebCore::HTMLMediaElement& mediaElement)
     : WebCore::TextTrackRepresentationCocoa(client)
-    , m_mediaElement(WeakPtr { mediaElement })
+    , m_mediaElement(mediaElement)
 {
     if (RefPtr page = mediaElement.document().page())
         m_page = WeakPtr { WebPage::fromCorePage(page.releaseNonNull()) };
@@ -57,7 +57,8 @@ void WebTextTrackRepresentationCocoa::update()
     if (!page)
         return;
     Ref fullscreenManager = page->videoPresentationManager();
-    if (!m_mediaElement || !is<WebCore::HTMLVideoElement>(m_mediaElement))
+    auto* videoElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_mediaElement.get());
+    if (!videoElement)
         return;
     
     auto image = m_client.createTextTrackRepresentationImage();
@@ -74,8 +75,7 @@ void WebTextTrackRepresentationCocoa::update()
     auto handle = bitmap->createHandle();
     if (!handle)
         return;
-    Ref videoElement = downcast<WebCore::HTMLVideoElement>(*m_mediaElement);
-    fullscreenManager->updateTextTrackRepresentationForVideoElement(videoElement, WTF::move(*handle));
+    fullscreenManager->updateTextTrackRepresentationForVideoElement(*videoElement, WTF::move(*handle));
 }
 
 void WebTextTrackRepresentationCocoa::setContentScale(float scale)
@@ -85,7 +85,7 @@ void WebTextTrackRepresentationCocoa::setContentScale(float scale)
     if (!page)
         return;
     Ref fullscreenManager = page->videoPresentationManager();
-    RefPtr videoElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_mediaElement.get());
+    auto* videoElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_mediaElement.get());
     if (!videoElement)
         return;
     fullscreenManager->setTextTrackRepresentationContentScaleForVideoElement(*videoElement, scale);
@@ -98,7 +98,7 @@ void WebTextTrackRepresentationCocoa::setHidden(bool hidden) const
     if (!page)
         return;
     Ref fullscreenManager = page->videoPresentationManager();
-    RefPtr videoElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_mediaElement.get());
+    auto* videoElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_mediaElement.get());
     if (!videoElement)
         return;
     fullscreenManager->setTextTrackRepresentationIsHiddenForVideoElement(*videoElement, hidden);

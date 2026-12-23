@@ -28,6 +28,7 @@
 #if ENABLE(WEBGPU)
 
 #include "GPUBasedCanvasRenderingContext.h"
+#include <WebCore/GCPersistent.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
@@ -53,7 +54,7 @@ class GPUCanvasContext : public GPUBasedCanvasRenderingContext {
     WTF_MAKE_TZONE_ALLOCATED(GPUCanvasContext);
 public:
     using CanvasType = Variant<
-          Ref<HTMLCanvasElement>
+          GCPersistent<HTMLCanvasElement>
 #if ENABLE(OFFSCREEN_CANVAS)
         , Ref<OffscreenCanvas>
 #endif

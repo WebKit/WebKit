@@ -50,9 +50,9 @@ static inline WebCore::Node& rawUnwrap(DOMNode& wrapper)
     return *reinterpret_cast<WebCore::Node*>(wrapper._internal);
 }
 
-static inline Ref<WebCore::Node> unwrap(DOMNode& wrapper)
+static inline WebCore::Node* unwrap(DOMNode& wrapper)
 {
-    return protect(rawUnwrap(wrapper));
+    return &rawUnwrap(wrapper);
 }
 
 WebCore::Node* core(DOMNode *wrapper)
@@ -71,7 +71,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     if (!wrapper)
         return nil;
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }
@@ -83,7 +83,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     if (WebCoreObjCScheduleDeallocateOnMainThread([DOMNode class], self))
         return;
     if (_internal)
-        rawUnwrap(*self).deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -120,7 +120,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
 - (DOMNodeList *)childNodes
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->childNodes().ptr());
+    return kit(&unwrap(*self)->childNodes());
 }
 
 - (DOMNode *)firstChild
@@ -223,7 +223,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     WebCore::JSMainThreadNullState state;
     if (!newChild)
         raiseTypeErrorException();
-    raiseOnDOMError(unwrap(*self)->insertBefore(protect(*core(newChild)), core(refChild)));
+    raiseOnDOMError(unwrap(*self)->insertBefore(*core(newChild), core(refChild)));
     return newChild;
 }
 
@@ -234,7 +234,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
         raiseTypeErrorException();
     if (!oldChild)
         raiseTypeErrorException();
-    raiseOnDOMError(unwrap(*self)->replaceChild(protect(*core(newChild)), protect(*core(oldChild))));
+    raiseOnDOMError(unwrap(*self)->replaceChild(*core(newChild), *core(oldChild)));
     return oldChild;
 }
 
@@ -243,7 +243,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     WebCore::JSMainThreadNullState state;
     if (!oldChild)
         raiseTypeErrorException();
-    raiseOnDOMError(unwrap(*self)->removeChild(protect(*core(oldChild))));
+    raiseOnDOMError(unwrap(*self)->removeChild(*core(oldChild)));
     return oldChild;
 }
 
@@ -252,7 +252,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     WebCore::JSMainThreadNullState state;
     if (!newChild)
         raiseTypeErrorException();
-    raiseOnDOMError(unwrap(*self)->appendChild(protect(*core(newChild))));
+    raiseOnDOMError(unwrap(*self)->appendChild(*core(newChild)));
     return newChild;
 }
 
@@ -265,7 +265,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
 - (DOMNode *)cloneNode:(BOOL)deep
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(unwrap(*self)->cloneNodeForBindings(deep)).ptr());
+    return kit(&raiseOnDOMError(unwrap(*self)->cloneNodeForBindings(deep)));
 }
 
 - (void)normalize
@@ -294,7 +294,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
 - (BOOL)isEqualNode:(DOMNode *)other
 {
     WebCore::JSMainThreadNullState state;
-    return unwrap(*self)->isEqualNode(protect(core(other)));
+    return unwrap(*self)->isEqualNode(core(other));
 }
 
 - (NSString *)lookupPrefix:(NSString *)inNamespaceURI
@@ -320,7 +320,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     WebCore::JSMainThreadNullState state;
     if (!other)
         return WebCore::Node::DOCUMENT_POSITION_DISCONNECTED;
-    return unwrap(*self)->compareDocumentPosition(protect(*core(other)));
+    return unwrap(*self)->compareDocumentPosition(*core(other));
 }
 
 - (BOOL)contains:(DOMNode *)other
@@ -364,7 +364,7 @@ SUPPRESS_NODELETE DOMNode *kit(WebCore::Node* value)
     WebCore::JSMainThreadNullState state;
     if (!event)
         raiseTypeErrorException();
-    return raiseOnDOMError(unwrap(*self)->dispatchEventForBindings(protect(*core(event))));
+    return raiseOnDOMError(unwrap(*self)->dispatchEventForBindings(*core(event)));
 }
 
 @end

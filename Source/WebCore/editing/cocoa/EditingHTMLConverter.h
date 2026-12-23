@@ -25,8 +25,8 @@
 
 #import <WebCore/AttributedString.h>
 #import <WebCore/CharacterRange.h>
+#import <WebCore/GCWeak.h>
 #import <WebCore/SimpleRange.h>
-#import <wtf/WeakHashSet.h>
 
 namespace WebCore {
 
@@ -47,7 +47,7 @@ enum class IncludedElement : uint8_t {
     TextLists = 1 << 4,
 };
 
-WEBCORE_EXPORT AttributedString editingAttributedString(const SimpleRange&, OptionSet<IncludedElement> = { IncludedElement::Images }, const WeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes = { });
+WEBCORE_EXPORT AttributedString editingAttributedString(const SimpleRange&, OptionSet<IncludedElement> = { IncludedElement::Images }, const GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes = { });
 WEBCORE_EXPORT AttributedString editingAttributedStringReplacingNoBreakSpace(const SimpleRange&, OptionSet<TextIteratorBehavior>, OptionSet<IncludedElement>);
 
 #if ENABLE(WRITING_TOOLS)

@@ -77,11 +77,11 @@ static SecurityOriginData originForWindowRealm(LocalFrame& frame, DOMWindow& win
 {
     // While a frame replaces its document, it has none, but the new window already has its document.
     if (RefPtr localWindow = dynamicDowncast<LocalDOMWindow>(window)) {
-        if (RefPtr document = localWindow->document())
+        if (auto* document = localWindow->document())
             return document->securityOrigin().data();
     }
 
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         return document->securityOrigin().data();
 
     if (RefPtr loader = frame.loader().activeDocumentLoader(); loader && !loader->url().isEmpty())

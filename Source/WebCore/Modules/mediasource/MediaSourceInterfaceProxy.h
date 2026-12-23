@@ -27,6 +27,7 @@
 
 #if ENABLE(MEDIA_SOURCE)
 
+#include "GCWeak.h"
 #include "PlatformTimeRanges.h"
 #include <wtf/MediaTime.h>
 #include <wtf/RefCounted.h>
@@ -53,7 +54,7 @@ public:
     virtual PlatformTimeRanges buffered() const = 0;
     virtual PlatformTimeRanges seekable() const = 0;
     virtual bool isStreamingContent() const = 0;
-    virtual bool attachToElement(WeakPtr<HTMLMediaElement>&&) = 0;
+    virtual bool attachToElement(GCWeak<HTMLMediaElement>&&) = 0;
     virtual void detachFromElement() = 0;
     virtual void elementIsShuttingDown() = 0;
     virtual void openIfDeferredOpen() = 0;

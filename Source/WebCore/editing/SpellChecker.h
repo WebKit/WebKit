@@ -27,6 +27,8 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/TextChecking.h>
 #include <WebCore/Timer.h>
@@ -67,7 +69,7 @@ private:
     SimpleRange m_checkingRange;
     SimpleRange m_automaticReplacementRange;
     SimpleRange m_paragraphRange;
-    const RefPtr<Element> m_rootEditableElement;
+    const GCPersistent<Element> m_rootEditableElement;
     Vector<TextCheckingResult> m_existingResults;
     TextCheckingRequestData m_requestData;
 };
@@ -82,6 +84,8 @@ public:
 
     NODELETE void ref() const;
     void deref() const;
+
+    void gcClearWeakPointersBecauseDocumentDied() const { gcClearWeakPtrFactories<CanMakeSingleThreadWeakPtr<SpellChecker>>(*this); }
 
     NODELETE bool isAsynchronousEnabled() const;
     bool isCheckable(const SimpleRange&) const;

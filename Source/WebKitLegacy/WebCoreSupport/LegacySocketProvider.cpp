@@ -40,7 +40,7 @@ RefPtr<WebCore::ThreadableWebSocketChannel> LegacySocketProvider::createWebSocke
         return nullptr;
     }
 
-    Ref document = downcast<WebCore::Document>(context);
+    auto& document = downcast<WebCore::Document>(context);
     return WebCore::WebSocketChannel::create(document, client, *this);
 }
 

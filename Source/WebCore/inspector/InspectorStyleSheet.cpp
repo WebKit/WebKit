@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "InspectorStyleSheet.h"
+#include <WebCore/GCWeak.h>
 
 #include "CSSContainerRule.h"
 #include "CSSGroupingRule.h"
@@ -334,7 +335,7 @@ private:
     void fixUnparsedPropertyRanges(CSSRuleSourceData*);
     
     const String& m_parsedText;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     
     RuleSourceDataList m_currentRuleDataStack;
     RefPtr<CSSRuleSourceData> m_currentRuleData;
@@ -666,7 +667,7 @@ void StyleSheetHandler::observeComment(unsigned startOffset, unsigned endOffset)
     RuleSourceDataList sourceData;
     
     StyleSheetHandler handler(commentText, m_document.get(), &sourceData);
-    CSSParser::parseDeclarationListForInspector(commentText, parserContextForDocument(protect(m_document.get()).get()), handler);
+    CSSParser::parseDeclarationListForInspector(commentText, parserContextForDocument(m_document.get()), handler);
     Vector<CSSPropertySourceData>& commentPropertyData = sourceData.first()->styleSourceData->propertyData;
     if (commentPropertyData.size() != 1)
         return;
@@ -736,8 +737,8 @@ static String sourceURLForCSSRule(CSSRule& rule)
         if (String sourceURL = parentStyleSheet->contents().baseURL().string(); !sourceURL.isEmpty())
             return sourceURL;
 
-        if (RefPtr ownerDocument = parentStyleSheet->ownerDocument())
-            return InspectorDOMAgent::documentURLString(ownerDocument.get());
+        if (auto* ownerDocument = parentStyleSheet->ownerDocument())
+            return InspectorDOMAgent::documentURLString(ownerDocument);
     }
 
     return nullString();
@@ -826,7 +827,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                 sheetGroupingPayload->setText(media->mediaText());
 
                 String sourceURL;
-                if (RefPtr ownerDocument = styleSheet->ownerDocument())
+                if (auto* ownerDocument = styleSheet->ownerDocument())
                     sourceURL = ownerDocument->url().string();
                 else if (!styleSheet->contents().baseURL().isEmpty())
                     sourceURL = styleSheet->contents().baseURL().string();
@@ -847,14 +848,14 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
     return groupingsPayload;
 }
 
-Ref<InspectorStyle> InspectorStyle::create(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&& style, InspectorStyleSheet* parentStyleSheet)
+Ref<InspectorStyle> InspectorStyle::create(const InspectorCSSId& styleId, CSSStyleDeclaration& style, InspectorStyleSheet* parentStyleSheet)
 {
-    return adoptRef(*new InspectorStyle(styleId, WTF::move(style), parentStyleSheet));
+    return adoptRef(*new InspectorStyle(styleId, style, parentStyleSheet));
 }
 
-InspectorStyle::InspectorStyle(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&& style, InspectorStyleSheet* parentStyleSheet)
+InspectorStyle::InspectorStyle(const InspectorCSSId& styleId, CSSStyleDeclaration& style, InspectorStyleSheet* parentStyleSheet)
     : m_styleId(styleId)
-    , m_style(WTF::move(style))
+    , m_style(style)
     , m_parentStyleSheet(parentStyleSheet)
 {
 }
@@ -1093,7 +1094,7 @@ RefPtr<CSSRuleSourceData> InspectorStyle::extractSourceData() const
     RefPtr parentStyleSheet = m_parentStyleSheet;
     if (!parentStyleSheet || !parentStyleSheet->ensureParsedDataReady())
         return nullptr;
-    return parentStyleSheet->ruleSourceDataFor(m_style.ptr());
+    return parentStyleSheet->ruleSourceDataFor(m_style.get());
 }
 
 String InspectorStyle::shorthandValue(const String& shorthandProperty) const
@@ -1243,7 +1244,7 @@ ExceptionOr<void> InspectorStyleSheet::setRuleHeaderText(const InspectorCSSId& i
     if (!rule)
         return Exception { ExceptionCode::NotFoundError };
 
-    if (!isValidRuleHeaderText(newHeaderText, rule->styleRuleType(), protect(m_pageStyleSheet->ownerDocument()), rule->nestedContext()))
+    if (!isValidRuleHeaderText(newHeaderText, rule->styleRuleType(), m_pageStyleSheet->ownerDocument(), rule->nestedContext()))
         return Exception { ExceptionCode::SyntaxError };
 
     RefPtr styleSheet = rule->parentStyleSheet();
@@ -1308,7 +1309,7 @@ ExceptionOr<CSSStyleRule*> InspectorStyleSheet::addRule(const String& selector)
     if (!pageStyleSheet)
         return Exception { ExceptionCode::NotSupportedError };
 
-    if (!isValidRuleHeaderText(selector, StyleRuleType::Style, protect(pageStyleSheet->ownerDocument())))
+    if (!isValidRuleHeaderText(selector, StyleRuleType::Style, pageStyleSheet->ownerDocument()))
         return Exception { ExceptionCode::SyntaxError };
 
     auto text = this->text();
@@ -1422,7 +1423,7 @@ RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> InspectorStyleSheet::build
     if (!styleSheet)
         return nullptr;
 
-    RefPtr document = styleSheet->ownerDocument();
+    auto* document = styleSheet->ownerDocument();
     RefPtr frame = document ? document->frame() : nullptr;
     return Inspector::Protocol::CSS::CSSStyleSheetHeader::create()
         .setStyleSheetId(id())
@@ -1601,7 +1602,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
     if (!styleSheet)
         return nullptr;
 
-    RefPtr style = styleForRule(rule);
+    auto* style = styleForRule(rule);
     if (!style)
         return nullptr;
 
@@ -1614,7 +1615,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
         .setSelectorList(selectorList.releaseNonNull())
         .setSourceLine(endingLine)
         .setOrigin(m_origin)
-        .setStyle(buildObjectForStyle(protect(style)))
+        .setStyle(buildObjectForStyle(style))
         .release();
 
     if (m_origin == Inspector::Protocol::CSS::StyleSheetOrigin::Author || m_origin == Inspector::Protocol::CSS::StyleSheetOrigin::User)
@@ -1674,7 +1675,7 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyleSheet::buildObjectForStyle
 ExceptionOr<void> InspectorStyleSheet::setRuleStyleText(const InspectorCSSId& id, const String& newStyleDeclarationText, String* outOldStyleDeclarationText, const String* newRuleText, String* outOldRuleText)
 {
     SetForScope isMutatingPageStyleSheet { m_isMutatingPageStyleSheet, true };
-    RefPtr cssStyleDeclaration = styleForId(id);
+    auto* cssStyleDeclaration = styleForId(id);
     if (!cssStyleDeclaration)
         return Exception { ExceptionCode::NotFoundError };
 
@@ -1789,7 +1790,7 @@ void InspectorStyleSheet::pageStyleSheetDidMutate(StyleSheetMutation mutation)
 
 RefPtr<InspectorStyle> InspectorStyleSheet::inspectorStyleForId(const InspectorCSSId& id)
 {
-    RefPtr style = styleForId(id);
+    auto* style = styleForId(id);
     if (!style)
         return nullptr;
 
@@ -1913,7 +1914,7 @@ bool InspectorStyleSheet::ensureSourceData()
     auto ruleSourceDataResult = makeUnique<RuleSourceDataList>();
     
     RefPtr pageStyleSheet = m_pageStyleSheet;
-    CSSParserContext context(parserContextForDocument(protect(pageStyleSheet->ownerDocument())));
+    CSSParserContext context(parserContextForDocument(pageStyleSheet->ownerDocument()));
 
     // FIXME: <webkit.org/b/161747> Media control CSS uses out-of-spec selectors in inline user agent shadow root style
     // element. See corresponding workaround in `CSSSelectorParser::extractCompoundFlags`.
@@ -1942,7 +1943,7 @@ bool InspectorStyleSheet::originalStyleSheetText(String* result) const
 
 bool InspectorStyleSheet::resourceStyleSheetText(String* result) const
 {
-    RefPtr ownerDocument = this->ownerDocument();
+    auto* ownerDocument = this->ownerDocument();
     if (!ownerDocument || !ownerDocument->frame())
         return false;
 
@@ -1954,15 +1955,15 @@ bool InspectorStyleSheet::resourceStyleSheetText(String* result) const
 
 bool InspectorStyleSheet::inlineStyleSheetText(String* result) const
 {
-    RefPtr ownerNode = m_pageStyleSheet->ownerNode();
-    if (!is<Element>(ownerNode.get()))
+    auto* ownerNode = m_pageStyleSheet->ownerNode();
+    if (!is<Element>(ownerNode))
         return false;
 
-    Ref ownerElement = downcast<Element>(*ownerNode);
-    if (!is<HTMLStyleElement>(ownerElement.ptr()) && !is<SVGStyleElement>(ownerElement.ptr()))
+    auto& ownerElement = downcast<Element>(*ownerNode);
+    if (!is<HTMLStyleElement>(&ownerElement) && !is<SVGStyleElement>(&ownerElement))
         return false;
 
-    *result = ownerElement->textContent();
+    *result = ownerElement.textContent();
     return true;
 }
 
@@ -1971,7 +1972,7 @@ bool InspectorStyleSheet::extensionStyleSheetText(String* result) const
     if (!ownerDocument())
         return false;
 
-    auto content = protect(ownerDocument())->extensionStyleSheets().contentForInjectedStyleSheet(*m_pageStyleSheet);
+    auto content = ownerDocument()->extensionStyleSheets().contentForInjectedStyleSheet(*m_pageStyleSheet);
     if (content.isEmpty())
         return false;
 
@@ -2042,20 +2043,22 @@ void InspectorStyleSheet::collectFlatRules(RefPtr<CSSRuleList>&& ruleListMoveIn,
     }
 }
 
-Ref<InspectorStyleSheetForInlineStyle> InspectorStyleSheetForInlineStyle::create(Inspector::IdentifierRegistry& identifierRegistry, const String& id, Ref<StyledElement>&& element, Inspector::Protocol::CSS::StyleSheetOrigin origin, Listener* listener)
+Ref<InspectorStyleSheetForInlineStyle> InspectorStyleSheetForInlineStyle::create(Inspector::IdentifierRegistry& identifierRegistry, const String& id, StyledElement& element, Inspector::Protocol::CSS::StyleSheetOrigin origin, Listener* listener)
 {
-    return adoptRef(*new InspectorStyleSheetForInlineStyle(identifierRegistry, id, WTF::move(element), origin, listener));
+    return adoptRef(*new InspectorStyleSheetForInlineStyle(identifierRegistry, id, element, origin, listener));
 }
 
-InspectorStyleSheetForInlineStyle::InspectorStyleSheetForInlineStyle(Inspector::IdentifierRegistry& identifierRegistry, const String& id, Ref<StyledElement>&& element, Inspector::Protocol::CSS::StyleSheetOrigin origin, Listener* listener)
+InspectorStyleSheetForInlineStyle::InspectorStyleSheetForInlineStyle(Inspector::IdentifierRegistry& identifierRegistry, const String& id, StyledElement& element, Inspector::Protocol::CSS::StyleSheetOrigin origin, Listener* listener)
     : InspectorStyleSheet(identifierRegistry, id, nullptr, origin, String(), listener)
-    , m_element(WTF::move(element))
+    , m_element(element)
     , m_ruleSourceData(nullptr)
     , m_isStyleTextValid(false)
 {
     m_inspectorStyle = InspectorStyle::create(InspectorCSSId(id, 0), inlineStyle(), this);
     m_styleText = m_element->getAttribute(HTMLNames::styleAttr).string();
 }
+
+InspectorStyleSheetForInlineStyle::~InspectorStyleSheetForInlineStyle() = default;
 
 void InspectorStyleSheetForInlineStyle::didModifyElementAttribute()
 {
@@ -2147,7 +2150,7 @@ Ref<CSSRuleSourceData> InspectorStyleSheetForInlineStyle::ruleSourceData() const
         return result;
     }
 
-    CSSParserContext context(parserContextForDocument(protect(m_element->document()).ptr()));
+    CSSParserContext context(parserContextForDocument(&m_element->document()));
     RuleSourceDataList ruleSourceDataResult;
     StyleSheetHandler handler(m_styleText, &m_element->document(), &ruleSourceDataResult);
     CSSParser::parseDeclarationListForInspector(m_styleText, context, handler);

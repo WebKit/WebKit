@@ -33,11 +33,11 @@
 namespace WebCore {
 
 class ApplePayCouponCodeChangedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayCouponCodeChangedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayCouponCodeChangedEvent);
 public:
-    static Ref<ApplePayCouponCodeChangedEvent> create(const AtomString& type, String&& couponCode)
+    static ApplePayCouponCodeChangedEvent& create(const AtomString& type, String&& couponCode)
     {
-        return adoptRef(*new ApplePayCouponCodeChangedEvent(type, WTF::move(couponCode)));
+        return *new ApplePayCouponCodeChangedEvent(type, WTF::move(couponCode));
     }
 
     virtual ~ApplePayCouponCodeChangedEvent();

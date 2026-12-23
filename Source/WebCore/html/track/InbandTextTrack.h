@@ -33,15 +33,17 @@
 namespace WebCore {
 
 class InbandTextTrack : public TextTrack, private InbandTextTrackPrivateClient {
-    WTF_MAKE_TZONE_ALLOCATED(InbandTextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InbandTextTrack);
 public:
-    static Ref<InbandTextTrack> create(ScriptExecutionContext&, InbandTextTrackPrivate&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<TextTrack::GCWeakPtrBases, TrackPrivateBaseClient>;
+    friend struct GCWeakPtrBaseAccess;
+    using TextTrack::operator delete;
+
+    static InbandTextTrack& create(ScriptExecutionContext&, InbandTextTrackPrivate&);
     virtual ~InbandTextTrack();
 
     // InbandTextTrackPrivateClient.
-    void ref() const final { TextTrack::ref(); }
-    void deref() const final { TextTrack::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     bool isClosedCaptions() const override;
     bool isSDH() const override;

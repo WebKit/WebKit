@@ -457,7 +457,7 @@ static const float PAGE_HEIGHT_INSET = 4.0f * 2.0f;
     if (!URL)
         return;
 
-    auto event = MouseEvent::create(
+    auto& event = MouseEvent::create(
         eventNames().clickEvent,
         Event::CanBubble::Yes,
         Event::IsCancelable::Yes,
@@ -483,10 +483,10 @@ static const float PAGE_HEIGHT_INSET = 4.0f * 2.0f;
 
     // Call to the frame loader because this is where our security checks are made.
     RefPtr frame = core([protect(_dataSource) webFrame]);
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     FrameLoadRequest frameLoadRequest { *document, protect(document->securityOrigin()), { URL }, { }, InitiatedByMainFrame::Unknown };
     frameLoadRequest.setReferrerPolicy(ReferrerPolicy::NoReferrer);
-    frame->loader().loadFrameRequest(WTF::move(frameLoadRequest), event.ptr(), nullptr);
+    frame->loader().loadFrameRequest(WTF::move(frameLoadRequest), &event, nullptr);
 }
 
 @end

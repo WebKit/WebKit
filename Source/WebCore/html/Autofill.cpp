@@ -169,7 +169,7 @@ AutofillData AutofillData::createFromHTMLFormControlElement(const HTMLFormContro
         if (element.autofillMantle() == AutofillMantle::Anchor)
             return { emptyAtom(), emptyString(), NonAutofillCredentialType::None };
         
-        RefPtr form = element.form();
+        auto* form = element.form();
         if (form && form->autocomplete() == offAtom())
             return { offAtom(), emptyString(), NonAutofillCredentialType::None };
         return { onAtom(), emptyString(), NonAutofillCredentialType::None };

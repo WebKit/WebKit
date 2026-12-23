@@ -23,13 +23,14 @@
 #include "SVGTitleElement.h"
 
 #include "Document.h"
+#include "JSSVGTitleElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGSVGElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTitleElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGTitleElement);
 
 inline SVGTitleElement::SVGTitleElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -37,16 +38,16 @@ inline SVGTitleElement::SVGTitleElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(SVGNames::titleTag));
 }
 
-Ref<SVGTitleElement> SVGTitleElement::create(const QualifiedName& tagName, Document& document)
+SVGTitleElement& SVGTitleElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGTitleElement(tagName, document));
+    return *new SVGTitleElement(tagName, document);
 }
 
 Node::NeedsPostConnectionSteps SVGTitleElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     auto result = SVGElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (insertionType.connectedToDocument && parentNode() == document().documentElement())
-        protect(document())->titleElementAdded(*this);
+        document().titleElementAdded(*this);
     return result;
 }
 
@@ -63,8 +64,8 @@ void SVGTitleElement::removingSteps(RemovalType removalType, ContainerNode& oldP
 {
     SVGElement::removingSteps(removalType, oldParentOfRemovedTree);
     if (removalType.disconnectedFromDocument && isTitleElementRemovedFromSVGSVGElement(*this, oldParentOfRemovedTree)) {
-        Ref<Document> document = this->document();
-        document->titleElementRemoved(*this);
+        Document& document = this->document();
+        document.titleElementRemoved(*this);
     }
 }
 
@@ -72,7 +73,7 @@ void SVGTitleElement::childrenChanged(const ChildChange& change)
 {
     SVGElement::childrenChanged(change);
     if (isConnected() && parentNode() == document().documentElement())
-        protect(document())->titleElementTextChanged(*this);
+        document().titleElementTextChanged(*this);
 }
 
 } // namespace WebCore

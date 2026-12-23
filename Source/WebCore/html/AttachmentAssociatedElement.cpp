@@ -31,24 +31,29 @@
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
 #include "ElementChildIteratorInlines.h"
+#include "GCMemberTraits.h"
 #include "HTMLAttachmentElement.h"
 #include "ShadowRoot.h"
 
 namespace WebCore {
 
-void AttachmentAssociatedElement::setAttachmentElement(Ref<HTMLAttachmentElement>&& attachmentMoveIn)
+JSC::JSCell* GCMemberTraits<AttachmentAssociatedElement>::gcCellForGCObject(const AttachmentAssociatedElement& element)
 {
-    Ref attachment = WTF::move(attachmentMoveIn);
-    if (RefPtr existingAttachment = attachmentElement())
+    return gcCell(element.asHTMLElement());
+}
+
+void AttachmentAssociatedElement::setAttachmentElement(HTMLAttachmentElement& attachment)
+{
+    if (auto* existingAttachment = attachmentElement())
         existingAttachment->remove();
 
-    attachment->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
-    protect(protect(asHTMLElement())->ensureUserAgentShadowRoot())->appendChild(WTF::move(attachment));
+    attachment.setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
+    asHTMLElement().ensureUserAgentShadowRoot().appendChild(attachment);
 }
 
 HTMLAttachmentElement* AttachmentAssociatedElement::attachmentElement() const
 {
-    if (RefPtr shadowRoot = asHTMLElement().userAgentShadowRoot())
+    if (auto* shadowRoot = asHTMLElement().userAgentShadowRoot())
         return childrenOfType<HTMLAttachmentElement>(*shadowRoot).first();
 
     return nullptr;
@@ -77,9 +82,9 @@ void AttachmentAssociatedElement::copyAttachmentAssociatedPropertiesFromElement(
 
 void AttachmentAssociatedElement::cloneAttachmentAssociatedElementWithoutAttributesAndChildren(AttachmentAssociatedElement& clone, Document& targetDocument) const
 {
-    if (RefPtr attachment = attachmentElement()) {
-        Ref attachmentClone = attachment->cloneElementWithoutChildren(targetDocument, nullptr);
-        clone.setAttachmentElement(downcast<HTMLAttachmentElement>(attachmentClone.get()));
+    if (auto* attachment = attachmentElement()) {
+        auto& attachmentClone = attachment->cloneElementWithoutChildren(targetDocument, nullptr);
+        clone.setAttachmentElement(downcast<HTMLAttachmentElement>(attachmentClone));
     }
 }
 

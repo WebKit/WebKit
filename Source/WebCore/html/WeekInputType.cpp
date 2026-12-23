@@ -63,14 +63,14 @@ DateComponentsType WeekInputType::dateType() const
 StepRange WeekInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     const Decimal stepBase = findStepBase(weekDefaultStepBase);
 
     RangeLimitations rangeLimitations = RangeLimitations::Invalid;
     const Decimal minimum = extractStepRangeBound(minAttr, Decimal::fromDouble(DateComponents::minimumWeek()), rangeLimitations);
     const Decimal maximum = extractStepRangeBound(maxAttr, Decimal::fromDouble(DateComponents::maximumWeek()), rangeLimitations);
 
-    const Decimal step = StepRange::parseStep(anyStepHandling, weekStepDescription, element->attributeWithoutSynchronization(stepAttr));
+    const Decimal step = StepRange::parseStep(anyStepHandling, weekStepDescription, element.attributeWithoutSynchronization(stepAttr));
     return StepRange(stepBase, rangeLimitations, minimum, maximum, step, weekStepDescription);
 }
 

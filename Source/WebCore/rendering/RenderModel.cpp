@@ -86,14 +86,14 @@ void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     if (paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting)) {
         LayoutRect snapshotRect { replacedContentRect() };
         snapshotRect.moveBy(paintOffset);
-        protect(modelElement())->paintCurrentFrameInContext(paintInfo.context(), snapRectToDevicePixels(snapshotRect, documentState().deviceScaleFactor));
+        modelElement().paintCurrentFrameInContext(paintInfo.context(), snapRectToDevicePixels(snapshotRect, documentState().deviceScaleFactor));
     }
 
 #if USE(SYSTEM_PREVIEW)
     if (!modelElement().document().settings().systemPreviewEnabled())
         return;
 
-    RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(modelElement().parentElement());
+    auto* anchor = dynamicDowncast<HTMLAnchorElement>(modelElement().parentElement());
     if (!anchor || !anchor->isSystemPreviewLink())
         return;
 

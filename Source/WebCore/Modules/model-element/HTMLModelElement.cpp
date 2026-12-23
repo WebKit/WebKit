@@ -50,6 +50,7 @@
 #include "FloatPoint3D.h"
 #include "FloatRect.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCWeak.h"
 #include "GraphicsContext.h"
 #include "GraphicsLayer.h"
 #include "HTMLAnchorElement.h"
@@ -131,7 +132,9 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLModelElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLModelElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLModelElement>());
 
 static const Seconds reloadModelDelay { 1_s };
 
@@ -167,8 +170,8 @@ HTMLModelElement::HTMLModelElement(const QualifiedName& tagName, Document& docum
     , m_environmentMapReadyPromise(makeUniqueRef<EnvironmentMapPromise>())
 #endif
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
-    , m_screenPropertiesChangedObserver(ScreenPropertiesChangedObserver::create([weakThis = WeakPtr { *this }](PlatformDisplayID displayID) {
-        RefPtr protectedThis { weakThis };
+    , m_screenPropertiesChangedObserver(ScreenPropertiesChangedObserver::create([weakThis = GCWeak { *this }](PlatformDisplayID displayID) {
+        auto* protectedThis = weakThis.get();
         if (!protectedThis)
             return;
         auto platformScreen = PlatformScreen::singleton();
@@ -187,21 +190,27 @@ HTMLModelElement::HTMLModelElement(const QualifiedName& tagName, Document& docum
 
 HTMLModelElement::~HTMLModelElement()
 {
-    if (RefPtr resource = std::exchange(m_resource, nullptr))
-        resource->removeClient(*this);
-
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
-
+    CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_resource));
     m_loadModelTimer = nullptr;
-
-    deletePendingModelPlayer();
-    deleteModelPlayer();
+    deferUntilAfterSweep([modelPlayerProvider = m_modelPlayerProvider, modelPlayer = std::exchange(m_modelPlayer, nullptr), pendingModelPlayer = std::exchange(m_pendingModelPlayer, nullptr)] {
+        RefPtr provider = modelPlayerProvider;
+        if (!provider)
+            return;
+#if ENABLE(GPU_PROCESS_MODEL)
+        if (pendingModelPlayer)
+            provider->deleteModelPlayer(*pendingModelPlayer);
+#else
+        UNUSED_PARAM(pendingModelPlayer);
+#endif
+        if (modelPlayer)
+            provider->deleteModelPlayer(*modelPlayer);
+    });
 }
 
-Ref<HTMLModelElement> HTMLModelElement::create(const QualifiedName& tagName, Document& document)
+HTMLModelElement& HTMLModelElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto model = adoptRef(*new HTMLModelElement(tagName, document));
-    model->suspendIfNeeded();
+    auto& model = *new HTMLModelElement(tagName, document);
+    model.suspendIfNeeded();
     return model;
 }
 
@@ -264,26 +273,26 @@ auto HTMLModelElement::selectModelSource() const -> SelectedModelSource
     if (auto src = getNonEmptyURLAttribute(srcAttr); src.isValid())
         return { WTF::move(src), surfaceColor };
 
-    Ref document = this->document();
-    for (Ref element : childrenOfType<HTMLSourceElement>(*this)) {
-        auto& type = element->attributeWithoutSynchronization(typeAttr);
+    auto& document = this->document();
+    for (auto& element : childrenOfType<HTMLSourceElement>(*this)) {
+        auto& type = element.attributeWithoutSynchronization(typeAttr);
         if (!isSupportedModelType(type))
             continue;
 
         if (MIMETypeRegistry::isSTLMIMEType(type) && !isSTLEnabled)
             continue;
 
-        auto& queries = element->parsedMediaAttribute(document);
+        auto& queries = element.parsedMediaAttribute(document);
         if (!queries.isEmpty() && !MQ::MediaQueryEvaluator { screenAtom(), document }.evaluate(queries))
             continue;
 
-        auto rawSrc = element->attributeWithoutSynchronization(srcAttr).string().trim(isASCIIWhitespace);
+        auto rawSrc = element.attributeWithoutSynchronization(srcAttr).string().trim(isASCIIWhitespace);
         if (!rawSrc.isEmpty()) {
-            if (auto src = document->encodingParseURL(rawSrc); src.isValid()) {
+            if (auto src = document.encodingParseURL(rawSrc); src.isValid()) {
                 bool mayBeSTL = isSTLEnabled && (type.isEmpty() || MIMETypeRegistry::isSTLMIMEType(type));
                 if (!mayBeSTL)
                     return { WTF::move(src), nullAtom() };
-                auto& sourceSurfaceColor = element->attributeWithoutSynchronization(surfacecolorAttr);
+                auto& sourceSurfaceColor = element.attributeWithoutSynchronization(surfacecolorAttr);
                 return { WTF::move(src), sourceSurfaceColor.isNull() ? surfaceColor : sourceSurfaceColor };
             }
         }
@@ -306,9 +315,9 @@ CachedResourceRequest HTMLModelElement::createResourceRequest(const URL& resourc
 
     auto crossOriginAttribute = parseCORSSettingsAttribute(attributeWithoutSynchronization(HTMLNames::crossoriginAttr));
     // Make sure CORS is always enabled by passing a non-null cross origin attribute
-    Ref document = this->document();
+    auto& document = this->document();
     if (crossOriginAttribute.isNull()) {
-        Ref documentOrigin = document->securityOrigin();
+        Ref documentOrigin = document.securityOrigin();
         if (LegacySchemeRegistry::shouldTreatURLSchemeAsCORSEnabled(documentOrigin->protocol()) || documentOrigin->protocol() != resourceURL.protocol())
             crossOriginAttribute = "anonymous"_s;
     }
@@ -494,14 +503,14 @@ ModelPlayer* HTMLModelElement::effectiveModelPlayer() const
 }
 
 #if ENABLE(SPATIAL_PORTAL)
-RefPtr<const Element> HTMLModelElement::findPortalAncestor() const
+const Element* HTMLModelElement::findPortalAncestor() const
 {
     if (!document().settings().spatialPortalEnabled())
         return nullptr;
 
-    for (Ref ancestor : ancestorsOfType<Element>(*this)) {
-        if (ancestor->establishesSpatialPortal())
-            return ancestor.ptr();
+    for (auto& ancestor : ancestorsOfType<Element>(*this)) {
+        if (ancestor.establishesSpatialPortal())
+            return &ancestor;
     }
 
     return nullptr;
@@ -522,7 +531,7 @@ void HTMLModelElement::displayInsidePortalMayHaveChanged()
 
 SpatialPortalController* HTMLModelElement::findPortalController() const
 {
-    RefPtr ancestor = findPortalAncestor();
+    auto* ancestor = findPortalAncestor();
     return ancestor ? ancestor->spatialPortalController() : nullptr;
 }
 
@@ -861,13 +870,13 @@ RefPtr<GraphicsLayer> HTMLModelElement::graphicsLayer() const
 bool HTMLModelElement::isVisible() const
 {
 #if ENABLE(SPATIAL_PORTAL)
-    if (RefPtr portal = findPortalAncestor()) {
+    if (auto* portal = findPortalAncestor()) {
         if (CheckedPtr controller = portal->spatialPortalController())
             return controller->isPortalVisible();
-        return !protect(document())->hidden();
+        return !document().hidden();
     }
 #endif
-    bool isVisibleInline = !protect(document())->hidden() && m_isIntersectingViewport;
+    bool isVisibleInline = !document().hidden() && m_isIntersectingViewport;
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE) || ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     return isVisibleInline || m_presentationMode != ModelPresentationMode::Inline;
 #else
@@ -884,7 +893,7 @@ void HTMLModelElement::logWarning(ModelPlayer& modelPlayer, const String& warnin
     ASSERT_UNUSED(modelPlayer, &modelPlayer == m_modelPlayer);
 #endif
 
-    protect(document())->addConsoleMessage(MessageSource::Rendering, MessageLevel::Warning, warningMessage);
+    document().addConsoleMessage(MessageSource::Rendering, MessageLevel::Warning, warningMessage);
 }
 
 // MARK: - ModelPlayer support
@@ -1029,11 +1038,11 @@ void HTMLModelElement::createModelPlayer()
 
 void HTMLModelElement::deleteModelPlayer()
 {
-    auto deleteModelPlayerBlock = [weakThis = WeakPtr { *this }, modelPlayerProvider = protect(m_modelPlayerProvider), modelPlayer = protect(m_modelPlayer)] {
+    auto deleteModelPlayerBlock = [weakThis = GCWeak { *this }, modelPlayerProvider = protect(m_modelPlayerProvider), modelPlayer = protect(m_modelPlayer)] {
         if (modelPlayerProvider && modelPlayer)
             modelPlayerProvider->deleteModelPlayer(*modelPlayer);
 
-        RefPtr protectedThis { weakThis };
+        auto* protectedThis = weakThis.get();
         if (protectedThis && protectedThis->m_modelPlayer == modelPlayer)
             protectedThis->m_modelPlayer = nullptr;
     };
@@ -1154,10 +1163,10 @@ void HTMLModelElement::startLoadModelTimer()
     if (m_loadModelTimer)
         return;
 
-    Ref document = this->document();
-    Seconds delay = document->page() && document->page()->shouldDisableModelLoadDelaysForTesting() ? 0_s : reloadModelDelay;
-    m_loadModelTimer = document->scheduleTask(delay, TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
-        if (RefPtr protectedThis = weakThis)
+    auto& document = this->document();
+    Seconds delay = document.page() && document.page()->shouldDisableModelLoadDelaysForTesting() ? 0_s : reloadModelDelay;
+    m_loadModelTimer = document.scheduleTask(delay, TaskSource::ModelElement, [weakThis = GCWeak { *this }] {
+        if (auto* protectedThis = weakThis.get())
             protectedThis->loadModelTimerFired();
     });
 }
@@ -1196,7 +1205,7 @@ void HTMLModelElement::paintCurrentFrameInContext(GraphicsContext& context, cons
     if (!modelPlayer)
         return;
 
-    if (RefPtr imageBuffer { modelPlayer->snapshotCurrentFrame(destinationRect.size().scaled(protect(document())->deviceScaleFactor()), context.colorSpace()) })
+    if (RefPtr imageBuffer { modelPlayer->snapshotCurrentFrame(destinationRect.size().scaled(document().deviceScaleFactor()), context.colorSpace()) })
         context.drawImageBuffer(*imageBuffer, destinationRect);
 }
 
@@ -1243,8 +1252,8 @@ ExceptionOr<void> HTMLModelElement::setEntityTransform(const DOMMatrixReadOnly& 
 
 #if ENABLE(SPATIAL_PORTAL)
     if (insidePortal) {
-        Ref document = this->document();
-        document->updateStyleIfNeeded();
+        auto& document = this->document();
+        document.updateStyleIfNeeded();
 
         CheckedPtr style = computedStyle();
         if (style && Style::TransformResolver::hasTransformRelatedProperty(*style))
@@ -1419,7 +1428,7 @@ void HTMLModelElement::defaultEventHandler(Event& event)
     // supportsMouseInteraction early-return below, because on visionOS ModelProcessModelPlayer
     // inherits supportsMouseInteraction() = false, which would otherwise skip all consumption.
     if (event.type() == eventNames().clickEvent) {
-        if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(parentElement()); anchor && anchor->isSystemPreviewLink()) {
+        if (auto* anchor = dynamicDowncast<HTMLAnchorElement>(parentElement()); anchor && anchor->isSystemPreviewLink()) {
             FloatPoint localPoint;
             if (auto* mouseEvent = dynamicDowncast<MouseEvent>(&event))
                 localPoint = FloatPoint(mouseEvent->offsetX(), mouseEvent->offsetY());
@@ -1456,7 +1465,7 @@ bool HTMLModelElement::isPointInSystemPreviewBadge(const FloatPoint& localPoint)
     if (!document().settings().systemPreviewEnabled())
         return false;
 
-    RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(parentElement());
+    auto* anchor = dynamicDowncast<HTMLAnchorElement>(parentElement());
     if (!anchor || !anchor->isSystemPreviewLink())
         return false;
 
@@ -1816,8 +1825,8 @@ void HTMLModelElement::environmentMapRequestResource()
         lazyInitialize(m_environmentMapLoader, EnvironmentMapLoader::create());
 
     RefPtr loader = m_environmentMapLoader;
-    loader->load(*this, m_environmentMapURL, [weakThis = WeakPtr { *this }, url = m_environmentMapURL](RefPtr<SharedBuffer>&& data) {
-        if (RefPtr element = weakThis.get())
+    loader->load(*this, m_environmentMapURL, [weakThis = GCWeak { *this }, url = m_environmentMapURL](RefPtr<SharedBuffer>&& data) {
+        if (auto* element = weakThis.get())
             element->environmentMapDidLoad(url, WTF::move(data));
     });
 }
@@ -1881,10 +1890,10 @@ std::optional<Color> HTMLModelElement::parsedSurfaceColor() const
     if (m_surfaceColor.isEmpty())
         return std::nullopt;
 
-    Ref document = this->document();
-    auto color = CSSPropertyParserHelpers::parseColorRaw(m_surfaceColor, document->cssParserContext(), document);
+    auto& document = this->document();
+    auto color = CSSPropertyParserHelpers::parseColorRaw(m_surfaceColor, document.cssParserContext(), document);
     if (!color.isValid()) {
-        document->addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Ignoring the surfacecolor \""_s, m_surfaceColor, "\" of the model because it is not a valid CSS color."_s));
+        document.addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Ignoring the surfacecolor \""_s, m_surfaceColor, "\" of the model because it is not a valid CSS color."_s));
         return std::nullopt;
     }
     return color;
@@ -2230,7 +2239,7 @@ void HTMLModelElement::stop()
 {
     RELEASE_LOG(ModelElement, "%p - HTMLModelElement::stop()", this);
 
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
+    LazyLoadElementObserver::unobserve(*this, document());
 
     m_loadModelTimer = nullptr;
 
@@ -2313,9 +2322,9 @@ Node::NeedsPostConnectionSteps HTMLModelElement::insertionSteps(InsertionType in
     auto insertResult = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
 
     if (insertionType.connectedToDocument) {
-        Ref document = this->document();
-        document->registerForVisibilityStateChangedCallbacks(*this);
-        if (RefPtr page = document->page()) {
+        auto& document = this->document();
+        document.registerForVisibilityStateChangedCallbacks(*this);
+        if (RefPtr page = document.page()) {
             m_modelPlayerProvider = page->modelPlayerProvider();
             LazyLoadElementObserver::observe(*this);
         }
@@ -2334,8 +2343,8 @@ void HTMLModelElement::removingSteps(RemovalType removalType, ContainerNode& old
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument) {
-        Ref document = this->document();
-        document->unregisterForVisibilityStateChangedCallbacks(*this);
+        auto& document = this->document();
+        document.unregisterForVisibilityStateChangedCallbacks(*this);
         LazyLoadElementObserver::unobserve(*this, document);
 
         m_loadModelTimer = nullptr;
@@ -2398,7 +2407,7 @@ void HTMLModelElement::sourceRequestResource()
         return triggerModelPlayerCreationCallbacksIfNeeded(Exception { ExceptionCode::AbortError, "The source URL is empty"_s });
 
     auto request = createResourceRequest(m_sourceURL, FetchOptions::Destination::Model);
-    auto resource = protect(protect(document())->cachedResourceLoader())->requestModelResource(WTF::move(request));
+    auto resource = protect(document().cachedResourceLoader())->requestModelResource(WTF::move(request));
     if (!resource.has_value()) {
         ActiveDOMObject::queueTaskToDispatchEvent(*this, TaskSource::DOMManipulation, Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
         if (!m_readyPromise->isFulfilled())

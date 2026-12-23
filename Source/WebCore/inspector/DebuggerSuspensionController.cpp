@@ -161,7 +161,7 @@ void DebuggerSuspensionController::updateHeldDocuments()
     bool shouldHold = shouldHoldDocuments();
     Ref page = m_page.get();
     page->forEachLocalFrame([&](LocalFrame& frame) {
-        RefPtr document = frame.document();
+        auto* document = frame.document();
         if (!document)
             return;
         if (shouldHold)

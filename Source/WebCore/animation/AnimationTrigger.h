@@ -27,8 +27,10 @@
 
 #include <WebCore/AnimationTriggerAction.h>
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
-#include <wtf/WeakHashMap.h>
 
 namespace WebCore {
 
@@ -44,11 +46,11 @@ public:
 
     ExceptionOr<void> addAnimation(WebAnimation&, AnimationTriggerAction activateAction, AnimationTriggerAction deactivateAction);
     void removeAnimation(WebAnimation&);
-    Vector<Ref<WebAnimation>> getAnimations() const;
+    Vector<GCPersistent<WebAnimation>> getAnimations() const;
 
     void animationWasAttached(WebAnimation&);
     void animationWasDetached(WebAnimation&);
-    Vector<Ref<WebAnimation>> animations() const;
+    GCRootedVector<WebAnimation*> animations() const;
 
     virtual bool isTimelineTrigger() const { return false; }
 
@@ -57,7 +59,7 @@ protected:
 
     enum class State : uint8_t { Pending, Active, Inactive };
 
-    WeakHashMap<WebAnimation, State, WeakPtrImplWithEventTargetData> m_animations;
+    GCWeakHashMap<WebAnimation, State, WeakPtrImplWithEventTargetData> m_animations;
 };
 
 } // namespace WebCore

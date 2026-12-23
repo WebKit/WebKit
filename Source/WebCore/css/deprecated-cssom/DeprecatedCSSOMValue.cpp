@@ -27,8 +27,18 @@
 #include "config.h"
 #include "DeprecatedCSSOMValue.h"
 
+#include "CSSStyleProperties.h"
+#include "MutableStyleProperties.h"
+
 namespace WebCore {
 
 DeprecatedCSSOMValue::~DeprecatedCSSOMValue() = default;
+
+CSSStyleDeclaration& DeprecatedCSSOMValue::ownerOrStandIn() const
+{
+    if (auto* owner = m_owner.get())
+        return *owner;
+    return MutableStyleProperties::create()->ensureCSSStyleProperties();
+}
 
 } // namespace WebCore

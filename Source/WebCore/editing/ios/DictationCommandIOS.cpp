@@ -39,16 +39,16 @@
 
 namespace WebCore {
 
-DictationCommandIOS::DictationCommandIOS(Ref<Document>&& document, Vector<Vector<String>>&& dictationPhrases, id metadata)
-    : CompositeEditCommand(WTF::move(document), EditAction::Dictation)
+DictationCommandIOS::DictationCommandIOS(Document& document, Vector<Vector<String>>&& dictationPhrases, id metadata)
+    : CompositeEditCommand(document, EditAction::Dictation)
     , m_dictationPhrases(WTF::move(dictationPhrases))
     , m_metadata(metadata)
 {
 }
 
-Ref<DictationCommandIOS> DictationCommandIOS::create(Ref<Document>&& document, Vector<Vector<String>>&& dictationPhrases, id metadata)
+Ref<DictationCommandIOS> DictationCommandIOS::create(Document& document, Vector<Vector<String>>&& dictationPhrases, id metadata)
 {
-    return adoptRef(*new DictationCommandIOS(WTF::move(document), WTF::move(dictationPhrases), metadata));
+    return adoptRef(*new DictationCommandIOS(document, WTF::move(dictationPhrases), metadata));
 }
 
 void DictationCommandIOS::doApply()
@@ -70,7 +70,7 @@ void DictationCommandIOS::doApply()
 
     auto endPosition = endingSelection().visibleEnd();
     auto end = makeBoundaryPoint(endPosition);
-    RefPtr root = endPosition.rootEditableElement();
+    auto* root = endPosition.rootEditableElement();
     if (!end || !root)
         return;
 

@@ -836,7 +836,7 @@ void Pasteboard::read(PasteboardPlainText& text, PlainTextURLReadingPolicy, std:
     }
 }
 
-RefPtr<DocumentFragment> Pasteboard::documentFragment(LocalFrame& frame, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
+DocumentFragment* Pasteboard::documentFragment(LocalFrame& frame, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
 {
     chosePlainText = false;
     
@@ -849,7 +849,7 @@ RefPtr<DocumentFragment> Pasteboard::documentFragment(LocalFrame& frame, const S
             GlobalUnlock(cbData);
             ::CloseClipboard();
 
-            return fragmentFromCFHTML(frame.document(), cfhtml);
+            return &fragmentFromCFHTML(frame.document(), cfhtml);
         } else 
             ::CloseClipboard();
     }
@@ -863,7 +863,7 @@ RefPtr<DocumentFragment> Pasteboard::documentFragment(LocalFrame& frame, const S
                 String str(buffer);
                 GlobalUnlock(cbData);
                 ::CloseClipboard();
-                return createFragmentFromText(context, str);
+                return &createFragmentFromText(context, str);
             } else 
                 ::CloseClipboard();
         }
@@ -878,7 +878,7 @@ RefPtr<DocumentFragment> Pasteboard::documentFragment(LocalFrame& frame, const S
                 auto str = String::fromLatin1(buffer);
                 GlobalUnlock(cbData);
                 ::CloseClipboard();
-                return createFragmentFromText(context, str);
+                return &createFragmentFromText(context, str);
             } else
                 ::CloseClipboard();
         }

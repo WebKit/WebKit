@@ -222,7 +222,7 @@ auto JSExtractor::jsValueToExtractedValue(JSGlobalContextRef context, JSValueRef
     if (auto* info = dynamicDowncast<JSWebKitJSHandle>(jsObject)) {
         RELEASE_ASSERT(globalObject->template inherits<WebCore::JSDOMGlobalObject>());
         auto* domGlobalObject = uncheckedDowncast<WebCore::JSDOMGlobalObject>(globalObject);
-        RefPtr document = dynamicDowncast<Document>(domGlobalObject->scriptExecutionContext());
+        auto* document = dynamicDowncast<Document>(domGlobalObject->scriptExecutionContext());
         RefPtr frame = WebFrame::webFrame(document->frameID());
         RefPtr world = InjectedBundleScriptWorld::get(domGlobalObject->world());
         Ref ref { info->wrapped() };

@@ -31,6 +31,7 @@
 #include "GraphicsContext.h"
 #include "Image.h"
 #include "ImageBuffer.h"
+#include "JSSVGFEImageElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGResourceFEImage.h"
 #include "NativeImage.h"
@@ -54,7 +55,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEImageElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEImageElement);
+
+static_assert(gcWeakPtrBasesAreValid<SVGFEImageElement>());
 
 inline SVGFEImageElement::SVGFEImageElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -69,14 +72,14 @@ inline SVGFEImageElement::SVGFEImageElement(const QualifiedName& tagName, Docume
     }
 }
 
-Ref<SVGFEImageElement> SVGFEImageElement::create(const QualifiedName& tagName, Document& document)
+SVGFEImageElement& SVGFEImageElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEImageElement(tagName, document));
+    return *new SVGFEImageElement(tagName, document);
 }
 
 SVGFEImageElement::~SVGFEImageElement()
 {
-    clearResourceReferences();
+    CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_cachedImage));
 }
 
 bool SVGFEImageElement::renderingTaintsOrigin() const
@@ -108,9 +111,9 @@ void SVGFEImageElement::requestImageResource()
     options.contentSecurityPolicyImposition = isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
     options.sameOriginDataURLFlag = SameOriginDataURLFlag::Set;
 
-    CachedResourceRequest request(ResourceRequest(protect(document())->encodingParseURL(href())), options);
+    CachedResourceRequest request(ResourceRequest(document().encodingParseURL(href())), options);
     request.setInitiator(*this);
-    m_cachedImage = protect(protect(document())->cachedResourceLoader())->requestImage(WTF::move(request)).value_or(nullptr);
+    m_cachedImage = protect(document().cachedResourceLoader())->requestImage(WTF::move(request)).value_or(nullptr);
 
     if (RefPtr cachedImage = m_cachedImage)
         cachedImage->addClient(*this);
@@ -143,7 +146,7 @@ void SVGFEImageElement::updateRendererImage()
 {
     if (RefPtr cachedImage = m_cachedImage) {
         if (!m_styleImage || m_styleImage->cachedImage() != cachedImage)
-            m_styleImage = Style::CachedImage::create(*cachedImage, protect(document())->encodingParseURL(imageSourceURL()), { Style::SVGReferencingMode::AnimatedImageDocument });
+            m_styleImage = Style::CachedImage::create(*cachedImage, document().encodingParseURL(imageSourceURL()), { Style::SVGReferencingMode::AnimatedImageDocument });
     } else
         m_styleImage = nullptr;
 
@@ -165,19 +168,19 @@ void SVGFEImageElement::buildPendingResource()
     if (!isConnected())
         return;
 
-    Ref treeScopeForReferences = treeScopeForSVGReferences();
+    auto& treeScopeForReferences = treeScopeForSVGReferences();
     auto target = SVGURIReference::targetElementFromIRIString(href(), treeScopeForReferences);
     if (!target.element) {
         // A fragment in another resource's URL, such as an SVG image's svgView(), does not name an element here.
-        Ref document = this->document();
-        bool referencesThisDocument = href().startsWith('#') || equalIgnoringFragmentIdentifier(document->encodingParseURL(href()), document->url());
+        auto& document = this->document();
+        bool referencesThisDocument = href().startsWith('#') || equalIgnoringFragmentIdentifier(document.encodingParseURL(href()), document.url());
         if (target.identifier.isEmpty() || !referencesThisDocument)
             requestImageResource();
         else {
-            treeScopeForReferences->addPendingSVGResource(target.identifier, *this);
+            treeScopeForReferences.addPendingSVGResource(target.identifier, *this);
             ASSERT(hasPendingResources());
         }
-    } else if (RefPtr element = dynamicDowncast<SVGElement>(*target.element))
+    } else if (auto* element = dynamicDowncast<SVGElement>(*target.element))
         element->addReferencingElement(*this);
 
     updateSVGRendererForElementChange();
@@ -238,7 +241,7 @@ void SVGFEImageElement::notifyFinished(CachedResource&, const NetworkLoadMetrics
     if (!isConnected())
         return;
 
-    RefPtr parent = parentElement();
+    auto* parent = parentElement();
 
     if (!parent || !parent->hasTagName(SVGNames::filterTag))
         return;
@@ -257,11 +260,11 @@ void SVGFEImageElement::notifyFinished(CachedResource&, const NetworkLoadMetrics
 
 std::tuple<RefPtr<ImageBuffer>, FloatRect> SVGFEImageElement::imageBufferForEffect(const GraphicsContext& destinationContext) const
 {
-    auto targetElement = dynamicDowncast<SVGElement>(SVGURIReference::targetElementFromIRIString(href(), protect(const_cast<SVGFEImageElement&>(*this).treeScopeForSVGReferences())).element);
+    auto* targetElement = dynamicDowncast<SVGElement>(SVGURIReference::targetElementFromIRIString(href(), const_cast<SVGFEImageElement&>(*this).treeScopeForSVGReferences()).element.get());
     if (!targetElement)
         return { };
 
-    if (isShadowIncludingDescendantOf(targetElement.get()))
+    if (isShadowIncludingDescendantOf(targetElement))
         return { };
 
     CheckedPtr renderer = targetElement->renderer();
@@ -283,7 +286,7 @@ std::tuple<RefPtr<ImageBuffer>, FloatRect> SVGFEImageElement::imageBufferForEffe
         // Ancestor transforms -- the viewBox transform of the outermost <svg> above all -- live on
         // RenderLayers, where calculateTransformationToOutermostCoordinateSystem() cannot see them.
         scale = SVGTransformComputation(*layerRenderer).computeAccumulatedSVGAncestorTransformScale();
-        scale.scale(protect(document())->deviceScaleFactor());
+        scale.scale(document().deviceScaleFactor());
         if (scale.isEmpty())
             return { };
     } else {
@@ -388,7 +391,7 @@ void SVGFEImageElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) c
 {
     SVGFilterPrimitiveStandardAttributes::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(href()));
+    addSubresourceURL(urls, document().encodingParseURL(href()));
 }
 
 } // namespace WebCore

@@ -45,9 +45,9 @@ class SVGViewSpec;
 enum class AllowsSpatialMediaFragments : bool { No, Yes };
 
 class SVGSVGElement final : public SVGGraphicsElement, public SVGFitToViewBox, public SVGZoomAndPan {
-    WTF_MAKE_TZONE_ALLOCATED(SVGSVGElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSVGElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGSVGElement);
 public: // DOM
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
     float currentScale() const;
     void setCurrentScale(float);
 
@@ -57,10 +57,10 @@ public: // DOM
     bool useCurrentView() const { return m_useCurrentView; }
     SVGViewSpec& currentView();
 
-    Ref<NodeList> getIntersectionList(SVGRect&, SVGElement* referenceElement);
-    Ref<NodeList> getEnclosureList(SVGRect&, SVGElement* referenceElement);
-    static bool checkIntersection(Ref<SVGElement>&&, SVGRect&);
-    static bool checkEnclosure(Ref<SVGElement>&&, SVGRect&);
+    NodeList& getIntersectionList(SVGRect&, SVGElement* referenceElement);
+    NodeList& getEnclosureList(SVGRect&, SVGElement* referenceElement);
+    static bool checkIntersection(SVGElement&, SVGRect&);
+    static bool checkEnclosure(SVGElement&, SVGRect&);
 
     void deselectAll();
 
@@ -73,7 +73,7 @@ public: // DOM
     static Ref<SVGTransform> createSVGTransform();
     static Ref<SVGTransform> createSVGTransformFromMatrix(DOMMatrix2DInit&&);
 
-    RefPtr<Element> getElementById(const AtomString&);
+    Element* getElementById(const AtomString&);
 
     void pauseAnimations();
     void unpauseAnimations();
@@ -88,8 +88,8 @@ public: // DOM
     void forceRedraw() { }
 
 public:
-    static Ref<SVGSVGElement> create(const QualifiedName&, Document&);
-    static Ref<SVGSVGElement> create(Document&);
+    static SVGSVGElement& create(const QualifiedName&, Document&);
+    static SVGSVGElement& create(Document&);
     bool setViewForFragment(StringView fragmentIdentifier);
     void resetViewToDefault();
 
@@ -168,19 +168,19 @@ private:
 
     AffineTransform localCoordinateSpaceTransform(CTMScope) const override;
     RefPtr<LocalFrame> frameForCurrentScale() const;
-    Ref<NodeList> collectIntersectionOrEnclosureList(SVGRect&, SVGElement*, bool (*checkFunction)(SVGElement&, SVGRect&));
+    NodeList& collectIntersectionOrEnclosureList(SVGRect&, SVGElement*, bool (*checkFunction)(SVGElement&, SVGRect&));
 
     FloatSize computeCurrentViewportSizeExcludingZoom() const;
     FloatRect synthesizedViewBoxForSVGImage(float viewWidth, float viewHeight) const;
     NaturalDimensions naturalDimensions(const FloatRect& viewBox) const;
 
     struct SelectedView {
-        RefPtr<SVGViewElement> viewElement; // Null if the fragment doesn't name a <view>.
+        SVGViewElement* viewElement { nullptr }; // Null if the fragment doesn't name a <view>.
     };
     // Fills in the view that the fragment selects, or returns std::nullopt if it selects none.
     std::optional<SelectedView> resolveViewForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments, SVGViewSpec&) const;
     std::optional<FloatRect> viewBoxForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments);
-    RefPtr<SVGViewElement> findViewAnchor(StringView fragmentIdentifier) const;
+    SVGViewElement* findViewAnchor(StringView fragmentIdentifier) const;
     SVGSVGElement* findRootAnchor(StringView) const;
     void setCurrentViewElement(SVGViewElement&);
     void copyViewAttributesTo(SVGViewSpec&) const;
@@ -188,7 +188,7 @@ private:
 
     const Ref<SMILTimeContainer> m_timeContainer;
     const RefPtr<SVGViewSpec> m_viewSpec;
-    RefPtr<SVGViewElement> m_currentViewElement;
+    GCMember<SVGViewElement> m_currentViewElement;
     String m_currentViewFragmentIdentifier;
 
     const Ref<SVGPoint> m_currentTranslate { SVGPoint::create() };

@@ -33,13 +33,13 @@
 namespace WebCore {
 
 class XRLayerEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRLayerEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRLayerEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRLayer> layer;
     };
 
-    static Ref<XRLayerEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static XRLayerEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRLayerEvent();
 
     const WebXRLayer& layer() const;

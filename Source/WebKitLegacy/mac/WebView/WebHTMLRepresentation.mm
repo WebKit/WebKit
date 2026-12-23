@@ -241,7 +241,7 @@ using JSC::Yarr::RegularExpression;
     RefPtr coreFrame = core([dataSource webFrame]);
     if (!coreFrame)
         return nil;
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return nil;
     RefPtr decoder = document->decoder();
@@ -280,36 +280,36 @@ using JSC::Yarr::RegularExpression;
 
 #endif
 
-static RefPtr<WebCore::HTMLFormElement> formElementFromDOMElement(DOMElement *element)
+static WebCore::HTMLFormElement* formElementFromDOMElement(DOMElement *element)
 {
     return dynamicDowncast<WebCore::HTMLFormElement>(core(element));
 }
 
 - (DOMElement *)elementWithName:(NSString *)name inForm:(DOMElement *)form
 {
-    RefPtr formElement = formElementFromDOMElement(form);
+    auto* formElement = formElementFromDOMElement(form);
     if (!formElement)
         return nil;
 
     WebCore::ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     AtomString targetName = name;
     for (auto& weakElement : borrow(formElement->unsafeListedElements())) {
-        RefPtr element { weakElement.get() };
+        auto* element = weakElement.get();
         if (element && protect(element->asFormListedElement())->name() == targetName)
-            return kit(element.get());
+            return kit(element);
     }
     return nil;
 }
 
-static RefPtr<WebCore::HTMLInputElement> inputElementFromDOMElement(DOMElement* element)
+static WebCore::HTMLInputElement* inputElementFromDOMElement(DOMElement* element)
 {
-    RefPtr node = core(element);
+    auto* node = core(element);
     return dynamicDowncast<WebCore::HTMLInputElement>(node);
 }
 
 - (BOOL)elementDoesAutoComplete:(DOMElement *)element
 {
-    RefPtr inputElement = inputElementFromDOMElement(element);
+    auto* inputElement = inputElementFromDOMElement(element);
     return inputElement
         && inputElement->isTextField()
         && !inputElement->isPasswordField()
@@ -318,33 +318,33 @@ static RefPtr<WebCore::HTMLInputElement> inputElementFromDOMElement(DOMElement* 
 
 - (BOOL)elementIsPassword:(DOMElement *)element
 {
-    RefPtr inputElement = inputElementFromDOMElement(element);
+    auto* inputElement = inputElementFromDOMElement(element);
     return inputElement && inputElement->isPasswordField();
 }
 
 - (DOMElement *)formForElement:(DOMElement *)element
 {
-    auto inputElement = inputElementFromDOMElement(element);
+    auto* inputElement = inputElementFromDOMElement(element);
     return inputElement ? kit(inputElement->form()) : nil;
 }
 
 - (DOMElement *)currentForm
 {
-    return kit(protect(core([protect(_private->dataSource) webFrame])->selection())->currentForm().get());
+    return kit(protect(core([protect(_private->dataSource) webFrame])->selection())->currentForm());
 }
 
 - (NSArray *)controlsInForm:(DOMElement *)form
 {
-    auto formElement = formElementFromDOMElement(form);
+    auto* formElement = formElementFromDOMElement(form);
     if (!formElement)
         return nil;
 
     WebCore::ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     auto result = createNSArray(formElement->unsafeListedElements(), [](auto& weakElement) -> RetainPtr<DOMElement> {
-        RefPtr coreElement { weakElement.get() };
+        auto* coreElement = weakElement.get();
         if (!coreElement || !coreElement->asFormListedElement()->isEnumeratable()) // Skip option elements, other duds
             return nil;
-        return kit(coreElement.get());
+        return kit(coreElement);
     });
     return [result count] ? result.autorelease() : nil;
 }
@@ -433,14 +433,14 @@ static RetainPtr<NSString> searchForLabelsBeforeElement(WebCore::LocalFrame* fra
 
     // walk backwards in the node tree, until another element, or form, or end of tree
     unsigned lengthSearched = 0;
-    RefPtr<WebCore::Node> n;
+    WebCore::Node* n = nullptr;
     for (n = WebCore::NodeTraversal::previous(*element); n && lengthSearched < charsSearchedThreshold; n = WebCore::NodeTraversal::previous(*n)) {
         if (is<WebCore::HTMLFormElement>(*n) || is<WebCore::HTMLFormControlElement>(*n)) {
             // We hit another form element or the start of the form - bail out
             break;
         }
         if (n->hasTagName(tdTag) && !startingTableCell) {
-            startingTableCell = downcast<WebCore::HTMLTableCellElement>(n.get());
+            startingTableCell = downcast<WebCore::HTMLTableCellElement>(n);
         } else if (n->hasTagName(trTag) && startingTableCell) {
             RetainPtr result = frame->searchForLabelsAboveCell(*regExp, startingTableCell, resultDistance).createNSString();
             if ([result length]) {
@@ -539,7 +539,7 @@ static RetainPtr<NSString> matchLabelsAgainstElement(NSArray *labels, WebCore::E
     size_t distance;
     bool isInCellAbove;
     
-    RetainPtr result = searchForLabelsBeforeElement(protect(core([protect(_private->dataSource) webFrame])), labels, protect(core(element)), &distance, &isInCellAbove);
+    RetainPtr result = searchForLabelsBeforeElement(protect(core([protect(_private->dataSource) webFrame])), labels, core(element), &distance, &isInCellAbove);
     
     if (outDistance) {
         if (distance == notFound)
@@ -556,7 +556,7 @@ static RetainPtr<NSString> matchLabelsAgainstElement(NSArray *labels, WebCore::E
 
 - (NSString *)matchLabels:(NSArray *)labels againstElement:(DOMElement *)element
 {
-    return matchLabelsAgainstElement(labels, protect(core(element))).autorelease();
+    return matchLabelsAgainstElement(labels, core(element)).autorelease();
 }
 
 @end

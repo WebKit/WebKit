@@ -267,8 +267,8 @@ WebKitDOMNode* webkit_dom_style_sheet_get_owner_node(WebKitDOMStyleSheet* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_STYLE_SHEET(self), 0);
     WebCore::StyleSheet* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->ownerNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->ownerNode());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMStyleSheet* webkit_dom_style_sheet_get_parent_style_sheet(WebKitDOMStyleSheet* self)

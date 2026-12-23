@@ -252,6 +252,9 @@ void InjectedBundle::didReceiveMessageToPage(WKBundlePageRef page, WKStringRef m
         if (auto options = stringValue(messageBodyDictionary, "JSCOptions"))
             JSC::Options::setOptions(makeUTF8CString(toWTFString(options)).legacyCStringPointer());
 
+        EventSendingController::clearScrollCompletionCallbacks();
+        TestRunner::clearTestRunnerCallbacks();
+
         if (booleanValue(messageBodyDictionary, "ShouldGC"))
             WKBundleGarbageCollectJavaScriptObjects(m_bundle.get());
 
@@ -405,7 +408,7 @@ void InjectedBundle::beginTesting(WKDictionaryRef settings, BegingTestingMode te
 
     m_testRunner->setAcceptsEditing(true);
     m_testRunner->setTabKeyCyclesThroughElements(true);
-    m_testRunner->clearTestRunnerCallbacks();
+    TestRunner::clearTestRunnerCallbacks();
 
     if (m_timeout > 0_s)
         m_testRunner->setCustomTimeout(m_timeout);

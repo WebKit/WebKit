@@ -29,6 +29,7 @@
 #if ENABLE(WEBGPU)
 
 #include "Exception.h"
+#include "GCPersistent.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSGPUAdapterInfo.h"
 #include "JSGPUDevice.h"
@@ -295,13 +296,14 @@ void GPUAdapter::requestDevice(ScriptExecutionContext& scriptExecutionContext, c
     }
 
     auto features = requiredFeatures(descriptor);
-    m_backing->requestDevice({ .label = descriptor.label, .requiredFeatures = features.span(), .requiredLimits = *limits }, [protectedThis = protect(*this), label = descriptor.label, deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef = protect(scriptExecutionContext)](std::expected<Ref<WebGPU::Device>, String>&& device) mutable {
-        scriptExecutionContextRef->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), label = WTF::move(label), deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef, device = WTF::move(device)] mutable {
+    m_backing->requestDevice({ .label = descriptor.label, .requiredFeatures = features.span(), .requiredLimits = *limits }, [protectedThis = protect(*this), label = descriptor.label, deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef = GCPersistent { scriptExecutionContext }](std::expected<Ref<WebGPU::Device>, String>&& device) mutable {
+        RefPtr context = scriptExecutionContextRef.get();
+        context->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), label = WTF::move(label), deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef = WTF::move(scriptExecutionContextRef), device = WTF::move(device)] mutable {
             if (!device)
                 promise.reject(Exception(ExceptionCode::OperationError));
             else {
                 auto queueLabel = deviceDescriptor->defaultQueue.label;
-                Ref<GPUDevice> gpuDevice = GPUDevice::create(scriptExecutionContextRef.ptr(), WTF::move(*device), protectedThis->m_gpu.copyRef(), WTF::move(label), deviceDescriptor ? WTF::move(queueLabel) : ""_s, GPUAdapterInfo::create(protectedThis->name(), protectedThis->m_info->subgroupMinSize(), protectedThis->m_info->subgroupMaxSize()));
+                Ref<GPUDevice> gpuDevice = GPUDevice::create(scriptExecutionContextRef.get(), WTF::move(*device), protectedThis->m_gpu.copyRef(), WTF::move(label), deviceDescriptor ? WTF::move(queueLabel) : ""_s, GPUAdapterInfo::create(protectedThis->name(), protectedThis->m_info->subgroupMinSize(), protectedThis->m_info->subgroupMaxSize()));
                 gpuDevice->suspendIfNeeded();
                 promise.resolve(WTF::move(gpuDevice));
             }

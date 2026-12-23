@@ -30,8 +30,8 @@
 #include "EventTarget.h"
 #include "EventTimingInteractionID.h"
 #include "PerformanceEntry.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/ReducedResolutionSeconds.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -46,7 +46,7 @@ public:
     DOMHighResTimeStamp processingStart() const { return m_processingStart.milliseconds(); }
     DOMHighResTimeStamp processingEnd() const { return m_processingEnd.milliseconds(); }
     bool cancelable() const { return m_cancelable; }
-    RefPtr<Node> target() const;
+    Node* target() const;
     NODELETE uint64_t interactionId() const;
 
     NODELETE Type performanceEntryType() const final;
@@ -65,7 +65,7 @@ private:
     ReducedResolutionSeconds m_processingStart;
     ReducedResolutionSeconds m_processingEnd;
     EventTimingInteractionID m_interactionID;
-    WeakPtr<EventTarget, EventTarget::WeakPtrImplType> m_target;
+    GCWeak<EventTarget, EventTarget::WeakPtrImplType> m_target;
 };
 
 } // namespace WebCore

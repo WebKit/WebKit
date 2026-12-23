@@ -755,8 +755,8 @@ WebKitDOMCSSStyleDeclaration* webkit_dom_dom_window_get_computed_style(WebKitDOM
     auto* item = WebKit::core(self);
     WebCore::Element* convertedElement = WebKit::core(element);
     WTF::String convertedPseudoElement = WTF::String::fromUTF8(pseudoElement);
-    RefPtr<WebCore::CSSStyleDeclaration> gobjectResult = WTF::getPtr(item->getComputedStyle(*convertedElement, convertedPseudoElement));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::CSSStyleDeclaration* gobjectResult = WTF::getPtr(item->getComputedStyle(*convertedElement, convertedPseudoElement));
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_dom_window_capture_events(WebKitDOMDOMWindow* self)
@@ -780,8 +780,8 @@ WebKitDOMElement* webkit_dom_dom_window_get_frame_element(WebKitDOMDOMWindow* se
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOM_WINDOW(self), 0);
     auto* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->frameElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->frameElement());
+    return WebKit::kit(gobjectResult);
 }
 
 gboolean webkit_dom_dom_window_get_offscreen_buffering(WebKitDOMDOMWindow* self)
@@ -1026,8 +1026,8 @@ WebKitDOMDocument* webkit_dom_dom_window_get_document(WebKitDOMDOMWindow* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOM_WINDOW(self), 0);
     auto* item = WebKit::core(self);
-    RefPtr<WebCore::Document> gobjectResult = WTF::getPtr(item->document());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Document* gobjectResult = WTF::getPtr(item->document());
+    return WebKit::kit(gobjectResult);
 }
 
 gdouble webkit_dom_dom_window_get_device_pixel_ratio(WebKitDOMDOMWindow* self)

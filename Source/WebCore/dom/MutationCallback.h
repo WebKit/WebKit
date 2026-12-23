@@ -32,6 +32,7 @@
 
 #include "ActiveDOMCallback.h"
 #include "CallbackResult.h"
+#include "GCPersistent.h"
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
@@ -53,13 +54,13 @@ public:
 
     virtual bool isJSMutationCallback() const { return false; }
 
-    virtual CallbackResult<void> invoke(MutationObserver&, const Vector<Ref<MutationRecord>>&, MutationObserver&) = 0;
-    virtual CallbackResult<void> invokeRethrowingException(MutationObserver&, const Vector<Ref<MutationRecord>>&, MutationObserver&) = 0;
+    virtual CallbackResult<void> invoke(MutationObserver&, const Vector<GCPersistent<MutationRecord>>&, MutationObserver&) = 0;
+    virtual CallbackResult<void> invokeRethrowingException(MutationObserver&, const Vector<GCPersistent<MutationRecord>>&, MutationObserver&) = 0;
 
     // Non-inlined wrappers around invoke() to distinguish between mutation observers that fire
     // on page-installed script vs. work from injected scripts.
-    NEVER_INLINE CallbackResult<void> invokeInNonNormalWorld(MutationObserver&, const Vector<Ref<MutationRecord>>&, MutationObserver&);
-    NEVER_INLINE CallbackResult<void> invokeInAutoFillWorld(MutationObserver&, const Vector<Ref<MutationRecord>>&, MutationObserver&);
+    NEVER_INLINE CallbackResult<void> invokeInNonNormalWorld(MutationObserver&, const Vector<GCPersistent<MutationRecord>>&, MutationObserver&);
+    NEVER_INLINE CallbackResult<void> invokeInAutoFillWorld(MutationObserver&, const Vector<GCPersistent<MutationRecord>>&, MutationObserver&);
 };
 
 } // namespace WebCore

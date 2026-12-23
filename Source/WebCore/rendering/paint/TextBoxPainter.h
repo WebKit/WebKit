@@ -34,6 +34,7 @@
 #include "TextBoxSelectableRange.h"
 #include "TextDecorationPainter.h"
 #include "TextRun.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -53,6 +54,7 @@ namespace Paint {
 class TextPainter;
 
 class TextBoxPainter {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     TextBoxPainter(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&, const Style::ComputedStyle&, PaintInfo&, const LayoutPoint& paintOffset);
     ~TextBoxPainter();
@@ -117,7 +119,7 @@ protected:
     // FIXME: We could just talk to the display box directly.
     const InlineIterator::TextBox m_textBox;
     const CheckedRef<const RenderText> m_renderer;
-    const CheckedRef<const Document> m_document;
+    const Document& m_document;
     const CheckedRef<const Style::ComputedStyle> m_style;
     // The run, selectable range and logical rect of the text as it is painted (only the visible part of truncated text).
     const InlineIterator::TextBox::VisibleContent m_visibleContent;

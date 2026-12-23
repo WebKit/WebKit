@@ -98,7 +98,7 @@ TimelineTrigger::TimelineTrigger(Vector<Ref<TimelineTriggerRange>>&& ranges)
 
 void TimelineTrigger::setScopeElement(const Element& element)
 {
-    m_scopeElement = WeakPtr { &element };
+    m_scopeElement = const_cast<Element*>(&element);
 }
 
 void TimelineTrigger::setSource(const Style::SingleAnimationTimeline& source)
@@ -112,7 +112,7 @@ void TimelineTrigger::setSource(const Style::SingleAnimationTimeline& source)
         [&](const CSS::Keyword::Auto&) -> RefPtr<AnimationTimeline> {
             if (!declaringStyleable)
                 return nullptr;
-            return &protect(declaringStyleable->element->document())->timeline();
+            return &declaringStyleable->element->document().timeline();
         },
         [&](const Style::ScopedName&) -> RefPtr<AnimationTimeline> {
             return m_source.isScopedName() ? m_timeline : nullptr;
@@ -156,7 +156,7 @@ void TimelineTrigger::resolveNamedSource()
 
     RefPtr<ScrollTimeline> namedSourceTimeline;
     if (auto declaringStyleable = m_declaringStyleable.styleable()) {
-        if (CheckedPtr styleOriginatedTimelinesController = protect(declaringStyleable->element->document())->styleOriginatedTimelinesController())
+        if (CheckedPtr styleOriginatedTimelinesController = declaringStyleable->element->document().styleOriginatedTimelinesController())
             namedSourceTimeline = styleOriginatedTimelinesController->activeNamedTimelineForElement(*name, *declaringStyleable);
     }
 
@@ -171,7 +171,7 @@ void TimelineTrigger::scheduleUpdate() const
 {
     // FIXME: Is it likely that a trigger will be associated with animations attached
     // to different document timelines?
-    for (Ref animation : animations()) {
+    for (auto* animation : animations()) {
         if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline())) {
             if (CheckedPtr timelinesController = documentTimeline->controller())
                 timelinesController->scheduleUpdateForTriggeredAnimation();
@@ -181,7 +181,7 @@ void TimelineTrigger::scheduleUpdate() const
 
 void TimelineTrigger::update()
 {
-    if (m_animations.isEmptyIgnoringNullReferences())
+    if (m_animations.computeIsEmpty())
         return;
 
     RefPtr timeline = m_timeline;
@@ -206,7 +206,7 @@ void TimelineTrigger::update()
     auto isWithinActivationRange = contains(m_activationRange);
     auto isWithinActiveRange = isWithinActivationRange || contains(m_activeRange);
 
-    for (Ref animation : animations()) {
+    for (auto* animation : animations()) {
         // Running an action for a previous animation may have detached this one.
         auto it = m_animations.find(animation);
         if (it == m_animations.end())

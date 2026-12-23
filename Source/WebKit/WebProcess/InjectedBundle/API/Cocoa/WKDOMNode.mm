@@ -64,7 +64,7 @@
     if (!node)
         return;
 
-    protect(*_impl)->insertBefore(*protect(WebKit::toWebCoreNode(node)), protect(WebKit::toWebCoreNode(refNode)));
+    _impl->insertBefore(*WebKit::toWebCoreNode(node), WebKit::toWebCoreNode(refNode));
 }
 
 - (void)appendChild:(WKDOMNode *)node
@@ -72,7 +72,7 @@
     if (!node)
         return;
 
-    protect(*_impl)->appendChild(*protect(WebKit::toWebCoreNode(node)));
+    _impl->appendChild(*WebKit::toWebCoreNode(node));
 }
 
 - (void)removeChild:(WKDOMNode *)node
@@ -80,44 +80,44 @@
     if (!node)
         return;
 
-    protect(*_impl)->removeChild(*protect(WebKit::toWebCoreNode(node)));
+    _impl->removeChild(*WebKit::toWebCoreNode(node));
 }
 
 - (WKDOMDocument *)document
 {
-    return WebKit::toWKDOMDocument(protect(protect(*_impl)->document()).ptr());
+    return WebKit::toWKDOMDocument(&_impl->document());
 }
 
 - (WKDOMNode *)parentNode
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->parentNode()).get());
+    return WebKit::toWKDOMNode(_impl->parentNode());
 }
 
 - (WKDOMNode *)firstChild
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->firstChild()).get());
+    return WebKit::toWKDOMNode(_impl->firstChild());
 }
 
 - (WKDOMNode *)lastChild
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->lastChild()).get());
+    return WebKit::toWKDOMNode(_impl->lastChild());
 }
 
 - (WKDOMNode *)previousSibling
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->previousSibling()).get());
+    return WebKit::toWKDOMNode(_impl->previousSibling());
 }
 
 - (WKDOMNode *)nextSibling
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->nextSibling()).get());
+    return WebKit::toWKDOMNode(_impl->nextSibling());
 }
 
 - (NSArray *)textRects
 {
-    Ref impl = *_impl;
-    protect(impl->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    if (!impl->renderer())
+    auto& impl = *_impl;
+    impl.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    if (!impl.renderer())
         return nil;
     return createNSArray(WebCore::RenderObject::absoluteTextRects(WebCore::makeRangeSelectingNodeContents(impl))).autorelease();
 }
@@ -128,7 +128,7 @@
 
 - (WKBundleNodeHandleRef)_copyBundleNodeHandleRef
 {
-    return toAPILeakingRef(WebKit::InjectedBundleNodeHandle::getOrCreate(protect(*_impl).ptr()));
+    return toAPILeakingRef(WebKit::InjectedBundleNodeHandle::getOrCreate(_impl.get()));
 }
 
 @end

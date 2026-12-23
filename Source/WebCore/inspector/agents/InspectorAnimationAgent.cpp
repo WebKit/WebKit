@@ -41,6 +41,8 @@
 #include "Event.h"
 #include "FillMode.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCAllocation.h"
+#include "GCFinalization.h"
 #include "InspectorCSSAgent.h"
 #include "InspectorObjectIdentifier.h"
 #include "InstrumentingAgents.h"
@@ -130,8 +132,8 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
     const auto& blendingKeyframes = keyframeEffect.blendingKeyframes();
     const auto& parsedKeyframes = keyframeEffect.parsedKeyframes();
 
-    if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(keyframeEffect.animation())) {
-        RefPtr target = keyframeEffect.target();
+    if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(keyframeEffect.animation())) {
+        auto* target = keyframeEffect.target();
         CheckedPtr renderer = keyframeEffect.renderer();
 
         // Synthesize CSS style declarations for each keyframe so the frontend can display them.
@@ -283,15 +285,19 @@ void InspectorAnimationAgent::willDestroyFrontendAndBackend(DisconnectReason)
 
 Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::enable()
 {
+    ASSERT(!isInGCDestructor());
     Ref agents = m_instrumentingAgents.get();
     if (agents->enabledAnimationAgent() == this)
         return makeUnexpected("Animation domain already enabled"_s);
 
     agents->setEnabledAnimationAgent(this);
 
-    for (Ref animation : WebAnimation::instances()) {
+    for (auto& weakAnimation : WebAnimation::instances()) {
+        auto* animation = weakAnimation.get();
+        if (!animation)
+            continue;
         if (matchesCurrentContext(protect(animation->scriptExecutionContext())))
-            bindAnimation(animation, nullptr);
+            bindAnimation(*animation, nullptr);
     }
 
     return { };
@@ -299,6 +305,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::enable()
 
 Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::disable()
 {
+    ASSERT(!isInGCDestructor());
     Ref { m_instrumentingAgents.get() }->setEnabledAnimationAgent(nullptr);
 
     reset();
@@ -310,13 +317,13 @@ Inspector::Protocol::ErrorStringOr<RefPtr<Inspector::Protocol::Animation::Effect
 {
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr animation = assertAnimation(errorString, animationId);
+    auto* animation = assertAnimation(errorString, animationId);
     if (!animation)
         return makeUnexpected(errorString);
 
     m_animationsIgnoringEffectChanges.remove(*animation);
 
-    RefPtr effect = animation->effect();
+    auto* effect = animation->effect();
     if (!effect)
         return { nullptr };
 
@@ -327,13 +334,13 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> Ins
 {
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr animation = assertAnimation(errorString, animationId);
+    auto* animation = assertAnimation(errorString, animationId);
     if (!animation)
         return makeUnexpected(errorString);
 
     m_animationsIgnoringTargetChanges.remove(*animation);
 
-    RefPtr keyframeEffect = animation->keyframeEffect();
+    auto* keyframeEffect = animation->keyframeEffect();
     if (!keyframeEffect)
         return makeUnexpected("Animation for given animationId does not have an effect"_s);
 
@@ -348,7 +355,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
 {
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr animation = assertAnimation(errorString, animationId);
+    auto* animation = assertAnimation(errorString, animationId);
     if (!animation)
         return makeUnexpected(errorString);
 
@@ -382,6 +389,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
 
 Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::startTracking()
 {
+    ASSERT(!isInGCDestructor());
     Ref agents = m_instrumentingAgents.get();
     if (agents->trackingAnimationAgent() == this)
         return { };
@@ -397,6 +405,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::startTracking(
 
 Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::stopTracking()
 {
+    ASSERT(!isInGCDestructor());
     Ref agents = m_instrumentingAgents.get();
     if (agents->trackingAnimationAgent() != this)
         return { };
@@ -424,14 +433,21 @@ static Inspector::Protocol::Animation::AnimationId generateTrackingAnimationId()
 
 void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, KeyframeEffect& keyframeEffect, const ComputedEffectTiming& computedTiming)
 {
-    RefPtr animation = keyframeEffect.animation();
-    RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation.get());
+    ASSERT(!isInGCDestructor());
+    auto* animation = keyframeEffect.animation();
+    auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation);
     if (!styleOriginatedAnimation)
         return;
 
-    auto ensureResult = m_trackedStyleOriginatedAnimationData.ensure(styleOriginatedAnimation.get(), [&] () -> UniqueRef<TrackedStyleOriginatedAnimationData> {
+    auto ensureResult = m_trackedStyleOriginatedAnimationData.ensure(styleOriginatedAnimation, [&] -> UniqueRef<TrackedStyleOriginatedAnimationData> {
         return makeUniqueRef<TrackedStyleOriginatedAnimationData>(TrackedStyleOriginatedAnimationData { generateTrackingAnimationId(), computedTiming });
     });
+    if (ensureResult.isNewEntry) {
+        runAfterDeath(*styleOriginatedAnimation, [weakThis = WeakPtr { *this }] {
+            if (CheckedPtr agent = weakThis)
+                agent->trackedStyleOriginatedAnimationDied();
+        });
+    }
     auto& trackingData = ensureResult.iterator->value.get();
 
     std::optional<Inspector::Protocol::Animation::AnimationState> animationAnimationState;
@@ -479,6 +495,7 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
 
 void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOriginatedAnimation& animation, AnimationEffectPhase previousPhase, AnimationEffectPhase phase)
 {
+    ASSERT(!isInGCDestructor());
     if (phase == AnimationEffectPhase::Idle) {
         if (m_trackedStyleOriginatedAnimationData.contains(&animation)) {
             stopTrackingStyleOriginatedAnimation(animation);
@@ -521,14 +538,9 @@ void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOrigin
     m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
 }
 
-void InspectorAnimationAgent::willDestroyStyleOriginatedAnimation(StyleOriginatedAnimation& animation)
-{
-    // This can run during GC, so send nothing. An animation that ended or was canceled has already reported it.
-    m_trackedStyleOriginatedAnimationData.remove(&animation);
-}
-
 void InspectorAnimationAgent::didChangeWebAnimationName(WebAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     // The `animationId` may be empty if Animation is tracking but not enabled.
     auto animationId = findAnimationId(animation);
     if (animationId.isEmpty())
@@ -539,6 +551,7 @@ void InspectorAnimationAgent::didChangeWebAnimationName(WebAnimation& animation)
 
 void InspectorAnimationAgent::didSetWebAnimationEffect(WebAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation))
         stopTrackingStyleOriginatedAnimation(*styleOriginatedAnimation);
 
@@ -548,6 +561,7 @@ void InspectorAnimationAgent::didSetWebAnimationEffect(WebAnimation& animation)
 
 void InspectorAnimationAgent::didChangeWebAnimationEffectTiming(WebAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     if (m_animationsIgnoringEffectChanges.contains(animation))
         return;
 
@@ -563,6 +577,7 @@ void InspectorAnimationAgent::didChangeWebAnimationEffectTiming(WebAnimation& an
 
 void InspectorAnimationAgent::didChangeWebAnimationEffectTarget(WebAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     if (m_animationsIgnoringTargetChanges.contains(animation))
         return;
 
@@ -578,6 +593,7 @@ void InspectorAnimationAgent::didChangeWebAnimationEffectTarget(WebAnimation& an
 
 void InspectorAnimationAgent::didCreateWebAnimation(WebAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     if (!findAnimationId(animation).isEmpty()) {
         ASSERT_NOT_REACHED();
         return;
@@ -592,12 +608,16 @@ void InspectorAnimationAgent::didCreateWebAnimation(WebAnimation& animation)
 
 void InspectorAnimationAgent::animationBindingTimerFired()
 {
-    for (auto&& [animation, backtrace] : std::exchange(m_animationsPendingBinding, { }))
-        bindAnimation(Ref { animation }, WTF::move(backtrace));
+    ASSERT(!isInGCDestructor());
+    for (auto&& [weakAnimation, backtrace] : std::exchange(m_animationsPendingBinding, { })) {
+        if (auto* animation = weakAnimation.get())
+            bindAnimation(*animation, WTF::move(backtrace));
+    }
 }
 
 void InspectorAnimationAgent::willDestroyWebAnimation(WebAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation))
         stopTrackingStyleOriginatedAnimation(*styleOriginatedAnimation);
 
@@ -609,6 +629,7 @@ void InspectorAnimationAgent::willDestroyWebAnimation(WebAnimation& animation)
 
 void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
 {
+    ASSERT(!isInGCDestructor());
     if (frame.isMainFrame()) {
         reset();
         return;
@@ -616,12 +637,12 @@ void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
 
     Vector<String> animationIdsToRemove;
     for (auto& [animationId, weakAnimation] : m_animationIdMap) {
-        RefPtr animation = weakAnimation.get();
+        auto* animation = weakAnimation.get();
         if (!animation) {
             // FIXME <https://webkit.org/b/303593>: Animation should not be destroyed before notifying this agent to unbind it.
             continue;
         }
-        if (RefPtr document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
+        if (auto* document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
             animationIdsToRemove.append(animationId);
     }
     for (const auto& animationId : borrow(animationIdsToRemove))
@@ -641,9 +662,9 @@ String InspectorAnimationAgent::findAnimationId(WebAnimation& animation)
     return nullString();
 }
 
-RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protocol::ErrorString& errorString, const String& animationId)
+WebAnimation* InspectorAnimationAgent::assertAnimation(Inspector::Protocol::ErrorString& errorString, const String& animationId)
 {
-    RefPtr animation = m_animationIdMap.get(animationId);
+    auto* animation = m_animationIdMap.get(animationId);
     if (!animation)
         errorString = "Missing animation for given animationId"_s;
     return animation;
@@ -651,8 +672,13 @@ RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protoco
 
 void InspectorAnimationAgent::bindAnimation(WebAnimation& animation, RefPtr<Inspector::Protocol::Console::StackTrace> backtrace)
 {
+    ASSERT(!isInGCDestructor());
     auto animationId = makeString("animation:"_s, generateInspectorObjectIdentifierString());
     m_animationIdMap.set(animationId, &animation);
+    runAfterDeath(animation, [weakThis = WeakPtr { *this }, animationId] {
+        if (CheckedPtr agent = weakThis)
+            agent->boundAnimationDied(animationId);
+    });
 
     auto animationPayload = Inspector::Protocol::Animation::Animation::create()
         .setAnimationId(animationId)
@@ -678,19 +704,31 @@ void InspectorAnimationAgent::bindAnimation(WebAnimation& animation, RefPtr<Insp
 
 void InspectorAnimationAgent::unbindAnimation(const String& animationId)
 {
+    ASSERT(!isInGCDestructor());
     m_animationIdMap.remove(animationId);
 
-    // This can be called in response to GC. Due to the single-process model used in WebKit1, the
-    // event must be dispatched from a timer to prevent the frontend from making JS allocations
-    // while the GC is still active.
     m_removedAnimationIds.append(animationId);
 
     if (!m_animationDestroyedTimer.isActive())
         m_animationDestroyedTimer.startOneShot(0_s);
 }
 
+void InspectorAnimationAgent::boundAnimationDied(const Inspector::Protocol::Animation::AnimationId& animationId)
+{
+    ASSERT(!isInGCDestructor());
+    if (m_animationIdMap.contains(animationId))
+        unbindAnimation(animationId);
+}
+
+void InspectorAnimationAgent::trackedStyleOriginatedAnimationDied()
+{
+    ASSERT(!isInGCDestructor());
+    m_trackedStyleOriginatedAnimationData.removeNullReferences();
+}
+
 void InspectorAnimationAgent::animationDestroyedTimerFired()
 {
+    ASSERT(!isInGCDestructor());
     if (!m_removedAnimationIds.size())
         return;
 
@@ -702,6 +740,7 @@ void InspectorAnimationAgent::animationDestroyedTimerFired()
 
 void InspectorAnimationAgent::reset()
 {
+    ASSERT(!isInGCDestructor());
     m_animationIdMap.clear();
 
     m_animationsPendingBinding.clear();
@@ -715,6 +754,7 @@ void InspectorAnimationAgent::reset()
 
 void InspectorAnimationAgent::stopTrackingStyleOriginatedAnimation(StyleOriginatedAnimation& animation)
 {
+    ASSERT(!isInGCDestructor());
     auto data = m_trackedStyleOriginatedAnimationData.take(&animation);
     if (!data)
         return;
@@ -733,9 +773,9 @@ void InspectorAnimationAgent::setTrackingUpdateDetails(Inspector::Protocol::Anim
     if (auto nodeId = pushStyleableElementToFrontend(target))
         event.setNodeId(nodeId);
 
-    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+    if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation))
         event.setAnimationName(cssAnimation->animationName());
-    else if (RefPtr cssTransition = dynamicDowncast<CSSTransition>(animation))
+    else if (auto* cssTransition = dynamicDowncast<CSSTransition>(animation))
         event.setTransitionProperty(cssTransition->transitionProperty());
     else
         ASSERT_NOT_REACHED();

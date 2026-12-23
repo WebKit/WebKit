@@ -33,8 +33,7 @@ struct DOMPointInit;
 class SVGPoint;
 
 class SVGGeometryElement : public SVGGraphicsElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGGeometryElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGGeometryElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGGeometryElement);
 public:
     virtual float getTotalLength() const;
     virtual ExceptionOr<Ref<SVGPoint>> getPointAtLength(float distance) const;

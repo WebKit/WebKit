@@ -155,7 +155,20 @@ public:
 
     WEBCORE_EXPORT void addClient(CachedResourceClient&);
     WEBCORE_EXPORT void removeClient(CachedResourceClient&);
+    WEBCORE_EXPORT static void removeClientsDestroyedByGCAfterSweep(CachedResource*);
+    WEBCORE_EXPORT static void removeClientsDestroyedByGCAfterSweep(CachedResourceHandle<CachedResource>&&);
+    template<typename T>
+    static void removeClientsDestroyedByGCAfterSweep(CachedResourceHandle<T>&& handle)
+    {
+        if (!handle)
+            return;
+        using ResourceHandle = CachedResourceHandle<std::conditional_t<true, CachedResource, T>>;
+        ResourceHandle resource { handle };
+        handle = nullptr;
+        removeClientsDestroyedByGCAfterSweep(WTF::move(resource));
+    }
     bool hasClients() const { return !m_clients.computeIsEmpty() || !m_clientsAwaitingCallback.computeIsEmpty(); }
+    bool countsAsLiveInMemoryCache() const { return m_countsAsLiveInMemoryCache; }
     bool hasClient(const CachedResourceClient& client) { return m_clients.contains(client) || m_clientsAwaitingCallback.contains(client); }
     enum class PreloadResult : uint8_t {
         PreloadNotReferenced,
@@ -171,6 +184,7 @@ public:
     virtual void didRemoveClient(CachedResourceClient&) { }
     virtual void allClientsRemoved();
     void destroyDecodedDataIfNeeded();
+    void didRemoveLastClient();
 
     unsigned numberOfClients() const { return m_clients.computeSize(); }
 
@@ -425,6 +439,7 @@ private:
     bool m_isLinkPreload : 1;
     bool m_hasUnknownEncoding : 1;
     bool m_switchingClientsToRevalidatedResource : 1 { false };
+    bool m_countsAsLiveInMemoryCache : 1 { false };
     bool m_ignoreForRequestCount : 1;
     bool m_isHashReportingNeeded : 1 { false };
     bool m_isPreloaded : 1 { false };

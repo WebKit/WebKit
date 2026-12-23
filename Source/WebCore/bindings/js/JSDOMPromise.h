@@ -45,13 +45,13 @@ public:
     }
 
     enum class IsCallbackRegistered : bool { No, Yes };
-    IsCallbackRegistered whenSettled(Function<void()>&& callback)
+    IsCallbackRegistered whenSettled(Function<void()>&& callback, JSC::JSObject* protectedWrapper = nullptr)
     {
         return whenSettledWithResult([callback = WTF::move(callback)](JSDOMGlobalObject*, bool, JSC::JSValue) {
             callback();
-        });
+        }, protectedWrapper);
     }
-    WEBCORE_EXPORT IsCallbackRegistered whenSettledWithResult(Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&&);
+    WEBCORE_EXPORT IsCallbackRegistered whenSettledWithResult(Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&&, JSC::JSObject* protectedWrapper = nullptr);
     NODELETE JSC::JSValue result() const;
 
     NODELETE void markAsHandled();

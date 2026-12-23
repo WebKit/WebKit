@@ -27,18 +27,17 @@
 namespace WebCore {
 
 class CDATASection final : public Text {
-    WTF_MAKE_TZONE_ALLOCATED(CDATASection);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CDATASection);
+    WEBCORE_MAKE_NODE_ALLOCATED(CDATASection);
 public:
-    static Ref<CDATASection> create(Document&, String&&);
+    static CDATASection& create(Document&, String&&);
 
 private:
     CDATASection(Document&, String&&);
 
     String nodeName() const override;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
-    Ref<Text> virtualCreate(String&&) override;
+    Text& virtualCreate(String&&) override;
 };
 
 } // namespace WebCore

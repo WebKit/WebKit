@@ -99,8 +99,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLPlugInElement);
-
 using namespace HTMLNames;
 
 constexpr auto HTMLPlugInElement::pluginElementTypeFlags() -> OptionSet<TypeFlag>
@@ -119,9 +117,12 @@ HTMLPlugInElement::~HTMLPlugInElement()
 {
     ASSERT(!m_instance); // cleared in detach()
     ASSERT(!m_pendingPDFTestCallback);
+}
 
-    if (m_needsDocumentActivationCallbacks)
-        protect(document())->unregisterForDocumentSuspensionCallbacks(*this);
+void HTMLPlugInElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    if (auto* imageLoader = m_imageLoader.get())
+        imageLoader->gcClearWeakPointersBecauseElementDied();
 }
 
 bool HTMLPlugInElement::willRespondToMouseClickEventsWithEditability(Editability) const
@@ -177,13 +178,13 @@ PluginViewBase* HTMLPlugInElement::pluginWidget(PluginLoadingPolicy loadPolicy) 
 
 CheckedPtr<RenderWidget> HTMLPlugInElement::renderWidgetLoadingPlugin() const
 {
-    Ref document = this->document();
-    RefPtr view = document->view();
+    auto& document = this->document();
+    RefPtr view = document.view();
     if (!view || (!view->inUpdateEmbeddedObjects() && !view->layoutContext().isInLayout() && !view->isPainting())) {
         // Needs to load the plugin immediatedly because this function is called
         // when JavaScript code accesses the plugin.
         // FIXME: <rdar://16893708> Check if dispatching events here is safe.
-        document->updateLayout({ LayoutOptions::IgnorePendingStylesheets, LayoutOptions::RunPostLayoutTasksSynchronously });
+        document.updateLayout({ LayoutOptions::IgnorePendingStylesheets, LayoutOptions::RunPostLayoutTasksSynchronously });
     }
     return renderWidget(); // This will return nullptr if the renderer is not a RenderWidget.
 }
@@ -318,7 +319,7 @@ RenderPtr<RenderElement> HTMLPlugInElement::createElementRenderer(UniqueRef<Styl
     // inactive or reactivates so it can clear the renderer before going into the back/forward cache.
     if (!m_needsDocumentActivationCallbacks) {
         m_needsDocumentActivationCallbacks = true;
-        protect(document())->registerForDocumentSuspensionCallbacks(*this);
+        document().registerForDocumentSuspensionCallbacks(*this);
     }
 
     if (useFallbackContent())
@@ -451,10 +452,10 @@ bool HTMLPlugInElement::requestObject(const String& relativeURL, const String& m
     if (m_pluginReplacement)
         return true;
 
-    Ref document = this->document();
+    auto& document = this->document();
     URL completedURL;
     if (!relativeURL.isEmpty())
-        completedURL = document->encodingParseURL(relativeURL);
+        completedURL = document.encodingParseURL(relativeURL);
 
     if (ReplacementPlugin* replacement = pluginReplacementForType(completedURL, mimeType)) {
         LOG_WITH_STREAM(Plugins, stream << this << " - Found plug-in replacement for "_s << completedURL.string() << "."_s);
@@ -465,10 +466,10 @@ bool HTMLPlugInElement::requestObject(const String& relativeURL, const String& m
     }
 
     if (ScriptDisallowedScope::InMainThread::isScriptAllowed())
-        return document->frame()->loader().subframeLoader().requestObject(*this, relativeURL, getNameAttribute(), mimeType, paramNames, paramValues);
+        return document.frame()->loader().subframeLoader().requestObject(*this, relativeURL, getNameAttribute(), mimeType, paramNames, paramValues);
 
-    queueTaskKeepingNodeAlive(*this, TaskSource::Networking, [relativeURL, nameAttribute = getNameAttribute(), mimeType, paramNames, paramValues, document](auto& element) mutable {
-        if (!element.isConnected() || &element.document() != document.ptr())
+    queueTaskKeepingNodeAlive(*this, TaskSource::Networking, [relativeURL, nameAttribute = getNameAttribute(), mimeType, paramNames, paramValues, document = GCPersistent { document }](auto& element) mutable {
+        if (!element.isConnected() || &element.document() != document.get())
             return;
         RefPtr frame = element.document().frame();
         if (!frame)
@@ -513,8 +514,7 @@ void HTMLPlugInElement::scheduleUpdateForAfterStyleResolution()
     if (m_hasUpdateScheduledForAfterStyleResolution)
         return;
 
-    Ref document = this->document();
-    document->incrementLoadEventDelayCount();
+    document().incrementLoadEventDelayCount();
 
     m_hasUpdateScheduledForAfterStyleResolution = true;
 
@@ -526,7 +526,7 @@ void HTMLPlugInElement::scheduleUpdateForAfterStyleResolution()
 bool HTMLPlugInElement::shouldBypassCSPForPDFPlugin(const String& contentType) const
 {
 #if ENABLE(PDF_PLUGIN)
-    return protect(document().frame()->loader().client())->shouldUsePDFPlugin(contentType, protect(document())->url().path());
+    return protect(document().frame()->loader().client())->shouldUsePDFPlugin(contentType, document().url().path());
 #else
     UNUSED_PARAM(contentType);
     return false;
@@ -541,7 +541,7 @@ RenderEmbeddedObject* HTMLPlugInElement::renderEmbeddedObject() const
 
 bool HTMLPlugInElement::canLoadURL(const String& relativeURL) const
 {
-    return canLoadURL(protect(document())->encodingParseURL(relativeURL));
+    return canLoadURL(document().encodingParseURL(relativeURL));
 }
 
 bool HTMLPlugInElement::canLoadURL(const URL& completeURL) const
@@ -549,8 +549,8 @@ bool HTMLPlugInElement::canLoadURL(const URL& completeURL) const
     if (completeURL.protocolIsJavaScript()) {
         if (is<RemoteFrame>(contentFrame()))
             return false;
-        RefPtr contentDocument = this->contentDocument();
-        if (contentDocument && !protect(protect(document())->securityOrigin())->isSameOriginDomain(protect(contentDocument->securityOrigin()).get()))
+        auto* contentDocument = this->contentDocument();
+        if (contentDocument && !protect(document().securityOrigin())->isSameOriginDomain(protect(contentDocument->securityOrigin()).get()))
             return false;
     }
 
@@ -575,12 +575,12 @@ bool HTMLPlugInElement::canLoadURL(const URL& completeURL) const
 // that <object> uses depending on <param> values.
 bool HTMLPlugInElement::wouldLoadAsPlugIn(const String& relativeURL, const String& serviceType)
 {
-    Ref document = this->document();
-    ASSERT(document->frame());
+    auto& document = this->document();
+    ASSERT(document.frame());
     URL completedURL;
     if (!relativeURL.isEmpty())
-        completedURL = document->encodingParseURL(relativeURL);
-    return protect(document->frame()->loader().client())->objectContentType(completedURL, serviceType) == ObjectContentType::PlugIn;
+        completedURL = document.encodingParseURL(relativeURL);
+    return protect(document.frame()->loader().client())->objectContentType(completedURL, serviceType) == ObjectContentType::PlugIn;
 }
 
 bool HTMLPlugInElement::isImageType()
@@ -588,9 +588,9 @@ bool HTMLPlugInElement::isImageType()
     if (m_serviceType.isEmpty() && protocolIs(m_url, "data"_s))
         m_serviceType = mimeTypeFromDataURL(m_url);
 
-    Ref document = this->document();
-    if (RefPtr frame = document->frame())
-        return frame->loader().client().objectContentType(document->encodingParseURL(m_url), m_serviceType) == ObjectContentType::Image;
+    auto& document = this->document();
+    if (RefPtr frame = document.frame())
+        return frame->loader().client().objectContentType(document.encodingParseURL(m_url), m_serviceType) == ObjectContentType::Image;
 
     return Image::supportsType(m_serviceType);
 }
@@ -621,7 +621,7 @@ void HTMLPlugInElement::updateAfterStyleResolution()
     // Either way, clear the flag now, since we don't need to remember to try again.
     m_needsImageReload = false;
 
-    protect(document())->decrementLoadEventDelayCount();
+    document().decrementLoadEventDelayCount();
 }
 
 void HTMLPlugInElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
@@ -702,21 +702,21 @@ bool HTMLPlugInElement::canLoadPlugInContent(const String& relativeURL, const St
     if (isInUserAgentShadowTree())
         return true;
 
-    Ref document = this->document();
+    auto& document = this->document();
     URL completedURL;
     if (!relativeURL.isEmpty())
-        completedURL = document->encodingParseURL(relativeURL);
+        completedURL = document.encodingParseURL(relativeURL);
 
-    ASSERT(document->contentSecurityPolicy());
-    CheckedRef contentSecurityPolicy = *document->contentSecurityPolicy();
+    ASSERT(document.contentSecurityPolicy());
+    CheckedRef contentSecurityPolicy = *document.contentSecurityPolicy();
 
     contentSecurityPolicy->upgradeInsecureRequestIfNeeded(completedURL, ContentSecurityPolicy::InsecureRequestType::Load);
 
-    if (!shouldBypassCSPForPDFPlugin(mimeType) && !contentSecurityPolicy->allowObjectFromSource(completedURL, document->currentParserSourcePosition()))
+    if (!shouldBypassCSPForPDFPlugin(mimeType) && !contentSecurityPolicy->allowObjectFromSource(completedURL, document.currentParserSourcePosition()))
         return false;
 
-    RefPtr ownerElement = document->ownerElement();
-    auto& declaredMIMEType = document->isPluginDocument() && ownerElement ?
+    auto* ownerElement = document.ownerElement();
+    AtomString declaredMIMEType = document.isPluginDocument() && ownerElement ?
         ownerElement->attributeWithoutSynchronization(HTMLNames::typeAttr) : attributeWithoutSynchronization(HTMLNames::typeAttr);
     return contentSecurityPolicy->allowPluginType(mimeType, declaredMIMEType, completedURL);
 }

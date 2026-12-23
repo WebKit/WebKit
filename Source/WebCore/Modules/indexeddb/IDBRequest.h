@@ -28,6 +28,8 @@
 #include <JavaScriptCore/Strong.h>
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IDBActiveDOMObject.h>
 #include <WebCore/IDBError.h>
 #include <WebCore/IDBGetAllResult.h>
@@ -65,7 +67,7 @@ class IDBConnectionProxy;
 class IDBConnectionToServer;
 }
 
-class IDBRequest : public EventTarget, public IDBActiveDOMObject, public ThreadSafeRefCounted<IDBRequest> {
+class IDBRequest : public ScriptWrappableEventTarget, public IDBActiveDOMObject, public ThreadSafeRefCounted<IDBRequest> {
     WTF_MAKE_TZONE_ALLOCATED(IDBRequest);
 public:
     enum class NullResultType {
@@ -141,7 +143,7 @@ public:
 protected:
     IDBRequest(ScriptExecutionContext&, IDBClient::IDBConnectionProxy&, IndexedDB::RequestType);
 
-    void enqueueEvent(Ref<Event>&&);
+    void enqueueEvent(Event&);
     void dispatchEvent(Event&) override;
 
     void setResult(Ref<IDBDatabase>&&);
@@ -183,7 +185,7 @@ protected:
     // Consider adding protected helper functions and making these private.
     RefPtr<IDBTransaction> m_transaction;
     RefPtr<DOMException> m_domError;
-    WeakPtr<Event> m_openDatabaseSuccessEvent;
+    GCWeak<Event> m_openDatabaseSuccessEvent;
 
 private:
     IDBCursor* resultCursor();
@@ -210,7 +212,7 @@ private:
     enum class PendingActivityType : uint8_t { EndingEvent, CursorIteration, None };
     PendingActivityType m_pendingActivity { PendingActivityType::EndingEvent };
     bool m_hasUncaughtException { false };
-    RefPtr<Event> m_eventBeingDispatched;
+    GCPersistent<Event> m_eventBeingDispatched;
 };
 
 NODELETE WebCoreOpaqueRoot root(IDBRequest*);

@@ -38,6 +38,7 @@ public:
     JS_EXPORT_PRIVATE virtual ~HeapCellType();
 
     CellAttributes attributes() const { return m_attributes; }
+    bool isIsoHeapCellType() const { return m_isIsoHeapCellType; }
 
     // The purpose of overriding this is to specialize the sweep for your destructors. This won't
     // be called for no-destructor blocks. This must call MarkedBlock::finishSweepKnowingSubspace.
@@ -45,6 +46,9 @@ public:
 
     // These get called for large objects.
     virtual void destroy(VM&, JSCell*) const;
+
+protected:
+    bool m_isIsoHeapCellType { false };
 
 private:
     CellAttributes m_attributes;

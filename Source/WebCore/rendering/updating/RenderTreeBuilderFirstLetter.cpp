@@ -243,7 +243,7 @@ void RenderTreeBuilder::FirstLetter::updateAfterDescendants(RenderBlock& block)
                 return true;
             }
             // The first-letter split is anchored to the remaining fragment's text node.
-            RefPtr textNode = remainingText->textNode();
+            auto* textNode = remainingText->textNode();
             if (!textNode)
                 return false;
             // If a new text node was inserted before the first-letter's text node,
@@ -314,9 +314,9 @@ void RenderTreeBuilder::FirstLetter::updateStyle(RenderBlock& firstLetterBlock, 
     // The first-letter renderer needs to be replaced. Create a new renderer of the right type.
     RenderPtr<RenderBoxModelObject> newFirstLetter;
     if (newStyle->display() == Style::DisplayType::InlineFlow)
-        newFirstLetter = createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, protect(firstLetterBlock.document()), WTF::move(newStyle));
+        newFirstLetter = createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, firstLetterBlock.document(), WTF::move(newStyle));
     else
-        newFirstLetter = createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, protect(firstLetterBlock.document()), WTF::move(newStyle));
+        newFirstLetter = createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, firstLetterBlock.document(), WTF::move(newStyle));
     newFirstLetter->initializeStyle();
     newFirstLetter->setIsFirstLetter();
 
@@ -355,9 +355,9 @@ void RenderTreeBuilder::FirstLetter::createRenderers(RenderText& currentTextChil
 
     RenderPtr<RenderBoxModelObject> newFirstLetter;
     if (newStyle->display() == Style::DisplayType::InlineFlow)
-        newFirstLetter = createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, protect(currentTextChild.document()), WTF::move(newStyle));
+        newFirstLetter = createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, currentTextChild.document(), WTF::move(newStyle));
     else
-        newFirstLetter = createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, protect(currentTextChild.document()), WTF::move(newStyle));
+        newFirstLetter = createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, currentTextChild.document(), WTF::move(newStyle));
     newFirstLetter->initializeStyle();
     newFirstLetter->setIsFirstLetter();
 
@@ -371,7 +371,7 @@ void RenderTreeBuilder::FirstLetter::createRenderers(RenderText& currentTextChil
         // FIXME: This should probably be using `fontDescription().usedLocale()`, as that is what is used for shaping.
         unsigned length = firstLetterLength(oldText, currentTextChild.style().fontDescription().computedLocale());
 
-        RefPtr textNode = currentTextChild.textNode();
+        auto* textNode = currentTextChild.textNode();
         WeakPtr beforeChild = currentTextChild.nextSibling();
         std::unique_ptr<Style::ComputedStyle> displayContentsParentStyle;
         if (currentTextChild.inheritsStyleFromDisplayContentsParent())
@@ -390,7 +390,7 @@ void RenderTreeBuilder::FirstLetter::createRenderers(RenderText& currentTextChil
             newRemainingText = createRenderer<RenderTextFragment>(*textNode, oldText, length, oldText.length() - length);
             textNode->setRenderer(newRemainingText.get());
         } else {
-            newRemainingText = createRenderer<RenderTextFragment>(protect(m_builder.m_view->document()), oldText, length, oldText.length() - length);
+            newRemainingText = createRenderer<RenderTextFragment>(m_builder.m_view->document(), oldText, length, oldText.length() - length);
             // Like the text node above, the quote moves over to the remaining text.
             if (quoteType)
                 newRemainingText->setQuoteTypeForRemainingText(*quoteType, oldText);
@@ -408,7 +408,7 @@ void RenderTreeBuilder::FirstLetter::createRenderers(RenderText& currentTextChil
         m_builder.attach(*firstLetterContainer, WTF::move(newFirstLetter), remainingText.ptr());
 
         // Construct text fragment for the first letter.
-        auto letter = createRenderer<RenderTextFragment>(protect(m_builder.m_view->document()), oldText, 0, length);
+        auto letter = createRenderer<RenderTextFragment>(m_builder.m_view->document(), oldText, 0, length);
         m_builder.attach(firstLetter, WTF::move(letter));
     }
 }

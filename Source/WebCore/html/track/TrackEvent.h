@@ -35,33 +35,39 @@
 namespace WebCore {
 
 class TrackEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(TrackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(TrackEvent);
 public:
     virtual ~TrackEvent();
 
-    static Ref<TrackEvent> create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<TrackBase>&& track)
+    static TrackEvent& create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, TrackBase& track)
     {
-        return adoptRef(*new TrackEvent(type, canBubble, cancelable, WTF::move(track)));
+        return *new TrackEvent(type, canBubble, cancelable, track);
     }
 
-    using TrackEventTrack = Variant<Ref<VideoTrack>, Ref<AudioTrack>, Ref<TextTrack>>;
+    using TrackEventTrack = Variant<GCPersistent<VideoTrack>, GCPersistent<AudioTrack>, GCPersistent<TextTrack>>;
 
     struct Init : public EventInit {
         std::optional<TrackEventTrack> track;
     };
 
-    static Ref<TrackEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static TrackEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new TrackEvent(type, WTF::move(initializer), isTrusted));
+        return *new TrackEvent(type, WTF::move(initializer), isTrusted);
     }
 
-    std::optional<TrackEventTrack> track() const { return m_track; }
+    std::optional<TrackEventTrack> track() const;
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        Event::visitGCMembers(visitor);
+        m_track.visit(visitor, *this);
+    }
 
 private:
-    TrackEvent(const AtomString& type, CanBubble, IsCancelable, Ref<TrackBase>&&);
+    TrackEvent(const AtomString& type, CanBubble, IsCancelable, TrackBase&);
     TrackEvent(const AtomString& type, Init&& initializer, IsTrusted);
 
-    std::optional<TrackEventTrack> m_track;
+    GCMember<TrackBase> m_track;
 };
 
 } // namespace WebCore

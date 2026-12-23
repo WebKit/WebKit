@@ -596,7 +596,7 @@ void WebInspectorBackend::loadResource(WebCore::FrameIdentifier frameID, const S
         return;
     }
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document) {
         completionHandler(makeUnexpected("No document for frame"_s));
         return;
@@ -1069,7 +1069,7 @@ void WebInspectorBackend::getFrameResourceContent(WebCore::FrameIdentifier frame
 
 struct NodeForSnapshot {
     Ref<LocalFrame> rootFrame;
-    Ref<Node> node;
+    WebCore::GCPersistent<Node> node;
 };
 
 // Finds the node that the DOM agent of the frame target for frameID, or of the page target, gave this id.
@@ -1081,7 +1081,7 @@ static std::expected<NodeForSnapshot, String> nodeForSnapshot(WebPage* page, std
         return makeUnexpected("Missing page"_s);
 
     RefPtr<LocalFrame> rootFrame;
-    RefPtr<Node> node;
+    Node* node = nullptr;
     if (frameID) {
         RefPtr webFrame = WebProcess::singleton().webFrame(*frameID);
         rootFrame = webFrame ? webFrame->coreLocalFrame() : nullptr;
@@ -1097,7 +1097,7 @@ static std::expected<NodeForSnapshot, String> nodeForSnapshot(WebPage* page, std
 
     if (!node)
         return makeUnexpected("Missing node for given nodeId"_s);
-    return NodeForSnapshot { rootFrame.releaseNonNull(), node.releaseNonNull() };
+    return NodeForSnapshot { rootFrame.releaseNonNull(), node };
 }
 
 void WebInspectorBackend::snapshotNode(std::optional<FrameIdentifier> frameID, int nodeId, CompletionHandler<void(std::expected<String, String>&&)>&& completionHandler)
@@ -1110,8 +1110,8 @@ void WebInspectorBackend::snapshotNode(std::optional<FrameIdentifier> frameID, i
     }
 
     // Paint the node's own frame, which may be below the root.
-    Ref node = result->node;
-    RefPtr frame = node->document().frame();
+    auto& node = *result->node;
+    RefPtr frame = node.document().frame();
     RefPtr snapshot = frame ? WebCore::snapshotNode(*frame, node, { { }, PixelFormat::BGRA8, ColorSpace::SRGB() }) : nullptr;
     if (!snapshot) {
         completionHandler(makeUnexpected("Could not capture snapshot"_s));
@@ -1143,8 +1143,8 @@ void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdenti
     ASSERT(corePage->settings().remoteSnapshottingEnabled());
 
     Ref rootFrame = result->rootFrame;
-    Ref node = result->node;
-    RefPtr frame = node->document().frame();
+    auto& node = *result->node;
+    RefPtr frame = node.document().frame();
     RefPtr frameView = frame ? frame->view() : nullptr;
     if (!frameView) {
         fail("Could not capture snapshot"_s);
@@ -1154,7 +1154,7 @@ void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdenti
 
     // Painting updates layout again, which can destroy the renderer, so do not hold it past this block.
     IntRect paintingRect;
-    if (CheckedPtr renderer = node->renderer()) {
+    if (CheckedPtr renderer = node.renderer()) {
         LayoutRect elementRect;
         paintingRect = snappedIntRect(renderer->subtreePaintRootRect(elementRect, RenderObject::RespectTransforms::Yes));
     }
@@ -1179,7 +1179,7 @@ void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdenti
     page->recordRemoteSnapshot(snapshotIdentifier, rootFrame->frameID(), WebPage::RemoteSnapshotRole::Root, RenderingMode::DisplayList, IntRect { { }, bitmapSize }, { 1, 1 }, bitmapSize, WTF::move(callback), [&](GraphicsContext& context) {
         context.applyDeviceScaleFactor(scaleFactor);
         context.translate(-paintingRect.location());
-        frameView->paintContentsForSnapshot(context, paintingRect, node.ptr(), LocalFrameView::IncludeSelection, LocalFrameView::DocumentCoordinates);
+        frameView->paintContentsForSnapshot(context, paintingRect, &node, LocalFrameView::IncludeSelection, LocalFrameView::DocumentCoordinates);
     });
     frameView->setBaseBackgroundColor(savedBackgroundColor);
 #else

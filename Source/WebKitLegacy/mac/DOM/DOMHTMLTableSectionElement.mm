@@ -40,7 +40,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::HTMLTableSectionElement>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::HTMLTableSectionElement>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMHTMLTableSectionElement
 
@@ -101,7 +101,7 @@
 - (DOMHTMLElement *)insertRow:(int)index
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->insertRow(index)).ptr());
+    return kit(&raiseOnDOMError(IMPL->insertRow(index)));
 }
 
 - (void)deleteRow:(int)index

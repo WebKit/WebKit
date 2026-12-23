@@ -21,6 +21,7 @@
 #include "config.h"
 #include "SVGTextElement.h"
 
+#include "JSSVGTextElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "RenderSVGText.h"
 #include "SVGElementInlines.h"
@@ -31,7 +32,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTextElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGTextElement);
 
 inline SVGTextElement::SVGTextElement(const QualifiedName& tagName, Document& document)
     : SVGTextPositioningElement(tagName, document, PropertyRegistry::singleton())
@@ -39,9 +40,9 @@ inline SVGTextElement::SVGTextElement(const QualifiedName& tagName, Document& do
     ASSERT(hasTagName(SVGNames::textTag));
 }
 
-Ref<SVGTextElement> SVGTextElement::create(const QualifiedName& tagName, Document& document)
+SVGTextElement& SVGTextElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGTextElement(tagName, document));
+    return *new SVGTextElement(tagName, document);
 }
 
 RenderPtr<RenderElement> SVGTextElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)

@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGEllipseElement final : public SVGGeometryElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGEllipseElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGEllipseElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGEllipseElement);
 public:
-    static Ref<SVGEllipseElement> create(const QualifiedName&, Document&);
+    static SVGEllipseElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& cx() const LIFETIME_BOUND { return m_cx->currentValue(); }
     const SVGLengthValue& cy() const LIFETIME_BOUND { return m_cy->currentValue(); }

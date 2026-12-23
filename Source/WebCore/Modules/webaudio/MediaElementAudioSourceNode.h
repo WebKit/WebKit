@@ -29,9 +29,12 @@
 
 #include "AudioNode.h"
 #include "AudioSourceProviderClient.h"
+#include "GCPersistent.h"
+#include "GCWeak.h"
 #include "MultiChannelResampler.h"
 #include <memory>
 #include <wtf/Lock.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -49,7 +52,8 @@ public:
 
     USING_CAN_MAKE_WEAKPTR(AudioNode);
 
-    HTMLMediaElement& mediaElement() LIFETIME_BOUND { return m_mediaElement; }
+    HTMLMediaElement& mediaElement() LIFETIME_BOUND;
+    HTMLMediaElement* mediaElementForGCMarkingInGCThread() const;
 
     // AudioNode
     void process(size_t framesToProcess) final;
@@ -59,10 +63,12 @@ public:
     void ref() const final { AudioNode::ref(); }
     void deref() const final { AudioNode::deref(); }
 
+    void didLoseContextReference() final;
+
     Lock& processLock() LIFETIME_BOUND WTF_RETURNS_LOCK(m_processLock) { return m_processLock; }
 
 private:
-    MediaElementAudioSourceNode(BaseAudioContext&, Ref<HTMLMediaElement>&&);
+    MediaElementAudioSourceNode(BaseAudioContext&, HTMLMediaElement&);
     void provideInput(AudioBus&, size_t framesToProcess);
     void updateResamplerIfNeeded() WTF_REQUIRES_LOCK(m_processLock);
 
@@ -75,8 +81,9 @@ private:
 
     bool wouldTaintOrigin();
 
-    const Ref<HTMLMediaElement> m_mediaElement;
+    GCWeak<HTMLMediaElement> m_mediaElement;
     Lock m_processLock;
+    GCPersistent<HTMLMediaElement> m_mediaElementWhileReferencedByContext WTF_GUARDED_BY_LOCK(m_processLock);
 
     unsigned m_sourceNumberOfChannels WTF_GUARDED_BY_LOCK(m_processLock) { 0 };
     double m_sourceSampleRate WTF_GUARDED_BY_LOCK(m_processLock) { 0 };

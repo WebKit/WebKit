@@ -57,7 +57,7 @@ ExceptionOr<Ref<DOMMatrixReadOnly>> DOMMatrixReadOnly::create(ScriptExecutionCon
 
     return WTF::switchOn(init.value(),
         [&scriptExecutionContext](const String& init) -> ExceptionOr<Ref<DOMMatrixReadOnly>> {
-            RefPtr document = dynamicDowncast<Document>(scriptExecutionContext);
+            auto* document = dynamicDowncast<Document>(scriptExecutionContext);
             if (!document)
                 return Exception { ExceptionCode::TypeError };
 

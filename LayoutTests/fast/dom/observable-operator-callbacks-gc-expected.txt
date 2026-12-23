@@ -1,0 +1,19 @@
+Tests that an Observable keeps its subscriber callback alive, and that an Observable returned by an operator keeps the source Observable's subscriber callback and its own operator callbacks alive, after the wrappers that referenced them are collected.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS collect('plain') is "1,2,3,complete"
+PASS collect('map') is "10,20,30,complete"
+PASS collect('filter') is "1,3,complete"
+PASS collect('take') is "1,2,complete"
+PASS collect('drop') is "2,3,complete"
+PASS collect('inspectFunction') is "1,2,3,complete"
+PASS inspected.join(',') is "next 1,next 2,next 3"
+PASS collect('inspectDictionary') is "1,2,3,complete"
+PASS inspected.join(',') is "subscribe,next 1,next 2,next 3,complete"
+PASS collect('chain') is "4,complete"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

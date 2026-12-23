@@ -26,6 +26,7 @@
 #include "config.h"
 #include "SinkDocument.h"
 
+#include "JSHTMLDocument.h"
 #include "LocalFrame.h"
 #include "NodeInlines.h"
 #include "RawDataDocumentParser.h"
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SinkDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SinkDocument, HTMLDocument);
 
 class SinkDocumentParser final : public RawDataDocumentParser {
 public:

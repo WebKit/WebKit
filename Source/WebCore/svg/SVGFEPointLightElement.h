@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class SVGFEPointLightElement final : public SVGFELightElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEPointLightElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEPointLightElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEPointLightElement);
 public:
-    static Ref<SVGFEPointLightElement> create(const QualifiedName&, Document&);
+    static SVGFEPointLightElement& create(const QualifiedName&, Document&);
 
 private:
     SVGFEPointLightElement(const QualifiedName&, Document&);

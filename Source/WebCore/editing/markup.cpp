@@ -48,6 +48,7 @@
 #include "DeprecatedGlobalSettings.h"
 #include "Document.h"
 #include "DocumentFragment.h"
+#include "DocumentInlines.h"
 #include "DocumentLoader.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
@@ -62,6 +63,7 @@
 #include "EmptyClients.h"
 #include "File.h"
 #include "FrameLoader.h"
+#include "GCRootedContainers.h"
 #include "HTMLAnchorElement.h"
 #include "HTMLAttachmentElement.h"
 #include "HTMLBRElement.h"
@@ -138,14 +140,15 @@ using namespace HTMLNames;
 static bool propertyMissingOrEqualToNone(const StyleProperties*, CSSPropertyID);
 
 class AttributeChange {
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
 public:
     AttributeChange()
         : m_name(nullAtom(), nullAtom(), nullAtom())
     {
     }
 
-    AttributeChange(RefPtr<Element>&& element, QualifiedName&& name, AtomString&& value)
-        : m_element(WTF::move(element))
+    AttributeChange(Element* element, QualifiedName&& name, AtomString&& value)
+        : m_element(element)
         , m_name(WTF::move(name))
         , m_value(WTF::move(value))
     {
@@ -157,70 +160,72 @@ public:
     }
 
 private:
-    const RefPtr<Element> m_element;
+    Element* m_element { nullptr };
     QualifiedName m_name;
     AtomString m_value;
 };
 
 static void completeURLs(DocumentFragment* fragment, const String& baseURL)
 {
-    Vector<AttributeChange> changes;
+    GCRootedVector<AttributeChange> changes;
 
     URL parsedBaseURL({ }, baseURL.impl());
 
-    for (Ref element : descendantsOfType<Element>(*fragment)) {
-        if (!element->hasAttributes())
+    for (auto& element : descendantsOfType<Element>(*fragment)) {
+        if (!element.hasAttributes())
             continue;
-        for (auto& attribute : element->attributes()) {
-            if (element->attributeContainsURL(attribute) && !attribute.value().isEmpty())
-                changes.append(AttributeChange(element.copyRef(), QualifiedName { attribute.name() }, AtomString { element->completeURLsInAttributeValue(parsedBaseURL, attribute) }));
+        for (auto& attribute : element.attributes()) {
+            if (element.attributeContainsURL(attribute) && !attribute.value().isEmpty())
+                changes.append(AttributeChange(&element, QualifiedName { attribute.name() }, AtomString { element.completeURLsInAttributeValue(parsedBaseURL, attribute) }));
         }
     }
 
-    for (auto& change : borrow(changes))
+    for (auto& change : changes)
         change.apply();
 }
 
-void replaceSubresourceURLs(Ref<DocumentFragment>&& fragment, HashMap<AtomString, AtomString>&& replacementMap)
+void replaceSubresourceURLs(DocumentFragment& fragment, HashMap<AtomString, AtomString>&& replacementMap)
 {
-    Vector<AttributeChange> changes;
-    for (Ref element : descendantsOfType<Element>(fragment)) {
-        if (!element->hasAttributes())
+    GCRootedVector<AttributeChange> changes;
+    for (auto& element : descendantsOfType<Element>(fragment)) {
+        if (!element.hasAttributes())
             continue;
-        for (auto& attribute : element->attributes()) {
+        for (auto& attribute : element.attributes()) {
             // FIXME: This won't work for srcset.
-            if (element->attributeContainsURL(attribute) && !attribute.value().isEmpty()) {
+            if (element.attributeContainsURL(attribute) && !attribute.value().isEmpty()) {
                 auto replacement = replacementMap.get(attribute.value());
                 if (!replacement.isNull())
-                    changes.append({ element.copyRef(), QualifiedName { attribute.name() }, WTF::move(replacement) });
+                    changes.append(AttributeChange(&element, QualifiedName { attribute.name() }, WTF::move(replacement)));
             }
         }
     }
-    for (auto& change : borrow(changes))
+    for (auto& change : changes)
         change.apply();
 }
 
 struct ElementAttribute {
-    Ref<Element> element;
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+public:
+    Element* element { nullptr };
     QualifiedName attributeName;
 };
 
-void removeSubresourceURLAttributes(Ref<DocumentFragment>&& fragment, Function<bool(const URL&)> shouldRemoveURL)
+void removeSubresourceURLAttributes(DocumentFragment& fragment, Function<bool(const URL&)> shouldRemoveURL)
 {
-    Vector<ElementAttribute> attributesToRemove;
-    for (Ref element : descendantsOfType<Element>(fragment)) {
-        if (!element->hasAttributes())
+    GCRootedVector<ElementAttribute> attributesToRemove;
+    for (auto& element : descendantsOfType<Element>(fragment)) {
+        if (!element.hasAttributes())
             continue;
-        for (auto& attribute : element->attributes()) {
+        for (auto& attribute : element.attributes()) {
             // FIXME: This won't work for srcset.
-            if (element->attributeContainsURL(attribute) && !attribute.value().isEmpty()) {
+            if (element.attributeContainsURL(attribute) && !attribute.value().isEmpty()) {
                 if (shouldRemoveURL(URL { attribute.value().impl() }))
-                    attributesToRemove.append({ element.copyRef(), attribute.name() });
+                    attributesToRemove.append(ElementAttribute { &element, attribute.name() });
             }
         }
     }
-    for (auto& [element, attribute] : borrow(attributesToRemove))
-        protect(element)->removeAttribute(attribute);
+    for (auto& [element, attribute] : attributesToRemove)
+        element->removeAttribute(attribute);
 }
 
 Ref<Page> createPageForSanitizingWebContent(Document* destinationDocument, std::optional<PageConfiguration>&& overrideConfiguration)
@@ -286,35 +291,35 @@ Ref<Page> createPageForSanitizingWebContent(Document* destinationDocument, std::
 String sanitizeMarkup(const String& rawHTML, Document* destinationDocument, MSOListQuirks msoListQuirks, NOESCAPE const Function<void(DocumentFragment&)>& fragmentSanitizer, NOESCAPE const Function<void(Element&)>& postLayoutSanitizer)
 {
     Ref page = createPageForSanitizingWebContent(destinationDocument);
-    RefPtr stagingDocument = page->localTopDocument();
+    auto* stagingDocument = page->localTopDocument();
     if (!stagingDocument)
         return String();
 
-    auto fragment = createFragmentFromMarkup(*stagingDocument, rawHTML, emptyString(), { });
+    auto& fragment = createFragmentFromMarkup(*stagingDocument, rawHTML, emptyString(), { });
 
     if (fragmentSanitizer)
         fragmentSanitizer(fragment);
 
-    return sanitizedMarkupForFragmentInDocument(WTF::move(fragment), *stagingDocument, msoListQuirks, rawHTML, postLayoutSanitizer);
+    return sanitizedMarkupForFragmentInDocument(fragment, *stagingDocument, msoListQuirks, rawHTML, postLayoutSanitizer);
 }
 
 String sanitizeSVG(const String& svg, Document* destinationDocument)
 {
     auto removeMatchingElements = [](ContainerNode& root, NOESCAPE const Function<bool(Element&)>& shouldRemove) {
-        Vector<Ref<Element>> elementsToRemove;
-        RefPtr element = ElementTraversal::firstWithin(root);
+        GCRootedVector<Element*> elementsToRemove;
+        auto* element = ElementTraversal::firstWithin(root);
         while (element) {
             if (shouldRemove(*element)) {
-                RefPtr next = ElementTraversal::nextSkippingChildren(*element, &root);
-                elementsToRemove.append(element.releaseNonNull());
-                element = WTF::move(next);
+                auto* next = ElementTraversal::nextSkippingChildren(*element, &root);
+                elementsToRemove.append(element);
+                element = next;
                 continue;
             }
 
             element = ElementTraversal::next(*element, &root);
         }
 
-        for (auto& element : borrow(elementsToRemove))
+        for (auto* element : elementsToRemove)
             element->remove();
     };
 
@@ -324,30 +329,30 @@ String sanitizeSVG(const String& svg, Document* destinationDocument)
                 || isAnyOf<HTMLObjectElement, HTMLEmbedElement, HTMLIFrameElement, HTMLFrameElement, HTMLBaseElement, HTMLLinkElement, HTMLMetaElement, HTMLTitleElement>(element);
         });
 
-        Vector<std::pair<Ref<Element>, QualifiedName>> attributesToRemove;
-        for (RefPtr element = ElementTraversal::firstWithin(fragment); element; element = ElementTraversal::next(*element, &fragment)) {
+        GCRootedVector<std::pair<Element*, QualifiedName>> attributesToRemove;
+        for (auto* element = ElementTraversal::firstWithin(fragment); element; element = ElementTraversal::next(*element, &fragment)) {
             if (!element->hasAttributes())
                 continue;
-            RefPtr svgElement = dynamicDowncast<SVGElement>(*element);
+            auto* svgElement = dynamicDowncast<SVGElement>(*element);
             bool isAnimationElement = svgElement && is<SVGAnimationElement>(*svgElement);
             for (auto& attribute : element->attributes()) {
                 if (isEventHandlerAttribute(attribute.name()) || WTF::isValidJavaScriptURL(attribute.value())) {
-                    attributesToRemove.append({ *element, attribute.name() });
+                    attributesToRemove.append(std::pair<Element*, QualifiedName> { element, attribute.name() });
                     continue;
                 }
 
                 if (isAnimationElement) {
                     for (auto component : StringView(attribute.value()).split(';')) {
                         if (WTF::isValidJavaScriptURL(component)) {
-                            attributesToRemove.append({ *element, attribute.name() });
+                            attributesToRemove.append(std::pair<Element*, QualifiedName> { element, attribute.name() });
                             break;
                         }
                     }
                 }
             }
         }
-        for (auto& item : borrow(attributesToRemove))
-            protect(item.first)->removeAttribute(item.second);
+        for (auto& item : attributesToRemove)
+            item.first->removeAttribute(item.second);
     };
 
     auto sanitizeElements = [&](Element& stagingBody) {
@@ -388,36 +393,36 @@ Node* UserSelectNoneStateCache::nextSibling(Node& node)
 
 auto UserSelectNoneStateCache::computeState(Node& targetNode) -> State
 {
-    if (auto cachedState = m_cache.getOptional(targetNode))
+    if (auto cachedState = m_cache.getOptional(&targetNode))
         return *cachedState;
     if (!Position::nodeIsUserSelectNone(&targetNode))
         return State::NotUserSelectNone;
     auto state = State::OnlyUserSelectNone;
-    RefPtr currentNode = targetNode;
+    Node* currentNode = &targetNode;
     bool foundMixed = false;
     while (currentNode) {
-        if (!Position::nodeIsUserSelectNone(currentNode.get())) {
+        if (!Position::nodeIsUserSelectNone(currentNode)) {
             state = State::Mixed;
             // Only traverse upward once any mixed content is found
             // since inner element may only contain user-select: none but we won't be able to tell apart.
             foundMixed = true;
         }
-        if (RefPtr child = firstChild(*currentNode); child && !foundMixed)
-            currentNode = WTF::move(child);
+        if (auto* child = firstChild(*currentNode); child && !foundMixed)
+            currentNode = child;
         else if (currentNode == &targetNode)
             break;
-        else if (RefPtr sibling = nextSibling(*currentNode); sibling && !foundMixed)
-            currentNode = WTF::move(sibling);
+        else if (auto* sibling = nextSibling(*currentNode); sibling && !foundMixed)
+            currentNode = sibling;
         else {
-            RefPtr<Node> ancestor;
+            Node* ancestor = nullptr;
             for (ancestor = parentNode(*currentNode); ancestor; ancestor = parentNode(*ancestor)) {
-                m_cache.set(*ancestor, state);
+                m_cache.set(ancestor, state);
                 if (ancestor == &targetNode) {
                     currentNode = nullptr;
                     break;
                 }
-                if (RefPtr sibling = nextSibling(*ancestor); sibling && !foundMixed) {
-                    currentNode = WTF::move(sibling);
+                if (auto* sibling = nextSibling(*ancestor); sibling && !foundMixed) {
+                    currentNode = sibling;
                     break;
                 }
             }
@@ -478,11 +483,11 @@ class StyledMarkupAccumulator final : public MarkupAccumulator {
 public:
     enum RangeFullySelectsNode { DoesFullySelectNode, DoesNotFullySelectNode };
 
-    StyledMarkupAccumulator(const Position& start, const Position& end, Vector<Ref<Node>>* nodes, ResolveURLs, SerializeComposedTree, IgnoreUserSelectNone,
+    StyledMarkupAccumulator(const Position& start, const Position& end, Vector<GCPersistent<Node>>* nodes, ResolveURLs, SerializeComposedTree, IgnoreUserSelectNone,
         AnnotateForInterchange, StandardFontFamilySerializationMode, MSOListMode, bool needsPositionStyleConversion, PreserveDirectionForInlineText, Node* highestNodeToBeSerialized = nullptr,
         FilterLinkDecoration = FilterLinkDecoration::No);
 
-    RefPtr<Node> serializeNodes(const Position& start, const Position& end);
+    Node* serializeNodes(const Position& start, const Position& end);
     void wrapWithNode(Node&, bool convertBlocksToInlines = false, RangeFullySelectsNode = DoesFullySelectNode);
     void wrapWithStyleNode(StyleProperties*, bool isBlock = false);
     String takeResults();
@@ -530,8 +535,8 @@ public:
         if (m_highestNodeToBeSerialized && m_highestNodeToBeSerialized->hasTagName(bodyTag))
             return;
 
-        auto block = enclosingBlock(protect(start.deepEquivalent().containerNode()));
-        if (!block || block != enclosingBlock(protect(end.deepEquivalent().containerNode())))
+        auto* block = enclosingBlock(start.deepEquivalent().containerNode());
+        if (!block || block != enclosingBlock(end.deepEquivalent().containerNode()))
             return;
 
         CheckedPtr renderer = block->renderer();
@@ -607,7 +612,7 @@ private:
     }
 
     enum class NodeTraversalMode { EmitString, DoNotEmitString };
-    RefPtr<Node> traverseNodesForSerialization(Node& startNode, Node* pastEnd, NodeTraversalMode);
+    Node* traverseNodesForSerialization(Node& startNode, Node* pastEnd, NodeTraversalMode);
 
     bool appendNodeToPreserveMSOList(Node&);
 
@@ -625,7 +630,7 @@ private:
     Position m_end;
     Vector<String> m_reversedPrecedingMarkup;
     const AnnotateForInterchange m_annotate;
-    RefPtr<Node> m_highestNodeToBeSerialized;
+    GCPersistent<Node> m_highestNodeToBeSerialized;
     const RefPtr<EditingStyle> m_wrappingStyle;
     bool m_useComposedTree;
     bool m_ignoresUserSelectNone;
@@ -640,7 +645,7 @@ private:
     bool m_filterLinkDecoration { false };
 };
 
-inline StyledMarkupAccumulator::StyledMarkupAccumulator(const Position& start, const Position& end, Vector<Ref<Node>>* nodes, ResolveURLs resolveURLs,
+inline StyledMarkupAccumulator::StyledMarkupAccumulator(const Position& start, const Position& end, Vector<GCPersistent<Node>>* nodes, ResolveURLs resolveURLs,
     SerializeComposedTree serializeComposedTree, IgnoreUserSelectNone ignoreUserSelectNone, AnnotateForInterchange annotate,
     StandardFontFamilySerializationMode standardFontFamilySerializationMode, MSOListMode msoListMode, bool needsPositionStyleConversion,
     PreserveDirectionForInlineText preserveDirectionForInlineText, Node* highestNodeToBeSerialized, FilterLinkDecoration filterLinkDecoration)
@@ -650,7 +655,7 @@ inline StyledMarkupAccumulator::StyledMarkupAccumulator(const Position& start, c
     , m_annotate(annotate)
     , m_highestNodeToBeSerialized(highestNodeToBeSerialized)
     , m_useComposedTree(serializeComposedTree == SerializeComposedTree::Yes)
-    , m_ignoresUserSelectNone(ignoreUserSelectNone == IgnoreUserSelectNone::Yes && !protect(start.document())->quirks().needsToCopyUserSelectNoneQuirk())
+    , m_ignoresUserSelectNone(ignoreUserSelectNone == IgnoreUserSelectNone::Yes && !start.document()->quirks().needsToCopyUserSelectNoneQuirk())
     , m_needsPositionStyleConversion(needsPositionStyleConversion)
     , m_standardFontFamilySerializationMode(standardFontFamilySerializationMode)
     , m_shouldPreserveMSOList(msoListMode == MSOListMode::Preserve)
@@ -662,7 +667,7 @@ inline StyledMarkupAccumulator::StyledMarkupAccumulator(const Position& start, c
 void StyledMarkupAccumulator::wrapWithNode(Node& node, bool convertBlocksToInlines, RangeFullySelectsNode rangeFullySelectsNode)
 {
     StringBuilder markup;
-    if (RefPtr element = dynamicDowncast<Element>(node))
+    if (auto* element = dynamicDowncast<Element>(node))
         appendStartTag(markup, *element, convertBlocksToInlines && isBlock(node), rangeFullySelectsNode);
     else
         appendNonElementNode(markup, node, nullptr);
@@ -811,7 +816,7 @@ void StyledMarkupAccumulator::appendCustomAttributes(StringBuilder& out, const E
     if (!DeprecatedGlobalSettings::attachmentElementEnabled())
         return;
     
-    if (RefPtr attachment = dynamicDowncast<HTMLAttachmentElement>(element)) {
+    if (auto* attachment = dynamicDowncast<HTMLAttachmentElement>(element)) {
         appendAttribute(out, element, { webkitattachmentidAttr, AtomString { attachment->uniqueIdentifier() } }, namespaces);
         if (RefPtr file = attachment->file()) {
             // These attributes are only intended for File deserialization, and are removed from the generated attachment
@@ -819,11 +824,11 @@ void StyledMarkupAccumulator::appendCustomAttributes(StringBuilder& out, const E
             appendAttribute(out, element, { webkitattachmentpathAttr, AtomString { file->path() } }, namespaces);
             appendAttribute(out, element, { webkitattachmentbloburlAttr, AtomString { file->url().string().get() } }, namespaces);
         }
-    } else if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(element)) {
-        if (RefPtr attachment = imgElement->attachmentElement())
+    } else if (auto* imgElement = dynamicDowncast<HTMLImageElement>(element)) {
+        if (auto* attachment = imgElement->attachmentElement())
             appendAttribute(out, element, { webkitattachmentidAttr, AtomString { attachment->uniqueIdentifier() } }, namespaces);
-    } else if (RefPtr sourceElement = dynamicDowncast<HTMLSourceElement>(element)) {
-        if (RefPtr attachment = sourceElement->attachmentElement())
+    } else if (auto* sourceElement = dynamicDowncast<HTMLSourceElement>(element)) {
+        if (auto* attachment = sourceElement->attachmentElement())
             appendAttribute(out, element, { webkitattachmentidAttr, AtomString { attachment->uniqueIdentifier() } }, namespaces);
     }
 #else
@@ -859,12 +864,12 @@ StyledMarkupAccumulator::SpanReplacementType StyledMarkupAccumulator::spanReplac
 
 static String linkDecorationFilteredHref(const HTMLAnchorElement& anchor, const AtomString& href)
 {
-    Ref document = anchor.document();
-    RefPtr page = document->page();
+    auto& document = anchor.document();
+    RefPtr page = document.page();
     if (!page)
         return { };
 
-    auto url = document->encodingParseURL(href);
+    auto url = document.encodingParseURL(href);
     if (!url.isValid())
         return { };
 
@@ -899,7 +904,7 @@ void StyledMarkupAccumulator::appendStartTag(StringBuilder& out, const Element& 
                 continue;
 #endif
             if (m_filterLinkDecoration && attribute.name() == hrefAttr) {
-                if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(element)) {
+                if (auto* anchor = dynamicDowncast<HTMLAnchorElement>(element)) {
                     if (auto filteredHref = linkDecorationFilteredHref(*anchor, attribute.value()); !filteredHref.isNull()) {
                         appendAttribute(out, element, { hrefAttr, AtomString { WTF::move(filteredHref) } }, 0);
                         continue;
@@ -923,7 +928,7 @@ void StyledMarkupAccumulator::appendStartTag(StringBuilder& out, const Element& 
         if (replacementType == SpanReplacementType::Slot)
             newInlineStyle->addDisplayContents();
 
-        if (RefPtr styledElement = dynamicDowncast<StyledElement>(element); styledElement && styledElement->inlineStyle())
+        if (auto* styledElement = dynamicDowncast<StyledElement>(element); styledElement && styledElement->inlineStyle())
             newInlineStyle->overrideWithStyle(protect(*styledElement->inlineStyle()));
 
 #if ENABLE(DATA_DETECTION)
@@ -967,26 +972,26 @@ void StyledMarkupAccumulator::appendEndTag(StringBuilder& out, const Element& el
         MarkupAccumulator::appendEndTag(out, element);
 }
 
-RefPtr<Node> StyledMarkupAccumulator::serializeNodes(const Position& start, const Position& end)
+Node* StyledMarkupAccumulator::serializeNodes(const Position& start, const Position& end)
 {
     ASSERT(start <= end);
-    RefPtr startNode = start.firstNode();
+    auto* startNode = start.firstNode();
     if (!startNode)
         return nullptr;
-    RefPtr pastEnd = end.computeNodeAfterPosition();
+    auto* pastEnd = end.computeNodeAfterPosition();
     if (!pastEnd && end.containerNode())
-        pastEnd = nextSkippingChildren(*protect(end.containerNode()));
+        pastEnd = nextSkippingChildren(*end.containerNode());
 
     if (!m_highestNodeToBeSerialized)
-        m_highestNodeToBeSerialized = traverseNodesForSerialization(*startNode, pastEnd.get(), NodeTraversalMode::DoNotEmitString);
+        m_highestNodeToBeSerialized = traverseNodesForSerialization(*startNode, pastEnd, NodeTraversalMode::DoNotEmitString);
 
     if (m_highestNodeToBeSerialized && m_highestNodeToBeSerialized->parentNode())
-        lazyInitialize(m_wrappingStyle, EditingStyle::wrappingStyleForSerialization(*protect(m_highestNodeToBeSerialized->parentNode()), shouldAnnotate(), m_standardFontFamilySerializationMode));
+        lazyInitialize(m_wrappingStyle, EditingStyle::wrappingStyleForSerialization(*m_highestNodeToBeSerialized->parentNode(), shouldAnnotate(), m_standardFontFamilySerializationMode));
 
-    return traverseNodesForSerialization(*startNode, pastEnd.get(), NodeTraversalMode::EmitString);
+    return traverseNodesForSerialization(*startNode, pastEnd, NodeTraversalMode::EmitString);
 }
 
-RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startNode, Node* pastEnd, NodeTraversalMode traversalMode)
+Node* StyledMarkupAccumulator::traverseNodesForSerialization(Node& startNode, Node* pastEnd, NodeTraversalMode traversalMode)
 {
     const bool shouldEmit = traversalMode == NodeTraversalMode::EmitString;
     UserSelectNoneStateCache userSelectNoneStateCache(m_useComposedTree ? ComposedTree : Tree);
@@ -1002,7 +1007,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
             }
         }
 
-        RefPtr element = dynamicDowncast<Element>(node);
+        auto* element = dynamicDowncast<Element>(node);
         bool isDisplayContents = element && element->hasDisplayContents();
         if (!node.renderer() && !isDisplayContents && !enclosingElementWithTag(firstPositionInOrBeforeNode(&node), selectTag))
             return false;
@@ -1014,7 +1019,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
             return false;
 
         if (shouldEmit) {
-            if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(node)) {
+            if (auto* imgElement = dynamicDowncast<HTMLImageElement>(node)) {
                 auto& alt = imgElement->attributeWithoutSynchronization(altAttr);
                 auto& src = imgElement->attributeWithoutSynchronization(srcAttr);
                 if (!alt.isEmpty() && src.endsWithIgnoringASCIICase(".svg"_s) && containsOnlyEmoji(alt)) {
@@ -1031,7 +1036,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
         return true;
     };
 
-    RefPtr<Node> lastClosed;
+    Node* lastClosed = nullptr;
     auto exitNode = [&] (Node& node) {
         bool closing = depth;
         if (depth)
@@ -1042,32 +1047,32 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
             else
                 wrapWithNode(node);
         }
-        lastClosed = node;
+        lastClosed = &node;
     };
 
-    RefPtr<Node> lastNode;
-    RefPtr<Node> next;
-    for (RefPtr n = startNode; n != pastEnd; lastNode = n, n = next) {
+    Node* lastNode = nullptr;
+    Node* next = nullptr;
+    for (Node* n = &startNode; n != pastEnd; lastNode = n, n = next) {
 
-        Vector<Ref<Node>, 8> exitedAncestors;
+        GCRootedVector<Node*, 8> exitedAncestors;
         next = nullptr;
 
         auto advanceToAncestorSibling = [&]() {
-            if (RefPtr sibling = nextSibling(*n)) {
-                next = WTF::move(sibling);
+            if (auto* sibling = nextSibling(*n)) {
+                next = sibling;
                 return;
             }
-            for (RefPtr ancestor = parentNode(*n); ancestor; ancestor = parentNode(*ancestor)) {
-                exitedAncestors.append(*ancestor);
-                if (RefPtr sibling = nextSibling(*ancestor)) {
-                    next = WTF::move(sibling);
+            for (auto* ancestor = parentNode(*n); ancestor; ancestor = parentNode(*ancestor)) {
+                exitedAncestors.append(ancestor);
+                if (auto* sibling = nextSibling(*ancestor)) {
+                    next = sibling;
                     return;
                 }
             }
         };
 
-        if (RefPtr child = firstChild(*n))
-            next = WTF::move(child);
+        if (auto* child = firstChild(*n))
+            next = child;
         else
             advanceToAncestorSibling();
 
@@ -1091,16 +1096,16 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
         if (aboutToGoPastEnd)
             next = pastEnd;
 
-        for (auto& ancestor : borrow(exitedAncestors)) {
+        for (auto* ancestor : exitedAncestors) {
             if (!depth && next == pastEnd)
                 break;
-            exitNode(ancestor);
+            exitNode(*ancestor);
         }
     }
     
     ASSERT(lastNode || !depth);
     if (depth) {
-        for (RefPtr ancestor = parentNode(pastEnd ? *pastEnd : *lastNode); ancestor && depth; ancestor = parentNode(*ancestor))
+        for (auto* ancestor = parentNode(pastEnd ? *pastEnd : *lastNode); ancestor && depth; ancestor = parentNode(*ancestor))
             exitNode(*ancestor);
     }
 
@@ -1109,7 +1114,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
 
 bool StyledMarkupAccumulator::appendNodeToPreserveMSOList(Node& node)
 {
-    if (RefPtr commentNode = dynamicDowncast<Comment>(node)) {
+    if (auto* commentNode = dynamicDowncast<Comment>(node)) {
         if (!m_inMSOList && commentNode->data() == "[if !supportLists]"_s)
             m_inMSOList = true;
         else if (m_inMSOList && commentNode->data() == "[endif]"_s)
@@ -1120,7 +1125,7 @@ bool StyledMarkupAccumulator::appendNodeToPreserveMSOList(Node& node)
         return true;
     }
     if (is<HTMLStyleElement>(node)) {
-        RefPtr textChild = dynamicDowncast<Text>(node.firstChild());
+        auto* textChild = dynamicDowncast<Text>(node.firstChild());
         if (!textChild)
             return false;
 
@@ -1167,7 +1172,7 @@ NODELETE static Node* ancestorToRetainStructureAndAppearanceForBlock(Node* commo
 
 static inline Node* ancestorToRetainStructureAndAppearance(Node* commonAncestor)
 {
-    return ancestorToRetainStructureAndAppearanceForBlock(enclosingBlock(commonAncestor).get());
+    return ancestorToRetainStructureAndAppearanceForBlock(enclosingBlock(commonAncestor));
 }
 
 static bool propertyMissingOrEqualToNone(const StyleProperties* style, CSSPropertyID propertyID)
@@ -1180,15 +1185,15 @@ static bool propertyMissingOrEqualToNone(const StyleProperties* style, CSSProper
 static bool needInterchangeNewlineAfter(const VisiblePosition& v)
 {
     VisiblePosition next = v.next();
-    RefPtr upstreamNode = next.deepEquivalent().upstream().deprecatedNode();
-    RefPtr downstreamNode = v.deepEquivalent().downstream().deprecatedNode();
+    auto* upstreamNode = next.deepEquivalent().upstream().deprecatedNode();
+    auto* downstreamNode = v.deepEquivalent().downstream().deprecatedNode();
     // Add an interchange newline if a paragraph break is selected and a br won't already be added to the markup to represent it.
     return isEndOfParagraph(v) && isStartOfParagraph(next) && !(upstreamNode->hasTagName(brTag) && upstreamNode == downstreamNode);
 }
 
 static RefPtr<EditingStyle> styleFromMatchedRulesAndInlineDecl(Node& node)
 {
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    auto* element = dynamicDowncast<HTMLElement>(node);
     if (!element)
         return nullptr;
 
@@ -1203,32 +1208,31 @@ NODELETE static bool isElementPresentational(const Node& node)
         || node.hasTagName(iTag) || node.hasTagName(emTag) || node.hasTagName(bTag) || node.hasTagName(strongTag);
 }
 
-static RefPtr<Node> highestAncestorToWrapMarkup(const Position& start, const Position& end, Node& commonAncestor, AnnotateForInterchange annotate)
+static Node* highestAncestorToWrapMarkup(const Position& start, const Position& end, Node& commonAncestor, AnnotateForInterchange annotate)
 {
-    RefPtr<Node> specialCommonAncestor;
+    Node* specialCommonAncestor = nullptr;
     if (annotate == AnnotateForInterchange::Yes) {
         // Include ancestors that aren't completely inside the range but are required to retain 
         // the structure and appearance of the copied markup.
         specialCommonAncestor = ancestorToRetainStructureAndAppearance(&commonAncestor);
 
-        if (auto parentListNode = enclosingNodeOfType(start, isListItem)) {
-            if (!editingIgnoresContent(*parentListNode) && VisibleSelection::selectionFromContentsOfNode(parentListNode.get()) == VisibleSelection(start, end)) {
+        if (auto* parentListNode = enclosingNodeOfType(start, isListItem)) {
+            if (!editingIgnoresContent(*parentListNode) && VisibleSelection::selectionFromContentsOfNode(parentListNode) == VisibleSelection(start, end)) {
                 specialCommonAncestor = parentListNode->parentNode();
-                while (specialCommonAncestor && !isListHTMLElement(specialCommonAncestor.get()))
+                while (specialCommonAncestor && !isListHTMLElement(specialCommonAncestor))
                     specialCommonAncestor = specialCommonAncestor->parentNode();
             }
         }
 
         // Retain the Mail quote level by including all ancestor mail block quotes.
-        if (RefPtr highestMailBlockquote = highestEnclosingNodeOfType(start, isMailBlockquote, EditingBoundaryCrossingRule::CanCross))
-            specialCommonAncestor = WTF::move(highestMailBlockquote);
+        if (auto* highestMailBlockquote = highestEnclosingNodeOfType(start, isMailBlockquote, EditingBoundaryCrossingRule::CanCross))
+            specialCommonAncestor = highestMailBlockquote;
     }
 
-    RefPtr checkAncestor = specialCommonAncestor ? specialCommonAncestor : protect(commonAncestor);
+    auto* checkAncestor = specialCommonAncestor ? specialCommonAncestor : &commonAncestor;
     if (CheckedPtr renderer = checkAncestor->renderer(); renderer && renderer->containingBlock()) {
-        RefPtr newSpecialCommonAncestor = highestEnclosingNodeOfType(firstPositionInNode(*checkAncestor), &isElementPresentational, EditingBoundaryCrossingRule::CanCross, protect(protect(renderer->containingBlock())->element()));
-        if (newSpecialCommonAncestor)
-            specialCommonAncestor = WTF::move(newSpecialCommonAncestor);
+        if (auto* newSpecialCommonAncestor = highestEnclosingNodeOfType(firstPositionInNode(*checkAncestor), &isElementPresentational, EditingBoundaryCrossingRule::CanCross, protect(renderer->containingBlock())->element()))
+            specialCommonAncestor = newSpecialCommonAncestor;
     }
 
     // If a single tab is selected, commonAncestor will be a text node inside a tab span.
@@ -1238,18 +1242,18 @@ static RefPtr<Node> highestAncestorToWrapMarkup(const Position& start, const Pos
     if (!specialCommonAncestor && parentTabSpanNode(&commonAncestor))
         specialCommonAncestor = commonAncestor.parentNode();
     if (!specialCommonAncestor && tabSpanNode(&commonAncestor))
-        specialCommonAncestor = commonAncestor;
+        specialCommonAncestor = &commonAncestor;
 
-    if (RefPtr enclosingAnchor = enclosingElementWithTag(firstPositionInNode(specialCommonAncestor ? *specialCommonAncestor : commonAncestor), aTag))
-        specialCommonAncestor = WTF::move(enclosingAnchor);
+    if (auto* enclosingAnchor = enclosingElementWithTag(firstPositionInNode(specialCommonAncestor ? *specialCommonAncestor : commonAncestor), aTag))
+        specialCommonAncestor = enclosingAnchor;
 
-    if (RefPtr enclosingPicture = enclosingElementWithTag(firstPositionInNode(specialCommonAncestor ? *specialCommonAncestor : commonAncestor), pictureTag))
-        specialCommonAncestor = WTF::move(enclosingPicture);
+    if (auto* enclosingPicture = enclosingElementWithTag(firstPositionInNode(specialCommonAncestor ? *specialCommonAncestor : commonAncestor), pictureTag))
+        specialCommonAncestor = enclosingPicture;
 
     return specialCommonAncestor;
 }
 
-static String serializePreservingVisualAppearanceInternal(const Position& start, const Position& end, Vector<Ref<Node>>* nodes, ResolveURLs resolveURLs, SerializeComposedTree serializeComposedTree, IgnoreUserSelectNone ignoreUserSelectNone,
+static String serializePreservingVisualAppearanceInternal(const Position& start, const Position& end, Vector<GCPersistent<Node>>* nodes, ResolveURLs resolveURLs, SerializeComposedTree serializeComposedTree, IgnoreUserSelectNone ignoreUserSelectNone,
     AnnotateForInterchange annotate, ConvertBlocksToInlines convertBlocksToInlines, StandardFontFamilySerializationMode standardFontFamilySerializationMode, MSOListMode msoListMode, PreserveBaseElement preserveBaseElement, PreserveDirectionForInlineText preserveDirectionForInlineText,
     FilterLinkDecoration filterLinkDecoration = FilterLinkDecoration::No)
 {
@@ -1258,30 +1262,30 @@ static String serializePreservingVisualAppearanceInternal(const Position& start,
     if (!(start < end))
         return emptyString();
 
-    RefPtr commonAncestor = commonInclusiveAncestor(start, end);
+    auto* commonAncestor = commonInclusiveAncestor(start, end);
     if (!commonAncestor)
         return emptyString();
 
-    Ref document = *start.document();
-    document->updateLayoutIgnorePendingStylesheets();
+    auto& document = *start.document();
+    document.updateLayoutIgnorePendingStylesheets();
 
     VisiblePosition visibleStart { start };
     VisiblePosition visibleEnd { end };
 
-    RefPtr body = enclosingElementWithTag(firstPositionInNode(*commonAncestor), bodyTag);
-    RefPtr<Element> fullySelectedRoot;
+    auto* body = enclosingElementWithTag(firstPositionInNode(*commonAncestor), bodyTag);
+    Element* fullySelectedRoot = nullptr;
     // FIXME: Do this for all fully selected blocks, not just the body.
     if (body && VisiblePosition(firstPositionInNode(*body)) == visibleStart && VisiblePosition(lastPositionInNode(*body)) == visibleEnd)
         fullySelectedRoot = body;
-    bool needsPositionStyleConversion = body && fullySelectedRoot == body && document->settings().shouldConvertPositionStyleOnCopy();
+    bool needsPositionStyleConversion = body && fullySelectedRoot == body && document.settings().shouldConvertPositionStyleOnCopy();
 
-    RefPtr specialCommonAncestor = highestAncestorToWrapMarkup(start, end, *commonAncestor, annotate);
+    auto* specialCommonAncestor = highestAncestorToWrapMarkup(start, end, *commonAncestor, annotate);
 
-    StyledMarkupAccumulator accumulator(start, end, nodes, resolveURLs, serializeComposedTree, ignoreUserSelectNone, annotate, standardFontFamilySerializationMode, msoListMode, needsPositionStyleConversion, preserveDirectionForInlineText, specialCommonAncestor.get(), filterLinkDecoration);
+    StyledMarkupAccumulator accumulator(start, end, nodes, resolveURLs, serializeComposedTree, ignoreUserSelectNone, annotate, standardFontFamilySerializationMode, msoListMode, needsPositionStyleConversion, preserveDirectionForInlineText, specialCommonAncestor, filterLinkDecoration);
 
     Position adjustedStart = start;
 
-    if (RefPtr pictureElement = enclosingElementWithTag(adjustedStart, pictureTag))
+    if (auto* pictureElement = enclosingElementWithTag(adjustedStart, pictureTag))
         adjustedStart = firstPositionInNode(*pictureElement);
 
     if (annotate == AnnotateForInterchange::Yes && needInterchangeNewlineAfter(visibleStart)) {
@@ -1295,11 +1299,11 @@ static String serializePreservingVisualAppearanceInternal(const Position& start,
             return interchangeNewlineString;
     }
 
-    RefPtr lastClosed = accumulator.serializeNodes(adjustedStart, end);
+    auto* lastClosed = accumulator.serializeNodes(adjustedStart, end);
 
     if (specialCommonAncestor && lastClosed) {
         // Also include all of the ancestors of lastClosed up to this special ancestor.
-        for (RefPtr ancestor = accumulator.parentNode(*lastClosed); ancestor; ancestor = accumulator.parentNode(*ancestor)) {
+        for (auto* ancestor = accumulator.parentNode(*lastClosed); ancestor; ancestor = accumulator.parentNode(*ancestor)) {
             if (ancestor == fullySelectedRoot && convertBlocksToInlines == ConvertBlocksToInlines::No) {
                 RefPtr<EditingStyle> fullySelectedRootStyle = styleFromMatchedRulesAndInlineDecl(*fullySelectedRoot);
 
@@ -1353,20 +1357,20 @@ static String serializePreservingVisualAppearanceInternal(const Position& start,
     if (preserveDirectionForInlineText == PreserveDirectionForInlineText::Yes)
         accumulator.wrapInBodyTagWithDirectionAttributeIfNecessary(visibleStart, visibleEnd);
 
-    RefPtr baseElement = preserveBaseElement == PreserveBaseElement::Yes ? document->firstBaseElement() : nullptr;
-    accumulator.prependHeadIfNecessary(baseElement.get());
+    auto* baseElement = preserveBaseElement == PreserveBaseElement::Yes ? document.firstBaseElement() : nullptr;
+    accumulator.prependHeadIfNecessary(baseElement);
 
     return accumulator.takeResults();
 }
 
-String serializePreservingVisualAppearance(const SimpleRange& range, Vector<Ref<Node>>* nodes, AnnotateForInterchange annotate, ConvertBlocksToInlines convertBlocksToInlines, ResolveURLs resolveURLs)
+String serializePreservingVisualAppearance(const SimpleRange& range, Vector<GCPersistent<Node>>* nodes, AnnotateForInterchange annotate, ConvertBlocksToInlines convertBlocksToInlines, ResolveURLs resolveURLs)
 {
     return serializePreservingVisualAppearanceInternal(makeDeprecatedLegacyPosition(range.start), makeDeprecatedLegacyPosition(range.end),
         nodes, resolveURLs, SerializeComposedTree::No, IgnoreUserSelectNone::No,
         annotate, convertBlocksToInlines, StandardFontFamilySerializationMode::Keep, MSOListMode::DoNotPreserve, PreserveBaseElement::No, PreserveDirectionForInlineText::No);
 }
 
-String serializePreservingVisualAppearance(const VisibleSelection& selection, ResolveURLs resolveURLs, SerializeComposedTree serializeComposedTree, IgnoreUserSelectNone ignoreUserSelectNone, PreserveBaseElement preserveBaseElement, PreserveDirectionForInlineText preserveDirectionForInlineText, Vector<Ref<Node>>* nodes, FilterLinkDecoration filterLinkDecoration)
+String serializePreservingVisualAppearance(const VisibleSelection& selection, ResolveURLs resolveURLs, SerializeComposedTree serializeComposedTree, IgnoreUserSelectNone ignoreUserSelectNone, PreserveBaseElement preserveBaseElement, PreserveDirectionForInlineText preserveDirectionForInlineText, Vector<GCPersistent<Node>>* nodes, FilterLinkDecoration filterLinkDecoration)
 {
     return serializePreservingVisualAppearanceInternal(selection.start(), selection.end(), nodes, resolveURLs, serializeComposedTree, ignoreUserSelectNone,
         AnnotateForInterchange::Yes, ConvertBlocksToInlines::No, StandardFontFamilySerializationMode::Keep, MSOListMode::DoNotPreserve, preserveBaseElement, preserveDirectionForInlineText, filterLinkDecoration);
@@ -1384,15 +1388,14 @@ static bool shouldPreserveMSOLists(StringView markup)
         && tag.contains("xmlns:w=\"urn:schemas-microsoft-com:office:word\""_s);
 }
 
-String sanitizedMarkupForFragmentInDocument(Ref<DocumentFragment>&& fragmentMoveIn, Document& document, MSOListQuirks msoListQuirks, const String& originalMarkup, NOESCAPE const Function<void(Element&)>& postLayoutSanitizer)
+String sanitizedMarkupForFragmentInDocument(DocumentFragment& fragment, Document& document, MSOListQuirks msoListQuirks, const String& originalMarkup, NOESCAPE const Function<void(Element&)>& postLayoutSanitizer)
 {
-    const Ref fragment = WTF::move(fragmentMoveIn);
     MSOListMode msoListMode = msoListQuirks == MSOListQuirks::CheckIfNeeded && shouldPreserveMSOLists(originalMarkup)
         ? MSOListMode::Preserve : MSOListMode::DoNotPreserve;
 
-    RefPtr bodyElement { document.body() };
+    auto* bodyElement = document.body();
     ASSERT(bodyElement);
-    bodyElement->appendChild(fragment.get());
+    bodyElement->appendChild(fragment);
 
     if (postLayoutSanitizer) {
         document.updateLayoutIgnorePendingStylesheets();
@@ -1421,21 +1424,21 @@ static void restoreAttachmentElementsInFragment(DocumentFragment& fragment)
     if (!DeprecatedGlobalSettings::attachmentElementEnabled())
         return;
 
-    RefPtr ownerDocument = fragment.ownerDocument();
+    auto* ownerDocument = fragment.ownerDocument();
     // When creating a fragment we must strip the webkit-attachment-path attribute after restoring the File object.
-    Vector<Ref<HTMLAttachmentElement>> attachments;
-    for (Ref attachment : descendantsOfType<HTMLAttachmentElement>(fragment))
-        attachments.append(WTF::move(attachment));
+    GCRootedVector<HTMLAttachmentElement*> attachments;
+    for (auto& attachment : descendantsOfType<HTMLAttachmentElement>(fragment))
+        attachments.append(&attachment);
 
-    for (Ref attachment : attachments) {
+    for (auto* attachment : attachments) {
         attachment->setUniqueIdentifier(attachment->attributeWithoutSynchronization(webkitattachmentidAttr));
 
         auto attachmentPath = attachment->attachmentPath();
         auto blobURL = attachment->blobURL();
         if (!attachmentPath.isEmpty())
-            attachment->setFile(File::create(ownerDocument.get(), attachmentPath));
+            attachment->setFile(File::create(ownerDocument, attachmentPath));
         else if (!blobURL.isEmpty())
-            attachment->setFile(File::deserialize(ownerDocument.get(), { }, blobURL, attachment->attachmentType(), attachment->attachmentTitle()));
+            attachment->setFile(File::deserialize(ownerDocument, { }, blobURL, attachment->attachmentType(), attachment->attachmentTitle()));
 
         // Remove temporary attributes that were previously added in StyledMarkupAccumulator::appendCustomAttributes.
         attachment->removeAttribute(webkitattachmentidAttr);
@@ -1443,46 +1446,46 @@ static void restoreAttachmentElementsInFragment(DocumentFragment& fragment)
         attachment->removeAttribute(webkitattachmentbloburlAttr);
     }
 
-    Vector<Ref<AttachmentAssociatedElement>> attachmentAssociatedElements;
+    Vector<GCPersistent<AttachmentAssociatedElement>> attachmentAssociatedElements;
 
-    for (Ref image : descendantsOfType<HTMLImageElement>(fragment))
-        attachmentAssociatedElements.append(WTF::move(image));
+    for (auto& image : descendantsOfType<HTMLImageElement>(fragment))
+        attachmentAssociatedElements.append(&image);
 
-    for (Ref source : descendantsOfType<HTMLSourceElement>(fragment))
-        attachmentAssociatedElements.append(WTF::move(source));
+    for (auto& source : descendantsOfType<HTMLSourceElement>(fragment))
+        attachmentAssociatedElements.append(&source);
 
-    for (Ref attachmentAssociatedElement : attachmentAssociatedElements) {
-        Ref element = attachmentAssociatedElement->asHTMLElement();
+    for (auto& attachmentAssociatedElement : attachmentAssociatedElements) {
+        auto& element = attachmentAssociatedElement->asHTMLElement();
 
-        auto attachmentIdentifier = element->attributeWithoutSynchronization(webkitattachmentidAttr);
+        auto attachmentIdentifier = element.attributeWithoutSynchronization(webkitattachmentidAttr);
         if (attachmentIdentifier.isEmpty())
             continue;
 
-        Ref attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, *ownerDocument);
-        attachment->setUniqueIdentifier(attachmentIdentifier);
-        attachmentAssociatedElement->setAttachmentElement(WTF::move(attachment));
-        element->removeAttribute(webkitattachmentidAttr);
+        auto& attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, *ownerDocument);
+        attachment.setUniqueIdentifier(attachmentIdentifier);
+        attachmentAssociatedElement->setAttachmentElement(attachment);
+        element.removeAttribute(webkitattachmentidAttr);
     }
 #else
     UNUSED_PARAM(fragment);
 #endif
 }
 
-Ref<DocumentFragment> createFragmentFromMarkup(Document& document, const String& markup, const String& baseURL, OptionSet<ParserContentPolicy> parserContentPolicy)
+DocumentFragment& createFragmentFromMarkup(Document& document, const String& markup, const String& baseURL, OptionSet<ParserContentPolicy> parserContentPolicy)
 {
     // We use a fake body element here to trick the HTML parser into using the InBody insertion mode.
-    auto fakeBody = HTMLBodyElement::create(document);
-    auto fragment = DocumentFragment::create(document);
+    auto& fakeBody = HTMLBodyElement::create(document);
+    auto& fragment = DocumentFragment::create(document);
 
-    fragment->parseHTML(markup, fakeBody, parserContentPolicy);
+    fragment.parseHTML(markup, fakeBody, parserContentPolicy);
     restoreAttachmentElementsInFragment(fragment);
     if (!baseURL.isEmpty() && baseURL.impl() != aboutBlankURL() && baseURL.impl() != document.baseURL())
-        completeURLs(fragment.ptr(), baseURL);
+        completeURLs(&fragment, baseURL);
 
     return fragment;
 }
 
-String serializeFragment(const Node& node, SerializedNodes root, Vector<Ref<Node>>* nodes, ResolveURLs resolveURLs, std::optional<SerializationSyntax> serializationSyntax, SerializeShadowRoots serializeShadowRoots, Vector<Ref<ShadowRoot>>&& explicitShadowRoots, const Vector<MarkupExclusionRule>& exclusionRules)
+String serializeFragment(const Node& node, SerializedNodes root, Vector<GCPersistent<Node>>* nodes, ResolveURLs resolveURLs, std::optional<SerializationSyntax> serializationSyntax, SerializeShadowRoots serializeShadowRoots, Vector<GCPersistent<ShadowRoot>>&& explicitShadowRoots, const Vector<MarkupExclusionRule>& exclusionRules)
 {
     if (!serializationSyntax)
         serializationSyntax = MarkupAccumulator::serializationSyntax(node.document());
@@ -1491,7 +1494,7 @@ String serializeFragment(const Node& node, SerializedNodes root, Vector<Ref<Node
     return accumulator.serializeNodes(const_cast<Node&>(node), root);
 }
 
-String serializeFragmentWithURLReplacement(const Node& node, SerializedNodes root, Vector<Ref<Node>>* nodes, ResolveURLs resolveURLs, std::optional<SerializationSyntax> serializationSyntax, HashMap<String, String>&& replacementURLStrings, HashMap<Ref<CSSStyleSheet>, String>&& replacementURLStringsForCSSStyleSheet, SerializeShadowRoots serializeShadowRoots, Vector<Ref<ShadowRoot>>&& explicitShadowRoots, const Vector<MarkupExclusionRule>& exclusionRules)
+String serializeFragmentWithURLReplacement(const Node& node, SerializedNodes root, Vector<GCPersistent<Node>>* nodes, ResolveURLs resolveURLs, std::optional<SerializationSyntax> serializationSyntax, HashMap<String, String>&& replacementURLStrings, HashMap<Ref<CSSStyleSheet>, String>&& replacementURLStringsForCSSStyleSheet, SerializeShadowRoots serializeShadowRoots, Vector<GCPersistent<ShadowRoot>>&& explicitShadowRoots, const Vector<MarkupExclusionRule>& exclusionRules)
 {
     if (!serializationSyntax)
         serializationSyntax = MarkupAccumulator::serializationSyntax(node.document());
@@ -1503,7 +1506,7 @@ String serializeFragmentWithURLReplacement(const Node& node, SerializedNodes roo
 
 static void fillContainerFromString(ContainerNode& paragraph, const String& string)
 {
-    Ref document = paragraph.document();
+    auto& document = paragraph.document();
 
     if (string.isEmpty()) {
         paragraph.appendChild(createBlockPlaceholderElement(document));
@@ -1526,7 +1529,7 @@ static void fillContainerFromString(ContainerNode& paragraph, const String& stri
                 paragraph.appendChild(createTabSpanElement(document, String { tabText.toString() }));
                 tabText.clear();
             }
-            Ref textNode = document->createTextNode(stringWithRebalancedWhitespace(s, first, i + 1 == numEntries));
+            auto& textNode = document.createTextNode(stringWithRebalancedWhitespace(s, first, i + 1 == numEntries));
             paragraph.appendChild(textNode);
         }
 
@@ -1544,15 +1547,15 @@ static void fillContainerFromString(ContainerNode& paragraph, const String& stri
 bool isPlainTextMarkup(Node* node)
 {
     ASSERT(node);
-    RefPtr element = dynamicDowncast<HTMLDivElement>(*node);
+    auto* element = dynamicDowncast<HTMLDivElement>(*node);
     if (!element || element->hasAttributes())
         return false;
 
-    RefPtr firstChild = element->firstChild();
+    auto* firstChild = element->firstChild();
     if (!firstChild)
         return false;
 
-    RefPtr secondChild = firstChild->nextSibling();
+    auto* secondChild = firstChild->nextSibling();
     if (!secondChild)
         return firstChild->isTextNode() || firstChild->firstChild();
     
@@ -1564,31 +1567,31 @@ bool isPlainTextMarkup(Node* node)
 
 static bool contextPreservesNewline(const SimpleRange& context)
 {
-    RefPtr container = VisiblePosition(makeDeprecatedLegacyPosition(context.start)).deepEquivalent().containerNode();
+    auto* container = VisiblePosition(makeDeprecatedLegacyPosition(context.start)).deepEquivalent().containerNode();
     return container && container->renderer() && container->renderer()->style().preserveNewline();
 }
 
-Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const String& text)
+DocumentFragment& createFragmentFromText(const SimpleRange& context, const String& text)
 {
-    Ref document = context.start.document();
-    auto fragment = document->createDocumentFragment();
+    auto& document = context.start.document();
+    auto& fragment = document.createDocumentFragment();
     
     if (text.isEmpty())
         return fragment;
 
     String string = makeStringBySimplifyingNewLines(text);
 
-    auto createHTMLBRElement = [document]() {
-        auto element = HTMLBRElement::create(document);
-        element->setAttributeWithoutSynchronization(classAttr, AppleInterchangeNewline);
+    auto createHTMLBRElement = [&document] -> HTMLBRElement& {
+        auto& element = HTMLBRElement::create(document);
+        element.setAttributeWithoutSynchronization(classAttr, AppleInterchangeNewline);
         return element;
     };
 
     if (contextPreservesNewline(context)) {
         bool endsWithNewLine = string.endsWith('\n');
-        fragment->appendChild(document->createTextNode(WTF::move(string)));
+        fragment.appendChild(document.createTextNode(WTF::move(string)));
         if (endsWithNewLine) {
-            fragment->appendChild(createHTMLBRElement());
+            fragment.appendChild(createHTMLBRElement());
         }
         return fragment;
     }
@@ -1601,18 +1604,18 @@ Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const S
 
     if (string.length() == 1 && string[0] == '\n') {
         // This is a single newline char, thus just create one HTMLBRElement.
-        fragment->appendChild(createHTMLBRElement());
+        fragment.appendChild(createHTMLBRElement());
         return fragment;
     }
 
     // Break string into paragraphs. Extra line breaks turn into empty paragraphs.
     auto start = makeDeprecatedLegacyPosition(context.start);
-    auto block = enclosingBlock(start.firstNode().get());
+    auto* block = enclosingBlock(start.firstNode());
     bool useClonesOfEnclosingBlock = block
         && !block->hasTagName(bodyTag)
         && !block->hasTagName(htmlTag)
         // Avoid using table as paragraphs due to its special treatment in Position::upstream/downstream.
-        && !isRenderedTable(block.get())
+        && !isRenderedTable(block)
         && block != editableRootForPosition(start);
     bool useLineBreak = enclosingTextFormControl(start);
 
@@ -1622,28 +1625,28 @@ Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const S
     for (size_t i = 0; i < numLines; ++i) {
         const String& s = borrowedList[i];
 
-        RefPtr<Element> element;
+        Element* element = nullptr;
         if (s.isEmpty() && i + 1 == numLines) {
             // For last line, use the "magic BR" rather than a P.
-            element = createHTMLBRElement();
+            element = &createHTMLBRElement();
         } else if (useLineBreak) {
-            element = HTMLBRElement::create(document);
+            element = &HTMLBRElement::create(document);
             fillContainerFromString(fragment, s);
         } else {
             if (useClonesOfEnclosingBlock)
-                element = block->cloneElementWithoutChildren(document, nullptr);
+                element = &block->cloneElementWithoutChildren(document, nullptr);
             else
-                element = createDefaultParagraphElement(document);
+                element = &createDefaultParagraphElement(document);
             fillContainerFromString(*element, s);
         }
-        fragment->appendChild(*element);
+        fragment.appendChild(*element);
     }
     return fragment;
 }
 
 String documentTypeString(const Document& document)
 {
-    RefPtr documentType = document.doctype();
+    auto* documentType = document.doctype();
     if (!documentType)
         return emptyString();
     return serializeFragment(*documentType, SerializedNodes::SubtreeIncludingNode);
@@ -1659,90 +1662,93 @@ String urlToMarkup(const URL& url, const String& title)
 }
 
 enum class DocumentFragmentMode : bool { New, ReuseForInnerOuterHTML };
-static ALWAYS_INLINE ExceptionOr<Ref<DocumentFragment>> createFragmentForMarkup(Element& contextElement, const String& markup, DocumentFragmentMode mode, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry = nullptr, Element::CustomElementRegistryKind registryKind = Element::CustomElementRegistryKind::Window)
+static ALWAYS_INLINE ExceptionOr<DocumentFragment*> createFragmentForMarkup(Element& contextElement, const String& markup, DocumentFragmentMode mode, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry = nullptr, Element::CustomElementRegistryKind registryKind = Element::CustomElementRegistryKind::Window)
 {
-    Ref document = contextElement.hasTagName(templateTag) ? protect(contextElement.document())->ensureTemplateDocument() : contextElement.document();
-    auto fragment = mode == DocumentFragmentMode::New ? DocumentFragment::create(document.get()) : document->documentFragmentForInnerOuterHTML();
-    ASSERT(!fragment->hasChildNodes());
+    auto& document = contextElement.hasTagName(templateTag) ? contextElement.document().ensureTemplateDocument() : contextElement.document();
+    auto& fragment = mode == DocumentFragmentMode::New ? DocumentFragment::create(document) : document.documentFragmentForInnerOuterHTML();
+    ASSERT(!fragment.hasChildNodes());
 
     if (registryKind == Element::CustomElementRegistryKind::Null)
-        fragment->setUsesNullCustomElementRegistry();
+        fragment.setUsesNullCustomElementRegistry();
     else
-        fragment->resetCustomElementRegistryType();
+        fragment.resetCustomElementRegistryType();
 
-    if (document->isHTMLDocument() || parserContentPolicy.contains(ParserContentPolicy::AlwaysParseAsHTML)) {
-        fragment->parseHTML(markup, contextElement, parserContentPolicy, registry);
-        return fragment;
+    if (document.isHTMLDocument() || parserContentPolicy.contains(ParserContentPolicy::AlwaysParseAsHTML)) {
+        fragment.parseHTML(markup, contextElement, parserContentPolicy, registry);
+        return &fragment;
     }
 
-    bool wasValid = fragment->parseXML(markup, &contextElement, parserContentPolicy);
+    bool wasValid = fragment.parseXML(markup, &contextElement, parserContentPolicy);
     if (!wasValid)
         return Exception { ExceptionCode::SyntaxError };
-    return fragment;
+    return &fragment;
 }
 
-ExceptionOr<Ref<DocumentFragment>> createFragmentForInnerOuterHTML(Element& contextElement, const String& markup, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry, Element::CustomElementRegistryKind registryKind)
+ExceptionOr<DocumentFragment&> createFragmentForInnerOuterHTML(Element& contextElement, const String& markup, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry, Element::CustomElementRegistryKind registryKind)
 {
-    return createFragmentForMarkup(contextElement, markup, DocumentFragmentMode::ReuseForInnerOuterHTML, parserContentPolicy, registry, registryKind);
+    auto result = createFragmentForMarkup(contextElement, markup, DocumentFragmentMode::ReuseForInnerOuterHTML, parserContentPolicy, registry, registryKind);
+    if (result.hasException())
+        return result.releaseException();
+    return *result.releaseReturnValue();
 }
 
-RefPtr<DocumentFragment> createFragmentForTransformToFragment(Document& outputDoc, String&& sourceString, const String& sourceMIMEType)
+DocumentFragment* createFragmentForTransformToFragment(Document& outputDoc, String&& sourceString, const String& sourceMIMEType)
 {
-    RefPtr<DocumentFragment> fragment = outputDoc.createDocumentFragment();
-    
+    auto& fragment = outputDoc.createDocumentFragment();
+
     if (sourceMIMEType == "text/html"_s) {
         // As far as I can tell, there isn't a spec for how transformToFragment is supposed to work.
         // Based on the documentation I can find, it looks like we want to start parsing the fragment in the InBody insertion mode.
         // Unfortunately, that's an implementation detail of the parser.
         // We achieve that effect here by passing in a fake body element as context for the fragment.
-        auto fakeBody = HTMLBodyElement::create(outputDoc);
-        fragment->parseHTML(WTF::move(sourceString), fakeBody, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::DoNotMarkAlreadyStarted });
+        auto& fakeBody = HTMLBodyElement::create(outputDoc);
+        fragment.parseHTML(WTF::move(sourceString), fakeBody, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::DoNotMarkAlreadyStarted });
     } else if (sourceMIMEType == textPlainContentTypeAtom())
-        fragment->parserAppendChild(Text::create(outputDoc, WTF::move(sourceString)));
+        fragment.parserAppendChild(Text::create(outputDoc, WTF::move(sourceString)));
     else {
-        bool successfulParse = fragment->parseXML(WTF::move(sourceString), nullptr, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::DoNotMarkAlreadyStarted });
+        bool successfulParse = fragment.parseXML(WTF::move(sourceString), nullptr, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::DoNotMarkAlreadyStarted });
         if (!successfulParse)
             return nullptr;
     }
     
     // FIXME: Do we need to mess with URLs here?
-    
-    return fragment;
+
+    return &fragment;
 }
 
-Ref<DocumentFragment> createFragmentForImageAndURL(Document& document, const String& url, PresentationSize preferredSize)
+DocumentFragment& createFragmentForImageAndURL(Document& document, const String& url, PresentationSize preferredSize)
 {
-    auto imageElement = HTMLImageElement::create(document);
-    imageElement->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { url });
+    auto& imageElement = HTMLImageElement::create(document);
+    imageElement.setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { url });
     if (preferredSize.width)
-        imageElement->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
+        imageElement.setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
     if (preferredSize.height)
-        imageElement->setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
-    auto fragment = document.createDocumentFragment();
-    fragment->appendChild(imageElement);
+        imageElement.setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
+    auto& fragment = document.createDocumentFragment();
+    fragment.appendChild(imageElement);
 
     return fragment;
 }
 
-static Vector<Ref<HTMLElement>> collectElementsToRemoveFromFragment(ContainerNode& container)
+static GCRootedVector<HTMLElement*> collectElementsToRemoveFromFragment(ContainerNode& container)
 {
-    Vector<Ref<HTMLElement>> toRemove;
-    for (Ref element : childrenOfType<HTMLElement>(container)) {
+    GCRootedVector<HTMLElement*> toRemove;
+    for (auto& element : childrenOfType<HTMLElement>(container)) {
         if (is<HTMLHtmlElement>(element)) {
-            toRemove.append(element);
+            toRemove.append(&element);
             toRemove.appendVector(collectElementsToRemoveFromFragment(element));
             continue;
         }
         if (isAnyOf<HTMLHeadElement, HTMLBodyElement>(element))
-            toRemove.append(WTF::move(element));
+            toRemove.append(&element);
     }
     return toRemove;
 }
 
 static void removeElementFromFragmentPreservingChildren(DocumentFragment& fragment, HTMLElement& element)
 {
-    RefPtr<Node> nextChild;
-    for (RefPtr child = element.firstChild(); child; child = nextChild) {
+    Node* nextChild = nullptr;
+    for (auto* child = element.firstChild(); child; child = nextChild) {
         nextChild = child->nextSibling();
         element.removeChild(*child);
         fragment.insertBefore(*child, &element);
@@ -1750,31 +1756,31 @@ static void removeElementFromFragmentPreservingChildren(DocumentFragment& fragme
     fragment.removeChild(element);
 }
 
-ExceptionOr<Ref<DocumentFragment>> createContextualFragment(Element& element, const String& markup, OptionSet<ParserContentPolicy> parserContentPolicy)
+ExceptionOr<DocumentFragment&> createContextualFragment(Element& element, const String& markup, OptionSet<ParserContentPolicy> parserContentPolicy)
 {
-    Ref registryContainer = [&] -> Ref<Node> {
-        if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(element))
+    auto& registryContainer = [&] -> Node& {
+        if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(element))
             return templateElement->content();
         return element;
     }();
-    auto registryKind = registryContainer->usesNullCustomElementRegistry() ? Element::CustomElementRegistryKind::Null : Element::CustomElementRegistryKind::Window;
-    auto result = createFragmentForMarkup(element, markup, DocumentFragmentMode::New, parserContentPolicy, protect(CustomElementRegistry::registryForNodeOrTreeScope(registryContainer, protect(registryContainer->treeScope()))), registryKind);
+    auto registryKind = registryContainer.usesNullCustomElementRegistry() ? Element::CustomElementRegistryKind::Null : Element::CustomElementRegistryKind::Window;
+    auto result = createFragmentForMarkup(element, markup, DocumentFragmentMode::New, parserContentPolicy, protect(CustomElementRegistry::registryForNodeOrTreeScope(registryContainer, registryContainer.treeScope())), registryKind);
     if (result.hasException())
         return result.releaseException();
 
-    auto fragment = result.releaseReturnValue();
+    auto& fragment = *result.releaseReturnValue();
 
     // We need to pop <html> and <body> elements and remove <head> to
     // accommodate folks passing complete HTML documents to make the
     // child of an element.
     auto toRemove = collectElementsToRemoveFromFragment(fragment);
-    for (auto& element : borrow(toRemove))
-        removeElementFromFragmentPreservingChildren(fragment, element);
+    for (auto* element : toRemove)
+        removeElementFromFragmentPreservingChildren(fragment, *element);
 
     return fragment;
 }
 
-NODELETE static inline RefPtr<Text> singleTextChild(ContainerNode& node)
+static inline Text* singleTextChild(ContainerNode& node)
 {
     return node.hasOneChild() ? dynamicDowncast<Text>(node.firstChild()) : nullptr;
 }
@@ -1785,39 +1791,40 @@ static inline bool hasMutationEventListeners(const Document& document)
         Document::ListenerType::DOMNodeRemoved, Document::ListenerType::DOMNodeRemovedFromDocument, Document::ListenerType::DOMCharacterDataModified });
 }
 
-// We can use setData instead of replacing Text node as long as script can't observe the difference.
+// We can use setData() instead of replacing the Text node as long as script can't observe the difference.
 static inline bool canUseSetDataOptimization(const Text& containerChild, const ChildListMutationScope& mutationScope)
 {
-    bool authorScriptMayHaveReference = containerChild.refCount();
-    return !authorScriptMayHaveReference && !mutationScope.canObserve() && !hasMutationEventListeners(protect(containerChild.document()));
+    if (containerChild.isGCExposed() || containerChild.containsSelectionEndPoint())
+        return false;
+    auto& document = containerChild.document();
+    // TextManipulationController tracks the Text nodes of the items it reported and observes new content via renderer creation.
+    if (document.textManipulationControllerIfExists()) [[unlikely]]
+        return false;
+    return !document.hasRanges() && !document.hasNodeIterators() && !mutationScope.canObserve() && !hasMutationEventListeners(document);
 }
 
-ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, Ref<DocumentFragment>&& fragmentMoveIn)
+ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, DocumentFragment& fragment)
 {
-    const Ref fragment = WTF::move(fragmentMoveIn);
-    Ref containerNode(container);
+    auto& containerNode = container;
     ChildListMutationScope mutation(containerNode);
 
-    if (!fragment->firstChild()) {
-        containerNode->removeChildren();
+    if (!fragment.firstChild()) {
+        containerNode.removeChildren();
         return { };
     }
 
-    // We don't Use RefPtr here because canUseSetDataOptimization() below relies on the
-    // containerChild's ref count.
-    SUPPRESS_UNCOUNTED_LOCAL auto* containerChild = dynamicDowncast<Text>(containerNode->firstChild());
-    if (containerChild && !containerChild->nextSibling()) {
-        if (RefPtr fragmentChild = singleTextChild(fragment); fragmentChild && canUseSetDataOptimization(*containerChild, mutation)) {
-            protect(*containerChild)->setData(fragmentChild->data());
+    if (auto* containerChild = dynamicDowncast<Text>(containerNode.firstChild()); containerChild && !containerChild->nextSibling()) {
+        if (auto* fragmentChild = singleTextChild(fragment); fragmentChild && canUseSetDataOptimization(*containerChild, mutation)) {
+            containerChild->setData(fragmentChild->data());
             return { };
         }
-        return containerNode->replaceChild(fragment, protect(*containerChild));
+        return containerNode.replaceChild(fragment, *containerChild);
     }
 
-    containerNode->removeChildren();
-    auto result = containerNode->appendChild(fragment);
-    ASSERT(!fragment->hasChildNodes());
-    ASSERT(!fragment->wrapper());
+    containerNode.removeChildren();
+    auto result = containerNode.appendChild(fragment);
+    ASSERT(!fragment.hasChildNodes());
+    ASSERT(!fragment.hasMainWorldWrapper());
     return result;
 }
 

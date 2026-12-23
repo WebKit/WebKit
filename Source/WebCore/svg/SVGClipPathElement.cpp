@@ -26,6 +26,7 @@
 #include "ContainerNodeInlines.h"
 #include "Document.h"
 #include "ImageBuffer.h"
+#include "JSSVGClipPathElement.h"
 #include "LegacyRenderSVGResourceClipper.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -45,7 +46,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGClipPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGClipPathElement);
 
 inline SVGClipPathElement::SVGClipPathElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -59,9 +60,9 @@ inline SVGClipPathElement::SVGClipPathElement(const QualifiedName& tagName, Docu
     }
 }
 
-Ref<SVGClipPathElement> SVGClipPathElement::create(const QualifiedName& tagName, Document& document)
+SVGClipPathElement& SVGClipPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGClipPathElement(tagName, document));
+    return *new SVGClipPathElement(tagName, document);
 }
 
 void SVGClipPathElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -113,7 +114,7 @@ RenderPtr<RenderElement> SVGClipPathElement::createElementRenderer(UniqueRef<Sty
     return createRenderer<LegacyRenderSVGResourceClipper>(*this, WTF::move(style));
 }
 
-RefPtr<SVGGraphicsElement> SVGClipPathElement::shouldApplyPathClipping() const
+SVGGraphicsElement* SVGClipPathElement::shouldApplyPathClipping() const
 {
     // If the current clip-path gets clipped itself, we have to fall back to masking.
     if (renderer() && renderer()->hasClipPath())
@@ -130,15 +131,15 @@ RefPtr<SVGGraphicsElement> SVGClipPathElement::shouldApplyPathClipping() const
         return renderer.hasClipPath();
     };
 
-    RefPtr<SVGGraphicsElement> useGraphicsElement;
+    SVGGraphicsElement* useGraphicsElement = nullptr;
 
     // If clip-path only contains one visible shape or path, we can use path-based clipping. Invisible
     // shapes don't affect the clipping and can be ignored. If clip-path contains more than one
     // visible shape, the additive clipping may not work, caused by the clipRule. EvenOdd
     // as well as NonZero can cause self-clipping of the elements.
     // See also http://www.w3.org/TR/SVG/painting.html#FillRuleProperty
-    for (RefPtr childNode = firstChild(); childNode; childNode = childNode->nextSibling()) {
-        RefPtr graphicsElement = dynamicDowncast<SVGGraphicsElement>(*childNode);
+    for (auto* childNode = firstChild(); childNode; childNode = childNode->nextSibling()) {
+        auto* graphicsElement = dynamicDowncast<SVGGraphicsElement>(*childNode);
         if (!graphicsElement)
             continue;
         CheckedPtr renderer = graphicsElement->renderer();
@@ -146,7 +147,7 @@ RefPtr<SVGGraphicsElement> SVGClipPathElement::shouldApplyPathClipping() const
             continue;
 
         // For <use> elements, check visibility of the target element and skip if no visible target.
-        if (RefPtr useElement = dynamicDowncast<SVGUseElement>(*graphicsElement)) {
+        if (auto* useElement = dynamicDowncast<SVGUseElement>(*graphicsElement)) {
             CheckedPtr clipChildRenderer = useElement->rendererClipChild();
             if (!clipChildRenderer)
                 continue;
@@ -162,7 +163,7 @@ RefPtr<SVGGraphicsElement> SVGClipPathElement::shouldApplyPathClipping() const
         if (useGraphicsElement)
             return nullptr;
 
-        useGraphicsElement = WTF::move(graphicsElement);
+        useGraphicsElement = graphicsElement;
     }
 
     return useGraphicsElement;
@@ -187,7 +188,7 @@ FloatRect SVGClipPathElement::calculateClipContentRepaintRect(RepaintRectCalcula
 
     FloatRect clipContentRepaintRect;
     // This is a rough heuristic to appraise the clip size and doesn't consider clip on clip.
-    for (RefPtr childNode = firstChild(); childNode; childNode = childNode->nextSibling()) {
+    for (auto* childNode = firstChild(); childNode; childNode = childNode->nextSibling()) {
         CheckedPtr renderer = dynamicDowncast<RenderElement>(childNode->renderer());
         if (!renderer || !childNode->isSVGElement())
             continue;
@@ -199,7 +200,7 @@ FloatRect SVGClipPathElement::calculateClipContentRepaintRect(RepaintRectCalcula
             continue;
 
         // For <use> elements, verify the target is visible and valid
-        if (RefPtr useElement = dynamicDowncast<SVGUseElement>(childNode)) {
+        if (auto* useElement = dynamicDowncast<SVGUseElement>(childNode)) {
             if (!useElement->rendererClipChild())
                 continue;
         }

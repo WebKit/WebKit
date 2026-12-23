@@ -37,14 +37,14 @@ class WebXRReferenceSpace;
 class WebXRRigidTransform;
 
 class XRReferenceSpaceEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRReferenceSpaceEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRReferenceSpaceEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRReferenceSpace> referenceSpace;
         RefPtr<WebXRRigidTransform> transform;
     };
 
-    static Ref<XRReferenceSpaceEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static XRReferenceSpaceEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRReferenceSpaceEvent();
 
     const WebXRReferenceSpace& referenceSpace() const;

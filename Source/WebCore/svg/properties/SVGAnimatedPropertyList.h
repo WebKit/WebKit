@@ -41,9 +41,10 @@ public:
 
     ~SVGAnimatedPropertyList()
     {
-        m_baseVal->detach();
-        if (m_animVal)
-            protect(m_animVal)->detach();
+        if (!m_baseVal->hasOneRef())
+            m_baseVal->detach();
+        if (RefPtr animVal = m_animVal; animVal && !animVal->hasOneRef())
+            animVal->detach();
     }
 
     // Used by the DOM.

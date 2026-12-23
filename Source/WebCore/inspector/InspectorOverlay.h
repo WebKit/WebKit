@@ -35,6 +35,8 @@
 #include <WebCore/FloatQuad.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/InspectorBackendClient.h>
 #include <WebCore/InspectorOverlayLabel.h>
 #include <WebCore/Path.h>
@@ -250,7 +252,7 @@ public:
             bool showOrderNumbers { false };
         };
 
-        WeakPtr<Node, WeakPtrImplWithEventTargetData> gridNode;
+        GCWeak<Node, WeakPtrImplWithEventTargetData> gridNode;
         Config config;
     };
 
@@ -264,7 +266,7 @@ public:
             bool showOrderNumbers { false };
         };
 
-        WeakPtr<Node, WeakPtrImplWithEventTargetData> flexNode;
+        GCWeak<Node, WeakPtrImplWithEventTargetData> flexNode;
         Config config;
     };
 
@@ -312,7 +314,7 @@ public:
     NODELETE bool shouldShowOverlay() const;
 
     void hideHighlight();
-    void highlightNodeList(RefPtr<NodeList>&&, const Highlight::Config&, const std::optional<Grid::Config>& = std::nullopt, const std::optional<Flex::Config>& = std::nullopt, bool showRulers = false);
+    void highlightNodeList(NodeList*, const Highlight::Config&, const std::optional<Grid::Config>& = std::nullopt, const std::optional<Flex::Config>& = std::nullopt, bool showRulers = false);
     void highlightNode(Node*, const Highlight::Config&, const std::optional<Grid::Config>& = std::nullopt, const std::optional<Flex::Config>& = std::nullopt, bool showRulers = false);
     void highlightQuad(std::unique_ptr<FloatQuad>, const Highlight::Config&);
 
@@ -409,8 +411,8 @@ private:
 
     const CheckedRef<const InspectorOverlayOwner> m_owner;
 
-    RefPtr<Node> m_highlightNode;
-    RefPtr<NodeList> m_highlightNodeList;
+    GCPersistent<Node> m_highlightNode;
+    GCPersistent<NodeList> m_highlightNodeList;
     Highlight::Config m_nodeHighlightConfig;
     std::optional<Grid::Config> m_nodeGridOverlayConfig;
     std::optional<Flex::Config> m_nodeFlexOverlayConfig;

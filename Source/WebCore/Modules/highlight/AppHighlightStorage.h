@@ -28,6 +28,7 @@
 #include <WebCore/AppHighlight.h>
 #include <WebCore/AppHighlightRangeData.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/Forward.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/OptionSet.h>
@@ -55,7 +56,7 @@ public:
     AppHighlightStorage(Document&);
     ~AppHighlightStorage();
 
-    WEBCORE_EXPORT void storeAppHighlight(Ref<StaticRange>&&, CompletionHandler<void(AppHighlight&&)>&&);
+    WEBCORE_EXPORT void storeAppHighlight(StaticRange&, CompletionHandler<void(AppHighlight&&)>&&);
     WEBCORE_EXPORT void restoreAndScrollToAppHighlight(Ref<SharedBuffer>&&, ScrollToHighlight);
     void restoreUnrestoredAppHighlights();
 
@@ -66,7 +67,7 @@ public:
 private:
     bool attemptToRestoreHighlightAndScroll(AppHighlightRangeData&, ScrollToHighlight);
     
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     MonotonicTime m_timeAtLastRangeSearch;
     Vector<AppHighlightRangeData> m_unrestoredHighlights;
     std::optional<AppHighlightRangeData> m_unrestoredScrollHighlight;

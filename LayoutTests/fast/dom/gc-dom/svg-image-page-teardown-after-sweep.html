@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A document that dies in a garbage collection can hold the last reference to an SVG image whose page runs a CSS animation (its CachedResourceLoader keeps the image after the memory cache dropped it). The image's page teardown cancels the animation, which creates an event, so it must run after the sweep, not inside it: JSC cannot allocate while it sweeps. An allocation at sweep time crashes whenever its free list is empty, and always in Debug and under --gc-stress. The test passes if it does not crash.");
+jsTestIsAsync = true;
+
+const imageURL = new URL("../../../svg/as-image/resources/css-animation-turns-green.svg", location.href).href;
+
+function waitForAnimation(win)
+{
+    return new Promise(resolve => win.setTimeout(() => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)), 200));
+}
+
+async function loadFrameWithAnimatedImage()
+{
+    const iframe = document.createElement("iframe");
+    const loaded = new Promise(resolve => iframe.onload = resolve);
+    iframe.srcdoc = `<style>div { width: 100px; height: 100px; background-image: url(${imageURL}); }</style><div></div>`;
+    document.body.appendChild(iframe);
+    await loaded;
+    await waitForAnimation(iframe.contentWindow);
+    if (window.internals)
+        internals.clearMemoryCache();
+    iframe.remove();
+}
+
+async function run()
+{
+    for (let i = 0; i < 4; ++i)
+        await loadFrameWithAnimatedImage();
+    for (let i = 0; i < 4; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    testPassed("No crash.");
+    finishJSTest();
+}
+run();
+</script>
+</body>
+</html>

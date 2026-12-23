@@ -140,7 +140,7 @@ bool shouldRequestBeBlockedByIntegrityPolicy(ScriptExecutionContext& context, co
         reportBlock = true;
 
     if (block || reportBlock) {
-        Ref document = downcast<Document>(context);
+        auto& document = downcast<Document>(context);
         reportViolation(url, document, block, reportBlock, integrityPolicy, integrityPolicyReportOnly);
     }
 

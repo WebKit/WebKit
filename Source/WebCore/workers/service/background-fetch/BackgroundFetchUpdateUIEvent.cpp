@@ -26,17 +26,18 @@
 #include "config.h"
 #include "BackgroundFetchUpdateUIEvent.h"
 
+#include "JSBackgroundFetchUpdateUIEvent.h"
 #include "NotImplemented.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(BackgroundFetchUpdateUIEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(BackgroundFetchUpdateUIEvent);
 
-Ref<BackgroundFetchUpdateUIEvent> BackgroundFetchUpdateUIEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+BackgroundFetchUpdateUIEvent& BackgroundFetchUpdateUIEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
     Ref registration = WTF::move(init.registration);
-    return adoptRef(*new BackgroundFetchUpdateUIEvent(type, WTF::move(init), WTF::move(registration), isTrusted));
+    return *new BackgroundFetchUpdateUIEvent(type, WTF::move(init), WTF::move(registration), isTrusted);
 }
 
 BackgroundFetchUpdateUIEvent::BackgroundFetchUpdateUIEvent(const AtomString& type, ExtendableEventInit&& eventInit, Ref<BackgroundFetchRegistration>&& registration, IsTrusted isTrusted)

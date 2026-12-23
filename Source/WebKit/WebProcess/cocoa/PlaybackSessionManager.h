@@ -29,6 +29,7 @@
 
 #include "MessageReceiver.h"
 #include <WebCore/EventListener.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/MediaPlayerClientIdentifier.h>
@@ -251,7 +252,7 @@ private:
 #endif
 
     WeakPtr<WebPage> m_page;
-    WeakHashSet<WebCore::HTMLMediaElement> m_mediaElements;
+    WebCore::GCWeakHashSet<WebCore::HTMLMediaElement> m_mediaElements;
     HashMap<WebCore::MediaPlayerClientIdentifier, ModelInterfaceTuple> m_contextMap;
     Markable<WebCore::MediaPlayerClientIdentifier> m_controlsManagerContextId;
     HashCountedSet<WebCore::MediaPlayerClientIdentifier> m_clientCounts;

@@ -31,9 +31,9 @@
 #include "HTMLNameCollectionInlines.h"
 #include "HTMLNames.h"
 #include "HTMLObjectElement.h"
+#include "JSHTMLCollection.h"
 #include "NodeRareData.h"
 #include "NodeTraversal.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
@@ -42,8 +42,8 @@ using namespace HTMLNames;
 template HTMLNameCollection<WindowNameCollection>::~HTMLNameCollection();
 template HTMLNameCollection<DocumentNameCollection>::~HTMLNameCollection();
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WindowNameCollection);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentNameCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(WindowNameCollection, HTMLCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(DocumentNameCollection, HTMLCollection);
 
 bool WindowNameCollection::elementMatchesIfNameAttributeMatch(const Element& element)
 {

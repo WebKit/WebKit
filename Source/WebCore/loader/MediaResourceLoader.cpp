@@ -95,7 +95,7 @@ void MediaResourceLoader::sendH2Ping(const URL& url, CompletionHandler<void(std:
 {
     assertIsMainThread();
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return completionHandler(makeUnexpected(internalError(url)));
 
@@ -121,7 +121,7 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
 {
     assertIsMainThread();
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -133,7 +133,7 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
 
     request.setRequester(ResourceRequestRequester::Media);
 
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         request.setInspectorInitiatorNodeIdentifier(InspectorInstrumentation::identifierForNode(*element));
 
 #if PLATFORM(MAC)
@@ -145,7 +145,8 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
     if (document->quirks().shouldRewriteMediaRangeRequestForURL(request.url()))
         request.removeHTTPHeaderField(HTTPHeaderName::Range);
 
-    ContentSecurityPolicyImposition contentSecurityPolicyImposition = m_element && m_element->isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
+    auto* element = m_element.get();
+    ContentSecurityPolicyImposition contentSecurityPolicyImposition = element && element->isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
     ResourceLoaderOptions loaderOptions {
         SendCallbackPolicy::SendCallbacks,
         ContentSniffingPolicy::DoNotSniffContent,
@@ -163,7 +164,7 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
     loaderOptions.destination = m_destination;
     loaderOptions.loadedFromOpaqueSource = computeLoadedFromOpaqueSource(*document, m_nonOpaqueLoadURLs, request.url(), m_loadedFromOpaqueSource);
     auto cachedRequest = createPotentialAccessControlRequest(WTF::move(request), WTF::move(loaderOptions), *document, m_crossOriginMode);
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         cachedRequest.setInitiator(*element);
 
     RefPtr<CachedRawResource> resource;
@@ -332,7 +333,7 @@ void MediaResource::responseReceived(const CachedResource& resource, const Resou
     Ref protectedThis { *this };
     if (m_resource->resourceError().isAccessControl()) {
         static NeverDestroyed<const String> consoleMessage("Cross-origin media resource load denied by Cross-Origin Resource Sharing policy."_s);
-        protect(m_loader->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, consoleMessage.get());
+        m_loader->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, consoleMessage.get());
         m_didPassAccessControlCheck.store(false);
         if (RefPtr client = this->client())
             client->accessControlCheckFailed(*this, ResourceError(errorDomainWebKitInternal, 0, response.url(), consoleMessage.get()));
@@ -342,7 +343,7 @@ void MediaResource::responseReceived(const CachedResource& resource, const Resou
 
     if (!m_loader->verifyMediaResponse(resource.url(), response, protect(resource.origin()).get())) {
         static NeverDestroyed<const String> consoleMessage("Media response origin validation failed."_s);
-        protect(m_loader->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, consoleMessage.get());
+        m_loader->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, consoleMessage.get());
         if (RefPtr client = this->client())
             client->loadFailed(*this, ResourceError(errorDomainWebKitInternal, 0, response.url(), consoleMessage.get()));
         ensureShutdown();

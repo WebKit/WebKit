@@ -25,6 +25,7 @@
 #pragma once
 
 #include "ContainerQuery.h"
+#include "GCPersistent.h"
 #include "GenericMediaQueryEvaluator.h"
 #include "StyleScopeOrdinal.h"
 #include "StyleUpdate.h"
@@ -42,12 +43,12 @@ namespace Style {
 class BuilderState;
 
 struct HostElementStyle {
-    CheckedRef<const Element> element;
+    GCPersistent<const Element> element;
     CheckedRef<const ComputedStyle> style;
 };
 
 struct ContainerQueryEvaluationState {
-    Vector<Ref<const Element>> sizeQueryContainers;
+    Vector<GCPersistent<const Element>> sizeQueryContainers;
 
     // Style::Update of the current style resolution has the latest style,
     // unlike render style which only gets updated after render tree update.
@@ -61,6 +62,7 @@ struct ContainerQueryEvaluationState {
 };
 
 class ContainerQueryEvaluator : public MQ::GenericMediaQueryEvaluator<ContainerQueryEvaluator> {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     enum class SelectionMode : uint8_t { Element, PseudoElement, PartPseudoElement };
     ContainerQueryEvaluator(const Element&, SelectionMode, ScopeOrdinal, ContainerQueryEvaluationState*);
@@ -68,14 +70,14 @@ public:
 
     bool evaluate(const CQ::ContainerQuery&) const;
 
-    static RefPtr<const Element> selectContainer(CQ::ContainerRequirements, const WTF::String& name, const Element&, SelectionMode = SelectionMode::Element, ScopeOrdinal = ScopeOrdinal::Element, const ContainerQueryEvaluationState* = nullptr);
+    static const Element* selectContainer(CQ::ContainerRequirements, const WTF::String& name, const Element&, SelectionMode = SelectionMode::Element, ScopeOrdinal = ScopeOrdinal::Element, const ContainerQueryEvaluationState* = nullptr);
     static LayoutSize queryContainerSize(const RenderBox&);
     static LayoutSize queryContainerLogicalSize(const RenderBox&);
 
 private:
     std::optional<MQ::FeatureEvaluationContext> featureEvaluationContextForCondition(const CQ::ContainerCondition&) const;
 
-    const Ref<const Element> m_element;
+    const Element& m_element;
     const SelectionMode m_selectionMode;
     const ScopeOrdinal m_scopeOrdinal;
     ContainerQueryEvaluationState* m_evaluationState { nullptr };

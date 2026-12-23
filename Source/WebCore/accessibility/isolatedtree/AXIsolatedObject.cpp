@@ -40,6 +40,7 @@
 #include "AccessibilityObjectInlines.h"
 #include "DateComponents.h"
 #include "Element.h"
+#include "ElementAnimationRareData.h"
 #include "HTMLNames.h"
 #include "Logging.h"
 #include "PathUtilities.h"
@@ -791,9 +792,9 @@ RefPtr<AXCoreObject> AXIsolatedObject::accessibilityHitTestForScreenPoint(const 
             if (RefPtr hitTestResult = object ? object->accessibilityHitTest(pageRelativePoint) : nullptr) {
                 // Don't cache elements with running animations since their bounds may change frequently.
                 bool shouldCache = true;
-                if (RefPtr element = hitTestResult->element()) {
+                if (auto* element = hitTestResult->element()) {
                     if (auto* animations = element->animations(std::nullopt)) {
-                        for (Ref animation : *animations) {
+                        for (auto& animation : *animations) {
                             if (animation->playState() == WebAnimation::PlayState::Running) {
                                 shouldCache = false;
                                 break;
@@ -2516,7 +2517,7 @@ AXObjectCache* AXIsolatedObject::axObjectCache() const
     return tree().axObjectCache();
 }
 
-RefPtr<Element> AXIsolatedObject::actionElement() const
+Element* AXIsolatedObject::actionElement() const
 {
     AX_ASSERT_NOT_REACHED();
     return nullptr;

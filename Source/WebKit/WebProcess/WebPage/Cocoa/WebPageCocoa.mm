@@ -100,6 +100,7 @@
 #import <WebCore/FrameDestructionObserverInlines.h>
 #import <WebCore/FrameLoader.h>
 #import <WebCore/FrameView.h>
+#import <WebCore/GCRootedContainers.h>
 #import <WebCore/GraphicsContextCG.h>
 #import <WebCore/HTMLAnchorElement.h>
 #import <WebCore/HTMLAreaElement.h>
@@ -481,7 +482,7 @@ void WebPage::insertDictatedTextAsync(const String& text, const EditingRange& re
     if (options.registerUndoGroup)
         send(Messages::WebPageProxy::RegisterInsertionUndoGrouping { });
 
-    RefPtr<Element> focusedElement = frame->document() ? frame->document()->focusedElement() : nullptr;
+    auto* focusedElement = frame->document() ? frame->document()->focusedElement() : nullptr;
     if (focusedElement && options.shouldSimulateKeyboardInput)
         focusedElement->dispatchEvent(Event::create(eventNames().keydownEvent, Event::CanBubble::Yes, Event::IsCancelable::Yes));
 
@@ -504,14 +505,14 @@ void WebPage::addDictationAlternative(const String& text, DictationContext conte
         return;
     }
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document) {
         completion(false);
         return;
     }
 
     auto selection = frame->selection().selection();
-    RefPtr editableRoot = selection.rootEditableElement();
+    auto* editableRoot = selection.rootEditableElement();
     if (!editableRoot) {
         completion(false);
         return;
@@ -545,7 +546,7 @@ void WebPage::dictationAlternativesAtSelection(CompletionHandler<void(Vector<Dic
         return;
     }
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document) {
         completion({ });
         return;
@@ -574,7 +575,7 @@ void WebPage::clearDictationAlternatives(Vector<DictationContext>&& contextsMove
     if (!frame)
         return;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return;
 
@@ -597,7 +598,7 @@ std::optional<SimpleRange> WebPage::findDictatedTextRangeBeforeCursor(LocalFrame
     for (auto i = numGraphemeClusters(text); i; --i)
         position = position.previous();
     if (position.isNull())
-        position = startOfDocument(protect(frame.document()));
+        position = startOfDocument(frame.document());
 
     auto range = makeSimpleRange(position, frame.selection().selection().start());
     if (!range || plainTextForContext(*range) != text)
@@ -630,7 +631,7 @@ void WebPage::setDictationStreamingOpacity(const String& hypothesisText, WebCore
         return;
     }
 
-    protect(protect(frame->document())->markers())->addDictationStreamingOpacityMarker(streamingRange, opacity);
+    protect(frame->document()->markers())->addDictationStreamingOpacityMarker(streamingRange, opacity);
 }
 
 void WebPage::clearDictationStreamingOpacity()
@@ -639,7 +640,7 @@ void WebPage::clearDictationStreamingOpacity()
     if (!frame || !frame->document())
         return;
 
-    protect(protect(frame->document())->markers())->removeAllDictationStreamingOpacityMarkers();
+    protect(frame->document()->markers())->removeAllDictationStreamingOpacityMarkers();
 }
 
 void WebPage::accessibilityTransferRemoteToken(RetainPtr<NSData> remoteToken)
@@ -741,7 +742,7 @@ void WebPage::performAccessibilitySearchInRemoteFrame(WebCore::FrameIdentifier f
 
     RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
     RefPtr coreFrame = webFrame ? webFrame->coreLocalFrame() : nullptr;
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     CheckedPtr cache = document ? document->axObjectCache() : nullptr;
     // Get the web area for this frame as the anchor object.
     RefPtr webArea = cache ? cache->rootObjectForFrame(*coreFrame) : nullptr;
@@ -764,7 +765,7 @@ void WebPage::performAccessibilitySearchInRemoteFrame(WebCore::FrameIdentifier f
 void WebPage::postAccessibilitySelectedTextChangeFromRemoteFrame(const WebCore::AXRemoteFrameSelectedTextChange& change)
 {
     RefPtr coreFrame = m_mainFrame->coreLocalFrame();
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     // This is null if accessibility isn't enabled, in which case no assistive technology is listening.
     if (CheckedPtr cache = document ? document->axObjectCache() : nullptr)
         cache->postSelectedTextChangeFromRemoteFrame(change);
@@ -774,7 +775,7 @@ void WebPage::continueAccessibilitySearchInParentFrame(WebCore::FrameIdentifier 
 {
     // Get the main frame's document and AXObjectCache for this (parent) process.
     RefPtr coreFrame = m_mainFrame->coreLocalFrame();
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     CheckedPtr cache = document ? document->axObjectCache() : nullptr;
     if (!cache) {
         completionHandler({ });
@@ -825,7 +826,7 @@ void WebPage::getAccessibilityWebProcessDebugInfo(CompletionHandler<void(WebCore
     Vector<String> warnings;
 
     RefPtr focusedFrame = [m_mockAccessibilityElement localFocusedFrame];
-    RefPtr document = focusedFrame ? focusedFrame->document() : nullptr;
+    auto* document = focusedFrame ? focusedFrame->document() : nullptr;
 
     if (document) {
         if (CheckedPtr cache = document->axObjectCache()) {
@@ -868,7 +869,7 @@ void WebPage::getContentsAsAttributedString(CompletionHandler<void(const WebCore
     if (!localFrame)
         return completionHandler(AttributedString { });
 
-    auto range = makeRangeSelectingNodeContents(*protect(localFrame->document()));
+    auto range = makeRangeSelectingNodeContents(*localFrame->document());
     if (!localFrame->tree().containsRemoteFrame())
         return completionHandler(attributedString(range, IgnoreUserSelectNone::No));
 
@@ -906,7 +907,7 @@ HashMap<WebCore::FrameIdentifier, WebCore::AttributedString> WebPage::attributed
         if (!localFrame->tree().hasRemoteFrameAncestor())
             continue;
 
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             result.add(localFrame->frameID(), attributedString(makeRangeSelectingNodeContents(*document), IgnoreUserSelectNone::No, WebCore::MarkRemoteFrameContentPositions::Yes));
     }
 
@@ -926,7 +927,7 @@ WebRemoteObjectRegistry* WebPage::remoteObjectRegistry()
 void WebPage::updateMockAccessibilityElementAfterCommittingLoad()
 {
     RefPtr mainFrame = dynamicDowncast<WebCore::LocalFrame>(this->mainFrame());
-    RefPtr document = mainFrame ? mainFrame->document() : nullptr;
+    auto* document = mainFrame ? mainFrame->document() : nullptr;
     [m_mockAccessibilityElement setHasMainFramePlugin:document && document->isPluginDocument()];
 }
 
@@ -962,11 +963,11 @@ bool WebPage::isTransparentOrFullyClipped(const Node& node) const
 
 static bool selectionIsTransparentOrFullyClipped(const VisibleSelection& selection)
 {
-    RefPtr startContainer = selection.start().containerNode();
+    auto* startContainer = selection.start().containerNode();
     if (!startContainer)
         return false;
 
-    RefPtr endContainer = selection.end().containerNode();
+    auto* endContainer = selection.end().containerNode();
     if (!endContainer)
         return false;
 
@@ -1080,7 +1081,7 @@ void WebPage::getPlatformEditorStateCommon(LocalFrame& frame, EditorState& resul
             }
         }
 
-        if (RefPtr enclosingListElement = enclosingList(RefPtr { selection.start().containerNode() }.get())) {
+        if (auto* enclosingListElement = WTF::getPtr(enclosingList(selection.start().containerNode()))) {
             if (is<HTMLUListElement>(*enclosingListElement))
                 postLayoutData.enclosingListType = ListType::UnorderedList;
             else if (is<HTMLOListElement>(*enclosingListElement))
@@ -1097,15 +1098,15 @@ void WebPage::getPlatformEditorStateCommon(LocalFrame& frame, EditorState& resul
             if (!m_lastNodeBeforeWritingSuggestions)
                 return true;
 
-            RefPtr currentNode = protect(frame.editor())->nodeBeforeWritingSuggestions();
-            return !currentNode || m_lastNodeBeforeWritingSuggestions == currentNode.get();
+            auto* currentNode = protect(frame.editor())->nodeBeforeWritingSuggestions();
+            return !currentNode || m_lastNodeBeforeWritingSuggestions.get() == currentNode;
         }();
     }
 
-    RefPtr enclosingFormControl = enclosingTextFormControl(selection.start());
-    if (RefPtr editableRootOrFormControl = enclosingFormControl.get() ?: selection.rootEditableElement()) {
+    auto* enclosingFormControl = enclosingTextFormControl(selection.start());
+    if (auto* editableRootOrFormControl = enclosingFormControl ?: selection.rootEditableElement()) {
         postLayoutData.selectionIsTransparentOrFullyClipped = result.isContentEditable && isTransparentOrFullyClipped(*editableRootOrFormControl);
-        visualData.editableRootBounds = rootViewInteractionBounds(Ref { *editableRootOrFormControl });
+        visualData.editableRootBounds = rootViewInteractionBounds(*editableRootOrFormControl);
     } else if (result.selectionType == WebCore::SelectionType::Range)
         postLayoutData.selectionIsTransparentOrFullyClipped = selectionIsTransparentOrFullyClipped(selection);
 
@@ -1241,16 +1242,16 @@ void WebPage::replaceImageForRemoveBackground(const ElementContext& elementConte
     if (!frame)
         return;
 
-    auto element = elementForContext(elementContext);
+    auto* element = elementForContext(elementContext);
     if (!element || !element->isContentEditable())
         return;
 
-    Ref document = element->document();
-    if (frame->document() != document.ptr())
+    auto& document = element->document();
+    if (frame->document() != &document)
         return;
 
     auto originalSelection = frame->selection().selection();
-    RefPtr selectionHost = originalSelection.rootEditableElement() ?: document->body();
+    auto* selectionHost = originalSelection.rootEditableElement() ?: document.body();
     if (!selectionHost)
         return;
 
@@ -1271,7 +1272,7 @@ void WebPage::replaceImageForRemoveBackground(const ElementContext& elementConte
         auto position = frame->selection().selection().visibleStart();
         if (auto imageRange = makeSimpleRange(WebCore::VisiblePositionRange { position.previous(), position })) {
             for (WebCore::TextIterator iterator { *imageRange, { } }; !iterator.atEnd(); iterator.advance()) {
-                if (RefPtr image = dynamicDowncast<HTMLImageElement>(iterator.node())) {
+                if (auto* image = dynamicDowncast<HTMLImageElement>(iterator.node())) {
                     m_elementsToExcludeFromRemoveBackground.add(*image);
                     break;
                 }
@@ -1393,7 +1394,7 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
 
     auto sanitizedURL = url;
     bool needsConsistentQueryParameterFiltering { false };
-    if (RefPtr document = mainFrame ? mainFrame->document() : nullptr; document && trigger == LinkDecorationFilteringTrigger::Navigation) {
+    if (auto* document = mainFrame ? mainFrame->document() : nullptr; document && trigger == LinkDecorationFilteringTrigger::Navigation) {
         RegistrableDomain sourceDomain { document->url() };
         bool isCrossSiteNavigation = !sourceDomain.isEmpty() && !sourceDomain.matches(url);
         auto consistencyLevel = document->quirks().consistentQueryParameterFilteringLevel(document->url(), url);
@@ -1652,14 +1653,14 @@ void WebPage::setDisplayCaptureEnvironment(const String& environment)
 void WebPage::willBeginWritingToolsSession(const std::optional<WebCore::WritingTools::Session>& session, Vector<WebCore::JSHandleIdentifier>&& preservedNodeIdentifiersMoveIn, CompletionHandler<void(const Vector<WebCore::WritingTools::Context>&)>&& completionHandler)
 {
     const auto preservedNodeIdentifiers = WTF::move(preservedNodeIdentifiersMoveIn);
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> preservedNodes;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> preservedNodes;
     for (auto& identifier : preservedNodeIdentifiers) {
         auto* object = WebKitJSHandle::objectForIdentifier(identifier);
         if (!object)
             continue;
 
         if (auto* jsNode = dynamicDowncast<JSNode>(object))
-            preservedNodes.add(protect(jsNode->wrapped()));
+            preservedNodes.add(jsNode->wrapped());
     }
 
     protect(corePage())->willBeginWritingToolsSession(session, WTF::move(preservedNodes), WTF::move(completionHandler));
@@ -1778,7 +1779,7 @@ void WebPage::setWritingToolsAvailable(bool isAvailable)
     m_writingToolsAvailable = isAvailable;
 
     RefPtr frame = corePage()->focusController().focusedOrMainFrame();
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     if (CheckedPtr cache = document ? document->axObjectCache() : nullptr)
         cache->setWritingToolsAvailable(isAvailable);
 }
@@ -1857,13 +1858,13 @@ static std::optional<bool> elementHasHiddenVisibility(StyledElement* styledEleme
 
 void WebPage::createTextIndicatorForElementWithID(const String& elementID, CompletionHandler<void(RefPtr<WebCore::TextIndicator>&&)>&& completionHandler)
 {
-    RefPtr<Element> element;
+    Element* element = nullptr;
     protect(corePage())->forEachDocument([&](Document& document) {
         if (!element)
             element = document.getElementById(elementID);
     });
 
-    RefPtr styledElement = dynamicDowncast<StyledElement>(element.get());
+    auto* styledElement = dynamicDowncast<StyledElement>(element);
     if (!styledElement) {
         completionHandler(nil);
         return;
@@ -1871,7 +1872,7 @@ void WebPage::createTextIndicatorForElementWithID(const String& elementID, Compl
 
     // Temporarily force the content to be visible so that it can be snapshotted.
 
-    auto isHiddenInitially = elementHasHiddenVisibility(styledElement.get());
+    auto isHiddenInitially = elementHasHiddenVisibility(styledElement);
 
     styledElement->setInlineStyleProperty(CSSPropertyID::Visibility, CSSValueID::Visible, IsImportant::Yes);
 
@@ -2094,7 +2095,7 @@ void WebPage::getWebArchivesForFrames(const Vector<WebCore::FrameIdentifier>& fr
         if (!localFrame)
             continue;
 
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 
@@ -2122,7 +2123,7 @@ void WebPage::getContentsAsAttributedStringForFrames(const Vector<FrameIdentifie
         if (!localFrame)
             continue;
 
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 
@@ -2430,7 +2431,7 @@ void WebPage::setTextAsync(const String& text)
         return;
     }
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(m_focusedElement)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(m_focusedElement)) {
         input->setValueForUser(text);
         return;
     }
@@ -2446,7 +2447,7 @@ void WebPage::insertTextAsync(const String& text, const EditingRange& replacemen
     if (!frame)
         return;
 
-    UserGestureIndicator gestureIndicator { options.processingUserGesture ? IsProcessingUserGesture::Yes : IsProcessingUserGesture::No, protect(frame->document()) };
+    UserGestureIndicator gestureIndicator { options.processingUserGesture ? IsProcessingUserGesture::Yes : IsProcessingUserGesture::No, frame->document() };
     std::optional<UserTypingGestureIndicator> userTypingGestureIndicator;
     if (options.processingUserGesture)
         userTypingGestureIndicator.emplace(*frame);
@@ -2463,7 +2464,7 @@ void WebPage::insertTextAsync(const String& text, const EditingRange& replacemen
     if (options.registerUndoGroup)
         send(Messages::WebPageProxy::RegisterInsertionUndoGrouping());
 
-    RefPtr focusedElement = frame->document() ? frame->document()->focusedElement() : nullptr;
+    auto* focusedElement = frame->document() ? frame->document()->focusedElement() : nullptr;
     if (focusedElement && options.shouldSimulateKeyboardInput)
         focusedElement->dispatchEvent(Event::create(eventNames().keydownEvent, Event::CanBubble::Yes, Event::IsCancelable::Yes));
 
@@ -2525,7 +2526,7 @@ void WebPage::isMarkedTextRequiredForComposition(CompletionHandler<void(bool)>&&
     RefPtr focusedOrMainFrame = corePage()->focusController().focusedOrMainFrame();
     if (!focusedOrMainFrame)
         return completionHandler(false);
-    RefPtr document = focusedOrMainFrame->document();
+    auto* document = focusedOrMainFrame->document();
     if (!document)
         return completionHandler(false);
     completionHandler(document->quirks().inputMethodMustUseCompositionEvents());
@@ -2670,13 +2671,13 @@ void WebPage::insertTextPlaceholder(const IntSize& size, CompletionHandler<void(
     if (!frame)
         return completionHandler({ });
 
-    auto placeholder = protect(frame->editor())->insertTextPlaceholder(size);
+    auto* placeholder = WTF::getPtr(protect(frame->editor())->insertTextPlaceholder(size));
     completionHandler(placeholder ? contextForElement(*placeholder) : std::nullopt);
 }
 
 void WebPage::removeTextPlaceholder(const ElementContext& placeholder, CompletionHandler<void()>&& completionHandler)
 {
-    if (RefPtr element = dynamicDowncast<TextPlaceholderElement>(elementForContext(placeholder))) {
+    if (auto* element = dynamicDowncast<TextPlaceholderElement>(elementForContext(placeholder))) {
         if (RefPtr frame = element->document().frame())
             protect(frame->editor())->removeTextPlaceholder(*element);
     }
@@ -2767,7 +2768,7 @@ void WebPage::willCommitMainFrameData(MainFrameData& data, const TransactionID& 
     data.viewportMetaTagCameFromImageDocument = m_viewportConfiguration.viewportArguments().type == ViewportArguments::Type::ImageDocument;
     data.viewportFitEdges = m_viewportConfiguration.viewportFitEdges();
     data.isInStableState = m_isInStableState;
-    if (RefPtr document = mainFrameView->frame().document())
+    if (auto* document = mainFrameView->frame().document())
         data.hasMainThreadScrollDrivenAnimations = document->hasProgressBasedScrollDrivenAnimation();
     data.allowsUserScaling = allowsUserScaling();
     if (m_pendingDynamicViewportSizeUpdateID) {
@@ -2832,7 +2833,7 @@ bool WebPage::isSpeaking()
 bool WebPage::shouldAllowSingleClickToChangeSelection(WebCore::Node& targetNode, const WebCore::VisibleSelection& newSelection, WebCore::MouseEventInputSource inputSource)
 {
 #if !PLATFORM(MAC) || HAVE(APPKIT_GESTURES_SUPPORT)
-    if (RefPtr editableRoot = newSelection.rootEditableElement(); editableRoot && editableRoot == targetNode.rootEditableElement()) {
+    if (auto* editableRoot = newSelection.rootEditableElement(); editableRoot && editableRoot == targetNode.rootEditableElement()) {
         // FIXME: This logic should be made consistent for both macOS and iOS.
 #if PLATFORM(MAC)
         return targetNode.shouldSelectOnMouseDown() || inputSource != WebCore::MouseEventInputSource::Touch;
@@ -2869,7 +2870,7 @@ std::optional<WebCore::RemoteUserInputEventData> WebPage::remoteUserInputEventDa
         return std::nullopt;
 
     FloatPoint adjustedPoint;
-    RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(localRootFrame->nodeRespondingToClickEvents(point, adjustedPoint));
+    auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(WTF::getPtr(localRootFrame->nodeRespondingToClickEvents(point, adjustedPoint)));
     RefPtr remoteFrame = frameOwner ? dynamicDowncast<RemoteFrame>(frameOwner->contentFrame()) : nullptr;
     if (!remoteFrame)
         return std::nullopt;
@@ -3042,7 +3043,7 @@ void WebPage::updateFocusBeforeSelectingTextAtLocation(std::optional<WebCore::Fr
         return;
 
     auto result = localRootFrame->eventHandler().hitTestResultAtPoint(localRootView->rootViewToContents(point), hitType);
-    RefPtr hitNode = result.innerNode();
+    auto* hitNode = result.innerNode();
     if (!hitNode || !hitNode->renderer())
         return;
 
@@ -3055,7 +3056,7 @@ void WebPage::updateFocusBeforeSelectingTextAtLocation(std::optional<WebCore::Fr
 #if ENABLE(PDF_PLUGIN)
     if (RefPtr pluginView = pluginViewForFrame(frame.get()))
         pluginView->focusPluginElement();
-    else if (RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(hitNode.get())) {
+    else if (auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(hitNode)) {
         if (RefPtr pluginView = dynamicDowncast<PluginView>(pluginElement->pluginWidget()))
             pluginView->focusPluginElement();
     }
@@ -3105,12 +3106,12 @@ IntRect WebPage::absoluteInteractionBounds(const Node& node)
     return WebCore::absoluteInteractionBounds(*renderer);
 }
 
-static RefPtr<const Element> focusedElementConstraintElement(const Element& focusedElement)
+static const Element* focusedElementConstraintElement(const Element& focusedElement)
 {
     if (focusedElement.hasTagName(HTMLNames::textareaTag) || focusedElement.hasTagName(HTMLNames::inputTag) || focusedElement.hasTagName(HTMLNames::selectTag))
         return &focusedElement;
 
-    if (RefPtr rootEditableElement = focusedElement.rootEditableElement())
+    if (auto* rootEditableElement = focusedElement.rootEditableElement())
         return rootEditableElement;
 
     return nullptr;
@@ -3157,9 +3158,9 @@ static FloatPoint constrainLocalPointInBox(const RenderBox& box, const FloatPoin
 IntPoint WebPage::constrainPoint(const IntPoint& point, const LocalFrame& frame, const Element& focusedElement)
 {
     ASSERT(&focusedElement.document() == frame.document());
-    WTF::protect(frame.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    frame.document()->updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
-    RefPtr constraintElement = focusedElementConstraintElement(focusedElement);
+    auto* constraintElement = focusedElementConstraintElement(focusedElement);
 #if ENABLE(SPATIAL_PORTAL)
     if (constraintElement && isInHostedSpatialPortalChild(*constraintElement)) {
         if (CheckedPtr box = dynamicDowncast<RenderBox>(constraintElement->renderer())) {
@@ -3198,34 +3199,34 @@ VisiblePosition WebPage::visiblePositionInFocusedNodeForPoint(const LocalFrame& 
     if (!m_focusedElement || !isInteractingWithFocusedElement)
         return frame.visiblePositionForPoint(adjustedPoint);
 
-    Ref focusedElement = *m_focusedElement;
+    auto& focusedElement = *m_focusedElement;
     IntPoint constrainedPoint = WebPage::constrainPoint(adjustedPoint, frame, focusedElement);
 
 #if ENABLE(SPATIAL_PORTAL)
     if (isInHostedSpatialPortalChild(focusedElement)) {
         constexpr OptionSet hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowVisibleChildFrameContentOnly };
         HitTestResult result = frame.eventHandler().hitTestResultAtPoint(constrainedPoint, hitType);
-        RefPtr rootEditable = focusedElement->rootEditableElement();
-        if (RefPtr node = result.innerNonSharedNode(); node && (focusedElement->isShadowIncludingInclusiveAncestorOf(node.get()) || (rootEditable && rootEditable->isShadowIncludingInclusiveAncestorOf(node.get())))) {
+        auto* rootEditable = focusedElement.rootEditableElement();
+        if (auto* node = result.innerNonSharedNode(); node && (focusedElement.isShadowIncludingInclusiveAncestorOf(node) || (rootEditable && rootEditable->isShadowIncludingInclusiveAncestorOf(node)))) {
             if (CheckedPtr renderer = node->renderer()) {
                 if (auto visiblePosition = renderer->visiblePositionForPoint(result.localPoint(), HitTestSource::User); visiblePosition.isNotNull())
                     return visiblePosition;
             }
         }
 
-        RefPtr<Element> editableTarget;
-        if (RefPtr textControl = dynamicDowncast<HTMLTextFormControlElement>(focusedElement))
+        Element* editableTarget = nullptr;
+        if (auto* textControl = dynamicDowncast<HTMLTextFormControlElement>(focusedElement))
             editableTarget = textControl->innerTextElement();
         if (!editableTarget) {
             if (rootEditable)
-                editableTarget = WTF::move(rootEditable);
+                editableTarget = rootEditable;
             else
-                editableTarget = focusedElement.ptr();
+                editableTarget = &focusedElement;
         }
 
         if (CheckedPtr targetRenderer = editableTarget ? editableTarget->renderer() : nullptr) {
             FloatPoint constrainedFloatPoint(constrainedPoint);
-            if (RefPtr constraintElement = focusedElementConstraintElement(focusedElement.get())) {
+            if (auto* constraintElement = focusedElementConstraintElement(focusedElement)) {
                 if (CheckedPtr constraintBox = dynamicDowncast<RenderBox>(constraintElement->renderer())) {
                     FloatPoint localPoint = constraintBox->absoluteToLocal(FloatPoint(adjustedPoint), MapCoordinatesMode::UseTransforms);
                     constrainedFloatPoint = constraintBox->localToAbsolute(constrainLocalPointInBox(*constraintBox, localPoint), MapCoordinatesMode::UseTransforms);
@@ -3318,12 +3319,12 @@ bool WebPage::isAssistableElement(Element& element)
     return element.isContentEditable();
 }
 
-RefPtr<HTMLAnchorElement> WebPage::containingLinkAnchorElement(Element& element)
+HTMLAnchorElement* WebPage::containingLinkAnchorElement(Element& element)
 {
     // FIXME: There is code in the drag controller that supports any link, even if it's not an HTMLAnchorElement. Why is this different?
-    for (Ref currentElement : lineageOfType<HTMLAnchorElement>(element)) {
-        if (currentElement->isLink())
-            return currentElement.ptr();
+    for (auto& currentElement : lineageOfType<HTMLAnchorElement>(element)) {
+        if (currentElement.isLink())
+            return &currentElement;
     }
     return nullptr;
 }
@@ -3402,7 +3403,7 @@ void WebPage::setSelectionRange(std::optional<WebCore::FrameIdentifier> frameID,
 }
 
 #if HAVE(APPKIT_GESTURES_SUPPORT) && ENABLE(TWO_PHASE_CLICKS)
-static RefPtr<WebCore::Node> hitNodeAtPointInRootView(WebCore::LocalFrame& frame, const WebCore::IntPoint& pointInRootView)
+static WebCore::Node* hitNodeAtPointInRootView(WebCore::LocalFrame& frame, const WebCore::IntPoint& pointInRootView)
 {
     RefPtr view = frame.view();
     if (!view)
@@ -3412,15 +3413,15 @@ static RefPtr<WebCore::Node> hitNodeAtPointInRootView(WebCore::LocalFrame& frame
     return frame.eventHandler().hitTestResultAtPoint(view->rootViewToContents(pointInRootView), hitType).innerNonSharedNode();
 }
 
-static RefPtr<WebCore::HTMLImageElement> imageThatMayZoomInPlaceAtPointInRootView(WebCore::LocalFrame& frame, const WebCore::IntPoint& pointInRootView)
+static WebCore::HTMLImageElement* imageThatMayZoomInPlaceAtPointInRootView(WebCore::LocalFrame& frame, const WebCore::IntPoint& pointInRootView)
 {
     constexpr int minimumImageSize = 200;
 
-    RefPtr image = dynamicDowncast<WebCore::HTMLImageElement>(hitNodeAtPointInRootView(frame, pointInRootView));
+    auto* image = dynamicDowncast<WebCore::HTMLImageElement>(hitNodeAtPointInRootView(frame, pointInRootView));
     if (!image)
         return nullptr;
 
-    for (RefPtr ancestor = image->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+    for (auto* ancestor = image->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
         if (ancestor->isLink())
             return nullptr;
     }
@@ -3435,7 +3436,7 @@ static RefPtr<WebCore::HTMLImageElement> imageThatMayZoomInPlaceAtPointInRootVie
 static Vector<String> zoomStateForImage(const WebCore::HTMLImageElement& image)
 {
     Vector<String> state;
-    for (RefPtr<const WebCore::Element> element = &image; element && state.size() < 6; element = element->parentElementInComposedTree()) {
+    for (const WebCore::Element* element = &image; element && state.size() < 6; element = element->parentElementInComposedTree()) {
         state.append(element->getAttribute(WebCore::HTMLNames::classAttr));
         state.append(element->getAttribute(WebCore::HTMLNames::styleAttr));
     }
@@ -3546,24 +3547,24 @@ void WebPage::updateSelectionWithExtentPointAndBoundary(WebCore::IntPoint point,
 
 static bool insideImageOverlay(const VisiblePosition& position)
 {
-    RefPtr container = position.deepEquivalent().containerNode();
+    auto* container = position.deepEquivalent().containerNode();
     return container && ImageOverlay::isInsideOverlay(*container);
 }
 
 static std::optional<SimpleRange> expandForImageOverlay(const SimpleRange& range)
 {
-    VisiblePosition expandedStart(makeContainerOffsetPosition(protect(range.startContainer()), range.startOffset()));
-    VisiblePosition expandedEnd(makeContainerOffsetPosition(protect(range.endContainer()), range.endOffset()));
+    VisiblePosition expandedStart(makeContainerOffsetPosition(range.start));
+    VisiblePosition expandedEnd(makeContainerOffsetPosition(range.end));
 
     for (auto start = expandedStart; insideImageOverlay(start); start = start.previous()) {
-        if (RefPtr container = start.deepEquivalent().containerNode(); is<Text>(container)) {
+        if (auto* container = start.deepEquivalent().containerNode(); is<Text>(container)) {
             expandedStart = firstPositionInNode(*container).downstream();
             break;
         }
     }
 
     for (auto end = expandedEnd; insideImageOverlay(end); end = end.next()) {
-        if (RefPtr container = end.deepEquivalent().containerNode(); is<Text>(container)) {
+        if (auto* container = end.deepEquivalent().containerNode(); is<Text>(container)) {
             expandedEnd = lastPositionInNode(*container).upstream();
             break;
         }
@@ -3573,14 +3574,14 @@ static std::optional<SimpleRange> expandForImageOverlay(const SimpleRange& range
 }
 
 struct HostedSpatialPortalChild {
-    Ref<Element> element;
-    RefPtr<Element> portalElement;
+    GCPersistent<Element> element;
+    GCPersistent<Element> portalElement;
 };
 
 static std::optional<HostedSpatialPortalChild> enclosingHostedSpatialPortalChild(const VisibleSelection& selection)
 {
 #if ENABLE(SPATIAL_PORTAL)
-    RefPtr anchorNode = selection.start().anchorNode();
+    auto* anchorNode = selection.start().anchorNode();
     if (!anchorNode)
         anchorNode = selection.anchor().anchorNode();
     if (!anchorNode)
@@ -3598,13 +3599,13 @@ static std::optional<HostedSpatialPortalChild> enclosingHostedSpatialPortalChild
     if (!promotedChildLayer)
         return std::nullopt;
 
-    RefPtr promotedChildElement = promotedChildLayer->renderer().element();
+    auto* promotedChildElement = promotedChildLayer->renderer().element();
     if (!promotedChildElement)
         return std::nullopt;
 
     CheckedPtr portalLayer = layer->enclosingSpatialPortalLayerIfHosted();
-    RefPtr portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
-    return HostedSpatialPortalChild { promotedChildElement.releaseNonNull(), WTF::move(portalElement) };
+    auto* portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
+    return HostedSpatialPortalChild { promotedChildElement, portalElement };
 #else
     UNUSED_PARAM(selection);
     return std::nullopt;
@@ -3613,7 +3614,7 @@ static std::optional<HostedSpatialPortalChild> enclosingHostedSpatialPortalChild
 
 static VisiblePosition fallbackVisiblePositionInSelectionContainer(const VisibleSelection& existingSelection, const Element& promotedChild, const IntPoint& pointInDocument)
 {
-    if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
+    if (auto* editableRoot = existingSelection.rootEditableElement()) {
         if (CheckedPtr editableRenderer = editableRoot->renderer()) {
             FloatPoint localPoint = editableRenderer->absoluteToLocal(FloatPoint(pointInDocument), MapCoordinatesMode::UseTransforms);
             return editableRenderer->visiblePositionForPoint(LayoutPoint(localPoint), HitTestSource::User);
@@ -3632,7 +3633,7 @@ static bool shouldProjectPointOntoHostedPortalChild(const Node* targetNode, cons
 {
     if (!targetNode)
         return true;
-    for (RefPtr ancestor = promotedChild.element->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+    for (auto* ancestor = promotedChild.element->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
         if (targetNode == ancestor)
             return true;
         if (ancestor == promotedChild.portalElement)
@@ -3674,7 +3675,7 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
     // startY/endY would push points off rotated lines. Logical-order non-flipping is still
     // enforced below via `flipSelection && !selectionFlippingEnabled`.
     if (!selectionFlippingEnabled && !promotedChild) {
-        RefPtr node = selectionStart.deepEquivalent().containerNode();
+        auto* node = selectionStart.deepEquivalent().containerNode();
         if (node && node->renderStyle() && node->renderStyle()->writingMode().isVertical()) {
             if (baseIsStart) {
                 int startX = selectionStart.absoluteCaretBounds().center().x();
@@ -3704,8 +3705,8 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
         HitTestRequest::Type::AllowVisibleChildFrameContentOnly,
     });
 
-    RefPtr targetNode = hitTest.targetNode();
-    bool projectOntoPromotedChild = promotedChild && shouldProjectPointOntoHostedPortalChild(targetNode.get(), *promotedChild, existingSelection);
+    auto* targetNode = hitTest.targetNode();
+    bool projectOntoPromotedChild = promotedChild && shouldProjectPointOntoHostedPortalChild(targetNode, *promotedChild, existingSelection);
     if (!projectOntoPromotedChild && targetNode && !HTMLElement::shouldExtendSelectionToTargetNode(*targetNode, existingSelection))
         return { std::nullopt, SelectionWasFlipped::No };
 
@@ -3723,20 +3724,20 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
     };
 
     if (projectOntoPromotedChild) {
-        result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
-        targetNode = existingSelection.rootEditableElement() ? existingSelection.rootEditableElement() : promotedChild->element.ptr();
+        result = fallbackVisiblePositionInSelectionContainer(existingSelection, *promotedChild->element, pointInDocument).deepEquivalent();
+        targetNode = existingSelection.rootEditableElement() ? existingSelection.rootEditableElement() : promotedChild->element.get();
     } else if (promotedChild) {
-        if (RefPtr hitNode = hitTest.innerNonSharedNode() ? hitTest.innerNonSharedNode() : targetNode.get()) {
-            result = frame.eventHandler().selectionExtentRespectingEditingBoundary(existingSelection, hitTest.localPoint(), hitNode.get()).deepEquivalent();
+        if (auto* hitNode = hitTest.innerNonSharedNode() ? hitTest.innerNonSharedNode() : targetNode) {
+            result = frame.eventHandler().selectionExtentRespectingEditingBoundary(existingSelection, hitTest.localPoint(), hitNode).deepEquivalent();
             if (result.isNull())
-                result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+                result = fallbackVisiblePositionInSelectionContainer(existingSelection, *promotedChild->element, pointInDocument).deepEquivalent();
         } else {
             result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
             if (result.isNull())
-                result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+                result = fallbackVisiblePositionInSelectionContainer(existingSelection, *promotedChild->element, pointInDocument).deepEquivalent();
         }
     } else if (targetNode)
-        result = frame.eventHandler().selectionExtentRespectingEditingBoundary(frame.selection().selection(), hitTest.localPoint(), targetNode.get()).deepEquivalent();
+        result = frame.eventHandler().selectionExtentRespectingEditingBoundary(frame.selection().selection(), hitTest.localPoint(), targetNode).deepEquivalent();
     else
         result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
 
@@ -3745,8 +3746,8 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
 
         if ((flipSelection && !selectionFlippingEnabled) || result == selectionStart)
             result = selectionStart.next();
-        else if (RefPtr containerNode = selectionStart.deepEquivalent().containerNode(); containerNode && targetNode && &containerNode->treeScope() != &targetNode->treeScope())
-            result = VisibleSelection::adjustPositionForEnd(result.deepEquivalent(), containerNode.get());
+        else if (auto* containerNode = selectionStart.deepEquivalent().containerNode(); containerNode && targetNode && &containerNode->treeScope() != &targetNode->treeScope())
+            result = VisibleSelection::adjustPositionForEnd(result.deepEquivalent(), containerNode);
 
         if (selectionFlippingEnabled && flipSelection) {
             range = makeSimpleRange(result, shouldUseOldExtentAsNewBase() ? selectionEnd : selectionStart);
@@ -3758,8 +3759,8 @@ static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointI
 
         if ((flipSelection && !selectionFlippingEnabled) || result == selectionEnd)
             result = selectionEnd.previous();
-        else if (RefPtr containerNode = selectionEnd.deepEquivalent().containerNode(); containerNode && targetNode && &containerNode->treeScope() != &targetNode->treeScope())
-            result = VisibleSelection::adjustPositionForStart(result.deepEquivalent(), containerNode.get());
+        else if (auto* containerNode = selectionEnd.deepEquivalent().containerNode(); containerNode && targetNode && &containerNode->treeScope() != &targetNode->treeScope())
+            result = VisibleSelection::adjustPositionForStart(result.deepEquivalent(), containerNode);
 
         if (selectionFlippingEnabled && flipSelection) {
             range = makeSimpleRange(shouldUseOldExtentAsNewBase() ? selectionStart : selectionEnd, result);
@@ -3868,18 +3869,18 @@ void WebPage::updateSelectionWithTouches(const IntPoint& point, SelectionTouch s
             HitTestRequest::Type::Active,
             HitTestRequest::Type::AllowVisibleChildFrameContentOnly,
         });
-        if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
-            if (RefPtr hitNode = hitTest.innerNonSharedNode(); hitNode && editableRoot->isShadowIncludingInclusiveAncestorOf(hitNode.get())) {
+        if (auto* editableRoot = existingSelection.rootEditableElement()) {
+            if (auto* hitNode = hitTest.innerNonSharedNode(); hitNode && editableRoot->isShadowIncludingInclusiveAncestorOf(hitNode)) {
                 if (CheckedPtr hitRenderer = hitNode->renderer())
                     position = hitRenderer->visiblePositionForPoint(hitTest.localPoint(), HitTestSource::User);
             }
         } else {
-            RefPtr targetNode = hitTest.targetNode();
-            if (!shouldProjectPointOntoHostedPortalChild(targetNode.get(), *promotedChild, existingSelection))
+            auto* targetNode = hitTest.targetNode();
+            if (!shouldProjectPointOntoHostedPortalChild(targetNode, *promotedChild, existingSelection))
                 position = frame->visiblePositionForPoint(pointInDocument);
         }
         if (position.isNull())
-            position = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument);
+            position = fallbackVisiblePositionInSelectionContainer(existingSelection, *promotedChild->element, pointInDocument);
     } else
         position = frame->visiblePositionForPoint(pointInDocument);
     if (position.isNull())
@@ -4096,13 +4097,13 @@ void WebPage::scheduleEditorStateUpdateAfterAnimationIfNeeded(const Element& ani
         return true;
     };
 
-    RefPtr startContainer = selection.start().containerNode();
-    if (scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(startContainer.get()))
+    auto* startContainer = selection.start().containerNode();
+    if (scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(startContainer))
         return;
 
-    RefPtr endContainer = selection.end().containerNode();
+    auto* endContainer = selection.end().containerNode();
     if (startContainer != endContainer)
-        scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(endContainer.get());
+        scheduleEditorStateUpdateForStartOrEndContainerNodeIfNeeded(endContainer);
 }
 
 #if PLATFORM(MAC)
@@ -4227,15 +4228,15 @@ static void dispatchSyntheticMouseMove(LocalFrame& localFrame, const WebCore::Fl
 
 void WebPage::handleSyntheticClick(std::optional<WebCore::FrameIdentifier> frameID, Node& nodeRespondingToClick, const WebCore::FloatPoint& location, OptionSet<WebEventModifier> modifiers, WebCore::PointerID pointerId)
 {
-    Ref respondingDocument = nodeRespondingToClick.document();
+    auto& respondingDocument = nodeRespondingToClick.document();
     m_hasHandledSyntheticClick = true;
 
-    if (!respondingDocument->settings().contentChangeObserverEnabled() || respondingDocument->quirks().shouldIgnoreContentObservationForClick(nodeRespondingToClick)) {
+    if (!respondingDocument.settings().contentChangeObserverEnabled() || respondingDocument.quirks().shouldIgnoreContentObservationForClick(nodeRespondingToClick)) {
         completeSyntheticClick(frameID, nodeRespondingToClick, location, modifiers, WebCore::SyntheticClickType::OneFingerTap, pointerId);
         return;
     }
 
-    Ref contentChangeObserver = respondingDocument->contentChangeObserver();
+    Ref contentChangeObserver = respondingDocument.contentChangeObserver();
     contentChangeObserver->setClickTarget(nodeRespondingToClick);
     auto targetNodeWentFromHiddenToVisible = contentChangeObserver->hiddenTouchTarget() == &nodeRespondingToClick && ContentChangeObserver::isConsideredVisible(nodeRespondingToClick);
     {
@@ -4245,8 +4246,8 @@ void WebPage::handleSyntheticClick(std::optional<WebCore::FrameIdentifier> frame
         if (!localRootFrame)
             return;
         dispatchSyntheticMouseMove(*localRootFrame, location, modifiers, pointerId, m_potentialTapInputSource);
-        protect(localRootFrame->document())->updateStyleIfNeeded();
-        respondingDocument->updateStyleIfNeeded();
+        localRootFrame->document()->updateStyleIfNeeded();
+        respondingDocument.updateStyleIfNeeded();
         if (m_isClosed)
             return;
     }
@@ -4258,7 +4259,7 @@ void WebPage::handleSyntheticClick(std::optional<WebCore::FrameIdentifier> frame
     }
 
     auto nodeTriggersFastPath = [&](auto& targetNode) {
-        RefPtr element = dynamicDowncast<Element>(targetNode);
+        auto* element = dynamicDowncast<Element>(targetNode);
         if (!element)
             return false;
         if (is<HTMLFormControlElement>(*element))
@@ -4285,7 +4286,7 @@ void WebPage::handleSyntheticClick(std::optional<WebCore::FrameIdentifier> frame
     }
     contentChangeObserver->stopContentObservation();
     dispatchDeferredSyntheticClickIfNeeded();
-    m_deferredSyntheticClick = [protectedThis = Ref { *this }, targetNode = Ref<Node>(nodeRespondingToClick), location, modifiers, observedContentChange, pointerId, frameID] {
+    m_deferredSyntheticClick = [protectedThis = Ref { *this }, targetNode = GCPersistent<Node> { nodeRespondingToClick }, location, modifiers, observedContentChange, pointerId, frameID] {
         if (protectedThis->m_isClosed || !protectedThis->corePage())
             return;
 
@@ -4295,11 +4296,11 @@ void WebPage::handleSyntheticClick(std::optional<WebCore::FrameIdentifier> frame
             if (RefPtr localRootFrame = protectedThis->localRootFrame(frameID))
                 dispatchSyntheticMouseMove(*localRootFrame, location, modifiers, pointerId, protectedThis->m_potentialTapInputSource);
             LOG(ContentObservation, "handleSyntheticClick: Observed meaningful visible change -> hover.");
-            protectedThis->didHandleTapAsHover(targetNode);
+            protectedThis->didHandleTapAsHover(*targetNode);
             return;
         }
         LOG(ContentObservation, "handleSyntheticClick: calling completeSyntheticClick -> click.");
-        protectedThis->completeSyntheticClick(frameID, targetNode, location, modifiers, WebCore::SyntheticClickType::OneFingerTap, pointerId);
+        protectedThis->completeSyntheticClick(frameID, *targetNode, location, modifiers, WebCore::SyntheticClickType::OneFingerTap, pointerId);
     };
     callOnMainRunLoop([protectedThis = Ref { *this }, generation = ++m_deferredSyntheticClickGeneration] {
         if (generation == protectedThis->m_deferredSyntheticClickGeneration)
@@ -4315,7 +4316,7 @@ void WebPage::dispatchDeferredSyntheticClickIfNeeded()
 
 static RefPtr<RemoteFrame> remoteFrameForTapTarget(LocalFrame* localRootFrame, Node* tapTarget, const FloatPoint& tapLocationInRootView)
 {
-    RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(tapTarget);
+    auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(tapTarget);
     RefPtr remoteFrame = frameOwner ? dynamicDowncast<RemoteFrame>(frameOwner->contentFrame()) : nullptr;
     if (!remoteFrame || !localRootFrame)
         return nullptr;
@@ -4364,7 +4365,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
     if (localRootFrame)
         m_potentialTapNode = localRootFrame->nodeRespondingToClickEvents(positionInRootView, m_potentialTapLocation, potentialTapSecurityOrigin(*localRootFrame));
 
-    if (auto remoteUserInputEventData = remoteUserInputEventDataForTapTarget(localRootFrame.get(), protect(m_potentialTapNode).get(), m_potentialTapLocation))
+    if (auto remoteUserInputEventData = remoteUserInputEventDataForTapTarget(localRootFrame.get(), m_potentialTapNode.get(), m_potentialTapLocation))
         co_return remoteUserInputEventData;
 
 #if PLATFORM(IOS_FAMILY)
@@ -4389,7 +4390,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
             return false;
 
         FloatPoint adjustedLocation;
-        RefPtr lastTouchedNode = localRootFrame->nodeRespondingToClickEvents(*lastTouchLocation, adjustedLocation, potentialTapSecurityOrigin(*localRootFrame));
+        auto* lastTouchedNode = WTF::getPtr(localRootFrame->nodeRespondingToClickEvents(*lastTouchLocation, adjustedLocation, potentialTapSecurityOrigin(*localRootFrame)));
         return lastTouchedNode != m_potentialTapNode;
     }();
 
@@ -4410,7 +4411,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
         double viewportMinimumScale;
         double viewportMaximumScale;
 
-        viewGestureGeometryCollector->computeZoomInformationForNode(*protect(m_potentialTapNode), origin, absoluteBoundingRect, fitEntireRect, viewportMinimumScale, viewportMaximumScale);
+        viewGestureGeometryCollector->computeZoomInformationForNode(*m_potentialTapNode, origin, absoluteBoundingRect, fitEntireRect, viewportMinimumScale, viewportMaximumScale);
 
         bool nodeIsRootLevel = is<WebCore::Document>(*m_potentialTapNode) || is<WebCore::HTMLBodyElement>(*m_potentialTapNode);
         bool nodeIsPluginElement = is<WebCore::HTMLPlugInElement>(*m_potentialTapNode);
@@ -4418,10 +4419,10 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
     }
 #endif // PLATFORM(IOS_FAMILY)
 
-    sendTapHighlightForNodeIfNecessary(requestID, protect(m_potentialTapNode).get(), positionInRootView);
+    sendTapHighlightForNodeIfNecessary(requestID, m_potentialTapNode.get(), positionInRootView);
 
 #if PLATFORM(IOS_FAMILY)
-    if (RefPtr potentialTapNode = m_potentialTapNode; potentialTapNode && !potentialTapNode->allowsDoubleTapGesture())
+    if (m_potentialTapNode && !m_potentialTapNode->allowsDoubleTapGesture())
         send(Messages::WebPageProxy::DisableDoubleTapGesturesDuringTapIfNecessary(requestID));
 #endif
 
@@ -4430,7 +4431,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::potentialTa
 
 Awaitable<std::optional<WebCore::FrameIdentifier>> WebPage::commitPotentialTap(std::optional<WebCore::FrameIdentifier> frameID, OptionSet<WebEventModifier> modifiers, TransactionID lastLayerTreeTransactionId, WebCore::PointerID pointerId, CompletesDoubleClick completesDoubleClick)
 {
-    if (RefPtr remoteFrame = remoteFrameForTapTarget(this->localRootFrame(frameID).get(), protect(m_potentialTapNode).get(), m_potentialTapLocation)) {
+    if (RefPtr remoteFrame = remoteFrameForTapTarget(this->localRootFrame(frameID).get(), m_potentialTapNode.get(), m_potentialTapLocation)) {
         if (auto selectionChangedHandler = std::exchange(m_selectionChangedHandler, { }))
             selectionChangedHandler();
         clearPotentialTap();
@@ -4441,10 +4442,10 @@ Awaitable<std::optional<WebCore::FrameIdentifier>> WebPage::commitPotentialTap(s
     auto invalidTargetForSingleClick = !m_potentialTapNode;
     if (!invalidTargetForSingleClick) {
         bool targetRenders = m_potentialTapNode->renderer();
-        if (RefPtr element = dynamicDowncast<Element>(m_potentialTapNode); element && !targetRenders)
+        if (GCPersistent<Element> element = dynamicDowncast<Element>(m_potentialTapNode); element && !targetRenders)
             targetRenders = element->renderOrDisplayContentsStyle();
-        if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(m_potentialTapNode); shadowRoot && !targetRenders)
-            targetRenders = protect(shadowRoot->host())->renderOrDisplayContentsStyle();
+        if (GCPersistent<ShadowRoot> shadowRoot = dynamicDowncast<ShadowRoot>(m_potentialTapNode); shadowRoot && !targetRenders)
+            targetRenders = shadowRoot->host()->renderOrDisplayContentsStyle();
         invalidTargetForSingleClick = !targetRenders && !is<HTMLAreaElement>(m_potentialTapNode);
     }
 
@@ -4476,7 +4477,7 @@ Awaitable<std::optional<WebCore::FrameIdentifier>> WebPage::commitPotentialTap(s
             constexpr OptionSet hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowVisibleChildFrameContentOnly };
             auto roundedPoint = IntPoint { m_potentialTapLocation };
             auto result = localRootFrame->eventHandler().hitTestResultAtPoint(roundedPoint, hitType);
-            localRootFrame->eventHandler().setLastTouchedNode(protect(result.innerNode()));
+            localRootFrame->eventHandler().setLastTouchedNode(result.innerNode());
         }
 #endif
 
@@ -4490,7 +4491,7 @@ Awaitable<std::optional<WebCore::FrameIdentifier>> WebPage::commitPotentialTap(s
 #endif
 
     FloatPoint adjustedPoint;
-    RefPtr nodeRespondingToClick = localRootFrame ? localRootFrame->nodeRespondingToClickEvents(m_potentialTapLocation, adjustedPoint, potentialTapSecurityOrigin(*localRootFrame)) : nullptr;
+    GCPersistent<Node> nodeRespondingToClick = localRootFrame ? localRootFrame->nodeRespondingToClickEvents(m_potentialTapLocation, adjustedPoint, potentialTapSecurityOrigin(*localRootFrame)) : nullptr;
     RefPtr frameRespondingToClick = nodeRespondingToClick ? nodeRespondingToClick->document().frame() : nullptr;
 
     if (!frameRespondingToClick) {
@@ -4593,7 +4594,7 @@ static bool coversMostOfTheViewport(const Element& element, const IntRect& bound
 // A pan over a scroller should scroll it, even inside the tracked element.
 static bool hasUserScrollableBoxBetween(const Node& hitNode, const Element& outermostElement)
 {
-    RefPtr<const Element> current = dynamicDowncast<Element>(hitNode);
+    const Element* current = dynamicDowncast<Element>(hitNode);
     if (!current)
         current = hitNode.parentElementInComposedTree();
     for (; current; current = current->parentElementInComposedTree()) {
@@ -4610,11 +4611,11 @@ void WebPage::didHandleTapAsHover(Node& nodeRespondingToClick)
 {
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     m_lastSyntheticMousePressPreventedSelection = false;
-    RefPtr element = dynamicDowncast<Element>(nodeRespondingToClick);
+    auto* element = dynamicDowncast<Element>(nodeRespondingToClick);
     if (!element)
         element = nodeRespondingToClick.parentElement();
-    Ref document = nodeRespondingToClick.document();
-    if (element == document->documentElement() || element == document->bodyOrFrameset())
+    auto& document = nodeRespondingToClick.document();
+    if (element == document.documentElement() || element == document.bodyOrFrameset())
         element = nullptr;
     std::optional<IntRect> boundsInMainFrameView;
     if (element) {
@@ -4626,7 +4627,7 @@ void WebPage::didHandleTapAsHover(Node& nodeRespondingToClick)
             boundsInMainFrameView = element->boundingBoxInMainFrameViewCoordinates();
         }
     }
-    m_elementHoverActivatedByClick = element.get();
+    m_elementHoverActivatedByClick = element;
     send(Messages::WebPageProxy::SetHoverActivatedByClickBounds(boundsInMainFrameView));
 #else
     UNUSED_PARAM(nodeRespondingToClick);
@@ -4638,7 +4639,7 @@ void WebPage::didHandleTapAsHover(Node& nodeRespondingToClick)
 #if HAVE(APPKIT_GESTURES_SUPPORT)
 bool WebPage::isHoverActivatedByClick(const Node& hitNode, const IntPoint& locationInRootView) const
 {
-    RefPtr element = m_elementHoverActivatedByClick;
+    auto* element = m_elementHoverActivatedByClick.get();
     if (!element || !element->isConnected() || !element->renderer() || &element->document() != &hitNode.document())
         return false;
 
@@ -4649,16 +4650,16 @@ bool WebPage::isHoverActivatedByClick(const Node& hitNode, const IntPoint& locat
     if (!elementBounds.contains(locationInRootView))
         return false;
 
-    Vector<Ref<const Element>> elementAncestors;
-    for (RefPtr ancestor = element->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree())
-        elementAncestors.append(*ancestor);
+    GCRootedVector<const Element*> elementAncestors;
+    for (auto* ancestor = element->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree())
+        elementAncestors.append(ancestor);
 
-    RefPtr<const Element> branchRoot;
-    RefPtr<const Element> current = dynamicDowncast<Element>(hitNode);
+    const Element* branchRoot = nullptr;
+    const Element* current = dynamicDowncast<Element>(hitNode);
     if (!current)
         current = hitNode.parentElementInComposedTree();
     for (; current; current = current->parentElementInComposedTree()) {
-        if (elementAncestors.containsIf([&](auto& ancestor) { return ancestor.ptr() == current.get(); }))
+        if (elementAncestors.contains(current))
             break;
         branchRoot = current;
     }
@@ -4683,11 +4684,11 @@ void WebPage::sendTapHighlightForNodeIfNecessary(WebKit::TapIdentifier requestID
         return;
 
     if (RefPtr localMainFrame = m_page->localMainFrame()) {
-        if (m_page->isEditable() && node == protect(localMainFrame->document())->body())
+        if (m_page->isEditable() && node == localMainFrame->document()->body())
             return;
     }
 
-    if (RefPtr element = dynamicDowncast<Element>(*node)) {
+    if (auto* element = dynamicDowncast<Element>(*node)) {
         if (RefPtr frame = element->document().frame())
             frame->loader().prefetchDNSIfNeeded(element->absoluteLinkURL());
     }
@@ -4700,8 +4701,8 @@ void WebPage::sendTapHighlightForNodeIfNecessary(WebKit::TapIdentifier requestID
         return;
 #endif
 
-    RefPtr updatedNode = node;
-    if (RefPtr area = dynamicDowncast<HTMLAreaElement>(*node)) {
+    auto* updatedNode = node;
+    if (auto* area = dynamicDowncast<HTMLAreaElement>(*node)) {
         updatedNode = area->imageElement();
         if (!updatedNode)
             return;
@@ -4709,12 +4710,12 @@ void WebPage::sendTapHighlightForNodeIfNecessary(WebKit::TapIdentifier requestID
 
     // Pages often stack an invisible form control over a label to make the whole label clickable.
     // Highlight the label the user sees instead of the control.
-    if (RefPtr control = dynamicDowncast<HTMLElement>(*updatedNode); control && control->isLabelable() && isTransparentOrFullyClipped(*control)) {
-        if (RefPtr labels = control->labels()) {
+    if (auto* control = dynamicDowncast<HTMLElement>(*updatedNode); control && control->isLabelable() && isTransparentOrFullyClipped(*control)) {
+        if (auto* labels = WTF::getPtr(control->labels())) {
             for (unsigned i = 0; i < labels->length(); ++i) {
-                RefPtr label = labels->item(i);
+                auto* label = labels->item(i);
                 if (label->renderer() && !isTransparentOrFullyClipped(*label)) {
-                    updatedNode = WTF::move(label);
+                    updatedNode = label;
                     break;
                 }
             }
@@ -4753,7 +4754,7 @@ void WebPage::sendTapHighlightForNodeIfNecessary(WebKit::TapIdentifier requestID
         if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(*renderer))
             cornerRadii = renderBox->borderRadii();
 
-        RefPtr element = dynamicDowncast<Element>(*updatedNode);
+        auto* element = dynamicDowncast<Element>(*updatedNode);
         bool nodeHasBuiltInClickHandling = element && (is<HTMLFormControlElement>(*element) || is<HTMLAnchorElement>(*element) || is<HTMLLabelElement>(*element) || is<HTMLSummaryElement>(*element) || element->isLink());
         send(Messages::WebPageProxy::DidGetTapHighlightGeometries(requestID, highlightColor, quads, WTF::move(cornerRadii), nodeHasBuiltInClickHandling));
     }
@@ -4767,13 +4768,13 @@ void WebPage::sendTapHighlightForNodeIfNecessary(WebKit::TapIdentifier requestID
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
 void WebPage::didFinishContentChangeObserving(WebCore::FrameIdentifier frameID, WebCore::ContentChange observedContentChange)
 {
-    LOG_WITH_STREAM(ContentObservation, stream << "didFinishContentChangeObserving: pending target node(" << m_pendingSyntheticClickNode << ")");
+    LOG_WITH_STREAM(ContentObservation, stream << "didFinishContentChangeObserving: pending target node(" << m_pendingSyntheticClickNode.get() << ")");
     if (!m_pendingSyntheticClickNode)
         return;
     callOnMainRunLoop([
         protectedThis = Ref { *this },
-        targetNode = Ref<Node>(*m_pendingSyntheticClickNode),
-        originalDocument = WeakPtr<Document, WeakPtrImplWithEventTargetData> { m_pendingSyntheticClickNode->document() },
+        targetNode = GCPersistent<Node> { *m_pendingSyntheticClickNode },
+        originalDocument = GCWeak<Document, WeakPtrImplWithEventTargetData> { m_pendingSyntheticClickNode->document() },
         observedContentChange,
         location = m_pendingSyntheticClickLocation,
         modifiers = m_pendingSyntheticClickModifiers,
@@ -4783,13 +4784,13 @@ void WebPage::didFinishContentChangeObserving(WebCore::FrameIdentifier frameID, 
     ] {
         if (protectedThis->m_isClosed || !protectedThis->corePage())
             return;
-        if (!originalDocument || &targetNode->document() != originalDocument)
+        if (!originalDocument || &targetNode->document() != originalDocument.get())
             return;
 
         // Only dispatch the click if the document didn't get changed by any timers started by the move event.
         if (observedContentChange == WebCore::ContentChange::None) {
             LOG(ContentObservation, "No change was observed -> click.");
-            protectedThis->completeSyntheticClick(frameID, targetNode, location, modifiers, WebCore::SyntheticClickType::OneFingerTap, pointerId);
+            protectedThis->completeSyntheticClick(frameID, *targetNode, location, modifiers, WebCore::SyntheticClickType::OneFingerTap, pointerId);
             return;
         }
         // Ensure that the mouse is on the most recent content.
@@ -4797,7 +4798,7 @@ void WebPage::didFinishContentChangeObserving(WebCore::FrameIdentifier frameID, 
         if (RefPtr localRootFrame = protectedThis->localRootFrame(frameID))
             dispatchSyntheticMouseMove(*localRootFrame, location, modifiers, pointerId, inputSource);
 
-        protectedThis->didHandleTapAsHover(targetNode);
+        protectedThis->didHandleTapAsHover(*targetNode);
     });
     m_pendingSyntheticClickNode = nullptr;
     m_pendingSyntheticClickLocation = { };
@@ -4866,9 +4867,6 @@ void WebPage::completeSyntheticClick(std::optional<WebCore::FrameIdentifier> fra
         return;
     }
 
-    RefPtr oldFocusedFrame = m_page->focusController().localFocusedFrame();
-    RefPtr<Element> oldFocusedElement = oldFocusedFrame ? oldFocusedFrame->document()->focusedElement() : nullptr;
-
     SetForScope userIsInteractingChange { m_userIsInteracting, true };
 
 #if PLATFORM(IOS_FAMILY)
@@ -4880,7 +4878,7 @@ void WebPage::completeSyntheticClick(std::optional<WebCore::FrameIdentifier> fra
     auto globalPoint = globalPositionForSyntheticMouseEvent(*localRootFrame, location);
 
 #if HAVE(APPKIT_GESTURES_SUPPORT)
-    RefPtr<HTMLImageElement> imageThatMayZoomInPlace;
+    HTMLImageElement* imageThatMayZoomInPlace = nullptr;
     Vector<String> imageZoomStateBeforeClick;
     if (!m_elementHoverActivatedByClick) {
         imageThatMayZoomInPlace = imageThatMayZoomInPlaceAtPointInRootView(*localRootFrame, roundedAdjustedPoint);
@@ -4920,10 +4918,10 @@ void WebPage::completeSyntheticClick(std::optional<WebCore::FrameIdentifier> fra
 
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     if (imageThatMayZoomInPlace && imageThatMayZoomInPlace->isConnected()) {
-        RefPtr hitNode = hitNodeAtPointInRootView(*localRootFrame, roundedAdjustedPoint);
-        bool clickChangedImage = hitNode.get() != imageThatMayZoomInPlace.get() || zoomStateForImage(*imageThatMayZoomInPlace) != imageZoomStateBeforeClick;
+        auto* hitNode = hitNodeAtPointInRootView(*localRootFrame, roundedAdjustedPoint);
+        bool clickChangedImage = hitNode != imageThatMayZoomInPlace || zoomStateForImage(*imageThatMayZoomInPlace) != imageZoomStateBeforeClick;
         if (hitNode && clickChangedImage) {
-            m_elementHoverActivatedByClick = imageThatMayZoomInPlace.get();
+            m_elementHoverActivatedByClick = imageThatMayZoomInPlace;
             if (!coversMostOfTheViewport(*imageThatMayZoomInPlace, imageThatMayZoomInPlace->boundingBoxInRootViewCoordinates()) && isHoverActivatedByClick(*hitNode, roundedAdjustedPoint)) {
                 WEBPAGE_RELEASE_LOG(ViewGestures, "completeSyntheticClick: tracking an image that stayed under the click location after the click");
                 send(Messages::WebPageProxy::SetHoverActivatedByClickBounds(imageThatMayZoomInPlace->boundingBoxInMainFrameViewCoordinates()));
@@ -4933,23 +4931,20 @@ void WebPage::completeSyntheticClick(std::optional<WebCore::FrameIdentifier> fra
     }
 #endif
 
-    RefPtr newFocusedFrame = m_page->focusController().localFocusedFrame();
-    RefPtr<Element> newFocusedElement = newFocusedFrame ? newFocusedFrame->document()->focusedElement() : nullptr;
-
     if (nodeRespondingToClick.document().settings().contentChangeObserverEnabled()) {
-        Ref document = nodeRespondingToClick.document();
+        auto& document = nodeRespondingToClick.document();
         // Dispatch mouseOut to dismiss tooltip content when tapping on the control bar buttons (cc, settings).
-        RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(nodeRespondingToClick);
+        auto* mediaElement = dynamicDowncast<HTMLMediaElement>(nodeRespondingToClick);
         bool isShowingNativeMediaControls = mediaElement && (mediaElement->controls() || mediaElement->shouldForceControlsDisplay());
-        if (document->quirks().needsYouTubeMouseOutQuirk() && !isShowingNativeMediaControls) {
-            if (RefPtr frame = document->frame()) {
+        if (document.quirks().needsYouTubeMouseOutQuirk() && !isShowingNativeMediaControls) {
+            if (RefPtr frame = document.frame()) {
                 PlatformMouseEvent event { roundedAdjustedPoint, globalPoint, MouseButton::Left, PlatformEvent::Type::NoType, 0, platformModifiers, MonotonicTime::now(), 0, WebCore::SyntheticClickType::NoTap, m_potentialTapInputSource, pointerId };
-                RefPtr<Element> newHoveredNode;
+                Element* newHoveredNode = nullptr;
                 if (!nodeRespondingToClick.isConnected())
                     frame->eventHandler().dispatchSyntheticMouseMove(event);
                 else
                     newHoveredNode = nodeRespondingToClick.parentElementInComposedTree();
-                frame->eventHandler().dispatchSyntheticMouseOut(event, newHoveredNode.get());
+                frame->eventHandler().dispatchSyntheticMouseOut(event, newHoveredNode);
             }
         }
     }
@@ -4958,7 +4953,7 @@ void WebPage::completeSyntheticClick(std::optional<WebCore::FrameIdentifier> fra
         return;
 
 #if ENABLE(PDF_PLUGIN)
-    if (RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(nodeRespondingToClick)) {
+    if (auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(nodeRespondingToClick)) {
         if (RefPtr pluginWidget = downcast<PluginView>(pluginElement->pluginWidget())) {
             pluginWidget->handleSyntheticClick(WTF::move(pressEvent));
             pluginWidget->handleSyntheticClick(WTF::move(releaseEvent));
@@ -4999,7 +4994,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::handleDoubl
     }
 
     FloatPoint adjustedPoint;
-    RefPtr nodeRespondingToDoubleClick = localRoot->nodeRespondingToDoubleClickEvent(point, adjustedPoint);
+    GCPersistent<Node> nodeRespondingToDoubleClick = localRoot->nodeRespondingToDoubleClickEvent(point, adjustedPoint);
     RefPtr windowListeningToDoubleClickEvents = localRoot->windowWithDoubleClickEventListener();
 
     if (!nodeRespondingToDoubleClick && !windowListeningToDoubleClickEvents)
@@ -5009,7 +5004,7 @@ Awaitable<std::optional<WebCore::RemoteUserInputEventData>> WebPage::handleDoubl
     if (nodeRespondingToDoubleClick)
         frameRespondingToDoubleClick = nodeRespondingToDoubleClick->document().frame();
     else if (windowListeningToDoubleClickEvents) {
-        RefPtr document = windowListeningToDoubleClickEvents->documentIfLocal();
+        GCPersistent<Document> document = windowListeningToDoubleClickEvents->documentIfLocal();
         frameRespondingToDoubleClick = document ? document->frame() : nullptr;
     }
 
@@ -5347,7 +5342,7 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
         viewportConfigurationChanged();
 
     double minimumEffectiveDeviceWidthWhenIgnoringScalingConstraints = ([&] {
-        RefPtr document = localMainFrame->document();
+        auto* document = localMainFrame->document();
         if (!document)
             return 0;
 

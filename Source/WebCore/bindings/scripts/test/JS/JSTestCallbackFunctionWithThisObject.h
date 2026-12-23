@@ -41,8 +41,8 @@ public:
     JSCallbackData* callbackData() { return m_data; }
 
     // Functions
-    CallbackResult<typename IDLUndefined::CallbackReturnType> invoke(typename IDLInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLInterface<TestNode>>::ParameterType parameter) override;
-    CallbackResult<typename IDLUndefined::CallbackReturnType> invokeRethrowingException(typename IDLInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLInterface<TestNode>>::ParameterType parameter) override;
+    CallbackResult<typename IDLUndefined::CallbackReturnType> invoke(typename IDLGCInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLGCInterface<TestNode>>::ParameterType parameter) override;
+    CallbackResult<typename IDLUndefined::CallbackReturnType> invokeRethrowingException(typename IDLGCInterface<TestNode>::ParameterType thisObject, typename IDLSequence<IDLGCInterface<TestNode>>::ParameterType parameter) override;
 
 private:
     JSTestCallbackFunctionWithThisObject(JSC::JSObject*, JSDOMGlobalObject*);

@@ -21,6 +21,7 @@
 #pragma once
 
 #include <WebCore/DictationContext.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/SimpleRange.h>
 #include <wtf/Forward.h>
 #include <wtf/Markable.h>
@@ -138,7 +139,7 @@ public:
 #endif
 
     struct TransparentContentData {
-        RefPtr<Node> node;
+        GCPersistent<Node> node;
         Markable<WTF::UUID> uuid;
     };
 
@@ -158,7 +159,7 @@ public:
         , Vector<String> // DictationPhraseWithAlternatives
         , RetainPtr<id> // DictationResult
 #endif
-        , RefPtr<Node> // DraggedContent
+        , GCPersistent<Node> // DraggedContent
 #if ENABLE(PLATFORM_DRIVEN_TEXT_CHECKING)
         , PlatformTextCheckingData // PlatformTextChecking
 #endif

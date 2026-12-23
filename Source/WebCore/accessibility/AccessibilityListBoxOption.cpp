@@ -72,8 +72,8 @@ AccessibilityRole AccessibilityListBoxOption::determineAccessibilityRole()
     // Base-appearance select options live inside a popover and behave as menu
     // items (activate to select and close), not listbox options (toggle selection
     // in an always-visible list).
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(m_node)) {
-        if (RefPtr select = option->ownerSelectElement(); select && select->usesBaseAppearancePicker())
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(m_node)) {
+        if (auto* select = option->ownerSelectElement(); select && select->usesBaseAppearancePicker())
             return AccessibilityRole::MenuItem;
     }
     return AccessibilityRole::ListBoxOption;
@@ -91,19 +91,19 @@ bool AccessibilityListBoxOption::isEnabled() const
     if (is<HTMLOptGroupElement>(m_node) || equalLettersIgnoringASCIICase(getAttribute(aria_disabledAttr), "true"_s))
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(m_node);
+    auto* element = dynamicDowncast<Element>(m_node);
     return !element || !element->isDisabledFormControl();
 }
 
 bool AccessibilityListBoxOption::isSelected() const
 {
-    RefPtr option = dynamicDowncast<HTMLOptionElement>(m_node);
+    auto* option = dynamicDowncast<HTMLOptionElement>(m_node);
     return option && option->selected();
 }
 
 bool AccessibilityListBoxOption::isSelectedOptionActive() const
 {
-    RefPtr listBoxParentNode = listBoxOptionParentNode();
+    auto* listBoxParentNode = listBoxOptionParentNode();
     if (!listBoxParentNode)
         return false;
 
@@ -115,7 +115,7 @@ LayoutRect AccessibilityListBoxOption::elementRect() const
     if (!m_node)
         return { };
 
-    RefPtr listBoxParentNode = listBoxOptionParentNode();
+    auto* listBoxParentNode = listBoxOptionParentNode();
     if (!listBoxParentNode)
         return { };
 
@@ -123,7 +123,7 @@ LayoutRect AccessibilityListBoxOption::elementRect() const
     if (!listBoxRenderer)
         return AccessibilityRenderObject::elementRect();
 
-    CheckedPtr cache = protect(listBoxRenderer->document())->axObjectCache();
+    CheckedPtr cache = listBoxRenderer->document().axObjectCache();
     RefPtr listbox = cache ? cache->getOrCreate(*listBoxRenderer) : nullptr;
     if (!listbox)
         return { };
@@ -144,7 +144,7 @@ bool AccessibilityListBoxOption::computeIsIgnored() const
     if (canHaveChildren())
         return true;
 
-    RefPtr select = listBoxOptionParentNode();
+    auto* select = listBoxOptionParentNode();
     CheckedPtr cache = axObjectCache();
     RefPtr selectObject = select && cache ? cache->getOrCreate(*select) : nullptr;
     return !selectObject || selectObject->isIgnored();
@@ -152,7 +152,7 @@ bool AccessibilityListBoxOption::computeIsIgnored() const
 
 bool AccessibilityListBoxOption::canHaveChildren() const
 {
-    RefPtr select = listBoxOptionParentNode();
+    auto* select = listBoxOptionParentNode();
     return select && is<HTMLOptGroupElement>(m_node) && !listItemsAreChildrenOfSelect(*select);
 }
 
@@ -170,64 +170,66 @@ void AccessibilityListBoxOption::addChildren()
 
 bool AccessibilityListBoxOption::canSetSelectedAttribute() const
 {
-    RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(m_node);
+    auto* optionElement = dynamicDowncast<HTMLOptionElement>(m_node);
     if (!optionElement)
         return false;
 
     if (optionElement->isDisabledFormControl())
         return false;
 
-    RefPtr selectElement = listBoxOptionParentNode();
+    auto* selectElement = listBoxOptionParentNode();
     return !selectElement || !selectElement->isDisabledFormControl();
 }
 
 String AccessibilityListBoxOption::stringValue() const
 {
-    if (!m_node)
+    auto* node = m_node.get();
+    if (!node)
         return { };
 
     auto ariaLabel = getAttributeTrimmed(aria_labelAttr);
     if (!ariaLabel.isEmpty())
         return ariaLabel;
 
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*m_node))
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(*node))
         return option->displayLabel();
 
-    if (RefPtr optgroup = dynamicDowncast<HTMLOptGroupElement>(*m_node))
+    if (auto* optgroup = dynamicDowncast<HTMLOptGroupElement>(*node))
         return optgroup->groupLabelText();
 
     return { };
 }
 
-RefPtr<Element> AccessibilityListBoxOption::actionElement() const
+Element* AccessibilityListBoxOption::actionElement() const
 {
     AX_ASSERT(is<HTMLElement>(m_node));
-    return dynamicDowncast<Element>(m_node);
+    return dynamicDowncast<Element>(m_node.get());
 }
 
 AccessibilityObject* AccessibilityListBoxOption::parentObject() const
 {
-    RefPtr parentNode = listBoxOptionParentNode();
+    auto* parentNode = listBoxOptionParentNode();
     if (!parentNode)
         return nullptr;
 
     if (!listItemsAreChildrenOfSelect(*parentNode))
         return AccessibilityRenderObject::parentObject();
 
-    CheckedPtr cache = protect(protect(m_node)->document())->axObjectCache();
+    CheckedPtr cache = m_node.get()->document().axObjectCache();
     return cache ? cache->getOrCreate(*parentNode) : nullptr;
 }
 
 HTMLSelectElement* AccessibilityListBoxOption::listBoxOptionParentNode() const
 {
     // A node that is being destroyed has no parent, and its tag name can no longer be checked.
-    if (!m_node || !m_node->parentNode())
+    auto* node = m_node.get();
+    if (!node || !node->parentNode())
         return nullptr;
 
-    if (auto* option = dynamicDowncast<HTMLOptionElement>(*m_node))
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(*node))
         return option->ownerSelectElement();
 
-    if (auto* optgroup = dynamicDowncast<HTMLOptGroupElement>(*m_node))
+    if (auto* optgroup = dynamicDowncast<HTMLOptGroupElement>(*node))
         return optgroup->ownerSelectElement();
 
     return nullptr;
@@ -238,14 +240,14 @@ int AccessibilityListBoxOption::listBoxOptionIndex() const
     if (!m_node)
         return -1;
 
-    RefPtr selectElement = listBoxOptionParentNode();
+    auto* selectElement = listBoxOptionParentNode();
     if (!selectElement)
         return -1;
 
-    const auto& listItems = selectElement->listItems();
+    auto listItems = selectElement->listItems();
     unsigned length = listItems.size();
     for (unsigned i = 0; i < length; i++) {
-        if (listItems[i] == m_node)
+        if (listItems[i] == m_node.get())
             return i;
     }
 

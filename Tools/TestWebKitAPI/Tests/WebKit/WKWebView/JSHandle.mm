@@ -217,6 +217,8 @@ TEST(JSHandle, HandleDoesNotKeepDocumentAliveAfterNavigation)
         return count;
     };
 
+    // Collect documents that are already unreachable (e.g. the initial empty document) so that the baseline only counts live ones.
+    [webView.get().configuration.processPool _garbageCollectJavaScriptObjectsForTesting];
     auto baselineDocuments = liveDocumentsCount();
 
     RetainPtr worldConfiguration = adoptNS([_WKContentWorldConfiguration new]);

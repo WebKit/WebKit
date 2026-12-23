@@ -26,11 +26,15 @@
 #include "config.h"
 #include "WorkerOrWorkletThread.h"
 
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
 #include "ThreadGlobalData.h"
 #include "WorkerEventLoop.h"
 #include "WorkerLoaderProxy.h"
 #include "WorkerOrWorkletGlobalScope.h"
 #include "WorkerOrWorkletScriptController.h"
+#include <JavaScriptCore/JSLock.h>
+#include <JavaScriptCore/VM.h>
 
 #if ENABLE(WEBDRIVER_BIDI)
 #include "SecurityOrigin.h"
@@ -172,6 +176,8 @@ void WorkerOrWorkletThread::workerOrWorkletThread()
 
         CheckedPtr scriptController = m_globalScope->script();
 
+        m_vm = &scriptController->vm();
+
         if (m_runLoop->terminated()) {
             // The worker was terminated before the thread had a chance to run. Since the context didn't exist yet,
             // forbidExecution() couldn't be called from stop().
@@ -224,6 +230,9 @@ void WorkerOrWorkletThread::destroyWorkerGlobalScope(Ref<WorkerOrWorkletThread>&
 
     ASSERT(m_globalScope->hasOneRef());
 
+    if (m_globalScope->script())
+        m_vm = nullptr;
+
     RefPtr<WorkerOrWorkletGlobalScope> workerGlobalScopeToDelete;
     Function<void()> stoppedCallback;
     {
@@ -242,6 +251,9 @@ void WorkerOrWorkletThread::destroyWorkerGlobalScope(Ref<WorkerOrWorkletThread>&
     // The below assignment will destroy the context, which will in turn notify messaging proxy.
     // We cannot let any objects survive past thread exit, because no other thread will run GC or otherwise destroy them.
     workerGlobalScopeToDelete = nullptr;
+
+    ASSERT(!m_vm);
+    releaseVM();
 
     // Make sure we don't call the stoppedCallback before the WorkerGlobalScope has been destroyed.
     if (stoppedCallback)
@@ -364,6 +376,24 @@ void WorkerOrWorkletThread::resume()
         return;
 
     m_suspensionSemaphore.signal();
+}
+
+void WorkerOrWorkletThread::releaseVM()
+{
+    RefPtr vm = std::exchange(m_vm, nullptr);
+    if (vm) {
+        JSC::JSLockHolder lock(*vm);
+        if (vm->refCount() == 2 && !isMainThread()) {
+            if (!gcDOMHeap(*vm).releasePersistentsBeforeVMDestruction()) {
+                SUPPRESS_UNCOUNTED_LOCAL auto* leakedVM = vm.leakRef();
+                UNUSED_VARIABLE(leakedVM);
+            }
+        }
+        vm = nullptr;
+    }
+
+    if (!isMainThread())
+        setThreadDefaultDOMVM(nullptr);
 }
 
 void WorkerOrWorkletThread::releaseFastMallocFreeMemoryInAllThreads()

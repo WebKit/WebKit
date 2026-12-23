@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGLineElement final : public SVGGeometryElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGLineElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGLineElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGLineElement);
 public:
-    static Ref<SVGLineElement> create(const QualifiedName&, Document&);
+    static SVGLineElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& x1() const LIFETIME_BOUND { return m_x1->currentValue(); }
     const SVGLengthValue& y1() const LIFETIME_BOUND { return m_y1->currentValue(); }

@@ -34,6 +34,7 @@
 namespace WebCore::Style {
 
 class ChildChangeInvalidation {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     ChildChangeInvalidation(ContainerNode&, const ContainerNode::ChildChange&);
     ~ChildChangeInvalidation();
@@ -60,7 +61,7 @@ private:
     ContainerNode& parent() LIFETIME_BOUND { return *m_parent; }
     static bool parentNeedsStyleInvalidation(ContainerNode&);
 
-    const RefPtr<ContainerNode> m_parent;
+    ContainerNode* const m_parent;
     const ContainerNode::ChildChange& m_childChange;
 
     const bool m_isEnabled;

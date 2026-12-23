@@ -29,6 +29,7 @@
 #include "StyleProperties.h"
 #include "StylePropertiesInlines.h"
 #include "StyleRule.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/TypeCasts.h>
 
 namespace WebCore {
@@ -73,7 +74,7 @@ private:
     CSSPositionTryRule(StyleRulePositionTry&, CSSStyleSheet*);
 
     Ref<StyleRulePositionTry> m_positionTryRule;
-    const RefPtr<CSSPositionTryDescriptors> m_propertiesCSSOMWrapper;
+    GCWeak<CSSPositionTryDescriptors> m_propertiesCSSOMWrapper;
 };
 
 } // namespace WebCore

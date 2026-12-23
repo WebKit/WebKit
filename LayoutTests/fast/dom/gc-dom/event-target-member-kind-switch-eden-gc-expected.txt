@@ -1,0 +1,16 @@
+An event's target and relatedTarget are GCMembers of EventTarget (the Dynamic kind), which hold a refcounted EventTarget (new EventTarget()) by a ref and an element by a traced edge. The events below become old while they point at refcounted targets; each is then pointed at a new element that only the event references, and only Eden collections run. The store of a GC referent must be followed by a write barrier even when the member held a refcounted referent before (no barrier and no lock are used for refcounted referents). Then the events are pointed back at refcounted targets.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS refCountedTargets is count
+PASS refCountedRelatedTargets is count
+PASS lostTargets is 0
+PASS lostRelatedTargets is 0
+PASS refCountedTargets is count
+PASS refCountedRelatedTargets is count
+PASS events[0].currentTarget is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

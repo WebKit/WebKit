@@ -24,17 +24,21 @@
 #pragma once
 
 #include <JavaScriptCore/EmbedderArrayLike.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/TZoneMalloc.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
 
 namespace WebCore {
 
 class Node;
 class ScriptExecutionContext;
 
-class NodeList : public ScriptWrappable, public JSC::EmbedderArrayLike {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(NodeList, WEBCORE_EXPORT);
+class NodeList : public JSC::EmbedderArrayLike, public GCObjectAndCanMakeWeakPtr<NodeList> {
+    WEBCORE_MAKE_GC_ALLOCATED(NodeList);
 public:
+    using GCRootType = NodeList;
+
     virtual ~NodeList();
 
     // DOM methods & attributes for NodeList
@@ -49,7 +53,7 @@ public:
 
     private:
         size_t m_index { 0 };
-        const Ref<NodeList> m_list;
+        const GCPersistent<NodeList> m_list;
     };
     Iterator createIterator(ScriptExecutionContext*) { return Iterator(*this); }
 
@@ -60,6 +64,13 @@ public:
     virtual size_t memoryCost() const { return 0; }
 
     int64_t fastIndexOf(JSC::JSGlobalObject*, JSC::JSValue searchElement, uint64_t startIndex, uint64_t length) override;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
+protected:
+    WEBCORE_EXPORT NodeList();
+
+    WEBCORE_EXPORT void reportExtraMemoryAllocated(size_t) const;
 };
 
 } // namespace WebCore

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <wtf/Forward.h>
 #include <wtf/Function.h>
 #include <wtf/Ref.h>
@@ -57,6 +58,7 @@ private:
 
     RefPtr<WorkQueue> m_workQueue;
     CompletionHandler m_completionHandler;
+    GCPersistent<Document> m_document;
 };
 
 }

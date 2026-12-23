@@ -38,12 +38,12 @@ inline ContainerNode& HTMLCollection::rootNode() const
     return ownerNode();
 }
 
-inline const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* CollectionNamedElementCache::findElementsWithId(const AtomString& id) const
+inline const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* CollectionNamedElementCache::findElementsWithId(const AtomString& id) const
 {
     return find(m_idMap, id);
 }
 
-inline const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* CollectionNamedElementCache::findElementsWithName(const AtomString& name) const
+inline const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* CollectionNamedElementCache::findElementsWithName(const AtomString& name) const
 {
     return find(m_nameMap, name);
 }
@@ -67,7 +67,7 @@ inline void CollectionNamedElementCache::didPopulate()
         reportExtraMemoryAllocatedForCollectionIndexCache(cost);
 }
 
-inline const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* CollectionNamedElementCache::find(const StringToElementsMap& map, const AtomString& key) const
+inline const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* CollectionNamedElementCache::find(const StringToElementsMap& map, const AtomString& key) const
 {
     ASSERT(m_didPopulate);
     auto it = map.find(key.impl());
@@ -78,7 +78,7 @@ inline void CollectionNamedElementCache::append(StringToElementsMap& map, const 
 {
     if (!m_idMap.contains(key.impl()) && !m_nameMap.contains(key.impl()))
         m_propertyNames.append(key);
-    map.add(key.impl(), Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>()).iterator->value.append(element);
+    map.add(key.impl(), Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>()).iterator->value.append(element);
 }
 
 inline bool HTMLCollection::isRootedAtTreeScope() const
@@ -101,12 +101,12 @@ inline void HTMLCollection::invalidateCacheForAttribute(const QualifiedName& att
     if (shouldInvalidateTypeOnAttributeChange(invalidationType(), attributeName))
         invalidateCache();
     else if (hasNamedElementCache() && (attributeName == HTMLNames::idAttr || attributeName == HTMLNames::nameAttr))
-        invalidateNamedElementCache(protect(document()).get());
+        invalidateNamedElementCache(document());
 }
 
 inline void HTMLCollection::invalidateCache()
 {
-    invalidateCacheForDocument(protect(document()).get());
+    invalidateCacheForDocument(document());
 }
 
 inline bool HTMLCollection::hasNamedElementCache() const
@@ -124,7 +124,9 @@ inline void HTMLCollection::setNamedItemCache(std::unique_ptr<CollectionNamedEle
         ASSERT(!m_namedElementCache);
         m_namedElementCache = WTF::move(cache);
     }
-    document().collectionCachedIdNameMap(*this);
+    auto& document = this->document();
+    document.collectionCachedIdNameMap(*this);
+    m_documentOfValidCache = &document;
 }
 
 inline const CollectionNamedElementCache& HTMLCollection::namedItemCaches() const LIFETIME_BOUND

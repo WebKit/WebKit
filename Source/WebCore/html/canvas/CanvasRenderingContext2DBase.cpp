@@ -368,11 +368,11 @@ void CanvasRenderingContext2DBase::stopRecordingForPrinting()
 
 bool CanvasRenderingContext2DBase::shouldRecordForPrinting() const
 {
-    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     if (!canvas)
         return false;
-    Ref document = canvas->document();
-    return (document->isDispatchingBeforePrintEvent() || document->printing()) && document->quirks().needsCanvasPrintDisplayListQuirk();
+    auto& document = canvas->document();
+    return (document.isDispatchingBeforePrintEvent() || document.printing()) && document.quirks().needsCanvasPrintDisplayListQuirk();
 }
 
 void CanvasRenderingContext2DBase::startRecordingForPrinting()
@@ -385,12 +385,12 @@ void CanvasRenderingContext2DBase::startRecordingForPrinting()
             return;
     }
 
-    Ref document = protect(downcast<HTMLCanvasElement>(canvasBase()))->document();
+    auto& document = downcast<HTMLCanvasElement>(canvasBase()).document();
     RefPtr buffer = this->buffer();
     if (!buffer)
         return;
     m_printRecorder = CanvasPrintRecorder::create(*buffer);
-    document->addCanvasRecordingForPrinting(*this);
+    document.addCanvasRecordingForPrinting(*this);
 }
 
 void CanvasRenderingContext2DBase::reset()
@@ -1941,7 +1941,7 @@ static inline FloatSize size(ImageBitmap& imageBitmap)
 static inline FloatSize size(CanvasElementImageSource& source)
 {
     return WTF::switchOn(source,
-        [&](Ref<Element>& element) -> FloatSize {
+        [&](GCPersistent<Element>& element) -> FloatSize {
             if (CheckedPtr renderer = element->renderer()) {
                 auto boundingRect = renderer->absoluteBoundingBoxRect();
 
@@ -1991,26 +1991,30 @@ NODELETE static inline FloatSize size(const WebCodecsVideoFrame& frame)
 }
 #endif
 
+template<typename T> static inline T& unwrapCanvasImageSource(Ref<T>& source) { return source.get(); }
+template<typename T> static inline T& unwrapCanvasImageSource(GCPersistent<T>& source) { return *source; }
+
 ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CanvasImageSource&& image, float dx, float dy)
 {
     return WTF::switchOn(image,
-        [&](Ref<HTMLImageElement>& imageElement) -> ExceptionOr<void> {
-            auto destRectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::Yes).size();
-            auto sourceRectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
-            return this->drawImage(imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, destRectSize.width(), destRectSize.height() });
+        [&](GCPersistent<HTMLImageElement>& imageElement) -> ExceptionOr<void> {
+            auto destRectSize = size(*imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::Yes).size();
+            auto sourceRectSize = size(*imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
+            return this->drawImage(*imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, destRectSize.width(), destRectSize.height() });
         },
-        [&](Ref<SVGImageElement>& imageElement) -> ExceptionOr<void> {
-            auto destRectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::Yes).size();
-            auto sourceRectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
-            return this->drawImage(imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, destRectSize.width(), destRectSize.height() });
+        [&](GCPersistent<SVGImageElement>& imageElement) -> ExceptionOr<void> {
+            auto destRectSize = size(*imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::Yes).size();
+            auto sourceRectSize = size(*imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
+            return this->drawImage(*imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, destRectSize.width(), destRectSize.height() });
         },
         [&](Ref<CSSStyleImageValue>& cssImage) -> ExceptionOr<void> {
             auto imageSize = size(cssImage, FloatSize { canvasBase().size() }).size();
             return this->drawImage(cssImage, FloatRect { 0, 0, imageSize.width(), imageSize.height() }, FloatRect { dx, dy, imageSize.width(), imageSize.height() });
         },
         [&](auto& element) -> ExceptionOr<void> {
-            FloatSize elementSize = size(element);
-            return this->drawImage(element, FloatRect { 0, 0, elementSize.width(), elementSize.height() }, FloatRect { dx, dy, elementSize.width(), elementSize.height() });
+            auto& unwrappedElement = unwrapCanvasImageSource(element);
+            FloatSize elementSize = size(unwrappedElement);
+            return this->drawImage(unwrappedElement, FloatRect { 0, 0, elementSize.width(), elementSize.height() }, FloatRect { dx, dy, elementSize.width(), elementSize.height() });
         }
     );
 }
@@ -2018,21 +2022,22 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CanvasImageSource&& im
 ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CanvasImageSource&& image, float dx, float dy, float dw, float dh)
 {
     return WTF::switchOn(image,
-        [&](Ref<HTMLImageElement>& imageElement) -> ExceptionOr<void> {
-            auto sourceRectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
-            return this->drawImage(imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, dw, dh });
+        [&](GCPersistent<HTMLImageElement>& imageElement) -> ExceptionOr<void> {
+            auto sourceRectSize = size(*imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
+            return this->drawImage(*imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, dw, dh });
         },
-        [&](Ref<SVGImageElement>& imageElement) -> ExceptionOr<void> {
-            auto sourceRectSize = size(imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
-            return this->drawImage(imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, dw, dh });
+        [&](GCPersistent<SVGImageElement>& imageElement) -> ExceptionOr<void> {
+            auto sourceRectSize = size(*imageElement, FloatSize { canvasBase().size() }, ApplyImageDevicePixelRatio::No).size();
+            return this->drawImage(*imageElement, FloatRect { 0, 0, sourceRectSize.width(), sourceRectSize.height() }, FloatRect { dx, dy, dw, dh });
         },
         [&](Ref<CSSStyleImageValue>& cssImage) -> ExceptionOr<void> {
             auto imageSize = size(cssImage, FloatSize { canvasBase().size() }).size();
             return this->drawImage(cssImage, FloatRect { 0, 0, imageSize.width(), imageSize.height() }, FloatRect { dx, dy, dw, dh });
         },
         [&](auto& element) -> ExceptionOr<void> {
-            FloatSize elementSize = size(element);
-            return this->drawImage(element, FloatRect { 0, 0, elementSize.width(), elementSize.height() }, FloatRect { dx, dy, dw, dh });
+            auto& unwrappedElement = unwrapCanvasImageSource(element);
+            FloatSize elementSize = size(unwrappedElement);
+            return this->drawImage(unwrappedElement, FloatRect { 0, 0, elementSize.width(), elementSize.height() }, FloatRect { dx, dy, dw, dh });
         }
     );
 }
@@ -2041,7 +2046,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CanvasImageSource&& im
 {
     return WTF::switchOn(image,
         [&](auto& element) -> ExceptionOr<void> {
-            return this->drawImage(element, FloatRect { sx, sy, sw, sh }, FloatRect { dx, dy, dw, dh });
+            return this->drawImage(unwrapCanvasImageSource(element), FloatRect { sx, sy, sw, sh }, FloatRect { dx, dy, dw, dh });
         }
     );
 }
@@ -2066,7 +2071,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(HTMLImageElement& imag
     if (!drawableImage)
         return { };
 
-    auto result = drawImage(protect(imageElement.document()).get(), *drawableImage, srcRect, dstRect, op, blendMode);
+    auto result = drawImage(imageElement.document(), *drawableImage, srcRect, dstRect, op, blendMode);
 
     if (!result.hasException())
         checkOrigin(&imageElement);
@@ -2093,7 +2098,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(SVGImageElement& image
     if (!drawableImage)
         return { };
 
-    auto result = drawImage(protect(imageElement.document()).get(), *drawableImage, srcRect, dstRect, op, blendMode);
+    auto result = drawImage(imageElement.document(), *drawableImage, srcRect, dstRect, op, blendMode);
 
     if (!result.hasException())
         checkOrigin(&imageElement);
@@ -2102,7 +2107,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(SVGImageElement& image
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CSSStyleImageValue& image, const FloatRect& srcRect, const FloatRect& dstRect)
 {
-    RefPtr imageDocument = image.document();
+    auto* imageDocument = image.document();
     auto drawableImage = image.drawableImage(CanvasDrawImageSizing { FloatSize { canvasBase().size() } });
     if (!imageDocument || !drawableImage)
         return { };
@@ -2533,7 +2538,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(ImageBitmap& imageBitm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float dx, float dy, std::optional<CanvasDrawElementImageOptions> options)
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     if (!canvasElement)
         return Exception { ExceptionCode::InvalidStateError, "drawElementImage: Canvas is disconnected."_s };
 
@@ -2576,31 +2581,31 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementIm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     if (!canvasElement)
         return Exception { ExceptionCode::InvalidStateError, "drawElementImage: canvas is disconnected."_s };
 
     return WTF::switchOn(source,
-        [&](Ref<Element>& element) -> ExceptionOr<void> {
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                return drawElementSnapshot(canvasElement.releaseNonNull(), Ref { element }, *snapshot, srcRect, dstRect, options);
+        [&](GCPersistent<Element>& element) -> ExceptionOr<void> {
+            if (auto snapshot = canvasElement->canvasDrawableSnapshot(*element))
+                return drawElementSnapshot(*canvasElement, *element, *snapshot, srcRect, dstRect, options);
             return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element is not canvas drawable."_s };
         },
         [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
             const auto& snapshot = elementImage->snapshot();
             if (!snapshot)
                 return Exception { ExceptionCode::InvalidStateError, "drawElementImage: elementImage is closed."_s };
-            RefPtr element = elementImage->element();
+            auto* element = elementImage->element();
             if (!element)
                 return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage was deleted."_s };
             if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
                 return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage is not canvas drawable."_s };
-            return drawElementSnapshot(canvasElement.releaseNonNull(), element.releaseNonNull(), *snapshot, srcRect, dstRect, options);
+            return drawElementSnapshot(*canvasElement, *element, *snapshot, srcRect, dstRect, options);
         }
     );
 }
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanvasElement>&& canvasElement, Ref<Element>&& element, const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
+ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(HTMLCanvasElement& canvasElement, Element& element, const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
 {
     auto isValidRect = [](const FloatRect& rect) {
         return std::isfinite(rect.x())
@@ -2634,12 +2639,12 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanv
         return { };
 
     bool preserveHitTestOrder = false;
-    auto paintScaleFactor = canvasElement->paintScaleFactor();
+    auto paintScaleFactor = canvasElement.paintScaleFactor();
 
     // FIXME: Handle the CSS used zoom in the effective canvasTransform.
     auto canvasTransform = [&] {
         // Map the bitmap pixels of the drawable element to CSS pixels.
-        auto canvasTransform = AffineTransform::makeTranslation(canvasElement->paintOffset());
+        auto canvasTransform = AffineTransform::makeTranslation(canvasElement.paintOffset());
         canvasTransform.scale(1 / paintScaleFactor);
         canvasTransform.multiply(state().transform);
         canvasTransform.multiply(localCanvasTransform.releaseReturnValue());
@@ -2647,7 +2652,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanv
     }();
 
     // FIXME: Pass the canvasClip also to updateElementGeometry().
-    return canvasElement->updateElementGeometry(WTF::move(element), canvasTransform, preserveHitTestOrder);
+    return canvasElement.updateElementGeometry(element, canvasTransform, preserveHitTestOrder);
 }
 
 ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect)
@@ -2901,7 +2906,7 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(C
 
     return WTF::switchOn(image,
         [&](auto& element) -> ExceptionOr<RefPtr<CanvasPattern>> {
-            return this->createPattern(element, repeatX, repeatY);
+            return this->createPattern(unwrapCanvasImageSource(element), repeatX, repeatY);
         }
     );
 }
@@ -3213,7 +3218,7 @@ void CanvasRenderingContext2DBase::prepareForDisplay()
 
 bool CanvasRenderingContext2DBase::hasDrawableContent() const
 {
-    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     return canvas && canvas->hasDrawableContent();
 }
 
@@ -3229,7 +3234,7 @@ bool CanvasRenderingContext2DBase::delegatesDisplay() const
 
 bool CanvasRenderingContext2DBase::needsPreparationForDisplay() const
 {
-    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     return canvas && canvas->usesContentsAsLayerContents();
 }
 
@@ -3963,7 +3968,7 @@ struct DisplayEDRState {
 
 static DisplayEDRState displayEDRState(const CanvasBase& canvas)
 {
-    RefPtr document = dynamicDowncast<Document>(canvas.scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(canvas.scriptExecutionContext());
     RefPtr page = document ? document->page() : nullptr;
     if (!page)
         return { };
@@ -4253,7 +4258,7 @@ bool CanvasRenderingContext2DBase::ensureBackingStore()
 
 #if USE(CA) || USE(SKIA)
     // Recalculate compositing requirements if acceleration state changed.
-    if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase())) {
+    if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase())) {
         canvasElement->invalidateStyleAndLayerComposition();
         if (CheckedPtr renderer = canvasElement->renderBox()) {
             if (renderer->hasAcceleratedCompositing() && delegatesDisplay())

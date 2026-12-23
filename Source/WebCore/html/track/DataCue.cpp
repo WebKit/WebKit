@@ -31,18 +31,19 @@
 #include "DataCue.h"
 
 #include "Document.h"
+#include "JSDataCue.h"
+#include "JSValueInWrappedObjectInlines.h"
 #include "Logging.h"
 #include "TextTrack.h"
 #include "TextTrackCueList.h"
 #include <JavaScriptCore/JSCInlines.h>
-#include <JavaScriptCore/StrongInlines.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DataCue);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DataCue);
 
 DataCue::DataCue(Document& document, const MediaTime& start, const MediaTime& end, ArrayBuffer& data, const String& type)
     : TextTrackCue(document, start, end)
@@ -64,38 +65,38 @@ DataCue::DataCue(Document& document, const MediaTime& start, const MediaTime& en
 {
 }
 
-DataCue::DataCue(Document& document, const MediaTime& start, const MediaTime& end, JSC::JSValue value, const String& type)
+DataCue::DataCue(JSC::JSGlobalObject& globalObject, Document& document, const MediaTime& start, const MediaTime& end, JSC::JSValue value, const String& type)
     : TextTrackCue(document, start, end)
     , m_type(type)
-    , m_value(document.vm(), value)
 {
+    m_value.set(globalObject, gcCell(*this), value);
 }
 
-Ref<DataCue> DataCue::create(Document& document, const MediaTime& start, const MediaTime& end, std::span<const uint8_t> data)
+DataCue& DataCue::create(Document& document, const MediaTime& start, const MediaTime& end, std::span<const uint8_t> data)
 {
-    auto dataCue = adoptRef(*new DataCue(document, start, end, data));
-    dataCue->suspendIfNeeded();
+    auto& dataCue = *new DataCue(document, start, end, data);
+    dataCue.suspendIfNeeded();
     return dataCue;
 }
 
-Ref<DataCue> DataCue::create(Document& document, const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&& platformValue, const String& type)
+DataCue& DataCue::create(Document& document, const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&& platformValue, const String& type)
 {
-    auto dataCue = adoptRef(*new DataCue(document, start, end, WTF::move(platformValue), type));
-    dataCue->suspendIfNeeded();
+    auto& dataCue = *new DataCue(document, start, end, WTF::move(platformValue), type);
+    dataCue.suspendIfNeeded();
     return dataCue;
 }
 
-Ref<DataCue> DataCue::create(Document& document, double start, double end, ArrayBuffer& data)
+DataCue& DataCue::create(Document& document, double start, double end, ArrayBuffer& data)
 {
-    auto dataCue = adoptRef(*new DataCue(document, MediaTime::createWithDouble(start), MediaTime::createWithDouble(end), data, emptyString()));
-    dataCue->suspendIfNeeded();
+    auto& dataCue = *new DataCue(document, MediaTime::createWithDouble(start), MediaTime::createWithDouble(end), data, emptyString());
+    dataCue.suspendIfNeeded();
     return dataCue;
 }
 
-Ref<DataCue> DataCue::create(Document& document, double start, double end, JSC::JSValue value, const String& type)
+DataCue& DataCue::create(JSC::JSGlobalObject& globalObject, Document& document, double start, double end, JSC::JSValue value, const String& type)
 {
-    auto dataCue = adoptRef(*new DataCue(document, MediaTime::createWithDouble(start), MediaTime::createWithDouble(end), value, type));
-    dataCue->suspendIfNeeded();
+    auto& dataCue = *new DataCue(globalObject, document, MediaTime::createWithDouble(start), MediaTime::createWithDouble(end), value, type);
+    dataCue.suspendIfNeeded();
     return dataCue;
 }
 
@@ -154,7 +155,7 @@ JSC::JSValue DataCue::value(JSC::JSGlobalObject& state) const
         return protect(platformValue())->deserialize(&state);
 
     if (m_value)
-        return m_value.get();
+        return m_value.getValue();
 
     return JSC::jsNull();
 }
@@ -162,7 +163,7 @@ JSC::JSValue DataCue::value(JSC::JSGlobalObject& state) const
 void DataCue::setValue(JSC::JSGlobalObject& state, JSC::JSValue value)
 {
     // FIXME: this should use a SerializedScriptValue.
-    m_value.set(state.vm(), value);
+    m_value.set(state, gcCell(*this), value);
     m_platformValue = nullptr;
     m_data = nullptr;
 }
@@ -170,10 +171,20 @@ void DataCue::setValue(JSC::JSGlobalObject& state, JSC::JSValue value)
 JSValue DataCue::valueOrNull() const
 {
     if (m_value)
-        return m_value.get();
+        return m_value.getValue();
 
     return jsNull();
 }
+
+template<typename Visitor>
+void DataCue::visitGCMembers(Visitor& visitor) const
+{
+    TextTrackCue::visitGCMembers(visitor);
+    m_value.visitInGCThread(visitor);
+}
+
+template void DataCue::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void DataCue::visitGCMembers(JSC::SlotVisitor&) const;
 
 void DataCue::toJSON(JSON::Object& object) const
 {

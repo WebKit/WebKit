@@ -31,8 +31,8 @@
 #include "StyleNameScope.h"
 #include "Styleable.h"
 #include "TimelineTrigger.h"
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/WeakHashSet.h>
-#include <wtf/WeakRef.h>
 
 namespace WebCore {
 
@@ -69,7 +69,7 @@ private:
     void forEachTrigger(NOESCAPE const Function<bool(TimelineTrigger&)>&) const;
     void resolveNamedSources();
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
 
     WeakHashSet<TimelineTrigger> m_scriptOriginatedTriggers;
     WeakHashSet<TimelineTrigger> m_triggersPendingNamedSourceResolution;

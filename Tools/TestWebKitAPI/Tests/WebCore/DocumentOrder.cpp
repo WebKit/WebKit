@@ -53,16 +53,16 @@ namespace TestWebKitAPI {
 
 using namespace WebCore;
 
-static Ref<Document> createDocument()
+static Document& createDocument()
 {
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = Document::create(settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
-    document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
-    documentElement->appendChild(body);
+    auto& document = Document::create(settings.get(), aboutBlankURL());
+    auto& documentElement = HTMLHtmlElement::create(document);
+    document.appendChild(documentElement);
+    auto& body = HTMLBodyElement::create(document);
+    documentElement.appendChild(body);
     return document;
 }
 
@@ -204,8 +204,8 @@ static Position makePositionAfter(Node& node)
 
 TEST(DocumentOrder, Positions)
 {
-    auto document = createDocument();
-    auto& body = *document->body();
+    auto& document = createDocument();
+    auto& body = *document.body();
 
     TEST_ALL_POSITION_TYPES(nullptr, 0, nullptr, 0, equivalent);
     TEST_ALL_POSITION_TYPES(nullptr, 1, nullptr, 0, equivalent);
@@ -220,19 +220,19 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(document, 0, body, 0, less);
     TEST_ALL_POSITION_TYPES(body, 0, document, 1, less);
 
-    auto a = HTMLDivElement::create(document);
+    auto& a = HTMLDivElement::create(document);
     body.appendChild(a);
     TEST_ALL_POSITION_TYPES(body, 0, a, 0, less);
     TEST_ALL_POSITION_TYPES(a, 0, body, 1, less);
 
-    auto b = HTMLDivElement::create(document);
+    auto& b = HTMLDivElement::create(document);
     body.appendChild(b);
     TEST_ALL_POSITION_TYPES(body, 0, b, 0, less);
     TEST_ALL_POSITION_TYPES(body, 1, b, 0, less);
     TEST_ALL_POSITION_TYPES(b, 0, body, 2, less);
 
-    auto c = HTMLDivElement::create(document);
-    b->appendChild(c);
+    auto& c = HTMLDivElement::create(document);
+    b.appendChild(c);
     TEST_ALL_POSITION_TYPES(body, 0, c, 0, less);
     TEST_ALL_POSITION_TYPES(body, 1, c, 0, less);
     TEST_ALL_POSITION_TYPES(c, 0, body, 2, less);
@@ -241,8 +241,8 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(b, 0, c, 0, less);
     TEST_ALL_POSITION_TYPES(c, 0, b, 1, less);
 
-    auto d = HTMLDivElement::create(document);
-    a->appendChild(d);
+    auto& d = HTMLDivElement::create(document);
+    a.appendChild(d);
     TEST_ALL_POSITION_TYPES(body, 0, d, 0, less);
     TEST_ALL_POSITION_TYPES(d, 0, body, 1, less);
     TEST_ALL_POSITION_TYPES(a, 0, d, 0, less);
@@ -252,18 +252,18 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(d, 0, c, 0, less);
     TEST_ALL_POSITION_TYPES(d, 0, c, 1, less);
 
-    auto e = HTMLDivElement::create(document);
+    auto& e = HTMLDivElement::create(document);
     EXPECT_UNORDERED(makePositionBefore(document), makePositionBefore(e));
     EXPECT_UNORDERED(makePositionBefore(document), makePositionAfter(e));
     EXPECT_UNORDERED(makePositionAfter(document), makePositionBefore(e));
     EXPECT_UNORDERED(makePositionAfter(document), makePositionAfter(e));
 
-    auto f = HTMLDivElement::create(document);
-    e->appendChild(f);
+    auto& f = HTMLDivElement::create(document);
+    e.appendChild(f);
     TEST_ALL_POSITION_TYPES(body, 1, f, 0, unordered);
 
-    auto g = HTMLTextAreaElement::create(document);
-    c->appendChild(g);
+    auto& g = HTMLTextAreaElement::create(document);
+    c.appendChild(g);
     TEST_ALL_POSITION_TYPES(body, 1, g, 0, less);
     TEST_ALL_POSITION_TYPES(c, 0, c, 1, less);
     TEST_ALL_POSITION_TYPES(c, 1, c, 2, less);
@@ -272,7 +272,7 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(g, 0, c, 1, less);
     TEST_ALL_POSITION_TYPES(g, 0, c, 2, less);
 
-    Ref h = *g->innerTextElement();
+    auto& h = *g.innerTextElement();
     TEST_ALL_POSITION_TYPES(body, 1, h, 0, less);
     TEST_ALL_POSITION_TYPES(c, 0, h, 0, less);
     TEST_ALL_POSITION_TYPES(h, 0, c, 1, less);
@@ -299,8 +299,8 @@ TEST(DocumentOrder, Positions)
 
 TEST(Position, EqualsAfterChildrenVersusOffsetInAnchor)
 {
-    auto document = createDocument();
-    auto& body = *document->body();
+    auto& document = createDocument();
+    auto& body = *document.body();
 
     body.appendChild(HTMLDivElement::create(document));
     body.appendChild(HTMLDivElement::create(document));
@@ -317,10 +317,10 @@ TEST(Position, EqualsAfterChildrenVersusOffsetInAnchor)
     EXPECT_FALSE(afterChildren.equals(offsetAtStart));
     EXPECT_FALSE(offsetAtStart.equals(afterChildren));
 
-    Ref empty = HTMLDivElement::create(document);
+    auto& empty = HTMLDivElement::create(document);
     body.appendChild(empty);
-    Position emptyAfterChildren { empty.ptr(), Position::PositionIsAfterChildren };
-    Position emptyOffsetZero = makeContainerOffsetPosition(empty.ptr(), 0u);
+    Position emptyAfterChildren { &empty, Position::PositionIsAfterChildren };
+    Position emptyOffsetZero = makeContainerOffsetPosition(&empty, 0u);
     EXPECT_TRUE(emptyAfterChildren.equals(emptyOffsetZero));
     EXPECT_TRUE(emptyOffsetZero.equals(emptyAfterChildren));
 }

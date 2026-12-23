@@ -29,6 +29,7 @@
 #include "CSSStyleDeclaration.h"
 #include "CSSStyleRule.h"
 #include "ExceptionOr.h"
+#include "GCPersistent.h"
 #include "InspectorHistory.h"
 #include "Settings.h"
 #include <JavaScriptCore/InspectorProtocolObjects.h>
@@ -159,17 +160,17 @@ struct InspectorStyleProperty {
 
 class InspectorStyle final : public RefCounted<InspectorStyle> {
 public:
-    NODELETE static Ref<InspectorStyle> create(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&&, InspectorStyleSheet* parentStyleSheet);
+    NODELETE static Ref<InspectorStyle> create(const InspectorCSSId& styleId, CSSStyleDeclaration&, InspectorStyleSheet* parentStyleSheet);
     ~InspectorStyle();
 
-    CSSStyleDeclaration& cssStyle() const LIFETIME_BOUND { return m_style.get(); }
+    CSSStyleDeclaration& cssStyle() const LIFETIME_BOUND { return *m_style; }
     Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle();
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSComputedStyleProperty>> buildArrayForComputedStyle();
 
     ExceptionOr<String> text();
 
 private:
-    InspectorStyle(const InspectorCSSId& styleId, Ref<CSSStyleDeclaration>&&, InspectorStyleSheet* parentStyleSheet);
+    InspectorStyle(const InspectorCSSId& styleId, CSSStyleDeclaration&, InspectorStyleSheet* parentStyleSheet);
 
     Vector<InspectorStyleProperty> collectProperties(bool includeAll);
     Ref<Inspector::Protocol::CSS::CSSStyle> styleWithProperties();
@@ -179,7 +180,7 @@ private:
     Vector<String> longhandProperties(const String& shorthandProperty) const;
 
     InspectorCSSId m_styleId;
-    const Ref<CSSStyleDeclaration> m_style;
+    const GCPersistent<CSSStyleDeclaration> m_style;
     WeakPtr<InspectorStyleSheet> m_parentStyleSheet;
 };
 
@@ -278,7 +279,8 @@ private:
 
 class InspectorStyleSheetForInlineStyle final : public InspectorStyleSheet {
 public:
-    static Ref<InspectorStyleSheetForInlineStyle> create(Inspector::IdentifierRegistry&, const String& id, Ref<StyledElement>&&, Inspector::Protocol::CSS::StyleSheetOrigin, Listener*);
+    static Ref<InspectorStyleSheetForInlineStyle> create(Inspector::IdentifierRegistry&, const String& id, StyledElement&, Inspector::Protocol::CSS::StyleSheetOrigin, Listener*);
+    ~InspectorStyleSheetForInlineStyle();
 
     void didModifyElementAttribute();
     ExceptionOr<String> text() final;
@@ -286,7 +288,7 @@ public:
     ExceptionOr<void> setRuleStyleText(const InspectorCSSId&, const String& newStyleDeclarationText, String* outOldStyleDeclarationText, const String* newRuleText, String* outOldRuleText);
 
 private:
-    InspectorStyleSheetForInlineStyle(Inspector::IdentifierRegistry&, const String& id, Ref<StyledElement>&&, Inspector::Protocol::CSS::StyleSheetOrigin, Listener*);
+    InspectorStyleSheetForInlineStyle(Inspector::IdentifierRegistry&, const String& id, StyledElement&, Inspector::Protocol::CSS::StyleSheetOrigin, Listener*);
 
     Document* ownerDocument() const final;
     RefPtr<CSSRuleSourceData> ruleSourceDataFor(CSSStyleDeclaration* style) const final { ASSERT_UNUSED(style, style == &inlineStyle()); return m_ruleSourceData; }
@@ -302,7 +304,7 @@ private:
     const String& elementStyleText() const;
     Ref<CSSRuleSourceData> ruleSourceData() const;
 
-    const Ref<StyledElement> m_element;
+    const GCPersistent<StyledElement> m_element;
     RefPtr<CSSRuleSourceData> m_ruleSourceData;
     RefPtr<InspectorStyle> m_inspectorStyle;
 

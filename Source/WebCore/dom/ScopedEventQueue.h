@@ -30,7 +30,8 @@
 
 #pragma once
 
-#include "GCReachableRef.h"
+#include "GCPersistent.h"
+#include "Node.h"
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/Ref.h>
@@ -49,8 +50,8 @@ public:
     NODELETE static ScopedEventQueue& singleton();
 
     struct ScopedEvent {
-        Ref<Event> event;
-        GCReachableRef<Node> target;
+        GCPersistent<Event> event;
+        GCPersistent<Node> target;
     };
     void enqueueEvent(ScopedEvent&&);
 

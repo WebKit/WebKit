@@ -35,11 +35,10 @@ namespace WebCore {
 class Document;
 
 class HTMLAudioElement final : public HTMLMediaElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAudioElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLAudioElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLAudioElement);
 public:
-    static Ref<HTMLAudioElement> create(const QualifiedName&, Document&, bool);
-    static Ref<HTMLAudioElement> createForLegacyFactoryFunction(Document&, const AtomString& src);
+    static HTMLAudioElement& create(const QualifiedName&, Document&, bool);
+    static HTMLAudioElement& createForLegacyFactoryFunction(Document&, const AtomString& src);
 
     ~HTMLAudioElement();
 

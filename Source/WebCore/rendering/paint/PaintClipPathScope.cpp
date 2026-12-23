@@ -134,7 +134,7 @@ void ClipPathScope::applyBasicShapeOrBoxClip(GraphicsContext& context, RenderLay
 
 void ClipPathScope::applySVGResourceClip(GraphicsContext& context, RenderLayerModelObject& renderer, RenderSVGResourceClipper& svgClipper, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, CoordinateMode mode)
 {
-    RefPtr graphicsElement = svgClipper.shouldApplyPathClipping();
+    auto* graphicsElement = svgClipper.shouldApplyPathClipping();
     if (!graphicsElement) {
         m_needsMaskClipping = true;
         return;

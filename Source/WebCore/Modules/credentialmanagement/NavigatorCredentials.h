@@ -47,7 +47,7 @@ public:
     static CredentialsContainer* credentials(Navigator&);
 
 private:
-    CredentialsContainer* credentials(WeakPtr<Document, WeakPtrImplWithEventTargetData>&&);
+    CredentialsContainer* credentials(GCWeak<Document, WeakPtrImplWithEventTargetData>&&);
 
     static NavigatorCredentials* from(Navigator*);
     static ASCIILiteral supplementName() { return "NavigatorCredentials"_s; }

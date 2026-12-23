@@ -26,19 +26,21 @@
 #pragma once
 
 #include "Node.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
 // For use when you want to get the index for a node repeatedly and
 // only want to walk the child list to figure out the index once.
 class NodeWithIndex {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit NodeWithIndex(Node& node)
         : m_node(&node)
     {
     }
 
-    Node* node() const { return m_node.get(); }
+    Node* node() const { return m_node; }
 
     int index() const
     {
@@ -50,7 +52,7 @@ public:
     }
 
 private:
-    CheckedPtr<Node> m_node;
+    Node* m_node;
     mutable Markable<int> m_index;
 };
 

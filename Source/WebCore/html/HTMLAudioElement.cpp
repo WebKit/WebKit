@@ -32,11 +32,12 @@
 #include "CommonAtomStrings.h"
 #include "EventTarget.h"
 #include "HTMLNames.h"
+#include "JSHTMLAudioElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAudioElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLAudioElement);
 
 using namespace HTMLNames;
 
@@ -46,18 +47,18 @@ inline HTMLAudioElement::HTMLAudioElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(audioTag));
 }
 
-Ref<HTMLAudioElement> HTMLAudioElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+HTMLAudioElement& HTMLAudioElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
 {
-    Ref element = adoptRef(*new HTMLAudioElement(tagName, document, createdByParser));
-    element->suspendIfNeeded();
+    auto& element = *new HTMLAudioElement(tagName, document, createdByParser);
+    element.suspendIfNeeded();
     return element;
 }
 
-Ref<HTMLAudioElement> HTMLAudioElement::createForLegacyFactoryFunction(Document& document, const AtomString& src)
+HTMLAudioElement& HTMLAudioElement::createForLegacyFactoryFunction(Document& document, const AtomString& src)
 {
-    Ref element = create(audioTag, document, false);
-    element->setAttributeWithoutSynchronization(preloadAttr, autoAtom());
-    element->setAttributeWithoutSynchronization(srcAttr, src);
+    auto& element = create(audioTag, document, false);
+    element.setAttributeWithoutSynchronization(preloadAttr, autoAtom());
+    element.setAttributeWithoutSynchronization(srcAttr, src);
     return element;
 }
 

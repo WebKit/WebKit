@@ -76,7 +76,7 @@ int WebEditorClient::getPasteboardItemsCount()
     return 0;
 }
 
-RefPtr<WebCore::DocumentFragment> WebEditorClient::documentFragmentFromDelegate(int)
+WebCore::DocumentFragment* WebEditorClient::documentFragmentFromDelegate(int)
 {
     notImplemented();
     return nullptr;

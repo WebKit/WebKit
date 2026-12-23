@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
+#include <WebCore/GCOwnedRef.h>
 #include "PageIdentifier.h"
 #include "VisibilityChangeClient.h"
 #include "WakeLockType.h"
@@ -53,12 +55,14 @@ public:
 
     void releaseAllLocks(WakeLockType);
 
+    void gcClearWeakPointersBecauseDocumentDied() const { gcClearWeakPtrFactories<VisibilityChangeClient>(*this); }
+
 private:
     void didRemoveAllLocks(WakeLockType);
 
     void visibilityStateChanged() final;
 
-    const CheckedRef<Document> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER const GCOwnedRef<Document> m_document;
     HashMap<WakeLockType, Vector<Ref<WakeLockSentinel>>, WTF::IntHash<WakeLockType>> m_wakeLocks;
     std::unique_ptr<SleepDisabler> m_screenLockDisabler;
 };

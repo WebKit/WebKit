@@ -21,12 +21,13 @@
 #include "config.h"
 #include "SVGSetElement.h"
 
+#include "JSSVGSetElement.h"
 #include "SVGNames.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGSetElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGSetElement);
     
 inline SVGSetElement::SVGSetElement(const QualifiedName& tagName, Document& document)
     : SVGAnimateElementBase(tagName, document)
@@ -35,9 +36,9 @@ inline SVGSetElement::SVGSetElement(const QualifiedName& tagName, Document& docu
     ASSERT(hasTagName(SVGNames::setTag));
 }
 
-Ref<SVGSetElement> SVGSetElement::create(const QualifiedName& tagName, Document& document)
+SVGSetElement& SVGSetElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGSetElement(tagName, document));
+    return *new SVGSetElement(tagName, document);
 }
 
 void SVGSetElement::updateAnimationMode()

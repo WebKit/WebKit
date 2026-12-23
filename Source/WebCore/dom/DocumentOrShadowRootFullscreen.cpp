@@ -39,8 +39,8 @@ namespace WebCore {
 // https://fullscreen.spec.whatwg.org/#dom-document-fullscreenelement
 Element* DocumentOrShadowRootFullscreen::fullscreenElement(TreeScope& treeScope)
 {
-    Ref document = treeScope.documentScope();
-    RefPtr documentFullscreen = document->fullscreenIfExists();
+    auto& document = treeScope.documentScope();
+    RefPtr documentFullscreen = document.fullscreenIfExists();
     if (!documentFullscreen)
         return nullptr;
     return treeScope.ancestorElementInThisScope(documentFullscreen->fullscreenElement());

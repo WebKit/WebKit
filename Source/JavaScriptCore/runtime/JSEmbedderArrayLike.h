@@ -26,26 +26,19 @@
 #pragma once
 
 #include <JavaScriptCore/EmbedderArrayLike.h>
-#include <JavaScriptCore/JSDestructibleObject.h>
-#include <wtf/Ref.h>
+#include <JavaScriptCore/JSObject.h>
+#include <bit>
 
 namespace JSC {
 
-class JSEmbedderArrayLike : public JSDestructibleObject {
-public:
-    using Base = JSDestructibleObject;
-
-    EmbedderArrayLike& embeddedArrayLike() const LIFETIME_BOUND { return m_embeddedArrayLike; }
-
-protected:
-    JSEmbedderArrayLike(VM& vm, Structure* structure, Ref<EmbedderArrayLike>&& embeddedArrayLike)
-        : Base(vm, structure)
-        , m_embeddedArrayLike(WTF::move(embeddedArrayLike))
-    {
-    }
-
-private:
-    const Ref<EmbedderArrayLike> m_embeddedArrayLike;
-};
+ALWAYS_INLINE EmbedderArrayLike& embedderArrayLikeForObject(JSObject* object)
+{
+    ASSERT(object->type() == EmbedderArrayLikeType);
+    static_assert(sizeof(JSNonFinalObject) == 16);
+    uintptr_t body = std::bit_cast<uintptr_t>(object) + sizeof(JSNonFinalObject);
+    if (object->perCellBit()) [[unlikely]]
+        return **std::bit_cast<EmbedderArrayLike**>(body);
+    return *std::bit_cast<EmbedderArrayLike*>(body);
+}
 
 } // namespace JSC

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "Element.h"
+#include "GCPersistent.h"
 
 namespace WebCore {
 
@@ -37,7 +38,7 @@ enum class ToggleState : bool {
 struct ToggleEventData {
     ToggleState oldState;
     ToggleState newState;
-    RefPtr<Element> source;
+    GCPersistent<Element> source;
 };
 
 class ToggleEventTask final: public RefCounted<ToggleEventTask> {
@@ -50,7 +51,7 @@ private:
     ToggleEventTask(Element& element)
         : m_element(element) { }
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
     std::optional<ToggleEventData> m_data;
 };
 

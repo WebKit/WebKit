@@ -67,12 +67,15 @@ public:
 
     bool isPerformingCheckpoint() const { return m_performingMicrotaskCheckpoint; }
 
+    void didQueueRejectedPromiseNotification() { m_hasRejectedPromisesToNotify = true; }
+
 private:
     WEBCORE_EXPORT MicrotaskQueue(JSC::VM&, EventLoop&);
 
     void scheduleToRunIfNeeded() override;
 
     bool m_performingMicrotaskCheckpoint { false };
+    bool m_hasRejectedPromisesToNotify { false };
     WeakPtr<EventLoop> m_eventLoop;
 
     EventLoop::TaskVector m_checkpointTasks;

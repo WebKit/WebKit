@@ -1,0 +1,13 @@
+Setting innerHTML to plain text replaces a single Text child, even when only a live range (not a JS wrapper) refers to that Text node. A range whose boundary was in the removed node moves to the parent.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS range.startContainer is target
+PASS range.startOffset is 0
+PASS target.firstChild.data is "xyz"
+PASS target.innerHTML is "plain"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+plain

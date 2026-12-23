@@ -38,9 +38,9 @@
 
 namespace WebCore {
 
-InsertIntoTextNodeCommand::InsertIntoTextNodeCommand(Ref<Text>&& node, unsigned offset, const String& text, AllowPasswordEcho allowPasswordEcho, EditAction editingAction)
-    : SimpleEditCommand(node->document(), editingAction)
-    , m_node(WTF::move(node))
+InsertIntoTextNodeCommand::InsertIntoTextNodeCommand(Text& node, unsigned offset, const String& text, AllowPasswordEcho allowPasswordEcho, EditAction editingAction)
+    : SimpleEditCommand(node.document(), editingAction)
+    , m_node(node)
     , m_offset(offset)
     , m_text(text)
     , m_allowPasswordEcho(allowPasswordEcho)
@@ -48,6 +48,8 @@ InsertIntoTextNodeCommand::InsertIntoTextNodeCommand(Ref<Text>&& node, unsigned 
     ASSERT(m_offset <= m_node->length());
     ASSERT(!m_text.isEmpty());
 }
+
+InsertIntoTextNodeCommand::~InsertIntoTextNodeCommand() = default;
 
 bool InsertIntoTextNodeCommand::shouldEnablePasswordEcho() const
 {
@@ -68,7 +70,7 @@ void InsertIntoTextNodeCommand::doApply()
     bool passwordEchoEnabled = shouldEnablePasswordEcho();
 
     if (passwordEchoEnabled)
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
 
     if (!m_node->hasEditableStyle())
         return;
@@ -101,7 +103,7 @@ void InsertIntoTextNodeCommand::doUnapply()
 
 void InsertIntoTextNodeCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_node.ptr(), nodes);
+    addNodeAndDescendants(m_node.get(), nodes);
 }
 
 #endif

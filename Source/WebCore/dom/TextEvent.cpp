@@ -30,40 +30,41 @@
 #include "DocumentFragment.h"
 #include "Editor.h"
 #include "EventNames.h"
+#include "JSTextEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextEvent);
 
-Ref<TextEvent> TextEvent::createForBindings()
+TextEvent& TextEvent::createForBindings()
 {
-    return adoptRef(*new TextEvent);
+    return *new TextEvent;
 }
 
-Ref<TextEvent> TextEvent::create(RefPtr<WindowProxy>&& view, const String& data, TextEventInputType inputType)
+TextEvent& TextEvent::create(RefPtr<WindowProxy>&& view, const String& data, TextEventInputType inputType)
 {
-    return adoptRef(*new TextEvent(WTF::move(view), data, inputType));
+    return *new TextEvent(WTF::move(view), data, inputType);
 }
 
-Ref<TextEvent> TextEvent::createForPlainTextPaste(RefPtr<WindowProxy>&& view, const String& data, bool shouldSmartReplace)
+TextEvent& TextEvent::createForPlainTextPaste(RefPtr<WindowProxy>&& view, const String& data, bool shouldSmartReplace)
 {
-    return adoptRef(*new TextEvent(WTF::move(view), data, nullptr, TextEventInputPaste, shouldSmartReplace, false, MailBlockquoteHandling::RespectBlockquote));
+    return *new TextEvent(WTF::move(view), data, nullptr, TextEventInputPaste, shouldSmartReplace, false, MailBlockquoteHandling::RespectBlockquote);
 }
 
-Ref<TextEvent> TextEvent::createForFragmentPaste(RefPtr<WindowProxy>&& view, RefPtr<DocumentFragment>&& data, TextEventInputType inputType, bool shouldSmartReplace, bool shouldMatchStyle, MailBlockquoteHandling mailBlockquoteHandling)
+TextEvent& TextEvent::createForFragmentPaste(RefPtr<WindowProxy>&& view, DocumentFragment* data, TextEventInputType inputType, bool shouldSmartReplace, bool shouldMatchStyle, MailBlockquoteHandling mailBlockquoteHandling)
 {
-    return adoptRef(*new TextEvent(WTF::move(view), emptyString(), WTF::move(data), inputType, shouldSmartReplace, shouldMatchStyle, mailBlockquoteHandling));
+    return *new TextEvent(WTF::move(view), emptyString(), data, inputType, shouldSmartReplace, shouldMatchStyle, mailBlockquoteHandling);
 }
 
-Ref<TextEvent> TextEvent::createForDrop(RefPtr<WindowProxy>&& view, const String& data)
+TextEvent& TextEvent::createForDrop(RefPtr<WindowProxy>&& view, const String& data)
 {
-    return adoptRef(*new TextEvent(WTF::move(view), data, TextEventInputDrop));
+    return *new TextEvent(WTF::move(view), data, TextEventInputDrop);
 }
 
-Ref<TextEvent> TextEvent::createForDictation(RefPtr<WindowProxy>&& view, const String& data, const Vector<DictationAlternative>& dictationAlternatives)
+TextEvent& TextEvent::createForDictation(RefPtr<WindowProxy>&& view, const String& data, const Vector<DictationAlternative>& dictationAlternatives)
 {
-    return adoptRef(*new TextEvent(WTF::move(view), data, dictationAlternatives));
+    return *new TextEvent(WTF::move(view), data, dictationAlternatives);
 }
 
 TextEvent::TextEvent()
@@ -84,11 +85,11 @@ TextEvent::TextEvent(RefPtr<WindowProxy>&& view, const String& data, TextEventIn
 {
 }
 
-TextEvent::TextEvent(RefPtr<WindowProxy>&& view, const String& data, RefPtr<DocumentFragment>&& pastingFragment, TextEventInputType inputType, bool shouldSmartReplace, bool shouldMatchStyle, MailBlockquoteHandling mailBlockquoteHandling)
+TextEvent::TextEvent(RefPtr<WindowProxy>&& view, const String& data, DocumentFragment* pastingFragment, TextEventInputType inputType, bool shouldSmartReplace, bool shouldMatchStyle, MailBlockquoteHandling mailBlockquoteHandling)
     : UIEvent(EventInterfaceType::TextEvent, eventNames().textInputEvent, CanBubble::Yes, IsCancelable::Yes, IsComposed::Yes, WTF::move(view), 0)
     , m_inputType(inputType)
     , m_data(data)
-    , m_pastingFragment(WTF::move(pastingFragment))
+    , m_pastingFragment(*this, pastingFragment)
     , m_shouldSmartReplace(shouldSmartReplace)
     , m_shouldMatchStyle(shouldMatchStyle)
     , m_mailBlockquoteHandling(mailBlockquoteHandling)
@@ -108,6 +109,11 @@ TextEvent::TextEvent(RefPtr<WindowProxy>&& view, const String& data, const Vecto
 
 TextEvent::~TextEvent() = default;
 
+DocumentFragment* TextEvent::pastingFragment() const
+{
+    return m_pastingFragment.get();
+}
+
 void TextEvent::initTextEvent(const AtomString& type, bool canBubble, bool cancelable, RefPtr<WindowProxy>&& view, const String& data)
 {
     if (isBeingDispatched())
@@ -119,7 +125,7 @@ void TextEvent::initTextEvent(const AtomString& type, bool canBubble, bool cance
 
     m_data = data;
 
-    m_pastingFragment = nullptr;
+    m_pastingFragment.clear(*this);
     m_shouldSmartReplace = false;
     m_shouldMatchStyle = false;
     m_mailBlockquoteHandling = MailBlockquoteHandling::RespectBlockquote;

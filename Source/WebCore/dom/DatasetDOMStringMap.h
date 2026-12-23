@@ -25,27 +25,20 @@
 
 #pragma once
 
-#include "ScriptWrappable.h"
-#include <wtf/WeakRef.h>
+#include "Element.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 
 namespace WebCore {
 
-class Element;
-class WeakPtrImplWithEventTargetData;
 template<typename> class ExceptionOr;
 
-class DatasetDOMStringMap final : public ScriptWrappable {
-    WTF_MAKE_TZONE_ALLOCATED(DatasetDOMStringMap);
+class DatasetDOMStringMap final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(DatasetDOMStringMap);
 public:
-    explicit DatasetDOMStringMap(Element& element)
-        : m_element(element)
-    {
-    }
-
-    ~DatasetDOMStringMap();
-
-    NODELETE void ref();
-    void deref();
+    using GCRootType = DatasetDOMStringMap;
+    static DatasetDOMStringMap& create(Element&);
 
     bool isSupportedPropertyName(const String& name) const;
     Vector<String> supportedPropertyNames() const;
@@ -54,12 +47,16 @@ public:
     ExceptionOr<void> setNamedItem(const String& name, const AtomString& value);
     bool deleteNamedProperty(const String& name);
 
-    Element& element() { return m_element; }
+    Element& element() const { return *m_element; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
 
 private:
-    const AtomString* item(const String& name) const;
+    explicit DatasetDOMStringMap(Element&);
 
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    AtomString item(const String& name) const;
+
+    GCMember<Element> m_element;
 };
 
 } // namespace WebCore

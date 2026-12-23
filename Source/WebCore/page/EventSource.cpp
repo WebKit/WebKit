@@ -83,7 +83,7 @@ ExceptionOr<Ref<EventSource>> EventSource::create(ScriptExecutionContext& contex
     // FIXME: Convert this to check the isolated world's Content Security Policy once webkit.org/b/104520 is resolved.
     std::optional<TextPosition> sourcePosition;
     // FIXME(304193): Get source position for workers, too.
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         sourcePosition = document->currentParserSourcePosition();
 
     if (!context.shouldBypassMainWorldContentSecurityPolicy() && !protect(context.contentSecurityPolicy())->allowConnectToSource(fullURL, WTF::move(sourcePosition))) {

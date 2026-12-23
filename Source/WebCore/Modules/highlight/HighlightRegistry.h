@@ -25,8 +25,10 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/Highlight.h>
 #include <WebCore/HighlightVisibility.h>
+#include <wtf/Lock.h>
 #include <wtf/OrderedHashMap.h>
 #include <wtf/RefCounted.h>
 #include <wtf/text/AtomStringHash.h>
@@ -38,16 +40,20 @@ class Document;
 class DOMString;
 class Highlight;
 class StaticRange;
+class WeakPtrImplWithEventTargetData;
 
 struct HighlightHitResult;
 struct HighlightsFromPointOptions;
 
+inline Highlight& highlightFromMapValue(Highlight* value) { return *value; }
+
 class HighlightRegistry : public RefCounted<HighlightRegistry> {
 public:
-    static Ref<HighlightRegistry> create() { return adoptRef(*new HighlightRegistry); }
+    static Ref<HighlightRegistry> create(Document& document) { return adoptRef(*new HighlightRegistry(document)); }
+    using HighlightMap = OrderedHashMap<AtomString, Highlight*>;
 
     void initializeMapLike(DOMMapAdapter&);
-    void setFromMapLike(AtomString&&, Ref<Highlight>&&);
+    void setFromMapLike(AtomString&&, Highlight&);
     void clear();
     bool remove(const AtomString&);
     bool isEmpty() const { return map().isEmpty(); }    
@@ -57,14 +63,24 @@ public:
     WEBCORE_EXPORT void setHighlightVisibility(HighlightVisibility);
 #endif
     
-    WEBCORE_EXPORT void addAnnotationHighlightWithRange(Ref<StaticRange>&&);
-    const OrderedHashMap<AtomString, Ref<Highlight>>& map() const LIFETIME_BOUND { return m_map; }
+    WEBCORE_EXPORT void addAnnotationHighlightWithRange(StaticRange&);
+    const HighlightMap& map() const LIFETIME_BOUND { return m_map; }
+
+    template<typename Visitor> void visitHighlightsInGCThread(Visitor& visitor) const
+    {
+        Locker locker { m_mapLock };
+        for (auto* highlight : m_map.values())
+            visitor.appendUnbarriered(gcCell(*highlight));
+    }
+    void clearForDocumentDestruction();
 
     Vector<HighlightHitResult> highlightsFromPoint(Document&, float x, float y, HighlightsFromPointOptions&&);
     
 private:
-    HighlightRegistry() = default;
-    OrderedHashMap<AtomString, Ref<Highlight>> m_map;
+    explicit HighlightRegistry(Document&);
+    SUPPRESS_UNTRACED_GC_MEMBER HighlightMap m_map;
+    mutable Lock m_mapLock;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 
     HighlightVisibility m_highlightVisibility { HighlightVisibility::Hidden };
 };

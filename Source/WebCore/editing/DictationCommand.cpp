@@ -68,8 +68,8 @@ public:
 
     void addMarkersToTextNode(Text& textNode, unsigned offsetOfInsertion, const String& textToBeInserted) override
     {
-        Ref document = textNode.document();
-        CheckedRef markerController = document->markers();
+        auto& document = textNode.document();
+        CheckedRef markerController = document.markers();
         for (auto& alternative : borrow(m_alternatives)) {
             DocumentMarker::DictationData data { alternative.context, textToBeInserted.substring(alternative.range.location, alternative.range.length) };
             markerController->addMarker(textNode, alternative.range.location + offsetOfInsertion, alternative.range.length, DocumentMarkerType::DictationAlternatives, WTF::move(data));
@@ -86,16 +86,16 @@ private:
     Vector<DictationAlternative> m_alternatives;
 };
 
-DictationCommand::DictationCommand(Ref<Document>&& document, const String& text, const Vector<DictationAlternative>& alternatives)
-    : TextInsertionBaseCommand(WTF::move(document))
+DictationCommand::DictationCommand(Document& document, const String& text, const Vector<DictationAlternative>& alternatives)
+    : TextInsertionBaseCommand(document)
     , m_textToInsert(text)
     , m_alternatives(alternatives)
 {
 }
 
-void DictationCommand::insertText(Ref<Document>&& document, const String& text, const Vector<DictationAlternative>& alternatives, const VisibleSelection& selectionForInsertion)
+void DictationCommand::insertText(Document& document, const String& text, const Vector<DictationAlternative>& alternatives, const VisibleSelection& selectionForInsertion)
 {
-    RefPtr frame { document->frame() };
+    RefPtr frame { document.frame() };
     ASSERT(frame);
 
     VisibleSelection currentSelection = frame->selection().selection();
@@ -104,11 +104,11 @@ void DictationCommand::insertText(Ref<Document>&& document, const String& text, 
 
     RefPtr<DictationCommand> cmd;
     if (newText == text)
-        cmd = DictationCommand::create(WTF::move(document), newText, alternatives);
+        cmd = DictationCommand::create(document, newText, alternatives);
     else {
         // If the text was modified before insertion, the location of dictation alternatives
         // will not be valid anymore. We will just drop the alternatives.
-        cmd = DictationCommand::create(WTF::move(document), newText, Vector<DictationAlternative>());
+        cmd = DictationCommand::create(document, newText, Vector<DictationAlternative>());
     }
     applyTextInsertionCommand(frame.get(), *cmd, selectionForInsertion, currentSelection);
 }

@@ -31,6 +31,7 @@
 #include <WebCore/CachedImageClient.h>
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/DrawableImage.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/MediaSession.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Function.h>
@@ -70,7 +71,7 @@ protected:
 private:
     ArtworkImageLoader(Document&, const String& src, ArtworkImageLoaderCallback&&);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     const String m_src;
     ArtworkImageLoaderCallback m_callback;
     CachedResourceHandle<CachedImage> m_cachedImage;

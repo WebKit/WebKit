@@ -142,7 +142,7 @@ void ChromeClient::requestPointerLock(CompletionHandler<void(PointerLockRequestR
 #endif
 
 #if ENABLE(IMAGE_ANALYSIS)
-void ChromeClient::requestTextRecognition(Element&, TextRecognitionOptions&&, CompletionHandler<void(RefPtr<Element>&&)>&& completion)
+void ChromeClient::requestTextRecognition(Element&, TextRecognitionOptions&&, CompletionHandler<void(Element*)>&& completion)
 {
     if (completion)
         completion({ });

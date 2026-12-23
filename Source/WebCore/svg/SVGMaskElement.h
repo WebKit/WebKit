@@ -32,10 +32,9 @@ namespace WebCore {
 enum class RepaintRectCalculation : bool;
 
 class SVGMaskElement final : public SVGElement, public SVGTests {
-    WTF_MAKE_TZONE_ALLOCATED(SVGMaskElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGMaskElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGMaskElement);
 public:
-    static Ref<SVGMaskElement> create(const QualifiedName&, Document&);
+    static SVGMaskElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& x() const LIFETIME_BOUND { return m_x->currentValue(); }
     const SVGLengthValue& y() const LIFETIME_BOUND { return m_y->currentValue(); }

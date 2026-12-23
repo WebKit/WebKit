@@ -72,7 +72,7 @@ public:
     }
 
     NODELETE bool isOldValueRequested() const;
-    void enqueueMutationRecord(Ref<MutationRecord>&&);
+    void enqueueMutationRecord(MutationRecord&);
 
 private:
     static std::unique_ptr<MutationObserverInterestGroup> createIfNeeded(Node& target, MutationObserverOptionType, MutationRecordDeliveryOptions oldValueFlag, const QualifiedName* attributeName = nullptr);

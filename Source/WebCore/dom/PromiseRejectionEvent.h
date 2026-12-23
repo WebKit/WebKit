@@ -33,16 +33,17 @@ namespace WebCore {
 class DOMPromise;
 
 class PromiseRejectionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PromiseRejectionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PromiseRejectionEvent);
 public:
     struct Init : EventInit {
         Ref<DOMPromise> promise;
         JSC::JSValue reason;
     };
 
-    static Ref<PromiseRejectionEvent> create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static PromiseRejectionEvent& create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new PromiseRejectionEvent(globalObject, type, WTF::move(initializer), isTrusted));
+        EventAllocationScope allocationScope(globalObject);
+        return *new PromiseRejectionEvent(globalObject, type, WTF::move(initializer), isTrusted);
     }
 
     virtual ~PromiseRejectionEvent();

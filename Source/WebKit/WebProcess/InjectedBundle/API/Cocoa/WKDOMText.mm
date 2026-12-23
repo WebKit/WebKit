@@ -38,7 +38,7 @@
 
 - (void)setData:(NSString *)data
 {
-    protect(downcast<WebCore::Text>(*_impl))->setData(data);
+    downcast<WebCore::Text>(*_impl).setData(data);
 }
 
 @end

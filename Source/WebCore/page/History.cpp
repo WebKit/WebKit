@@ -69,7 +69,7 @@ History::History(LocalDOMWindow& window)
 
 static bool isDocumentFullyActive(LocalFrame* frame)
 {
-    return frame && protect(frame->document())->isFullyActive();
+    return frame && frame->document()->isFullyActive();
 }
 
 static Exception documentNotFullyActive()
@@ -269,7 +269,7 @@ ExceptionOr<void> History::stateObjectAdded(RefPtr<SerializedScriptValue>&& data
     if (!frame->page())
         return { };
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     const URL& documentURL = document->url();
     URL fullURL = documentURL;
 

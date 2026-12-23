@@ -32,6 +32,7 @@
 #include "FormListedElement.h"
 #include "HTMLFormControlElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLLabelElement.h"
 #include "MouseEvent.h"
 #include "SelectionRestorationMode.h"
 #include "Settings.h"
@@ -41,13 +42,13 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLLabelElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLLabelElement);
 
 using namespace HTMLNames;
 
 static HTMLElement* elementForAttributeIfLabelable(const HTMLLabelElement& context, const QualifiedName& attributeName)
 {
-    if (RefPtr element = context.elementForAttributeInternal(attributeName)) {
+    if (auto* element = context.elementForAttributeInternal(attributeName)) {
         if (auto* labelableElement = dynamicDowncast<HTMLElement>(*element)) {
             if (labelableElement->isLabelable())
                 return labelableElement;
@@ -62,30 +63,30 @@ inline HTMLLabelElement::HTMLLabelElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(labelTag));
 }
 
-Ref<HTMLLabelElement> HTMLLabelElement::create(const QualifiedName& tagName, Document& document)
+HTMLLabelElement& HTMLLabelElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLLabelElement(tagName, document));
+    return *new HTMLLabelElement(tagName, document);
 }
 
-Ref<HTMLLabelElement> HTMLLabelElement::create(Document& document)
+HTMLLabelElement& HTMLLabelElement::create(Document& document)
 {
-    return adoptRef(*new HTMLLabelElement(labelTag, document));
+    return *new HTMLLabelElement(labelTag, document);
 }
 
-RefPtr<HTMLElement> HTMLLabelElement::control() const
+HTMLElement* HTMLLabelElement::control() const
 {
     if (!hasAttributeWithoutSynchronization(forAttr)) {
         // https://html.spec.whatwg.org/multipage/forms.html#labeled-control
-        for (Ref descendant : descendantsOfType<HTMLElement>(*this)) {
+        for (auto& descendant : descendantsOfType<HTMLElement>(*this)) {
             if (document().settings().shadowRootReferenceTargetEnabled()) {
-                RefPtr referenceTarget = dynamicDowncast<HTMLElement>(descendant->resolveReferenceTarget());
+                auto* referenceTarget = dynamicDowncast<HTMLElement>(descendant.resolveReferenceTarget());
                 if (referenceTarget && referenceTarget->isLabelable())
-                    return referenceTarget.get();
+                    return referenceTarget;
                 continue;
             }
 
-            if (descendant->isLabelable()) {
-                return const_cast<HTMLElement*>(descendant.ptr());
+            if (descendant.isLabelable()) {
+                return const_cast<HTMLElement*>(&descendant);
             }
         }
         return nullptr;
@@ -93,21 +94,21 @@ RefPtr<HTMLElement> HTMLLabelElement::control() const
     return isConnected() ? elementForAttributeIfLabelable(*this, forAttr) : nullptr;
 }
 
-RefPtr<HTMLElement> HTMLLabelElement::controlForBindings() const
+HTMLElement* HTMLLabelElement::controlForBindings() const
 {
     return dynamicDowncast<HTMLElement>(retargetReferenceTargetForBindings(control()));
 }
 
 HTMLFormElement* HTMLLabelElement::form() const
 {
-    if (RefPtr element = control()) {
+    if (auto* element = control()) {
         if (auto* listedElement = element->asValidatedFormListedElement())
             return listedElement->form();
     }
     return nullptr;
 }
 
-RefPtr<HTMLFormElement> HTMLLabelElement::formForBindings() const
+HTMLFormElement* HTMLLabelElement::formForBindings() const
 {
     // FIXME: The downcast should be unnecessary, but the WPT was written before https://github.com/WICG/webcomponents/issues/1072 was resolved. Update once the WPT has been updated.
     return dynamicDowncast<HTMLFormElement>(retargetReferenceTargetForBindings(form()));
@@ -122,7 +123,7 @@ void HTMLLabelElement::setActive(bool down, Style::InvalidationScope invalidatio
     HTMLElement::setActive(down, invalidationScope);
 
     // Also update our corresponding control.
-    if (auto element = control())
+    if (auto* element = control())
         element->setActive(down);
 }
 
@@ -135,13 +136,13 @@ void HTMLLabelElement::setHovered(bool over, Style::InvalidationScope invalidati
     HTMLElement::setHovered(over, invalidationScope, request);
 
     // Also update our corresponding control.
-    if (auto element = control())
+    if (auto* element = control())
         element->setHovered(over);
 }
 
 bool HTMLLabelElement::isEventTargetedAtInteractiveDescendants(Event& event) const
 {
-    RefPtr node = dynamicDowncast<Node>(*event.target());
+    auto* node = dynamicDowncast<Node>(*event.target());
     if (!node)
         return false;
 
@@ -150,11 +151,11 @@ bool HTMLLabelElement::isEventTargetedAtInteractiveDescendants(Event& event) con
     // The event path was computed before that mutation, so the label still
     // default-handles the click and must do nothing. Only bail when the target
     // is still connected but outside the label.
-    if (node->isConnected() && !isShadowIncludingInclusiveAncestorOf(node.get()))
+    if (node->isConnected() && !isShadowIncludingInclusiveAncestorOf(node))
         return false;
 
-    for (RefPtr it = node; it && it != this; it = it->parentElementInComposedTree()) {
-        RefPtr element = dynamicDowncast<HTMLElement>(*it);
+    for (auto* it = node; it && it != this; it = it->parentElementInComposedTree()) {
+        auto* element = dynamicDowncast<HTMLElement>(*it);
         if (element && element->isInteractiveContent())
             return true;
     }
@@ -164,12 +165,12 @@ bool HTMLLabelElement::isEventTargetedAtInteractiveDescendants(Event& event) con
 void HTMLLabelElement::defaultEventHandler(Event& event)
 {
     if (isAnyClick(event) && !m_processingClick) {
-        auto control = this->control();
+        auto* control = this->control();
 
         // If we can't find a control or if the control received the click
         // event, then there's no need for us to do anything.
-        RefPtr eventTarget = dynamicDowncast<Node>(event.target());
-        if (!control || (eventTarget && control->isShadowIncludingInclusiveAncestorOf(eventTarget.get()))) {
+        auto* eventTarget = dynamicDowncast<Node>(event.target());
+        if (!control || (eventTarget && control->isShadowIncludingInclusiveAncestorOf(eventTarget))) {
             HTMLElement::defaultEventHandler(event);
             return;
         }
@@ -187,7 +188,7 @@ void HTMLLabelElement::defaultEventHandler(Event& event)
 
         control->dispatchSimulatedClick(&event);
 
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
         if (control->isMouseFocusable())
             control->focus({ { }, { }, { }, { }, { }, FocusTrigger::Click, { } });
 
@@ -199,7 +200,7 @@ void HTMLLabelElement::defaultEventHandler(Event& event)
 
 bool HTMLLabelElement::willRespondToMouseClickEventsWithEditability(Editability editability) const
 {
-    auto element = control();
+    auto* element = control();
     return (element && element->willRespondToMouseClickEventsWithEditability(editability)) || HTMLElement::willRespondToMouseClickEventsWithEditability(editability);
 }
 
@@ -210,10 +211,9 @@ bool HTMLLabelElement::hasActivationBehavior() const
 
 void HTMLLabelElement::focus(const FocusOptions& options)
 {
-    Ref protectedThis(*this);
-    Ref document = this->document();
-    if (document->haveStylesheetsLoaded()) {
-        document->updateLayout();
+    auto& document = this->document();
+    if (document.haveStylesheetsLoaded()) {
+        document.updateLayout();
         if (isFocusable()) {
             // The value of restorationMode is not used for label elements as it doesn't override updateFocusAppearance.
             Element::focus(options);
@@ -222,13 +222,13 @@ void HTMLLabelElement::focus(const FocusOptions& options)
     }
 
     // To match other browsers, always restore previous selection.
-    if (auto element = control())
+    if (auto* element = control())
         element->focus({ { }, { }, SelectionRestorationMode::RestoreOrSelectAll, options.direction });
 }
 
 bool HTMLLabelElement::accessKeyAction(bool sendMouseEvents)
 {
-    if (auto element = control())
+    if (auto* element = control())
         return element->accessKeyAction(sendMouseEvents);
 
     return HTMLElement::accessKeyAction(sendMouseEvents);
@@ -239,8 +239,8 @@ auto HTMLLabelElement::insertionSteps(InsertionType insertionType, ContainerNode
     auto result = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
 
     if (parentOfInsertedTree.isInTreeScope() && insertionType.treeScopeChanged) {
-        Ref newScope = parentOfInsertedTree.treeScope();
-        if (newScope->shouldCacheLabelsByForAttribute())
+        auto& newScope = parentOfInsertedTree.treeScope();
+        if (newScope.shouldCacheLabelsByForAttribute())
             updateLabel(newScope, nullAtom(), attributeWithoutSynchronization(forAttr));
     }
 
@@ -264,8 +264,8 @@ void HTMLLabelElement::updateLabel(TreeScope& scope, const AtomString& oldForAtt
 void HTMLLabelElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
     if (oldParentOfRemovedTree.isInTreeScope() && removalType.treeScopeChanged) {
-        Ref oldScope = oldParentOfRemovedTree.treeScope();
-        if (oldScope->shouldCacheLabelsByForAttribute())
+        auto& oldScope = oldParentOfRemovedTree.treeScope();
+        if (oldScope.shouldCacheLabelsByForAttribute())
             updateLabel(oldScope, attributeWithoutSynchronization(forAttr), nullAtom());
     }
 
@@ -278,13 +278,13 @@ void HTMLLabelElement::movingSteps(MovingType movingType, ContainerNode& oldPare
 
     const auto& forValue = attributeWithoutSynchronization(forAttr);
     if (movingType.didRemoveFromOldTreeScope) {
-        Ref oldScope = oldParent.treeScope();
-        if (oldScope->shouldCacheLabelsByForAttribute())
+        auto& oldScope = oldParent.treeScope();
+        if (oldScope.shouldCacheLabelsByForAttribute())
             updateLabel(oldScope, forValue, nullAtom());
     }
     if (movingType.didInsertIntoNewTreeScope) {
-        Ref newScope = treeScope();
-        if (newScope->shouldCacheLabelsByForAttribute())
+        auto& newScope = treeScope();
+        if (newScope.shouldCacheLabelsByForAttribute())
             updateLabel(newScope, nullAtom(), forValue);
     }
 }

@@ -85,6 +85,9 @@ MarkedBlock::Handle::~Handle()
     }
     m_directory->removeBlock(this, BlockDirectory::WillDeleteBlock::Yes);
     m_block->~MarkedBlock();
+#if ASAN_ENABLED
+    __asan_unpoison_memory_region(m_block, blockSize);
+#endif
     m_alignedMemoryAllocator->freeAlignedMemory(m_block);
     heap.didFreeBlock(blockSize);
 }
@@ -443,6 +446,10 @@ void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned 
     m_index = index;
     m_directory = directory;
     blockHeader().m_subspace = directory->subspace();
+
+#if ASAN_ENABLED
+    __asan_unpoison_memory_region(&block(), blockSize);
+#endif
     
     size_t cellSize = directory->cellSize();
     m_atomsPerCell = (cellSize + atomSize - 1) / atomSize;
@@ -530,7 +537,8 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     if (sweepMode == SweepOnly && !needsDestruction) {
         Locker locker { m_directory->bitvectorLock().mutate() };
         m_directory->assertInUse(index());
-        m_directory->setIsUnswept(index(), false);
+        if (m_directory->testAndClearIsUnswept(index()))
+            m_directory->noteClearedUnsweptBlock(index());
         return;
     }
 

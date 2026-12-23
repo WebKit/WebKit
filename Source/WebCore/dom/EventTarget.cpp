@@ -58,7 +58,6 @@
 #include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/UniqueRef.h>
 
 template class mpark::variant<WebCore::AddEventListenerOptions, bool>;
 template class mpark::variant<WebCore::EventListenerOptions, bool>;
@@ -67,12 +66,33 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(EventTargetData);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(EventTarget);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ScriptWrappableEventTarget);
 
-struct SameSizeAsEventTarget : ScriptWrappable, CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
+struct SameSizeAsEventTarget : CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
     virtual ~SameSizeAsEventTarget() = default; // Allocate vtable pointer.
 };
 
 static_assert(sizeof(EventTarget) == sizeof(SameSizeAsEventTarget), "EventTarget should stay small");
+
+struct SameSizeAsEventTargetWithScriptWrappable : ScriptWrappable, CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
+    virtual ~SameSizeAsEventTargetWithScriptWrappable() = default;
+};
+
+static_assert(sizeof(ScriptWrappableEventTarget) == sizeof(SameSizeAsEventTargetWithScriptWrappable), "ScriptWrappableEventTarget must have the size EventTarget had as a ScriptWrappable");
+static_assert(alignof(ScriptWrappableEventTarget) == alignof(SameSizeAsEventTargetWithScriptWrappable), "ScriptWrappableEventTarget must have the alignment EventTarget had as a ScriptWrappable");
+static_assert(sizeof(ScriptWrappableEventTarget) == sizeof(EventTarget) + sizeof(ScriptWrappable), "ScriptWrappableEventTarget should have no padding");
+#if CPU(ADDRESS64) && !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
+static_assert(sizeof(EventTarget) == 16 && sizeof(ScriptWrappableEventTarget) == 24);
+#endif
+
+ScriptWrappableEventTarget::~ScriptWrappableEventTarget() = default;
+
+ScriptWrappable* EventTarget::scriptWrappable()
+{
+    if (isGCAllocatedEventTarget())
+        return nullptr;
+    return static_cast<ScriptWrappableEventTarget*>(this);
+}
 
 Ref<EventTarget> EventTarget::create(ScriptExecutionContext& context)
 {
@@ -84,11 +104,6 @@ EventTarget::~EventTarget()
     // Explicitly tearing down since WeakPtrImpl can be alive longer than EventTarget.
     if (auto* eventTargetData = this->eventTargetData())
         eventTargetData->clear(*this);
-}
-
-WebCoreOpaqueRoot EventTarget::opaqueRoot() const
-{
-    return WebCoreOpaqueRoot { const_cast<EventTarget*>(this) };
 }
 
 bool EventTarget::isPaymentRequest() const
@@ -127,13 +142,14 @@ bool EventTarget::addEventListener(const AtomString& eventType, Ref<EventListene
     RefPtr registeredListener = ensureEventTargetData().eventListenerMap.add(eventType, listener.copyRef(), { options.capture, passive.value_or(false), options.once, trustedOnly });
     if (!registeredListener)
         return false;
+    writeBarrierAfterListenerStoreIfGCAllocated();
 
     if (RefPtr signal = options.signal) {
-        auto abortAlgorithmIdentifier = signal->addAlgorithm([weakThis = WeakPtr { *this }, eventType, registeredListener = Ref { *registeredListener }](JSC::JSValue) {
+        auto abortAlgorithmIdentifier = signal->addAlgorithm([weakThis = GCWeak { *this }, eventType, registeredListener = Ref { *registeredListener }](JSC::JSValue) {
             // The listener may have been removed while the signal runs its abort algorithms, and another one with the
             // same callback and capture added; that one must stay.
-            if (weakThis && !registeredListener->wasRemoved())
-                Ref { *weakThis }->removeEventListener(eventType, protect(registeredListener->callback()), { .capture = registeredListener->useCapture() });
+            if (RefPtr protectedThis = weakThis.lock(); protectedThis && !registeredListener->wasRemoved())
+                protectedThis->removeEventListener(eventType, protect(registeredListener->callback()), { .capture = registeredListener->useCapture() });
         });
         registeredListener->setAbortSignal(*signal, abortAlgorithmIdentifier);
     }
@@ -143,6 +159,14 @@ bool EventTarget::addEventListener(const AtomString& eventType, Ref<EventListene
 
     eventListenersDidChange();
     return true;
+}
+
+void EventTarget::writeBarrierAfterListenerStoreIfGCAllocated()
+{
+    if (!isGCAllocatedEventTarget())
+        return;
+    auto* cell = std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(this) - 16);
+    static_cast<JSC::HeapCell*>(cell)->vm().writeBarrier(cell);
 }
 
 bool EventTarget::addEventListener(const AtomString& eventType, Ref<EventListener>&& listener)
@@ -211,6 +235,7 @@ void EventTarget::setAttributeEventListener(const AtomString& eventType, JSC::JS
 
         InspectorInstrumentation::willRemoveEventListener(*this, eventType, *existingListener, capture);
         existingListener->replaceJSFunctionForAttributeListener(asObject(listener), &jsEventTarget);
+        writeBarrierAfterListenerStoreIfGCAllocated();
         InspectorInstrumentation::didAddEventListener(*this, eventType, *existingListener, capture);
     } else
         addEventListener(eventType, JSMaybeErrorEventListener::create(*asObject(listener), jsEventTarget, true, isolatedWorld), { });
@@ -236,6 +261,7 @@ bool EventTarget::setAttributeEventListener(const AtomString& eventType, RefPtr<
 #endif
 
         eventTargetData()->eventListenerMap.replacePreservingOptions(eventType, *existingListener, *listener);
+        writeBarrierAfterListenerStoreIfGCAllocated();
 
         InspectorInstrumentation::didAddEventListener(*this, eventType, *listener, false);
 
@@ -313,7 +339,7 @@ const AtomString& EventTarget::legacyTypeForEvent(const Event& event)
 void EventTarget::fireEventListeners(Event& event, EventInvokePhase phase)
 {
 #if !ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
-    if (RefPtr node = dynamicDowncast<Node>(*this))
+    if (auto* node = dynamicDowncast<Node>(*this))
         ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(*node));
     else
         ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::isScriptAllowedInMainThread());

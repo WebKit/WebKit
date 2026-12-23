@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "RenderTreeBuilder.h"
 #include "RenderTreeDocumentState.h"
 #include "RenderTreePageSettings.h"
@@ -87,7 +88,7 @@ private:
     void destroyAndCancelAnimationsForSubtree(RenderElement&);
 
     struct Parent {
-        CheckedPtr<Element> element;
+        GCPersistent<Element> element;
         const Style::ElementUpdate* update { nullptr };
         std::optional<RenderTreePosition> renderTreePosition;
 
@@ -127,7 +128,7 @@ private:
 
     NODELETE RenderView& renderView();
 
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
     std::unique_ptr<Style::Update> m_styleUpdate;
 
     Vector<Parent> m_parentStack;

@@ -28,10 +28,10 @@
 #include "FloatRect.h"
 #include "LayoutSize.h"
 #include "ResizeObserverBoxOptions.h"
+#include <WebCore/GCWeak.h>
 
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WTF {
 class TextStream;
@@ -74,7 +74,7 @@ private:
     std::optional<BoxSizes> computeObservedSizes() const;
     LayoutPoint computeTargetLocation() const;
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_target;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_target;
     BoxSizes m_lastObservationSizes;
     ResizeObserverBoxOptions m_observedBox;
 };

@@ -22,6 +22,7 @@
 #include "SVGMPathElement.h"
 
 #include "Document.h"
+#include "JSSVGMPathElement.h"
 #include "SVGAnimateMotionElement.h"
 #include "SVGDocumentExtensions.h"
 #include "SVGElementTypeHelpers.h"
@@ -31,7 +32,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGMPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGMPathElement);
 
 inline SVGMPathElement::SVGMPathElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -40,15 +41,12 @@ inline SVGMPathElement::SVGMPathElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(SVGNames::mpathTag));
 }
 
-Ref<SVGMPathElement> SVGMPathElement::create(const QualifiedName& tagName, Document& document)
+SVGMPathElement& SVGMPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGMPathElement(tagName, document));
+    return *new SVGMPathElement(tagName, document);
 }
 
-SVGMPathElement::~SVGMPathElement()
-{
-    clearResourceReferences();
-}
+SVGMPathElement::~SVGMPathElement() = default;
 
 void SVGMPathElement::buildPendingResource()
 {
@@ -56,18 +54,18 @@ void SVGMPathElement::buildPendingResource()
     if (!isConnected())
         return;
 
-    auto target = SVGURIReference::targetElementFromIRIString(href(), protect(treeScopeForSVGReferences()));
+    auto target = SVGURIReference::targetElementFromIRIString(href(), treeScopeForSVGReferences());
     if (!target.element) {
         // Do not register as pending if we are already pending this resource.
-        Ref treeScope = treeScopeForSVGReferences();
-        if (treeScope->isPendingSVGResource(*this, target.identifier))
+        auto& treeScope = treeScopeForSVGReferences();
+        if (treeScope.isPendingSVGResource(*this, target.identifier))
             return;
 
         if (!target.identifier.isEmpty()) {
-            treeScope->addPendingSVGResource(target.identifier, *this);
+            treeScope.addPendingSVGResource(target.identifier, *this);
             ASSERT(hasPendingResources());
         }
-    } else if (RefPtr svgElement = dynamicDowncast<SVGElement>(*target.element))
+    } else if (auto* svgElement = dynamicDowncast<SVGElement>(*target.element))
         svgElement->addReferencingElement(*this);
 
     targetPathChanged();
@@ -116,15 +114,15 @@ void SVGMPathElement::svgAttributeChanged(const QualifiedName& attrName)
     SVGElement::svgAttributeChanged(attrName);
 }
 
-RefPtr<SVGPathElement> SVGMPathElement::pathElement()
+SVGPathElement* SVGMPathElement::pathElement()
 {
-    auto target = targetElementFromIRIString(href(), protect(treeScopeForSVGReferences()));
-    return dynamicDowncast<SVGPathElement>(target.element);
+    auto target = targetElementFromIRIString(href(), treeScopeForSVGReferences());
+    return dynamicDowncast<SVGPathElement>(target.element.get());
 }
 
 void SVGMPathElement::targetPathChanged()
 {
-    if (RefPtr animateMotionElement = dynamicDowncast<SVGAnimateMotionElement>(parentNode()))
+    if (auto* animateMotionElement = dynamicDowncast<SVGAnimateMotionElement>(parentNode()))
         animateMotionElement->updateAnimationPath();
 }
 

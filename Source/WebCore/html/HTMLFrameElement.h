@@ -30,10 +30,9 @@ namespace WebCore {
 class RenderFrame;
 
 class HTMLFrameElement final : public HTMLFrameElementBase {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFrameElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFrameElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFrameElement);
 public:
-    NODELETE static Ref<HTMLFrameElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLFrameElement& create(const QualifiedName&, Document&);
 
     bool hasFrameBorder() const { return m_frameBorder; }
     NODELETE bool noResize() const;

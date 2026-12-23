@@ -56,7 +56,7 @@ LegacyRenderSVGResourceFilter::~LegacyRenderSVGResourceFilter() = default;
 
 bool LegacyRenderSVGResourceFilter::isIdentity() const
 {
-    return SVGFilterRenderer::isIdentity(protect(filterElement()));
+    return SVGFilterRenderer::isIdentity(filterElement());
 }
 
 void LegacyRenderSVGResourceFilter::removeAllClientsFromCache()
@@ -103,11 +103,11 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
         return { ApplyResult::ResourceApplied };
     }
 
-    Ref filterElement = this->filterElement();
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
+    auto& filterElement = this->filterElement();
+    auto* contextElement = dynamicDowncast<SVGElement>(renderer.element());
     auto targetBoundingBox = renderer.objectBoundingBox();
 
-    auto filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), filterElement.get(), filterElement->filterUnits(), targetBoundingBox);
+    auto filterRegion = SVGLengthContext::resolveRectangle(contextElement, filterElement, filterElement.filterUnits(), targetBoundingBox);
     if (filterRegion.isEmpty()) {
         m_rendererFilterDataMap.remove(renderer);
         return { };
@@ -135,7 +135,7 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     auto renderingOptions(renderer.settings().showDebugBorders() ? std::make_optional(FilterRenderingOption::ShowDebugOverlay) : std::nullopt);
 
     // Create the SVGFilterRenderer object.
-    filterData->setFilter(SVGFilterRenderer::create(contextElement.get(), filterElement, FilterGeometry {
+    filterData->setFilter(SVGFilterRenderer::create(contextElement, filterElement, FilterGeometry {
         .referenceBox = targetBoundingBox,
         .filterRegion = filterRegion,
         .userSpaceOffset = { },
@@ -230,15 +230,15 @@ void LegacyRenderSVGResourceFilter::postApplyResource(RenderElement& renderer, G
 
 FloatRect LegacyRenderSVGResourceFilter::resourceBoundingBox(const RenderObject& object, RepaintRectCalculation)
 {
-    Ref filterElement = this->filterElement();
+    auto& filterElement = this->filterElement();
 
     CheckedPtr renderer = dynamicDowncast<RenderElement>(object);
     if (!renderer)
-        return SVGLengthContext::resolveRectangle(filterElement.get(), filterElement->filterUnits(), object.objectBoundingBox());
+        return SVGLengthContext::resolveRectangle(filterElement, filterElement.filterUnits(), object.objectBoundingBox());
 
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer->element());
+    auto* contextElement = dynamicDowncast<SVGElement>(renderer->element());
 
-    return SVGLengthContext::resolveRectangle(contextElement.get(), filterElement.get(), filterElement->filterUnits(), object.objectBoundingBox());
+    return SVGLengthContext::resolveRectangle(contextElement, filterElement, filterElement.filterUnits(), object.objectBoundingBox());
 }
 
 void LegacyRenderSVGResourceFilter::markFilterForRepaint(FilterEffect& effect)

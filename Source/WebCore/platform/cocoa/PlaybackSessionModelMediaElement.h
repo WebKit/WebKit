@@ -29,6 +29,7 @@
 #if PLATFORM(IOS_FAMILY) || (PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE))
 
 #include <WebCore/EventListener.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HTMLMediaElement.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/ImmersiveVideoMetadata.h>
@@ -172,11 +173,11 @@ private:
     NODELETE WTFLogChannel& logChannel() const;
 #endif
 
-    RefPtr<HTMLMediaElement> m_mediaElement;
+    GCPersistent<HTMLMediaElement> m_mediaElement;
     bool m_isListening { false };
     HashSet<CheckedPtr<PlaybackSessionModelClient>> m_clients;
-    Vector<Ref<TextTrack>> m_legibleTracksForMenu;
-    Vector<Ref<AudioTrack>> m_audioTracksForMenu;
+    Vector<GCPersistent<TextTrack>> m_legibleTracksForMenu;
+    Vector<GCPersistent<AudioTrack>> m_audioTracksForMenu;
     AudioSessionSoundStageSize m_soundStageSize;
     std::optional<ImmersiveVideoMetadata> m_immersiveVideoMetadata;
     std::optional<PlatformTimeRanges> m_lastSeekableRanges;

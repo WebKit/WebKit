@@ -116,11 +116,11 @@ template<typename CharacterType> std::optional<FloatRect> SVGFitToViewBox::parse
     };
     auto reportWarning = [&](ASCIILiteral problem) {
         if (context == ParsingContext::Attribute)
-            protect(protect(m_viewBox->contextElement()->document())->svgExtensions())->reportWarning(message(problem));
+            protect(m_viewBox->contextElement()->document().svgExtensions())->reportWarning(message(problem));
     };
     auto reportError = [&](ASCIILiteral problem) {
         if (context == ParsingContext::Attribute)
-            protect(protect(m_viewBox->contextElement()->document())->svgExtensions())->reportError(message(problem));
+            protect(m_viewBox->contextElement()->document().svgExtensions())->reportError(message(problem));
     };
 
     skipOptionalSVGSpaces(buffer);

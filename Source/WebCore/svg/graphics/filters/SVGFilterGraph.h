@@ -28,20 +28,61 @@
 
 #include "SourceAlpha.h"
 #include "SourceGraphic.h"
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
 template<typename NodeType>
+struct SVGFilterGraphRefTraits {
+    using StoredRef = Ref<NodeType>;
+    using StoredPtr = RefPtr<NodeType>;
+    using PassNode = Ref<NodeType>&&;
+    using ReturnPtr = RefPtr<NodeType>;
+    using NodeVector = Vector<Ref<NodeType>>;
+    using StackVector = Vector<Ref<NodeType>>;
+
+    static NodeType* toRaw(const StoredRef& node) { return node.ptr(); }
+    static NodeType* toRaw(const StoredPtr& node) { return node.get(); }
+    static NodeType& toRef(const StoredRef& node) { return node.get(); }
+    static StoredRef toStoredRef(ReturnPtr&& node) { return node.releaseNonNull(); }
+    static StoredRef makeKey(NodeType& node) { return { node }; }
+    static NodeType& lookupKey(NodeType& node) { return node; }
+};
+
+template<typename NodeType>
+struct SVGFilterGraphGCTraits {
+    using StoredRef = GCPersistent<NodeType>;
+    using StoredPtr = GCPersistent<NodeType>;
+    using PassNode = NodeType&;
+    using ReturnPtr = NodeType*;
+    using NodeVector = Vector<GCPersistent<NodeType>>;
+    using StackVector = GCRootedVector<NodeType*>;
+
+    static NodeType* toRaw(const StoredRef& node) { return node.get(); }
+    static NodeType* toRaw(NodeType* node) { return node; }
+    static NodeType& toRef(const StoredRef& node) { return *node; }
+    static StoredRef toStoredRef(NodeType* node) { return { node }; }
+    static StoredRef makeKey(NodeType& node) { return { node }; }
+    static NodeType* lookupKey(NodeType& node) { return &node; }
+};
+
+template<typename NodeType, typename Traits = SVGFilterGraphRefTraits<NodeType>>
 class SVGFilterGraph {
 public:
-    using NodeVector = Vector<Ref<NodeType>>;
+    using StoredRef = typename Traits::StoredRef;
+    using StoredPtr = typename Traits::StoredPtr;
+    using PassNode = typename Traits::PassNode;
+    using ReturnPtr = typename Traits::ReturnPtr;
+    using NodeVector = typename Traits::NodeVector;
+    using StackVector = typename Traits::StackVector;
 
     virtual ~SVGFilterGraph() = default;
 
-    virtual void addNamedNode(const AtomString& id, Ref<NodeType>&&) = 0;
-    virtual RefPtr<NodeType> getNamedNode(const AtomString& id) const = 0;
+    virtual void addNamedNode(const AtomString& id, PassNode) = 0;
+    virtual ReturnPtr getNamedNode(const AtomString& id) const = 0;
 
     std::optional<NodeVector> getNamedNodes(std::span<const AtomString> names) const
     {
@@ -49,7 +90,7 @@ public:
 
         for (auto& name : names) {
             if (auto node = getNamedNode(name))
-                nodes.append(node.releaseNonNull());
+                nodes.append(Traits::toStoredRef(WTF::move(node)));
             else if (!isSourceName(name))
                 return std::nullopt;
         }
@@ -59,17 +100,17 @@ public:
 
     void setNodeInputs(NodeType& node, NodeVector&& inputs)
     {
-        m_nodeInputs.set({ node }, WTF::move(inputs));
+        m_nodeInputs.set(Traits::makeKey(node), WTF::move(inputs));
     }
 
     NodeVector getNodeInputs(NodeType& node) const
     {
-        return m_nodeInputs.get(node);
+        return m_nodeInputs.get(Traits::lookupKey(node));
     }
 
     NodeVector nodes() const
     {
-        return WTF::map(m_nodeInputs, [] (auto& pair) -> Ref<NodeType> {
+        return WTF::map(m_nodeInputs, [](auto& pair) -> StoredRef {
             return pair.key;
         });
     }
@@ -79,11 +120,11 @@ public:
     template<typename Callback>
     bool visit(NOESCAPE const Callback& callback)
     {
-        RefPtr lastNode = m_lastNode;
+        ReturnPtr lastNode = m_lastNode.get();
         if (!lastNode)
             return false;
 
-        Vector<Ref<NodeType>> stack;
+        StackVector stack;
         return visit(*lastNode, stack, 0, callback);
     }
 
@@ -94,31 +135,34 @@ protected:
     }
 
     template<typename Callback>
-    bool visit(NodeType& node, Vector<Ref<NodeType>>& stack, unsigned level, NOESCAPE const Callback& callback)
+    bool visit(NodeType& node, StackVector& stack, unsigned level, NOESCAPE const Callback& callback)
     {
         // A cycle is detected.
-        if (stack.containsIf([&](auto& item) { return item.ptr() == &node; }))
+        if (stack.findIf([&](auto& item) { return Traits::toRaw(item) == &node; }) != notFound)
             return false;
 
-        stack.append(node);
+        if constexpr (std::is_pointer_v<typename StackVector::ValueType>)
+            stack.append(&node);
+        else
+            stack.append(node);
 
         callback(node, level);
 
         for (auto& input : getNodeInputs(node)) {
-            if (!visit(input, stack, level + 1, callback))
+            if (!visit(Traits::toRef(input), stack, level + 1, callback))
                 return false;
         }
 
         ASSERT(!stack.isEmpty());
-        ASSERT(stack.last().ptr() == &node);
+        ASSERT(Traits::toRaw(stack.last()) == &node);
 
         stack.removeLast();
         return true;
     }
 
-    HashMap<AtomString, Ref<NodeType>> m_namedNodes;
-    HashMap<Ref<NodeType>, NodeVector> m_nodeInputs;
-    RefPtr<NodeType> m_lastNode;
+    HashMap<AtomString, StoredRef> m_namedNodes;
+    HashMap<StoredRef, NodeVector> m_nodeInputs;
+    StoredPtr m_lastNode;
 };
 
 } // namespace WebCore

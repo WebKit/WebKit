@@ -43,9 +43,9 @@ class VoidCallback;
 enum class CreatePlugins : bool { No, Yes };
 
 class HTMLPlugInElement : public HTMLFrameOwnerElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLPlugInElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLPlugInElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLPlugInElement);
 public:
+    void gcClearWeakPointersOfOwnedObjects() const;
     virtual ~HTMLPlugInElement();
 
     void resetInstance();

@@ -34,11 +34,11 @@
 namespace WebCore {
 
 class SpeechSynthesisErrorEvent final : public SpeechSynthesisEvent {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechSynthesisErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechSynthesisErrorEvent);
 public:
     using Init = SpeechSynthesisErrorEventInit;
 
-    NODELETE static Ref<SpeechSynthesisErrorEvent> create(const AtomString& type, Init&&);
+    NODELETE static SpeechSynthesisErrorEvent& create(const AtomString& type, Init&&);
 
     SpeechSynthesisErrorCode error() const { return m_error; }
 

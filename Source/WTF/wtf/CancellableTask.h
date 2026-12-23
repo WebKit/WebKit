@@ -61,6 +61,7 @@ private:
 };
 
 class TaskCancellationGroup {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(TaskCancellationGroup);
 public:
     TaskCancellationGroup()
         : m_impl(TaskCancellationGroupImpl::create())

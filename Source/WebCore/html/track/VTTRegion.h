@@ -35,35 +35,42 @@
 
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/FloatPoint.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/HTMLDivElement.h>
 #include <WebCore/TextTrack.h>
 #include <WebCore/Timer.h>
 #include <wtf/LoggerHelper.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
 
-class HTMLDivElement;
 class VTTCueBox;
 class VTTScanner;
 
-class WEBCORE_EXPORT VTTRegion final
-    : public RefCounted<VTTRegion>
-    , public ContextDestructionObserver
+class VTTRegion final
+    : public ContextDestructionObserver
+    , public GCObject
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
 #endif
 {
+    WEBCORE_MAKE_GC_ALLOCATED(VTTRegion);
 public:
-    static Ref<VTTRegion> create(ScriptExecutionContext& context)
+    using GCRootType = VTTRegion;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
+    static VTTRegion& create(ScriptExecutionContext& context)
     {
-        return adoptRef(*new VTTRegion(context));
+        return *new VTTRegion(context);
     }
 
     virtual ~VTTRegion();
 
-    // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    void ref() const final;
+    void deref() const final;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     const String& id() const LIFETIME_BOUND { return m_id; }
     void setId(const String&);
@@ -97,7 +104,7 @@ public:
 
     HTMLDivElement& getDisplayTree();
     
-    void appendTextTrackCueBox(Ref<TextTrackCueBox>&&);
+    void appendTextTrackCueBox(TextTrackCueBox&);
     void displayLastTextTrackCueBox();
     void willRemoveTextTrackCueBox(VTTCueBox*);
 
@@ -151,8 +158,8 @@ private:
 
     // The cue container is the container that is scrolled up to obtain the
     // effect of scrolling cues when this is enabled for the regions.
-    const RefPtr<HTMLDivElement> m_cueContainer;
-    const RefPtr<HTMLDivElement> m_regionDisplayTree;
+    GCMember<HTMLDivElement> m_cueContainer;
+    GCMember<HTMLDivElement> m_regionDisplayTree;
 
     // Keep track of the current numeric value of the css "top" property.
     double m_currentTop { 0 };
@@ -171,6 +178,20 @@ private:
     mutable uint64_t m_logIdentifier { 0 };
 #endif
 };
+
+inline void VTTRegion::ref() const
+{
+}
+
+inline void VTTRegion::deref() const
+{
+}
+
+template<typename Visitor> void VTTRegion::visitGCMembers(Visitor& visitor) const
+{
+    m_cueContainer.visit(visitor, *this);
+    m_regionDisplayTree.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

@@ -33,18 +33,17 @@
 
 namespace WebCore {
 
-void WebContentReader::addFragment(Ref<DocumentFragment>&& newFragmentMoveIn)
+void WebContentReader::addFragment(DocumentFragment& newFragment)
 {
-    Ref newFragment = WTF::move(newFragmentMoveIn);
     if (!m_fragment)
-        m_fragment = WTF::move(newFragment);
+        m_fragment = &newFragment;
     else
-        protect(fragment())->appendChild(newFragment);
+        fragment()->appendChild(newFragment);
 }
 
 bool FrameWebContentReader::shouldSanitize() const
 {
-    RefPtr document = m_frame->document();
+    auto* document = m_frame->document();
     ASSERT(document);
     return document->originIdentifierForPasteboard() != contentOrigin();
 }

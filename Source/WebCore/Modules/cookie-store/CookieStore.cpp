@@ -130,8 +130,8 @@ void CookieStore::MainThreadBridge::get(CookieStoreGetOptions&& options, URL&& u
     ASSERT(m_cookieStore);
 
     auto getCookies = [protectedThis = Ref { *this }, options = WTF::move(options), url = WTF::move(url), completionHandler = WTF::move(completionHandler)](ScriptExecutionContext& context) mutable {
-        Ref document = downcast<Document>(context);
-        WeakPtr page = document->page();
+        auto& document = downcast<Document>(context);
+        WeakPtr page = document.page();
         if (!page) {
             protectedThis->ensureOnContextThread([completionHandler = WTF::move(completionHandler)](CookieStore& cookieStore) mutable {
                 completionHandler(cookieStore, Exception { ExceptionCode::SecurityError });
@@ -160,8 +160,8 @@ void CookieStore::MainThreadBridge::set(Cookie&& cookie, URL&& url, Function<voi
     ASSERT(m_cookieStore);
 
     auto setCookie = [this, protectedThis = Ref { *this }, cookie = WTF::move(cookie), url = WTF::move(url), completionHandler = WTF::move(completionHandler)](ScriptExecutionContext& context) mutable {
-        Ref document = downcast<Document>(context);
-        WeakPtr page = document->page();
+        auto& document = downcast<Document>(context);
+        WeakPtr page = document.page();
         if (!page) {
             ensureOnContextThread([completionHandler = WTF::move(completionHandler)](CookieStore& cookieStore) mutable {
                 completionHandler(cookieStore, Exception { ExceptionCode::SecurityError });
@@ -179,7 +179,7 @@ void CookieStore::MainThreadBridge::set(Cookie&& cookie, URL&& url, Function<voi
             });
         };
 
-        document->invalidateDOMCookieCache();
+        document.invalidateDOMCookieCache();
         cookieJar->setCookieAsync(document, url, cookie, WTF::move(resultHandler));
     };
 
@@ -590,7 +590,7 @@ void CookieStore::cookiesDeleted(const String& host, const Vector<Cookie>& cooki
 void CookieStore::stop()
 {
     // FIXME: This should work for service worker contexts as well.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
@@ -624,7 +624,7 @@ ScriptExecutionContext* CookieStore::scriptExecutionContext() const
 void CookieStore::eventListenersDidChange()
 {
     // FIXME: This should work for service worker contexts as well.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 

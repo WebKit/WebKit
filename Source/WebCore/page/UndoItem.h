@@ -26,6 +26,7 @@
 #pragma once
 
 #include "EventTarget.h"
+#include "GCWeak.h"
 #include "VoidCallback.h"
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -75,7 +76,7 @@ private:
     const Ref<VoidCallback> m_undoHandler;
     const Ref<VoidCallback> m_redoHandler;
     WeakPtr<UndoManager> m_undoManager;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 } // namespace WebCore

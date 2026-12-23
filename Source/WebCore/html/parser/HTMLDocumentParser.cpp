@@ -84,8 +84,8 @@ Ref<HTMLDocumentParser> HTMLDocumentParser::create(HTMLDocument& document, Optio
 }
 
 inline HTMLDocumentParser::HTMLDocumentParser(DocumentFragment& fragment, Element& contextElement, OptionSet<ParserContentPolicy> rawPolicy, CustomElementRegistry* registry)
-    : ScriptableDocumentParser(protect(fragment.document()), rawPolicy)
-    , m_options(protect(fragment.document()))
+    : ScriptableDocumentParser(fragment.document(), rawPolicy)
+    , m_options(fragment.document())
     , m_tokenizer(m_options)
     , m_treeBuilder(makeUniqueRef<HTMLTreeBuilder>(*this, fragment, contextElement, parserContentPolicy(), m_options, registry))
     , m_shouldEmitTracePoints(false) // Avoid emitting trace points when parsing fragments like outerHTML.
@@ -150,7 +150,7 @@ void HTMLDocumentParser::prepareToStopParsing()
 
     // We will not have a scriptRunner when parsing a DocumentFragment.
     if (m_scriptRunner) {
-        RefPtr document = this->document();
+        auto* document = this->document();
         document->setReadyState(Document::ReadyState::Interactive);
 
         if (!isDetached())
@@ -240,26 +240,26 @@ void HTMLDocumentParser::runScriptsForPausedTreeBuilder()
         // https://html.spec.whatwg.org/#create-an-element-for-the-token
         {
             // Prevent document.open/write during reactions by allocating the incrementer before the reactions stack.
-            RefPtr document = this->document();
+            auto* document = this->document();
             ThrowOnDynamicMarkupInsertionCountIncrementer incrementer(*document);
 
             document->performMicrotaskCheckpoint();
 
             CustomElementReactionStack reactionStack(document->globalObject());
             Ref elementInterface = constructionData->elementInterface.get();
-            auto newElement = elementInterface->constructElementWithFallback(*document, constructionData->registry, constructionData->name,
+            auto& newElement = elementInterface->constructElementWithFallback(*document, constructionData->registry, constructionData->name,
                 m_scriptRunner && !m_scriptRunner->isExecutingScript() ? ParserConstructElementWithEmptyStack::Yes : ParserConstructElementWithEmptyStack::No);
-            m_treeBuilder->didCreateCustomOrFallbackElement(WTF::move(newElement), *constructionData);
+            m_treeBuilder->didCreateCustomOrFallbackElement(newElement, *constructionData);
         }
         return;
     }
 
     TextPosition scriptStartPosition = TextPosition::belowRangePosition();
-    if (auto scriptElement = m_treeBuilder->takeScriptToProcess(scriptStartPosition)) {
+    if (auto* scriptElement = m_treeBuilder->takeScriptToProcess(scriptStartPosition)) {
         ASSERT(!m_treeBuilder->hasParserBlockingScriptWork());
         // We will not have a scriptRunner when parsing a DocumentFragment.
         if (m_scriptRunner)
-            m_scriptRunner->execute(scriptElement.releaseNonNull(), scriptStartPosition);
+            m_scriptRunner->execute(*scriptElement, scriptStartPosition);
     }
 }
 
@@ -315,7 +315,7 @@ void HTMLDocumentParser::pumpTokenizer(SynchronousMode mode)
     // This is an attempt to check that this object is both attached to the Document and protected by something.
     ASSERT_WITH_SECURITY_IMPLICATION(refCount() >= 2);
 
-    PumpSession session(m_pumpSessionNestingLevel, protect(contextForParsingSession()));
+    PumpSession session(m_pumpSessionNestingLevel, contextForParsingSession());
 
     auto emitTracePoint = [this](TracePointCode code) {
         if (!m_shouldEmitTracePoints)
@@ -339,7 +339,7 @@ void HTMLDocumentParser::pumpTokenizer(SynchronousMode mode)
     if (shouldResume)
         Ref { *m_parserScheduler }->scheduleForResume();
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (isWaitingForScripts() && !isDetached()) {
         ASSERT(m_tokenizer.isInDataState());
         if (!m_preloadScanner) {
@@ -399,7 +399,7 @@ void HTMLDocumentParser::insert(SegmentedString&& source)
     pumpTokenizerIfPossible(SynchronousMode::ForceSynchronous);
 
     if (isWaitingForScripts() && !isDetached()) {
-        RefPtr document = this->document();
+        auto* document = this->document();
         // Check the document.write() output with a separate preload scanner as
         // the main scanner can't deal with insertions.
         if (!m_insertionPreloadScanner)
@@ -440,7 +440,7 @@ void HTMLDocumentParser::append(RefPtr<StringImpl>&& inputSource, SynchronousMod
         } else {
             m_preloadScanner->appendToEnd(source);
             if (isWaitingForScripts())
-                m_preloadScanner->scan(*m_preloader, *protect(document()));
+                m_preloadScanner->scan(*m_preloader, *document());
         }
     }
 
@@ -585,7 +585,7 @@ void HTMLDocumentParser::appendCurrentInputStreamToPreloadScannerAndScan()
 {
     ASSERT(m_preloadScanner);
     m_preloadScanner->appendToEnd(m_input.current());
-    m_preloadScanner->scan(*m_preloader, *protect(document()));
+    m_preloadScanner->scan(*m_preloader, *document());
 }
 
 static ALWAYS_INLINE bool canChangeModuleScriptsExecutionTiming()
@@ -615,7 +615,7 @@ void HTMLDocumentParser::notifyFinished(PendingScript& pendingScript)
         if (canChangeModuleScriptsExecutionTiming()) [[likely]] {
             // If we're currently in a microtask checkpoint, schedule end() as a regular task.
             // This ensures it runs after ALL microtasks (including any created during execution) complete.
-            RefPtr document = this->document();
+            auto* document = this->document();
             CheckedRef eventLoop = document->eventLoop();
             if (eventLoop->microtaskQueue().isPerformingCheckpoint()) {
                 eventLoop->queueTask(TaskSource::InternalAsyncTask, [protectedThis = Ref { *this }] {

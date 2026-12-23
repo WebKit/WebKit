@@ -110,9 +110,9 @@ Vector<Ref<WebVTTCueData>> WebVTTParser::takeCues()
     return WTF::move(m_cuelist);
 }
 
-Vector<Ref<VTTRegion>> WebVTTParser::takeRegions()
+Vector<GCPersistent<VTTRegion>> WebVTTParser::takeRegions()
 {
-    return WTF::move(m_regionList);
+    return std::exchange(m_regionList, { });
 }
 
 Vector<Ref<StyleSheetContents>> WebVTTParser::takeStyleSheets()
@@ -268,7 +268,7 @@ WebVTTParser::ParseState WebVTTParser::collectRegionSettings(const String& line)
     if (checkAndStoreRegion(line))
         return checkAndRecoverCue(line);
     
-    Ref { *m_currentRegion }->setRegionSettings(line);
+    m_currentRegion->setRegionSettings(line);
     return Region;
 }
 
@@ -340,7 +340,10 @@ bool WebVTTParser::checkAndCreateRegion(StringView line)
     // zero or more U+0020 SPACE characters or U+0009 CHARACTER TABULATION
     // (tab) characters expected other than these characters it is invalid.
     if (line.startsWith("REGION"_s) && line.substring(regionIdentifierLength).containsOnly<isASCIIWhitespace>()) {
-        m_currentRegion = VTTRegion::create(protect(m_document).get());
+        auto* document = m_document.get();
+        if (!document)
+            return false;
+        m_currentRegion = &VTTRegion::create(*document);
         return true;
     }
     return false;
@@ -355,7 +358,7 @@ bool WebVTTParser::checkAndStoreRegion(StringView line)
         m_regionList.removeFirstMatching([this] (auto& region) {
             return region->id() == m_currentRegion->id();
         });
-        m_regionList.append(m_currentRegion.releaseNonNull());
+        m_regionList.append(WTF::move(m_currentRegion));
     }
     m_currentRegion = nullptr;
     return true;
@@ -509,11 +512,12 @@ WebVTTParser::ParseState WebVTTParser::ignoreBadCue(const String& line)
 
 // A helper class for the construction of a "cue fragment" from the cue text.
 class WebVTTTreeBuilder {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     WebVTTTreeBuilder(Document& document)
         : m_document(document) { }
 
-    Ref<DocumentFragment> buildFromString(const String& cueText);
+    DocumentFragment& buildFromString(const String& cueText);
 
 private:
     void constructTreeFromToken(Document&);
@@ -522,35 +526,35 @@ private:
 
     WebVTTToken m_token;
     Vector<WebVTTNodeType> m_typeStack;
-    RefPtr<ContainerNode> m_currentNode;
+    ContainerNode* m_currentNode { nullptr };
     Vector<AtomString> m_languageStack;
-    const Ref<Document> m_document;
+    Document& m_document;
 };
 
-Ref<DocumentFragment> WebVTTTreeBuilder::buildFromString(const String& cueText)
+DocumentFragment& WebVTTTreeBuilder::buildFromString(const String& cueText)
 {
     // Cue text processing based on
     // 5.4 WebVTT cue text parsing rules, and
     // 5.5 WebVTT cue text DOM construction rules.
-    auto fragment = DocumentFragment::create(m_document.get());
+    auto& fragment = DocumentFragment::create(m_document);
 
     if (cueText.isEmpty()) {
-        fragment->parserAppendChild(Text::create(m_document.get(), String { emptyString() }));
+        fragment.parserAppendChild(Text::create(m_document, String { emptyString() }));
         return fragment;
     }
 
-    m_currentNode = fragment.ptr();
+    m_currentNode = &fragment;
 
     WebVTTTokenizer tokenizer(cueText);
     m_languageStack.clear();
     m_typeStack.clear();
     while (tokenizer.nextToken(m_token))
-        constructTreeFromToken(m_document.get());
+        constructTreeFromToken(m_document);
     
     return fragment;
 }
 
-Ref<DocumentFragment> WebVTTParser::createDocumentFragmentFromCueText(Document& document, const String& cueText)
+DocumentFragment& WebVTTParser::createDocumentFragmentFromCueText(Document& document, const String& cueText)
 {
     WebVTTTreeBuilder treeBuilder(document);
     return treeBuilder.buildFromString(cueText);
@@ -698,7 +702,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
 
     switch (m_token.type()) {
     case WebVTTTokenTypes::Character: {
-        protect(m_currentNode)->parserAppendChild(Text::create(document, String { m_token.characters() }));
+        m_currentNode->parserAppendChild(Text::create(document, String { m_token.characters() }));
         break;
     }
     case WebVTTTokenTypes::StartTag: {
@@ -711,18 +715,18 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
             break;
 
         auto language = !m_languageStack.isEmpty() ? m_languageStack.last() : emptyAtom();
-        auto child = WebVTTElement::create(nodeType, WTF::move(language), document);
+        auto& child = WebVTTElement::create(nodeType, WTF::move(language), document);
         if (!m_token.classes().isEmpty())
-            child->setAttributeWithoutSynchronization(classAttr, m_token.classes());
+            child.setAttributeWithoutSynchronization(classAttr, m_token.classes());
 
         if (nodeType == WebVTTNodeType::Voice)
-            child->setAttributeWithoutSynchronization(WebVTTElement::voiceAttributeName(), m_token.annotation());
+            child.setAttributeWithoutSynchronization(WebVTTElement::voiceAttributeName(), m_token.annotation());
         else if (nodeType == WebVTTNodeType::Language) {
             m_languageStack.append(m_token.annotation());
-            child->setAttributeWithoutSynchronization(WebVTTElement::langAttributeName(), copy(m_languageStack.last()));
+            child.setAttributeWithoutSynchronization(WebVTTElement::langAttributeName(), copy(m_languageStack.last()));
         }
-        protect(m_currentNode)->parserAppendChild(child);
-        m_currentNode = WTF::move(child);
+        m_currentNode->parserAppendChild(child);
+        m_currentNode = &child;
         m_typeStack.append(nodeType);
         break;
     }
@@ -758,7 +762,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
     case WebVTTTokenTypes::TimestampTag: {
         MediaTime parsedTimeStamp;
         if (WebVTTParser::collectTimeStamp(m_token.characters(), parsedTimeStamp))
-            protect(m_currentNode)->parserAppendChild(ProcessingInstruction::createWithoutValidation(document, "timestamp"_s, serializeTimestamp(parsedTimeStamp.toDouble())));
+            m_currentNode->parserAppendChild(ProcessingInstruction::createWithoutValidation(document, "timestamp"_s, serializeTimestamp(parsedTimeStamp.toDouble())));
         break;
     }
     default:

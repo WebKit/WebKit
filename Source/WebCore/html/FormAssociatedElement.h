@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLFormElement.h>
 
 namespace WebCore {
@@ -39,10 +40,10 @@ public:
 
     virtual void formWillBeDestroyed() { m_form = nullptr; }
 
-    HTMLFormElement* form() const { return m_form; }
-    virtual RefPtr<HTMLFormElement> formForBindings() const;
+    HTMLFormElement* form() const { return m_form.get(); }
+    virtual HTMLFormElement* formForBindings() const;
 
-    void setForm(RefPtr<HTMLFormElement>&&);
+    void setForm(HTMLFormElement*);
     void setFormSetByParser(HTMLFormElement* form) { ASSERT(!m_formSetByParser); m_formSetByParser = form; }
     virtual void elementInsertedIntoAncestor(Element&, Node::InsertionType);
     virtual void elementRemovedFromAncestor(Element&, Node::RemovalType);
@@ -53,20 +54,20 @@ public:
 protected:
     FormAssociatedElement() = default;
 
-    virtual void setFormInternal(RefPtr<HTMLFormElement>&&);
+    virtual void setFormInternal(HTMLFormElement*);
 
 private:
     virtual void refFormAssociatedElement() const = 0;
     virtual void derefFormAssociatedElement() const = 0;
 
-    WeakPtr<HTMLFormElement, WeakPtrImplWithEventTargetData> m_form;
-    WeakPtr<HTMLFormElement, WeakPtrImplWithEventTargetData> m_formSetByParser;
+    GCWeak<HTMLFormElement, WeakPtrImplWithEventTargetData> m_form;
+    GCWeak<HTMLFormElement, WeakPtrImplWithEventTargetData> m_formSetByParser;
 };
 
-inline void FormAssociatedElement::setForm(RefPtr<HTMLFormElement>&& newForm)
+inline void FormAssociatedElement::setForm(HTMLFormElement* newForm)
 {
     if (m_form.get() != newForm)
-        setFormInternal(WTF::move(newForm));
+        setFormInternal(newForm);
 }
 
 } // namespace WebCore

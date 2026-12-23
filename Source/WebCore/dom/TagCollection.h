@@ -56,12 +56,12 @@ namespace WebCore {
 
 // HTMLCollection that limits to a particular tag.
 class TagCollection final : public CachedHTMLCollection<TagCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(TagCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(TagCollection);
 public:
-    static Ref<TagCollection> create(ContainerNode& rootNode, CollectionType type, const AtomString& qualifiedName)
+    static TagCollection& create(ContainerNode& rootNode, CollectionType type, const AtomString& qualifiedName)
     {
         ASSERT_UNUSED(type, type == CollectionType::ByTag);
-        return adoptRef(*new TagCollection(rootNode, qualifiedName));
+        return *new TagCollection(rootNode, qualifiedName);
     }
 
     virtual ~TagCollection();
@@ -74,11 +74,11 @@ private:
 };
 
 class TagCollectionNS final : public CachedHTMLCollection<TagCollectionNS> {
-    WTF_MAKE_TZONE_ALLOCATED(TagCollectionNS);
+    WEBCORE_MAKE_GC_ALLOCATED(TagCollectionNS);
 public:
-    static Ref<TagCollectionNS> create(ContainerNode& rootNode, const AtomString& namespaceURI, const AtomString& localName)
+    static TagCollectionNS& create(ContainerNode& rootNode, const AtomString& namespaceURI, const AtomString& localName)
     {
-        return adoptRef(*new TagCollectionNS(rootNode, namespaceURI, localName));
+        return *new TagCollectionNS(rootNode, namespaceURI, localName);
     }
 
     virtual ~TagCollectionNS();
@@ -92,12 +92,12 @@ private:
 };
 
 class HTMLTagCollection final : public CachedHTMLCollection<HTMLTagCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTagCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLTagCollection);
 public:
-    static Ref<HTMLTagCollection> create(ContainerNode& rootNode, CollectionType type, const AtomString& qualifiedName)
+    static HTMLTagCollection& create(ContainerNode& rootNode, CollectionType type, const AtomString& qualifiedName)
     {
         ASSERT_UNUSED(type, type == CollectionType::ByHTMLTag);
-        return adoptRef(*new HTMLTagCollection(rootNode, qualifiedName));
+        return *new HTMLTagCollection(rootNode, qualifiedName);
     }
 
     virtual ~HTMLTagCollection();

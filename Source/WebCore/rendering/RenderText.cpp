@@ -653,7 +653,7 @@ void RenderText::collectSelectionGeometries(Vector<SelectionGeometry>& rects, un
         auto absoluteQuad = localToAbsoluteQuad(FloatRect(rect), MapCoordinatesMode::UseTransforms, &isFixed);
         bool boxIsHorizontal = !textBox->isSVGText() ? textBox->isHorizontal() : !writingMode().isVertical();
 
-        auto selectionGeometry = SelectionGeometry(absoluteQuad, HTMLElement::selectionRenderingBehavior(protect(textNode()).get(), absoluteQuad), textBox->direction(), extentsRect.x(), extentsRect.maxX(), extentsRect.maxY(), 0, textBox->isLineBreak(), isFirstOnLine, isLastOnLine, containsStart, containsEnd, boxIsHorizontal, isFixed, view().pageNumberForBlockProgressionOffset(absoluteQuad.enclosingBoundingBox().x()));
+        auto selectionGeometry = SelectionGeometry(absoluteQuad, HTMLElement::selectionRenderingBehavior(textNode(), absoluteQuad), textBox->direction(), extentsRect.x(), extentsRect.maxX(), extentsRect.maxY(), 0, textBox->isLineBreak(), isFirstOnLine, isLastOnLine, containsStart, containsEnd, boxIsHorizontal, isFixed, view().pageNumberForBlockProgressionOffset(absoluteQuad.enclosingBoundingBox().x()));
         selectionGeometry.setSeparateFromPreviousLine(separateLines);
         rects.append(selectionGeometry);
     }
@@ -1037,7 +1037,7 @@ Vector<std::pair<unsigned, unsigned>> RenderText::contentRangesBetweenOffsetsFor
     if (!markerController)
         return { };
 
-    auto markers = markerController->markersFor(protect(*textNode()), type);
+    auto markers = markerController->markersFor(*textNode(), type);
     if (markers.isEmpty())
         return { };
 
@@ -1354,7 +1354,7 @@ void RenderText::setTextInternal(const String& text, bool force)
     updateRenderedText(text);
 
     if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->deferTextChangedIfNeeded(protect(textNode()));
+        cache->deferTextChangedIfNeeded(textNode());
 }
 
 void RenderText::updateRenderedText(const String& text)
@@ -1376,7 +1376,7 @@ void RenderText::updateRenderedText()
 
     // Accessibility exposes the rendered text (e.g. the bullets of a password field), so it needs to hear about style driven changes too.
     if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->deferTextChangedIfNeeded(protect(textNode()));
+        cache->deferTextChangedIfNeeded(textNode());
 }
 
 void RenderText::setText(const String& newContent, bool force)

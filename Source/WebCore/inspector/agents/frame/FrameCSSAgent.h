@@ -31,12 +31,11 @@
 #include "InspectorWebAgentBase.h"
 #include "Timer.h"
 #include <JavaScriptCore/InspectorBackendDispatchers.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakHashMap.h>
-#include <wtf/WeakHashSet.h>
 #include <wtf/WeakRef.h>
 
 namespace Inspector {
@@ -104,7 +103,6 @@ public:
     // InspectorInstrumentation
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     void didModifyDOMAttr(Element&);
     void didRemoveDOMAttr(Element&);
     void didInvalidateStyleAttr(Element&);
@@ -128,7 +126,7 @@ public:
 private:
     void reset();
     bool documentIsReportedByPageCSSAgent() const;
-    RefPtr<Element> elementForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Element* elementForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
     InspectorStyleSheet& bindStyleSheet(CSSStyleSheet*);
     InspectorStyleSheet* assertStyleSheetForId(Inspector::Protocol::ErrorString&, const Inspector::Protocol::CSS::StyleSheetId&);
     InspectorStyleSheetForInlineStyle& asInspectorStyleSheet(StyledElement&);
@@ -153,14 +151,14 @@ private:
 
     HashMap<Inspector::Protocol::CSS::StyleSheetId, Ref<InspectorStyleSheet>> m_idToInspectorStyleSheet;
     HashMap<CSSStyleSheet*, Ref<InspectorStyleSheet>> m_cssStyleSheetToInspectorStyleSheet;
-    HashMap<Ref<Document>, Vector<Ref<InspectorStyleSheet>>> m_documentToInspectorStyleSheet;
-    WeakHashMap<Document, HashSet<CSSStyleSheet*>, WeakPtrImplWithEventTargetData> m_documentToKnownCSSStyleSheets;
-    HashMap<Node*, Ref<InspectorStyleSheetForInlineStyle>> m_nodeToInspectorStyleSheet;
+    HashMap<GCPersistent<Document>, Vector<Ref<InspectorStyleSheet>>> m_documentToInspectorStyleSheet;
+    GCWeakHashMap<Document, HashSet<CSSStyleSheet*>, WeakPtrImplWithEventTargetData> m_documentToKnownCSSStyleSheets;
+    GCWeakHashMap<Node, Ref<InspectorStyleSheetForInlineStyle>, WeakPtrImplWithEventTargetData> m_nodeToInspectorStyleSheet;
     using PseudoClassHashSet = HashSet<CSSSelector::PseudoClass, IntHash<CSSSelector::PseudoClass>>;
     HashMap<Inspector::Protocol::DOM::NodeId, PseudoClassHashSet> m_nodeIdToForcedPseudoState;
-    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsWithForcedPseudoStates;
-    WeakHashMap<Node, OptionSet<InspectorCSSAgent::LayoutFlag>, WeakPtrImplWithEventTargetData> m_lastLayoutFlagsForNode;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_nodesWithPendingLayoutFlagsChange;
+    GCWeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsWithForcedPseudoStates;
+    GCWeakHashMap<Node, OptionSet<InspectorCSSAgent::LayoutFlag>, WeakPtrImplWithEventTargetData> m_lastLayoutFlagsForNode;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_nodesWithPendingLayoutFlagsChange;
     Timer m_nodesWithPendingLayoutFlagsChangeDispatchTimer;
     Inspector::Protocol::CSS::LayoutContextTypeChangedMode m_layoutContextTypeChangedMode { Inspector::Protocol::CSS::LayoutContextTypeChangedMode::Observed };
     int m_lastStyleSheetId { 1 };

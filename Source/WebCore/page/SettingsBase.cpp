@@ -224,7 +224,7 @@ void SettingsBase::setMinimumDOMTimerInterval(Seconds interval)
         return;
 
     for (Ref localFrame : inclusiveDescendantFrames<LocalFrame>(m_page->mainFrame())) {
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             document->adjustMinimumDOMTimerInterval(oldTimerInterval);
     }
 }
@@ -401,7 +401,7 @@ void SettingsBase::imageLoadingSettingsTimerFired()
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         protect(document->cachedResourceLoader())->setImagesEnabled(m_page->settings().areImagesEnabled());
@@ -462,11 +462,11 @@ void SettingsBase::layerBasedSVGEngineEnabledChanged()
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 
-        RefPtr documentElement = document->documentElement();
+        auto* documentElement = document->documentElement();
         if (!documentElement)
             continue;
 

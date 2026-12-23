@@ -28,6 +28,7 @@
 
 #if ENABLE(MATHML)
 
+#include "JSMathMLElement.h"
 #include "MathMLNames.h"
 #include "MathMLOperatorElement.h"
 #include "NodeDocument.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLRowElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLRowElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -49,17 +50,17 @@ MathMLRowElement::MathMLRowElement(const QualifiedName& tagName, Document& docum
 {
 }
 
-Ref<MathMLRowElement> MathMLRowElement::create(const QualifiedName& tagName, Document& document)
+MathMLRowElement& MathMLRowElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLRowElement(tagName, document));
+    return *new MathMLRowElement(tagName, document);
 }
 
 void MathMLRowElement::childrenChanged(const ChildChange& change)
 {
     // FIXME: Avoid this invalidation for valid MathMLFractionElement/MathMLScriptsElement.
     // See https://bugs.webkit.org/show_bug.cgi?id=276828.
-    for (RefPtr child = firstChild(); child; child = child->nextSibling()) {
-        if (RefPtr mo = dynamicDowncast<MathMLOperatorElement>(*child))
+    for (auto* child = firstChild(); child; child = child->nextSibling()) {
+        if (auto* mo = dynamicDowncast<MathMLOperatorElement>(*child))
             mo->setOperatorFormDirty();
     }
 

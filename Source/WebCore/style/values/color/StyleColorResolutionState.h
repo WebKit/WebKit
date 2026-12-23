@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CSSToLengthConversionData.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -39,7 +40,9 @@ enum class ForVisitedLink : bool;
 // Used to resolve a CSS::Color to a Style::Color during style building.
 
 struct ColorResolutionState {
-    const Ref<const Document> document;
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
+    const Document& document;
     const CheckedRef<const ComputedStyle> style;
     const CheckedPtr<const ComputedStyle> parentStyle;
     CSSToLengthConversionData conversionData;
@@ -53,6 +56,8 @@ struct ColorResolutionState {
 
 // RAII helper to increment/decrement nesting level.
 struct ColorResolutionStateNester {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     ColorResolutionStateNester(ColorResolutionState& state)
         : state { state }
     {

@@ -42,7 +42,7 @@ UndoManager* UndoItem::undoManager() const
 void UndoItem::setUndoManager(UndoManager* undoManager)
 {
     m_undoManager = undoManager;
-    m_document = undoManager ? &undoManager->document() : nullptr;
+    m_document = undoManager ? undoManager->document() : nullptr;
 }
 
 void UndoItem::invalidate()

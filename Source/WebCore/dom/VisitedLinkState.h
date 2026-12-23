@@ -31,6 +31,7 @@
 #include "Element.h"
 #include "RenderStyleConstants.h"
 #include "SharedStringHash.h"
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
@@ -53,7 +54,7 @@ public:
 private:
     InsideLink determineLinkStateSlowCase(const Element&);
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
     HashSet<SharedStringHash, SharedStringHashHash> m_linksCheckedForVisitedState;
 };
 

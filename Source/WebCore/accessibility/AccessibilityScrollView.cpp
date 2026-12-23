@@ -109,7 +109,8 @@ bool AccessibilityScrollView::isRoot() const
 
 String AccessibilityScrollView::ownerDebugDescription() const
 {
-    if (!m_frameOwnerElement) {
+    auto* frameOwner = m_frameOwnerElement.get();
+    if (!frameOwner) {
         StringBuilder builder;
         builder.append("null frame owner"_s);
         if (isRoot())
@@ -117,8 +118,8 @@ String AccessibilityScrollView::ownerDebugDescription() const
         return builder.toString();
     }
 
-    CheckedPtr renderer = m_frameOwnerElement->renderer();
-    return makeString("owned by: "_s, renderer ? renderer->debugDescription() : protect(frameOwnerElement())->debugDescription());
+    CheckedPtr renderer = frameOwner->renderer();
+    return makeString("owned by: "_s, renderer ? renderer->debugDescription() : frameOwner->debugDescription());
 }
 
 String AccessibilityScrollView::extraDebugInfo() const
@@ -339,7 +340,7 @@ void AccessibilityScrollView::addLocalFrameChild()
     if (!m_localFrame) {
         RefPtr localFrameView = dynamicDowncast<LocalFrameView>(m_scrollView.get());
         RefPtr localFrame = localFrameView ? &localFrameView->frame() : nullptr;
-        RefPtr document = localFrame ? localFrame->document() : nullptr;
+        auto* document = localFrame ? localFrame->document() : nullptr;
         CheckedPtr frameAXObjectCache = document ? document->axObjectCache() : nullptr;
         if (!frameAXObjectCache)
             return;
@@ -479,7 +480,7 @@ void AccessibilityScrollView::addChildren()
 
 AccessibilityObject* AccessibilityScrollView::webAreaObject() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || document->renderTreeState() != Document::RenderTreeState::Built || m_remoteFrame)
         return nullptr;
 
@@ -564,7 +565,7 @@ AccessibilityObject* AccessibilityScrollView::parentObject() const
         return nullptr;
 #endif
 
-    RefPtr<Element> ancestorElement;
+    Element* ancestorElement = nullptr;
     ancestorElement = m_frameOwnerElement.get();
     if (RefPtr localFrameView = dynamicDowncast<LocalFrameView>(m_scrollView.get()))
         ancestorElement = localFrameView->frame().ownerElement();
@@ -601,7 +602,7 @@ AccessibilityObject* AccessibilityScrollView::crossFrameParentObject() const
     if (frameView->frame().isMainFrame())
         return nullptr;
 
-    RefPtr<Element> ancestorElement;
+    Element* ancestorElement = nullptr;
     ancestorElement = m_frameOwnerElement.get();
     if (RefPtr localFrameView = dynamicDowncast<LocalFrameView>(m_scrollView.get()))
         ancestorElement = localFrameView->frame().ownerElement();
@@ -609,11 +610,11 @@ AccessibilityObject* AccessibilityScrollView::crossFrameParentObject() const
     if (!ancestorElement)
         return nullptr;
 
-    RefPtr ancestorDocument = ancestorElement->document();
-    if (!ancestorDocument || ancestorDocument.get() == cache->document())
+    auto& ancestorDocument = ancestorElement->document();
+    if (&ancestorDocument == cache->document())
         return nullptr;
 
-    CheckedPtr ancestorCache = ancestorDocument->axObjectCache();
+    CheckedPtr ancestorCache = ancestorDocument.axObjectCache();
     if (!ancestorCache)
         return nullptr;
 
@@ -679,7 +680,7 @@ bool AccessibilityScrollView::isHostingFrameInert() const
     if (isRoot())
         return m_inheritedFrameState.isInert;
 
-    RefPtr frameOwner = frameOwnerElement();
+    auto* frameOwner = frameOwnerElement();
     if (auto* renderer = frameOwner ? frameOwner->renderer() : nullptr)
         return renderer->style().effectiveInertOutOfLine();
 
@@ -691,7 +692,7 @@ bool AccessibilityScrollView::isHostingFrameRenderHidden() const
     if (isRoot())
         return m_inheritedFrameState.isRenderHidden;
 
-    RefPtr frameOwner = frameOwnerElement();
+    auto* frameOwner = frameOwnerElement();
     if (auto* renderer = frameOwner ? frameOwner->renderer() : nullptr)
         return WebCore::isRenderHidden(*renderer);
 
@@ -703,7 +704,7 @@ String AccessibilityScrollView::hostingFrameName() const
     if (isRoot())
         return m_inheritedFrameState.hostingFrameName;
 
-    RefPtr frameOwner = frameOwnerElement();
+    auto* frameOwner = frameOwnerElement();
     if (!frameOwner || (frameOwner->elementName() != ElementName::HTML_iframe && frameOwner->elementName() != ElementName::HTML_frame))
         return { };
 
@@ -746,7 +747,7 @@ void AccessibilityScrollView::updateHostedFrameInheritedState()
 {
     if (m_localFrame) {
         RefPtr localFrameView = m_localFrame->localFrameView();
-        RefPtr document = localFrameView ? localFrameView->frame().document() : nullptr;
+        auto* document = localFrameView ? localFrameView->frame().document() : nullptr;
         CheckedPtr hostedFrameCache = document ? document->axObjectCache() : nullptr;
         if (!hostedFrameCache)
             return;

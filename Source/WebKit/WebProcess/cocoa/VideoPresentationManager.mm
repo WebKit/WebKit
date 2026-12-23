@@ -73,11 +73,11 @@ using namespace WebCore;
 
 static FloatRect inlineVideoFrame(HTMLVideoElement& element)
 {
-    Ref document = element.document();
-    if (document->renderTreeState() != Document::RenderTreeState::Built || document->activeDOMObjectsAreStopped())
+    auto& document = element.document();
+    if (document.renderTreeState() != Document::RenderTreeState::Built || document.activeDOMObjectsAreStopped())
         return { };
 
-    document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    document.updateLayout(LayoutOptions::IgnorePendingStylesheets);
     CheckedPtr renderer = element.renderer();
     if (!renderer)
         return { };
@@ -85,7 +85,7 @@ static FloatRect inlineVideoFrame(HTMLVideoElement& element)
     if (renderer->hasLayer() && renderer->enclosingLayer()->isComposited()) {
         FloatQuad contentsBox { renderer->enclosingLayer()->backing()->inlineVideoContentsBox() };
         contentsBox = renderer->localToContainerQuad(contentsBox, nullptr);
-        return protect(document->view())->contentsToMainFrameView(contentsBox.boundingBox());
+        return protect(document.view())->contentsToMainFrameView(contentsBox.boundingBox());
     }
 
     return renderer->videoBoxInMainFrameView();
@@ -257,7 +257,7 @@ void VideoPresentationManager::removeContext(WebCore::MediaPlayerClientIdentifie
     model->removeClient(interface);
     m_contextMap.remove(it);
 
-    RefPtr videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     ASSERT(videoElement);
     if (!videoElement)
         return;
@@ -266,7 +266,7 @@ void VideoPresentationManager::removeContext(WebCore::MediaPlayerClientIdentifie
     m_videoElements.remove(*videoElement);
 }
 
-RefPtr<WebCore::HTMLVideoElement> VideoPresentationManager::videoElementForContext(WebCore::MediaPlayerClientIdentifier contextId) const
+WebCore::HTMLVideoElement* VideoPresentationManager::videoElementForContext(WebCore::MediaPlayerClientIdentifier contextId) const
 {
     auto it = m_contextMap.find(contextId);
     if (it == m_contextMap.end())
@@ -305,13 +305,13 @@ bool VideoPresentationManager::canEnterVideoFullscreen(HTMLVideoElement& videoEl
     ASSERT(mode != HTMLMediaElementEnums::VideoFullscreenModeNone);
 
 #if ENABLE(FULLSCREEN_API)
-    if (protect(protect(videoElement.document())->fullscreen())->isAnimatingFullscreen())
+    if (protect(videoElement.document().fullscreen())->isAnimatingFullscreen())
         return false;
 #endif
 
 #if PLATFORM(IOS) || PLATFORM(VISION)
     if (m_currentVideoFullscreenMode == mode)
-        return protect(videoElement.document())->quirks().allowLayeredFullscreenVideos();
+        return videoElement.document().quirks().allowLayeredFullscreenVideos();
 #endif
     return true;
 }
@@ -510,7 +510,8 @@ void VideoPresentationManager::enterVideoFullscreenForVideoElement(HTMLVideoElem
         interface->setRootLayer(videoLayer.get());
     }
 
-    auto setupFullscreen = [protectedThis = Ref { *this }, page = WeakPtr { m_page }, contextId = contextId, initialSize = initialSize, videoRect = videoRect, videoElement = WeakPtr { videoElement }, allowsPictureInPicture = allowsPictureInPicture, standby = standby, fullscreenMode = interface->fullscreenMode()] (HostingContext hostingContext, const FloatSize& size) {
+    auto setupFullscreen = [protectedThis = Ref { *this }, page = WeakPtr { m_page }, contextId = contextId, initialSize = initialSize, videoRect = videoRect, weakVideoElement = WebCore::GCWeak { videoElement }, allowsPictureInPicture = allowsPictureInPicture, standby = standby, fullscreenMode = interface->fullscreenMode()](HostingContext hostingContext, const FloatSize& size) {
+        auto* videoElement = weakVideoElement.get();
         if (!page || !videoElement)
             return;
         // Re-fetch rather than capturing at call time: this lambda may run after an async
@@ -518,13 +519,13 @@ void VideoPresentationManager::enterVideoFullscreenForVideoElement(HTMLVideoElem
         // (and hence its renderer's hasObjectViewBoxSet()) can change.
         CheckedPtr videoRenderer = videoElement->renderer();
         bool hasObjectViewBox = videoRenderer && videoRenderer->hasObjectViewBoxSet();
-        page->send(Messages::VideoPresentationManagerProxy::SetupFullscreenWithID(contextId, hostingContext, videoRect, initialSize, size, page->deviceScaleFactor(), fullscreenMode, allowsPictureInPicture, standby, protect(videoElement->document())->quirks().blocksReturnToFullscreenFromPictureInPictureQuirk(), hasObjectViewBox, videoElement->projectionLayerID()));
+        page->send(Messages::VideoPresentationManagerProxy::SetupFullscreenWithID(contextId, hostingContext, videoRect, initialSize, size, page->deviceScaleFactor(), fullscreenMode, allowsPictureInPicture, standby, videoElement->document().quirks().blocksReturnToFullscreenFromPictureInPictureQuirk(), hasObjectViewBox, videoElement->projectionLayerID()));
 
         // Seeds the camera a gesture in the UI process pans from, since the element only reports a
         // change and the declared view may never produce one.
         if (videoElement->projectionLayerID()) {
-            Ref seedElement = *videoElement;
-            page->send(Messages::VideoPresentationManagerProxy::SpatialCameraChanged(seedElement->identifier(), seedElement->yaw(), seedElement->pitch(), seedElement->fieldOfView()));
+            auto& seedElement = *videoElement;
+            page->send(Messages::VideoPresentationManagerProxy::SpatialCameraChanged(seedElement.identifier(), seedElement.yaw(), seedElement.pitch(), seedElement.fieldOfView()));
         }
 
         if (RefPtr player = videoElement->player()) {
@@ -538,7 +539,7 @@ void VideoPresentationManager::enterVideoFullscreenForVideoElement(HTMLVideoElem
     if (blockMediaLayerRehosting) {
         hostingContext = videoElement.layerHostingContext();
         if (!hostingContext.contextID) {
-            videoElement.requestHostingContext()->whenSettled(RunLoop::mainSingleton(), [protectedThis = Ref { *this }, videoElement = Ref { videoElement }, setupFullscreenHandler = WTF::move(setupFullscreen)](auto&& result) {
+            videoElement.requestHostingContext()->whenSettled(RunLoop::mainSingleton(), [protectedThis = Ref { *this }, videoElement = WebCore::GCPersistent { videoElement }, setupFullscreenHandler = WTF::move(setupFullscreen)](auto&& result) {
                 if (!result)
                     return;
                 ASSERT(result->contextID);
@@ -571,13 +572,13 @@ void VideoPresentationManager::exitVideoFullscreenForVideoElement(HTMLVideoEleme
         return;
     }
 
-    m_page->sendWithAsyncReply(Messages::VideoPresentationManagerProxy::ExitFullscreen(*contextId, inlineVideoFrame(videoElement)), [protectedThis = Ref { *this }, this, videoElement = Ref { videoElement }, interface = WTF::move(interface), completionHandler = WTF::move(completionHandler)](auto success) mutable {
+    m_page->sendWithAsyncReply(Messages::VideoPresentationManagerProxy::ExitFullscreen(*contextId, inlineVideoFrame(videoElement)), [protectedThis = Ref { *this }, this, videoElement = WebCore::GCPersistent { videoElement }, interface = WTF::move(interface), completionHandler = WTF::move(completionHandler)](auto success) mutable {
         if (!success) {
             completionHandler(false);
             return;
         }
 
-        if (m_videoElementInPictureInPicture == videoElement.ptr())
+        if (m_videoElementInPictureInPicture == videoElement.get())
             m_videoElementInPictureInPicture = nullptr;
 
         protectedThis->setCurrentVideoFullscreenMode(interface, HTMLMediaElementEnums::VideoFullscreenModeNone);
@@ -713,7 +714,7 @@ void VideoPresentationManager::requestUpdateInlineRect(WebCore::MediaPlayerClien
         return;
 
     Ref model = ensureModel(contextId);
-    RefPtr videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     auto inlineRect = inlineVideoFrame(*videoElement);
     RefPtr { m_page.get() }->send(Messages::VideoPresentationManagerProxy::SetInlineRect(contextId, inlineRect, inlineRect != IntRect(0, 0, 0, 0)));
 }
@@ -773,11 +774,11 @@ void VideoPresentationManager::willExitFullscreen(WebCore::MediaPlayerClientIden
     auto [model, interface] = ensureModelAndInterface(contextId);
     INFO_LOG(LOGIDENTIFIER, model->logIdentifier());
 
-    RefPtr<HTMLVideoElement> videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     if (!videoElement)
         return;
 
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, videoElement = WTF::move(videoElement), contextId] {
+    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, videoElement = WebCore::GCPersistent { videoElement }, contextId] {
         videoElement->willExitFullscreen();
         if (RefPtr page = protectedThis->m_page.get())
             page->send(Messages::VideoPresentationManagerProxy::PreparedToExitFullscreen(contextId));
@@ -795,7 +796,7 @@ void VideoPresentationManager::didEnterFullscreen(WebCore::MediaPlayerClientIden
     interface->setAnimationState(VideoPresentationInterfaceContext::AnimationType::None);
     interface->setIsFullscreen(false);
 
-    RefPtr<HTMLVideoElement> videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     if (!videoElement)
         return;
 
@@ -809,7 +810,7 @@ void VideoPresentationManager::didEnterFullscreen(WebCore::MediaPlayerClientIden
     }
 
     // exit fullscreen now if it was previously requested during an animation.
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, videoElement] {
+    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, videoElement = WebCore::GCPersistent { videoElement }] {
         if (protectedThis->m_page)
             protectedThis->exitVideoFullscreenForVideoElement(*videoElement, [](bool) { });
     });
@@ -821,7 +822,7 @@ void VideoPresentationManager::didEnterExternalPlayback(WebCore::MediaPlayerClie
     auto [model, interface] = ensureModelAndInterface(contextId);
     INFO_LOG(LOGIDENTIFIER, model->logIdentifier());
 
-    RefPtr<HTMLVideoElement> videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     if (!videoElement)
         return;
 
@@ -833,7 +834,7 @@ void VideoPresentationManager::didExitExternalPlayback(WebCore::MediaPlayerClien
     auto [model, interface] = ensureModelAndInterface(contextId);
     INFO_LOG(LOGIDENTIFIER, model->logIdentifier());
 
-    RefPtr<HTMLVideoElement> videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     if (!videoElement)
         return;
 
@@ -906,7 +907,7 @@ void VideoPresentationManager::didCleanupFullscreen(WebCore::MediaPlayerClientId
     bool targetIsFullscreen = interface->targetIsFullscreen();
 
     model->setVideoFullscreenLayer(nil);
-    RefPtr<HTMLVideoElement> videoElement = model->videoElement();
+    auto* videoElement = model->videoElement();
     if (videoElement)
         videoElement->didExitFullscreenOrPictureInPicture();
 
@@ -921,7 +922,7 @@ void VideoPresentationManager::didCleanupFullscreen(WebCore::MediaPlayerClientId
         return;
     }
 
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, videoElement, mode, standby] mutable {
+    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, videoElement = WebCore::GCPersistent { videoElement }, mode, standby] mutable {
         if (protectedThis->m_page)
             protectedThis->enterVideoFullscreenForVideoElement(*videoElement, WTF::move(mode), standby);
     });
@@ -940,7 +941,8 @@ void VideoPresentationManager::fullscreenMayReturnToInline(WebCore::MediaPlayerC
     if (!m_page)
         return;
 
-    RefPtr videoElement = ensureModel(contextId)->videoElement();
+    Ref model = ensureModel(contextId);
+    auto* videoElement = model->videoElement();
 
     if (!isPageVisible)
         videoElement->scrollIntoViewIfNotVisible(false);
@@ -984,7 +986,7 @@ void VideoPresentationManager::setVideoLayerFrameFenced(WebCore::MediaPlayerClie
     auto [model, interface] = ensureModelAndInterface(contextId);
 
     if (std::isnan(bounds.x()) || std::isnan(bounds.y()) || std::isnan(bounds.width()) || std::isnan(bounds.height())) {
-        RefPtr videoElement = model->videoElement();
+        auto* videoElement = model->videoElement();
         auto videoRect = inlineVideoFrame(*videoElement);
         bounds = FloatRect(0, 0, videoRect.width(), videoRect.height());
     }
@@ -1007,7 +1009,8 @@ void VideoPresentationManager::setVideoFullscreenFrame(WebCore::MediaPlayerClien
 
 void VideoPresentationManager::setProjectionViewportSize(WebCore::MediaPlayerClientIdentifier contextId, WebCore::FloatSize size)
 {
-    RefPtr videoElement = ensureModel(contextId)->videoElement();
+    Ref model = ensureModel(contextId);
+    auto* videoElement = model->videoElement();
     if (!videoElement)
         return;
 
@@ -1016,7 +1019,8 @@ void VideoPresentationManager::setProjectionViewportSize(WebCore::MediaPlayerCli
 
 void VideoPresentationManager::setSpatialCamera(WebCore::MediaPlayerClientIdentifier contextId, double yaw, double pitch, double fieldOfView)
 {
-    RefPtr videoElement = ensureModel(contextId)->videoElement();
+    Ref model = ensureModel(contextId);
+    auto* videoElement = model->videoElement();
     if (!videoElement)
         return;
 

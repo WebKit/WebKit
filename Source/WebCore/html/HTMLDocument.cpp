@@ -73,6 +73,7 @@
 #include "HTMLHtmlElement.h"
 #include "HTMLIFrameElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLDocument.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
@@ -85,14 +86,14 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDocument);
 
 using namespace HTMLNames;
 
-Ref<HTMLDocument> HTMLDocument::createSynthesizedDocument(LocalFrame& frame, const URL& url)
+HTMLDocument& HTMLDocument::createSynthesizedDocument(LocalFrame& frame, const URL& url)
 {
-    auto document = adoptRef(*new HTMLDocument(&frame, frame.settings(), url, { }, { DocumentClass::HTML }, { ConstructionFlag::Synthesized }));
-    document->addToContextsMap();
+    auto& document = *new HTMLDocument(&frame, frame.settings(), url, { }, { DocumentClass::HTML }, { ConstructionFlag::Synthesized });
+    document.addToContextsMap();
     return document;
 }
 
@@ -116,24 +117,24 @@ Ref<DocumentParser> HTMLDocument::createParser()
 }
 
 // https://html.spec.whatwg.org/multipage/dom.html#dom-document-nameditem
-std::optional<Variant<Ref<WindowProxy>, Ref<Element>, Ref<HTMLCollection>>> HTMLDocument::namedItem(const AtomString& name)
+std::optional<Variant<Ref<WindowProxy>, GCPersistent<Element>, GCPersistent<HTMLCollection>>> HTMLDocument::namedItem(const AtomString& name)
 {
     if (name.isNull() || !hasDocumentNamedItem(name))
         return std::nullopt;
 
     if (documentNamedItemContainsMultipleElements(name)) [[unlikely]] {
-        Ref collection = documentNamedItems(name);
-        ASSERT(collection->length() > 1);
-        return Variant<Ref<WindowProxy>, Ref<Element>, Ref<HTMLCollection>> { WTF::move(collection) };
+        auto& collection = documentNamedItems(name);
+        ASSERT(collection.length() > 1);
+        return Variant<Ref<WindowProxy>, GCPersistent<Element>, GCPersistent<HTMLCollection>> { GCPersistent<HTMLCollection> { collection } };
     }
 
-    Ref element = *documentNamedItem(name);
-    if (RefPtr iframe = dynamicDowncast<HTMLIFrameElement>(element)) [[unlikely]] {
+    auto element = GCPersistent<Element> { *documentNamedItem(name) };
+    if (auto* iframe = dynamicDowncast<HTMLIFrameElement>(*element)) [[unlikely]] {
         if (RefPtr window = iframe->contentWindow())
-            return Variant<Ref<WindowProxy>, Ref<Element>, Ref<HTMLCollection>> { window.releaseNonNull() };
+            return Variant<Ref<WindowProxy>, GCPersistent<Element>, GCPersistent<HTMLCollection>> { window.releaseNonNull() };
     }
 
-    return Variant<Ref<WindowProxy>, Ref<Element>, Ref<HTMLCollection>> { WTF::move(element) };
+    return Variant<Ref<WindowProxy>, GCPersistent<Element>, GCPersistent<HTMLCollection>> { WTF::move(element) };
 }
 
 bool HTMLDocument::isSupportedPropertyName(const AtomString& name) const

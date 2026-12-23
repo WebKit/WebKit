@@ -163,7 +163,7 @@ ExceptionOr<Ref<WebXRWebGLLayer>> WebXRWebGLLayer::create(WebXRSession& session,
 WebXRWebGLLayer::WebXRWebGLLayer(WebXRSession& session, WebXRRenderingContext&& context, std::unique_ptr<WebXROpaqueFramebuffer>&& framebuffer, bool antialias, bool ignoreDepthValues, bool isCompositionEnabled)
     : WebXRLayer(protect(session.scriptExecutionContext()).get())
     , m_session(session)
-    , m_context(WTF::move(context))
+    , m_context(WTF::switchOn(context, [](const auto& baseContext) { return GCPersistent<WebGLRenderingContextBase> { baseContext.ptr() }; }))
     , m_leftViewport(WebXRViewport::create({ }))
     , m_rightViewport(WebXRViewport::create({ }))
     , m_framebuffer(WTF::move(framebuffer))
@@ -176,7 +176,7 @@ WebXRWebGLLayer::WebXRWebGLLayer(WebXRSession& session, WebXRRenderingContext&& 
 
 WebXRWebGLLayer::~WebXRWebGLLayer()
 {
-    RefPtr canvasElement = canvas();
+    auto* canvasElement = canvas();
     if (canvasElement)
         canvasElement->removeObserver(*this);
 }
@@ -210,11 +210,7 @@ unsigned WebXRWebGLLayer::framebufferWidth() const
         return std::max<unsigned>(1, framebufferSize.width());
     }
 
-    return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) {
-            return std::max<unsigned>(1, baseContext->drawingBufferWidth());
-        }
-    );
+    return std::max<unsigned>(1, m_context->drawingBufferWidth());
 }
 
 unsigned WebXRWebGLLayer::framebufferHeight() const
@@ -226,11 +222,7 @@ unsigned WebXRWebGLLayer::framebufferHeight() const
         return std::max<unsigned>(1, framebufferSize.height());
     }
 
-    return WTF::switchOn(m_context,
-        [&](const Ref<WebGLRenderingContextBase>& baseContext) {
-            return std::max<unsigned>(1, baseContext->drawingBufferHeight());
-        }
-    );
+    return std::max<unsigned>(1, m_context->drawingBufferHeight());
 }
 
 // https://immersive-web.github.io/webxr/#dom-xrwebgllayer-getviewport
@@ -281,19 +273,10 @@ double WebXRWebGLLayer::getNativeFramebufferScaleFactor(const WebXRSession& sess
 
 HTMLCanvasElement* WebXRWebGLLayer::canvas() const
 {
-    return WTF::switchOn(m_context,
-        [](const Ref<WebGLRenderingContextBase>& baseContext) {
-            return WTF::switchOn(baseContext->canvas(),
-                [](const Ref<HTMLCanvasElement>& canvas) -> HTMLCanvasElement* {
-                    return canvas.ptr();
-                },
-                [](const Ref<OffscreenCanvas>&) -> HTMLCanvasElement* {
-                    ASSERT_NOT_REACHED("baseLayer of a WebXRWebGLLayer must be an HTMLCanvasElement");
-                    return nullptr;
-                }
-            );
-        }
-    );
+    if (auto* canvas = dynamicDowncast<HTMLCanvasElement>(m_context->canvasBase()))
+        return canvas;
+    ASSERT_NOT_REACHED("baseLayer of a WebXRWebGLLayer must be an HTMLCanvasElement");
+    return nullptr;
 }
 
 void WebXRWebGLLayer::sessionEnded()

@@ -155,7 +155,7 @@ static bool appendItemWrappers(JSC::JSGlobalObject& globalObject, JSC::JSObject&
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = globalObject.vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
     for (unsigned i = 0; i < length; ++i) {
-        RefPtr item = collection.item(i);
+        auto* item = collection.item(i);
         auto itemWrapper = item ? WebCore::toJS(&globalObject, realm, *item) : JSC::jsNull();
         RETURN_IF_EXCEPTION(scope, false);
         items.append(itemWrapper);
@@ -295,7 +295,7 @@ private:
     JSC::JSGlobalObject& m_globalObject;
     JSC::VM& m_vm;
     IncludeShadowTree m_includeShadowTree;
-    RefPtr<WebCore::Document> m_callerDocument;
+    WebCore::Document* m_callerDocument { nullptr };
     // https://w3c.github.io/webdriver-bidi/#serialization-internal-map, from objects to indices in m_remoteValues.
     // m_seenObjects keeps the objects alive, so that one that page script drops during serialization can't be confused
     // with a new one at the same address.
@@ -490,11 +490,11 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeList(JSC::JSObject& obj
                 break;
             items.append(item);
         }
-    } else if (RefPtr nodeList = WebCore::JSNodeList::toWrapped(m_vm, &object)) {
+    } else if (auto* nodeList = WebCore::JSNodeList::toWrapped(m_vm, &object)) {
         // The length getters of NodeList and HTMLCollection are on their prototypes, where page script can replace them.
         appendItemWrappers(m_globalObject, object, *nodeList, items);
         RETURN_IF_EXCEPTION(scope, nullptr);
-    } else if (RefPtr collection = WebCore::JSHTMLCollection::toWrapped(m_vm, &object)) {
+    } else if (auto* collection = WebCore::JSHTMLCollection::toWrapped(m_vm, &object)) {
         appendItemWrappers(m_globalObject, object, *collection, items);
         RETURN_IF_EXCEPTION(scope, nullptr);
     } else {
@@ -603,11 +603,11 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeMapping(JSC::JSObject& 
 RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeNode(WebCore::JSNode& wrapper, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth)
 {
     auto scope = DECLARE_THROW_SCOPE(m_vm);
-    Ref node = wrapper.wrapped();
+    auto* node = &wrapper.wrapped();
     auto result = remoteValue("node"_s);
 
     // https://w3c.github.io/webdriver-bidi/#get-shared-id-for-a-node
-    if (m_callerDocument && &node->document() == m_callerDocument.get()) {
+    if (m_callerDocument && &node->document() == m_callerDocument) {
         auto sharedId = m_state.nodeHandleForNode(wrapper);
         if (!sharedId.isNull())
             result->setString("sharedId"_s, sharedId.releaseImpl());
@@ -637,7 +637,7 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeNode(WebCore::JSNode& w
         setStringOrNull("namespaceURI"_s, node->namespaceURI());
     }
 
-    RefPtr shadowRoot = dynamicDowncast<WebCore::ShadowRoot>(node);
+    auto* shadowRoot = dynamicDowncast<WebCore::ShadowRoot>(node);
     bool includesChildren = !isZeroDepth(maxDomDepth);
     if (shadowRoot && (m_includeShadowTree == IncludeShadowTree::None || (m_includeShadowTree == IncludeShadowTree::Open && shadowRoot->mode() != WebCore::ShadowRootMode::Open)))
         includesChildren = false;
@@ -647,7 +647,7 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeNode(WebCore::JSNode& w
         auto children = JSON::Array::create();
         // Only the serialized children get wrappers, since a connected node's wrapper lives as long as its document. They
         // belong in the node's realm, which may not be the caller's.
-        for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+        for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
             auto childWrapper = WebCore::toJS(&m_globalObject, wrapper.realm(), *child);
             RETURN_IF_EXCEPTION(scope, nullptr);
             RefPtr serializedChild = serializeNested(NestingLevels::Entry, childWrapper, maxObjectDepth, childDomDepth);
@@ -657,7 +657,7 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeNode(WebCore::JSNode& w
         serialized->setArray("children"_s, WTF::move(children));
     }
 
-    if (RefPtr element = dynamicDowncast<WebCore::Element>(node)) {
+    if (auto* element = dynamicDowncast<WebCore::Element>(node)) {
         auto attributes = JSON::Object::create();
         if (element->hasAttributes()) {
             for (auto& attribute : element->attributes())
@@ -666,7 +666,7 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeNode(WebCore::JSNode& w
         serialized->setObject("attributes"_s, WTF::move(attributes));
 
         // Page script can't reach a user agent shadow root.
-        RefPtr elementShadowRoot = element->shadowRoot();
+        auto* elementShadowRoot = element->shadowRoot();
         if (elementShadowRoot && elementShadowRoot->mode() != WebCore::ShadowRootMode::UserAgent) {
             auto shadowRootWrapper = WebCore::toJS(&m_globalObject, wrapper.realm(), static_cast<WebCore::Node&>(*elementShadowRoot));
             RETURN_IF_EXCEPTION(scope, nullptr);
@@ -1294,7 +1294,7 @@ private:
     JSC::JSGlobalObject& m_globalObject;
     JSC::VM& m_vm;
     JSC::Identifier m_sessionNodePropertyName;
-    RefPtr<WebCore::Document> m_callerDocument;
+    WebCore::Document* m_callerDocument { nullptr };
     JSC::MarkedArgumentBuffer m_seen;
 };
 
@@ -1353,8 +1353,8 @@ auto ClassicJSONCloner::cloneNode(WebCore::JSNode& wrapper) -> Result
 {
     // https://w3c.github.io/webdriver/#dfn-internal-json-clone. A document has no owner document, and a node of another
     // document, such as one in another frame, is stale here.
-    Ref node = wrapper.wrapped();
-    if (node->isDocumentNode() || !m_callerDocument || &node->document() != m_callerDocument.get() || !node->isConnected()) {
+    auto* node = &wrapper.wrapped();
+    if (node->isDocumentNode() || !m_callerDocument || &node->document() != m_callerDocument || !node->isConnected()) {
         if (is<WebCore::Element>(node))
             return makeUnexpected(WebAutomationScriptError { ErrorMessage::StaleNode, "Stale element found when trying to create the node handle"_s });
         return makeUnexpected(WebAutomationScriptError { ErrorMessage::NodeNotFound, "Stale node found when trying to create the node handle"_s });
@@ -1369,9 +1369,9 @@ auto ClassicJSONCloner::cloneCollection(JSC::JSObject& collection) -> Result
 {
     auto scope = DECLARE_THROW_SCOPE(m_vm);
     JSC::MarkedArgumentBuffer items;
-    if (RefPtr nodeList = WebCore::JSNodeList::toWrapped(m_vm, &collection))
+    if (auto* nodeList = WebCore::JSNodeList::toWrapped(m_vm, &collection))
         appendItemWrappers(m_globalObject, collection, *nodeList, items);
-    else if (RefPtr htmlCollection = WebCore::JSHTMLCollection::toWrapped(m_vm, &collection))
+    else if (auto* htmlCollection = WebCore::JSHTMLCollection::toWrapped(m_vm, &collection))
         appendItemWrappers(m_globalObject, collection, *htmlCollection, items);
     else if (RefPtr fileList = WebCore::JSFileList::toWrapped(m_vm, &collection))
         appendItemWrappers(m_globalObject, collection, *fileList, items);

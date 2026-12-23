@@ -33,6 +33,7 @@
 #include "MutationObserverRegistration.h"
 
 #include "Document.h"
+#include "GCAllocation.h"
 #include "JSNodeCustom.h"
 #include "NodeDocument.h"
 #include "QualifiedName.h"
@@ -59,6 +60,10 @@ MutationObserverRegistration::MutationObserverRegistration(MutationObserver& obs
 
 MutationObserverRegistration::~MutationObserverRegistration()
 {
+    if (isInGCDestructor()) {
+        ASSERT(m_transientRegistrationNodes.isEmpty());
+        return;
+    }
     takeTransientRegistrations();
     m_observer->observationEnded(*this);
 }
@@ -76,16 +81,16 @@ void MutationObserverRegistration::observedSubtreeNodeWillDetach(Node& node)
         return;
 
     node.registerTransientMutationObserver(*this);
-    m_observer->setHasTransientRegistration(protect(node.document()));
+    m_observer->setHasTransientRegistration(node.document());
 
     if (m_transientRegistrationNodes.isEmpty()) {
         ASSERT(!m_nodeKeptAlive);
-        m_nodeKeptAlive = m_node.ptr(); // Balanced in takeTransientRegistrations.
+        m_nodeKeptAlive = m_node.get(); // Balanced in takeTransientRegistrations.
     }
     m_transientRegistrationNodes.add(node);
 }
 
-HashSet<GCReachableRef<Node>> MutationObserverRegistration::takeTransientRegistrations()
+HashSet<GCPersistent<Node>> MutationObserverRegistration::takeTransientRegistrations()
 {
     if (m_transientRegistrationNodes.isEmpty()) {
         ASSERT(!m_nodeKeptAlive);
@@ -93,7 +98,7 @@ HashSet<GCReachableRef<Node>> MutationObserverRegistration::takeTransientRegistr
     }
 
     for (auto& node : m_transientRegistrationNodes)
-        protect(node.get())->unregisterTransientMutationObserver(*this);
+        node->unregisterTransientMutationObserver(*this);
 
     auto returnValue = std::exchange(m_transientRegistrationNodes, { });
 
@@ -109,7 +114,8 @@ bool MutationObserverRegistration::shouldReceiveMutationFrom(Node& node, Mutatio
     if (!m_options.contains(type))
         return false;
 
-    if (m_node.ptr() != &node && !isSubtree())
+    auto* registeredNode = m_node.get();
+    if (!registeredNode || (registeredNode != &node && !isSubtree()))
         return false;
 
     if (type != MutationObserverOptionType::Attributes || !m_options.contains(MutationObserverOptionType::AttributeFilter))
@@ -124,11 +130,13 @@ bool MutationObserverRegistration::shouldReceiveMutationFrom(Node& node, Mutatio
 bool MutationObserverRegistration::isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor& visitor) const
 {
     // Cannot ref on the GC thread.
-    SUPPRESS_UNCOUNTED_ARG if (containsWebCoreOpaqueRoot(visitor, m_node.ptr()))
-        return true;
+    if (auto* node = m_node.unsafeGetForGCThread()) {
+        SUPPRESS_UNCOUNTED_ARG if (isGCNodeMarked(visitor, node))
+            return true;
+    }
 
     for (auto& node : m_transientRegistrationNodes) {
-        SUPPRESS_UNCOUNTED_ARG if (containsWebCoreOpaqueRoot(visitor, node.get()))
+        SUPPRESS_UNCOUNTED_ARG if (isGCNodeMarked(visitor, node.get()))
             return true;
     }
 

@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/Document.h>
 #include <WebCore/ExceptionCode.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMNodeFilterPrivate.h"
 #include "WebKitDOMNodeIteratorPrivate.h"
@@ -36,7 +37,7 @@
 #define WEBKIT_DOM_NODE_ITERATOR_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_NODE_ITERATOR, WebKitDOMNodeIteratorPrivate)
 
 typedef struct _WebKitDOMNodeIteratorPrivate {
-    RefPtr<WebCore::NodeIterator> coreObject;
+    WebCore::GCPersistent<WebCore::NodeIterator> coreObject;
 } WebKitDOMNodeIteratorPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
@@ -204,8 +205,8 @@ WebKitDOMNode* webkit_dom_node_iterator_next_node(WebKitDOMNodeIterator* self, G
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_node_iterator_previous_node(WebKitDOMNodeIterator* self, GError** error)
@@ -219,8 +220,8 @@ WebKitDOMNode* webkit_dom_node_iterator_previous_node(WebKitDOMNodeIterator* sel
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_node_iterator_detach(WebKitDOMNodeIterator* self)
@@ -236,8 +237,8 @@ WebKitDOMNode* webkit_dom_node_iterator_get_root(WebKitDOMNodeIterator* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_NODE_ITERATOR(self), 0);
     WebCore::NodeIterator* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->root());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->root());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_node_iterator_get_what_to_show(WebKitDOMNodeIterator* self)
@@ -263,8 +264,8 @@ WebKitDOMNode* webkit_dom_node_iterator_get_reference_node(WebKitDOMNodeIterator
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_NODE_ITERATOR(self), 0);
     WebCore::NodeIterator* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->referenceNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->referenceNode());
+    return WebKit::kit(gobjectResult);
 }
 
 gboolean webkit_dom_node_iterator_get_pointer_before_reference_node(WebKitDOMNodeIterator* self)

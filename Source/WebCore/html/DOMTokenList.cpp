@@ -27,23 +27,31 @@
 #include "DOMTokenList.h"
 
 #include "ExceptionOr.h"
+#include "JSDOMTokenList.h"
 #include "NodeDocument.h"
 #include "SpaceSplitString.h"
 #include <wtf/HashSet.h>
 #include <wtf/SetForScope.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DOMTokenList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DOMTokenList);
+
+static_assert(GCMemberTraits<DOMTokenList>::kind == GCMemberKind::GCAllocated);
+
+DOMTokenList& DOMTokenList::create(Element& element, const QualifiedName& attributeName, IsSupportedTokenFunction&& isSupportedToken)
+{
+    return *new DOMTokenList(element, attributeName, WTF::move(isSupportedToken));
+}
 
 DOMTokenList::DOMTokenList(Element& element, const QualifiedName& attributeName, IsSupportedTokenFunction&& isSupportedToken)
-    : m_element(element)
-    , m_attributeName(attributeName)
+    : m_attributeName(attributeName)
     , m_isSupportedToken(WTF::move(isSupportedToken))
 {
+    didConstructUnpinnedGCRoot(this);
+    m_element.set(*this, &element);
 }
 
 static inline bool tokenContainsHTMLSpace(StringView token)
@@ -209,7 +217,7 @@ ExceptionOr<bool> DOMTokenList::supports(StringView token)
 {
     if (!m_isSupportedToken)
         return Exception { ExceptionCode::TypeError };
-    return m_isSupportedToken(protect(m_element->document()), token);
+    return m_isSupportedToken(m_element->document(), token);
 }
 
 // https://dom.spec.whatwg.org/#dom-domtokenlist-value
@@ -263,19 +271,19 @@ void DOMTokenList::updateAssociatedAttributeFromTokens()
 {
     ASSERT(!m_tokensNeedUpdating);
 
-    Ref element = m_element.get();
-    if (m_tokens.isEmpty() && !element->hasAttribute(m_attributeName))
+    auto& element = *m_element;
+    if (m_tokens.isEmpty() && !element.hasAttribute(m_attributeName))
         return;
 
     if (m_tokens.isEmpty()) {
-        element->setAttribute(m_attributeName, emptyAtom());
+        element.setAttribute(m_attributeName, emptyAtom());
         return;
     }
 
     bool wholeAttributeIsSingleToken = m_tokens.size() == 1;
     if (wholeAttributeIsSingleToken) {
         SetForScope inAttributeUpdate(m_inUpdateAssociatedAttributeFromTokens, true);
-        element->setAttribute(m_attributeName, m_tokens[0]);
+        element.setAttribute(m_attributeName, m_tokens[0]);
         return;
     }
 
@@ -289,7 +297,7 @@ void DOMTokenList::updateAssociatedAttributeFromTokens()
     AtomString serializedValue = builder.toAtomString();
 
     SetForScope inAttributeUpdate(m_inUpdateAssociatedAttributeFromTokens, true);
-    element->setAttribute(m_attributeName, serializedValue);
+    element.setAttribute(m_attributeName, serializedValue);
 }
 
 Vector<AtomString, 1>& DOMTokenList::tokens()

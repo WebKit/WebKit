@@ -50,6 +50,8 @@ FormAssociatedCustomElement::FormAssociatedCustomElement(HTMLMaybeFormAssociated
 
 FormAssociatedCustomElement::~FormAssociatedCustomElement()
 {
+    if (isInGCDestructor())
+        return;
     clearForm();
 }
 
@@ -60,7 +62,7 @@ Ref<FormAssociatedCustomElement> FormAssociatedCustomElement::create(HTMLMaybeFo
 
 ExceptionOr<void> FormAssociatedCustomElement::setValidity(ValidityStateFlags validityStateFlags, String&& message, HTMLElement* validationAnchor)
 {
-    ASSERT(m_element->isPrecustomizedOrDefinedCustomElement());
+    ASSERT(m_element.get()->isPrecustomizedOrDefinedCustomElement());
 
     if (!validityStateFlags.isValid() && message.isEmpty())
         return Exception { ExceptionCode::TypeError };
@@ -78,7 +80,7 @@ ExceptionOr<void> FormAssociatedCustomElement::setValidity(ValidityStateFlags va
 
 String FormAssociatedCustomElement::validationMessage() const
 {
-    ASSERT(m_element->isPrecustomizedOrDefinedCustomElement());
+    ASSERT(m_element.get()->isPrecustomizedOrDefinedCustomElement());
     return customValidationMessage();
 }
 
@@ -96,7 +98,7 @@ ALWAYS_INLINE static CustomElementFormValue cloneIfIsFormData(CustomElementFormV
 
 void FormAssociatedCustomElement::setFormValue(CustomElementFormValue&& submissionValue, std::optional<CustomElementFormValue>&& state)
 {
-    ASSERT(m_element->isPrecustomizedOrDefinedCustomElement());
+    ASSERT(m_element.get()->isPrecustomizedOrDefinedCustomElement());
 
     m_submissionValue = cloneIfIsFormData(WTF::move(submissionValue));
     m_state = state.has_value() ? cloneIfIsFormData(WTF::move(state.value())) : m_submissionValue;
@@ -104,20 +106,20 @@ void FormAssociatedCustomElement::setFormValue(CustomElementFormValue&& submissi
 
 HTMLElement* FormAssociatedCustomElement::validationAnchorElement()
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
     auto anchor = m_validationAnchor.get();
     return anchor ? anchor : m_element.get();
 }
 
 bool FormAssociatedCustomElement::computeValidity() const
 {
-    ASSERT(m_element->isPrecustomizedOrDefinedCustomElement());
+    ASSERT(m_element.get()->isPrecustomizedOrDefinedCustomElement());
     return m_validityStateFlags.isValid();
 }
 
 bool FormAssociatedCustomElement::appendFormData(DOMFormData& formData)
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
 
     WTF::switchOn(m_submissionValue,
         [&](const Ref<DOMFormData>& value) {
@@ -150,30 +152,30 @@ bool FormAssociatedCustomElement::appendFormData(DOMFormData& formData)
 
 bool FormAssociatedCustomElement::isEnumeratable() const
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
     return true;
 }
 
 void FormAssociatedCustomElement::reset()
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
     setInteractedWithSinceLastFormSubmitEvent(false);
-    CustomElementReactionQueue::enqueueFormResetCallbackIfNeeded(protect(asHTMLElement()).get());
+    CustomElementReactionQueue::enqueueFormResetCallbackIfNeeded(asHTMLElement());
 }
 
 void FormAssociatedCustomElement::disabledStateChanged()
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
     ValidatedFormListedElement::disabledStateChanged();
-    CustomElementReactionQueue::enqueueFormDisabledCallbackIfNeeded(protect(asHTMLElement()).get(), isDisabled());
+    CustomElementReactionQueue::enqueueFormDisabledCallbackIfNeeded(asHTMLElement(), isDisabled());
 }
 
 void FormAssociatedCustomElement::didChangeForm()
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
     ValidatedFormListedElement::didChangeForm();
     if (!belongsToFormThatIsBeingDestroyed())
-        CustomElementReactionQueue::enqueueFormAssociatedCallbackIfNeeded(protect(asHTMLElement()).get(), protect(form()).get());
+        CustomElementReactionQueue::enqueueFormAssociatedCallbackIfNeeded(asHTMLElement(), form());
 }
 
 void FormAssociatedCustomElement::willUpgrade()
@@ -185,15 +187,15 @@ void FormAssociatedCustomElement::didUpgrade()
 {
     ASSERT(!form());
 
-    Ref element = asHTMLElement();
+    auto& element = asHTMLElement();
 
-    parseFormAttribute(element->attributeWithoutSynchronization(formAttr));
-    parseDisabledAttribute(element->attributeWithoutSynchronization(disabledAttr));
-    parseReadOnlyAttribute(element->attributeWithoutSynchronization(readonlyAttr));
+    parseFormAttribute(element.attributeWithoutSynchronization(formAttr));
+    parseDisabledAttribute(element.attributeWithoutSynchronization(disabledAttr));
+    parseReadOnlyAttribute(element.attributeWithoutSynchronization(readonlyAttr));
 
     setDataListAncestorState(TriState::Indeterminate);
     updateWillValidateAndValidity();
-    syncWithFieldsetAncestors(protect(element->parentNode()).get());
+    syncWithFieldsetAncestors(element.parentNode());
     invalidateElementsCollectionCachesInAncestors();
     restoreFormControlStateIfNecessary();
 }
@@ -214,11 +216,13 @@ void FormAssociatedCustomElement::invalidateElementsCollectionCachesInAncestors(
         }
     };
 
-    if (RefPtr form = this->form())
+    if (auto* form = this->form())
         invalidateElementsCache(*form);
 
-    for (Ref ancestor : lineageOfType<HTMLFieldSetElement>(protect(*m_element)))
-        invalidateElementsCache(ancestor.get());
+    if (auto* element = m_element.get()) {
+        for (auto& ancestor : lineageOfType<HTMLFieldSetElement>(*element))
+            invalidateElementsCache(ancestor);
+    }
 }
 
 const AtomString& FormAssociatedCustomElement::formControlType() const
@@ -228,22 +232,22 @@ const AtomString& FormAssociatedCustomElement::formControlType() const
 
 bool FormAssociatedCustomElement::shouldSaveAndRestoreFormControlState() const
 {
-    Ref element = asHTMLElement();
-    ASSERT(element->reactionQueue());
-    return element->isDefinedCustomElement() && element->reactionQueue()->hasFormStateRestoreCallback();
+    auto& element = asHTMLElement();
+    ASSERT(element.reactionQueue());
+    return element.isDefinedCustomElement() && element.reactionQueue()->hasFormStateRestoreCallback();
 }
 
 FormControlState FormAssociatedCustomElement::saveFormControlState() const
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
 
     // FIXME: Support File when saving / restoring state.
     // https://bugs.webkit.org/show_bug.cgi?id=249895
     bool didLogMessage = false;
     auto logUnsupportedFileWarning = [&](const Ref<File>&) {
-        Ref document = asHTMLElement().document();
-        if (document->frame() && !didLogMessage) {
-            document->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "File isn't currently supported when saving / restoring state."_s);
+        auto& document = asHTMLElement().document();
+        if (document.frame() && !didLogMessage) {
+            document.addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "File isn't currently supported when saving / restoring state."_s);
             didLogMessage = true;
         }
     };
@@ -284,21 +288,21 @@ FormControlState FormAssociatedCustomElement::saveFormControlState() const
 
 void FormAssociatedCustomElement::restoreFormControlState(const FormControlState& savedState)
 {
-    ASSERT(m_element->isDefinedCustomElement());
+    ASSERT(m_element.get()->isDefinedCustomElement());
 
     CustomElementFormValue restoredState;
 
-    Ref element = asHTMLElement();
+    auto& element = asHTMLElement();
     if (savedState.size() == 1)
         restoredState.emplace<String>(savedState[0]);
     else {
-        auto formData = DOMFormData::create(&protect(element->document()).get(), PAL::UTF8Encoding());
+        auto formData = DOMFormData::create(&element.document(), PAL::UTF8Encoding());
         for (size_t i = 0; i < savedState.size(); i += 2)
             formData->append(savedState[i], savedState[i + 1]);
         restoredState.emplace<Ref<DOMFormData>>(WTF::move(formData));
     }
 
-    CustomElementReactionQueue::enqueueFormStateRestoreCallbackIfNeeded(element.get(), WTF::move(restoredState));
+    CustomElementReactionQueue::enqueueFormStateRestoreCallbackIfNeeded(element, WTF::move(restoredState));
 }
 
 } // namespace Webcore

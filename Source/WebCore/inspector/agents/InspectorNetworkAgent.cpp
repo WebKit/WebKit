@@ -31,6 +31,7 @@
 
 #include "config.h"
 #include "InspectorNetworkAgent.h"
+#include <WebCore/GCWeak.h>
 
 #include "CachedCSSStyleSheet.h"
 #include "CachedRawResource.h"
@@ -264,7 +265,7 @@ void InspectorNetworkAgent::willSendRequest(ResourceLoaderIdentifier identifier,
 
     auto protocolResourceType = ResourceUtilities::resourceTypeToProtocol(type);
 
-    RefPtr document = loader && loader->frame() ? loader->frame()->document() : nullptr;
+    auto* document = loader && loader->frame() ? loader->frame()->document() : nullptr;
     auto initiatorObject = buildInitiatorObject(document, &request);
 
     String url = loader ? loader->url().string() : request.url().string();
@@ -433,7 +434,7 @@ void InspectorNetworkAgent::didFinishLoading(ResourceLoaderIdentifier identifier
 
     String requestId = requestIdentifier(identifier);
     if (loader && loader->frameLoader() && m_resourcesData->resourceType(requestId.impl()) == ResourceType::Document)
-        m_resourcesData->addResourceSharedBuffer(requestId.impl(), protect(loader->frameLoader()->documentLoader())->mainResourceData(), StringImpl::createOrNull(protect(loader->frame()->document())->encoding()));
+        m_resourcesData->addResourceSharedBuffer(requestId.impl(), protect(loader->frameLoader()->documentLoader())->mainResourceData(), StringImpl::createOrNull(loader->frame()->document()->encoding()));
 
     m_resourcesData->loadingFinished(requestId.impl());
 
@@ -471,7 +472,7 @@ void InspectorNetworkAgent::didFailLoading(ResourceLoaderIdentifier identifier, 
         if (frame && frame->loader().documentLoader() && frame->document()) {
             m_resourcesData->addResourceSharedBuffer(requestId.impl(),
                 protect(frame->loader().documentLoader())->mainResourceData(),
-                StringImpl::createOrNull(protect(frame->document())->encoding()));
+                StringImpl::createOrNull(frame->document()->encoding()));
         }
     }
 
@@ -491,7 +492,7 @@ void InspectorNetworkAgent::didLoadResourceFromMemoryCache(DocumentLoader* loade
 
     m_resourcesData->resourceCreated(requestId.impl(), loaderId.impl(), resource);
 
-    auto initiatorObject = buildInitiatorObject(protect(loader->frame() ? loader->frame()->document() : nullptr), &protect(resource)->resourceRequest());
+    auto initiatorObject = buildInitiatorObject(loader->frame() ? loader->frame()->document() : nullptr, &protect(resource)->resourceRequest());
 
     // FIXME: It would be ideal to generate the Network.Response with the MemoryCache source
     // instead of whatever ResourceResponse::Source the CachedResources's response has.
@@ -632,7 +633,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::enable()
         Locker locker { WebSocket::allActiveWebSocketsLock() };
 
         for (Ref webSocket : activeWebSockets()) {
-            RefPtr document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
+            auto* document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
             if (!document)
                 continue;
 
@@ -641,14 +642,14 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::enable()
             auto identifier = channel->progressIdentifier();
             didCreateWebSocket(identifier, webSocket->url());
 
-            auto cookieRequestHeaderFieldValue = [weakDocument = WeakPtr<Document, WeakPtrImplWithEventTargetData> { document }](const URL& url) -> String {
-                RefPtr protectedDocument = weakDocument;
-                if (!protectedDocument)
+            auto cookieRequestHeaderFieldValue = [weakDocument = GCWeak<Document, WeakPtrImplWithEventTargetData> { document }](const URL& url) -> String {
+                auto* document = weakDocument.get();
+                if (!document)
                     return { };
-                RefPtr page = protectedDocument->page();
+                RefPtr page = document->page();
                 if (!page)
                     return { };
-                return protect(page->cookieJar())->cookieRequestHeaderFieldValue(*protectedDocument, url);
+                return protect(page->cookieJar())->cookieRequestHeaderFieldValue(*document, url);
             };
             didSendWebSocketHandshakeRequest(identifier, channel->clientHandshakeRequest(WTF::move(cookieRequestHeaderFieldValue)));
 
@@ -860,7 +861,7 @@ void InspectorNetworkAgent::resolveWebSocket(const Inspector::Protocol::Network:
     }
 
     // FIXME: <https://webkit.org/b/168475> Web Inspector: Correctly display iframe's and worker's WebSockets
-    RefPtr document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
     if (!document) {
         callback->sendFailure("Not supported"_s);
         return;
@@ -892,11 +893,11 @@ namespace Inspector::ResourceUtilities {
 Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveWebSocketInFrame(WebCore::Page& page, uint64_t channelID, const String& objectGroup)
 {
     RefPtr<WebCore::WebSocket> webSocket;
-    RefPtr<WebCore::Document> document;
+    WebCore::Document* document = nullptr;
     {
         Locker locker { WebCore::WebSocket::allActiveWebSocketsLock() };
         for (CheckedPtr activeWebSocket : WebCore::WebSocket::allActiveWebSockets()) {
-            RefPtr activeDocument = dynamicDowncast<WebCore::Document>(activeWebSocket->scriptExecutionContext());
+            auto* activeDocument = dynamicDowncast<WebCore::Document>(activeWebSocket->scriptExecutionContext());
             if (!activeDocument || activeDocument->page() != &page)
                 continue;
 
@@ -905,7 +906,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
                 continue;
 
             webSocket = activeWebSocket.get();
-            document = WTF::move(activeDocument);
+            document = activeDocument;
             break;
         }
     }

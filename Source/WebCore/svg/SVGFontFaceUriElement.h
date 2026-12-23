@@ -28,16 +28,16 @@ namespace WebCore {
 class CSSFontFaceSrcResourceValue;
 
 class SVGFontFaceUriElement final : public SVGElement, public CachedFontClient {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFontFaceUriElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFontFaceUriElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFontFaceUriElement);
 public:
-    static Ref<SVGFontFaceUriElement> create(const QualifiedName&, Document&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
+    static SVGFontFaceUriElement& create(const QualifiedName&, Document&);
 
     virtual ~SVGFontFaceUriElement();
 
     // CachedResourceClient.
-    void ref() const final { SVGElement::ref(); }
-    void deref() const final { SVGElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     Ref<CSSFontFaceSrcResourceValue> createSrcValue() const;
 

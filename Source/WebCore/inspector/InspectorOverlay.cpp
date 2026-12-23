@@ -134,7 +134,7 @@ static void contentsQuadToCoordinateSystem(const FrameView* mainView, const Loca
 
 static Element* effectiveElementForNode(Node& node)
 {
-    if (!is<Element>(node) || !protect(node.document())->frame())
+    if (!is<Element>(node) || !node.document().frame())
         return nullptr;
 
     Element* element = nullptr;
@@ -149,7 +149,7 @@ static Element* effectiveElementForNode(Node& node)
 
 static void buildRendererHighlight(RenderObject* renderer, const InspectorOverlay::Highlight::Config& highlightConfig, InspectorOverlay::Highlight& highlight, InspectorOverlay::CoordinateSystem coordinateSystem)
 {
-    RefPtr containingFrame = protect(renderer->document())->frame();
+    RefPtr containingFrame = renderer->document().frame();
     if (!containingFrame)
         return;
 
@@ -362,7 +362,7 @@ static std::optional<InspectorOverlay::Highlight::ShapeOutside> buildShapeOutsid
     if (!shapeOutsideInfo)
         return std::nullopt;
 
-    RefPtr containingFrame = protect(node.document())->frame();
+    RefPtr containingFrame = node.document().frame();
     if (!containingFrame)
         return std::nullopt;
 
@@ -546,7 +546,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
         return;
 
     auto viewportSize = pageView->sizeForVisibleContent();
-    RefPtr highlightNodeList = m_highlightNodeList;
+    auto* highlightNodeList = m_highlightNodeList.get();
 
     // Everything below emits root-view coordinates, but a frame overlay paints into an
     // OverlayType::Document surface positioned at the contents origin, so it receives contents
@@ -584,9 +584,9 @@ void InspectorOverlay::paint(GraphicsContext& context)
         rulerExclusion.bounds.unite(quadRulerExclusion.bounds);
     }
 
-    if (RefPtr highlightNodeList = m_highlightNodeList) {
+    if (highlightNodeList) {
         for (unsigned i = 0; i < highlightNodeList->length(); ++i) {
-            if (RefPtr node = highlightNodeList->item(i)) {
+            if (auto* node = highlightNodeList->item(i)) {
                 auto nodeRulerExclusion = drawNodeHighlight(context, *node);
                 rulerExclusion.bounds.unite(nodeRulerExclusion.bounds);
 
@@ -604,7 +604,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
     }
 
     if (m_highlightNode) {
-        auto nodeRulerExclusion = drawNodeHighlight(context, protect(*m_highlightNode));
+        auto nodeRulerExclusion = drawNodeHighlight(context, *m_highlightNode);
         rulerExclusion.bounds.unite(nodeRulerExclusion.bounds);
         rulerExclusion.titlePath = nodeRulerExclusion.titlePath;
 
@@ -620,10 +620,10 @@ void InspectorOverlay::paint(GraphicsContext& context)
     }
 
     for (const InspectorOverlay::Grid& gridOverlay : copy(m_activeGridOverlays)) {
-        if (m_nodeGridOverlayConfig && gridOverlay.gridNode) {
-            if (highlightNodeList && isInNodeList(protect(*gridOverlay.gridNode), *highlightNodeList))
+        if (auto* gridNode = gridOverlay.gridNode.get(); m_nodeGridOverlayConfig && gridNode) {
+            if (highlightNodeList && isInNodeList(*gridNode, *highlightNodeList))
                 continue;
-            if (gridOverlay.gridNode == m_highlightNode.get())
+            if (gridNode == m_highlightNode.get())
                 continue;
         }
 
@@ -632,10 +632,10 @@ void InspectorOverlay::paint(GraphicsContext& context)
     }
 
     for (const InspectorOverlay::Flex& flexOverlay : copy(m_activeFlexOverlays)) {
-        if (m_nodeFlexOverlayConfig && flexOverlay.flexNode) {
-            if (highlightNodeList && isInNodeList(protect(*flexOverlay.flexNode), *highlightNodeList))
+        if (auto* flexNode = flexOverlay.flexNode.get(); m_nodeFlexOverlayConfig && flexNode) {
+            if (highlightNodeList && isInNodeList(*flexNode, *highlightNodeList))
                 continue;
-            if (flexOverlay.flexNode == m_highlightNode.get())
+            if (flexNode == m_highlightNode.get())
                 continue;
         }
 
@@ -692,16 +692,16 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
             return;
     }
 
-    RefPtr highlightNodeList = m_highlightNodeList;
+    auto* highlightNodeList = m_highlightNodeList.get();
     bool offsetBoundsByScroll { !isMainFrameView };
 
     highlight.type = InspectorOverlay::Highlight::Type::None;
     if (m_highlightNode && isMainFrameView) {
         highlight.setDataFromConfig(m_nodeHighlightConfig);
         highlight.type = InspectorOverlay::Highlight::Type::Node;
-        highlight.nodeInfos.append(buildNodeInfo(protect(*m_highlightNode), *localRootView));
+        highlight.nodeInfos.append(buildNodeInfo(*m_highlightNode, *localRootView));
     } else if (m_highlightNode) {
-        buildNodeHighlight(protect(*m_highlightNode), m_nodeHighlightConfig, highlight, coordinateSystem);
+        buildNodeHighlight(*m_highlightNode, m_nodeHighlightConfig, highlight, coordinateSystem);
 
         if (m_nodeGridOverlayConfig) {
             if (auto gridHighlightOverlay = buildGridOverlay({ *m_highlightNode, *m_nodeGridOverlayConfig }, offsetBoundsByScroll))
@@ -712,10 +712,10 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
             if (auto flexHighlightOverlay = buildFlexOverlay({ *m_highlightNode, *m_nodeFlexOverlayConfig }))
                 highlight.flexHighlightOverlays.append(*flexHighlightOverlay);
         }
-    } else if (RefPtr highlightNodeList = m_highlightNodeList) {
+    } else if (highlightNodeList) {
         highlight.setDataFromConfig(m_nodeHighlightConfig);
         for (unsigned i = 0; i < highlightNodeList->length(); ++i) {
-            RefPtr node = highlightNodeList->item(i);
+            auto* node = highlightNodeList->item(i);
 
             if (isMainFrameView) {
                 highlight.nodeInfos.append(buildNodeInfo(*node, *localRootView));
@@ -744,10 +744,10 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
     }
 
     for (const InspectorOverlay::Grid& gridOverlay : copy(m_activeGridOverlays)) {
-        if (m_nodeGridOverlayConfig && gridOverlay.gridNode) {
-            if (highlightNodeList && isInNodeList(protect(*gridOverlay.gridNode), *highlightNodeList))
+        if (auto* gridNode = gridOverlay.gridNode.get(); m_nodeGridOverlayConfig && gridNode) {
+            if (highlightNodeList && isInNodeList(*gridNode, *highlightNodeList))
                 continue;
-            if (gridOverlay.gridNode == m_highlightNode.get())
+            if (gridNode == m_highlightNode.get())
                 continue;
         }
 
@@ -756,10 +756,10 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
     }
 
     for (const InspectorOverlay::Flex& flexOverlay : copy(m_activeFlexOverlays)) {
-        if (m_nodeFlexOverlayConfig && flexOverlay.flexNode) {
-            if (highlightNodeList && isInNodeList(protect(*flexOverlay.flexNode), *highlightNodeList))
+        if (auto* flexNode = flexOverlay.flexNode.get(); m_nodeFlexOverlayConfig && flexNode) {
+            if (highlightNodeList && isInNodeList(*flexNode, *highlightNodeList))
                 continue;
-            if (flexOverlay.flexNode == m_highlightNode.get())
+            if (flexNode == m_highlightNode.get())
                 continue;
         }
 
@@ -813,10 +813,10 @@ void InspectorOverlay::hideHighlight()
     update();
 }
 
-void InspectorOverlay::highlightNodeList(RefPtr<NodeList>&& nodes, const InspectorOverlay::Highlight::Config& highlightConfig, const std::optional<Grid::Config>& gridOverlayConfig, const std::optional<Flex::Config>& flexOverlayConfig, bool showRulers)
+void InspectorOverlay::highlightNodeList(NodeList* nodes, const InspectorOverlay::Highlight::Config& highlightConfig, const std::optional<Grid::Config>& gridOverlayConfig, const std::optional<Flex::Config>& flexOverlayConfig, bool showRulers)
 {
     m_highlightNode = nullptr;
-    m_highlightNodeList = WTF::move(nodes);
+    m_highlightNodeList = nodes;
     m_nodeHighlightConfig = highlightConfig;
     m_nodeGridOverlayConfig = gridOverlayConfig;
     m_nodeFlexOverlayConfig = flexOverlayConfig;
@@ -1490,11 +1490,11 @@ NODELETE static bool rendererIsGridItem(RenderObject& renderer)
 
 static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node& node)
 {
-    RefPtr element = effectiveElementForNode(node);
+    auto* element = effectiveElementForNode(node);
     if (!element)
         return { };
 
-    Ref document = node.document();
+    auto& document = node.document();
 
     CheckedPtr renderer = node.renderer();
     if (!renderer || renderer->isSkippedContent())
@@ -1514,10 +1514,10 @@ static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node& node)
     String elementClassValue;
     if (element->hasClass()) {
         StringBuilder builder;
-        Ref classList = element->classList();
-        for (size_t i = 0; i < classList->length(); ++i) {
+        auto& classList = element->classList();
+        for (size_t i = 0; i < classList.length(); ++i) {
             builder.append('.');
-            builder.append(DOMCSSNamespace::escape(classList->item(i)));
+            builder.append(DOMCSSNamespace::escape(classList.item(i)));
         }
 
         elementClassValue = builder.toString();
@@ -1538,7 +1538,7 @@ static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node& node)
         elementHeight = String::number(Style::unapplyingZoom<int>(roundToInt(modelObject->offsetHeight()), *modelObject));
     } else {
         // A missing view only costs one line of the tooltip; draw the rest.
-        RefPtr containingFrame = document->frame();
+        RefPtr containingFrame = document.frame();
         if (RefPtr containingView = containingFrame ? containingFrame->view() : nullptr) {
             IntRect boundingBox = snappedIntRect(containingView->contentsToRootView(renderer->absoluteBoundingBoxRect()));
             elementWidth = String::number(boundingBox.width());
@@ -1568,7 +1568,7 @@ static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node& node)
     WebCore::AXObjectCache::enableAccessibility();
 
     String elementRole;
-    if (CheckedPtr<AXObjectCache> axObjectCache = document->axObjectCache()) {
+    if (CheckedPtr<AXObjectCache> axObjectCache = document.axObjectCache()) {
         if (RefPtr axObject = axObjectCache->getOrCreate(node); axObject && !axObject->isIgnored())
             elementRole = axObject->computedRoleString();
     }
@@ -1945,7 +1945,7 @@ void InspectorOverlay::drawGridOverlay(GraphicsContext& context, const Inspector
 
 static Vector<String> authoredGridTrackSizes(Node* node, Style::GridTrackSizingDirection direction, unsigned expectedTrackCount)
 {
-    RefPtr element = dynamicDowncast<StyledElement>(node);
+    auto* element = dynamicDowncast<StyledElement>(node);
     if (!element)
         return { };
 
@@ -2079,7 +2079,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
 
     // Always re-check because the node's renderer may have changed since being added.
     // If renderer is no longer a grid, then remove the grid overlay for the node.
-    RefPtr node = gridOverlay.gridNode.get();
+    auto* node = gridOverlay.gridNode.get();
     CheckedPtr renderer = node->renderer();
     if (!is<RenderGrid>(renderer)) {
         removeGridOverlayForNode(*node);
@@ -2146,7 +2146,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
     float gridStartY = rowPositions[0];
     float gridEndY = rowPositions[rowPositions.size() - 1];
 
-    RefPtr containingFrame = protect(node->document())->frame();
+    RefPtr containingFrame = node->document().frame();
     if (!containingFrame)
         return { };
     RefPtr containingView = containingFrame->view();
@@ -2549,7 +2549,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
         for (CheckedRef gridItem : orderIterator.gridItems())
             gridItemSet.add(gridItem.get());
 
-        for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+        for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
             if (CheckedPtr renderer = dynamicDowncast<RenderBox>(child->renderer())) {
                 if (!gridItemSet.contains(*renderer))
                     continue;
@@ -2674,7 +2674,7 @@ std::optional<InspectorOverlay::Highlight::FlexHighlightOverlay> InspectorOverla
 
     // Always re-check because the node's renderer may have changed since being added.
     // If renderer is no longer a flex, then remove the flex overlay for the node.
-    RefPtr node = flexOverlay.flexNode.get();
+    auto* node = flexOverlay.flexNode.get();
     CheckedPtr renderer = node->renderer();
     if (!is<RenderFlexibleBox>(renderer)) {
         removeFlexOverlayForNode(*node);
@@ -2685,7 +2685,7 @@ std::optional<InspectorOverlay::Highlight::FlexHighlightOverlay> InspectorOverla
 
     auto itemsAtStartOfLine = m_owner->overlayOwnerFlexLineStarts(renderFlex);
 
-    RefPtr containingFrame = protect(node->document())->frame();
+    RefPtr containingFrame = node->document().frame();
     if (!containingFrame)
         return { };
     RefPtr containingView = containingFrame->view();
@@ -2803,7 +2803,7 @@ std::optional<InspectorOverlay::Highlight::FlexHighlightOverlay> InspectorOverla
     });
 
     if (flexOverlay.config.showOrderNumbers) {
-        for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+        for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
             if (CheckedPtr renderer = dynamicDowncast<RenderBox>(child->renderer())) {
                 if (!renderChildrenInFlexOrder.contains(renderer))
                     continue;

@@ -32,11 +32,10 @@
 namespace WebCore {
 
 class DateTimeDayFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeDayFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeDayFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeDayFieldElement);
 
 public:
-    static Ref<DateTimeDayFieldElement> create(Document&, DateTimeFieldElementFieldOwner&);
+    static DateTimeDayFieldElement& create(Document&, DateTimeFieldElementFieldOwner&);
 
 private:
     DateTimeDayFieldElement(Document&, DateTimeFieldElementFieldOwner&);
@@ -47,11 +46,10 @@ private:
 };
 
 class DateTimeHourFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeHourFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeHourFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeHourFieldElement);
 
 public:
-    static Ref<DateTimeHourFieldElement> create(Document&, DateTimeFieldElementFieldOwner&, int minimum, int maximum);
+    static DateTimeHourFieldElement& create(Document&, DateTimeFieldElementFieldOwner&, int minimum, int maximum);
 
 private:
     DateTimeHourFieldElement(Document&, DateTimeFieldElementFieldOwner&, int minimum, int maximum);
@@ -62,11 +60,10 @@ private:
 };
 
 class DateTimeMeridiemFieldElement final : public DateTimeSymbolicFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeMeridiemFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeMeridiemFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeMeridiemFieldElement);
 
 public:
-    static Ref<DateTimeMeridiemFieldElement> create(Document&, DateTimeFieldElementFieldOwner&, const Vector<String>&);
+    static DateTimeMeridiemFieldElement& create(Document&, DateTimeFieldElementFieldOwner&, const Vector<String>&);
 
 private:
     DateTimeMeridiemFieldElement(Document&, DateTimeFieldElementFieldOwner&, const Vector<String>&);
@@ -81,11 +78,10 @@ private:
 };
 
 class DateTimeMillisecondFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeMillisecondFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeMillisecondFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeMillisecondFieldElement);
 
 public:
-    static Ref<DateTimeMillisecondFieldElement> create(Document&, DateTimeFieldElementFieldOwner&);
+    static DateTimeMillisecondFieldElement& create(Document&, DateTimeFieldElementFieldOwner&);
 
 private:
     DateTimeMillisecondFieldElement(Document&, DateTimeFieldElementFieldOwner&);
@@ -96,11 +92,10 @@ private:
 };
 
 class DateTimeMinuteFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeMinuteFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeMinuteFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeMinuteFieldElement);
 
 public:
-    static Ref<DateTimeMinuteFieldElement> create(Document&, DateTimeFieldElementFieldOwner&);
+    static DateTimeMinuteFieldElement& create(Document&, DateTimeFieldElementFieldOwner&);
 
 private:
     DateTimeMinuteFieldElement(Document&, DateTimeFieldElementFieldOwner&);
@@ -111,11 +106,10 @@ private:
 };
 
 class DateTimeMonthFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeMonthFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeMonthFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeMonthFieldElement);
 
 public:
-    static Ref<DateTimeMonthFieldElement> create(Document&, DateTimeFieldElementFieldOwner&);
+    static DateTimeMonthFieldElement& create(Document&, DateTimeFieldElementFieldOwner&);
 
 private:
     DateTimeMonthFieldElement(Document&, DateTimeFieldElementFieldOwner&);
@@ -126,11 +120,10 @@ private:
 };
 
 class DateTimeSecondFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeSecondFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeSecondFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeSecondFieldElement);
 
 public:
-    static Ref<DateTimeSecondFieldElement> create(Document&, DateTimeFieldElementFieldOwner&);
+    static DateTimeSecondFieldElement& create(Document&, DateTimeFieldElementFieldOwner&);
 
 private:
     DateTimeSecondFieldElement(Document&, DateTimeFieldElementFieldOwner&);
@@ -141,11 +134,10 @@ private:
 };
 
 class DateTimeSymbolicMonthFieldElement final : public DateTimeSymbolicFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeSymbolicMonthFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeSymbolicMonthFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeSymbolicMonthFieldElement);
 
 public:
-    static Ref<DateTimeSymbolicMonthFieldElement> create(Document&, DateTimeFieldElementFieldOwner&, const Vector<String>&);
+    static DateTimeSymbolicMonthFieldElement& create(Document&, DateTimeFieldElementFieldOwner&, const Vector<String>&);
 
 private:
     DateTimeSymbolicMonthFieldElement(Document&, DateTimeFieldElementFieldOwner&, const Vector<String>&);
@@ -156,11 +148,10 @@ private:
 };
 
 class DateTimeYearFieldElement final : public DateTimeNumericFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeYearFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeYearFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeYearFieldElement);
 
 public:
-    static Ref<DateTimeYearFieldElement> create(Document&, DateTimeFieldElementFieldOwner&);
+    static DateTimeYearFieldElement& create(Document&, DateTimeFieldElementFieldOwner&);
 
     void stepDown() final;
     void stepUp() final;

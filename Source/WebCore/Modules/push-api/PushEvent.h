@@ -35,16 +35,16 @@ namespace WebCore {
 class PushMessageData;
 
 class PushEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(PushEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PushEvent);
 public:
-    static Ref<PushEvent> create(const AtomString&, PushEventInit&&, IsTrusted = IsTrusted::No);
-    NODELETE static Ref<PushEvent> create(const AtomString&, ExtendableEventInit&&, std::optional<Vector<uint8_t>>&&, IsTrusted);
+    static PushEvent& create(const AtomString&, PushEventInit&&, IsTrusted = IsTrusted::No);
+    NODELETE static PushEvent& create(const AtomString&, ExtendableEventInit&&, std::optional<Vector<uint8_t>>&&, IsTrusted);
     ~PushEvent();
 
     PushMessageData* data() LIFETIME_BOUND { return m_data.get(); }
 
 #if ENABLE(DECLARATIVE_WEB_PUSH) && ENABLE(NOTIFICATIONS)
-    static Ref<PushEvent> create(const AtomString&, ExtendableEventInit&&, Ref<Notification>, std::optional<uint64_t> appBadge, IsTrusted);
+    static PushEvent& create(const AtomString&, ExtendableEventInit&&, Ref<Notification>, std::optional<uint64_t> appBadge, IsTrusted);
 
     NODELETE Notification* notification();
     NODELETE std::optional<uint64_t> appBadge();

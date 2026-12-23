@@ -36,9 +36,9 @@
 
 namespace WebCore {
 
-InsertNodeBeforeCommand::InsertNodeBeforeCommand(Ref<Node>&& insertChild, Node& refChild, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction)
+InsertNodeBeforeCommand::InsertNodeBeforeCommand(Node& insertChild, Node& refChild, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction)
     : SimpleEditCommand(refChild.document(), editingAction)
-    , m_insertChild(WTF::move(insertChild))
+    , m_insertChild(insertChild)
     , m_refChild(refChild)
     , m_shouldAssumeContentIsAlwaysEditable(shouldAssumeContentIsAlwaysEditable)
 {
@@ -50,17 +50,17 @@ InsertNodeBeforeCommand::InsertNodeBeforeCommand(Ref<Node>&& insertChild, Node& 
 
 void InsertNodeBeforeCommand::doApply()
 {
-    RefPtr parent = m_refChild->parentNode();
+    auto* parent = m_refChild->parentNode();
     if (!parent || (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable && !isEditableNode(*parent)))
         return;
     ASSERT(isEditableNode(*parent));
 
-    parent->insertBefore(m_insertChild, m_refChild.copyRef());
+    parent->insertBefore(*m_insertChild, m_refChild.get());
 }
 
 void InsertNodeBeforeCommand::doUnapply()
 {
-    if (!isEditableNode(m_insertChild))
+    if (!isEditableNode(*m_insertChild))
         return;
 
     m_insertChild->remove();
@@ -69,8 +69,8 @@ void InsertNodeBeforeCommand::doUnapply()
 #ifndef NDEBUG
 void InsertNodeBeforeCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_insertChild.ptr(), nodes);
-    addNodeAndDescendants(m_refChild.ptr(), nodes);
+    addNodeAndDescendants(m_insertChild.get(), nodes);
+    addNodeAndDescendants(m_refChild.get(), nodes);
 }
 #endif
 

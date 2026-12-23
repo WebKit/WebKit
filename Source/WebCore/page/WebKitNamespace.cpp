@@ -160,13 +160,13 @@ static WebKitNamespace::ResolvedFont resolvedFontForFont(const Font& font)
 
 Vector<WebKitNamespace::ResolvedFont> WebKitNamespace::resolvedFontsForNode(Node& node)
 {
-    Ref document = node.document();
-    RefPtr view = document->view();
-    if (!view || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
+    auto& document = node.document();
+    RefPtr view = document.view();
+    if (!view || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document.inStyleRecalc() || document.isResolvingTreeStyle())
         return { };
 
     view->updateLayoutAndStyleIfNeededRecursive({ LayoutOptions::IgnorePendingStylesheets });
-    if (document->view() != view.get() || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
+    if (document.view() != view.get() || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document.inStyleRecalc() || document.isResolvingTreeStyle())
         return { };
 
     CheckedPtr computedStyle = node.computedStyle();

@@ -28,6 +28,7 @@
 #include "Editor.h"
 #include "EventHandler.h"
 #include "EventNames.h"
+#include "JSKeyboardEvent.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrameInlines.h"
 #include "PlatformKeyboardEvent.h"
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(KeyboardEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(KeyboardEvent);
 
 static inline const AtomString& eventTypeForKeyboardEventType(PlatformEvent::Type type)
 {
@@ -160,19 +161,19 @@ inline KeyboardEvent::KeyboardEvent(const AtomString& eventType, const Init& ini
 
 KeyboardEvent::~KeyboardEvent() = default;
 
-Ref<KeyboardEvent> KeyboardEvent::create(const PlatformKeyboardEvent& platformEvent, RefPtr<WindowProxy>&& view)
+KeyboardEvent& KeyboardEvent::create(const PlatformKeyboardEvent& platformEvent, RefPtr<WindowProxy>&& view)
 {
-    return adoptRef(*new KeyboardEvent(platformEvent, WTF::move(view)));
+    return *new KeyboardEvent(platformEvent, WTF::move(view));
 }
 
-Ref<KeyboardEvent> KeyboardEvent::createForBindings()
+KeyboardEvent& KeyboardEvent::createForBindings()
 {
-    return adoptRef(*new KeyboardEvent);
+    return *new KeyboardEvent;
 }
 
-Ref<KeyboardEvent> KeyboardEvent::create(const AtomString& type, const Init& initializer, IsTrusted isTrusted)
+KeyboardEvent& KeyboardEvent::create(const AtomString& type, const Init& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new KeyboardEvent(type, initializer, isTrusted));
+    return *new KeyboardEvent(type, initializer, isTrusted);
 }
 
 void KeyboardEvent::initKeyboardEvent(const AtomString& type, bool canBubble, bool cancelable, RefPtr<WindowProxy>&& view,

@@ -26,6 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/InspectorAuditAgent.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
@@ -44,7 +45,7 @@ public:
         return adoptRef(*new InspectorAuditAccessibilityObject(auditAgent));
     }
 
-    ExceptionOr<Vector<Ref<Node>>> getElementsByComputedRole(Document&, const String& role, Node* container);
+    ExceptionOr<Vector<GCPersistent<Node>>> getElementsByComputedRole(Document&, const String& role, Node* container);
 
     struct ComputedProperties {
         std::optional<bool> busy;
@@ -71,15 +72,15 @@ public:
         std::optional<bool> selected;
     };
 
-    ExceptionOr<RefPtr<Node>> getActiveDescendant(Node&);
-    ExceptionOr<std::optional<Vector<Ref<Node>>>> getChildNodes(Node&);
+    ExceptionOr<Node*> getActiveDescendant(Node&);
+    ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> getChildNodes(Node&);
     ExceptionOr<std::optional<ComputedProperties>> getComputedProperties(Node&);
-    ExceptionOr<std::optional<Vector<Ref<Node>>>> getControlledNodes(Node&);
-    ExceptionOr<std::optional<Vector<Ref<Node>>>> getFlowedNodes(Node&);
-    ExceptionOr<RefPtr<Node>> getMouseEventNode(Node&);
-    ExceptionOr<std::optional<Vector<Ref<Node>>>> getOwnedNodes(Node&);
-    ExceptionOr<RefPtr<Node>> getParentNode(Node&);
-    ExceptionOr<std::optional<Vector<Ref<Node>>>> getSelectedChildNodes(Node&);
+    ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> getControlledNodes(Node&);
+    ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> getFlowedNodes(Node&);
+    ExceptionOr<Node*> getMouseEventNode(Node&);
+    ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> getOwnedNodes(Node&);
+    ExceptionOr<Node*> getParentNode(Node&);
+    ExceptionOr<std::optional<Vector<GCPersistent<Node>>>> getSelectedChildNodes(Node&);
 
 private:
     explicit InspectorAuditAccessibilityObject(Inspector::InspectorAuditAgent&);

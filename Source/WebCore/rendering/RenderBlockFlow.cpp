@@ -1484,7 +1484,7 @@ void RenderBlockFlow::adjustOutOfFlowBlock(RenderBox& child, const MarginInfo& m
     // https://drafts.csswg.org/css-position-3/#staticpos-rect
     // > Boxes in the top layer always use the initial containing block as their static-position rectangle.
     // In other cases, we compute the static position as usual.
-    if (RefPtr element = child.element(); !(element && element->isInTopLayer())) [[likely]] {
+    if (auto* element = child.element(); !(element && element->isInTopLayer())) [[likely]] {
         blockPosition = logicalHeight();
         if (!marginInfo.canCollapseWithMarginBefore()) {
             // Positioned blocks don't collapse margins, so add the margin provided by
@@ -2373,7 +2373,7 @@ static inline bool needsAppleMailPaginationQuirk(const RenderBlockFlow& renderer
     if (!renderer.pageSettings().appleMailPaginationQuirkEnabled)
         return false;
 
-    RefPtr element = renderer.element();
+    auto* element = renderer.element();
     if (element && element->idForStyleResolution() == "messageContentContainer"_s)
         return true;
 
@@ -4183,7 +4183,7 @@ void RenderBlockFlow::invalidateLineLayout(InvalidationReason invalidationReason
     switch (invalidationReason) {
     case InvalidationReason::InternalMove:
         if (CheckedPtr cache = document().existingAXObjectCache())
-            cache->deferRecomputeIsIgnored(protect(element()).get());
+            cache->deferRecomputeIsIgnored(element());
         break;
     case InvalidationReason::ContentChange: {
         // Since we eagerly remove the display content here, repaints issued between this invalidation (triggered by style change/content mutation) and the subsequent layout would produce empty rects.
@@ -4747,7 +4747,7 @@ void RenderBlockFlow::adjustFontSizes(float size, float visibleWidth)
             float candidateNewSize = roundf(std::min(minFontSize, computedSize * lineTextMultiplier));
 
             if (candidateNewSize > computedSize && candidateNewSize != fontDescription.usedSize() && text->textNode() && oldStyle->textSizeAdjust().isAuto())
-                protect(document())->textAutoSizing().addTextNode(*protect(text->textNode()), candidateNewSize);
+                document().textAutoSizing().addTextNode(*text->textNode(), candidateNewSize);
         }
 
         descendant = RenderObjectTraversal::nextSkippingChildren(text.get(), this);

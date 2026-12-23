@@ -23,21 +23,22 @@
 #include "Comment.h"
 
 #include "Document.h"
+#include "JSComment.h"
 #include "SerializedNode.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Comment);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(Comment);
 
 inline Comment::Comment(Document& document, String&& text)
     : CharacterData(document, WTF::move(text), NodeType::Comment)
 {
 }
 
-Ref<Comment> Comment::create(Document& document, String&& text)
+Comment& Comment::create(Document& document, String&& text)
 {
-    return adoptRef(*new Comment(document, WTF::move(text)));
+    return *new Comment(document, WTF::move(text));
 }
 
 String Comment::nodeName() const
@@ -45,7 +46,7 @@ String Comment::nodeName() const
     return "#comment"_s;
 }
 
-Ref<Node> Comment::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& Comment::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     return create(document, String { data() });
 }

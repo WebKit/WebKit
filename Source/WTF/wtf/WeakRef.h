@@ -58,6 +58,10 @@ concept CanMakeThreadSafeWeakPtr = T::canMakeThreadSafeWeakPtr;
 template<typename T, typename WeakPtrImpl>
 class WeakRef {
 public:
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+    static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "WeakRef<T> cannot be used with GC-allocated types; use GCWeak<T> instead.");
+#endif
+
     WeakRef(const T& object, EnableWeakPtrThreadingAssertions shouldEnableAssertions = EnableWeakPtrThreadingAssertions::Yes) requires (!IsSmartPtr<T>::value && !std::is_pointer_v<T>)
         : m_impl(object.weakImpl())
 #if !ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
@@ -65,6 +69,9 @@ public:
 #endif
     {
         WTF_ASSERT_CAN_MAKE_SINGLE_THREAD_WEAK_REFERENCE(T);
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        static_assert(!WTF::HasGCAllocatedMarker<T>, "WeakRef<T> cannot be used with GC-allocated types; use GCWeak<T> instead.");
+#endif
         UNUSED_PARAM(shouldEnableAssertions);
     }
 
@@ -74,6 +81,10 @@ public:
         , m_shouldEnableAssertions(shouldEnableAssertions == EnableWeakPtrThreadingAssertions::Yes)
 #endif
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "WeakRef<T> cannot be used with GC-allocated types; use GCWeak<T> instead.");
+#endif
         UNUSED_PARAM(shouldEnableAssertions);
     }
 
@@ -89,9 +100,12 @@ public:
     T* ptrAllowingHashTableEmptyValue() const
     {
         static_assert(IsCompleteType<T>, "T must be a complete type (are you missing an #include?)");
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        static_assert(!WTF::HasGCAllocatedMarker<T>, "WeakRef<T> cannot be used with GC-allocated types; use GCWeak<T> instead.");
+#endif
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         return !m_impl.isHashTableEmptyValue() ? static_cast<T*>(m_impl->template get<T>()) : nullptr;
     }
@@ -99,9 +113,12 @@ public:
     T* ptr() const
     {
         static_assert(IsCompleteType<T>, "T must be a complete type (are you missing an #include?)");
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        static_assert(!WTF::HasGCAllocatedMarker<T>, "WeakRef<T> cannot be used with GC-allocated types; use GCWeak<T> instead.");
+#endif
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         ASSERT_WITH_SECURITY_IMPLICATION(canSafelyBeUsed());
         auto* ptr = static_cast<T*>(m_impl->template get<T>());
@@ -112,9 +129,12 @@ public:
     T& get() const
     {
         static_assert(IsCompleteType<T>, "T must be a complete type (are you missing an #include?)");
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS) && !USE(APPLE_INTERNAL_SDK)
+        static_assert(!WTF::HasGCAllocatedMarker<T>, "WeakRef<T> cannot be used with GC-allocated types; use GCWeak<T> instead.");
+#endif
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         ASSERT_WITH_SECURITY_IMPLICATION(canSafelyBeUsed());
         auto* ptr = static_cast<T*>(m_impl->template get<T>());

@@ -191,6 +191,7 @@ accessibility/isolated-tree/dismiss-action-returns-whether-keyevent-handled.html
 
 # These tests require touch support
 fast/events/touch [ Skip ]
+fast/dom/gc-dom/touch-gc.html [ Skip ]
 imported/w3c/web-platform-tests/touch-events [ Skip ]
 
 # These tests drive touch gestures with UIScriptController::liftUpAtPoint(), which is only implemented on iOS.

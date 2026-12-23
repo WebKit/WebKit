@@ -1,0 +1,114 @@
+#include <wtf/FastMalloc.h>
+#include <wtf/Noncopyable.h>
+
+#pragma once
+
+namespace WebCore {
+using namespace JSC;
+
+class DOMClientIsoSubspaces {
+    WTF_MAKE_NONCOPYABLE(DOMClientIsoSubspaces);
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DOMClientIsoSubspaces);
+public:
+    DOMClientIsoSubspaces() = default;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForDOMWindow;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForDedicatedWorkerGlobalScope;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForExposedStar;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForExposedToWorkerAndWindow;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForPaintWorkletGlobalScope;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForServiceWorkerGlobalScope;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForSharedWorkerGlobalScope;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestAsyncIterable;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestAsyncIterableIterator;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestAsyncIterableWithoutFlags;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestAsyncIterableWithoutFlagsIterator;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestAsyncKeyValueIterable;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestAsyncKeyValueIterableIterator;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestCEReactions;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestCEReactionsStringifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestCallTracer;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestClassWithJSBuiltinConstructor;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestConditional;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestConditionalIncludes;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestConditionallyReadWrite;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDOMJIT;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDefaultToJSON;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDefaultToJSONCustomGetter;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDefaultToJSONFilteredByExposed;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDefaultToJSONIndirectInheritance;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDefaultToJSONInherit;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDefaultToJSONInheritFinal;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDelegateToSharedSyntheticAttribute;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestDomainSecurity;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestEnabledBySetting;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestEnabledForContext;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestEventConstructor;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestEventTarget;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestException;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestExceptionSubclass;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestGCPartOf;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestGenerateAddOpaqueRoot;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestGenerateIsReachable;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestGlobalObject;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestIndexedSetterNoIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestIndexedSetterThrowingException;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestIndexedSetterWithIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestInterface;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestInterfaceIterator;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestInterfaceLeadingUnderscore;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestIterable;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestIterableIterator;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestJSBuiltinConstructor;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestLegacyFactoryFunction;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestLegacyNoInterfaceObject;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestLegacyOverrideBuiltIns;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestMapLike;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestMapLikeWithOverriddenOperations;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedAndIndexedSetterNoIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedAndIndexedSetterThrowingException;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedAndIndexedSetterWithIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedDeleterNoIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedDeleterThrowingException;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedDeleterWithIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedDeleterWithIndexedGetter;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedGetterCallWith;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedGetterNoIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedGetterWithIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterNoIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterThrowingException;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterWithIdentifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterWithIndexedGetter;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterWithIndexedGetterAndSetter;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterWithLegacyOverrideBuiltIns;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterWithLegacyUnforgeableProperties;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamedSetterWithLegacyUnforgeablePropertiesAndLegacyOverrideBuiltIns;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamespaceConst;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNamespaceObject;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNode;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestNodeIterator;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestObj;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestOperationConditional;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestOverloadedConstructorsWithSequence;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestPluginInterface;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestPromiseRejectionEvent;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestReadOnlyMapLike;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestReadOnlySetLike;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestReportExtraMemoryCost;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestScheduledAction;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestSerializable;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestSerializedScriptValueInterface;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestSetLike;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestSetLikeWithOverriddenOperations;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifier;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifierAnonymousOperation;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifierNamedOperation;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifierOperationImplementedAs;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifierOperationNamedToString;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifierReadOnlyAttribute;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestStringifierReadWriteAttribute;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestTaggedWrapper;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForTestTypedefs;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForWorkerGlobalScope;
+    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceForWorkletGlobalScope;
+};
+} // namespace WebCore

@@ -28,6 +28,7 @@
 #include "NestingLevelIncrementer.h"
 #include "Timer.h"
 #include <wtf/CheckedPtr.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -43,12 +44,13 @@ class HTMLDocumentParser;
 class ScriptElement;
 
 class ActiveParserSession {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit ActiveParserSession(Document*);
     ~ActiveParserSession();
 
 private:
-    const RefPtr<Document> m_document;
+    Document* const m_document;
 };
 
 class PumpSession : public NestingLevelIncrementer, public ActiveParserSession {

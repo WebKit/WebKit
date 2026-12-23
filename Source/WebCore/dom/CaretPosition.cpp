@@ -27,19 +27,19 @@
 #include "CaretPosition.h"
 
 #include "DOMRect.h"
+#include "JSCaretPosition.h"
 #include "Range.h"
-#include "ScriptWrappableInlines.h"
 #include "SimpleRange.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CaretPosition);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CaretPosition);
 
-CaretPosition::CaretPosition(RefPtr<Node>&& offsetNode, unsigned offset)
-    : m_offsetNode(WTF::move(offsetNode))
-    , m_offset(offset)
+CaretPosition::CaretPosition(Node* offsetNode, unsigned offset)
+    : m_offset(offset)
 {
+    didConstructUnpinnedGCRoot(this);
+    m_offsetNode.set(*this, offsetNode);
 }
 
 RefPtr<DOMRect> CaretPosition::getClientRect()
@@ -47,9 +47,8 @@ RefPtr<DOMRect> CaretPosition::getClientRect()
     if (!m_offsetNode)
         return nullptr;
 
-    return Range::boundingClientRect(SimpleRange { BoundaryPoint { *m_offsetNode, m_offset }, BoundaryPoint { *m_offsetNode, m_offset } });
+    auto& offsetNode = *m_offsetNode;
+    return Range::boundingClientRect(SimpleRange { BoundaryPoint { offsetNode, m_offset }, BoundaryPoint { offsetNode, m_offset } });
 }
-
-CaretPosition::~CaretPosition() = default;
 
 } // namespace WebCore

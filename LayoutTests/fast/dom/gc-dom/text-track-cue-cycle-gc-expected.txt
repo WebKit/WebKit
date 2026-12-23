@@ -1,0 +1,54 @@
+Tracks, track lists, cue lists and cues are GC objects that trace each other (the media element traces its track lists, a list its tracks, a text track its cue lists, a cue its track), so cues whose JS state references their media element, track element or document are collected with them, while everything reachable keeps its contents, identity and expandos.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS aliveDocumentCount(removedFrameIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveDocumentCount(framelessDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS refs.controlVideo.deref() is undefined.
+PASS refs.disabledVideo.deref() is undefined.
+PASS refs.disabledTrack.deref() is undefined.
+PASS refs.disabledCue.deref() is undefined.
+PASS refs.hiddenVideo.deref() is undefined.
+PASS refs.hiddenTrack.deref() is undefined.
+PASS refs.hiddenCue.deref() is undefined.
+PASS refs.trackElement.deref() is undefined.
+PASS refs.trackElementCue.deref() is undefined.
+PASS refs.cycleEvent.deref() is undefined.
+PASS refs.eventVideo.deref() is undefined.
+PASS refs.keptTrackVideo.deref() is undefined.
+PASS keptTrack.cues.length is 1
+PASS keptTrack.cues[0].expando is "cue of a referenced track"
+PASS keptTrack.cues[0].track is keptTrack
+PASS keptTrack.cues.expando is "cue list of a referenced track"
+PASS keptTrack.activeCues.expando is "active cue list of a referenced track"
+PASS keptTrackElement.track.cues.length is 1
+PASS keptTrackElement.track.expando is "track of a referenced track element"
+PASS keptTrackElement.track.cues[0].expando is "cue of a referenced track element"
+PASS refs.keptCueListVideo.deref() is undefined.
+PASS keptCueList.length is 1
+PASS keptCueList[0].expando is "cue of a referenced cue list"
+PASS keptCueList[0].track.expando is "track of a referenced cue list"
+PASS keptCueList[0].track.cues is keptCueList
+PASS refs.keptEventVideo.deref() is undefined.
+PASS keptEvent.track.expando is "track of a referenced event"
+PASS keptEvent.track.cues.length is 1
+PASS keptEvent.track.cues[0].expando is "cue of a referenced event's track"
+PASS keptVideo.textTracks.expando is "text tracks"
+PASS keptVideo.audioTracks.expando is "audio tracks"
+PASS keptVideo.videoTracks.expando is "video tracks"
+PASS keptVideo.textTracks.length is 1
+PASS keptVideo.textTracks[0].expando is "track of a referenced video"
+PASS keptVideo.textTracks[0].cues.length is 1
+PASS keptVideo.textTracks[0].cues[0].expando is "cue of a referenced video"
+PASS keptTrack.cues.length is 2
+PASS keptTrack.cues[1].expando is "cue added after the media element died"
+PASS keptTrack.cues.length is 2
+PASS keptTrack.cues[0].expando is "cue of a referenced track"
+PASS keptTrack.cues[1].expando is "cue added after the media element died"
+PASS keptTrackElement.track.cues[0].expando is "cue of a referenced track element"
+PASS keptEvent.track.cues[0].expando is "cue of a referenced event's track"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

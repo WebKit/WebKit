@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/UserStyleSheet.h>
 #include <memory>
 #include <wtf/CheckedRef.h>
@@ -89,9 +90,10 @@ public:
     NODELETE String contentForInjectedStyleSheet(CSSStyleSheet&) const;
 
     void detachFromDocument();
+    Vector<Ref<CSSStyleSheet>> takeStyleSheetsForDocumentDestruction();
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
 
     RefPtr<CSSStyleSheet> m_pageUserSheet;
 

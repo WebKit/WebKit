@@ -67,7 +67,7 @@ TextAnimationController::TextAnimationController(WebPage& webPage)
 {
 }
 
-RefPtr<WebCore::Document> TextAnimationController::document() const
+WebCore::Document* TextAnimationController::document() const
 {
     if (!m_webPage) {
         ASSERT_NOT_REACHED();
@@ -80,7 +80,7 @@ RefPtr<WebCore::Document> TextAnimationController::document() const
         return nullptr;
     }
 
-    return corePage->documentForActiveWritingToolsSession();
+    return WTF::getPtr(corePage->documentForActiveWritingToolsSession());
 }
 
 std::optional<WebCore::SimpleRange> TextAnimationController::unreplacedRangeForActiveWritingToolsSession() const
@@ -155,7 +155,7 @@ void TextAnimationController::removeTransparentMarkersForActiveWritingToolsSessi
 
 void TextAnimationController::removeTransparentMarkersForTextAnimationID(const WTF::UUID& uuid)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -261,7 +261,7 @@ void TextAnimationController::addDestinationTextAnimationForActiveWritingToolsSe
         return;
     }
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         webPage->didEndPartialIntelligenceTextAnimation();
         ASSERT_NOT_REACHED();
@@ -323,7 +323,7 @@ void TextAnimationController::addDestinationTextAnimationForActiveWritingToolsSe
 
 void TextAnimationController::updateUnderlyingTextVisibilityForTextAnimationID(const WTF::UUID& uuid, bool visible, CompletionHandler<void()>&& completionHandler)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         // This can arrive after IntelligenceTextAnimationsDidComplete has cleared the session and its markers(the Final effect shows the unanimated range last).
         // With no sessionm there's no document and nothing left to do.

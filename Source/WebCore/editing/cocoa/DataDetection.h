@@ -31,6 +31,7 @@
 
 #import <WebCore/DataDetectorType.h>
 #import <WebCore/FloatRect.h>
+#import <WebCore/GCPersistent.h>
 #import <WebCore/IntRect.h>
 #import <WebCore/SimpleRange.h>
 #import <wtf/OptionSet.h>
@@ -87,11 +88,11 @@ public:
     WEBCORE_EXPORT static bool canPresentDataDetectorsUIForElement(Element&);
     WEBCORE_EXPORT static bool requiresExtendedContext(Element&);
 #endif
-    WEBCORE_EXPORT static std::optional<std::pair<Ref<HTMLElement>, IntRect>> findDataDetectionResultElementInImageOverlay(const FloatPoint& location, const HTMLElement& imageOverlayHost);
+    WEBCORE_EXPORT static std::optional<std::pair<GCPersistent<HTMLElement>, IntRect>> findDataDetectionResultElementInImageOverlay(const FloatPoint& location, const HTMLElement& imageOverlayHost);
     static Vector<SimpleRange> detectRanges(const SimpleRange&, OptionSet<DataDetectorType>, unsigned maximumResultCount = 100);
 
 #if ENABLE(IMAGE_ANALYSIS)
-    static Ref<HTMLDivElement> createElementForImageOverlay(Document&, const TextRecognitionDataDetector&);
+    static HTMLDivElement& createElementForImageOverlay(Document&, const TextRecognitionDataDetector&);
 #endif
 
     static const String& dataDetectorURLProtocol();

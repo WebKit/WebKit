@@ -26,9 +26,11 @@
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/DragActions.h>
 #include <WebCore/DragImage.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/ImageRenditionOptions.h>
 #include <wtf/CheckedRef.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -45,16 +47,22 @@ class Pasteboard;
 class ScriptExecutionContext;
 enum class WebContentReadingPolicy : bool;
 
-class DataTransfer : public RefCountedAndCanMakeWeakPtr<DataTransfer> {
+class DataTransfer final : public GCObjectAndCanMakeWeakPtr<DataTransfer> {
+    WEBCORE_MAKE_GC_ALLOCATED(DataTransfer);
 public:
+    using GCRootType = DataTransfer;
+
     // https://html.spec.whatwg.org/multipage/dnd.html#drag-data-store-mode
     enum class StoreMode { Invalid, ReadWrite, Readonly, Protected };
 
-    static Ref<DataTransfer> create();
-    static Ref<DataTransfer> createForCopyAndPaste(const Document&, StoreMode, std::unique_ptr<Pasteboard>&&);
-    static Ref<DataTransfer> createForInputEvent(const String& plainText, const String& htmlText);
+    static DataTransfer& create();
+    static DataTransfer& createForCopyAndPaste(const Document&, StoreMode, std::unique_ptr<Pasteboard>&&);
+    static DataTransfer& createForInputEvent(const String& plainText, const String& htmlText);
 
     WEBCORE_EXPORT ~DataTransfer();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    void gcClearWeakPointersOfOwnedObjects() const;
 
     String dropEffect() const;
     void setDropEffect(const String&);
@@ -77,7 +85,7 @@ public:
     void setData(Document&, const String& type, const String& data);
     void setDataFromItemList(Document&, const String& type, const String& data);
 
-    void setDragImage(Ref<Element>&&, int x, int y);
+    void setDragImage(Element&, int x, int y);
 
     void makeInvalidForSecurity() { m_storeMode = StoreMode::Invalid; }
 
@@ -92,10 +100,10 @@ public:
     void commitToPasteboard(Pasteboard&);
 
 #if ENABLE(DRAG_SUPPORT)
-    static Ref<DataTransfer> createForDrag(const Document&);
-    static Ref<DataTransfer> createForDragStartEvent(const Document&);
-    static Ref<DataTransfer> createForDrop(const Document&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles);
-    static Ref<DataTransfer> createForUpdatingDropTarget(const Document&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles);
+    static DataTransfer& createForDrag(const Document&);
+    static DataTransfer& createForDragStartEvent(const Document&);
+    static DataTransfer& createForDrop(const Document&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles);
+    static DataTransfer& createForUpdatingDropTarget(const Document&, std::unique_ptr<Pasteboard>&&, OptionSet<DragOperation>, bool draggingFiles);
 
     bool dropEffectIsUninitialized() const { return m_dropEffect == "uninitialized"_s; }
 
@@ -107,9 +115,9 @@ public:
     void setDragHasStarted() { m_shouldUpdateDragImage = true; }
     std::pair<DragImage, IntPoint> createDragImage(const Document*) const;
     void updateDragImage(const Document*);
-    NODELETE RefPtr<Element> dragImageElement() const;
+    NODELETE Element* dragImageElement() const;
 
-    void moveDragState(Ref<DataTransfer>&&);
+    void moveDragState(DataTransfer&);
     NODELETE bool hasDragImage() const;
 
     IntPoint dragLocation() const { return m_dragLocation; }
@@ -152,12 +160,22 @@ private:
     CachedResourceHandle<CachedImage> m_dragImage;
     float m_dragImageDensity { 1 };
     ImageRenditionOptions m_dragImageRendition;
-    RefPtr<Element> m_dragImageElement;
+    GCMember<Element> m_dragImageElement;
     RefPtr<DragImageLoader> m_dragImageLoader;
     IntPoint m_dragLocation;
     Type m_type;
     bool m_shouldUpdateDragImage;
 #endif
 };
+
+template<typename Visitor>
+void DataTransfer::visitGCMembers(Visitor& visitor) const
+{
+#if ENABLE(DRAG_SUPPORT)
+    m_dragImageElement.visit(visitor, *this);
+#else
+    UNUSED_PARAM(visitor);
+#endif
+}
 
 } // namespace WebCore

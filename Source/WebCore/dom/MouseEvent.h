@@ -54,9 +54,9 @@ bool isAnyClick(const AtomString& eventType);
 bool isAnyClick(const Event&);
 
 class MouseEvent : public MouseRelatedEvent {
-    WTF_MAKE_TZONE_ALLOCATED(MouseEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MouseEvent);
 public:
-    NODELETE WEBCORE_EXPORT static Ref<MouseEvent> create(
+    NODELETE WEBCORE_EXPORT static MouseEvent& create(
         const AtomString& type,
         CanBubble,
         IsCancelable,
@@ -74,24 +74,24 @@ public:
         RefPtr<EventTarget>&& relatedTarget,
         double force,
         SyntheticClickType,
-        const Vector<Ref<MouseEvent>>& coalescedEvents,
-        const Vector<Ref<MouseEvent>>& predictedEvents,
+        const Vector<GCPersistent<MouseEvent>>& coalescedEvents,
+        const Vector<GCPersistent<MouseEvent>>& predictedEvents,
         const std::optional<MouseEventInputSource>& inputSource = { },
         IsSimulated = IsSimulated::No,
         IsTrusted = IsTrusted::Yes
     );
 
-    WEBCORE_EXPORT static Ref<MouseEvent> create(
+    WEBCORE_EXPORT static MouseEvent& create(
         const AtomString& eventType,
         RefPtr<WindowProxy>&&,
         const PlatformMouseEvent&,
-        const Vector<Ref<MouseEvent>>& coalescedEvents,
-        const Vector<Ref<MouseEvent>>& predictedEvents,
+        const Vector<GCPersistent<MouseEvent>>& coalescedEvents,
+        const Vector<GCPersistent<MouseEvent>>& predictedEvents,
         int detail,
         Node* relatedTarget
     );
 
-    static Ref<MouseEvent> create(
+    static MouseEvent& create(
         const AtomString& eventType,
         CanBubble,
         IsCancelable,
@@ -110,13 +110,13 @@ public:
         RefPtr<EventTarget>&& relatedTarget
     );
 
-    NODELETE static Ref<MouseEvent> createForBindings();
+    NODELETE static MouseEvent& createForBindings();
 
-    static Ref<MouseEvent> create(const AtomString& eventType, const MouseEventInit&);
+    static MouseEvent& create(const AtomString& eventType, const MouseEventInit&);
 
 #if ENABLE(TOUCH_EVENTS) && PLATFORM(IOS_FAMILY)
     enum class ShouldComputeMovementDelta : bool { No, Yes };
-    static Ref<MouseEvent> create(const PlatformTouchEvent&, unsigned touchIndex, Ref<WindowProxy>&&, IsCancelable = IsCancelable::Yes, ShouldComputeMovementDelta = ShouldComputeMovementDelta::No);
+    static MouseEvent& create(const PlatformTouchEvent&, unsigned touchIndex, Ref<WindowProxy>&&, IsCancelable = IsCancelable::Yes, ShouldComputeMovementDelta = ShouldComputeMovementDelta::No);
 #endif
 
     virtual ~MouseEvent();
@@ -150,16 +150,18 @@ public:
     double force() const { return m_force; }
     void setForce(double force) { m_force = force; }
 
-    WEBCORE_EXPORT virtual RefPtr<Node> toElement() const;
-    WEBCORE_EXPORT virtual RefPtr<Node> fromElement() const;
+    WEBCORE_EXPORT virtual Node* toElement() const;
+    WEBCORE_EXPORT virtual Node* fromElement() const;
 
     static bool canTriggerActivationBehavior(const Event&);
 
     unsigned which() const final;
 
-    Vector<Ref<MouseEvent>> coalescedEvents() const { return m_coalescedEvents; }
+    Vector<GCPersistent<MouseEvent>> coalescedEvents() const { return m_coalescedEvents.toPersistentVector(); }
 
-    Vector<Ref<MouseEvent>> predictedEvents() const { return m_predictedEvents; }
+    Vector<GCPersistent<MouseEvent>> predictedEvents() const { return m_predictedEvents.toPersistentVector(); }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 protected:
     MouseEvent(
@@ -181,8 +183,8 @@ protected:
         RefPtr<EventTarget>&& relatedTarget,
         double force,
         SyntheticClickType,
-        const Vector<Ref<MouseEvent>>& coalescedEvents,
-        const Vector<Ref<MouseEvent>>& predictedEvents,
+        const Vector<GCPersistent<MouseEvent>>& coalescedEvents,
+        const Vector<GCPersistent<MouseEvent>>& predictedEvents,
         const std::optional<MouseEventInputSource>& inputSource,
         IsSimulated,
         IsTrusted
@@ -219,18 +221,28 @@ protected:
 private:
     bool isMouseEvent() const final { return true; }
 
-    void setRelatedTarget(RefPtr<EventTarget>&&) final;
+    void setRelatedTarget(EventTarget*) final;
 
     int16_t m_button { std::to_underlying(MouseButton::Left) };
     unsigned short m_buttons { 0 };
     SyntheticClickType m_syntheticClickType { SyntheticClickType::NoTap };
     bool m_buttonDown { false };
-    RefPtr<EventTarget> m_relatedTarget;
+    GCMember<EventTarget> m_relatedTarget;
     double m_force { 0 };
-    Vector<Ref<MouseEvent>> m_coalescedEvents;
-    Vector<Ref<MouseEvent>> m_predictedEvents;
+    GCMemberVector<MouseEvent> m_coalescedEvents;
+    GCMemberVector<MouseEvent> m_predictedEvents;
     std::optional<MouseEventInputSource> m_inputSource;
 };
+
+template<typename Visitor>
+void MouseEvent::visitGCMembers(Visitor& visitor) const
+{
+    static_assert(GCMemberTraits<MouseEvent>::kind == GCMemberKind::GCAllocated);
+    MouseRelatedEvent::visitGCMembers(visitor);
+    m_relatedTarget.visit(visitor, *this);
+    m_coalescedEvents.visit(visitor, *this);
+    m_predictedEvents.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

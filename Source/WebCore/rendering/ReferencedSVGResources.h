@@ -26,6 +26,7 @@
 #pragma once
 
 #include "SVGNames.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/RobinHoodHashMap.h>
 #include <wtf/TZoneMalloc.h>
@@ -73,20 +74,20 @@ public:
 
     // Legacy: Clipping needs a renderer, filters use an element.
     static LegacyRenderSVGResourceClipper* referencedClipperRenderer(TreeScope&, const Style::ReferencePath&);
-    static RefPtr<SVGFilterElement> referencedFilterElement(TreeScope&, const Style::FilterReference&);
+    static SVGFilterElement* referencedFilterElement(TreeScope&, const Style::FilterReference&);
 
     static LegacyRenderSVGResourceContainer* referencedRenderResource(TreeScope&, const AtomString& fragment);
 
     // LBSE: All element based.
-    static RefPtr<SVGClipPathElement> referencedClipPathElement(TreeScope&, const Style::ReferencePath&);
-    static RefPtr<SVGMarkerElement> referencedMarkerElement(TreeScope&, const Style::URL&);
-    static RefPtr<SVGMaskElement> referencedMaskElement(TreeScope&, const Style::Image&);
-    static RefPtr<SVGMaskElement> referencedMaskElement(TreeScope&, const AtomString&);
-    static RefPtr<SVGElement> referencedPaintServerElement(TreeScope&, const Style::URL&);
+    static SVGClipPathElement* referencedClipPathElement(TreeScope&, const Style::ReferencePath&);
+    static SVGMarkerElement* referencedMarkerElement(TreeScope&, const Style::URL&);
+    static SVGMaskElement* referencedMaskElement(TreeScope&, const Style::Image&);
+    static SVGMaskElement* referencedMaskElement(TreeScope&, const AtomString&);
+    static SVGElement* referencedPaintServerElement(TreeScope&, const Style::URL&);
 
 private:
-    static RefPtr<SVGElement> elementForResourceID(TreeScope&, const AtomString& resourceID, const SVGQualifiedName& tagName);
-    static RefPtr<SVGElement> elementForResourceIDs(TreeScope&, const AtomString& resourceID, const SVGQualifiedNames& tagNames);
+    static SVGElement* elementForResourceID(TreeScope&, const AtomString& resourceID, const SVGQualifiedName& tagName);
+    static SVGElement* elementForResourceIDs(TreeScope&, const AtomString& resourceID, const SVGQualifiedNames& tagNames);
 
     void addClientForTarget(SVGElement& targetElement, const AtomString&);
     void removeClientForTarget(const AtomString&);
@@ -94,7 +95,7 @@ private:
     const CheckedRef<RenderElement> m_renderer;
     struct ClientEntry {
         std::unique_ptr<CSSSVGResourceElementClient> client;
-        WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> targetElement;
+        GCWeak<SVGElement, WeakPtrImplWithEventTargetData> targetElement;
     };
     MemoryCompactRobinHoodHashMap<AtomString, ClientEntry> m_elementClients;
 };

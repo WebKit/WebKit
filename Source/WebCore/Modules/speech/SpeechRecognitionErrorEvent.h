@@ -31,15 +31,15 @@
 namespace WebCore {
 
 class SpeechRecognitionErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechRecognitionErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechRecognitionErrorEvent);
 public:
     struct Init : EventInit {
         SpeechRecognitionErrorCode error;
         String message;
     };
 
-    NODELETE static Ref<SpeechRecognitionErrorEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
-    NODELETE static Ref<SpeechRecognitionErrorEvent> create(const AtomString&, SpeechRecognitionErrorCode, const String&);
+    NODELETE static SpeechRecognitionErrorEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static SpeechRecognitionErrorEvent& create(const AtomString&, SpeechRecognitionErrorCode, const String&);
 
     SpeechRecognitionErrorCode error() const { return m_error; }
     const String& message() const LIFETIME_BOUND { return m_message; }

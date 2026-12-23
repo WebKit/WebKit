@@ -90,8 +90,8 @@ public:
     AnimationTimelinesController* controller() const override;
 
     CheckedPtr<const RenderElement> stickyContainer() const;
-    RefPtr<Element> bindingsSource() const override;
-    RefPtr<Element> source() const override;
+    Element* bindingsSource() const override;
+    Element* source() const override;
     const RenderElement* sourceRenderer() const override;
     Style::SingleAnimationRange defaultRange() const final;
 

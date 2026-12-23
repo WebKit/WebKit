@@ -33,10 +33,9 @@ class HTMLOptionElement;
 class HTMLSelectElement;
 
 class SelectFallbackButtonElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(SelectFallbackButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SelectFallbackButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SelectFallbackButtonElement);
 public:
-    static Ref<SelectFallbackButtonElement> create(Document&);
+    static SelectFallbackButtonElement& create(Document&);
 
     NODELETE HTMLSelectElement& selectElement() const;
     void updateText(HTMLOptionElement* = nullptr, int optionIndex = -1);

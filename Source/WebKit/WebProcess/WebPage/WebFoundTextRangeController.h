@@ -108,7 +108,7 @@ private:
     std::optional<WebCore::SimpleRange> simpleRangeFromFoundTextRange(WebFoundTextRange);
 
 #if ENABLE(VIDEO)
-    RefPtr<WebCore::HTMLMediaElement> mediaElementForCueRange(const WebFoundTextRange&) const;
+    WebCore::HTMLMediaElement* mediaElementForCueRange(const WebFoundTextRange&) const;
 #endif
 
     WeakPtr<WebPage> m_webPage;

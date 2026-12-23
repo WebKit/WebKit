@@ -27,17 +27,18 @@
 #include "HTMLTimeElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLTimeElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTimeElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTimeElement);
 
 using namespace HTMLNames;
 
-Ref<HTMLTimeElement> HTMLTimeElement::create(const QualifiedName& tagName, Document& document)
+HTMLTimeElement& HTMLTimeElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTimeElement(tagName, document));
+    return *new HTMLTimeElement(tagName, document);
 }
 
 inline HTMLTimeElement::HTMLTimeElement(const QualifiedName& tagName, Document& document)

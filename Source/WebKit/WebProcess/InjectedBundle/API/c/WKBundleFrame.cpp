@@ -281,7 +281,7 @@ WKSecurityOriginRef WKBundleFrameCopySecurityOrigin(WKBundleFrameRef frameRef)
     if (!coreFrame)
         return 0;
 
-    return WebKit::toCopiedAPI(protect(protect(coreFrame->document())->securityOrigin()).ptr());
+    return WebKit::toCopiedAPI(protect(coreFrame->document()->securityOrigin()).ptr());
 }
 
 void WKBundleFrameFocus(WKBundleFrameRef frameRef)
@@ -302,7 +302,7 @@ void _WKBundleFrameGenerateTestReport(WKBundleFrameRef frameRef, WKStringRef mes
     if (!coreFrame)
         return;
 
-    if (RefPtr document = coreFrame->document())
+    if (auto* document = coreFrame->document())
         protect(document->reportingScope())->generateTestReport(WebKit::toWTFString(message), WebKit::toWTFString(group));
 }
 
@@ -315,7 +315,7 @@ void* _WKAccessibilityRootObjectForTesting(WKBundleFrameRef frameRef)
         WebCore::AXObjectCache::enableAccessibility();
 
         RefPtr frame = WebKit::toImpl(frameRef)->coreLocalFrame();
-        RefPtr document = frame ? frame->rootFrame().document() : nullptr;
+        auto* document = frame ? frame->rootFrame().document() : nullptr;
         return document ? document->axObjectCache() : nullptr;
     };
 

@@ -153,12 +153,12 @@ CommandLineAPIHost::CommandLineAPIHost(Ref<InspectedObjectSlot>&& inspectedObjec
 
 bool CommandLineAPIHost::inspectNode(JSC::JSGlobalObject& lexicalGlobalObject, Node& node)
 {
-    RefPtr document = &node.document();
-    if (RefPtr templateHost = document->templateDocumentHost())
+    auto* document = &node.document();
+    if (auto* templateHost = document->templateDocumentHost())
         document = templateHost;
 
     RefPtr frame = document->frame();
-    if (!frame || frame->document() != document.get() || !frame->settings().siteIsolationEnabled())
+    if (!frame || frame->document() != document || !frame->settings().siteIsolationEnabled())
         return false;
 
     RefPtr page = frame->page();
@@ -167,7 +167,7 @@ bool CommandLineAPIHost::inspectNode(JSC::JSGlobalObject& lexicalGlobalObject, N
 
     // Never redirect a node across pages (e.g. window.open() or opener in the same process).
     if (auto* domGlobalObject = dynamicDowncast<JSDOMGlobalObject>(&lexicalGlobalObject)) {
-        if (RefPtr evalDocument = dynamicDowncast<Document>(domGlobalObject->scriptExecutionContext())) {
+        if (auto* evalDocument = dynamicDowncast<Document>(domGlobalObject->scriptExecutionContext())) {
             if (evalDocument->page() != page.get())
                 return true;
         }
@@ -292,7 +292,7 @@ CommandLineAPIHost::EventListenersRecord CommandLineAPIHost::getEventListeners(J
 #if ENABLE(WEB_RTC)
 void CommandLineAPIHost::gatherRTCLogs(JSGlobalObject& globalObject, RefPtr<RTCLogsCallback>&& callback)
 {
-    RefPtr document = dynamicDowncast<Document>(downcast<JSDOMGlobalObject>(&globalObject)->scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(downcast<JSDOMGlobalObject>(&globalObject)->scriptExecutionContext());
     if (!document)
         return;
 

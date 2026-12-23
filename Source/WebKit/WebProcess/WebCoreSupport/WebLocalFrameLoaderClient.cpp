@@ -567,7 +567,7 @@ void WebLocalFrameLoaderClient::dispatchDidChangeCSPOriginsThatUpgradeInsecureNa
 {
     if (!siteIsolationEnabled())
         return;
-    m_frame->send(Messages::WebFrameProxy::DidChangeCSPOriginsThatUpgradeInsecureNavigations(filterCSPOriginsToDocumentDomain(cspOriginsThatUpgradeInsecureNavigations, protect(m_localFrame->document())->url())));
+    m_frame->send(Messages::WebFrameProxy::DidChangeCSPOriginsThatUpgradeInsecureNavigations(filterCSPOriginsToDocumentDomain(cspOriginsThatUpgradeInsecureNavigations, m_localFrame->document()->url())));
 }
 
 void WebLocalFrameLoaderClient::dispatchWillChangeDocument(const URL& currentURL, const URL& newURL)
@@ -645,7 +645,7 @@ void WebLocalFrameLoaderClient::didSameDocumentNavigationForFrameViaJS(SameDocum
     };
 
     // Notify the UIProcess.
-    webPage->send(Messages::WebPageProxy::DidSameDocumentNavigationForFrameViaJS(navigationType, isNavigationToCurrentFragment, protect(localFrame->document())->url(), navigationActionData, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get())));
+    webPage->send(Messages::WebPageProxy::DidSameDocumentNavigationForFrameViaJS(navigationType, isNavigationToCurrentFragment, localFrame->document()->url(), navigationActionData, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get())));
 
 }
 
@@ -686,13 +686,13 @@ void WebLocalFrameLoaderClient::dispatchDidStartProvisionalLoad()
         return;
 
 #if ENABLE(FULLSCREEN_API)
-    RefPtr document = m_localFrame->document();
+    auto* document = m_localFrame->document();
     if (document && protect(document->fullscreen())->fullscreenElement()) {
         Ref fullScreenManager = webPage->fullScreenManager();
-        RefPtr element = fullScreenManager->element();
-        fullScreenManager->exitFullScreenForElement(element.get(), [element] {
+        auto* element = fullScreenManager->element();
+        fullScreenManager->exitFullScreenForElement(element, [element = WebCore::GCPersistent { element }] {
             if (element)
-                protect(protect(element->document())->fullscreen())->didExitFullscreen([](auto) { });
+                protect(element->document().fullscreen())->didExitFullscreen([](auto) { });
         });
     }
 #endif
@@ -782,7 +782,7 @@ void WebLocalFrameLoaderClient::dispatchDidCommitLoad(const std::optional<BackFo
 #endif
 
     RefPtr<Frame> coreLocalFrame = m_localFrame.ptr();
-    RefPtr document = m_localFrame->document();
+    auto* document = m_localFrame->document();
     CheckedPtr contentSecurityPolicy = document->contentSecurityPolicy();
     auto& liveCSPOriginsThatUpgradeInsecureNavigations = contentSecurityPolicy->insecureNavigationRequestsToUpgrade();
     const auto& cspOriginsThatUpgradeInsecureNavigations = backForwardCacheData ? backForwardCacheData->cspOriginsThatUpgradeInsecureNavigations : liveCSPOriginsThatUpgradeInsecureNavigations;
@@ -894,7 +894,7 @@ void WebLocalFrameLoaderClient::dispatchDidFinishDocumentLoad()
         return;
 
 #if ASSERT_ENABLED
-    if (RefPtr document = m_localFrame->document()) {
+    if (auto* document = m_localFrame->document()) {
         auto& url = document->url();
         ASSERT_WITH_MESSAGE(document->agentClusterIdentifier() || protect(document->securityOrigin())->isOpaque() || !url.protocolIsInHTTPFamilyOrBlob(), "The UI process did not assign an agent cluster to %s", url);
     }
@@ -1304,13 +1304,13 @@ void WebLocalFrameLoaderClient::dispatchWillSendSubmitEvent(Ref<FormState>&& for
     if (!webPage)
         return;
 
-    Ref form = formState->form();
+    auto& form = formState->form();
 
     ASSERT(formState->sourceDocument().frame());
     RefPtr sourceFrame = WebFrame::fromCoreFrame(*formState->sourceDocument().frame());
     ASSERT(sourceFrame);
 
-    webPage->injectedBundleFormClient().willSendSubmitEvent(webPage.get(), form.ptr(), m_frame.ptr(), sourceFrame.get(), formState->textFieldValues());
+    webPage->injectedBundleFormClient().willSendSubmitEvent(webPage.get(), &form, m_frame.ptr(), sourceFrame.get(), formState->textFieldValues());
 }
 
 void WebLocalFrameLoaderClient::dispatchWillSubmitForm(FormState& formState, URL&& requestURL, String&& method, CompletionHandler<void()>&& completionHandler)
@@ -1321,7 +1321,7 @@ void WebLocalFrameLoaderClient::dispatchWillSubmitForm(FormState& formState, URL
         return;
     }
 
-    Ref form = formState.form();
+    auto& form = formState.form();
 
     RefPtr sourceCoreFrame = formState.sourceDocument().frame();
     if (!sourceCoreFrame)
@@ -1333,10 +1333,10 @@ void WebLocalFrameLoaderClient::dispatchWillSubmitForm(FormState& formState, URL
     auto& values = formState.textFieldValues();
 
     RefPtr<API::Object> userData;
-    webPage->injectedBundleFormClient().willSubmitForm(webPage.get(), form.ptr(), m_frame.ptr(), sourceFrame.get(), values, userData);
+    webPage->injectedBundleFormClient().willSubmitForm(webPage.get(), &form, m_frame.ptr(), sourceFrame.get(), values, userData);
 
     if (!userData) {
-        auto userInfo = form->userInfo();
+        auto userInfo = form.userInfo();
         if (!userInfo.isNull()) {
             if (auto data = JSON::Value::parseJSON(userInfo))
                 userData = userDataFromJSONData(*data);
@@ -1689,15 +1689,15 @@ void WebLocalFrameLoaderClient::loadStorageAccessQuirksIfNeeded()
     if (!corePage || !corePage->settings().storageAccessAPIEnabled())
         return;
 
-    RefPtr document = m_localFrame->document();
+    auto* document = m_localFrame->document();
     URL documentURLWithoutFragmentOrQueries { document->url().viewWithoutQueryOrFragmentIdentifier().toStringWithoutCopying().releaseImpl() };
     if (!WebProcess::singleton().haveStorageAccessQuirksForDomain(RegistrableDomain { documentURLWithoutFragmentOrQueries }))
         return;
 
-    protect(WebProcess::singleton().ensureNetworkProcessConnection().connection())->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::StorageAccessQuirkForTopFrameDomain(documentURLWithoutFragmentOrQueries), [weakDocument = WeakPtr { *document }](Vector<RegistrableDomain>&& domains) {
+    protect(WebProcess::singleton().ensureNetworkProcessConnection().connection())->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::StorageAccessQuirkForTopFrameDomain(documentURLWithoutFragmentOrQueries), [weakDocument = WebCore::GCWeak { *document }](Vector<RegistrableDomain>&& domains) {
         if (!domains.size())
             return;
-        if (RefPtr document = weakDocument)
+        if (auto* document = weakDocument.get())
             document->quirks().setSubFrameDomainsForStorageAccessQuirk(WTF::move(domains));
     });
 }

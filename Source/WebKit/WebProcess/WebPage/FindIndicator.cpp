@@ -111,7 +111,7 @@ void FindIndicator::didFindString(WebCore::LocalFrame* selectedFrame)
         if (CheckedPtr findIndicator = weakThis)
             findIndicator->revealDidFinish();
     });
-    if (RefPtr anchorNode = selection->selection().start().anchorNode())
+    if (auto* anchorNode = selection->selection().start().anchorNode())
         revealClosedDetailsAndHiddenUntilFoundAncestors(*anchorNode);
 }
 

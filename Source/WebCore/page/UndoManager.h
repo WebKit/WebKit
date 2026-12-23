@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCWeak.h>
 
 #include <wtf/HashSet.h>
 #include <wtf/Ref.h>
@@ -53,12 +54,12 @@ public:
     void removeItem(UndoItem&);
     void removeAllItems();
     ExceptionOr<void> addItem(Ref<UndoItem>&&);
-    Document& document() { return m_document; }
+    Document* document() const { return m_document.get(); }
 
 private:
     UndoManager(Document&);
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     HashSet<Ref<UndoItem>> m_items;
 };
 

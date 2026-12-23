@@ -69,7 +69,7 @@ private:
     DataTransferItem(WeakPtr<DataTransferItemList>&&, const String& type, Kind);
     DataTransferItem(WeakPtr<DataTransferItemList>&&, const String&, Ref<File>&&);
 
-    bool isInDisabledMode() const { return !m_list; }
+    bool isInDisabledMode() const;
 
     WeakPtr<DataTransferItemList> m_list;
     const String m_type;

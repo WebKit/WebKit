@@ -58,10 +58,10 @@ bool FormControlHitTester::hitTestListBox(const DisplayIterator::UnfragmentedBox
     for (int i = 0; i < size; ++i) {
         if (!listBox->itemBoundingBoxRect(origin, i).contains(locationInContainer.point()))
             continue;
-        if (RefPtr node = items[i].element) {
-            result.setInnerNode(node.get());
+        if (auto* node = items[i].element.get()) {
+            result.setInnerNode(node);
             if (!result.innerNonSharedNode())
-                result.setInnerNonSharedNode(node.get());
+                result.setInnerNonSharedNode(node);
             result.setLocalPoint(locationInContainer.point() - toLayoutSize(origin));
             break;
         }
@@ -98,8 +98,8 @@ bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::U
     //  - we hit regions not in any decoration buttons.
     CheckedPtr containerRenderer = textControl->containerRenderer();
     CheckedPtr innerTextRenderer = textControl->innerTextRenderer();
-    RefPtr innerText = innerTextRenderer ? innerTextRenderer->element() : nullptr;
-    if (result.innerNode()->isDescendantOf(innerText.get()) || result.innerNode() == &textControl->inputElement() || (containerRenderer && containerRenderer->element() == result.innerNode())) {
+    auto* innerText = innerTextRenderer ? innerTextRenderer->element() : nullptr;
+    if (result.innerNode()->isDescendantOf(innerText) || result.innerNode() == &textControl->inputElement() || (containerRenderer && containerRenderer->element() == result.innerNode())) {
         LayoutPoint pointInParent = locationInContainer.point();
         if (CheckedPtr innerBlockRenderer = textControl->innerBlockRenderer(); containerRenderer && innerBlockRenderer) {
             pointInParent -= toLayoutSize(innerBlockRenderer->location());

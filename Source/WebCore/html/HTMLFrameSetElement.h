@@ -34,10 +34,9 @@ namespace WebCore {
 class WindowProxy;
 
 class HTMLFrameSetElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFrameSetElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFrameSetElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFrameSetElement);
 public:
-    static Ref<HTMLFrameSetElement> create(const QualifiedName&, Document&);
+    static HTMLFrameSetElement& create(const QualifiedName&, Document&);
 
     bool hasFrameBorder() const { return m_frameborder; }
     bool noResize() const { return m_noresize; }
@@ -51,7 +50,7 @@ public:
     std::span<const HTMLDimensionsListValue> rowDimensions() const LIFETIME_BOUND { return m_rowDimensions.span(); }
     std::span<const HTMLDimensionsListValue> colDimensions() const LIFETIME_BOUND { return m_colDimensions.span(); }
 
-    static RefPtr<HTMLFrameSetElement> findContaining(Element* descendant);
+    static HTMLFrameSetElement* findContaining(Element* descendant);
 
     NODELETE Vector<AtomString> supportedPropertyNames() const;
     WindowProxy* namedItem(const AtomString&);

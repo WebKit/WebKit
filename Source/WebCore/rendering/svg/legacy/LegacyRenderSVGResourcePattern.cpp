@@ -76,8 +76,8 @@ void LegacyRenderSVGResourcePattern::collectPatternAttributes(PatternAttributes&
     CheckedPtr current = this;
 
     while (current) {
-        Ref pattern = current->patternElement();
-        pattern->collectOwnPatternAttributes(attributes);
+        auto& pattern = current->patternElement();
+        pattern.collectOwnPatternAttributes(attributes);
 
         auto* resources = SVGResourcesCache::cachedResourcesForRenderer(*current);
         ASSERT_IMPLIES(resources && resources->linkedResource(), is<LegacyRenderSVGResourcePattern>(resources->linkedResource()));
@@ -103,7 +103,7 @@ PatternData* LegacyRenderSVGResourcePattern::buildPattern(RenderElement& rendere
     // Compute all necessary transformations to build the tile image & the pattern.
     FloatRect tileBoundaries;
     AffineTransform tileImageTransform;
-    if (!buildTileImageTransform(renderer, m_attributes, protect(patternElement()), tileBoundaries, tileImageTransform))
+    if (!buildTileImageTransform(renderer, m_attributes, patternElement(), tileBoundaries, tileImageTransform))
         return nullptr;
 
     auto absoluteTransform = SVGRenderingContext::calculateTransformationToOutermostCoordinateSystem(renderer);
@@ -160,7 +160,7 @@ auto LegacyRenderSVGResourcePattern::applyResource(RenderElement& renderer, cons
     ASSERT(!resourceMode.isEmpty());
 
     if (m_shouldCollectPatternAttributes) {
-        protect(patternElement())->synchronizeAllAttributes();
+        patternElement().synchronizeAllAttributes();
 
         m_attributes = PatternAttributes();
         collectPatternAttributes(m_attributes);
@@ -270,8 +270,8 @@ RefPtr<ImageBuffer> LegacyRenderSVGResourcePattern::createTileImage(GraphicsCont
         contentTransformation = tileImageTransform;
 
     // Draw the content into the ImageBuffer.
-    for (Ref child : childrenOfType<SVGElement>(*attributes.patternContentElement())) {
-        CheckedPtr renderer = child->renderer();
+    for (auto& child : childrenOfType<SVGElement>(*attributes.patternContentElement())) {
+        CheckedPtr renderer = child.renderer();
         if (!renderer)
             continue;
         if (renderer->needsLayout())

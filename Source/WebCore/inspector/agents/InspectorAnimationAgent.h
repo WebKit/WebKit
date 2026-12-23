@@ -32,11 +32,12 @@
 #include <JavaScriptCore/InspectorBackendDispatchers.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Forward.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
-#include <wtf/WeakHashMap.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -52,7 +53,7 @@ class WeakPtrImplWithEventTargetData;
 
 struct Styleable;
 
-class InspectorAnimationAgent : public InspectorAgentBase, public Inspector::AnimationBackendDispatcherHandler, public CanMakeCheckedPtr<InspectorAnimationAgent> {
+class InspectorAnimationAgent : public InspectorAgentBase, public Inspector::AnimationBackendDispatcherHandler, public CanMakeWeakPtr<InspectorAnimationAgent>, public CanMakeCheckedPtr<InspectorAnimationAgent> {
     WTF_MAKE_NONCOPYABLE(InspectorAnimationAgent);
     WTF_MAKE_TZONE_ALLOCATED(InspectorAnimationAgent);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InspectorAnimationAgent);
@@ -77,7 +78,6 @@ public:
     // InspectorInstrumentation
     void willApplyKeyframeEffect(const Styleable&, KeyframeEffect&, const ComputedEffectTiming&);
     void didChangeStyleOriginatedAnimationPhase(StyleOriginatedAnimation&, AnimationEffectPhase previousPhase, AnimationEffectPhase);
-    void willDestroyStyleOriginatedAnimation(StyleOriginatedAnimation&);
     void didChangeWebAnimationName(WebAnimation&);
     void didSetWebAnimationEffect(WebAnimation&);
     void didChangeWebAnimationEffectTiming(WebAnimation&);
@@ -95,10 +95,12 @@ protected:
 
 private:
     NODELETE String findAnimationId(WebAnimation&);
-    RefPtr<WebAnimation> assertAnimation(Inspector::Protocol::ErrorString&, const String& animationId);
+    WebAnimation* assertAnimation(Inspector::Protocol::ErrorString&, const String& animationId);
     void bindAnimation(WebAnimation&, RefPtr<Inspector::Protocol::Console::StackTrace> backtrace);
     void animationBindingTimerFired();
     void unbindAnimation(const String& animationId);
+    void boundAnimationDied(const Inspector::Protocol::Animation::AnimationId&);
+    void trackedStyleOriginatedAnimationDied();
     void animationDestroyedTimerFired();
     void reset();
 
@@ -111,10 +113,9 @@ private:
     const CheckedRef<Inspector::InjectedScriptManager> m_injectedScriptManager;
 
     // FIXME <https://webkit.org/b/303593>: Animation should not be destroyed before notifying this agent to unbind it.
-    // The value type should be WeakRef or CheckedRef instead.
-    HashMap<Inspector::Protocol::Animation::AnimationId, WeakPtr<WebAnimation, WeakPtrImplWithEventTargetData>> m_animationIdMap;
+    HashMap<Inspector::Protocol::Animation::AnimationId, GCWeak<WebAnimation, WeakPtrImplWithEventTargetData>> m_animationIdMap;
 
-    WeakHashMap<WebAnimation, Ref<Inspector::Protocol::Console::StackTrace>, WeakPtrImplWithEventTargetData> m_animationsPendingBinding;
+    GCWeakHashMap<WebAnimation, Ref<Inspector::Protocol::Console::StackTrace>, WeakPtrImplWithEventTargetData> m_animationsPendingBinding;
     Timer m_animationBindingTimer;
 
     Vector<Inspector::Protocol::Animation::AnimationId> m_removedAnimationIds;
@@ -125,10 +126,10 @@ private:
         Inspector::Protocol::Animation::AnimationId trackingAnimationId;
         ComputedEffectTiming lastComputedTiming;
     };
-    WeakHashMap<StyleOriginatedAnimation, UniqueRef<TrackedStyleOriginatedAnimationData>, WeakPtrImplWithEventTargetData> m_trackedStyleOriginatedAnimationData;
+    GCWeakHashMap<StyleOriginatedAnimation, UniqueRef<TrackedStyleOriginatedAnimationData>, WeakPtrImplWithEventTargetData> m_trackedStyleOriginatedAnimationData;
 
-    WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_animationsIgnoringEffectChanges;
-    WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_animationsIgnoringTargetChanges;
+    GCWeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_animationsIgnoringEffectChanges;
+    GCWeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_animationsIgnoringTargetChanges;
 };
 
 } // namespace WebCore

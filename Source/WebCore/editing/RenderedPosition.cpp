@@ -215,8 +215,8 @@ Position RenderedPosition::positionAtLeftBoundaryOfBiDiRun() const
     ASSERT(atLeftBoundaryOfBidiRun());
 
     if (atLeftmostOffsetInBox())
-        return makeDeprecatedLegacyPosition(protect(m_node.get()).get(), m_offset);
-    return makeDeprecatedLegacyPosition(protect(nextLeafOnLine()->renderer().node()).get(), nextLeafOnLine()->leftmostCaretOffset());
+        return makeDeprecatedLegacyPosition(m_node, m_offset);
+    return makeDeprecatedLegacyPosition(nextLeafOnLine()->renderer().node(), nextLeafOnLine()->leftmostCaretOffset());
 }
 
 Position RenderedPosition::positionAtRightBoundaryOfBiDiRun() const
@@ -225,10 +225,10 @@ Position RenderedPosition::positionAtRightBoundaryOfBiDiRun() const
 
     if (atRightmostOffsetInBox()) {
         auto offset = convertOffsetInTextFragmentToNodeOffset(protect(*m_renderer), m_offset);
-        return makeDeprecatedLegacyPosition(protect(m_node.get()).get(), offset);
+        return makeDeprecatedLegacyPosition(m_node, offset);
     }
 
-    return makeDeprecatedLegacyPosition(protect(previousLeafOnLine()->renderer().node()).get(), previousLeafOnLine()->rightmostCaretOffset());
+    return makeDeprecatedLegacyPosition(previousLeafOnLine()->renderer().node(), previousLeafOnLine()->rightmostCaretOffset());
 }
 
 IntRect RenderedPosition::absoluteRect(CaretRectMode caretRectMode) const
@@ -245,7 +245,7 @@ std::optional<BoundaryPoint> RenderedPosition::boundaryPoint() const
     if (!m_box)
         return std::nullopt;
 
-    RefPtr node = m_box->renderer().node();
+    auto* node = m_box->renderer().node();
     if (!node)
         return std::nullopt;
 

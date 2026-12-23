@@ -73,8 +73,8 @@ std::optional<ApplicationManifest> ApplicationManifestParser::parseWithValidatio
     return parser.parseManifest(*object, source, manifestURL, documentURL);
 }
 
-ApplicationManifestParser::ApplicationManifestParser(RefPtr<Document>&& document)
-    : m_document(WTF::move(document))
+ApplicationManifestParser::ApplicationManifestParser(Document* document)
+    : m_document(document)
 {
 }
 

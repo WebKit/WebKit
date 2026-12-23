@@ -23,6 +23,7 @@
 
 #include <WebCore/Document.h>
 #include <WebCore/Frame.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/ReferrerPolicy.h>
 #include <WebCore/SecurityContext.h>
@@ -34,8 +35,7 @@ namespace WebCore {
 class RenderWidget;
 
 class HTMLFrameOwnerElement : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFrameOwnerElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFrameOwnerElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFrameOwnerElement);
 public:
     virtual ~HTMLFrameOwnerElement();
 
@@ -87,26 +87,31 @@ public:
     explicit SubframeLoadingDisabler(ContainerNode* root)
         : m_root(root)
     {
-        if (m_root)
-            disabledSubtreeRoots().add(*m_root);
+        if (auto* rootNode = m_root.get())
+            ++disabledSubtreeRoots().ensure(*rootNode, [] { return 0; }).iterator->value;
     }
 
     ~SubframeLoadingDisabler()
     {
-        if (RefPtr root = m_root)
-            disabledSubtreeRoots().remove(*root);
+        if (auto* rootNode = m_root.get()) {
+            auto& roots = disabledSubtreeRoots();
+            auto it = roots.find(*rootNode);
+            ASSERT(it != roots.end());
+            if (it != roots.end() && !--it->value)
+                roots.remove(it);
+        }
     }
 
     static bool canLoadFrame(HTMLFrameOwnerElement&);
 
 private:
-    static HashCountedSet<Ref<ContainerNode>>& disabledSubtreeRoots()
+    static GCWeakHashMap<ContainerNode, unsigned, WeakPtrImplWithEventTargetData>& disabledSubtreeRoots()
     {
-        static NeverDestroyed<HashCountedSet<Ref<ContainerNode>>> nodes;
+        static NeverDestroyed<GCWeakHashMap<ContainerNode, unsigned, WeakPtrImplWithEventTargetData>> nodes;
         return nodes;
     }
 
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_root;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_root;
 };
 
 } // namespace WebCore

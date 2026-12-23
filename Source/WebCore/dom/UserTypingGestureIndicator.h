@@ -25,8 +25,8 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <wtf/Noncopyable.h>
-#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
@@ -44,7 +44,7 @@ public:
 
 private:
     bool m_previousProcessingUserTypingGesture;
-    const RefPtr<Node> m_previousFocusedNode;
+    const GCPersistent<Node> m_previousFocusedNode;
 };    
 
 } // namespace WebCore

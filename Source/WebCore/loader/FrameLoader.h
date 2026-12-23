@@ -188,7 +188,7 @@ public:
     void stopLoading(UnloadEventPolicy);
     WEBCORE_EXPORT void closeURL();
     // FIXME: detachCurrentDocument() is trying to do too many things. We should break it down into smaller functions.
-    void detachCurrentDocument(RefPtr<Document>&& newDocument, ClearWindowProperties = ClearWindowProperties::Yes, ClearScriptObjects = ClearScriptObjects::Yes, ClearFrameView = ClearFrameView::Yes, NOESCAPE const Function<void()>& handleDOMWindowCreation = nullptr);
+    void detachCurrentDocument(Document* newDocument, ClearWindowProperties = ClearWindowProperties::Yes, ClearScriptObjects = ClearScriptObjects::Yes, ClearFrameView = ClearFrameView::Yes, NOESCAPE const Function<void()>& handleDOMWindowCreation = nullptr);
 
     NODELETE bool isLoading() const;
     NODELETE WEBCORE_EXPORT bool frameHasLoaded() const;
@@ -268,7 +268,7 @@ public:
     void didExplicitOpen();
 
     // Callbacks from DocumentWriter
-    void didBeginDocument(bool dispatchWindowObjectAvailable, LocalDOMWindow* previousWindow);
+    void didBeginDocument(bool dispatchWindowObjectAvailable, LocalDOMWindow* previousWindow, Document* previousDocument = nullptr);
 
     void receivedFirstData();
 

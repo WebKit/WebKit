@@ -34,6 +34,7 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DocumentPage.h"
 #include "DocumentSecurityOrigin.h"
+#include "GCPersistent.h"
 #include "IDLTypes.h"
 #include "JSDOMConvertBoolean.h"
 #include "JSDOMConvertInterface.h"
@@ -96,7 +97,7 @@ void WebXRSystem::ensureImmersiveXRDeviceIsSelected(CompletionHandler<void()>&& 
     }
 
     // https://immersive-web.github.io/webxr/#enumerate-immersive-xr-devices
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->page()) {
         callback();
         return;
@@ -167,7 +168,7 @@ void WebXRSystem::isSessionSupported(XRSessionMode mode, IsSessionSupportedPromi
 
     // 3. If the requesting document's origin is not allowed to use the "xr-spatial-tracking" feature policy,
     //    reject promise with a "SecurityError" DOMException and return it.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::XRSpatialTracking, *document)) {
         promise.reject(Exception { ExceptionCode::SecurityError });
         return;
@@ -209,7 +210,7 @@ bool WebXRSystem::immersiveSessionRequestIsAllowedForGlobalObject(LocalDOMWindow
         return false;
 
     // https://immersive-web.github.io/webxr/#active-and-focused
-    RefPtr globalDocument = globalObject.document();
+    auto* globalDocument = globalObject.document();
     if (!document.hasFocus() || !protect(document.securityOrigin())->isSameOriginAs(protect(globalDocument->securityOrigin()).get()))
         return false;
 
@@ -295,7 +296,7 @@ bool WebXRSystem::isFeaturePermitted(PlatformXR::SessionFeature feature) const
 #if ENABLE(WEBXR_PLANE_DETECTION)
     case PlatformXR::SessionFeature::PlaneDetection:
 #endif
-        RefPtr document = downcast<Document>(scriptExecutionContext());
+        auto* document = downcast<Document>(scriptExecutionContext());
         return document && PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::XRSpatialTracking, *document);
     }
 
@@ -485,14 +486,14 @@ void WebXRSystem::resolveFeaturePermissions(XRSessionMode mode, const XRSessionI
     //        of these prompts should be included when determining if there is a clear signal of user intent to enable feature.
     //  10.2. If a clear signal of user intent to enable feature has not been determined, continue to the next entry.
     //  10.3. If feature is not in granted, append feature to granted.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->page()) {
         completionHandler(std::nullopt);
         return;
     }
 
     // FIXME: Replace with Permissions API implementation.
-    document->page()->chrome().client().requestPermissionOnXRSessionFeatures(document->securityOrigin().data(), mode, resolvedFeatures->granted, resolvedFeatures->consentRequired, resolvedFeatures->consentOptional, resolvedFeatures->requiredFeaturesRequested, resolvedFeatures->optionalFeaturesRequested, [device, document, isUserGesture = UserGestureIndicator::processingUserGesture(), mode, consentRequired = resolvedFeatures->consentRequired, completionHandler = WTF::move(completionHandler)](std::optional<PlatformXR::Device::FeatureList>&& userGranted) mutable {
+    document->page()->chrome().client().requestPermissionOnXRSessionFeatures(document->securityOrigin().data(), mode, resolvedFeatures->granted, resolvedFeatures->consentRequired, resolvedFeatures->consentOptional, resolvedFeatures->requiredFeaturesRequested, resolvedFeatures->optionalFeaturesRequested, [device, document = GCPersistent { *document }, isUserGesture = UserGestureIndicator::processingUserGesture(), mode, consentRequired = resolvedFeatures->consentRequired, completionHandler = WTF::move(completionHandler)](std::optional<PlatformXR::Device::FeatureList>&& userGranted) mutable {
         if (!userGranted) {
             completionHandler(std::nullopt);
             return;
@@ -513,7 +514,7 @@ void WebXRSystem::resolveFeaturePermissions(XRSessionMode mode, const XRSessionI
         // https://immersive-web.github.io/webxr/#protect-immersiveness
         // requestSession() requires transient activation.
         if (isUserGesture)
-            UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, document);
+            UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, document.get());
 
         completionHandler(*userGranted);
     });
@@ -527,8 +528,7 @@ void WebXRSystem::requestSession(Document& document, XRSessionMode mode, const X
     // 2. Let immersive be true if mode is an immersive session mode, and false otherwise.
     // 3. Let global object be the relevant Global object for the XRSystem on which this method was invoked.
     bool immersive = isImmersive(mode);
-    Ref protectedDocument { document };
-    RefPtr globalObject = protectedDocument->window();
+    RefPtr globalObject = document.window();
     if (!globalObject) {
         promise.reject(Exception { ExceptionCode::InvalidAccessError });
         return;
@@ -555,7 +555,7 @@ void WebXRSystem::requestSession(Document& document, XRSessionMode mode, const X
     // 5.2 Let optionalFeatures be options' optionalFeatures.
     // 5.3 Set device to the result of obtaining the current device for mode, requiredFeatures, and optionalFeatures.
     // 5.4 Queue a task to perform the following steps:
-    obtainCurrentDevice(mode, init.requiredFeatures, init.optionalFeatures, [protectedThis = protect(*this), protectedDocument, immersive, init, mode, promise = WTF::move(promise)](ThreadSafeWeakPtr<PlatformXR::Device> weakDevice) mutable {
+    obtainCurrentDevice(mode, init.requiredFeatures, init.optionalFeatures, [protectedThis = protect(*this), protectedDocument = GCPersistent { document }, immersive, init, mode, promise = WTF::move(promise)](ThreadSafeWeakPtr<PlatformXR::Device> weakDevice) mutable {
         auto rejectPromiseWithNotSupportedError = makeScopeExit([&]() {
             promise.reject(Exception { ExceptionCode::NotSupportedError });
             protectedThis->m_pendingImmersiveSession = false;
@@ -580,7 +580,7 @@ void WebXRSystem::requestSession(Document& document, XRSessionMode mode, const X
         // 5.4.5 Let status be an XRPermissionStatus, initially null
         // 5.4.6 Request the xr permission with descriptor and status.
         // 5.4.7 If status' state is "denied" run the following steps: (same as above in 5.4.1)
-        protectedThis->resolveFeaturePermissions(mode, init, device, [weakThis = WeakPtr { protectedThis.get() }, protectedDocument, device, immersive, mode, promise](std::optional<FeatureList>&& requestedFeatures) mutable {
+        protectedThis->resolveFeaturePermissions(mode, init, device, [weakThis = WeakPtr { protectedThis.get() }, protectedDocument = WTF::move(protectedDocument), device, immersive, mode, promise](std::optional<FeatureList>&& requestedFeatures) mutable {
             RefPtr strongThis = weakThis;
             if (!strongThis) {
                 promise.reject(Exception { ExceptionCode::NotSupportedError });
@@ -594,7 +594,7 @@ void WebXRSystem::requestSession(Document& document, XRSessionMode mode, const X
 
             // 5.4.2 Let session be a new XRSession object.
             // 5.4.3 Initialize the session with session, mode, and device.
-            Ref session = WebXRSession::create(protectedDocument.get(), mode, *device, WTF::move(*requestedFeatures));
+            Ref session = WebXRSession::create(*protectedDocument, mode, *device, WTF::move(*requestedFeatures));
             session->addSessionListener(*strongThis);
 
             // 5.4.8 Potentially set the active immersive session as follows:
@@ -710,7 +710,7 @@ void WebXRSystem::DummyInlineDevice::requestFrame(std::optional<PlatformXR::Requ
     if (!scriptExecutionContext())
         return;
     // Inline XR sessions rely on document.requestAnimationFrame to perform the render loop.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 

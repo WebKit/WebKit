@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/Node.h>
 
 namespace WebCore::XPath {
@@ -33,18 +34,18 @@ namespace WebCore::XPath {
 class WTF_OWNER_TYPE NodeSet {
 public:
     NodeSet() : m_isSorted(true), m_subtreesAreDisjoint(false) { }
-    explicit NodeSet(Ref<Node>&& node)
-        : m_isSorted(true), m_subtreesAreDisjoint(false), m_nodes(FillWith { }, 1, WTF::move(node))
+    explicit NodeSet(Node& node)
+        : m_isSorted(true), m_subtreesAreDisjoint(false), m_nodes(FillWith { }, 1, GCPersistent<Node> { node })
     { }
 
     size_t size() const { return m_nodes.size(); }
     bool isEmpty() const { return m_nodes.isEmpty(); }
-    Node* operator[](unsigned i) const LIFETIME_BOUND { return m_nodes.at(i).ptr(); }
+    Node* operator[](unsigned i) const LIFETIME_BOUND { return m_nodes.at(i).get(); }
     void reserveCapacity(size_t newCapacity) { m_nodes.reserveCapacity(newCapacity); }
     void clear() { m_nodes.clear(); }
 
     // NodeSet itself does not verify that nodes in it are unique.
-    void append(Ref<Node>&& node) { m_nodes.append(WTF::move(node)); }
+    void append(Node& node) { m_nodes.append(node); }
     void append(const NodeSet& nodeSet) { m_nodes.appendVector(nodeSet.m_nodes); }
 
     // Returns the set's first node in document order, or nullptr if the set is empty.
@@ -74,7 +75,7 @@ private:
 
     mutable bool m_isSorted;
     bool m_subtreesAreDisjoint;
-    mutable Vector<Ref<Node>> m_nodes;
+    mutable Vector<GCPersistent<Node>> m_nodes;
 };
 
 } // namespace WebCore::XPath

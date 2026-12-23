@@ -192,7 +192,7 @@ static Ref<ImmutableStyleProperties> createStyleProperties(ParsedPropertyVector&
 
 Ref<ImmutableStyleProperties> CSSParser::parseInlineStyleDeclaration(StringView string, const Element& element)
 {
-    CSSParserContext context(protect(element.document()));
+    CSSParserContext context(element.document());
     context.mode = strictToCSSParserMode(element.isHTMLElement() && !element.document().inQuirksMode());
 
     CSSParser parser(context, string);

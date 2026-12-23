@@ -49,26 +49,26 @@ String MediaControlsUtils::formattedStringForDuration(double durationInSeconds)
     return RenderTheme::singleton().mediaControlsFormattedStringForDuration(std::fabs(durationInSeconds));
 }
 
-RefPtr<HTMLImageElement> MediaControlsUtils::createImageForIconNameAndType(const String& iconName, const String& iconType)
+HTMLImageElement* MediaControlsUtils::createImageForIconNameAndType(const String& iconName, const String& iconType)
 {
-    RefPtr protectedDocument = document();
+    auto* protectedDocument = document();
     if (!protectedDocument)
         return nullptr;
 
-    Ref image = HTMLImageElement::create(*protectedDocument);
-    image->setIsUserAgentShadowRootResource();
+    auto& image = HTMLImageElement::create(*protectedDocument);
+    image.setIsUserAgentShadowRootResource();
 
     RefPtr buffer = RenderTheme::singleton().mediaControlsImageDataForIconNameAndType(iconName, iconType);
     if (!buffer)
-        return image;
+        return &image;
 
     auto iconMIMEType = MIMETypeRegistry::mimeTypeForExtension(iconType);
     if (iconMIMEType.isEmpty())
-        return image;
+        return &image;
 
-    image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(*protectedDocument, Blob::create(protectedDocument.get(), buffer->extractData(), iconMIMEType)) });
+    image.setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(*protectedDocument, Blob::create(protectedDocument, buffer->extractData(), iconMIMEType)) });
 
-    return image;
+    return &image;
 }
 
 Document* MediaControlsUtils::document() const

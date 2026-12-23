@@ -30,12 +30,11 @@ namespace WebCore {
 class NamedNodeMap;
 
 class DocumentType final : public Node {
-    WTF_MAKE_TZONE_ALLOCATED(DocumentType);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DocumentType);
+    WEBCORE_MAKE_NODE_ALLOCATED(DocumentType);
 public:
-    static Ref<DocumentType> create(Document& document, const String& name, const String& publicId, const String& systemId)
+    static DocumentType& create(Document& document, const String& name, const String& publicId, const String& systemId)
     {
-        return adoptRef(*new DocumentType(document, name, publicId, systemId));
+        return *new DocumentType(document, name, publicId, systemId);
     }
 
     const String& name() const LIFETIME_BOUND { return m_name; }
@@ -46,7 +45,7 @@ private:
     DocumentType(Document&, const String& name, const String& publicId, const String& systemId);
 
     String nodeName() const override;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
 
     void parentOrShadowHostNode() const = delete; // Call parentNode() instead.

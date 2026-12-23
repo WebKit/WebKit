@@ -29,7 +29,8 @@
 
 #include <WebCore/Document.h>
 #include <WebCore/FullscreenOptions.h>
-#include <WebCore/GCReachableRef.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/Page.h>
@@ -82,7 +83,7 @@ public:
         EnforceIFrameAllowFullscreenRequirement,
         ExemptIFrameAllowFullscreenRequirement,
     };
-    WEBCORE_EXPORT void requestFullscreen(Ref<Element>&&, FullscreenCheckType, CompletionHandler<void(ExceptionOr<void>)>&&, HTMLMediaElementEnums::VideoFullscreenMode = HTMLMediaElementEnums::VideoFullscreenModeStandard);
+    WEBCORE_EXPORT void requestFullscreen(Element&, FullscreenCheckType, CompletionHandler<void(ExceptionOr<void>)>&&, HTMLMediaElementEnums::VideoFullscreenMode = HTMLMediaElementEnums::VideoFullscreenModeStandard);
     WEBCORE_EXPORT ExceptionOr<void> willEnterFullscreen(Element&, HTMLMediaElementEnums::VideoFullscreenMode);
     WEBCORE_EXPORT bool willExitFullscreen();
     WEBCORE_EXPORT void didExitFullscreen(CompletionHandler<void(ExceptionOr<void>)>&&);
@@ -110,29 +111,29 @@ private:
     using CompletionHandlerScope = Document::CompletionHandlerScope;
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const { return protect(document())->logger(); }
+    const Logger& logger() const { return document().logger(); }
     uint64_t logIdentifier() const { return m_logIdentifier; }
     ASCIILiteral logClassName() const { return "DocumentFullscreen"_s; }
     NODELETE WTFLogChannel& logChannel() const;
 #endif
 
     NODELETE Page* page() const;
-    Document* mainFrameDocument() { return protect(document())->mainFrameDocument(); }
+    Document* mainFrameDocument() { return document().mainFrameDocument(); }
 
-    RefPtr<Element> fullscreenOrPendingElement() const { return m_fullscreenElement ? m_fullscreenElement : m_pendingFullscreenElement; }
+    Element* fullscreenOrPendingElement() const { return m_fullscreenElement ? m_fullscreenElement.get() : m_pendingFullscreenElement.get(); }
 
     bool didEnterFullscreen();
 
     enum class EventType : bool { Change, Error };
     static void queueFullscreenChangeEventForDocument(Document&);
-    void queueFullscreenChangeEventForElement(Element& target) { m_pendingEvents.append({ EventType::Change, GCReachableRef(target) }); }
+    void queueFullscreenChangeEventForElement(Element& target) { m_pendingEvents.append({ EventType::Change, GCPersistent<Element> { target } }); }
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
 
-    RefPtr<Element> m_fullscreenElement;
-    RefPtr<Element> m_pendingFullscreenElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_fullscreenElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_pendingFullscreenElement;
 
-    Deque<std::pair<EventType, GCReachableRef<Element>>> m_pendingEvents;
+    Deque<std::pair<EventType, GCPersistent<Element>>> m_pendingEvents;
 
     bool m_areKeysEnabledInFullscreen { false };
     bool m_isAnimatingFullscreen { false };

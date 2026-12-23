@@ -78,7 +78,7 @@ NODELETE static const Style::ComputedStyle* styleForContainer(const Element& con
     // against the container's style, which may not be committed to the render tree yet.
     // Look it up from the currently computed style update instead.
     if (!requirements.needsSizeContainer() && evaluationState) {
-        if (evaluationState->hostElementStyle && evaluationState->hostElementStyle->element.ptr() == &container)
+        if (evaluationState->hostElementStyle && evaluationState->hostElementStyle->element.get() == &container)
             return evaluationState->hostElementStyle->style.ptr();
 
         if (evaluationState->styleUpdate)
@@ -102,22 +102,22 @@ auto ContainerQueryEvaluator::featureEvaluationContextForCondition(const CQ::Con
     if (condition.containsUnknownFeature == CQ::ContainsUnknownFeature::Yes)
         return { };
 
-    Ref element = m_element;
-    RefPtr container = selectContainer(condition.requirements, condition.name, element.get(), m_selectionMode, m_scopeOrdinal, m_evaluationState);
+    auto& element = m_element;
+    auto* container = selectContainer(condition.requirements, condition.name, element, m_selectionMode, m_scopeOrdinal, m_evaluationState);
     if (!container)
         return { };
 
-    CheckedPtr containerStyle = styleForContainer(*container.get(), condition.requirements, m_evaluationState);
+    CheckedPtr containerStyle = styleForContainer(*container, condition.requirements, m_evaluationState);
     if (!containerStyle)
         return { };
 
-    RefPtr containerParent = container->parentElementInComposedTree();
+    auto* containerParent = container->parentElementInComposedTree();
     CheckedPtr containerParentStyle = containerParent ? CheckedPtr { styleForContainer(*containerParent, condition.requirements, m_evaluationState) } : containerStyle;
 
-    Ref document = element->document();
+    auto& document = element.document();
 
     CheckedPtr rootStyle = [&] () -> const Style::ComputedStyle* {
-        RefPtr rootElement = document->documentElement();
+        auto* rootElement = document.documentElement();
         if (!rootElement)
             return nullptr;
 
@@ -127,20 +127,20 @@ auto ContainerQueryEvaluator::featureEvaluationContextForCondition(const CQ::Con
     // Give the condition an element context, which is what the functions that resolve against the
     // query container need.
     m_builderState = BuilderState::create(const_cast<ComputedStyle&>(*containerStyle), BuilderContext {
-        .document = document.get(),
+        .document = document,
         .parentStyle = containerParentStyle.get(),
         .rootElementStyle = rootStyle.get(),
-        .element = container.get(),
+        .element = container,
     }).moveToUniquePtr();
 
     return MQ::FeatureEvaluationContext {
-        .document = document.get(),
+        .document = document,
         .conversionData = m_builderState->cssToLengthConversionData(),
         .renderer = container->renderer(),
     };
 }
 
-RefPtr<const Element> ContainerQueryEvaluator::selectContainer(CQ::ContainerRequirements requirements, const WTF::String& name, const Element& element, SelectionMode selectionMode, ScopeOrdinal scopeOrdinal, const ContainerQueryEvaluationState* evaluationState)
+const Element* ContainerQueryEvaluator::selectContainer(CQ::ContainerRequirements requirements, const WTF::String& name, const Element& element, SelectionMode selectionMode, ScopeOrdinal scopeOrdinal, const ContainerQueryEvaluationState* evaluationState)
 {
     // "For each element, the query container to be queried is selected from among the element’s
     // ancestor query containers that have a valid container-type for all the container features
@@ -196,13 +196,13 @@ RefPtr<const Element> ContainerQueryEvaluator::selectContainer(CQ::ContainerRequ
         });
     };
 
-    auto findOriginatingElement = [&]() -> RefPtr<const Element> {
+    auto findOriginatingElement = [&] -> const Element* {
         if (selectionMode == SelectionMode::PseudoElement)
             return &element;
 
         // ::part() selectors query the composed tree
         if (selectionMode == SelectionMode::PartPseudoElement)
-            return element;
+            return &element;
 
         // ::slotted() selectors can query containers inside the shadow tree, including the slot itself.
         if (scopeOrdinal >= ScopeOrdinal::FirstSlot && scopeOrdinal <= ScopeOrdinal::SlotLimit)
@@ -216,31 +216,31 @@ RefPtr<const Element> ContainerQueryEvaluator::selectContainer(CQ::ContainerRequ
         return nullptr;
     };
 
-    if (RefPtr originatingElement = findOriginatingElement()) {
+    if (auto* originatingElement = findOriginatingElement()) {
         // For the ::part() and ::slotted() pseudo-element selectors, which represent real elements in the DOM tree,
         // query containers can be established by flat tree ancestors of those elements.
         // For other pseudo-elements, query containers can be established by inclusive flat tree ancestors of their originating element.
         // https://drafts.csswg.org/css-conditional-5/#container-queries
-        for (Ref ancestor : composedTreeLineage(*originatingElement)) {
-            if (isContainerForQuery(ancestor, originatingElement.get()))
-                return ancestor.ptr();
+        for (auto& ancestor : composedTreeLineage(*originatingElement)) {
+            if (isContainerForQuery(ancestor, originatingElement))
+                return &ancestor;
         }
         return nullptr;
     }
 
     if (evaluationState && requirements.needsSizeContainer()) {
-        for (Ref container : evaluationState->sizeQueryContainers | std::views::reverse) {
-            if (isContainerForQuery(container))
-                return container.ptr();
+        for (auto& container : evaluationState->sizeQueryContainers | std::views::reverse) {
+            if (isContainerForQuery(*container))
+                return container.get();
         }
-        return { };
+        return nullptr;
     }
 
-    for (Ref ancestor : composedTreeAncestors(element)) {
+    for (auto& ancestor : composedTreeAncestors(element)) {
         if (isContainerForQuery(ancestor))
-            return ancestor.ptr();
+            return &ancestor;
     }
-    return { };
+    return nullptr;
 }
 
 LayoutSize ContainerQueryEvaluator::queryContainerSize(const RenderBox& queryContainer)

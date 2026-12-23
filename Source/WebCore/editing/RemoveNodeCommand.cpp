@@ -35,9 +35,9 @@
 
 namespace WebCore {
 
-RemoveNodeCommand::RemoveNodeCommand(Ref<Node>&& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction)
-    : SimpleEditCommand(node->document(), editingAction)
-    , m_node(WTF::move(node))
+RemoveNodeCommand::RemoveNodeCommand(Node& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction)
+    : SimpleEditCommand(node.document(), editingAction)
+    , m_node(node)
     , m_shouldAssumeContentIsAlwaysEditable(shouldAssumeContentIsAlwaysEditable)
 {
     ASSERT(m_node->parentNode());
@@ -45,13 +45,13 @@ RemoveNodeCommand::RemoveNodeCommand(Ref<Node>&& node, ShouldAssumeContentIsAlwa
 
 void RemoveNodeCommand::doApply()
 {
-    RefPtr parent = m_node->parentNode();
+    auto* parent = m_node->parentNode();
     if (!parent || (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable
         && !isEditableNode(*parent) && parent->renderer()))
         return;
     ASSERT(isEditableNode(*parent) || !parent->renderer());
 
-    m_parent = WTF::move(parent);
+    m_parent = parent;
     m_refChild = m_node->nextSibling();
 
     m_node->remove();
@@ -59,12 +59,14 @@ void RemoveNodeCommand::doApply()
 
 void RemoveNodeCommand::doUnapply()
 {
-    RefPtr<ContainerNode> parent = WTF::move(m_parent);
-    RefPtr<Node> refChild = WTF::move(m_refChild);
+    auto* parent = m_parent.get();
+    m_parent = nullptr;
+    auto* refChild = m_refChild.get();
+    m_refChild = nullptr;
     if (!parent || !parent->hasEditableStyle())
         return;
 
-    parent->insertBefore(m_node, WTF::move(refChild));
+    parent->insertBefore(*m_node, refChild);
 }
 
 #ifndef NDEBUG
@@ -72,7 +74,7 @@ void RemoveNodeCommand::getNodesInCommand(NodeSet& nodes)
 {
     addNodeAndDescendants(m_parent.get(), nodes);
     addNodeAndDescendants(m_refChild.get(), nodes);
-    addNodeAndDescendants(m_node.ptr(), nodes);
+    addNodeAndDescendants(m_node.get(), nodes);
 }
 #endif
 

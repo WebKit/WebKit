@@ -33,8 +33,7 @@ namespace WebCore {
 class TextFieldInputType;
 
 class DataListButtonElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(DataListButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DataListButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DataListButtonElement);
 public:
     class DataListButtonOwner : public AbstractRefCountedAndCanMakeWeakPtr<DataListButtonOwner> {
     public:
@@ -44,7 +43,7 @@ public:
 
     ~DataListButtonElement();
 
-    NODELETE static Ref<DataListButtonElement> create(Document&, DataListButtonOwner&);
+    NODELETE static DataListButtonElement& create(Document&, DataListButtonOwner&);
 
     bool canAdjustStyleForAppearance() const { return m_canAdjustStyleForAppearance; }
 

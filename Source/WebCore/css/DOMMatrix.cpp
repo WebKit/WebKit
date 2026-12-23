@@ -41,7 +41,7 @@ ExceptionOr<Ref<DOMMatrix>> DOMMatrix::create(ScriptExecutionContext& scriptExec
 
     return WTF::switchOn(init.value(),
         [&scriptExecutionContext](const String& init) -> ExceptionOr<Ref<DOMMatrix>> {
-            RefPtr document = dynamicDowncast<Document>(scriptExecutionContext);
+            auto* document = dynamicDowncast<Document>(scriptExecutionContext);
             if (!document)
                 return Exception { ExceptionCode::TypeError };
 

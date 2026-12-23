@@ -30,17 +30,17 @@
 #if ENABLE(VIDEO)
 
 #include "ElementInlines.h"
+#include "JSTextTrack.h"
 #include "ScriptExecutionContext.h"
 #include "StyleSheetContents.h"
 #include "TextTrackCueList.h"
 #include "VTTCue.h"
 #include "VTTRegionList.h"
 #include <wtf/SetForScope.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(LoadableTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(LoadableTextTrack, TextTrack);
 
 LoadableTextTrack::LoadableTextTrack(HTMLTrackElement& track, const AtomString& kind, const AtomString& label, const AtomString& language)
     : TextTrack(track.scriptExecutionContext(), kind, emptyAtom(), label, language, TrackElement)
@@ -48,10 +48,10 @@ LoadableTextTrack::LoadableTextTrack(HTMLTrackElement& track, const AtomString& 
 {
 }
 
-Ref<LoadableTextTrack> LoadableTextTrack::create(HTMLTrackElement& track, const AtomString& kind, const AtomString& label, const AtomString& language)
+LoadableTextTrack& LoadableTextTrack::create(HTMLTrackElement& track, const AtomString& kind, const AtomString& label, const AtomString& language)
 {
-    auto textTrack = adoptRef(*new LoadableTextTrack(track, kind, label, language));
-    textTrack->suspendIfNeeded();
+    auto& textTrack = *new LoadableTextTrack(track, kind, label, language);
+    textTrack.suspendIfNeeded();
     return textTrack;
 }
 
@@ -65,7 +65,7 @@ void LoadableTextTrack::scheduleLoad(const URL& url)
     // When src attribute is changed we need to flush all collected track data
     removeAllCues();
 
-    RefPtr trackElement = m_trackElement.get();
+    auto* trackElement = m_trackElement.get();
     if (!trackElement)
         return;
 
@@ -79,14 +79,14 @@ void LoadableTextTrack::scheduleLoad(const URL& url)
     
     // 3. Asynchronously run the remaining steps, while continuing with whatever task
     // was responsible for creating the text track or changing the text track mode.
-    trackElement->scheduleTask([this, protectedThis = Ref { *this }](auto&) mutable {
+    trackElement->scheduleTask([this, protectedThis = GCPersistent { *this }](auto&) mutable {
         SetForScope loadPending { m_loadPending, true, false };
 
         RefPtr loader = m_loader;
         if (loader)
             loader->cancelLoad();
 
-        RefPtr trackElement = m_trackElement.get();
+        auto* trackElement = m_trackElement.get();
         if (!trackElement)
             return;
 
@@ -95,7 +95,7 @@ void LoadableTextTrack::scheduleLoad(const URL& url)
         // 4. Download: If URL is not the empty string, perform a potentially CORS-enabled fetch of URL, with the
         // mode being the state of the media element's crossorigin content attribute, the origin being the
         // origin of the media element's Document, and the default origin behaviour set to fail.
-        loader = TextTrackLoader::create(static_cast<TextTrackLoaderClient&>(*this), protect(trackElement->document()).get());
+        loader = TextTrackLoader::create(static_cast<TextTrackLoaderClient&>(*this), trackElement->document());
         m_loader = loader.copyRef();
         if (!loader->load(m_url, *trackElement))
             trackElement->didCompleteLoad(HTMLTrackElement::Failure);
@@ -106,23 +106,21 @@ void LoadableTextTrack::newCuesAvailable(TextTrackLoader& loader)
 {
     ASSERT(m_loader.get() == &loader);
 
-    if (!m_cues)
-        lazyInitialize(m_cues, TextTrackCueList::create());
-
+    auto& cues = ensureTextTrackCueList();
     for (auto& newCue : loader.getNewCues()) {
         newCue->setTrack(this);
-        INFO_LOG(LOGIDENTIFIER, newCue.get());
-        m_cues->add(WTF::move(newCue));
+        INFO_LOG(LOGIDENTIFIER, *newCue);
+        cues.add(*newCue);
     }
 
-    TextTrack::newCuesAvailable(*m_cues);
+    TextTrack::newCuesAvailable(cues);
 }
 
 void LoadableTextTrack::cueLoadingCompleted(TextTrackLoader& loader, bool loadingFailed)
 {
     ASSERT_UNUSED(loader, m_loader.get() == &loader);
 
-    RefPtr trackElement = m_trackElement.get();
+    auto* trackElement = m_trackElement.get();
     if (!trackElement)
         return;
 
@@ -134,9 +132,9 @@ void LoadableTextTrack::cueLoadingCompleted(TextTrackLoader& loader, bool loadin
 void LoadableTextTrack::newRegionsAvailable(TextTrackLoader& loader)
 {
     ASSERT(m_loader.get() == &loader);
-    RefPtr regions = this->regions();
+    auto* regions = this->regions();
     for (auto& newRegion : loader.getNewRegions())
-        regions->add(WTF::move(newRegion));
+        regions->add(*newRegion);
 }
 
 void LoadableTextTrack::newStyleSheetsAvailable(TextTrackLoader& loader)
@@ -155,14 +153,15 @@ AtomString LoadableTextTrack::id() const
 
 size_t LoadableTextTrack::trackElementIndex()
 {
-    ASSERT(m_trackElement);
-    ASSERT(m_trackElement->parentNode());
+    auto* trackElement = m_trackElement.get();
+    ASSERT(trackElement);
+    ASSERT(trackElement->parentNode());
 
     size_t index = 0;
-    for (auto* node = m_trackElement->parentNode()->firstChild(); node; node = node->nextSibling()) {
+    for (auto* node = trackElement->parentNode()->firstChild(); node; node = node->nextSibling()) {
         if (!node->hasTagName(trackTag) || !node->parentNode())
             continue;
-        if (node == m_trackElement.get())
+        if (node == trackElement)
             return index;
         ++index;
     }

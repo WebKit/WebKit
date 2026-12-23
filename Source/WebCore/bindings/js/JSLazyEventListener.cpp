@@ -37,6 +37,7 @@
 #include <JavaScriptCore/IdentifierInlines.h>
 #include <JavaScriptCore/SourceProvider.h>
 #include <JavaScriptCore/TopExceptionScope.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/WeakPtr.h>
@@ -46,10 +47,12 @@ namespace WebCore {
 using namespace JSC;
 
 struct JSLazyEventListener::CreationArguments {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     const QualifiedName& attributeName;
     const AtomString& attributeValue;
-    Ref<Document> document;
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> node;
+    Document& document;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> node;
     JSObject* wrapper;
     bool shouldUseSVGEventName;
 };
@@ -78,7 +81,7 @@ JSLazyEventListener::JSLazyEventListener(CreationArguments&& arguments, const UR
     , m_sourceURL(sourceURL)
     , m_sourcePosition(convertZeroToOne(sourcePosition))
     , m_originalNode(WTF::move(arguments.node))
-    , m_sourceTaintedOrigin(JSC::computeNewSourceTaintednessFromStack(protect(arguments.document)->vm(), protect(arguments.document)->vm().topCallFrame))
+    , m_sourceTaintedOrigin(JSC::computeNewSourceTaintednessFromStack(arguments.document.vm(), arguments.document.vm().topCallFrame))
 {
 }
 
@@ -97,8 +100,9 @@ static inline bool isCloneInShadowTreeOfSVGUseElement(Node& originalNode, EventT
 void JSLazyEventListener::checkValidityForEventTarget(EventTarget& eventTarget)
 {
     if (eventTarget.isNode()) {
-        ASSERT(m_originalNode);
-        ASSERT(static_cast<EventTarget*>(m_originalNode.get()) == &eventTarget || isCloneInShadowTreeOfSVGUseElement(*m_originalNode, eventTarget));
+        auto* originalNode = m_originalNode.get();
+        ASSERT(originalNode);
+        ASSERT(static_cast<EventTarget*>(originalNode) == &eventTarget || isCloneInShadowTreeOfSVGUseElement(*originalNode, eventTarget));
     } else
         ASSERT(!m_originalNode);
 }
@@ -108,37 +112,38 @@ JSLazyEventListener::~JSLazyEventListener() = default;
 
 JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& executionContext) const
 {
-    Ref executionContextDocument = downcast<Document>(executionContext);
+    auto& executionContextDocument = downcast<Document>(executionContext);
 
     // As per the HTML specification [1], if this is an element's event handler, then document should be the
     // element's document. The script execution context may be different from the node's document if the
     // node's document was created by JavaScript.
     // [1] https://html.spec.whatwg.org/multipage/webappapis.html#getting-the-current-value-of-the-event-handler
-    Ref document = m_originalNode ? m_originalNode->document() : executionContextDocument.get();
-    if (!document->frame())
+    auto* originalNode = m_originalNode.get();
+    auto& document = originalNode ? originalNode->document() : executionContextDocument;
+    if (!document.frame())
         return nullptr;
 
-    RefPtr element = dynamicDowncast<Element>(m_originalNode.get());
-    if (!protect(document->contentSecurityPolicy())->allowInlineEventHandlers(m_sourceURL.string(), m_sourcePosition.m_line, m_code, element.get()))
+    auto* element = dynamicDowncast<Element>(originalNode);
+    if (!protect(document.contentSecurityPolicy())->allowInlineEventHandlers(m_sourceURL.string(), m_sourcePosition.m_line, m_code, element))
         return nullptr;
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     CheckedRef script = frame->script();
     if (!script->canExecuteScripts(ReasonForCallingCanExecuteScripts::AboutToCreateEventListener) || script->isPaused())
         return nullptr;
 
-    ASSERT_WITH_MESSAGE(document->settings().scriptMarkupEnabled(), "Scripting element attributes should have been stripped during parsing");
-    if (!document->settings().scriptMarkupEnabled()) [[unlikely]]
+    ASSERT_WITH_MESSAGE(document.settings().scriptMarkupEnabled(), "Scripting element attributes should have been stripped during parsing");
+    if (!document.settings().scriptMarkupEnabled()) [[unlikely]]
         return nullptr;
 
-    if (!executionContextDocument->frame())
+    if (!executionContextDocument.frame())
         return nullptr;
 
     RefPtr isolatedWorld = this->isolatedWorld();
     if (!isolatedWorld) [[unlikely]]
         return nullptr;
 
-    auto* globalObject = toJSDOMWindow(*protect(executionContextDocument->frame()), *isolatedWorld);
+    auto* globalObject = toJSDOMWindow(*protect(executionContextDocument.frame()), *isolatedWorld);
     if (!globalObject)
         return nullptr;
 
@@ -160,7 +165,7 @@ JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& exec
 
     JSObject* jsFunction = constructFunctionSkippingEvalEnabledCheck(
         lexicalGlobalObject, WTF::move(code), lexicallyScopedFeatures, Identifier::fromString(vm, m_functionName),
-        SourceOrigin { m_sourceURL, CachedScriptFetcher::create(document->charset()) },
+        SourceOrigin { m_sourceURL, CachedScriptFetcher::create(document.charset()) },
         m_sourceURL.string(), m_sourceTaintedOrigin, m_sourcePosition, overrideLineNumber, functionConstructorParametersEndPosition);
     if (scope.exception()) [[unlikely]] {
         reportCurrentException(lexicalGlobalObject);
@@ -168,11 +173,11 @@ JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& exec
         return nullptr;
     }
 
-    if (m_originalNode) {
+    if (auto* originalNode = m_originalNode.get()) {
         if (!wrapper()) {
             // Ensure that 'node' has a JavaScript wrapper to mark the event listener we're creating.
             // FIXME: Should pass the global object associated with the node
-            setWrapperWhenInitializingJSFunction(vm, asObject(toJS(lexicalGlobalObject, globalObject, protect(*m_originalNode))));
+            setWrapperWhenInitializingJSFunction(vm, asObject(toJS(lexicalGlobalObject, globalObject, *originalNode)));
         }
 
         if (listenerHasEventHandlerScope) {
@@ -193,15 +198,15 @@ RefPtr<JSLazyEventListener> JSLazyEventListener::create(CreationArguments&& argu
     // FIXME: We should be able to provide source information for frameless documents too (e.g. for importing nodes from XMLHttpRequest.responseXML).
     TextPosition position;
     URL sourceURL;
-    if (RefPtr frame = arguments.document->frame()) {
+    if (RefPtr frame = arguments.document.frame()) {
         CheckedRef script = frame->script();
         if (!script->canExecuteScripts(ReasonForCallingCanExecuteScripts::AboutToCreateEventListener))
             return nullptr;
         position = script->eventHandlerPosition();
-        sourceURL = arguments.document->url();
+        sourceURL = arguments.document.url();
     }
 
-    JSLockHolder locker(protect(arguments.document)->vm());
+    JSLockHolder locker(arguments.document.vm());
     return adoptRef(*new JSLazyEventListener(WTF::move(arguments), sourceURL, position));
 }
 
@@ -220,9 +225,9 @@ RefPtr<JSLazyEventListener> JSLazyEventListener::create(Document& document, cons
 RefPtr<JSLazyEventListener> JSLazyEventListener::create(LocalDOMWindow& window, const QualifiedName& attributeName, const AtomString& attributeValue)
 {
     ASSERT(window.document());
-    CheckedRef document = *window.document();
-    ASSERT(document->frame());
-    return create({ attributeName, attributeValue, document, nullptr, toJSDOMWindow(protect(document->frame()), mainThreadNormalWorldSingleton()), document->isSVGDocument() });
+    auto& document = *window.document();
+    ASSERT(document.frame());
+    return create({ attributeName, attributeValue, document, nullptr, toJSDOMWindow(protect(document.frame()), mainThreadNormalWorldSingleton()), document.isSVGDocument() });
 }
 
 } // namespace WebCore

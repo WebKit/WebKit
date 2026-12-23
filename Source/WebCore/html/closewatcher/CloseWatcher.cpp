@@ -53,7 +53,7 @@ RefPtr<CloseWatcher> CloseWatcher::create(Document& document)
 
 ExceptionOr<Ref<CloseWatcher>> CloseWatcher::create(ScriptExecutionContext& context, const Options& options)
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context);
     if (!document->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Document is not fully active."_s };
 
@@ -108,17 +108,17 @@ void CloseWatcher::requestClose()
 
 bool CloseWatcher::requestToClose(RequireHistoryActionActivation requireHistoryActionActivation)
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (!isActive() || !enabled() || m_isRunningCancelAction || !document || !document->isFullyActive())
         return true;
 
     Ref manager = protect(document->window())->closeWatcherManager();
     bool canPreventClose = requireHistoryActionActivation == RequireHistoryActionActivation::No || (manager->canPreventClose() && document->window()->hasHistoryActionActivation());
-    Ref cancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, canPreventClose ? Event::IsCancelable::Yes : Event::IsCancelable::No);
+    auto& cancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, canPreventClose ? Event::IsCancelable::Yes : Event::IsCancelable::No);
     m_isRunningCancelAction = true;
     dispatchEvent(cancelEvent);
     m_isRunningCancelAction = false;
-    if (cancelEvent->defaultPrevented()) {
+    if (cancelEvent.defaultPrevented()) {
         protect(document->window())->consumeHistoryActionUserActivation();
         return false;
     }
@@ -129,13 +129,13 @@ bool CloseWatcher::requestToClose(RequireHistoryActionActivation requireHistoryA
 
 void CloseWatcher::close()
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (!isActive() || !enabled() || !document || !document->isFullyActive())
         return;
 
     destroy();
 
-    Ref closeEvent = Event::create(eventNames().closeEvent, Event::CanBubble::No, Event::IsCancelable::No);
+    auto& closeEvent = Event::create(eventNames().closeEvent, Event::CanBubble::No, Event::IsCancelable::No);
 
     dispatchEvent(closeEvent);
 }
@@ -145,7 +145,7 @@ void CloseWatcher::destroy()
     if (!isActive())
         return;
 
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    auto* document = downcast<Document>(scriptExecutionContext());
     if (document && document->window()) {
         Ref manager = protect(document->window())->closeWatcherManager();
         manager->remove(*this);

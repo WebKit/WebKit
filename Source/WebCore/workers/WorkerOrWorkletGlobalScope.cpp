@@ -26,7 +26,9 @@
 #include "config.h"
 #include "WorkerOrWorkletGlobalScope.h"
 
+#include "CommonVM.h"
 #include "ContentSecurityPolicy.h"
+#include "GCDOMHeap.h"
 #include "NoiseInjectionPolicy.h"
 #include "ScriptModuleLoader.h"
 #include "ServiceWorkerGlobalScope.h"
@@ -37,7 +39,9 @@
 #include "WorkerRunLoop.h"
 #include "WorkletGlobalScope.h"
 #include <JavaScriptCore/JSGlobalObject.h>
+#include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/WeakInlines.h>
+#include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -90,7 +94,30 @@ void WorkerOrWorkletGlobalScope::prepareForDestruction()
 
 void WorkerOrWorkletGlobalScope::clearScript()
 {
+    RefPtr thread = workerOrWorkletThread();
+
+    RefPtr<JSC::VM> workletVM;
+    if (!thread && m_script && &m_script->vm() != commonVMOrNull())
+        workletVM = &m_script->vm();
+
     m_script = nullptr;
+
+    if (thread) {
+        thread->releaseVM();
+        return;
+    }
+
+    if (!workletVM)
+        return;
+
+    RunLoop::mainSingleton().dispatch([workletVM = WTF::move(workletVM)] mutable {
+        JSC::JSLockHolder lock(*workletVM);
+        if (workletVM->refCount() == 2 && !gcDOMHeap(*workletVM).releasePersistentsBeforeVMDestruction()) {
+            SUPPRESS_UNCOUNTED_LOCAL auto* leakedVM = workletVM.leakRef();
+            UNUSED_VARIABLE(leakedVM);
+        }
+        workletVM = nullptr;
+    });
 }
 
 JSC::VM& WorkerOrWorkletGlobalScope::vm()

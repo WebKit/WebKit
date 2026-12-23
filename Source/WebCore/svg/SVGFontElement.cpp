@@ -26,6 +26,7 @@
 #include "Document.h"
 #include "ElementIterator.h"
 #include "FontCascade.h"
+#include "JSSVGElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGHKernElement.h"
 #include "SVGNames.h"
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFontElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGFontElement, SVGElement);
 
 inline SVGFontElement::SVGFontElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -44,9 +45,9 @@ inline SVGFontElement::SVGFontElement(const QualifiedName& tagName, Document& do
     ASSERT(hasTagName(SVGNames::fontTag));
 }
 
-Ref<SVGFontElement> SVGFontElement::create(const QualifiedName& tagName, Document& document)
+SVGFontElement& SVGFontElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFontElement(tagName, document));
+    return *new SVGFontElement(tagName, document);
 }
 
 }

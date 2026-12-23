@@ -27,6 +27,7 @@
 
 #include <WebCore/AnimationTimeline.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/RenderStyleConstants.h>
 #include <WebCore/ScopedName.h>
 #include <WebCore/ScrollAxis.h>
@@ -61,8 +62,8 @@ public:
     static Ref<ScrollTimeline> createInactiveStyleOriginatedTimeline(const AtomString& name);
 
     const WeakStyleable& sourceStyleable() const LIFETIME_BOUND { return m_source; }
-    virtual RefPtr<Element> bindingsSource() const;
-    virtual RefPtr<Element> source() const;
+    virtual Element* bindingsSource() const;
+    virtual Element* source() const;
     virtual const RenderElement* sourceRenderer() const;
     void setSource(Element*);
     void setSource(const Styleable&);
@@ -161,7 +162,7 @@ private:
     ScrollAxis m_axis { ScrollAxis::Block };
     Style::ScopedName m_name;
     Scroller m_scroller { Scroller::Self };
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_scopeElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_scopeElement;
     CurrentTimeData m_cachedCurrentTimeData { };
     bool m_isInactiveStyleOriginatedTimeline { false };
     bool m_isStyleOriginated { false };

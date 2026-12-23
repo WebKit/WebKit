@@ -34,6 +34,7 @@
 #include "CachedTextTrack.h"
 #include "CrossOriginAccessControl.h"
 #include "DocumentResourceLoader.h"
+#include "GCAllocation.h"
 #include "HTMLMediaElement.h"
 #include "HTMLTrackElement.h"
 #include "InspectorInstrumentation.h"
@@ -61,6 +62,10 @@ TextTrackLoader::TextTrackLoader(TextTrackLoaderClient& client, Document& docume
 
 TextTrackLoader::~TextTrackLoader()
 {
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_resource));
+        return;
+    }
     if (RefPtr resource = m_resource)
         resource->removeClient(*this);
 }
@@ -97,7 +102,7 @@ void TextTrackLoader::processNewCueData(CachedResource& resource)
         return;
 
     if (!m_cueParser) {
-        RefPtr document = m_document;
+        auto* document = m_document.get();
         if (!document)
             return;
         lazyInitialize(m_cueParser, makeUnique<WebVTTParser>(static_cast<WebVTTParserClient&>(*this), *document));
@@ -124,7 +129,7 @@ void TextTrackLoader::deprecatedDidReceiveCachedResource(CachedResource& resourc
 void TextTrackLoader::corsPolicyPreventedLoad()
 {
     static NeverDestroyed<String> consoleMessage(MAKE_STATIC_STRING_IMPL("Cross-origin text track load denied by Cross-Origin Resource Sharing policy."));
-    if (RefPtr document = m_document)
+    if (auto* document = m_document.get())
         document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, consoleMessage);
     m_state = Failed;
 }
@@ -164,14 +169,14 @@ bool TextTrackLoader::load(const URL& url, HTMLTrackElement& element)
     ResourceLoaderOptions options = CachedResourceLoader::defaultCachedResourceOptions();
     options.contentSecurityPolicyImposition = element.isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return false;
 
     // FIXME: Do we really need to call completeURL here?
     ResourceRequest resourceRequest(document->encodingParseURL(url.string()));
 
-    if (RefPtr mediaElement = element.mediaElement())
+    if (auto* mediaElement = element.mediaElement())
         resourceRequest.setInspectorInitiatorNodeIdentifier(InspectorInstrumentation::identifierForNode(*mediaElement));
 
     auto cueRequest = createPotentialAccessControlRequest(WTF::move(resourceRequest), WTF::move(options), *document, element.mediaElementCrossOriginAttribute());
@@ -219,22 +224,22 @@ void TextTrackLoader::fileFailedToParse()
     cancelLoad();
 }
 
-Vector<Ref<VTTCue>> TextTrackLoader::getNewCues()
+Vector<GCPersistent<VTTCue>> TextTrackLoader::getNewCues()
 {
     ASSERT(m_cueParser);
     if (!m_cueParser)
         return { };
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return { };
 
-    return map(m_cueParser->takeCues(), [&](auto&& cueData) {
+    return map(m_cueParser->takeCues(), [&](auto&& cueData) -> GCPersistent<VTTCue> {
         return VTTCue::create(*document, WTF::move(cueData));
     });
 }
 
-Vector<Ref<VTTRegion>> TextTrackLoader::getNewRegions()
+Vector<GCPersistent<VTTRegion>> TextTrackLoader::getNewRegions()
 {
     ASSERT(m_cueParser);
     if (!m_cueParser)

@@ -46,13 +46,13 @@ WebValidationMessageClient::WebValidationMessageClient(WebPage& page)
 
 WebValidationMessageClient::~WebValidationMessageClient()
 {
-    if (RefPtr anchor = m_currentAnchor.get())
+    if (auto* anchor = m_currentAnchor.get())
         hideValidationMessage(*anchor);
 }
 
 void WebValidationMessageClient::documentDetached(Document& document)
 {
-    RefPtr anchor = m_currentAnchor.get();
+    auto* anchor = m_currentAnchor.get();
     if (!anchor)
         return;
     if (&anchor->document() == &document)
@@ -61,7 +61,7 @@ void WebValidationMessageClient::documentDetached(Document& document)
 
 void WebValidationMessageClient::showValidationMessage(const Element& anchor, String&& message)
 {
-    if (RefPtr currentAnchor = m_currentAnchor.get())
+    if (auto* currentAnchor = m_currentAnchor.get())
         hideValidationMessage(*currentAnchor);
 
     m_currentAnchor = anchor;
@@ -99,7 +99,7 @@ bool WebValidationMessageClient::isValidationMessageVisible(const Element& ancho
 
 void WebValidationMessageClient::updateValidationBubbleStateIfNeeded()
 {
-    RefPtr anchor = m_currentAnchor.get();
+    auto* anchor = m_currentAnchor.get();
     if (!anchor)
         return;
 

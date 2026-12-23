@@ -139,9 +139,9 @@ static NSRect convertRectToScreen(NSWindow *window, NSRect rect)
     return _element.get();
 }
 
-- (void)setElement:(RefPtr<WebCore::Element>&&)element
+- (void)setElement:(WebCore::Element*)element
 {
-    _element = WTF::move(element);
+    _element = element;
 }
 
 - (BOOL)isFullScreen
@@ -219,7 +219,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     NSResponder *webWindowFirstResponder = [[webView window] firstResponder];
     [[self window] setFrame:screenFrame display:NO];
 
-    _initialFrame = screenRectOfContents(protect(_element).get());
+    _initialFrame = screenRectOfContents(_element.get());
 
     // Swap the webView placeholder into place.
     if (!_webViewPlaceholder) {
@@ -243,11 +243,11 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [webView _scaleWebView:1 atOrigin:NSMakePoint(0, 0)];
     _didEnterFullscreen = WTF::move(didEnterFullscreen);
     RefPtr manager = [self _manager];
-    willEnterFullscreen(manager->willEnterFullscreen(*protect(_element), WebCore::HTMLMediaElementEnums::VideoFullscreenModeStandard));
+    willEnterFullscreen(manager->willEnterFullscreen(*_element, WebCore::HTMLMediaElementEnums::VideoFullscreenModeStandard));
     manager->setAnimatingFullscreen(true);
-    protect([self _document])->updateLayout();
+    [self _document]->updateLayout();
 
-    _finalFrame = screenRectOfContents(protect(_element).get());
+    _finalFrame = screenRectOfContents(_element.get());
     
     [self _updateMenuAndDockForFullScreen];   
     
@@ -304,7 +304,7 @@ static void setClipRectForWindow(NSWindow *window, NSRect clipRect)
 {
     if (!_element)
         return;
-    protect(protect(_element->document())->fullscreen())->fullyExitFullscreen();
+    protect(_element->document().fullscreen())->fullyExitFullscreen();
 }
 
 - (void)exitFullScreen:(CompletionHandler<void()>&&)completionHandler
@@ -317,7 +317,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     [[self window] setAutodisplay:NO];
 ALLOW_DEPRECATED_DECLARATIONS_END
 
-    _finalFrame = screenRectOfContents(protect(_element).get());
+    _finalFrame = screenRectOfContents(_element.get());
 
     RefPtr manager = [self _manager];
     manager->willExitFullscreen();
@@ -448,7 +448,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (WebCore::DocumentFullscreen*)_manager
 {
-    return &protect(_element->document())->fullscreen();
+    return &_element->document().fullscreen();
 }
 
 - (void)_swapView:(NSView*)view with:(NSView*)otherView

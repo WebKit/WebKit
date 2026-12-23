@@ -24,6 +24,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGPointList {
     readonly attribute unsigned long length;

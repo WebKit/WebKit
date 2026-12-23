@@ -29,20 +29,19 @@ namespace WebCore {
 class RenderText;
 
 class Text : public CharacterData {
-    WTF_MAKE_TZONE_ALLOCATED(Text);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Text);
+    WEBCORE_MAKE_NODE_ALLOCATED(Text);
 public:
     static const unsigned defaultLengthLimit = 1 << 16;
 
-    static Ref<Text> create(Document& document, String&& data)
+    static Text& create(Document& document, String&& data)
     {
-        return adoptRef(*new Text(document, WTF::move(data), NodeType::Text, { }));
+        return *new Text(document, WTF::move(data), NodeType::Text, { });
     }
-    static Ref<Text> createEditingText(Document&, String&&);
+    static Text& createEditingText(Document&, String&&);
 
     virtual ~Text();
 
-    WEBCORE_EXPORT ExceptionOr<Ref<Text>> splitText(unsigned offset);
+    WEBCORE_EXPORT ExceptionOr<Text&> splitText(unsigned offset);
 
     // DOM Level 3: http://www.w3.org/TR/DOM-Level-3-Core/core.html#ID-1312295772
 
@@ -69,11 +68,11 @@ protected:
 
 private:
     String nodeName() const override;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
     void setDataAndUpdate(const String&, unsigned offsetOfReplacedData, unsigned oldLength, unsigned newLength, UpdateLiveRanges) final;
 
-    virtual Ref<Text> virtualCreate(String&&);
+    virtual Text& virtualCreate(String&&);
 };
 
 } // namespace WebCore

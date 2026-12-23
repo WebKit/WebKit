@@ -26,17 +26,19 @@
 #pragma once
 
 #include <cstdint>
-#include <wtf/RefCounted.h>
 
 namespace JSC {
 
 class JSGlobalObject;
 class JSValue;
 
-class EmbedderArrayLike : public RefCounted<EmbedderArrayLike> {
+class EmbedderArrayLike {
 public:
-    virtual ~EmbedderArrayLike() = default;
     virtual int64_t fastIndexOf(JSGlobalObject*, JSValue searchElement, uint64_t startIndex, uint64_t length) = 0;
+
+protected:
+    EmbedderArrayLike() = default;
+    virtual ~EmbedderArrayLike() = default;
 };
 
 } // namespace JSC

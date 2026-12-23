@@ -49,54 +49,25 @@ struct InheritsTraits<WebCore::JSNode> {
 
 namespace WebCore {
 
-WEBCORE_EXPORT JSC::JSValue createWrapper(JSC::JSGlobalObject*, JSDOMGlobalObject*, Ref<Node>&&);
-WEBCORE_EXPORT JSC::JSObject* getOutOfLineCachedWrapper(JSDOMGlobalObject*, Node&);
-
 WEBCORE_EXPORT JSDOMGlobalObject* globalObjectForNode(Node&, JSDOMGlobalObject*);
 
-inline JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Node& node)
-{
-    if (globalObject->worldIsNormal()) [[likely]] {
-        if (auto* wrapper = node.wrapper())
-            return wrapper;
-    } else {
-        if (auto* wrapper = getOutOfLineCachedWrapper(globalObject, node))
-            return wrapper;
-    }
-
-    return createWrapper(lexicalGlobalObject, globalObject, node);
-}
-
-// In the C++ DOM, a node tree survives as long as there is a reference to its
-// root. In the JavaScript DOM, a node tree survives as long as there is a
-// reference to any node in the tree. To model the JavaScript DOM on top of
-// the C++ DOM, we ensure that the root of every tree has a JavaScript wrapper.
-//
-// The wrapper is created in the given document's realm, bypassing the usual
-// globalObjectForNode() remap: the caller has already determined the correct
-// document (e.g., the node's tree scope may have moved on during adoption).
-void createNodeWrapperInDocumentRealmSlowCase(Node&, Document&);
 void createAttrWrapperInElementRealmSlowCase(Attr&, Element&);
 NODELETE bool isNodeInDocumentRealm(Node&, Document&);
 
-inline void willCreatePossiblyOrphanedTreeByRemoval(Node& root)
-{
-    if (!root.wrapper() && (root.hasChildNodes() || root.shadowRoot()))
-        createNodeWrapperInDocumentRealmSlowCase(root, protect(root.document()));
-}
+void exposeNodeInDocumentRealmSlowCase(Node&, Document&);
 
 inline void ensureWrapperForAdoptedNodeWithForeignGlobalObjectIfNeeded(Node& node, Document& oldDocument, Document& newDocument)
 {
-    if (node.wrapper())
+    if (node.isGCExposed())
         return;
     if (&oldDocument.contextDocument() == &newDocument.contextDocument())
         return;
-    createNodeWrapperInDocumentRealmSlowCase(node, oldDocument);
+    exposeNodeInDocumentRealmSlowCase(node, oldDocument);
 }
 
-inline WebCoreOpaqueRoot root(Node&);
-inline WebCoreOpaqueRoot root(Node*);
-inline WebCoreOpaqueRoot root(Document*);
+#if ASSERT_ENABLED
+const JSC::ClassInfo* expectedJSClassInfoForNode(const Node&);
+#endif
 
 ALWAYS_INLINE JSC::JSValue JSNode::nodeType(JSC::JSGlobalObject&) const
 {

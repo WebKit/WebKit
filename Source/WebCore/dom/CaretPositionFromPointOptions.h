@@ -25,13 +25,14 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "ShadowRoot.h"
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
 struct CaretPositionFromPointOptions {
-    Vector<Ref<ShadowRoot>> shadowRoots;
+    Vector<GCPersistent<ShadowRoot>> shadowRoots;
 };
 
 } // namespace WebCore

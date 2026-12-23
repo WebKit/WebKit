@@ -93,35 +93,19 @@ public:
 protected:
     JSDOMWrapper(JSC::Structure* structure, JSC::JSGlobalObject& globalObject, Ref<ImplementationClass>&& impl)
         : Base(structure, globalObject)
-        , m_wrapped(WTF::move(impl)) { }
+        , m_wrapped(WTF::move(impl))
+    {
+        if constexpr (requires (const ImplementationClass& obj) { obj.isGCAllocatedEventTarget(); })
+            RELEASE_ASSERT(!m_wrapped->isGCAllocatedEventTarget());
+    }
 
 private:
-    const Ref<ImplementationClass, PtrTraits> m_wrapped;
+    SUPPRESS_UNTRACED_GC_MEMBER const Ref<ImplementationClass, PtrTraits> m_wrapped;
 };
 
 template<typename ImplementationClass> struct JSDOMWrapperConverterTraits;
 
-JSC::JSValue cloneAcrossWorlds(JSC::JSGlobalObject&, const JSDOMObject& owner, JSC::JSValue);
-
-template<typename ImplementationClass>
-class JSDOMEmbedderArrayLikeWrapper : public JSC::JSEmbedderArrayLike {
-public:
-    using Base = JSC::JSEmbedderArrayLike;
-    using DOMWrapped = ImplementationClass;
-
-    template<typename, JSC::SubspaceAccess>
-    static void subspaceFor(JSC::VM&) { RELEASE_ASSERT_NOT_REACHED(); }
-
-    JSDOMGlobalObject* realm() const { return uncheckedDowncast<JSDOMGlobalObject>(JSC::JSNonFinalObject::realm()); }
-    ScriptExecutionContext* scriptExecutionContext() const { return realm()->scriptExecutionContext(); }
-
-    ImplementationClass& wrapped() const LIFETIME_BOUND { return downcast<ImplementationClass>(embeddedArrayLike()); }
-    constexpr static bool hasCustomPtrTraits() { return false; };
-
-protected:
-    JSDOMEmbedderArrayLikeWrapper(JSC::Structure* structure, JSC::JSGlobalObject& globalObject, Ref<ImplementationClass>&& impl)
-        : Base(globalObject.vm(), structure, WTF::move(impl)) { }
-};
+JSC::JSValue cloneAcrossWorlds(JSC::JSGlobalObject&, const JSC::JSObject& owner, JSC::JSValue);
 
 // Wrapper base for IDL [Exception] interfaces (e.g. DOMException). It is a genuine
 // JSC::ErrorInstance, so it has the [[ErrorData]] internal slot (Error.isError() returns

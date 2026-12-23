@@ -28,6 +28,7 @@
 #include "FontLoadRequest.h"
 #include "TrustedFonts.h"
 #include <JavaScriptCore/ArrayBufferView.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
 
@@ -103,7 +104,7 @@ private:
     const RefPtr<JSC::ArrayBufferView> m_immediateSource;
     RefPtr<FontCustomPlatformData> m_immediateFontCustomPlatformData;
 
-    WeakPtr<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_svgFontFaceElement;
+    GCWeak<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_svgFontFaceElement;
     RefPtr<FontCustomPlatformData> m_inDocumentCustomPlatformData;
 
     Status m_status { Status::Pending };

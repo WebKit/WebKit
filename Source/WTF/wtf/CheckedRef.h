@@ -53,9 +53,16 @@ template<typename T, typename PtrTraits>
 class CheckedRef {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CheckedRef);
 public:
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+    static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "CheckedRef<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T>/Ref<T> in non-GC objects, or GCWeak<T>.");
+#endif
 
     ~CheckedRef()
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedRef<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T>/Ref<T> in non-GC objects, or GCWeak<T>.");
+#endif
         unpoison(*this);
         if (auto* ptr = PtrTraits::unwrap(m_ptr))
             ptr->decrementCheckedPtrCount();
@@ -64,6 +71,10 @@ public:
     CheckedRef(T& object)
         : m_ptr(&object)
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedRef<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T>/Ref<T> in non-GC objects, or GCWeak<T>.");
+#endif
         object.incrementCheckedPtrCount();
     }
 
@@ -71,6 +82,10 @@ public:
     CheckedRef(T& object, AdoptTag)
         : m_ptr(&object)
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedRef<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T>/Ref<T> in non-GC objects, or GCWeak<T>.");
+#endif
     }
 
     ALWAYS_INLINE CheckedRef(const CheckedRef& other)
@@ -121,6 +136,10 @@ public:
 
     ALWAYS_INLINE T* ptr() const LIFETIME_BOUND
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedRef<T> cannot be used with GC-allocated types; use raw T& on stack, GCMember<T> in GC objects, GCPersistent<T>/Ref<T> in non-GC objects, or GCWeak<T>.");
+#endif
         // In normal execution, a CheckedPtr always points to an object with a non-zero checkedPtrCount().
         // When it detects a dangling pointer, WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR scribbles an object with zeroes and then leaks it.
         // When we check checkedPtrCountWithoutThreadCheck() here, we're checking for a scribbled object.

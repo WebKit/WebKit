@@ -75,7 +75,7 @@ void ImageOverlayController::selectionQuadsDidChange(LocalFrame& frame, const Ve
         overlay->setNeedsDisplay();
     clearSelectionState();
 
-    auto overlayHost = ([&] () -> RefPtr<HTMLElement> {
+    auto* overlayHost = ([&] -> HTMLElement* {
         auto selectedRange = frame.selection().selection().range();
         if (!selectedRange)
             return nullptr;
@@ -121,27 +121,27 @@ bool ImageOverlayController::shouldUsePageOverlayToPaintSelection(const RenderEl
 
 void ImageOverlayController::documentDetached(const Document& document)
 {
-    if (m_hostElementForSelection && &document == &m_hostElementForSelection->document())
+    if (auto* host = m_hostElementForSelection.get(); host && &document == &host->document())
         clearSelectionState();
 
 #if PLATFORM(MAC)
-    if (m_hostElementForDataDetectors && &document == &m_hostElementForDataDetectors->document())
+    if (auto* host = m_hostElementForDataDetectors.get(); host && &document == &host->document())
         clearDataDetectorHighlights();
 #endif
 
     updateOverlays();
 }
 
-RefPtr<LocalFrame> ImageOverlayController::rootFrameForHost(const WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>& host)
+RefPtr<LocalFrame> ImageOverlayController::rootFrameForHost(const GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>& host)
 {
-    RefPtr protectedHost { host };
+    auto* protectedHost = host.get();
     return protectedHost ? protectedHost->document().rootFrame() : nullptr;
 }
 
 void ImageOverlayController::updateOverlays()
 {
     Vector<Ref<LocalFrame>, 2> rootFramesNeedingOverlay;
-    auto addRootFrameForHost = [&rootFramesNeedingOverlay](const WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>& host) {
+    auto addRootFrameForHost = [&rootFramesNeedingOverlay](const GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>& host) {
         RefPtr rootFrame { rootFrameForHost(host) };
         if (!rootFrame || !rootFrame->view())
             return;

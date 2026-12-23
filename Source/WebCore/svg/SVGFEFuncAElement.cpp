@@ -22,12 +22,13 @@
 #include "SVGFEFuncAElement.h"
 
 #include "ImageBuffer.h"
+#include "JSSVGFEFuncAElement.h"
 #include "SVGNames.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEFuncAElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEFuncAElement);
 
 inline SVGFEFuncAElement::SVGFEFuncAElement(const QualifiedName& tagName, Document& document)
     : SVGComponentTransferFunctionElement(tagName, document)
@@ -35,9 +36,9 @@ inline SVGFEFuncAElement::SVGFEFuncAElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(SVGNames::feFuncATag));
 }
 
-Ref<SVGFEFuncAElement> SVGFEFuncAElement::create(const QualifiedName& tagName, Document& document)
+SVGFEFuncAElement& SVGFEFuncAElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEFuncAElement(tagName, document));
+    return *new SVGFEFuncAElement(tagName, document);
 }
 
 }

@@ -613,7 +613,7 @@ enum {
     RefPtr coreFrame = [self _web_frame];
     if (!coreFrame)
         return YES;
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return YES;
     CheckedPtr renderView = document->renderView();
@@ -627,7 +627,7 @@ enum {
     RefPtr coreFrame = [self _web_frame];
     if (!coreFrame)
         return NO;
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return NO;
     CheckedPtr renderView = document->renderView();

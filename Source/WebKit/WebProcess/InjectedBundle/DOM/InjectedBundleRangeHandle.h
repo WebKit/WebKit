@@ -27,6 +27,7 @@
 
 #include "APIObject.h"
 #include <JavaScriptCore/JSBase.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/Forward.h>
 #include <wtf/RefPtr.h>
 #include <wtf/WeakPtr.h>
@@ -51,12 +52,12 @@ public:
 
     String text() const;
 
-    WebCore::Range& coreRange() const LIFETIME_BOUND { return m_range; }
+    WebCore::Range& coreRange() const LIFETIME_BOUND { return *m_range; }
 
 private:
     InjectedBundleRangeHandle(WebCore::Range&);
 
-    const Ref<WebCore::Range> m_range;
+    const WebCore::GCPersistent<WebCore::Range> m_range;
 };
 
 RefPtr<InjectedBundleRangeHandle> createHandle(const std::optional<WebCore::SimpleRange>&);

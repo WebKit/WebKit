@@ -59,23 +59,24 @@ namespace WebCore {
 std::atomic<uint64_t> CanvasStyle::s_gradientPatternVersion { 0 };
 
 class CanvasStyleColorResolutionDelegate final : public CSS::PlatformColorResolutionDelegate {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    explicit CanvasStyleColorResolutionDelegate(Ref<HTMLCanvasElement> canvasElement)
-        : m_canvasElement { WTF::move(canvasElement) }
+    explicit CanvasStyleColorResolutionDelegate(HTMLCanvasElement& canvasElement)
+        : m_canvasElement { canvasElement }
     {
     }
 
     Color accentColor() const final;
     Color currentColor() const final;
 
-    const Ref<HTMLCanvasElement> m_canvasElement;
+    HTMLCanvasElement& m_canvasElement;
 };
 
 Color CanvasStyleColorResolutionDelegate::accentColor() const
 {
-    protect(m_canvasElement->document())->updateStyleIfNeeded();
+    m_canvasElement.document().updateStyleIfNeeded();
 
-    if (CheckedPtr computedStyle = m_canvasElement->computedStyle())
+    if (CheckedPtr computedStyle = m_canvasElement.computedStyle())
         return computedStyle->accentColorResolvingCurrentColor();
 
     return { };
@@ -83,9 +84,9 @@ Color CanvasStyleColorResolutionDelegate::accentColor() const
 
 Color CanvasStyleColorResolutionDelegate::currentColor() const
 {
-    protect(m_canvasElement->document())->updateStyleIfNeeded();
+    m_canvasElement.document().updateStyleIfNeeded();
 
-    if (CheckedPtr computedStyle = m_canvasElement->computedStyle())
+    if (CheckedPtr computedStyle = m_canvasElement.computedStyle())
         return computedStyle->color();
 
     return Color::black;
@@ -129,9 +130,9 @@ ParsedCanvasColor parseColor(const String& colorString, CanvasBase& canvasBase)
     if (color.isValid())
         return { color, true };
 
-    if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase)) {
+    if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase)) {
         RefPtr scriptExecutionContext = canvasElement->scriptExecutionContext();
-        CanvasStyleColorResolutionDelegate delegate(canvasElement.releaseNonNull());
+        CanvasStyleColorResolutionDelegate delegate(*canvasElement);
         CSSColorParsingOptions options;
         CSS::PlatformColorResolutionState state {
             .delegate = &delegate

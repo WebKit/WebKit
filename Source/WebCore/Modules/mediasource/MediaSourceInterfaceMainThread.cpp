@@ -83,7 +83,7 @@ bool MediaSourceInterfaceMainThread::isStreamingContent() const
     return m_mediaSource->activeSourceBuffers()->length();
 }
 
-bool MediaSourceInterfaceMainThread::attachToElement(WeakPtr<HTMLMediaElement>&& element)
+bool MediaSourceInterfaceMainThread::attachToElement(GCWeak<HTMLMediaElement>&& element)
 {
     return m_mediaSource->attachToElement(WTF::move(element));
 }

@@ -39,17 +39,15 @@ CSSFontFaceRule::CSSFontFaceRule(StyleRuleFontFace& fontFaceRule, CSSStyleSheet*
 {
 }
 
-CSSFontFaceRule::~CSSFontFaceRule()
-{
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->clearParentRule();
-}
+CSSFontFaceRule::~CSSFontFaceRule() = default;
 
 CSSFontFaceDescriptors& CSSFontFaceRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, CSSFontFaceDescriptors::create(protect(protect(m_fontFaceRule)->mutableProperties()), *this));
-    return *m_propertiesCSSOMWrapper;
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        return *wrapper;
+    auto& wrapper = CSSFontFaceDescriptors::create(protect(protect(m_fontFaceRule)->mutableProperties()), *this);
+    m_propertiesCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 String CSSFontFaceRule::cssText() const
@@ -73,8 +71,8 @@ String CSSFontFaceRule::cssTextInternal(const String& declarations) const
 void CSSFontFaceRule::reattach(StyleRuleBase& rule)
 {
     m_fontFaceRule = downcast<StyleRuleFontFace>(rule);
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->reattach(protect(protect(m_fontFaceRule)->mutableProperties()));
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        wrapper->reattach(protect(protect(m_fontFaceRule)->mutableProperties()));
 }
 
 } // namespace WebCore

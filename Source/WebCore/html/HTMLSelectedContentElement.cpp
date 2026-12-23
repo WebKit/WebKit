@@ -33,12 +33,13 @@
 #include "HTMLNames.h"
 #include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
+#include "JSHTMLSelectedContentElement.h"
 #include "Settings.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSelectedContentElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLSelectedContentElement);
 
 using namespace HTMLNames;
 
@@ -48,9 +49,9 @@ HTMLSelectedContentElement::HTMLSelectedContentElement(const QualifiedName& tagN
     ASSERT(hasTagName(selectedcontentTag));
 }
 
-Ref<HTMLSelectedContentElement> HTMLSelectedContentElement::create(const QualifiedName& tagName, Document& document)
+HTMLSelectedContentElement& HTMLSelectedContentElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLSelectedContentElement(tagName, document));
+    return *new HTMLSelectedContentElement(tagName, document);
 }
 
 auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree) -> NeedsPostConnectionSteps
@@ -60,7 +61,7 @@ auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, Con
     ASSERT(document().settings().htmlEnhancedSelectEnabled());
     ASSERT(!document().settings().mutationEventsEnabled());
 
-    RefPtr select = updateOwningSelect();
+    auto* select = updateOwningSelect();
 
     if (insertionType.connectedToDocument) {
         if (!m_isDisabled && select)
@@ -72,7 +73,7 @@ auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, Con
 
 void HTMLSelectedContentElement::postConnectionSteps()
 {
-    if (RefPtr select = m_owningSelect)
+    if (auto* select = m_owningSelect.get())
         select->performPendingSelectedContentUpdate();
 }
 
@@ -81,7 +82,7 @@ void HTMLSelectedContentElement::removingSteps(RemovalType removalType, Containe
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     bool wasDisabled = m_isDisabled;
-    RefPtr select = updateOwningSelect();
+    auto* select = updateOwningSelect();
     if (wasDisabled && !m_isDisabled && select)
         select->queueSelectedContentUpdate();
 }
@@ -90,9 +91,9 @@ void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNod
 {
     HTMLElement::movingSteps(movingType, oldParent, subtreeRoot);
 
-    RefPtr oldSelect = m_owningSelect;
+    auto* oldSelect = m_owningSelect.get();
     bool wasDisabled = m_isDisabled;
-    RefPtr select = updateOwningSelect();
+    auto* select = updateOwningSelect();
     if (m_isDisabled || !select || !select->updatesSelectedContent())
         return;
 
@@ -110,13 +111,13 @@ void HTMLSelectedContentElement::updateFromOption(HTMLOptionElement* option)
         removeChildren();
 }
 
-void HTMLSelectedContentElement::updateFromOptions(const Vector<Ref<HTMLOptionElement>>& options)
+void HTMLSelectedContentElement::updateFromOptions(const GCRootedVector<HTMLOptionElement*>& options)
 {
     ASSERT(document().settings().htmlEnhancedSelectMultipleAndListBoxEnabled());
 
     NodeVector clones;
-    for (Ref option : options)
-        clones.append(option->cloneForSelectedContent());
+    for (auto* option : options)
+        clones.append(&option->cloneForSelectedContent());
     replaceChildrenWithoutValidityCheck(WTF::move(clones));
 }
 
@@ -124,21 +125,21 @@ void HTMLSelectedContentElement::updateClonedOptionSelectedStates()
 {
     ASSERT(document().settings().htmlEnhancedSelectMultipleAndListBoxEnabled());
 
-    for (Ref clone : childrenOfType<HTMLOptionElement>(*this)) {
-        if (RefPtr option = clone->selectedContentSource())
-            clone->setSelectedState(option->ownerSelectElement() == m_owningSelect.get() && option->selected());
+    for (auto& clone : childrenOfType<HTMLOptionElement>(*this)) {
+        if (auto* option = clone.selectedContentSource())
+            clone.setSelectedState(option->ownerSelectElement() == m_owningSelect.get() && option->selected());
     }
 }
 
 // https://html.spec.whatwg.org/#update-a-selectedcontent-element's-select
-RefPtr<HTMLSelectElement> HTMLSelectedContentElement::updateOwningSelect()
+HTMLSelectElement* HTMLSelectedContentElement::updateOwningSelect()
 {
-    RefPtr<HTMLSelectElement> nearestAncestorSelect;
+    HTMLSelectElement* nearestAncestorSelect = nullptr;
     m_isDisabled = false;
-    for (Ref ancestor : ancestorsOfType<HTMLElement>(*this)) {
-        if (RefPtr select = dynamicDowncast<HTMLSelectElement>(ancestor)) {
+    for (auto& ancestor : ancestorsOfType<HTMLElement>(*this)) {
+        if (auto* select = dynamicDowncast<HTMLSelectElement>(ancestor)) {
             if (!nearestAncestorSelect) {
-                nearestAncestorSelect = WTF::move(select);
+                nearestAncestorSelect = select;
                 continue;
             }
             m_isDisabled = true;

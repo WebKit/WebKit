@@ -30,6 +30,7 @@
 #if ENABLE(MATHML)
 
 #include "ElementInlines.h"
+#include "JSMathMLElement.h"
 #include "MathMLNames.h"
 #include "RenderMathMLMenclose.h"
 #include "SpaceSplitString.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLMencloseElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLMencloseElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -48,9 +49,9 @@ MathMLMencloseElement::MathMLMencloseElement(const QualifiedName& tagName, Docum
 {
 }
 
-Ref<MathMLMencloseElement> MathMLMencloseElement::create(const QualifiedName& tagName, Document& document)
+MathMLMencloseElement& MathMLMencloseElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLMencloseElement(tagName, document));
+    return *new MathMLMencloseElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLMencloseElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)

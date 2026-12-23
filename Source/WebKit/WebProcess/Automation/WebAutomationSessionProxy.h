@@ -124,10 +124,10 @@ private:
     Ref<WebAutomationScriptEvaluation> startScriptEvaluation(WebAutomationScriptEvaluationKind, WebCore::FrameIdentifier, WebCore::Document&, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&&);
     void runClassicScript(WebAutomationScriptState&, WebAutomationScriptEvaluation&, const String& function, const Vector<String>& arguments, bool expectsImplicitCallbackArgument);
     void didSettleClassicScript(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool isRejected);
-    std::expected<Ref<WebCore::Element>, String> elementForNodeHandle(WebFrame&, const String&);
-    RefPtr<WebCore::Node> nodeForNodeHandle(WebFrame&, const String&);
+    std::expected<WebCore::Element*, String> elementForNodeHandle(WebFrame&, const String&);
+    WebCore::Node* nodeForNodeHandle(WebFrame&, const String&);
     String nodeHandleForNode(WebFrame&, WebCore::Node&);
-    std::expected<Ref<WebCore::HTMLInputElement>, String> fileInputForBidi(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& nodeHandle, uint64_t fileCount);
+    std::expected<WebCore::HTMLInputElement*, String> fileInputForBidi(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& nodeHandle, uint64_t fileCount);
     WebCore::AccessibilityObject* getAccessibilityObjectForNode(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& nodeHandle, String& error);
 
     void ensureObserverForFrame(WebFrame&);
@@ -176,7 +176,7 @@ private:
         std::optional<Vector<String>> startNodeIdentifiers;
         std::optional<uint64_t> maxNodeCount;
         BidiSerializationOptions serializationOptions;
-        RefPtr<WebCore::Element> containerElement;
+        WebCore::Element* containerElement { nullptr };
     };
     String locateNodesForBidiResult(WebAutomationScriptState&, BidiLocateNodesParameters&&);
 

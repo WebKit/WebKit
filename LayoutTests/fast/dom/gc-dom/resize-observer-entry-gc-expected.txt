@@ -1,0 +1,16 @@
+GC-allocated ResizeObserverEntry: identity, expandos and the traced target survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.entry.expando is "resize expando"
+PASS holder.entry.target is target
+PASS holder.entry.contentRect.width is 100
+PASS holder.entry.borderBoxSize[0].blockSize is 50
+PASS holder.entry.contentRect === holder.entry.contentRect is true
+PASS holder.entry.target.firstExpando is "target expando"
+PASS holder.entry.target.parentNode.expando is "parent expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

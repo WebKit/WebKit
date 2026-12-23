@@ -30,6 +30,8 @@
 #import "Range.h"
 #import "WritingToolsCompositionCommand.h"
 #import "WritingToolsTypes.h"
+#import <WebCore/GCPersistent.h>
+#import <WebCore/GCWeak.h>
 #import <wtf/CheckedPtr.h>
 #import <wtf/Markable.h>
 #import <wtf/TZoneMalloc.h>
@@ -58,7 +60,7 @@ class WritingToolsController final : public CanMakeWeakPtr<WritingToolsControlle
 public:
     explicit WritingToolsController(Page&);
 
-    void willBeginWritingToolsSession(const std::optional<WritingTools::Session>&, WeakHashSet<Node, WeakPtrImplWithEventTargetData>&&, CompletionHandler<void(const Vector<WritingTools::Context>&)>&&);
+    void willBeginWritingToolsSession(const std::optional<WritingTools::Session>&, GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>&&, CompletionHandler<void(const Vector<WritingTools::Context>&)>&&);
 
     void didBeginWritingToolsSession(const WritingTools::Session&, const Vector<WritingTools::Context>&);
 
@@ -83,7 +85,7 @@ public:
     // and then remove these methods after doing so.
     std::optional<SimpleRange> activeSessionRange() const;
     void intelligenceTextAnimationsDidComplete();
-    NODELETE RefPtr<Document> document() const;
+    NODELETE Document* document() const;
 
 
     struct State : CanMakeCheckedPtr<State> {
@@ -134,17 +136,17 @@ public:
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(ProofreadingState);
         WTF_STRUCT_OVERRIDE_DELETE_FOR_CHECKED_PTR(ProofreadingState);
 
-        static UniqueRef<ProofreadingState> create(const Ref<Range>& contextRange, const WritingTools::Session& session, int replacementLocationOffset)
+        static UniqueRef<ProofreadingState> create(Range& contextRange, const WritingTools::Session& session, int replacementLocationOffset)
         {
             return UniqueRef { *new ProofreadingState(contextRange, session, replacementLocationOffset) };
         }
 
-        Ref<Range> contextRange;
+        GCPersistent<Range> contextRange;
         WritingTools::Session session;
         int replacementLocationOffset { 0 };
 
     private:
-        ProofreadingState(const Ref<Range>& contextRange, const WritingTools::Session& session, int replacementLocationOffset)
+        ProofreadingState(Range& contextRange, const WritingTools::Session& session, int replacementLocationOffset)
             : contextRange(contextRange)
             , session(session)
             , replacementLocationOffset(replacementLocationOffset)
@@ -176,7 +178,7 @@ private:
         ~EditingScope();
 
     private:
-        const RefPtr<Document> m_document;
+        const GCPersistent<Document> m_document;
         bool m_editingWasSuppressed;
     };
 
@@ -225,11 +227,11 @@ private:
 
     void commitComposition(CompositionState&, Document&);
 
-    NODELETE RefPtr<Document> focusedDocument() const;
+    NODELETE Document* focusedDocument() const;
 
     WeakPtr<Page> m_page;
     std::unique_ptr<State> m_state;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_clientPreservedNodes;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_clientPreservedNodes;
 };
 
 } // namespace WebKit

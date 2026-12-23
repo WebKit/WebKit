@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/TextTrackRepresentationCocoa.h>
 
@@ -54,7 +55,7 @@ private:
 
     WebCore::IntRect m_bounds;
     WeakPtr<WebPage> m_page;
-    WeakPtr<WebCore::HTMLMediaElement> m_mediaElement;
+    WebCore::GCWeak<WebCore::HTMLMediaElement> m_mediaElement;
 };
 
 } // namespace WebKit

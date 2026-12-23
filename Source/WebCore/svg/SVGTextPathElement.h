@@ -137,8 +137,7 @@ struct SVGPropertyTraits<SVGTextPathSideType> {
 };
 
 class SVGTextPathElement final : public SVGTextContentElement, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTextPathElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTextPathElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTextPathElement);
 public:
     // Forward declare enumerations in the W3C naming scheme, for IDL generation.
     enum {
@@ -153,7 +152,7 @@ public:
         TEXTPATH_SIDETYPE_RIGHT = SVGTextPathSideRight
     };
 
-    static Ref<SVGTextPathElement> create(const QualifiedName&, Document&);
+    static SVGTextPathElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& startOffset() const LIFETIME_BOUND { return m_startOffset->currentValue(); }
     SVGTextPathMethodType method() const { return m_method->currentValue<SVGTextPathMethodType>(); }

@@ -49,7 +49,7 @@ namespace WebCore {
 
 static WorkletParameters generateWorkletParameters(AudioWorklet& worklet, TransferredMessagePort&& globalScopePort)
 {
-    RefPtr document = worklet.document();
+    auto* document = worklet.document();
     auto jsRuntimeFlags = document->settings().javaScriptRuntimeFlags();
     RELEASE_ASSERT(document->sessionID());
 
@@ -141,7 +141,7 @@ RefPtr<RTCDataChannelRemoteHandlerConnection> AudioWorkletMessagingProxy::create
     RefPtr worklet = m_worklet.get();
     if (!worklet)
         return nullptr;
-    RefPtr document = worklet->document();
+    auto* document = worklet->document();
     if (!document || !document->page())
         return nullptr;
     return document->page()->webRTCProvider().createRTCDataChannelRemoteHandlerConnection();

@@ -44,8 +44,7 @@ enum TextFieldEventBehavior { DispatchNoEvent, DispatchChangeEvent, DispatchInpu
 enum TextControlSetValueSelection { SetSelectionToEnd, Clamp, DoNotSet };
 
 class HTMLTextFormControlElement : public HTMLFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTextFormControlElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTextFormControlElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTextFormControlElement);
 public:
     // Common flag for HTMLInputElement::tooLong() / tooShort() and HTMLTextAreaElement::tooLong() / tooShort().
     enum NeedsToCheckDirtyFlag {CheckDirtyFlag, IgnoreDirtyFlag};
@@ -99,8 +98,8 @@ public:
     virtual ValueOrReference<String> value() const = 0;
 
     virtual ExceptionOr<void> setValue(const String&, TextFieldEventBehavior = DispatchNoEvent, TextControlSetValueSelection = TextControlSetValueSelection::SetSelectionToEnd) = 0;
-    virtual RefPtr<TextControlInnerTextElement> innerTextElement() const = 0;
-    virtual RefPtr<TextControlInnerTextElement> innerTextElementCreatingShadowSubtreeIfNeeded() = 0;
+    virtual TextControlInnerTextElement* innerTextElement() const = 0;
+    virtual TextControlInnerTextElement* innerTextElementCreatingShadowSubtreeIfNeeded() = 0;
     virtual UniqueRef<Style::ComputedStyle> createInnerTextStyle(const Style::ComputedStyle&) = 0;
 
     virtual bool dirAutoUsesValue() const = 0;
@@ -159,8 +158,8 @@ private:
 
     NODELETE bool isTextFormControlElement() const final { return true; }
 
-    void dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions&) final;
-    void dispatchBlurEvent(RefPtr<Element>&& newFocusedElement) final;
+    void dispatchFocusEvent(Element* oldFocusedElement, const FocusOptions&) final;
+    void dispatchBlurEvent(Element* newFocusedElement) final;
     bool childShouldCreateRenderer(const Node&) const override;
     void didRecalcStyle(OptionSet<Style::Change>) final;
     

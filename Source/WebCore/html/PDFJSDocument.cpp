@@ -32,6 +32,7 @@
 #include "EventListener.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCWeak.h"
 #include "HTMLAnchorElement.h"
 #include "HTMLBodyElement.h"
 #include "HTMLHeadElement.h"
@@ -40,6 +41,7 @@
 #include "HTMLLinkElement.h"
 #include "HTMLNames.h"
 #include "HTMLScriptElement.h"
+#include "JSHTMLDocument.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "RawDataDocumentParser.h"
@@ -53,9 +55,12 @@
 #include <JavaScriptCore/ObjectConstructor.h>
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PDFJSDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(PDFJSDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -113,17 +118,18 @@ private:
     bool operator==(const EventListener&) const override;
     void handleEvent(ScriptExecutionContext&, Event&) override;
 
-    WeakPtr<PDFJSDocument, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<PDFJSDocument, WeakPtrImplWithEventTargetData> m_document;
 };
 
 void PDFJSDocumentEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
+    auto* document = m_document.get();
     if (is<HTMLIFrameElement>(event.target()) && event.type() == eventNames().loadEvent) {
-        m_document->injectStyleAndContentScript();
+        document->injectStyleAndContentScript();
     } else if (is<HTMLScriptElement>(event.target()) && event.type() == eventNames().loadEvent) {
-        m_document->setContentScriptLoaded(true);
-        if (m_document->isFinishedParsing())
-            m_document->finishLoadingPDF();
+        document->setContentScriptLoaded(true);
+        if (document->isFinishedParsing())
+            document->finishLoadingPDF();
     } else
         ASSERT_NOT_REACHED();
 }
@@ -153,23 +159,23 @@ void PDFJSDocument::createDocumentStructure()
     // Description of parameters:
     // - Empty `?file=` parameter prevents default pdf from loading.
     auto viewerURL = "webkit-pdfjs-viewer://pdfjs/web/viewer.html?file="_s;
-    Ref rootElement = HTMLHtmlElement::create(*this);
+    auto& rootElement = HTMLHtmlElement::create(*this);
     appendChild(rootElement);
 
     frame()->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
-    Ref body = HTMLBodyElement::create(*this);
-    body->setAttribute(styleAttr, "margin: 0px;height: 100vh;"_s);
-    rootElement->appendChild(body);
+    auto& body = HTMLBodyElement::create(*this);
+    body.setAttribute(styleAttr, "margin: 0px;height: 100vh;"_s);
+    rootElement.appendChild(body);
 
-    lazyInitialize(m_iframe, HTMLIFrameElement::create(HTMLNames::iframeTag, *this));
+    m_iframe.set(*this, HTMLIFrameElement::create(HTMLNames::iframeTag, *this));
     m_iframe->setAttribute(srcAttr, AtomString(viewerURL));
     m_iframe->setAttribute(styleAttr, "width: 100%; height: 100%; border: 0; display: block;"_s);
 
     m_listener = PDFJSDocumentEventListener::create(*this);
     m_iframe->addEventListener(eventNames().loadEvent, *m_listener);
 
-    body->appendChild(*m_iframe);
+    body.appendChild(*m_iframe);
 }
 
 void PDFJSDocument::updateDuringParsing()
@@ -231,7 +237,7 @@ void PDFJSDocument::finishLoadingPDF()
 
     if (m_script) {
         m_script->removeEventListener(eventNames().loadEvent, *m_listener, { });
-        m_script = nullptr;
+        m_script.clear(*this);
     }
 
     m_listener = nullptr;
@@ -244,17 +250,17 @@ void PDFJSDocument::injectStyleAndContentScript()
 
     auto* contentDocument = m_iframe->contentDocument();
     ASSERT(contentDocument->head());
-    Ref link = HTMLLinkElement::create(HTMLNames::linkTag, *contentDocument, false);
-    link->setAttribute(relAttr, "stylesheet"_s);
+    auto& link = HTMLLinkElement::create(HTMLNames::linkTag, *contentDocument, false);
+    link.setAttribute(relAttr, "stylesheet"_s);
 #if PLATFORM(COCOA)
-    link->setAttribute(hrefAttr, "webkit-pdfjs-viewer://pdfjs/extras/cocoa/style.css"_s);
+    link.setAttribute(hrefAttr, "webkit-pdfjs-viewer://pdfjs/extras/cocoa/style.css"_s);
 #elif PLATFORM(GTK) || PLATFORM(WPE)
-    link->setAttribute(hrefAttr, "webkit-pdfjs-viewer://pdfjs/extras/adwaita/style.css"_s);
+    link.setAttribute(hrefAttr, "webkit-pdfjs-viewer://pdfjs/extras/adwaita/style.css"_s);
 #endif
     contentDocument->head()->appendChild(link);
 
     ASSERT(contentDocument->body());
-    m_script = HTMLScriptElement::create(scriptTag, *contentDocument, false);
+    m_script.set(*this, HTMLScriptElement::create(scriptTag, *contentDocument, false));
     ASSERT(m_listener);
     m_script->addEventListener(eventNames().loadEvent, *m_listener);
     m_script->setAttribute(srcAttr, "webkit-pdfjs-viewer://pdfjs/extras/content-script.js"_s);
@@ -262,6 +268,17 @@ void PDFJSDocument::injectStyleAndContentScript()
 
     m_injectedStyleAndScript = true;
 }
+
+template<typename Visitor>
+void PDFJSDocument::visitGCMembers(Visitor& visitor) const
+{
+    HTMLDocument::visitGCMembers(visitor);
+    m_iframe.visit(visitor, *this);
+    m_script.visit(visitor, *this);
+}
+
+template void PDFJSDocument::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void PDFJSDocument::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namepsace WebCore
 

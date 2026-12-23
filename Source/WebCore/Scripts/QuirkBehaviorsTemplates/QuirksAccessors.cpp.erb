@@ -54,11 +54,11 @@ bool QuirksAccessors::elementMatchesSelectorCondition(const String& selector, co
     if (!node)
         return false;
 
-    RefPtr element = lineageOfType<Element>(*node).first();
+    auto* element = lineageOfType<Element>(*node).first();
     if (!element)
         return false;
 
-    auto* query = SelectorQueryCache::singleton().add(selector, protect(element->document()));
+    auto* query = SelectorQueryCache::singleton().add(selector, element->document());
     if (!query) {
         ASSERT_NOT_REACHED();
         return false;
@@ -86,7 +86,7 @@ bool QuirksAccessors::behaviorAppliesToNode(QuirkBehaviorID id, const Node* node
     return false;
 }
 
-RefPtr<Element> QuirksAccessors::firstElementMatchingSelectorCondition(const String& selector, Document& document)
+Element* QuirksAccessors::firstElementMatchingSelectorCondition(const String& selector, Document& document)
 {
     auto* query = SelectorQueryCache::singleton().add(selector, document);
     if (!query) {
@@ -97,12 +97,12 @@ RefPtr<Element> QuirksAccessors::firstElementMatchingSelectorCondition(const Str
     return query->queryFirst(document);
 }
 
-RefPtr<Element> QuirksAccessors::elementMatchingDocumentSelectorCondition(QuirkBehaviorID id) const
+Element* QuirksAccessors::elementMatchingDocumentSelectorCondition(QuirkBehaviorID id) const
 {
     if (!m_quirksData.isBehaviorEnabled(id))
         return nullptr;
 
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document)
         return nullptr;
 
@@ -110,7 +110,7 @@ RefPtr<Element> QuirksAccessors::elementMatchingDocumentSelectorCondition(QuirkB
         if (behavior.id != id || behavior.documentSelector.isNull())
             continue;
 
-        if (RefPtr element = firstElementMatchingSelectorCondition(behavior.documentSelector, *document))
+        if (auto* element = firstElementMatchingSelectorCondition(behavior.documentSelector, *document))
             return element;
     }
 

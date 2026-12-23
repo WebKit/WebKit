@@ -32,6 +32,7 @@
 #include "CachedImage.h"
 #include "CanvasRenderingContext.h"
 #include "ElementAncestorIteratorInlines.h"
+#include "GCWeak.h"
 #include "GPUBuffer.h"
 #include "GPUDevice.h"
 #include "GPUDrawElementImageDestination.h"
@@ -121,8 +122,8 @@ void GPUQueue::submit(Vector<Ref<GPUCommandBuffer>>&& commandBuffers)
 void GPUQueue::onSubmittedWorkDone(ScriptExecutionContext& scriptExecutionContext, OnSubmittedWorkDonePromise&& promise)
 {
     // The promise resolves also when the work cannot complete because the device is lost.
-    m_backing->onSubmittedWorkDone([weakContext = WeakPtr { scriptExecutionContext }, promise = WTF::move(promise)](bool) mutable {
-        RefPtr context = weakContext;
+    m_backing->onSubmittedWorkDone([weakContext = GCWeak { scriptExecutionContext }, promise = WTF::move(promise)](bool) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise)] mutable {
@@ -536,7 +537,7 @@ static void imageBytesForSource(WebGPUIntegration& gpu, WebGPU::Queue& backing, 
         [&](const Ref<ImageData>& imageData) -> ResultType {
             callback(imageData->byteArrayPixelBuffer()->bytes(), imageData->width(), imageData->height());
         },
-        [&]([[maybe_unused]] const Ref<HTMLImageElement>& imageElement) -> ResultType {
+        [&]([[maybe_unused]] const GCPersistent<HTMLImageElement>& imageElement) -> ResultType {
 #if PLATFORM(COCOA)
             RefPtr cachedImage = imageElement->cachedImage();
             if (!cachedImage)
@@ -723,7 +724,7 @@ static void imageBytesForSource(WebGPUIntegration& gpu, WebGPU::Queue& backing, 
             return callback({ }, 0, 0);
 #endif
         },
-        [&]([[maybe_unused]] const Ref<HTMLVideoElement>& videoElement) -> ResultType {
+        [&]([[maybe_unused]] const GCPersistent<HTMLVideoElement>& videoElement) -> ResultType {
 #if PLATFORM(COCOA)
             if (RefPtr player = videoElement->player(); player && player->isVideoPlayer())
                 return getImageBytesFromVideoFrame(gpu, backing, player->videoFrameForCurrentTime(), backingCopySize, callback);
@@ -738,7 +739,7 @@ static void imageBytesForSource(WebGPUIntegration& gpu, WebGPU::Queue& backing, 
 #endif
         },
 #endif
-        [&](const Ref<HTMLCanvasElement>& canvasElement) -> ResultType {
+        [&](const GCPersistent<HTMLCanvasElement>& canvasElement) -> ResultType {
             return getImageBytesFromImageBuffer(canvasElement->makeRenderingResultsAvailable(ShouldApplyPostProcessingToDirtyRect::No), needsPremultipliedAlpha, callback);
         }
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -978,17 +979,17 @@ static GPUResidentSource imageBufferForSource([[maybe_unused]] ScriptExecutionCo
         [&](const Ref<ImageData>& imageData) -> ResultType {
             return gpuResidentSourceForImageData(context, imageData);
         },
-        [&](const Ref<HTMLImageElement>& imageElement) -> ResultType {
-            return gpuResidentSourceForImageElement(context, imageElement);
+        [&](const GCPersistent<HTMLImageElement>& imageElement) -> ResultType {
+            return gpuResidentSourceForImageElement(context, *imageElement);
         },
-        [&](const Ref<HTMLVideoElement>& videoElement) -> ResultType {
+        [&](const GCPersistent<HTMLVideoElement>& videoElement) -> ResultType {
             return gpuResidentSourceForVideo(videoElement);
         },
         [&](const Ref<WebCodecsVideoFrame>& videoFrame) -> ResultType {
             return gpuResidentSourceForVideo(videoFrame);
         },
 #endif
-        [&](const Ref<HTMLCanvasElement>& canvasElement) -> ResultType {
+        [&](const GCPersistent<HTMLCanvasElement>& canvasElement) -> ResultType {
             return { canvasElement->makeRenderingResultsAvailable(ShouldApplyPostProcessingToDirtyRect::No) };
         }
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -1038,10 +1039,10 @@ static bool isOriginClean(const auto& source, [[maybe_unused]] ScriptExecutionCo
         [&](const Ref<ImageData>&) -> ResultType {
             return true;
         },
-        [&](const Ref<HTMLImageElement>& imageElement) -> ResultType {
+        [&](const GCPersistent<HTMLImageElement>& imageElement) -> ResultType {
             return imageElement->originClean(*protect(context.securityOrigin()));
         },
-        [&]([[maybe_unused]] const Ref<HTMLVideoElement>& videoElement) -> ResultType {
+        [&]([[maybe_unused]] const GCPersistent<HTMLVideoElement>& videoElement) -> ResultType {
 #if PLATFORM(COCOA)
             return !videoElement->taintsOrigin(*protect(context.securityOrigin()));
 #else
@@ -1052,7 +1053,7 @@ static bool isOriginClean(const auto& source, [[maybe_unused]] ScriptExecutionCo
             return true;
         },
 #endif
-        [&](const Ref<HTMLCanvasElement>& canvasElement) -> ResultType {
+        [&](const GCPersistent<HTMLCanvasElement>& canvasElement) -> ResultType {
             return canvasElement->originClean();
         }
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -1140,7 +1141,7 @@ static bool isStateValid(const auto& source, const std::optional<GPUOrigin2D>& o
             }
             return true;
         },
-        [&](const Ref<HTMLImageElement>& imageElement) -> ResultType {
+        [&](const GCPersistent<HTMLImageElement>& imageElement) -> ResultType {
             RefPtr cachedImage = imageElement->cachedImage();
             if (!cachedImage || !cachedImage->image()) {
                 errorCode = ExceptionCode::InvalidStateError;
@@ -1152,7 +1153,7 @@ static bool isStateValid(const auto& source, const std::optional<GPUOrigin2D>& o
             }
             return true;
         },
-        [&](const Ref<HTMLVideoElement>& videoElement) -> ResultType {
+        [&](const GCPersistent<HTMLVideoElement>& videoElement) -> ResultType {
             if (horizontalDimension > videoElement->videoWidth() || verticalDimension > videoElement->videoHeight()) {
                 errorCode = ExceptionCode::OperationError;
                 return false;
@@ -1171,7 +1172,7 @@ static bool isStateValid(const auto& source, const std::optional<GPUOrigin2D>& o
             return true;
         },
 #endif
-        [&](const Ref<HTMLCanvasElement>& canvas) -> ResultType {
+        [&](const GCPersistent<HTMLCanvasElement>& canvas) -> ResultType {
             if (!canvas->renderingContext()) {
                 errorCode = ExceptionCode::OperationError;
                 return false;
@@ -1723,11 +1724,11 @@ ExceptionOr<void> GPUQueue::drawSnapshotToTexture(const CanvasElementSnapshot& s
 ExceptionOr<void> GPUQueue::drawElementImageToTexture(const GPUDrawElementImageSource& source, const GPUDrawElementImageDestination& destination)
 {
     return WTF::switchOn(source.source,
-        [&](const Ref<Element>& element) -> ExceptionOr<void> {
-            RefPtr canvasElement = ancestorsOfType<HTMLCanvasElement>(element.get()).first();
+        [&](const GCPersistent<Element>& element) -> ExceptionOr<void> {
+            auto* canvasElement = ancestorsOfType<HTMLCanvasElement>(*element).first();
             if (!canvasElement)
                 return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: canvas is disconnected."_s };
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
+            if (auto snapshot = canvasElement->canvasDrawableSnapshot(*element))
                 return drawSnapshotToTexture(*snapshot, source, destination);
             return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: element is not canvas drawable."_s };
         },

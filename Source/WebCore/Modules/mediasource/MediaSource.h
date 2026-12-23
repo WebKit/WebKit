@@ -35,6 +35,7 @@
 #include "ActiveDOMObject.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
+#include "GCWeak.h"
 #include "MediaPlayer.h"
 #include "MediaPromiseTypes.h"
 #include "MediaSourceInit.h"
@@ -69,7 +70,7 @@ template<typename> class ExceptionOr;
 class MediaSource
     : public RefCounted<MediaSource>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , public URLRegistrable
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
@@ -106,7 +107,7 @@ public:
     enum class EndOfStreamError { Network, Decode };
     void streamEndedWithError(std::optional<EndOfStreamError>);
 
-    NODELETE bool attachToElement(WeakPtr<HTMLMediaElement>&&);
+    NODELETE bool attachToElement(GCWeak<HTMLMediaElement>&&);
     void elementIsShuttingDown();
     void detachFromElement();
     PlatformTimeRanges seekable();
@@ -133,6 +134,7 @@ public:
     void registerTransferredHandle(MediaSourceHandle&);
 #endif
     bool detachable() const { return m_detachable; }
+    bool isBeingDestroyed() const { return m_isBeingDestroyed; }
 
     NODELETE ScriptExecutionContext* scriptExecutionContext() const final;
 
@@ -161,9 +163,9 @@ public:
     void sourceBufferActiveTrackFlagChanged(bool);
     void setMediaPlayerReadyState(MediaPlayer::ReadyState);
     void incrementDroppedFrameCount();
-    void addAudioTrackToElement(Ref<AudioTrack>&&);
-    void addTextTrackToElement(Ref<TextTrack>&&);
-    void addVideoTrackToElement(Ref<VideoTrack>&&);
+    void addAudioTrackToElement(AudioTrack&);
+    void addTextTrackToElement(TextTrack&);
+    void addVideoTrackToElement(VideoTrack&);
     void addAudioTrackMirrorToElement(Ref<AudioTrackPrivate>&&, bool enabled);
     void addTextTrackMirrorToElement(Ref<InbandTextTrackPrivate>&&);
     void addVideoTrackMirrorToElement(Ref<VideoTrackPrivate>&&, bool selected);
@@ -181,7 +183,7 @@ protected:
 
     MediaSourcePrivate* mediaSourcePrivate() const LIFETIME_BOUND { return m_private; }
 
-    WeakPtr<HTMLMediaElement> m_mediaElement;
+    GCWeak<HTMLMediaElement> m_mediaElement;
     bool m_detachable { false };
 
 private:

@@ -27,8 +27,8 @@
 
 #include "Element.h"
 #include "MainThreadStylePropertyMapReadOnly.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/Forward.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 class Element;
@@ -39,7 +39,7 @@ public:
     NODELETE static Ref<ComputedStylePropertyMapReadOnly> create(Element&);
 
     Type type() const final { return Type::Computed; }
-    Element* elementConcurrently() const { return m_element; }
+    Element* elementConcurrently() const { return m_element.unsafeGetForGCThread(); }
 
 private:
     explicit ComputedStylePropertyMapReadOnly(Element&);
@@ -52,7 +52,7 @@ private:
     unsigned size() const final;
     Vector<StylePropertyMapReadOnly::StylePropertyMapEntry> entries(ScriptExecutionContext*) const final;
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
 };
 
 } // namespace WebCore

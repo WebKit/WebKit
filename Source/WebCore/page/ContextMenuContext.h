@@ -28,6 +28,7 @@
 
 #if ENABLE(CONTEXT_MENUS)
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/HitTestResult.h>
 #include <WebCore/NativeImage.h>
@@ -51,7 +52,7 @@ public:
     using Type = ContextMenuContextType;
 
     ContextMenuContext();
-    ContextMenuContext(Type, const HitTestResult&, RefPtr<Event>&&);
+    ContextMenuContext(Type, const HitTestResult&, Event*);
 
     ~ContextMenuContext();
 
@@ -85,7 +86,7 @@ public:
 private:
     Type m_type { Type::ContextMenu };
     HitTestResult m_hitTestResult;
-    RefPtr<Event> m_event;
+    GCPersistent<Event> m_event;
     String m_selectedText;
     bool m_hasEntireImage { false };
     bool m_allowsFollowingLink { false };

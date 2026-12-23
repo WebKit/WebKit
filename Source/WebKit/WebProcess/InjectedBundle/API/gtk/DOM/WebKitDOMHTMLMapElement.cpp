@@ -174,8 +174,8 @@ WebKitDOMHTMLCollection* webkit_dom_html_map_element_get_areas(WebKitDOMHTMLMapE
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_MAP_ELEMENT(self), 0);
     WebCore::HTMLMapElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->areas());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->areas());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_map_element_get_name(WebKitDOMHTMLMapElement* self)

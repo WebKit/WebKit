@@ -51,13 +51,13 @@ PerformanceEventTiming::PerformanceEventTiming(const PerformanceEventTimingCandi
 
 PerformanceEventTiming::~PerformanceEventTiming() = default;
 
-RefPtr<Node> PerformanceEventTiming::target() const
+Node* PerformanceEventTiming::target() const
 {
-    RefPtr node = dynamicDowncast<Node>(m_target);
+    auto* node = dynamicDowncast<Node>(m_target.get());
     if (!node || !node->isConnected())
         return nullptr;
 
-    if (!protect(node->document())->isFullyActive())
+    if (!node->document().isFullyActive())
         return nullptr;
 
     return node;

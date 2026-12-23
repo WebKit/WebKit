@@ -26,11 +26,11 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
 
 namespace WebCore {
@@ -51,22 +51,22 @@ public:
     bool containsMultiple(const AtomString&) const;
 
     // concrete instantiations of the get<>() method template
-    RefPtr<Element> getElementById(const AtomString&, const TreeScope&) const;
-    RefPtr<Element> getElementByName(const AtomString&, const TreeScope&) const;
-    RefPtr<HTMLMapElement> getElementByMapName(const AtomString&, const TreeScope&) const;
-    const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* getElementsByLabelForAttribute(const AtomString&, const TreeScope&) const;
-    RefPtr<Element> getElementByWindowNamedItem(const AtomString&, const TreeScope&) const;
-    RefPtr<Element> getElementByDocumentNamedItem(const AtomString&, const TreeScope&) const;
+    Element* getElementById(const AtomString&, const TreeScope&) const;
+    Element* getElementByName(const AtomString&, const TreeScope&) const;
+    HTMLMapElement* getElementByMapName(const AtomString&, const TreeScope&) const;
+    const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* getElementsByLabelForAttribute(const AtomString&, const TreeScope&) const;
+    Element* getElementByWindowNamedItem(const AtomString&, const TreeScope&) const;
+    Element* getElementByDocumentNamedItem(const AtomString&, const TreeScope&) const;
 
-    const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* getAllElementsById(const AtomString&, const TreeScope&) const;
+    const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* getAllElementsById(const AtomString&, const TreeScope&) const;
 
     const Vector<AtomString> keys() const;
 
 private:
     template <typename KeyMatchingFunction>
-    RefPtr<Element> get(const AtomString&, const TreeScope&, NOESCAPE const KeyMatchingFunction&) const;
+    Element* get(const AtomString&, const TreeScope&, NOESCAPE const KeyMatchingFunction&) const;
     template <typename KeyMatchingFunction>
-    Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* getAll(const AtomString&, const TreeScope&, NOESCAPE const KeyMatchingFunction&) const;
+    Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* getAll(const AtomString&, const TreeScope&, NOESCAPE const KeyMatchingFunction&) const;
 
     struct MapEntry {
         MapEntry() = default;
@@ -75,11 +75,11 @@ private:
             , count(1)
         { }
 
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> element;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> element;
         unsigned count { 0 };
-        Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>> orderedList;
+        Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>> orderedList;
 #if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-        HashSet<WeakRef<Element, WeakPtrImplWithEventTargetData>> registeredElements;
+        GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> registeredElements;
 #endif
     };
 

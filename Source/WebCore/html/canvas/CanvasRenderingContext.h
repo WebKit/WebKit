@@ -27,6 +27,7 @@
 
 #include "AnimationFrameRate.h"
 #include "CanvasBase.h"
+#include "GCObject.h"
 #include "GraphicsLayerContentsDisplayDelegate.h"
 #include "ImageBuffer.h"
 #include "ScriptWrappable.h"
@@ -44,6 +45,7 @@ class CSSStyleImageValue;
 class CachedImage;
 class CanvasPattern;
 class ColorSpace;
+class EventTarget;
 class Filter;
 class GraphicsLayer;
 class HTMLCanvasElement;
@@ -69,6 +71,10 @@ public:
     WEBCORE_EXPORT void deref() const;
 
     CanvasBase& canvasBase() const { return m_canvas; }
+
+    bool canvasWasFoundDeadByGC() const { return !m_canvas.ptrAllowingHashTableEmptyValue(); }
+    virtual void gcClearWeakPointersBecauseCanvasDied() const { gcClearWeakPtrFactories<CanMakeWeakPtr<CanvasRenderingContext>>(*this); }
+    EventTarget& canvasEventTarget() const;
 
     bool is2dBase() const { return is2d() || isOffscreen2d() || isPaint(); }
     bool is2d() const { return m_type == Type::CanvasElement2D; }

@@ -47,15 +47,15 @@ RenderSVGResourceFilter::~RenderSVGResourceFilter() = default;
 
 FloatRect RenderSVGResourceFilter::resourceBoundingBox(const RenderObject& object, RepaintRectCalculation)
 {
-    Ref filterElement = this->filterElement();
+    auto& filterElement = this->filterElement();
 
     CheckedPtr renderer = dynamicDowncast<RenderElement>(object);
     if (!renderer)
-        return SVGLengthContext::resolveRectangle(filterElement.get(), filterElement->filterUnits(), object.objectBoundingBox());
+        return SVGLengthContext::resolveRectangle(filterElement, filterElement.filterUnits(), object.objectBoundingBox());
 
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer->element());
+    auto* contextElement = dynamicDowncast<SVGElement>(renderer->element());
 
-    return SVGLengthContext::resolveRectangle(contextElement.get(), filterElement.get(), filterElement->filterUnits(), object.objectBoundingBox());
+    return SVGLengthContext::resolveRectangle(contextElement, filterElement, filterElement.filterUnits(), object.objectBoundingBox());
 }
 
 void RenderSVGResourceFilter::invalidateFilter()

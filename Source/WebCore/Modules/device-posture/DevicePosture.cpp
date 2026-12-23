@@ -80,7 +80,7 @@ DevicePostureType DevicePosture::type() const
     if (!navigator)
         return DevicePostureType::Continuous;
 
-    RefPtr document = navigator->document();
+    auto* document = navigator->document();
     if (!document)
         return DevicePostureType::Continuous;
 

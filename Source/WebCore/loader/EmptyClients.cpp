@@ -347,7 +347,7 @@ private:
     void stopDelayingAndCoalescingContentChangeNotifications() final { }
     bool hasRichlyEditableSelection() final { return false; }
     int getPasteboardItemsCount() final { return 0; }
-    RefPtr<DocumentFragment> documentFragmentFromDelegate(int) final { return nullptr; }
+    DocumentFragment* documentFragmentFromDelegate(int) final { return nullptr; }
     bool performsTwoStepPaste(DocumentFragment*) final { return false; }
     void updateStringForFind(const String&) final { }
 #endif

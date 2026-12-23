@@ -37,6 +37,7 @@
 #include "Document.h"
 #include "ExceptionOr.h"
 #include "HTMLNames.h"
+#include "JSHTMLDivElement.h"
 #include "KeyboardEvent.h"
 #include "NodeDocument.h"
 #include "PlatformLocale.h"
@@ -51,7 +52,9 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeEditElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeEditElement, HTMLDivElement);
+
+static_assert(gcWeakPtrBasesAreValid<DateTimeEditElement>());
 
 DateTimeEditElement::LayoutParameters::LayoutParameters(Locale& locale)
     : locale(locale)
@@ -62,6 +65,7 @@ DateTimeEditElement::LayoutParameters::~LayoutParameters() = default;
 
 class DateTimeEditBuilder final : private DateTimeFormat::TokenHandler {
     WTF_MAKE_NONCOPYABLE(DateTimeEditBuilder);
+    WTF_FORBID_HEAP_ALLOCATION;
 
 public:
     DateTimeEditBuilder(DateTimeEditElement&, const DateTimeEditElement::LayoutParameters&);
@@ -73,7 +77,7 @@ private:
     void visitField(DateTimeFormat::FieldType, int);
     void visitLiteral(const String&);
 
-    const Ref<DateTimeEditElement> m_editElement;
+    DateTimeEditElement& m_editElement;
     const DateTimeEditElement::LayoutParameters& m_parameters;
 };
 
@@ -85,47 +89,47 @@ DateTimeEditBuilder::DateTimeEditBuilder(DateTimeEditElement& element, const Dat
 
 bool DateTimeEditBuilder::build(const String& formatString)
 {
-    m_editElement->resetFields();
+    m_editElement.resetFields();
     return DateTimeFormat::parse(formatString, *this);
 }
 
 void DateTimeEditBuilder::visitField(DateTimeFormat::FieldType fieldType, int count)
 {
-    Ref document = m_editElement->document();
+    auto& document = m_editElement.document();
 
     switch (fieldType) {
     case DateTimeFormat::FieldTypeDayOfMonth: {
-        m_editElement->addField(DateTimeDayFieldElement::create(document.get(), m_editElement));
+        m_editElement.addField(DateTimeDayFieldElement::create(document, m_editElement));
         return;
     }
 
     case DateTimeFormat::FieldTypeFractionalSecond: {
-        m_editElement->addField(DateTimeMillisecondFieldElement::create(document.get(), m_editElement));
+        m_editElement.addField(DateTimeMillisecondFieldElement::create(document, m_editElement));
         return;
     }
 
     case DateTimeFormat::FieldTypeHour11: {
-        m_editElement->addField(DateTimeHourFieldElement::create(document.get(), m_editElement, 0, 11));
+        m_editElement.addField(DateTimeHourFieldElement::create(document, m_editElement, 0, 11));
         return;
     }
 
     case DateTimeFormat::FieldTypeHour12: {
-        m_editElement->addField(DateTimeHourFieldElement::create(document.get(), m_editElement, 1, 12));
+        m_editElement.addField(DateTimeHourFieldElement::create(document, m_editElement, 1, 12));
         return;
     }
 
     case DateTimeFormat::FieldTypeHour23: {
-        m_editElement->addField(DateTimeHourFieldElement::create(document.get(), m_editElement, 0, 23));
+        m_editElement.addField(DateTimeHourFieldElement::create(document, m_editElement, 0, 23));
         return;
     }
 
     case DateTimeFormat::FieldTypeHour24: {
-        m_editElement->addField(DateTimeHourFieldElement::create(document.get(), m_editElement, 1, 24));
+        m_editElement.addField(DateTimeHourFieldElement::create(document, m_editElement, 1, 24));
         return;
     }
 
     case DateTimeFormat::FieldTypeMinute: {
-        m_editElement->addField(DateTimeMinuteFieldElement::create(document.get(), m_editElement));
+        m_editElement.addField(DateTimeMinuteFieldElement::create(document, m_editElement));
         return;
     }
 
@@ -139,28 +143,28 @@ void DateTimeEditBuilder::visitField(DateTimeFormat::FieldType fieldType, int co
         switch (count) {
         case countForNarrowMonth:
         case countForAbbreviatedMonth: {
-            Ref field = DateTimeSymbolicMonthFieldElement::create(document.get(), m_editElement, fieldType == DateTimeFormat::FieldTypeMonth ? locale->shortMonthLabels() : locale->shortStandAloneMonthLabels());
-            m_editElement->addField(field);
+            auto& field = DateTimeSymbolicMonthFieldElement::create(document, m_editElement, fieldType == DateTimeFormat::FieldTypeMonth ? locale->shortMonthLabels() : locale->shortStandAloneMonthLabels());
+            m_editElement.addField(field);
             return;
         }
         case countForFullMonth: {
-            Ref field = DateTimeSymbolicMonthFieldElement::create(document.get(), m_editElement, fieldType == DateTimeFormat::FieldTypeMonth ? locale->monthLabels() : locale->standAloneMonthLabels());
-            m_editElement->addField(field);
+            auto& field = DateTimeSymbolicMonthFieldElement::create(document, m_editElement, fieldType == DateTimeFormat::FieldTypeMonth ? locale->monthLabels() : locale->standAloneMonthLabels());
+            m_editElement.addField(field);
             return;
         }
         default:
-            m_editElement->addField(DateTimeMonthFieldElement::create(document.get(), m_editElement));
+            m_editElement.addField(DateTimeMonthFieldElement::create(document, m_editElement));
             return;
         }
     }
 
     case DateTimeFormat::FieldTypePeriod: {
-        m_editElement->addField(DateTimeMeridiemFieldElement::create(document.get(), m_editElement, protect(m_parameters.locale)->timeAMPMLabels()));
+        m_editElement.addField(DateTimeMeridiemFieldElement::create(document, m_editElement, protect(m_parameters.locale)->timeAMPMLabels()));
         return;
     }
 
     case DateTimeFormat::FieldTypeSecond: {
-        m_editElement->addField(DateTimeSecondFieldElement::create(document.get(), m_editElement));
+        m_editElement.addField(DateTimeSecondFieldElement::create(document, m_editElement));
 
         if (m_parameters.shouldHaveMillisecondField) {
             visitLiteral(protect(m_parameters.locale)->localizedDecimalSeparator());
@@ -170,7 +174,7 @@ void DateTimeEditBuilder::visitField(DateTimeFormat::FieldType fieldType, int co
     }
 
     case DateTimeFormat::FieldTypeYear: {
-        m_editElement->addField(DateTimeYearFieldElement::create(document.get(), m_editElement));
+        m_editElement.addField(DateTimeYearFieldElement::create(document, m_editElement));
         return;
     }
 
@@ -183,10 +187,10 @@ void DateTimeEditBuilder::visitLiteral(const String& text)
 {
     ASSERT(text.length());
 
-    Ref document = m_editElement->document();
-    Ref element = HTMLDivElement::create(document.get());
+    auto& document = m_editElement.document();
+    auto& element = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
-    element->setUserAgentPart(UserAgentParts::webkitDatetimeEditText());
+    element.setUserAgentPart(UserAgentParts::webkitDatetimeEditText());
 
     // If the literal begins/ends with a space, the gap between two fields will appear
     // exaggerated due to the presence of a 1px padding around each field. This can
@@ -194,12 +198,12 @@ void DateTimeEditBuilder::visitLiteral(const String& text)
     // prevent selected fields from appearing squished. To fix, pull fields closer
     // together by applying a negative margin.
     if (text.startsWith(' '))
-        element->setInlineStyleProperty(CSSPropertyID::MarginInlineStart, -1, CSSUnitType::Px);
+        element.setInlineStyleProperty(CSSPropertyID::MarginInlineStart, -1, CSSUnitType::Px);
     if (text.endsWith(' '))
-        element->setInlineStyleProperty(CSSPropertyID::MarginInlineEnd, -1, CSSUnitType::Px);
+        element.setInlineStyleProperty(CSSPropertyID::MarginInlineEnd, -1, CSSUnitType::Px);
 
-    element->appendChild(Text::create(document.get(), String { text }));
-    protect(m_editElement->fieldsWrapperElement())->appendChild(element);
+    element.appendChild(Text::create(document, String { text }));
+    m_editElement.fieldsWrapperElement().appendChild(element);
 }
 
 DateTimeEditElementEditControlOwner::~DateTimeEditElementEditControlOwner() = default;
@@ -219,24 +223,24 @@ inline Element& DateTimeEditElement::fieldsWrapperElement() const
     return downcast<Element>(*firstChild());
 }
 
-void DateTimeEditElement::addField(Ref<DateTimeFieldElement> field)
+void DateTimeEditElement::addField(DateTimeFieldElement& field)
 {
     if (m_fields.size() == m_fields.capacity())
         return;
     m_fields.append(field);
-    protect(fieldsWrapperElement())->appendChild(field);
+    fieldsWrapperElement().appendChild(field);
 }
 
 size_t DateTimeEditElement::fieldIndexOf(const DateTimeFieldElement& fieldToFind) const
 {
-    return m_fields.findIf([&] (auto& field) {
-        return field.ptr() == &fieldToFind;
+    return m_fields.findIf([&](auto& field) {
+        return WTF::getPtr(field) == &fieldToFind;
     });
 }
 
 void DateTimeEditElement::defaultEventHandler(Event& event)
 {
-    if (RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(event)) {
+    if (auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(event)) {
         RefPtr editControlOwner = m_editControlOwner;
         if (editControlOwner && keyboardEvent->keyIdentifier() == "U+0020"_s) {
             // Forward space keypresses to the owner to activate the date picker.
@@ -252,40 +256,40 @@ void DateTimeEditElement::defaultEventHandler(Event& event)
 
 DateTimeFieldElement* DateTimeEditElement::focusedFieldElement() const
 {
-    RefPtr focusedElement = document().focusedElement();
-    auto fieldIndex = m_fields.findIf([&] (auto& field) {
-        return field.ptr() == focusedElement.get();
+    auto* focusedElement = document().focusedElement();
+    auto fieldIndex = m_fields.findIf([&](auto& field) {
+        return WTF::getPtr(field) == focusedElement;
     });
 
     if (fieldIndex == notFound)
         return nullptr;
 
-    return m_fields[fieldIndex].ptr();
+    return WTF::getPtr(m_fields[fieldIndex]);
 }
 
-Ref<DateTimeEditElement> DateTimeEditElement::create(Document& document, DateTimeEditElementEditControlOwner& editControlOwner)
+DateTimeEditElement& DateTimeEditElement::create(Document& document, DateTimeEditElementEditControlOwner& editControlOwner)
 {
-    Ref element = adoptRef(*new DateTimeEditElement(document, editControlOwner));
+    auto& element = *new DateTimeEditElement(document, editControlOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
-    element->setUserAgentPart(UserAgentParts::webkitDatetimeEdit());
+    element.setUserAgentPart(UserAgentParts::webkitDatetimeEdit());
     return element;
 }
 
 void DateTimeEditElement::layout(const LayoutParameters& layoutParameters)
 {
     if (!firstChild()) {
-        Ref element = HTMLDivElement::create(protect(document()).get());
+        auto& element = HTMLDivElement::create(document());
         appendChild(element);
-        element->setUserAgentPart(UserAgentParts::webkitDatetimeEditFieldsWrapper());
+        element.setUserAgentPart(UserAgentParts::webkitDatetimeEditFieldsWrapper());
     }
 
-    Ref fieldsWrapper = fieldsWrapperElement();
-    RefPtr focusedField = focusedFieldElement();
+    auto& fieldsWrapper = fieldsWrapperElement();
+    auto* focusedField = focusedFieldElement();
 
     DateTimeEditBuilder builder(*this, layoutParameters);
-    RefPtr lastChildToBeRemoved = fieldsWrapper->lastChild();
+    auto* lastChildToBeRemoved = fieldsWrapper.lastChild();
     if (!builder.build(layoutParameters.dateTimeFormat) || m_fields.isEmpty()) {
-        lastChildToBeRemoved = fieldsWrapper->lastChild();
+        lastChildToBeRemoved = fieldsWrapper.lastChild();
         builder.build(layoutParameters.fallbackDateTimeFormat);
     }
 
@@ -293,8 +297,8 @@ void DateTimeEditElement::layout(const LayoutParameters& layoutParameters)
         auto& focusedFieldId = focusedField->userAgentPart();
 
         auto foundFieldToFocus = false;
-        for (Ref field : m_fields) {
-            if (field->userAgentPart() == focusedFieldId) {
+        for (auto& weakField : m_fields) {
+            if (auto* field = weakField.get(); field && field->userAgentPart() == focusedFieldId) {
                 foundFieldToFocus = true;
                 field->focus();
                 break;
@@ -306,8 +310,8 @@ void DateTimeEditElement::layout(const LayoutParameters& layoutParameters)
     }
 
     if (lastChildToBeRemoved) {
-        while (RefPtr childNode = fieldsWrapper->firstChild()) {
-            fieldsWrapper->removeChild(*childNode);
+        while (auto* childNode = fieldsWrapper.firstChild()) {
+            fieldsWrapper.removeChild(*childNode);
             if (childNode == lastChildToBeRemoved)
                 break;
         }
@@ -321,8 +325,8 @@ void DateTimeEditElement::didBlurFromField(Event& event)
         return;
 
     if (RefPtr newFocusedElement = event.relatedTarget()) {
-        bool didFocusSiblingField = notFound != m_fields.findIf([&] (auto& field) {
-            return field.ptr() == newFocusedElement.get();
+        bool didFocusSiblingField = notFound != m_fields.findIf([&](auto& field) {
+            return WTF::getPtr(field) == newFocusedElement.get();
         });
 
         if (didFocusSiblingField)
@@ -341,8 +345,7 @@ void DateTimeEditElement::fieldValueChanged()
 bool DateTimeEditElement::focusOnNextFocusableField(size_t startIndex)
 {
     for (size_t i = startIndex; i < m_fields.size(); ++i) {
-        Ref field = m_fields[i];
-        if (field->isFocusable()) {
+        if (auto* field = m_fields[i].get(); field && field->isFocusable()) {
             field->focus();
             return true;
         }
@@ -373,8 +376,7 @@ bool DateTimeEditElement::focusOnPreviousField(const DateTimeFieldElement& field
     auto fieldIndex = startFieldIndex;
     while (fieldIndex > 0) {
         --fieldIndex;
-        Ref field = m_fields[fieldIndex];
-        if (field->isFocusable()) {
+        if (auto* field = m_fields[fieldIndex].get(); field && field->isFocusable()) {
             field->focus();
             return true;
         }
@@ -437,15 +439,19 @@ void DateTimeEditElement::resetFields()
 void DateTimeEditElement::setValueAsDate(const LayoutParameters& layoutParameters, const DateComponents& date)
 {
     layout(layoutParameters);
-    for (Ref field : m_fields)
-        field->setValueAsDate(date);
+    for (auto& weakField : m_fields) {
+        if (auto* field = weakField.get())
+            field->setValueAsDate(date);
+    }
 }
 
 void DateTimeEditElement::setEmptyValue(const LayoutParameters& layoutParameters)
 {
     layout(layoutParameters);
-    for (Ref field : m_fields)
-        field->setEmptyValue();
+    for (auto& weakField : m_fields) {
+        if (auto* field = weakField.get())
+            field->setEmptyValue();
+    }
 }
 
 String DateTimeEditElement::value() const
@@ -465,15 +471,17 @@ String DateTimeEditElement::placeholderValue() const
 DateTimeFieldsState DateTimeEditElement::valueAsDateTimeFieldsState(DateTimePlaceholderIfNoValue placeholderIfNoValue) const
 {
     DateTimeFieldsState dateTimeFieldsState;
-    for (Ref field : m_fields)
-        field->populateDateTimeFieldsState(dateTimeFieldsState, placeholderIfNoValue);
+    for (auto& weakField : m_fields) {
+        if (auto* field = weakField.get())
+            field->populateDateTimeFieldsState(dateTimeFieldsState, placeholderIfNoValue);
+    }
     return dateTimeFieldsState;
 }
 
 bool DateTimeEditElement::editableFieldsHaveValues() const
 {
-    for (Ref field : m_fields) {
-        if (field->hasValue())
+    for (auto& weakField : m_fields) {
+        if (auto* field = weakField.get(); field && field->hasValue())
             return true;
     }
     return false;

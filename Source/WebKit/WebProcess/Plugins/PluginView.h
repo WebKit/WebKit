@@ -32,6 +32,7 @@
 #include "WebFoundTextRange.h"
 #include <WebCore/FindOptions.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/PluginViewBase.h>
 #include <WebCore/ResourceResponse.h>
 #include <WebCore/SharedBuffer.h>
@@ -94,7 +95,7 @@ public:
 
     void layerHostingStrategyDidChange() final;
 
-    WebCore::HTMLPlugInElement& pluginElement() const LIFETIME_BOUND { return m_pluginElement; }
+    WebCore::HTMLPlugInElement& pluginElement() const LIFETIME_BOUND { return *m_pluginElement; }
     WebCore::FrameIdentifier frameID() const { return m_frameID; }
     const URL& mainResourceURL() const LIFETIME_BOUND { return m_mainResourceURL; }
 
@@ -249,7 +250,7 @@ private:
 
     void releaseMemory() final;
 
-    const Ref<WebCore::HTMLPlugInElement> m_pluginElement;
+    const WebCore::GCPersistent<WebCore::HTMLPlugInElement> m_pluginElement;
     const Ref<PDFPluginBase> m_plugin;
     WeakPtr<WebPage> m_webPage;
     const WebCore::FrameIdentifier m_frameID;

@@ -202,7 +202,7 @@ private:
     void stopDelayingAndCoalescingContentChangeNotifications() final;
     bool hasRichlyEditableSelection() final;
     int getPasteboardItemsCount() final;
-    RefPtr<WebCore::DocumentFragment> documentFragmentFromDelegate(int index) final;
+    WebCore::DocumentFragment* documentFragmentFromDelegate(int index) final;
     bool performsTwoStepPaste(WebCore::DocumentFragment*) final;
     void updateStringForFind(const String&) final;
     bool shouldRevealCurrentSelectionAfterInsertion() const final;

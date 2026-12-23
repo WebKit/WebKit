@@ -27,6 +27,7 @@
 
 #if ENABLE(VIDEO)
 
+#include "GCWeak.h"
 #include "InbandTextTrack.h"
 #include "TextTrackCueGeneric.h"
 #include "WebVTTParser.h"
@@ -35,27 +36,31 @@ namespace WebCore {
 
 class GenericTextTrackCueMap {
 public:
-    void add(InbandGenericCueIdentifier, TextTrackCueGeneric&);
+    void add(GCOwner, InbandGenericCueIdentifier, TextTrackCueGeneric&);
 
-    void remove(TextTrackCue&);
-    void remove(InbandGenericCueIdentifier);
+    void remove(GCOwner, TextTrackCue&);
+    void remove(GCOwner, InbandGenericCueIdentifier);
 
     TextTrackCueGeneric* find(InbandGenericCueIdentifier);
 
+    template<typename Visitor> void visit(Visitor& visitor, GCOwner owner) const { m_cues.visit(visitor, owner); }
+
 private:
-    using CueToDataMap = HashMap<Ref<TextTrackCue>, InbandGenericCueIdentifier>;
-    using CueDataToCueMap = HashMap<InbandGenericCueIdentifier, Ref<TextTrackCueGeneric>>;
+    using CueToDataMap = GCWeakHashMap<TextTrackCue, InbandGenericCueIdentifier, WeakPtrImplWithEventTargetData>;
+    using CueDataToCueMap = HashMap<InbandGenericCueIdentifier, GCWeak<TextTrackCueGeneric, WeakPtrImplWithEventTargetData>>;
 
     CueToDataMap m_cueToDataMap;
     CueDataToCueMap m_dataToCueMap;
+    GCMemberVector<TextTrackCueGeneric> m_cues;
 };
 
 class InbandGenericTextTrack final : public InbandTextTrack, private WebVTTParserClient {
-    WTF_MAKE_TZONE_ALLOCATED(InbandGenericTextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InbandGenericTextTrack);
+    WEBCORE_MAKE_GC_ALLOCATED(InbandGenericTextTrack);
 public:
-    static Ref<InbandGenericTextTrack> create(ScriptExecutionContext&, InbandTextTrackPrivate&);
+    static InbandGenericTextTrack& create(ScriptExecutionContext&, InbandTextTrackPrivate&);
     virtual ~InbandGenericTextTrack();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     InbandGenericTextTrack(ScriptExecutionContext&, InbandTextTrackPrivate&);
@@ -67,7 +72,7 @@ private:
 
     void updateCueFromCueData(TextTrackCueGeneric&, InbandGenericCue&);
 
-    RefPtr<TextTrackCue> cueToExtend(TextTrackCue&);
+    TextTrackCue* cueToExtend(TextTrackCue&);
 
     WebVTTParser& parser();
     void parseWebVTTCueData(ISOWebVTTCue&&) final;

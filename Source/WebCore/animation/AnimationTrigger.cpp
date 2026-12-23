@@ -49,7 +49,7 @@ ExceptionOr<void> AnimationTrigger::addAnimation(WebAnimation& animation, Animat
 
     auto currentActivationAction = currentTrigger ? animation.triggerActions().first : AnimationTriggerAction::None;
 
-    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+    if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation))
         cssAnimation->triggerWasSetUsingBindings();
 
     animation.setTriggerActions(activateAction, deactivateAction);
@@ -68,19 +68,21 @@ void AnimationTrigger::removeAnimation(WebAnimation& animation)
     if (animation.trigger() != this)
         return;
 
-    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+    if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation))
         cssAnimation->triggerWasSetUsingBindings();
 
     animation.setTrigger(nullptr);
 }
 
-Vector<Ref<WebAnimation>> AnimationTrigger::getAnimations() const
+Vector<GCPersistent<WebAnimation>> AnimationTrigger::getAnimations() const
 {
-    auto animations = this->animations();
-    std::ranges::sort(animations, compareAnimationsByCompositeOrder, [](auto& animation) -> WebAnimation& {
-        return animation.get();
+    auto rawAnimations = this->animations();
+    std::ranges::sort(rawAnimations, compareAnimationsByCompositeOrder, [](auto* animation) -> WebAnimation& {
+        return *animation;
     });
-    return animations;
+    return WTF::map(rawAnimations.storage(), [](auto* animation) {
+        return GCPersistent<WebAnimation> { animation };
+    });
 }
 
 void AnimationTrigger::animationWasAttached(WebAnimation& animation)
@@ -93,11 +95,13 @@ void AnimationTrigger::animationWasDetached(WebAnimation& animation)
     m_animations.remove(animation);
 }
 
-Vector<Ref<WebAnimation>> AnimationTrigger::animations() const
+GCRootedVector<WebAnimation*> AnimationTrigger::animations() const
 {
-    Vector<Ref<WebAnimation>> animations;
-    for (auto [animation, state] : m_animations)
-        animations.append(Ref { animation });
+    GCRootedVector<WebAnimation*> animations;
+    for (auto [weakAnimation, state] : m_animations) {
+        if (auto* animation = weakAnimation.get())
+            animations.append(animation);
+    }
     return animations;
 }
 

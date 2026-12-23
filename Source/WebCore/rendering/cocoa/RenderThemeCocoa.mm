@@ -2456,7 +2456,7 @@ bool RenderThemeCocoa::adjustInnerSpinButtonStyleForVectorBasedControls(Style::C
     // change according to the height of the inner container.
 
     const auto logicalWidthEm = style.writingMode().isVertical() ? 1.5f : 1.f;
-    const auto pixelsPerEm = Style::emToPx<float>(logicalWidthEm, style, protect(element->document()));
+    const auto pixelsPerEm = Style::emToPx<float>(logicalWidthEm, style, element->document());
 
     style.setLogicalWidth(Style::PreferredSize::Fixed { pixelsPerEm });
     style.setLogicalHeight(CSS::Keyword::Auto { });
@@ -2841,7 +2841,7 @@ bool RenderThemeCocoa::adjustTextFieldStyleForVectorBasedControls(Style::Compute
         return false;
 
 #if PLATFORM(IOS_FAMILY)
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && input->hasDataList())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*element); input && input->hasDataList())
         applyPaddingIfNotExplicitlySet(style, { 1_css_px / style.usedZoomForLength().value });
     else
         applyEmPadding(style, standardTextControlInlinePaddingEm, standardTextControlBlockPaddingEm);
@@ -2851,7 +2851,7 @@ bool RenderThemeCocoa::adjustTextFieldStyleForVectorBasedControls(Style::Compute
     // This is done to ensure a correct default height and to ensure concentricity by default.
     // Number inputs with datalists will have their list button at the inline-end, which means
     // concentricity will be determined by the list button rather than the spin button.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && !input->hasDataList()) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*element); input && !input->hasDataList()) {
         if (input->isNumberField())
             applyEmPaddingForNumberField(style);
         else
@@ -3213,11 +3213,11 @@ bool RenderThemeCocoa::adjustMenuListStyleForVectorBasedControls(Style::Computed
     RenderTheme::adjustMenuListStyle(style, element);
 
     if (!style.hasExplicitlySetColor()) {
-        const auto styleColorOptionsForComputedStyle = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
+        const auto styleColorOptionsForComputedStyle = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
         style.setColor(buttonTextColor(styleColorOptionsForComputedStyle, !element->isDisabledFormControl()));
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-        const auto styleColorOptionsForRendering = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
+        const auto styleColorOptionsForRendering = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
         style.setOverrideColor(buttonTextColor(styleColorOptionsForRendering, !element->isDisabledFormControl()));
 #endif
     }
@@ -3304,11 +3304,11 @@ bool RenderThemeCocoa::adjustButtonStyleForVectorBasedControls(Style::ComputedSt
         isEnabled = !input->isDisabledFormControl();
 
     auto setColor = [&] {
-        const auto styleColorOptionsForComputedStyle = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
+        const auto styleColorOptionsForComputedStyle = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
         style.setColor(buttonTextColor(styleColorOptionsForComputedStyle, isEnabled));
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-        const auto styleColorOptionsForRendering = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
+        const auto styleColorOptionsForRendering = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
         style.setOverrideColor(buttonTextColor(styleColorOptionsForRendering, isEnabled));
 #endif
     };
@@ -3370,11 +3370,11 @@ bool RenderThemeCocoa::adjustMenuListButtonStyleForVectorBasedControls(Style::Co
         return false;
 
     if (!style.hasExplicitlySetColor()) {
-        const auto styleColorOptionsForComputedStyle = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
+        const auto styleColorOptionsForComputedStyle = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
         style.setColor(buttonTextColor(styleColorOptionsForComputedStyle, !element->isDisabledFormControl()));
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-        const auto styleColorOptionsForRendering = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
+        const auto styleColorOptionsForRendering = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::Rendering);
         style.setOverrideColor(buttonTextColor(styleColorOptionsForRendering, !element->isDisabledFormControl()));
 #endif
     }
@@ -3396,7 +3396,7 @@ bool RenderThemeCocoa::adjustMenuListButtonStyleForVectorBasedControls(Style::Co
         return true;
     }
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*element))
         adjustInputElementButtonStyleForVectorBasedControls(style, *input);
 #endif
 
@@ -4273,7 +4273,7 @@ bool RenderThemeCocoa::adjustSearchFieldCancelButtonStyleForVectorBasedControls(
     if (!formControlRefreshEnabled(element))
         return false;
 
-    auto pixelsPerEm = Style::emToPx<float>(1, style, protect(element->document()));
+    auto pixelsPerEm = Style::emToPx<float>(1, style, element->document());
     style.setWidth(Style::PreferredSize::Fixed { searchFieldDecorationEmSize * pixelsPerEm });
     style.setHeight(Style::PreferredSize::Fixed { searchFieldDecorationEmSize * pixelsPerEm });
     return true;
@@ -4366,10 +4366,10 @@ bool RenderThemeCocoa::adjustSearchFieldDecorationPartStyleForVectorBasedControl
     if (!formControlRefreshEnabled(element))
         return false;
 
-    auto pixelsPerEm = Style::emToPx<float>(1, style, protect(element->document()));
+    auto pixelsPerEm = Style::emToPx<float>(1, style, element->document());
 
 #if PLATFORM(MAC)
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element->shadowHost());
+    auto* input = dynamicDowncast<HTMLInputElement>(element->shadowHost());
     auto hasSearchResults = input && input->maxResults() > 0;
 
     const auto isInlineFlipped = style.writingMode().isInlineFlipped();
@@ -4613,7 +4613,7 @@ bool RenderThemeCocoa::supportsFocusRingForVectorBasedControls(const RenderEleme
 
 static inline bool shouldAdjustTextControlInnerElementStyles(const Style::ComputedStyle& shadowHostStyle, const Element* shadowHost)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(shadowHost);
+    auto* input = dynamicDowncast<HTMLInputElement>(shadowHost);
     return input && input->hasDataList() && !shadowHostStyle.nativeAppearanceDisabled();
 }
 
@@ -5389,16 +5389,16 @@ bool RenderThemeCocoa::isSubmitStyleButton(const RenderElement& renderer) const
     if (renderer.layoutBox().formControlKind() == Layout::Box::FormControlKind::SubmitInput)
         return true;
     // FIXME: Rebuild the renderer when the type of a button changes, so this can be part of the form control kind.
-    RefPtr button = dynamicDowncast<HTMLButtonElement>(renderer.element());
+    auto* button = dynamicDowncast<HTMLButtonElement>(renderer.element());
     return button && button->isExplicitlySetSubmitButton();
 }
 
 bool RenderThemeCocoa::isSubmitStyleButton(const Node* node) const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node))
         return input->isSubmitButton();
 
-    if (RefPtr button = dynamicDowncast<HTMLButtonElement>(node))
+    if (auto* button = dynamicDowncast<HTMLButtonElement>(node))
         return button->isExplicitlySetSubmitButton();
 
     return false;

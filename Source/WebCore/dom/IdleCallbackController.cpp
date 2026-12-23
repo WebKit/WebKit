@@ -57,7 +57,7 @@ unsigned IdleCallbackController::queueIdleCallback(Ref<IdleRequestCallback>&& ca
             CheckedPtr checkedThis = weakThis.get();
             if (!checkedThis)
                 return;
-            RefPtr document = checkedThis->m_document.get();
+            auto* document = checkedThis->m_document.get();
             if (!document)
                 return;
             document->queueTask(TaskSource::IdleTask, [weakThis = WTF::move(weakThis), handle] {
@@ -67,7 +67,7 @@ unsigned IdleCallbackController::queueIdleCallback(Ref<IdleRequestCallback>&& ca
         });
     }
 
-    if (RefPtr document = m_document.get())
+    if (auto* document = m_document.get())
         protect(document->windowEventLoop())->scheduleIdlePeriod();
 
     return handle;
@@ -102,7 +102,7 @@ bool IdleCallbackController::invokeIdleCallbacks()
     if (!m_runnableRequestCount)
         return false;
 
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document || !document->frame())
         return false;
 

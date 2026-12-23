@@ -287,9 +287,9 @@ void Worker::reportError(const String& errorMessage)
         if (worker.m_wasTerminated)
             return;
 
-        Ref event = Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No);
+        auto& event = Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No);
         worker.AbstractWorker::dispatchEvent(event);
-        if (!event->defaultPrevented() && worker.scriptExecutionContext())
+        if (!event.defaultPrevented() && worker.scriptExecutionContext())
             protect(worker.scriptExecutionContext())->addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl()));
     });
 }

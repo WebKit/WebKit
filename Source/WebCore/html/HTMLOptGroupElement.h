@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLElement.h>
 
 namespace WebCore {
@@ -32,10 +33,9 @@ class HTMLLegendElement;
 class HTMLSelectElement;
 
 class HTMLOptGroupElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLOptGroupElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLOptGroupElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLOptGroupElement);
 public:
-    static Ref<HTMLOptGroupElement> create(const QualifiedName&, Document&);
+    static HTMLOptGroupElement& create(const QualifiedName&, Document&);
 
     bool isDisabledFormControl() const final;
     bool isActuallyDisabled() const final;
@@ -73,9 +73,9 @@ private:
 
     bool m_isDisabled { false };
     bool m_shadowTreeNeedsUpdate { false };
-    WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_ownerSelect;
-    WeakPtr<HTMLDivElement, WeakPtrImplWithEventTargetData> m_labelContainer;
-    WeakPtr<HTMLLegendElement, WeakPtrImplWithEventTargetData> m_legendElement;
+    GCWeak<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_ownerSelect;
+    GCWeak<HTMLDivElement, WeakPtrImplWithEventTargetData> m_labelContainer;
+    GCWeak<HTMLLegendElement, WeakPtrImplWithEventTargetData> m_legendElement;
 };
 
 } // namespace WebCore

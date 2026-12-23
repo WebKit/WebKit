@@ -28,8 +28,8 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <libxml/parser.h>
-#include <wtf/CheckedRef.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/TextPosition.h>
@@ -42,6 +42,7 @@ class XMLErrors {
     WTF_MAKE_TZONE_ALLOCATED(XMLErrors);
 public:
     explicit XMLErrors(Document&);
+    ~XMLErrors();
 
     enum class Type : uint8_t { Warning, NonFatal, Fatal };
     void handleError(Type, const char* message, int lineNumber, int columnNumber);
@@ -52,7 +53,7 @@ public:
 private:
     void appendErrorMessage(ASCIILiteral typeString, TextPosition, const char* message);
 
-    CheckedRef<Document> m_document;
+    GCPersistent<Document> m_document;
     int m_errorCount { 0 };
     std::optional<TextPosition> m_lastErrorPosition;
     StringBuilder m_errorMessages;

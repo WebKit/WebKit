@@ -31,6 +31,7 @@
 #include "Document.h"
 #include "EventNames.h"
 #include "ExceptionOr.h"
+#include "GCAllocation.h"
 #include "JSDOMGlobalObject.h"
 #include "JSMessagePort.h"
 #include "Logging.h"
@@ -177,6 +178,19 @@ MessagePort::~MessagePort()
 
     if (RefPtr context = scriptExecutionContext())
         context->destroyedMessagePort(*this);
+}
+
+void MessagePort::deref() const
+{
+    // A GC destructor (e.g. a MessageEvent being swept) may drop the last reference. ~MessagePort
+    // must not run then since it needs to dereference its GCWeak script execution context.
+    if (isInGCDestructor()) [[unlikely]] {
+        deferDeref(const_cast<MessagePort*>(this), [](void* port) {
+            static_cast<MessagePort*>(port)->ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr::deref();
+        });
+        return;
+    }
+    ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr::deref();
 }
 
 void MessagePort::unregister()
@@ -370,8 +384,6 @@ void MessagePort::close()
 
 void MessagePort::contextDestroyed()
 {
-    ASSERT(scriptExecutionContext());
-
     close();
     ActiveDOMObject::contextDestroyed();
 }
@@ -461,7 +473,7 @@ void MessagePort::queueMessageEvents(Vector<MessageWithMessagePorts>&& messages)
 
         // Per specification, each MessagePort object has a task source called the port message queue.
         queueTaskKeepingObjectAlive(*this, TaskSource::PostedMessageQueue, [event = WTF::move(event)](auto& port) {
-            port.dispatchEvent(event.event);
+            port.dispatchEvent(*event.event);
         });
     }
 }
@@ -497,7 +509,7 @@ void MessagePort::drainOneLocalMessage()
         RELEASE_ASSERT(vm->hasPendingTerminationException());
         return;
     }
-    dispatchEvent(event.event);
+    dispatchEvent(*event.event);
 }
 
 void MessagePort::dispatchEvent(Event& event)

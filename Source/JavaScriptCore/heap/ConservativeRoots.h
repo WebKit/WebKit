@@ -36,10 +36,10 @@ class JITStubRoutineSet;
 
 class ConservativeRoots {
 public:
-    ConservativeRoots(Heap&);
-    ~ConservativeRoots();
+    JS_EXPORT_PRIVATE ConservativeRoots(Heap&);
+    JS_EXPORT_PRIVATE ~ConservativeRoots();
 
-    void add(void* begin, void* end) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
+    JS_EXPORT_PRIVATE void add(void* begin, void* end) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
     void add(void* begin, void* end, JITStubRoutineSet&, CodeBlockSet&) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
     
     size_t size() const;

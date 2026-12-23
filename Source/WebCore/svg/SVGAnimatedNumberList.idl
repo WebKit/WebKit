@@ -24,6 +24,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     SkipVTableValidation,
     Exposed=Window
 ] interface SVGAnimatedNumberList {

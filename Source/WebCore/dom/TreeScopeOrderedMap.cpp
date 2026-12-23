@@ -98,7 +98,7 @@ void TreeScopeOrderedMap::remove(const AtomString& key, Element& element)
 }
 
 template <typename KeyMatchingFunction>
-inline RefPtr<Element> TreeScopeOrderedMap::get(const AtomString& key, const TreeScope& scope, NOESCAPE const KeyMatchingFunction& keyMatches) const
+inline Element* TreeScopeOrderedMap::get(const AtomString& key, const TreeScope& scope, NOESCAPE const KeyMatchingFunction& keyMatches) const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!key.isNull());
     m_map.checkConsistency();
@@ -109,11 +109,12 @@ inline RefPtr<Element> TreeScopeOrderedMap::get(const AtomString& key, const Tre
 
     MapEntry& entry = it->value;
     ASSERT(entry.count);
-    if (entry.element) {
-        auto& element = *entry.element;
-        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(&element.treeScope() == &scope);
-        ASSERT_WITH_SECURITY_IMPLICATION(entry.registeredElements.contains(&element));
-        return &element;
+    if (auto* element = entry.element.get()) {
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(&element->treeScope() == &scope);
+#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
+        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(entry.registeredElements.contains(element));
+#endif
+        return element;
     }
 
     // We know there's at least one node that matches; iterate to find the first one.
@@ -133,8 +134,8 @@ inline RefPtr<Element> TreeScopeOrderedMap::get(const AtomString& key, const Tre
     // FormListedElement may call getElementById to find its owner form in the middle of a tree removal.
     if (auto* currentScope = ContainerChildRemovalScope::currentScope()) {
         ASSERT(&scope.rootNode() == &currentScope->parentOfRemovedTree().rootNode());
-        Ref removedTree = currentScope->removedChild();
-        for (Ref element : descendantsOfType<Element>(downcast<ContainerNode>(removedTree.get()))) {
+        auto& removedTree = currentScope->removedChild();
+        for (auto& element : descendantsOfType<Element>(downcast<ContainerNode>(removedTree))) {
             if (!keyMatches(key, element))
                 continue;
             return nullptr;
@@ -147,7 +148,7 @@ inline RefPtr<Element> TreeScopeOrderedMap::get(const AtomString& key, const Tre
 }
 
 template <typename KeyMatchingFunction>
-inline Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getAll(const AtomString& key, const TreeScope& scope, NOESCAPE const KeyMatchingFunction& keyMatches) const
+inline Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getAll(const AtomString& key, const TreeScope& scope, NOESCAPE const KeyMatchingFunction& keyMatches) const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!key.isNull());
     m_map.checkConsistency();
@@ -163,10 +164,11 @@ inline Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrdere
     if (entry.orderedList.isEmpty()) {
         entry.orderedList.reserveCapacity(entry.count);
         auto elementDescendants = descendantsOfType<Element>(scope.rootNode());
-        for (auto it = entry.element ? elementDescendants.beginAt(*entry.element) : elementDescendants.begin(); it; ++it) {
-            Ref element = *it;
+        auto* firstElement = entry.element.get();
+        for (auto it = firstElement ? elementDescendants.beginAt(*firstElement) : elementDescendants.begin(); it; ++it) {
+            auto& element = *it;
             if (keyMatches(key, element))
-                entry.orderedList.append(element.get());
+                entry.orderedList.append(element);
         }
         RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(entry.orderedList.size() == entry.count);
     }
@@ -174,21 +176,21 @@ inline Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrdere
     return &entry.orderedList;
 }
 
-RefPtr<Element> TreeScopeOrderedMap::getElementById(const AtomString& key, const TreeScope& scope) const
+Element* TreeScopeOrderedMap::getElementById(const AtomString& key, const TreeScope& scope) const
 {
     return get(key, scope, [] (const AtomString& key, const Element& element) {
         return element.getIdAttribute() == key;
     });
 }
 
-RefPtr<Element> TreeScopeOrderedMap::getElementByName(const AtomString& key, const TreeScope& scope) const
+Element* TreeScopeOrderedMap::getElementByName(const AtomString& key, const TreeScope& scope) const
 {
     return get(key, scope, [] (const AtomString& key, const Element& element) {
         return element.getNameAttribute() == key;
     });
 }
 
-RefPtr<HTMLMapElement> TreeScopeOrderedMap::getElementByMapName(const AtomString& key, const TreeScope& scope) const
+HTMLMapElement* TreeScopeOrderedMap::getElementByMapName(const AtomString& key, const TreeScope& scope) const
 {
     return downcast<HTMLMapElement>(get(key, scope, [] (const AtomString& key, const Element& element) {
         auto* mapElement = dynamicDowncast<HTMLMapElement>(element);
@@ -196,28 +198,28 @@ RefPtr<HTMLMapElement> TreeScopeOrderedMap::getElementByMapName(const AtomString
     }));
 }
 
-const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getElementsByLabelForAttribute(const AtomString& key, const TreeScope& scope) const
+const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getElementsByLabelForAttribute(const AtomString& key, const TreeScope& scope) const
 {
     return getAll(key, scope, [] (const AtomString& key, const Element& element) {
         return is<HTMLLabelElement>(element) && element.attributeWithoutSynchronization(forAttr) == key;
     });
 }
 
-RefPtr<Element> TreeScopeOrderedMap::getElementByWindowNamedItem(const AtomString& key, const TreeScope& scope) const
+Element* TreeScopeOrderedMap::getElementByWindowNamedItem(const AtomString& key, const TreeScope& scope) const
 {
     return get(key, scope, [] (const AtomString& key, const Element& element) {
         return WindowNameCollection::elementMatches(element, key);
     });
 }
 
-RefPtr<Element> TreeScopeOrderedMap::getElementByDocumentNamedItem(const AtomString& key, const TreeScope& scope) const
+Element* TreeScopeOrderedMap::getElementByDocumentNamedItem(const AtomString& key, const TreeScope& scope) const
 {
     return get(key, scope, [] (const AtomString& key, const Element& element) {
         return DocumentNameCollection::elementMatches(element, key);
     });
 }
 
-const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getAllElementsById(const AtomString& key, const TreeScope& scope) const
+const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getAllElementsById(const AtomString& key, const TreeScope& scope) const
 {
     return getAll(key, scope, [] (const AtomString& key, const Element& element) {
         return element.getIdAttribute() == key;

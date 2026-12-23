@@ -27,20 +27,21 @@
 #include "FormDataEvent.h"
 
 #include "DOMFormData.h"
+#include "JSFormDataEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(FormDataEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(FormDataEvent);
 
-Ref<FormDataEvent> FormDataEvent::create(const AtomString& eventType, Init&& init)
+FormDataEvent& FormDataEvent::create(const AtomString& eventType, Init&& init)
 {
-    return adoptRef(*new FormDataEvent(eventType, WTF::move(init)));
+    return *new FormDataEvent(eventType, WTF::move(init));
 }
 
-Ref<FormDataEvent> FormDataEvent::create(const AtomString& eventType, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, Ref<DOMFormData>&& formData)
+FormDataEvent& FormDataEvent::create(const AtomString& eventType, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, Ref<DOMFormData>&& formData)
 {
-    return adoptRef(*new FormDataEvent(eventType, canBubble, isCancelable, isComposed, WTF::move(formData)));
+    return *new FormDataEvent(eventType, canBubble, isCancelable, isComposed, WTF::move(formData));
 }
 
 FormDataEvent::FormDataEvent(const AtomString& eventType, Init&& init)

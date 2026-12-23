@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGFEMergeNodeElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEMergeNodeElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEMergeNodeElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEMergeNodeElement);
 public:
-    static Ref<SVGFEMergeNodeElement> create(const QualifiedName&, Document&);
+    static SVGFEMergeNodeElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }

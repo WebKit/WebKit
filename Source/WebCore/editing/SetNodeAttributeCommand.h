@@ -32,13 +32,15 @@ namespace WebCore {
 
 class SetNodeAttributeCommand : public SimpleEditCommand {
 public:
-    static Ref<SetNodeAttributeCommand> create(Ref<Element>&& element, const QualifiedName& attribute, const AtomString& value)
+    static Ref<SetNodeAttributeCommand> create(Element& element, const QualifiedName& attribute, const AtomString& value)
     {
-        return adoptRef(*new SetNodeAttributeCommand(WTF::move(element), attribute, value));
+        return adoptRef(*new SetNodeAttributeCommand(element, attribute, value));
     }
 
+    ~SetNodeAttributeCommand() override;
+
 private:
-    SetNodeAttributeCommand(Ref<Element>&&, const QualifiedName& attribute, const AtomString& value);
+    SetNodeAttributeCommand(Element&, const QualifiedName& attribute, const AtomString& value);
 
     void doApply() override;
     void doUnapply() override;
@@ -47,7 +49,7 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<Element> m_element;
+    const GCPersistent<Element> m_element;
     QualifiedName m_attribute;
     AtomString m_value;
     AtomString m_oldValue;

@@ -60,8 +60,8 @@ void LegacyRenderSVGRect::updateShapeFromElement()
     m_approximateStrokeBoundingBox = std::nullopt;
     m_hitTestStrokeBoundingBox = std::nullopt;
 
-    Ref rectElement = this->rectElement();
-    SVGLengthContext lengthContext(rectElement.ptr());
+    auto& rectElement = this->rectElement();
+    SVGLengthContext lengthContext(&rectElement);
     CheckedRef style = this->style();
     auto usedZoom = style->usedZoomForLength();
     FloatSize boundingBoxSize(lengthContext.valueForLength(style->width(), usedZoom, SVGLengthMode::Width), lengthContext.valueForLength(style->height(), usedZoom, SVGLengthMode::Height));

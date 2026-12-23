@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CompositeEditCommand.h"
+#include "GCPersistent.h"
 #include "HTMLElement.h"
 #include "WritingDirection.h"
 
@@ -46,28 +47,28 @@ public:
     enum class AddStyledElement : bool { No, Yes };
     typedef bool (*IsInlineElementToRemoveFunction)(const Element*);
 
-    static Ref<ApplyStyleCommand> create(Ref<Document>&& document, const EditingStyle* style, EditAction action = EditAction::ChangeAttributes, ApplyStylePropertyLevel level = ApplyStylePropertyLevel::Default)
+    static Ref<ApplyStyleCommand> create(Document& document, const EditingStyle* style, EditAction action = EditAction::ChangeAttributes, ApplyStylePropertyLevel level = ApplyStylePropertyLevel::Default)
     {
-        return adoptRef(*new ApplyStyleCommand(WTF::move(document), style, action, level));
+        return adoptRef(*new ApplyStyleCommand(document, style, action, level));
     }
-    static Ref<ApplyStyleCommand> create(Ref<Document>&& document, const EditingStyle* style, const Position& start, const Position& end, EditAction action = EditAction::ChangeAttributes, ApplyStylePropertyLevel level = ApplyStylePropertyLevel::Default)
+    static Ref<ApplyStyleCommand> create(Document& document, const EditingStyle* style, const Position& start, const Position& end, EditAction action = EditAction::ChangeAttributes, ApplyStylePropertyLevel level = ApplyStylePropertyLevel::Default)
     {
-        return adoptRef(*new ApplyStyleCommand(WTF::move(document), style, start, end, action, level));
+        return adoptRef(*new ApplyStyleCommand(document, style, start, end, action, level));
     }
-    static Ref<ApplyStyleCommand> create(Ref<Element>&& element, bool removeOnly = false, EditAction action = EditAction::ChangeAttributes)
+    static Ref<ApplyStyleCommand> create(Element& element, bool removeOnly = false, EditAction action = EditAction::ChangeAttributes)
     {
-        return adoptRef(*new ApplyStyleCommand(WTF::move(element), removeOnly, action));
+        return adoptRef(*new ApplyStyleCommand(element, removeOnly, action));
     }
-    static Ref<ApplyStyleCommand> create(Ref<Document>&& document, const EditingStyle* style, IsInlineElementToRemoveFunction isInlineElementToRemoveFunction, EditAction action = EditAction::ChangeAttributes)
+    static Ref<ApplyStyleCommand> create(Document& document, const EditingStyle* style, IsInlineElementToRemoveFunction isInlineElementToRemoveFunction, EditAction action = EditAction::ChangeAttributes)
     {
-        return adoptRef(*new ApplyStyleCommand(WTF::move(document), style, isInlineElementToRemoveFunction, action));
+        return adoptRef(*new ApplyStyleCommand(document, style, isInlineElementToRemoveFunction, action));
     }
 
 private:
-    ApplyStyleCommand(Ref<Document>&&, const EditingStyle*, EditAction, ApplyStylePropertyLevel);
-    ApplyStyleCommand(Ref<Document>&&, const EditingStyle*, const Position& start, const Position& end, EditAction, ApplyStylePropertyLevel);
-    ApplyStyleCommand(Ref<Element>&&, bool removeOnly, EditAction);
-    ApplyStyleCommand(Ref<Document>&&, const EditingStyle*, bool (*isInlineElementToRemove)(const Element*), EditAction);
+    ApplyStyleCommand(Document&, const EditingStyle*, EditAction, ApplyStylePropertyLevel);
+    ApplyStyleCommand(Document&, const EditingStyle*, const Position& start, const Position& end, EditAction, ApplyStylePropertyLevel);
+    ApplyStyleCommand(Element&, bool removeOnly, EditAction);
+    ApplyStyleCommand(Document&, const EditingStyle*, bool (*isInlineElementToRemove)(const Element*), EditAction);
 
     void doApply() override;
     bool shouldDispatchInputEvents() const final { return false; }
@@ -75,13 +76,13 @@ private:
     // style-removal helpers
     bool isStyledInlineElementToRemove(Element*) const;
     bool shouldApplyInlineStyleToRun(EditingStyle&, Node* runStart, Node* pastEndNode);
-    void removeConflictingInlineStyleFromRun(EditingStyle&, RefPtr<Node>& runStart, RefPtr<Node>& runEnd, Node* pastEndNode);
+    void removeConflictingInlineStyleFromRun(EditingStyle&, Node*& runStart, Node*& runEnd, Node* pastEndNode);
     bool removeInlineStyleFromElement(EditingStyle&, HTMLElement&, InlineStyleRemovalMode = InlineStyleRemovalMode::IfNeeded, EditingStyle* extractedStyle = nullptr);
     inline bool shouldRemoveInlineStyleFromElement(EditingStyle& style, HTMLElement& element) { return removeInlineStyleFromElement(style, element, InlineStyleRemovalMode::None); }
     void replaceWithSpanOrRemoveIfWithoutAttributes(HTMLElement&);
     bool removeImplicitlyStyledElement(EditingStyle&, HTMLElement&, InlineStyleRemovalMode, EditingStyle* extractedStyle);
     bool removeCSSStyle(EditingStyle&, HTMLElement&, InlineStyleRemovalMode = InlineStyleRemovalMode::IfNeeded, EditingStyle* extractedStyle = nullptr);
-    RefPtr<HTMLElement> highestAncestorWithConflictingInlineStyle(EditingStyle&, Node*);
+    HTMLElement* highestAncestorWithConflictingInlineStyle(EditingStyle&, Node*);
     void applyInlineStyleToPushDown(Node&, EditingStyle*);
     void pushDownInlineStyleAroundNode(EditingStyle&, Node*);
     void removeInlineStyle(EditingStyle&, const Position& start, const Position& end);
@@ -95,7 +96,7 @@ private:
     void applyInlineStyleToNodeRange(EditingStyle&, Node& startNode, Node* pastEndNode);
     void addBlockStyle(const StyleChange&, HTMLElement&);
     void addInlineStyleIfNeeded(EditingStyle*, Node& start, Node& end, AddStyledElement = AddStyledElement::Yes);
-    Position positionToComputeInlineStyleChange(Node&, RefPtr<Node>& dummyElement);
+    Position positionToComputeInlineStyleChange(Node&, Node*& dummyElement);
     void applyInlineStyleChange(Node& startNode, Node& endNode, StyleChange&, AddStyledElement);
     void splitTextAtStart(const Position& start, const Position& end);
     void splitTextAtEnd(const Position& start, const Position& end);
@@ -107,11 +108,11 @@ private:
     bool mergeEndWithNextIfIdentical(const Position& start, const Position& end);
     void cleanupUnstyledAppleStyleSpans(ContainerNode* dummySpanAncestor);
 
-    bool surroundNodeRangeWithElement(Node& start, Node& end, Ref<Element>&&);
+    bool surroundNodeRangeWithElement(Node& start, Node& end, Element&);
     float computedFontSize(Node*);
     void joinChildTextNodes(Node*, const Position& start, const Position& end);
 
-    RefPtr<HTMLElement> splitAncestorsWithUnicodeBidi(Node*, bool before, WritingDirection allowedDirection);
+    HTMLElement* splitAncestorsWithUnicodeBidi(Node*, bool before, WritingDirection allowedDirection);
     void removeEmbeddingUpToEnclosingBlock(Node* node, Node* unsplitAncestor);
 
     void updateStartEnd(const Position& newStart, const Position& newEnd);
@@ -123,7 +124,7 @@ private:
     Position m_start;
     Position m_end;
     bool m_useEndingSelection;
-    const RefPtr<Element> m_styledInlineElement;
+    const GCPersistent<Element> m_styledInlineElement;
     bool m_removeOnly;
     IsInlineElementToRemoveFunction m_isInlineElementToRemoveFunction { nullptr };
 };
@@ -132,6 +133,6 @@ enum ShouldStyleAttributeBeEmpty { AllowNonEmptyStyleAttribute, StyleAttributeSh
 bool isEmptyFontTag(const Element*, ShouldStyleAttributeBeEmpty = StyleAttributeShouldBeEmpty);
 bool isLegacyAppleStyleSpan(const Node*);
 bool isStyleSpanOrSpanWithOnlyStyleAttribute(const Element&);
-Ref<HTMLElement> createStyleSpanElement(Document&);
+HTMLElement& createStyleSpanElement(Document&);
 
 } // namespace WebCore

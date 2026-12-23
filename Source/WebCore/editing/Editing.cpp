@@ -98,13 +98,13 @@ bool isAtomicNode(const Node* node)
     return node && (!node->hasChildNodes() || editingIgnoresContent(*node));
 }
 
-RefPtr<ContainerNode> highestEditableRoot(const Position& position, EditableType editableType)
+ContainerNode* highestEditableRoot(const Position& position, EditableType editableType)
 {
-    RefPtr<ContainerNode> highestEditableRoot = editableRootForPosition(position, editableType);
+    ContainerNode* highestEditableRoot = editableRootForPosition(position, editableType);
     if (!highestEditableRoot)
         return nullptr;
 
-    for (RefPtr<ContainerNode> node = highestEditableRoot; !is<HTMLBodyElement>(*node); ) {
+    for (ContainerNode* node = highestEditableRoot; !is<HTMLBodyElement>(*node); ) {
         node = node->parentNode();
         if (!node)
             break;
@@ -118,7 +118,7 @@ RefPtr<ContainerNode> highestEditableRoot(const Position& position, EditableType
 
 Element* lowestEditableAncestor(Node* node)
 {
-    for (RefPtr currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
+    for (auto* currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
         if (currentNode->hasEditableStyle())
             return currentNode->rootEditableElement();
         if (is<HTMLBodyElement>(*currentNode))
@@ -132,7 +132,7 @@ static bool isEditableToAccessibility(const Node& node)
     ASSERT(AXObjectCache::accessibilityEnabled());
     ASSERT(node.document().existingAXObjectCache());
 
-    if (CheckedPtr cache = protect(node.document())->existingAXObjectCache())
+    if (CheckedPtr cache = node.document().existingAXObjectCache())
         return !!cache->rootAXEditableElement(&node);
 
     return false;
@@ -165,32 +165,32 @@ bool isEditableNode(const Node& node)
 
 bool isEditablePosition(const Position& position, EditableType editableType)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     return node && computeEditability(*node, editableType, Node::ShouldUpdateStyle::Update);
 }
 
 bool isAtUnsplittableElement(const Position& position)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     return node == editableRootForPosition(position) || node == enclosingNodeOfType(position, isTableCell);
 }
 
 bool isRichlyEditablePosition(const Position& position)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     return node && node->hasRichlyEditableStyle();
 }
 
-RefPtr<Element> editableRootForPosition(const Position& position, EditableType editableType)
+Element* editableRootForPosition(const Position& position, EditableType editableType)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     if (!node)
         return nullptr;
 
     switch (editableType) {
     case EditableType::AXRole:
-        if (CheckedPtr cache = protect(node->document())->existingAXObjectCache())
-            return cache->rootAXEditableElement(node.get());
+        if (CheckedPtr cache = node->document().existingAXObjectCache())
+            return cache->rootAXEditableElement(node);
         [[fallthrough]];
     case EditableType::Content:
         return node->rootEditableElement();
@@ -201,11 +201,11 @@ RefPtr<Element> editableRootForPosition(const Position& position, EditableType e
 // Finds the enclosing element until which the tree can be split.
 // When a user hits ENTER, he/she won't expect this element to be split into two.
 // You may pass it as the second argument of splitTreeToNode.
-RefPtr<Element> unsplittableElementForPosition(const Position& position)
+Element* unsplittableElementForPosition(const Position& position)
 {
     // Since enclosingNodeOfType won't search beyond the highest root editable node,
     // this code works even if the closest table cell was outside of the root editable node.
-    if (RefPtr enclosingCell = downcast<Element>(enclosingNodeOfType(position, &isTableCell)))
+    if (auto* enclosingCell = downcast<Element>(enclosingNodeOfType(position, &isTableCell)))
         return enclosingCell;
     return editableRootForPosition(position);
 }
@@ -229,13 +229,13 @@ Position nextVisuallyDistinctCandidate(const Position& position, SkipDisplayCont
         nextPosition = nextPosition.next(Character);
         if (nextPosition.isCandidate() && nextPosition.downstream() != downstreamStart)
             return nextPosition;
-        if (RefPtr node = nextPosition.containerNode()) {
+        if (auto* node = nextPosition.containerNode()) {
             if (!node->renderer()) {
                 if (skipDisplayContents == SkipDisplayContents::No) {
                     if (auto* element = dynamicDowncast<Element>(node); element && element->hasDisplayContents())
                         continue;
                 }
-                nextPosition = lastPositionInOrAfterNode(node.get());
+                nextPosition = lastPositionInOrAfterNode(node);
             }
         }
     }
@@ -262,9 +262,9 @@ Position previousVisuallyDistinctCandidate(const Position& position)
         previousPosition = previousPosition.previous(Character);
         if (previousPosition.isCandidate() && previousPosition.downstream() != downstreamStart)
             return previousPosition;
-        if (RefPtr node = previousPosition.containerNode()) {
+        if (auto* node = previousPosition.containerNode()) {
             if (!node->renderer())
-                previousPosition = firstPositionInOrBeforeNode(node.get());
+                previousPosition = firstPositionInOrBeforeNode(node);
         }
     }
     return { };
@@ -282,7 +282,7 @@ Position firstEditablePositionAfterPositionInRoot(const Position& position, Cont
     Position candidate = position;
 
     if (&position.deprecatedNode()->treeScope() != &highestRoot->treeScope()) {
-        RefPtr shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
+        auto* shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
         if (!shadowAncestor)
             return { };
 
@@ -290,7 +290,7 @@ Position firstEditablePositionAfterPositionInRoot(const Position& position, Cont
     }
 
     while (candidate.deprecatedNode() && !isEditablePosition(candidate) && candidate.deprecatedNode()->isDescendantOf(*highestRoot))
-        candidate = isAtomicNode(protect(candidate.deprecatedNode())) ? positionInParentAfterNode(protect(*candidate.deprecatedNode())) : nextVisuallyDistinctCandidate(candidate);
+        candidate = isAtomicNode(candidate.deprecatedNode()) ? positionInParentAfterNode(*candidate.deprecatedNode()) : nextVisuallyDistinctCandidate(candidate);
 
     if (candidate.deprecatedNode() && !candidate.deprecatedNode()->isInclusiveDescendantOf(*highestRoot))
         return { };
@@ -310,15 +310,15 @@ Position lastEditablePositionBeforePositionInRoot(const Position& position, Cont
     Position candidate = position;
 
     if (&position.deprecatedNode()->treeScope() != &highestRoot->treeScope()) {
-        RefPtr shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
+        auto* shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
         if (!shadowAncestor)
             return { };
 
-        candidate = firstPositionInOrBeforeNode(shadowAncestor.get());
+        candidate = firstPositionInOrBeforeNode(shadowAncestor);
     }
 
     while (candidate.deprecatedNode() && !isEditablePosition(candidate) && candidate.deprecatedNode()->isDescendantOf(*highestRoot))
-        candidate = isAtomicNode(protect(candidate.deprecatedNode())) ? positionInParentBeforeNode(protect(*candidate.deprecatedNode())) : previousVisuallyDistinctCandidate(candidate);
+        candidate = isAtomicNode(candidate.deprecatedNode()) ? positionInParentBeforeNode(*candidate.deprecatedNode()) : previousVisuallyDistinctCandidate(candidate);
 
     if (candidate.deprecatedNode() && !candidate.deprecatedNode()->isInclusiveDescendantOf(*highestRoot))
         return { };
@@ -342,14 +342,14 @@ bool isInline(const Node& node)
 // FIXME: Pass a position to this function. The enclosing block of [table, x] for example, should be the 
 // block that contains the table and not the table, and this function should be the only one responsible for 
 // knowing about these kinds of special cases.
-RefPtr<Element> enclosingBlock(RefPtr<Node> node, EditingBoundaryCrossingRule rule)
+Element* enclosingBlock(Node* node, EditingBoundaryCrossingRule rule)
 {
-    return dynamicDowncast<Element>(enclosingNodeOfType(firstPositionInOrBeforeNode(node.get()), isBlock, rule));
+    return dynamicDowncast<Element>(enclosingNodeOfType(firstPositionInOrBeforeNode(node), isBlock, rule));
 }
 
 TextDirection directionOfEnclosingBlock(const Position& position)
 {
-    auto block = enclosingBlock(protect(position.containerNode()));
+    auto* block = enclosingBlock(position.containerNode());
     if (!block)
         return TextDirection::LTR;
     CheckedPtr renderer = block->renderer();
@@ -427,28 +427,28 @@ const String& nonBreakingSpaceString()
     return nonBreakingSpaceString;
 }
 
-RefPtr<Element> isFirstPositionAfterTable(const VisiblePosition& position)
+Element* isFirstPositionAfterTable(const VisiblePosition& position)
 {
     Position upstream(position.deepEquivalent().upstream());
-    RefPtr node = upstream.deprecatedNode();
+    auto* node = upstream.deprecatedNode();
     if (!node)
         return nullptr;
     CheckedPtr renderer = node->renderer();
     if (!renderer || !renderer->isRenderTable() || !upstream.atLastEditingPositionForNode())
         return nullptr;
-    return downcast<Element>(node.releaseNonNull());
+    return downcast<Element>(node);
 }
 
-RefPtr<Element> isLastPositionBeforeTable(const VisiblePosition& position)
+Element* isLastPositionBeforeTable(const VisiblePosition& position)
 {
     Position downstream(position.deepEquivalent().downstream());
-    RefPtr node = downstream.deprecatedNode();
+    auto* node = downstream.deprecatedNode();
     if (!node)
         return nullptr;
     CheckedPtr renderer = node->renderer();
     if (!renderer || !renderer->isRenderTable() || !downstream.atFirstEditingPositionForNode())
         return nullptr;
-    return downcast<Element>(node.releaseNonNull());
+    return downcast<Element>(node);
 }
 
 // Returns the visible position at the beginning of a node
@@ -476,15 +476,14 @@ VisiblePosition closestEditablePositionInElementForAbsolutePoint(const Element& 
     if (!element.isConnected() || !element.document().frame())
         return { };
 
-    Ref<const Element> protectedElement { element };
-    protect(element.document())->updateLayoutIgnorePendingStylesheets();
+    element.document().updateLayoutIgnorePendingStylesheets();
 
     CheckedPtr renderer = element.renderer();
     // Look at the inner element of a form control, not the control itself, as it is the editable part.
-    if (RefPtr formControlElement = dynamicDowncast<HTMLTextFormControlElement>(element)) {
+    if (auto* formControlElement = dynamicDowncast<HTMLTextFormControlElement>(element)) {
         if (!formControlElement->isInnerTextElementEditable())
             return { };
-        if (RefPtr innerTextElement = formControlElement->innerTextElement())
+        if (auto* innerTextElement = formControlElement->innerTextElement())
             renderer = innerTextElement->renderer();
     }
     if (!renderer)
@@ -506,13 +505,13 @@ bool isListItem(const Node& node)
     return isListHTMLElement(node.parentNode()) || (node.renderer() && node.renderer()->isRenderListItem());
 }
 
-RefPtr<Element> enclosingElementWithTag(const Position& position, const QualifiedName& tagName)
+Element* enclosingElementWithTag(const Position& position, const QualifiedName& tagName)
 {
-    auto root = highestEditableRoot(position);
-    for (RefPtr node = position.deprecatedNode(); node; node = node->parentNode()) {
+    auto* root = highestEditableRoot(position);
+    for (auto* node = position.deprecatedNode(); node; node = node->parentNode()) {
         if (root && !node->hasEditableStyle())
             continue;
-        RefPtr element = dynamicDowncast<Element>(*node);
+        auto* element = dynamicDowncast<Element>(*node);
         if (!element)
             continue;
         if (element->hasTagName(tagName))
@@ -523,12 +522,12 @@ RefPtr<Element> enclosingElementWithTag(const Position& position, const Qualifie
     return nullptr;
 }
 
-RefPtr<Node> enclosingNodeOfType(const Position& position, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule rule)
+Node* enclosingNodeOfType(const Position& position, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule rule)
 {
     // FIXME: support CanSkipCrossEditingBoundary
     ASSERT(rule == EditingBoundaryCrossingRule::CanCross || rule == EditingBoundaryCrossingRule::CannotCross);
-    auto root = rule == EditingBoundaryCrossingRule::CannotCross ? highestEditableRoot(position) : nullptr;
-    for (RefPtr n = position.deprecatedNode(); n; n = n->parentNode()) {
+    auto* root = rule == EditingBoundaryCrossingRule::CannotCross ? highestEditableRoot(position) : nullptr;
+    for (auto* n = position.deprecatedNode(); n; n = n->parentNode()) {
         // Don't return a non-editable node if the input position was editable, since
         // the callers from editing will no doubt want to perform editing inside the returned node.
         if (root && !n->hasEditableStyle())
@@ -541,15 +540,15 @@ RefPtr<Node> enclosingNodeOfType(const Position& position, bool (*nodeIsOfType)(
     return nullptr;
 }
 
-RefPtr<Node> highestEnclosingNodeOfType(const Position& position, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule rule, Node* stayWithin)
+Node* highestEnclosingNodeOfType(const Position& position, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule rule, Node* stayWithin)
 {
-    RefPtr<Node> highest;
-    RefPtr root = rule == EditingBoundaryCrossingRule::CannotCross ? highestEditableRoot(position) : nullptr;
-    for (RefPtr<Node> n = position.containerNode(); n && n != stayWithin; n = n->parentNode()) {
+    Node* highest = nullptr;
+    auto* root = rule == EditingBoundaryCrossingRule::CannotCross ? highestEditableRoot(position) : nullptr;
+    for (Node* n = position.containerNode(); n && n != stayWithin; n = n->parentNode()) {
         if (root && !n->hasEditableStyle())
             continue;
         if (nodeIsOfType(*n))
-            highest = n.get();
+            highest = n;
         if (n == root)
             break;
     }
@@ -570,26 +569,26 @@ NODELETE static bool hasARenderedDescendant(Node* node, Node* excludedNode)
     return false;
 }
 
-RefPtr<Node> highestNodeToRemoveInPruning(Node* node)
+Node* highestNodeToRemoveInPruning(Node* node)
 {
-    RefPtr<Node> previousNode;
-    RefPtr rootEditableElement = node ? node->rootEditableElement() : nullptr;
-    for (RefPtr currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
+    Node* previousNode = nullptr;
+    auto* rootEditableElement = node ? node->rootEditableElement() : nullptr;
+    for (auto* currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
         if (CheckedPtr renderer = currentNode->renderer()) {
-            if (!renderer->canHaveChildren() || hasARenderedDescendant(currentNode.get(), previousNode.get()) || rootEditableElement == currentNode.get())
+            if (!renderer->canHaveChildren() || hasARenderedDescendant(currentNode, previousNode) || rootEditableElement == currentNode)
                 return previousNode;
         }
-        previousNode = currentNode.get();
+        previousNode = currentNode;
     }
     return nullptr;
 }
 
-RefPtr<Element> enclosingTableCell(const Position& position)
+Element* enclosingTableCell(const Position& position)
 {
     return downcast<Element>(enclosingNodeOfType(position, isTableCell));
 }
 
-RefPtr<Element> enclosingAnchorElement(const Position& p)
+Element* enclosingAnchorElement(const Position& p)
 {
     for (auto* node = p.deprecatedNode(); node; node = node->parentNode()) {
         if (auto* element = dynamicDowncast<Element>(*node); element && element->isLink())
@@ -598,12 +597,12 @@ RefPtr<Element> enclosingAnchorElement(const Position& p)
     return nullptr;
 }
 
-RefPtr<HTMLElement> enclosingList(Node* node)
+HTMLElement* enclosingList(Node* node)
 {
     if (!node)
         return nullptr;
         
-    RefPtr root = highestEditableRoot(firstPositionInOrBeforeNode(node));
+    auto* root = highestEditableRoot(firstPositionInOrBeforeNode(node));
     
     for (auto* ancestor = node->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
         auto* htmlElement = dynamicDowncast<HTMLElement>(*ancestor);
@@ -616,14 +615,14 @@ RefPtr<HTMLElement> enclosingList(Node* node)
     return nullptr;
 }
 
-RefPtr<Node> enclosingListChild(Node* node)
+Node* enclosingListChild(Node* node)
 {
     if (!node)
         return nullptr;
 
     // Check for a list item element, or for a node whose parent is a list element. Such a node
     // will appear visually as a list item (but without a list marker)
-    RefPtr root = highestEditableRoot(firstPositionInOrBeforeNode(node));
+    auto* root = highestEditableRoot(firstPositionInOrBeforeNode(node));
     
     // FIXME: This function is inappropriately named since it starts with node instead of node->parentNode()
     for (auto* n = node; n && n->parentNode(); n = n->parentNode()) {
@@ -637,15 +636,15 @@ RefPtr<Node> enclosingListChild(Node* node)
 }
 
 // FIXME: This function should not need to call isStartOfParagraph/isEndOfParagraph.
-RefPtr<Node> enclosingEmptyListItem(const VisiblePosition& position)
+Node* enclosingEmptyListItem(const VisiblePosition& position)
 {
     // Check that position is on a line by itself inside a list item
-    RefPtr listChildNode = enclosingListChild(protect(position.deepEquivalent().deprecatedNode()).get());
+    auto* listChildNode = enclosingListChild(position.deepEquivalent().deprecatedNode());
     if (!listChildNode || !isStartOfParagraph(position) || !isEndOfParagraph(position))
         return nullptr;
 
-    VisiblePosition firstInListChild(firstPositionInOrBeforeNode(listChildNode.get()));
-    VisiblePosition lastInListChild(lastPositionInOrAfterNode(listChildNode.get()));
+    VisiblePosition firstInListChild(firstPositionInOrBeforeNode(listChildNode));
+    VisiblePosition lastInListChild(lastPositionInOrAfterNode(listChildNode));
 
     if (firstInListChild != position || lastInListChild != position)
         return nullptr;
@@ -653,16 +652,16 @@ RefPtr<Node> enclosingEmptyListItem(const VisiblePosition& position)
     return listChildNode;
 }
 
-RefPtr<HTMLElement> outermostEnclosingList(Node* node, Node* rootList)
+HTMLElement* outermostEnclosingList(Node* node, Node* rootList)
 {
-    RefPtr list = enclosingList(node);
+    auto* list = enclosingList(node);
     if (!list)
         return nullptr;
 
-    while (RefPtr nextList = enclosingList(list.get())) {
+    while (auto* nextList = enclosingList(list)) {
         if (nextList == rootList)
             break;
-        list = WTF::move(nextList);
+        list = nextList;
     }
 
     return list;
@@ -700,7 +699,7 @@ static Node* nextNodeConsideringAtomicNodes(const Node* node)
         return node->firstChild();
     if (node->nextSibling())
         return node->nextSibling();
-    RefPtr<const Node> n = node;
+    const Node* n = node;
     while (n && !n->nextSibling())
         n = n->parentNode();
     if (n)
@@ -780,7 +779,7 @@ bool isEmptyTableCell(const Node* node)
     return !childRenderer->nextSibling();
 }
 
-Ref<HTMLElement> createDefaultParagraphElement(Document& document)
+HTMLElement& createDefaultParagraphElement(Document& document)
 {
     switch (document.editor().defaultParagraphSeparator()) {
     case EditorParagraphSeparator::div:
@@ -791,12 +790,12 @@ Ref<HTMLElement> createDefaultParagraphElement(Document& document)
     return HTMLParagraphElement::create(document);
 }
 
-Ref<HTMLElement> createHTMLElement(Document& document, const QualifiedName& name)
+HTMLElement& createHTMLElement(Document& document, const QualifiedName& name)
 {
     return HTMLElementFactory::createElement(name, document);
 }
 
-Ref<HTMLElement> createHTMLElement(Document& document, const AtomString& tagName)
+HTMLElement& createHTMLElement(Document& document, const AtomString& tagName)
 {
     return createHTMLElement(document, QualifiedName(nullAtom(), tagName, xhtmlNamespaceURI));
 }
@@ -813,24 +812,24 @@ HTMLSpanElement* parentTabSpanNode(Node* node)
     return is<Text>(node) ? tabSpanNode(node->parentNode()) : nullptr;
 }
 
-static Ref<Element> createTabSpanElement(Document& document, Text& tabTextNode)
+static Element& createTabSpanElement(Document& document, Text& tabTextNode)
 {
-    auto spanElement = HTMLSpanElement::create(document);
+    auto& spanElement = HTMLSpanElement::create(document);
 
-    spanElement->setAttributeWithoutSynchronization(classAttr, AppleTabSpanClass);
-    spanElement->setAttribute(styleAttr, "white-space:pre"_s);
+    spanElement.setAttributeWithoutSynchronization(classAttr, AppleTabSpanClass);
+    spanElement.setAttribute(styleAttr, "white-space:pre"_s);
 
-    spanElement->appendChild(tabTextNode);
+    spanElement.appendChild(tabTextNode);
 
     return spanElement;
 }
 
-Ref<Element> createTabSpanElement(Document& document, String&& tabText)
+Element& createTabSpanElement(Document& document, String&& tabText)
 {
     return createTabSpanElement(document, document.createTextNode(WTF::move(tabText)));
 }
 
-Ref<Element> createTabSpanElement(Document& document)
+Element& createTabSpanElement(Document& document)
 {
     return createTabSpanElement(document, document.createEditingTextNode("\t"_s));
 }
@@ -838,7 +837,7 @@ Ref<Element> createTabSpanElement(Document& document)
 unsigned numEnclosingMailBlockquotes(const Position& position)
 {
     unsigned count = 0;
-    for (RefPtr node = position.deprecatedNode(); node; node = node->parentNode()) {
+    for (auto* node = position.deprecatedNode(); node; node = node->parentNode()) {
         if (isMailBlockquote(*node))
             ++count;
     }
@@ -893,20 +892,20 @@ static bool isCodeElement(const HTMLElement& element)
 }
 
 // The code of the CommonMark form <pre><code>, the only element in the block apart from line breaks and whitespace.
-RefPtr<HTMLElement> codeElementOfCodeBlock(const Element& block)
+HTMLElement* codeElementOfCodeBlock(const Element& block)
 {
-    RefPtr<HTMLElement> codeElement;
-    for (RefPtr child = block.firstChild(); child; child = child->nextSibling()) {
-        if (RefPtr text = dynamicDowncast<Text>(*child)) {
+    HTMLElement* codeElement = nullptr;
+    for (auto* child = block.firstChild(); child; child = child->nextSibling()) {
+        if (auto* text = dynamicDowncast<Text>(*child)) {
             if (!text->containsOnlyASCIIWhitespace())
                 return nullptr;
         } else if (is<Element>(*child)) {
             if (child->hasTagName(brTag))
                 continue;
-            RefPtr htmlElement = dynamicDowncast<HTMLElement>(*child);
+            auto* htmlElement = dynamicDowncast<HTMLElement>(*child);
             if (codeElement || !htmlElement || !isCodeElement(*htmlElement))
                 return nullptr;
-            codeElement = WTF::move(htmlElement);
+            codeElement = htmlElement;
         }
     }
     return codeElement;
@@ -970,7 +969,7 @@ bool lineBreakExistsAtPosition(const Position& position)
     if (!position.anchorNode()->renderer())
         return false;
 
-    RefPtr textNode = dynamicDowncast<Text>(*position.anchorNode());
+    auto* textNode = dynamicDowncast<Text>(*position.anchorNode());
     if (!textNode || !textNode->renderer()->style().preserveNewline())
         return false;
 
@@ -991,7 +990,7 @@ VisibleSelection selectionForParagraphIteration(const VisibleSelection& original
     // if the start of the selection is inside that table, then the last paragraph
     // that we'll want modify is the last one inside the table, not the table itself
     // (a table is itself a paragraph).
-    if (RefPtr table = isFirstPositionAfterTable(endOfSelection)) {
+    if (auto* table = isFirstPositionAfterTable(endOfSelection)) {
         if (startOfSelection.deepEquivalent().deprecatedNode()->isDescendantOf(*table))
             newSelection = VisibleSelection(startOfSelection, endOfSelection.previous(EditingBoundaryCrossingRule::CannotCross));
     }
@@ -1000,7 +999,7 @@ VisibleSelection selectionForParagraphIteration(const VisibleSelection& original
     // and if the end of the selection is inside that table, then the first paragraph
     // we'll want to modify is the first one inside the table, not the paragraph
     // containing the table itself.
-    if (RefPtr table = isLastPositionBeforeTable(startOfSelection)) {
+    if (auto* table = isLastPositionBeforeTable(startOfSelection)) {
         if (endOfSelection.deepEquivalent().deprecatedNode()->isDescendantOf(*table))
             newSelection = VisibleSelection(startOfSelection.next(EditingBoundaryCrossingRule::CannotCross), endOfSelection);
     }
@@ -1014,27 +1013,35 @@ VisibleSelection selectionForParagraphIteration(const VisibleSelection& original
 // opertion is unreliable. TextIterator's TextIteratorBehavior::EmitsCharactersBetweenAllVisiblePositions mode needs to be fixed,
 // or these functions need to be changed to iterate using actual VisiblePositions.
 // FIXME: Deploy these functions everywhere that TextIterators are used to convert between VisiblePositions and indices.
-int indexForVisiblePosition(const VisiblePosition& visiblePosition, RefPtr<ContainerNode>& scope)
+int indexForVisiblePosition(const VisiblePosition& visiblePosition, ContainerNode*& scope)
 {
     if (visiblePosition.isNull())
         return 0;
 
     auto position = visiblePosition.deepEquivalent();
-    Ref document = *position.document();
+    auto& document = *position.document();
 
-    bool useAccessibilityEditability = AXObjectCache::accessibilityEnabled() && document->existingAXObjectCache();
-    auto editableRoot = highestEditableRoot(position, useAccessibilityEditability ? EditableType::AXRole : EditableType::Content);
-    if (editableRoot && !document->inDesignMode())
+    bool useAccessibilityEditability = AXObjectCache::accessibilityEnabled() && document.existingAXObjectCache();
+    auto* editableRoot = highestEditableRoot(position, useAccessibilityEditability ? EditableType::AXRole : EditableType::Content);
+    if (editableRoot && !document.inDesignMode())
         scope = editableRoot;
     else {
         if (position.containerNode()->isInShadowTree())
             scope = position.containerNode()->containingShadowRoot();
         else
-            scope = WTF::move(document);
+            scope = &document;
     }
 
     auto range = *makeSimpleRange(makeBoundaryPointBeforeNodeContents(*scope), position);
     return characterCount(range, TextIteratorBehavior::EmitsCharactersBetweenAllVisiblePositions);
+}
+
+int indexForVisiblePosition(const VisiblePosition& visiblePosition, GCPersistent<ContainerNode>& scope)
+{
+    ContainerNode* rawScope = nullptr;
+    int result = indexForVisiblePosition(visiblePosition, rawScope);
+    scope = rawScope;
+    return result;
 }
 
 // FIXME: Merge this function with the one above.
@@ -1049,12 +1056,12 @@ int indexForVisiblePosition(Node& node, const VisiblePosition& visiblePosition, 
 
 VisiblePosition visiblePositionForPositionWithOffset(const VisiblePosition& position, int offset)
 {
-    RefPtr<ContainerNode> root;
+    ContainerNode* root = nullptr;
     unsigned startIndex = indexForVisiblePosition(position, root);
     if (!root)
         return { };
 
-    return visiblePositionForIndex(startIndex + offset, root.get());
+    return visiblePositionForIndex(startIndex + offset, root);
 }
 
 VisiblePosition visiblePositionForIndex(int index, Node* scope, TextIteratorBehaviors behaviors, AllowUserSelectNone allowUserSelectNone)
@@ -1231,7 +1238,7 @@ LayoutRect localCaretRectInRendererForCaretPainting(const VisiblePosition& caret
         return LayoutRect();
     ASSERT(caretPosition.deepEquivalent().deprecatedNode()->renderer());
     auto [localRect, renderer] = caretPosition.localCaretRect();
-    return localCaretRectInRendererForRect(localRect, protect(caretPosition.deepEquivalent().deprecatedNode()), renderer.get(), caretPainter);
+    return localCaretRectInRendererForRect(localRect, caretPosition.deepEquivalent().deprecatedNode(), renderer.get(), caretPainter);
 }
 
 LayoutRect localCaretRectInRendererForRect(LayoutRect& localRect, Node* node, RenderObject* renderer, RenderBlock*& caretPainter)
@@ -1266,17 +1273,17 @@ IntRect absoluteBoundsForLocalCaretRect(RenderBlock* rendererForCaretPainting, c
     return rendererForCaretPainting->localToAbsoluteQuad(FloatRect(localRect), MapCoordinatesMode::UseTransforms, insideFixed).enclosingBoundingBox();
 }
 
-HashSet<Ref<HTMLImageElement>> visibleImageElementsInRangeWithNonLoadedImages(const SimpleRange& range)
+HashSet<GCPersistent<HTMLImageElement>> visibleImageElementsInRangeWithNonLoadedImages(const SimpleRange& range)
 {
-    HashSet<Ref<HTMLImageElement>> result;
+    HashSet<GCPersistent<HTMLImageElement>> result;
     for (TextIterator iterator(range); !iterator.atEnd(); iterator.advance()) {
-        RefPtr imageElement = dynamicDowncast<HTMLImageElement>(iterator.node());
+        auto* imageElement = dynamicDowncast<HTMLImageElement>(iterator.node());
         if (!imageElement)
             continue;
 
         RefPtr cachedImage = imageElement->cachedImage();
         if (cachedImage && cachedImage->isLoading())
-            result.add(imageElement.releaseNonNull());
+            result.add(*imageElement);
     }
     return result;
 }
@@ -1494,11 +1501,11 @@ static std::optional<SimpleRange> makeVisuallyContiguousIfNeeded(const SimpleRan
             if (!firstLineOnlyContainsSelectedTextInOppositeDirection)
                 continue;
 
-            if (RefPtr node = box->renderer().node()) {
+            if (auto* node = box->renderer().node()) {
                 if (box->isText())
-                    firstPositionForSelectedTextInOppositeDirectionOnFirstLine.emplace(node.releaseNonNull(), box->minimumCaretOffset());
+                    firstPositionForSelectedTextInOppositeDirectionOnFirstLine.emplace(*node, box->minimumCaretOffset());
                 else
-                    firstPositionForSelectedTextInOppositeDirectionOnFirstLine = makeBoundaryPointBeforeNode(node.releaseNonNull());
+                    firstPositionForSelectedTextInOppositeDirectionOnFirstLine = makeBoundaryPointBeforeNode(*node);
             }
         }
 
@@ -1517,11 +1524,11 @@ static std::optional<SimpleRange> makeVisuallyContiguousIfNeeded(const SimpleRan
             if (!lastLineOnlyContainsSelectedTextInOppositeDirection)
                 continue;
 
-            if (RefPtr node = box->renderer().node()) {
+            if (auto* node = box->renderer().node()) {
                 if (box->isText())
-                    lastPositionForSelectedTextInOppositeDirectionOnLastLine.emplace(node.releaseNonNull(), box->maximumCaretOffset());
+                    lastPositionForSelectedTextInOppositeDirectionOnLastLine.emplace(*node, box->maximumCaretOffset());
                 else
-                    lastPositionForSelectedTextInOppositeDirectionOnLastLine = makeBoundaryPointAfterNode(node.releaseNonNull());
+                    lastPositionForSelectedTextInOppositeDirectionOnLastLine = makeBoundaryPointAfterNode(*node);
             }
         }
 
@@ -1582,8 +1589,8 @@ EnclosingLayerInfomation computeEnclosingLayer(const SimpleRange& range)
     };
 
     auto [startLayer, endLayer] = [&] -> std::pair<CheckedPtr<RenderLayer>, CheckedPtr<RenderLayer>> {
-        if (RefPtr container = start.containerNode(); container && ImageOverlay::isInsideOverlay(*container)) {
-            RefPtr host = container->shadowHost();
+        if (auto* container = start.containerNode(); container && ImageOverlay::isInsideOverlay(*container)) {
+            auto* host = container->shadowHost();
             if (!host) {
                 ASSERT_NOT_REACHED();
                 return { };

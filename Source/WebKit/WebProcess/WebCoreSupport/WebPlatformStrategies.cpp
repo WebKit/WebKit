@@ -275,7 +275,7 @@ static void collectFrameWebArchives(WebCore::FrameIdentifier frameIdentifier, Ha
             continue;
         }
 
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 

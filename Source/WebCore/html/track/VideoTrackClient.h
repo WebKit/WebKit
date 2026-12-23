@@ -27,6 +27,7 @@
 
 #if ENABLE(VIDEO)
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
@@ -35,6 +36,7 @@ class VideoTrack;
 
 class VideoTrackClient : public AbstractRefCountedAndCanMakeWeakPtr<VideoTrackClient> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~VideoTrackClient() = default;
     virtual void videoTrackIdChanged(VideoTrack&) { }
     virtual void videoTrackKindChanged(VideoTrack&) { }

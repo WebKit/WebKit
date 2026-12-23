@@ -233,7 +233,7 @@ std::expected<WebCore::JSNode*, ErrorMessage> WebAutomationScriptState::nodeForN
 // FIXME: <https://webkit.org/b/328548> Use weak node-reference storage for Classic and BiDi.
 void WebAutomationScriptState::clearStaleNodes()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -264,7 +264,7 @@ void WebAutomationScriptState::clearStaleNodes()
             return;
         if (!hasEntry)
             break;
-        if (&uncheckedDowncast<WebCore::JSNode>(*node.getObject()).wrapped().shadowIncludingRoot() != document.get()) {
+        if (&uncheckedDowncast<WebCore::JSNode>(*node.getObject()).wrapped().shadowIncludingRoot() != document) {
             staleNodes.append(node);
             staleNodeHandles.append(nodeHandle);
         }

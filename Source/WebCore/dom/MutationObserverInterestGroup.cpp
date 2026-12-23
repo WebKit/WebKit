@@ -67,21 +67,20 @@ bool MutationObserverInterestGroup::isOldValueRequested() const
     return false;
 }
 
-void MutationObserverInterestGroup::enqueueMutationRecord(Ref<MutationRecord>&& mutationMoveIn)
+void MutationObserverInterestGroup::enqueueMutationRecord(MutationRecord& mutation)
 {
-    const Ref mutation = WTF::move(mutationMoveIn);
-    RefPtr<MutationRecord> mutationWithNullOldValue;
+    MutationRecord* mutationWithNullOldValue = nullptr;
     for (auto& observerOptionsPair : borrow(m_observers)) {
         Ref observer = observerOptionsPair.key.get();
         if (hasOldValue(observerOptionsPair.value)) {
-            observer->enqueueMutationRecord(mutation.copyRef());
+            observer->enqueueMutationRecord(mutation);
             continue;
         }
         if (!mutationWithNullOldValue) {
-            if (mutation->oldValue().isNull())
-                mutationWithNullOldValue = mutation.ptr();
+            if (mutation.oldValue().isNull())
+                mutationWithNullOldValue = &mutation;
             else
-                mutationWithNullOldValue = MutationRecord::createWithNullOldValue(mutation).ptr();
+                mutationWithNullOldValue = &MutationRecord::createWithNullOldValue(mutation);
         }
         observer->enqueueMutationRecord(*mutationWithNullOldValue);
     }

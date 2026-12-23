@@ -81,9 +81,9 @@ WebFoundTextRangeController::WebFoundTextRangeController(WebPage& webPage)
 
 static inline WebFoundTextRange createWebFoundTextRange(const SimpleRange& simpleRange)
 {
-    Ref document = simpleRange.startContainer().document();
-    RefPtr element = document->documentElement();
-    RefPtr frame = document->frame();
+    auto& document = simpleRange.startContainer().document();
+    auto* element = document.documentElement();
+    RefPtr frame = document.frame();
 
     // FIXME: We should get the character ranges at the same time as the SimpleRanges to avoid additional traversals.
     CharacterRange range = characterRange(makeBoundaryPointBeforeNodeContents(*element), simpleRange, WebCore::findIteratorOptions());
@@ -133,17 +133,17 @@ static Vector<WebFoundTextRange::CueData> findCueMatchesInFrame(Frame* frame, co
     if (!localFrame)
         return { };
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return { };
 
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return { };
 
     Vector<WebFoundTextRange::CueData> cueMatches;
     for (const auto& cueMatch : document->findCueMatches(string, core(options))) {
-        RefPtr mediaElement = cueMatch.mediaElement.get();
+        auto* mediaElement = cueMatch.mediaElement.get();
         if (!mediaElement)
             continue;
         auto documentOffset = characterRange(makeBoundaryPointBeforeNodeContents(*documentElement), makeRangeSelectingNodeContents(*mediaElement), WebCore::findIteratorOptions()).location;
@@ -207,7 +207,7 @@ void WebFoundTextRangeController::replaceFoundTextRangeWithString(const WebFound
     if (!simpleRange)
         return;
 
-    RefPtr document = documentForFoundTextRange(range);
+    auto* document = documentForFoundTextRange(range);
     if (!document)
         return;
 
@@ -223,17 +223,17 @@ void WebFoundTextRangeController::replaceFoundTextRangeWithString(const WebFound
 }
 
 #if ENABLE(VIDEO)
-RefPtr<WebCore::HTMLMediaElement> WebFoundTextRangeController::mediaElementForCueRange(const WebFoundTextRange& range) const
+WebCore::HTMLMediaElement* WebFoundTextRangeController::mediaElementForCueRange(const WebFoundTextRange& range) const
 {
     auto* cueData = std::get_if<WebFoundTextRange::CueData>(&range.data);
     if (!cueData)
         return nullptr;
 
-    RefPtr document = documentForFoundTextRange(range);
+    auto* document = documentForFoundTextRange(range);
     if (!document)
         return nullptr;
 
-    RefPtr<WebCore::HTMLMediaElement> result;
+    WebCore::HTMLMediaElement* result = nullptr;
     document->forEachMediaElement([&](WebCore::HTMLMediaElement& element) {
         if (!result && element.identifier() == cueData->mediaElementIdentifier)
             result = &element;
@@ -260,11 +260,11 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
     if (auto simpleRange = simpleRangeFromFoundTextRange(range)) {
         switch (style) {
         case FindDecorationStyle::Normal:
-            protect(protect(simpleRange->start.document())->markers())->removeMarkers(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
+            protect(simpleRange->start.document().markers())->removeMarkers(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
             textMatchMarkersDidChange();
             break;
         case FindDecorationStyle::Found: {
-            auto addedMarker = protect(protect(simpleRange->start.document())->markers())->addMarker(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
+            auto addedMarker = protect(simpleRange->start.document().markers())->addMarker(*simpleRange, WebCore::DocumentMarkerType::TextMatch);
             if (!addedMarker)
                 m_unhighlightedFoundRanges.add(range);
             break;
@@ -272,9 +272,9 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
         case FindDecorationStyle::Highlighted: {
             m_highlightedRange = range;
 
-            protect(protect(simpleRange->start.document())->markers())->addMarker(*simpleRange, WebCore::DocumentMarkerType::ActiveTextMatch);
+            protect(simpleRange->start.document().markers())->addMarker(*simpleRange, WebCore::DocumentMarkerType::ActiveTextMatch);
 
-            auto ancestorsRevealed = revealClosedDetailsAndHiddenUntilFoundAncestors(protect(simpleRange->startContainer()));
+            auto ancestorsRevealed = revealClosedDetailsAndHiddenUntilFoundAncestors(simpleRange->startContainer());
 
             if (m_findPageOverlay || shouldSendTextIndicator())
                 setTextIndicatorWithRange(*simpleRange);
@@ -286,7 +286,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
                     auto unhighlightedSimpleRange = simpleRangeFromFoundTextRange(unhighlightedRange);
                     if (!unhighlightedSimpleRange)
                         return false;
-                    return protect(protect(unhighlightedSimpleRange->start.document())->markers())->addMarker(*unhighlightedSimpleRange, WebCore::DocumentMarkerType::TextMatch);
+                    return protect(unhighlightedSimpleRange->start.document().markers())->addMarker(*unhighlightedSimpleRange, WebCore::DocumentMarkerType::TextMatch);
                 });
             }
             break;
@@ -308,7 +308,7 @@ void WebFoundTextRangeController::decorateTextRangeWithStyle(const WebFoundTextR
     if (style == FindDecorationStyle::Highlighted) {
         if (auto* cueData = std::get_if<WebFoundTextRange::CueData>(&range.data)) {
             m_highlightedRange = range;
-            if (RefPtr mediaElement = mediaElementForCueRange(range))
+            if (auto* mediaElement = mediaElementForCueRange(range))
                 mediaElement->setCurrentTime(Seconds::fromMilliseconds(cueData->seekTimeMilliseconds).seconds());
         }
     }
@@ -334,7 +334,7 @@ void WebFoundTextRangeController::scrollTextRangeToVisible(const WebFoundTextRan
                 return;
 
             WebCore::ScrollRectToVisibleOptions options;
-            RefPtr document = documentForFoundTextRange(range);
+            auto* document = documentForFoundTextRange(range);
             if (document && document->isTopDocument())
                 options.behavior = WebCore::ScrollBehavior::Smooth;
 
@@ -357,7 +357,7 @@ void WebFoundTextRangeController::scrollTextRangeToVisible(const WebFoundTextRan
         },
         [&] (const WebKit::WebFoundTextRange::CueData&) {
 #if ENABLE(VIDEO)
-            if (RefPtr mediaElement = mediaElementForCueRange(range))
+            if (auto* mediaElement = mediaElementForCueRange(range))
                 mediaElement->scrollIntoViewIfNeeded();
 #endif
         }
@@ -415,7 +415,7 @@ void WebFoundTextRangeController::requestRectForFoundTextRange(const WebFoundTex
 {
 #if ENABLE(VIDEO)
     if (std::holds_alternative<WebFoundTextRange::CueData>(range.data)) {
-        RefPtr mediaElement = mediaElementForCueRange(range);
+        auto* mediaElement = mediaElementForCueRange(range);
         completionHandler(mediaElement ? WebCore::FloatRect { mediaElement->boundingBoxInMainFrameViewCoordinates() } : WebCore::FloatRect { });
         return;
     }
@@ -538,8 +538,8 @@ void WebFoundTextRangeController::setTextIndicatorWithRange(const WebCore::Simpl
 
 void WebFoundTextRangeController::flashTextIndicatorAndUpdateSelectionWithRange(const WebCore::SimpleRange& range)
 {
-    Ref document = range.startContainer().document();
-    document->selection().setSelection(WebCore::VisibleSelection(range), WebCore::FrameSelection::defaultSetSelectionOptions(WebCore::UserTriggered::Yes));
+    auto& document = range.startContainer().document();
+    document.selection().setSelection(WebCore::VisibleSelection(range), WebCore::FrameSelection::defaultSetSelectionOptions(WebCore::UserTriggered::Yes));
 
     if (auto textIndicator = createTextIndicatorForRange(range, WebCore::TextIndicatorPresentationTransition::Bounce))
         protect(m_webPage.get())->setTextIndicator(WTF::move(textIndicator));
@@ -605,7 +605,7 @@ Vector<WebCore::FloatRect> WebFoundTextRangeController::rectsForTextMatchesInRec
         }
 #endif
 
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 
@@ -678,11 +678,11 @@ std::optional<WebCore::SimpleRange> WebFoundTextRangeController::simpleRangeFrom
         if (!std::holds_alternative<WebFoundTextRange::DOMData>(range.data))
             return std::nullopt;
 
-        RefPtr document = documentForFoundTextRange(range);
+        auto* document = documentForFoundTextRange(range);
         if (!document)
             return std::nullopt;
 
-        Ref documentElement = *document->documentElement();
+        auto& documentElement = *document->documentElement();
         auto domData = std::get<WebFoundTextRange::DOMData>(range.data);
         auto simpleRange = resolveCharacterRange(makeRangeSelectingNodeContents(documentElement), { domData.location, domData.length }, WebCore::findIteratorOptions());
         return simpleRange.makeWeakSimpleRange();

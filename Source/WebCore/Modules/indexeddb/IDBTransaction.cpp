@@ -609,7 +609,7 @@ void IDBTransaction::fireOnAbort()
     enqueueEvent(Event::create(eventNames().abortEvent, Event::CanBubble::Yes, Event::IsCancelable::No));
 }
 
-void IDBTransaction::enqueueEvent(Ref<Event>&& event)
+void IDBTransaction::enqueueEvent(Event& event)
 {
     ASSERT(m_state != IndexedDB::TransactionState::Finished);
     RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(m_database->originThread()));
@@ -617,7 +617,7 @@ void IDBTransaction::enqueueEvent(Ref<Event>&& event)
     if (!scriptExecutionContext() || isContextStopped())
         return;
 
-    queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(event));
+    queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, event);
 }
 
 ScriptExecutionContext* IDBTransaction::scriptExecutionContext() const

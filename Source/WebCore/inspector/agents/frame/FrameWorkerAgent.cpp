@@ -74,7 +74,7 @@ void FrameWorkerAgent::connectToAllWorkerInspectorProxies()
         if (!context)
             continue;
 
-        RefPtr document = dynamicDowncast<Document>(context.get());
+        auto* document = dynamicDowncast<Document>(context);
         if (!document || document->frame() != frame.ptr())
             continue;
 

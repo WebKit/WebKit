@@ -129,7 +129,13 @@ InspectorCanvas::InspectorCanvas(CanvasRenderingContext& context)
 CanvasRenderingContext* InspectorCanvas::canvasContext() const
 {
     auto* context = std::get_if<WeakRef<CanvasRenderingContext>>(&m_context);
-    return context ? context->ptr() : nullptr;
+    return context ? context->ptrAllowingHashTableEmptyValue() : nullptr;
+}
+
+bool InspectorCanvas::canvasContextWasCollected() const
+{
+    auto* context = std::get_if<WeakRef<CanvasRenderingContext>>(&m_context);
+    return context && !context->ptrAllowingHashTableEmptyValue();
 }
 
 #if ENABLE(WEBGPU)
@@ -148,6 +154,8 @@ GPUDevice* InspectorCanvas::deviceContext() const
 
 bool InspectorCanvas::hasActiveInspectorCanvasCallTracer() const
 {
+    if (canvasContextWasCollected())
+        return false;
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& context) {
             return context->hasActiveInspectorCanvasCallTracer();
@@ -162,6 +170,8 @@ bool InspectorCanvas::hasActiveInspectorCanvasCallTracer() const
 
 void InspectorCanvas::setHasActiveInspectorCanvasCallTracer(bool active)
 {
+    if (canvasContextWasCollected())
+        return;
     WTF::switchOn(m_context,
         [active](const WeakRef<CanvasRenderingContext>& context) {
             context->setHasActiveInspectorCanvasCallTracer(active);
@@ -182,29 +192,31 @@ static bool canvasContextMatchesDevice(const CanvasRenderingContext& context, co
 }
 #endif
 
-HashSet<Ref<HTMLCanvasElement>> InspectorCanvas::canvasElements() const
+GCRootedHashSet<HTMLCanvasElement*> InspectorCanvas::canvasElements() const
 {
+    if (canvasContextWasCollected())
+        return { };
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
 
-            HashSet<Ref<HTMLCanvasElement>> canvasElements;
-            if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
-                canvasElements.add(canvasElement.releaseNonNull());
+            GCRootedHashSet<HTMLCanvasElement*> canvasElements;
+            if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
+                canvasElements.add(canvasElement);
             return canvasElements;
         }
 #if ENABLE(WEBGPU)
         , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
 
-            HashSet<Ref<HTMLCanvasElement>> canvasElements;
+            GCRootedHashSet<HTMLCanvasElement*> canvasElements;
             Locker locker { CanvasRenderingContext::instancesLock() };
             for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
-                if (!context->isContextThread() || !canvasContextMatchesDevice(*context, device))
+                if (!context->isContextThread() || context->canvasWasFoundDeadByGC() || !canvasContextMatchesDevice(*context, device))
                     continue;
 
-                if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
-                    canvasElements.add(canvasElement.releaseNonNull());
+                if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
+                    canvasElements.add(canvasElement);
             }
             return canvasElements;
         }
@@ -214,6 +226,8 @@ HashSet<Ref<HTMLCanvasElement>> InspectorCanvas::canvasElements() const
 
 Vector<IntSize> InspectorCanvas::sizes() const
 {
+    if (canvasContextWasCollected())
+        return { };
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) -> Vector<IntSize> {
             Ref context = weakContext;
@@ -226,7 +240,7 @@ Vector<IntSize> InspectorCanvas::sizes() const
             Vector<IntSize> sizes;
             Locker locker { CanvasRenderingContext::instancesLock() };
             for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
-                if (!context->isContextThread() || !canvasContextMatchesDevice(*context, device))
+                if (!context->isContextThread() || context->canvasWasFoundDeadByGC() || !canvasContextMatchesDevice(*context, device))
                     continue;
 
                 sizes.appendIfNotContains(context->canvasBase().size());
@@ -239,12 +253,14 @@ Vector<IntSize> InspectorCanvas::sizes() const
 
 Vector<String> InspectorCanvas::cssCanvasNames() const
 {
+    if (canvasContextWasCollected())
+        return { };
     auto cssCanvasNames = WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
 
             Vector<String> cssCanvasNames;
-            if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase())) {
+            if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase())) {
                 if (String cssCanvasName = canvasElement->document().nameForCSSCanvasElement(*canvasElement); !cssCanvasName.isEmpty())
                     cssCanvasNames.append(cssCanvasName);
             }
@@ -257,10 +273,10 @@ Vector<String> InspectorCanvas::cssCanvasNames() const
             Vector<String> cssCanvasNames;
             Locker locker { CanvasRenderingContext::instancesLock() };
             for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
-                if (!context->isContextThread() || !canvasContextMatchesDevice(*context, device))
+                if (!context->isContextThread() || context->canvasWasFoundDeadByGC() || !canvasContextMatchesDevice(*context, device))
                     continue;
 
-                if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase())) {
+                if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase())) {
                     if (String cssCanvasName = canvasElement->document().nameForCSSCanvasElement(*canvasElement); !cssCanvasName.isEmpty())
                         cssCanvasNames.appendIfNotContains(cssCanvasName);
                 }
@@ -277,6 +293,8 @@ Vector<String> InspectorCanvas::cssCanvasNames() const
 
 ScriptExecutionContext* InspectorCanvas::scriptExecutionContext() const
 {
+    if (canvasContextWasCollected())
+        return nullptr;
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
@@ -293,6 +311,8 @@ ScriptExecutionContext* InspectorCanvas::scriptExecutionContext() const
 
 JSC::JSValue InspectorCanvas::resolveContext(JSC::JSGlobalObject* exec)
 {
+    if (canvasContextWasCollected())
+        return { };
     JSC::JSLockHolder lock(exec);
     auto* globalObject = deprecatedGlobalObjectForPrototype(exec);
 
@@ -324,33 +344,38 @@ JSC::JSValue InspectorCanvas::resolveContext(JSC::JSGlobalObject* exec)
     );
 }
 
-HashSet<Ref<Element>> InspectorCanvas::cssCanvasClientNodes() const
+GCRootedHashSet<Element*> InspectorCanvas::cssCanvasClientNodes() const
 {
-    return WTF::switchOn(m_context,
-        [](const WeakRef<CanvasRenderingContext>& weakContext) {
+    if (canvasContextWasCollected())
+        return { };
+    GCRootedHashSet<Element*> cssCanvasClientNodes;
+    WTF::switchOn(m_context,
+        [&](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
-            return protect(context->canvasBase())->cssCanvasClients();
+            for (auto& cssCanvasClientNode : protect(context->canvasBase())->cssCanvasClients())
+                cssCanvasClientNodes.add(cssCanvasClientNode.get());
         }
 #if ENABLE(WEBGPU)
-        , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
+        , [&](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
-            HashSet<Ref<Element>> cssCanvasClientNodes;
             Locker locker { CanvasRenderingContext::instancesLock() };
             for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
-                if (!context->isContextThread() || !canvasContextMatchesDevice(*context, device))
+                if (!context->isContextThread() || context->canvasWasFoundDeadByGC() || !canvasContextMatchesDevice(*context, device))
                     continue;
 
-                for (Ref cssCanvasClientNode : protect(context->canvasBase())->cssCanvasClients())
-                    cssCanvasClientNodes.add(WTF::move(cssCanvasClientNode));
+                for (auto& cssCanvasClientNode : protect(context->canvasBase())->cssCanvasClients())
+                    cssCanvasClientNodes.add(cssCanvasClientNode.get());
             }
-            return cssCanvasClientNodes;
         }
 #endif
     );
+    return cssCanvasClientNodes;
 }
 
 size_t InspectorCanvas::memoryCost() const
 {
+    if (canvasContextWasCollected())
+        return 0;
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
@@ -364,7 +389,7 @@ size_t InspectorCanvas::memoryCost() const
             CheckedSize memoryCost = device->memoryCost();
             Locker locker { CanvasRenderingContext::instancesLock() };
             for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
-                if (!context->isContextThread() || !canvasContextMatchesDevice(*context, device))
+                if (!context->isContextThread() || context->canvasWasFoundDeadByGC() || !canvasContextMatchesDevice(*context, device))
                     continue;
                 memoryCost += context->memoryCost();
             }
@@ -858,6 +883,8 @@ Inspector::Protocol::ErrorStringOr<String> InspectorCanvas::getContentAsDataURL(
 
 Inspector::Protocol::ErrorStringOr<String> InspectorCanvas::getContentAsDataURL()
 {
+    if (canvasContextWasCollected())
+        return makeUnexpected("Canvas was destroyed."_s);
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
@@ -870,7 +897,7 @@ Inspector::Protocol::ErrorStringOr<String> InspectorCanvas::getContentAsDataURL(
             {
                 Locker locker { CanvasRenderingContext::instancesLock() };
                 for (SUPPRESS_UNCOUNTED_ARG auto* candidate : CanvasRenderingContext::instances()) {
-                    if (!candidate->isContextThread() || !canvasContextMatchesDevice(*candidate, device))
+                    if (!candidate->isContextThread() || candidate->canvasWasFoundDeadByGC() || !canvasContextMatchesDevice(*candidate, device))
                         continue;
                     if (context) {
                         context = nullptr;
@@ -937,7 +964,7 @@ int InspectorCanvas::indexForData(DuplicateDataVariant data)
 
     RefPtr<JSON::Value> item;
     WTF::switchOn(data,
-        [&](const Ref<HTMLImageElement>& imageElement) {
+        [&](const GCPersistent<HTMLImageElement>& imageElement) {
             String dataURL = "data:,"_s;
 
             if (auto drawableImage = imageElement->drawableImageForSourceImage(DefaultSizing { }))
@@ -946,7 +973,7 @@ int InspectorCanvas::indexForData(DuplicateDataVariant data)
             index = indexForData(WTF::move(dataURL));
         },
 #if ENABLE(VIDEO)
-        [&](Ref<HTMLVideoElement>& videoElement) {
+        [&](GCPersistent<HTMLVideoElement>& videoElement) {
             unsigned videoWidth = videoElement->videoWidth();
             unsigned videoHeight = videoElement->videoHeight();
             RefPtr imageBuffer = ImageBuffer::create(FloatSize(videoWidth, videoHeight), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
@@ -955,7 +982,7 @@ int InspectorCanvas::indexForData(DuplicateDataVariant data)
             index = indexForData(encodeDataURL(WTF::move(imageBuffer), "image/png"_s, std::nullopt));
         },
 #endif
-        [&](Ref<HTMLCanvasElement>& canvasElement) {
+        [&](GCPersistent<HTMLCanvasElement>& canvasElement) {
             String dataURL = "data:,"_s;
 
             ExceptionOr<UncachedString> result = canvasElement->toDataURL("image/png"_s);

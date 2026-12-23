@@ -81,6 +81,7 @@
 #import <WebCore/FontCache.h>
 #import <WebCore/FontCacheCoreText.h>
 #import <WebCore/FontCascade.h>
+#import <WebCore/GCRootedContainers.h>
 #import <WebCore/HistoryController.h>
 #import <WebCore/HistoryItem.h>
 #import <WebCore/IOSurface.h>
@@ -1369,7 +1370,12 @@ void WebProcess::setTextScaleFactor(std::optional<float> textScaleFactor)
     if (textScaleFactor == WebCore::textScaleFactor())
         return;
     WebCore::setTextScaleFactor(textScaleFactor);
-    for (Ref document : copyToVectorOf<Ref<Document>>(Document::allDocuments())) {
+    GCRootedVector<Document*> documents;
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            documents.append(document);
+    }
+    for (auto* document : documents) {
         if (document->textScaleMeta() == TextScaleMeta::Scale)
             document->updateStyleAfterChangeInEnvironment();
     }

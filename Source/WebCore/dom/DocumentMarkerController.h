@@ -27,6 +27,8 @@
 #pragma once
 
 #include <WebCore/DocumentMarker.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/Timer.h>
 #include <memory>
 #include <wtf/HashMap.h>
@@ -120,13 +122,13 @@ public:
 
 private:
     struct TextRange {
-        Ref<Node> node;
+        GCPersistent<Node> node;
         OffsetRange range;
     };
     Vector<TextRange> collectTextRanges(const SimpleRange&);
 
     using MarkerList = Vector<UniqueRef<RenderedDocumentMarker>>;
-    using MarkerMap = HashMap<Ref<Node>, std::unique_ptr<MarkerList>>;
+    using MarkerMap = HashMap<GCPersistent<Node>, std::unique_ptr<MarkerList>>;
 
     NODELETE bool possiblyHasMarkers(OptionSet<DocumentMarkerType>) const;
     OptionSet<DocumentMarkerType> removeMarkersFromList(MarkerMap::iterator, OptionSet<DocumentMarkerType>, NOESCAPE const Function<FilterMarkerResult(const RenderedDocumentMarker&)>& filterFunction = nullptr);
@@ -142,7 +144,7 @@ private:
     MarkerMap m_markers;
     // Provide a quick way to determine whether a particular marker type is absent without going through the map.
     OptionSet<DocumentMarkerType> m_possiblyExistingMarkerTypes;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
 
     Timer m_fadeAnimationTimer;
     Timer m_writingToolsTextSuggestionAnimationTimer;

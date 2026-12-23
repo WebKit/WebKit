@@ -32,6 +32,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "ElementInlinesLight.h"
+#include "JSMathMLElement.h"
 #include "NodeName.h"
 #include "RenderMathMLSpace.h"
 #include "RenderObjectInlines.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLSpaceElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLSpaceElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -48,9 +49,9 @@ MathMLSpaceElement::MathMLSpaceElement(const QualifiedName& tagName, Document& d
 {
 }
 
-Ref<MathMLSpaceElement> MathMLSpaceElement::create(const QualifiedName& tagName, Document& document)
+MathMLSpaceElement& MathMLSpaceElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLSpaceElement(tagName, document));
+    return *new MathMLSpaceElement(tagName, document);
 }
 
 MathMLElement::Length MathMLSpaceElement::width() const

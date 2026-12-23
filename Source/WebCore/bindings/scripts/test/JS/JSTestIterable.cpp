@@ -193,7 +193,7 @@ JSC_DEFINE_CUSTOM_GETTER(jsTestIterableConstructor, (JSGlobalObject* lexicalGlob
 struct TestIterableIteratorTraits {
     static constexpr JSDOMIteratorType type = JSDOMIteratorType::Set;
     using KeyType = void;
-    using ValueType = IDLInterface<TestNode>;
+    using ValueType = IDLGCInterface<TestNode>;
 };
 
 using TestIterableIteratorBase = JSDOMIteratorBase<JSTestIterable, TestIterableIteratorTraits>;

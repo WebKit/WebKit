@@ -54,7 +54,7 @@ ExceptionOr<Ref<DOMFormData>> DOMFormData::create(ScriptExecutionContext& contex
     if (!form)
         return formData;
 
-    RefPtr<HTMLFormControlElement> control;
+    HTMLFormControlElement* control = nullptr;
     if (submitter) {
         control = dynamicDowncast<HTMLFormControlElement>(*submitter);
         if (!control || !control->isSubmitButton())
@@ -62,7 +62,7 @@ ExceptionOr<Ref<DOMFormData>> DOMFormData::create(ScriptExecutionContext& contex
         if (control->form() != form)
             return Exception { ExceptionCode::NotFoundError, "The specified element is not owned by this form element."_s };
     }
-    auto result = form->constructEntryList(control.get(), WTF::move(formData), nullptr);
+    auto result = form->constructEntryList(control, WTF::move(formData), nullptr);
     
     if (!result)
         return Exception { ExceptionCode::InvalidStateError, "Already constructing Form entry list."_s };

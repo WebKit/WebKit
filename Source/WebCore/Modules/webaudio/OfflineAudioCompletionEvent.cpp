@@ -30,6 +30,7 @@
 
 #include "AudioBuffer.h"
 #include "EventNames.h"
+#include "JSOfflineAudioCompletionEvent.h"
 #include "OfflineAudioCompletionEventInit.h"
 #include <JavaScriptCore/GenericTypedArrayViewInlines.h>
 #include <JavaScriptCore/TypedArrayAdaptors.h>
@@ -37,16 +38,16 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(OfflineAudioCompletionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(OfflineAudioCompletionEvent);
 
-Ref<OfflineAudioCompletionEvent> OfflineAudioCompletionEvent::create(Ref<AudioBuffer>&& renderedBuffer)
+OfflineAudioCompletionEvent& OfflineAudioCompletionEvent::create(Ref<AudioBuffer>&& renderedBuffer)
 {
-    return adoptRef(*new OfflineAudioCompletionEvent(WTF::move(renderedBuffer)));
+    return *new OfflineAudioCompletionEvent(WTF::move(renderedBuffer));
 }
 
-Ref<OfflineAudioCompletionEvent> OfflineAudioCompletionEvent::create(const AtomString& eventType, OfflineAudioCompletionEventInit&& init)
+OfflineAudioCompletionEvent& OfflineAudioCompletionEvent::create(const AtomString& eventType, OfflineAudioCompletionEventInit&& init)
 {
-    return adoptRef(*new OfflineAudioCompletionEvent(eventType, WTF::move(init)));
+    return *new OfflineAudioCompletionEvent(eventType, WTF::move(init));
 }
 
 OfflineAudioCompletionEvent::OfflineAudioCompletionEvent(Ref<AudioBuffer>&& renderedBuffer)

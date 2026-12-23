@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGFETileElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFETileElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFETileElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFETileElement);
 public:
-    static Ref<SVGFETileElement> create(const QualifiedName&, Document&);
+    static SVGFETileElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     SVGAnimatedString& in1Animated() LIFETIME_BOUND { return m_in1; }

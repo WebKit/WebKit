@@ -51,7 +51,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderMultiColumnSet);
 
 RenderMultiColumnSet::RenderMultiColumnSet(RenderFragmentedFlow& fragmentedFlow, UniqueRef<Style::ComputedStyle>&& style)
-    : RenderFragmentContainer(Type::MultiColumnSet, protect(fragmentedFlow.document()), WTF::move(style), &fragmentedFlow)
+    : RenderFragmentContainer(Type::MultiColumnSet, fragmentedFlow.document(), WTF::move(style), &fragmentedFlow)
     , m_maxColumnHeight(RenderFragmentedFlow::maxLogicalHeight())
     , m_minSpaceShortage(RenderFragmentedFlow::maxLogicalHeight())
 {
@@ -1277,10 +1277,10 @@ void RenderMultiColumnSet::updateHitTestResult(HitTestResult& result, const Layo
     
     // Note this does not work with column spans, but once we implement RenderPageSet, we can move this code
     // over there instead (and spans of course won't be allowed on pages).
-    if (RefPtr node = nodeForHitTest()) {
-        result.setInnerNode(node.get());
+    if (auto* node = nodeForHitTest()) {
+        result.setInnerNode(node);
         if (!result.innerNonSharedNode())
-            result.setInnerNonSharedNode(node.get());
+            result.setInnerNonSharedNode(node);
         LayoutPoint adjustedPoint = translateFragmentPointToFragmentedFlow(point);
         protect(view())->offsetForContents(adjustedPoint);
         result.setLocalPoint(adjustedPoint);

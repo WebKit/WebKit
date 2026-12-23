@@ -26,10 +26,6 @@
 
 #include <WebCore/AbstractRange.h>
 #include <WebCore/RangeBoundaryPoint.h>
-#include <wtf/CheckedRef.h>
-#include <wtf/Lock.h>
-#include <wtf/Locker.h>
-#include <wtf/ThreadAssertions.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -44,25 +40,25 @@ class TrustedHTML;
 
 struct SimpleRange;
 
-class Range final : public AbstractRange, public CanMakeSingleThreadWeakPtr<Range> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(Range, WEBCORE_EXPORT);
+class Range final : public AbstractRange {
+    WEBCORE_MAKE_GC_ALLOCATED(Range);
     WTF_MAKE_NONCOPYABLE(Range);
 public:
-    WEBCORE_EXPORT static Ref<Range> create(Document&);
+    WEBCORE_EXPORT static Range& create(Document&);
     WEBCORE_EXPORT ~Range();
 
-    NODELETE Node& startContainer() const final { assertIsOwnerThread(); return m_start.container(); }
-    unsigned startOffset() const final { assertIsOwnerThread(); return m_start.offset(); }
-    Node& endContainer() const final { assertIsOwnerThread(); return m_end.container(); }
-    unsigned endOffset() const final { assertIsOwnerThread(); return m_end.offset(); }
-    bool collapsed() const final { assertIsOwnerThread(); return m_start == m_end; }
+    NODELETE Node& startContainer() const final { return m_start.container(); }
+    unsigned startOffset() const final { return m_start.offset(); }
+    Node& endContainer() const final { return m_end.container(); }
+    unsigned endOffset() const final { return m_end.offset(); }
+    bool collapsed() const final { return m_start == m_end; }
     WEBCORE_EXPORT Node* commonAncestorContainer() const;
 
     void resetDidChangeForHighlight() { m_didChangeForHighlight = false; }
     bool didChangeForHighlight() const { return m_didChangeForHighlight; }
 
-    WEBCORE_EXPORT ExceptionOr<void> setStart(Ref<Node>&&, unsigned offset);
-    WEBCORE_EXPORT ExceptionOr<void> setEnd(Ref<Node>&&, unsigned offset);
+    WEBCORE_EXPORT ExceptionOr<void> setStart(Node&, unsigned offset);
+    WEBCORE_EXPORT ExceptionOr<void> setEnd(Node&, unsigned offset);
     WEBCORE_EXPORT ExceptionOr<void> setStartBefore(Node&);
     WEBCORE_EXPORT ExceptionOr<void> setStartAfter(Node&);
     WEBCORE_EXPORT ExceptionOr<void> setEndBefore(Node&);
@@ -75,12 +71,12 @@ public:
     WEBCORE_EXPORT ExceptionOr<short> compareBoundaryPoints(unsigned short compareHow, const Range& sourceRange) const;
 
     WEBCORE_EXPORT ExceptionOr<void> deleteContents();
-    WEBCORE_EXPORT ExceptionOr<Ref<DocumentFragment>> extractContents();
-    WEBCORE_EXPORT ExceptionOr<Ref<DocumentFragment>> cloneContents();
-    WEBCORE_EXPORT ExceptionOr<void> insertNode(Ref<Node>&&);
+    WEBCORE_EXPORT ExceptionOr<DocumentFragment&> extractContents();
+    WEBCORE_EXPORT ExceptionOr<DocumentFragment&> cloneContents();
+    WEBCORE_EXPORT ExceptionOr<void> insertNode(Node&);
     WEBCORE_EXPORT ExceptionOr<void> surroundContents(Node&);
 
-    WEBCORE_EXPORT Ref<Range> cloneRange() const;
+    WEBCORE_EXPORT Range& cloneRange() const;
     static void detach() { }
 
     WEBCORE_EXPORT ExceptionOr<bool> isPointInRange(Node&, unsigned offset);
@@ -93,7 +89,7 @@ public:
     Ref<DOMRect> getBoundingClientRect() const;
     static Ref<DOMRect> boundingClientRect(const SimpleRange&);
 
-    WEBCORE_EXPORT ExceptionOr<Ref<DocumentFragment>> createContextualFragment(Variant<Ref<TrustedHTML>, String>&& fragment);
+    WEBCORE_EXPORT ExceptionOr<DocumentFragment&> createContextualFragment(Variant<Ref<TrustedHTML>, String>&& fragment);
 
     // Expand range to a unit (word or sentence or block or document) boundary.
     // Please refer to https://bugs.webkit.org/show_bug.cgi?id=27632 comment #5 for details.
@@ -126,13 +122,13 @@ public:
     // For use by garbage collection. Returns nullptr for ranges not assocated with selection.
     NODELETE LocalDOMWindow* window() const;
 
-    static ExceptionOr<RefPtr<Node>> checkNodeOffsetPair(Node&, unsigned offset);
+    static ExceptionOr<Node*> checkNodeOffsetPair(Node&, unsigned offset);
 
 #if ENABLE(TREE_DEBUGGING)
     String debugDescription() const;
 #endif
 
-    void visitNodesInGCThread(JSC::AbstractSlotVisitor&) const;
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     enum ActionType : uint8_t { Delete, Extract, Clone };
 
@@ -144,27 +140,21 @@ private:
     void updateDocument();
     void updateAssociatedSelection();
     void updateAssociatedHighlight();
-    ExceptionOr<RefPtr<DocumentFragment>> processContents(ActionType);
+    ExceptionOr<DocumentFragment*> processContents(ActionType);
 
-    Ref<Document> m_ownerDocument;
-    // Only mutated on the main thread while holding m_boundaryPointLock, so main-thread reads use
-    // assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    RangeBoundaryPoint m_start WTF_GUARDED_BY_LOCK(m_boundaryPointLock);
-    RangeBoundaryPoint m_end WTF_GUARDED_BY_LOCK(m_boundaryPointLock);
-    mutable Lock m_boundaryPointLock;
-    WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_boundaryPointLock, mainThreadLike);
+    GCMember<Document> m_ownerDocument;
+    RangeBoundaryPoint m_start;
+    RangeBoundaryPoint m_end;
     bool m_isAssociatedWithSelection { false };
     bool m_didChangeForHighlight { false };
     bool m_isAssociatedWithHighlight { false };
 };
 
 WEBCORE_EXPORT SimpleRange makeSimpleRange(const Range&);
-WEBCORE_EXPORT SimpleRange makeSimpleRange(const Ref<Range>&);
 WEBCORE_EXPORT std::optional<SimpleRange> makeSimpleRange(const Range*);
-WEBCORE_EXPORT std::optional<SimpleRange> makeSimpleRange(const RefPtr<Range>&);
 
-WEBCORE_EXPORT Ref<Range> createLiveRange(const SimpleRange&);
-WEBCORE_EXPORT RefPtr<Range> createLiveRange(const std::optional<SimpleRange>&);
+WEBCORE_EXPORT Range& createLiveRange(const SimpleRange&);
+WEBCORE_EXPORT Range* createLiveRange(const std::optional<SimpleRange>&);
 
 } // namespace WebCore
 
@@ -172,6 +162,18 @@ WEBCORE_EXPORT RefPtr<Range> createLiveRange(const std::optional<SimpleRange>&);
 // Outside the WebCore namespace for ease of invocation from the debugger.
 void showTree(const WebCore::Range*);
 #endif
+
+namespace WebCore {
+
+template<typename Visitor>
+void Range::visitGCMembers(Visitor& visitor) const
+{
+    m_ownerDocument.visit(visitor, *this);
+    m_start.visit(visitor, *this);
+    m_end.visit(visitor, *this);
+}
+
+} // namespace WebCore
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::Range)
     static bool isType(const WebCore::AbstractRange& range) { return range.isLiveRange(); }

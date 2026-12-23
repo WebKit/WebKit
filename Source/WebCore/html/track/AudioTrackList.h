@@ -35,24 +35,25 @@ namespace WebCore {
 class AudioTrack;
 
 class AudioTrackList final : public TrackListBase {
+    WEBCORE_MAKE_GC_ALLOCATED(AudioTrackList);
 public:
-    static Ref<AudioTrackList> create(ScriptExecutionContext* context)
+    static AudioTrackList& create(ScriptExecutionContext* context)
     {
-        Ref list = adoptRef(*new AudioTrackList(context));
-        list->suspendIfNeeded();
+        auto& list = *new AudioTrackList(context);
+        list.suspendIfNeeded();
         return list;
     }
     virtual ~AudioTrackList();
 
-    RefPtr<AudioTrack> getTrackById(const AtomString&) const;
-    RefPtr<AudioTrack> getTrackById(TrackID) const;
+    AudioTrack* getTrackById(const AtomString&) const;
+    AudioTrack* getTrackById(TrackID) const;
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < m_inbandTracks.size(); }
     NODELETE AudioTrack& item(unsigned index) const;
     NODELETE AudioTrack* itemForBindings(unsigned index) const;
     AudioTrack& lastItem() const { return item(length() - 1); }
     AudioTrack* firstEnabled() const;
-    void append(Ref<AudioTrack>&&);
+    void append(AudioTrack&);
     void remove(TrackBase&, bool scheduleEvent = true) final;
 
     // EventTarget
@@ -62,6 +63,8 @@ private:
     explicit AudioTrackList(ScriptExecutionContext*);
 };
 static_assert(sizeof(AudioTrackList) == sizeof(TrackListBase));
+
+static_assert(std::is_base_of_v<TrackListBase, AudioTrackList> && std::is_same_v<AudioTrackList::GCRootType, TrackListBase>);
 
 } // namespace WebCore
 

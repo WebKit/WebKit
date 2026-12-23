@@ -28,7 +28,6 @@
 #pragma once
 
 #include <WebCore/AgentClusterIdentifier.h>
-#include <WebCore/AsyncNodeDeletionQueue.h>
 #include <WebCore/Color.h>
 #include <WebCore/ColorHash.h>
 #include <WebCore/ContainerNode.h>
@@ -43,6 +42,8 @@
 #include <WebCore/FontSelectorClient.h>
 #include <WebCore/FrameDestructionObserver.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCOwnedDataScope.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HitTestSource.h>
 #include <WebCore/MutationObserverOptions.h>
 #include <WebCore/OriginKeyed.h>
@@ -151,6 +152,7 @@ class DocumentLoader;
 class DocumentMarkerController;
 class DocumentParser;
 class DocumentSharedObjectPool;
+class DocumentStorageAccess;
 class DocumentSyncData;
 class DocumentTimeline;
 class AnimationTimelinesController;
@@ -416,7 +418,7 @@ using EventTargetSet = WeakHashCountedSet<Node, WeakPtrImplWithEventTargetData>;
 
 struct CachedSetInnerHTML {
     String source;
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> cachedContainer;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> cachedContainer;
     ElementName contextElementName;
 };
 
@@ -427,7 +429,8 @@ public:
 
     struct Entry {
         String selector;
-        Variant<Ref<NodeList>, RefPtr<Element>> result;
+        Variant<GCWeak<NodeList>, GCWeak<Element, WeakPtrImplWithEventTargetData>> result;
+        bool hasFirstElement { false };
         AtomString classNameToMatch;
     };
 
@@ -475,82 +478,51 @@ public:
     WEBCORE_EXPORT ~DocumentParserYieldToken();
 
 private:
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 class Document
     : public ContainerNode
     , public TreeScope
     , public ScriptExecutionContext
-    , public FontSelectorClient
     , public FrameDestructionObserver
     , public Supplementable<Document>
-    , public Logger::Observer
     , public ReportingClient {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(Document, WEBCORE_EXPORT);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Document);
+    WEBCORE_MAKE_NODE_ALLOCATED_EXPORT(Document, WEBCORE_EXPORT);
 public:
     USING_CAN_MAKE_WEAKPTR(EventTarget);
+    using GCWeakPtrBases = GCWeakPtrBaseList<FrameDestructionObserver, TimerAlignment>;
+    void gcClearWeakPointersOfOwnedObjects() const;
 
-    OVERRIDE_ABSTRACT_CAN_MAKE_CHECKEDPTR(ContainerNode);
+    uint32_t checkedPtrCount() const final { return 1; }
+    uint32_t checkedPtrCountWithoutThreadCheck() const final { return 1; }
+    void incrementCheckedPtrCount() const final { }
+    void decrementCheckedPtrCount() const final { }
+    void setDidBeginCheckedPtrDeletion() final { }
 
-    using ContainerNode::checkedPtrCount;
-    using ContainerNode::checkedPtrCountWithoutThreadCheck;
-    using ContainerNode::decrementCheckedPtrCount;
-    using ContainerNode::incrementCheckedPtrCount;
-    using ContainerNode::setDidBeginCheckedPtrDeletion;
-
-    inline static Ref<Document> create(const Settings&, const URL&);
-    static Ref<Document> createNonRenderedPlaceholder(LocalFrame&, const URL&);
-    static Ref<Document> create(Document&);
-    static Ref<Document> create(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
-    static Ref<Document> createCloned(ClonedDocumentType, const URL&, const URL& baseURL, const URL& aboutBaseURL, const Variant<String, URL>& documentURI, DocumentCompatibilityMode, OptionSet<ParserContentPolicy>, Document& contextDocument, SecurityOriginPolicy*, const String& contentType, TextResourceDecoder*);
+    inline static Document& create(const Settings&, const URL&);
+    static Document& createNonRenderedPlaceholder(LocalFrame&, const URL&);
+    static Document& create(Document&);
+    static Document& create(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
+    static Document& createCloned(ClonedDocumentType, const URL&, const URL& baseURL, const URL& aboutBaseURL, const Variant<String, URL>& documentURI, DocumentCompatibilityMode, OptionSet<ParserContentPolicy>, Document& contextDocument, SecurityOriginPolicy*, const String& contentType, TextResourceDecoder*);
 
     virtual ~Document();
 
     // FrameDestructionObserver.
-    SWIFT_UNSAFE void ref() const final { ContainerNode::ref(); }
-    SWIFT_UNSAFE void deref() const final { ContainerNode::deref(); }
+    SWIFT_UNSAFE void ref() const final { }
+    SWIFT_UNSAFE void deref() const final { }
 
-    // Nodes belonging to this document increase referencingNodeCount -
-    // these are enough to keep the document from being destroyed, but
-    // not enough to keep it from removing its children. This allows a
-    // node that outlives its document to still have a valid document
-    // pointer without introducing reference cycles.
-    ALWAYS_INLINE void incrementReferencingNodeCount(unsigned count = 1)
-    {
-        ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
-        m_referencingNodeCount += count;
-    }
+    unsigned referencingNodeCount() const { return 0; }
 
-    ALWAYS_INLINE void decrementReferencingNodeCount(unsigned count = 1)
-    {
-        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(m_referencingNodeCount >= count);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
-        m_referencingNodeCount -= count;
-        if (!m_referencingNodeCount && !refCount()) {
-            // Restore the the final overlooking ref that deref() maintains.
-            m_refCountAndParentBit = s_refCountIncrement;
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-            m_deletionHasBegun = true;
-#endif
-            delete this;
-        }
-    }
-
-    unsigned referencingNodeCount() const { return m_referencingNodeCount; }
-
-    void removedLastRef();
-
-    using DocumentsMap = HashMap<ScriptExecutionContextIdentifier, WeakRef<Document, WeakPtrImplWithEventTargetData>>;
-    NODELETE WEBCORE_EXPORT static DocumentsMap::ValuesIteratorRange allDocuments();
+    using DocumentsMap = HashMap<ScriptExecutionContextIdentifier, GCWeak<Document, WeakPtrImplWithEventTargetData>>;
+    class AllDocumentsRange;
+    NODELETE WEBCORE_EXPORT static AllDocumentsRange allDocuments();
     NODELETE WEBCORE_EXPORT static DocumentsMap& allDocumentsMap();
 
     MediaQueryMatcher& mediaQueryMatcher();
 
-    using ContainerNode::ref;
-    using ContainerNode::deref;
     using TreeScope::rootNode;
 
 #if ENABLE(FULLSCREEN_API) || ENABLE(MODEL_ELEMENT_IMMERSIVE)
@@ -577,12 +549,12 @@ public:
     void setShouldNotFireMutationEvents(bool fire) { m_shouldNotFireMutationEvents = fire; }
 
     void setMarkupUnsafe(const String&, OptionSet<ParserContentPolicy>);
-    static ExceptionOr<Ref<Document>> parseHTMLUnsafe(Document&, Variant<Ref<TrustedHTML>, String>&&);
+    static ExceptionOr<Document&> parseHTMLUnsafe(Document&, Variant<Ref<TrustedHTML>, String>&&);
 
     Element* elementForAccessKey(const String& key);
     inline void invalidateAccessKeyCache(); // Defined in DocumentInlines.h
 
-    RefPtr<NodeList> resultForSelectorAll(ContainerNode&, const String&);
+    NodeList* resultForSelectorAll(ContainerNode&, const String&);
     void addResultForSelectorAll(ContainerNode&, const String&, NodeList&, const AtomString& classNameToMatch);
     std::optional<Element*> resultForSelector(ContainerNode&, const String&);
     void addResultForSelector(ContainerNode&, const String&, Element*, const AtomString& classNameToMatch);
@@ -611,45 +583,44 @@ public:
     WEBCORE_EXPORT DOMImplementation& implementation();
     
     Element* documentElement() const LIFETIME_BOUND { return m_documentElement.get(); }
-    AsyncNodeDeletionQueue& asyncNodeDeletionQueue() LIFETIME_BOUND { return m_asyncNodeDeletionQueue; };
     static constexpr ptrdiff_t documentElementMemoryOffset() { return OBJECT_OFFSETOF(Document, m_documentElement); }
 
     NODELETE WEBCORE_EXPORT Element* activeElement();
     NODELETE WEBCORE_EXPORT bool hasFocus() const;
     void whenVisible(Function<void()>&&);
 
-    WEBCORE_EXPORT ExceptionOr<Ref<Element>> createElementForBindings(const AtomString& tagName);
+    WEBCORE_EXPORT ExceptionOr<Element&> createElementForBindings(const AtomString& tagName);
     // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
 #if !defined(__swift__) || __swift__ >= 60400
-    ExceptionOr<Ref<Element>> createElementForBindings(const AtomString& tagName, Variant<String, ElementCreationOptions>&&);
+    ExceptionOr<Element&> createElementForBindings(const AtomString& tagName, Variant<String, ElementCreationOptions>&&);
 #endif
-    WEBCORE_EXPORT Ref<DocumentFragment> createDocumentFragment();
-    WEBCORE_EXPORT Ref<Text> createTextNode(String&& data);
-    WEBCORE_EXPORT Ref<Comment> createComment(String&& data);
-    WEBCORE_EXPORT ExceptionOr<Ref<CDATASection>> createCDATASection(String&& data);
-    WEBCORE_EXPORT ExceptionOr<Ref<ProcessingInstruction>> createProcessingInstruction(String&& target, String&& data);
-    WEBCORE_EXPORT ExceptionOr<Ref<Attr>> createAttribute(const AtomString& name);
-    WEBCORE_EXPORT ExceptionOr<Ref<Attr>> createAttributeNS(const AtomString& namespaceURI, const AtomString& qualifiedName, bool shouldIgnoreNamespaceChecks = false);
-    WEBCORE_EXPORT ExceptionOr<Ref<Node>> importNode(Node& nodeToImport, Variant<bool, ImportNodeOptions>&&);
-    WEBCORE_EXPORT ExceptionOr<Ref<Element>> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName);
+    WEBCORE_EXPORT DocumentFragment& createDocumentFragment();
+    WEBCORE_EXPORT Text& createTextNode(String&& data);
+    WEBCORE_EXPORT Comment& createComment(String&& data);
+    WEBCORE_EXPORT ExceptionOr<CDATASection&> createCDATASection(String&& data);
+    WEBCORE_EXPORT ExceptionOr<ProcessingInstruction&> createProcessingInstruction(String&& target, String&& data);
+    WEBCORE_EXPORT ExceptionOr<Attr&> createAttribute(const AtomString& name);
+    WEBCORE_EXPORT ExceptionOr<Attr&> createAttributeNS(const AtomString& namespaceURI, const AtomString& qualifiedName, bool shouldIgnoreNamespaceChecks = false);
+    WEBCORE_EXPORT ExceptionOr<Node&> importNode(Node& nodeToImport, Variant<bool, ImportNodeOptions>&&);
+    WEBCORE_EXPORT ExceptionOr<Element&> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName);
     // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
 #if !defined(__swift__) || __swift__ >= 60400
-    ExceptionOr<Ref<Element>> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&&);
+    ExceptionOr<Element&> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&&);
 #endif
 
-    WEBCORE_EXPORT Ref<Element> createElement(const QualifiedName&, bool createdByParser, CustomElementRegistry* = nullptr);
+    WEBCORE_EXPORT Element& createElement(const QualifiedName&, bool createdByParser, CustomElementRegistry* = nullptr);
 
     NODELETE CustomElementRegistry* effectiveGlobalCustomElementRegistry();
     void addCustomElementUpgradeCandidateLocalName(const AtomString& localName) { m_customElementUpgradeCandidateLocalNames.add(localName); }
     void removeCustomElementUpgradeCandidateLocalName(const AtomString& localName) { m_customElementUpgradeCandidateLocalNames.remove(localName); }
     bool mayHaveCustomElementUpgradeCandidate(const AtomString& localName) const { return m_customElementUpgradeCandidateLocalNames.contains(localName); }
 
-    WEBCORE_EXPORT RefPtr<Range> caretRangeFromPoint(int x, int y, HitTestSource = HitTestSource::Script);
+    WEBCORE_EXPORT Range* caretRangeFromPoint(int x, int y, HitTestSource = HitTestSource::Script);
     std::optional<BoundaryPoint> caretPositionFromPoint(const LayoutPoint& clientPoint, HitTestSource);
-    RefPtr<CaretPosition> caretPositionFromPoint(double x, double y, CaretPositionFromPointOptions);
+    CaretPosition* caretPositionFromPoint(double x, double y, CaretPositionFromPointOptions);
 
-    WEBCORE_EXPORT RefPtr<Element> scrollingElementForAPI();
-    WEBCORE_EXPORT RefPtr<Element> scrollingElement();
+    WEBCORE_EXPORT Element* scrollingElementForAPI();
+    WEBCORE_EXPORT Element* scrollingElement();
 
     enum class ReadyState : uint8_t { Loading, Interactive, Complete };
     ReadyState readyState() const { return m_readyState; }
@@ -711,22 +682,22 @@ public:
     void setVisibilityHiddenDueToDismissal(bool);
     NODELETE void clearRevealForReactivation();
 
-    WEBCORE_EXPORT ExceptionOr<Ref<Node>> adoptNode(Node& source);
+    WEBCORE_EXPORT ExceptionOr<Node&> adoptNode(Node& source);
 
-    WEBCORE_EXPORT Ref<HTMLCollection> images();
-    WEBCORE_EXPORT Ref<HTMLCollection> embeds();
-    WEBCORE_EXPORT Ref<HTMLCollection> applets();
-    WEBCORE_EXPORT Ref<HTMLCollection> links();
-    WEBCORE_EXPORT Ref<HTMLCollection> forms();
-    WEBCORE_EXPORT Ref<HTMLCollection> anchors();
-    WEBCORE_EXPORT Ref<HTMLCollection> scripts();
-    Ref<HTMLAllCollection> all();
-    Ref<HTMLCollection> allFilteredByName(const AtomString&);
+    WEBCORE_EXPORT HTMLCollection& images();
+    WEBCORE_EXPORT HTMLCollection& embeds();
+    WEBCORE_EXPORT HTMLCollection& applets();
+    WEBCORE_EXPORT HTMLCollection& links();
+    WEBCORE_EXPORT HTMLCollection& forms();
+    WEBCORE_EXPORT HTMLCollection& anchors();
+    WEBCORE_EXPORT HTMLCollection& scripts();
+    HTMLAllCollection& all();
+    HTMLCollection& allFilteredByName(const AtomString&);
 
-    Ref<HTMLCollection> windowNamedItems(const AtomString&);
-    Ref<HTMLCollection> documentNamedItems(const AtomString&);
+    HTMLCollection& windowNamedItems(const AtomString&);
+    HTMLCollection& documentNamedItems(const AtomString&);
 
-    WEBCORE_EXPORT Ref<NodeList> getElementsByName(const AtomString& elementName);
+    WEBCORE_EXPORT NodeList& getElementsByName(const AtomString& elementName);
 
     WakeLockManager& wakeLockManager();
 
@@ -772,6 +743,7 @@ public:
     CSSFontSelector* fontSelectorIfExists() LIFETIME_BOUND { return m_fontSelector.get(); }
     const CSSFontSelector* fontSelectorIfExists() const LIFETIME_BOUND { return m_fontSelector.get(); }
     inline CSSFontSelector& fontSelector() const; // Defined in DocumentInlines.h.
+    CachedResourceLoader* cachedResourceLoaderIfExists() const LIFETIME_BOUND { return m_cachedResourceLoader.get(); }
 
     NODELETE WEBCORE_EXPORT bool haveStylesheetsLoaded() const;
     bool isIgnoringPendingStylesheets() const { return m_ignorePendingStylesheets; }
@@ -834,17 +806,17 @@ public:
 
     bool backgroundColorIsPunchedOut(const Color&, const RenderElement&) const;
 
-    WEBCORE_EXPORT Ref<Range> createRange();
+    WEBCORE_EXPORT Range& createRange();
 
     // The last bool parameter is for ObjC bindings.
-    WEBCORE_EXPORT Ref<NodeIterator> createNodeIterator(Node& root, unsigned long whatToShow = 0xFFFFFFFF, RefPtr<NodeFilter>&& = nullptr, bool = false);
+    WEBCORE_EXPORT NodeIterator& createNodeIterator(Node& root, unsigned long whatToShow = 0xFFFFFFFF, RefPtr<NodeFilter>&& = nullptr, bool = false);
 
     // The last bool parameter is for ObjC bindings.
-    WEBCORE_EXPORT Ref<TreeWalker> createTreeWalker(Node& root, unsigned long whatToShow = 0xFFFFFFFF, RefPtr<NodeFilter>&& = nullptr, bool = false);
+    WEBCORE_EXPORT TreeWalker& createTreeWalker(Node& root, unsigned long whatToShow = 0xFFFFFFFF, RefPtr<NodeFilter>&& = nullptr, bool = false);
 
     // Special support for editing
-    WEBCORE_EXPORT Ref<CSSStyleProperties> createCSSStyleDeclaration();
-    Ref<Text> createEditingTextNode(String&&);
+    WEBCORE_EXPORT CSSStyleProperties& createCSSStyleDeclaration();
+    Text& createEditingTextNode(String&&);
 
     enum class ResolveStyleType : bool { Normal, Rebuild };
     WEBCORE_EXPORT void resolveStyle(ResolveStyleType = ResolveStyleType::Normal);
@@ -1130,6 +1102,11 @@ public:
     void unregisterNodeListForInvalidation(LiveNodeList&);
     WEBCORE_EXPORT void registerCollection(HTMLCollection&);
     WEBCORE_EXPORT void unregisterCollection(HTMLCollection&);
+    void nodeListOrCollectionWithValidCacheDied(NodeListInvalidationType type)
+    {
+        ASSERT(m_nodeListAndCollectionCounts[static_cast<unsigned>(type)]);
+        m_nodeListAndCollectionCounts[static_cast<unsigned>(type)]--;
+    }
     NODELETE void collectionCachedIdNameMap(const HTMLCollection&);
     NODELETE void collectionWillClearIdNameMap(const HTMLCollection&);
     NODELETE bool shouldInvalidateNodeListAndCollectionCaches() const;
@@ -1145,7 +1122,7 @@ public:
 
     void attachRange(Range&);
     void detachRange(Range&);
-    bool hasRanges() { return !m_ranges.isEmpty(); }
+    bool hasRanges() { return !m_ranges.computeIsEmpty(); }
 
     void updateRangesAfterChildrenChanged(ContainerNode&);
     // nodeChildrenWillBeRemoved is used when removing all node children at once.
@@ -1184,7 +1161,7 @@ public:
 
     void whenWindowLoadEventOrDestroyed(CompletionHandler<void()>&&);
 
-    WEBCORE_EXPORT ExceptionOr<Ref<Event>> createEvent(const String& eventType);
+    WEBCORE_EXPORT ExceptionOr<Event&> createEvent(const String& eventType);
 
     // keep track of what types of event listeners are registered, so we don't
     // dispatch events unnecessarily
@@ -1364,7 +1341,7 @@ public:
     // This is the "body element" as defined by HTML5, the first body or frameset child of the
     // document element. See https://html.spec.whatwg.org/multipage/dom.html#the-body-element-2.
     NODELETE WEBCORE_EXPORT HTMLElement* bodyOrFrameset() const;
-    WEBCORE_EXPORT ExceptionOr<void> setBodyOrFrameset(RefPtr<HTMLElement>&&);
+    WEBCORE_EXPORT ExceptionOr<void> setBodyOrFrameset(HTMLElement*);
 
     Location* location() const;
 
@@ -1396,13 +1373,13 @@ public:
     bool isTopDocument() const { return mainFrameDocument() == this; }
     NODELETE bool isTopLevelMediaDocument() const;
 
-    RefPtr<Document> sameOriginTopLevelTraversable() const;
+    Document* sameOriginTopLevelTraversable() const;
 
     ScriptRunner* scriptRunnerIfExists() LIFETIME_BOUND { return m_scriptRunner.get(); }
     inline ScriptRunner& scriptRunner();
     inline ScriptModuleLoader& moduleLoader();
 
-    Element* currentScript() const { return !m_currentScriptStack.isEmpty() ? m_currentScriptStack.last().get() : nullptr; }
+    Element* currentScript() const { return (!m_currentScriptIsNullStack.isEmpty() && !m_currentScriptIsNullStack.last()) ? m_currentScriptStack.at(m_currentScriptStack.size() - 1) : nullptr; }
     void pushCurrentScript(Element*);
     void popCurrentScript();
 
@@ -1415,8 +1392,8 @@ public:
     void scheduleToApplyXSLTransforms();
     void applyPendingXSLTransformsNowIfScheduled();
     void logXSLTDeprecationWarningIfNeeded();
-    RefPtr<Document> transformSourceDocument() { return m_transformSourceDocument; }
-    void setTransformSourceDocument(Document* document) { m_transformSourceDocument = document; }
+    Document* transformSourceDocument() { return m_transformSourceDocument.get(); }
+    void setTransformSourceDocument(Document* document) { m_transformSourceDocument.set(*this, document); }
 
     void setTransformSource(std::unique_ptr<TransformSource>);
     TransformSource* transformSource() const LIFETIME_BOUND { return m_transformSource.get(); }
@@ -1435,7 +1412,7 @@ public:
     // XPathEvaluator methods
     WEBCORE_EXPORT ExceptionOr<Ref<XPathExpression>> createExpression(const String& expression, RefPtr<XPathNSResolver>&&);
     WEBCORE_EXPORT Ref<XPathNSResolver> createNSResolver(Node& nodeResolver);
-    WEBCORE_EXPORT ExceptionOr<Ref<XPathResult>> evaluate(const String& expression, Node& contextNode, RefPtr<XPathNSResolver>&&, unsigned short type, XPathResult*);
+    WEBCORE_EXPORT ExceptionOr<XPathResult&> evaluate(const String& expression, Node& contextNode, RefPtr<XPathNSResolver>&&, unsigned short type, XPathResult*);
     static void createNSResolverForBindings(Node&) { } // Legacy.
 
     bool hasNodesWithMissingStyle() const { return m_hasNodesWithMissingStyle; }
@@ -1560,7 +1537,7 @@ public:
     String agentClusterID() const final;
     bool isJSExecutionForbidden() const final { return false; }
 
-    void queueTaskToDispatchEventOnWindow(LocalDOMWindow&, TaskSource, Ref<Event>&&);
+    void queueTaskToDispatchEventOnWindow(LocalDOMWindow&, TaskSource, Event&);
     inline bool shouldDeferLifecycleEventForDebugger(const Event&) const;
     void queueTaskToDispatchDeferredLifecycleEvent(Node&, Function<void(Node&)>&&);
     void dispatchPageshowEvent(PageshowEventPersistence);
@@ -1607,6 +1584,8 @@ public:
     NODELETE WEBCORE_EXPORT DocumentImmersive& immersive();
     NODELETE WEBCORE_EXPORT const DocumentImmersive& immersive() const;
 #endif
+
+    DocumentStorageAccess& ensureDocumentStorageAccess();
 
 #if ENABLE(POINTER_LOCK)
     WEBCORE_EXPORT void exitPointerLock();
@@ -1781,7 +1760,7 @@ public:
     Document* templateDocumentHost() { return m_templateDocumentHost.get(); }
     bool isTemplateDocument() const { return !!m_templateDocumentHost; }
 
-    Ref<DocumentFragment> documentFragmentForInnerOuterHTML();
+    DocumentFragment& documentFragmentForInnerOuterHTML();
 
     void didAssociateFormControl(Element&);
 
@@ -1798,16 +1777,16 @@ public:
 
     NODELETE void adjustStyleColorOptionsIfNeeded(OptionSet<StyleColorOptions>&) const;
 
-    bool hasDisabledFieldsetElement() const { return m_disabledFieldsetElementsCount; }
-    void addDisabledFieldsetElement() { m_disabledFieldsetElementsCount++; }
-    void removeDisabledFieldsetElement() { ASSERT(m_disabledFieldsetElementsCount); m_disabledFieldsetElementsCount--; }
+    bool hasDisabledFieldsetElement() const { return !m_disabledFieldsetElements.computeIsEmpty(); }
+    void addDisabledFieldsetElement(Element& fieldset) { m_disabledFieldsetElements.add(fieldset); }
+    void removeDisabledFieldsetElement(Element& fieldset) { ASSERT(m_disabledFieldsetElements.contains(fieldset)); m_disabledFieldsetElements.remove(fieldset); }
     bool hasConnectedDisabledFieldsetElement() const { return m_connectedDisabledFieldsetElementsCount; }
     void addConnectedDisabledFieldsetElement() { m_connectedDisabledFieldsetElementsCount++; }
     void removeConnectedDisabledFieldsetElement() { ASSERT(m_connectedDisabledFieldsetElementsCount); m_connectedDisabledFieldsetElementsCount--; }
 
-    bool hasDataListElements() const { return m_dataListElementCount; }
-    void incrementDataListElementCount() { ++m_dataListElementCount; }
-    void decrementDataListElementCount() { ASSERT(m_dataListElementCount); --m_dataListElementCount; }
+    bool hasDataListElements() const { return !m_dataListElements.computeIsEmpty(); }
+    void addDataListElement(Element& dataList) { m_dataListElements.add(dataList); }
+    void removeDataListElement(Element& dataList) { ASSERT(m_dataListElements.contains(dataList)); m_dataListElements.remove(dataList); }
 
     void getParserLocation(String& url, unsigned& line, unsigned& column) const;
 
@@ -2001,7 +1980,7 @@ public:
 
     void didInsertInDocumentShadowRoot(ShadowRoot&);
     void didRemoveInDocumentShadowRoot(ShadowRoot&);
-    const WeakListHashSet<ShadowRoot, WeakPtrImplWithEventTargetData>& inDocumentShadowRoots() const LIFETIME_BOUND { return m_inDocumentShadowRoots; }
+    GCOwnedRange<const Document, const GCWeakListHashSet<ShadowRoot, WeakPtrImplWithEventTargetData>> inDocumentShadowRoots() const LIFETIME_BOUND { return { *this, m_inDocumentShadowRoots }; }
 
     void attachToCachedFrame(CachedFrameBase&);
     void detachFromCachedFrame(CachedFrameBase&);
@@ -2040,8 +2019,8 @@ public:
 #endif
     WEBCORE_EXPORT DocumentTimeline& timeline();
     DocumentTimeline* existingTimeline() const LIFETIME_BOUND { return m_timeline.get(); }
-    Vector<Ref<WebAnimation>> getAnimations();
-    Vector<Ref<WebAnimation>> matchingAnimations(NOESCAPE const Function<bool(Element&)>&);
+    Vector<GCPersistent<WebAnimation>> getAnimations();
+    Vector<GCPersistent<WebAnimation>> matchingAnimations(NOESCAPE const Function<bool(Element&)>&);
     AnimationTimelinesController* timelinesController() const LIFETIME_BOUND { return m_timelinesController.get(); }
     WEBCORE_EXPORT AnimationTimelinesController& ensureTimelinesController();
     WEBCORE_EXPORT bool hasProgressBasedScrollDrivenAnimation() const;
@@ -2053,19 +2032,21 @@ public:
 
     void addTopLayerElement(Element&);
     void removeTopLayerElement(Element&);
-    const OrderedHashSet<Ref<Element>>& topLayerElements() const LIFETIME_BOUND { return m_topLayerElements; }
+    const NodeMemberOrderedSet<Element>& topLayerElements() const LIFETIME_BOUND { return m_topLayerElements; }
     bool hasTopLayerElement() const { return !m_topLayerElements.isEmpty(); }
 
-    const OrderedHashSet<Ref<HTMLElement>>& autoPopoverList() const LIFETIME_BOUND { return m_autoPopoverList; }
-    const OrderedHashSet<Ref<HTMLElement>>& hintPopoverList() const LIFETIME_BOUND { return m_hintPopoverList; }
+    const NodeMemberOrderedSet<HTMLElement>& autoPopoverList() const LIFETIME_BOUND { return m_autoPopoverList; }
+    const NodeMemberOrderedSet<HTMLElement>& hintPopoverList() const LIFETIME_BOUND { return m_hintPopoverList; }
 
-    OrderedHashSet<Ref<HTMLDialogElement>>& openDialogsList() LIFETIME_BOUND { return m_openDialogsList; }
+    const NodeMemberOrderedSet<HTMLDialogElement>& openDialogsList() const LIFETIME_BOUND { return m_openDialogsList; }
+    void addOpenDialog(HTMLDialogElement&);
+    void removeOpenDialog(HTMLDialogElement&);
 
     NODELETE HTMLDialogElement* activeModalDialog() const;
     NODELETE HTMLElement* topmostAutoPopover() const;
     NODELETE HTMLElement* topmostHintPopover() const;
     NODELETE HTMLElement* nearestOpenHintAncestor(Element&) const;
-    RefPtr<HTMLDialogElement> nearestClickedDialog(const PointerEvent&, Node&) const;
+    HTMLDialogElement* nearestClickedDialog(const PointerEvent&, Node&) const;
 
     void hideAutoPopoversUntil(HTMLElement*, FocusPreviousElement, FireEvents);
     void closeAllHintPopovers(FocusPreviousElement, FireEvents);
@@ -2079,20 +2060,21 @@ public:
     // event it dispatches). Showing a popover reentrantly during this window must throw.
     bool isRunningPopoverShowOrHide() const { return m_popoverShowOrHideDepth; }
     class PopoverShowOrHideScope {
+        WTF_FORBID_HEAP_ALLOCATION;
     public:
         explicit PopoverShowOrHideScope(Document& document)
-            : m_document(document) { ++m_document->m_popoverShowOrHideDepth; }
-        ~PopoverShowOrHideScope() { ASSERT(m_document->m_popoverShowOrHideDepth); --m_document->m_popoverShowOrHideDepth; }
+            : m_document(document) { ++m_document.m_popoverShowOrHideDepth; }
+        ~PopoverShowOrHideScope() { ASSERT(m_document.m_popoverShowOrHideDepth); --m_document.m_popoverShowOrHideDepth; }
     private:
-        const Ref<Document> m_document;
+        Document& m_document;
     };
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     void registerAttachmentIdentifier(const String&, const AttachmentAssociatedElement&);
     void didInsertAttachmentElement(HTMLAttachmentElement&);
     void didRemoveAttachmentElement(HTMLAttachmentElement&);
-    WEBCORE_EXPORT RefPtr<HTMLAttachmentElement> attachmentForIdentifier(const String&) const;
-    const HashMap<String, Ref<HTMLAttachmentElement>>& attachmentElementsByIdentifier() const LIFETIME_BOUND { return m_attachmentIdentifierToElementMap; }
+    WEBCORE_EXPORT HTMLAttachmentElement* attachmentForIdentifier(const String&) const;
+    Vector<GCPersistent<HTMLAttachmentElement>> attachmentElements() const;
 #endif
 
     void setServiceWorkerConnection(RefPtr<SWClientConnection>&&);
@@ -2178,7 +2160,7 @@ public:
     LazyLoadElementObserver& lazyLoadElementObserver() LIFETIME_BOUND;
     LazyLoadElementObserver* lazyLoadElementObserverIfExists() LIFETIME_BOUND { return m_lazyLoadElementObserver.get(); }
 
-    ContentVisibilityDocumentState& contentVisibilityDocumentState();
+    GCOwnedRefScope<Document, ContentVisibilityDocumentState> contentVisibilityDocumentState();
 
     void setHasVisuallyNonEmptyCustomContent() { m_hasVisuallyNonEmptyCustomContent = true; }
     bool hasVisuallyNonEmptyCustomContent() const { return m_hasVisuallyNonEmptyCustomContent; }
@@ -2336,6 +2318,7 @@ private:
     void frameDestroyed() final;
 
     void commonTeardown();
+    Ref<HighlightRegistry> createHighlightRegistry();
 
     ExceptionOr<void> write(Document* entryDocument, FixedVector<Variant<Ref<TrustedHTML>, String>>&&, ASCIILiteral lineFeed);
 
@@ -2377,14 +2360,15 @@ private:
     RefPtr<FontLoadRequest> fontLoadRequest(const CSS::URL&, bool isSVG, bool isInitiatingElementInUserAgentShadowTree) final;
     void beginLoadingFontSoon(FontLoadRequest&) final;
 
-    // FontSelectorClient
-    void fontsNeedUpdate(FontSelector&) final;
+    // FontSelectorClient callback (invoked via FontSelectorClientImpl).
+    class FontSelectorClientImpl;
+    void fontsNeedUpdate(FontSelector&);
 
     void childrenChanged(const ChildChange&) final;
 
     String nodeName() const final;
     NODELETE bool childTypeAllowed(NodeType) const final;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
     NODELETE ClonedDocumentType clonedDocumentType() const;
 
     SerializedNode serializeNode(CloningOperation) const final;
@@ -2404,7 +2388,7 @@ private:
     bool shouldAdjustReferrerForBindings(const NavigationRequester&);
     bool shouldAdjustOriginForBindings();
 
-    RefPtr<HTMLMetaElement> determineActiveThemeColorMetaElement();
+    HTMLMetaElement* determineActiveThemeColorMetaElement();
     void themeColorChanged();
 
     void invalidateAccessKeyCacheSlowCase();
@@ -2422,7 +2406,7 @@ private:
     void pendingTasksTimerFired();
     bool isCookieAverse() const;
 
-    template<CollectionType> Ref<HTMLCollection> ensureCachedCollection();
+    template<CollectionType> HTMLCollection& ensureCachedCollection();
 
     void dispatchDisabledAdaptationsDidChangeForMainFrame();
 
@@ -2482,7 +2466,8 @@ private:
 
     bool isBodyPotentiallyScrollable(HTMLBodyElement&);
 
-    void didLogMessage(const WTFLogChannel&, WTFLogLevel, std::optional<WTFLogLocation>, Vector<JSONLogValue>&&) final;
+    class LoggerObserver;
+    void didLogMessage(const WTFLogChannel&, WTFLogLevel, std::optional<WTFLogLocation>, Vector<JSONLogValue>&&);
     static void configureSharedLogger();
 
     void addToDocumentsMap();
@@ -2519,11 +2504,10 @@ private:
     bool m_speculationRulesConsiderationScheduled { false };
 
     RefPtr<LocalDOMWindow> m_domWindow;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_contextDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_contextDocument;
     OptionSet<ParserContentPolicy> m_parserContentPolicy;
-    AsyncNodeDeletionQueue m_asyncNodeDeletionQueue;
 
-    const RefPtr<CachedResourceLoader> m_cachedResourceLoader;
+    RefPtr<CachedResourceLoader> m_cachedResourceLoader;
     RefPtr<DocumentParser> m_parser;
 
     // Document URLs.
@@ -2550,19 +2534,19 @@ private:
 
     AtomString m_baseTarget;
 
-    WeakPtr<HTMLBaseElement, WeakPtrImplWithEventTargetData> m_firstBaseElement;
+    GCWeak<HTMLBaseElement, WeakPtrImplWithEventTargetData> m_firstBaseElement;
 
     // MIME type of the document in case it was cloned or created by XHR.
     String m_overriddenMIMEType;
 
-    const std::unique_ptr<DOMImplementation> m_implementation;
+    GCMember<DOMImplementation> m_implementation;
 
-    RefPtr<Node> m_focusNavigationStartingNode;
-    Deque<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_autofocusCandidates;
-    RefPtr<Element> m_focusedElement;
-    RefPtr<Element> m_hoveredElement;
-    RefPtr<Element> m_activeElement;
-    RefPtr<Element> m_documentElement;
+    GCMember<Node> m_focusNavigationStartingNode;
+    Deque<GCWeak<Element, WeakPtrImplWithEventTargetData>> m_autofocusCandidates;
+    GCMember<Element> m_focusedElement;
+    GCMember<Element> m_hoveredElement;
+    GCMember<Element> m_activeElement;
+    GCMember<Element> m_documentElement;
     UserActionElementSet m_userActionElements;
 
     uint64_t m_domTreeVersion;
@@ -2571,19 +2555,19 @@ private:
 
     mutable String m_uniqueIdentifier;
 
-    WeakHashSet<NodeIterator> m_nodeIterators;
-    HashSet<SingleThreadWeakRef<Range>> m_ranges;
+    GCWeakHashSet<NodeIterator> m_nodeIterators;
+    SingleThreadGCWeakHashSet<Range> m_ranges;
 
     const UniqueRef<Style::DocumentScope> m_styleScope;
     const std::unique_ptr<ExtensionStyleSheets> m_extensionStyleSheets;
     std::unique_ptr<SingleThreadWeakHashMap<DOMWrapperWorld, HashSet<std::pair<String, String>>>> m_injectedUserScripts;
-    const RefPtr<StyleSheetList> m_styleSheetList;
+    GCMember<StyleSheetList> m_styleSheetList;
 
     std::unique_ptr<FormController> m_formController;
 
     Color m_cachedThemeColor;
-    std::optional<Vector<WeakPtr<HTMLMetaElement, WeakPtrImplWithEventTargetData>>> m_metaThemeColorElements;
-    WeakPtr<HTMLMetaElement, WeakPtrImplWithEventTargetData> m_activeThemeColorMetaElement;
+    std::optional<Vector<GCWeak<HTMLMetaElement, WeakPtrImplWithEventTargetData>>> m_metaThemeColorElements;
+    GCWeak<HTMLMetaElement, WeakPtrImplWithEventTargetData> m_activeThemeColorMetaElement;
     Color m_applicationManifestThemeColor;
     Color m_applicationManifestThemeColorDark;
 
@@ -2594,7 +2578,7 @@ private:
 
     StringWithDirection m_title;
     StringWithDirection m_rawTitle;
-    RefPtr<Element> m_titleElement;
+    GCMember<Element> m_titleElement;
 
     const std::unique_ptr<DocumentMarkerController> m_markers;
     
@@ -2602,11 +2586,11 @@ private:
 
     std::unique_ptr<Style::Update> m_pendingRenderTreeUpdate;
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_cssTarget;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_cssTarget;
 
     std::unique_ptr<LazyLoadElementObserver> m_lazyLoadElementObserver;
 
-    const std::unique_ptr<ContentVisibilityDocumentState> m_contentVisibilityDocumentState;
+    std::unique_ptr<ContentVisibilityDocumentState> m_contentVisibilityDocumentState;
 
 #if !LOG_DISABLED
     MonotonicTime m_documentCreationTime;
@@ -2614,13 +2598,14 @@ private:
     const std::unique_ptr<ScriptRunner> m_scriptRunner;
     std::unique_ptr<ScriptModuleLoader> m_moduleLoader;
 
-    Vector<RefPtr<Element>> m_currentScriptStack;
+    GCMemberVector<Element> m_currentScriptStack;
+    Vector<bool> m_currentScriptIsNullStack;
 
 #if ENABLE(XSLT)
     void applyPendingXSLTransformsTimerFired();
 
     std::unique_ptr<TransformSource> m_transformSource;
-    RefPtr<Document> m_transformSourceDocument;
+    GCMember<Document> m_transformSourceDocument;
     Timer m_applyPendingXSLTransformsTimer;
 #endif
 
@@ -2630,12 +2615,12 @@ private:
     AtomString m_contentLanguage;
     AtomString m_documentElementLanguage;
 
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithLangAttrMatchingDocumentElement;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithLangAttrMatchingDocumentElement;
 
     RefPtr<TextResourceDecoder> m_decoder;
 
-    HashSet<LiveNodeList*> m_listsInvalidatedAtDocument;
-    HashCountedSet<HTMLCollection*> m_collectionsInvalidatedAtDocument;
+    GCWeakHashSet<LiveNodeList> m_listsInvalidatedAtDocument;
+    WeakHashCountedSet<HTMLCollection> m_collectionsInvalidatedAtDocument;
     std::array<unsigned, numNodeListInvalidationTypes> m_nodeListAndCollectionCounts = { };
 
     const RefPtr<XPathEvaluator> m_xpathEvaluator;
@@ -2649,32 +2634,32 @@ private:
 
     WeakHashSet<CanvasRenderingContext> m_canvasesRecordingForPrinting;
 
-    WeakHashSet<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvasesNeedingPaintEvent;
+    GCWeakHashSet<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvasesNeedingPaintEvent;
 
-    HashMap<String, Ref<HTMLCanvasElement>> m_cssCanvasElements;
+    NodeMemberMap<String, HTMLCanvasElement> m_cssCanvasElements;
 
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_documentSuspensionCallbackElements;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_documentSuspensionCallbackElements;
 
 #if ENABLE(SPATIAL_PORTAL)
     WeakHashSet<SpatialPortalController> m_spatialPortalControllers;
 #endif
 
 #if ENABLE(VIDEO)
-    WeakHashSet<HTMLMediaElement> m_mediaElements;
+    GCWeakHashSet<HTMLMediaElement> m_mediaElements;
 #endif
 
 #if ENABLE(VIDEO)
-    WeakHashSet<HTMLMediaElement> m_captionPreferencesChangedElements;
-    WeakPtr<HTMLMediaElement> m_mediaElementShowingTextTrack;
+    GCWeakHashSet<HTMLMediaElement> m_captionPreferencesChangedElements;
+    GCWeak<HTMLMediaElement> m_mediaElementShowingTextTrack;
 #endif
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_mainArticleElement;
-    HashSet<WeakRef<Element, WeakPtrImplWithEventTargetData>> m_articleElements;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_mainArticleElement;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_articleElements;
 
     WeakHashSet<VisibilityChangeClient> m_visibilityStateCallbackClients;
     bool m_deferResizeEventForVisibilityChange { false };
 
-    std::optional<HashMap<String, WeakPtr<Element, WeakPtrImplWithEventTargetData>, ASCIICaseInsensitiveHash>> m_accessKeyCache;
+    std::optional<HashMap<String, GCWeak<Element, WeakPtrImplWithEventTargetData>, ASCIICaseInsensitiveHash>> m_accessKeyCache;
 
     RenderPtr<RenderView> m_renderView;
     std::unique_ptr<Style::ComputedStyle> m_initialContainingBlockStyle;
@@ -2699,7 +2684,7 @@ private:
     const std::unique_ptr<DocumentImmersive> m_immersive;
 #endif
 
-    WeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData> m_dynamicMediaQueryDependentImages;
+    GCWeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData> m_dynamicMediaQueryDependentImages;
 
     // Intersection observers in which the root is local to this document.
     Vector<WeakPtr<IntersectionObserver>> m_localIntersectionObservers;
@@ -2719,13 +2704,13 @@ private:
     RefPtr<ViewTransition> m_activeViewTransition;
     Vector<Ref<ViewTransition>> m_viewTransitionUpdateCallbackQueue;
 
-    std::optional<std::pair<QualifiedName, WeakPtr<Element, WeakPtrImplWithEventTargetData>>> m_cachedFirstElementWithAttribute;
+    std::optional<std::pair<QualifiedName, GCWeak<Element, WeakPtrImplWithEventTargetData>>> m_cachedFirstElementWithAttribute;
 
     Timer m_loadEventDelayTimer;
 
     CompletionHandler<void()> m_whenWindowLoadEventOrDestroyed;
 
-    WeakHashMap<Node, std::unique_ptr<QuerySelectorResults>, WeakPtrImplWithEventTargetData> m_querySelectorResults;
+    GCWeakHashMap<Node, std::unique_ptr<QuerySelectorResults>, WeakPtrImplWithEventTargetData> m_querySelectorResults;
 
     ViewportArguments m_viewportArguments;
     SafeAreaInsetOptIn m_safeAreaInsetOptIn { SafeAreaInsetOptIn::Undetermined };
@@ -2751,10 +2736,10 @@ private:
     const std::unique_ptr<IdleCallbackController> m_idleCallbackController;
 
 #if ENABLE(DEVICE_ORIENTATION) && PLATFORM(IOS_FAMILY)
-    const std::unique_ptr<DeviceMotionClient> m_deviceMotionClient;
-    const std::unique_ptr<DeviceMotionController> m_deviceMotionController;
-    const std::unique_ptr<DeviceOrientationClient> m_deviceOrientationClient;
-    const std::unique_ptr<DeviceOrientationController> m_deviceOrientationController;
+    std::unique_ptr<DeviceMotionClient> m_deviceMotionClient;
+    std::unique_ptr<DeviceMotionController> m_deviceMotionController;
+    std::unique_ptr<DeviceOrientationClient> m_deviceOrientationClient;
+    std::unique_ptr<DeviceOrientationController> m_deviceOrientationController;
 #endif
 
     Timer m_pendingTasksTimer;
@@ -2762,11 +2747,11 @@ private:
 
     std::unique_ptr<TextAutoSizing> m_textAutoSizing;
 
-    const RefPtr<HighlightRegistry> m_highlightRegistry;
-    const RefPtr<HighlightRegistry> m_fragmentHighlightRegistry;
-    const RefPtr<HighlightRegistry> m_textExtractionHighlightRegistry;
+    RefPtr<HighlightRegistry> m_highlightRegistry;
+    RefPtr<HighlightRegistry> m_fragmentHighlightRegistry;
+    RefPtr<HighlightRegistry> m_textExtractionHighlightRegistry;
 #if ENABLE(APP_HIGHLIGHTS)
-    const RefPtr<HighlightRegistry> m_appHighlightRegistry;
+    RefPtr<HighlightRegistry> m_appHighlightRegistry;
     const std::unique_ptr<AppHighlightStorage> m_appHighlightStorage;
 #endif
 
@@ -2780,18 +2765,19 @@ private:
     using LocaleIdentifierToLocaleMap = HashMap<AtomString, std::unique_ptr<Locale>>;
     LocaleIdentifierToLocaleMap m_localeCache;
 
-    const RefPtr<Document> m_templateDocument;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_templateDocumentHost; // Manually managed weakref (backpointer from m_templateDocument).
+    GCMember<Document> m_templateDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_templateDocumentHost; // Manually managed weakref (backpointer from m_templateDocument).
 
-    RefPtr<DocumentFragment> m_documentFragmentForInnerOuterHTML;
+    GCMember<DocumentFragment> m_documentFragmentForInnerOuterHTML;
 
-    const RefPtr<CSSFontSelector> m_fontSelector;
+    RefPtr<CSSFontSelector> m_fontSelector;
     const std::unique_ptr<DocumentFontLoader> m_fontLoader;
+    const std::unique_ptr<DocumentStorageAccess> m_documentStorageAccess;
 
     WeakHashSet<MediaProducer> m_audioProducers;
     WeakPtr<SpeechRecognition> m_activeSpeechRecognition;
 
-    WeakListHashSet<ShadowRoot, WeakPtrImplWithEventTargetData> m_inDocumentShadowRoots;
+    GCWeakListHashSet<ShadowRoot, WeakPtrImplWithEventTargetData> m_inDocumentShadowRoots;
 
     HashSet<AtomString> m_customElementUpgradeCandidateLocalNames;
 
@@ -2805,7 +2791,7 @@ private:
     RefPtr<IDBClient::IDBConnectionProxy> m_idbConnectionProxy;
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    HashMap<String, Ref<HTMLAttachmentElement>> m_attachmentIdentifierToElementMap;
+    NodeMemberMap<String, HTMLAttachmentElement> m_attachmentIdentifierToElementMap;
 #endif
 
     Timer m_didAssociateFormControlsTimer;
@@ -2819,7 +2805,7 @@ private:
 
     Markable<WallTime> m_overrideLastModified;
 
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_associatedFormControls;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_associatedFormControls;
 #if ENABLE(ADAPTIVE_DARK_MODE)
     std::unique_ptr<AXCustomColorModeController> m_axCustomColorModeController;
     std::optional<PredominantPageAppearance> m_predominantPageAppearance;
@@ -2834,7 +2820,7 @@ private:
     const std::unique_ptr<AnimationTriggersController> m_animationTriggersController;
 
     RefPtr<WindowEventLoop> m_eventLoop;
-    const std::unique_ptr<EventLoopTaskGroup> m_documentTaskGroup;
+    std::unique_ptr<EventLoopTaskGroup> m_documentTaskGroup;
 
     RefPtr<SWClientConnection> m_serviceWorkerConnection;
 
@@ -2852,7 +2838,7 @@ private:
 #endif
 
 #if ENABLE(PICTURE_IN_PICTURE_API)
-    WeakPtr<HTMLVideoElement> m_pictureInPictureElement;
+    GCWeak<HTMLVideoElement> m_pictureInPictureElement;
 #endif
 
     std::unique_ptr<TextManipulationController> m_textManipulationController;
@@ -2865,15 +2851,15 @@ private:
 
     const Ref<FragmentDirective> m_fragmentDirectiveForBindings;
 
-    OrderedHashSet<Ref<Element>> m_topLayerElements;
-    OrderedHashSet<Ref<HTMLElement>> m_autoPopoverList;
-    OrderedHashSet<Ref<HTMLElement>> m_hintPopoverList;
-    OrderedHashSet<Ref<HTMLDialogElement>> m_openDialogsList;
+    NodeMemberOrderedSet<Element> m_topLayerElements;
+    NodeMemberOrderedSet<HTMLElement> m_autoPopoverList;
+    NodeMemberOrderedSet<HTMLElement> m_hintPopoverList;
+    NodeMemberOrderedSet<HTMLDialogElement> m_openDialogsList;
     unsigned m_popoverShowOrHideDepth { 0 };
 
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_popoverPointerDownTarget;
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_popoverHintPointerDownTarget;
-    WeakPtr<HTMLDialogElement, WeakPtrImplWithEventTargetData> m_dialogPointerDownTarget;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_popoverPointerDownTarget;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_popoverHintPointerDownTarget;
+    GCWeak<HTMLDialogElement, WeakPtrImplWithEventTargetData> m_dialogPointerDownTarget;
 
 #if ENABLE(WEB_RTC)
     RefPtr<RTCNetworkManager> m_rtcNetworkManager;
@@ -2881,12 +2867,12 @@ private:
 
     Vector<Function<void()>> m_whenIsVisibleHandlers;
 
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithPendingUserAgentShadowTreeUpdates;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithPendingUserAgentShadowTreeUpdates;
 
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_renderBlockingElements;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_renderBlockingElements;
 
-    const RefPtr<DeferredFetchRegistry> m_deferredFetchRegistry;
-    const RefPtr<ReportingScope> m_reportingScope;
+    RefPtr<DeferredFetchRegistry> m_deferredFetchRegistry;
+    RefPtr<ReportingScope> m_reportingScope;
 
     const std::unique_ptr<WakeLockManager> m_wakeLockManager;
     std::unique_ptr<SleepDisabler> m_sleepDisabler;
@@ -2909,16 +2895,15 @@ private:
     unsigned m_numberOfRejectedSyncXHRs { 0 };
     unsigned m_parserYieldTokenCount { 0 };
 
-    unsigned m_disabledFieldsetElementsCount { 0 };
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_disabledFieldsetElements;
     unsigned m_connectedDisabledFieldsetElementsCount { 0 };
-    unsigned m_dataListElementCount { 0 };
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_dataListElements;
     unsigned m_deferredLifecycleEventCount { 0 };
 
     OptionSet<ListenerType> m_listenerTypes;
     MemoryCompactRobinHoodHashMap<AtomString, EventListenerCounts> m_eventListenerCounts;
     unsigned m_connectedPluginElementCount { 0 };
 
-    unsigned m_referencingNodeCount { 0 };
     int m_loadEventDelayCount { 0 };
     unsigned m_lastStyleUpdateSizeForTesting { 0 };
     RefPtr<SecurityOrigin> m_loadSourceOriginOverrideForTesting;
@@ -3079,7 +3064,7 @@ private:
 
     static bool hasEverCreatedAnAXObjectCache;
 
-    const RefPtr<ResizeObserver> m_resizeObserverForContainIntrinsicSize;
+    RefPtr<ResizeObserver> m_resizeObserverForContainIntrinsicSize;
 
     const std::optional<FrameIdentifier> m_frameIdentifier;
     std::optional<bool> m_cachedCookiesEnabled;
@@ -3106,6 +3091,64 @@ private:
     CachedSetInnerHTML m_cachedSetInnerHTML;
 }; // class Document
 
+class Document::AllDocumentsRange {
+public:
+    class iterator {
+    public:
+        iterator(DocumentsMap::iterator position, DocumentsMap::iterator end)
+            : m_position(position)
+            , m_end(end)
+        {
+            skipClearedEntries();
+        }
+
+        const GCWeak<Document, WeakPtrImplWithEventTargetData>& operator*() const { return m_current; }
+        iterator& operator++()
+        {
+            ++m_position;
+            skipClearedEntries();
+            return *this;
+        }
+        bool operator==(const iterator& other) const { return m_position == other.m_position; }
+
+    private:
+        void skipClearedEntries()
+        {
+            m_current = nullptr;
+            while (m_position != m_end && !m_position->value)
+                ++m_position;
+            if (m_position != m_end)
+                m_current = GCWeak<Document, WeakPtrImplWithEventTargetData> { m_position->value };
+        }
+
+        DocumentsMap::iterator m_position;
+        DocumentsMap::iterator m_end;
+        GCWeak<Document, WeakPtrImplWithEventTargetData> m_current;
+    };
+
+    explicit AllDocumentsRange(DocumentsMap& map)
+        : m_map(map)
+    {
+    }
+
+    iterator begin() const { return { m_map.begin(), m_map.end() }; }
+    iterator end() const { return { m_map.end(), m_map.end() }; }
+
+    unsigned computeSize() const
+    {
+        unsigned size = 0;
+        for (auto& document : m_map.values()) {
+            if (document)
+                ++size;
+        }
+        return size;
+    }
+    bool computeIsEmpty() const { return begin() == end(); }
+
+private:
+    DocumentsMap& m_map;
+};
+
 inline AXObjectCache* Document::existingAXObjectCache() const
 {
     if (!hasEverCreatedAnAXObjectCache)
@@ -3118,7 +3161,7 @@ inline bool Document::hasBrowsingContext() const
     return hasFrame();
 }
 
-RefPtr<Element> eventTargetElementForDocument(Document*);
+Element* eventTargetElementForDocument(Document*);
 
 WTF::TextStream& operator<<(WTF::TextStream&, const Document&);
 WTF::TextStream& operator<<(WTF::TextStream&, const Document::VisualUpdatesPreventedReason&);

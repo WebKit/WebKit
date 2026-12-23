@@ -34,6 +34,7 @@
 #include "EditingInlines.h"
 #include "Editor.h"
 #include "ElementChildIteratorInlines.h"
+#include "GCRootedContainers.h"
 #include "HTMLFontElement.h"
 #include "HTMLIFrameElement.h"
 #include "HTMLInterchange.h"
@@ -72,7 +73,7 @@ static String& styleSpanClassString()
 
 bool isLegacyAppleStyleSpan(const Node* node)
 {
-    RefPtr spanElement = dynamicDowncast<HTMLSpanElement>(node);
+    auto* spanElement = dynamicDowncast<HTMLSpanElement>(node);
     return spanElement && spanElement->attributeWithoutSynchronization(classAttr) == styleSpanClassString();
 }
 
@@ -94,34 +95,34 @@ static bool hasNoAttributeOrOnlyStyleAttribute(const StyledElement& element, Sho
 
 bool isStyleSpanOrSpanWithOnlyStyleAttribute(const Element& element)
 {
-    RefPtr spanElement = dynamicDowncast<HTMLSpanElement>(element);
+    auto* spanElement = dynamicDowncast<HTMLSpanElement>(element);
     return spanElement && hasNoAttributeOrOnlyStyleAttribute(*spanElement, AllowNonEmptyStyleAttribute);
 }
 
 static inline bool isSpanWithoutAttributesOrUnstyledStyleSpan(const Element& element)
 {
-    RefPtr spanElement = dynamicDowncast<HTMLSpanElement>(element);
+    auto* spanElement = dynamicDowncast<HTMLSpanElement>(element);
     return spanElement && hasNoAttributeOrOnlyStyleAttribute(*spanElement, StyleAttributeShouldBeEmpty);
 }
 
 bool isEmptyFontTag(const Element* element, ShouldStyleAttributeBeEmpty shouldStyleAttributeBeEmpty)
 {
-    RefPtr fontElement = dynamicDowncast<HTMLFontElement>(element);
+    auto* fontElement = dynamicDowncast<HTMLFontElement>(element);
     return fontElement && hasNoAttributeOrOnlyStyleAttribute(*fontElement, shouldStyleAttributeBeEmpty);
 }
 
-static Ref<HTMLElement> createFontElement(Document& document)
+static HTMLElement& createFontElement(Document& document)
 {
     return createHTMLElement(document, fontTag);
 }
 
-Ref<HTMLElement> createStyleSpanElement(Document& document)
+HTMLElement& createStyleSpanElement(Document& document)
 {
     return createHTMLElement(document, spanTag);
 }
 
-ApplyStyleCommand::ApplyStyleCommand(Ref<Document>&& document, const EditingStyle* style, EditAction editingAction, ApplyStylePropertyLevel propertyLevel)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+ApplyStyleCommand::ApplyStyleCommand(Document& document, const EditingStyle* style, EditAction editingAction, ApplyStylePropertyLevel propertyLevel)
+    : CompositeEditCommand(document, editingAction)
     , m_style(style->copy())
     , m_propertyLevel(propertyLevel)
     , m_start(endingSelection().start().downstream())
@@ -131,8 +132,8 @@ ApplyStyleCommand::ApplyStyleCommand(Ref<Document>&& document, const EditingStyl
 {
 }
 
-ApplyStyleCommand::ApplyStyleCommand(Ref<Document>&& document, const EditingStyle* style, const Position& start, const Position& end, EditAction editingAction, ApplyStylePropertyLevel propertyLevel)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+ApplyStyleCommand::ApplyStyleCommand(Document& document, const EditingStyle* style, const Position& start, const Position& end, EditAction editingAction, ApplyStylePropertyLevel propertyLevel)
+    : CompositeEditCommand(document, editingAction)
     , m_style(style->copy())
     , m_propertyLevel(propertyLevel)
     , m_start(start)
@@ -142,19 +143,19 @@ ApplyStyleCommand::ApplyStyleCommand(Ref<Document>&& document, const EditingStyl
 {
 }
 
-ApplyStyleCommand::ApplyStyleCommand(Ref<Element>&& element, bool removeOnly, EditAction editingAction)
-    : CompositeEditCommand(element->document(), editingAction)
+ApplyStyleCommand::ApplyStyleCommand(Element& element, bool removeOnly, EditAction editingAction)
+    : CompositeEditCommand(element.document(), editingAction)
     , m_style(EditingStyle::create())
     , m_start(endingSelection().start().downstream())
     , m_end(endingSelection().end().upstream())
     , m_useEndingSelection(true)
-    , m_styledInlineElement(WTF::move(element))
+    , m_styledInlineElement(&element)
     , m_removeOnly(removeOnly)
 {
 }
 
-ApplyStyleCommand::ApplyStyleCommand(Ref<Document>&& document, const EditingStyle* style, IsInlineElementToRemoveFunction isInlineElementToRemoveFunction, EditAction editingAction)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+ApplyStyleCommand::ApplyStyleCommand(Document& document, const EditingStyle* style, IsInlineElementToRemoveFunction isInlineElementToRemoveFunction, EditAction editingAction)
+    : CompositeEditCommand(document, editingAction)
     , m_style(style->copy())
     , m_start(endingSelection().start().downstream())
     , m_end(endingSelection().end().upstream())
@@ -220,7 +221,7 @@ void ApplyStyleCommand::applyBlockStyle(EditingStyle& style)
 {
     // Update document layout once before removing styles so that we avoid the expense of
     // updating before each and every call to check a computed style.
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     auto start = startPosition();
     auto end = endPosition();
@@ -236,7 +237,7 @@ void ApplyStyleCommand::applyBlockStyle(EditingStyle& style)
     // Save and restore the selection endpoints using their indices in the editable root, since
     // addBlockStyleIfNeeded may moveParagraphs, which can remove these endpoints.
     // Calculate start and end indices from the start of the tree that they're in.
-    RefPtr scopeRoot { highestEditableRoot(visibleStart.deepEquivalent()) };
+    auto* scopeRoot = highestEditableRoot(visibleStart.deepEquivalent());
     if (!scopeRoot)
         return;
 
@@ -253,14 +254,13 @@ void ApplyStyleCommand::applyBlockStyle(EditingStyle& style)
     while (paragraphStart.isNotNull() && paragraphStart != beyondEnd) {
         StyleChange styleChange(&style, paragraphStart.deepEquivalent());
         if (styleChange.cssStyle() || m_removeOnly) {
-            RefPtr<Node> block = enclosingBlock(protect(paragraphStart.deepEquivalent().deprecatedNode()));
+            Node* block = enclosingBlock(paragraphStart.deepEquivalent().deprecatedNode());
             if (!m_removeOnly) {
-                RefPtr<Node> newBlock = moveParagraphContentsToNewBlockIfNecessary(paragraphStart.deepEquivalent());
-                if (newBlock)
+                if (auto* newBlock = moveParagraphContentsToNewBlockIfNecessary(paragraphStart.deepEquivalent()))
                     block = newBlock;
             }
             ASSERT(!block || is<Element>(*block));
-            if (RefPtr htmlBlock = dynamicDowncast<HTMLElement>(block.get())) {
+            if (auto* htmlBlock = dynamicDowncast<HTMLElement>(block)) {
                 removeCSSStyle(style, *htmlBlock);
                 if (!m_removeOnly)
                     addBlockStyle(styleChange, *htmlBlock);
@@ -303,7 +303,7 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
 
     // Join up any adjacent text nodes.
     if (is<Text>(start.deprecatedNode())) {
-        joinChildTextNodes(protect(start.deprecatedNode()->parentNode()), start, end);
+        joinChildTextNodes(start.deprecatedNode()->parentNode(), start, end);
         start = startPosition();
         end = endPosition();
     }
@@ -312,7 +312,7 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
         return;
 
     if (is<Text>(*end.deprecatedNode()) && start.deprecatedNode()->parentNode() != end.deprecatedNode()->parentNode()) {
-        joinChildTextNodes(protect(end.deprecatedNode()->parentNode()), start, end);
+        joinChildTextNodes(end.deprecatedNode()->parentNode(), start, end);
         start = startPosition();
         end = endPosition();
     }
@@ -342,7 +342,7 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
     // Calculate loop end point.
     // If the end node is before the start node (can only happen if the end node is
     // an ancestor of the start node), we gather nodes up to the next sibling of the end node.
-    RefPtr<Node> beyondEnd;
+    Node* beyondEnd = nullptr;
     ASSERT(start.deprecatedNode());
     ASSERT(end.deprecatedNode());
     if (end.deprecatedNode()->contains(*start.deprecatedNode()))
@@ -351,7 +351,7 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
         beyondEnd = NodeTraversal::next(*end.deprecatedNode());
     
     start = start.upstream(); // Move upstream to ensure we do not add redundant spans.
-    RefPtr startNode = start.deprecatedNode();
+    auto* startNode = start.deprecatedNode();
 
     if (!startNode)
         return;
@@ -373,22 +373,22 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
 
     // Store away font size before making any changes to the document.
     // This ensures that changes to one node won't effect another.
-    HashMap<Ref<Node>, float> startingFontSizes;
-    for (auto node = startNode; node != beyondEnd; node = NodeTraversal::next(*node)) {
+    GCRootedHashMap<Node*, float> startingFontSizes;
+    for (auto* node = startNode; node != beyondEnd; node = NodeTraversal::next(*node)) {
         RELEASE_ASSERT(node);
-        startingFontSizes.set(*node, computedFontSize(node.get()));
+        startingFontSizes.set(node, computedFontSize(node));
     }
 
     // These spans were added by us. If empty after font size changes, they can be removed.
-    Vector<Ref<HTMLElement>> unstyledSpans;
+    GCRootedVector<HTMLElement*> unstyledSpans;
 
-    RefPtr<Node> lastStyledNode;
+    Node* lastStyledNode = nullptr;
     bool reachedEnd = false;
-    for (auto node = startNode; node != beyondEnd && !reachedEnd; node = NodeTraversal::next(*node)) {
+    for (auto* node = startNode; node != beyondEnd && !reachedEnd; node = NodeTraversal::next(*node)) {
         RELEASE_ASSERT(node);
 
-        RefPtr<HTMLElement> element;
-        if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(*node)) {
+        HTMLElement* element = nullptr;
+        if (auto* htmlElement = dynamicDowncast<HTMLElement>(*node)) {
             // Only work on fully selected nodes.
             if (!nodeFullySelected(*htmlElement, start, end)) {
                 if (!node->isConnected())
@@ -399,11 +399,11 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
         } else if (is<Text>(*node) && node->renderer() && node->parentNode() != lastStyledNode) {
             // Last styled node was not parent node of this text node, but we wish to style this
             // text node. To make this possible, add a style span to surround this text node.
-            auto span = createStyleSpanElement(document());
+            auto& span = createStyleSpanElement(document());
             if (!surroundNodeRangeWithElement(*node, *node, span))
                 continue;
-            reachedEnd = node->isDescendantOf(beyondEnd.get()) || !node->parentElement();
-            element = WTF::move(span);
+            reachedEnd = node->isDescendantOf(beyondEnd) || !node->parentElement();
+            element = &span;
         }  else {
             // Only handle HTML elements and text nodes.
             continue;
@@ -411,12 +411,12 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
         lastStyledNode = node;
 
         RefPtr<MutableStyleProperties> inlineStyle = copyStyleOrCreateEmpty(protect(element->inlineStyle()));
-        float currentFontSize = computedFontSize(node.get());
-        float desiredFontSize = std::max(MinimumFontSize, startingFontSizes.get(node.get()) + style->fontSizeDelta());
+        float currentFontSize = computedFontSize(node);
+        float desiredFontSize = std::max(MinimumFontSize, startingFontSizes.get(node) + style->fontSizeDelta());
         RefPtr<CSSValue> value = inlineStyle->getPropertyCSSValue(CSSPropertyID::FontSize);
         if (value) {
             element->removeInlineStyleProperty(CSSPropertyID::FontSize);
-            currentFontSize = computedFontSize(node.get());
+            currentFontSize = computedFontSize(node);
         }
         if (currentFontSize != desiredFontSize) {
             inlineStyle->setProperty(CSSPropertyID::FontSize, CSSPrimitiveValue::create(desiredFontSize, CSSUnitType::Px));
@@ -425,19 +425,19 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
         if (inlineStyle->isEmpty()) {
             removeNodeAttribute(*element, styleAttr);
             if (isSpanWithoutAttributesOrUnstyledStyleSpan(*element))
-                unstyledSpans.append(element.releaseNonNull());
+                unstyledSpans.append(element);
         }
     }
 
-    for (auto& unstyledSpan : borrow(unstyledSpans))
-        removeNodePreservingChildren(unstyledSpan);
+    for (auto* unstyledSpan : unstyledSpans)
+        removeNodePreservingChildren(*unstyledSpan);
 }
 
 static ContainerNode* dummySpanAncestorForNode(Node* node)
 {
-    RefPtr<Node> currentNode = node;
+    Node* currentNode = node;
     while (currentNode) {
-        RefPtr element = dynamicDowncast<Element>(*currentNode);
+        auto* element = dynamicDowncast<Element>(*currentNode);
         if (element && isStyleSpanOrSpanWithOnlyStyleAttribute(*element))
             break;
         currentNode = currentNode->parentNode();
@@ -455,29 +455,29 @@ void ApplyStyleCommand::cleanupUnstyledAppleStyleSpans(ContainerNode* dummySpanA
     // cloned/split, the new node is always a sibling of it. Therefore, we scan
     // all the children of the dummy's parent
 
-    Vector<Ref<Element>> toRemove;
-    for (Ref child : childrenOfType<Element>(*dummySpanAncestor)) {
+    GCRootedVector<Element*> toRemove;
+    for (auto& child : childrenOfType<Element>(*dummySpanAncestor)) {
         if (isSpanWithoutAttributesOrUnstyledStyleSpan(child))
-            toRemove.append(child);
+            toRemove.append(&child);
     }
 
-    for (Ref element : toRemove)
-        removeNodePreservingChildren(element.get());
+    for (auto* element : toRemove)
+        removeNodePreservingChildren(*element);
 }
 
-RefPtr<HTMLElement> ApplyStyleCommand::splitAncestorsWithUnicodeBidi(Node* node, bool before, WritingDirection allowedDirection)
+HTMLElement* ApplyStyleCommand::splitAncestorsWithUnicodeBidi(Node* node, bool before, WritingDirection allowedDirection)
 {
     // We are allowed to leave the highest ancestor with unicode-bidi unsplit if it is unicode-bidi: embed and direction: allowedDirection.
     // In that case, we return the unsplit ancestor. Otherwise, we return 0.
-    RefPtr block { enclosingBlock(node) };
+    auto* block = enclosingBlock(node);
     if (!block || block == node)
         return nullptr;
 
-    RefPtr<Node> highestAncestorWithUnicodeBidi;
-    RefPtr<Node> nextHighestAncestorWithUnicodeBidi;
+    Node* highestAncestorWithUnicodeBidi = nullptr;
+    Node* nextHighestAncestorWithUnicodeBidi = nullptr;
     auto highestAncestorUnicodeBidi = CSSValueID::Invalid;
-    for (RefPtr ancestor { node->parentNode() }; ancestor != block; ancestor = ancestor->parentNode()) {
-        auto unicodeBidi = valueID(Style::Extractor(ancestor.get()).propertyValue(CSSPropertyID::UnicodeBidi).get());
+    for (auto* ancestor = node->parentNode(); ancestor != block; ancestor = ancestor->parentNode()) {
+        auto unicodeBidi = valueID(Style::Extractor(ancestor).propertyValue(CSSPropertyID::UnicodeBidi).get());
         if (unicodeBidi != CSSValueID::Invalid && unicodeBidi != CSSValueID::Normal) {
             highestAncestorUnicodeBidi = unicodeBidi;
             nextHighestAncestorWithUnicodeBidi = highestAncestorWithUnicodeBidi;
@@ -488,27 +488,27 @@ RefPtr<HTMLElement> ApplyStyleCommand::splitAncestorsWithUnicodeBidi(Node* node,
     if (!highestAncestorWithUnicodeBidi)
         return nullptr;
 
-    RefPtr<HTMLElement> unsplitAncestor;
+    HTMLElement* unsplitAncestor = nullptr;
 
     if (allowedDirection != WritingDirection::Natural && highestAncestorUnicodeBidi != CSSValueID::BidiOverride) {
-        if (RefPtr highestAncestorElementWithUnicodeBidi = dynamicDowncast<HTMLElement>(*highestAncestorWithUnicodeBidi)) {
-            auto highestAncestorDirection = EditingStyle::create(highestAncestorElementWithUnicodeBidi.get(), EditingStyle::PropertiesToInclude::AllProperties)->textDirection();
+        if (auto* highestAncestorElementWithUnicodeBidi = dynamicDowncast<HTMLElement>(*highestAncestorWithUnicodeBidi)) {
+            auto highestAncestorDirection = EditingStyle::create(highestAncestorElementWithUnicodeBidi, EditingStyle::PropertiesToInclude::AllProperties)->textDirection();
             if (highestAncestorDirection && *highestAncestorDirection == allowedDirection) {
                 if (!nextHighestAncestorWithUnicodeBidi)
                     return highestAncestorElementWithUnicodeBidi;
 
-                unsplitAncestor = WTF::move(highestAncestorElementWithUnicodeBidi);
+                unsplitAncestor = highestAncestorElementWithUnicodeBidi;
                 highestAncestorWithUnicodeBidi = nextHighestAncestorWithUnicodeBidi;
             }
         }
     }
 
     // Split every ancestor through highest ancestor with embedding.
-    RefPtr<Node> currentNode = node;
+    Node* currentNode = node;
     while (currentNode) {
-        RefPtr parent = downcast<Element>(currentNode->parentNode());
+        auto* parent = downcast<Element>(currentNode->parentNode());
         if (before ? currentNode->previousSibling() : currentNode->nextSibling())
-            splitElement(*parent, before ? *currentNode : *protect(currentNode->nextSibling()));
+            splitElement(*parent, before ? *currentNode : *currentNode->nextSibling());
         if (parent == highestAncestorWithUnicodeBidi)
             break;
         currentNode = parent;
@@ -519,17 +519,17 @@ RefPtr<HTMLElement> ApplyStyleCommand::splitAncestorsWithUnicodeBidi(Node* node,
 
 void ApplyStyleCommand::removeEmbeddingUpToEnclosingBlock(Node* node, Node* unsplitAncestor)
 {
-    RefPtr block { enclosingBlock(node) };
+    auto* block = enclosingBlock(node);
     if (!block || block == node)
         return;
 
-    for (RefPtr<Node> ancestor = node->parentNode(), parent; ancestor != block && ancestor != unsplitAncestor; ancestor = parent) {
+    for (Node* ancestor = node->parentNode(), *parent = nullptr; ancestor != block && ancestor != unsplitAncestor; ancestor = parent) {
         parent = ancestor->parentNode();
-        RefPtr element = dynamicDowncast<StyledElement>(*ancestor);
+        auto* element = dynamicDowncast<StyledElement>(*ancestor);
         if (!element)
             continue;
 
-        auto unicodeBidi = valueID(Style::Extractor(element.get()).propertyValue(CSSPropertyID::UnicodeBidi).get());
+        auto unicodeBidi = valueID(Style::Extractor(element).propertyValue(CSSPropertyID::UnicodeBidi).get());
         if (unicodeBidi == CSSValueID::Invalid || unicodeBidi == CSSValueID::Normal)
             continue;
 
@@ -552,10 +552,10 @@ void ApplyStyleCommand::removeEmbeddingUpToEnclosingBlock(Node* node, Node* unsp
     }
 }
 
-static RefPtr<Node> highestEmbeddingAncestor(Node* startNode, Node* enclosingNode)
+static Node* highestEmbeddingAncestor(Node* startNode, Node* enclosingNode)
 {
-    for (RefPtr currentNode = startNode; currentNode && currentNode != enclosingNode; currentNode = currentNode->parentNode()) {
-        if (currentNode->isHTMLElement() && valueID(Style::Extractor(currentNode.get()).propertyValue(CSSPropertyID::UnicodeBidi).get()) == CSSValueID::Embed)
+    for (auto* currentNode = startNode; currentNode && currentNode != enclosingNode; currentNode = currentNode->parentNode()) {
+        if (currentNode->isHTMLElement() && valueID(Style::Extractor(currentNode).propertyValue(CSSPropertyID::UnicodeBidi).get()) == CSSValueID::Embed)
             return currentNode;
     }
 
@@ -564,13 +564,13 @@ static RefPtr<Node> highestEmbeddingAncestor(Node* startNode, Node* enclosingNod
 
 void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
 {
-    RefPtr<ContainerNode> startDummySpanAncestor;
-    RefPtr<ContainerNode> endDummySpanAncestor;
+    ContainerNode* startDummySpanAncestor = nullptr;
+    ContainerNode* endDummySpanAncestor = nullptr;
 
     // update document layout once before removing styles
     // so that we avoid the expense of updating before each and every call
     // to check a computed style
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     // adjust to the positions we want to use for applying style
     auto start = startPosition();
@@ -581,7 +581,7 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
     // split the start node and containing element if the selection starts inside of it
     bool splitStart = isValidCaretPositionInTextNode(start);
     if (splitStart) {
-        if (shouldSplitTextElement(protect(start.deprecatedNode()->parentElement()), style))
+        if (shouldSplitTextElement(start.deprecatedNode()->parentElement(), style))
             splitTextElementAtStart(start, end);
         else
             splitTextAtStart(start, end);
@@ -589,13 +589,13 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
         end = endPosition();
         if (start.isNull() || end.isNull())
             return;
-        startDummySpanAncestor = dummySpanAncestorForNode(protect(start.deprecatedNode()));
+        startDummySpanAncestor = dummySpanAncestorForNode(start.deprecatedNode());
     }
 
     // split the end node and containing element if the selection ends inside of it
     bool splitEnd = isValidCaretPositionInTextNode(end);
     if (splitEnd) {
-        if (shouldSplitTextElement(protect(end.deprecatedNode()->parentElement()), style))
+        if (shouldSplitTextElement(end.deprecatedNode()->parentElement(), style))
             splitTextElementAtEnd(start, end);
         else
             splitTextAtEnd(start, end);
@@ -603,7 +603,7 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
         end = endPosition();
         if (start.isNull() || end.isNull())
             return;
-        endDummySpanAncestor = dummySpanAncestorForNode(protect(end.deprecatedNode()));
+        endDummySpanAncestor = dummySpanAncestorForNode(end.deprecatedNode());
     }
 
     if (start.isNull() || start.isOrphan() || end.isNull() || end.isOrphan())
@@ -620,10 +620,10 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
     RefPtr<EditingStyle> embeddingStyle;
     if (textDirection) {
         // Leave alone an ancestor that provides the desired single level embedding, if there is one.
-        auto startUnsplitAncestor = splitAncestorsWithUnicodeBidi(protect(start.deprecatedNode()), true, *textDirection);
-        auto endUnsplitAncestor = splitAncestorsWithUnicodeBidi(protect(end.deprecatedNode()), false, *textDirection);
-        removeEmbeddingUpToEnclosingBlock(protect(start.deprecatedNode()), startUnsplitAncestor.get());
-        removeEmbeddingUpToEnclosingBlock(protect(end.deprecatedNode()), endUnsplitAncestor.get());
+        auto startUnsplitAncestor = splitAncestorsWithUnicodeBidi(start.deprecatedNode(), true, *textDirection);
+        auto endUnsplitAncestor = splitAncestorsWithUnicodeBidi(end.deprecatedNode(), false, *textDirection);
+        removeEmbeddingUpToEnclosingBlock(start.deprecatedNode(), startUnsplitAncestor);
+        removeEmbeddingUpToEnclosingBlock(end.deprecatedNode(), endUnsplitAncestor);
 
         // Avoid removing the dir attribute and the unicode-bidi and direction properties from the unsplit ancestors.
         Position embeddingRemoveStart = removeStart;
@@ -669,15 +669,15 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
     // update document layout once before running the rest of the function
     // so that we avoid the expense of updating before each and every call
     // to check a computed style
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     RefPtr styleToApply = style;
     if (textDirection) {
         // Avoid applying the unicode-bidi and direction properties beneath ancestors that already have them.
-        RefPtr startNode = start.deprecatedNode();
-        auto embeddingStartNode = highestEmbeddingAncestor(startNode.get(), enclosingBlock(startNode).get());
-        RefPtr endNode = end.deprecatedNode();
-        auto embeddingEndNode = highestEmbeddingAncestor(endNode.get(), enclosingBlock(endNode).get());
+        auto* startNode = start.deprecatedNode();
+        auto* embeddingStartNode = highestEmbeddingAncestor(startNode, enclosingBlock(startNode));
+        auto* endNode = end.deprecatedNode();
+        auto* embeddingEndNode = highestEmbeddingAncestor(endNode, enclosingBlock(endNode));
 
         if (embeddingStartNode || embeddingEndNode) {
             Position embeddingApplyStart = embeddingStartNode ? positionInParentAfterNode(*embeddingStartNode) : start;
@@ -697,22 +697,22 @@ void ApplyStyleCommand::applyInlineStyle(EditingStyle& style)
     fixRangeAndApplyInlineStyle(*styleToApply, start, end);
 
     // Remove dummy style spans created by splitting text elements.
-    cleanupUnstyledAppleStyleSpans(startDummySpanAncestor.get());
+    cleanupUnstyledAppleStyleSpans(startDummySpanAncestor);
     if (endDummySpanAncestor != startDummySpanAncestor)
-        cleanupUnstyledAppleStyleSpans(endDummySpanAncestor.get());
+        cleanupUnstyledAppleStyleSpans(endDummySpanAncestor);
 }
 
 void ApplyStyleCommand::fixRangeAndApplyInlineStyle(EditingStyle& style, const Position& start, const Position& end)
 {
-    RefPtr startNode = start.deprecatedNode();
+    auto* startNode = start.deprecatedNode();
 
     if (start.deprecatedEditingOffset() >= caretMaxOffset(*startNode)) {
         startNode = NodeTraversal::next(*startNode);
-        if (!startNode || end < firstPositionInOrBeforeNode(startNode.get()))
+        if (!startNode || end < firstPositionInOrBeforeNode(startNode))
             return;
     }
 
-    RefPtr pastEndNode = end.deprecatedNode();
+    auto* pastEndNode = end.deprecatedNode();
     if (end.deprecatedEditingOffset() >= caretMaxOffset(*pastEndNode))
         pastEndNode = NodeTraversal::nextSkippingChildren(*pastEndNode);
 
@@ -726,13 +726,13 @@ void ApplyStyleCommand::fixRangeAndApplyInlineStyle(EditingStyle& style, const P
     // e.g. When applying font-size: large on <font color="blue">hello</font>, we need to include the font element in our run
     // to generate <font color="blue" size="4">hello</font> instead of <font color="blue"><font size="4">hello</font></font>
     auto range = *makeSimpleRange(start, end);
-    RefPtr editableRoot { startNode->rootEditableElement() };
+    auto* editableRoot = startNode->rootEditableElement();
     if (startNode != editableRoot) {
-        while (editableRoot && startNode->parentNode() != editableRoot && isNodeVisiblyContainedWithin(protect(*startNode->parentNode()), range))
+        while (editableRoot && startNode->parentNode() != editableRoot && isNodeVisiblyContainedWithin(*startNode->parentNode(), range))
             startNode = startNode->parentNode();
     }
 
-    applyInlineStyleToNodeRange(style, *startNode, pastEndNode.get());
+    applyInlineStyleToNodeRange(style, *startNode, pastEndNode);
 }
 
 static bool containsNonEditableRegion(Node& node)
@@ -740,8 +740,8 @@ static bool containsNonEditableRegion(Node& node)
     if (!node.hasEditableStyle())
         return true;
 
-    RefPtr sibling { NodeTraversal::nextSkippingChildren(node) };
-    for (RefPtr descendant = node.firstChild(); descendant && descendant != sibling; descendant = NodeTraversal::next(*descendant)) {
+    auto* sibling = NodeTraversal::nextSkippingChildren(node);
+    for (auto* descendant = node.firstChild(); descendant && descendant != sibling; descendant = NodeTraversal::next(*descendant)) {
         if (!descendant->hasEditableStyle())
             return true;
     }
@@ -750,6 +750,8 @@ static bool containsNonEditableRegion(Node& node)
 }
 
 struct InlineRunToApplyStyle {
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+public:
     InlineRunToApplyStyle(Node* start, Node* end, Node* pastEndNode)
         : start(start)
         , end(end)
@@ -763,11 +765,11 @@ struct InlineRunToApplyStyle {
         return start && end && start->isConnected() && end->isConnected();
     }
 
-    RefPtr<Node> start;
-    RefPtr<Node> end;
-    RefPtr<Node> pastEndNode;
+    Node* start { nullptr };
+    Node* end { nullptr };
+    Node* pastEndNode { nullptr };
     Position positionForStyleComputation;
-    RefPtr<Node> dummyElement;
+    Node* dummyElement { nullptr };
     StyleChange change;
 };
 
@@ -776,11 +778,11 @@ void ApplyStyleCommand::applyInlineStyleToNodeRange(EditingStyle& style, Node& s
     if (m_removeOnly)
         return;
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
-    Vector<InlineRunToApplyStyle> runs;
-    RefPtr node = startNode;
-    for (RefPtr<Node> next; node && node != pastEndNode; node = next) {
+    GCRootedVector<InlineRunToApplyStyle> runs;
+    auto* node = &startNode;
+    for (Node* next = nullptr; node && node != pastEndNode; node = next) {
         next = NodeTraversal::next(*node);
 
         if (!node->renderer() || !node->hasEditableStyle())
@@ -805,9 +807,9 @@ void ApplyStyleCommand::applyInlineStyleToNodeRange(EditingStyle& style, Node& s
         
         if (isBlock(*node))
             continue;
-        
+
         if (node->hasChildNodes()) {
-            if (node->contains(pastEndNode) || containsNonEditableRegion(*node) || !protect(node->parentNode())->hasEditableStyle())
+            if (node->contains(pastEndNode) || containsNonEditableRegion(*node) || !node->parentNode()->hasEditableStyle())
                 continue;
             if (editingIgnoresContent(*node)) {
                 next = NodeTraversal::nextSkippingChildren(*node);
@@ -815,38 +817,38 @@ void ApplyStyleCommand::applyInlineStyleToNodeRange(EditingStyle& style, Node& s
             }
         }
 
-        auto runStart = node;
-        auto runEnd = node;
-        RefPtr sibling { node->nextSibling() };
+        auto* runStart = node;
+        auto* runEnd = node;
+        auto* sibling = node->nextSibling();
         while (sibling && sibling != pastEndNode && !sibling->contains(pastEndNode) && (!isBlock(*sibling) || sibling->hasTagName(brTag)) && !containsNonEditableRegion(*sibling)) {
             runEnd = sibling;
             sibling = runEnd->nextSibling();
         }
         next = NodeTraversal::nextSkippingChildren(*runEnd);
 
-        RefPtr pastEndNode { NodeTraversal::nextSkippingChildren(*runEnd) };
-        if (!shouldApplyInlineStyleToRun(style, runStart.get(), pastEndNode.get()))
+        auto* pastEndNode = NodeTraversal::nextSkippingChildren(*runEnd);
+        if (!shouldApplyInlineStyleToRun(style, runStart, pastEndNode))
             continue;
 
-        runs.append(InlineRunToApplyStyle(runStart.get(), runEnd.get(), pastEndNode.get()));
+        runs.append(InlineRunToApplyStyle(runStart, runEnd, pastEndNode));
     }
 
-    for (auto& run : borrow(runs)) {
-        removeConflictingInlineStyleFromRun(style, run.start, run.end, run.pastEndNode.get());
+    for (auto& run : runs) {
+        removeConflictingInlineStyleFromRun(style, run.start, run.end, run.pastEndNode);
         if (run.startAndEndAreStillInDocument())
-            run.positionForStyleComputation = positionToComputeInlineStyleChange(protect(*run.start), run.dummyElement);
+            run.positionForStyleComputation = positionToComputeInlineStyleChange(*run.start, run.dummyElement);
     }
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
-    for (auto& run : borrow(runs))
+    for (auto& run : runs)
         run.change = StyleChange(&style, run.positionForStyleComputation);
 
-    for (auto& run : borrow(runs)) {
+    for (auto& run : runs) {
         if (run.dummyElement)
-            removeNode(protect(*run.dummyElement));
+            removeNode(*run.dummyElement);
         if (run.startAndEndAreStillInDocument())
-            applyInlineStyleChange(run.start.releaseNonNull(), run.end.releaseNonNull(), run.change, AddStyledElement::Yes);
+            applyInlineStyleChange(*run.start, *run.end, run.change, AddStyledElement::Yes);
     }
 }
 
@@ -860,7 +862,7 @@ bool ApplyStyleCommand::shouldApplyInlineStyleToRun(EditingStyle& style, Node* r
 {
     ASSERT(runStart);
 
-    for (RefPtr node = runStart; node && node != pastEndNode; node = NodeTraversal::next(*node)) {
+    for (auto* node = runStart; node && node != pastEndNode; node = NodeTraversal::next(*node)) {
         if (node->hasChildNodes())
             continue;
         // We don't consider m_isInlineElementToRemoveFunction here because we never apply style when m_isInlineElementToRemoveFunction is specified
@@ -872,24 +874,24 @@ bool ApplyStyleCommand::shouldApplyInlineStyleToRun(EditingStyle& style, Node* r
     return false;
 }
 
-void ApplyStyleCommand::removeConflictingInlineStyleFromRun(EditingStyle& style, RefPtr<Node>& runStart, RefPtr<Node>& runEnd, Node* pastEndNode)
+void ApplyStyleCommand::removeConflictingInlineStyleFromRun(EditingStyle& style, Node*& runStart, Node*& runEnd, Node* pastEndNode)
 {
     ASSERT(runStart && runEnd);
-    RefPtr<Node> next = runStart;
-    for (RefPtr<Node> node = next; node && node->isConnected() && node != pastEndNode; node = next) {
+    Node* next = runStart;
+    for (auto* node = next; node && node->isConnected() && node != pastEndNode; node = next) {
         if (editingIgnoresContent(*node)) {
             ASSERT(!node->contains(pastEndNode));
             next = NodeTraversal::nextSkippingChildren(*node);
         } else
             next = NodeTraversal::next(*node);
 
-        RefPtr htmlElement = dynamicDowncast<HTMLElement>(*node);
+        auto* htmlElement = dynamicDowncast<HTMLElement>(*node);
         if (!htmlElement)
             continue;
 
-        RefPtr<Node> previousSibling = node->previousSibling();
-        RefPtr<Node> nextSibling = node->nextSibling();
-        RefPtr<ContainerNode> parent = node->parentNode();
+        Node* previousSibling = node->previousSibling();
+        Node* nextSibling = node->nextSibling();
+        ContainerNode* parent = node->parentNode();
         removeInlineStyleFromElement(style, *htmlElement, InlineStyleRemovalMode::Always);
         if (!node->isConnected()) {
             // FIXME: We might need to update the start and the end of current selection here but need a test.
@@ -903,7 +905,7 @@ void ApplyStyleCommand::removeConflictingInlineStyleFromRun(EditingStyle& style,
 
 bool ApplyStyleCommand::removeInlineStyleFromElement(EditingStyle& style, HTMLElement& element, InlineStyleRemovalMode mode, EditingStyle* extractedStyle)
 {
-    if (!element.parentNode() || !isEditableNode(protect(*element.parentNode())))
+    if (!element.parentNode() || !isEditableNode(*element.parentNode()))
         return false;
 
     if (isStyledInlineElementToRemove(&element)) {
@@ -935,7 +937,7 @@ void ApplyStyleCommand::replaceWithSpanOrRemoveIfWithoutAttributes(HTMLElement& 
     if (hasNoAttributeOrOnlyStyleAttribute(element, StyleAttributeShouldBeEmpty))
         removeNodePreservingChildren(element);
     else {
-        RefPtr newSpanElement = replaceElementWithSpanPreservingChildrenAndAttributes(element);
+        auto* newSpanElement = replaceElementWithSpanPreservingChildrenAndAttributes(element);
         ASSERT_UNUSED(newSpanElement, newSpanElement && newSpanElement->isConnected());
     }
 }
@@ -987,16 +989,16 @@ bool ApplyStyleCommand::removeCSSStyle(EditingStyle& style, HTMLElement& element
     return true;
 }
 
-RefPtr<HTMLElement> ApplyStyleCommand::highestAncestorWithConflictingInlineStyle(EditingStyle& style, Node* node)
+HTMLElement* ApplyStyleCommand::highestAncestorWithConflictingInlineStyle(EditingStyle& style, Node* node)
 {
     if (!node)
         return nullptr;
 
-    RefPtr<HTMLElement> result;
-    RefPtr unsplittableElement = unsplittableElementForPosition(firstPositionInOrBeforeNode(node));
+    HTMLElement* result = nullptr;
+    auto* unsplittableElement = unsplittableElementForPosition(firstPositionInOrBeforeNode(node));
 
-    for (RefPtr ancestor = node; ancestor; ancestor = ancestor->parentNode()) {
-        RefPtr htmlAncestor = dynamicDowncast<HTMLElement>(*ancestor);
+    for (auto* ancestor = node; ancestor; ancestor = ancestor->parentNode()) {
+        auto* htmlAncestor = dynamicDowncast<HTMLElement>(*ancestor);
         if (htmlAncestor && shouldRemoveInlineStyleFromElement(style, *htmlAncestor))
             result = htmlAncestor;
         // Should stop at the editable root (cannot cross editing boundary) and
@@ -1010,7 +1012,7 @@ RefPtr<HTMLElement> ApplyStyleCommand::highestAncestorWithConflictingInlineStyle
 
 void ApplyStyleCommand::applyInlineStyleToPushDown(Node& node, EditingStyle* style)
 {
-    protect(node.document())->updateStyleIfNeeded();
+    node.document().updateStyleIfNeeded();
 
     if (!style || style->isEmpty() || !node.renderer() || is<HTMLIFrameElement>(node))
         return;
@@ -1052,46 +1054,46 @@ void ApplyStyleCommand::pushDownInlineStyleAroundNode(EditingStyle& style, Node*
         return;
 
     // The outer loop is traversing the tree vertically from highestAncestor to targetNode
-    RefPtr<Node> current = highestAncestor;
+    Node* current = highestAncestor;
     // Along the way, styled elements that contain targetNode are removed and accumulated into elementsToPushDown.
     // Each child of the removed element, exclusing ancestors of targetNode, is then wrapped by clones of elements in elementsToPushDown.
-    Vector<Ref<Element>> elementsToPushDown;
+    GCRootedVector<Element*> elementsToPushDown;
     while (current && current != targetNode && current->contains(targetNode)) {
         NodeVector currentChildren;
         collectChildNodes(*current, currentChildren);
 
-        RefPtr<StyledElement> styledElement;
-        if (RefPtr currentElement = dynamicDowncast<StyledElement>(*current); currentElement && isStyledInlineElementToRemove(currentElement.get())) {
-            styledElement = WTF::move(currentElement);
-            elementsToPushDown.append(*styledElement);
+        StyledElement* styledElement = nullptr;
+        if (auto* currentElement = dynamicDowncast<StyledElement>(*current); currentElement && isStyledInlineElementToRemove(currentElement)) {
+            styledElement = currentElement;
+            elementsToPushDown.append(styledElement);
         }
 
         auto styleToPushDown = EditingStyle::create();
-        if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(*current))
+        if (auto* htmlElement = dynamicDowncast<HTMLElement>(*current))
             removeInlineStyleFromElement(style, *htmlElement, InlineStyleRemovalMode::IfNeeded, styleToPushDown.ptr());
 
         // The inner loop will go through children on each level
         // FIXME: we should aggregate inline child elements together so that we don't wrap each child separately.
-        for (Ref<Node>& child : borrow(currentChildren)) {
+        for (auto* child : currentChildren) {
             if (!child->parentNode())
                 continue;
             if (!child->contains(targetNode) && elementsToPushDown.size()) {
-                for (auto& element : borrow(elementsToPushDown)) {
-                    Ref wrapper = element->cloneElementWithoutChildren(document(), nullptr);
-                    wrapper->removeAttribute(styleAttr);
-                    surroundNodeRangeWithElement(child, child, WTF::move(wrapper));
+                for (auto* element : elementsToPushDown) {
+                    auto& wrapper = element->cloneElementWithoutChildren(document(), nullptr);
+                    wrapper.removeAttribute(styleAttr);
+                    surroundNodeRangeWithElement(*child, *child, wrapper);
                 }
             }
 
             // Apply style to all nodes containing targetNode and their siblings but NOT to targetNode
             // But if we've removed styledElement then always apply the style.
-            if (child.ptr() != targetNode || styledElement)
-                applyInlineStyleToPushDown(child, styleToPushDown.ptr());
+            if (child != targetNode || styledElement)
+                applyInlineStyleToPushDown(*child, styleToPushDown.ptr());
 
             // We found the next node for the outer loop (contains targetNode)
             // When reached targetNode, stop the outer loop upon the completion of the current inner loop
-            if (child.ptr() == targetNode || child->contains(targetNode))
-                current = child.ptr();
+            if (child == targetNode || child->contains(targetNode))
+                current = child;
         }
     }
 }
@@ -1109,18 +1111,18 @@ void ApplyStyleCommand::removeInlineStyle(EditingStyle& style, const Position& s
     // If the pushDownStart is at the end of a text node, then this node is not fully selected.
     // Move it to the next deep quivalent position to avoid removing the style from this node.
     // e.g. if pushDownStart was at Position("hello", 5) in <b>hello<div>world</div></b>, we want Position("world", 0) instead.
-    RefPtr pushDownStartContainer { pushDownStart.containerNode() };
-    if (RefPtr text = dynamicDowncast<Text>(pushDownStartContainer.get()); text && static_cast<unsigned>(pushDownStart.computeOffsetInContainerNode()) == text->length())
+    auto* pushDownStartContainer = pushDownStart.containerNode();
+    if (auto* text = dynamicDowncast<Text>(pushDownStartContainer); text && static_cast<unsigned>(pushDownStart.computeOffsetInContainerNode()) == text->length())
         pushDownStart = nextVisuallyDistinctCandidate(pushDownStart);
     // If pushDownEnd is at the start of a text node, then this node is not fully selected.
     // Move it to the previous deep equivalent position to avoid removing the style from this node.
     Position pushDownEnd = end.upstream();
-    RefPtr pushDownEndContainer { pushDownEnd.containerNode() };
+    auto* pushDownEndContainer = pushDownEnd.containerNode();
     if (is<Text>(pushDownEndContainer) && !pushDownEnd.computeOffsetInContainerNode())
         pushDownEnd = previousVisuallyDistinctCandidate(pushDownEnd);
 
-    pushDownInlineStyleAroundNode(style, protect(pushDownStart.deprecatedNode()));
-    pushDownInlineStyleAroundNode(style, protect(pushDownEnd.deprecatedNode()));
+    pushDownInlineStyleAroundNode(style, pushDownStart.deprecatedNode());
+    pushDownInlineStyleAroundNode(style, pushDownEnd.deprecatedNode());
 
     // The s and e variables store the positions used to set the ending selection after style removal
     // takes place. This will help callers to recognize when either the start node or the end node
@@ -1130,39 +1132,39 @@ void ApplyStyleCommand::removeInlineStyle(EditingStyle& style, const Position& s
     Position s = start.isNull() || start.isOrphan() ? pushDownStart : start;
     Position e = end.isNull() || end.isOrphan() ? pushDownEnd : end;
 
-    RefPtr node = start.deprecatedNode();
+    auto* node = start.deprecatedNode();
     while (node) {
-        RefPtr<Node> next;
+        Node* next = nullptr;
         if (editingIgnoresContent(*node)) {
             ASSERT(node == end.deprecatedNode() || !node->contains(end.deprecatedNode()));
             next = NodeTraversal::nextSkippingChildren(*node);
         } else
             next = NodeTraversal::next(*node);
 
-        if (RefPtr element = dynamicDowncast<HTMLElement>(*node); element && nodeFullySelected(*element, start, end)) {
-            RefPtr<Node> prev = NodeTraversal::previousPostOrder(*element);
-            RefPtr<Node> next = NodeTraversal::next(*element);
+        if (auto* element = dynamicDowncast<HTMLElement>(*node); element && nodeFullySelected(*element, start, end)) {
+            Node* prev = NodeTraversal::previousPostOrder(*element);
+            Node* next = NodeTraversal::next(*element);
             RefPtr<EditingStyle> styleToPushDown;
-            RefPtr<Node> childNode;
-            if (isStyledInlineElementToRemove(element.get())) {
+            Node* childNode = nullptr;
+            if (isStyledInlineElementToRemove(element)) {
                 styleToPushDown = EditingStyle::create();
                 childNode = element->firstChild();
             }
 
             removeInlineStyleFromElement(style, *element, InlineStyleRemovalMode::IfNeeded, styleToPushDown.get());
             if (!element->isConnected()) {
-                if (s.deprecatedNode() == element.get()) {
+                if (s.deprecatedNode() == element) {
                     // Since elem must have been fully selected, and it is at the start
                     // of the selection, it is clear we can set the new s offset to 0.
                     ASSERT(s.anchorType() == Position::PositionIsBeforeAnchor || s.anchorType() == Position::PositionIsBeforeChildren || s.offsetInContainerNode() <= 0);
-                    s = firstPositionInOrBeforeNode(next.get());
+                    s = firstPositionInOrBeforeNode(next);
                 }
-                if (e.deprecatedNode() == element.get()) {
+                if (e.deprecatedNode() == element) {
                     // Since elem must have been fully selected, and it is at the end
                     // of the selection, it is clear we can set the new e offset to
                     // the max range offset of prev.
                     ASSERT(e.anchorType() == Position::PositionIsAfterAnchor || !offsetIsBeforeLastNodeOffset(e.offsetInContainerNode(), e.containerNode()));
-                    e = lastPositionInOrAfterNode(prev.get());
+                    e = lastPositionInOrAfterNode(prev);
                 }
             }
 
@@ -1173,7 +1175,7 @@ void ApplyStyleCommand::removeInlineStyle(EditingStyle& style, const Position& s
         }
         if (node == end.deprecatedNode())
             break;
-        node = next.get();
+        node = next;
     }
 
     updateStartEnd(s, e);
@@ -1182,7 +1184,7 @@ void ApplyStyleCommand::removeInlineStyle(EditingStyle& style, const Position& s
 bool ApplyStyleCommand::nodeFullySelected(Element& element, const Position& start, const Position& end) const
 {
     // The tree may have changed and Position::upstream() relies on an up-to-date layout.
-    protect(element.document())->updateLayoutIgnorePendingStylesheets();
+    element.document().updateLayoutIgnorePendingStylesheets();
     return firstPositionInOrBeforeNode(&element) >= start && lastPositionInOrAfterNode(&element).upstream() <= end;
 }
 
@@ -1196,7 +1198,7 @@ void ApplyStyleCommand::splitTextAtStart(const Position& start, const Position& 
     else
         newEnd = end;
 
-    RefPtr text = start.containerText();
+    auto* text = start.containerText();
     splitTextNode(*text, start.offsetInContainerNode());
     updateStartEnd(firstPositionInNode(*text), newEnd);
 }
@@ -1206,14 +1208,14 @@ void ApplyStyleCommand::splitTextAtEnd(const Position& start, const Position& en
     ASSERT(is<Text>(end.containerNode()));
 
     bool shouldUpdateStart = start.anchorType() == Position::PositionIsOffsetInAnchor && start.containerNode() == end.containerNode();
-    Ref text = downcast<Text>(*end.deprecatedNode());
+    auto& text = downcast<Text>(*end.deprecatedNode());
     splitTextNode(text, end.offsetInContainerNode());
 
-    RefPtr prevNode = dynamicDowncast<Text>(text->previousSibling());
+    auto* prevNode = dynamicDowncast<Text>(text.previousSibling());
     if (!prevNode)
         return;
 
-    Position newStart = shouldUpdateStart ? Position(prevNode.copyRef(), start.offsetInContainerNode()) : start;
+    Position newStart = shouldUpdateStart ? Position(prevNode, start.offsetInContainerNode()) : start;
     updateStartEnd(newStart, lastPositionInNode(*prevNode));
 }
 
@@ -1227,8 +1229,8 @@ void ApplyStyleCommand::splitTextElementAtStart(const Position& start, const Pos
     else
         newEnd = end;
 
-    splitTextNodeContainingElement(*protect(start.containerText()), start.offsetInContainerNode());
-    updateStartEnd(positionBeforeNode(protect(*start.containerNode())), newEnd);
+    splitTextNodeContainingElement(*start.containerText(), start.offsetInContainerNode());
+    updateStartEnd(positionBeforeNode(*start.containerNode()), newEnd);
 }
 
 void ApplyStyleCommand::splitTextElementAtEnd(const Position& start, const Position& end)
@@ -1236,16 +1238,16 @@ void ApplyStyleCommand::splitTextElementAtEnd(const Position& start, const Posit
     ASSERT(is<Text>(end.containerNode()));
 
     bool shouldUpdateStart = start.containerNode() == end.containerNode();
-    splitTextNodeContainingElement(*protect(end.containerText()), end.offsetInContainerNode());
+    splitTextNodeContainingElement(*end.containerText(), end.offsetInContainerNode());
 
-    RefPtr parentElement = end.containerNode()->parentNode();
+    auto* parentElement = end.containerNode()->parentNode();
     if (!parentElement || !parentElement->previousSibling())
         return;
-    RefPtr firstTextNode = dynamicDowncast<Text>(parentElement->previousSibling()->lastChild());
+    auto* firstTextNode = dynamicDowncast<Text>(parentElement->previousSibling()->lastChild());
     if (!firstTextNode)
         return;
 
-    Position newStart = shouldUpdateStart ? Position(firstTextNode.copyRef(), start.offsetInContainerNode()) : start;
+    Position newStart = shouldUpdateStart ? Position(firstTextNode, start.offsetInContainerNode()) : start;
     updateStartEnd(newStart, positionAfterNode(*firstTextNode));
 }
 
@@ -1259,7 +1261,7 @@ bool ApplyStyleCommand::isValidCaretPositionInTextNode(const Position& position)
 {
     ASSERT(position.isNotNull());
     
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     if (position.anchorType() != Position::PositionIsOffsetInAnchor || !is<Text>(node))
         return false;
     int offsetInText = position.offsetInContainerNode();
@@ -1268,11 +1270,11 @@ bool ApplyStyleCommand::isValidCaretPositionInTextNode(const Position& position)
 
 bool ApplyStyleCommand::mergeStartWithPreviousIfIdentical(const Position& start, const Position& end)
 {
-    RefPtr startNode { start.containerNode() };
+    auto* startNode = start.containerNode();
     if (start.computeOffsetInContainerNode())
         return false;
 
-    if (isAtomicNode(startNode.get())) {
+    if (isAtomicNode(startNode)) {
         // note: prior siblings could be unrendered elements. it's silly to miss the
         // merge opportunity just for that.
         if (startNode->previousSibling())
@@ -1281,36 +1283,36 @@ bool ApplyStyleCommand::mergeStartWithPreviousIfIdentical(const Position& start,
         startNode = startNode->parentNode();
     }
 
-    RefPtr element = dynamicDowncast<Element>(*startNode);
+    auto* element = dynamicDowncast<Element>(*startNode);
     if (!element)
         return false;
 
-    RefPtr previousSibling { startNode->previousSibling() };
+    auto* previousSibling = startNode->previousSibling();
     if (!previousSibling)
         return false;
-    RefPtr previousElement = elementIfEquivalent(*element, *previousSibling);
+    auto* previousElement = elementIfEquivalent(*element, *previousSibling);
     if (!previousElement)
         return false;
 
-    RefPtr startChild = element->firstChild();
+    auto* startChild = element->firstChild();
     ASSERT(startChild);
     mergeIdenticalElements(*previousElement, *element);
 
     // FIXME: Inconsistent that we use computeOffsetInContainerNode for start, but deprecatedEditingOffset for end.
     unsigned startOffset = startChild->computeNodeIndex();
     unsigned endOffset = end.deprecatedEditingOffset() + (startNode == end.deprecatedNode() ? startOffset : 0);
-    updateStartEnd({ startNode.get(), startOffset, Position::PositionIsOffsetInAnchor },
-        { protect(end.deprecatedNode()), endOffset, Position::PositionIsOffsetInAnchor });
+    updateStartEnd({ startNode, startOffset, Position::PositionIsOffsetInAnchor },
+        { end.deprecatedNode(), endOffset, Position::PositionIsOffsetInAnchor });
     return true;
 }
 
 bool ApplyStyleCommand::mergeEndWithNextIfIdentical(const Position& start, const Position& end)
 {
-    RefPtr endNode { end.containerNode() };
+    auto* endNode = end.containerNode();
 
-    if (isAtomicNode(endNode.get())) {
+    if (isAtomicNode(endNode)) {
         int endOffset = end.computeOffsetInContainerNode();
-        if (offsetIsBeforeLastNodeOffset(endOffset, endNode.get()) || end.deprecatedNode()->nextSibling())
+        if (offsetIsBeforeLastNodeOffset(endOffset, endNode) || end.deprecatedNode()->nextSibling())
             return false;
 
         endNode = end.deprecatedNode()->parentNode();
@@ -1319,63 +1321,60 @@ bool ApplyStyleCommand::mergeEndWithNextIfIdentical(const Position& start, const
     if (endNode->hasTagName(brTag))
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(*endNode);
+    auto* element = dynamicDowncast<Element>(*endNode);
     if (!element)
         return false;
 
-    RefPtr nextSibling { endNode->nextSibling() };
+    auto* nextSibling = endNode->nextSibling();
     if (!nextSibling)
         return false;
-    RefPtr nextElement = elementIfEquivalent(*element, *nextSibling);
+    auto* nextElement = elementIfEquivalent(*element, *nextSibling);
     if (!nextElement)
         return false;
 
-    RefPtr nextChild = nextElement->firstChild();
+    auto* nextChild = nextElement->firstChild();
 
     mergeIdenticalElements(*element, *nextElement);
 
     bool shouldUpdateStart = start.containerNode() == endNode;
     unsigned endOffset = nextChild ? nextChild->computeNodeIndex() : nextElement->countChildNodes();
-    updateStartEnd(shouldUpdateStart ? Position(nextElement.copyRef(), start.offsetInContainerNode(), Position::PositionIsOffsetInAnchor) : start,
-        { nextElement.copyRef(), endOffset, Position::PositionIsOffsetInAnchor });
+    updateStartEnd(shouldUpdateStart ? Position(nextElement, start.offsetInContainerNode(), Position::PositionIsOffsetInAnchor) : start,
+        { nextElement, endOffset, Position::PositionIsOffsetInAnchor });
     return true;
 }
 
-bool ApplyStyleCommand::surroundNodeRangeWithElement(Node& startNode, Node& endNode, Ref<Element>&& elementToInsert)
+bool ApplyStyleCommand::surroundNodeRangeWithElement(Node& startNode, Node& endNode, Element& element)
 {
-    Ref protectedStartNode = startNode;
-    Ref element = WTF::move(elementToInsert);
-
-    if (!insertNodeBefore(element.copyRef(), startNode) || !element->isContentRichlyEditable()) {
+    if (!insertNodeBefore(element, startNode) || !element.isContentRichlyEditable()) {
         removeNode(element);
         return false;
     }
 
-    RefPtr node = startNode;
+    auto* node = &startNode;
     while (node) {
-        RefPtr next = node->nextSibling();
+        auto* next = node->nextSibling();
         if (isEditableNode(*node)) {
             removeNode(*node);
-            appendNode(*node, element.copyRef());
+            appendNode(*node, element);
         }
         if (node == &endNode)
             break;
         node = next;
     }
 
-    RefPtr nextSibling = element->nextSibling();
-    RefPtr previousSibling = element->previousSibling();
+    auto* nextSibling = element.nextSibling();
+    auto* previousSibling = element.previousSibling();
 
     if (nextSibling && nextSibling->hasEditableStyle()) {
-        if (RefPtr nextElement = elementIfEquivalent(element, *nextSibling))
+        if (auto* nextElement = elementIfEquivalent(element, *nextSibling))
             mergeIdenticalElements(element, *nextElement);
     }
 
-    if (RefPtr previousSiblingElement = dynamicDowncast<Element>(previousSibling.get()); previousSiblingElement && previousSiblingElement->hasEditableStyle()) {
-        RefPtr mergedElementNode { previousSibling->nextSibling() };
+    if (auto* previousSiblingElement = dynamicDowncast<Element>(previousSibling); previousSiblingElement && previousSiblingElement->hasEditableStyle()) {
+        auto* mergedElementNode = previousSibling->nextSibling();
         ASSERT(mergedElementNode);
         if (mergedElementNode->hasEditableStyle()) {
-            if (RefPtr mergedElement = elementIfEquivalent(*previousSiblingElement, *mergedElementNode))
+            if (auto* mergedElement = elementIfEquivalent(*previousSiblingElement, *mergedElementNode))
                 mergeIdenticalElements(*previousSiblingElement, *mergedElement);
         }
     }
@@ -1407,8 +1406,7 @@ void ApplyStyleCommand::addInlineStyleIfNeeded(EditingStyle* style, Node& start,
     if (!start.isConnected() || !end.isConnected())
         return;
 
-    Ref<Node> protectedStart = start;
-    RefPtr<Node> dummyElement;
+    Node* dummyElement = nullptr;
     StyleChange styleChange(style, positionToComputeInlineStyleChange(start, dummyElement));
 
     if (dummyElement)
@@ -1417,13 +1415,13 @@ void ApplyStyleCommand::addInlineStyleIfNeeded(EditingStyle* style, Node& start,
     applyInlineStyleChange(start, end, styleChange, addStyledElement);
 }
 
-Position ApplyStyleCommand::positionToComputeInlineStyleChange(Node& startNode, RefPtr<Node>& dummyElement)
+Position ApplyStyleCommand::positionToComputeInlineStyleChange(Node& startNode, Node*& dummyElement)
 {
     // It's okay to obtain the style at the startNode because we've removed all relevant styles from the current run.
     if (!is<Element>(startNode)) {
-        dummyElement = createStyleSpanElement(document());
+        dummyElement = &createStyleSpanElement(document());
         insertNodeAt(*dummyElement, positionBeforeNode(startNode));
-        return firstPositionInOrBeforeNode(dummyElement.get());
+        return firstPositionInOrBeforeNode(dummyElement);
     }
 
     return firstPositionInOrBeforeNode(&startNode);
@@ -1431,24 +1429,24 @@ Position ApplyStyleCommand::positionToComputeInlineStyleChange(Node& startNode, 
 
 void ApplyStyleCommand::applyInlineStyleChange(Node& passedStart, Node& passedEnd, StyleChange& styleChange, AddStyledElement addStyledElement)
 {
-    RefPtr startNode = passedStart;
-    RefPtr endNode = passedEnd;
+    auto* startNode = &passedStart;
+    auto* endNode = &passedEnd;
     ASSERT(startNode->isConnected());
     ASSERT(endNode->isConnected());
 
     // Find appropriate font and span elements top-down.
-    RefPtr<HTMLFontElement> fontContainer;
-    RefPtr<HTMLElement> styleContainer;
+    HTMLFontElement* fontContainer = nullptr;
+    HTMLElement* styleContainer = nullptr;
     while (startNode == endNode) {
-        if (RefPtr container = dynamicDowncast<HTMLElement>(*startNode)) {
-            if (RefPtr fontElement = dynamicDowncast<HTMLFontElement>(*container))
-                fontContainer = WTF::move(fontElement);
-            if (is<HTMLSpanElement>(*container.get()) || (!is<HTMLSpanElement>(styleContainer) && container->hasChildNodes()))
-                styleContainer = container.get();
+        if (auto* container = dynamicDowncast<HTMLElement>(*startNode)) {
+            if (auto* fontElement = dynamicDowncast<HTMLFontElement>(*container))
+                fontContainer = fontElement;
+            if (is<HTMLSpanElement>(*container) || (!is<HTMLSpanElement>(styleContainer) && container->hasChildNodes()))
+                styleContainer = container;
             if (!canHaveChildrenForEditing(*startNode))
                 break;
         }
-        RefPtr startNodeFirstChild = startNode->firstChild();
+        auto* startNodeFirstChild = startNode->firstChild();
         if (!startNodeFirstChild)
             break;
         endNode = startNode->lastChild();
@@ -1465,14 +1463,14 @@ void ApplyStyleCommand::applyInlineStyleChange(Node& passedStart, Node& passedEn
             if (styleChange.applyFontSize())
                 setNodeAttribute(*fontContainer, sizeAttr, styleChange.fontSize());
         } else {
-            auto fontElement = createFontElement(document());
+            auto& fontElement = createFontElement(document());
             if (styleChange.applyFontColor())
-                fontElement->setAttributeWithoutSynchronization(colorAttr, styleChange.fontColor());
+                fontElement.setAttributeWithoutSynchronization(colorAttr, styleChange.fontColor());
             if (styleChange.applyFontFace())
-                fontElement->setAttributeWithoutSynchronization(faceAttr, styleChange.fontFace());
+                fontElement.setAttributeWithoutSynchronization(faceAttr, styleChange.fontFace());
             if (styleChange.applyFontSize())
-                fontElement->setAttributeWithoutSynchronization(sizeAttr, styleChange.fontSize());
-            surroundNodeRangeWithElement(*startNode, *endNode, WTF::move(fontElement));
+                fontElement.setAttributeWithoutSynchronization(sizeAttr, styleChange.fontSize());
+            surroundNodeRangeWithElement(*startNode, *endNode, fontElement);
         }
     }
 
@@ -1485,9 +1483,9 @@ void ApplyStyleCommand::applyInlineStyleChange(Node& passedStart, Node& passedEn
             } else
                 setNodeAttribute(*styleContainer, styleAttr, styleToMerge->asTextAtom(CSS::defaultSerializationContext()));
         } else {
-            auto styleElement = createStyleSpanElement(document());
-            styleElement->setAttribute(styleAttr, styleToMerge->asTextAtom(CSS::defaultSerializationContext()));
-            surroundNodeRangeWithElement(*startNode, *endNode, WTF::move(styleElement));
+            auto& styleElement = createStyleSpanElement(document());
+            styleElement.setAttribute(styleAttr, styleToMerge->asTextAtom(CSS::defaultSerializationContext()));
+            surroundNodeRangeWithElement(*startNode, *endNode, styleElement);
         }
     }
 
@@ -1532,21 +1530,21 @@ void ApplyStyleCommand::joinChildTextNodes(Node* node, const Position& start, co
     Position newStart = start;
     Position newEnd = end;
 
-    Vector<Ref<Text>> textNodes;
-    for (RefPtr textNode = TextNodeTraversal::firstChild(*node); textNode; textNode = TextNodeTraversal::nextSibling(*textNode))
-        textNodes.append(*textNode);
+    GCRootedVector<Text*> textNodes;
+    for (auto* textNode = TextNodeTraversal::firstChild(*node); textNode; textNode = TextNodeTraversal::nextSibling(*textNode))
+        textNodes.append(textNode);
 
-    for (auto& childText : borrow(textNodes)) {
-        RefPtr next = dynamicDowncast<Text>(childText->nextSibling());
+    for (auto* childText : textNodes) {
+        auto* next = dynamicDowncast<Text>(childText->nextSibling());
         if (!next)
             continue;
 
         if (start.anchorType() == Position::PositionIsOffsetInAnchor && next == start.containerNode())
-            newStart = Position(childText.ptr(), childText->length() + start.offsetInContainerNode());
+            newStart = Position(childText, childText->length() + start.offsetInContainerNode());
         if (end.anchorType() == Position::PositionIsOffsetInAnchor && next == end.containerNode())
-            newEnd = Position(childText.ptr(), childText->length() + end.offsetInContainerNode());
+            newEnd = Position(childText, childText->length() + end.offsetInContainerNode());
         String textToMove = next->data();
-        insertTextIntoNode(childText, childText->length(), textToMove);
+        insertTextIntoNode(*childText, childText->length(), textToMove);
         removeNode(*next);
         // don't move child node pointer. it may want to merge with more text nodes.
     }

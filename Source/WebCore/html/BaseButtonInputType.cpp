@@ -62,7 +62,7 @@ bool BaseButtonInputType::appendFormData(DOMFormData&) const
 RenderPtr<RenderElement> BaseButtonInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return createRenderer<RenderButton>(*protect(element()), WTF::move(style));
+    return createRenderer<RenderButton>(*element(), WTF::move(style));
 }
 
 bool BaseButtonInputType::storesValueSeparateFromAttribute()
@@ -72,11 +72,11 @@ bool BaseButtonInputType::storesValueSeparateFromAttribute()
 
 void BaseButtonInputType::setValue(const String& sanitizedValue, bool, TextFieldEventBehavior, TextControlSetValueSelection)
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     element->setAttributeWithoutSynchronization(valueAttr, AtomString { sanitizedValue });
 
-    if (CheckedPtr cache = protect(element->document())->existingAXObjectCache())
+    if (CheckedPtr cache = element->document().existingAXObjectCache())
         cache->valueChanged(*element);
 }
 
@@ -91,18 +91,18 @@ void BaseButtonInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->shadowRoot());
 
-    Ref element = *this->element();
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    auto& element = *this->element();
+    auto& shadowRoot = *element.userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
-    shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, Text::create(protect(element->document()), element->buttonLabel()));
+    shadowRoot.appendChild(ContainerNode::ChildChange::Source::Parser, Text::create(element.document(), element.buttonLabel()));
 }
 
 void BaseButtonInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == valueAttr && hasCreatedShadowSubtree()) {
-        RefPtr element = this->element();
-        RefPtr shadowRoot = element ? element->userAgentShadowRoot() : nullptr;
-        if (RefPtr label = shadowRoot ? dynamicDowncast<Text>(shadowRoot->firstChild()) : nullptr) {
+        auto* element = this->element();
+        auto* shadowRoot = element ? element->userAgentShadowRoot() : nullptr;
+        if (auto* label = shadowRoot ? dynamicDowncast<Text>(shadowRoot->firstChild()) : nullptr) {
             ScriptDisallowedScope::EventAllowedScope eventAllowedScope { *shadowRoot };
             label->setData(element->buttonLabel());
         }

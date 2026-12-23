@@ -101,7 +101,7 @@ Ref<NetworkSendQueue> WebSocketChannel::createMessageQueue(ScriptExecutionContex
 WebSocketChannel::WebSocketChannel(WebPageProxyIdentifier webPageProxyID, ScriptExecutionContext& context, WebSocketChannelClient& client, IsInitiatedByWorker isInitiatedByWorker, RefPtr<IPC::Connection>&& connection)
     : m_context(context)
     , m_connection(WTF::move(connection))
-    , m_workerContextIdentifier(m_connection ? std::make_optional(m_context->identifier()) : std::nullopt)
+    , m_workerContextIdentifier(m_connection ? std::make_optional(context.identifier()) : std::nullopt)
     , m_client(client)
     , m_messageQueue(createMessageQueue(context, *this))
     , m_inspector(context)
@@ -215,7 +215,7 @@ auto WebSocketChannel::createConnectParameters(Document& document, const URL& ur
 
 WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const String& protocol)
 {
-    RefPtr context = m_context;
+    RefPtr context = m_context.get();
     if (!context)
         return ConnectStatus::KO;
 
@@ -281,7 +281,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const 
         return ConnectStatus::OK;
     }
 
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context);
     if (!document)
         return ConnectStatus::KO;
 
@@ -351,7 +351,7 @@ template<typename T> void WebSocketChannel::sendMessageInternal(T&& message, siz
     };
 
     if (m_connection) {
-        RefPtr context = m_context;
+        RefPtr context = m_context.get();
         ASSERT(context);
         m_connection->sendWithAsyncReplyOnDispatcher(std::forward<T>(message), protect(context->nativePromiseDispatcher()), WTF::move(completionHandler), messageSenderDestinationID());
     } else
@@ -412,7 +412,7 @@ void WebSocketChannel::fail(String&& reason)
     // The client can close the channel, potentially removing the last reference.
     Ref protectedThis { *this };
 
-    if (RefPtr context = m_context)
+    if (RefPtr context = m_context.get())
         logErrorMessage(*context, reason);
     if (RefPtr client = m_client)
         client->didReceiveMessageError(String { reason });
@@ -516,7 +516,7 @@ void WebSocketChannel::didReceiveMessageError(String&& errorMessage)
     if (!client)
         return;
 
-    if (RefPtr context = m_context)
+    if (RefPtr context = m_context.get())
         logErrorMessage(*context, errorMessage);
     client->didReceiveMessageError(WTF::move(errorMessage));
 }

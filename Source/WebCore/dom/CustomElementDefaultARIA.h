@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/QualifiedName.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
@@ -48,13 +49,13 @@ public:
     bool hasAttribute(const QualifiedName&) const;
     const AtomString& valueForAttribute(const Element& thisElement, const QualifiedName&) const;
     void setValueForAttribute(const QualifiedName&, const AtomString&);
-    RefPtr<Element> elementForAttribute(const Element& thisElement, const QualifiedName&) const;
+    Element* elementForAttribute(const Element& thisElement, const QualifiedName&) const;
     void setElementForAttribute(const QualifiedName&, Element*);
-    std::optional<Vector<Ref<Element>>> elementsForAttribute(const Element& thisElement, const QualifiedName&) const;
-    void setElementsForAttribute(const QualifiedName&, std::optional<Vector<Ref<Element>>>&&);
+    std::optional<Vector<GCPersistent<Element>>> elementsForAttribute(const Element& thisElement, const QualifiedName&) const;
+    void setElementsForAttribute(const QualifiedName&, std::optional<Vector<GCPersistent<Element>>>&&);
 
 private:
-    using WeakElementPtr = WeakPtr<Element, WeakPtrImplWithEventTargetData>;
+    using WeakElementPtr = GCWeak<Element, WeakPtrImplWithEventTargetData>;
     HashMap<QualifiedName, Variant<AtomString, WeakElementPtr, Vector<WeakElementPtr>>> m_map;
 };
 

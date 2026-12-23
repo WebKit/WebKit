@@ -91,7 +91,7 @@ private:
     }
 
     SVGPath(const SVGPath& other, SVGPropertyAccess access)
-        : SVGProperty(other.m_owner, access)
+        : SVGProperty(other.propertyOwner(), access)
         , m_pathByteStream(other.pathByteStream())
     {
     }

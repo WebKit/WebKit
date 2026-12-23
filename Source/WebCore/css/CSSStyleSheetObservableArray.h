@@ -57,7 +57,7 @@ private:
     void didAddSheet(CSSStyleSheet&);
     void didRemoveSheet(CSSStyleSheet&);
 
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_treeScope;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_treeScope;
     Vector<Ref<CSSStyleSheet>> m_sheets;
 };
 

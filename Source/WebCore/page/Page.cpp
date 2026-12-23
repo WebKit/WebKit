@@ -31,7 +31,6 @@
 #include "AnimationTimelinesController.h"
 #include "AppHighlightStorage.h"
 #include "ArchiveResource.h"
-#include "AsyncNodeDeletionQueueInlines.h"
 #include "AttachmentElementClient.h"
 #include "AuthenticatorCoordinator.h"
 #include "AuthenticatorCoordinatorClient.h"
@@ -103,6 +102,7 @@
 #include "FrameLoader.h"
 #include "FrameSelection.h"
 #include "FrameTree.h"
+#include "GCRootedMalloc.h"
 #include "GeolocationController.h"
 #include "GraphicsLayer.h"
 #include "HTMLAttachmentElement.h"
@@ -343,14 +343,16 @@ void Page::updateValidationBubbleStateIfNeeded()
 
 void Page::scheduleValidationMessageUpdate(ValidatedFormListedElement& element, HTMLElement& anchor)
 {
-    m_validationMessageUpdates.append({ element, anchor });
+    m_validationMessageUpdates.append({ GCPersistent { element.asHTMLElement() }, WeakPtr<FormListedElement> { element }, anchor });
 }
 
 void Page::updateValidationMessages()
 {
     for (auto& item : std::exchange(m_validationMessageUpdates, { })) {
-        if (RefPtr anchor = item.second.get())
-            Ref { item.first }->updateVisibleValidationMessage(*anchor);
+        if (auto* anchor = item.anchor.get()) {
+            if (auto* element = static_cast<ValidatedFormListedElement*>(item.element.get()))
+                element->updateVisibleValidationMessage(*anchor);
+        }
     }
 }
 
@@ -368,7 +370,7 @@ static void networkStateChanged(bool isOnLine)
 
     auto& eventName = isOnLine ? eventNames().onlineEvent : eventNames().offlineEvent;
     for (auto& frame : borrow(frames)) {
-        if (RefPtr document = frame->document())
+        if (auto* document = frame->document())
             document->dispatchWindowEvent(Event::create(eventName, Event::CanBubble::No, Event::IsCancelable::No));
     }
 }
@@ -686,9 +688,9 @@ void Page::destroyRenderTrees()
             continue;
         if (!localFrame->document())
             continue;
-        Ref document = *localFrame->document();
-        if (document->renderTreeState() == Document::RenderTreeState::Built)
-            document->destroyRenderTree();
+        auto& document = *localFrame->document();
+        if (document.renderTreeState() == Document::RenderTreeState::Built)
+            document.destroyRenderTree();
     }
 }
 
@@ -699,13 +701,13 @@ OptionSet<DisabledAdaptations> Page::disabledAdaptations() const
     return { };
 }
 
-static RefPtr<Document> viewportDocumentForFrame(const Frame& frame)
+static Document* viewportDocumentForFrame(const Frame& frame)
 {
     RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
     if (!localFrame)
         return nullptr;
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return nullptr;
 
@@ -713,7 +715,7 @@ static RefPtr<Document> viewportDocumentForFrame(const Frame& frame)
     if (!page)
         return nullptr;
 
-    if (RefPtr fullscreenDocument = page->outermostFullscreenDocument())
+    if (auto* fullscreenDocument = WTF::getPtr(page->outermostFullscreenDocument()))
         return fullscreenDocument;
 
     return document;
@@ -721,7 +723,7 @@ static RefPtr<Document> viewportDocumentForFrame(const Frame& frame)
 
 ViewportArguments Page::viewportArguments() const
 {
-    if (RefPtr document = viewportDocumentForFrame(protect(mainFrame())))
+    if (auto* document = viewportDocumentForFrame(protect(mainFrame())))
         return document->viewportArguments();
     return ViewportArguments();
 }
@@ -732,7 +734,7 @@ void Page::setOverrideViewportArguments(const std::optional<ViewportArguments>& 
     if (oldArguments == viewportArguments)
         return;
     m_overrideViewportArguments = viewportArguments ? makeUnique<ViewportArguments>(*viewportArguments) : nullptr;
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         localTopDocument->updateViewportArguments();
 }
 
@@ -753,7 +755,7 @@ ScrollingCoordinator* Page::scrollingCoordinator()
 String Page::scrollingStateTreeAsText()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr) {
         if (RefPtr frameView = document->view())
             frameView->updateLayoutAndStyleIfNeededRecursive(LayoutOptions::UpdateCompositingLayers);
 #if ENABLE(IOS_TOUCH_EVENTS)
@@ -770,7 +772,7 @@ String Page::scrollingStateTreeAsText()
 String Page::synchronousScrollingReasonsAsText()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr)
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr)
         document->updateLayout();
 
     if (RefPtr scrollingCoordinator = this->scrollingCoordinator())
@@ -782,7 +784,7 @@ String Page::synchronousScrollingReasonsAsText()
 Ref<DOMRectList> Page::nonFastScrollableRectsForTesting()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr) {
         document->updateLayout();
 #if ENABLE(IOS_TOUCH_EVENTS)
         document->updateTouchEventRegions();
@@ -802,7 +804,7 @@ Ref<DOMRectList> Page::nonFastScrollableRectsForTesting()
 Ref<DOMRectList> Page::touchEventRectsForEventForTesting(EventTrackingRegions::EventType eventType)
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr) {
         document->updateLayout();
 #if ENABLE(IOS_TOUCH_EVENTS)
         document->updateTouchEventRegions();
@@ -822,7 +824,7 @@ Ref<DOMRectList> Page::touchEventRectsForEventForTesting(EventTrackingRegions::E
 Ref<DOMRectList> Page::passiveTouchEventListenerRectsForTesting()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr) {
         document->updateLayout();
 #if ENABLE(IOS_TOUCH_EVENTS)
         document->updateTouchEventRegions();
@@ -858,7 +860,7 @@ void Page::settingsDidChange()
 
 std::optional<AXTreeData> Page::accessibilityTreeData(IncludeDOMInfo includeDOMInfo) const
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    auto* localTopDocument = this->localTopDocument();
     if (!localTopDocument)
         return std::nullopt;
 
@@ -882,7 +884,7 @@ static void forEachAXObjectCacheInFrameSubtree(LocalFrame& rootFrame, NOESCAPE c
 {
     for (RefPtr<Frame> frame = &rootFrame; frame; frame = frame->tree().traverseNext(&rootFrame)) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
-        RefPtr document = localFrame ? localFrame->document() : nullptr;
+        auto* document = localFrame ? localFrame->document() : nullptr;
         if (CheckedPtr axObjectCache = document ? document->existingAXObjectCache() : nullptr)
             function(*axObjectCache);
     }
@@ -908,7 +910,7 @@ void Page::setMainFrame(Ref<Frame>&& frame)
     m_mainFrame = WTF::move(frame);
 
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get())) {
-        if (RefPtr document = localFrame->document()) {
+        if (auto* document = localFrame->document()) {
             m_topDocumentSyncData = document->syncData();
             m_topDocumentSyncData->initialScaleIgnoringContentSize = m_initialScaleIgnoringContentSize;
         }
@@ -1267,7 +1269,7 @@ void Page::updateRenderViewStateInAllFrames()
     for (auto& rootFrame : m_rootFrames) {
         if (!rootFrame->frameBeingReplaced())
             continue;
-        if (RefPtr document = rootFrame->document())
+        if (auto* document = rootFrame->document())
             document->updateRenderViewState();
     }
 }
@@ -1303,14 +1305,14 @@ bool Page::showAllPlugins() const
     return mainFrameOrigin().isLocal();
 }
 
-inline std::optional<std::pair<WeakRef<MediaCanStartListener>, WeakRef<Document, WeakPtrImplWithEventTargetData>>>  Page::takeAnyMediaCanStartListener()
+inline std::optional<std::pair<WeakRef<MediaCanStartListener>, Document*>> Page::takeAnyMediaCanStartListener()
 {
     for (Ref localFrame : inclusiveDescendantFrames<LocalFrame>(mainFrame())) {
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         if (RefPtr listener = document->takeAnyMediaCanStartListener())
-            return { { *listener, *document } };
+            return { { *listener, document } };
     }
     return std::nullopt;
 }
@@ -1326,7 +1328,7 @@ void Page::setCanStartMedia(bool canStartMedia)
         auto listener = takeAnyMediaCanStartListener();
         if (!listener)
             break;
-        Ref { listener->first.get() }->mediaCanStart(Ref { listener->second.get() });
+        Ref { listener->first }->mediaCanStart(*listener->second);
     }
 }
 
@@ -1475,7 +1477,7 @@ Vector<CueMatch> Page::findCueMatches(const String& target, FindOptions options)
     RefPtr frame { &mainFrame() };
     do {
         if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame.get())) {
-            if (RefPtr document = localFrame->document())
+            if (auto* document = localFrame->document())
                 results.appendVector(document->findCueMatches(target, options));
         }
         frame = incrementFrame(frame.get(), true, CanWrap::No);
@@ -1560,15 +1562,15 @@ unsigned Page::countFindMatches(const String& target, FindOptions options, unsig
 }
 
 struct FindReplacementRange {
-    Ref<ContainerNode> root;
+    GCPersistent<ContainerNode> root;
     CharacterRange range;
 };
 
 static void replaceRanges(Page& page, const Vector<FindReplacementRange>& ranges, const String& replacementText)
 {
-    HashMap<Ref<ContainerNode>, Vector<FindReplacementRange>> rangesByContainerNode;
+    GCRootedHashMap<ContainerNode*, Vector<FindReplacementRange>> rangesByContainerNode;
     for (auto& range : borrow(ranges)) {
-        auto& rangeList = rangesByContainerNode.ensure(range.root, [] {
+        auto& rangeList = rangesByContainerNode.ensure(range.root.get(), [] {
             return Vector<FindReplacementRange> { };
         }).iterator->value;
 
@@ -1593,9 +1595,12 @@ static void replaceRanges(Page& page, const Vector<FindReplacementRange>& ranges
 
     // Likewise, iterate backwards (in document and frame order) through editing containers that contain text matches,
     // so that we're consistent with our backwards iteration behavior per editing container when replacing text.
-    auto containerNodesInOrderOfReplacement = copyToVector(rangesByContainerNode.keys());
-    std::ranges::sort(containerNodesInOrderOfReplacement, [frameToTraversalIndexMap](auto& firstNode, auto& secondNode) {
-        if (firstNode.ptr() == secondNode.ptr())
+    GCRootedVector<ContainerNode*> containerNodesInOrderOfReplacement;
+    containerNodesInOrderOfReplacement.reserveInitialCapacity(rangesByContainerNode.size());
+    for (auto* key : rangesByContainerNode.keys())
+        containerNodesInOrderOfReplacement.append(key);
+    std::ranges::sort(containerNodesInOrderOfReplacement, [frameToTraversalIndexMap](auto* firstNode, auto* secondNode) {
+        if (firstNode == secondNode)
             return false;
 
         RefPtr firstFrame = firstNode->document().frame();
@@ -1608,13 +1613,13 @@ static void replaceRanges(Page& page, const Vector<FindReplacementRange>& ranges
 
         if (firstFrame == secondFrame) {
             // Must not use Node::compareDocumentPosition here because some editing roots are inside shadow roots.
-            return is_gt(treeOrder<ComposedTree>(firstNode, secondNode));
+            return is_gt(treeOrder<ComposedTree>(*firstNode, *secondNode));
         }
 
         return frameToTraversalIndexMap.get(*firstFrame) > frameToTraversalIndexMap.get(*secondFrame);
     });
 
-    for (auto& container : borrow(containerNodesInOrderOfReplacement)) {
+    for (auto* container : containerNodesInOrderOfReplacement) {
         RefPtr frame = container->document().frame();
         if (!frame)
             continue;
@@ -1622,7 +1627,7 @@ static void replaceRanges(Page& page, const Vector<FindReplacementRange>& ranges
         // Iterate backwards through ranges when replacing text, such that earlier text replacements don't clobber replacement ranges later on.
         Borrow ranges = rangesByContainerNode.find(container)->value;
         for (auto iterator = ranges->rbegin(); iterator != ranges->rend(); ++iterator) {
-            auto range = resolveCharacterRange(makeRangeSelectingNodeContents(container), iterator->range);
+            auto range = resolveCharacterRange(makeRangeSelectingNodeContents(*container), iterator->range);
             if (range.collapsed())
                 continue;
 
@@ -1637,11 +1642,11 @@ uint32_t Page::replaceRangesWithText(const Vector<SimpleRange>& rangesToReplace,
     // FIXME: In the future, we should respect the `selectionOnly` flag by checking whether each range being replaced is contained within its frame's selection.
 
     auto replacementRanges = WTF::compactMap(rangesToReplace, [&](auto& range) -> std::optional<FindReplacementRange> {
-        RefPtr highestRoot = highestEditableRoot(makeDeprecatedLegacyPosition(range.start));
-        if (!highestRoot || highestRoot != highestEditableRoot(makeDeprecatedLegacyPosition(range.end)) || !highestRoot->document().frame())
+        auto* highestRoot = WTF::getPtr(highestEditableRoot(makeDeprecatedLegacyPosition(range.start)));
+        if (!highestRoot || highestRoot != WTF::getPtr(highestEditableRoot(makeDeprecatedLegacyPosition(range.end))) || !highestRoot->document().frame())
             return std::nullopt;
         auto scope = makeRangeSelectingNodeContents(*highestRoot);
-        return FindReplacementRange { highestRoot.releaseNonNull(), characterRange(scope, range) };
+        return FindReplacementRange { GCPersistent { *highestRoot }, characterRange(scope, range) };
     });
 
     replaceRanges(*this, replacementRanges, replacementText);
@@ -1706,12 +1711,12 @@ bool Page::shouldBuildEditableRegion() const
 
 #endif
 
-Vector<Ref<Element>> Page::editableElementsInRect(const FloatRect& searchRectInRootViewCoordinates) const
+Vector<GCPersistent<Element>> Page::editableElementsInRect(const FloatRect& searchRectInRootViewCoordinates) const
 {
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::CollectMultipleElements, HitTestRequest::Type::DisallowUserAgentShadowContent, HitTestRequest::Type::AllowVisibleChildFrameContentOnly };
 
     auto rootEditableElement = [](Node& node) -> Element* {
-        if (RefPtr element = dynamicDowncast<HTMLTextFormControlElement>(node)) {
+        if (auto* element = dynamicDowncast<HTMLTextFormControlElement>(node)) {
             if (element->isInnerTextElementEditable())
                 return &uncheckedDowncast<Element>(node);
         } else if (is<Element>(node) && node.hasEditableStyle())
@@ -1719,14 +1724,19 @@ Vector<Ref<Element>> Page::editableElementsInRect(const FloatRect& searchRectInR
         return nullptr;
     };
 
-    OrderedHashSet<Ref<Element>> rootEditableElements;
+    GCRootedHashSet<Element*> seenEditableElements;
+    GCRootedVector<Element*> rootEditableElements;
+    auto addEditableElement = [&](Element* editableElement) {
+        if (editableElement && seenEditableElements.add(editableElement).isNewEntry)
+            rootEditableElements.append(editableElement);
+    };
     for (auto& weakRootFrame : m_rootFrames) {
         Ref rootFrame = weakRootFrame.get();
         RefPtr frameView = rootFrame->view();
         if (!frameView)
             continue;
 
-        RefPtr document = rootFrame->document();
+        auto* document = rootFrame->document();
         if (!document)
             continue;
 
@@ -1735,11 +1745,10 @@ Vector<Ref<Element>> Page::editableElementsInRect(const FloatRect& searchRectInR
         if (!document->hitTest(hitType, hitTestResult))
             continue;
 
-        auto& nodeSet = hitTestResult.listBasedTestResult();
-        for (Ref node : nodeSet) {
-            if (RefPtr editableElement = rootEditableElement(node)) {
+        for (auto& node : hitTestResult.listBasedTestResult()) {
+            if (auto* editableElement = rootEditableElement(*WTF::getPtr(node))) {
                 ASSERT(searchRectInRootViewCoordinates.inclusivelyIntersects(editableElement->boundingBoxInMainFrameViewCoordinates()));
-                rootEditableElements.add(editableElement.releaseNonNull());
+                addEditableElement(editableElement);
             }
         }
     }
@@ -1750,13 +1759,13 @@ Vector<Ref<Element>> Page::editableElementsInRect(const FloatRect& searchRectInR
     // focused element is inside the search rect it's the most likely target for future editing operations,
     // even if it's empty. So, we special case it here.
     RefPtr focusedOrMainFrame = focusController().focusedOrMainFrame();
-    if (RefPtr focusedElement = focusedOrMainFrame ? focusedOrMainFrame->document()->focusedElement() : nullptr) {
-        if (searchRectInRootViewCoordinates.inclusivelyIntersects(focusedElement->boundingBoxInMainFrameViewCoordinates())) {
-            if (RefPtr editableElement = rootEditableElement(*focusedElement))
-                rootEditableElements.add(editableElement.releaseNonNull());
-        }
+    if (auto* focusedElement = focusedOrMainFrame ? focusedOrMainFrame->document()->focusedElement() : nullptr) {
+        if (searchRectInRootViewCoordinates.inclusivelyIntersects(focusedElement->boundingBoxInMainFrameViewCoordinates()))
+            addEditableElement(rootEditableElement(*focusedElement));
     }
-    return WTF::map(rootEditableElements, [](const auto& element) { return element.copyRef(); });
+    return WTF::map(rootEditableElements, [](auto* element) {
+        return GCPersistent { *element };
+    });
 }
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
@@ -1870,7 +1879,7 @@ void Page::setZoomedOutPageScaleFactor(float scale)
 void Page::setPageScaleFactor(float scale, const IntPoint& origin, bool inStableState)
 {
     LOG_WITH_STREAM(Viewports, stream << "Page " << this << " setPageScaleFactor " << scale << " at " << origin << " - stable " << inStableState);
-    RefPtr mainDocument = localTopDocument();
+    auto* mainDocument = localTopDocument();
     RefPtr mainFrameView = mainDocument ? mainDocument->view() : nullptr;
 
     bool scaleIsChanging = scale != m_pageScaleFactor;
@@ -1893,7 +1902,7 @@ void Page::setPageScaleFactor(float scale, const IntPoint& origin, bool inStable
             if (!delegatesScaling()) {
                 view->setNeedsLayoutAfterViewConfigurationChange();
 
-                if (RefPtr doc = rootFrame->document())
+                if (auto* doc = rootFrame->document())
                     doc->resolveStyle(Document::ResolveStyleType::Rebuild);
 
                 // Transform change on RenderView doesn't trigger repaint on non-composited contents.
@@ -2022,7 +2031,7 @@ void Page::setDeviceScaleFactor(float scaleFactor)
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     forEachDocument([](Document& document) {
-        for (Ref attachment : document.attachmentElementsByIdentifier().values())
+        for (auto& attachment : document.attachmentElements())
             attachment->deviceScaleFactorChanged();
     });
 #endif
@@ -2192,7 +2201,7 @@ void Page::didCommitLoad()
 
     if (m_mediaUserInteractionOriginToCarryForward) {
         RefPtr localMainFrame = this->localMainFrame();
-        RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+        auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
         if (!mainFrameDocument
             || isReload(localMainFrame->loader().loadType())
             || mainFrameDocument->securityOrigin().data() != *m_mediaUserInteractionOriginToCarryForward)
@@ -2405,7 +2414,7 @@ unsigned Page::pageCount() const
     if (m_pagination.mode == Pagination::Mode::Unpaginated)
         return 0;
 
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         localTopDocument->updateLayoutIgnorePendingStylesheets();
 
     return pageCountAssumingLayoutIsUpToDate();
@@ -2605,7 +2614,7 @@ void Page::enumerateLocalFrameGeometry(NOESCAPE const Function<void(LocalFrame&,
             }();
 #endif
 
-            RefPtr owner = child->ownerElement();
+            auto* owner = child->ownerElement();
             bool ownerIsFullyClipped = owner && isFrameOwnerFullyClipped(*owner, findIteratorOptions());
 
             childrenFrameLayoutInfo.add(child->frameID(), RemoteFrameLayoutInfo::create(
@@ -2670,7 +2679,7 @@ void Page::updateRendering()
 #endif
 
     // Timestamps should not change while serving the rendering update steps.
-    Vector<WeakPtr<Document, WeakPtrImplWithEventTargetData>> initialDocuments;
+    Vector<GCWeak<Document, WeakPtrImplWithEventTargetData>> initialDocuments;
     forEachDocument([&initialDocuments] (Document& document) {
         protect(document.window())->freezeNowTimestamp();
         initialDocuments.append(document);
@@ -2745,10 +2754,10 @@ void Page::updateRendering()
     });
 
     runProcessingStep(RenderingUpdateStep::FocusFixup, [&] (Document& document) {
-        if (RefPtr focusedElement = document.focusedElement()) {
+        if (auto* focusedElement = document.focusedElement()) {
             if (!focusedElement->isFocusable()) {
                 document.setFocusedElement(nullptr);
-                document.setFocusNavigationStartingNode(focusedElement.get());
+                document.setFocusNavigationStartingNode(focusedElement);
             }
         }
     });
@@ -2769,7 +2778,7 @@ void Page::updateRendering()
         protect(document.cachedResourceLoader())->updateRenderingOfImages();
     });
 
-    runProcessingStep(RenderingUpdateStep::UpdateValidationMessagePositions, [] (Document& document) {
+    runProcessingStep(RenderingUpdateStep::UpdateValidationMessagePositions, [](Document& document) {
         document.adjustValidationMessagePositions();
     });
 
@@ -2779,8 +2788,8 @@ void Page::updateRendering()
         document.styleScope().updateScrollStateSnapshots();
     });
 
-    for (auto& document : initialDocuments) {
-        if (document && document->window())
+    for (auto& weakDocument : initialDocuments) {
+        if (auto* document = weakDocument.get(); document && document->window())
             document->window()->unfreezeNowTimestamp();
     }
 
@@ -2868,7 +2877,7 @@ void Page::doAfterUpdateRendering()
     RefPtr localMainFrame = this->localMainFrame();
 #if ENABLE(IOS_TOUCH_EVENTS)
     // updateTouchEventRegions() needs to be called only on the top document.
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr)
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr)
         document->updateTouchEventRegions();
 #endif
     forEachDocument([] (Document& document) {
@@ -3049,7 +3058,7 @@ void Page::prioritizeVisibleResources()
 {
     if (loadSchedulingMode() == LoadSchedulingMode::Direct)
         return;
-    RefPtr localTopDocument = this->localTopDocument();
+    auto* localTopDocument = this->localTopDocument();
     if (!localTopDocument)
         return;
 
@@ -3108,15 +3117,15 @@ bool Page::shouldUpdateAccessibilityRegions() const
     if ((m_lastRenderingUpdateTimestamp - m_lastAccessibilityObjectRegionsUpdate) < updateInterval) {
         // We've already updated accessibility object rects recently, so skip this update and schedule another for later.
 
-        RefPtr<Document> protectedMainDocument;
+        Document* mainDocument = nullptr;
         if (RefPtr localMainFrame = this->localMainFrame())
-            protectedMainDocument = localMainFrame ? localMainFrame->document() : nullptr;
+            mainDocument = localMainFrame ? localMainFrame->document() : nullptr;
         else if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(mainFrame())) {
-            if (RefPtr owner = remoteFrame->ownerElement())
-                protectedMainDocument = owner->document();
+            if (auto* owner = remoteFrame->ownerElement())
+                mainDocument = &owner->document();
         }
 
-        if (CheckedPtr topAxObjectCache = protectedMainDocument ? protectedMainDocument->existingAXObjectCache() : nullptr)
+        if (CheckedPtr topAxObjectCache = mainDocument ? mainDocument->existingAXObjectCache() : nullptr)
             topAxObjectCache->scheduleObjectRegionsUpdate();
         return false;
     }
@@ -3672,7 +3681,7 @@ void Page::decrementModelElementCount()
 
 #if ENABLE(VIDEO)
 
-RefPtr<HTMLMediaElement> Page::bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose purpose, Document* document)
+HTMLMediaElement* Page::bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose purpose, Document* document)
 {
     RefPtr manager = mediaSessionManager();
     if (!manager)
@@ -3683,7 +3692,7 @@ RefPtr<HTMLMediaElement> Page::bestMediaElementForRemoteControls(MediaElementSes
         if (!mediaElementSession)
             return false;
 
-        RefPtr element = mediaElementSession->element();
+        auto* element = WTF::getPtr(mediaElementSession->element());
         if (!element)
             return false;
 
@@ -3698,7 +3707,7 @@ RefPtr<HTMLMediaElement> Page::bestMediaElementForRemoteControls(MediaElementSes
 
 void Page::playbackControlsManagerUpdateTimerFired()
 {
-    if (auto bestMediaElement = bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose::ControlsManager, nullptr))
+    if (auto* bestMediaElement = WTF::getPtr(bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose::ControlsManager, nullptr)))
         chrome().client().setUpPlaybackControlsManager(*bestMediaElement);
     else
         chrome().client().clearPlaybackControlsManager();
@@ -3936,7 +3945,7 @@ void Page::setActivityState(OptionSet<ActivityState> activityState)
         stopKeyboardScrollAnimation();
     }
 
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr) {
         if (CheckedPtr cache = document->existingAXObjectCache())
             cache->onPageActivityStateChange(m_activityState);
     }
@@ -4150,7 +4159,7 @@ NODELETE void Page::removeLayoutMilestones(OptionSet<LayoutMilestone> milestones
 
 Color Page::themeColor() const
 {
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         return localTopDocument->themeColor();
 
     return { };
@@ -4810,7 +4819,7 @@ void Page::appearanceDidChange()
 void Page::clearAXObjectCache()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
     if (mainFrameDocument)
         mainFrameDocument->clearAXObjectCache();
 }
@@ -4818,14 +4827,14 @@ void Page::clearAXObjectCache()
 AXObjectCache* Page::existingAXObjectCache()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
     return mainFrameDocument ? mainFrameDocument->existingAXObjectCache() : nullptr;
 }
 
 AXObjectCache* Page::axObjectCache()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
     if (!mainFrameDocument)
         return nullptr;
 
@@ -4964,22 +4973,22 @@ void Page::setFullscreenAutoHideDuration(Seconds duration)
     });
 }
 
-RefPtr<Document> Page::outermostFullscreenDocument() const
+Document* Page::outermostFullscreenDocument() const
 {
 #if ENABLE(FULLSCREEN_API)
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
     if (!localMainFrame)
         return nullptr;
 
-    RefPtr<Document> outermostFullscreenDocument;
-    RefPtr currentDocument = localMainFrame->document();
+    Document* outermostFullscreenDocument = nullptr;
+    auto* currentDocument = localMainFrame->document();
     while (currentDocument) {
-        RefPtr fullscreenElement = protect(currentDocument->fullscreen())->fullscreenElement();
+        auto* fullscreenElement = protect(currentDocument->fullscreen())->fullscreenElement();
         if (!fullscreenElement)
             break;
 
         outermostFullscreenDocument = currentDocument;
-        RefPtr fullscreenFrame = dynamicDowncast<HTMLFrameOwnerElement>(fullscreenElement.releaseNonNull());
+        auto* fullscreenFrame = dynamicDowncast<HTMLFrameOwnerElement>(fullscreenElement);
         if (!fullscreenFrame)
             break;
 
@@ -5117,7 +5126,7 @@ bool Page::findMatchingLocalDocument(NOESCAPE const Function<bool(Document&)>& f
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         if (functor(*document))
@@ -5128,22 +5137,22 @@ bool Page::findMatchingLocalDocument(NOESCAPE const Function<bool(Document&)>& f
 
 void Page::forEachRenderableDocument(NOESCAPE const Function<void(Document&)>& functor) const
 {
-    Vector<Ref<Document>, 8> documents;
+    GCRootedVector<Document*, 8> documents;
     for (RefPtr frame = mainFrame(); frame; frame = frame->tree().traverseNext()) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         if (document->renderingIsSuppressedForViewTransition())
             continue;
         if (!document->visualUpdatesAllowed())
             continue;
-        documents.append(document.releaseNonNull());
+        documents.append(document);
     }
-    for (auto& document : borrow(documents))
-        functor(document);
+    for (auto* document : documents)
+        functor(*document);
 }
 
 void Page::forEachMediaElement(NOESCAPE const Function<void(HTMLMediaElement&)>& functor)
@@ -5188,7 +5197,7 @@ void Page::forEachWindowEventLoop(NOESCAPE const Function<void(WindowEventLoop&)
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         Ref currentEventLoop = document->windowEventLoop();
@@ -5365,12 +5374,12 @@ void Page::configureLoggingChannel(const String& channelName, WTFLogChannelState
 
 void Page::didFinishLoadingImageForElement(HTMLImageElement& element)
 {
-    protect(element.document())->queueTask(TaskSource::Networking, [element = Ref { element }] {
+    element.document().queueTask(TaskSource::Networking, [element = GCPersistent { element }] {
         RefPtr frame = element->document().frame();
         if (!frame)
             return;
 
-        protect(frame->editor())->revealSelectionIfNeededAfterLoadingImageForElement(element);
+        protect(frame->editor())->revealSelectionIfNeededAfterLoadingImageForElement(*element);
 
         if (element->document().frame() != frame)
             return;
@@ -5378,12 +5387,12 @@ void Page::didFinishLoadingImageForElement(HTMLImageElement& element)
         if (RefPtr page = frame->page()) {
 #if ENABLE(IMAGE_ANALYSIS)
             if (RefPtr queue = page->imageAnalysisQueueIfExists())
-                queue->enqueueIfNeeded(element);
+                queue->enqueueIfNeeded(*element);
 #endif
 #if ENABLE(SPATIAL_SCENE_SELECTION)
-            page->spatialSceneSelector().didFinishLoadingImage(element);
+            page->spatialSceneSelector().didFinishLoadingImage(*element);
 #endif
-            page->chrome().client().didFinishLoadingImageForElement(element);
+            page->chrome().client().didFinishLoadingImageForElement(*element);
         }
     });
 }
@@ -5401,7 +5410,7 @@ void Page::recomputeTextAutoSizingInAllFrames()
             for (CheckedRef renderer : descendantsOfType<RenderElement>(*renderView)) {
                 // Use the fact that descendantsOfType() returns parent nodes before child nodes.
                 // The adjustment is only valid if the parent nodes have already been updated.
-                if (RefPtr element = renderer->element()) {
+                if (auto* element = renderer->element()) {
                     CheckedRef style = renderer->style();
                     if (auto adjustment = Style::Adjuster::adjustmentForTextAutosizing(style, *element)) {
                         auto newStyle = Style::ComputedStyle::clone(style);
@@ -5495,7 +5504,7 @@ void Page::injectUserStyleSheet(UserStyleSheet& userStyleSheet)
     }
 
     if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly) {
-        if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr)
+        if (auto* document = localMainFrame ? localMainFrame->document() : nullptr)
             protect(document->extensionStyleSheets())->injectPageSpecificUserStyleSheet(userStyleSheet);
     } else {
         forEachDocument([&] (Document& document) {
@@ -5515,7 +5524,7 @@ void Page::removeInjectedUserStyleSheet(UserStyleSheet& userStyleSheet)
 
     if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly) {
         RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-        if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr)
+        if (auto* document = localMainFrame ? localMainFrame->document() : nullptr)
             protect(document->extensionStyleSheets())->removePageSpecificUserStyleSheet(userStyleSheet);
     } else {
         forEachDocument([&] (Document& document) {
@@ -5618,28 +5627,28 @@ void Page::updateElementsWithTextRecognitionResults()
 
     m_textRecognitionResults.removeNullReferences();
 
-    Vector<std::pair<Ref<HTMLElement>, TextRecognitionResult>> elementsToUpdate;
+    GCRootedVector<std::pair<HTMLElement*, TextRecognitionResult>> elementsToUpdate;
     for (auto entry : m_textRecognitionResults) {
-        Ref protectedElement = entry.key;
-        if (!protectedElement->isConnected())
+        auto* element = entry.key.get();
+        if (!element || !element->isConnected())
             continue;
 
-        CheckedPtr renderer = protectedElement->renderer();
+        CheckedPtr renderer = element->renderer();
         if (!is<RenderImage>(renderer))
             continue;
 
         auto& [result, containerRect] = entry.value;
-        auto newContainerRect = ImageOverlay::containerRect(protectedElement.get());
+        auto newContainerRect = ImageOverlay::containerRect(*element);
         if (containerRect == newContainerRect)
             continue;
 
         containerRect = newContainerRect;
-        elementsToUpdate.append({ WTF::move(protectedElement), result });
+        elementsToUpdate.append(std::pair { element, result });
     }
 
-    for (auto& [element, result] : borrow(elementsToUpdate)) {
-        protect(element->document())->queueTask(TaskSource::InternalAsyncTask, [result = TextRecognitionResult { result }, weakElement = WeakPtr { element }] {
-            if (RefPtr element = weakElement.get())
+    for (auto& [element, result] : elementsToUpdate) {
+        element->document().queueTask(TaskSource::InternalAsyncTask, [result = TextRecognitionResult { result }, weakElement = GCWeak { *element }] {
+            if (auto* element = weakElement.get())
                 ImageOverlay::updateWithTextRecognitionResult(*element, result, ImageOverlay::CacheTextRecognitionResults::No);
         });
     }
@@ -5723,26 +5732,26 @@ void Page::setupForRemoteWorker(const URL& scriptURL, const SecurityOriginData& 
         return;
     // FIXME: <rdar://117922051> Investigate if the correct origins are set here with site isolation enabled.
     localMainFrame->loader().initForSynthesizedDocument({ });
-    Ref document = Document::createNonRenderedPlaceholder(*localMainFrame, scriptURL);
-    document->createDOMWindow();
-    document->storageBlockingStateDidChange();
+    auto& document = Document::createNonRenderedPlaceholder(*localMainFrame, scriptURL);
+    document.createDOMWindow();
+    document.storageBlockingStateDidChange();
 
     Ref origin = topOrigin.securityOrigin();
     URL originAsURL = origin->toURL();
-    document->setSiteForCookies(originAsURL);
-    document->setFirstPartyForCookies(originAsURL);
+    document.setSiteForCookies(originAsURL);
+    document.setFirstPartyForCookies(originAsURL);
 
     if (auto* documentLoader = localMainFrame->loader().documentLoader())
         documentLoader->setAdvancedPrivacyProtections(advancedPrivacyProtections);
 
     settings().setGlobalPrivacyControlEnabled(globalPrivacyControlEnabled);
 
-    document->setStorageBlockingPolicy(document->settings().storageBlockingPolicy());
+    document.setStorageBlockingPolicy(document.settings().storageBlockingPolicy());
 
     if (auto policy = parseReferrerPolicy(referrerPolicy, ReferrerPolicySource::HTTPHeader))
-        document->setReferrerPolicy(*policy);
+        document.setReferrerPolicy(*policy);
 
-    document->setIPAddressSpace(ipAddressSpace);
+    document.setIPAddressSpace(ipAddressSpace);
 
     // Mark the synthetic document's load event as finished so that the
     // CachedResourceLoader's m_validatedURLs optimization (which avoids
@@ -5751,9 +5760,9 @@ void Page::setupForRemoteWorker(const URL& scriptURL, const SecurityOriginData& 
     // attributes (e.g. JSON vs JavaScript) can incorrectly reuse a cached
     // response from the MemoryCache, because m_validatedURLs bypasses all
     // freshness and revalidation checks.
-    document->dispatchWindowLoadEvent();
+    document.dispatchWindowLoadEvent();
 
-    localMainFrame->setDocument(WTF::move(document));
+    localMainFrame->setDocument(&document);
 }
 
 void Page::forceRepaintAllFrames()
@@ -5871,7 +5880,7 @@ void Page::reloadExecutionContextsForOrigin(const ClientOrigin& origin, std::opt
             frame = frame->tree().traverseNext();
             continue;
         }
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document || document->securityOrigin().data() != origin.clientOrigin) {
             frame = frame->tree().traverseNext();
             continue;
@@ -5909,14 +5918,13 @@ void Page::deleteRemovedNodesAndDetachedRenderers()
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(mainFrame());
     if (!localMainFrame)
         return;
-    RefPtr document = localMainFrame->document();
+    auto* document = localMainFrame->document();
     if (!document)
         return;
     forEachLocalFrame([] (LocalFrame& frame) {
-        RefPtr document = frame.document();
+        auto* document = frame.document();
         if (!document)
             return;
-        document->asyncNodeDeletionQueue().deleteNodesNow();
         RefPtr frameView = document->view();
         if (!frameView)
             return;
@@ -5967,7 +5975,7 @@ void Page::setObscuredInsets(const FloatBoxExtent& insets)
 bool Page::canSampleTopFixedContainerEdge() const
 {
     RefPtr mainFrame = localMainFrame();
-    RefPtr document = mainFrame ? mainFrame->document() : nullptr;
+    auto* document = mainFrame ? mainFrame->document() : nullptr;
     RefPtr frameView = mainFrame ? mainFrame->view() : nullptr;
     if (!document || !frameView)
         return true;
@@ -5983,7 +5991,7 @@ void Page::updateFixedContainerEdges(BoxSideSet sides)
     if (!mainFrame)
         return;
 
-    RefPtr document = mainFrame->document();
+    auto* document = mainFrame->document();
     if (!document)
         return;
 
@@ -6016,17 +6024,18 @@ void Page::updateFixedContainerEdges(BoxSideSet sides)
 
     for (auto side : sides) {
         if (!edges.hasFixedEdge(side) || (!edges.predominantColor(side).isVisible() && !std::holds_alternative<FrameIdentifier>(edges.colors.at(side)) && fixedContainerEdges().predominantColor(side).isVisible())) {
-            WeakPtr lastElement = m_fixedContainerEdgesAndElements.second.at(side);
-            if (!lastElement)
+            GCWeak lastElement = m_fixedContainerEdgesAndElements.second.at(side);
+            auto* element = lastElement.get();
+            if (!element)
                 continue;
 
-            CheckedPtr renderer = lastElement->renderer();
+            CheckedPtr renderer = element->renderer();
             if (!renderer)
                 continue;
 
             if (renderer->usedStyle().visibility() != UsedVisibility::Visible
-                && (side != BoxSide::Top || !lastElement->hasTagName(HTMLNames::headerTag))
-                && (side != BoxSide::Bottom || !lastElement->hasTagName(HTMLNames::footerTag)))
+                && (side != BoxSide::Top || !element->hasTagName(HTMLNames::headerTag))
+                && (side != BoxSide::Bottom || !element->hasTagName(HTMLNames::footerTag)))
                 continue;
 
             elements.setAt(side, WTF::move(lastElement));
@@ -6185,7 +6194,7 @@ void Page::initializeGamepadAccessForPageLoad()
 #endif // ENABLE(GAMEPAD)
 
 #if ENABLE(WRITING_TOOLS)
-void Page::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, WeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
+void Page::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
 {
     m_writingToolsController->willBeginWritingToolsSession(session, WTF::move(preservedNodes), WTF::move(completionHandler));
 }
@@ -6248,7 +6257,7 @@ Vector<FloatRect> Page::proofreadingSessionSuggestionTextRectsInRootViewCoordina
         return { };
     }
 
-    return IntelligenceTextEffectsSupport::writingToolsTextSuggestionRectsInRootViewCoordinates(protect(scope->start.document()), *scope, enclosingRangeRelativeToSessionRange);
+    return IntelligenceTextEffectsSupport::writingToolsTextSuggestionRectsInRootViewCoordinates(scope->start.document(), *scope, enclosingRangeRelativeToSessionRange);
 }
 
 void Page::updateTextVisibilityForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange, bool visible, const WTF::UUID& identifier)
@@ -6259,7 +6268,7 @@ void Page::updateTextVisibilityForActiveWritingToolsSession(const CharacterRange
         return;
     }
 
-    IntelligenceTextEffectsSupport::updateTextVisibility(protect(scope->start.document()), *scope, rangeRelativeToSessionRange, visible, identifier);
+    IntelligenceTextEffectsSupport::updateTextVisibility(scope->start.document(), *scope, rangeRelativeToSessionRange, visible, identifier);
 }
 
 RefPtr<TextIndicator> Page::textPreviewDataForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange)
@@ -6270,7 +6279,7 @@ RefPtr<TextIndicator> Page::textPreviewDataForActiveWritingToolsSession(const Ch
         return nullptr;
     }
 
-    return IntelligenceTextEffectsSupport::textPreviewDataForRange(protect(scope->start.document()), *scope, rangeRelativeToSessionRange);
+    return IntelligenceTextEffectsSupport::textPreviewDataForRange(scope->start.document(), *scope, rangeRelativeToSessionRange);
 }
 
 void Page::decorateTextReplacementsForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange)
@@ -6281,7 +6290,7 @@ void Page::decorateTextReplacementsForActiveWritingToolsSession(const CharacterR
         return;
     }
 
-    IntelligenceTextEffectsSupport::decorateWritingToolsTextReplacements(protect(scope->start.document()), *scope, rangeRelativeToSessionRange);
+    IntelligenceTextEffectsSupport::decorateWritingToolsTextReplacements(scope->start.document(), *scope, rangeRelativeToSessionRange);
 }
 
 void Page::setSelectionForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange)
@@ -6297,7 +6306,7 @@ void Page::setSelectionForActiveWritingToolsSession(const CharacterRange& rangeR
     if (visibleSelection.isNoneOrOrphaned())
         return;
 
-    protect(scope->start.document())->selection().setSelection(visibleSelection);
+    scope->start.document().selection().setSelection(visibleSelection);
 }
 
 std::optional<SimpleRange> Page::contextRangeForActiveWritingToolsSession() const
@@ -6305,7 +6314,7 @@ std::optional<SimpleRange> Page::contextRangeForActiveWritingToolsSession() cons
     return m_writingToolsController->activeSessionRange();
 }
 
-RefPtr<Document> Page::documentForActiveWritingToolsSession() const
+Document* Page::documentForActiveWritingToolsSession() const
 {
     return m_writingToolsController->document();
 }
@@ -6323,7 +6332,7 @@ void Page::setLastAuthentication(LoginStatus::AuthenticationType authType)
         return;
     m_lastAuthentication = loginStatus.releaseReturnValue().moveToUniquePtr();
 
-    if (RefPtr document = localMainFrame() ? localMainFrame()->document() : nullptr)
+    if (auto* document = localMainFrame() ? localMainFrame()->document() : nullptr)
         ResourceLoadObserver::singleton().logUserInteractionWithReducedTimeResolution(*document);
 }
 
@@ -6391,7 +6400,7 @@ bool Page::requiresConsistentPrivacyQuirkForDomain(const URL& url) const
 bool Page::requiresScriptTrackingPrivacyProtections(const URL& scriptURL) const
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr) {
         if (document->quirks().needsConsistentQueryParameterFilteringQuirkForScript(scriptURL))
             return true;
     }

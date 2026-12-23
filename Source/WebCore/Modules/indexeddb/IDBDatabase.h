@@ -46,7 +46,7 @@ class IDBTransaction;
 class IDBTransactionInfo;
 
 
-class IDBDatabase final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<IDBDatabase>, public EventTarget, public IDBActiveDOMObject {
+class IDBDatabase final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<IDBDatabase>, public ScriptWrappableEventTarget, public IDBActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(IDBDatabase);
 public:
     static Ref<IDBDatabase> create(ScriptExecutionContext&, IDBClient::IDBConnectionProxy&, const IDBResultData&);

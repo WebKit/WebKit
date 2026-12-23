@@ -64,10 +64,10 @@ void RenderTreeUpdater::ViewTransition::updatePseudoElementTree(RenderElement* d
         return;
     }
 
-    Ref document = documentElementRenderer->document();
+    auto& document = documentElementRenderer->document();
 
     // Intentionally bail out early here to avoid computing the style.
-    if (!document->hasViewTransitionPseudoElementTree() || !document->documentElement()) {
+    if (!document.hasViewTransitionPseudoElementTree() || !document.documentElement()) {
         destroyPseudoElementTreeIfNeeded();
         return;
     }
@@ -79,7 +79,7 @@ void RenderTreeUpdater::ViewTransition::updatePseudoElementTree(RenderElement* d
         return;
     }
 
-    RefPtr activeViewTransition = document->activeViewTransition();
+    RefPtr activeViewTransition = document.activeViewTransition();
     ASSERT(activeViewTransition);
 
     auto newRootStyle = Style::ComputedStyle::clone(*rootStyle);
@@ -152,10 +152,10 @@ static RenderPtr<RenderBox> createRendererIfNeeded(RenderElement& documentElemen
     if (!style || style->display() == Style::DisplayType::None)
         return nullptr;
 
-    Ref document = documentElementRenderer.document();
+    auto& document = documentElementRenderer.document();
     RenderPtr<RenderBox> renderer;
     if (pseudoElementType == PseudoElementType::ViewTransitionOld || pseudoElementType == PseudoElementType::ViewTransitionNew) {
-        RefPtr activeViewTransition = document->activeViewTransition();
+        RefPtr activeViewTransition = document.activeViewTransition();
         const auto* capturedElement = activeViewTransition->namedElements().get(name);
         ASSERT(capturedElement);
         if (pseudoElementType == PseudoElementType::ViewTransitionOld && !capturedElement->oldImage)

@@ -40,7 +40,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::MouseEvent>(reinterpret_cast<WebCore::Event*>(_internal)))
+#define IMPL downcast<WebCore::MouseEvent>(reinterpret_cast<WebCore::Event*>(_internal))
 
 @implementation DOMMouseEvent
 
@@ -144,7 +144,7 @@
 {
     WebCore::JSMainThreadNullState state;
     DOMNode* inRelatedTargetObjC = inRelatedTarget;
-    RefPtr inRelatedTargetNode = core(inRelatedTargetObjC);
+    RefPtr<WebCore::EventTarget> inRelatedTargetNode = core(inRelatedTargetObjC);
     IMPL->initMouseEvent(type, canBubble, cancelable, toWindowProxy(view), detail, inScreenX, inScreenY, inClientX, inClientY, inCtrlKey, inAltKey, inShiftKey, inMetaKey, inButton, WTF::move(inRelatedTargetNode));
 }
 

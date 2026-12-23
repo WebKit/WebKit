@@ -48,7 +48,7 @@
     if (!range)
         return self;
 
-    _textIterator = makeUnique<WebCore::TextIterator>(makeSimpleRange(*protect(WebKit::toWebCoreRange(range))));
+    _textIterator = makeUnique<WebCore::TextIterator>(makeSimpleRange(*WebKit::toWebCoreRange(range)));
     return self;
 }
 
@@ -66,7 +66,7 @@
 
 - (WKDOMRange *)currentRange
 {
-    return _textIterator ? WebKit::toWKDOMRange(createLiveRange(_textIterator->range()).ptr()) : nil;
+    return _textIterator ? WebKit::toWKDOMRange(&createLiveRange(_textIterator->range())) : nil;
 }
 
 // FIXME: Consider deprecating this method and creating one that does not require copying 8-bit characters.

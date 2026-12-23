@@ -77,7 +77,7 @@ TextMarkerData::TextMarkerData(AXObjectCache& cache, const VisiblePosition& visi
     zeroBytes(*this);
     treeID = cache.treeID().toUInt64();
     auto position = visiblePosition.deepEquivalent();
-    auto optionalObjectID = nodeID(cache, protect(position.anchorNode()).get());
+    auto optionalObjectID = nodeID(cache, position.anchorNode());
     objectID = optionalObjectID ? optionalObjectID->toUInt64() : 0;
     offset = !visiblePosition.isNull() ? std::max(position.deprecatedEditingOffset(), 0) : 0;
     anchorType = position.anchorType();
@@ -106,7 +106,7 @@ TextMarkerData::TextMarkerData(AXObjectCache& cache, const CharacterOffset& char
 
     auto visiblePosition = cache.visiblePositionFromCharacterOffset(characterOffsetParam);
     treeID = cache.treeID().toUInt64();
-    auto optionalObjectID = nodeID(cache, protect(characterOffsetParam.node).get());
+    auto optionalObjectID = nodeID(cache, characterOffsetParam.node.get());
     objectID = optionalObjectID ? optionalObjectID->toUInt64() : 0;
     auto position = visiblePosition.deepEquivalent();
     offset = !visiblePosition.isNull() ? std::max(position.deprecatedEditingOffset(), 0) : 0;
@@ -125,12 +125,12 @@ AXTextMarker::AXTextMarker(const VisiblePosition& visiblePosition, TextMarkerOri
     if (visiblePosition.isNull())
         return;
 
-    RefPtr node = visiblePosition.deepEquivalent().anchorNode();
+    auto* node = visiblePosition.deepEquivalent().anchorNode();
     AX_ASSERT(node);
     if (!node)
         return;
 
-    CheckedPtr cache = protect(node->document())->axObjectCache();
+    CheckedPtr cache = node->document().axObjectCache();
     if (!cache)
         return;
 
@@ -145,7 +145,7 @@ AXTextMarker::AXTextMarker(const CharacterOffset& characterOffset, TextMarkerOri
     if (characterOffset.isNull())
         return;
 
-    if (CheckedPtr cache = protect(characterOffset.node->document())->axObjectCache())
+    if (CheckedPtr cache = characterOffset.node->document().axObjectCache())
         m_data = cache->textMarkerDataForCharacterOffset(characterOffset, origin);
 }
 
@@ -205,7 +205,7 @@ std::optional<BoundaryPoint> AXTextMarker::boundaryPoint() const
     if (characterOffset.isNull())
         return std::nullopt;
     // Guaranteed not to be null by checking Character::isNull().
-    RefPtr node = characterOffset.node;
+    auto* node = characterOffset.node.get();
 
     int offset = characterOffset.startIndex + characterOffset.offset;
     if (AccessibilityObject::replacedNodeNeedsCharacter(*node) || WebCore::elementName(*node) == ElementName::HTML_br)
@@ -303,7 +303,7 @@ AXTextMarkerRange::AXTextMarkerRange(const std::optional<SimpleRange>& range)
     }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 
-    if (CheckedPtr cache = protect(range->start.document())->axObjectCache()) {
+    if (CheckedPtr cache = range->start.document().axObjectCache()) {
         m_start = AXTextMarker(cache->startOrEndCharacterOffsetForRange(*range, true));
         m_end = AXTextMarker(cache->startOrEndCharacterOffsetForRange(*range, false));
     }
@@ -658,7 +658,7 @@ unsigned AXTextMarkerRange::length(IncludeListMarkerText includeListMarkerText) 
 
 static bool isInARIAHiddenSubtree(Node& node)
 {
-    CheckedPtr cache = protect(node.document())->existingAXObjectCache();
+    CheckedPtr cache = node.document().existingAXObjectCache();
     RefPtr object = cache ? cache->getOrCreate(node) : nullptr;
     return object && object->isAXHidden();
 }
@@ -693,7 +693,7 @@ String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, 
 
     StringBuilder builder;
     for (; !it.atEnd(); it.advance()) {
-        RefPtr node = it.node();
+        auto* node = it.node();
         // non-zero length means textual node, zero length means replaced node (AKA "attachments" in AX)
         if (it.text().length()) {
             if (includeARIAHiddenText == IncludeARIAHiddenText::No && node && isInARIAHiddenSubtree(*node))
@@ -703,7 +703,7 @@ String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, 
             // when iterating text.
             // Don't add list marker text for new line character.
             if (it.text().length() != 1 || !isASCIIWhitespace(it.text()[0]))
-                builder.append(AccessibilityObject::listMarkerTextForNodeAndPosition(node.get(), makeDeprecatedLegacyPosition(it.range().start)));
+                builder.append(AccessibilityObject::listMarkerTextForNodeAndPosition(node, makeDeprecatedLegacyPosition(it.range().start)));
             it.appendTextToStringBuilder(builder);
         } else {
             if (AccessibilityObject::replacedNodeNeedsCharacter(*node))

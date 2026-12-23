@@ -26,6 +26,7 @@
 #pragma once
 
 #include <wtf/CheckedPtr.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 #if ASSERT_ENABLED
 #include <WebCore/ElementIteratorAssertions.h>
@@ -38,6 +39,7 @@ class Node;
 
 template <typename ElementType>
 class ElementIterator {
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
 public:
     using iterator_category = std::forward_iterator_tag;
     using value_type = ElementType;
@@ -50,7 +52,7 @@ public:
     inline ElementType& operator*() const;
     inline ElementType* operator->() const;
 
-    constexpr operator bool() const { return m_current.get(); }
+    constexpr operator bool() const { return m_current; }
     constexpr bool operator!() const { return !m_current; }
     constexpr bool operator==(std::nullptr_t) const { return !m_current; }
     constexpr bool operator==(const ElementIterator&) const;
@@ -68,8 +70,8 @@ protected:
     ElementIterator(const ContainerNode* root, ElementType* current);
 
 private:
-    CheckedPtr<const ContainerNode> m_root;
-    CheckedPtr<ElementType> m_current;
+    const ContainerNode* m_root { nullptr };
+    ElementType* m_current { nullptr };
 
 #if ASSERT_ENABLED
     ElementIteratorAssertions m_assertions;
@@ -110,7 +112,7 @@ inline ElementType* ElementIterator<ElementType>::operator->() const
 {
     ASSERT(m_current);
     ASSERT(!m_assertions.domTreeHasMutated());
-    return m_current.get();
+    return m_current;
 }
 
 template <typename ElementType>

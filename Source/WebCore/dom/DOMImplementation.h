@@ -23,30 +23,35 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/XMLDocument.h>
-#include <wtf/WeakRef.h>
 
 namespace WebCore {
 
-class DOMImplementation final : public ScriptWrappable {
-    WTF_MAKE_TZONE_ALLOCATED(DOMImplementation);
+class DOMImplementation final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(DOMImplementation);
 public:
-    explicit DOMImplementation(Document&);
+    using GCRootType = DOMImplementation;
+    static DOMImplementation& create(Document&);
 
-    void ref() { m_document->ref(); }
-    void deref() { m_document->deref(); }
-    Document& document() { return m_document; }
+    Document& document() { return *m_document; }
 
-    WEBCORE_EXPORT ExceptionOr<Ref<DocumentType>> createDocumentType(const AtomString& qualifiedName, const String& publicId, const String& systemId);
-    WEBCORE_EXPORT ExceptionOr<Ref<XMLDocument>> createDocument(const AtomString& namespaceURI, const AtomString& qualifiedName, DocumentType*);
-    WEBCORE_EXPORT Ref<HTMLDocument> createHTMLDocument(String&& title);
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_document.visit(visitor, *this); }
+
+    WEBCORE_EXPORT ExceptionOr<DocumentType&> createDocumentType(const AtomString& qualifiedName, const String& publicId, const String& systemId);
+    WEBCORE_EXPORT ExceptionOr<XMLDocument&> createDocument(const AtomString& namespaceURI, const AtomString& qualifiedName, DocumentType*);
+    WEBCORE_EXPORT HTMLDocument& createHTMLDocument(String&& title);
     static bool hasFeature() { return true; }
 
-    static Ref<Document> createDocument(const String& contentType, LocalFrame*, const Settings&, const URL&, std::optional<ScriptExecutionContextIdentifier> = std::nullopt);
+    static Document& createDocument(const String& contentType, LocalFrame*, const Settings&, const URL&, std::optional<ScriptExecutionContextIdentifier> = std::nullopt);
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    explicit DOMImplementation(Document&);
+
+    GCMember<Document> m_document;
 };
 
 } // namespace WebCore

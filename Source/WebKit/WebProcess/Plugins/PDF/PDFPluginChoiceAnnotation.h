@@ -50,7 +50,7 @@ private:
     {
     }
 
-    Ref<WebCore::Element> createAnnotationElement() override;
+    WebCore::Element& createAnnotationElement() override;
 };
 
 } // namespace WebKit

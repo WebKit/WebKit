@@ -27,34 +27,33 @@
 #include "CommonAtomStrings.h"
 #include "HTMLLabelElement.h"
 #include "HTMLNames.h"
+#include "JSNodeList.h"
 #include "LiveNodeListInlines.h"
 #include "NodeRareData.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(LabelsNodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(LabelsNodeList, NodeList);
 
 LabelsNodeList::LabelsNodeList(HTMLElement& element)
     : CachedLiveNodeList(element, LiveNodeListType::LabelsNodeList, NodeListInvalidationType::InvalidateOnForTypeAttrChange)
 {
 }
 
-Ref<LabelsNodeList> LabelsNodeList::create(HTMLElement& element, const AtomString&)
+LabelsNodeList& LabelsNodeList::create(HTMLElement& element, const AtomString&)
 {
-    return adoptRef(*new LabelsNodeList(element));
+    return *new LabelsNodeList(element);
 }
 
 LabelsNodeList::~LabelsNodeList()
 {
-    ownerNode().nodeLists()->removeCacheWithAtomName(*this, starAtom());
 } 
     
 bool LabelsNodeList::elementMatches(Element& testNode) const
 {
-    RefPtr label = dynamicDowncast<HTMLLabelElement>(testNode);
+    auto* label = dynamicDowncast<HTMLLabelElement>(testNode);
     return label && label->control() == &ownerNode();
 }
 

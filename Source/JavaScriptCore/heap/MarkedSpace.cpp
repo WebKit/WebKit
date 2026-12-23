@@ -22,11 +22,15 @@
 #include "MarkedSpace.h"
 
 #include "BlockDirectoryInlines.h"
+#include "DeferGCInlines.h"
 #include "HeapInlines.h"
 #include "IncrementalSweeper.h"
+#include "IsoSubspace.h"
 #include "MarkedBlockInlines.h"
 #include "MarkedSpaceInlines.h"
+#include "SweepingScope.h"
 #include "WeakSetInlines.h"
+#include <algorithm>
 #include <wtf/Borrow.h>
 #include <wtf/ListDump.h>
 
@@ -210,6 +214,7 @@ void MarkedSpace::freeMemory()
         });
     for (PreciseAllocation* allocation : m_preciseAllocations)
         allocation->destroy();
+    ASSERT(m_deferredSweepPreciseAllocations.isEmpty());
     forEachSubspace([&](Subspace& subspace) {
         if (subspace.isIsoSubspace())
             static_cast<IsoSubspace&>(subspace).destroyLowerTierPreciseFreeList();
@@ -234,12 +239,23 @@ void MarkedSpace::lastChanceToFinalize()
         });
     for (PreciseAllocation* allocation : m_preciseAllocations)
         allocation->lastChanceToFinalize();
+    while (!m_deferredSweepPreciseAllocations.isEmpty()) {
+        PreciseAllocation* allocation = m_deferredSweepPreciseAllocations.takeLast();
+        allocation->lastChanceToFinalize();
+        if (allocation->isLowerTierPrecise())
+            static_cast<IsoSubspace*>(allocation->subspace())->sweepLowerTierPreciseCell(allocation);
+        else {
+            m_capacity -= allocation->cellSize();
+            allocation->destroy();
+        }
+    }
     // We do not call lastChanceToFinalize for lower-tier swept cells since we need nothing to do.
 }
 
 void MarkedSpace::sweepBlocks()
 {
     heap().sweeper().stopSweeping();
+    sweepAllDeferredPreciseAllocations();
     forEachDirectory(
         [&] (BlockDirectory& directory) -> IterationStatus {
             directory.sweepAll();
@@ -268,10 +284,19 @@ void MarkedSpace::registerPreciseAllocation(PreciseAllocation* allocation, bool 
 void MarkedSpace::sweepPreciseAllocations()
 {
     RELEASE_ASSERT(m_preciseAllocationsNurseryOffset == m_preciseAllocations.size());
+    bool allowDeferred = !heap().isShuttingDown() && !shouldAllowInlineDeferredDestructorSweep();
     unsigned srcIndex = m_preciseAllocationsNurseryOffsetForSweep;
     unsigned dstIndex = srcIndex;
     while (srcIndex < m_preciseAllocations.size()) {
         PreciseAllocation* allocation = m_preciseAllocations[srcIndex++];
+        if (allowDeferred && !allocation->isLive() && allocation->subspace()->sweepPolicy() == SweepPolicy::DeferDestructorsToQuiescent) {
+            if (auto& set = preciseAllocationSet())
+                set->remove(allocation->cell());
+            if (allocation->isLowerTierPrecise())
+                static_cast<IsoSubspace*>(allocation->subspace())->clearIsoCellSetBit(allocation);
+            m_deferredSweepPreciseAllocations.append(allocation);
+            continue;
+        }
         allocation->sweep();
         if (allocation->isEmpty()) {
             if (auto& set = preciseAllocationSet())
@@ -289,6 +314,105 @@ void MarkedSpace::sweepPreciseAllocations()
     }
     m_preciseAllocations.shrinkCapacity(dstIndex);
     m_preciseAllocationsNurseryOffset = m_preciseAllocations.size();
+}
+
+bool MarkedSpace::sweepOneDeferredPreciseAllocation()
+{
+    if (m_deferredSweepPreciseAllocations.isEmpty())
+        return false;
+
+    JSC::Heap& heap = this->heap();
+    heap.assertIsExclusiveAccessHolderOrConductorWithWorldStopped();
+    SweepingScope sweepingScope(heap);
+
+    PreciseAllocation* allocation = m_deferredSweepPreciseAllocations.takeLast();
+    allocation->sweep();
+    RELEASE_ASSERT(allocation->isEmpty());
+    if (allocation->isLowerTierPrecise())
+        static_cast<IsoSubspace*>(allocation->subspace())->sweepLowerTierPreciseCell(allocation);
+    else {
+        m_capacity -= allocation->cellSize();
+        allocation->destroy();
+    }
+    return true;
+}
+
+void MarkedSpace::sweepAllDeferredPreciseAllocations()
+{
+    if (m_deferredSweepPreciseAllocations.isEmpty())
+        return;
+
+    JSC::Heap& heap = this->heap();
+    heap.assertIsExclusiveAccessHolderOrConductorWithWorldStopped();
+    SweepingScope sweepingScope(heap);
+
+    while (!m_deferredSweepPreciseAllocations.isEmpty()) {
+        PreciseAllocation* allocation = m_deferredSweepPreciseAllocations.takeLast();
+        allocation->sweep();
+        RELEASE_ASSERT(allocation->isEmpty());
+        if (allocation->isLowerTierPrecise())
+            static_cast<IsoSubspace*>(allocation->subspace())->sweepLowerTierPreciseCell(allocation);
+        else {
+            m_capacity -= allocation->cellSize();
+            allocation->destroy();
+        }
+    }
+}
+
+bool MarkedSpace::shouldAllowInlineDeferredDestructorSweep() const
+{
+    JSC::Heap& heap = this->heap();
+    heap.assertIsAccessHolder();
+    if (heap.shouldSweepSynchronously())
+        return true;
+    size_t budget = m_deferredSweepBudgetOverrideForTesting.value_or(
+        std::clamp<size_t>(heap.maxHeapSize() / 4, 8 * MB, 64 * MB));
+    return m_deferredSweepBlockBytes >= budget;
+}
+
+bool MarkedSpace::sweepDeferredDestructorsUntil(MonotonicTime deadline)
+{
+    JSC::Heap& heap = this->heap();
+    heap.stopIfNecessary();
+
+    if (m_deferredSweepPreciseAllocations.isEmpty() && !m_deferredSweepBlockBytes)
+        return false;
+
+    VM& vm = heap.vm();
+    while (hasDeferredSweepPreciseAllocations()) {
+        {
+            DeferGCForAWhile deferGC(vm);
+            sweepOneDeferredPreciseAllocation();
+        }
+        if (MonotonicTime::now() >= deadline)
+            return hasDeferredSweepPreciseAllocations() || m_deferredSweepBlockBytes;
+    }
+
+    if (!m_deferredSweepBlockBytes)
+        return false;
+
+    for (BlockDirectory* directory = m_directories.first(); directory; directory = directory->nextDirectory()) {
+        if (directory->sweepPolicy() != SweepPolicy::DeferDestructorsToQuiescent)
+            continue;
+        while (MarkedBlock::Handle* block = directory->findBlockToSweep()) {
+            {
+                DeferGCForAWhile deferGC(vm);
+                block->sweep(nullptr);
+                if (block->isEmpty())
+                    freeBlock(block);
+                else {
+                    block->shrink();
+                    directory->didFinishUsingBlock(block);
+                }
+            }
+            if (!m_deferredSweepBlockBytes)
+                return false;
+            if (MonotonicTime::now() >= deadline)
+                return true;
+        }
+    }
+
+    return hasDeferredSweepPreciseAllocations() || m_deferredSweepBlockBytes;
 }
 
 void MarkedSpace::prepareForAllocation()
@@ -582,6 +706,8 @@ void MarkedSpace::assertNoUnswept()
 {
     if (!ASSERT_ENABLED)
         return;
+    ASSERT(m_deferredSweepPreciseAllocations.isEmpty());
+    ASSERT(!m_deferredSweepBlockBytes);
     forEachDirectory(
         [&] (BlockDirectory& directory) -> IterationStatus {
             directory.assertNoUnswept();

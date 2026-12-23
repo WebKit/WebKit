@@ -149,7 +149,7 @@ void PlatformCALayerRemote::moveToContext(RemoteLayerTreeContext& context)
     RefPtr oldContext = m_context.get();
 
 #if HAVE(AVKIT)
-    RefPtr videoElement = oldContext ? oldContext->videoElementForLayer(layerID()) : nullptr;
+    auto* videoElement = oldContext ? oldContext->videoElementForLayer(layerID()) : nullptr;
     if (videoElement)
         context.layerDidEnterContext(*this, layerType(), *videoElement);
     else

@@ -28,12 +28,14 @@
 #include "HasSelectorFilter.h"
 #include "SelectorFilter.h"
 #include <WebCore/ContainerQuery.h>
+#include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/HashMap.h>
 
 namespace WebCore::Style {
 
-using HasPseudoClassCacheKey = std::pair<const Element*, const CSSSelector*>;
-using HasPseudoClassFilterKey = std::pair<const Element*, uint8_t>;
+using HasPseudoClassCacheKey = std::pair<GCPersistent<const Element>, const CSSSelector*>;
+using HasPseudoClassFilterKey = std::pair<GCPersistent<const Element>, uint8_t>;
 
 enum class HasPseudoClassMatch : uint8_t { None, Matches, Fails, FailsSubtree };
 

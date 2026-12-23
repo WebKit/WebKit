@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class HTMLPreElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLPreElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLPreElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLPreElement);
 public:
-    static Ref<HTMLPreElement> create(const QualifiedName&, Document&);
+    static HTMLPreElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLPreElement(const QualifiedName&, Document&);

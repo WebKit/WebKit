@@ -72,6 +72,11 @@ YouTubePluginReplacement::YouTubePluginReplacement(HTMLPlugInElement& plugin, co
 
 YouTubePluginReplacement::~YouTubePluginReplacement() = default;
 
+bool YouTubePluginReplacement::willCreateRenderer()
+{
+    return !!m_embedShadowElement;
+}
+
 RenderPtr<RenderElement> YouTubePluginReplacement::createElementRenderer(HTMLPlugInElement& plugin, UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
 {
     ASSERT(m_parentElement == &plugin);
@@ -85,32 +90,36 @@ RenderPtr<RenderElement> YouTubePluginReplacement::createElementRenderer(HTMLPlu
 
 void YouTubePluginReplacement::installReplacement(ShadowRoot& root)
 {
-    Ref document = m_parentElement->document();
-    Ref embedShadowElement = YouTubeEmbedShadowElement::create(document);
+    auto* parentElement = m_parentElement.get();
+    if (!parentElement)
+        return;
+    auto& document = parentElement->document();
+    auto& embedShadowElement = YouTubeEmbedShadowElement::create(document);
 
-    lazyInitialize(m_embedShadowElement, embedShadowElement.copyRef());
+    ASSERT(!m_embedShadowElement);
+    m_embedShadowElement = &embedShadowElement;
 
     root.appendChild(embedShadowElement);
 
-    Ref iframeElement = HTMLIFrameElement::create(HTMLNames::iframeTag, document);
+    auto& iframeElement = HTMLIFrameElement::create(HTMLNames::iframeTag, document);
     if (m_attributes.contains<HashTranslatorASCIILiteral>("width"_s))
-        iframeElement->setAttributeWithoutSynchronization(HTMLNames::widthAttr, "100%"_s);
+        iframeElement.setAttributeWithoutSynchronization(HTMLNames::widthAttr, "100%"_s);
 
     {
         Borrow attributes { m_attributes };
         const auto& heightValue = attributes->find<HashTranslatorASCIILiteral>("height"_s);
         if (heightValue != attributes->end()) {
-            iframeElement->setAttribute(HTMLNames::styleAttr, "max-height: 100%"_s);
-            iframeElement->setAttributeWithoutSynchronization(HTMLNames::heightAttr, heightValue->value);
+            iframeElement.setAttribute(HTMLNames::styleAttr, "max-height: 100%"_s);
+            iframeElement.setAttributeWithoutSynchronization(HTMLNames::heightAttr, heightValue->value);
         }
     }
 
-    iframeElement->setAttributeWithoutSynchronization(HTMLNames::srcAttr, youTubeURL(m_attributes.get<HashTranslatorASCIILiteral>("src"_s)));
-    iframeElement->setAttributeWithoutSynchronization(HTMLNames::frameborderAttr, "0"_s);
+    iframeElement.setAttributeWithoutSynchronization(HTMLNames::srcAttr, youTubeURL(m_attributes.get<HashTranslatorASCIILiteral>("src"_s)));
+    iframeElement.setAttributeWithoutSynchronization(HTMLNames::frameborderAttr, "0"_s);
     
     // Disable frame flattening for this iframe.
-    iframeElement->setAttributeWithoutSynchronization(HTMLNames::scrollingAttr, "no"_s);
-    embedShadowElement->appendChild(iframeElement);
+    iframeElement.setAttributeWithoutSynchronization(HTMLNames::scrollingAttr, "no"_s);
+    embedShadowElement.appendChild(iframeElement);
 }
     
 static URL createYouTubeURL(StringView videoID, StringView timeID)
@@ -285,7 +294,10 @@ static URL processAndCreateYouTubeURL(const URL& url, bool& isYouTubeShortenedUR
 
 AtomString YouTubePluginReplacement::youTubeURL(const AtomString& srcString)
 {
-    URL srcURL = protect(m_parentElement->document())->encodingParseURL(srcString);
+    auto* parentElement = m_parentElement.get();
+    if (!parentElement)
+        return emptyAtom();
+    URL srcURL = parentElement->document().encodingParseURL(srcString);
     return youTubeURLFromAbsoluteURL(srcURL, srcString);
 }
 

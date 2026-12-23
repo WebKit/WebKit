@@ -31,6 +31,7 @@
 #include <WebCore/AdvancedPrivacyProtections.h>
 #include <WebCore/ClientOrigin.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/NetworkSendQueue.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ResourceRequest.h>
@@ -144,7 +145,7 @@ private:
     void addMessageReceiverIfNeeded(WebCore::ScriptExecutionContextIdentifier);
     void removeMessageReceiverIfNeeded();
 
-    WeakPtr<WebCore::ScriptExecutionContext> m_context;
+    WebCore::GCWeak<WebCore::ScriptExecutionContext> m_context;
     const RefPtr<IPC::Connection> m_connection;
     std::optional<WebCore::ScriptExecutionContextIdentifier> m_workerContextIdentifier;
     std::atomic<bool> m_messageReceiverAdded { false };

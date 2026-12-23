@@ -81,8 +81,6 @@ protected:
 
     String computeCSSPropertyValue(SVGElement& targetElement, CSSPropertyID id) const
     {
-        Ref protector = targetElement;
-
         // Don't include any properties resulting from CSS Transitions/Animations or SMIL animations, as we want to retrieve the "base value".
         targetElement.setUseOverrideComputedStyle(true);
         auto serialization = Style::Extractor(&targetElement).propertyValueSerialization(id, CSS::defaultSerializationContext());
@@ -93,7 +91,7 @@ protected:
 
     String computeInheritedCSSPropertyValue(SVGElement& targetElement) const
     {
-        RefPtr svgParent = dynamicDowncast<SVGElement>(targetElement.parentElement());
+        auto* svgParent = dynamicDowncast<SVGElement>(targetElement.parentElement());
         if (!svgParent)
             return emptyString();
         return computeCSSPropertyValue(*svgParent, cssPropertyID(m_attributeName.localName()));

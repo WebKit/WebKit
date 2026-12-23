@@ -33,6 +33,7 @@
 #include "DocumentWriter.h"
 #include "EmptyClients.h"
 #include "FrameLoader.h"
+#include "GCPersistent.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
 #include "Page.h"
@@ -78,7 +79,7 @@ void applyScriptFilteringRules(const String& input, const URL& documentURL, cons
         return completion(input);
 
     RefPtr frame = filterPage.localMainFrame();
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? WTF::getPtr(frame->document()) : nullptr;
     if (!frame || !document)
         return completion(input);
 
@@ -124,7 +125,7 @@ void applyScriptFilteringRules(const String& input, const URL& documentURL, cons
         };
 
         JSLockHolder lock(commonVM());
-        protect(frame->script())->executeAsynchronousUserAgentScriptInWorld(world, WTF::move(parameters), [document, aggregator, filteredStrings](auto valueOrException) {
+        protect(frame->script())->executeAsynchronousUserAgentScriptInWorld(world, WTF::move(parameters), [document = GCPersistent { document }, aggregator, filteredStrings](auto valueOrException) {
             if (!valueOrException)
                 return;
 

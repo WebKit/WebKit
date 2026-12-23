@@ -26,6 +26,8 @@
 #include "config.h"
 #include "HTMLAttachmentElement.h"
 
+#include "GCWeak.h"
+
 #if ENABLE(ATTACHMENT_ELEMENT)
 
 #include "AttachmentAssociatedElement.h"
@@ -48,6 +50,7 @@
 #include "HTMLNames.h"
 #include "HTMLStyleElement.h"
 #include "ImageUtilities.h"
+#include "JSHTMLAttachmentElement.h"
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "Logging.h"
@@ -80,9 +83,12 @@
 #include "UTIUtilities.h"
 #endif
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAttachmentElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLAttachmentElement);
 
 using namespace HTMLNames;
 
@@ -173,14 +179,14 @@ HTMLAttachmentElement::HTMLAttachmentElement(const QualifiedName& tagName, Docum
 
 HTMLAttachmentElement::~HTMLAttachmentElement() = default;
 
-Ref<HTMLAttachmentElement> HTMLAttachmentElement::create(const QualifiedName& tagName, Document& document)
+HTMLAttachmentElement& HTMLAttachmentElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref attachment = adoptRef(*new HTMLAttachmentElement(tagName, document));
+    auto& attachment = *new HTMLAttachmentElement(tagName, document);
     if (document.settings().attachmentWideLayoutEnabled()) {
-        ASSERT(attachment->m_implementation == Implementation::NarrowLayout);
-        ASSERT(!attachment->renderer()); // Switch to wide-layout style *must* be done before renderer is created!
-        attachment->m_implementation = document.settings().attachmentInlineProgressEnabled() ? Implementation::WideInlineProgressLayout : Implementation::WideLayout;
-        attachment->ensureUserAgentShadowRoot();
+        ASSERT(attachment.m_implementation == Implementation::NarrowLayout);
+        ASSERT(!attachment.renderer()); // Switch to wide-layout style *must* be done before renderer is created!
+        attachment.m_implementation = document.settings().attachmentInlineProgressEnabled() ? Implementation::WideInlineProgressLayout : Implementation::WideLayout;
+        attachment.ensureUserAgentShadowRoot();
     }
     return attachment;
 }
@@ -243,9 +249,10 @@ public:
     void handleEvent(ScriptExecutionContext&, Event& event) final
     {
         const auto& type = event.type();
-        if (type == eventNames().loadEvent || type == eventNames().errorEvent)
-            Ref { *m_attachment }->dispatchEvent(Event::create(type, Event::CanBubble::No, Event::IsCancelable::No));
-        else
+        if (type == eventNames().loadEvent || type == eventNames().errorEvent) {
+            if (auto* attachment = m_attachment.get())
+                attachment->dispatchEvent(Event::create(type, Event::CanBubble::No, Event::IsCancelable::No));
+        } else
             ASSERT_NOT_REACHED();
     }
 
@@ -258,16 +265,16 @@ private:
 
     NODELETE static Ref<AttachmentImageEventsListener> create(HTMLAttachmentElement& attachment) { return adoptRef(*new AttachmentImageEventsListener(attachment)); }
 
-    WeakPtr<HTMLAttachmentElement, WeakPtrImplWithEventTargetData> m_attachment;
+    GCWeak<HTMLAttachmentElement, WeakPtrImplWithEventTargetData> m_attachment;
 };
 
 template <typename ElementType>
-static Ref<ElementType> createContainedElement(HTMLElement& container, const AtomString& id, String&& textContent = { })
+static ElementType& createContainedElement(HTMLElement& container, const AtomString& id, String&& textContent = { })
 {
-    Ref<ElementType> element = ElementType::create(protect(container.document()));
-    element->setIdAttribute(id);
+    auto& element = ElementType::create(container.document());
+    element.setIdAttribute(id);
     if (!textContent.isEmpty())
-        element->setTextContent(WTF::move(textContent));
+        element.setTextContent(WTF::move(textContent));
     container.appendChild(element);
     return element;
 }
@@ -280,71 +287,71 @@ void HTMLAttachmentElement::ensureWideLayoutShadowTree(ShadowRoot& root)
 
     bool usesInlineProgress = this->usesInlineProgress();
 
-    Ref document = this->document();
-    Ref style = HTMLStyleElement::create(HTMLNames::styleTag, document, false);
-    style->setTextContent(usesInlineProgress ? inlineProgressShadowUserAgentStyleSheetText() : shadowUserAgentStyleSheetText());
-    root.appendChild(WTF::move(style));
+    auto& document = this->document();
+    auto& style = HTMLStyleElement::create(HTMLNames::styleTag, document, false);
+    style.setTextContent(usesInlineProgress ? inlineProgressShadowUserAgentStyleSheetText() : shadowUserAgentStyleSheetText());
+    root.appendChild(style);
 
-    lazyInitialize(m_containerElement, HTMLDivElement::create(document));
+    m_containerElement.set(*this, HTMLDivElement::create(document));
     m_containerElement->setIdAttribute(attachmentContainerIdentifier());
     m_containerElement->setInlineStyleCustomProperty(attachmentIconSizeProperty(), makeString(attachmentIconSize, "px"_s));
     root.appendChild(*m_containerElement);
 
-    Ref background = createContainedElement<HTMLDivElement>(*m_containerElement, attachmentBackgroundIdentifier());
+    auto& background = createContainedElement<HTMLDivElement>(*m_containerElement, attachmentBackgroundIdentifier());
     if (usesInlineProgress)
         createContainedElement<HTMLDivElement>(background, attachmentPressedOverlayIdentifier());
 
-    Ref previewArea = createContainedElement<HTMLDivElement>(background, attachmentPreviewAreaIdentifier());
+    auto& previewArea = createContainedElement<HTMLDivElement>(background, attachmentPreviewAreaIdentifier());
 
     if (usesInlineProgress) {
         // The icon is wrapped twice so that the completion "pop" can run two scale transitions with different timing.
-        Ref iconScale = createContainedElement<HTMLDivElement>(previewArea, attachmentIconScaleIdentifier());
-        Ref iconPop = createContainedElement<HTMLDivElement>(iconScale, attachmentIconPopIdentifier());
-        lazyInitialize(m_downloadImageElement, createContainedElement<HTMLImageElement>(iconPop, attachmentDownloadIconIdentifier()));
+        auto& iconScale = createContainedElement<HTMLDivElement>(previewArea, attachmentIconScaleIdentifier());
+        auto& iconPop = createContainedElement<HTMLDivElement>(iconScale, attachmentIconPopIdentifier());
+        m_downloadImageElement.set(*this, createContainedElement<HTMLImageElement>(iconPop, attachmentDownloadIconIdentifier()));
         m_downloadImageElement->setAttributeWithoutSynchronization(HTMLNames::aria_hiddenAttr, trueAtom());
-        lazyInitialize(m_imageElement, createContainedElement<HTMLImageElement>(iconPop, attachmentIconIdentifier()));
+        m_imageElement.set(*this, createContainedElement<HTMLImageElement>(iconPop, attachmentIconIdentifier()));
     } else
-        lazyInitialize(m_imageElement, createContainedElement<HTMLImageElement>(previewArea, attachmentIconIdentifier()));
+        m_imageElement.set(*this, createContainedElement<HTMLImageElement>(previewArea, attachmentIconIdentifier()));
     AttachmentImageEventsListener::addToImageForAttachment(*m_imageElement, *this);
     updateImage(m_icon);
 
-    lazyInitialize(m_placeholderElement, createContainedElement<HTMLDivElement>(previewArea, attachmentPlaceholderIdentifier()));
+    m_placeholderElement.set(*this, createContainedElement<HTMLDivElement>(previewArea, attachmentPlaceholderIdentifier()));
 
-    lazyInitialize(m_progressElement, createContainedElement<HTMLDivElement>(previewArea, attachmentProgressIdentifier()));
+    m_progressElement.set(*this, createContainedElement<HTMLDivElement>(previewArea, attachmentProgressIdentifier()));
     if (usesInlineProgress) {
-        Ref progressRing = SVGSVGElement::create(document);
-        progressRing->setAttributeWithoutSynchronization(SVGNames::viewBoxAttr, "0 0 101 101"_s);
-        progressRing->setAttributeWithoutSynchronization(HTMLNames::aria_hiddenAttr, trueAtom());
+        auto& progressRing = SVGSVGElement::create(document);
+        progressRing.setAttributeWithoutSynchronization(SVGNames::viewBoxAttr, "0 0 101 101"_s);
+        progressRing.setAttributeWithoutSynchronization(HTMLNames::aria_hiddenAttr, trueAtom());
         m_progressElement->appendChild(progressRing);
         for (auto& identifier : { attachmentProgressTrackIdentifier(), attachmentProgressBarIdentifier() }) {
-            Ref circle = SVGCircleElement::create(SVGNames::circleTag, document);
-            circle->setIdAttribute(identifier);
-            circle->setAttributeWithoutSynchronization(SVGNames::cxAttr, "50.5"_s);
-            circle->setAttributeWithoutSynchronization(SVGNames::cyAttr, "50.5"_s);
-            circle->setAttributeWithoutSynchronization(SVGNames::rAttr, "45.5"_s);
-            circle->setAttributeWithoutSynchronization(SVGNames::pathLengthAttr, "100"_s);
-            progressRing->appendChild(circle);
+            auto& circle = SVGCircleElement::create(SVGNames::circleTag, document);
+            circle.setIdAttribute(identifier);
+            circle.setAttributeWithoutSynchronization(SVGNames::cxAttr, "50.5"_s);
+            circle.setAttributeWithoutSynchronization(SVGNames::cyAttr, "50.5"_s);
+            circle.setAttributeWithoutSynchronization(SVGNames::rAttr, "45.5"_s);
+            circle.setAttributeWithoutSynchronization(SVGNames::pathLengthAttr, "100"_s);
+            progressRing.appendChild(circle);
         }
     }
 
-    Ref informationArea = createContainedElement<HTMLDivElement>(background, attachmentInformationAreaIdentifier());
+    auto& informationArea = createContainedElement<HTMLDivElement>(background, attachmentInformationAreaIdentifier());
 
-    lazyInitialize(m_informationBlock, createContainedElement<HTMLDivElement>(informationArea, attachmentInformationBlockIdentifier()));
+    m_informationBlock.set(*this, createContainedElement<HTMLDivElement>(informationArea, attachmentInformationBlockIdentifier()));
 
-    lazyInitialize(m_actionTextElement, createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentActionIdentifier(), String { attachmentActionForDisplay() }));
+    m_actionTextElement.set(*this, createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentActionIdentifier(), String { attachmentActionForDisplay() }));
     m_actionTextElement->setAttributeWithoutSynchronization(HTMLNames::dirAttr, autoAtom());
 
     if (usesInlineProgress) {
-        Ref progressAction = createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentProgressActionIdentifier());
-        progressAction->setAttributeWithoutSynchronization(HTMLNames::dirAttr, autoAtom());
-        Ref progressActionEntrance = createContainedElement<HTMLDivElement>(progressAction, attachmentProgressActionEntranceIdentifier());
+        auto& progressAction = createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentProgressActionIdentifier());
+        progressAction.setAttributeWithoutSynchronization(HTMLNames::dirAttr, autoAtom());
+        auto& progressActionEntrance = createContainedElement<HTMLDivElement>(progressAction, attachmentProgressActionEntranceIdentifier());
         createContainedElement<HTMLDivElement>(progressActionEntrance, attachmentProgressActionPulseIdentifier(), attachmentDownloadingText());
     }
 
-    lazyInitialize(m_titleElement, createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentTitleIdentifier(), String { attachmentTitleForDisplay() }));
+    m_titleElement.set(*this, createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentTitleIdentifier(), String { attachmentTitleForDisplay() }));
     m_titleElement->setAttributeWithoutSynchronization(HTMLNames::dirAttr, autoAtom());
 
-    lazyInitialize(m_subtitleElement, createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentSubtitleIdentifier(), String { attachmentSubtitleForDisplay() }));
+    m_subtitleElement.set(*this, createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentSubtitleIdentifier(), String { attachmentSubtitleForDisplay() }));
     m_subtitleElement->setAttributeWithoutSynchronization(HTMLNames::dirAttr, autoAtom());
 
     updateProgress(attributeWithoutSynchronization(progressAttr));
@@ -357,13 +364,13 @@ DEFINE_STATIC_ATOM_STRING(attachmentClassSelectionContinuesRight, "attachment-se
 
 void HTMLAttachmentElement::addSelectionClasses(HighlightState state)
 {
-    if (RefPtr container = m_containerElement) {
-        Ref classList = container->classList();
+    if (auto* container = m_containerElement.get()) {
+        auto& classList = container->classList();
         auto set = [&](bool add, const AtomString& className) {
             if (add)
-                classList->add(className);
+                classList.add(className);
             else
-                classList->remove(className);
+                classList.remove(className);
         };
         auto setSelection = [&](bool selected) {
             set(selected, attachmentClassHasSelection());
@@ -393,7 +400,7 @@ public:
     {
         if (isAnyClick(event)) {
             auto& mouseEvent = downcast<MouseEvent>(event);
-            auto copiedEvent = MouseEvent::create(saveAtom(), Event::CanBubble::No, Event::IsCancelable::No, Event::IsComposed::No, MonotonicTime::now(),
+            auto& copiedEvent = MouseEvent::create(saveAtom(), Event::CanBubble::No, Event::IsCancelable::No, Event::IsComposed::No, MonotonicTime::now(),
                 mouseEvent.view(), mouseEvent.detail(), mouseEvent.screenX(), mouseEvent.screenY(), mouseEvent.clientX(), mouseEvent.clientY(),
                 mouseEvent.modifierKeys(), mouseEvent.button(), mouseEvent.buttons(), mouseEvent.syntheticClickType(), nullptr);
 
@@ -401,7 +408,8 @@ public:
             event.stopPropagation();
             event.stopImmediatePropagation();
 
-            Ref { *m_attachment }->dispatchEvent(copiedEvent);
+            if (auto* attachment = m_attachment.get())
+                attachment->dispatchEvent(copiedEvent);
         } else
             ASSERT_NOT_REACHED();
     }
@@ -413,7 +421,7 @@ private:
     {
     }
 
-    WeakPtr<HTMLAttachmentElement, WeakPtrImplWithEventTargetData> m_attachment;
+    GCWeak<HTMLAttachmentElement, WeakPtrImplWithEventTargetData> m_attachment;
 };
 
 DEFINE_STATIC_ATOM_STRING(attachmentClassIdle, "attachment-idle"_s)
@@ -488,12 +496,12 @@ void HTMLAttachmentElement::updateProgress(const AtomString& attributeValue)
             break;
         }
 
-        Ref classList = m_containerElement->classList();
-        classList->toggle(attachmentClassIdle(), state == Idle);
-        classList->toggle(attachmentClassDownloading(), state == Downloading);
-        classList->toggle(attachmentClassComplete(), state == Complete);
-        classList->toggle(attachmentClassIndeterminate(), progress.kind == Kind::Indeterminate);
-        classList->toggle(attachmentClassWasIndeterminate(), m_inlineProgressWasIndeterminate);
+        auto& classList = m_containerElement->classList();
+        classList.toggle(attachmentClassIdle(), state == Idle);
+        classList.toggle(attachmentClassDownloading(), state == Downloading);
+        classList.toggle(attachmentClassComplete(), state == Complete);
+        classList.toggle(attachmentClassIndeterminate(), progress.kind == Kind::Indeterminate);
+        classList.toggle(attachmentClassWasIndeterminate(), m_inlineProgressWasIndeterminate);
 
         if (progress.kind != Kind::None)
             m_progressElement->setInlineStyleCustomProperty(attachmentProgressCSSProperty(), String::number(progress.value));
@@ -529,27 +537,27 @@ void HTMLAttachmentElement::updateSaveButton(bool show)
     // save attribute only changes its visibility.
     bool usesInlineProgress = this->usesInlineProgress();
     if (usesInlineProgress && m_containerElement) {
-        Ref classList = m_containerElement->classList();
-        classList->toggle(attachmentClassCanSave(), show);
+        auto& classList = m_containerElement->classList();
+        classList.toggle(attachmentClassCanSave(), show);
     }
 
     if (!show && !usesInlineProgress) {
         if (m_saveButton) {
-            m_informationBlock->removeChild(Ref { *m_saveArea });
-            m_saveButton = nullptr;
-            m_saveArea = nullptr;
+            m_informationBlock->removeChild(*m_saveArea);
+            m_saveButton.clear(*this);
+            m_saveArea.clear(*this);
         }
         return;
     }
 
     if (!m_saveButton && m_titleElement) {
-        Ref saveArea = createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentSaveAreaIdentifier());
-        m_saveArea = saveArea.copyRef();
+        auto& saveArea = createContainedElement<HTMLDivElement>(*m_informationBlock, attachmentSaveAreaIdentifier());
+        m_saveArea.set(*this, saveArea);
 
-        Ref saveButton = createContainedElement<HTMLButtonElement>(saveArea, attachmentSaveButtonIdentifier());
-        m_saveButton = saveButton.copyRef();
-        saveButton->addEventListener(eventNames().clickEvent, AttachmentSaveEventListener::create(*this));
-        saveButton->addEventListener(eventNames().auxclickEvent, AttachmentSaveEventListener::create(*this));
+        auto& saveButton = createContainedElement<HTMLButtonElement>(saveArea, attachmentSaveButtonIdentifier());
+        m_saveButton.set(*this, saveButton);
+        saveButton.addEventListener(eventNames().clickEvent, AttachmentSaveEventListener::create(*this));
+        saveButton.addEventListener(eventNames().auxclickEvent, AttachmentSaveEventListener::create(*this));
 
         if (usesInlineProgress) {
             createContainedElement<HTMLDivElement>(saveButton, attachmentSaveButtonBackgroundIdentifier());
@@ -560,7 +568,7 @@ void HTMLAttachmentElement::updateSaveButton(bool show)
 
 DOMRectReadOnly* HTMLAttachmentElement::saveButtonClientRect() const
 {
-    RefPtr saveButton = m_saveButton;
+    auto* saveButton = m_saveButton.get();
     if (!saveButton)
         return nullptr;
 
@@ -597,15 +605,15 @@ String HTMLAttachmentElement::getAttachmentIdentifier(HTMLElement& element)
     if (!attachmentAssociatedElement)
         return nullString();
 
-    if (RefPtr attachment = attachmentAssociatedElement->attachmentElement())
+    if (auto* attachment = attachmentAssociatedElement->attachmentElement())
         return attachment->uniqueIdentifier();
 
-    Ref document = element.document();
-    auto attachment = create(HTMLNames::attachmentTag, document);
-    auto identifier = attachment->ensureUniqueIdentifier();
+    auto& document = element.document();
+    auto& attachment = create(HTMLNames::attachmentTag, document);
+    auto identifier = attachment.ensureUniqueIdentifier();
 
-    document->registerAttachmentIdentifier(identifier, *attachmentAssociatedElement);
-    attachmentAssociatedElement->setAttachmentElement(WTF::move(attachment));
+    document.registerAttachmentIdentifier(identifier, *attachmentAssociatedElement);
+    attachmentAssociatedElement->setAttachmentElement(attachment);
 
     return identifier;
 }
@@ -726,14 +734,14 @@ Node::NeedsPostConnectionSteps HTMLAttachmentElement::insertionSteps(InsertionTy
         setInlineStyleProperty(CSSPropertyID::MarginBottom, margin, CSSUnitType::Px);
     }
 
-    Ref document = this->document();
+    auto& document = this->document();
 #if ATTACHMENT_LOG_DOCUMENT_TRAFFIC
     if (type.connectedToDocument && shouldMonitorDocumentTraffic(document)) {
         auto& lastInsertion = lastInsertionInDocument();
         auto& lastRemoval = lastRemovalFromDocument();
         auto now = WTF::MonotonicTime::now();
-        if (lastInsertion && lastRemoval && lastRemoval.attachment() != reinterpret_cast<uintptr_t>(this) && lastRemoval.document() == reinterpret_cast<uintptr_t>(document.ptr())) {
-            RELEASE_LOG(Editing, "HTMLAttachmentElement - quick insert(A)-remove(A)-insert(B) within %fs of the first document[%p] load, stacks below:", document->monotonicTimestamp(), reinterpret_cast<const void*>(lastRemoval.document()));
+        if (lastInsertion && lastRemoval && lastRemoval.attachment() != reinterpret_cast<uintptr_t>(this) && lastRemoval.document() == reinterpret_cast<uintptr_t>(&document)) {
+            RELEASE_LOG(Editing, "HTMLAttachmentElement - quick insert(A)-remove(A)-insert(B) within %fs of the first document[%p] load, stacks below:", document.monotonicTimestamp(), reinterpret_cast<const void*>(lastRemoval.document()));
             RELEASE_LOG(Editing, "HTMLAttachmentElement[%p uuid=%s] - 1st insertion %fms ago:%s", reinterpret_cast<const void*>(lastInsertion.attachment()), lastInsertion.uniqueIdentifier(), (now - lastInsertion.time()).milliseconds(), compactStackTrace(lastInsertion.stackTrace()));
             lastInsertion.reset();
             RELEASE_LOG(Editing, "HTMLAttachmentElement[%p uuid=%s] - removal %fms ago:%s", reinterpret_cast<const void*>(lastRemoval.attachment()), lastRemoval.uniqueIdentifier(), (now - lastRemoval.time()).milliseconds(), compactStackTrace(lastRemoval.stackTrace()));
@@ -748,7 +756,7 @@ Node::NeedsPostConnectionSteps HTMLAttachmentElement::insertionSteps(InsertionTy
 #endif // ATTACHMENT_LOG_DOCUMENT_TRAFFIC
 
     if (type.connectedToDocument)
-        document->didInsertAttachmentElement(*this);
+        document.didInsertAttachmentElement(*this);
     return result;
 }
 
@@ -756,7 +764,7 @@ void HTMLAttachmentElement::removingSteps(RemovalType type, ContainerNode& ances
 {
     HTMLElement::removingSteps(type, ancestor);
 
-    Ref document = this->document();
+    auto& document = this->document();
 #if ATTACHMENT_LOG_DOCUMENT_TRAFFIC
     if (type.disconnectedFromDocument && shouldMonitorDocumentTraffic(document)) {
         if (auto& lastInsertion = lastInsertionInDocument(); lastInsertion && lastInsertion.attachment() == reinterpret_cast<uintptr_t>(this))
@@ -765,7 +773,7 @@ void HTMLAttachmentElement::removingSteps(RemovalType type, ContainerNode& ances
 #endif // ATTACHMENT_LOG_DOCUMENT_TRAFFIC
 
     if (type.disconnectedFromDocument)
-        document->didRemoveAttachmentElement(*this);
+        document.didRemoveAttachmentElement(*this);
 }
 
 String HTMLAttachmentElement::ensureUniqueIdentifier()
@@ -926,9 +934,9 @@ String HTMLAttachmentElement::attachmentPath() const
 
 void HTMLAttachmentElement::updateAttributes(std::optional<uint64_t>&& newFileSize, const AtomString& newContentType, const AtomString& newFilename)
 {
-    RefPtr<HTMLImageElement> enclosingImage;
+    HTMLImageElement* enclosingImage = nullptr;
     if (RefPtr associatedElement = this->associatedElement())
-        enclosingImage = dynamicDowncast<HTMLImageElement>(protect(associatedElement->asHTMLElement()));
+        enclosingImage = dynamicDowncast<HTMLImageElement>(&associatedElement->asHTMLElement());
 
     if (!newFilename.isNull()) {
         if (enclosingImage)
@@ -979,8 +987,8 @@ void HTMLAttachmentElement::updateAssociatedElementWithData(const String& conten
         return;
 
     auto associatedElementType = associatedElement->attachmentAssociatedElementType();
-    Ref document = this->document();
-    protect(associatedElement->asHTMLElement())->setAttributeWithoutSynchronization((associatedElementType == AttachmentAssociatedElementType::Source) ? HTMLNames::srcsetAttr : HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), buffer->extractData(), mimeType)) });
+    auto& document = this->document();
+    associatedElement->asHTMLElement().setAttributeWithoutSynchronization((associatedElementType == AttachmentAssociatedElementType::Source) ? HTMLNames::srcsetAttr : HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(&document, buffer->extractData(), mimeType)) });
 }
 
 bool HTMLAttachmentElement::updateImage(const AttachmentIcon& icon)
@@ -988,7 +996,7 @@ bool HTMLAttachmentElement::updateImage(const AttachmentIcon& icon)
     if (!m_imageElement)
         return true;
 
-    RefPtr downloadImage = m_downloadImageElement;
+    auto* downloadImage = m_downloadImageElement.get();
 
     if (!icon.icon) {
         m_imageElement->removeAttribute(srcAttr);
@@ -1001,9 +1009,9 @@ bool HTMLAttachmentElement::updateImage(const AttachmentIcon& icon)
     if (iconData.isEmpty())
         return false;
 
-    Ref document = this->document();
+    auto& document = this->document();
     auto createImageURL = [&document](Vector<uint8_t>&& data) {
-        return AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), WTF::move(data), "image/png"_s)) };
+        return AtomString { DOMURL::createObjectURL(document, Blob::create(&document, WTF::move(data), "image/png"_s)) };
     };
 
     auto iconURL = createImageURL(WTF::move(iconData));
@@ -1109,8 +1117,8 @@ void HTMLAttachmentElement::requestIcon(AttachmentElementClient& client, const F
     };
 
     auto requestID = ++m_latestIconRequestID;
-    client.requestAttachmentIcon(WTF::move(request), [weakThis = WeakPtr { *this }, requestID](AttachmentIcon&& icon) {
-        RefPtr protectedThis = weakThis;
+    client.requestAttachmentIcon(WTF::move(request), [weakThis = GCWeak { *this }, requestID](AttachmentIcon&& icon) {
+        auto* protectedThis = weakThis.get();
         if (!protectedThis || protectedThis->m_latestIconRequestID != requestID)
             return;
         protectedThis->updateIcon(WTF::move(icon));
@@ -1123,6 +1131,26 @@ bool HTMLAttachmentElement::childShouldCreateRenderer(const Node& child) const
     return hasShadowRootParent(child) && HTMLElement::childShouldCreateRenderer(child);
 }
 #endif
+
+template<typename Visitor>
+void HTMLAttachmentElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_imageElement.visit(visitor, *this);
+    m_downloadImageElement.visit(visitor, *this);
+    m_containerElement.visit(visitor, *this);
+    m_placeholderElement.visit(visitor, *this);
+    m_progressElement.visit(visitor, *this);
+    m_informationBlock.visit(visitor, *this);
+    m_actionTextElement.visit(visitor, *this);
+    m_titleElement.visit(visitor, *this);
+    m_subtitleElement.visit(visitor, *this);
+    m_saveArea.visit(visitor, *this);
+    m_saveButton.visit(visitor, *this);
+}
+
+template void HTMLAttachmentElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLAttachmentElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore
 

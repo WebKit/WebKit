@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include "HTMLElement.h"
 
 namespace WebCore {
@@ -29,10 +30,9 @@ class MeterValueElement;
 class RenderMeter;
 
 class HTMLMeterElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMeterElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMeterElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMeterElement);
 public:
-    static Ref<HTMLMeterElement> create(const QualifiedName&, Document&);
+    static HTMLMeterElement& create(const QualifiedName&, Document&);
 
     enum class GaugeRegion : uint8_t {
         Optimum,
@@ -73,8 +73,8 @@ private:
     void didChangeElementValue();
     void didAddUserAgentShadowRoot(ShadowRoot&) final;
 
-    WeakPtr<HTMLDivElement, WeakPtrImplWithEventTargetData> m_valueElement;
-    WeakPtr<HTMLDivElement, WeakPtrImplWithEventTargetData> m_fillElement;
+    GCWeak<HTMLDivElement, WeakPtrImplWithEventTargetData> m_valueElement;
+    GCWeak<HTMLDivElement, WeakPtrImplWithEventTargetData> m_fillElement;
 };
 
 } // namespace WebCore

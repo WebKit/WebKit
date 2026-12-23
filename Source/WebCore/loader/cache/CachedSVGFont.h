@@ -26,6 +26,8 @@
 #pragma once
 
 #include "CachedFont.h"
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -52,8 +54,8 @@ private:
     SVGFontFaceElement* firstFontFace();
 
     const RefPtr<SharedBuffer> m_convertedFont;
-    RefPtr<SVGDocument> m_externalSVGDocument;
-    WeakPtr<SVGFontElement, WeakPtrImplWithEventTargetData> m_externalSVGFontElement;
+    GCPersistent<SVGDocument> m_externalSVGDocument;
+    GCWeak<SVGFontElement, WeakPtrImplWithEventTargetData> m_externalSVGFontElement;
     const Ref<const Settings> m_settings;
 };
 

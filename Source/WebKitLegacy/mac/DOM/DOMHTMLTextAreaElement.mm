@@ -41,9 +41,9 @@ static inline WebCore::HTMLTextAreaElement& rawUnwrap(DOMHTMLTextAreaElement& wr
     return downcast<WebCore::HTMLTextAreaElement>(*reinterpret_cast<WebCore::Node*>(wrapper._internal));
 }
 
-static inline Ref<WebCore::HTMLTextAreaElement> unwrap(DOMHTMLTextAreaElement& wrapper)
+static inline WebCore::HTMLTextAreaElement* unwrap(DOMHTMLTextAreaElement& wrapper)
 {
-    return protect(rawUnwrap(wrapper));
+    return &rawUnwrap(wrapper);
 }
 
 WebCore::HTMLTextAreaElement* core(DOMHTMLTextAreaElement *wrapper)
@@ -242,7 +242,7 @@ SUPPRESS_NODELETE DOMHTMLTextAreaElement *kit(WebCore::HTMLTextAreaElement* valu
 - (DOMNodeList *)labels
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->labels().get());
+    return kit(unwrap(*self)->labels());
 }
 
 - (int)selectionStart

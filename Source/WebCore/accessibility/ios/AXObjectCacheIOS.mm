@@ -174,7 +174,7 @@ void AXObjectCache::postPlatformAnnouncementNotification(const String& message)
 {
     auto notificationName = notificationPlatformName(AXNotification::AnnouncementRequested).createNSString();
     RetainPtr nsMessage = message.createNSString();
-    if (RefPtr root = getOrCreate(protect(m_document->view()))) {
+    if (RefPtr root = m_document ? getOrCreate(protect(m_document.get()->view())) : nullptr) {
         RetainPtr wrapper = root->wrapper();
         [wrapper accessibilityOverrideProcessNotification:notificationName.get() notificationData:[nsMessage dataUsingEncoding:NSUTF8StringEncoding]];
 
@@ -191,7 +191,7 @@ void AXObjectCache::postPlatformARIANotifyNotification(AccessibilityObject&, con
 
     // For tests, also call the wrapper's accessibilityPostedNotification.
     if (gShouldRepostNotificationsForTests) [[unlikely]] {
-        if (RefPtr root = getOrCreate(protect(m_document->view()))) {
+        if (RefPtr root = m_document ? getOrCreate(protect(m_document.get()->view())) : nullptr) {
             RetainPtr notificationName = notificationPlatformName(AXNotification::AnnouncementRequested).createNSString();
             RetainPtr message = notificationData.message.createNSString();
             RetainPtr announcementString = adoptNS([[NSAttributedString alloc] initWithString:message.get() attributes:@{
@@ -212,7 +212,7 @@ void AXObjectCache::postCaptionsDisplayedNotification(const Vector<String>& capt
 
     // For tests, also call the wrapper's accessibilityPostedNotification.
     if (gShouldRepostNotificationsForTests) [[unlikely]] {
-        if (RefPtr root = getOrCreate(protect(m_document->view()))) {
+        if (RefPtr root = m_document ? getOrCreate(protect(m_document.get()->view())) : nullptr) {
             RetainPtr textRuns = createNSArray(captions);
             [protect(root->wrapper()) accessibilityPostedNotification:@"AXCaptionsDisplayed" userInfo:@{ @"AXCaptionsDisplayedTextRuns": textRuns.get() }];
         }
@@ -240,7 +240,7 @@ void AXObjectCache::postPlatformLiveRegionNotification(AccessibilityObject&, con
 
     // For tests, also call the wrapper's accessibilityPostedNotification.
     if (gShouldRepostNotificationsForTests) [[unlikely]] {
-        if (RefPtr root = getOrCreate(protect(m_document->view()))) {
+        if (RefPtr root = m_document ? getOrCreate(protect(m_document.get()->view())) : nullptr) {
             RetainPtr notificationName = notificationPlatformName(AXNotification::AnnouncementRequested).createNSString();
             RetainPtr priority = notificationData.status == LiveRegionStatus::Assertive ? UIAccessibilityPriorityDefault : UIAccessibilityPriorityLow;
 
@@ -269,7 +269,7 @@ void AXObjectCache::postPlatformPossibleFormValidationErrorNotification(Accessib
     RetainPtr data = [NSKeyedArchiver archivedDataWithRootObject:userInfo requiringSecureCoding:YES error:&error];
     // Elements cannot be archived, so the accessibility bundle asks the wrapper for the fields while it relays the notification.
     RetainPtr<NSArray> fields;
-    if (RefPtr container = formData.container) {
+    if (auto* container = formData.container.get()) {
         fields = createNSArray(formFieldObjects(*container), [](const Ref<AccessibilityObject>& field) -> id {
             return field->wrapper();
         });
@@ -325,7 +325,7 @@ void AXObjectCache::frameLoadingEventPlatformNotification(RenderView* renderView
         return;
     }
 
-    if (protect(renderView->document())->isTopDocument()) {
+    if (renderView->document().isTopDocument()) {
         if (RefPtr axWebArea = getOrCreate(*renderView))
             postPlatformNotification(*axWebArea, AXNotification::LoadComplete);
     }

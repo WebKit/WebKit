@@ -775,8 +775,8 @@ Path OutlinePainter::pathWithShrinkWrappedRects(const Vector<FloatRect>& rects, 
 
 void OutlinePainter::addPDFURLAnnotationForLink(const RenderElement& renderer, const LayoutPoint& paintOffset) const
 {
-    Ref element = *renderer.element();
-    ASSERT(element->isLink());
+    auto& element = *renderer.element();
+    ASSERT(element.isLink());
 
     CheckedPtr paintContainer = m_paintInfo.paintContainer;
     auto focusRingRects = collectFocusRingRects(renderer, paintOffset, paintContainer.get());
@@ -785,19 +785,19 @@ void OutlinePainter::addPDFURLAnnotationForLink(const RenderElement& renderer, c
     if (urlRect.isEmpty())
         return;
 
-    auto href = element->getAttribute(HTMLNames::hrefAttr);
+    auto href = element.getAttribute(HTMLNames::hrefAttr);
     if (href.isNull())
         return;
 
     if (m_paintInfo.context().supportsInternalLinks()) {
         String outAnchorName;
-        RefPtr linkTarget = element->findAnchorElementForLink(outAnchorName);
+        auto* linkTarget = WTF::getPtr(element.findAnchorElementForLink(outAnchorName));
         if (linkTarget) {
             m_paintInfo.context().setDestinationForRect(outAnchorName, urlRect);
             return;
         }
     }
-    m_paintInfo.context().setURLForRect(protect(element->document())->encodingParseURL(href), urlRect);
+    m_paintInfo.context().setURLForRect(element.document().encodingParseURL(href), urlRect);
 }
 
 } // namespace Paint

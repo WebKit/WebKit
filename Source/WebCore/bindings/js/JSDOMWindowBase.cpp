@@ -62,6 +62,7 @@
 #include <JavaScriptCore/JSWebAssembly.h>
 #include <JavaScriptCore/Microtask.h>
 #include <JavaScriptCore/MicrotaskQueueInlines.h>
+#include <JavaScriptCore/SlotVisitorMacros.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <JavaScriptCore/VMTrapsInlines.h>
 #include <JavaScriptCore/VariableWriteFireDetailInlines.h>
@@ -152,7 +153,7 @@ void JSDOMWindowBase::finishCreation(VM& vm, JSWindowProxy* proxy)
     if (m_wrapped->frame() && m_wrapped->frame()->settings().needsSiteSpecificQuirks())
         setNeedsSiteSpecificQuirks(true);
 
-    if ((m_wrapped->frame() && m_wrapped->frame()->settings().showModalDialogEnabled()) || (m_wrapped->documentIfLocal() && protect(m_wrapped->documentIfLocal())->quirks().shouldExposeShowModalDialog()))
+    if ((m_wrapped->frame() && m_wrapped->frame()->settings().showModalDialogEnabled()) || (m_wrapped->documentIfLocal() && m_wrapped->documentIfLocal()->quirks().shouldExposeShowModalDialog()))
         putDirectCustomAccessor(vm, builtinNames(vm).showModalDialogPublicName(), CustomGetterSetter::create(vm, showModalDialogGetter, nullptr), std::to_underlying(PropertyAttribute::CustomValue));
 
     if (worldIsNormal()) {
@@ -180,8 +181,8 @@ void JSDOMWindowBase::updateDocument()
     bool shouldThrowReadOnlyError = false;
     bool ignoreReadOnlyErrors = true;
     bool putResult = false;
-    RefPtr document = m_wrapped->documentIfLocal();
-    symbolTablePutTouchWatchpointSet(this, lexicalGlobalObject, builtinNames(vm).documentPublicName(), document ? toJS(lexicalGlobalObject, this, document.releaseNonNull()) : jsNull(), shouldThrowReadOnlyError, ignoreReadOnlyErrors, putResult);
+    auto* document = m_wrapped->documentIfLocal();
+    symbolTablePutTouchWatchpointSet(this, lexicalGlobalObject, builtinNames(vm).documentPublicName(), document ? toJS(lexicalGlobalObject, this, *document) : jsNull(), shouldThrowReadOnlyError, ignoreReadOnlyErrors, putResult);
     EXCEPTION_ASSERT_UNUSED(scope, !scope.exception());
 }
 
@@ -260,8 +261,8 @@ RuntimeFlags JSDOMWindowBase::javaScriptRuntimeFlags(const JSGlobalObject* objec
 JSC::JSObject* JSDOMWindowBase::currentScriptExecutionOwner(JSGlobalObject* object)
 {
     auto* thisObject = uncheckedDowncast<JSDOMWindowBase>(object);
-    RefPtr document = thisObject->wrapped().documentIfLocal();
-    return uncheckedDowncast<JSObject>(document ? toJS(thisObject, thisObject, document.releaseNonNull()) : jsNull());
+    auto* document = thisObject->wrapped().documentIfLocal();
+    return uncheckedDowncast<JSObject>(document ? toJS(thisObject, thisObject, *document) : jsNull());
 }
 
 JSC::ScriptExecutionStatus JSDOMWindowBase::scriptExecutionStatus(JSC::JSGlobalObject*, JSC::JSObject* owner)
@@ -274,11 +275,11 @@ void JSDOMWindowBase::reportViolationForUnsafeEval(JSGlobalObject* object, const
     auto* thisObject = uncheckedDowncast<JSDOMWindowBase>(object);
     CheckedPtr<ContentSecurityPolicy> contentSecurityPolicy;
     RefPtr localWindow = dynamicDowncast<LocalDOMWindow>(thisObject->wrapped());
-    if (CheckedPtr element = localWindow ? localWindow->frameElement() : nullptr)
+    if (auto* element = localWindow ? localWindow->frameElement() : nullptr)
         contentSecurityPolicy = element->document().contentSecurityPolicy();
 
     if (!contentSecurityPolicy) {
-        if (CheckedPtr document = localWindow ? localWindow->document() : nullptr)
+        if (auto* document = localWindow ? localWindow->document() : nullptr)
             contentSecurityPolicy = document->contentSecurityPolicy();
     }
 
@@ -295,8 +296,19 @@ void JSDOMWindowBase::willRemoveFromWindowProxy()
 
 void JSDOMWindowBase::setCurrentEvent(Event* currentEvent)
 {
-    m_currentEvent = currentEvent;
+    m_currentEvent.set(*this, currentEvent);
 }
+
+template<typename Visitor>
+void JSDOMWindowBase::visitChildrenImpl(JSCell* cell, Visitor& visitor)
+{
+    auto* thisObject = uncheckedDowncast<JSDOMWindowBase>(cell);
+    ASSERT_GC_OBJECT_INHERITS(thisObject, info());
+    Base::visitChildren(thisObject, visitor);
+    thisObject->m_currentEvent.visit(visitor, *thisObject);
+}
+
+DEFINE_VISIT_CHILDREN(JSDOMWindowBase);
 
 Event* JSDOMWindowBase::currentEvent() const
 {

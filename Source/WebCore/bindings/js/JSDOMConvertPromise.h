@@ -48,7 +48,7 @@ template<typename T> struct Converter<IDLPromise<T>> : DefaultConverter<IDLPromi
         // 2. Let promise be the result of calling resolve with %Promise% as the this value and V as the single argument value.
         auto* promise = JSC::JSPromise::resolvedPromise(globalObject, value);
         if (scope.exception()) [[unlikely]] {
-            CheckedPtr scriptExecutionContext = globalObject->scriptExecutionContext();
+            RefPtr scriptExecutionContext = globalObject->scriptExecutionContext();
             if (RefPtr globalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext.get())) {
                 CheckedPtr scriptController = globalScope->script();
                 bool terminatorCausedException = vm.isTerminationException(scope.exception());

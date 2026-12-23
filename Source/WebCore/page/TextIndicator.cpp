@@ -90,15 +90,15 @@ RefPtr<TextIndicator> TextIndicator::createWithRange(const SimpleRange& range, O
 {
     auto rangeToUse = range;
     if (options.contains(TextIndicatorOption::UseUserSelectAllCommonAncestor)) {
-        if (RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range)) {
-            Ref indicatorNode = commonAncestor.releaseNonNull();
+        if (auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(range)) {
+            Node* indicatorNode = commonAncestor;
 
-            for (Ref ancestorElement : ancestorsOfType<Element>(indicatorNode)) {
-                if (CheckedPtr renderer = ancestorElement->renderer(); renderer && renderer->style().usedUserSelect() == UserSelect::All)
-                    indicatorNode = ancestorElement;
+            for (auto& ancestorElement : ancestorsOfType<Element>(*indicatorNode)) {
+                if (CheckedPtr renderer = ancestorElement.renderer(); renderer && renderer->style().usedUserSelect() == UserSelect::All)
+                    indicatorNode = &ancestorElement;
             }
 
-            rangeToUse = makeRangeSelectingNodeContents(indicatorNode.get());
+            rangeToUse = makeRangeSelectingNodeContents(*indicatorNode);
         }
     }
 
@@ -106,7 +106,7 @@ RefPtr<TextIndicator> TextIndicator::createWithRange(const SimpleRange& range, O
     if (!frame)
         return nullptr;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return nullptr;
 
@@ -192,8 +192,8 @@ bool TextIndicator::wantsManualAnimation() const
 
 static bool hasNonInlineOrReplacedElements(const SimpleRange& range)
 {
-    for (Ref node : intersectingNodes(range)) {
-        auto renderer = node->renderer();
+    for (auto& node : intersectingNodes(range)) {
+        auto renderer = node.renderer();
         if (renderer && (!renderer->isInline() || renderer->isBlockLevelReplacedOrAtomicInline()))
             return true;
     }
@@ -270,7 +270,7 @@ static HashSet<Color> estimatedTextColorsForRange(const SimpleRange& range)
 {
     HashSet<Color> colors;
     for (TextIterator iterator(range); !iterator.atEnd(); iterator.advance()) {
-        RefPtr node = iterator.node();
+        auto* node = iterator.node();
         if (!node)
             continue;
         if (CheckedPtr renderText = dynamicDowncast<RenderText>(node->renderer()))
@@ -316,8 +316,8 @@ static bool hasAnyIllegibleColors(TextIndicatorData& data, const Color& backgrou
 static bool appendReplacedContentRects(const SimpleRange& range, Vector<FloatRect>& rects)
 {
     bool appended = false;
-    for (Ref node : intersectingNodes(range)) {
-        CheckedPtr renderer = node->renderer();
+    for (auto& node : intersectingNodes(range)) {
+        CheckedPtr renderer = node.renderer();
         if (!renderer || !(renderer->isRenderReplaced() || is<HTMLTextFormControlElement>(node) || is<HTMLSelectElement>(node)))
             continue;
         rects.append(renderer->absoluteBoundingBoxRect());
@@ -328,8 +328,8 @@ static bool appendReplacedContentRects(const SimpleRange& range, Vector<FloatRec
 
 static bool containsOnlyWhiteSpaceText(const SimpleRange& range)
 {
-    for (Ref node : intersectingNodes(range)) {
-        if (!is<RenderText>(node->renderer()))
+    for (auto& node : intersectingNodes(range)) {
+        if (!is<RenderText>(node.renderer()))
             return false;
     }
     return plainTextReplacingNoBreakSpace(range).find(deprecatedIsNotSpaceOrNewline) == notFound;
@@ -337,7 +337,7 @@ static bool containsOnlyWhiteSpaceText(const SimpleRange& range)
 
 static bool initializeIndicator(TextIndicatorData& data, LocalFrame& frame, const SimpleRange& range, FloatSize margin, bool indicatesCurrentSelection)
 {
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         document->updateLayoutIgnorePendingStylesheets();
 
     bool treatRangeAsComplexDueToIllegibleTextColors = false;

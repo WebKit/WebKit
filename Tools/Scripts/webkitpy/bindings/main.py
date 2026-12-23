@@ -90,7 +90,7 @@ class BindingsTests:
         os.close(idl_files_list[0])
         return idl_files_list[1]
 
-    def generate_supplemental_dependency(self, input_directory, supplemental_dependency_file, supplemental_makefile_dependency_file, window_constructors_file, workerglobalscope_constructors_file, dedicatedworkerglobalscope_constructors_file, serviceworkerglobalscope_constructors_file, sharedworkerglobalscope_constructors_file, workletglobalscope_constructors_file, paintworkletglobalscope_constructors_file, audioworkletglobalscope_constructors_file, testglobalscope_constructors_file):
+    def generate_supplemental_dependency(self, input_directory, supplemental_dependency_file, supplemental_makefile_dependency_file, window_constructors_file, workerglobalscope_constructors_file, dedicatedworkerglobalscope_constructors_file, serviceworkerglobalscope_constructors_file, sharedworkerglobalscope_constructors_file, workletglobalscope_constructors_file, paintworkletglobalscope_constructors_file, audioworkletglobalscope_constructors_file, testglobalscope_constructors_file, iso_subspaces_header_file, client_iso_subspaces_header_file):
         idl_files_list = self.generate_idl_file_names_list(input_directory)
 
         cmd = ['perl', '-w',
@@ -111,6 +111,8 @@ class BindingsTests:
                '--paintWorkletGlobalScopeConstructorsFile', paintworkletglobalscope_constructors_file,
                '--audioWorkletGlobalScopeConstructorsFile', audioworkletglobalscope_constructors_file,
                '--testGlobalScopeConstructorsFile', testglobalscope_constructors_file,
+               '--isoSubspacesHeaderFile', iso_subspaces_header_file,
+               '--clientISOSubspacesHeaderFile', client_iso_subspaces_header_file,
                '--validateAgainstParser']
 
         exit_code = 0
@@ -338,6 +340,8 @@ class BindingsTests:
         paintworkletglobalscope_constructors_filename = 'PaintWorkletGlobalScopeConstructors.idl'
         audioworkletglobalscope_constructors_filename = 'AudioWorkletGlobalScopeConstructors.idl'
         testglobalscope_constructors_filename = 'BindingTestGlobalConstructors.idl'
+        iso_subspaces_header_filename = 'DOMIsoSubspaces.h'
+        client_iso_subspaces_header_filename = 'DOMClientIsoSubspaces.h'
 
         work_directory = tempfile.mkdtemp()
         input_directory = os.path.join('WebCore', 'bindings', 'scripts', 'test')
@@ -352,8 +356,10 @@ class BindingsTests:
         paintworkletglobalscope_constructors_file = os.path.join(work_directory if not self.reset_results else input_directory, paintworkletglobalscope_constructors_filename)
         audioworkletglobalscope_constructors_file = os.path.join(work_directory if not self.reset_results else input_directory, audioworkletglobalscope_constructors_filename)
         testglobalscope_constructors_file = os.path.join(work_directory if not self.reset_results else input_directory, testglobalscope_constructors_filename)
+        iso_subspaces_header_file = os.path.join(work_directory if not self.reset_results else input_directory, iso_subspaces_header_filename)
+        client_iso_subspaces_header_file = os.path.join(work_directory if not self.reset_results else input_directory, client_iso_subspaces_header_filename)
 
-        if self.generate_supplemental_dependency(input_directory, supplemental_dependency_file, supplemental_makefile_dependency_file, window_constructors_file, workerglobalscope_constructors_file, dedicatedworkerglobalscope_constructors_file, serviceworkerglobalscope_constructors_file, sharedworkerglobalscope_constructors_file, workletglobalscope_constructors_file, paintworkletglobalscope_constructors_file, audioworkletglobalscope_constructors_file, testglobalscope_constructors_file):
+        if self.generate_supplemental_dependency(input_directory, supplemental_dependency_file, supplemental_makefile_dependency_file, window_constructors_file, workerglobalscope_constructors_file, dedicatedworkerglobalscope_constructors_file, serviceworkerglobalscope_constructors_file, sharedworkerglobalscope_constructors_file, workletglobalscope_constructors_file, paintworkletglobalscope_constructors_file, audioworkletglobalscope_constructors_file, testglobalscope_constructors_file, iso_subspaces_header_file, client_iso_subspaces_header_file):
             print('Failed to generate a supplemental dependency file.')
             shutil.rmtree(work_directory)
             return -1
@@ -378,6 +384,10 @@ class BindingsTests:
             if self.detect_file_changes('globalscope', work_directory, input_directory, audioworkletglobalscope_constructors_filename):
                 all_tests_passed = False
             if self.detect_file_changes('globalscope', work_directory, input_directory, testglobalscope_constructors_filename):
+                all_tests_passed = False
+            if self.detect_file_changes('subspaces', work_directory, input_directory, iso_subspaces_header_filename):
+                all_tests_passed = False
+            if self.detect_file_changes('subspaces', work_directory, input_directory, client_iso_subspaces_header_filename):
                 all_tests_passed = False
 
         idl_files_list = self.generate_idl_file_names_list(os.path.join('WebCore'), include_constructors=True)

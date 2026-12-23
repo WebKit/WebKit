@@ -56,7 +56,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFormControlElement);
+static_assert(gcWeakPtrBasesAreValid<HTMLFormControlElement>());
 
 using namespace HTMLNames;
 
@@ -69,10 +69,7 @@ HTMLFormControlElement::HTMLFormControlElement(const QualifiedName& tagName, Doc
 {
 }
 
-HTMLFormControlElement::~HTMLFormControlElement()
-{
-    clearForm();
-}
+HTMLFormControlElement::~HTMLFormControlElement() = default;
 
 String HTMLFormControlElement::formEnctype() const
 {
@@ -98,10 +95,10 @@ bool HTMLFormControlElement::formNoValidate() const
 String HTMLFormControlElement::formAction() const
 {
     const AtomString& value = attributeWithoutSynchronization(formactionAttr);
-    Ref document = this->document();
+    auto& document = this->document();
     if (value.isEmpty())
-        return document->url().string();
-    return document->encodingParseURL(value).string();
+        return document.url().string();
+    return document.encodingParseURL(value).string();
 }
 
 Node::NeedsPostConnectionSteps HTMLFormControlElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
@@ -210,7 +207,7 @@ bool HTMLFormControlElement::isMouseFocusable() const
 #else
     // FIXME: We can remove needsFormControlToBeMouseFocusable if there are no more quirks
     // or if we decide to change the default behavior and make form control elements focusable
-    if (!!tabIndexSetExplicitly() || protect(document())->quirks().needsFormControlToBeMouseFocusable())
+    if (!!tabIndexSetExplicitly() || document().quirks().needsFormControlToBeMouseFocusable())
         return HTMLElement::isMouseFocusable();
     return false;
 #endif
@@ -221,9 +218,9 @@ void HTMLFormControlElement::runFocusingStepsForAutofocus()
     focus({ { }, { }, SelectionRestorationMode::PlaceCaretAtStart });
 }
 
-void HTMLFormControlElement::dispatchBlurEvent(RefPtr<Element>&& newFocusedElement)
+void HTMLFormControlElement::dispatchBlurEvent(Element* newFocusedElement)
 {
-    HTMLElement::dispatchBlurEvent(WTF::move(newFocusedElement));
+    HTMLElement::dispatchBlurEvent(newFocusedElement);
     hideVisibleValidationMessage();
 }
 
@@ -238,7 +235,7 @@ bool HTMLFormControlElement::shouldAutocorrect() const
     const AtomString& autocorrectValue = attributeWithoutSynchronization(autocorrectAttr);
     if (!autocorrectValue.isNull())
         return !equalLettersIgnoringASCIICase(autocorrectValue, "off"_s);
-    if (RefPtr<HTMLFormElement> form = this->form())
+    if (HTMLFormElement* form = this->form())
         return form->shouldAutocorrect();
     return true;
 }
@@ -251,7 +248,7 @@ AutocapitalizeType HTMLFormControlElement::autocapitalizeType() const
 {
     AutocapitalizeType type = HTMLElement::autocapitalizeType();
     if (type == AutocapitalizeType::Default) {
-        if (RefPtr<HTMLFormElement> form = this->form())
+        if (auto* form = this->form())
             return form->autocapitalizeType();
     }
     return type;
@@ -303,7 +300,7 @@ static const AtomString& hideAtom()
 }
 
 // https://html.spec.whatwg.org/#popover-target-element
-RefPtr<HTMLElement> HTMLFormControlElement::popoverTargetElement() const
+HTMLElement* HTMLFormControlElement::popoverTargetElement() const
 {
     auto canInvokePopovers = [](const HTMLFormControlElement& element) -> bool {
         if (!element.document().settings().popoverAttributeEnabled())
@@ -322,7 +319,7 @@ RefPtr<HTMLElement> HTMLFormControlElement::popoverTargetElement() const
     if (form() && isSubmitButton())
         return nullptr;
 
-    RefPtr element = dynamicDowncast<HTMLElement>(elementForAttributeInternal(popovertargetAttr));
+    auto* element = dynamicDowncast<HTMLElement>(elementForAttributeInternal(popovertargetAttr));
     if (element && element->popoverState() != PopoverState::None)
         return element;
     return nullptr;
@@ -343,7 +340,7 @@ const AtomString& HTMLFormControlElement::popoverTargetAction() const
 // https://html.spec.whatwg.org/#popover-target-attribute-activation-behavior
 void HTMLFormControlElement::handlePopoverTargetAction(const EventTarget* eventTarget)
 {
-    RefPtr popover = popoverTargetElement();
+    auto* popover = popoverTargetElement();
     if (!popover)
         return;
 

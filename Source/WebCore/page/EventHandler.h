@@ -28,6 +28,8 @@
 #include <WebCore/Cursor.h>
 #include <WebCore/DragActions.h>
 #include <WebCore/FocusDirection.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HitTestRequest.h>
 #include <WebCore/ImmediateActionStage.h>
 #include <WebCore/IntPointHash.h>
@@ -190,14 +192,14 @@ public:
     WEBCORE_EXPORT HitTestResult hitTestResultAtPoint(const LayoutPoint& pointInContentsCoordinateSpace, OptionSet<HitTestRequest::Type>) const;
 
     bool mousePressed() const { return m_mousePressed; }
-    Node* mousePressNode() const LIFETIME_BOUND { return m_mousePressNode; }
+    Node* mousePressNode() const LIFETIME_BOUND { return m_mousePressNode.get(); }
 
     NODELETE WEBCORE_EXPORT bool mouseDownMayStartSelect() const;
 
     WEBCORE_EXPORT ScrollableArea* focusedScrollableArea() const;
 
-    WEBCORE_EXPORT void setCapturingMouseEventsElement(RefPtr<Element>&&);
-    Element* capturingMouseEventsElement() const LIFETIME_BOUND { return m_capturingMouseEventsElement.get(); }
+    WEBCORE_EXPORT void setCapturingMouseEventsElement(Element*);
+    Element* capturingMouseEventsElement() const LIFETIME_BOUND;
     void pointerCaptureElementDidChange(Element*);
 
 #if ENABLE(DRAG_SUPPORT)
@@ -265,12 +267,12 @@ public:
     bool handlePasteGlobalSelection();
 
 #if ENABLE(IOS_TOUCH_EVENTS) || ENABLE(IOS_GESTURE_EVENTS)
-    using TouchArray = Vector<RefPtr<Touch>>;
+    using TouchArray = Vector<GCPersistent<Touch>>;
     using EventTargetTouchArrayMap = HashMap<Ref<EventTarget>, std::unique_ptr<TouchArray>>;
 #endif
 
 #if ENABLE(IOS_TOUCH_EVENTS) || ENABLE(IOS_GESTURE_EVENTS) || ENABLE(MAC_GESTURE_EVENTS)
-    using EventTargetSet = HashSet<RefPtr<EventTarget>>;
+    using EventTargetSet = HashSet<GCPersistent<EventTarget>>;
 #endif
 
 #if ENABLE(IOS_TOUCH_EVENTS)
@@ -438,7 +440,7 @@ public:
     WEBCORE_EXPORT void invalidateClick();
 
 #if ENABLE(IMAGE_ANALYSIS)
-    WEBCORE_EXPORT RefPtr<Element> textRecognitionCandidateElement() const;
+    WEBCORE_EXPORT Element* textRecognitionCandidateElement() const;
 #endif
 
     static bool scrollableAreaCanHandleEvent(const PlatformWheelEvent&, ScrollableArea&);
@@ -536,8 +538,8 @@ private:
     bool swallowAnyClickEvent(const PlatformMouseEvent&, const MouseEventWithHitTestResults&, IgnoreAncestorNodesForClickEvent);
 
 #if ENABLE(DRAG_SUPPORT)
-    bool dispatchDragEvent(const AtomString& eventType, Element& target, RefPtr<Element>&& relatedTarget, const PlatformMouseEvent&, DataTransfer&);
-    DragTargetResponse dispatchDragEnterOrDragOverEvent(const AtomString& eventType, Element& target, RefPtr<Element>&& relatedTarget, const PlatformMouseEvent&, std::unique_ptr<Pasteboard>&& , OptionSet<DragOperation>, bool draggingFiles);
+    bool dispatchDragEvent(const AtomString& eventType, Element& target, Element* relatedTarget, const PlatformMouseEvent&, DataTransfer&);
+    DragTargetResponse dispatchDragEnterOrDragOverEvent(const AtomString& eventType, Element& target, Element* relatedTarget, const PlatformMouseEvent&, std::unique_ptr<Pasteboard>&& , OptionSet<DragOperation>, bool draggingFiles);
     void invalidateDataTransfer();
 
     bool handleDrag(const MouseEventWithHitTestResults&, CheckDragHysteresis);
@@ -577,8 +579,8 @@ private:
 
     HandleUserInputEventResult handleWheelEventInternal(const PlatformWheelEvent&, OptionSet<WheelEventProcessingSteps>, OptionSet<EventHandling>&);
     bool passWheelEventToWidget(const PlatformWheelEvent&, Widget&, OptionSet<WheelEventProcessingSteps>);
-    void determineWheelEventTarget(const PlatformWheelEvent&, RefPtr<Element>& eventTarget, WeakPtr<ScrollableArea>&, bool& isOverWidget);
-    bool fetchLatchedWheelEventTarget(const PlatformWheelEvent&, RefPtr<Element>& eventTarget, WeakPtr<ScrollableArea>&);
+    void determineWheelEventTarget(const PlatformWheelEvent&, Element*& eventTarget, WeakPtr<ScrollableArea>&, bool& isOverWidget);
+    bool fetchLatchedWheelEventTarget(const PlatformWheelEvent&, Element*& eventTarget, WeakPtr<ScrollableArea>&);
     bool processWheelEventForScrolling(const PlatformWheelEvent&, const WeakPtr<ScrollableArea>&, OptionSet<EventHandling>);
     void processWheelEventForScrollSnap(const PlatformWheelEvent&, const WeakPtr<ScrollableArea>&);
     bool completeWidgetWheelEvent(const PlatformWheelEvent&, const SingleThreadWeakPtr<Widget>&, const WeakPtr<ScrollableArea>&);
@@ -692,7 +694,7 @@ private:
     void resetCapturingMouseEventsElement();
 
     WeakRef<LocalFrame> m_frame;
-    RefPtr<Node> m_mousePressNode;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_mousePressNode;
     Timer m_hoverTimer;
 #if ENABLE(IMAGE_ANALYSIS)
     DeferrableOneShotTimer m_textRecognitionHoverTimer;
@@ -727,12 +729,12 @@ private:
     ImmediateActionStage m_immediateActionStage { ImmediateActionStage::None };
 
     bool m_isCapturingRootElementForMouseEvents { false };
-    RefPtr<Element> m_capturingMouseEventsElement;
-    RefPtr<Element> m_elementUnderMouse;
-    RefPtr<Element> m_lastElementUnderMouse;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_mouseMoveTargetOverride;
-    Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>, 31> m_ancestorsOfLastElementUnderMouse;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_connectedAncestorOfRemovedLastElementUnderMouse;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_capturingMouseEventsElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_elementUnderMouse;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_lastElementUnderMouse;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_mouseMoveTargetOverride;
+    Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>, 31> m_ancestorsOfLastElementUnderMouse;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_connectedAncestorOfRemovedLastElementUnderMouse;
     RefPtr<LocalFrame> m_lastMouseMoveEventSubframe;
     bool m_lastMouseMoveWasPassedToRemoteSubframe { false };
 #if PLATFORM(MAC)
@@ -741,10 +743,10 @@ private:
     SingleThreadWeakPtr<Scrollbar> m_lastScrollbarUnderMouse;
     Cursor m_currentMouseCursor;
 
-    RefPtr<Node> m_lastTouchedNode;
-    RefPtr<Node> m_clickNode;
-    RefPtr<Element> m_clickCaptureElement;
-    RefPtr<HTMLFrameSetElement> m_frameSetBeingResized;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_lastTouchedNode;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_clickNode;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_clickCaptureElement;
+    GCWeak<HTMLFrameSetElement, WeakPtrImplWithEventTargetData> m_frameSetBeingResized;
 
     LayoutSize m_offsetFromResizeCorner; // In the coords of m_resizeLayer.
     
@@ -784,9 +786,9 @@ private:
         IntPoint mouseDownContentsPosition;
         PlatformMouseEvent mouseDownEvent;
         LayoutPoint dragStartPosition;
-        RefPtr<Element> dragStateSource;
-        RefPtr<Node> mousePressNode;
-        RefPtr<Element> capturingMouseEventsElement;
+        GCPersistent<Element> dragStateSource;
+        GCPersistent<Node> mousePressNode;
+        GCPersistent<Element> capturingMouseEventsElement;
         bool eventHandlerWillResetCapturingMouseEventsElement { false };
         bool isCapturingRootElementForMouseEvents { false };
         SelectionInitiationState selectionInitiationState { HaveNotStartedSelection };
@@ -799,7 +801,7 @@ private:
 
     LayoutPoint m_dragStartPosition;
     std::optional<WeakSimpleRange> m_dragStartSelection;
-    RefPtr<Element> m_dragTarget;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_dragTarget;
     bool m_mouseDownMayStartDrag { false };
     bool m_dragMayStartSelectionInstead { false };
     bool m_shouldOnlyFireDragOverEvent { false };
@@ -814,12 +816,12 @@ private:
 #endif
 
 #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
-    using TouchTargetMap = HashMap<int, RefPtr<EventTarget>>;
+    using TouchTargetMap = HashMap<int, GCPersistent<EventTarget>>;
     TouchTargetMap m_originatingTouchPointTargets;
-    RefPtr<Document> m_originatingTouchPointDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_originatingTouchPointDocument;
     unsigned m_originatingTouchPointTargetKey { 0 };
     bool m_touchPressed { false };
-    RefPtr<Element> m_touchPressElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_touchPressElement;
     bool m_touchPressElementWasRemoved { false };
 #endif
 

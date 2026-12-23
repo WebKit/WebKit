@@ -52,12 +52,12 @@ Ref<InjectedBundleHitTestResult> InjectedBundleHitTestResult::create(const HitTe
 
 RefPtr<InjectedBundleNodeHandle> InjectedBundleHitTestResult::nodeHandle() const
 {
-    return InjectedBundleNodeHandle::getOrCreate(protect(m_hitTestResult.innerNonSharedNode()).get());
+    return InjectedBundleNodeHandle::getOrCreate(m_hitTestResult.innerNonSharedNode());
 }
 
 RefPtr<InjectedBundleNodeHandle> InjectedBundleHitTestResult::urlElementHandle() const
 {
-    return InjectedBundleNodeHandle::getOrCreate(protect(m_hitTestResult.URLElement()).get());
+    return InjectedBundleNodeHandle::getOrCreate(m_hitTestResult.URLElement());
 }
 
 RefPtr<WebFrame> InjectedBundleHitTestResult::frame() const

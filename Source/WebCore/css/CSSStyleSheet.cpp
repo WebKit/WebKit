@@ -32,7 +32,6 @@
 #include "JSCSSStyleSheet.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
-#include "JSNodeCustomInlines.h"
 #include "Logging.h"
 #include "MediaList.h"
 #include "MediaQueryParser.h"
@@ -260,7 +259,7 @@ void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsCloned
         }
 
         if (mutationType == KeyframesRuleMutation) {
-            if (RefPtr ownerDocument = this->ownerDocument())
+            if (auto* ownerDocument = this->ownerDocument())
                 ownerDocument->keyframesRuleDidChange(modifiedKeyframesRuleName);
         }
 
@@ -286,8 +285,9 @@ void CSSStyleSheet::forEachStyleScope(NOESCAPE const Function<void(Style::Scope&
         return;
     }
 
-    for (const auto& treeScope : copyToVectorOf<Ref<ContainerNode>>(m_adoptingTreeScopes))
+    m_adoptingTreeScopes.forEach([&](ContainerNode& treeScope) {
         apply(protect(styleScopeFor(treeScope)));
+    });
 }
 
 void CSSStyleSheet::clearOwnerNode()
@@ -299,8 +299,8 @@ void CSSStyleSheet::clearOwnerNode()
 WebCoreOpaqueRoot CSSStyleSheet::opaqueRootForGCThread()
 {
     Locker locker { m_opaqueRootLockForGC };
-    if (m_ownerNode)
-        return root(m_ownerNode.get());
+    if (SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL Node* ownerNode = m_ownerNode.unsafeGetForGCThread())
+        return WebCoreOpaqueRoot::forNode(*ownerNode);
     if (SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL CSSImportRule* ownerRule = m_ownerRule.get()) {
         Locker ruleLocker { ownerRule->opaqueRootLockForGC() };
         // Cannot ref on the GC thread, same as ownerRule above.
@@ -378,7 +378,7 @@ bool CSSStyleSheet::canAccessRules() const
     if (baseURL.isEmpty())
         return true;
 
-    RefPtr document = ownerDocument();
+    auto* document = ownerDocument();
     if (!document)
         return false;
 

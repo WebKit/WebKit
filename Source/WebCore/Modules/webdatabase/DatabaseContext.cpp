@@ -118,8 +118,8 @@ DatabaseContext::~DatabaseContext()
 // It is not safe to just delete the context here.
 void DatabaseContext::contextDestroyed()
 {
-    ActiveDOMObject::contextDestroyed();
     stopDatabases();
+    ActiveDOMObject::contextDestroyed();
 }
 
 // stop() is from stopActiveDOMObjects() which indicates that the owner Frame
@@ -150,9 +150,6 @@ DatabaseThread* DatabaseContext::databaseThread()
 
 bool DatabaseContext::stopDatabases(DatabaseTaskSynchronizer* synchronizer)
 {
-    // FIXME: What guarantees this is never called after the script execution context is null?
-    ASSERT(scriptExecutionContext());
-
     // Though we initiate termination of the DatabaseThread here in
     // stopDatabases(), we can't clear the m_databaseThread ref till we get to
     // the destructor. This is because the Databases that are managed by
@@ -168,8 +165,8 @@ bool DatabaseContext::stopDatabases(DatabaseTaskSynchronizer* synchronizer)
         m_hasRequestedTermination = true;
     }
 
-    Ref context = *scriptExecutionContext();
-    if (context->databaseContext()) {
+    RefPtr context = scriptExecutionContext();
+    if (context && context->databaseContext()) {
         ASSERT(context->databaseContext() == this);
         context->setDatabaseContext(nullptr);
     }
@@ -180,7 +177,7 @@ bool DatabaseContext::stopDatabases(DatabaseTaskSynchronizer* synchronizer)
 bool DatabaseContext::allowDatabaseAccess() const
 {
     RefPtr context = scriptExecutionContext();
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (auto* document = dynamicDowncast<Document>(*context)) {
         if (!document->page() || (document->page()->usesEphemeralSession() && !LegacySchemeRegistry::allowsDatabaseAccessInPrivateBrowsing(protect(document->securityOrigin())->protocol())))
             return false;
         return true;
@@ -193,7 +190,7 @@ bool DatabaseContext::allowDatabaseAccess() const
 void DatabaseContext::databaseExceededQuota(const String& name, DatabaseDetails details)
 {
     RefPtr context = scriptExecutionContext();
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (auto* document = dynamicDowncast<Document>(*context)) {
         if (RefPtr page = document->page())
             page->chrome().client().exceededDatabaseQuota(*protect(document->frame()), name, details);
         return;

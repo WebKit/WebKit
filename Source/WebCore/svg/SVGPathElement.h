@@ -33,10 +33,9 @@ namespace WebCore {
 class SVGPoint;
 
 class SVGPathElement final : public SVGGeometryElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGPathElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGPathElement);
 public:
-    static Ref<SVGPathElement> create(const QualifiedName&, Document&);
+    static SVGPathElement& create(const QualifiedName&, Document&);
 
     float getTotalLength() const final;
     ExceptionOr<Ref<SVGPoint>> getPointAtLength(float distance) const final;

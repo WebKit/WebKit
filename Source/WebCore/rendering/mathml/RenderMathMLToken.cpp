@@ -111,13 +111,13 @@ void RenderMathMLToken::updateMathVariantGlyph()
             return;
     }
 
-    const Ref tokenElement = element();
-    auto text = tokenElement->textContent();
+    auto& tokenElement = element();
+    auto text = tokenElement.textContent();
     StringView view = text;
     if (auto codePoint = view.trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToSingleCodePoint()) {
         MathVariant mathvariant = mathMLStyle().mathVariant();
         if (mathvariant == MathVariant::None)
-            mathvariant = tokenElement->hasTagName(MathMLNames::miTag) ? MathVariant::Italic : MathVariant::Normal;
+            mathvariant = tokenElement.hasTagName(MathMLNames::miTag) ? MathVariant::Italic : MathVariant::Normal;
         char32_t transformedCodePoint = mathVariantMapCodePoint(codePoint.value(), mathvariant);
         if (transformedCodePoint != codePoint.value()) {
             m_mathVariantCodePoint = transformedCodePoint;

@@ -37,15 +37,15 @@ class DOMPromise;
 class Document;
 
 class MerchantValidationEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MerchantValidationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MerchantValidationEvent);
 public:
     struct Init final : EventInit {
         String methodName;
         String validationURL;
     };
 
-    NODELETE static Ref<MerchantValidationEvent> create(const AtomString& type, const String& methodName, URL&& validationURL);
-    static ExceptionOr<Ref<MerchantValidationEvent>> create(Document&, const AtomString& type, Init&&);
+    NODELETE static MerchantValidationEvent& create(const AtomString& type, const String& methodName, URL&& validationURL);
+    static ExceptionOr<MerchantValidationEvent&> create(Document&, const AtomString& type, Init&&);
 
     const String& methodName() const LIFETIME_BOUND { return m_methodName; }
     StringImpl* validationURL() const LIFETIME_BOUND { return m_validationURL.string(); }

@@ -37,7 +37,7 @@ template <typename HTMLCollectionClass>
 CachedHTMLCollection<HTMLCollectionClass>::~CachedHTMLCollection()
 {
     if (m_indexCache.hasValidCache())
-        protect(document())->unregisterCollection(*this);
+        releaseNodeListInvalidationCountAfterSweep(m_documentOfValidCache, invalidationType());
 }
 
 template <typename HTMLCollectionClass>
@@ -110,17 +110,17 @@ Element* CachedHTMLCollection<HTMLCollectionClass>::namedItem(const AtomString& 
     if (name.isEmpty())
         return nullptr;
 
-    Ref root = rootNode();
-    if (traversalType != CollectionTraversalType::CustomForwardOnly && root->isInTreeScope()) {
+    auto& root = rootNode();
+    if (traversalType != CollectionTraversalType::CustomForwardOnly && root.isInTreeScope()) {
         WeakPtr<Element, WeakPtrImplWithEventTargetData> candidate;
 
-        Ref treeScope = root->treeScope();
-        if (treeScope->hasElementWithId(name)) {
-            if (!treeScope->containsMultipleElementsWithId(name))
-                candidate = treeScope->getElementById(name);
-        } else if (treeScope->hasElementWithName(name)) {
-            if (!treeScope->containsMultipleElementsWithName(name)) {
-                if ((candidate = treeScope->getElementByName(name))) {
+        auto& treeScope = root.treeScope();
+        if (treeScope.hasElementWithId(name)) {
+            if (!treeScope.containsMultipleElementsWithId(name))
+                candidate = treeScope.getElementById(name);
+        } else if (treeScope.hasElementWithName(name)) {
+            if (!treeScope.containsMultipleElementsWithName(name)) {
+                if ((candidate = treeScope.getElementByName(name))) {
                     if (!is<HTMLElement>(*candidate))
                         candidate = nullptr;
                     else if (type() == CollectionType::DocAll && !nameShouldBeVisibleInDocumentAll(*candidate))
@@ -130,9 +130,9 @@ Element* CachedHTMLCollection<HTMLCollectionClass>::namedItem(const AtomString& 
         } else
             return nullptr;
 
-        // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>.
-        if (candidate && uncheckedDowncast<HTMLCollectionClass>(*this).elementMatches(protect(*candidate))) {
-            if (traversalType == CollectionTraversalType::ChildrenOnly ? candidate->parentNode() == root.ptr() : candidate->isDescendantOf(root))
+        // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>. No pin (GC DOM): the
+        if (candidate && uncheckedDowncast<HTMLCollectionClass>(*this).elementMatches(*candidate)) {
+            if (traversalType == CollectionTraversalType::ChildrenOnly ? candidate->parentNode() == &root : candidate->isDescendantOf(root))
                 return candidate.get();
         }
     }
@@ -143,15 +143,15 @@ Element* CachedHTMLCollection<HTMLCollectionClass>::namedItem(const AtomString& 
 template <typename HTMLCollectionClass>
 auto CachedHTMLCollection<HTMLCollectionClass>::collectionBegin() const -> Iterator
 {
-    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>.
-    return Traversal::begin(uncheckedDowncast<HTMLCollectionClass>(*this), protect(rootNode()));
+    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>. No pin (GC DOM): the root
+    return Traversal::begin(uncheckedDowncast<HTMLCollectionClass>(*this), rootNode());
 }
 
 template <typename HTMLCollectionClass>
 auto CachedHTMLCollection<HTMLCollectionClass>::collectionLast() const -> Iterator
 {
-    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>.
-    return Traversal::last(uncheckedDowncast<HTMLCollectionClass>(*this), protect(rootNode()));
+    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>. No pin, as in collectionBegin().
+    return Traversal::last(uncheckedDowncast<HTMLCollectionClass>(*this), rootNode());
 }
 
 template <typename HTMLCollectionClass>

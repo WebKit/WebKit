@@ -204,7 +204,7 @@ void WebLockManager::request(const String& name, Options&& options, Ref<WebLockG
         return;
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(*context); document && !document->isFullyActive()) {
+    if (auto* document = dynamicDowncast<Document>(*context); document && !document->isFullyActive()) {
         releasePromise->reject(ExceptionCode::InvalidStateError, "Responsible document is not fully active"_s);
         return;
     }
@@ -319,7 +319,7 @@ void WebLockManager::query(Ref<DeferredPromise>&& promiseMoveIn)
         return;
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(*context); document && !document->isFullyActive()) {
+    if (auto* document = dynamicDowncast<Document>(*context); document && !document->isFullyActive()) {
         promise->reject(ExceptionCode::InvalidStateError, "Responsible document is not fully active"_s);
         return;
     }

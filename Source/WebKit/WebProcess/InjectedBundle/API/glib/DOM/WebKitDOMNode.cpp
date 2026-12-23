@@ -21,6 +21,7 @@
 #include "WebKitDOMNode.h"
 
 #include "DOMObjectCache.h"
+#include <WebCore/GCPersistent.h>
 #include "WebKitDOMNodePrivate.h"
 #include "WebKitDOMPrivate.h"
 #include <JavaScriptCore/APICast.h>
@@ -45,7 +46,7 @@ typedef struct _WebKitDOMNodePrivate {
         WebKit::DOMObjectCache::forget(coreObject.get());
     }
 
-    RefPtr<WebCore::Node> coreObject;
+    WebCore::GCPersistent<WebCore::Node> coreObject;
 } WebKitDOMNodePrivate;
 
 namespace WebKit {

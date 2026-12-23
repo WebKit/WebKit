@@ -25,27 +25,25 @@
 
 #include "CollectionIndexCacheInlines.h"
 #include "ElementIterator.h"
+#include "JSNodeList.h"
 #include "NodeRareData.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(EmptyNodeList);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ChildNodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(EmptyNodeList, NodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(ChildNodeList, NodeList);
 
 EmptyNodeList::~EmptyNodeList()
 {
-    m_owner.get().nodeLists()->removeEmptyChildNodeList(this);
 }
 
 ChildNodeList::ChildNodeList(ContainerNode& parent)
-    : m_parent(parent)
+    : m_parent(*this, &parent)
 {
 }
 
 ChildNodeList::~ChildNodeList()
 {
-    m_parent->nodeLists()->removeChildNodeList(this);
 }
 
 unsigned ChildNodeList::length() const

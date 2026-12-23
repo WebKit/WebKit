@@ -31,9 +31,9 @@ namespace WebCore {
 class HTMLElement;
 
 class LabelsNodeList final : public CachedLiveNodeList<LabelsNodeList, CollectionTraversalType::WeakPtrDescendants> {
-    WTF_MAKE_TZONE_ALLOCATED(LabelsNodeList);
+    WEBCORE_MAKE_GC_ALLOCATED(LabelsNodeList);
 public:
-    static Ref<LabelsNodeList> create(HTMLElement&, const AtomString&);
+    static LabelsNodeList& create(HTMLElement&, const AtomString&);
     virtual ~LabelsNodeList();
 
     bool elementMatches(Element&) const final;

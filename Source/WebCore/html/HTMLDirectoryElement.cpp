@@ -24,11 +24,12 @@
 #include "HTMLDirectoryElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLDirectoryElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDirectoryElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDirectoryElement);
 
 using namespace HTMLNames;
 
@@ -38,9 +39,9 @@ inline HTMLDirectoryElement::HTMLDirectoryElement(const QualifiedName& tagName, 
     ASSERT(hasTagName(dirTag));
 }
 
-Ref<HTMLDirectoryElement> HTMLDirectoryElement::create(const QualifiedName& tagName, Document& document)
+HTMLDirectoryElement& HTMLDirectoryElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLDirectoryElement(tagName, document));
+    return *new HTMLDirectoryElement(tagName, document);
 }
 
 HTMLDirectoryElement::~HTMLDirectoryElement() = default;

@@ -66,7 +66,7 @@ void LegacyRenderSVGImage::imageFinishedLoading(const Style::Image& image)
     if (renderTreeBeingDestroyed())
         return;
 
-    if (RefPtr imageElement = dynamicDowncast<SVGImageElement>(LegacyRenderSVGModelObject::element()))
+    if (auto* imageElement = dynamicDowncast<SVGImageElement>(LegacyRenderSVGModelObject::element()))
         protect(page())->didFinishLoadingImageForSVGImage(*imageElement);
 
     LegacyRenderSVGModelObject::imageFinishedLoading(image);
@@ -85,7 +85,7 @@ SVGImageElement& LegacyRenderSVGImage::imageElement() const
 
 FloatRect LegacyRenderSVGImage::calculateObjectBoundingBox() const
 {
-    return calculateSVGImageObjectBoundingBox(protect(imageElement()), *this, protect(styleImage()));
+    return calculateSVGImageObjectBoundingBox(imageElement(), *this, protect(styleImage()));
 }
 
 bool LegacyRenderSVGImage::updateImageViewport()
@@ -114,7 +114,7 @@ void LegacyRenderSVGImage::layout()
 
     bool transformOrBoundariesUpdate = m_needsTransformUpdate || m_needsBoundariesUpdate;
     if (m_needsTransformUpdate) {
-        m_localTransform = protect(imageElement())->animatedLocalTransform();
+        m_localTransform = imageElement().animatedLocalTransform();
         m_needsTransformUpdate = false;
     }
 
@@ -181,7 +181,7 @@ void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)
     if (!styleImage || !styleImage->canDraw(*this))
         return;
 
-    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(protect(document())->securityOrigin())))
+    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(document().securityOrigin())))
         return;
 
     auto placement = calculateSVGImagePlacement(*styleImage, *this, imageElement().preserveAspectRatio(), m_objectBoundingBox);
@@ -193,7 +193,7 @@ void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)
     styleImage->draw(context, *this, descriptor, destRect, srcRect);
 
     if (!context.paintingDisabled())
-        protect(document())->didPaintImage(protect(imageElement()), styleImage.get(), destRect);
+        document().didPaintImage(imageElement(), styleImage.get(), destRect);
 }
 
 void LegacyRenderSVGImage::invalidateBufferedForeground()
@@ -224,7 +224,7 @@ bool LegacyRenderSVGImage::nodeAtFloatPoint(const HitTestRequest& request, HitTe
         if (hitRules.canHitFill) {
             if (m_objectBoundingBox.contains(localPoint)) {
                 updateHitTestResult(result, LayoutPoint(localPoint));
-                if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, flooredLayoutPoint(localPoint)) == HitTestProgress::Stop)
+                if (result.addNodeToListBasedTestResult(nodeForHitTest(), request, flooredLayoutPoint(localPoint)) == HitTestProgress::Stop)
                     return true;
             }
         }
@@ -264,7 +264,7 @@ void LegacyRenderSVGImage::imageChanged(const Style::Image&, const IntRect*)
 
     if (RefPtr styleImage = m_styleImage; styleImage && styleImage->currentFrameIsComplete(this)) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, styleImage.get());
+            document().didLoadImage(styleable->element, styleImage.get());
     }
 }
 

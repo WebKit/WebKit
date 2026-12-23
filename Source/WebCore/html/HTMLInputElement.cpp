@@ -58,6 +58,7 @@
 #include "HTMLOptionElement.h"
 #include "HTMLParserIdioms.h"
 #include "IdTargetObserver.h"
+#include "JSHTMLInputElement.h"
 #include "KeyboardEvent.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
@@ -86,6 +87,7 @@
 #include "TextInputType.h"
 #include "TreeScopeInlines.h"
 #include "TypedElementDescendantIteratorInlines.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/Language.h>
 #include <wtf/MathExtras.h>
 #include <wtf/Ref.h>
@@ -98,7 +100,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLInputElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLInputElement);
 
 using namespace CSS::Literals;
 using namespace HTMLNames;
@@ -112,7 +114,7 @@ public:
     void idTargetChanged(Element&) override;
 
 private:
-    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<HTMLInputElement, WeakPtrImplWithEventTargetData> m_element;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ListAttributeTargetObserver);
@@ -129,14 +131,14 @@ HTMLInputElement::HTMLInputElement(const QualifiedName& tagName, Document& docum
     ASSERT(hasTagName(inputTag));
 }
 
-Ref<HTMLInputElement> HTMLInputElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+HTMLInputElement& HTMLInputElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
 {
-    return adoptRef(*new HTMLInputElement(tagName, document, createdByParser ? CreationType::ByParser : CreationType::Normal));
+    return *new HTMLInputElement(tagName, document, createdByParser ? CreationType::ByParser : CreationType::Normal);
 }
 
-Ref<Element> HTMLInputElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& HTMLInputElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
-    return adoptRef(*new HTMLInputElement(tagQName(), document, CreationType::ByCloning));
+    return *new HTMLInputElement(tagQName(), document, CreationType::ByCloning);
 }
 
 HTMLImageLoader& HTMLInputElement::ensureImageLoader()
@@ -146,29 +148,33 @@ HTMLImageLoader& HTMLInputElement::ensureImageLoader()
     return *m_imageLoader;
 }
 
-HTMLInputElement::~HTMLInputElement()
+HTMLInputElement::~HTMLInputElement() = default;
+
+void HTMLInputElement::gcClearWeakPointersOfOwnedObjects() const
 {
-    // Need to remove form association while this is still an HTMLInputElement
-    // so that virtual functions are called correctly.
-    setForm(nullptr);
-
-    // This is needed for a radio button that was not in a form, and also for
-    // a radio button that was in a form. The call to setForm(nullptr) above
-    // actually adds the button to the document groups in the latter case.
-    // That is inelegant, but harmless since we remove it here.
-    if (m_inputType && isRadioButton())
-        protect(treeScope())->radioButtonGroups().removeButton(*this);
-
-#if ENABLE(TOUCH_EVENTS)
-    if (m_hasTouchEventHandler) {
-#if ENABLE(IOS_TOUCH_EVENTS)
-        document().removeTouchEventHandler(*this);
-#else
-        document().didRemoveEventTargetNode(*this);
-#endif
-    }
-#endif
+    if (auto* imageLoader = m_imageLoader.get())
+        imageLoader->gcClearWeakPointersBecauseElementDied();
 }
+
+JSValueInWrappedObject& HTMLInputElement::cachedWebkitEntries()
+{
+    if (!m_cachedWebkitEntries) {
+        auto cachedWebkitEntries = makeUniqueWithoutFastMallocCheck<JSValueInWrappedObject>();
+        WTF::storeStoreFence();
+        m_cachedWebkitEntries = WTF::move(cachedWebkitEntries);
+    }
+    return *m_cachedWebkitEntries;
+}
+
+template<typename Visitor>
+void HTMLInputElement::visitCachedWebkitEntriesInGCThread(Visitor& visitor) const
+{
+    if (auto* cachedWebkitEntries = m_cachedWebkitEntries.get())
+        cachedWebkitEntries->visitInGCThread(visitor);
+}
+
+template void HTMLInputElement::visitCachedWebkitEntriesInGCThread(JSC::AbstractSlotVisitor&) const;
+template void HTMLInputElement::visitCachedWebkitEntriesInGCThread(JSC::SlotVisitor&) const;
 
 const AtomString& HTMLInputElement::name() const
 {
@@ -186,12 +192,12 @@ HTMLElement* HTMLInputElement::containerElement() const
     return protect(m_inputType)->containerElement();
 }
 
-RefPtr<TextControlInnerTextElement> HTMLInputElement::innerTextElement() const
+TextControlInnerTextElement* HTMLInputElement::innerTextElement() const
 {
     return protect(m_inputType)->innerTextElement();
 }
 
-RefPtr<TextControlInnerTextElement> HTMLInputElement::innerTextElementCreatingShadowSubtreeIfNeeded()
+TextControlInnerTextElement* HTMLInputElement::innerTextElementCreatingShadowSubtreeIfNeeded()
 {
     return protect(m_inputType)->innerTextElementCreatingShadowSubtreeIfNeeded();
 }
@@ -538,7 +544,7 @@ void HTMLInputElement::invalidateScreenCaptureProtectionOnFocusChangeIfNeeded()
 
 void HTMLInputElement::invalidateScreenCaptureProtection()
 {
-    if (RefPtr innerText = innerTextElement()) {
+    if (auto* innerText = innerTextElement()) {
         innerText->invalidateRendererState();
         innerText->invalidateStyleAndLayerComposition();
     }
@@ -642,7 +648,7 @@ void HTMLInputElement::updateType(const AtomString& typeAttributeValue)
             attributeChanged(alignAttr, nullAtom(), align->value());
     }
 
-    if (RefPtr form = this->form(); form && wasSuccessfulSubmitButtonCandidate != m_inputType->canBeSuccessfulSubmitButton())
+    if (auto* form = this->form(); form && wasSuccessfulSubmitButtonCandidate != m_inputType->canBeSuccessfulSubmitButton())
         form->resetDefaultButton();
 
     runPostTypeUpdateTasks();
@@ -674,10 +680,10 @@ inline void HTMLInputElement::runPostTypeUpdateTasks()
     if (renderer())
         invalidateStyleAndRenderersForSubtree();
 
-    if (Ref document = this->document(); document->focusedElement() == this) {
+    if (auto& document = this->document(); document.focusedElement() == this) {
         updateFocusAppearance(SelectionRestorationMode::RestoreOrSelectAll, SelectionRevealMode::Reveal);
 #if PLATFORM(GTK) || PLATFORM(WPE)
-        if (RefPtr page = document->page())
+        if (RefPtr page = document.page())
             page->chrome().client().focusedElementDidChangeType(*this);
 #endif
     }
@@ -846,7 +852,7 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
             updateEffectiveTextDirection();
         m_valueAttributeWasUpdatedAfterParsing = !m_parsingInProgress;
 
-        if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+        if (CheckedPtr cache = document().existingAXObjectCache())
             cache->valueChanged(*this);
 
         break;
@@ -861,7 +867,7 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
         // restore. We shouldn't call setChecked() even if this has the checked
         // attribute. So, delay the setChecked() call until
         // finishParsingChildren() is called if parsing is in progress.
-        if ((!m_parsingInProgress || !protect(document())->formController().hasFormStateToRestore()) && !m_dirtyCheckednessFlag) {
+        if ((!m_parsingInProgress || !document().formController().hasFormStateToRestore()) && !m_dirtyCheckednessFlag) {
             setChecked(!newValue.isNull());
             // setChecked() above sets the dirty checkedness flag so we need to reset it.
             m_dirtyCheckednessFlag = false;
@@ -1011,8 +1017,8 @@ void HTMLInputElement::didAttachRenderers()
     protect(m_inputType)->attach();
 
     if (document().focusedElement() == this) {
-        protect(document())->queueTask(TaskSource::UserInteraction, [weakThis = WeakPtr { *this }] {
-            RefPtr protectedThis = weakThis.get();
+        document().queueTask(TaskSource::UserInteraction, [weakThis = GCWeak { *this }] {
+            auto* protectedThis = weakThis.get();
             if (!protectedThis || protectedThis->document().focusedElement() != protectedThis)
                 return;
             protectedThis->updateFocusAppearance(SelectionRestorationMode::RestoreOrSelectAll, SelectionRevealMode::Reveal);
@@ -1053,7 +1059,7 @@ bool HTMLInputElement::matchesDefaultPseudoClass() const
 {
     ASSERT(m_inputType);
     if (m_inputType->canBeSuccessfulSubmitButton())
-        return !isDisabledFormControl() && form() && protect(form())->defaultButton() == this;
+        return !isDisabledFormControl() && form() && form()->defaultButton() == this;
     return m_inputType->isCheckable() && m_isDefaultChecked;
 }
 
@@ -1144,7 +1150,7 @@ void HTMLInputElement::setChecked(bool isChecked, WasSetByJavaScript wasCheckedB
     // RenderTextView), but it's not possible to do it at the moment
     // because of the way the code is structured.
     if (CheckedPtr renderer = this->renderer()) {
-        if (CheckedPtr cache = protect(renderer->document())->existingAXObjectCache())
+        if (CheckedPtr cache = renderer->document().existingAXObjectCache())
             cache->checkedStateChanged(*this);
     }
 }
@@ -1160,7 +1166,7 @@ void HTMLInputElement::setIndeterminate(bool newValue)
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
         invalidateRendererState();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->valueChanged(*this);
 }
 
@@ -1233,7 +1239,6 @@ ExceptionOr<void> HTMLInputElement::setValue(const String& value, TextFieldEvent
     if (isFileUpload() && !value.isEmpty())
         return Exception { ExceptionCode::InvalidStateError };
 
-    Ref protectedThis { *this };
     EventQueueScope scope;
     auto sanitizedValue = sanitizeValue(value);
     bool valueChanged = sanitizedValue != this->value().get();
@@ -1454,7 +1459,7 @@ void HTMLInputElement::defaultEventHandler(Event& event)
             dispatchFormControlChangeEvent();
 
         // Form may never have been present, or may have been destroyed by code responding to the change event.
-        if (RefPtr formElement = form())
+        if (auto* formElement = form())
             formElement->submitImplicitly(event, canTriggerImplicitSubmission());
 
         event.setDefaultHandled();
@@ -1501,7 +1506,7 @@ ExceptionOr<void> HTMLInputElement::showPicker()
     // https://github.com/whatwg/html/issues/6909#issuecomment-917138991
     if (!m_inputType->allowsShowPickerAcrossFrames()) {
         RefPtr localTopFrame = dynamicDowncast<LocalFrame>(frame->tree().top());
-        if (!localTopFrame || !protect(protect(frame->document())->securityOrigin())->isSameOriginAs(protect(protect(localTopFrame->document())->securityOrigin())))
+        if (!localTopFrame || !protect(frame->document()->securityOrigin())->isSameOriginAs(protect(localTopFrame->document()->securityOrigin())))
             return Exception { ExceptionCode::SecurityError, "Input showPicker() called from cross-origin iframe."_s };
     }
 
@@ -1588,7 +1593,7 @@ void HTMLInputElement::logUserInteraction()
 {
     if (!document().frame() || !document().frame()->localMainFrame())
         return;
-    if (RefPtr mainFrameDocument = document().frame()->localMainFrame()->document())
+    if (auto* mainFrameDocument = document().frame()->localMainFrame()->document())
         ResourceLoadObserver::singleton().logUserInteractionWithReducedTimeResolution(*mainFrameDocument);
 }
 
@@ -1635,7 +1640,7 @@ void HTMLInputElement::setAutofilledAndObscured(bool autoFilledAndObscured)
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
         invalidateRendererState();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->onTextSecurityChanged(*this);
 }
 
@@ -1650,10 +1655,10 @@ void HTMLInputElement::setAutofillButtonType(AutoFillButtonType autoFillButtonTy
     updateInnerTextElementEditability();
     invalidateStyleForSubtree();
     invalidateRendererState();
-    if (RefPtr innerText = innerTextElement())
+    if (auto* innerText = innerTextElement())
         innerText->invalidateRendererState();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->autofillTypeChanged(*this);
 }
 
@@ -1793,13 +1798,13 @@ bool HTMLInputElement::needsSuspensionCallback()
 void HTMLInputElement::registerForSuspensionCallbackIfNeeded()
 {
     if (needsSuspensionCallback())
-        protect(document())->registerForDocumentSuspensionCallbacks(*this);
+        document().registerForDocumentSuspensionCallbacks(*this);
 }
 
 void HTMLInputElement::unregisterForSuspensionCallbackIfNeeded()
 {
     if (!needsSuspensionCallback())
-        protect(document())->unregisterForDocumentSuspensionCallbacks(*this);
+        document().unregisterForDocumentSuspensionCallbacks(*this);
 }
 
 bool HTMLInputElement::isRequiredFormControl() const
@@ -1825,7 +1830,7 @@ void HTMLInputElement::resumeFromDocumentSuspension()
     // so it should not be reset when being loaded from page cache.
     if (isColorControl())
         return;
-    protect(document())->postTask([inputElement = Ref { *this }] (ScriptExecutionContext&) {
+    document().postTask([inputElement = GCPersistent { *this }](ScriptExecutionContext&) {
         inputElement->reset();
     });
 }
@@ -1854,7 +1859,7 @@ Node::NeedsPostConnectionSteps HTMLInputElement::insertionSteps(InsertionType in
     if (isRadioButton())
         updateValidity();
     if (insertionType.connectedToDocument && m_inputType->needsShadowSubtree() && !m_inputType->hasCreatedShadowSubtree() && !m_hasPendingUserAgentShadowTreeUpdate) {
-        protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
         m_hasPendingUserAgentShadowTreeUpdate = true;
     }
     if (!insertionType.connectedToDocument) {
@@ -1867,7 +1872,7 @@ Node::NeedsPostConnectionSteps HTMLInputElement::insertionSteps(InsertionType in
 void HTMLInputElement::updateUserAgentShadowTree()
 {
     ASSERT(m_hasPendingUserAgentShadowTreeUpdate);
-    protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+    document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
     m_hasPendingUserAgentShadowTreeUpdate = false;
     protect(m_inputType)->createShadowSubtreeIfNeeded();
 }
@@ -1883,11 +1888,11 @@ void HTMLInputElement::removingSteps(RemovalType removalType, ContainerNode& old
 {
     HTMLTextFormControlElement::removingSteps(removalType, oldParentOfRemovedTree);
     if (removalType.treeScopeChanged && isRadioButton())
-        protect(oldParentOfRemovedTree.treeScope())->radioButtonGroups().removeButton(*this);
+        oldParentOfRemovedTree.treeScope().radioButtonGroups().removeButton(*this);
     if (removalType.disconnectedFromDocument && !form())
         removeFromRadioButtonGroup();
     if (removalType.disconnectedFromDocument && m_hasPendingUserAgentShadowTreeUpdate) {
-        protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
         m_hasPendingUserAgentShadowTreeUpdate = false;
     }
     ASSERT(!isConnected());
@@ -1902,9 +1907,9 @@ void HTMLInputElement::movingSteps(MovingType movingType, ContainerNode& oldPare
     if (!isRadioButton())
         return;
     if (movingType.didRemoveFromOldTreeScope)
-        protect(oldParent.treeScope())->radioButtonGroups().removeButton(*this);
+        oldParent.treeScope().radioButtonGroups().removeButton(*this);
     if (movingType.didInsertIntoNewTreeScope && !form())
-        protect(treeScope())->radioButtonGroups().addButton(*this);
+        treeScope().radioButtonGroups().addButton(*this);
     updateValidity();
 }
 
@@ -1931,7 +1936,8 @@ void HTMLInputElement::didMoveToNewDocument(Document& oldDocument, Document& new
     }
 #endif
 
-    m_dataListMayHaveChangedTaskCancellationGroup.cancel();
+    if (m_dataListMayHaveChangedTaskCancellationGroup)
+        m_dataListMayHaveChangedTaskCancellationGroup->cancel();
 
     HTMLTextFormControlElement::didMoveToNewDocument(oldDocument, newDocument);
 }
@@ -1976,7 +1982,7 @@ Vector<Color> HTMLInputElement::suggestedColors() const
     return { };
 }
 
-RefPtr<HTMLElement> HTMLInputElement::list() const
+HTMLElement* HTMLInputElement::list() const
 {
     // FIXME: The downcast should be unnecessary, but the WPT was written before https://github.com/WICG/webcomponents/issues/1072 was resolved. Update once the WPT has been updated.
     return dynamicDowncast<HTMLDataListElement>(retargetReferenceTargetForBindings(dataList()));
@@ -1987,7 +1993,7 @@ bool HTMLInputElement::hasDataList() const
     return dataList();
 }
 
-RefPtr<HTMLDataListElement> HTMLInputElement::dataList() const
+HTMLDataListElement* HTMLInputElement::dataList() const
 {
     if (!m_hasNonEmptyList || !protect(m_inputType)->shouldRespectListAttribute())
         return nullptr;
@@ -2016,11 +2022,13 @@ void HTMLInputElement::dataListMayHaveChanged()
 
 void HTMLInputElement::scheduleDataListMayHaveChanged()
 {
-    if (m_dataListMayHaveChangedTaskCancellationGroup.hasPendingTask())
+    if (!m_dataListMayHaveChangedTaskCancellationGroup)
+        m_dataListMayHaveChangedTaskCancellationGroup = makeUnique<TaskCancellationGroup>();
+    else if (m_dataListMayHaveChangedTaskCancellationGroup->hasPendingTask())
         return;
 
-    protect(document())->queueTask(TaskSource::DOMManipulation, CancellableTask(m_dataListMayHaveChangedTaskCancellationGroup, [weakThis = WeakPtr { *this }] {
-        if (RefPtr protectedThis = weakThis)
+    document().queueTask(TaskSource::DOMManipulation, CancellableTask(*m_dataListMayHaveChangedTaskCancellationGroup, [weakThis = GCWeak { *this }] {
+        if (auto* protectedThis = weakThis.get())
             protectedThis->dataListMayHaveChanged();
     }));
 }
@@ -2273,20 +2281,19 @@ MediaCaptureType HTMLInputElement::mediaCaptureType() const
 }
 #endif
 
-Vector<Ref<HTMLInputElement>> HTMLInputElement::radioButtonGroup() const
+Vector<GCPersistent<HTMLInputElement>> HTMLInputElement::radioButtonGroup() const
 {
     if (auto* buttons = radioButtonGroups())
         return buttons->groupMembers(*this);
     return { };
 }
 
-RefPtr<HTMLInputElement> HTMLInputElement::checkedRadioButtonForGroup() const
+HTMLInputElement* HTMLInputElement::checkedRadioButtonForGroup() const
 {
     ASSERT(isRadioButton());
 
-    if (checked()) {
+    if (checked())
         return const_cast<HTMLInputElement*>(this);
-    }
 
     auto& name = this->name();
     if (auto* buttons = radioButtonGroups())
@@ -2299,10 +2306,10 @@ RefPtr<HTMLInputElement> HTMLInputElement::checkedRadioButtonForGroup() const
     ASSERT(!form());
 
     // The input is not managed by a RadioButtonGroups, we'll need to traverse the tree.
-    RefPtr<HTMLInputElement> checkedRadio;
-    RadioInputType::forEachButtonInDetachedGroup(protect(rootNode()), name, [&](auto& input) {
+    HTMLInputElement* checkedRadio = nullptr;
+    RadioInputType::forEachButtonInDetachedGroup(rootNode(), name, [&](auto& input) {
         if (input.checked()) {
-            checkedRadio = input;
+            checkedRadio = &input;
             return false;
         }
         return true;
@@ -2317,7 +2324,7 @@ RadioButtonGroups* HTMLInputElement::radioButtonGroups() const
     if (auto* formElement = form())
         return &formElement->radioButtonGroups();
     if (isInTreeScope())
-        return &protect(treeScope())->radioButtonGroups();
+        return &treeScope().radioButtonGroups();
     return nullptr;
 }
 
@@ -2344,14 +2351,14 @@ unsigned HTMLInputElement::width() const
 }
 
 ListAttributeTargetObserver::ListAttributeTargetObserver(const AtomString& id, HTMLInputElement& element)
-    : IdTargetObserver(protect(element.treeScope())->idTargetObserverRegistry(), id)
+    : IdTargetObserver(element.treeScope().idTargetObserverRegistry(), id)
     , m_element(element)
 {
 }
 
 void ListAttributeTargetObserver::idTargetChanged(Element&)
 {
-    if (RefPtr element = m_element)
+    if (auto* element = m_element.get())
         element->scheduleDataListMayHaveChanged();
 }
 

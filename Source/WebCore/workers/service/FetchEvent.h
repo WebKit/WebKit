@@ -44,7 +44,7 @@ class FetchResponse;
 class ResourceResponse;
 
 class FetchEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(FetchEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(FetchEvent);
 public:
     struct Init : ExtendableEventInit {
         Ref<FetchRequest> request;
@@ -53,11 +53,12 @@ public:
         RefPtr<DOMPromise> handled;
     };
 
-    WEBCORE_EXPORT static Ref<FetchEvent> createForTesting(ScriptExecutionContext&);
+    WEBCORE_EXPORT static FetchEvent& createForTesting(ScriptExecutionContext&);
 
-    static Ref<FetchEvent> create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static FetchEvent& create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new FetchEvent(globalObject, type, WTF::move(initializer), isTrusted));
+        EventAllocationScope allocationScope(globalObject);
+        return *new FetchEvent(globalObject, type, WTF::move(initializer), isTrusted);
     }
     ~FetchEvent();
 
@@ -67,6 +68,7 @@ public:
     WEBCORE_EXPORT void onResponse(ResponseCallback&&);
 
     FetchRequest& request() LIFETIME_BOUND { return m_request.get(); }
+    FetchRequest* requestForGCThread() const { return const_cast<FetchRequest*>(m_request.ptrAllowingHashTableEmptyValue()); }
     const String& clientId() const LIFETIME_BOUND { return m_clientId; }
     const String& resultingClientId() const LIFETIME_BOUND { return m_resultingClientId; }
     DOMPromise& handled() const LIFETIME_BOUND { return m_handled.get(); }

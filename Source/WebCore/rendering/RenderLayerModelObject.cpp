@@ -149,7 +149,7 @@ bool RenderLayerModelObject::hasSelfPaintingLayer() const
 
 bool RenderLayerModelObject::requiresLayerForSVGIntrinsicReasons() const
 {
-    if (RefPtr svgElement = dynamicDowncast<SVGElement>(element()); svgElement && svgElement->isReferencedByFEImage())
+    if (auto* svgElement = dynamicDowncast<SVGElement>(element()); svgElement && svgElement->isReferencedByFEImage())
         return true;
 
     // Plain 2D transforms need no layer, paintRendererByApplyingTransformForSVG() handles them.
@@ -386,7 +386,7 @@ void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, 
 {
     // SMIL <animateMotion> sets the supplemental transform.
     // FIXME: Switch from "const AffineTransform*" to "std::optional<AffineTransform>" for supplementalTransform().
-    applySVGTransform(transform, graphicsElement.concatenatedTransform(), graphicsElement.supplementalTransform(), style, boundingBox, preApplyTransform, postApplyTransform, options);
+    applySVGTransform(transform, graphicsElement.concatenatedTransform(), graphicsElement.supplementalTransform().get(), style, boundingBox, preApplyTransform, postApplyTransform, options);
 }
 
 void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, const AffineTransform& svgTransform, const AffineTransform* motionTransform, const Style::ComputedStyle& style, const FloatRect& boundingBox, const std::optional<AffineTransform>& preApplyTransform, const std::optional<AffineTransform>& postApplyTransform, OptionSet<Style::TransformResolverOption> options) const
@@ -484,13 +484,13 @@ RenderSVGResourceClipper* RenderLayerModelObject::svgClipperResourceFromStyle() 
 
     return WTF::switchOn(style().clipPath(),
         [&](const Style::ReferencePath& clipPath) -> RenderSVGResourceClipper* {
-            if (RefPtr referencedClipPathElement = ReferencedSVGResources::referencedClipPathElement(protect(treeScopeForSVGReferences()), clipPath)) {
+            if (auto* referencedClipPathElement = ReferencedSVGResources::referencedClipPathElement(treeScopeForSVGReferences(), clipPath)) {
                 if (auto* referencedClipperRenderer = dynamicDowncast<RenderSVGResourceClipper>(referencedClipPathElement->renderer()))
                     return referencedClipperRenderer;
             }
 
-            if (RefPtr svgElement = dynamicDowncast<SVGElement>(this->element()))
-                protect(document())->addPendingSVGResource(clipPath.fragment(), *svgElement);
+            if (auto* svgElement = dynamicDowncast<SVGElement>(this->element()))
+                document().addPendingSVGResource(clipPath.fragment(), *svgElement);
 
             return nullptr;
 
@@ -511,13 +511,13 @@ RenderSVGResourceFilter* RenderLayerModelObject::svgFilterResourceFromStyle() co
 
     return WTF::switchOn(style().filter().first(),
         [&](const Style::FilterReference& filterReference) -> RenderSVGResourceFilter* {
-            if (RefPtr referencedFilterElement = ReferencedSVGResources::referencedFilterElement(protect(treeScopeForSVGReferences()), filterReference)) {
+            if (auto* referencedFilterElement = ReferencedSVGResources::referencedFilterElement(treeScopeForSVGReferences(), filterReference)) {
                 if (auto* referencedFilterRenderer = dynamicDowncast<RenderSVGResourceFilter>(referencedFilterElement->renderer()))
                     return referencedFilterRenderer;
             }
 
-            if (RefPtr svgElement = dynamicDowncast<SVGElement>(this->element()))
-                protect(document())->addPendingSVGResource(filterReference.cachedFragment, *svgElement);
+            if (auto* svgElement = dynamicDowncast<SVGElement>(this->element()))
+                document().addPendingSVGResource(filterReference.cachedFragment, *svgElement);
 
             return nullptr;
         },
@@ -536,15 +536,15 @@ RenderSVGResourceMasker* RenderLayerModelObject::svgMaskerResourceFromStyle() co
     if (!maskImage)
         return nullptr;
 
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage->url(), protect(document()));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage->url(), document());
 
-    if (RefPtr referencedMaskElement = ReferencedSVGResources::referencedMaskElement(protect(treeScopeForSVGReferences()), *maskImage)) {
+    if (auto* referencedMaskElement = ReferencedSVGResources::referencedMaskElement(treeScopeForSVGReferences(), *maskImage)) {
         if (auto* referencedMaskerRenderer = dynamicDowncast<RenderSVGResourceMasker>(referencedMaskElement->renderer()))
             return referencedMaskerRenderer;
     }
 
-    if (RefPtr element = this->element())
-        protect(document())->addPendingSVGResource(resourceID, downcast<SVGElement>(*element));
+    if (auto* element = this->element())
+        document().addPendingSVGResource(resourceID, downcast<SVGElement>(*element));
 
     return nullptr;
 }
@@ -573,15 +573,15 @@ RenderSVGResourceMarker* RenderLayerModelObject::svgMarkerResourceFromStyle(cons
     if (!markerResourceURL)
         return nullptr;
 
-    if (RefPtr referencedMarkerElement = ReferencedSVGResources::referencedMarkerElement(protect(treeScopeForSVGReferences()), *markerResourceURL)) {
+    if (auto* referencedMarkerElement = ReferencedSVGResources::referencedMarkerElement(treeScopeForSVGReferences(), *markerResourceURL)) {
         if (auto* referencedMarkerRenderer = dynamicDowncast<RenderSVGResourceMarker>(referencedMarkerElement->renderer()))
             return referencedMarkerRenderer;
     }
 
-    if (RefPtr element = dynamicDowncast<SVGElement>(this->element())) {
-        Ref document = this->document();
+    if (auto* element = dynamicDowncast<SVGElement>(this->element())) {
+        auto& document = this->document();
         auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(markerResourceURL->resolved.string(), document);
-        document->addPendingSVGResource(resourceID, *element);
+        document.addPendingSVGResource(resourceID, *element);
     }
 
     return nullptr;
@@ -608,11 +608,11 @@ RenderSVGResourcePaintServer* RenderLayerModelObject::svgPaintServerResourceFrom
     // URL does not match this document's. Such a reference registers no CSSSVGResourceElementClient,
     // and that client is what drops the cache when the referenced element changes, so it has to
     // resolve fresh every time.
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(*paintURL, protect(document()));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(*paintURL, document());
     if (resourceID.isEmpty())
         cache = nullptr;
 
-    if (RefPtr referencedElement = ReferencedSVGResources::referencedPaintServerElement(protect(treeScopeForSVGReferences()), *paintURL)) {
+    if (auto* referencedElement = ReferencedSVGResources::referencedPaintServerElement(treeScopeForSVGReferences(), *paintURL)) {
         if (auto* referencedPaintServerRenderer = dynamicDowncast<RenderSVGResourcePaintServer>(referencedElement->renderer())) {
             if (cache)
                 cache->setPaintServer(paintType, *referencedPaintServerRenderer);
@@ -621,8 +621,8 @@ RenderSVGResourcePaintServer* RenderLayerModelObject::svgPaintServerResourceFrom
     }
 
     if (!resourceID.isEmpty()) {
-        if (RefPtr element = dynamicDowncast<SVGElement>(this->element()))
-            protect(treeScopeForSVGReferences())->addPendingSVGResource(resourceID, *element);
+        if (auto* element = dynamicDowncast<SVGElement>(this->element()))
+            treeScopeForSVGReferences().addPendingSVGResource(resourceID, *element);
     }
 
     return nullptr;
@@ -648,7 +648,7 @@ LegacyRenderSVGResourceClipper* RenderLayerModelObject::legacySVGClipperResource
 {
     return WTF::switchOn(style().clipPath(),
         [&](const Style::ReferencePath& clipPath) -> LegacyRenderSVGResourceClipper* {
-            return ReferencedSVGResources::referencedClipperRenderer(protect(treeScopeForSVGReferences()), clipPath);
+            return ReferencedSVGResources::referencedClipperRenderer(treeScopeForSVGReferences(), clipPath);
         },
         [&](const auto&) -> LegacyRenderSVGResourceClipper* {
             return nullptr;
@@ -672,7 +672,7 @@ bool RenderLayerModelObject::pointInSVGClippingArea(const FloatPoint& point) con
         case CSSBoxType::ViewBox:
             if (element()) {
                 // FIXME: [LBSE] This should not need to use SVGLengthContext, RenderSVGRoot holds that information.
-                auto viewportSize = SVGLengthContext(protect(downcast<SVGElement>(element())).get()).viewportSize();
+                auto viewportSize = SVGLengthContext(downcast<SVGElement>(element())).viewportSize();
                 if (viewportSize)
                     referenceBox.setSize(*viewportSize);
                 break;

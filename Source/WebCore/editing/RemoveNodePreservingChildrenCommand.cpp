@@ -33,33 +33,31 @@
 
 namespace WebCore {
 
-RemoveNodePreservingChildrenCommand::RemoveNodePreservingChildrenCommand(Ref<Node>&& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction)
-    : CompositeEditCommand(node->document(), editingAction)
-    , m_node(WTF::move(node))
+RemoveNodePreservingChildrenCommand::RemoveNodePreservingChildrenCommand(Node& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction)
+    : CompositeEditCommand(node.document(), editingAction)
+    , m_node(node)
     , m_shouldAssumeContentIsAlwaysEditable(shouldAssumeContentIsAlwaysEditable)
 {
 }
 
 void RemoveNodePreservingChildrenCommand::doApply()
 {
-    Vector<Ref<Node>> children;
-    RefPtr parent { m_node->parentNode() };
+    GCRootedVector<Node*> children;
+    auto* parent = m_node->parentNode();
     if (!parent || (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable && !isEditableNode(*parent)))
         return;
 
-    if (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable && !isEditableNode(m_node) && m_node->renderer())
+    if (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable && !isEditableNode(*m_node) && m_node->renderer())
         return;
 
-    for (RefPtr child = m_node->firstChild(); child; child = child->nextSibling())
-        children.append(*child);
+    for (auto* child = m_node->firstChild(); child; child = child->nextSibling())
+        children.append(child);
 
-    size_t size = children.size();
-    for (size_t i = 0; i < size; ++i) {
-        Ref child = WTF::move(children[i]);
-        removeNode(child, m_shouldAssumeContentIsAlwaysEditable);
-        insertNodeBefore(WTF::move(child), m_node, m_shouldAssumeContentIsAlwaysEditable);
+    for (auto* child : children) {
+        removeNode(*child, m_shouldAssumeContentIsAlwaysEditable);
+        insertNodeBefore(*child, *m_node, m_shouldAssumeContentIsAlwaysEditable);
     }
-    removeNode(m_node, m_shouldAssumeContentIsAlwaysEditable);
+    removeNode(*m_node, m_shouldAssumeContentIsAlwaysEditable);
 }
 
 }

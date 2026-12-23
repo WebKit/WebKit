@@ -32,10 +32,9 @@ namespace WebCore {
 class HTMLTableElement;
 
 class HTMLTablePartElement : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTablePartElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTablePartElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTablePartElement);
 public:
-    RefPtr<const HTMLTableElement> findParentTable() const;
+    const HTMLTableElement* findParentTable() const;
 
 protected:
     HTMLTablePartElement(const QualifiedName& tagName, Document& document)

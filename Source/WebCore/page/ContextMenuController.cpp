@@ -188,21 +188,21 @@ static void prepareContextForQRCode(ContextMenuContext& context)
 {
     auto& result = context.hitTestResult();
 
-    RefPtr node = result.innerNonSharedNode();
+    auto* node = result.innerNonSharedNode();
     if (!node || !node->document().settings().contextMenuQRCodeDetectionEnabled())
         return;
 
     if (result.image() || !result.absoluteLinkURL().isEmpty())
         return;
 
-    RefPtr nodeElement = dynamicDowncast<Element>(*node);
+    auto* nodeElement = dynamicDowncast<Element>(*node);
     if (!nodeElement && !(nodeElement = node->parentOrShadowHostElement()))
         return;
 
-    RefPtr<Element> element;
-    for (Ref lineage : lineageOfType<Element>(*nodeElement)) {
+    Element* element = nullptr;
+    for (auto& lineage : lineageOfType<Element>(*nodeElement)) {
         if (isAnyOf<HTMLTableElement, HTMLCanvasElement, HTMLImageElement, SVGSVGElement>(lineage)) {
-            element = lineage.ptr();
+            element = &lineage;
             break;
         }
     }
@@ -237,11 +237,11 @@ static void prepareContextForQRCode(ContextMenuContext& context)
 
 std::unique_ptr<ContextMenu> ContextMenuController::maybeCreateContextMenu(Event& event, OptionSet<HitTestRequest::Type> hitType, ContextMenuContext::Type contextType)
 {
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
     if (!mouseEvent)
         return nullptr;
 
-    RefPtr node = dynamicDowncast<Node>(mouseEvent->target());
+    auto* node = dynamicDowncast<Node>(mouseEvent->target());
     if (!node)
         return nullptr;
     RefPtr frame = node->document().frame();
@@ -284,11 +284,11 @@ static void openNewWindow(const URL& urlToLoad, LocalFrame& frame, Event* event,
     if (!oldPage)
         return;
 
-    FrameLoadRequest frameLoadRequest { protect(frame.document()).releaseNonNull(), protect(protect(frame.document())->securityOrigin()), ResourceRequest(URL { urlToLoad }, frame.loader().outgoingReferrer()), { }, InitiatedByMainFrame::Unknown };
+    FrameLoadRequest frameLoadRequest { *frame.document(), protect(frame.document()->securityOrigin()), ResourceRequest(URL { urlToLoad }, frame.loader().outgoingReferrer()), { }, InitiatedByMainFrame::Unknown };
     frameLoadRequest.setShouldOpenExternalURLsPolicy(shouldOpenExternalURLsPolicy);
     frameLoadRequest.setNewFrameOpenerPolicy(NewFrameOpenerPolicy::Suppress);
 
-    RefPtr newPage = oldPage->chrome().createWindow(frame, { }, { }, { *protect(frame.document()), frameLoadRequest.resourceRequest(), frameLoadRequest.initiatedByMainFrame(), frameLoadRequest.isRequestFromClientOrUserInput() });
+    RefPtr newPage = oldPage->chrome().createWindow(frame, { }, { }, { *frame.document(), frameLoadRequest.resourceRequest(), frameLoadRequest.initiatedByMainFrame(), frameLoadRequest.isRequestFromClientOrUserInput() });
     if (!newPage)
         return;
     newPage->chrome().show();
@@ -305,7 +305,7 @@ static void insertUnicodeCharacter(char16_t character, LocalFrame& frame)
         return;
 
     ASSERT(frame.document());
-    TypingCommand::insertText(*protect(frame.document()), text, nullptr, { }, TypingCommand::TextCompositionType::None);
+    TypingCommand::insertText(*frame.document(), text, nullptr, { }, TypingCommand::TextCompositionType::None);
 }
 
 #endif
@@ -326,13 +326,13 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
         return;
     }
 
-    Ref document = m_context.hitTestResult().innerNonSharedNode()->document();
+    auto& document = m_context.hitTestResult().innerNonSharedNode()->document();
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
-    RefPtr eventForLoadRequests = [&]() -> Event* {
+    auto* eventForLoadRequests = [&] -> Event* {
 #if PLATFORM(COCOA)
         if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::ContextMenuTriggersLinkActivationNavigationType))
             return nullptr;
@@ -342,7 +342,7 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
 
     switch (action) {
     case ContextMenuItemTagOpenLinkInNewWindow:
-        openNewWindow(m_context.hitTestResult().absoluteLinkURL(), *frame, eventForLoadRequests.get(), ShouldOpenExternalURLsPolicy::ShouldAllowExternalSchemesButNotAppLinks);
+        openNewWindow(m_context.hitTestResult().absoluteLinkURL(), *frame, eventForLoadRequests, ShouldOpenExternalURLsPolicy::ShouldAllowExternalSchemesButNotAppLinks);
         break;
     case ContextMenuItemTagDownloadLinkToDisk:
         // FIXME: Some day we should be able to do this from within WebCore. (Bug 117709)
@@ -509,7 +509,7 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
 #endif
     case ContextMenuItemTagSpellingGuess: {
         if (auto target = m_spellingAndGrammarTarget) {
-            auto wordRange = rangeIfTextUnchanged(target->range, target->text);
+            auto wordRange = rangeIfTextUnchanged(*target->range, target->text);
             if (wordRange && protect(frame->editor())->shouldInsertText(title, *wordRange, EditorInsertAction::Pasted))
                 protect(frame->editor())->replaceRangeForSpellChecking(*wordRange, title);
             break;
@@ -529,9 +529,9 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
                 replaceOptions.add(ReplaceSelectionCommand::SelectReplacement);
             }
 
-            RefPtr document = frame->document();
+            auto* document = frame->document();
             ASSERT(document);
-            Ref command = ReplaceSelectionCommand::create(*document, createFragmentFromMarkup(*document, title, emptyString()), replaceOptions, EditAction::InsertReplacement);
+            Ref command = ReplaceSelectionCommand::create(*document, &createFragmentFromMarkup(*document, title, emptyString()), replaceOptions, EditAction::InsertReplacement);
             command->apply();
             protect(frame->selection())->revealSelection({ SelectionRevealMode::Reveal, ScrollAlignment::alignToEdgeIfNeeded });
         }
@@ -539,14 +539,14 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
     }
     case ContextMenuItemTagIgnoreSpelling:
         if (auto target = m_spellingAndGrammarTarget) {
-            if (auto wordRange = rangeIfTextUnchanged(target->range, target->text))
+            if (auto wordRange = rangeIfTextUnchanged(*target->range, target->text))
                 protect(frame->editor())->ignoreSpelling(WTF::move(wordRange));
         } else
             protect(frame->editor())->ignoreSpelling();
         break;
     case ContextMenuItemTagLearnSpelling:
         if (auto target = m_spellingAndGrammarTarget) {
-            if (auto wordRange = rangeIfTextUnchanged(target->range, target->text))
+            if (auto wordRange = rangeIfTextUnchanged(*target->range, target->text))
                 protect(frame->editor())->learnSpelling(WTF::move(wordRange));
         } else
             protect(frame->editor())->learnSpelling();
@@ -561,14 +561,14 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
     case ContextMenuItemTagOpenLink:
         if (RefPtr targetFrame = m_context.hitTestResult().targetFrame()) {
             ResourceRequest resourceRequest { m_context.hitTestResult().absoluteLinkURL(), frame->loader().outgoingReferrer() };
-            Ref document = *frame->document();
-            FrameLoadRequest frameLoadRequest { document.copyRef(), protect(document->securityOrigin()), WTF::move(resourceRequest), { }, InitiatedByMainFrame::Unknown };
+            auto& document = *frame->document();
+            FrameLoadRequest frameLoadRequest { document, protect(document.securityOrigin()), WTF::move(resourceRequest), { }, InitiatedByMainFrame::Unknown };
             frameLoadRequest.setNewFrameOpenerPolicy(NewFrameOpenerPolicy::Suppress);
             if (targetFrame->isMainFrame())
                 frameLoadRequest.setShouldOpenExternalURLsPolicy(ShouldOpenExternalURLsPolicy::ShouldAllow);
-            targetFrame->loadFrameRequest(WTF::move(frameLoadRequest), eventForLoadRequests.get());
+            targetFrame->loadFrameRequest(WTF::move(frameLoadRequest), eventForLoadRequests);
         } else
-            openNewWindow(m_context.hitTestResult().absoluteLinkURL(), *frame, eventForLoadRequests.get(), ShouldOpenExternalURLsPolicy::ShouldAllow);
+            openNewWindow(m_context.hitTestResult().absoluteLinkURL(), *frame, eventForLoadRequests, ShouldOpenExternalURLsPolicy::ShouldAllow);
         break;
     case ContextMenuItemTagBold:
         protect(frame->editor())->command("ToggleBold"_s).execute();
@@ -673,7 +673,7 @@ void ContextMenuController::contextMenuItemSelected(ContextMenuAction action, co
 #endif
     case ContextMenuItemTagInspectElement:
         if (RefPtr page = frame->page())
-            page->inspectorController().inspect(protect(m_context.hitTestResult().innerNonSharedNode()));
+            page->inspectorController().inspect(m_context.hitTestResult().innerNonSharedNode());
         break;
     case ContextMenuItemTagDictationAlternative:
         protect(frame->editor())->applyDictationAlternative(title);
@@ -900,7 +900,7 @@ bool ContextMenuController::createAndAppendTransformationsSubMenu(ContextMenuIte
     auto showConvertToSimplifiedChinese = false;
     auto showConvertToTraditionalChinese = false;
 
-    if (RefPtr node = m_context.hitTestResult().innerNonSharedNode()) {
+    if (auto* node = m_context.hitTestResult().innerNonSharedNode()) {
         if (RefPtr frame = node->document().frame()) {
             Ref frameEditor = frame->editor();
             auto selectedText = frameEditor->selectedText();
@@ -992,13 +992,13 @@ void ContextMenuController::createAndAppendUnicodeSubMenu(ContextMenuItem& unico
 
 static bool contextualClickSkippedWordSelection(const Event* event, const Editor& editor)
 {
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
     return mouseEvent && editor.behavior().shouldSelectOnContextualMenuClick() && mouseEvent->inputSource() == MouseEventInputSource::Touch && !mouseEvent->ctrlKey();
 }
 
 static Vector<SimpleRange, 2> wordRangesForContextualClick(const HitTestResult& result)
 {
-    RefPtr targetNode = result.targetNode();
+    auto* targetNode = result.targetNode();
     if (!targetNode || !targetNode->renderer())
         return { };
 
@@ -1023,7 +1023,7 @@ TextCheckingGuesses ContextMenuController::guessesForSpellingAndGrammarItems(Loc
     if (guesses.misspelled || guesses.ungrammatical || !frame.selection().isCaret())
         return guesses;
 
-    if (!contextualClickSkippedWordSelection(protect(m_context.event()), editor))
+    if (!contextualClickSkippedWordSelection(m_context.event(), editor))
         return guesses;
 
     auto caret = makeBoundaryPoint(frame.selection().selection().visibleStart());
@@ -1156,7 +1156,7 @@ void ContextMenuController::populate()
     ContextMenuItem copySubjectItem { ContextMenuItemType::Action, ContextMenuItemTagCopySubject, contextMenuItemTagCopySubject() };
 #endif
 
-    RefPtr node = m_context.hitTestResult().innerNonSharedNode();
+    auto* node = m_context.hitTestResult().innerNonSharedNode();
     if (!node)
         return;
 #if PLATFORM(GTK) || PLATFORM(WPE)
@@ -1304,7 +1304,7 @@ void ContextMenuController::populate()
                 appendItem(*separatorItem(), m_contextMenu.get());
             
             RefPtr page = frame->page();
-            RefPtr ownerElement = frame->ownerElement();
+            auto* ownerElement = frame->ownerElement();
             bool isPDFJSDocument = ownerElement && ownerElement->document().isPDFJSDocument();
             bool isMainFrame = frame->isMainFrame();
 
@@ -1406,7 +1406,7 @@ void ContextMenuController::populate()
         bool inPasswordField = frame->selection().selection().isInPasswordField();
         if (!inPasswordField) {
             bool haveContextMenuItemsForMisspellingOrGrammer = false;
-            bool spellCheckingEnabled = protect(frame->editor())->isSpellCheckingEnabledFor(node.get());
+            bool spellCheckingEnabled = protect(frame->editor())->isSpellCheckingEnabledFor(node);
             if (spellCheckingEnabled) {
                 // Consider adding spelling-related or grammar-related context menu items (never both, since a single selected range
                 // is never considered a misspelling and bad grammar at the same time)
@@ -1589,7 +1589,7 @@ void ContextMenuController::populate()
 
 void ContextMenuController::addDebuggingItems()
 {
-    RefPtr node = m_context.hitTestResult().innerNonSharedNode();
+    auto* node = m_context.hitTestResult().innerNonSharedNode();
     if (!node)
         return;
 
@@ -1603,7 +1603,7 @@ void ContextMenuController::addDebuggingItems()
     ASSERT(page->inspectorController().enabled());
 
 #if ENABLE(PDFJS)
-    if (RefPtr ownerElement = frame->ownerElement(); ownerElement && ownerElement->document().isPDFJSDocument())
+    if (auto* ownerElement = frame->ownerElement(); ownerElement && ownerElement->document().isPDFJSDocument())
         return;
 #endif
 
@@ -1623,12 +1623,12 @@ void ContextMenuController::addDebuggingItems()
 
 bool ContextMenuController::shouldEnableCopyLinkWithHighlight() const
 {
-    Ref document = m_context.hitTestResult().innerNonSharedNode()->document();
-    RefPtr frame = document->frame();
+    auto& document = m_context.hitTestResult().innerNonSharedNode()->document();
+    RefPtr frame = document.frame();
     if (!frame)
         return false;
 
-    auto url = document->url();
+    auto url = document.url();
     if (!url.isValid() || !url.protocolIsInHTTPFamily())
         return false;
 
@@ -2031,7 +2031,7 @@ void ContextMenuController::showImageControlsMenu(Event& event)
 
 void ContextMenuController::performPDFJSAction(LocalFrame& frame, const String& action)
 {
-    if (RefPtr document = dynamicDowncast<PDFJSDocument>(frame.ownerElement()->document()))
+    if (auto* document = dynamicDowncast<PDFJSDocument>(frame.ownerElement()->document()))
         document->postMessageToIframe(action, nullptr);
 }
 

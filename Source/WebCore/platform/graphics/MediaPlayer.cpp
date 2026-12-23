@@ -284,6 +284,13 @@ static MediaPlayerClient& nullMediaPlayerClient()
     return client.get();
 }
 
+MediaPlayerClient& MediaPlayer::client() const
+{
+    if (auto* client = m_client.get()) [[likely]]
+        return *client;
+    return nullMediaPlayerClient();
+}
+
 // engine support
 
 static void addMediaEngine(std::unique_ptr<MediaPlayerFactory>&&);

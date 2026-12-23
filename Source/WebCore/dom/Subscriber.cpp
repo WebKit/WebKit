@@ -34,6 +34,7 @@
 #include "ScriptWrappableInlines.h"
 #include "SubscriberCallback.h"
 #include "SubscriptionObserverCallback.h"
+#include "WebCoreOpaqueRootInlines.h"
 #include <JavaScriptCore/Exception.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -123,12 +124,14 @@ void Subscriber::close(JSC::JSValue reason)
 
     m_signal->signalAbort(reason);
 
+    Vector<Ref<VoidCallback>> teardowns;
     {
         Locker locker { m_teardownsLock };
-        for (Ref teardown : m_teardowns | std::views::reverse) {
-            if (!isInactiveDocument())
-                teardown->invoke();
-        }
+        teardowns = m_teardowns;
+    }
+    for (Ref teardown : teardowns | std::views::reverse) {
+        if (!isInactiveDocument())
+            teardown->invoke();
     }
 
     stop();
@@ -136,7 +139,7 @@ void Subscriber::close(JSC::JSValue reason)
 
 bool Subscriber::isInactiveDocument() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     return (document && !document->isFullyActive());
 }
 
@@ -167,6 +170,8 @@ void Subscriber::visitAdditionalChildrenInGCThread(Visitor& visitor)
     }
 
     SUPPRESS_UNRETAINED_ARG m_observer->visitAdditionalChildrenInGCThread(visitor);
+
+    SUPPRESS_UNRETAINED_ARG addWebCoreOpaqueRoot(visitor, m_signal.get());
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(Subscriber);

@@ -26,11 +26,12 @@
 #include "config.h"
 #include "IDBVersionChangeEvent.h"
 
+#include "JSIDBVersionChangeEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(IDBVersionChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(IDBVersionChangeEvent);
 
 IDBVersionChangeEvent::IDBVersionChangeEvent(std::optional<IDBResourceIdentifier> requestIdentifier, uint64_t oldVersion, uint64_t newVersion, const AtomString& name)
     : Event(EventInterfaceType::IDBVersionChangeEvent, name, CanBubble::No, IsCancelable::No)

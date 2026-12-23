@@ -20,6 +20,7 @@
 
 [
     CustomIsReachable,
+    JSCustomMarkFunction,
     CustomToJSObject,
     ExportToWrappedFunction,
     InterfaceName=CSSValue,

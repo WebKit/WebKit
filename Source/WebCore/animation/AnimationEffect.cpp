@@ -40,13 +40,13 @@
 #include "StyleSingleAnimationRange.h"
 #include "WebAnimation.h"
 #include "WebAnimationUtilities.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AnimationEffect);
-
-AnimationEffect::AnimationEffect() = default;
+AnimationEffect::AnimationEffect()
+{
+    didConstructUnpinnedGCRoot(this);
+}
 
 AnimationEffect::~AnimationEffect() = default;
 
@@ -61,7 +61,7 @@ void AnimationEffect::setAnimation(WebAnimation* animation)
 
 EffectTiming AnimationEffect::getBindingsTiming() const
 {
-    if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
+    if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
         styleOriginatedAnimation->flushPendingStyleChanges();
 
     EffectTiming timing;
@@ -84,7 +84,7 @@ AnimationEffectTiming::ResolutionData AnimationEffect::resolutionData(UseCachedC
     if (!m_animation)
         return { };
 
-    RefPtr animation = m_animation.get();
+    auto* animation = m_animation.get();
     RefPtr timeline = animation->timeline();
     return {
         timeline ? timeline->currentTime(useCachedCurrentTime) : std::nullopt,
@@ -104,7 +104,7 @@ BasicEffectTiming AnimationEffect::getBasicTiming()
 
 ComputedEffectTiming AnimationEffect::getBindingsComputedTiming()
 {
-    if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
+    if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
         styleOriginatedAnimation->flushPendingStyleChanges();
     return getComputedTiming();
 }
@@ -194,7 +194,7 @@ ExceptionOr<void> AnimationEffect::updateTiming(Document& document, const Option
     if (auto iterations = timing.iterations) {
         // https://github.com/w3c/csswg-drafts/issues/11343
         if (std::isinf(*iterations)) {
-            if (RefPtr animation = m_animation.get()) {
+            if (auto* animation = m_animation.get()) {
                 if (RefPtr timeline = animation->timeline()) {
                     if (timeline->isProgressBased())
                         return Exception { ExceptionCode::TypeError, "The number of iterations cannot be set to Infinity for progress-based animations"_s };
@@ -249,7 +249,7 @@ ExceptionOr<void> AnimationEffect::updateTiming(Document& document, const Option
     if (auto direction = timing.direction)
         setDirection(*direction);
 
-    if (RefPtr animation = m_animation.get())
+    if (auto* animation = m_animation.get())
         animation->effectTimingDidChange();
 
     return { };
@@ -444,13 +444,13 @@ void AnimationEffect::updateComputedTimingPropertiesIfNeeded()
     m_timingDidMutate = false;
 
     auto playbackRate = [&] {
-        if (m_animation)
-            return m_animation->playbackRate();
+        if (auto* animation = m_animation.get())
+            return animation->playbackRate();
         return 1.0;
     }();
 
     auto rangeDuration = [&] -> std::optional<WebAnimationTime> {
-        RefPtr animation = m_animation.get();
+        auto* animation = m_animation.get();
         if (!animation)
             return std::nullopt;
 

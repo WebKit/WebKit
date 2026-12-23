@@ -21,8 +21,8 @@
 
 #include "JSEventListener.h"
 #include <JavaScriptCore/SourceTaintedness.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/Forward.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -60,7 +60,7 @@ private:
     String m_code;
     URL m_sourceURL;
     TextPosition m_sourcePosition;
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_originalNode;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_originalNode;
     JSC::SourceTaintedness m_sourceTaintedOrigin;
 };
 

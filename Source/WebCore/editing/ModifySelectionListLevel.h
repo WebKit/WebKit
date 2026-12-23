@@ -34,7 +34,7 @@ namespace WebCore {
 // It is not used on its own.
 class ModifySelectionListLevelCommand : public CompositeEditCommand {
 protected:
-    explicit ModifySelectionListLevelCommand(Ref<Document>&&);
+    explicit ModifySelectionListLevelCommand(Document&);
     
     void appendSiblingNodeRange(Node* startNode, Node* endNode, Element* newParent);
     void insertSiblingNodeRangeBefore(Node* startNode, Node* endNode, Node* refNode);
@@ -54,19 +54,19 @@ public:
     }
 
     static bool canIncreaseSelectionListLevel(Document*);
-    static RefPtr<Node> increaseSelectionListLevel(Document*);
-    static RefPtr<Node> increaseSelectionListLevelOrdered(Document*);
-    static RefPtr<Node> increaseSelectionListLevelUnordered(Document*);
+    static Node* increaseSelectionListLevel(Document*);
+    static Node* increaseSelectionListLevelOrdered(Document*);
+    static Node* increaseSelectionListLevelUnordered(Document*);
 
 private:
-    static RefPtr<Node> increaseSelectionListLevel(Document*, Type);
+    static Node* increaseSelectionListLevel(Document*, Type);
     
-    IncreaseSelectionListLevelCommand(Ref<Document>&&, Type);
+    IncreaseSelectionListLevelCommand(Document&, Type);
 
     void doApply() override;
 
     Type m_listType;
-    RefPtr<Node> m_listElement;
+    GCPersistent<Node> m_listElement;
 };
 
 // DecreaseSelectionListLevelCommand moves the selected list items one level shallower.
@@ -76,12 +76,12 @@ public:
     static void decreaseSelectionListLevel(Document*);
 
 private:
-    static Ref<DecreaseSelectionListLevelCommand> create(Ref<Document>&& document)
+    static Ref<DecreaseSelectionListLevelCommand> create(Document& document)
     {
-        return adoptRef(*new DecreaseSelectionListLevelCommand(WTF::move(document)));
+        return adoptRef(*new DecreaseSelectionListLevelCommand(document));
     }
 
-    explicit DecreaseSelectionListLevelCommand(Ref<Document>&&);
+    explicit DecreaseSelectionListLevelCommand(Document&);
 
     void doApply() override;
 };

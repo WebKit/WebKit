@@ -34,7 +34,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::Text>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::Text>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMText
 
@@ -47,7 +47,7 @@
 - (DOMText *)splitText:(unsigned)offset
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->splitText(offset)).ptr());
+    return kit(&raiseOnDOMError(IMPL->splitText(offset)));
 }
 
 - (DOMText *)replaceWholeText:(NSString *)content

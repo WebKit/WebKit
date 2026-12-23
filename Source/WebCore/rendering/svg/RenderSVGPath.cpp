@@ -205,7 +205,7 @@ NODELETE static inline RenderSVGResourceMarker* markerForType(SVGMarkerType type
 
 bool RenderSVGPath::shouldGenerateMarkerPositions() const
 {
-    if (style().hasMarkers() && protect(graphicsElement())->supportsMarkers())
+    if (style().hasMarkers() && graphicsElement().supportsMarkers())
         return svgMarkerStartResourceFromStyle() || svgMarkerMidResourceFromStyle() || svgMarkerEndResourceFromStyle();
     return false;
 }

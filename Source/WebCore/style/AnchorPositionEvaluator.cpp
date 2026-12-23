@@ -253,7 +253,7 @@ bool AnchorScrollAdjuster::invalidateForScroller(const RenderBox& scroller)
     if (anchoredNeedsInvalidation) {
         protect(m_anchored)->setNeedsLayout();
         ASSERT(m_anchored->element());
-        if (CheckedPtr element = m_anchored->element())
+        if (auto* element = m_anchored->element())
             element->invalidateForAnchorRectChange();
     }
     return anchoredNeedsInvalidation;
@@ -349,7 +349,7 @@ void AnchorPositionEvaluator::captureScrollSnapshots(RenderBox& anchored, bool i
     auto captureDiff = protect(anchored.layoutContext())->registerAnchorScrollAdjuster(WTF::move(adjuster));
     if (invalidateStyleForScrollPositionChanges && AnchorScrollAdjuster::SnapshotsDiffer == captureDiff && anchored.style().usesAnchorFunctions()) {
         // Scroll positions changed since the last capture, which means anchor() resolution needs updating.
-        if (CheckedPtr element = anchored.element())
+        if (auto* element = anchored.element())
             element->invalidateForAnchorRectChange();
     }
     protect(anchored.layer())->setAnchorScrollAdjustment({ });
@@ -388,7 +388,7 @@ void AnchorPositionEvaluator::updateScrollAdjustments(RenderView& renderView)
 
         if (needsInvalidation || shouldBeHidden != adjuster.isHidden()) {
             ASSERT(anchored->element());
-            if (CheckedPtr element = anchored->element())
+            if (auto* element = anchored->element())
                 element->invalidateForAnchorRectChange(); // FIXME: Optimize this.
         } else
             needsRecompositing = true;
@@ -861,7 +861,7 @@ CheckedPtr<RenderBoxModelObject> AnchorPositionEvaluator::findAnchorForAnchorFun
     if (anchorPositionedState.stage < AnchorPositionResolutionStage::Resolved)
         return { };
 
-    auto anchorPositionedElement = anchorPositionedElementOrPseudoElement(builderState);
+    auto* anchorPositionedElement = anchorPositionedElementOrPseudoElement(builderState);
 
     CheckedPtr anchorPositionedRenderer = anchorPositionedElement ? anchorPositionedElement->renderer() : nullptr;
     if (!anchorPositionedRenderer) {
@@ -871,7 +871,7 @@ CheckedPtr<RenderBoxModelObject> AnchorPositionEvaluator::findAnchorForAnchorFun
 
     // Anchor value may now be resolved using layout information
 
-    RefPtr anchorElement = anchorPositionedState.anchorElements.get(resolvedAnchorName);
+    auto* anchorElement = anchorPositionedState.anchorElements.get(resolvedAnchorName);
     if (!anchorElement) {
         // See: https://drafts.csswg.org/css-anchor-position-1/#valid-anchor-function
         return { };
@@ -917,7 +917,7 @@ std::optional<double> AnchorPositionEvaluator::evaluate(BuilderState& builderSta
     if (!anchorRenderer)
         return { };
 
-    RefPtr anchorPositionedElement = anchorPositionedElementOrPseudoElement(builderState);
+    auto* anchorPositionedElement = anchorPositionedElementOrPseudoElement(builderState);
     if (!anchorPositionedElement)
         return { };
 
@@ -1033,7 +1033,7 @@ std::optional<double> AnchorPositionEvaluator::evaluateSize(BuilderState& builde
         return { };
 
     // Resolve the dimension (width or height) to return from the anchor positioned element.
-    RefPtr anchorPositionedElement = anchorPositionedElementOrPseudoElement(builderState);
+    auto* anchorPositionedElement = anchorPositionedElementOrPseudoElement(builderState);
     if (!anchorPositionedElement)
         return { };
 
@@ -1092,12 +1092,12 @@ static const RenderElement* penultimateContainingBlockChainElement(const RenderE
 // returns nullptr.
 // (*): an anchor element can also establish an anchor scope containing itself. In this
 // case, the return value is itself.
-static CheckedPtr<const Element> anchorScopeForAnchorName(const RenderElement& renderer, const ResolvedScopedName anchorName)
+static const Element* anchorScopeForAnchorName(const RenderElement& renderer, const ResolvedScopedName anchorName)
 {
     // Traverse up the composed tree through itself and each ancestor.
-    CheckedPtr<const Element> anchorElement = renderer.element();
+    const Element* anchorElement = renderer.element();
     ASSERT(anchorElement);
-    for (CheckedPtr<const Element> currentAncestor = anchorElement; currentAncestor; currentAncestor = currentAncestor->parentElementInComposedTree()) {
+    for (const Element* currentAncestor = anchorElement; currentAncestor; currentAncestor = currentAncestor->parentElementInComposedTree()) {
         CheckedPtr currentAncestorStyle = currentAncestor->renderOrDisplayContentsStyle();
         if (!currentAncestorStyle)
             continue;
@@ -1208,9 +1208,9 @@ static bool isAcceptableAnchorElement(const RenderBoxModelObject& anchorRenderer
     return false;
 }
 
-static RefPtr<Element> findImplicitAnchor(const Styleable& anchorPositioned)
+static Element* findImplicitAnchor(const Styleable& anchorPositioned)
 {
-    auto find = [&]() -> RefPtr<Element> {
+    auto find = [&] -> Element* {
         // "The implicit anchor element of a pseudo-element is its originating element, unless otherwise specified."
         // https://drafts.csswg.org/css-anchor-position-1/#implicit
         if (anchorPositioned.pseudoElementIdentifier)
@@ -1224,7 +1224,7 @@ static RefPtr<Element> findImplicitAnchor(const Styleable& anchorPositioned)
         return nullptr;
     };
 
-    if (auto implicitAnchorElement = find()) {
+    if (auto* implicitAnchorElement = find()) {
         // "If [a spec] defines is an implicit anchor element for query el which is an acceptable anchor element for query el, return that element."
         // https://drafts.csswg.org/css-anchor-position-1/#target
         CheckedPtr anchor = dynamicDowncast<RenderBoxModelObject>(implicitAnchorElement->renderer());
@@ -1235,12 +1235,12 @@ static RefPtr<Element> findImplicitAnchor(const Styleable& anchorPositioned)
     return nullptr;
 }
 
-static RefPtr<Element> findLastAcceptableAnchorWithName(ResolvedScopedName anchorName, ScopeOrdinal scopeOrdinal, const Styleable& anchorPositioned, const AnchorsForAnchorName& anchorsForAnchorName)
+static Element* findLastAcceptableAnchorWithName(ResolvedScopedName anchorName, ScopeOrdinal scopeOrdinal, const Styleable& anchorPositioned, const AnchorsForAnchorName& anchorsForAnchorName)
 {
     if (anchorName.name() == implicitAnchorElementName().name)
         return findImplicitAnchor(anchorPositioned);
 
-    auto findInScope = [&](ResolvedScopedName scopedName) -> RefPtr<Element> {
+    auto findInScope = [&](ResolvedScopedName scopedName) -> Element* {
         const auto& anchors = anchorsForAnchorName.get(scopedName);
 
         for (auto& anchor : anchors | std::views::reverse) {
@@ -1248,7 +1248,7 @@ static RefPtr<Element> findLastAcceptableAnchorWithName(ResolvedScopedName ancho
                 return anchor->element();
         }
 
-        return { };
+        return nullptr;
     };
 
     if (!anchorPositioned.element->document().settings().cssAnchorNameHigherTreeEnabled())
@@ -1270,7 +1270,7 @@ static AnchorsForAnchorName collectAnchorsForAnchorName(const Document& document
 
     auto& anchors = document.renderView()->anchors();
     for (CheckedRef anchorRenderer : anchors) {
-        CheckedPtr anchorElement = anchorRenderer->element();
+        auto* anchorElement = anchorRenderer->element();
         ASSERT(anchorElement);
 
         for (auto& scopedName : anchorRenderer->style().anchorNames()) {
@@ -1285,8 +1285,8 @@ static AnchorsForAnchorName collectAnchorsForAnchorName(const Document& document
     // Sort them in tree order.
     for (auto& anchors : anchorsForAnchorName.values()) {
         std::ranges::sort(anchors, [](auto& a, auto& b) {
-            RefPtr aElement = a->element();
-            RefPtr bElement = b->element();
+            auto* aElement = a->element();
+            auto* bElement = b->element();
 
             if (!aElement || !bElement)
                 return false;
@@ -1303,7 +1303,7 @@ static AnchorElements findAnchorsForAnchorPositionedElement(const Styleable& anc
     AnchorElements anchorElements;
 
     for (auto& [anchorName, scopeOrdinal] : anchorNames) {
-        auto anchor = findLastAcceptableAnchorWithName(anchorName, scopeOrdinal, anchorPositioned, anchorsForAnchorName);
+        auto* anchor = findLastAcceptableAnchorWithName(anchorName, scopeOrdinal, anchorPositioned, anchorsForAnchorName);
         anchorElements.add(anchorName, anchor);
     }
 
@@ -1337,7 +1337,7 @@ void AnchorPositionEvaluator::updateAnchorPositioningStatesAfterInterleavedLayou
 
                 Vector<ResolvedAnchor> anchors;
                 for (auto& anchorNameAndElement : state->anchorElements) {
-                    CheckedPtr anchorElement = anchorNameAndElement.value.get();
+                    auto* anchorElement = anchorNameAndElement.value.get();
                     anchors.append(ResolvedAnchor {
                         .renderer = anchorElement ? dynamicDowncast<RenderBoxModelObject>(anchorElement->renderer()) : nullptr,
                         .name = anchorNameAndElement.key
@@ -1469,14 +1469,14 @@ auto AnchorPositionEvaluator::makeAnchorPositionedForAnchorMap(AnchorPositionedT
                 continue;
 
             // FIXME: change AnchorToAnchorPositionedMap to use Styleable instead.
-            RefPtr element = styleable->element.ptr();
+            auto* element = styleable->element.ptr();
             if (styleable->pseudoElementIdentifier)
                 element = element->pseudoElementIfExists(*styleable->pseudoElementIdentifier);
             if (!element)
                 continue;
 
             map.ensure(*protect(anchor.renderer), [&] {
-                return Vector<Ref<Element>> { };
+                return Vector<GCPersistent<Element>> { };
             }).iterator->value.append(*element);
         }
     }
@@ -1750,9 +1750,9 @@ bool AnchorPositionEvaluator::isDefaultAnchorInvisibleOrClippedByInterveningBoxe
 
 // FIXME: The code should operate fully on host/pseudoElementIdentifier pairs and not use PseudoElements to
 // support pseudo-elements other than ::before/::after.
-RefPtr<const Element> AnchorPositionEvaluator::anchorPositionedElementOrPseudoElement(BuilderState& builderState)
+const Element* AnchorPositionEvaluator::anchorPositionedElementOrPseudoElement(BuilderState& builderState)
 {
-    RefPtr element = builderState.element();
+    auto* element = builderState.element();
     if (auto identifier = builderState.style().pseudoElementIdentifier())
         return element->pseudoElementIfExists(*identifier);
     return element;

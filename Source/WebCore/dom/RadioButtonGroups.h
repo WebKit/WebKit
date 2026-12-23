@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <memory>
 #include <wtf/HashMap.h>
 #include <wtf/TZoneMalloc.h>
@@ -38,13 +40,13 @@ class RadioButtonGroup {
 public:
     NODELETE bool isEmpty() const;
     NODELETE bool isRequired() const { return m_requiredCount; }
-    NODELETE RefPtr<HTMLInputElement> checkedButton() const; // NOLINT(readability/checked_getter)
+    NODELETE HTMLInputElement* checkedButton() const;
     void add(HTMLInputElement&);
     void updateCheckedState(HTMLInputElement&);
     void requiredStateChanged(HTMLInputElement&);
     void remove(HTMLInputElement&);
     NODELETE bool contains(HTMLInputElement&) const;
-    Vector<Ref<HTMLInputElement>> members() const;
+    Vector<GCPersistent<HTMLInputElement>> members() const;
 
 private:
     void setNeedsStyleRecalcForAllButtons();
@@ -52,8 +54,8 @@ private:
     NODELETE bool isValid() const;
     void setCheckedButton(HTMLInputElement*);
 
-    WeakHashSet<HTMLInputElement, WeakPtrImplWithEventTargetData> m_members;
-    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_checkedButton;
+    GCWeakHashSet<HTMLInputElement, WeakPtrImplWithEventTargetData> m_members;
+    GCWeak<HTMLInputElement, WeakPtrImplWithEventTargetData> m_checkedButton;
     size_t m_requiredCount { 0 };
 };
 
@@ -68,10 +70,10 @@ public:
     void updateCheckedState(HTMLInputElement&);
     void requiredStateChanged(HTMLInputElement&);
     void removeButton(HTMLInputElement&);
-    RefPtr<HTMLInputElement> checkedButtonForGroup(const AtomString& groupName) const;
+    HTMLInputElement* checkedButtonForGroup(const AtomString& groupName) const;
     bool hasCheckedButton(const HTMLInputElement&) const;
     bool isInRequiredGroup(HTMLInputElement&) const;
-    Vector<Ref<HTMLInputElement>> groupMembers(const HTMLInputElement&) const;
+    Vector<GCPersistent<HTMLInputElement>> groupMembers(const HTMLInputElement&) const;
 
 private:
     typedef HashMap<AtomString, std::unique_ptr<RadioButtonGroup>> NameToGroupMap;

@@ -28,9 +28,9 @@
 #include <WebCore/DisplayList.h>
 #include <WebCore/Element.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/ScriptWrappable.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -48,7 +48,7 @@ public:
 
     const std::optional<CanvasElementSnapshot>& snapshot() const LIFETIME_BOUND { return m_snapshot; }
     FloatSize size() const { return m_snapshot ? m_snapshot->size : FloatSize(); }
-    RefPtr<Element> element() const;
+    Element* element() const;
 
     void close();
 
@@ -56,9 +56,9 @@ private:
     CanvasElementImage(CanvasElementSnapshot&&, Element&);
 
     std::optional<CanvasElementSnapshot> m_snapshot;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
 };
 
-using CanvasElementImageSource = Variant<Ref<Element>, Ref<CanvasElementImage>>;
+using CanvasElementImageSource = Variant<GCPersistent<Element>, Ref<CanvasElementImage>>;
 
 } // namespace WebCore

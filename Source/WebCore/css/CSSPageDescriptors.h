@@ -32,11 +32,11 @@ class CSSPageRule;
 struct CSSParserContext;
 
 class CSSPageDescriptors final : public PropertySetCSSDescriptors {
-    WTF_MAKE_TZONE_ALLOCATED(CSSPageDescriptors);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSPageDescriptors);
 public:
-    static Ref<CSSPageDescriptors> create(MutableStyleProperties& propertySet, CSSPageRule& parentRule)
+    static CSSPageDescriptors& create(MutableStyleProperties& propertySet, CSSPageRule& parentRule)
     {
-        return adoptRef(*new CSSPageDescriptors(propertySet, parentRule));
+        return *new CSSPageDescriptors(propertySet, parentRule);
     }
     virtual ~CSSPageDescriptors();
 

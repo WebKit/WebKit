@@ -102,13 +102,13 @@ inline bool RenderBox::isScrollContainerY() const
 
 inline bool RenderBox::isCanvasDrawable() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && element->isCanvasDrawable();
 }
 
 inline bool RenderBox::isInsideDrawableCanvas() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && element->isInsideDrawableCanvas();
 }
 
@@ -313,7 +313,7 @@ inline LayoutUnit resolveHeightForRatio(LayoutUnit borderAndPaddingLogicalWidth,
 
 inline bool isSkippedContentRoot(const RenderBox& renderBox)
 {
-    RefPtr element = renderBox.element();
+    auto* element = renderBox.element();
     if (!element)
         return false;
 

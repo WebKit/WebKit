@@ -28,6 +28,7 @@
 
 #include <WebCore/CSSStyleDeclaration.h>
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/text/WTFString.h>
 
@@ -53,7 +54,8 @@ public:
     virtual bool isPrimitiveValue() const { return false; }
     virtual bool isValueList() const { return false; }
 
-    CSSStyleDeclaration& owner() const LIFETIME_BOUND { return m_owner; }
+    CSSStyleDeclaration* owner() const { return m_owner.get(); }
+    CSSStyleDeclaration* ownerForGCThread() const { return m_owner.unsafeGetForGCThread(); }
 
 protected:
     DeprecatedCSSOMValue(CSSStyleDeclaration& owner)
@@ -61,7 +63,9 @@ protected:
     {
     }
 
-    const Ref<CSSStyleDeclaration> m_owner;
+    CSSStyleDeclaration& ownerOrStandIn() const;
+
+    const GCWeak<CSSStyleDeclaration> m_owner;
 };
 
 } // namespace WebCore

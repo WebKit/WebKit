@@ -105,7 +105,7 @@ bool RenderEmbeddedObject::requiresAcceleratedCompositing() const
     return pluginViewBase->layerHostingStrategy() != PluginLayerHostingStrategy::None;
 }
 
-static RefPtr<SVGSVGElement> embeddedSVGElement(const RenderWidget& renderer)
+static SVGSVGElement* embeddedSVGElement(const RenderWidget& renderer)
 {
     auto* frameView = dynamicDowncast<LocalFrameView>(renderer.widget());
     if (!frameView)
@@ -122,7 +122,7 @@ static RefPtr<SVGSVGElement> embeddedSVGElement(const RenderWidget& renderer)
 
 NaturalDimensions RenderEmbeddedObject::zoomedNaturalDimensions() const
 {
-    if (RefPtr element = embeddedSVGElement(*this))
+    if (auto* element = embeddedSVGElement(*this))
         return element->naturalDimensions().zoomed(style().usedZoom());
     return RenderWidget::zoomedNaturalDimensions();
 }
@@ -396,16 +396,16 @@ void RenderEmbeddedObject::handleUnavailablePluginIndicatorEvent(Event* event)
     if (!shouldUnavailablePluginMessageBeButton(protect(page()), m_pluginUnavailabilityReason))
         return;
 
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(*event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(*event);
     if (!mouseEvent)
         return;
 
-    Ref element = downcast<HTMLPlugInElement>(frameOwnerElement());
+    auto& element = downcast<HTMLPlugInElement>(frameOwnerElement());
     if (mouseEvent->type() == eventNames().mousedownEvent && mouseEvent->button() == MouseButton::Left) {
         m_mouseDownWasInUnavailablePluginIndicator = isInUnavailablePluginIndicator(*mouseEvent);
         if (m_mouseDownWasInUnavailablePluginIndicator) {
-            protect(frame().eventHandler())->setCapturingMouseEventsElement(element.copyRef());
-            element->setIsCapturingMouseEvents(true);
+            protect(frame().eventHandler())->setCapturingMouseEventsElement(&element);
+            element.setIsCapturingMouseEvents(true);
             setUnavailablePluginIndicatorIsPressed(true);
         }
         mouseEvent->setDefaultHandled();
@@ -413,11 +413,11 @@ void RenderEmbeddedObject::handleUnavailablePluginIndicatorEvent(Event* event)
     if (mouseEvent->type() == eventNames().mouseupEvent && mouseEvent->button() == MouseButton::Left) {
         if (m_unavailablePluginIndicatorIsPressed) {
             protect(frame().eventHandler())->setCapturingMouseEventsElement(nullptr);
-            element->setIsCapturingMouseEvents(false);
+            element.setIsCapturingMouseEvents(false);
             setUnavailablePluginIndicatorIsPressed(false);
         }
         if (m_mouseDownWasInUnavailablePluginIndicator && isInUnavailablePluginIndicator(*mouseEvent)) {
-            page().chrome().client().unavailablePluginButtonClicked(element.get(), m_pluginUnavailabilityReason);
+            page().chrome().client().unavailablePluginButtonClicked(element, m_pluginUnavailabilityReason);
         }
         m_mouseDownWasInUnavailablePluginIndicator = false;
         event->setDefaultHandled();

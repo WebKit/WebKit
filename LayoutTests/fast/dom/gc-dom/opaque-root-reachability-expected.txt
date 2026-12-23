@@ -1,0 +1,14 @@
+GC-allocated DOM objects with GenerateIsReachable: an exposed object stays alive while its owner node's tree is alive (the node's cell is marked), without a pin.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS connectedAlive is count
+PASS connectedExpandosKept is count
+PASS detachedAlive < count / 2 is true
+PASS unownedAlive < count / 2 is true
+PASS connectedAlive < count / 2 is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

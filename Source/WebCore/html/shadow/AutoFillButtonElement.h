@@ -33,8 +33,7 @@ namespace WebCore {
 class TextFieldInputType;
 
 class AutoFillButtonElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(AutoFillButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AutoFillButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(AutoFillButtonElement);
 public:
     class AutoFillButtonOwner : public AbstractRefCountedAndCanMakeWeakPtr<AutoFillButtonOwner> {
     public:
@@ -42,7 +41,7 @@ public:
         virtual void autoFillButtonElementWasClicked() = 0;
     };
 
-    NODELETE static Ref<AutoFillButtonElement> create(Document&, AutoFillButtonOwner&);
+    NODELETE static AutoFillButtonElement& create(Document&, AutoFillButtonOwner&);
 
     void removeOwner() { m_owner = nullptr; }
 

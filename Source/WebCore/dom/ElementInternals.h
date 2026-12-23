@@ -27,11 +27,12 @@
 
 #include "CustomElementFormValue.h"
 #include "HTMLElement.h"
-#include "ScriptWrappable.h"
 #include "ValidityState.h"
 #include "ValidityStateFlags.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
 
 namespace WebCore {
 
@@ -39,19 +40,16 @@ class CustomStateSet;
 class FormAssociatedCustomElement;
 class HTMLFormElement;
 
-class ElementInternals final : public ScriptWrappable, public RefCounted<ElementInternals> {
-    WTF_MAKE_TZONE_ALLOCATED(ElementInternals);
-
+class ElementInternals final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(ElementInternals);
 public:
-    static Ref<ElementInternals> create(HTMLElement& element)
-    {
-        return adoptRef(*new ElementInternals(element));
-    }
+    using GCRootType = ElementInternals;
+    static ElementInternals& create(HTMLElement&);
 
-    Element* element() const { return m_element.get(); }
-    NODELETE RefPtr<ShadowRoot> shadowRoot() const;
+    HTMLElement& element() const { return *m_element; }
+    NODELETE ShadowRoot* shadowRoot() const;
 
-    ExceptionOr<RefPtr<HTMLFormElement>> form() const;
+    ExceptionOr<HTMLFormElement*> form() const;
 
     ExceptionOr<void> setFormValue(CustomElementFormValue&&, std::optional<CustomElementFormValue>&& state);
 
@@ -62,28 +60,27 @@ public:
     ExceptionOr<bool> reportValidity();
     ExceptionOr<bool> checkValidity();
 
-    ExceptionOr<RefPtr<NodeList>> labels();
+    ExceptionOr<NodeList*> labels();
 
     // For ARIAMixin
     const AtomString& attributeWithoutSynchronization(const QualifiedName&) const;
     void setAttributeWithoutSynchronization(const QualifiedName&, const AtomString& value);
 
-    RefPtr<Element> getElementAttributeForBindings(const QualifiedName&) const;
+    Element* getElementAttributeForBindings(const QualifiedName&) const;
     void setElementAttribute(const QualifiedName&, Element*);
-    std::optional<Vector<Ref<Element>>> getElementsArrayAttributeForBindings(const QualifiedName&) const;
-    void setElementsArrayAttribute(const QualifiedName&, std::optional<Vector<Ref<Element>>>&&);
+    std::optional<Vector<GCPersistent<Element>>> getElementsArrayAttributeForBindings(const QualifiedName&) const;
+    void setElementsArrayAttribute(const QualifiedName&, std::optional<Vector<GCPersistent<Element>>>&&);
 
     CustomStateSet& states();
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
+
 private:
-    ElementInternals(HTMLElement& element)
-        : m_element(element)
-    {
-    }
+    explicit ElementInternals(HTMLElement&);
 
     NODELETE FormAssociatedCustomElement* elementAsFormAssociatedCustom() const;
 
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_element;
+    GCMember<HTMLElement> m_element;
 };
 
 } // namespace WebCore

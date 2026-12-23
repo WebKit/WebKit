@@ -57,17 +57,17 @@ bool isInLazyState(const Element& element)
 
 bool isLazyLoadingEnabled(const Element& element)
 {
-    Ref document = element.document();
+    auto& document = element.document();
 
     if (is<HTMLImageElement>(element))
-        return document->settings().lazyImageLoadingEnabled();
+        return document.settings().lazyImageLoadingEnabled();
 
     if (is<HTMLIFrameElement>(element))
-        return document->settings().lazyIframeLoadingEnabled() && !document->quirks().shouldDisableLazyIframeLoadingQuirk();
+        return document.settings().lazyIframeLoadingEnabled() && !document.quirks().shouldDisableLazyIframeLoadingQuirk();
 
 #if ENABLE(VIDEO)
     if (is<HTMLMediaElement>(element))
-        return document->settings().lazyMediaLoadingEnabled();
+        return document.settings().lazyMediaLoadingEnabled();
 #endif
 
     return false;

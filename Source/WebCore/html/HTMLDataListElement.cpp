@@ -37,39 +37,37 @@
 #include "HTMLNames.h"
 #include "HTMLOptionElement.h"
 #include "IdTargetObserverRegistry.h"
+#include "JSHTMLDataListElement.h"
 #include "NodeRareData.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDataListElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDataListElement);
 
 inline HTMLDataListElement::HTMLDataListElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document, TypeFlag::HasDidMoveToNewDocument)
 {
     setIsInSelectOrDataListSubtree();
-    document.incrementDataListElementCount();
+    document.addDataListElement(*this);
 }
 
-HTMLDataListElement::~HTMLDataListElement()
-{
-    document().decrementDataListElementCount();
-}
+HTMLDataListElement::~HTMLDataListElement() = default;
 
-Ref<HTMLDataListElement> HTMLDataListElement::create(const QualifiedName& tagName, Document& document)
+HTMLDataListElement& HTMLDataListElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLDataListElement(tagName, document));
+    return *new HTMLDataListElement(tagName, document);
 }
 
 void HTMLDataListElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
 {
-    oldDocument.decrementDataListElementCount();
-    newDocument.incrementDataListElementCount();
+    oldDocument.removeDataListElement(*this);
+    newDocument.addDataListElement(*this);
     HTMLElement::didMoveToNewDocument(oldDocument, newDocument);
 }
 
-Ref<HTMLCollection> HTMLDataListElement::options()
+HTMLCollection& HTMLDataListElement::options()
 {
     return ensureRareData().ensureNodeLists().addCachedCollection<HTMLDataListOptionsCollection>(*this);
 }

@@ -54,7 +54,7 @@ ExceptionOr<Ref<XPathExpression>> XPathExpression::createExpression(const String
 XPathExpression::~XPathExpression() = default;
 
 // FIXME: Why does this take an XPathResult that it ignores?
-ExceptionOr<Ref<XPathResult>> XPathExpression::evaluate(Node& contextNode, unsigned short type, XPathResult*)
+ExceptionOr<XPathResult&> XPathExpression::evaluate(Node& contextNode, unsigned short type, XPathResult*)
 {
     if (!XPath::isValidContextNode(contextNode))
         return Exception { ExceptionCode::NotSupportedError };
@@ -64,14 +64,14 @@ ExceptionOr<Ref<XPathResult>> XPathExpression::evaluate(Node& contextNode, unsig
     evaluationContext.size = 1;
     evaluationContext.position = 1;
     evaluationContext.hadTypeConversionError = false;
-    auto result = XPathResult::create(protect(contextNode.document()).get(), m_topExpression->evaluate());
+    auto& result = XPathResult::create(contextNode.document(), m_topExpression->evaluate());
     evaluationContext.node = nullptr; // Do not hold a reference to the context node, as this may prevent the whole document from being destroyed in time.
 
     if (evaluationContext.hadTypeConversionError)
         return Exception { ExceptionCode::SyntaxError };
 
     if (type != XPathResult::ANY_TYPE) {
-        auto convertToResult = result->convertTo(type);
+        auto convertToResult = result.convertTo(type);
         if (convertToResult.hasException())
             return convertToResult.releaseException();
     }

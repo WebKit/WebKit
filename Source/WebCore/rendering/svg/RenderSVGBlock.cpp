@@ -56,7 +56,7 @@ void RenderSVGBlock::updateFromStyle()
 
 bool RenderSVGBlock::needsHasSVGTransformFlags() const
 {
-    return protect(graphicsElement())->hasTransformRelatedAttributes();
+    return graphicsElement().hasTransformRelatedAttributes();
 }
 
 Vector<FloatRect> RenderSVGBlock::localBorderBoxRects() const

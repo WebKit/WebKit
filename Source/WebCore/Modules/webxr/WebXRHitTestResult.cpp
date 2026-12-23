@@ -35,6 +35,8 @@
 #include "WebXRRigidTransform.h"
 #include "WebXRSpace.h"
 #if ENABLE(WEBXR_ANCHORS)
+#include "Document.h"
+#include "GCPersistent.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSWebXRAnchor.h"
@@ -121,7 +123,7 @@ ExceptionOr<void> WebXRHitTestResult::createAnchor(Document& document, CreateAnc
     }
 
     Ref<WebXRFrame> frameRef = m_frame;
-    device->createAnchor(*anchorPose, [frameRef = WTF::move(frameRef), promise = WTF::move(promise), protectedDocument = Ref { document }](ExceptionOr<PlatformXR::AnchorIdentifier> exceptionOrIdentifier) mutable {
+    device->createAnchor(*anchorPose, [frameRef = WTF::move(frameRef), promise = WTF::move(promise), protectedDocument = GCPersistent { document }](ExceptionOr<PlatformXR::AnchorIdentifier> exceptionOrIdentifier) mutable {
         if (exceptionOrIdentifier.hasException()) {
             promise.reject(exceptionOrIdentifier.releaseException());
             return;
@@ -134,7 +136,7 @@ ExceptionOr<void> WebXRHitTestResult::createAnchor(Document& document, CreateAnc
             return;
         }
 
-        Ref anchor = WebXRAnchor::create(protectedDocument.get(), frameRef->session(), identifier);
+        Ref anchor = WebXRAnchor::create(*protectedDocument, frameRef->session(), identifier);
         frameRef->session().addAnchor(anchor.copyRef());
         promise.resolve(WTF::move(anchor));
     });

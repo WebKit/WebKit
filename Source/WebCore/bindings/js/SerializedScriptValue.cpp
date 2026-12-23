@@ -1075,7 +1075,7 @@ private:
         if (index == m_transferredMediaStreamTracks.end()) {
             bool shouldAllowMediaStreamTrackSerialization = [&] {
                 RefPtr context = downcast<JSDOMGlobalObject>(m_lexicalGlobalObject)->scriptExecutionContext();
-                RefPtr document = dynamicDowncast<Document>(context);
+                auto* document = dynamicDowncast<Document>(context.get());
                 return document && document->quirks().shouldAllowMediaStreamTrackSerializationQuirk();
             }();
             if (!shouldAllowMediaStreamTrackSerialization) {

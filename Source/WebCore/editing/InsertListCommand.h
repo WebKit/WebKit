@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CompositeEditCommand.h"
+#include "GCPersistent.h"
 #include "StyleListStyleType.h"
 
 namespace WebCore {
@@ -37,28 +38,29 @@ class InsertListCommand final : public CompositeEditCommand {
 public:
     enum class Type : uint8_t { OrderedList, UnorderedList };
 
-    static Ref<InsertListCommand> create(Ref<Document>&& document, Type listType, Style::ListStyleType styleType = CSS::Keyword::None { })
+    static Ref<InsertListCommand> create(Document& document, Type listType, Style::ListStyleType styleType = CSS::Keyword::None { })
     {
-        return adoptRef(*new InsertListCommand(WTF::move(document), listType, styleType));
+        return adoptRef(*new InsertListCommand(document, listType, styleType));
     }
 
-    static RefPtr<HTMLElement> insertList(Ref<Document>&&, Type);
+    static HTMLElement* insertList(Document&, Type);
+    ~InsertListCommand() final;
     
     bool preservesTypingStyle() const final { return true; }
 
 private:
-    InsertListCommand(Ref<Document>&&, Type, Style::ListStyleType);
+    InsertListCommand(Document&, Type, Style::ListStyleType);
 
     void doApply() final;
     EditAction editingAction() const final;
 
     HTMLElement* fixOrphanedListChild(Node&);
     bool selectionHasListOfType(const VisibleSelection&, const HTMLQualifiedName&);
-    Ref<HTMLElement> mergeWithNeighboringLists(HTMLElement&);
+    HTMLElement& mergeWithNeighboringLists(HTMLElement&);
     void doApplyForSingleParagraph(bool forceCreateList, const HTMLQualifiedName&, SimpleRange& currentSelection);
     void unlistifyParagraph(const VisiblePosition& originalStart, HTMLElement& listNode, Node* listChildNode);
-    RefPtr<HTMLElement> listifyParagraph(const VisiblePosition& originalStart, const HTMLQualifiedName& listTag);
-    RefPtr<HTMLElement> m_listElement;
+    HTMLElement* listifyParagraph(const VisiblePosition& originalStart, const HTMLQualifiedName& listTag);
+    GCPersistent<HTMLElement> m_listElement;
     Type m_type;
     Style::ListStyleType m_listStyleType;
 };

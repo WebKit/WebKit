@@ -58,7 +58,7 @@ UniqueRef<Style::ComputedStyle> createAnonymousStyleForRuby(const Style::Compute
 static RenderPtr<RenderElement> createAnonymousRendererForRuby(RenderElement& parent, Style::Display display)
 {
     auto style = createAnonymousStyleForRuby(protect(parent.style()), display);
-    auto ruby = createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, protect(parent.document()), WTF::move(style));
+    auto ruby = createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, parent.document(), WTF::move(style));
     ruby->initializeStyle();
     return ruby;
 }

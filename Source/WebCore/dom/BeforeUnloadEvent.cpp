@@ -24,11 +24,12 @@
 #include "BeforeUnloadEvent.h"
 
 #include "EventNames.h"
+#include "JSBeforeUnloadEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(BeforeUnloadEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(BeforeUnloadEvent);
 
 BeforeUnloadEvent::BeforeUnloadEvent()
     : Event(EventInterfaceType::BeforeUnloadEvent, eventNames().beforeunloadEvent, CanBubble::No, IsCancelable::Yes)

@@ -40,13 +40,13 @@ class ArrayBuffer;
 namespace WebCore {
 
 class MediaEncryptedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaEncryptedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaEncryptedEvent);
 public:
     using Init = MediaEncryptedEventInit;
 
-    static Ref<MediaEncryptedEvent> create(const AtomString& type, const MediaEncryptedEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static MediaEncryptedEvent& create(const AtomString& type, const MediaEncryptedEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new MediaEncryptedEvent(type, initializer, isTrusted));
+        return *new MediaEncryptedEvent(type, initializer, isTrusted);
     }
 
     virtual ~MediaEncryptedEvent();

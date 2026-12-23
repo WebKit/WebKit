@@ -28,6 +28,7 @@
 
 #include "ComposedTreeIterator.h"
 #include "ContainerNodeInlines.h"
+#include "GCRootedContainers.h"
 #include "PseudoElement.h"
 #include "RenderBlockFlow.h"
 #include "RenderElementInlines.h"
@@ -64,19 +65,19 @@ RenderObject* RenderTreePosition::nextSiblingRenderer(const Node& node) const
 {
     ASSERT(!node.renderer());
 
-    RefPtr parentElement = m_parent->element();
+    auto* parentElement = m_parent->element();
     if (!parentElement)
         return nullptr;
     // FIXME: PlugingReplacement shadow trees are very wrong.
     if (parentElement == &node)
         return nullptr;
 
-    Vector<Element*, 30> elementStack;
+    GCRootedVector<Element*, 30> elementStack;
 
     // In the common case ancestor == parentElement immediately and this just pushes parentElement into stack.
-    RefPtr ancestor = node.parentElementInComposedTree();
+    auto* ancestor = node.parentElementInComposedTree();
     while (true) {
-        elementStack.append(ancestor.get());
+        elementStack.append(ancestor);
         if (ancestor == parentElement)
             break;
         ancestor = ancestor->parentElementInComposedTree();
@@ -88,7 +89,7 @@ RenderObject* RenderTreePosition::nextSiblingRenderer(const Node& node) const
 
     auto initializeIteratorConsideringPseudoElements = [&] {
         if (auto* pseudoElement = dynamicDowncast<PseudoElement>(node)) {
-            RefPtr host = pseudoElement->hostElement();
+            auto* host = pseudoElement->hostElement();
             if (node.isBeforePseudoElement()) {
                 if (host != parentElement)
                     return composedDescendants.at(*host).traverseNext();
@@ -115,7 +116,7 @@ RenderObject* RenderTreePosition::nextSiblingRenderer(const Node& node) const
 
     auto popCheckingForAfterPseudoElementRenderers = [&] (unsigned iteratorDepthToMatch) -> RenderElement* {
         while (elementStack.size() > iteratorDepthToMatch) {
-            RefPtr element = elementStack.takeLast();
+            auto* element = elementStack.takeLast();
             // In the render tree, the order should be the following:
             // <element>
             // ├─ element contents
@@ -147,7 +148,7 @@ RenderObject* RenderTreePosition::nextSiblingRenderer(const Node& node) const
         if (auto* renderer = it->renderer())
             return renderer;
 
-        if (RefPtr element = dynamicDowncast<Element>(*it)) {
+        if (auto* element = dynamicDowncast<Element>(*it)) {
             if (element->hasDisplayContents()) {
                 if (auto* renderer = pushCheckingForAfterPseudoElementRenderer(*element))
                     return renderer;

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Forward.h>
 
@@ -52,7 +53,7 @@ public:
     virtual bool isShowingImageVisibly(const Image&) const = 0;
     virtual bool isShowingImageVisiblyInDocument(const Image&, const Document&) const = 0;
     virtual bool allowsImageAnimation(const Image&) const { return true; }
-    virtual void collectElementsShowingImage(const Image&, HashSet<Ref<Element>>&) const = 0;
+    virtual void collectElementsShowingImage(const Image&, HashSet<GCPersistent<Element>>&) const = 0;
 };
 
 } // namespace Style

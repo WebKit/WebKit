@@ -37,9 +37,9 @@
 
 namespace WebCore {
 
-inline std::span<const Attribute> Element::attributes() const
+inline GCOwnedSpan<const Element, const Attribute> Element::attributes() const
 {
-    return elementData()->attributes();
+    return { *this, elementData()->attributes() };
 }
 
 inline unsigned Element::findAttributeIndexByName(const QualifiedName& name) const
@@ -119,7 +119,7 @@ inline const URL& Document::maskedURLForBindingsIfNeeded(const URL& url) const
 
 inline URL Element::getURLAttributeForBindings(const QualifiedName& name) const
 {
-    return protect(document())->maskedURLForBindingsIfNeeded(getURLAttribute(name));
+    return document().maskedURLForBindingsIfNeeded(getURLAttribute(name));
 }
 
 inline bool Element::hasAttributesWithoutUpdate() const

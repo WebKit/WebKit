@@ -29,6 +29,7 @@
 #include "CachedResourceHandle.h"
 #include "Document.h"
 #include "Timer.h"
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
@@ -52,6 +53,7 @@ public:
 
     void loadPendingFonts();
     void stopLoadingAndClearFonts();
+    Vector<CachedResourceHandle<CachedFont>> takeFontsToBeginLoadingAndStop();
 
     void suspendFontLoading();
     void resumeFontLoading();
@@ -59,7 +61,7 @@ public:
 private:
     void fontLoadingTimerFired();
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
     Timer m_fontLoadingTimer;
     Vector<CachedResourceHandle<CachedFont>> m_fontsToBeginLoading;
     bool m_isFontLoadingSuspended { false };

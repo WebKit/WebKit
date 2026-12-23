@@ -112,7 +112,7 @@ void FetchLoader::start(ScriptExecutionContext& context, const FetchRequest& req
         contentSecurityPolicy->upgradeInsecureRequestIfNeeded(fetchRequest, ContentSecurityPolicy::InsecureRequestType::Load);
 
         std::optional<TextPosition> sourcePosition;
-        if (RefPtr document = dynamicDowncast<Document>(context))
+        if (auto* document = dynamicDowncast<Document>(context))
             sourcePosition = document->currentParserSourcePosition();
         if (!context.shouldBypassMainWorldContentSecurityPolicy() && !contentSecurityPolicy->allowConnectToSource(fetchRequest.url(), WTF::move(sourcePosition))) {
             if (RefPtr client = m_client.get())

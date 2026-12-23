@@ -62,7 +62,7 @@ template<typename ElementType> ElementDescendantIterator<ElementType> ElementDes
     ASSERT(descendant.isDescendantOf(m_root));
     if (auto descendantElement = dynamicDowncast<ElementType>(descendant))
         return ElementDescendantIterator<ElementType>(m_root, descendantElement);
-    auto* next = Traversal<ElementType>::next(descendant, m_root.ptr());
+    auto* next = Traversal<ElementType>::next(descendant, &m_root);
     return ElementDescendantIterator<ElementType>(m_root, next);
 }
 
@@ -80,7 +80,7 @@ template<typename ElementType> ElementType* ElementDescendantRange<ElementType>:
 
 template<typename ElementType> ElementDescendantIterator<ElementType> InclusiveElementDescendantRange<ElementType>::begin() const
 {
-    return ElementDescendantIterator<ElementType>(m_root, Traversal<ElementType>::inclusiveFirstWithin(const_cast<ContainerNode&>(m_root.get())));
+    return ElementDescendantIterator<ElementType>(m_root, Traversal<ElementType>::inclusiveFirstWithin(const_cast<ContainerNode&>(m_root)));
 }
 
 template<typename ElementType> ElementDescendantIterator<ElementType> InclusiveElementDescendantRange<ElementType>::beginAt(ElementType& descendant) const
@@ -141,7 +141,7 @@ template<typename ElementType, bool filter(const ElementType&)> FilteredElementD
 {
     do {
         ElementIterator<ElementType>::traverseNext();
-    } while (*this && !filter(protect(**this)));
+    } while (*this && !filter(**this));
     return *this;
 }
 
@@ -149,12 +149,12 @@ template<typename ElementType, bool filter(const ElementType&)> FilteredElementD
 
 template<typename ElementType, bool filter(const ElementType&)> auto FilteredElementDescendantRange<ElementType, filter>::begin() const -> Iterator
 {
-    return { m_root, first().get() };
+    return { m_root, first() };
 }
 
-template<typename ElementType, bool filter(const ElementType&)> RefPtr<ElementType> FilteredElementDescendantRange<ElementType, filter>::first() const
+template<typename ElementType, bool filter(const ElementType&)> ElementType* FilteredElementDescendantRange<ElementType, filter>::first() const
 {
-    for (RefPtr element = Traversal<ElementType>::firstWithin(m_root.get()); element; element = Traversal<ElementType>::next(*element, m_root.ptr())) {
+    for (auto* element = Traversal<ElementType>::firstWithin(m_root); element; element = Traversal<ElementType>::next(*element, &m_root)) {
         if (filter(*element))
             return element;
     }

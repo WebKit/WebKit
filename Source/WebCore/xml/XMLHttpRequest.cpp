@@ -41,6 +41,7 @@
 #include "HTTPParsers.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMBinding.h"
+#include "JSValueInWrappedObjectInlines.h"
 #include "LocalDOMWindow.h"
 #include "MIMEType.h"
 #include "MIMETypeRegistry.h"
@@ -158,42 +159,56 @@ ExceptionOr<Document*> XMLHttpRequest::responseXML()
     if (!doneWithoutErrors())
         return nullptr;
 
+    if (m_hasResponseDocument && !m_responseDocument) {
+        m_hasResponseDocument = false;
+        if (m_responseCacheIsValid)
+            return nullptr;
+        m_createdDocument = false;
+    }
+
     if (!m_createdDocument) {
-        Ref document = downcast<Document>(*scriptExecutionContext());
+        auto& document = downcast<Document>(*scriptExecutionContext());
 
         auto mimeType = responseMIMEType();
         bool isHTML = mimeType == "text/html"_s;
         bool isXML = MIMETypeRegistry::isXMLMIMEType(mimeType);
 
+        m_createdDocument = true;
+        m_responseDocument = nullptr;
+        m_responseDocumentWrapper.clear();
+
         // The W3C spec requires the final MIME type to be some valid XML type, or text/html.
         // If it is text/html, then the responseType of "document" must have been supplied explicitly.
         if ((m_response.isInHTTPFamily() && !isXML && !isHTML)
-            || (isHTML && responseType() == ResponseType::EmptyString)) {
-            Locker locker { m_gcLock };
-            m_responseDocument = nullptr;
-        } else {
-            RefPtr<Document> responseDocument;
-            if (isHTML)
-                responseDocument = HTMLDocument::create(document, m_response.url(), document->securityOriginPolicy());
-            else
-                responseDocument = XMLDocument::create(document, m_response.url(), document->securityOriginPolicy());
-            responseDocument->overrideLastModified(m_response.lastModified());
-            responseDocument->overrideMIMEType(mimeType);
-            responseDocument->setMarkupUnsafe(m_responseBuilder.toStringPreserveCapacity(), { });
-            if (m_decoder)
-                responseDocument->setDecoder(m_decoder.copyRef());
+            || (isHTML && responseType() == ResponseType::EmptyString))
+            return nullptr;
 
-            Locker locker { m_gcLock };
-            if (!isHTML && !responseDocument->wellFormed())
-                m_responseDocument = nullptr;
-            else
-                m_responseDocument = WTF::move(responseDocument);
-        }
-        m_createdDocument = true;
+        Document* responseDocument = nullptr;
+        if (isHTML)
+            responseDocument = &HTMLDocument::create(document, m_response.url(), document.securityOriginPolicy());
+        else
+            responseDocument = &XMLDocument::create(document, m_response.url(), document.securityOriginPolicy());
+        responseDocument->overrideLastModified(m_response.lastModified());
+        responseDocument->overrideMIMEType(mimeType);
+        responseDocument->setMarkupUnsafe(m_responseBuilder.toStringPreserveCapacity(), { });
+        if (m_decoder)
+            responseDocument->setDecoder(m_decoder.copyRef());
+
+        if (!isHTML && !responseDocument->wellFormed())
+            return nullptr;
+
+        m_responseDocument = *responseDocument;
+        m_hasResponseDocument = true;
+        return responseDocument;
     }
 
-    Locker locker { m_gcLock };
     return m_responseDocument.get();
+}
+
+void XMLHttpRequest::keepResponseDocumentAlive(JSC::JSGlobalObject& lexicalGlobalObject, const JSC::JSCell& owner, JSC::JSValue documentWrapper)
+{
+    if (!m_responseDocumentWrapper)
+        m_responseDocumentWrapper.set(lexicalGlobalObject, &owner, documentWrapper);
 }
 
 Ref<Blob> XMLHttpRequest::createResponseBlob()
@@ -333,7 +348,7 @@ ExceptionOr<void> XMLHttpRequest::open(const String& method, const String& url)
 ExceptionOr<void> XMLHttpRequest::open(const String& method, const URL& url, bool async)
 {
     Ref context = *scriptExecutionContext();
-    RefPtr contextDocument = dynamicDowncast<Document>(context);
+    auto* contextDocument = dynamicDowncast<Document>(context);
     if (contextDocument && !contextDocument->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Document is not fully active"_s };
 
@@ -352,13 +367,13 @@ ExceptionOr<void> XMLHttpRequest::open(const String& method, const URL& url, boo
         // We'll only disable this functionality for HTTP(S) requests since sync requests for local protocols
         // such as file: and data: still make sense to allow.
         if (url.protocolIsInHTTPFamily() && responseType() != ResponseType::EmptyString) {
-            logConsoleError(contextDocument.get(), "Synchronous HTTP(S) requests made from the window context cannot have XMLHttpRequest.responseType set."_s);
+            logConsoleError(contextDocument, "Synchronous HTTP(S) requests made from the window context cannot have XMLHttpRequest.responseType set."_s);
             return Exception { ExceptionCode::InvalidAccessError };
         }
 
         // Similarly, timeouts are disabled for synchronous requests as well.
         if (m_timeoutMilliseconds > 0) {
-            logConsoleError(contextDocument.get(), "Synchronous XMLHttpRequests must not have a timeout value set."_s);
+            logConsoleError(contextDocument, "Synchronous XMLHttpRequests must not have a timeout value set."_s);
             return Exception { ExceptionCode::InvalidAccessError };
         }
     }
@@ -409,9 +424,9 @@ std::optional<ExceptionOr<void>> XMLHttpRequest::prepareToSend()
         return ExceptionOr<void> { };
 
     Ref context = *scriptExecutionContext();
-    RefPtr contextDocument = dynamicDowncast<Document>(context);
+    auto* contextDocument = dynamicDowncast<Document>(context.get());
     if (contextDocument && contextDocument->shouldIgnoreSyncXHRs()) {
-        logConsoleError(contextDocument.get(), makeString("Ignoring XMLHttpRequest.send() call for '"_s, protect(m_url.url().string()), "' because the maximum number of synchronous failures was reached."_s));
+        logConsoleError(contextDocument, makeString("Ignoring XMLHttpRequest.send() call for '"_s, protect(m_url.url().string()), "' because the maximum number of synchronous failures was reached."_s));
         return ExceptionOr<void> { };
     }
 
@@ -449,15 +464,15 @@ ExceptionOr<void> XMLHttpRequest::send(std::optional<SendTypes>&& sendType)
     );
 }
 
-ExceptionOr<void> XMLHttpRequest::send(Ref<Document>&& documentMoveIn)
+ExceptionOr<void> XMLHttpRequest::send(GCPersistent<Document>&& documentMoveIn)
 {
-    const Ref document = WTF::move(documentMoveIn);
+    const Document& document = *documentMoveIn;
     if (auto result = prepareToSend())
         return WTF::move(result.value());
 
     if (m_method != "GET"_s && m_method != "HEAD"_s) {
         if (!m_requestHeaders.contains(HTTPHeaderName::ContentType))
-            m_requestHeaders.set(HTTPHeaderName::ContentType, document->isHTMLDocument() ? "text/html;charset=UTF-8"_s : "application/xml;charset=UTF-8"_s);
+            m_requestHeaders.set(HTTPHeaderName::ContentType, document.isHTMLDocument() ? "text/html;charset=UTF-8"_s : "application/xml;charset=UTF-8"_s);
         else {
             String contentType = m_requestHeaders.get(HTTPHeaderName::ContentType);
             replaceCharsetInMediaTypeIfNeeded(contentType);
@@ -468,7 +483,7 @@ ExceptionOr<void> XMLHttpRequest::send(Ref<Document>&& documentMoveIn)
         // from the HTML5 specification to serialize the document.
 
         // https://xhr.spec.whatwg.org/#dom-xmlhttprequest-send Step 4.2.
-        auto serialized = serializeFragment(document, SerializedNodes::SubtreeIncludingNode);
+        auto serialized = serializeFragment(const_cast<Document&>(document), SerializedNodes::SubtreeIncludingNode);
         auto encoded = utf8Bytes(serialized);
         m_requestEntityBody = FormData::create(WTF::move(encoded));
         Locker locker { m_gcLock };
@@ -670,7 +685,7 @@ ExceptionOr<void> XMLHttpRequest::createRequest()
         // Either loader is null or some error was synchronously sent to us.
         ASSERT(m_loadingActivity || m_errorTaskCancellationGroup.hasPendingTask() || !m_sendFlag);
     } else {
-        if (RefPtr document = dynamicDowncast<Document>(context)) {
+        if (auto* document = dynamicDowncast<Document>(context)) {
             if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::SyncXHR, *document))
                 return Exception { ExceptionCode::NetworkError };
         }
@@ -748,10 +763,9 @@ void XMLHttpRequest::clearResponseBuffers()
 {
     m_responseBuilder.clear();
     m_createdDocument = false;
-    {
-        Locker locker { m_gcLock };
-        m_responseDocument = nullptr;
-    }
+    m_hasResponseDocument = false;
+    m_responseDocument = nullptr;
+    m_responseDocumentWrapper.clear();
     m_binaryResponseBuilder.reset();
     m_responseCacheIsValid = false;
     m_allResponseHeaders = { };
@@ -1267,8 +1281,7 @@ void XMLHttpRequest::visitAdditionalChildrenInGCThread(Visitor& visitor)
     if (m_upload)
         addWebCoreOpaqueRoot(visitor, *m_upload);
 
-    SUPPRESS_UNCHECKED_LOCAL if (auto* document = m_responseDocument.get())
-        addWebCoreOpaqueRoot(visitor, *document);
+    m_responseDocumentWrapper.visitInGCThread(visitor);
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(XMLHttpRequest);

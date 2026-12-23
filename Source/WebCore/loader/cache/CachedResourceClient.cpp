@@ -27,13 +27,15 @@
 
 #include "CachedResource.h"
 
+#include "GCAllocation.h"
+
 namespace WebCore {
 
 CachedResourceClient::CachedResourceClient() = default;
 
 CachedResourceClient::~CachedResourceClient()
 {
-    ASSERT(m_associatedResources.computeIsEmpty());
+    ASSERT(isInGCDestructor() || m_associatedResources.computeIsEmpty());
 }
 
 #if ASSERT_ENABLED

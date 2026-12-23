@@ -32,7 +32,7 @@
 namespace WebCore {
 
 class RTCRtpSFrameTransformErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCRtpSFrameTransformErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCRtpSFrameTransformErrorEvent);
 public:
     virtual ~RTCRtpSFrameTransformErrorEvent();
 
@@ -42,8 +42,8 @@ public:
         Type errorType;
     };
 
-    NODELETE static Ref<RTCRtpSFrameTransformErrorEvent> create(const AtomString& type, Init&&);
-    static Ref<RTCRtpSFrameTransformErrorEvent> create(CanBubble, IsCancelable, Type);
+    NODELETE static RTCRtpSFrameTransformErrorEvent& create(const AtomString& type, Init&&);
+    static RTCRtpSFrameTransformErrorEvent& create(CanBubble, IsCancelable, Type);
 
     Type errorType() const { return m_errorType; }
 

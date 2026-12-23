@@ -88,7 +88,7 @@ protected:
 
 class ReferencePathOperation final : public PathOperation {
 public:
-    static Ref<ReferencePathOperation> create(const Style::URL&, const AtomString& fragment, const RefPtr<SVGElement>);
+    static Ref<ReferencePathOperation> create(const Style::URL&, const AtomString& fragment, SVGElement*);
     NODELETE WEBCORE_EXPORT static Ref<ReferencePathOperation> create(std::optional<Path>&&);
 
     Ref<PathOperation> clone() const final;
@@ -112,7 +112,7 @@ private:
         return *this == uncheckedDowncast<ReferencePathOperation>(other);
     }
 
-    ReferencePathOperation(const Style::URL&, const AtomString& fragment, const RefPtr<SVGElement>);
+    ReferencePathOperation(const Style::URL&, const AtomString& fragment, SVGElement*);
     ReferencePathOperation(std::optional<Path>&&);
 
     Style::URL m_url;

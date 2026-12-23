@@ -21,13 +21,16 @@
 #pragma once
 
 #include "StyleURL.h"
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/ListHashSet.h>
 #include <wtf/MathExtras.h>
-#include <wtf/OrderedHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URLHash.h>
 #include <wtf/WeakHashSet.h>
@@ -89,7 +92,7 @@ public:
 
     void addTimeContainer(SVGSVGElement&);
     void removeTimeContainer(SVGSVGElement&);
-    WEBCORE_EXPORT Vector<Ref<SVGSVGElement>> allSVGSVGElements() const;
+    WEBCORE_EXPORT Vector<GCPersistent<SVGSVGElement>> allSVGSVGElements() const;
 
     void startAnimations();
     void pauseAnimations();
@@ -108,7 +111,7 @@ public:
     void rebuildElements();
     void rebuildAllElementReferencesForTarget(SVGElement&);
 
-    const WeakListHashSet<SVGFontFaceElement, WeakPtrImplWithEventTargetData>& svgFontFaceElements() const LIFETIME_BOUND { return m_svgFontFaceElements; }
+    const GCWeakListHashSet<SVGFontFaceElement, WeakPtrImplWithEventTargetData>& svgFontFaceElements() const LIFETIME_BOUND { return m_svgFontFaceElements; }
     void registerSVGFontFaceElement(SVGFontFaceElement&);
     void unregisterSVGFontFaceElement(SVGFontFaceElement&);
 
@@ -120,7 +123,7 @@ public:
     // at all, and if so whether it's loaded yet: nullopt = not an external/data reference (resolve
     // locally); null RefPtr = external but not loaded yet (resolve to nothing); non-null = the isolated
     // document to resolve in. Requires the SVGExternalResourcesEnabled setting.
-    std::optional<RefPtr<SVGDocument>> externalResourceDocument(const Style::URL&) const;
+    std::optional<SVGDocument*> externalResourceDocument(const Style::URL&) const;
 
     std::optional<RefPtr<CSSValue>> cachedPresentationalHintValue(CSSPropertyID, const AtomString&) const;
     void cachePresentationalHintValue(CSSPropertyID, const AtomString&, RefPtr<CSSValue>&&);
@@ -135,12 +138,12 @@ private:
     using PresentationalHintValueCache = FixedVector<PresentationalHintValueCacheEntry>;
     static unsigned presentationalHintValueCacheIndex(CSSPropertyID, const AtomString&);
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
-    WeakHashSet<SVGSVGElement, WeakPtrImplWithEventTargetData> m_timeContainers; // For SVG 1.2 support this will need to be made more general.
-    WeakListHashSet<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_svgFontFaceElements;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
+    GCWeakHashSet<SVGSVGElement, WeakPtrImplWithEventTargetData> m_timeContainers; // For SVG 1.2 support this will need to be made more general.
+    GCWeakListHashSet<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_svgFontFaceElements;
     const UniqueRef<SVGResourcesCache> m_resourcesCache;
 
-    OrderedHashSet<Ref<SVGElement>> m_rebuildElements;
+    GCWeakListHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_rebuildElements;
     bool m_areAnimationsPaused { false };
 
     HashMap<SVGExternalResourceKey, Ref<IsolatedSVGDocumentContext>> m_externalSVGDocuments;

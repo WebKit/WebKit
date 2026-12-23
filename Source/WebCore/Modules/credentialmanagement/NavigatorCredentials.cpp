@@ -42,7 +42,7 @@ NavigatorCredentials::NavigatorCredentials() = default;
 
 NavigatorCredentials::~NavigatorCredentials() = default;
 
-CredentialsContainer* NavigatorCredentials::credentials(WeakPtr<Document, WeakPtrImplWithEventTargetData>&& document)
+CredentialsContainer* NavigatorCredentials::credentials(GCWeak<Document, WeakPtrImplWithEventTargetData>&& document)
 {
     if (!m_credentialsContainer)
         lazyInitialize(m_credentialsContainer, CredentialsContainer::create(WTF::move(document)));

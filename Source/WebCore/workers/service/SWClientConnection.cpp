@@ -140,7 +140,7 @@ void SWClientConnection::dispatchMessageToServiceWorkerClient(ScriptExecutionCon
 {
     RELEASE_ASSERT(isMainThread());
 
-    if (RefPtr destinationDocument = Document::allDocumentsMap().get(destinationContextIdentifier)) {
+    if (auto* destinationDocument = Document::allDocumentsMap().get(destinationContextIdentifier)) {
         postMessageToContainer(*destinationDocument, WTF::move(message), WTF::move(sourceData), sourceOrigin);
         return;
     }
@@ -159,8 +159,9 @@ void SWClientConnection::updateRegistrationState(ServiceWorkerRegistrationIdenti
 {
     RELEASE_ASSERT(isMainThread());
 
-    for (auto& document : Document::allDocuments()) {
-        if (RefPtr container = document->serviceWorkerContainer())
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (RefPtr container = document ? document->serviceWorkerContainer() : nullptr)
             container->updateRegistrationState(identifier, state, serviceWorkerData);
     }
 
@@ -176,8 +177,9 @@ void SWClientConnection::updateWorkerState(ServiceWorkerIdentifier identifier, S
 {
     RELEASE_ASSERT(isMainThread());
 
-    for (auto& document : Document::allDocuments()) {
-        if (RefPtr container = document->serviceWorkerContainer())
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (RefPtr container = document ? document->serviceWorkerContainer() : nullptr)
             container->updateWorkerState(identifier, state);
     }
 
@@ -193,8 +195,9 @@ void SWClientConnection::fireUpdateFoundEvent(ServiceWorkerRegistrationIdentifie
 {
     RELEASE_ASSERT(isMainThread());
 
-    for (auto& document : Document::allDocuments()) {
-        if (RefPtr container = document->serviceWorkerContainer())
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (RefPtr container = document ? document->serviceWorkerContainer() : nullptr)
             container->queueTaskToFireUpdateFoundEvent(identifier);
     }
 
@@ -210,8 +213,9 @@ void SWClientConnection::setRegistrationLastUpdateTime(ServiceWorkerRegistration
 {
     RELEASE_ASSERT(isMainThread());
 
-    for (auto& document : Document::allDocuments()) {
-        if (RefPtr container = document->serviceWorkerContainer()) {
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (RefPtr container = document ? document->serviceWorkerContainer() : nullptr) {
             if (auto* registration = container->registration(identifier))
                 registration->setLastUpdateTime(lastUpdateTime);
         }
@@ -231,8 +235,9 @@ void SWClientConnection::setRegistrationUpdateViaCache(ServiceWorkerRegistration
 {
     RELEASE_ASSERT(isMainThread());
 
-    for (auto& document : Document::allDocuments()) {
-        if (RefPtr container = document->serviceWorkerContainer()) {
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (RefPtr container = document ? document->serviceWorkerContainer() : nullptr) {
             if (auto* registration = container->registration(identifier))
                 registration->setUpdateViaCache(updateViaCache);
         }
@@ -256,8 +261,10 @@ static void forAllWorkers(NOESCAPE const Function<Function<void(ScriptExecutionC
 
 void SWClientConnection::updateBackgroundFetchRegistration(const BackgroundFetchInformation& information)
 {
-    for (auto& document : Document::allDocuments())
-        BackgroundFetchRegistration::updateIfExisting(Ref { document.get() }, information);
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            BackgroundFetchRegistration::updateIfExisting(*document, information);
+    }
 
     // FIXME: this code path for service worker should follow background fetch event code path.
     forAllWorkers([&information] {
@@ -283,7 +290,7 @@ void SWClientConnection::notifyClientsOfControllerChange(const HashSet<ScriptExe
     ASSERT(!contextIdentifiers.isEmpty());
 
     for (auto& clientIdentifier : contextIdentifiers) {
-        if (RefPtr document = Document::allDocumentsMap().get(clientIdentifier)) {
+        if (auto* document = Document::allDocumentsMap().get(clientIdentifier)) {
             updateController(*document, newController);
             continue;
         }
@@ -318,8 +325,10 @@ void SWClientConnection::clearPendingJobs()
 
 void SWClientConnection::registerServiceWorkerClients()
 {
-    for (auto& document : Document::allDocuments())
-        Ref { document.get() }->updateServiceWorkerClientData();
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            document->updateServiceWorkerClientData();
+    }
 
     SharedWorkerContextManager::singleton().forEachSharedWorker([] { return [] (auto& context) { context.updateServiceWorkerClientData(); }; });
     Worker::forEachWorker([] { return [] (auto& context) { context.updateServiceWorkerClientData(); }; });
@@ -330,7 +339,7 @@ void SWClientConnection::reportNetworkUsageToWorkerClient(ScriptExecutionContext
 {
     RELEASE_ASSERT(isMainThread());
 
-    if (RefPtr destinationDocument = Document::allDocumentsMap().get(destinationContextIdentifier)) {
+    if (auto* destinationDocument = Document::allDocumentsMap().get(destinationContextIdentifier)) {
         if (RefPtr resourceMonitor = destinationDocument->resourceMonitorIfExists())
             resourceMonitor->addNetworkUsage(bytesTransferredOverNetworkDelta);
     }

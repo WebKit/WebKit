@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGDefsElement.h"
 
+#include "JSSVGDefsElement.h"
 #include "LegacyRenderSVGHiddenContainer.h"
 #include "NodeDocument.h"
 #include "RenderSVGHiddenContainer.h"
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGDefsElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGDefsElement);
 
 inline SVGDefsElement::SVGDefsElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -41,9 +42,9 @@ inline SVGDefsElement::SVGDefsElement(const QualifiedName& tagName, Document& do
     ASSERT(hasTagName(SVGNames::defsTag));
 }
 
-Ref<SVGDefsElement> SVGDefsElement::create(const QualifiedName& tagName, Document& document)
+SVGDefsElement& SVGDefsElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGDefsElement(tagName, document));
+    return *new SVGDefsElement(tagName, document);
 }
 
 bool SVGDefsElement::isValid() const

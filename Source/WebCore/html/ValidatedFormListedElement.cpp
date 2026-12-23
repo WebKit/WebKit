@@ -72,7 +72,6 @@ ValidatedFormListedElement::ValidatedFormListedElement()
 
 ValidatedFormListedElement::~ValidatedFormListedElement()
 {
-    ASSERT(!m_validationMessage);
 }
 
 bool ValidatedFormListedElement::willValidate() const
@@ -94,20 +93,20 @@ bool ValidatedFormListedElement::willValidate() const
 bool ValidatedFormListedElement::computeWillValidate() const
 {
     if (m_isInsideDataList == TriState::Indeterminate) {
-        const Ref element = asHTMLElement();
-        m_isInsideDataList = triState(element->document().hasDataListElements() && ancestorsOfType<HTMLDataListElement>(element.get()).first());
+        auto& element = asHTMLElement();
+        m_isInsideDataList = triState(element.document().hasDataListElements() && ancestorsOfType<HTMLDataListElement>(element).first());
     }
     // readonly bars constraint validation for *all* <input> elements, regardless of the <input> type, for compat reasons.
     return m_isInsideDataList == TriState::False && !isDisabled() && !(m_hasReadOnlyAttribute && readOnlyBarsFromConstraintValidation());
 }
 
-void ValidatedFormListedElement::updateVisibleValidationMessage(Ref<HTMLElement> validationAnchor)
+void ValidatedFormListedElement::updateVisibleValidationMessage(HTMLElement& validationAnchor)
 {
-    Ref element = asHTMLElement();
-    if (!element->document().page() || !element->isConnected())
+    auto& element = asHTMLElement();
+    if (!element.document().page() || !element.isConnected())
         return;
     String message;
-    if (element->renderer() && willValidate())
+    if (element.renderer() && willValidate())
         message = validationMessage().trim(deprecatedIsSpaceOrNewline);
     if (!m_validationMessage)
         m_validationMessage = ValidationMessage::create(validationAnchor);
@@ -120,24 +119,23 @@ void ValidatedFormListedElement::hideVisibleValidationMessage()
         protect(m_validationMessage)->requestToHideMessage();
 }
 
-bool ValidatedFormListedElement::checkValidity(Vector<Ref<ValidatedFormListedElement>>* unhandledInvalidControls)
+bool ValidatedFormListedElement::checkValidity(Vector<GCPersistent<ValidatedFormListedElement>>* unhandledInvalidControls)
 {
     if (!willValidate() || isValidFormControlElement())
         return true;
     // An event handler can deref this object.
-    Ref element = asHTMLElement();
-    Ref protectedThis { element };
-    Ref originalDocument { element->document() };
-    auto event = Event::create(eventNames().invalidEvent, Event::CanBubble::No, Event::IsCancelable::Yes);
-    element->dispatchEvent(event);
-    if (!event->defaultPrevented() && unhandledInvalidControls && element->isConnected() && originalDocument.ptr() == &element->document())
+    auto& element = asHTMLElement();
+    auto& originalDocument = element.document();
+    auto& event = Event::create(eventNames().invalidEvent, Event::CanBubble::No, Event::IsCancelable::Yes);
+    element.dispatchEvent(event);
+    if (!event.defaultPrevented() && unhandledInvalidControls && element.isConnected() && &originalDocument == &element.document())
         unhandledInvalidControls->append(*this);
     return false;
 }
 
 bool ValidatedFormListedElement::reportValidity()
 {
-    Vector<Ref<ValidatedFormListedElement>> elements;
+    Vector<GCPersistent<ValidatedFormListedElement>> elements;
     if (checkValidity(&elements))
         return true;
 
@@ -146,25 +144,25 @@ bool ValidatedFormListedElement::reportValidity()
 
     // Needs to update layout now because we'd like to call isFocusable(),
     // which has !renderer()->needsLayout() assertion.
-    protect(asHTMLElement().document())->updateLayoutIgnorePendingStylesheets();
-    if (auto validationAnchor = focusableValidationAnchorElement())
-        focusAndShowValidationMessage(validationAnchor.releaseNonNull());
+    asHTMLElement().document().updateLayoutIgnorePendingStylesheets();
+    if (auto* validationAnchor = focusableValidationAnchorElement())
+        focusAndShowValidationMessage(*validationAnchor);
     else
         reportNonFocusableControlError();
 
     return false;
 }
 
-RefPtr<HTMLElement> ValidatedFormListedElement::focusableValidationAnchorElement()
+HTMLElement* ValidatedFormListedElement::focusableValidationAnchorElement()
 {
-    if (RefPtr validationAnchor = validationAnchorElement()) {
+    if (auto* validationAnchor = validationAnchorElement()) {
         if (validationAnchor->isConnected() && validationAnchor->isFocusable())
             return validationAnchor;
     }
     return nullptr;
 }
 
-void ValidatedFormListedElement::focusAndShowValidationMessage(Ref<HTMLElement> validationAnchor)
+void ValidatedFormListedElement::focusAndShowValidationMessage(HTMLElement& validationAnchor)
 {
     Ref protectedThis { *this };
     bool previousIsFocusingWithValidationMessage = m_isFocusingWithValidationMessage;
@@ -172,21 +170,21 @@ void ValidatedFormListedElement::focusAndShowValidationMessage(Ref<HTMLElement> 
     auto scopeExit = makeScopeExit([&] { m_isFocusingWithValidationMessage = previousIsFocusingWithValidationMessage; });
 
     // Calling focus() will scroll the element into view.
-    validationAnchor->focus();
+    validationAnchor.focus();
 
     // focus() will scroll the element into view and this scroll may happen asynchronously.
     // Because scrolling the view hides the validation message, we need to show the validation
     // message asynchronously as well.
-    if (RefPtr page = validationAnchor->document().page())
+    if (RefPtr page = validationAnchor.document().page())
         page->scheduleValidationMessageUpdate(*this, validationAnchor);
 }
 
 void ValidatedFormListedElement::reportNonFocusableControlError()
 {
-    Ref document = asHTMLElement().document();
-    if (document->frame()) {
+    auto& document = asHTMLElement().document();
+    if (document.frame()) {
         auto message = makeString("An invalid form control with name='"_s, name(), "' is not focusable."_s);
-        document->addConsoleMessage(MessageSource::Rendering, MessageLevel::Error, message);
+        document.addConsoleMessage(MessageSource::Rendering, MessageLevel::Error, message);
     }
 }
 
@@ -218,7 +216,7 @@ void ValidatedFormListedElement::setDisabledInternal(bool disabled, bool disable
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (changingDisabledState) {
-        emplace(styleInvalidation, protect(asHTMLElement()), {
+        emplace(styleInvalidation, asHTMLElement(), {
             { CSSSelector::PseudoClass::Disabled, newDisabledState },
             { CSSSelector::PseudoClass::Enabled, !newDisabledState },
         });
@@ -237,8 +235,8 @@ static void addInvalidElementToAncestorFromInsertionPoint(const HTMLElement& ele
     if (!insertionPointElement)
         return;
 
-    for (Ref ancestor : lineageOfType<HTMLFieldSetElement>(*insertionPointElement))
-        ancestor->addInvalidDescendant(element);
+    for (auto& ancestor : lineageOfType<HTMLFieldSetElement>(*insertionPointElement))
+        ancestor.addInvalidDescendant(element);
 }
 
 static void removeInvalidElementToAncestorFromInsertionPoint(const HTMLElement& element, ContainerNode* insertionPoint)
@@ -247,8 +245,8 @@ static void removeInvalidElementToAncestorFromInsertionPoint(const HTMLElement& 
     if (!insertionPointElement)
         return;
 
-    for (Ref ancestor : lineageOfType<HTMLFieldSetElement>(*insertionPointElement))
-        ancestor->removeInvalidDescendant(element);
+    for (auto& ancestor : lineageOfType<HTMLFieldSetElement>(*insertionPointElement))
+        ancestor.removeInvalidDescendant(element);
 }
 
 void ValidatedFormListedElement::updateValidity()
@@ -273,18 +271,18 @@ void ValidatedFormListedElement::updateValidity()
         if (willValidate) {
             if (!newIsValid) {
                 if (!belongsToFormThatIsBeingDestroyed())
-                    addInvalidElementToAncestorFromInsertionPoint(element, protect(element.parentNode()).get());
-                if (RefPtr form = this->form())
+                    addInvalidElementToAncestorFromInsertionPoint(element, element.parentNode());
+                if (auto* form = this->form())
                     form->addInvalidFormControl(element);
             } else {
                 if (!belongsToFormThatIsBeingDestroyed())
-                    removeInvalidElementToAncestorFromInsertionPoint(element, protect(element.parentNode()).get());
-                if (RefPtr form = this->form())
+                    removeInvalidElementToAncestorFromInsertionPoint(element, element.parentNode());
+                if (auto* form = this->form())
                     form->removeInvalidFormControlIfNeeded(element);
             }
         }
 
-        if (CheckedPtr cache = protect(element.document())->existingAXObjectCache())
+        if (CheckedPtr cache = element.document().existingAXObjectCache())
             cache->onValidityChange(element);
     }
 
@@ -292,8 +290,8 @@ void ValidatedFormListedElement::updateValidity()
     if (isShowingValidationMessage()) {
         // Calls updateVisibleValidationMessage() even if m_isValid is not
         // changed because a validation message can be changed.
-        if (auto validationAnchor = focusableValidationAnchorElement())
-            updateVisibleValidationMessage(validationAnchor.releaseNonNull());
+        if (auto* validationAnchor = focusableValidationAnchorElement())
+            updateVisibleValidationMessage(*validationAnchor);
     }
 }
 
@@ -322,7 +320,7 @@ void ValidatedFormListedElement::parseReadOnlyAttribute(const AtomString& value)
     bool newHasReadOnlyAttribute = !value.isNull();
     if (m_hasReadOnlyAttribute != newHasReadOnlyAttribute) {
         bool newMatchesReadWrite = supportsReadOnly() && !newHasReadOnlyAttribute;
-        Ref element = asHTMLElement();
+        auto& element = asHTMLElement();
 
         // :in-range/:out-of-range/:valid/:invalid depend on willValidate() which is affected by the readonly state.
         // Temporarily apply the new readonly state to compute the new pseudo-class values.
@@ -330,8 +328,8 @@ void ValidatedFormListedElement::parseReadOnlyAttribute(const AtomString& value)
         m_willValidateInitialized = false;
         bool newMatchesValid = matchesValidPseudoClass();
         bool newMatchesInvalid = matchesInvalidPseudoClass();
-        bool newMatchesInRange = element->isInRange();
-        bool newMatchesOutOfRange = element->isOutOfRange();
+        bool newMatchesInRange = element.isInRange();
+        bool newMatchesOutOfRange = element.isOutOfRange();
         // Restore old state so PseudoClassChangeInvalidation constructors capture the before-change state.
         m_hasReadOnlyAttribute = !newHasReadOnlyAttribute;
         m_willValidateInitialized = false;
@@ -354,7 +352,7 @@ void ValidatedFormListedElement::insertionSteps(Node::InsertionType insertionTyp
     updateWillValidateAndValidity();
     syncWithFieldsetAncestors(&parentOfInsertedTree);
 
-    FormListedElement::elementInsertedIntoAncestor(protect(asHTMLElement()), insertionType);
+    FormListedElement::elementInsertedIntoAncestor(asHTMLElement(), insertionType);
 
     if (!insertionType.connectedToDocument)
         resetFormOwner(FallbackToCurrentForm::Yes);
@@ -369,17 +367,17 @@ void ValidatedFormListedElement::setDataListAncestorState(TriState isInsideDataL
 
 void ValidatedFormListedElement::syncWithFieldsetAncestors(ContainerNode* insertionPoint)
 {
-    Ref element = asHTMLElement();
+    auto& element = asHTMLElement();
     if (matchesInvalidPseudoClass())
         addInvalidElementToAncestorFromInsertionPoint(element, insertionPoint);
-    bool mayHaveDisabledFieldsetAncestor = element->isConnected() ? element->document().hasConnectedDisabledFieldsetElement() : element->document().hasDisabledFieldsetElement();
+    bool mayHaveDisabledFieldsetAncestor = element.isConnected() ? element.document().hasConnectedDisabledFieldsetElement() : element.document().hasDisabledFieldsetElement();
     if (mayHaveDisabledFieldsetAncestor)
         setDisabledInternal(m_disabled, computeIsDisabledByFieldsetAncestor());
 }
 
 void ValidatedFormListedElement::removingSteps(Node::RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
-    Ref element = asHTMLElement();
+    auto& element = asHTMLElement();
     bool wasMatchingInvalidPseudoClass = matchesInvalidPseudoClass();
 
     m_validationMessage = nullptr;
@@ -403,21 +401,21 @@ void ValidatedFormListedElement::removingSteps(Node::RemovalType removalType, Co
 
 bool ValidatedFormListedElement::computeIsDisabledByFieldsetAncestor() const
 {
-    RefPtr<const Element> previousAncestor;
-    for (Ref ancestor : ancestorsOfType<Element>(protect(asHTMLElement()))) {
-        if (RefPtr fieldset = dynamicDowncast<HTMLFieldSetElement>(ancestor); fieldset && ancestor->hasAttributeWithoutSynchronization(disabledAttr)) {
+    const Element* previousAncestor = nullptr;
+    for (auto& ancestor : ancestorsOfType<Element>(asHTMLElement())) {
+        if (auto* fieldset = dynamicDowncast<HTMLFieldSetElement>(ancestor); fieldset && ancestor.hasAttributeWithoutSynchronization(disabledAttr)) {
             bool isInFirstLegend = is<HTMLLegendElement>(previousAncestor) && previousAncestor == fieldset->legend();
             return !isInFirstLegend;
         }
-        previousAncestor = ancestor.ptr();
+        previousAncestor = &ancestor;
     }
     return false;
 }
 
 void ValidatedFormListedElement::willChangeForm()
 {
-    if (RefPtr form = this->form())
-        form->removeInvalidFormControlIfNeeded(protect(asHTMLElement()));
+    if (auto* form = this->form())
+        form->removeInvalidFormControlIfNeeded(asHTMLElement());
     FormListedElement::willChangeForm();
 }
 
@@ -426,9 +424,9 @@ void ValidatedFormListedElement::didChangeForm()
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
 
     FormListedElement::didChangeForm();
-    if (RefPtr form = this->form()) {
+    if (auto* form = this->form()) {
         if (m_willValidateInitialized && m_willValidate && !isValidFormControlElement())
-            form->addInvalidFormControl(protect(asHTMLElement()));
+            form->addInvalidFormControl(asHTMLElement());
     }
 }
 
@@ -447,7 +445,7 @@ void ValidatedFormListedElement::disabledStateChanged()
 void ValidatedFormListedElement::readOnlyStateChanged()
 {
     updateWillValidateAndValidity();
-    protect(asHTMLElement())->invalidateRendererState();
+    asHTMLElement().invalidateRendererState();
 }
 
 void ValidatedFormListedElement::updateWillValidateAndValidity()
@@ -465,9 +463,9 @@ void ValidatedFormListedElement::updateWillValidateAndValidity()
     updateValidity();
 
     if (!m_willValidate && !wasValid) {
-        Ref element = asHTMLElement();
-        removeInvalidElementToAncestorFromInsertionPoint(element, protect(element->parentNode()).get());
-        if (RefPtr form = this->form())
+        auto& element = asHTMLElement();
+        removeInvalidElementToAncestorFromInsertionPoint(element, element.parentNode());
+        if (auto* form = this->form())
             form->removeInvalidFormControlIfNeeded(element);
     }
 
@@ -503,7 +501,7 @@ bool ValidatedFormListedElement::shouldAutocomplete() const
 {
     if (!form())
         return true;
-    return protect(form())->shouldAutocomplete();
+    return form()->shouldAutocomplete();
 }
 
 FormControlState ValidatedFormListedElement::saveFormControlState() const
@@ -513,7 +511,7 @@ FormControlState ValidatedFormListedElement::saveFormControlState() const
 
 void ValidatedFormListedElement::restoreFormControlStateIfNecessary()
 {
-    protect(asHTMLElement().document())->formController().restoreControlStateFor(*this);
+    asHTMLElement().document().formController().restoreControlStateFor(*this);
 }
 
 bool ValidatedFormListedElement::matchesValidPseudoClass() const
@@ -541,7 +539,7 @@ void ValidatedFormListedElement::setInteractedWithSinceLastFormSubmitEvent(bool 
     if (m_wasInteractedWithSinceLastFormSubmitEvent == interactedWith)
         return;
 
-    Style::PseudoClassChangeInvalidation styleInvalidation(protect(asHTMLElement()), {
+    Style::PseudoClassChangeInvalidation styleInvalidation(asHTMLElement(), {
         { CSSSelector::PseudoClass::UserValid, interactedWith && matchesValidPseudoClass() },
         { CSSSelector::PseudoClass::UserInvalid, interactedWith && matchesInvalidPseudoClass() },
     });
@@ -549,8 +547,8 @@ void ValidatedFormListedElement::setInteractedWithSinceLastFormSubmitEvent(bool 
     m_wasInteractedWithSinceLastFormSubmitEvent = interactedWith;
 
     if (willValidate() && valueMissing() && !customError()) {
-        Ref element = asHTMLElement();
-        if (CheckedPtr cache = protect(element->document())->existingAXObjectCache())
+        auto& element = asHTMLElement();
+        if (CheckedPtr cache = element.document().existingAXObjectCache())
             cache->onValidityChange(element);
     }
 }

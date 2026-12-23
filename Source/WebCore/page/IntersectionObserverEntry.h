@@ -27,7 +27,10 @@
 
 #include "DOMRectReadOnly.h"
 #include "Element.h"
-#include <wtf/RefCounted.h>
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
+#include "GCPersistent.h"
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
@@ -39,9 +42,10 @@ namespace WebCore {
 
 class Element;
 
-class IntersectionObserverEntry : public RefCounted<IntersectionObserverEntry> {
-    WTF_MAKE_TZONE_ALLOCATED(IntersectionObserverEntry);
+class IntersectionObserverEntry final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(IntersectionObserverEntry);
 public:
+    using GCRootType = IntersectionObserverEntry;
 
     struct Init {
         double time;
@@ -50,22 +54,24 @@ public:
         DOMRectInit intersectionRect;
         bool isIntersecting;
         double intersectionRatio;
-        Ref<Element> target;
+        GCPersistent<Element> target;
     };
 
-    static Ref<IntersectionObserverEntry> create(Init&& init)
+    static IntersectionObserverEntry& create(Init&& init)
     {
-        return adoptRef(*new IntersectionObserverEntry(WTF::move(init)));
+        return *new IntersectionObserverEntry(WTF::move(init));
     }
 
     double time() const { return m_time; }
     DOMRectReadOnly* rootBounds() const LIFETIME_BOUND { return m_rootBounds.get(); }
     DOMRectReadOnly& boundingClientRect() const LIFETIME_BOUND { return m_boundingClientRect; }
     DOMRectReadOnly& intersectionRect() const LIFETIME_BOUND { return m_intersectionRect; }
-    Element& target() const LIFETIME_BOUND { return m_target; }
+    Element& target() const LIFETIME_BOUND { return *m_target; }
 
     bool isIntersecting() const { return m_isIntersecting; }
     double intersectionRatio() const { return m_intersectionRatio; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_target.visit(visitor, *this); }
 
 private:
     explicit IntersectionObserverEntry(Init&&);
@@ -75,7 +81,7 @@ private:
     const Ref<DOMRectReadOnly> m_boundingClientRect;
     const Ref<DOMRectReadOnly> m_intersectionRect;
     double m_intersectionRatio { 0 };
-    const Ref<Element> m_target;
+    GCMember<Element> m_target;
     bool m_isIntersecting { false };
 };
 

@@ -255,7 +255,7 @@ void RenderTreeAsText::writeRenderObject(TextStream& ts, const RenderObject& o, 
         ts << " zI: "_s << value->value;
 
     if (o.node()) {
-        String tagName = getTagName(protect(o.node()));
+        String tagName = getTagName(o.node());
         // FIXME: Temporary hack to make tests pass by simulating the old generated content output.
         if (o.isPseudoElement() || (o.parent() && o.parent()->isPseudoElement()))
             tagName = emptyAtom();
@@ -263,7 +263,7 @@ void RenderTreeAsText::writeRenderObject(TextStream& ts, const RenderObject& o, 
             ts << " {"_s << tagName << '}';
             // flag empty or unstyled AppleStyleSpan because we never
             // want to leave them in the DOM
-            if (isEmptyOrUnstyledAppleStyleSpan(protect(o.node())))
+            if (isEmptyOrUnstyledAppleStyleSpan(o.node()))
                 ts << " *empty or unstyled AppleStyleSpan*"_s;
         }
     }
@@ -300,7 +300,7 @@ void RenderTreeAsText::writeRenderObject(TextStream& ts, const RenderObject& o, 
         writeSVGPaintingFeatures(ts, *svgModelObject, behavior);
 
         if (CheckedPtr svgShape = dynamicDowncast<RenderSVGShape>(*svgModelObject))
-            writeSVGGraphicsElement(ts, protect(svgShape->graphicsElement()));
+            writeSVGGraphicsElement(ts, svgShape->graphicsElement());
 
         writeDebugInfo(ts, o, behavior);
         return;
@@ -424,7 +424,7 @@ void RenderTreeAsText::writeRenderObject(TextStream& ts, const RenderObject& o, 
 void writeDebugInfo(TextStream& ts, const RenderObject& object, OptionSet<RenderAsTextFlag> behavior)
 {
     if (behavior.contains(RenderAsTextFlag::ShowIDAndClass)) {
-        if (RefPtr element = dynamicDowncast<Element>(object.node())) {
+        if (auto* element = dynamicDowncast<Element>(object.node())) {
             if (element->hasID())
                 ts << " id=\"" << element->getIdAttribute() << '"';
 
@@ -798,9 +798,9 @@ static String nodePosition(Node* node)
 {
     StringBuilder result;
 
-    RefPtr body = node->document().bodyOrFrameset();
-    RefPtr<Node> parent;
-    for (RefPtr n = node; n; n = parent) {
+    auto* body = node->document().bodyOrFrameset();
+    Node* parent = nullptr;
+    for (auto* n = node; n; n = parent) {
         parent = n->parentOrShadowHostNode();
         if (n != node)
             result.append(" of "_s);
@@ -832,13 +832,13 @@ static void writeSelection(TextStream& ts, const RenderBox& renderer)
 
     VisibleSelection selection = frame->selection().selection();
     if (selection.isCaret()) {
-        ts << "caret: position "_s << selection.start().deprecatedEditingOffset() << " of "_s << nodePosition(protect(selection.start().deprecatedNode()));
+        ts << "caret: position "_s << selection.start().deprecatedEditingOffset() << " of "_s << nodePosition(selection.start().deprecatedNode());
         if (selection.affinity() == Affinity::Upstream)
             ts << " (upstream affinity)"_s;
         ts << '\n';
     } else if (selection.isRange()) {
-        ts << "selection start: position "_s << selection.start().deprecatedEditingOffset() << " of "_s << nodePosition(protect(selection.start().deprecatedNode())) << '\n'
-            << "selection end:   position " << selection.end().deprecatedEditingOffset() << " of " << nodePosition(protect(selection.end().deprecatedNode())) << "\n";
+        ts << "selection start: position "_s << selection.start().deprecatedEditingOffset() << " of "_s << nodePosition(selection.start().deprecatedNode()) << '\n'
+            << "selection end:   position " << selection.end().deprecatedEditingOffset() << " of " << nodePosition(selection.end().deprecatedNode()) << "\n";
     }
 }
 
@@ -855,12 +855,12 @@ static TextStream createTextStream(const Document& document)
 
 TextStream createTextStream(const RenderView& view)
 {
-    return createTextStream(protect(view.document()));
+    return createTextStream(view.document());
 }
 
 static String externalRepresentation(RenderBox& renderer, OptionSet<RenderAsTextFlag> behavior)
 {
-    auto ts = createTextStream(protect(renderer.document()));
+    auto ts = createTextStream(renderer.document());
     if (!renderer.hasLayer())
         return ts.release();
 
@@ -946,15 +946,15 @@ static void writeCounterValuesFromChildren(TextStream& stream, const RenderEleme
 String counterValueForElement(Element* element)
 {
     // Make sure the element is not freed during the layout.
-    RefPtr<Element> elementRef(element);
-    Ref document = elementRef->document();
-    document->updateLayout();
+    Element* elementRef = element;
+    auto& document = elementRef->document();
+    document.updateLayout();
     auto stream = createTextStream(document);
     bool isFirstCounter = true;
     // The counter renderers should be children of :before or :after pseudo-elements.
-    if (RefPtr before = element->beforePseudoElement())
+    if (auto* before = element->beforePseudoElement())
         writeCounterValuesFromChildren(stream, protect(before->renderer()), isFirstCounter);
-    if (RefPtr after = element->afterPseudoElement())
+    if (auto* after = element->afterPseudoElement())
         writeCounterValuesFromChildren(stream, protect(after->renderer()), isFirstCounter);
     return stream.release();
 }
@@ -962,8 +962,7 @@ String counterValueForElement(Element* element)
 String markerTextForListItem(Element* element)
 {
     // Make sure the element is not freed during the layout.
-    RefPtr protectedElement { element };
-    protect(element->document())->updateLayout();
+    element->document().updateLayout();
 
     CheckedPtr renderer = dynamicDowncast<RenderListItem>(element->renderer());
     if (!renderer)

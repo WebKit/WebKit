@@ -230,7 +230,7 @@ float RenderSVGInlineText::computeNonScalingStrokeScaleForRenderer(const RenderO
                 return SVGTransformComputation(*layerRenderer).computeTransformToSVGRoot();
             return { };
         }
-        if (RefPtr element = dynamicDowncast<SVGElement>(renderer.node()))
+        if (auto* element = dynamicDowncast<SVGElement>(renderer.node()))
             return SVGRenderSupport::legacyNonScalingStrokeTransform(*element);
         return { };
     }();
@@ -261,7 +261,7 @@ void RenderSVGInlineText::computeNewScaledFontForStyle(const RenderObject& rende
         fontDescription.setOrientation(FontOrientation::Horizontal);
 
     scaledFont = FontCascade { WTF::move(fontDescription) };
-    scaledFont.update(protect(protect(renderer.document())->fontSelector()).ptr());
+    scaledFont.update(protect(renderer.document().fontSelector()).ptr());
 }
 
 }

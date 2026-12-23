@@ -33,12 +33,23 @@
 
 namespace WebCore::Style {
 
-void commitRelations(std::unique_ptr<Relations> relations)
+std::unique_ptr<CommittedRelations> makeCommittedRelations(const Relations& relations)
+{
+    if (relations.isEmpty())
+        return nullptr;
+    auto committedRelations = makeUnique<CommittedRelations>();
+    committedRelations->reserveInitialCapacity(relations.size());
+    for (auto& relation : relations)
+        committedRelations->append(CommittedRelation { *relation.node, relation.type, relation.value });
+    return committedRelations;
+}
+
+void commitRelations(std::unique_ptr<CommittedRelations> relations)
 {
     if (!relations)
         return;
     for (auto& relation : *relations) {
-        Ref node = const_cast<ContainerNode&>(*relation.node);
+        auto& node = const_cast<ContainerNode&>(*relation.node);
         switch (relation.type) {
         case Relation::AffectedByEmpty:
             downcast<Element>(node).setStyleAffectedByEmpty();
@@ -56,31 +67,31 @@ void commitRelations(std::unique_ptr<Relations> relations)
             break;
         }
         case Relation::ChildrenAffectedByForwardPositionalRules:
-            node->setChildrenAffectedByForwardPositionalRules();
+            node.setChildrenAffectedByForwardPositionalRules();
             break;
         case Relation::DescendantsAffectedByForwardPositionalRules:
-            node->setDescendantsAffectedByForwardPositionalRules();
+            node.setDescendantsAffectedByForwardPositionalRules();
             break;
         case Relation::ChildrenAffectedByBackwardPositionalRules:
-            node->setChildrenAffectedByBackwardPositionalRules();
+            node.setChildrenAffectedByBackwardPositionalRules();
             break;
         case Relation::DescendantsAffectedByBackwardPositionalRules:
-            node->setDescendantsAffectedByBackwardPositionalRules();
+            node.setDescendantsAffectedByBackwardPositionalRules();
             break;
         case Relation::ChildrenAffectedByFirstChildRules:
-            node->setChildrenAffectedByFirstChildRules();
+            node.setChildrenAffectedByFirstChildRules();
             break;
         case Relation::ChildrenAffectedByLastChildRules:
-            node->setChildrenAffectedByLastChildRules();
+            node.setChildrenAffectedByLastChildRules();
             break;
         case Relation::AffectedByHasWithBackwardSiblingRelationship:
-            node->setAffectedByHasWithBackwardSiblingRelationship();
+            node.setAffectedByHasWithBackwardSiblingRelationship();
             break;
         case Relation::AffectedByHasWithForwardSiblingRelationship:
-            node->setAffectedByHasWithForwardSiblingRelationship();
+            node.setAffectedByHasWithForwardSiblingRelationship();
             break;
         case Relation::AffectedByHasWithAdjacentSiblingRelationship:
-            node->setAffectedByHasWithAdjacentSiblingRelationship();
+            node.setAffectedByHasWithAdjacentSiblingRelationship();
             break;
         case Relation::NthChildIndex:
             downcast<Element>(node).setChildIndex(relation.value);
@@ -96,7 +107,7 @@ void commitElementResolutionFlags(const Element& element, const ComputedStyle& s
 
     if (flags.contains(ElementResolutionFlag::UsesViewportUnits)) {
         element.setStyleUsesViewportUnits();
-        protect(element.document())->setHasStyleWithViewportUnits();
+        element.document().setHasStyleWithViewportUnits();
     }
     if (flags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties))
         element.setStyleHasExplicitlyInheritedProperties();

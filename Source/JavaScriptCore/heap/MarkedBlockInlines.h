@@ -286,6 +286,8 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
                 m_directory->setIsDestructible(index(), false);
         }
         bool wasUnswept = m_directory->testAndClearIsUnswept(index());
+        if (wasUnswept)
+            m_directory->noteClearedUnsweptBlock(index());
         if (sweepMode == SweepToFreeList) {
             m_isFreeListed = true;
             m_directory->setIsEden(index(), true);

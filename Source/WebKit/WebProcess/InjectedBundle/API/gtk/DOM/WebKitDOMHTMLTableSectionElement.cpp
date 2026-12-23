@@ -234,7 +234,7 @@ WebKitDOMHTMLElement* webkit_dom_html_table_section_element_insert_row(WebKitDOM
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WEBKIT_DOM_HTML_ELEMENT(WebKit::kit(result.releaseReturnValue().ptr()));
+    return WEBKIT_DOM_HTML_ELEMENT(WebKit::kit(&result.releaseReturnValue()));
 }
 
 void webkit_dom_html_table_section_element_delete_row(WebKitDOMHTMLTableSectionElement* self, glong index, GError** error)
@@ -327,8 +327,8 @@ WebKitDOMHTMLCollection* webkit_dom_html_table_section_element_get_rows(WebKitDO
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_SECTION_ELEMENT(self), 0);
     WebCore::HTMLTableSectionElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->rows());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->rows());
+    return WebKit::kit(gobjectResult);
 }
 
 G_GNUC_END_IGNORE_DEPRECATIONS;

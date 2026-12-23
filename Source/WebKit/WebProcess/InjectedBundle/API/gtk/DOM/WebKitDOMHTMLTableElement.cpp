@@ -353,8 +353,8 @@ WebKitDOMHTMLElement* webkit_dom_html_table_element_create_t_head(WebKitDOMHTMLT
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLElement> gobjectResult = WTF::getPtr(item->createTHead());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLElement* gobjectResult = WTF::getPtr(item->createTHead());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_table_element_delete_t_head(WebKitDOMHTMLTableElement* self)
@@ -370,8 +370,8 @@ WebKitDOMHTMLElement* webkit_dom_html_table_element_create_t_foot(WebKitDOMHTMLT
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLElement> gobjectResult = WTF::getPtr(item->createTFoot());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLElement* gobjectResult = WTF::getPtr(item->createTFoot());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_table_element_delete_t_foot(WebKitDOMHTMLTableElement* self)
@@ -387,8 +387,8 @@ WebKitDOMHTMLElement* webkit_dom_html_table_element_create_caption(WebKitDOMHTML
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLElement> gobjectResult = WTF::getPtr(item->createCaption());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLElement* gobjectResult = WTF::getPtr(item->createCaption());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_table_element_delete_caption(WebKitDOMHTMLTableElement* self)
@@ -411,7 +411,7 @@ WebKitDOMHTMLElement* webkit_dom_html_table_element_insert_row(WebKitDOMHTMLTabl
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 void webkit_dom_html_table_element_delete_row(WebKitDOMHTMLTableElement* self, glong index, GError** error)
@@ -432,8 +432,8 @@ WebKitDOMHTMLTableCaptionElement* webkit_dom_html_table_element_get_caption(WebK
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLTableCaptionElement> gobjectResult = WTF::getPtr(item->caption());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLTableCaptionElement* gobjectResult = WTF::getPtr(item->caption());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_table_element_set_caption(WebKitDOMHTMLTableElement* self, WebKitDOMHTMLTableCaptionElement* value, GError** error)
@@ -456,8 +456,8 @@ WebKitDOMHTMLTableSectionElement* webkit_dom_html_table_element_get_t_head(WebKi
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLTableSectionElement> gobjectResult = WTF::getPtr(item->tHead());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLTableSectionElement* gobjectResult = WTF::getPtr(item->tHead());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_table_element_set_t_head(WebKitDOMHTMLTableElement* self, WebKitDOMHTMLTableSectionElement* value, GError** error)
@@ -480,8 +480,8 @@ WebKitDOMHTMLTableSectionElement* webkit_dom_html_table_element_get_t_foot(WebKi
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLTableSectionElement> gobjectResult = WTF::getPtr(item->tFoot());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLTableSectionElement* gobjectResult = WTF::getPtr(item->tFoot());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_table_element_set_t_foot(WebKitDOMHTMLTableElement* self, WebKitDOMHTMLTableSectionElement* value, GError** error)
@@ -504,8 +504,8 @@ WebKitDOMHTMLCollection* webkit_dom_html_table_element_get_rows(WebKitDOMHTMLTab
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->rows());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->rows());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_html_table_element_get_t_bodies(WebKitDOMHTMLTableElement* self)
@@ -513,8 +513,8 @@ WebKitDOMHTMLCollection* webkit_dom_html_table_element_get_t_bodies(WebKitDOMHTM
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_TABLE_ELEMENT(self), 0);
     WebCore::HTMLTableElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->tBodies());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->tBodies());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_table_element_get_align(WebKitDOMHTMLTableElement* self)

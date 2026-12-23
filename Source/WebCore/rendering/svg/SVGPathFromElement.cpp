@@ -199,7 +199,7 @@ static Path pathFromRectElement(const SVGRectElement& element)
 
 static Path pathFromUseElement(const SVGUseElement& element)
 {
-    RefPtr clipChildElement = element.clipChild();
+    auto* clipChildElement = WTF::getPtr(element.clipChild());
     if (!clipChildElement)
         return { };
 
@@ -207,7 +207,7 @@ static Path pathFromUseElement(const SVGUseElement& element)
     auto x = element.x().value(lengthContext);
     auto y = element.y().value(lengthContext);
 
-    auto path = pathFromGraphicsElement(*clipChildElement.get());
+    auto path = pathFromGraphicsElement(*clipChildElement);
     if (x || y)
         path.translate(FloatSize(x, y));
 

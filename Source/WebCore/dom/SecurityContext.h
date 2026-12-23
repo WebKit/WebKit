@@ -134,6 +134,8 @@ protected:
 
     void didFailToInitializeSecurityOrigin() { m_haveInitializedSecurityOrigin = false; }
 
+    std::unique_ptr<ContentSecurityPolicy> takeContentSecurityPolicy();
+
 private:
     virtual void securityOriginDidChange() { };
     void addSandboxFlags(SandboxFlags);

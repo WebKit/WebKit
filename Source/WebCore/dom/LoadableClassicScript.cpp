@@ -48,6 +48,10 @@ LoadableNonModuleScriptBase::LoadableNonModuleScriptBase(const AtomString& nonce
 
 LoadableNonModuleScriptBase::~LoadableNonModuleScriptBase()
 {
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_cachedScript));
+        return;
+    }
     if (RefPtr cachedScript = m_cachedScript)
         cachedScript->removeClient(*this);
 }

@@ -71,32 +71,32 @@ static void notifyObserversOfInitialStyle(Element& element, RenderElement& rende
 
 #if ENABLE(VIDEO)
     if (CheckedPtr media = dynamicDowncast<RenderMedia>(renderer)) {
-        Ref mediaElement = media->mediaElement();
-        mediaElement->visibilityDidChange();
-        mediaElement->dynamicRangeLimitDidChange(style->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        auto& mediaElement = media->mediaElement();
+        mediaElement.visibilityDidChange();
+        mediaElement.dynamicRangeLimitDidChange(style->dynamicRangeLimit().toPlatformDynamicRangeLimit());
     }
 #endif
 
 #if ENABLE(MODEL_ELEMENT)
     if (CheckedPtr model = dynamicDowncast<RenderModel>(renderer)) {
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
-        protect(model->modelElement())->dynamicRangeLimitDidChange(style->dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        model->modelElement().dynamicRangeLimitDidChange(style->dynamicRangeLimit().toPlatformDynamicRangeLimit());
 #endif
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-        protect(model->modelElement())->environmentMapStyleDidChange();
+        model->modelElement().environmentMapStyleDidChange();
 #endif
     }
 #endif
 
     if (is<RenderSVGPath>(renderer) || is<LegacyRenderSVGPath>(renderer)) {
-        if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(element))
+        if (auto* pathElement = dynamicDowncast<SVGPathElement>(element))
             pathElement->pathDidChange();
     }
 
     if (CheckedPtr textControl = dynamicDowncast<RenderTextControl>(renderer)) {
-        Ref textFormControl = textControl->textFormControlElement();
-        if (textFormControl->innerTextElement())
-            textFormControl->updatePlaceholderVisibility();
+        auto& textFormControl = textControl->textFormControlElement();
+        if (textFormControl.innerTextElement())
+            textFormControl.updatePlaceholderVisibility();
     }
 
     if (CheckedPtr stop = dynamicDowncast<RenderSVGGradientStop>(renderer))
@@ -113,12 +113,12 @@ void RenderTreeUpdater::Observers::didCreateRenderer(Element& element)
     // StyleChangeInvalidation::notifyTextManipulationController().
     if (CheckedPtr renderer = element.renderer(); !renderer || !renderer->isSkippedContent())
         element.clearShouldNotifyTextManipulationControllerIfDisplayed();
-    Ref document = element.document();
-    CheckedPtr textManipulationController = document->textManipulationControllerIfExists();
+    auto& document = element.document();
+    CheckedPtr textManipulationController = document.textManipulationControllerIfExists();
     if (textManipulationController) [[unlikely]]
         textManipulationController->didAddOrCreateRendererForNode(element);
 
-    if (CheckedPtr cache = document->axObjectCache())
+    if (CheckedPtr cache = document.axObjectCache())
         cache->onRendererCreated(element);
 }
 

@@ -45,6 +45,7 @@
 #include <WebCore/DocumentView.h>
 #include <WebCore/EventNames.h>
 #include <WebCore/FrameInlines.h>
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/HTMLImageElement.h>
 #include <WebCore/HTMLVideoElement.h>
 #include <WebCore/JSDOMPromiseDeferred.h>
@@ -170,13 +171,13 @@ void WebFullScreenManager::videoControlsManagerDidChange()
         return;
     }
 
-    RefPtr currentPlaybackControlsElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_page->playbackSessionManager().currentPlaybackControlsElement());
+    auto* currentPlaybackControlsElement = dynamicDowncast<WebCore::HTMLVideoElement>(m_page->playbackSessionManager().currentPlaybackControlsElement());
     if (!currentPlaybackControlsElement) {
         setPIPStandbyElement(nullptr);
         return;
     }
 
-    setPIPStandbyElement(currentPlaybackControlsElement.get());
+    setPIPStandbyElement(currentPlaybackControlsElement);
 #endif
 }
 
@@ -189,8 +190,8 @@ void WebFullScreenManager::setPIPStandbyElement(WebCore::HTMLVideoElement* pipSt
 #if !RELEASE_LOG_DISABLED
     auto logIdentifierForElement = [] (auto* element) { return element ? element->logIdentifier() : 0; };
 #endif
-    RefPtr previousPIPStandbyElement = m_pipStandbyElement;
-    ALWAYS_LOG(LOGIDENTIFIER, "old element ", logIdentifierForElement(previousPIPStandbyElement.get()), ", new element ", logIdentifierForElement(pipStandbyElement));
+    auto* previousPIPStandbyElement = m_pipStandbyElement.get();
+    ALWAYS_LOG(LOGIDENTIFIER, "old element ", logIdentifierForElement(previousPIPStandbyElement), ", new element ", logIdentifierForElement(pipStandbyElement));
 
     if (previousPIPStandbyElement)
         previousPIPStandbyElement->setVideoFullscreenStandby(false);
@@ -258,7 +259,7 @@ void WebFullScreenManager::setElement(WebCore::Element& element)
 
 void WebFullScreenManager::clearElement()
 {
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element)
         return;
 
@@ -323,13 +324,13 @@ void WebFullScreenManager::enterFullScreenForElement(Element& element, HTMLMedia
     setElement(element);
 
 #if PLATFORM(IOS_FAMILY) || (PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE))
-    if (m_page->videoPresentationManager().videoElementInPictureInPicture() && protect(m_element->document())->quirks().blocksEnteringStandardFullscreenFromPictureInPictureQuirk()) {
+    if (m_page->videoPresentationManager().videoElementInPictureInPicture() && m_element->document().quirks().blocksEnteringStandardFullscreenFromPictureInPictureQuirk()) {
         willEnterFullScreenCallback(Exception { ExceptionCode::NotAllowedError });
         didEnterFullScreenCallback(false);
         return;
     }
 
-    if (RefPtr currentPlaybackControlsElement = m_page->playbackSessionManager().currentPlaybackControlsElement())
+    if (auto* currentPlaybackControlsElement = m_page->playbackSessionManager().currentPlaybackControlsElement())
         currentPlaybackControlsElement->prepareForVideoFullscreenStandby();
 #endif
 
@@ -355,7 +356,7 @@ void WebFullScreenManager::enterFullScreenForElement(Element& element, HTMLMedia
         }
         if (image && image->isMaybePanoramic()) {
             // Check if responsive image might provide a larger source
-            RefPtr imageElement = dynamicDowncast<HTMLImageElement>(&element);
+            auto* imageElement = dynamicDowncast<HTMLImageElement>(&element);
             if (imageElement)
                 m_imageSourceBeforeViewportChange = imageElement->currentURL();
 
@@ -367,7 +368,7 @@ void WebFullScreenManager::enterFullScreenForElement(Element& element, HTMLMedia
             m_scaleFactor = m_page->viewportConfiguration().layoutSizeScaleFactor();
             m_minEffectiveWidth = m_page->viewportConfiguration().minimumEffectiveDeviceWidth();
             m_page->setViewportConfigurationViewLayoutSize(maxViewportSize, m_scaleFactor, m_minEffectiveWidth);
-            protect(element.document())->updateLayoutIgnorePendingStylesheets();
+            element.document().updateLayoutIgnorePendingStylesheets();
 
             URL newURL;
             if (imageElement)
@@ -409,7 +410,7 @@ void WebFullScreenManager::enterFullScreenForElement(Element& element, HTMLMedia
 
 void WebFullScreenManager::performEnterFullScreen()
 {
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element) {
         if (m_pendingWillEnterCallback)
             m_pendingWillEnterCallback(Exception { ExceptionCode::InvalidStateError });
@@ -467,12 +468,12 @@ void WebFullScreenManager::performEnterFullScreen()
     updateMainVideoElement();
 
 #if ENABLE(VIDEO_USES_ELEMENT_FULLSCREEN)
-    if (RefPtr mainVideoElement = m_mainVideoElement.get()) {
+    if (auto* mainVideoElement = m_mainVideoElement.get()) {
         bool fullscreenElementIsVideoElement = is<HTMLVideoElement>(*element);
 
         auto mainVideoElementSize = [&]() -> FloatSize {
 #if PLATFORM(VISION)
-            if (!fullscreenElementIsVideoElement && protect(element->document())->quirks().shouldDisableFullscreenVideoAspectRatioAdaptiveSizing())
+            if (!fullscreenElementIsVideoElement && element->document().quirks().shouldDisableFullscreenVideoAspectRatioAdaptiveSizing())
                 return { };
 #endif
             return FloatSize(mainVideoElement->videoWidth(), mainVideoElement->videoHeight());
@@ -485,7 +486,7 @@ void WebFullScreenManager::performEnterFullScreen()
     }
 #endif // ENABLE(VIDEO_USES_ELEMENT_FULLSCREEN)
 
-    if (RefPtr mainVideoElement = m_mainVideoElement)
+    if (auto* mainVideoElement = m_mainVideoElement.get())
         mediaDetails.isProjectedVideo = mainVideoElement->isSpatialVideoRendererActive();
 
     m_page->prepareToEnterElementFullScreen();
@@ -500,25 +501,25 @@ void WebFullScreenManager::performEnterFullScreen()
         m_page->sendWithAsyncReply(Messages::WebFullScreenManagerProxy::EnterInWindowFullScreen(*m_elementFrameIdentifier), [
             this,
             protectedThis = Ref { *this },
-            element = Ref { *element },
+            element = WebCore::GCPersistent { *element },
             mode = m_pendingMode,
             willEnterFullScreenCallback = WTF::move(m_pendingWillEnterCallback),
             didEnterFullScreenCallback = WTF::move(m_pendingDidEnterCallback)
         ] mutable {
-            willEnterFullScreen(element, WTF::move(willEnterFullScreenCallback), WTF::move(didEnterFullScreenCallback), mode);
+            willEnterFullScreen(*element, WTF::move(willEnterFullScreenCallback), WTF::move(didEnterFullScreenCallback), mode);
             m_inWindowFullScreenMode = true;
         });
     } else {
         ASSERT(m_elementFrameIdentifier);
-        m_page->sendWithAsyncReply(Messages::WebFullScreenManagerProxy::EnterFullScreen(*m_elementFrameIdentifier, protect(m_element->document())->quirks().blocksReturnToFullscreenFromPictureInPictureQuirk(), WTF::move(mediaDetails)), [
+        m_page->sendWithAsyncReply(Messages::WebFullScreenManagerProxy::EnterFullScreen(*m_elementFrameIdentifier, m_element->document().quirks().blocksReturnToFullscreenFromPictureInPictureQuirk(), WTF::move(mediaDetails)), [
             this,
             protectedThis = Ref { *this },
-            element = Ref { *element },
+            element = WebCore::GCPersistent { *element },
             willEnterFullScreenCallback = WTF::move(m_pendingWillEnterCallback),
             didEnterFullScreenCallback = WTF::move(m_pendingDidEnterCallback)
         ] (bool success) mutable {
             if (success) {
-                willEnterFullScreen(element, WTF::move(willEnterFullScreenCallback), WTF::move(didEnterFullScreenCallback));
+                willEnterFullScreen(*element, WTF::move(willEnterFullScreenCallback), WTF::move(didEnterFullScreenCallback));
                 return;
             }
             m_page->prepareToExitElementFullScreen();
@@ -593,7 +594,7 @@ void WebFullScreenManager::willEnterFullScreen(Element& element, CompletionHandl
 
     m_page->isInFullscreenChanged(WebPage::IsInFullscreenMode::Yes);
 
-    auto result = protect(protect(element.document())->fullscreen())->willEnterFullscreen(element, mode);
+    auto result = protect(element.document().fullscreen())->willEnterFullscreen(element, mode);
     if (result.hasException()) {
         close();
         willEnterFullscreenCallback(result);
@@ -605,7 +606,7 @@ void WebFullScreenManager::willEnterFullScreen(Element& element, CompletionHandl
 #if !PLATFORM(IOS_FAMILY)
     m_page->hidePageBanners();
 #endif
-    protect(element.document())->updateLayout();
+    element.document().updateLayout();
     m_finalFrameInMainFrameCoordinates = mainFrameRectOfContents(element);
 
     RefPtr frame = element.document().frame();
@@ -618,12 +619,12 @@ void WebFullScreenManager::willEnterFullScreen(Element& element, CompletionHandl
     m_page->sendWithAsyncReply(Messages::WebFullScreenManagerProxy::BeganEnterFullScreen(frame->frameID(), m_initialFrameInMainFrameCoordinates, m_finalFrameInMainFrameCoordinates), [
         this,
         protectedThis = Ref { *this },
-        element = Ref { element },
+        element = WebCore::GCPersistent { element },
         mode,
         completionHandler = WTF::move(didEnterFullscreenCallback)
     ] (bool success) mutable {
         // A later request may have replaced the element while this one was in flight.
-        if (m_element != element.ptr()) {
+        if (m_element != element.get()) {
             completionHandler(false);
             return;
         }
@@ -637,7 +638,7 @@ void WebFullScreenManager::willEnterFullScreen(Element& element, CompletionHandl
 
 void WebFullScreenManager::didEnterFullScreen(CompletionHandler<bool(bool)>&& completionHandler)
 {
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element) {
         completionHandler(false);
         return;
@@ -651,8 +652,8 @@ void WebFullScreenManager::didEnterFullScreen(CompletionHandler<bool(bool)>&& co
     }
 
 #if PLATFORM(IOS_FAMILY) || (PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE))
-    RefPtr currentPlaybackControlsElement = m_page->playbackSessionManager().currentPlaybackControlsElement();
-    setPIPStandbyElement(dynamicDowncast<WebCore::HTMLVideoElement>(currentPlaybackControlsElement.get()));
+    auto* currentPlaybackControlsElement = m_page->playbackSessionManager().currentPlaybackControlsElement();
+    setPIPStandbyElement(dynamicDowncast<WebCore::HTMLVideoElement>(currentPlaybackControlsElement));
 #endif
 
 #if ENABLE(VIDEO)
@@ -664,17 +665,17 @@ void WebFullScreenManager::didEnterFullScreen(CompletionHandler<bool(bool)>&& co
 
 void WebFullScreenManager::updateMainVideoElement()
 {
-    setMainVideoElement([&]() -> RefPtr<WebCore::HTMLVideoElement> {
+    setMainVideoElement([&] -> WebCore::HTMLVideoElement* {
         if (!m_element)
             return nullptr;
 
-        if (auto video = dynamicDowncast<WebCore::HTMLVideoElement>(*m_element))
+        if (auto* video = dynamicDowncast<WebCore::HTMLVideoElement>(*m_element))
             return video;
 
-        RefPtr<WebCore::HTMLVideoElement> mainVideo;
+        WebCore::HTMLVideoElement* mainVideo = nullptr;
         WebCore::FloatRect mainVideoBounds;
-        for (Ref video : WebCore::descendantsOfType<WebCore::HTMLVideoElement>(*m_element)) {
-            auto rendererAndBounds = video->boundingAbsoluteRectWithoutLayout();
+        for (auto& video : WebCore::descendantsOfType<WebCore::HTMLVideoElement>(*m_element)) {
+            auto rendererAndBounds = video.boundingAbsoluteRectWithoutLayout();
             if (!rendererAndBounds)
                 continue;
 
@@ -686,7 +687,7 @@ void WebFullScreenManager::updateMainVideoElement()
                 continue;
 
             mainVideoBounds = bounds;
-            mainVideo = WTF::move(video);
+            mainVideo = &video;
         }
         return mainVideo;
     }());
@@ -696,7 +697,7 @@ void WebFullScreenManager::updateMainVideoElement()
 
 void WebFullScreenManager::willExitFullScreen(CompletionHandler<void()>&& completionHandler)
 {
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element || !m_elementFrameIdentifier)
         return completionHandler();
     ALWAYS_LOG(LOGIDENTIFIER, "<", element->tagName(), " id=\"", element->getIdAttribute(), "\">");
@@ -706,7 +707,7 @@ void WebFullScreenManager::willExitFullScreen(CompletionHandler<void()>&& comple
 #endif
 
     m_finalFrameInMainFrameCoordinates = mainFrameRectOfContents(*element);
-    if (!protect(protect(element->document())->fullscreen())->willExitFullscreen()) {
+    if (!protect(element->document().fullscreen())->willExitFullscreen()) {
         close();
         return completionHandler();
     }
@@ -720,22 +721,22 @@ void WebFullScreenManager::willExitFullScreen(CompletionHandler<void()>&& comple
     });
 }
 
-static Vector<Ref<Element>> collectFullscreenElementsFromElement(Element* rawElement)
+static GCRootedVector<Element*> collectFullscreenElementsFromElement(Element* rawElement)
 {
     if (!rawElement)
         return { };
 
-    RefPtr document = rawElement->document();
+    auto* document = &rawElement->document();
 
     if (rawElement != protect(document->fullscreen())->fullscreenElement())
         return { };
 
-    RefPtr element = rawElement;
+    auto* element = rawElement;
 
-    Vector<Ref<Element>> fullscreenElements;
+    GCRootedVector<Element*> fullscreenElements;
 
     while (true) {
-        fullscreenElements.append(element.releaseNonNull());
+        fullscreenElements.append(element);
 
         document = document->parentDocument();
         if (!document)
@@ -760,7 +761,7 @@ void WebFullScreenManager::didExitFullScreen(CompletionHandler<void()>&& complet
 
     m_page->isInFullscreenChanged(WebPage::IsInFullscreenMode::No);
 
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element)
         return completionHandler();
 
@@ -769,13 +770,13 @@ void WebFullScreenManager::didExitFullScreen(CompletionHandler<void()>&& complet
     setFullscreenInsets(WebCore::FloatBoxExtent());
     setFullscreenAutoHideDuration(0_s);
 
-    auto fullscreenElements = collectFullscreenElementsFromElement(element.get());
+    auto fullscreenElements = collectFullscreenElementsFromElement(element);
 
     completionHandler();
 
     // Ensure the element (and all its parent fullscreen elements) that just exited fullscreen are still in view:
     while (!fullscreenElements.isEmpty()) {
-        auto fullscreenElement = fullscreenElements.takeLast();
+        auto* fullscreenElement = fullscreenElements.takeLast();
         fullscreenElement->scrollIntoViewIfNotVisible(true, AllowScrollingOverflowHidden::No);
     }
 
@@ -793,7 +794,7 @@ void WebFullScreenManager::setAnimatingFullScreen(bool animating)
 {
     if (!m_element)
         return;
-    protect(protect(m_element->document())->fullscreen())->setAnimatingFullscreen(animating);
+    protect(m_element->document().fullscreen())->setAnimatingFullscreen(animating);
 }
 
 void WebFullScreenManager::requestRestoreFullScreen(CompletionHandler<void(bool)>&& completionHandler)
@@ -802,15 +803,15 @@ void WebFullScreenManager::requestRestoreFullScreen(CompletionHandler<void(bool)
     if (m_element)
         return completionHandler(false);
 
-    auto element = RefPtr { m_elementToRestore.get() };
+    auto* element = m_elementToRestore.get();
     if (!element) {
         ALWAYS_LOG(LOGIDENTIFIER, "no element to restore");
         return completionHandler(false);
     }
 
     ALWAYS_LOG(LOGIDENTIFIER, "<", element->tagName(), " id=\"", element->getIdAttribute(), "\">");
-    WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, protect(element->document()).ptr());
-    protect(protect(element->document())->fullscreen())->requestFullscreen(*element, WebCore::DocumentFullscreen::FullscreenCheckType::ExemptIFrameAllowFullscreenRequirement, [completionHandler = WTF::move(completionHandler)](auto result) mutable {
+    WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, &element->document());
+    protect(element->document().fullscreen())->requestFullscreen(*element, WebCore::DocumentFullscreen::FullscreenCheckType::ExemptIFrameAllowFullscreenRequirement, [completionHandler = WTF::move(completionHandler)](auto result) mutable {
         completionHandler(!result.hasException());
     });
 }
@@ -823,14 +824,14 @@ void WebFullScreenManager::requestExitFullScreen()
         return;
     }
 
-    if (!protect(m_element->document())->frame()) {
+    if (!m_element->document().frame()) {
         ALWAYS_LOG(LOGIDENTIFIER, "fullscreen element's document has no frame, closing");
         close();
         return;
     }
 
     RefPtr localMainFrame = m_page->localMainFrame();
-    RefPtr topDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* topDocument = localMainFrame ? localMainFrame->document() : nullptr;
     if (topDocument && !protect(topDocument->fullscreen())->fullscreenElement()) {
         ALWAYS_LOG(LOGIDENTIFIER, "top document not in fullscreen, closing");
         close();
@@ -838,7 +839,7 @@ void WebFullScreenManager::requestExitFullScreen()
     }
 
     ALWAYS_LOG(LOGIDENTIFIER);
-    protect(protect(m_element->document())->fullscreen())->fullyExitFullscreen();
+    protect(m_element->document().fullscreen())->fullyExitFullscreen();
 }
 
 void WebFullScreenManager::close()
@@ -866,12 +867,12 @@ void WebFullScreenManager::setFullscreenAutoHideDuration(Seconds duration)
 void WebFullScreenManager::handleEvent(WebCore::ScriptExecutionContext& context, WebCore::Event& event)
 {
 #if ENABLE(VIDEO)
-    RefPtr targetElement = dynamicDowncast<WebCore::Element>(event.currentTarget());
+    auto* targetElement = dynamicDowncast<WebCore::Element>(event.currentTarget());
     if (!m_element || !targetElement)
         return;
 
-    Ref document = m_element->document();
-    if (&context != document.ptr() || !protect(document->fullscreen())->isFullscreen())
+    auto& document = m_element->document();
+    if (&context != &document || !protect(document.fullscreen())->isFullscreen())
         return;
 
     if (targetElement == m_element)
@@ -897,12 +898,12 @@ void WebFullScreenManager::handleEvent(WebCore::ScriptExecutionContext& context,
 #if ENABLE(IMAGE_ANALYSIS)
 void WebFullScreenManager::mainVideoElementTextRecognitionTimerFired()
 {
-    if (!m_element || !protect(protect(m_element->document())->fullscreen())->isFullscreen())
+    if (!m_element || !protect(m_element->document().fullscreen())->isFullscreen())
         return;
 
     updateMainVideoElement();
 
-    RefPtr mainVideoElement = m_mainVideoElement.get();
+    auto* mainVideoElement = m_mainVideoElement.get();
     if (!mainVideoElement || !mainVideoElement->paused() || mainVideoElement->seeking()) {
         endTextRecognitionForMainVideoIfNeeded();
         return;
@@ -931,9 +932,8 @@ void WebFullScreenManager::endTextRecognitionForMainVideoIfNeeded()
 }
 #endif // ENABLE(IMAGE_ANALYSIS)
 
-void WebFullScreenManager::setMainVideoElement(RefPtr<WebCore::HTMLVideoElement>&& elementMoveIn)
+void WebFullScreenManager::setMainVideoElement(WebCore::HTMLVideoElement* element)
 {
-    const RefPtr element = WTF::move(elementMoveIn);
     if (element == m_mainVideoElement.get())
         return;
 
@@ -944,7 +944,7 @@ void WebFullScreenManager::setMainVideoElement(RefPtr<WebCore::HTMLVideoElement>
         WebCore::eventNames().pauseEvent,
     };
 
-    if (RefPtr mainVideoElement = m_mainVideoElement.get()) {
+    if (auto* mainVideoElement = m_mainVideoElement.get()) {
         for (auto& eventName : eventsToObserve.get())
             mainVideoElement->removeEventListener(eventName, *this, { });
 
@@ -987,16 +987,16 @@ void WebFullScreenManager::enterFullScreenForOwnerElements(WebCore::FrameIdentif
     if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(coreFrame))
         remoteFrame->setHasFullscreenElement(true);
 
-    Vector<Ref<Element>> elements;
+    GCRootedVector<Element*> elements;
     for (Ref frame : inclusiveAncestorFrames(*coreFrame)) {
-        if (RefPtr element = frame->ownerElement())
-            elements.append(element.releaseNonNull());
+        if (auto* element = frame->ownerElement())
+            elements.append(element);
     }
-    for (auto element : elements | std::views::reverse)
-        DocumentFullscreen::elementEnterFullscreen(element);
+    for (auto* element : elements | std::views::reverse)
+        DocumentFullscreen::elementEnterFullscreen(*element);
 
     if (!elements.isEmpty())
-        protect(elements.last()->document())->updateLayout();
+        elements.last()->document().updateLayout();
 
     completionHandler();
 }
@@ -1019,7 +1019,7 @@ void WebFullScreenManager::exitFullScreenInMainFrame(CompletionHandler<void()>&&
 
     DocumentFullscreen::finishExitFullscreen(*mainFrame, DocumentFullscreen::ExitMode::Resize);
     if (RefPtr localMainFrame = m_page->localMainFrame()) {
-        if (RefPtr document = localMainFrame->document())
+        if (auto* document = localMainFrame->document())
             document->updateLayout();
         if (auto scrollPosition = std::exchange(m_mainFrameScrollPositionToRestore, std::nullopt)) {
             if (RefPtr view = localMainFrame->view())

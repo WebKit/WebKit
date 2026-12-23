@@ -32,6 +32,8 @@
 #include <WebCore/ExceptionOr.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/IntRect.h>
 #include <wtf/CompletionHandler.h>
@@ -113,8 +115,8 @@ protected:
     WebCore::IntPoint m_scrollPosition;
     std::optional<WebCore::IntPoint> m_mainFrameScrollPositionToRestore;
     const Ref<WebPage> m_page;
-    RefPtr<WebCore::Element> m_element;
-    WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementToRestore;
+    WebCore::GCPersistent<WebCore::Element> m_element;
+    WebCore::GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_elementToRestore;
     std::optional<WebCore::FrameIdentifier> m_elementFrameIdentifier;
 #if ENABLE(QUICKLOOK_FULLSCREEN)
     WebCore::FloatSize m_oldSize;
@@ -122,7 +124,7 @@ protected:
     double m_minEffectiveWidth { 0 };
 #endif
 #if ENABLE(VIDEO)
-    RefPtr<WebCore::HTMLVideoElement> m_pipStandbyElement;
+    WebCore::GCPersistent<WebCore::HTMLVideoElement> m_pipStandbyElement;
 #endif
 
 private:
@@ -147,9 +149,9 @@ private:
     void mainVideoElementTextRecognitionTimerFired();
 #endif
     void updateMainVideoElement();
-    void setMainVideoElement(RefPtr<WebCore::HTMLVideoElement>&&);
+    void setMainVideoElement(WebCore::HTMLVideoElement*);
 
-    WeakPtr<WebCore::HTMLVideoElement> m_mainVideoElement;
+    WebCore::GCWeak<WebCore::HTMLVideoElement> m_mainVideoElement;
 #if ENABLE(IMAGE_ANALYSIS)
     RunLoop::Timer m_mainVideoElementTextRecognitionTimer;
     bool m_isPerformingTextRecognitionInMainVideo { false };

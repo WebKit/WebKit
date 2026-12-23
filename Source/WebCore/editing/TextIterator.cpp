@@ -36,6 +36,7 @@
 #include "ElementInlines.h"
 #include "ElementRareData.h"
 #include "FontCascade.h"
+#include "GCRootedContainers.h"
 #include "HTMLAttachmentElement.h"
 #include "HTMLBodyElement.h"
 #include "HTMLElement.h"
@@ -199,7 +200,7 @@ bool BitStack::top() const
 // --------
 
 // This function is like Range::pastLastNode, except for the fact that it can climb up out of shadow trees.
-NODELETE static RefPtr<Node> nextInPreOrderCrossingShadowBoundaries(Node& rangeEndContainer, int rangeEndOffset)
+NODELETE static Node* nextInPreOrderCrossingShadowBoundaries(Node& rangeEndContainer, int rangeEndOffset)
 {
     if (rangeEndOffset >= 0 && !rangeEndContainer.isCharacterDataNode()) {
         if (auto* next = rangeEndContainer.traverseToChildAt(rangeEndOffset))
@@ -254,20 +255,20 @@ static void setUpFullyClippedStack(BitStack& stack, Node& node, TextIteratorBeha
 {
     // Put the nodes in a vector so we can iterate in reverse order.
     // FIXME: This (and TextIterator in general) should use ComposedTreeIterator.
-    Vector<Ref<Node>, 100> ancestry;
-    for (RefPtr parent = node.parentOrShadowHostNode(); parent; parent = parent->parentOrShadowHostNode())
-        ancestry.append(*parent);
+    GCRootedVector<Node*, 100> ancestry;
+    for (auto* parent = node.parentOrShadowHostNode(); parent; parent = parent->parentOrShadowHostNode())
+        ancestry.append(parent);
 
     // Call pushFullyClippedState on each node starting with the earliest ancestor.
     size_t size = ancestry.size();
     for (size_t i = 0; i < size; ++i)
-        pushFullyClippedState(stack, ancestry[size - i - 1], behaviors);
+        pushFullyClippedState(stack, *ancestry[size - i - 1], behaviors);
     pushFullyClippedState(stack, node, behaviors);
 }
 
 static bool isClippedByFrameAncestor(const Document& document, TextIteratorBehaviors behaviors)
 {
-    if (RefPtr owner = document.ownerElement())
+    if (auto* owner = document.ownerElement())
         return isFrameOwnerFullyClipped(*owner, behaviors);
 
     // With site isolation, the owner of a root frame is in another process.
@@ -279,7 +280,7 @@ bool isFrameOwnerFullyClipped(HTMLFrameOwnerElement& owner, TextIteratorBehavior
 {
     BitStack ownerClipStack;
     setUpFullyClippedStack(ownerClipStack, owner, behaviors);
-    return ownerClipStack.top() || isClippedByFrameAncestor(protect(owner.document()), behaviors);
+    return ownerClipStack.top() || isClippedByFrameAncestor(owner.document(), behaviors);
 }
 
 // FIXME: editingIgnoresContent and isRendererReplacedElement try to do the same job.
@@ -296,7 +297,7 @@ bool isRendererReplacedElement(RenderObject* renderer, TextIteratorBehaviors beh
     if (renderer->isImage() || renderer->isRenderWidget() || renderer->isRenderMedia() || isAttachment)
         return true;
 
-    if (RefPtr element = dynamicDowncast<Element>(renderer->node())) {
+    if (auto* element = dynamicDowncast<Element>(renderer->node())) {
         if (isAnyOf<HTMLFormControlElement, HTMLLegendElement, HTMLProgressElement>(*element) || element->hasTagName(meterTag))
             return true;
         if (equalLettersIgnoringASCIICase(element->attributeWithoutSynchronization(roleAttr), "img"_s))
@@ -364,22 +365,22 @@ void TextIteratorCopyableText::appendToStringBuilder(StringBuilder& builder) con
 NODELETE static Node* firstNode(const BoundaryPoint& point)
 {
     if (point.container->isCharacterDataNode())
-        return point.container.ptr();
+        return point.container.get();
     if (auto* child = point.container->traverseToChildAt(point.offset))
         return child;
     if (!point.offset)
-        return point.container.ptr();
-    return NodeTraversal::nextSkippingChildren(point.container);
+        return point.container.get();
+    return NodeTraversal::nextSkippingChildren(*point.container);
 }
 
 TextIterator::TextIterator(const SimpleRange& range, TextIteratorBehaviors behaviors)
     : m_behaviors(behaviors)
-    , m_startContainer(range.start.container.ptr())
-    , m_endContainer(range.end.container.ptr())
+    , m_startContainer(range.start.container.get())
+    , m_endContainer(range.end.container.get())
 {
     ASSERT(!m_behaviors.contains(TextIteratorBehavior::EmitsObjectReplacementCharacters) || !m_behaviors.contains(TextIteratorBehavior::EmitsObjectReplacementCharactersForImages));
 
-    protect(range.start.document())->updateLayoutIgnorePendingStylesheets();
+    range.start.document().updateLayoutIgnorePendingStylesheets();
 
     m_startOffset = range.start.offset;
     m_endOffset = range.end.offset;
@@ -393,8 +394,8 @@ TextIterator::TextIterator(const SimpleRange& range, TextIteratorBehaviors behav
 
 void TextIterator::init()
 {
-    RefPtr currentNode = m_currentNode;
-    if (m_behaviors.contains(TextIteratorBehavior::ClipsToFrameAncestors) && isClippedByFrameAncestor(protect(currentNode->document()), m_behaviors))
+    auto* currentNode = m_currentNode.get();
+    if (m_behaviors.contains(TextIteratorBehavior::ClipsToFrameAncestors) && isClippedByFrameAncestor(currentNode->document(), m_behaviors))
         return;
 
     setUpFullyClippedStack(m_fullyClippedStack, *currentNode, m_behaviors);
@@ -403,7 +404,7 @@ void TextIterator::init()
 
     m_pastEndNode = nextInPreOrderCrossingShadowBoundaries(*m_endContainer, m_endOffset);
 
-    m_positionNode = currentNode.get();
+    m_positionNode = currentNode;
 
     advance();
 }
@@ -493,15 +494,16 @@ void TextIterator::advance()
     m_isBlockNewline = false;
 
     // handle remembered node that needed a newline after the text node's newline
-    if (RefPtr nodeForAdditionalNewline = std::exchange(m_nodeForAdditionalNewline, nullptr).get()) {
+    if (auto* nodeForAdditionalNewline = m_nodeForAdditionalNewline.get()) {
+        m_nodeForAdditionalNewline = nullptr;
         // Emit the extra newline, and position it *inside* m_node, after m_node's 
         // contents, in case it's a block, in the same way that we position the first 
         // newline. The range for the emitted newline should start where the line
         // break begins.
         // FIXME: It would be cleaner if we emitted two newlines during the last 
         // iteration, instead of using m_needsAnotherNewline.
-        RefPtr parentNode = nodeForAdditionalNewline->parentNode();
-        emitCharacter('\n', WTF::move(parentNode), WTF::move(nodeForAdditionalNewline), 1, 1);
+        auto* parentNode = nodeForAdditionalNewline->parentNode();
+        emitCharacter('\n', parentNode, nodeForAdditionalNewline, 1, 1);
         m_isBlockNewline = true;
         return;
     }
@@ -551,25 +553,25 @@ void TextIterator::advance()
         // find a new current node to handle in depth-first manner,
         // calling exitNode() as we come back thru a parent node
 
-        RefPtr next = m_handledChildren ? nullptr : firstChild(m_behaviors, *protect(m_currentNode));
+        auto* next = m_handledChildren ? nullptr : firstChild(m_behaviors, *m_currentNode);
         m_offset = 0;
         if (!next) {
-            RefPtr currentNode = m_currentNode;
+            auto* currentNode = m_currentNode.get();
             next = nextSibling(m_behaviors, *currentNode);
             if (!next) {
                 bool pastEnd = nextNode(m_behaviors, *currentNode) == m_pastEndNode;
-                RefPtr parentNode = parentNodeOrShadowHost(m_behaviors, *currentNode);
+                auto* parentNode = parentNodeOrShadowHost(m_behaviors, *currentNode);
                 while (!next && parentNode) {
                     if ((pastEnd && parentNode == m_endContainer.get()) || isDescendantOf(m_behaviors, *m_endContainer, *parentNode))
                         return;
                     bool haveRenderer = isRendererAccessible(protect(currentNode->renderer()), m_behaviors);
-                    RefPtr exitedNode = WTF::move(currentNode);
-                    m_currentNode = WTF::move(parentNode);
-                    currentNode = m_currentNode;
+                    auto* exitedNode = currentNode;
+                    m_currentNode = parentNode;
+                    currentNode = m_currentNode.get();
                     m_fullyClippedStack.pop();
                     parentNode = parentNodeOrShadowHost(m_behaviors, *currentNode);
                     if (haveRenderer)
-                        exitNode(exitedNode.get());
+                        exitNode(exitedNode);
                     if (m_positionNode) {
                         m_handledNode = true;
                         m_handledChildren = true;
@@ -577,15 +579,15 @@ void TextIterator::advance()
                     }
                     next = nextSibling(m_behaviors, *currentNode);
                     if (next && isRendererAccessible(protect(currentNode->renderer()), m_behaviors))
-                        exitNode(currentNode.get());
+                        exitNode(currentNode);
                 }
             }
             m_fullyClippedStack.pop();            
         }
 
         // set the new current node
-        m_currentNode = WTF::move(next);
-        if (RefPtr currentNode = m_currentNode)
+        m_currentNode = next;
+        if (auto* currentNode = m_currentNode.get())
             pushFullyClippedState(m_fullyClippedStack, *currentNode, m_behaviors);
         m_handledNode = false;
         m_handledChildren = false;
@@ -624,13 +626,13 @@ static bool containsCollapsibleWhiteSpace(StringView text, const RenderText& ren
 
 bool TextIterator::handleTextNode()
 {
-    Ref textNode = downcast<Text>(protect(m_currentNode).releaseNonNull());
+    auto& textNode = downcast<Text>(*m_currentNode);
 
     if (m_fullyClippedStack.top() && !m_behaviors.contains(TextIteratorBehavior::IgnoresStyleVisibility))
         return false;
 
-    CheckedRef renderer = *textNode->renderer();
-    m_lastTextNode = textNode.ptr();
+    CheckedRef renderer = *textNode.renderer();
+    m_lastTextNode = &textNode;
     auto rendererText = rendererTextForBehavior(renderer.get());
     CheckedPtr textFragmentWithRemainingTextAfterFirstLetter = dynamicDowncast<RenderTextFragment>(renderer.get());
 
@@ -638,7 +640,7 @@ bool TextIterator::handleTextNode()
     if (!renderer->style().collapseWhiteSpace()) {
         int runStart = m_offset;
         if (m_lastTextNodeEndedWithCollapsedSpace && hasVisibleTextNode(renderer)) {
-            emitCharacter(' ', WTF::move(textNode), nullptr, runStart, runStart);
+            emitCharacter(' ', &textNode, nullptr, runStart, runStart);
             return false;
         }
         if (textFragmentWithRemainingTextAfterFirstLetter && !m_handledFirstLetter && !m_offset) {
@@ -654,7 +656,7 @@ bool TextIterator::handleTextNode()
         if (renderer->style().visibility() != Visibility::Visible && !m_behaviors.contains(TextIteratorBehavior::IgnoresStyleVisibility))
             return false;
         int rendererTextLength = rendererText.length();
-        int end = (textNode.ptr() == m_endContainer) ? m_endOffset : INT_MAX;
+        int end = (&textNode == m_endContainer.get()) ? m_endOffset : INT_MAX;
         if (textFragmentWithRemainingTextAfterFirstLetter && textFragmentWithRemainingTextAfterFirstLetter->firstLetter()) {
             runStart = convertNodeOffsetToOffsetInTextFragment(*textFragmentWithRemainingTextAfterFirstLetter, std::max(0, runStart));
             end = end == INT_MAX ? INT_MAX : static_cast<int>(convertNodeOffsetToOffsetInTextFragment(*textFragmentWithRemainingTextAfterFirstLetter, end));
@@ -685,9 +687,9 @@ bool TextIterator::handleTextNode()
 
 void TextIterator::handleTextRun()
 {
-    Ref textNode = downcast<Text>(protect(m_currentNode).releaseNonNull());
+    auto& textNode = downcast<Text>(*m_currentNode);
 
-    CheckedRef renderer = m_firstLetterText ? *m_firstLetterText : *textNode->renderer();
+    CheckedRef renderer = m_firstLetterText ? *m_firstLetterText : *textNode.renderer();
     if (renderer->style().visibility() != Visibility::Visible && !m_behaviors.contains(TextIteratorBehavior::IgnoresStyleVisibility)) {
         m_textRun = { };
         return;
@@ -709,7 +711,7 @@ void TextIterator::handleTextRun()
 
     auto rendererText = rendererTextForBehavior(renderer.get());
     auto rangeStart = toFragmentLocal(m_offset);
-    auto rangeEnd = textNode.ptr() == m_endContainer ? std::make_optional(toFragmentLocal(m_endOffset)) : std::nullopt;
+    auto rangeEnd = &textNode == m_endContainer ? std::make_optional(toFragmentLocal(m_endOffset)) : std::nullopt;
     while (m_textRun) {
         auto textRunStart = m_textRun->start();
         auto textRunEnd = textRunStart + m_textRun->length();
@@ -722,13 +724,13 @@ void TextIterator::handleTextRun()
         auto hasPrecedingCollapsedWhitespace = m_lastTextNodeEndedWithCollapsedSpace || (m_textRun == firstTextRun && textRunStart == runStart && runStart && containsCollapsibleWhiteSpace(StringView { rendererText }.left(runStart), renderer));
         auto shouldEmitWhitespace = !isAfterRangeEnd && hasPrecedingCollapsedWhitespace && m_lastCharacter && !renderer->style().isCollapsibleWhiteSpace(m_lastCharacter);
         if (shouldEmitWhitespace) {
-            if (m_lastTextNode == textNode.ptr() && runStart && renderer->style().isCollapsibleWhiteSpace(rendererText[runStart - 1])) {
+            if (m_lastTextNode.get() == &textNode && runStart && renderer->style().isCollapsibleWhiteSpace(rendererText[runStart - 1])) {
                 unsigned spaceRunStart = runStart - 1;
                 while (spaceRunStart && renderer->style().isCollapsibleWhiteSpace(rendererText[spaceRunStart - 1]))
                     --spaceRunStart;
-                emitCharacter(' ', WTF::move(textNode), nullptr, spaceRunStart, spaceRunStart + 1);
+                emitCharacter(' ', &textNode, nullptr, spaceRunStart, spaceRunStart + 1);
             } else
-                emitCharacter(' ', WTF::move(textNode), nullptr, runStart, runStart);
+                emitCharacter(' ', &textNode, nullptr, runStart, runStart);
             return;
         }
 
@@ -744,7 +746,7 @@ void TextIterator::handleTextRun()
             // This effectively translates collapsible newlines and tabs to spaces without copying the text.
             // For white-space:pre-line, newlines are preserved rather than collapsed to spaces.
             if (isCollapsibleNewlineOrTab(rendererText[runStart])) {
-                emitCharacter(' ', textNode.copyRef(), nullptr, runStart, runStart + 1);
+                emitCharacter(' ', &textNode, nullptr, runStart, runStart + 1);
                 m_offset = toNodeOffset(runStart + 1);
             } else {
                 auto subrunEnd = runStart + 1;
@@ -834,24 +836,24 @@ bool TextIterator::handleReplacedElement()
         return false;
 
     if (m_lastTextNodeEndedWithCollapsedSpace) {
-        emitCharacter(' ', protect(m_lastTextNode->parentNode()), m_lastTextNode.copyRef(), 1, 1);
+        emitCharacter(' ', m_lastTextNode->parentNode(), m_lastTextNode.get(), 1, 1);
         return false;
     }
 
     if (CheckedPtr renderTextControl = dynamicDowncast<RenderTextControl>(*renderer); renderTextControl && m_behaviors.contains(TextIteratorBehavior::EntersTextControls)) {
-        if (auto innerTextElement = protect(renderTextControl->textFormControlElement())->innerTextElement()) {
+        if (auto* innerTextElement = renderTextControl->textFormControlElement().innerTextElement()) {
             m_currentNode = innerTextElement->containingShadowRoot();
-            pushFullyClippedState(m_fullyClippedStack, *protect(m_currentNode), m_behaviors);
+            pushFullyClippedState(m_fullyClippedStack, *m_currentNode, m_behaviors);
             m_offset = 0;
             return false;
         }
     }
 
-    RefPtr currentElement = dynamicDowncast<HTMLElement>(m_currentNode.get());
+    auto* currentElement = dynamicDowncast<HTMLElement>(m_currentNode.get());
     if (m_behaviors.contains(TextIteratorBehavior::EntersImageOverlays) && currentElement && ImageOverlay::hasOverlay(*currentElement)) {
-        if (RefPtr shadowRoot = m_currentNode->shadowRoot()) {
-            m_currentNode = WTF::move(shadowRoot);
-            pushFullyClippedState(m_fullyClippedStack, *protect(m_currentNode), m_behaviors);
+        if (auto* shadowRoot = m_currentNode->shadowRoot()) {
+            m_currentNode = shadowRoot;
+            pushFullyClippedState(m_fullyClippedStack, *m_currentNode, m_behaviors);
             m_offset = 0;
             return false;
         }
@@ -882,7 +884,7 @@ bool TextIterator::handleReplacedElement()
     }();
 
     if (shouldEmitObjectReplacementCharacter) {
-        emitCharacter(objectReplacementCharacter, protect(m_currentNode->parentNode()), protect(m_currentNode), 0, 1);
+        emitCharacter(objectReplacementCharacter, m_currentNode->parentNode(), m_currentNode.get(), 0, 1);
         // Don't process subtrees for embedded objects. If the text there is required,
         // it must be explicitly asked by specifying a range falling inside its boundaries.
         m_handledChildren = true;
@@ -893,7 +895,7 @@ bool TextIterator::handleReplacedElement()
         // We want replaced elements to behave like punctuation for boundary
         // finding, and to simply take up space for the selection preservation
         // code in moveParagraphs, so we use a comma.
-        emitCharacter(',', protect(m_currentNode->parentNode()), protect(m_currentNode), 0, 1);
+        emitCharacter(',', m_currentNode->parentNode(), m_currentNode.get(), 0, 1);
         return true;
     }
 
@@ -914,7 +916,7 @@ bool TextIterator::handleReplacedElement()
     }
 
     if (m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec)) {
-        if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(m_currentNode)) {
+        if (auto* selectElement = dynamicDowncast<HTMLSelectElement>(m_currentNode)) {
             m_handledChildren = true;
             if (String selectText = selectElement->collectOptionInnerText(HTMLSelectElement::EmitNewlineForEmptyItems::Yes); !selectText.isEmpty()) {
                 m_hasEmitted = true;
@@ -1060,7 +1062,7 @@ static bool shouldEmitExtraNewlineForNode(Node& node, bool emitsNewlinesPerInner
 
     // For non-innerText uses (accessibility, selection, etc.), use the original
     // margin-based heuristic for both <p> and heading elements.
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    auto* element = dynamicDowncast<HTMLElement>(node);
     if (!element || !isAnyOf<HTMLHeadingElement, HTMLParagraphElement>(*element))
         return false;
 
@@ -1119,8 +1121,8 @@ bool TextIterator::shouldRepresentNodeOffsetZero()
     
     // If we are outside the start container's subtree, assume we need to emit.
     // FIXME: m_startContainer could be an inline block
-    Ref currentNode = *m_currentNode;
-    if (!currentNode->isDescendantOf(m_startContainer.get()))
+    auto& currentNode = *m_currentNode;
+    if (!currentNode.isDescendantOf(m_startContainer.get()))
         return true;
 
     // If we started as m_startContainer offset 0 and the current node is a descendant of
@@ -1133,12 +1135,12 @@ bool TextIterator::shouldRepresentNodeOffsetZero()
         return false;
         
     // If this node is unrendered or invisible the VisiblePosition checks below won't have much meaning.
-    // Additionally, if the range we are iterating over contains huge sections of unrendered content, 
+    // Additionally, if the range we are iterating over contains huge sections of unrendered content,
     // we would create VisiblePositions on every call to this function without this check.
-    if (!currentNode->renderer() || currentNode->renderer()->style().visibility() != Visibility::Visible)
+    if (!currentNode.renderer() || currentNode.renderer()->style().visibility() != Visibility::Visible)
         return false;
 
-    if (auto* renderBlockFlow = dynamicDowncast<RenderBlockFlow>(*currentNode->renderer())) {
+    if (auto* renderBlockFlow = dynamicDowncast<RenderBlockFlow>(*currentNode.renderer())) {
         if (!renderBlockFlow->borderBoxHeight() && !is<HTMLBodyElement>(currentNode))
             return false;
     }
@@ -1147,7 +1149,7 @@ bool TextIterator::shouldRepresentNodeOffsetZero()
     // and in that case we'll get null. We don't want to put in newlines at the start in that case.
     // The currPos.isNotNull() check is needed because positions in non-HTML content
     // (like SVG) do not have visible positions, and we don't want to emit for them either.
-    VisiblePosition startPos = VisiblePosition(Position(protect(m_startContainer), m_startOffset, Position::PositionIsOffsetInAnchor));
+    VisiblePosition startPos = VisiblePosition(Position(m_startContainer.get(), m_startOffset, Position::PositionIsOffsetInAnchor));
     VisiblePosition currPos = VisiblePosition(positionBeforeNode(currentNode));
     return startPos.isNotNull() && currPos.isNotNull() && !inSameLine(startPos, currPos);
 }
@@ -1165,7 +1167,7 @@ void TextIterator::representNodeOffsetZero()
     // create VisiblePositions, which is expensive. So, we perform the inexpensive checks
     // on m_currentNode to see if it necessitates emitting a character first and will early return
     // before encountering shouldRepresentNodeOffsetZero()s worse case behavior.
-    RefPtr currentNode = m_currentNode;
+    auto* currentNode = m_currentNode.get();
     bool emitsNewlinesPerInnerTextSpec = m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec);
 
     if (emitsNewlinesPerInnerTextSpec) {
@@ -1175,13 +1177,13 @@ void TextIterator::representNodeOffsetZero()
 
     if (shouldEmitTabBeforeNode(*currentNode)) {
         if (shouldRepresentNodeOffsetZero()) {
-            RefPtr parentNode = currentNode->parentNode();
-            emitCharacter('\t', WTF::move(parentNode), WTF::move(currentNode), 0, 0);
+            auto* parentNode = currentNode->parentNode();
+            emitCharacter('\t', parentNode, currentNode, 0, 0);
         }
     } else if (shouldEmitNewlineBeforeNode(*currentNode, emitsNewlinesPerInnerTextSpec) || (emitsNewlinesPerInnerTextSpec && isBlockLevelReplacedElement(*currentNode))) {
         if (shouldRepresentNodeOffsetZero()) {
-            RefPtr parentNode = currentNode->parentNode();
-            emitCharacter('\n', WTF::move(parentNode), WTF::move(currentNode), 0, 0);
+            auto* parentNode = currentNode->parentNode();
+            emitCharacter('\n', parentNode, currentNode, 0, 0);
             m_isBlockNewline = true;
             // Per the spec, <p> elements require a blank line (2 newlines) before them.
             if (emitsNewlinesPerInnerTextSpec && is<HTMLParagraphElement>(*m_currentNode))
@@ -1189,8 +1191,8 @@ void TextIterator::representNodeOffsetZero()
         } else if (emitsNewlinesPerInnerTextSpec && is<HTMLParagraphElement>(*currentNode) && m_hasEmitted && m_consecutiveNewlineCount < 2) {
             // shouldRepresentNodeOffsetZero() returned false because m_lastCharacter == '\n',
             // but <p> requires a blank line. Emit one more newline if we don't have enough.
-            RefPtr parentNode = currentNode->parentNode();
-            emitCharacter('\n', WTF::move(parentNode), WTF::move(currentNode), 0, 0);
+            auto* parentNode = currentNode->parentNode();
+            emitCharacter('\n', parentNode, currentNode, 0, 0);
             m_isBlockNewline = true;
             // If the preceding '\n' was a content newline (e.g. from <pre> text) rather
             // than a block-boundary newline, m_consecutiveNewlineCount was reset to 0 by
@@ -1201,13 +1203,13 @@ void TextIterator::representNodeOffsetZero()
         }
     } else if (shouldEmitSpaceBeforeAndAfterNode(*currentNode)) {
         if (shouldRepresentNodeOffsetZero()) {
-            RefPtr parentNode = currentNode->parentNode();
-            emitCharacter(' ', WTF::move(parentNode), WTF::move(currentNode), 0, 0);
+            auto* parentNode = currentNode->parentNode();
+            emitCharacter(' ', parentNode, currentNode, 0, 0);
         }
     } else if (shouldEmitReplacementInsteadOfNode(*currentNode)) {
         if (shouldRepresentNodeOffsetZero()) {
-            RefPtr parentNode = currentNode->parentNode();
-            emitCharacter(objectReplacementCharacter, WTF::move(parentNode), WTF::move(currentNode), 0, 0);
+            auto* parentNode = currentNode->parentNode();
+            emitCharacter(objectReplacementCharacter, parentNode, currentNode, 0, 0);
         }
     }
 
@@ -1226,13 +1228,13 @@ void TextIterator::representNodeOffsetZero()
 
 bool TextIterator::handleNonTextNode()
 {
-    RefPtr currentNode = m_currentNode;
-    if (shouldEmitNewlineForNode(currentNode.get(), m_behaviors.contains(TextIteratorBehavior::EmitsOriginalText))) {
-        RefPtr parentNode = currentNode->parentNode();
-        emitCharacter('\n', WTF::move(parentNode), WTF::move(currentNode), 0, 1);
+    auto* currentNode = m_currentNode.get();
+    if (shouldEmitNewlineForNode(currentNode, m_behaviors.contains(TextIteratorBehavior::EmitsOriginalText))) {
+        auto* parentNode = currentNode->parentNode();
+        emitCharacter('\n', parentNode, currentNode, 0, 1);
     } else if (m_behaviors.contains(TextIteratorBehavior::EmitsCharactersBetweenAllVisiblePositions) && currentNode->renderer() && currentNode->renderer()->isHR()) {
-        RefPtr parentNode = currentNode->parentNode();
-        emitCharacter(' ', WTF::move(parentNode), WTF::move(currentNode), 0, 1);
+        auto* parentNode = currentNode->parentNode();
+        emitCharacter(' ', parentNode, currentNode, 0, 1);
     } else
         representNodeOffsetZero();
 
@@ -1256,14 +1258,14 @@ void TextIterator::exitNode(Node* exitedNode)
     // Emit with a position *inside* m_currentNode, after m_currentNode's contents, in
     // case it is a block, because the run should start where the
     // emitted character is positioned visually.
-    RefPtr baseNode = exitedNode;
+    auto* baseNode = exitedNode;
     // FIXME: This shouldn't require the m_lastTextNode to be true, but we can't change that without making
     // the logic in _web_attributedStringFromRange match. We'll get that for free when we switch to use
     // TextIterator in _web_attributedStringFromRange.
     // See <rdar://problem/5428427> for an example of how this mismatch will cause problems.
-    if (m_lastTextNode && (shouldEmitNewlineAfterNode(*protect(m_currentNode), m_behaviors.contains(TextIteratorBehavior::EmitsCharactersBetweenAllVisiblePositions), m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec)) || (m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec) && isBlockLevelReplacedElement(*protect(m_currentNode))))) {
+    if (m_lastTextNode && (shouldEmitNewlineAfterNode(*m_currentNode, m_behaviors.contains(TextIteratorBehavior::EmitsCharactersBetweenAllVisiblePositions), m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec)) || (m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec) && isBlockLevelReplacedElement(*m_currentNode)))) {
         // use extra newline to represent margin bottom, as needed
-        bool addNewline = shouldEmitExtraNewlineForNode(*protect(m_currentNode), m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec));
+        bool addNewline = shouldEmitExtraNewlineForNode(*m_currentNode, m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec));
 
         // Per the innerText spec, every non-last table row produces a literal '\n' line
         // break, independent of surrounding content. So when we reach a <tr> exit whose
@@ -1277,15 +1279,15 @@ void TextIterator::exitNode(Node* exitedNode)
         // contain a VisiblePosition when doing selection preservation.
         if (m_lastCharacter != '\n' || needsTableRowExitNewline) {
             // insert a newline with a position following this block's contents.
-            emitCharacter('\n', protect(baseNode->parentNode()), baseNode.copyRef(), 1, 1);
+            emitCharacter('\n', baseNode->parentNode(), baseNode, 1, 1);
             m_isBlockNewline = true;
             // remember whether to later add a newline for the current node
             ASSERT(!m_nodeForAdditionalNewline);
             if (addNewline)
-                m_nodeForAdditionalNewline = baseNode.get();
+                m_nodeForAdditionalNewline = baseNode;
         } else if (addNewline) {
             // insert a newline with a position following this block's contents.
-            emitCharacter('\n', protect(baseNode->parentNode()), baseNode.copyRef(), 1, 1);
+            emitCharacter('\n', baseNode->parentNode(), baseNode, 1, 1);
             m_isBlockNewline = true;
         }
 
@@ -1295,8 +1297,8 @@ void TextIterator::exitNode(Node* exitedNode)
     
     // If nothing was emitted, see if we need to emit a space.
     if (!m_positionNode && shouldEmitSpaceBeforeAndAfterNode(*m_currentNode)) {
-        RefPtr parentNode = baseNode->parentNode();
-        emitCharacter(' ', WTF::move(parentNode), WTF::move(baseNode), 1, 1);
+        auto* parentNode = baseNode->parentNode();
+        emitCharacter(' ', parentNode, baseNode, 1, 1);
     }
 
     // Trailing collapsed whitespace inside a block formatting context (e.g. inline-block)
@@ -1307,14 +1309,14 @@ void TextIterator::exitNode(Node* exitedNode)
         m_lastTextNodeEndedWithCollapsedSpace = false;
 }
 
-void TextIterator::emitCharacter(char16_t character, RefPtr<Node>&& characterNode, RefPtr<Node>&& offsetBaseNode, int textStartOffset, int textEndOffset)
+void TextIterator::emitCharacter(char16_t character, Node* characterNode, Node* offsetBaseNode, int textStartOffset, int textEndOffset)
 {
     ASSERT(characterNode);
     m_hasEmitted = true;
     
     // remember information with which to construct the TextIterator::range()
-    m_positionNode = WTF::move(characterNode);
-    m_positionOffsetBaseNode = WTF::move(offsetBaseNode);
+    m_positionNode = characterNode;
+    m_positionOffsetBaseNode = offsetBaseNode;
     m_positionStartOffset = textStartOffset;
     m_positionEndOffset = textEndOffset;
 
@@ -1423,10 +1425,10 @@ void TextIterator::showTreeForThis() const
 
 SimplifiedBackwardsTextIterator::SimplifiedBackwardsTextIterator(const SimpleRange& range)
 {
-    protect(range.start.document())->updateLayoutIgnorePendingStylesheets();
+    range.start.document().updateLayoutIgnorePendingStylesheets();
 
-    RefPtr startNode = range.start.container.ptr();
-    RefPtr endNode = range.end.container.ptr();
+    auto* startNode = range.start.container.get();
+    auto* endNode = range.end.container.get();
     unsigned startOffset = range.start.offset;
     unsigned endOffset = range.end.offset;
 
@@ -1444,17 +1446,17 @@ SimplifiedBackwardsTextIterator::SimplifiedBackwardsTextIterator(const SimpleRan
     }
 
     m_node = endNode;
-    setUpFullyClippedStack(m_fullyClippedStack, *protect(m_node), m_behaviors);
+    setUpFullyClippedStack(m_fullyClippedStack, *m_node, m_behaviors);
     m_offset = endOffset;
     m_handledNode = false;
     m_handledChildren = endOffset == 0;
 
-    lazyInitialize(m_startContainer, startNode.releaseNonNull());
+    m_startContainer = startNode;
     m_startOffset = startOffset;
-    lazyInitialize(m_endContainer, Ref { *endNode });
+    m_endContainer = endNode;
     m_endOffset = endOffset;
     
-    m_positionNode = WTF::move(endNode);
+    m_positionNode = endNode;
 
     m_lastTextNode = nullptr;
     m_lastCharacter = '\n';
@@ -1490,11 +1492,11 @@ void SimplifiedBackwardsTextIterator::advance()
 
         if (!m_handledChildren && m_node->hasChildNodes()) {
             m_node = m_node->lastChild();
-            pushFullyClippedState(m_fullyClippedStack, *protect(m_node), m_behaviors);
+            pushFullyClippedState(m_fullyClippedStack, *m_node, m_behaviors);
         } else {
             // Exit empty containers as we pass over them or containers
             // where [container, 0] is where we started iterating.
-            if (!m_handledNode && canHaveChildrenForEditing(*protect(m_node)) && m_node->parentNode() && (!m_node->lastChild() || (m_node == m_endContainer && !m_endOffset))) {
+            if (!m_handledNode && canHaveChildrenForEditing(*m_node) && m_node->parentNode() && (!m_node->lastChild() || (m_node == m_endContainer && !m_endOffset))) {
                 exitNode();
                 if (m_positionNode) {
                     m_handledNode = true;
@@ -1505,7 +1507,7 @@ void SimplifiedBackwardsTextIterator::advance()
 
             // Exit all other containers.
             while (!m_node->previousSibling()) {
-                if (!advanceRespectingRange(protect(m_node->parentOrShadowHostNode()).get()))
+                if (!advanceRespectingRange(m_node->parentOrShadowHostNode()))
                     break;
                 m_fullyClippedStack.pop();
                 exitNode();
@@ -1517,15 +1519,15 @@ void SimplifiedBackwardsTextIterator::advance()
             }
 
             m_fullyClippedStack.pop();
-            if (advanceRespectingRange(protect(m_node->previousSibling()).get()))
-                pushFullyClippedState(m_fullyClippedStack, *protect(m_node), m_behaviors);
+            if (advanceRespectingRange(m_node->previousSibling()))
+                pushFullyClippedState(m_fullyClippedStack, *m_node, m_behaviors);
             else
                 m_node = nullptr;
         }
 
         // For the purpose of word boundary detection,
         // we should iterate all visible text and trailing (collapsed) whitespaces. 
-        m_offset = m_node ? maxOffsetIncludingCollapsedSpaces(*protect(m_node)) : 0;
+        m_offset = m_node ? maxOffsetIncludingCollapsedSpaces(*m_node) : 0;
         m_handledNode = false;
         m_handledChildren = false;
         
@@ -1613,23 +1615,23 @@ bool SimplifiedBackwardsTextIterator::handleReplacedElement()
     // finding, and to simply take up space for the selection preservation
     // code in moveParagraphs, so we use a comma. Unconditionally emit
     // here because this iterator is only used for boundary finding.
-    emitCharacter(',', protect(m_node->parentNode()), index, index + 1);
+    emitCharacter(',', m_node->parentNode(), index, index + 1);
     return true;
 }
 
 bool SimplifiedBackwardsTextIterator::handleNonTextNode()
 {
-    RefPtr currentNode = m_node;
+    auto* currentNode = m_node.get();
     if (shouldEmitTabBeforeNode(*currentNode)) {
         unsigned index = currentNode->computeNodeIndex();
-        emitCharacter('\t', protect(currentNode->parentNode()), index + 1, index + 1);
-    } else if (shouldEmitNewlineForNode(currentNode.get(), m_behaviors.contains(TextIteratorBehavior::EmitsOriginalText)) || shouldEmitNewlineAfterNode(*protect(m_node))) {
+        emitCharacter('\t', currentNode->parentNode(), index + 1, index + 1);
+    } else if (shouldEmitNewlineForNode(currentNode, m_behaviors.contains(TextIteratorBehavior::EmitsOriginalText)) || shouldEmitNewlineAfterNode(*m_node)) {
         if (m_lastCharacter != '\n') {
             // Corresponds to the same check in TextIterator::exitNode.
             unsigned index = currentNode->computeNodeIndex();
             // The start of this emitted range is wrong. Ensuring correctness would require
             // VisiblePositions and so would be slow. previousBoundary expects this.
-            emitCharacter('\n', protect(currentNode->parentNode()), index + 1, index + 1);
+            emitCharacter('\n', currentNode->parentNode(), index + 1, index + 1);
         }
     }
     return true;
@@ -1637,20 +1639,20 @@ bool SimplifiedBackwardsTextIterator::handleNonTextNode()
 
 void SimplifiedBackwardsTextIterator::exitNode()
 {
-    RefPtr node = m_node;
+    auto* node = m_node.get();
     if (shouldEmitTabBeforeNode(*node))
-        emitCharacter('\t', WTF::move(node), 0, 0);
-    else if (shouldEmitNewlineForNode(node.get(), m_behaviors.contains(TextIteratorBehavior::EmitsOriginalText)) || shouldEmitNewlineBeforeNode(*m_node)) {
+        emitCharacter('\t', node, 0, 0);
+    else if (shouldEmitNewlineForNode(node, m_behaviors.contains(TextIteratorBehavior::EmitsOriginalText)) || shouldEmitNewlineBeforeNode(*m_node)) {
         // The start of this emitted range is wrong. Ensuring correctness would require
         // VisiblePositions and so would be slow. previousBoundary expects this.
-        emitCharacter('\n', WTF::move(node), 0, 0);
+        emitCharacter('\n', node, 0, 0);
     }
 }
 
-void SimplifiedBackwardsTextIterator::emitCharacter(char16_t c, RefPtr<Node>&& node, int startOffset, int endOffset)
+void SimplifiedBackwardsTextIterator::emitCharacter(char16_t c, Node* node, int startOffset, int endOffset)
 {
     ASSERT(node);
-    m_positionNode = WTF::move(node);
+    m_positionNode = node;
     m_positionStartOffset = startOffset;
     m_positionEndOffset = endOffset;
     m_copyableText.set(c);
@@ -1673,8 +1675,8 @@ SimpleRange SimplifiedBackwardsTextIterator::range() const
 {
     ASSERT(!atEnd());
 
-    Ref positionNode = *m_positionNode;
-    return { { positionNode.copyRef(), static_cast<unsigned>(m_positionStartOffset) }, { positionNode.copyRef(), static_cast<unsigned>(m_positionEndOffset) } };
+    auto& positionNode = *m_positionNode;
+    return { { positionNode, static_cast<unsigned>(m_positionStartOffset) }, { positionNode, static_cast<unsigned>(m_positionEndOffset) } };
 }
 
 // --------
@@ -1694,7 +1696,7 @@ SimpleRange CharacterIterator::range() const
             ASSERT(m_runOffset == 0);
         else {
             unsigned offset = range.startOffset() + m_runOffset;
-            range = { { range.start.container.copyRef(), offset }, { range.start.container.copyRef(), offset + 1 } };
+            range = { { *range.start.container, offset }, { *range.start.container, offset + 1 } };
         }
     }
     return range;
@@ -1760,7 +1762,7 @@ SimpleRange BackwardsCharacterIterator::range() const
             ASSERT(m_runOffset == 0);
         else {
             unsigned offset = range.end.offset - m_runOffset;
-            range = { { range.start.container.copyRef(), offset - 1 }, { range.start.container.copyRef(), offset } };
+            range = { { *range.start.container, offset - 1 }, { *range.start.container, offset } };
         }
     }
     return range;
@@ -2163,7 +2165,7 @@ static inline bool isInsideReplacedElement(TextIterator& iterator, TextIteratorB
 {
     ASSERT(!iterator.atEnd());
     ASSERT(iterator.text().length() == 1);
-    RefPtr node = iterator.node();
+    auto* node = iterator.node();
     return node && isRendererReplacedElement(protect(node->renderer()), behaviors);
 }
 
@@ -2210,10 +2212,10 @@ SimpleRange resolveCharacterRange(const SimpleRange& scope, CharacterRange range
         }
 
         auto boundary = [&] (uint64_t targetLocation) -> BoundaryPoint {
-            if (RefPtr textNode = dynamicDowncast<Text>(textRunRange.start.container)) {
+            if (auto* textNode = dynamicDowncast<Text>(textRunRange.start.container.get())) {
                 ASSERT(targetLocation - location <= textNode->length());
                 unsigned offset = textRunRange.start.offset + targetLocation - location;
-                return { textNode.releaseNonNull(), offset };
+                return { *textNode, offset };
             }
             return targetLocation == location ? textRunRange.start : textRunRange.end;
         };
@@ -2249,7 +2251,7 @@ String plainText(const SimpleRange& range, TextIteratorBehaviors defaultBehavior
     // The initial buffer size can be critical for performance: https://bugs.webkit.org/show_bug.cgi?id=81192
     constexpr unsigned initialCapacity = 1 << 15;
 
-    Ref document = range.start.document();
+    auto& document = range.start.document();
 
     TextIteratorBehaviors behaviors = defaultBehavior;
     if (!isDisplayString)
@@ -2283,7 +2285,7 @@ String plainText(const SimpleRange& range, TextIteratorBehaviors defaultBehavior
     String result = builder.toString();
 
     if (isDisplayString)
-        document->displayStringModifiedByEncoding(result);
+        document.displayStringModifiedByEncoding(result);
 
     return result;
 }
@@ -2297,7 +2299,7 @@ static void forEachMatch(const SimpleRange& range, const String& target, FindOpt
 {
     SearchBuffer buffer(target, options);
     if (buffer.needsMoreContext()) {
-        auto beforeStartRange = SimpleRange { makeBoundaryPointBeforeNodeContents(protect(range.start.document())), range.start };
+        auto beforeStartRange = SimpleRange { makeBoundaryPointBeforeNodeContents(range.start.document()), range.start };
         for (SimplifiedBackwardsTextIterator backwardsIterator(beforeStartRange); !backwardsIterator.atEnd(); backwardsIterator.advance()) {
             buffer.prependContext(backwardsIterator.text());
             if (!buffer.needsMoreContext())

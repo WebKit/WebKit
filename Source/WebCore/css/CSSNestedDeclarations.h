@@ -20,6 +20,7 @@
 #pragma once
 
 #include "CSSRule.h"
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -49,7 +50,7 @@ private:
     StyleRuleType styleRuleType() const final { return StyleRuleType::NestedDeclarations; }
 
     Ref<StyleRuleNestedDeclarations> m_styleRule;
-    const RefPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
+    GCWeak<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
 };
 
 } // namespace WebCore

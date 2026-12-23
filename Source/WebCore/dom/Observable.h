@@ -78,6 +78,8 @@ public:
     void some(ScriptExecutionContext&, Ref<PredicateCallback>&&, SubscribeOptions&&, Ref<DeferredPromise>&&);
     void reduce(ScriptExecutionContext&, Ref<ReducerCallback>&&, JSC::JSValue, SubscribeOptions&&, Ref<DeferredPromise>&&);
 
+    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
+
 private:
     const Ref<SubscriberCallback> m_subscriberCallback;
 };

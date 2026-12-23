@@ -29,18 +29,33 @@
 #include "config.h"
 #include "StaticNodeList.h"
 
-#include <wtf/TZoneMallocInlines.h>
+#include "GCRootedContainers.h"
+#include "JSNodeList.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StaticNodeList);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StaticWrapperNodeList);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StaticElementList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(StaticNodeList, NodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(StaticWrapperNodeList, NodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(StaticElementList, NodeList);
 
-StaticNodeList::StaticNodeList(Vector<Ref<Node>>&& nodes)
-    : m_nodes(WTF::move(nodes))
+StaticNodeList::StaticNodeList(Vector<GCPersistent<Node>>&& nodes)
 {
+    GCRootedVector<Node*> rawNodes;
+    rawNodes.reserveInitialCapacity(nodes.size());
+    for (auto& node : nodes)
+        rawNodes.append(node.get());
+    nodes.clear();
+    m_nodes.set(*this, rawNodes.span());
+    reportExtraMemoryAllocated(StaticNodeList::memoryCost());
 }
+
+StaticNodeList::StaticNodeList(std::span<Node* const> nodes)
+{
+    m_nodes.set(*this, nodes);
+    reportExtraMemoryAllocated(StaticNodeList::memoryCost());
+}
+
+StaticNodeList::~StaticNodeList() = default;
 
 unsigned StaticNodeList::length() const
 {
@@ -49,9 +64,8 @@ unsigned StaticNodeList::length() const
 
 Node* StaticNodeList::item(unsigned index) const
 {
-    if (index < m_nodes.size()) {
-        return const_cast<Node*>(m_nodes[index].ptr());
-    }
+    if (index < m_nodes.size())
+        return m_nodes.at(index);
     return nullptr;
 }
 
@@ -65,6 +79,19 @@ Node* StaticWrapperNodeList::item(unsigned index) const
     return m_nodeList->item(index);
 }
 
+StaticElementList::StaticElementList(Vector<GCPersistent<Element>>&& elements)
+{
+    m_elements.set(*this, elements);
+    elements.clear();
+    reportExtraMemoryAllocated(StaticElementList::memoryCost());
+}
+
+StaticElementList::StaticElementList(std::span<Element* const> elements)
+{
+    m_elements.set(*this, elements);
+    reportExtraMemoryAllocated(StaticElementList::memoryCost());
+}
+
 unsigned StaticElementList::length() const
 {
     return m_elements.size();
@@ -72,9 +99,8 @@ unsigned StaticElementList::length() const
 
 Element* StaticElementList::item(unsigned index) const
 {
-    if (index < m_elements.size()) {
-        return const_cast<Element*>(m_elements[index].ptr());
-    }
+    if (index < m_elements.size())
+        return m_elements.at(index);
     return nullptr;
 }
 

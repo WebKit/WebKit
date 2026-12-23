@@ -52,13 +52,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaElementAudioSourceNode);
 
 ExceptionOr<Ref<MediaElementAudioSourceNode>> MediaElementAudioSourceNode::create(BaseAudioContext& context, MediaElementAudioSourceOptions&& options)
 {
-    Ref mediaElement = WTF::move(options.mediaElement);
-    if (mediaElement->audioSourceNode())
+    auto& mediaElement = *options.mediaElement;
+    if (mediaElement.audioSourceNode())
         return Exception { ExceptionCode::InvalidStateError, "Media element is already associated with an audio source node"_s };
 
-    Ref node = adoptRef(*new MediaElementAudioSourceNode(context, mediaElement.get()));
+    Ref node = adoptRef(*new MediaElementAudioSourceNode(context, mediaElement));
 
-    mediaElement->setAudioSourceNode(node.ptr());
+    mediaElement.setAudioSourceNode(node.ptr());
 
     // context keeps reference until node is disconnected.
     context.sourceNodeWillBeginPlayback(node);
@@ -66,10 +66,15 @@ ExceptionOr<Ref<MediaElementAudioSourceNode>> MediaElementAudioSourceNode::creat
     return node;
 }
 
-MediaElementAudioSourceNode::MediaElementAudioSourceNode(BaseAudioContext& context, Ref<HTMLMediaElement>&& mediaElement)
+MediaElementAudioSourceNode::MediaElementAudioSourceNode(BaseAudioContext& context, HTMLMediaElement& mediaElement)
     : AudioNode(context, NodeTypeMediaElementAudioSource)
-    , m_mediaElement(WTF::move(mediaElement))
+    , m_mediaElement(mediaElement)
 {
+    {
+        Locker locker { m_processLock };
+        m_mediaElementWhileReferencedByContext = &mediaElement;
+    }
+
     // Default to stereo. This could change depending on what the media element .src is set to.
     addOutput(2);
 
@@ -78,8 +83,29 @@ MediaElementAudioSourceNode::MediaElementAudioSourceNode(BaseAudioContext& conte
 
 MediaElementAudioSourceNode::~MediaElementAudioSourceNode()
 {
-    m_mediaElement->setAudioSourceNode(nullptr);
+    if (auto* mediaElement = m_mediaElement.get())
+        mediaElement->setAudioSourceNode(nullptr);
     uninitialize();
+}
+
+HTMLMediaElement& MediaElementAudioSourceNode::mediaElement()
+{
+    return *m_mediaElement.get();
+}
+
+HTMLMediaElement* MediaElementAudioSourceNode::mediaElementForGCMarkingInGCThread() const
+{
+    return m_mediaElement.get();
+}
+
+void MediaElementAudioSourceNode::didLoseContextReference()
+{
+    ASSERT(isMainThread());
+    GCPersistent<HTMLMediaElement> mediaElement;
+    {
+        Locker locker { m_processLock };
+        mediaElement = std::exchange(m_mediaElementWhileReferencedByContext, nullptr);
+    }
 }
 
 void MediaElementAudioSourceNode::setFormat(size_t numberOfChannels, float sourceSampleRate)
@@ -130,7 +156,9 @@ void MediaElementAudioSourceNode::updateResamplerIfNeeded()
 
 void MediaElementAudioSourceNode::provideInput(AudioBus& bus, size_t framesToProcess)
 {
-    if (auto* provider = mediaElement().audioSourceProvider())
+    assertIsHeld(m_processLock);
+    SUPPRESS_UNCOUNTED_LOCAL auto* mediaElement = m_mediaElementWhileReferencedByContext.get();
+    if (auto* provider = mediaElement ? mediaElement->audioSourceProvider() : nullptr)
         provider->provideInput(bus, framesToProcess);
     else {
         // Either this port doesn't yet support HTMLMediaElement audio stream access,
@@ -141,8 +169,11 @@ void MediaElementAudioSourceNode::provideInput(AudioBus& bus, size_t framesToPro
 
 bool MediaElementAudioSourceNode::wouldTaintOrigin()
 {
+    auto* mediaElement = m_mediaElement.get();
+    if (!mediaElement)
+        return true;
     if (RefPtr origin = protect(context())->origin())
-        return m_mediaElement->taintsOrigin(*origin);
+        return mediaElement->taintsOrigin(*origin);
 
     return true;
 }

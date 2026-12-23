@@ -25,6 +25,8 @@
 #include "config.h"
 #include "PluginDocument.h"
 
+#include "GCWeak.h"
+
 #include "ContainerNodeInlines.h"
 #include "DocumentLoader.h"
 #include "DocumentSettingsValues.h"
@@ -38,6 +40,7 @@
 #include "HTMLMetaElement.h"
 #include "HTMLNames.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLDocument.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameLoaderClient.h"
@@ -48,13 +51,15 @@
 #include "RenderEmbeddedObject.h"
 #include "StyleSheetContents.h"
 #include "UserScriptTypes.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PluginDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(PluginDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -74,14 +79,14 @@ private:
 
     void appendBytes(DocumentWriter&, std::span<const uint8_t>) final;
     void createDocumentStructure();
-    static Ref<HTMLStyleElement> createStyleElement(Document&);
+    static HTMLStyleElement& createStyleElement(Document&);
 
-    WeakPtr<HTMLEmbedElement, WeakPtrImplWithEventTargetData> m_embedElement;
+    GCWeak<HTMLEmbedElement, WeakPtrImplWithEventTargetData> m_embedElement;
 };
 
-Ref<HTMLStyleElement> PluginDocumentParser::createStyleElement(Document& document)
+HTMLStyleElement& PluginDocumentParser::createStyleElement(Document& document)
 {
-    auto styleElement = HTMLStyleElement::create(document);
+    auto& styleElement = HTMLStyleElement::create(document);
 
     constexpr auto styleSheetContents = R"CONTENTS(
         html, body, embed { width: 100%; height: 100%; }
@@ -93,51 +98,51 @@ Ref<HTMLStyleElement> PluginDocumentParser::createStyleElement(Document& documen
 #else
     constexpr auto bodyBackgroundColorStyle = "body { background-color: rgb(38, 38, 38) }"_s;
 #endif
-    styleElement->setTextContent(makeString(styleSheetContents, bodyBackgroundColorStyle));
+    styleElement.setTextContent(makeString(styleSheetContents, bodyBackgroundColorStyle));
     return styleElement;
 }
 
 void PluginDocumentParser::createDocumentStructure()
 {
-    Ref document = downcast<PluginDocument>(*this->document());
+    auto& document = downcast<PluginDocument>(*this->document());
 
     LOG_WITH_STREAM(Plugins, stream << "PluginDocumentParser::createDocumentStructure() for document " << document);
 
-    Ref rootElement = HTMLHtmlElement::create(document);
-    document->appendChild(rootElement);
+    auto& rootElement = HTMLHtmlElement::create(document);
+    document.appendChild(rootElement);
 
-    Ref headElement = HTMLHeadElement::create(document);
-    Ref styleElement = createStyleElement(document);
-    headElement->appendChild(styleElement);
-    rootElement->appendChild(headElement);
+    auto& headElement = HTMLHeadElement::create(document);
+    auto& styleElement = createStyleElement(document);
+    headElement.appendChild(styleElement);
+    rootElement.appendChild(headElement);
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     if (frame && frame->isMainFrame()) {
-        Ref metaElement = HTMLMetaElement::create(document);
-        metaElement->setAttributeWithoutSynchronization(nameAttr, "color-scheme"_s);
-        metaElement->setAttributeWithoutSynchronization(contentAttr, "light dark"_s);
-        headElement->appendChild(metaElement);
+        auto& metaElement = HTMLMetaElement::create(document);
+        metaElement.setAttributeWithoutSynchronization(nameAttr, "color-scheme"_s);
+        metaElement.setAttributeWithoutSynchronization(contentAttr, "light dark"_s);
+        headElement.appendChild(metaElement);
     }
 
     if (frame)
         frame->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
-    Ref body = HTMLBodyElement::create(document);
-    rootElement->appendChild(body);
+    auto& body = HTMLBodyElement::create(document);
+    rootElement.appendChild(body);
 
-    Ref embedElement = HTMLEmbedElement::create(document);
-    m_embedElement = embedElement.get();
-    embedElement->setAttributeWithoutSynchronization(nameAttr, "plugin"_s);
-    embedElement->setAttributeWithoutSynchronization(srcAttr, AtomString { document->url().string() });
+    auto& embedElement = HTMLEmbedElement::create(document);
+    m_embedElement = embedElement;
+    embedElement.setAttributeWithoutSynchronization(nameAttr, "plugin"_s);
+    embedElement.setAttributeWithoutSynchronization(srcAttr, AtomString { document.url().string() });
 
-    ASSERT(document->loader());
-    if (RefPtr loader = document->loader())
-        embedElement->setAttributeWithoutSynchronization(typeAttr, AtomString { loader->writer().mimeType() });
+    ASSERT(document.loader());
+    if (RefPtr loader = document.loader())
+        embedElement.setAttributeWithoutSynchronization(typeAttr, AtomString { loader->writer().mimeType() });
 
-    document->setPluginElement(embedElement);
+    document.setPluginElement(embedElement);
 
-    body->appendChild(embedElement);
-    document->setHasVisuallyNonEmptyCustomContent();
+    body.appendChild(embedElement);
+    document.setHasVisuallyNonEmptyCustomContent();
 }
 
 void PluginDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
@@ -147,12 +152,12 @@ void PluginDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>
 
     createDocumentStructure();
 
-    Ref document = *this->document();
-    RefPtr frame = document->frame();
+    auto& document = *this->document();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
-    document->updateLayout();
+    document.updateLayout();
 
     // Below we assume that renderer->widget() to have been created by
     // document()->updateLayout(). However, in some cases, updateLayout() will 
@@ -161,7 +166,8 @@ void PluginDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>
     // can synchronously redirect data to the plugin.
     protect(frame->view())->flushAnyPendingPostLayoutTasks();
 
-    if (CheckedPtr renderer = m_embedElement->renderWidget()) {
+    auto* embedElement = m_embedElement.get();
+    if (CheckedPtr renderer = embedElement ? embedElement->renderWidget() : nullptr) {
         if (RefPtr widget = renderer->widget()) {
             renderer = nullptr;
             frame->loader().client().redirectDataToPlugin(*widget);
@@ -201,13 +207,13 @@ PluginViewBase* PluginDocument::pluginWidget()
 
 void PluginDocument::setPluginElement(HTMLPlugInElement& element)
 {
-    m_pluginElement = element;
+    m_pluginElement.set(*this, element);
 }
 
 void PluginDocument::detachFromPluginElement()
 {
     // Release the plugin Element so that we don't have a circular reference.
-    m_pluginElement = nullptr;
+    m_pluginElement.clear(*this);
 }
 
 void PluginDocument::releaseMemory()
@@ -215,5 +221,15 @@ void PluginDocument::releaseMemory()
     if (RefPtr pluginView = pluginWidget())
         pluginView->releaseMemory();
 }
+
+template<typename Visitor>
+void PluginDocument::visitGCMembers(Visitor& visitor) const
+{
+    HTMLDocument::visitGCMembers(visitor);
+    m_pluginElement.visit(visitor, *this);
+}
+
+template void PluginDocument::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void PluginDocument::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

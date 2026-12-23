@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include "HTMLElement.h"
 
 namespace WebCore {
@@ -28,13 +29,12 @@ namespace WebCore {
 class RenderProgress;
 
 class HTMLProgressElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLProgressElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLProgressElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLProgressElement);
 public:
     static constexpr double IndeterminatePosition = -1;
     static constexpr double InvalidPosition = -2;
 
-    static Ref<HTMLProgressElement> create(const QualifiedName&, Document&);
+    static HTMLProgressElement& create(const QualifiedName&, Document&);
 
     double value() const;
 
@@ -67,8 +67,8 @@ private:
     void didChangeElementValue();
     void didAddUserAgentShadowRoot(ShadowRoot&) final;
 
-    WeakPtr<HTMLDivElement, WeakPtrImplWithEventTargetData> m_valueElement;
-    WeakPtr<HTMLDivElement, WeakPtrImplWithEventTargetData> m_fillElement;
+    GCWeak<HTMLDivElement, WeakPtrImplWithEventTargetData> m_valueElement;
+    GCWeak<HTMLDivElement, WeakPtrImplWithEventTargetData> m_fillElement;
     bool m_isDeterminate { false };
 };
 

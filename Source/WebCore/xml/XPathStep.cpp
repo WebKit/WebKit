@@ -137,13 +137,13 @@ void Step::evaluate(Node& context, NodeSet& nodes) const
             newNodes.markSorted(false);
 
         for (unsigned j = 0; j < nodes.size(); j++) {
-            RefPtr node = nodes[j];
+            auto* node = nodes[j];
 
             evaluationContext.node = node;
             evaluationContext.size = nodes.size();
             evaluationContext.position = j + 1;
             if (evaluatePredicate(*predicate))
-                newNodes.append(node.releaseNonNull());
+                newNodes.append(*node);
         }
 
         nodes = WTF::move(newNodes);
@@ -254,7 +254,7 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
         case ChildAxis:
             if (is<Attr>(context)) // In XPath model, attribute nodes do not have children.
                 return;
-            for (RefPtr node = context.firstChild(); node; node = node->nextSibling()) {
+            for (auto* node = context.firstChild(); node; node = node->nextSibling()) {
                 if (nodeMatches(*node, ChildAxis, m_nodeTest))
                     nodes.append(*node);
             }
@@ -262,25 +262,25 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
         case DescendantAxis:
             if (is<Attr>(context)) // In XPath model, attribute nodes do not have children.
                 return;
-            for (RefPtr node = context.firstChild(); node; node = NodeTraversal::next(*node, &context)) {
+            for (auto* node = context.firstChild(); node; node = NodeTraversal::next(*node, &context)) {
                 if (nodeMatches(*node, DescendantAxis, m_nodeTest))
                     nodes.append(*node);
             }
             return;
         case ParentAxis:
-            if (RefPtr attr = dynamicDowncast<Attr>(context)) {
-                RefPtr node = attr->ownerElement();
+            if (auto* attr = dynamicDowncast<Attr>(context)) {
+                auto* node = attr->ownerElement();
                 if (node && nodeMatches(*node, ParentAxis, m_nodeTest))
                     nodes.append(*node);
             } else {
-                RefPtr node = context.parentNode();
+                auto* node = context.parentNode();
                 if (node && nodeMatches(*node, ParentAxis, m_nodeTest))
                     nodes.append(*node);
             }
             return;
         case AncestorAxis: {
-            RefPtr node = context;
-            if (RefPtr attr = dynamicDowncast<Attr>(context)) {
+            Node* node = &context;
+            if (auto* attr = dynamicDowncast<Attr>(context)) {
                 node = attr->ownerElement();
                 if (!node)
                     return;
@@ -297,7 +297,7 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
         case FollowingSiblingAxis:
             if (is<Attr>(context))
                 return;
-            for (RefPtr node = context.nextSibling(); node; node = node->nextSibling()) {
+            for (auto* node = context.nextSibling(); node; node = node->nextSibling()) {
                 if (nodeMatches(*node, FollowingSiblingAxis, m_nodeTest))
                     nodes.append(*node);
             }
@@ -305,15 +305,15 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
         case PrecedingSiblingAxis:
             if (is<Attr>(context))
                 return;
-            for (RefPtr node = context.previousSibling(); node; node = node->previousSibling()) {
+            for (auto* node = context.previousSibling(); node; node = node->previousSibling()) {
                 if (nodeMatches(*node, PrecedingSiblingAxis, m_nodeTest))
                     nodes.append(*node);
             }
             nodes.markSorted(false);
             return;
         case FollowingAxis:
-            if (RefPtr attr = dynamicDowncast<Attr>(context)) {
-                RefPtr<Node> node = attr->ownerElement();
+            if (auto* attr = dynamicDowncast<Attr>(context)) {
+                Node* node = attr->ownerElement();
                 if (!node)
                     return;
                 while ((node = NodeTraversal::next(*node))) {
@@ -321,11 +321,11 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
                         nodes.append(*node);
                 }
             } else {
-                for (RefPtr parent = &context; !isRootDomNode(parent.get()); parent = parent->parentNode()) {
-                    for (RefPtr node = parent->nextSibling(); node; node = node->nextSibling()) {
+                for (auto* parent = &context; !isRootDomNode(parent); parent = parent->parentNode()) {
+                    for (auto* node = parent->nextSibling(); node; node = node->nextSibling()) {
                         if (nodeMatches(*node, FollowingAxis, m_nodeTest))
                             nodes.append(*node);
-                        for (RefPtr child = node->firstChild(); child; child = NodeTraversal::next(*child, node.get())) {
+                        for (auto* child = node->firstChild(); child; child = NodeTraversal::next(*child, node)) {
                             if (nodeMatches(*child, FollowingAxis, m_nodeTest))
                                 nodes.append(*child);
                         }
@@ -334,14 +334,14 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
             }
             return;
         case PrecedingAxis: {
-            RefPtr<Node> node;
+            Node* node = nullptr;
             if (auto* attr = dynamicDowncast<Attr>(context)) {
                 node = attr->ownerElement();
                 if (!node)
                     return;
             } else
                 node = &context;
-            while (RefPtr parent = node->parentNode()) {
+            while (auto* parent = node->parentNode()) {
                 for (node = NodeTraversal::previous(*node); node != parent; node = NodeTraversal::previous(*node)) {
                     if (nodeMatches(*node, PrecedingAxis, m_nodeTest))
                         nodes.append(*node);
@@ -352,22 +352,22 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
             return;
         }
         case AttributeAxis: {
-            RefPtr contextElement = dynamicDowncast<Element>(context);
+            auto* contextElement = dynamicDowncast<Element>(context);
             if (!contextElement)
                 return;
 
             // Avoid lazily creating attribute nodes for attributes that we do not need anyway.
             if (m_nodeTest.m_kind == NodeTest::NameTest && m_nodeTest.m_data != starAtom()) {
-                RefPtr<Attr> attr;
+                Attr* attr = nullptr;
                 // We need this branch because getAttributeNodeNS() doesn't do
                 // ignore-case matching even for an HTML element in an HTML document.
                 if (m_nodeTest.m_namespaceURI.isNull())
-                    attr = contextElement->getAttributeNode(m_nodeTest.m_data);
+                    attr = WTF::getPtr(contextElement->getAttributeNode(m_nodeTest.m_data));
                 else
-                    attr = contextElement->getAttributeNodeNS(m_nodeTest.m_namespaceURI, m_nodeTest.m_data);
+                    attr = WTF::getPtr(contextElement->getAttributeNodeNS(m_nodeTest.m_namespaceURI, m_nodeTest.m_data));
                 if (attr && attr->namespaceURI() != XMLNSNames::xmlnsNamespaceURI) { // In XPath land, namespace nodes are not accessible on the attribute axis.
                     if (nodeMatches(*attr, AttributeAxis, m_nodeTest)) // Still need to check merged predicates.
-                        nodes.append(attr.releaseNonNull());
+                        nodes.append(*attr);
                 }
                 return;
             }
@@ -375,10 +375,11 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
             if (!contextElement->hasAttributes())
                 return;
 
-            for (auto& attribute : contextElement->attributes()) {
-                auto attr = contextElement->ensureAttr(attribute.name());
-                if (nodeMatches(attr.get(), AttributeAxis, m_nodeTest))
-                    nodes.append(WTF::move(attr));
+            Ref elementData = *contextElement->elementData();
+            for (auto& attribute : elementData->attributes()) {
+                auto& attr = *WTF::getPtr(contextElement->ensureAttr(attribute.name()));
+                if (nodeMatches(attr, AttributeAxis, m_nodeTest))
+                    nodes.append(attr);
             }
             return;
         }
@@ -394,7 +395,7 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
                 nodes.append(context);
             if (is<Attr>(context)) // In XPath model, attribute nodes do not have children.
                 return;
-            for (RefPtr node = context.firstChild(); node; node = NodeTraversal::next(*node, &context)) {
+            for (auto* node = context.firstChild(); node; node = NodeTraversal::next(*node, &context)) {
                 if (nodeMatches(*node, DescendantOrSelfAxis, m_nodeTest))
                     nodes.append(*node);
             }
@@ -402,8 +403,8 @@ void Step::nodesInAxis(Node& context, NodeSet& nodes) const
         case AncestorOrSelfAxis: {
             if (nodeMatches(context, AncestorOrSelfAxis, m_nodeTest))
                 nodes.append(context);
-            RefPtr node = context;
-            if (RefPtr attr = dynamicDowncast<Attr>(context)) {
+            Node* node = &context;
+            if (auto* attr = dynamicDowncast<Attr>(context)) {
                 node = attr->ownerElement();
                 if (!node)
                     return;

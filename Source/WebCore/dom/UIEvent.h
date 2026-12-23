@@ -35,25 +35,27 @@ namespace WebCore {
 typedef WindowProxy AbstractView;
 
 class UIEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(UIEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(UIEvent);
 public:
-    static Ref<UIEvent> create(const AtomString& type, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, RefPtr<WindowProxy>&& view, int detail)
+    static UIEvent& create(const AtomString& type, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, RefPtr<WindowProxy>&& view, int detail)
     {
-        return adoptRef(*new UIEvent(EventInterfaceType::UIEvent, type, canBubble, isCancelable, isComposed, WTF::move(view), detail));
+        return *new UIEvent(EventInterfaceType::UIEvent, type, canBubble, isCancelable, isComposed, WTF::move(view), detail);
     }
-    static Ref<UIEvent> createForBindings()
+    static UIEvent& createForBindings()
     {
-        return adoptRef(*new UIEvent(EventInterfaceType::UIEvent));
+        return *new UIEvent(EventInterfaceType::UIEvent);
     }
-    static Ref<UIEvent> create(const AtomString& type, const UIEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static UIEvent& create(const AtomString& type, const UIEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new UIEvent(EventInterfaceType::UIEvent, type, initializer, isTrusted));
+        return *new UIEvent(EventInterfaceType::UIEvent, type, initializer, isTrusted);
     }
     virtual ~UIEvent();
 
     WEBCORE_EXPORT void initUIEvent(const AtomString& type, bool canBubble, bool cancelable, RefPtr<WindowProxy>&&, int detail);
 
     WindowProxy* view() const LIFETIME_BOUND { return m_view.get(); }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
     int detail() const { return m_detail; }
     EventTimingInteractionID interactionID() const { return m_interactionID; }
     void setInteractionID(EventTimingInteractionID interactionID) { m_interactionID = interactionID; }
@@ -80,10 +82,17 @@ protected:
 private:
     bool isUIEvent() const final { return true; }
 
-    RefPtr<WindowProxy> m_view;
+    GCMember<WindowProxy> m_view;
     int m_detail;
     EventTimingInteractionID m_interactionID;
 };
+
+template<typename Visitor>
+void UIEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_view.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

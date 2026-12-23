@@ -47,6 +47,8 @@ namespace JSC {
     v(JITWorkList) \
     v(CodeBlocks) \
     v(DOMGCOutput) \
+    v(DOMPins) \
+    v(DOMConditionalRoots) \
     v(PinballCompletionConservativeRoots)
 
 #define DECLARE_ROOT_MARK_REASON(reason) reason,

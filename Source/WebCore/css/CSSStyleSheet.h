@@ -23,6 +23,7 @@
 #include <WebCore/CSSRuleList.h>
 #include <WebCore/CommonAtomStrings.h>
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/MediaList.h>
 #include <WebCore/MediaQuery.h>
 #include <WebCore/StyleSheet.h>
@@ -112,7 +113,7 @@ public:
 
     void removeAdoptingTreeScope(ContainerNode&);
     void addAdoptingTreeScope(ContainerNode&);
-    const WeakHashSet<ContainerNode, WeakPtrImplWithEventTargetData>& adoptingTreeScopes() const LIFETIME_BOUND { return m_adoptingTreeScopes; }
+    const GCWeakHashSet<ContainerNode, WeakPtrImplWithEventTargetData>& adoptingTreeScopes() const LIFETIME_BOUND { return m_adoptingTreeScopes; }
 
     Document* ownerDocument() const;
     Ref<CSSStyleSheet> rootStyleSheet();
@@ -183,22 +184,25 @@ private:
     String type() const final { return cssContentTypeAtom(); }
     RefPtr<CSSRuleList> cssRulesSkippingAccessCheck();
 
+    friend class StyleSheetContents;
+
     Ref<StyleSheetContents> m_contents;
     bool m_isInlineStylesheet { false };
     bool m_isDisabled { false };
     bool m_wasMutated { false };
     bool m_wasConstructedByJS { false }; // constructed flag in the spec.
+    unsigned m_indexInContentsClients { 0 };
     std::optional<bool> m_isOriginClean;
     String m_title;
     Box<const MQ::MediaQueryList> m_mediaQueries;
     WeakPtr<Style::Scope> m_styleScope;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_constructorDocument;
-    WeakHashSet<ContainerNode, WeakPtrImplWithEventTargetData> m_adoptingTreeScopes;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_constructorDocument;
+    GCWeakHashSet<ContainerNode, WeakPtrImplWithEventTargetData> m_adoptingTreeScopes;
 
     mutable Lock m_opaqueRootLockForGC;
     // Only mutated on the main thread while holding m_opaqueRootLockForGC, so main-thread reads
     // use assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<Node> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
     WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_opaqueRootLockForGC, mainThreadLike);
     CheckedPtr<CSSImportRule> m_ownerRule;
 

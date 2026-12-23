@@ -34,10 +34,9 @@
 namespace WebCore {
 
 class MathMLMencloseElement final: public MathMLRowElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLMencloseElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLMencloseElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLMencloseElement);
 public:
-    static Ref<MathMLMencloseElement> create(const QualifiedName& tagName, Document&);
+    static MathMLMencloseElement& create(const QualifiedName& tagName, Document&);
 
     enum MencloseNotationFlag {
         LongDiv = 1 << 1,

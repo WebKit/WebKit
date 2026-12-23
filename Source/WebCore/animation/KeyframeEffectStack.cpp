@@ -88,10 +88,17 @@ void KeyframeEffectStack::removeEffect(KeyframeEffect& effect)
         startAcceleratedAnimationsIfPossible();
 }
 
+void KeyframeEffectStack::removeEffectsClearedByGC()
+{
+    m_effects.removeAllMatching([](auto& effect) {
+        return !effect;
+    });
+}
+
 bool KeyframeEffectStack::hasMatchingEffect(NOESCAPE const Function<bool(const KeyframeEffect&)>& function) const
 {
-    for (RefPtr effect : m_effects) {
-        if (function(*effect))
+    for (auto& weakEffect : m_effects) {
+        if (auto* effect = weakEffect.get(); effect && function(*effect))
             return true;
     }
     return false;
@@ -118,12 +125,13 @@ bool KeyframeEffectStack::isCurrentlyAffectingProperty(CSSPropertyID property) c
     });
 }
 
-const Vector<WeakPtr<KeyframeEffect>>& KeyframeEffectStack::sortedEffects()
+const Vector<GCWeak<KeyframeEffect>>& KeyframeEffectStack::sortedEffects()
 {
     if (!m_isSorted && m_effects.size() > 1) {
         std::ranges::stable_sort(m_effects, compareAnimationsByCompositeOrder, [](auto& weakEffect) -> WebAnimation& {
-            RELEASE_ASSERT(weakEffect->animation());
-            return *weakEffect->animation();
+            auto* effect = weakEffect.get();
+            RELEASE_ASSERT(effect && effect->animation());
+            return *effect->animation();
         });
         m_isSorted = true;
     }
@@ -154,13 +162,16 @@ OptionSet<AnimationImpact> KeyframeEffectStack::applyKeyframeEffects(Style::Comp
     auto unanimatedStyle = Style::ComputedStyle::clone(targetStyle);
 
     // We iterate over a snapshot of the effect list as it may mutate during application.
-    for (RefPtr effect : copyToVector(sortedEffects())) {
+    for (auto& weakEffect : copyToVector(sortedEffects())) {
+        auto* effect = weakEffect.get();
+        if (!effect)
+            continue;
         auto keyframeRecomputationReason = effect->recomputeKeyframesIfNecessary(previousLastStyleChangeEventStyle, unanimatedStyle, resolutionContext);
 
         auto wasOrWasAboutToRunAccelerated = effect->isRunningAccelerated() || effect->isAboutToRunAccelerated();
 
-        Ref animation = *effect->animation();
-        impact.add(animation->resolve(targetStyle, resolutionContext));
+        auto& animation = *effect->animation();
+        impact.add(animation.resolve(targetStyle, resolutionContext));
 
         if (!wasOrWasAboutToRunAccelerated && (effect->isRunningAccelerated() || effect->isAboutToRunAccelerated()))
             impact.add(AnimationImpact::RequiresRecomposite);
@@ -173,8 +184,8 @@ OptionSet<AnimationImpact> KeyframeEffectStack::applyKeyframeEffects(Style::Comp
 
         // If one of the effect's resolved property changed it could affect whether that effect's animation is removed.
         if (keyframeRecomputationReason && *keyframeRecomputationReason == KeyframeEffect::RecomputationReason::LogicalPropertyChange) {
-            if (RefPtr timeline = animation->timeline())
-                timeline->animationTimingDidChange(animation.get());
+            if (RefPtr timeline = animation.timeline())
+                timeline->animationTimingDidChange(animation);
         }
 
         affectedProperties.addAll(effect->animatedProperties());
@@ -249,7 +260,10 @@ bool KeyframeEffectStack::allowsAcceleration() const
     };
 #endif
 
-    for (RefPtr effect : m_effects) {
+    for (auto& weakEffect : m_effects) {
+        auto* effect = weakEffect.get();
+        if (!effect)
+            continue;
         if (effect->preventsAcceleration())
             return false;
         auto& acceleratedProperties = effect->acceleratedProperties();
@@ -287,20 +301,26 @@ void KeyframeEffectStack::startAcceleratedAnimationsIfPossible()
     if (!allowsAcceleration())
         return;
 
-    for (RefPtr effect : m_effects)
-        effect->effectStackNoLongerPreventsAcceleration();
+    for (auto& weakEffect : m_effects) {
+        if (auto* effect = weakEffect.get())
+            effect->effectStackNoLongerPreventsAcceleration();
+    }
 }
 
 void KeyframeEffectStack::stopAcceleratedAnimations()
 {
-    for (RefPtr effect : m_effects)
-        effect->effectStackNoLongerAllowsAcceleration();
+    for (auto& weakEffect : m_effects) {
+        if (auto* effect = weakEffect.get())
+            effect->effectStackNoLongerAllowsAcceleration();
+    }
 }
 
 void KeyframeEffectStack::lastStyleChangeEventStyleDidChange(const Style::ComputedStyle* previousStyle, const Style::ComputedStyle* currentStyle)
 {
-    for (RefPtr effect : m_effects)
-        effect->lastStyleChangeEventStyleDidChange(previousStyle, currentStyle);
+    for (auto& weakEffect : m_effects) {
+        if (auto* effect = weakEffect.get())
+            effect->lastStyleChangeEventStyleDidChange(previousStyle, currentStyle);
+    }
 }
 
 void KeyframeEffectStack::cascadeDidOverrideProperties(const HashSet<AnimatableCSSProperty>& overriddenProperties, const Document& document)
@@ -316,19 +336,25 @@ void KeyframeEffectStack::cascadeDidOverrideProperties(const HashSet<AnimatableC
 
     m_acceleratedPropertiesOverriddenByCascade = WTF::move(acceleratedPropertiesOverriddenByCascade);
 
-    for (RefPtr effect : m_effects)
-        effect->acceleratedPropertiesOverriddenByCascadeDidChange();
+    for (auto& weakEffect : m_effects) {
+        if (auto* effect = weakEffect.get())
+            effect->acceleratedPropertiesOverriddenByCascadeDidChange();
+    }
 }
 
 void KeyframeEffectStack::applyPendingAcceleratedActions() const
 {
-    bool hasActiveAcceleratedEffect = m_effects.containsIf([](const RefPtr<KeyframeEffect>& effect) {
-        return effect->canBeAccelerated() && protect(effect->animation())->playState() == WebAnimation::PlayState::Running;
+    bool hasActiveAcceleratedEffect = m_effects.containsIf([](const auto& weakEffect) {
+        auto* effect = weakEffect.get();
+        return effect && effect->canBeAccelerated() && effect->animation()->playState() == WebAnimation::PlayState::Running;
     });
 
     auto accelerationWasPrevented = false;
 
-    for (RefPtr effect : m_effects) {
+    for (auto& weakEffect : m_effects) {
+        auto* effect = weakEffect.get();
+        if (!effect)
+            continue;
         if (hasActiveAcceleratedEffect)
             effect->applyPendingAcceleratedActionsOrUpdateTimingProperties();
         else
@@ -337,8 +363,10 @@ void KeyframeEffectStack::applyPendingAcceleratedActions() const
     }
 
     if (accelerationWasPrevented) {
-        for (RefPtr effect : m_effects)
-            effect->effectStackNoLongerAllowsAccelerationDuringAcceleratedActionApplication();
+        for (auto& weakEffect : m_effects) {
+            if (auto* effect = weakEffect.get())
+                effect->effectStackNoLongerAllowsAccelerationDuringAcceleratedActionApplication();
+        }
     }
 }
 

@@ -77,7 +77,7 @@ void PushManager::subscribe(ScriptExecutionContext& context, std::optional<PushS
 {
     RELEASE_ASSERT(context.isSecureContext());
 
-    context.queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, context = protect(context), options = WTF::move(options), promise = WTF::move(promise)] mutable {
+    context.queueTask(TaskSource::Networking, [this, protectedThis = Ref { *this }, context = GCPersistent { context }, options = WTF::move(options), promise = WTF::move(promise)] mutable {
         if (!options || !options->userVisibleOnly) {
             promise.reject(Exception { ExceptionCode::NotAllowedError, "Subscribing for push requires userVisibleOnly to be true"_s });
             return;
@@ -122,7 +122,7 @@ void PushManager::subscribe(ScriptExecutionContext& context, std::optional<PushS
         }
 
         auto client = context->notificationClient();
-        auto permission = client ? client->checkPermission(context.ptr()) : NotificationPermission::Denied;
+        auto permission = client ? client->checkPermission(context.get()) : NotificationPermission::Denied;
 
         if (permission == NotificationPermission::Denied) {
             promise.reject(Exception { ExceptionCode::NotAllowedError, "User denied push permission"_s });
@@ -138,26 +138,26 @@ void PushManager::subscribe(ScriptExecutionContext& context, std::optional<PushS
             RELEASE_ASSERT(client);
             RELEASE_ASSERT(context->isDocument());
 
-            Ref document = downcast<Document>(context);
-            if (!document->isSameOriginAsTopDocument()) {
+            auto& document = downcast<Document>(*context);
+            if (!document.isSameOriginAsTopDocument()) {
                 promise.reject(Exception { ExceptionCode::NotAllowedError, "Cannot request permission from cross-origin iframe"_s });
                 return;
             }
 
-            RefPtr window = document->frame() ? document->frame()->window() : nullptr;
-            if (!window || (!window->consumeTransientActivation() && !document->quirks().shouldAllowNotificationPermissionWithoutUserGesture())) {
+            RefPtr window = document.frame() ? document.frame()->window() : nullptr;
+            if (!window || (!window->consumeTransientActivation() && !document.quirks().shouldAllowNotificationPermissionWithoutUserGesture())) {
 #if !RELEASE_LOG_DISABLED
                 Seconds lastActivationDuration = window ? MonotonicTime::now() - window->lastActivationTimestamp() : Seconds::infinity();
                 RELEASE_LOG_ERROR(Push, "Failing PushManager.subscribe call due to failed transient activation check; last activated %.2f sec ago", lastActivationDuration.value());
 #endif
 
                 auto errorMessage = "Push notification prompting can only be done from a user gesture."_s;
-                document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, errorMessage);
+                document.addConsoleMessage(MessageSource::Security, MessageLevel::Error, errorMessage);
                 promise.reject(Exception { ExceptionCode::NotAllowedError, errorMessage });
                 return;
             }
 
-            client->requestPermission(context, [protectedThis = WTF::move(protectedThis), keyData = keyDataResult.releaseReturnValue(), promise = WTF::move(promise)](auto permission) mutable {
+            client->requestPermission(*context, [protectedThis = WTF::move(protectedThis), keyData = keyDataResult.releaseReturnValue(), promise = WTF::move(promise)](auto permission) mutable {
                 if (permission != NotificationPermission::Granted) {
                     promise.reject(Exception { ExceptionCode::NotAllowedError, "User denied push permission"_s });
                     return;
@@ -182,9 +182,9 @@ void PushManager::getSubscription(ScriptExecutionContext& context, DOMPromiseDef
 
 void PushManager::permissionState(ScriptExecutionContext& context, std::optional<PushSubscriptionOptionsInit>&&, DOMPromiseDeferred<IDLEnumeration<PushPermissionState>>&& promise)
 {
-    context.queueTask(TaskSource::Networking, [context = protect(context), promise = WTF::move(promise)] mutable {
+    context.queueTask(TaskSource::Networking, [context = GCPersistent { context }, promise = WTF::move(promise)] mutable {
         auto client = context->notificationClient();
-        auto permission = client ? client->checkPermission(context.ptr()) : NotificationPermission::Denied;
+        auto permission = client ? client->checkPermission(context.get()) : NotificationPermission::Denied;
 
         switch (permission) {
         case NotificationPermission::Default:

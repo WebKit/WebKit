@@ -31,8 +31,8 @@
 #pragma once
 
 #include "MediaQuery.h"
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakRef.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -43,6 +43,7 @@ class Document;
 struct CSSParserContext;
 
 class SizesAttributeParser {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     SizesAttributeParser(StringView attribute LIFETIME_BOUND, const Document&);
 
@@ -59,11 +60,11 @@ private:
 
     bool mediaConditionMatches(const MQ::MediaQuery&);
 
-    const Document& document() const { return m_document.get(); }
+    const Document& document() const { return m_document; }
     std::optional<CSSToLengthConversionData> conversionData() const;
     std::optional<float> effectiveSizeDefaultValue();
 
-    WeakRef<const Document, WeakPtrImplWithEventTargetData> m_document;
+    const Document& m_document;
     Vector<MQ::MediaQueryResult> m_dynamicMediaQueryResults;
     std::optional<float> m_result;
     bool m_isAuto { false };

@@ -26,15 +26,16 @@
 #include "config.h"
 #include "PageRevealEvent.h"
 
+#include "JSPageRevealEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PageRevealEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PageRevealEvent);
 
-Ref<PageRevealEvent> PageRevealEvent::create(const AtomString& type, Init&& eventInitDict, IsTrusted isTrusted)
+PageRevealEvent& PageRevealEvent::create(const AtomString& type, Init&& eventInitDict, IsTrusted isTrusted)
 {
-    return adoptRef(*new PageRevealEvent(type, WTF::move(eventInitDict), isTrusted));
+    return *new PageRevealEvent(type, WTF::move(eventInitDict), isTrusted);
 }
 
 PageRevealEvent::PageRevealEvent(const AtomString& type, Init&& eventInitDict, IsTrusted isTrusted)

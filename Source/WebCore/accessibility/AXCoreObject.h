@@ -34,6 +34,7 @@
 #include <WebCore/Color.h>
 #include <WebCore/ColorConversion.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/HTMLTextFormControlElement.h>
 #include <WebCore/InputType.h>
 #include <WebCore/LayoutRect.h>
@@ -46,6 +47,7 @@
 #include <WebCore/VisibleSelection.h>
 #include <WebCore/Widget.h>
 #include <wtf/Borrow.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashSet.h>
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/OrderedHashSet.h>
@@ -343,6 +345,8 @@ enum class IncludeARIAHiddenText : bool { No, Yes };
 enum class TrimWhitespace : bool { No, Yes };
 
 struct TextUnderElementMode {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     enum class Children : uint8_t {
         SkipIgnoredChildren,
         IncludeAllChildren,
@@ -356,11 +360,11 @@ struct TextUnderElementMode {
     IncludeListMarkerText includeListMarkers { IncludeListMarkerText::No };
     DescendIntoContainers descendIntoContainers { DescendIntoContainers::No };
     TrimWhitespace trimWhitespace { TrimWhitespace::Yes };
-    CheckedPtr<Node> ignoredChildNode { nullptr };
+    Node* ignoredChildNode { nullptr };
     // Tracks nodes that have already been referenced via aria-labelledby during
     // the current name computation. These nodes should be skipped when encountered
     // directly in the tree to avoid double-counting.
-    HashSet<const Node*>* nodesReferencedViaLabeledby { nullptr };
+    GCRootedHashSet<const Node*>* nodesReferencedViaLabeledby { nullptr };
 
     bool isHidden() { return considerHiddenState && inHiddenSubtree; }
 };
@@ -1051,7 +1055,7 @@ public:
     virtual String subrolePlatformString() const = 0;
 
     bool supportsPressAction() const;
-    virtual RefPtr<Element> actionElement() const = 0;
+    virtual Element* actionElement() const = 0;
 
     // Rect relative to root document origin (i.e. absolute coordinates), disregarding viewport state.
     // This does not change when the viewport does (i.e via scrolling).

@@ -148,7 +148,7 @@ bool VisibleSelection::isOrphan() const
     return false;
 }
 
-RefPtr<Document> VisibleSelection::document() const
+Document* VisibleSelection::document() const
 {
     auto* document = m_base.document();
     if (!document) {
@@ -183,7 +183,7 @@ std::optional<SimpleRange> VisibleSelection::toNormalizedRange() const
     // in the course of running edit commands which modify the DOM.
     // Failing to call this can result in equivalentXXXPosition calls returning
     // incorrect results.
-    protect(m_start.anchorNode()->document())->updateLayout();
+    m_start.anchorNode()->document().updateLayout();
 
     // Check again, because updating layout can clear the selection.
     if (isNoneOrOrphaned())
@@ -254,7 +254,7 @@ Position VisibleSelection::endpointToPreserveWhenExtendedTo(const Position& exte
 
 void VisibleSelection::appendTrailingWhitespace()
 {
-    RefPtr scope = deprecatedEnclosingBlockFlowElement(protect(m_end.deprecatedNode()).get());
+    auto* scope = deprecatedEnclosingBlockFlowElement(m_end.deprecatedNode());
     if (!scope)
         return;
 
@@ -320,12 +320,12 @@ void VisibleSelection::adjustSelectionRespectingGranularity(TextGranularity gran
             VisiblePosition wordEnd(endOfWord(originalEnd, side));
             VisiblePosition end(wordEnd);
             
-            if (isEndOfParagraph(originalEnd) && !isEmptyTableCell(protect(m_start.deprecatedNode()).get())) {
+            if (isEndOfParagraph(originalEnd) && !isEmptyTableCell(m_start.deprecatedNode())) {
                 // Select the paragraph break (the space from the end of a paragraph to the start of 
                 // the next one) to match TextEdit.
                 end = wordEnd.next();
                 
-                if (RefPtr table = isFirstPositionAfterTable(end)) {
+                if (auto* table = isFirstPositionAfterTable(end)) {
                     // The paragraph break after the last paragraph in the last cell of a block table ends
                     // at the start of the paragraph after the table.
                     if (isBlock(*table))
@@ -378,7 +378,7 @@ void VisibleSelection::adjustSelectionRespectingGranularity(TextGranularity gran
             // of the next one) in the selection.
             VisiblePosition end(visibleParagraphEnd.next());
 
-            if (RefPtr table = isFirstPositionAfterTable(end)) {
+            if (auto* table = isFirstPositionAfterTable(end)) {
                 // The paragraph break after the last paragraph in the last cell of a block table ends
                 // at the start of the paragraph after the table, not at the position just after the table.
                 if (isBlock(*table))
@@ -395,8 +395,8 @@ void VisibleSelection::adjustSelectionRespectingGranularity(TextGranularity gran
             break;
         }
         case TextGranularity::DocumentBoundary:
-            m_start = startOfDocument(protect(m_start.document())).deepEquivalent();
-            m_end = endOfDocument(protect(m_end.document())).deepEquivalent();
+            m_start = startOfDocument(m_start.document()).deepEquivalent();
+            m_end = endOfDocument(m_end.document()).deepEquivalent();
             break;
         case TextGranularity::ParagraphBoundary:
             m_start = startOfParagraph(VisiblePosition(m_start, m_affinity)).deepEquivalent();
@@ -500,17 +500,17 @@ void VisibleSelection::setWithoutValidation(const Position& anchor, const Positi
 
 Position VisibleSelection::adjustPositionForEnd(const Position& currentPosition, Node* startContainerNode)
 {
-    Ref treeScope = startContainerNode->treeScope();
+    auto& treeScope = startContainerNode->treeScope();
 
-    ASSERT(&currentPosition.containerNode()->treeScope() != treeScope.ptr());
+    ASSERT(&currentPosition.containerNode()->treeScope() != &treeScope);
 
-    if (RefPtr ancestor = treeScope->ancestorNodeInThisScope(currentPosition.containerNode())) {
+    if (auto* ancestor = treeScope.ancestorNodeInThisScope(currentPosition.containerNode())) {
         if (ancestor->contains(startContainerNode))
             return positionAfterNode(*ancestor);
         return positionBeforeNode(*ancestor);
     }
 
-    if (RefPtr lastChild = treeScope->rootNode().lastChild())
+    if (auto* lastChild = treeScope.rootNode().lastChild())
         return positionAfterNode(*lastChild);
 
     return Position();
@@ -518,17 +518,17 @@ Position VisibleSelection::adjustPositionForEnd(const Position& currentPosition,
 
 Position VisibleSelection::adjustPositionForStart(const Position& currentPosition, Node* endContainerNode)
 {
-    Ref treeScope = endContainerNode->treeScope();
+    auto& treeScope = endContainerNode->treeScope();
 
-    ASSERT(&currentPosition.containerNode()->treeScope() != treeScope.ptr());
+    ASSERT(&currentPosition.containerNode()->treeScope() != &treeScope);
     
-    if (RefPtr ancestor = treeScope->ancestorNodeInThisScope(currentPosition.containerNode())) {
+    if (auto* ancestor = treeScope.ancestorNodeInThisScope(currentPosition.containerNode())) {
         if (ancestor->contains(endContainerNode))
             return positionBeforeNode(*ancestor);
         return positionAfterNode(*ancestor);
     }
 
-    if (RefPtr firstChild = treeScope->rootNode().firstChild())
+    if (auto* firstChild = treeScope.rootNode().firstChild())
         return positionBeforeNode(*firstChild);
 
     return Position();
@@ -536,14 +536,14 @@ Position VisibleSelection::adjustPositionForStart(const Position& currentPositio
 
 static bool isInUserAgentShadowRootOrHasEditableShadowAncestor(Node& node)
 {
-    RefPtr shadowRoot = node.containingShadowRoot();
+    auto* shadowRoot = node.containingShadowRoot();
     if (!shadowRoot)
         return false;
 
     if (shadowRoot->mode() == ShadowRootMode::UserAgent)
         return true;
 
-    for (RefPtr currentNode = node; currentNode; currentNode = currentNode->parentOrShadowHostNode()) {
+    for (auto* currentNode = &node; currentNode; currentNode = currentNode->parentOrShadowHostNode()) {
         if (currentNode->hasEditableStyle())
             return true;
     }
@@ -555,9 +555,9 @@ void VisibleSelection::adjustSelectionToAvoidCrossingShadowBoundaries()
     if (m_start.isNull() || m_end.isNull())
         return;
 
-    Ref startNode = *m_start.anchorNode();
-    Ref endNode = *m_end.anchorNode();
-    if (&startNode->treeScope() == &endNode->treeScope())
+    auto& startNode = *m_start.anchorNode();
+    auto& endNode = *m_end.anchorNode();
+    if (&startNode.treeScope() == &endNode.treeScope())
         return;
 
     if (!isInUserAgentShadowRootOrHasEditableShadowAncestor(startNode)
@@ -566,10 +566,10 @@ void VisibleSelection::adjustSelectionToAvoidCrossingShadowBoundaries()
 
     // Correct the focus if necessary.
     if (m_anchorIsFirst) {
-        m_extent = adjustPositionForEnd(m_end, protect(m_start.containerNode()).get());
+        m_extent = adjustPositionForEnd(m_end, m_start.containerNode());
         m_end = m_extent;
     } else {
-        m_extent = adjustPositionForStart(m_start, protect(m_end.containerNode()).get());
+        m_extent = adjustPositionForStart(m_start, m_end.containerNode());
         m_start = m_extent;
     }
     m_focus = m_extent;
@@ -585,11 +585,11 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
     if (m_base == m_start && m_base == m_end)
         return;
 
-    auto baseRoot = highestEditableRoot(m_base);
-    auto startRoot = highestEditableRoot(m_start);
-    auto endRoot = highestEditableRoot(m_end);
+    auto* baseRoot = highestEditableRoot(m_base);
+    auto* startRoot = highestEditableRoot(m_start);
+    auto* endRoot = highestEditableRoot(m_end);
     
-    RefPtr baseEditableAncestor = lowestEditableAncestor(protect(m_base.containerNode()).get());
+    auto* baseEditableAncestor = lowestEditableAncestor(m_base.containerNode());
     
     // The base, start and end are all in the same region.  No adjustment necessary.
     if (baseRoot == startRoot && baseRoot == endRoot)
@@ -601,7 +601,7 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
         // If the start is in non-editable content that is inside the base's editable root, put it
         // at the first editable position after start inside the base's editable root.
         if (startRoot != baseRoot) {
-            VisiblePosition first = firstEditablePositionAfterPositionInRoot(m_start, baseRoot.get());
+            VisiblePosition first = firstEditablePositionAfterPositionInRoot(m_start, baseRoot);
             m_start = first.deepEquivalent();
             if (m_start.isNull()) {
                 ASSERT_NOT_REACHED();
@@ -612,7 +612,7 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
         // If the end is in non-editable content that is inside the base's root, put it
         // at the last editable position before the end inside the base's root.
         if (endRoot != baseRoot) {
-            VisiblePosition last = lastEditablePositionBeforePositionInRoot(m_end, baseRoot.get());
+            VisiblePosition last = lastEditablePositionBeforePositionInRoot(m_end, baseRoot);
             m_end = last.deepEquivalent();
             if (m_end.isNull())
                 m_end = m_start;
@@ -624,17 +624,17 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
     
         // The selection ends in editable content or non-editable content inside a different editable ancestor, 
         // move backward until non-editable content inside the same lowest editable ancestor is reached.
-        RefPtr endEditableAncestor = lowestEditableAncestor(protect(m_end.containerNode()).get());
+        auto* endEditableAncestor = lowestEditableAncestor(m_end.containerNode());
         if (endRoot || endEditableAncestor != baseEditableAncestor) {
             
             Position p = previousVisuallyDistinctCandidate(m_end);
-            RefPtr shadowAncestor = endRoot ? endRoot->shadowHost() : nullptr;
+            auto* shadowAncestor = endRoot ? endRoot->shadowHost() : nullptr;
             if (p.isNull() && shadowAncestor)
                 p = positionAfterNode(*shadowAncestor);
-            while (p.isNotNull() && !(lowestEditableAncestor(protect(p.containerNode()).get()) == baseEditableAncestor && !isEditablePosition(p))) {
-                RefPtr root = editableRootForPosition(p);
+            while (p.isNotNull() && !(lowestEditableAncestor(p.containerNode()) == baseEditableAncestor && !isEditablePosition(p))) {
+                auto* root = editableRootForPosition(p);
                 shadowAncestor = root ? root->shadowHost() : nullptr;
-                p = isAtomicNode(protect(p.containerNode())) ? positionInParentBeforeNode(protect(*p.containerNode())) : previousVisuallyDistinctCandidate(p);
+                p = isAtomicNode(p.containerNode()) ? positionInParentBeforeNode(*p.containerNode()) : previousVisuallyDistinctCandidate(p);
                 if (p.isNull() && shadowAncestor)
                     p = positionAfterNode(*shadowAncestor);
             }
@@ -649,16 +649,16 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
 
         // The selection starts in editable content or non-editable content inside a different editable ancestor, 
         // move forward until non-editable content inside the same lowest editable ancestor is reached.
-        RefPtr startEditableAncestor = lowestEditableAncestor(protect(m_start.containerNode()).get());
+        auto* startEditableAncestor = lowestEditableAncestor(m_start.containerNode());
         if (startRoot || startEditableAncestor != baseEditableAncestor) {
             Position p = nextVisuallyDistinctCandidate(m_start);
-            RefPtr shadowAncestor = startRoot ? startRoot->shadowHost() : nullptr;
+            auto* shadowAncestor = startRoot ? startRoot->shadowHost() : nullptr;
             if (p.isNull() && shadowAncestor)
                 p = positionBeforeNode(*shadowAncestor);
-            while (p.isNotNull() && !(lowestEditableAncestor(protect(p.containerNode()).get()) == baseEditableAncestor && !isEditablePosition(p))) {
-                RefPtr root = editableRootForPosition(p);
+            while (p.isNotNull() && !(lowestEditableAncestor(p.containerNode()) == baseEditableAncestor && !isEditablePosition(p))) {
+                auto* root = editableRootForPosition(p);
                 shadowAncestor = root ? root->shadowHost() : nullptr;
-                p = isAtomicNode(protect(p.containerNode())) ? positionInParentAfterNode(protect(*p.containerNode())) : nextVisuallyDistinctCandidate(p);
+                p = isAtomicNode(p.containerNode()) ? positionInParentAfterNode(*p.containerNode()) : nextVisuallyDistinctCandidate(p);
                 if (p.isNull() && shadowAncestor)
                     p = positionBeforeNode(*shadowAncestor);
             }
@@ -673,7 +673,7 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
     }
     
     // Correct the focus if necessary.
-    if (baseEditableAncestor != lowestEditableAncestor(protect(m_extent.containerNode()).get())) {
+    if (baseEditableAncestor != lowestEditableAncestor(m_extent.containerNode())) {
         m_extent = m_anchorIsFirst ? m_end : m_start;
         m_focus = m_extent;
     }
@@ -686,7 +686,7 @@ bool VisibleSelection::isContentEditable() const
 
 bool VisibleSelection::hasEditableStyle() const
 {
-    if (RefPtr containerNode = start().containerNode())
+    if (auto* containerNode = start().containerNode())
         return containerNode->hasEditableStyle();
     return false;
 }
@@ -698,7 +698,7 @@ bool VisibleSelection::isContentRichlyEditable() const
 
 Element* VisibleSelection::rootEditableElement() const
 {
-    RefPtr node = start().containerNode();
+    auto* node = start().containerNode();
     return node ? node->rootEditableElement() : nullptr;
 }
 
@@ -709,23 +709,23 @@ Node* VisibleSelection::nonBoundaryShadowTreeRootNode() const
 
 bool VisibleSelection::isInPasswordField() const
 {
-    RefPtr textControl = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start()));
+    auto* textControl = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start()));
     return textControl && textControl->isPasswordField();
 }
 
 bool VisibleSelection::canEnableWritingSuggestions() const
 {
-    if (RefPtr formControl = enclosingTextFormControl(start()))
+    if (auto* formControl = enclosingTextFormControl(start()))
         return formControl->isWritingSuggestionsEnabled();
 
-    RefPtr containerNode = start().containerNode();
+    auto* containerNode = start().containerNode();
     if (!containerNode)
         return false;
 
-    if (RefPtr element = dynamicDowncast<Element>(containerNode.get()))
+    if (auto* element = dynamicDowncast<Element>(containerNode))
         return element->isWritingSuggestionsEnabled();
 
-    if (RefPtr element = containerNode->parentElement())
+    if (auto* element = containerNode->parentElement())
         return element->isWritingSuggestionsEnabled();
 
     return false;
@@ -733,7 +733,7 @@ bool VisibleSelection::canEnableWritingSuggestions() const
 
 bool VisibleSelection::isInAutoFilledAndViewableField() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start())))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start())))
         return input->autofilledAndViewable();
     return false;
 }
@@ -768,8 +768,8 @@ String VisibleSelection::debugDescription() const
 
 void VisibleSelection::showTreeForThis() const
 {
-    if (RefPtr startAnchorNode = start().anchorNode()) {
-        startAnchorNode->showTreeAndMark(startAnchorNode.get(), "S"_s, protect(end().anchorNode()).get(), "E"_s);
+    if (auto* startAnchorNode = start().anchorNode()) {
+        startAnchorNode->showTreeAndMark(startAnchorNode, "S"_s, end().anchorNode(), "E"_s);
         SAFE_FPRINTF(stderr, "start: ");
         start().showAnchorTypeAndOffset();
         SAFE_FPRINTF(stderr, "end: ");

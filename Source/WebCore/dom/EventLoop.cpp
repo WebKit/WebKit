@@ -390,8 +390,8 @@ void EventLoop::forEachAssociatedContext(NOESCAPE const Function<void(ScriptExec
 
 bool EventLoop::findMatchingAssociatedContext(NOESCAPE const Function<bool(ScriptExecutionContext&)>& predicate)
 {
-    for (Ref context : m_associatedContexts) {
-        if (predicate(context.get()))
+    for (auto& weakContext : m_associatedContexts) {
+        if (RefPtr context = weakContext.lock(); context && predicate(*context))
             return true;
     }
     return false;
@@ -405,6 +405,11 @@ void EventLoop::addAssociatedContext(ScriptExecutionContext& context)
 void EventLoop::removeAssociatedContext(ScriptExecutionContext& context)
 {
     m_associatedContexts.remove(context);
+}
+
+void EventLoop::removeClearedAssociatedContexts()
+{
+    m_associatedContexts.removeWeakNullEntries();
 }
 
 Markable<MonotonicTime> EventLoop::nextTimerFireTime() const
@@ -550,7 +555,9 @@ public:
     {
         auto runnability = currentRunnability();
         if (runnability == JSC::QueuedTask::Result::Executed)
-            m_function();
+            std::exchange(m_function, nullptr)();
+        else if (runnability == JSC::QueuedTask::Result::Discard)
+            m_function = nullptr;
         return runnability;
     }
 

@@ -57,9 +57,9 @@ void CachedSVGDocument::finishLoading(const FragmentedSharedBuffer* data, const 
 {
     if (data) {
         // We don't need to create a new frame because the new document belongs to the parent UseElement.
-        Ref document = SVGDocument::create(nullptr, m_settings.copyRef(), response().url());
-        document->setMarkupUnsafe(m_decoder->decodeAndFlush(data->makeContiguous()->span()), { ParserContentPolicy::AllowDeclarativeShadowRoots });
-        m_document = WTF::move(document);
+        auto& document = SVGDocument::create(nullptr, m_settings.copyRef(), response().url());
+        document.setMarkupUnsafe(m_decoder->decodeAndFlush(data->makeContiguous()->span()), { ParserContentPolicy::AllowDeclarativeShadowRoots });
+        m_document = &document;
     }
     CachedResource::finishLoading(data, metrics);
 }

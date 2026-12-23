@@ -59,6 +59,7 @@
 #include "ClientOrigin.h"
 #include "ColorChooser.h"
 #include "ColorSerialization.h"
+#include "CommonVM.h"
 #include "ComposedTreeIterator.h"
 #include "ContainerNodeInlines.h"
 #include "ContextDestructionObserverInlines.h"
@@ -111,6 +112,11 @@
 #include "FrameMemoryMonitor.h"
 #include "FrameSelection.h"
 #include "FrameSnapshotting.h"
+#include "GCDOMHeap.h"
+#include "GCRootedContainers.h"
+#include "GCTestEventTarget.h"
+#include "GCTestObject.h"
+#include "GCWeak.h"
 #include "GeolocationController.h"
 #include "GraphicsLayer.h"
 #include "GraphicsTypes.h"
@@ -154,6 +160,8 @@
 #include "JSDOMPromiseDeferred.h"
 #include "JSDOMRect.h"
 #include "JSFile.h"
+#include "JSGCTestEventTarget.h"
+#include "JSGCTestObject.h"
 #include "JSInternals.h"
 #include "JSNode.h"
 #include "JSWindowProxy.h"
@@ -314,6 +322,8 @@
 #include <JavaScriptCore/FunctionExecutable.h>
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/HeapIterationScope.h>
+#include <JavaScriptCore/HeapProfiler.h>
+#include <JavaScriptCore/HeapSnapshotBuilder.h>
 #include <JavaScriptCore/InspectorAgentBase.h>
 #include <JavaScriptCore/InspectorFrontendChannel.h>
 #include <JavaScriptCore/JSCInlines.h>
@@ -884,7 +894,7 @@ Internals::Internals(Document& document)
         lazyInitialize(m_testingModeToken, protect(page->group())->ensureCaptionPreferences().createTestingModeToken().moveToUniquePtr());
 #endif
 
-    if (contextDocument() && protect(contextDocument())->frame()) {
+    if (contextDocument() && contextDocument()->frame()) {
         setAutomaticSpellingCorrectionEnabled(true);
         setAutomaticQuoteSubstitutionEnabled(false);
         setAutomaticDashSubstitutionEnabled(false);
@@ -935,12 +945,12 @@ LocalFrame* Internals::frame() const
 {
     if (!contextDocument())
         return nullptr;
-    return protect(contextDocument())->frame();
+    return contextDocument()->frame();
 }
 
 InternalSettings* Internals::settings() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return nullptr;
     RefPtr page = document->page();
@@ -951,7 +961,7 @@ InternalSettings* Internals::settings() const
 
 unsigned Internals::inflightBeaconsCount() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
 
@@ -973,7 +983,7 @@ unsigned Internals::workerThreadCount() const
 
 ExceptionOr<bool> Internals::areSVGAnimationsPaused() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError, "No context document"_s };
 
@@ -985,7 +995,7 @@ ExceptionOr<bool> Internals::areSVGAnimationsPaused() const
 
 ExceptionOr<double> Internals::svgAnimationsInterval(SVGSVGElement& element) const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
 
@@ -999,13 +1009,17 @@ ExceptionOr<double> Internals::svgAnimationsInterval(SVGSVGElement& element) con
     return element.timeContainer().animationFrameDelay().value();
 }
 
-Vector<Ref<SVGSVGElement>> Internals::allSVGSVGElements() const
+Vector<GCPersistent<SVGSVGElement>> Internals::allSVGSVGElements() const
 {
-    Vector<Ref<SVGSVGElement>> elements;
-    for (auto& checkedDocument : Document::allDocuments()) {
-        Ref document = checkedDocument.get();
-        if (CheckedPtr svgExtensions = document->svgExtensionsIfExists())
-            elements.appendVector(svgExtensions->allSVGSVGElements());
+    Vector<GCPersistent<SVGSVGElement>> elements;
+    for (auto& weakDocument : Document::allDocuments()) {
+        auto* document = weakDocument.get();
+        if (!document)
+            continue;
+        if (CheckedPtr svgExtensions = document->svgExtensionsIfExists()) {
+            for (auto& element : svgExtensions->allSVGSVGElements())
+                elements.append(element);
+        }
     }
     return elements;
 }
@@ -1057,7 +1071,7 @@ void Internals::log(const String& value)
 
 bool Internals::isPreloaded(const String& url)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     return protect(document->cachedResourceLoader())->isPreloaded(url);
 }
 
@@ -1069,7 +1083,7 @@ bool Internals::isLoadingFromMemoryCache(const String& url)
 
 ExceptionOr<bool> Internals::frameNetworkingContextIsValid() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -1082,7 +1096,7 @@ ExceptionOr<bool> Internals::frameNetworkingContextIsValid() const
 
 CachedResource* Internals::resourceFromMemoryCache(const String& url)
 {   
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->page())
         return nullptr;
 
@@ -1215,7 +1229,7 @@ void Internals::setStrictRawResourceValidationPolicyDisabled(bool disabled)
 
 void Internals::setImmediateRendererDestructionEnabled(bool enabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return;
     document->view()->layoutContext().setImmediateRendererDestructionEnabledForTesting(enabled);
@@ -1241,7 +1255,7 @@ NODELETE static Internals::ResourceLoadPriority toInternalsResourceLoadPriority(
 
 std::optional<Internals::ResourceLoadPriority> Internals::getResourcePriority(const String& url)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return std::nullopt;
     RefPtr resource = protect(document->cachedResourceLoader())->cachedResource(url);
@@ -1373,7 +1387,7 @@ void Internals::setVideoAutoplayPreviewsEnabled(bool enabled)
 #if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
 void Internals::setPrefersNonBlinkingCursor(bool enabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (RefPtr page = document ? document->page() : nullptr) {
         page->setPrefersNonBlinkingCursor(enabled);
         page->forEachDocument([&](auto& document) {
@@ -1456,7 +1470,7 @@ auto Internals::backgroundGradientCache(Element& element) -> Vector<BackgroundGr
 
 unsigned Internals::remoteImagesCountForTesting() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return 0;
 
@@ -1524,7 +1538,7 @@ void Internals::preventDocumentFromEnteringBackForwardCache()
 
 void Internals::disableTileSizeUpdateDelay()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return;
 
@@ -1538,7 +1552,7 @@ void Internals::disableTileSizeUpdateDelay()
 
 void Internals::setSpeculativeTilingDelayDisabledForTesting(bool disabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return;
 
@@ -1567,8 +1581,8 @@ ExceptionOr<unsigned> Internals::lastSpatialNavigationCandidateCount() const
 
 bool Internals::animationWithIdExists(const String& id) const
 {
-    for (auto& animation : WebAnimation::instances()) {
-        if (animation->id() == id)
+    for (auto& weakAnimation : WebAnimation::instances()) {
+        if (auto* animation = weakAnimation.get(); animation && animation->id() == id)
             return true;
     }
     return false;
@@ -1577,12 +1591,12 @@ bool Internals::animationWithIdExists(const String& id) const
 unsigned Internals::numberOfActiveAnimations() const
 {
     RefPtr localFrame = frame();
-    return localFrame ? protect(localFrame->document())->timeline().numberOfActiveAnimationsForTesting() : 0;
+    return localFrame ? localFrame->document()->timeline().numberOfActiveAnimationsForTesting() : 0;
 }
 
 ExceptionOr<bool> Internals::animationsAreSuspended() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -1591,7 +1605,7 @@ ExceptionOr<bool> Internals::animationsAreSuspended() const
 
 double Internals::animationsInterval() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return INFINITY;
 
@@ -1602,7 +1616,7 @@ double Internals::animationsInterval() const
 
 ExceptionOr<void> Internals::suspendAnimations() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -1611,7 +1625,7 @@ ExceptionOr<void> Internals::suspendAnimations() const
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             protect(document->ensureTimelinesController())->suspendAnimations();
     }
 
@@ -1620,7 +1634,7 @@ ExceptionOr<void> Internals::suspendAnimations() const
 
 ExceptionOr<void> Internals::resumeAnimations() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -1629,7 +1643,7 @@ ExceptionOr<void> Internals::resumeAnimations() const
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             protect(document->ensureTimelinesController())->resumeAnimations();
     }
 
@@ -1676,7 +1690,7 @@ unsigned Internals::numberOfAnimationTimelineInvalidations() const
     RefPtr localFrame = frame();
     if (!localFrame)
         return 0;
-    CheckedPtr timelinesController = protect(localFrame->document())->timelinesController();
+    CheckedPtr timelinesController = localFrame->document()->timelinesController();
     return timelinesController ? timelinesController->numberOfAnimationTimelineInvalidationsForTesting() : 0;
 }
 
@@ -1685,17 +1699,17 @@ double Internals::timeToNextAnimationTick(WebAnimation& animation) const
     return secondsToWebAnimationsAPITime(animation.timeToNextTick());
 }
 
-ExceptionOr<RefPtr<Element>> Internals::pseudoElement(Element& element, const String& pseudoId)
+ExceptionOr<Element*> Internals::pseudoElement(Element& element, const String& pseudoId)
 {
     if (pseudoId != "before"_s && pseudoId != "after"_s)
         return Exception { ExceptionCode::InvalidAccessError };
 
-    return pseudoId == "before"_s ? element.beforePseudoElement() : element.afterPseudoElement();
+    return static_cast<Element*>(pseudoId == "before"_s ? element.beforePseudoElement() : element.afterPseudoElement());
 }
 
 double Internals::preferredRenderingUpdateInterval()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
     RefPtr page = document->page();
@@ -1706,7 +1720,7 @@ double Internals::preferredRenderingUpdateInterval()
 
 ExceptionOr<String> Internals::elementRenderTreeAsText(Element& element)
 {
-    protect(element.document())->updateStyleIfNeeded();
+    element.document().updateStyleIfNeeded();
 
     String representation = externalRepresentation(&element);
     if (representation.isEmpty())
@@ -1766,14 +1780,14 @@ void Internals::markFrontBufferVolatile(Element& element)
     }
 }
 
-Ref<CSSComputedStyleDeclaration> Internals::computedStyleIncludingVisitedInfo(Element& element) const
+CSSComputedStyleDeclaration& Internals::computedStyleIncludingVisitedInfo(Element& element) const
 {
     return CSSComputedStyleDeclaration::create(element, CSSComputedStyleDeclaration::AllowVisited::Yes);
 }
 
 float Internals::usedOutlineOffset(Element& element)
 {
-    protect(element.document())->updateStyleIfNeeded();
+    element.document().updateStyleIfNeeded();
     CheckedPtr style = element.computedStyle();
     if (!style)
         return 0;
@@ -1788,7 +1802,7 @@ String Internals::computedAppleColorFilter(Element& element)
 #if ENABLE(ADAPTIVE_DARK_MODE)
 void Internals::setAXCustomColorModeElementQuirksForTesting(const String& forceFilterSelector, const String& preserveAuthoredColorsSelector)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -1806,8 +1820,8 @@ ExceptionOr<void> Internals::setOverrideBackgroundColor(Element& element, const 
 {
     std::optional<Color> color;
     if (!colorValue.isNull()) {
-        Ref document = element.document();
-        color = CSSPropertyParserHelpers::parseColorRaw(colorValue, document->cssParserContext(), document.get());
+        auto& document = element.document();
+        color = CSSPropertyParserHelpers::parseColorRaw(colorValue, document.cssParserContext(), document);
         if (!color->isValid())
             return Exception { ExceptionCode::SyntaxError };
     }
@@ -1825,10 +1839,10 @@ Node* Internals::shadowRoot(Element& host)
 {
     if (host.document().hasElementWithPendingUserAgentShadowTreeUpdate(host)) {
         host.updateUserAgentShadowTree();
-        protect(host.document())->removeElementWithPendingUserAgentShadowTreeUpdate(host);
+        host.document().removeElementWithPendingUserAgentShadowTreeUpdate(host);
     }
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(host))
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(host))
         mediaElement->ensureDeferredMediaControls();
 #endif
     return host.shadowRoot();
@@ -1837,7 +1851,7 @@ Node* Internals::shadowRoot(Element& host)
 void Internals::scheduleDeferredMediaControlsBuild(Element& host)
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(host))
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(host))
         mediaElement->scheduleEnsureDeferredMediaControls();
 #else
     UNUSED_PARAM(host);
@@ -1932,7 +1946,7 @@ double Internals::requestAnimationFrameInterval() const
 
 bool Internals::scriptedAnimationsAreSuspended() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return true;
 
@@ -1946,7 +1960,7 @@ bool Internals::areTimersThrottled() const
 
 double Internals::domTimerAlignmentInterval() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr page = document ? document->page() : nullptr;
     if (!page)
         return 0;
@@ -1955,7 +1969,7 @@ double Internals::domTimerAlignmentInterval() const
 
 double Internals::domTimerAlignmentIntervalIncreaseLimit() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr page = document ? document->page() : nullptr;
     if (!page)
         return 0;
@@ -1964,7 +1978,7 @@ double Internals::domTimerAlignmentIntervalIncreaseLimit() const
 
 void Internals::setEventThrottlingBehaviorOverride(std::optional<EventThrottlingBehavior> value)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -1985,7 +1999,7 @@ void Internals::setEventThrottlingBehaviorOverride(std::optional<EventThrottling
 
 std::optional<Internals::EventThrottlingBehavior> Internals::eventThrottlingBehaviorOverride() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return std::nullopt;
 
@@ -2005,12 +2019,12 @@ std::optional<Internals::EventThrottlingBehavior> Internals::eventThrottlingBeha
 
 String Internals::visiblePlaceholder(Element& element)
 {
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (auto* textFormControlElement = dynamicDowncast<HTMLTextFormControlElement>(element)) {
         if (!textFormControlElement->isPlaceholderVisible())
             return String();
-        if (RefPtr placeholderElement = textFormControlElement->placeholderElement())
+        if (auto* placeholderElement = textFormControlElement->placeholderElement())
             return placeholderElement->textContent();
     }
 
@@ -2030,10 +2044,10 @@ void Internals::setCanShowPlaceholder(Element& element, bool canShowPlaceholder)
         textFormControlElement->setCanShowPlaceholder(canShowPlaceholder);
 }
 
-RefPtr<Element> Internals::insertTextPlaceholder(int width, int height)
+Element* Internals::insertTextPlaceholder(int width, int height)
 {
     RefPtr localFrame = frame();
-    return localFrame ? protect(localFrame->editor())->insertTextPlaceholder(IntSize { width, height }) : nullptr;
+    return localFrame ? WTF::getPtr(protect(localFrame->editor())->insertTextPlaceholder(IntSize { width, height })) : nullptr;
 }
 
 void Internals::removeTextPlaceholder(Element& element)
@@ -2084,7 +2098,7 @@ void Internals::simulateSpeechSynthesizerVoiceListChange()
         return;
     }
 
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->window())
         return;
 
@@ -2094,7 +2108,7 @@ void Internals::simulateSpeechSynthesizerVoiceListChange()
 
 void Internals::enableMockSpeechSynthesizer()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->window())
         return;
     RefPtr synthesis = LocalDOMWindowSpeechSynthesis::speechSynthesis(protect(*document->window()));
@@ -2152,7 +2166,7 @@ void Internals::useMockRTCPeerConnectionFactory(const String& testCase)
         return;
 
 #if USE(LIBWEBRTC)
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     auto* provider = (document && document->page()) ? &downcast<LibWebRTCProvider>(document->page()->webRTCProvider()) : nullptr;
     WebCore::useMockRTCPeerConnectionFactory(provider, testCase);
 #else
@@ -2176,7 +2190,7 @@ void Internals::setICECandidateFiltering(bool enabled)
 void Internals::setEnumeratingAllNetworkInterfacesEnabled(bool enabled)
 {
 #if USE(LIBWEBRTC)
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr page = document->page();
     if (!page)
         return;
@@ -2297,7 +2311,7 @@ String Internals::dtlsKeyExchangeGroup(const RTCDtlsTransport& transport)
 #if ENABLE(MEDIA_STREAM)
 void Internals::setShouldInterruptAudioOnPageVisibilityChange(bool shouldInterrupt)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (auto* page = document->page())
         page->settings().setInterruptAudioOnPageVisibilityChangeEnabled(shouldInterrupt);
 }
@@ -2320,13 +2334,13 @@ ExceptionOr<Ref<DOMRect>> Internals::absoluteLineRectFromPoint(int x, int y)
     if (!contextDocument() || !contextDocument()->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    Ref document = *contextDocument();
-    if (!document->frame() || !document->view())
+    auto& document = *contextDocument();
+    if (!document.frame() || !document.view())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    Ref frame = *document->frame();
-    Ref view = *document->view();
-    document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    Ref frame = *document.frame();
+    Ref view = *document.view();
+    document.updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     auto position = frame->visiblePositionForPoint(view->rootViewToContents(IntPoint { x, y }));
     return DOMRect::create(position.absoluteSelectionBoundsForLine());
@@ -2334,7 +2348,7 @@ ExceptionOr<Ref<DOMRect>> Internals::absoluteLineRectFromPoint(int x, int y)
 
 ExceptionOr<Ref<DOMRect>> Internals::absoluteCaretBounds()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2343,7 +2357,7 @@ ExceptionOr<Ref<DOMRect>> Internals::absoluteCaretBounds()
 
 ExceptionOr<bool> Internals::isCaretVisible()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2352,7 +2366,7 @@ ExceptionOr<bool> Internals::isCaretVisible()
 
 ExceptionOr<bool> Internals::isCaretBlinkingSuspended()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
     
@@ -2369,7 +2383,7 @@ ExceptionOr<bool> Internals::isCaretBlinkingSuspended(Document& document)
 
 Ref<DOMRect> Internals::boundingBox(Element& element)
 {
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
     CheckedPtr renderer = element.renderer();
     if (!renderer)
         return DOMRect::create();
@@ -2378,19 +2392,19 @@ Ref<DOMRect> Internals::boundingBox(Element& element)
 
 Ref<DOMRect> Internals::boundingBoxInRootViewCoordinates(Element& element)
 {
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
     return DOMRect::create(element.boundingBoxInRootViewCoordinates());
 }
 
 Ref<DOMRect> Internals::boundingBoxInMainFrameViewCoordinates(Element& element)
 {
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
     return DOMRect::create(element.boundingBoxInMainFrameViewCoordinates());
 }
 
 ExceptionOr<unsigned> Internals::inspectorGridOverlayCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2399,7 +2413,7 @@ ExceptionOr<unsigned> Internals::inspectorGridOverlayCount()
 
 ExceptionOr<unsigned> Internals::inspectorFlexOverlayCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2408,7 +2422,7 @@ ExceptionOr<unsigned> Internals::inspectorFlexOverlayCount()
 
 ExceptionOr<Ref<DOMRectList>> Internals::inspectorHighlightRects()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2419,7 +2433,7 @@ ExceptionOr<Ref<DOMRectList>> Internals::inspectorHighlightRects()
 
 ExceptionOr<Ref<DOMRectList>> Internals::inspectorFrameHighlightRects()
 {
-    RefPtr document { contextDocument() };
+    auto* document = contextDocument();
     RefPtr frame = document ? document->frame() : nullptr;
     if (!frame)
         return Exception { ExceptionCode::InvalidAccessError };
@@ -2431,7 +2445,7 @@ ExceptionOr<Ref<DOMRectList>> Internals::inspectorFrameHighlightRects()
 
 ExceptionOr<Ref<DOMRectList>> Internals::inspectorLocalRootHighlightRects()
 {
-    RefPtr document { contextDocument() };
+    auto* document = contextDocument();
     if (!document || !document->frame() || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2441,7 +2455,7 @@ ExceptionOr<Ref<DOMRectList>> Internals::inspectorLocalRootHighlightRects()
 
 ExceptionOr<unsigned> Internals::inspectorPaintRectCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2450,7 +2464,7 @@ ExceptionOr<unsigned> Internals::inspectorPaintRectCount()
 
 ExceptionOr<bool> Internals::inspectorDrawsRulerBars()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2459,7 +2473,7 @@ ExceptionOr<bool> Internals::inspectorDrawsRulerBars()
 
 ExceptionOr<void> Internals::paintInspectorOverlay()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr view = document ? document->view() : nullptr;
     if (!view || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -2479,29 +2493,29 @@ ExceptionOr<unsigned> Internals::markerCountForNode(Node& node, const String& ma
     if (!markerTypesFrom(markerType, markerTypes))
         return Exception { ExceptionCode::SyntaxError };
 
-    Ref document = node.document();
-    protect(document->editor())->updateEditorUINowIfScheduled();
-    return protect(document->markers())->markersFor(node, markerTypes).size();
+    auto& document = node.document();
+    protect(document.editor())->updateEditorUINowIfScheduled();
+    return protect(document.markers())->markersFor(node, markerTypes).size();
 }
 
 ExceptionOr<CheckedPtr<RenderedDocumentMarker>> Internals::markerAt(Node& node, const String& markerType, unsigned index)
 {
-    Ref document = node.document();
-    document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    auto& document = node.document();
+    document.updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     OptionSet<DocumentMarkerType> markerTypes;
     if (!markerTypesFrom(markerType, markerTypes))
         return Exception { ExceptionCode::SyntaxError };
 
-    protect(document->editor())->updateEditorUINowIfScheduled();
+    protect(document.editor())->updateEditorUINowIfScheduled();
 
-    auto markers = protect(document->markers())->markersFor(node, markerTypes);
+    auto markers = protect(document.markers())->markersFor(node, markerTypes);
     if (markers.size() <= index)
         return CheckedPtr<RenderedDocumentMarker> { };
     return CheckedPtr { markers[index].get() };
 }
 
-ExceptionOr<RefPtr<Range>> Internals::markerRangeForNode(Node& node, const String& markerType, unsigned index)
+ExceptionOr<Range*> Internals::markerRangeForNode(Node& node, const String& markerType, unsigned index)
 {
     auto result = markerAt(node, markerType, index);
     if (result.hasException())
@@ -2509,7 +2523,8 @@ ExceptionOr<RefPtr<Range>> Internals::markerRangeForNode(Node& node, const Strin
     auto marker = result.releaseReturnValue();
     if (!marker)
         return nullptr;
-    return { createLiveRange(makeSimpleRange(node, *marker)) };
+    Range& range = createLiveRange(makeSimpleRange(node, *marker));
+    return &range;
 }
 
 ExceptionOr<String> Internals::markerDescriptionForNode(Node& node, const String& markerType, unsigned index)
@@ -2529,7 +2544,7 @@ ExceptionOr<String> Internals::dumpMarkerRects(const String& markerTypeString)
     if (!markerTypeFrom(markerTypeString, markerType))
         return Exception { ExceptionCode::SyntaxError };
 
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     CheckedRef markers = contextDocument->markers();
     markers->updateRectsForInvalidatedMarkersOfType(markerType);
     auto rects = markers->renderedRectsForMarkers(markerType);
@@ -2544,7 +2559,7 @@ ExceptionOr<String> Internals::dumpMarkerRects(const String& markerTypeString)
 
 ExceptionOr<void> Internals::setMarkedTextMatchesAreHighlighted(bool flag)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
     protect(document->editor())->setMarkedTextMatchesAreHighlighted(flag);
@@ -2553,7 +2568,7 @@ ExceptionOr<void> Internals::setMarkedTextMatchesAreHighlighted(bool flag)
 
 ExceptionOr<RefPtr<ImageData>> Internals::snapshotNode(Node& node)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2597,7 +2612,7 @@ void Internals::invalidateFontCache()
 
 ExceptionOr<void> Internals::setLowPowerModeEnabled(bool isEnabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
     RefPtr page = document->page();
@@ -2610,7 +2625,7 @@ ExceptionOr<void> Internals::setLowPowerModeEnabled(bool isEnabled)
 
 ExceptionOr<void> Internals::setAggressiveThermalMitigationEnabled(bool isEnabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
     RefPtr page = document->page();
@@ -2623,7 +2638,7 @@ ExceptionOr<void> Internals::setAggressiveThermalMitigationEnabled(bool isEnable
 
 ExceptionOr<void> Internals::setOutsideViewportThrottlingEnabled(bool isEnabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
     RefPtr page = document->page();
@@ -2636,7 +2651,7 @@ ExceptionOr<void> Internals::setOutsideViewportThrottlingEnabled(bool isEnabled)
 
 ExceptionOr<void> Internals::setScrollViewPosition(int x, int y)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2655,7 +2670,7 @@ ExceptionOr<void> Internals::setScrollViewPosition(int x, int y)
 
 ExceptionOr<void> Internals::unconstrainedScrollTo(Element& element, double x, double y)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2669,7 +2684,7 @@ ExceptionOr<void> Internals::unconstrainedScrollTo(Element& element, double x, d
 
 ExceptionOr<void> Internals::scrollBySimulatingWheelEvent(Element& element, double deltaX, double deltaY)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2720,7 +2735,7 @@ ExceptionOr<void> Internals::scrollBySimulatingWheelEvent(Element& element, doub
 
 ExceptionOr<Ref<DOMRect>> Internals::layoutViewportRect()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2732,7 +2747,7 @@ ExceptionOr<Ref<DOMRect>> Internals::layoutViewportRect()
 
 ExceptionOr<Ref<DOMRect>> Internals::visualViewportRect()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2744,7 +2759,7 @@ ExceptionOr<Ref<DOMRect>> Internals::visualViewportRect()
 
 ExceptionOr<Ref<DOMRect>> Internals::windowClipRect()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2756,7 +2771,7 @@ ExceptionOr<Ref<DOMRect>> Internals::windowClipRect()
 
 ExceptionOr<Ref<DOMRect>> Internals::exposedContentRect()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2768,7 +2783,7 @@ ExceptionOr<Ref<DOMRect>> Internals::exposedContentRect()
 
 ExceptionOr<void> Internals::setViewIsTransparent(bool transparent)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2778,7 +2793,7 @@ ExceptionOr<void> Internals::setViewIsTransparent(bool transparent)
 
 ExceptionOr<String> Internals::viewBaseBackgroundColor()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2789,7 +2804,7 @@ ExceptionOr<String> Internals::viewBaseBackgroundColor()
 
 ExceptionOr<void> Internals::setViewBaseBackgroundColor(const String& colorValue)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr view = document ? document->view() : nullptr;
     if (!view)
         return Exception { ExceptionCode::InvalidAccessError };
@@ -2807,7 +2822,7 @@ ExceptionOr<void> Internals::setViewBaseBackgroundColor(const String& colorValue
 
 ExceptionOr<void> Internals::setUnderPageBackgroundColorOverride(const String& colorValue)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2822,7 +2837,7 @@ ExceptionOr<void> Internals::setUnderPageBackgroundColorOverride(const String& c
 
 ExceptionOr<String> Internals::documentBackgroundColor()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
     return serializationForCSS(protect(document->view())->documentBackgroundColor());
@@ -2830,7 +2845,7 @@ ExceptionOr<String> Internals::documentBackgroundColor()
 
 ExceptionOr<String> Internals::textScaleMetaMode() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2846,7 +2861,7 @@ ExceptionOr<String> Internals::textScaleMetaMode() const
 
 ExceptionOr<String> Internals::paintedCaretColor()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2869,7 +2884,7 @@ ExceptionOr<String> Internals::paintedCaretColor()
 
 ExceptionOr<void> Internals::setPagination(const String& mode, int gap, int pageLength)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -2896,11 +2911,11 @@ ExceptionOr<void> Internals::setPagination(const String& mode, int gap, int page
 
 ExceptionOr<uint64_t> Internals::lineIndexAfterPageBreak(Element& element)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!element.renderer() || !is<RenderBlockFlow>(element.renderer()))
         return Exception { ExceptionCode::NotFoundError };
@@ -2918,7 +2933,7 @@ ExceptionOr<uint64_t> Internals::lineIndexAfterPageBreak(Element& element)
 
 ExceptionOr<String> Internals::configurationForViewport(float devicePixelRatio, int deviceWidth, int deviceHeight, int availableWidth, int availableHeight)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3039,7 +3054,7 @@ Vector<String> Internals::recentSearches(const HTMLInputElement& element)
 
 ExceptionOr<void> Internals::scrollElementToRect(Element& element, int x, int y, int w, int h)
 {
-    RefPtr frameView = protect(element.document())->view();
+    RefPtr frameView = element.document().view();
     if (!frameView)
         return Exception { ExceptionCode::InvalidAccessError };
     frameView->scrollElementToRect(element, { x, y, w, h });
@@ -3061,7 +3076,7 @@ void Internals::allowAutofillForCurrentWorld(JSC::JSGlobalObject& globalObject)
 
 ExceptionOr<void> Internals::invalidateControlTints()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3069,9 +3084,9 @@ ExceptionOr<void> Internals::invalidateControlTints()
     return { };
 }
 
-RefPtr<Range> Internals::rangeFromLocationAndLength(Element& scope, unsigned rangeLocation, unsigned rangeLength)
+Range* Internals::rangeFromLocationAndLength(Element& scope, unsigned rangeLocation, unsigned rangeLength)
 {
-    return createLiveRange(resolveCharacterRange(makeRangeSelectingNodeContents(scope), { rangeLocation, rangeLength }));
+    return WTF::getPtr(createLiveRange(resolveCharacterRange(makeRangeSelectingNodeContents(scope), { rangeLocation, rangeLength })));
 }
 
 unsigned Internals::locationFromRange(Element& scope, const Range& range)
@@ -3087,7 +3102,7 @@ unsigned Internals::lengthFromRange(Element& scope, const Range& range)
 String Internals::rangeAsText(const Range& liveRange)
 {
     auto range = makeSimpleRange(liveRange);
-    protect(range.start.document())->updateLayout();
+    range.start.document().updateLayout();
     return plainText(range);
 }
 
@@ -3103,7 +3118,7 @@ static String join(Vector<String>&& strings)
 String Internals::rangeAsTextUsingBackwardsTextIterator(const Range& liveRange)
 {
     auto range = makeSimpleRange(liveRange);
-    protect(range.start.document())->updateLayout();
+    range.start.document().updateLayout();
     Vector<String> strings;
     for (SimplifiedBackwardsTextIterator backwardsIterator(range); !backwardsIterator.atEnd(); backwardsIterator.advance())
         strings.append(backwardsIterator.text().toString());
@@ -3111,18 +3126,19 @@ String Internals::rangeAsTextUsingBackwardsTextIterator(const Range& liveRange)
     return join(WTF::move(strings));
 }
 
-Ref<Range> Internals::subrange(Range& liveRange, unsigned rangeLocation, unsigned rangeLength)
+Range& Internals::subrange(Range& liveRange, unsigned rangeLocation, unsigned rangeLength)
 {
     auto range = makeSimpleRange(liveRange);
-    protect(range.start.document())->updateLayout();
-    return createLiveRange(resolveCharacterRange(range, { rangeLocation, rangeLength }));
+    range.start.document().updateLayout();
+    Range& result = createLiveRange(resolveCharacterRange(range, { rangeLocation, rangeLength }));
+    return result;
 }
 
-RefPtr<Range> Internals::rangeOfStringNearLocation(const Range& liveRange, const String& text, unsigned targetOffset)
+Range* Internals::rangeOfStringNearLocation(const Range& liveRange, const String& text, unsigned targetOffset)
 {
     auto range = makeSimpleRange(liveRange);
-    protect(range.start.document())->updateLayout();
-    return createLiveRange(findClosestPlainText(range, text, { }, targetOffset));
+    range.start.document().updateLayout();
+    return WTF::getPtr(createLiveRange(findClosestPlainText(range, text, { }, targetOffset)));
 }
 
 unsigned Internals::computeNodeIndexCount() const
@@ -3133,7 +3149,7 @@ unsigned Internals::computeNodeIndexCount() const
 Vector<Internals::TextIteratorState> Internals::statesOfTextIterator(const Range& liveRange)
 {
     auto simpleRange = makeSimpleRange(liveRange);
-    protect(simpleRange.start.document())->updateLayout();
+    simpleRange.start.document().updateLayout();
 
     Vector<TextIteratorState> states;
     for (TextIterator it(simpleRange); !it.atEnd(); it.advance())
@@ -3144,12 +3160,12 @@ Vector<Internals::TextIteratorState> Internals::statesOfTextIterator(const Range
 String Internals::textFragmentDirectiveForRange(const Range& range)
 {
     auto simpleRange = makeSimpleRange(range);
-    protect(simpleRange.start.document())->updateLayout();
+    simpleRange.start.document().updateLayout();
     return FragmentDirectiveGenerator(simpleRange).urlWithFragment().string();
 }
 
 #if !PLATFORM(MAC)
-ExceptionOr<RefPtr<Range>> Internals::rangeForDictionaryLookupAtLocation(int, int)
+ExceptionOr<Range*> Internals::rangeForDictionaryLookupAtLocation(int, int)
 {
     return Exception { ExceptionCode::InvalidAccessError };
 }
@@ -3157,7 +3173,7 @@ ExceptionOr<RefPtr<Range>> Internals::rangeForDictionaryLookupAtLocation(int, in
 
 ExceptionOr<void> Internals::setDelegatesScrolling(bool enabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     // Delegate scrolling is valid only on mainframe's view.
     if (!document || !document->view() || !document->page() || &document->page()->mainFrame() != document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -3168,7 +3184,7 @@ ExceptionOr<void> Internals::setDelegatesScrolling(bool enabled)
 
 ExceptionOr<bool> Internals::delegatesScrollingToNativeView()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view() || !document->page() || &document->page()->mainFrame() != document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3177,7 +3193,7 @@ ExceptionOr<bool> Internals::delegatesScrollingToNativeView()
 
 ExceptionOr<uint64_t> Internals::lastSpellCheckRequestSequence()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3187,7 +3203,7 @@ ExceptionOr<uint64_t> Internals::lastSpellCheckRequestSequence()
 
 ExceptionOr<uint64_t> Internals::lastSpellCheckProcessedSequence()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3198,7 +3214,7 @@ ExceptionOr<uint64_t> Internals::lastSpellCheckProcessedSequence()
 void Internals::advanceToNextMisspelling()
 {
 #if !PLATFORM(IOS_FAMILY)
-    if (RefPtr document = contextDocument())
+    if (auto* document = contextDocument())
         protect(document->editor())->advanceToNextMisspelling();
 #endif
 }
@@ -3220,7 +3236,7 @@ void Internals::setUserPreferredLanguages(const Vector<String>& languages)
 
 Vector<String> Internals::userPreferredAudioCharacteristics() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Vector<String>();
 #if ENABLE(VIDEO)
@@ -3232,7 +3248,7 @@ Vector<String> Internals::userPreferredAudioCharacteristics() const
 
 void Internals::setUserPreferredAudioCharacteristic(const String& characteristic)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 #if ENABLE(VIDEO)
@@ -3244,7 +3260,7 @@ void Internals::setUserPreferredAudioCharacteristic(const String& characteristic
 
 ExceptionOr<unsigned> Internals::wheelEventHandlerCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3253,7 +3269,7 @@ ExceptionOr<unsigned> Internals::wheelEventHandlerCount()
 
 ExceptionOr<unsigned> Internals::touchEventHandlerCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3262,7 +3278,7 @@ ExceptionOr<unsigned> Internals::touchEventHandlerCount()
 
 ExceptionOr<Ref<DOMRectList>> Internals::touchEventRectsForEvent(const String& eventName)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3289,7 +3305,7 @@ ExceptionOr<Ref<DOMRectList>> Internals::touchEventRectsForEvent(const String& e
 
 ExceptionOr<Ref<DOMRectList>> Internals::passiveTouchEventListenerRects()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3300,7 +3316,7 @@ ExceptionOr<Ref<DOMRectList>> Internals::passiveTouchEventListenerRects()
 // contextDocument(), with the exception of a few tests that pass a
 // different document, and could just make the call through another Internals
 // instance instead.
-ExceptionOr<RefPtr<NodeList>> Internals::nodesFromRect(Document& document, int centerX, int centerY, unsigned topPadding, unsigned rightPadding, unsigned bottomPadding, unsigned leftPadding, bool ignoreClipping, bool allowUserAgentShadowContent, bool allowChildFrameContent) const
+ExceptionOr<NodeList*> Internals::nodesFromRect(Document& document, int centerX, int centerY, unsigned topPadding, unsigned rightPadding, unsigned bottomPadding, unsigned leftPadding, bool ignoreClipping, bool allowUserAgentShadowContent, bool allowChildFrameContent) const
 {
     if (!document.frame() || !document.frame()->view())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -3338,11 +3354,14 @@ ExceptionOr<RefPtr<NodeList>> Internals::nodesFromRect(Document& document, int c
         return nullptr;
 
     document.hitTest(request, hitTestResult);
-    auto matches = WTF::map(hitTestResult.listBasedTestResult(), [](const auto& node) { return node.copyRef(); });
-    return RefPtr<NodeList> { StaticNodeList::create(WTF::move(matches)) };
+    GCRootedVector<Node*> matches;
+    matches.reserveInitialCapacity(hitTestResult.listBasedTestResult().size());
+    for (auto& node : hitTestResult.listBasedTestResult())
+        matches.append(node.get());
+    return static_cast<NodeList*>(&StaticNodeList::create(matches.span()));
 }
 
-ExceptionOr<RefPtr<Node>> Internals::nodeFromPointIncludingChildFrames(Document& document, int x, int y) const
+ExceptionOr<Node*> Internals::nodeFromPointIncludingChildFrames(Document& document, int x, int y) const
 {
     if (!document.frame() || !document.frame()->view())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -3351,7 +3370,7 @@ ExceptionOr<RefPtr<Node>> Internals::nodeFromPointIncludingChildFrames(Document&
 
     RefPtr localFrame = document.frame();
     if (!localFrame)
-        return RefPtr<Node> { };
+        return nullptr;
 
     constexpr OptionSet<HitTestRequest::Type> hitType {
         HitTestRequest::Type::ReadOnly,
@@ -3360,7 +3379,7 @@ ExceptionOr<RefPtr<Node>> Internals::nodeFromPointIncludingChildFrames(Document&
         HitTestRequest::Type::AllowChildFrameContent,
     };
     auto result = localFrame->eventHandler().hitTestResultAtPoint(IntPoint(x, y), hitType);
-    return RefPtr<Node> { result.innerNode() };
+    return result.innerNode();
 }
 
 class GetCallerCodeBlockFunctor {
@@ -3390,7 +3409,7 @@ private:
 
 String Internals::parserMetaData(JSC::JSValue code)
 {
-    auto& vm = protect(contextDocument())->vm();
+    auto& vm = contextDocument()->vm();
     auto callFrame = vm.topCallFrame;
     auto* globalObject = callFrame->lexicalGlobalObject(vm);
 
@@ -3428,7 +3447,7 @@ String Internals::parserMetaData(JSC::JSValue code)
 
 void Internals::updateEditorUINowIfScheduled()
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr frame = document->frame())
             protect(frame->editor())->updateEditorUINowIfScheduled();
     }
@@ -3436,7 +3455,7 @@ void Internals::updateEditorUINowIfScheduled()
 
 bool Internals::hasMarkerFor(DocumentMarkerType type, int from, int length)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return false;
 
@@ -3451,7 +3470,7 @@ ExceptionOr<void> Internals::setMarkerFor(const String& markerTypeString, int fr
     if (!markerTypeFrom(markerTypeString, markerType))
         return Exception { ExceptionCode::SyntaxError };
 
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return { };
 
@@ -3473,7 +3492,7 @@ bool Internals::hasGrammarMarker(int from, int length)
 
 unsigned Internals::appliedGrammarTextEffectCount() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
     return protect(document->markers())->appliedGrammarTextEffectCount();
@@ -3481,7 +3500,7 @@ unsigned Internals::appliedGrammarTextEffectCount() const
 
 bool Internals::isAlternativeTextUIActive() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return false;
     return protect(protect(document->frame())->editor())->isAlternativeTextUIActive();
@@ -3510,7 +3529,7 @@ bool Internals::hasWritingToolsTextSuggestionMarker(int from, int length)
 
 bool Internals::writingToolsAvailable() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return false;
 
@@ -3530,7 +3549,7 @@ bool Internals::hasDictationStreamingOpacityMarker(int from, int length)
 
 void Internals::setContinuousSpellCheckingEnabled(bool enabled)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3541,7 +3560,7 @@ void Internals::setContinuousSpellCheckingEnabled(bool enabled)
 
 void Internals::setAutomaticQuoteSubstitutionEnabled(bool enabled)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3556,7 +3575,7 @@ void Internals::setAutomaticQuoteSubstitutionEnabled(bool enabled)
 
 void Internals::setAutomaticLinkDetectionEnabled(bool enabled)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3571,7 +3590,7 @@ void Internals::setAutomaticLinkDetectionEnabled(bool enabled)
 
 ExceptionOr<bool> Internals::testProcessIncomingSyncMessagesWhenWaitingForSyncReply()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidStateError };
     return document->page()->chrome().client().testProcessIncomingSyncMessagesWhenWaitingForSyncReply();
@@ -3579,7 +3598,7 @@ ExceptionOr<bool> Internals::testProcessIncomingSyncMessagesWhenWaitingForSyncRe
 
 void Internals::setAutomaticDashSubstitutionEnabled(bool enabled)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3594,7 +3613,7 @@ void Internals::setAutomaticDashSubstitutionEnabled(bool enabled)
 
 void Internals::setAutomaticTextReplacementEnabled(bool enabled)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3609,7 +3628,7 @@ void Internals::setAutomaticTextReplacementEnabled(bool enabled)
 
 void Internals::setAutomaticSpellingCorrectionEnabled(bool enabled)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3629,7 +3648,7 @@ bool Internals::isSpellcheckDisabledExceptTextReplacement(const HTMLInputElement
 
 void Internals::handleAcceptedCandidate(const String& candidate, unsigned location, unsigned length)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument || !contextDocument->frame())
         return;
 
@@ -3654,7 +3673,7 @@ void Internals::changeBackToReplacedString(const String& replacedString)
 
 bool Internals::isOverwriteModeEnabled()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return false;
 
@@ -3663,7 +3682,7 @@ bool Internals::isOverwriteModeEnabled()
 
 void Internals::toggleOverwriteModeEnabled()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return;
 
@@ -3703,9 +3722,9 @@ static ExceptionOr<FindOptions> parseFindOptions(const Vector<String>& optionLis
     return result;
 }
 
-ExceptionOr<RefPtr<Range>> Internals::rangeOfString(const String& text, RefPtr<Range>&& referenceRange, const Vector<String>& findOptions)
+ExceptionOr<Range*> Internals::rangeOfString(const String& text, Range* referenceRange, const Vector<String>& findOptions)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3713,12 +3732,12 @@ ExceptionOr<RefPtr<Range>> Internals::rangeOfString(const String& text, RefPtr<R
     if (parsedOptions.hasException())
         return parsedOptions.releaseException();
 
-    return createLiveRange(protect(document->editor())->rangeOfString(text, makeSimpleRange(referenceRange), parsedOptions.releaseReturnValue()));
+    return WTF::getPtr(createLiveRange(protect(document->editor())->rangeOfString(text, makeSimpleRange(referenceRange), parsedOptions.releaseReturnValue())));
 }
 
 ExceptionOr<unsigned> Internals::countMatchesForText(const String& text, const Vector<String>& findOptions, const String& markMatches)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3737,7 +3756,7 @@ void Internals::setCachedFindMatchBufferLimitForTesting(unsigned maximumRunCount
 
 ExceptionOr<unsigned> Internals::countFindMatches(const String& text, const Vector<String>& findOptions)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3751,7 +3770,7 @@ ExceptionOr<unsigned> Internals::countFindMatches(const String& text, const Vect
 #if ENABLE(VIDEO)
 ExceptionOr<Vector<double>> Internals::findCueMatches(const String& text, const Vector<String>& findOptions)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3767,7 +3786,7 @@ ExceptionOr<Vector<double>> Internals::findCueMatches(const String& text, const 
 
 void Internals::clearFindCaptionTracks()
 {
-    if (RefPtr document = contextDocument(); document && document->page())
+    if (auto* document = contextDocument(); document && document->page())
         protect(document->page())->clearFindCaptionTracks();
 }
 #endif
@@ -3779,15 +3798,14 @@ unsigned Internals::numberOfIDBTransactions() const
 
 unsigned Internals::numberOfLiveNodes() const
 {
-    unsigned nodeCount = 0;
-    for (auto& document : Document::allDocuments())
-        nodeCount += document->referencingNodeCount();
-    return nodeCount;
+    Ref vm = commonVM();
+    vm->heap.collectNow(JSC::Sync, JSC::CollectionScope::Full);
+    return gcDOMHeap(vm).liveNodeCountForTesting() - numberOfLiveDocuments();
 }
 
 unsigned Internals::numberOfLiveDocuments() const
 {
-    return Document::allDocuments().size();
+    return Document::allDocuments().computeSize();
 }
 
 unsigned Internals::referencingNodeCount(const Document& document) const
@@ -3797,7 +3815,7 @@ unsigned Internals::referencingNodeCount(const Document& document) const
 
 ExceptionOr<void> Internals::executeOpportunisticallyScheduledTasks() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
     protect(document->page())->performOpportunisticallyScheduledTasks(MonotonicTime::now());
@@ -3929,7 +3947,7 @@ String Internals::serviceWorkerClientInternalIdentifier(const Document& document
 
 RefPtr<WindowProxy> Internals::openDummyInspectorFrontend(const String& url)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return nullptr;
 
@@ -3958,7 +3976,7 @@ void Internals::closeDummyInspectorFrontend()
 
 ExceptionOr<void> Internals::setInspectorIsUnderTest(bool isUnderTest)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -3968,7 +3986,7 @@ ExceptionOr<void> Internals::setInspectorIsUnderTest(bool isUnderTest)
 
 unsigned Internals::numberOfScrollableAreas()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return 0;
 
@@ -3993,7 +4011,7 @@ unsigned Internals::numberOfScrollableAreas()
 
 ExceptionOr<bool> Internals::isPageBoxVisible(int pageNumber)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4066,11 +4084,11 @@ unsigned Internals::viewTransitionCapturedElementCount(ViewTransition& viewTrans
 
 ExceptionOr<uint64_t> Internals::layerIDForElement(Element& element, LayerType layerType)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!element.renderer() || !element.renderer()->hasLayer())
         return Exception { ExceptionCode::NotFoundError };
@@ -4194,11 +4212,11 @@ NODELETE static OptionSet<PlatformLayerTreeAsTextFlags> toPlatformLayerTreeFlags
 
 ExceptionOr<String> Internals::platformLayerTreeAsText(Element& element, unsigned short flags) const
 {
-    Ref document = element.document();
-    if (!document->frame() || !document->frame()->contentRenderer())
+    auto& document = element.document();
+    if (!document.frame() || !document.frame()->contentRenderer())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    auto text = protect(protect(document->frame()->contentRenderer())->compositor())->platformLayerTreeAsText(element, toPlatformLayerTreeFlags(flags));
+    auto text = protect(protect(document.frame()->contentRenderer())->compositor())->platformLayerTreeAsText(element, toPlatformLayerTreeFlags(flags));
     if (!text)
         return Exception { ExceptionCode::NotFoundError };
 
@@ -4207,7 +4225,7 @@ ExceptionOr<String> Internals::platformLayerTreeAsText(Element& element, unsigne
 
 ExceptionOr<String> Internals::repaintRectsAsText() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4222,24 +4240,23 @@ ExceptionOr<ScrollableArea*> Internals::scrollableAreaForNode(Node* node) const
     if (!node)
         return Exception { ExceptionCode::InvalidAccessError };
 
-    Ref nodeRef { *node };
-    Ref document = nodeRef->document();
-    document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    auto& document = node->document();
+    document.updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     CheckedPtr<ScrollableArea> scrollableArea;
-    if (is<Document>(nodeRef)) {
-        RefPtr frameView = downcast<Document>(nodeRef.get()).view();
+    if (is<Document>(*node)) {
+        RefPtr frameView = downcast<Document>(*node).view();
         if (!frameView)
             return Exception { ExceptionCode::InvalidAccessError };
 
         scrollableArea = frameView;
-    } else if (node == document->scrollingElement()) {
-        RefPtr frameView = protect(nodeRef->document())->view();
+    } else if (node == document.scrollingElement()) {
+        RefPtr frameView = node->document().view();
         if (!frameView)
             return Exception { ExceptionCode::InvalidAccessError };
 
         scrollableArea = frameView;
-    } else if (RefPtr element = dynamicDowncast<Element>(nodeRef)) {
+    } else if (auto* element = dynamicDowncast<Element>(*node)) {
         if (!element->renderBox())
             return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4332,7 +4349,7 @@ ExceptionOr<String> Internals::scrollbarsControllerTypeForNode(Node* node) const
 
 ExceptionOr<String> Internals::scrollingStateTreeAsText() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4347,7 +4364,7 @@ ExceptionOr<String> Internals::scrollingStateTreeAsText() const
 
 ExceptionOr<String> Internals::scrollingTreeAsText() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4367,7 +4384,7 @@ ExceptionOr<String> Internals::scrollingTreeAsText() const
 
 ExceptionOr<bool> Internals::haveScrollingTree() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4386,7 +4403,7 @@ ExceptionOr<bool> Internals::haveScrollingTree() const
 
 ExceptionOr<String> Internals::synchronousScrollingReasons() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4399,7 +4416,7 @@ ExceptionOr<String> Internals::synchronousScrollingReasons() const
 
 ExceptionOr<Ref<DOMRectList>> Internals::nonFastScrollableRects() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4417,11 +4434,11 @@ double Internals::minimumShrinkToFitWidthWhenPreferringHorizontalScrolling() con
 
 ExceptionOr<void> Internals::setElementUsesDisplayListDrawing(Element& element, bool usesDisplayListDrawing)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!element.renderer())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -4439,11 +4456,11 @@ ExceptionOr<void> Internals::setElementUsesDisplayListDrawing(Element& element, 
 
 ExceptionOr<void> Internals::setElementTracksDisplayListReplay(Element& element, bool isTrackingReplay)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!element.renderer())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -4471,11 +4488,11 @@ NODELETE static OptionSet<DisplayList::AsTextFlag> toDisplayListFlags(unsigned s
 
 ExceptionOr<String> Internals::displayListForElement(Element& element, unsigned short flags)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!element.renderer())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -4492,11 +4509,11 @@ ExceptionOr<String> Internals::displayListForElement(Element& element, unsigned 
 
 ExceptionOr<String> Internals::replayDisplayListForElement(Element& element, unsigned short flags)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!element.renderer())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -4523,15 +4540,15 @@ void Internals::clearGlyphDisplayListCacheForTesting()
 
 ExceptionOr<String> Internals::cachedGlyphDisplayListsForTextNode(Node& node, unsigned short flags)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
-    RefPtr textNode = dynamicDowncast<Text>(node);
+    auto* textNode = dynamicDowncast<Text>(node);
     if (!textNode)
         return Exception { ExceptionCode::InvalidAccessError };
 
-    protect(textNode->document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    textNode->document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     if (!node.renderer())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -4541,7 +4558,7 @@ ExceptionOr<String> Internals::cachedGlyphDisplayListsForTextNode(Node& node, un
 
 ExceptionOr<void> Internals::garbageCollectDocumentResources() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
     protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
@@ -4580,7 +4597,7 @@ void Internals::endSimulatedMemoryPressure()
 
 ExceptionOr<void> Internals::insertAuthorCSS(const String& css) const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4593,7 +4610,7 @@ ExceptionOr<void> Internals::insertAuthorCSS(const String& css) const
 
 ExceptionOr<void> Internals::insertUserCSS(const String& css) const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4656,7 +4673,7 @@ ExceptionOr<String> Internals::pageSizeAndMarginsInPixels(int pageNumber, int wi
 
 ExceptionOr<float> Internals::pageScaleFactor() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4665,7 +4682,7 @@ ExceptionOr<float> Internals::pageScaleFactor() const
 
 ExceptionOr<void> Internals::setPageZoomFactor(float zoomFactor)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4675,7 +4692,7 @@ ExceptionOr<void> Internals::setPageZoomFactor(float zoomFactor)
 
 ExceptionOr<void> Internals::setTextZoomFactor(float zoomFactor)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4685,7 +4702,7 @@ ExceptionOr<void> Internals::setTextZoomFactor(float zoomFactor)
 
 ExceptionOr<void> Internals::setUseFixedLayout(bool useFixedLayout)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4695,7 +4712,7 @@ ExceptionOr<void> Internals::setUseFixedLayout(bool useFixedLayout)
 
 ExceptionOr<void> Internals::setFixedLayoutSize(int width, int height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4705,7 +4722,7 @@ ExceptionOr<void> Internals::setFixedLayoutSize(int width, int height)
 
 ExceptionOr<void> Internals::setVisualUpdatesAllowed(bool allowed)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4715,7 +4732,7 @@ ExceptionOr<void> Internals::setVisualUpdatesAllowed(bool allowed)
 
 ExceptionOr<void> Internals::setViewExposedRect(float x, float y, float width, float height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4731,7 +4748,7 @@ void Internals::setPrinting(int width, int height)
 
 void Internals::setHeaderHeight(float height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return;
 
@@ -4740,7 +4757,7 @@ void Internals::setHeaderHeight(float height)
 
 void Internals::setFooterHeight(float height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return;
 
@@ -4749,7 +4766,7 @@ void Internals::setFooterHeight(float height)
 
 float Internals::obscuredContentInsetTop()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return 0;
 
@@ -4758,7 +4775,7 @@ float Internals::obscuredContentInsetTop()
 
 ExceptionOr<void> Internals::setSoftwareKeyboardHeight(float height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4768,7 +4785,7 @@ ExceptionOr<void> Internals::setSoftwareKeyboardHeight(float height)
 
 void Internals::setFullscreenInsets(FullscreenInsets insets)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     RefPtr page = protect(contextDocument->frame())->page();
     ASSERT(page);
 
@@ -4777,7 +4794,7 @@ void Internals::setFullscreenInsets(FullscreenInsets insets)
 
 ExceptionOr<void> Internals::setFullscreenAutoHideDuration(double duration)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidStateError };
     protect(document->page())->setFullscreenAutoHideDuration(Seconds(duration));
@@ -4828,7 +4845,7 @@ bool Internals::isChangingPresentationMode(HTMLVideoElement& element) const
 #if ENABLE(VIDEO_PRESENTATION_MODE)
 void Internals::setMockVideoPresentationModeEnabled(bool enabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -4890,7 +4907,7 @@ Vector<String> Internals::getReferencedFilePaths() const
 
 ExceptionOr<void> Internals::startTrackingRepaints()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4900,7 +4917,7 @@ ExceptionOr<void> Internals::startTrackingRepaints()
 
 ExceptionOr<void> Internals::stopTrackingRepaints()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4910,7 +4927,7 @@ ExceptionOr<void> Internals::stopTrackingRepaints()
 
 ExceptionOr<void> Internals::startTrackingLayerFlushes()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4920,7 +4937,7 @@ ExceptionOr<void> Internals::startTrackingLayerFlushes()
 
 ExceptionOr<unsigned> Internals::layerFlushCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4929,7 +4946,7 @@ ExceptionOr<unsigned> Internals::layerFlushCount()
 
 ExceptionOr<void> Internals::startTrackingStyleRecalcs()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4939,7 +4956,7 @@ ExceptionOr<void> Internals::startTrackingStyleRecalcs()
 
 ExceptionOr<unsigned> Internals::styleRecalcCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4948,7 +4965,7 @@ ExceptionOr<unsigned> Internals::styleRecalcCount()
 
 unsigned Internals::lastStyleUpdateSize() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
     return document->lastStyleUpdateSizeForTesting();
@@ -4956,7 +4973,7 @@ unsigned Internals::lastStyleUpdateSize() const
 
 unsigned Internals::styleInvalidationTraversalCount() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
     return document->styleInvalidationTraversalCountForTesting();
@@ -4970,7 +4987,7 @@ void Internals::resetStyleInvalidationTraversalCount()
 
 ExceptionOr<void> Internals::startTrackingLayoutUpdates()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4980,7 +4997,7 @@ ExceptionOr<void> Internals::startTrackingLayoutUpdates()
 
 ExceptionOr<unsigned> Internals::layoutUpdateCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -4994,7 +5011,7 @@ void Internals::setInlineLayoutInfoCollectionEnabled(bool enabled)
 
 ExceptionOr<Internals::InlineLayoutInfo> Internals::lastInlineLayoutInfo(Element& element)
 {
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
     CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(element.renderer());
     CheckedPtr inlineLayout = blockFlow ? blockFlow->inlineLayout() : nullptr;
@@ -5025,7 +5042,7 @@ ExceptionOr<Internals::InlineLayoutInfo> Internals::lastInlineLayoutInfo(Element
 
 ExceptionOr<void> Internals::startTrackingRenderLayerPositionUpdates()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5035,7 +5052,7 @@ ExceptionOr<void> Internals::startTrackingRenderLayerPositionUpdates()
 
 ExceptionOr<unsigned> Internals::renderLayerPositionUpdateCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5044,7 +5061,7 @@ ExceptionOr<unsigned> Internals::renderLayerPositionUpdateCount()
 
 ExceptionOr<void> Internals::startTrackingCompositingUpdates()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5054,7 +5071,7 @@ ExceptionOr<void> Internals::startTrackingCompositingUpdates()
 
 ExceptionOr<unsigned> Internals::compositingUpdateCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->renderView())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5063,7 +5080,7 @@ ExceptionOr<unsigned> Internals::compositingUpdateCount()
 
 ExceptionOr<void> Internals::startTrackingRenderingUpdates()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5073,7 +5090,7 @@ ExceptionOr<void> Internals::startTrackingRenderingUpdates()
 
 ExceptionOr<unsigned> Internals::renderingUpdateCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5082,7 +5099,7 @@ ExceptionOr<unsigned> Internals::renderingUpdateCount()
 
 ExceptionOr<unsigned> Internals::sentFrameViewportInfoCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5091,7 +5108,7 @@ ExceptionOr<unsigned> Internals::sentFrameViewportInfoCount()
 
 ExceptionOr<unsigned> Internals::sentFrameGeometryCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5100,7 +5117,7 @@ ExceptionOr<unsigned> Internals::sentFrameGeometryCount()
 
 ExceptionOr<std::optional<double>> Internals::timeToNextRenderingUpdate()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5112,7 +5129,7 @@ ExceptionOr<std::optional<double>> Internals::timeToNextRenderingUpdate()
 
 ExceptionOr<void> Internals::setCompositingPolicyOverride(std::optional<CompositingPolicy> policyOverride)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5135,7 +5152,7 @@ ExceptionOr<void> Internals::setCompositingPolicyOverride(std::optional<Composit
 
 ExceptionOr<std::optional<Internals::CompositingPolicy>> Internals::compositingPolicyOverride() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5155,7 +5172,7 @@ ExceptionOr<std::optional<Internals::CompositingPolicy>> Internals::compositingP
 
 void Internals::updateLayoutAndStyleForAllFrames() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return;
     protect(document->view())->updateLayoutAndStyleIfNeededRecursive();
@@ -5163,7 +5180,7 @@ void Internals::updateLayoutAndStyleForAllFrames() const
 
 ExceptionOr<void> Internals::updateLayoutIgnorePendingStylesheetsAndRunPostLayoutTasks(Node* node)
 {
-    RefPtr<Document> document;
+    Document* document = nullptr;
     if (!node)
         document = contextDocument();
     else if (auto* documentNode = dynamicDowncast<Document>(*node))
@@ -5237,7 +5254,7 @@ static ASCIILiteral cursorTypeToString(Cursor::Type cursorType)
 
 ExceptionOr<String> Internals::getCurrentCursorInfo()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5279,14 +5296,14 @@ bool Internals::isFromCurrentWorld(JSC::JSValue value) const
     if (!realm)
         return false;
 
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     auto& vm = contextDocument->vm();
     return &worldForDOMObject(*value.getObject()) == &currentWorld(*vm.topCallFrame->lexicalGlobalObject(vm));
 }
 
 JSC::JSValue Internals::evaluateInWorldIgnoringException(const String& name, const String& source)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return JSC::jsNull();
 
@@ -5297,7 +5314,7 @@ JSC::JSValue Internals::evaluateInWorldIgnoringException(const String& name, con
 
 void Internals::clearWorldWrappers(const String& name)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr frame = document ? document->frame() : nullptr;
     if (!frame)
         return;
@@ -5313,6 +5330,102 @@ void Internals::clearWorldWrappers(const String& name)
         world->clearWrappers();
 }
 
+GCTestObject& Internals::createGCTestObject(const String& name)
+{
+    return GCTestObject::create(name);
+}
+
+GCTestEventTarget& Internals::createGCTestEventTarget(const String& name)
+{
+    return GCTestEventTarget::create(name);
+}
+
+unsigned Internals::gcTestObjectLiveCount() const
+{
+    return GCTestObject::liveCount();
+}
+
+unsigned Internals::gcTestEventTargetLiveCount() const
+{
+    return GCTestEventTarget::liveCount();
+}
+
+void Internals::pinGCTestObject(GCTestObject& object)
+{
+    m_pinnedGCTestObjects.append(object);
+}
+
+void Internals::unpinGCTestObjects()
+{
+    m_pinnedGCTestObjects.clear();
+}
+
+Vector<String> Internals::gcDOMPinnedObjects() const
+{
+    return WebCoreTestSupport::gcDOMPinnedObjects();
+}
+
+String Internals::gcDebuggingHeapSnapshot() const
+{
+    auto& vm = commonVM();
+    JSC::JSLockHolder lock(vm);
+    JSC::sanitizeStackForVM(vm);
+    JSC::DeferGCForAWhile deferGC(vm);
+    JSC::HeapSnapshotBuilder builder(vm.ensureHeapProfiler(), JSC::HeapSnapshotBuilder::SnapshotType::GCDebuggingSnapshot);
+    builder.buildSnapshot();
+    return builder.json();
+}
+
+Vector<String> Internals::gcDOMPinnedCells() const
+{
+    return WTF::map(gcDOMHeap(commonVM()).pinnedCellsForTesting(), [](const auto& entry) {
+        return makeString("0x"_s, hex(reinterpret_cast<uintptr_t>(std::get<0>(entry)), Lowercase), ' ', std::get<1>(entry), ' ', std::get<2>(entry));
+    });
+}
+
+ExceptionOr<String> Internals::gcCellAddressOfDocument(const String& documentIdentifier) const
+{
+    auto uuid = WTF::UUID::parseVersion4(documentIdentifier);
+    if (!uuid)
+        return Exception { ExceptionCode::InvalidAccessError };
+    auto* document = Document::allDocumentsMap().get({ *uuid, Process::identifier() });
+    if (!document)
+        return Exception { ExceptionCode::NotFoundError };
+    return makeString("0x"_s, hex(reinterpret_cast<uintptr_t>(gcCell(*document)), Lowercase));
+}
+
+unsigned Internals::gcDOMReleasePinsBeforeVMDestructionCount() const
+{
+    return GCDOMHeap::releasePersistentsBeforeVMDestructionCountForTesting();
+}
+
+unsigned Internals::gcDOMRootedBufferCount() const
+{
+    return gcDOMHeap(commonVM()).rootedBufferCountForTesting();
+}
+
+ExceptionOr<String> Internals::evaluateInIsolatedWorldWithGCTestObject(const String& worldName, GCTestObject& object, const String& source)
+{
+    auto* document = contextDocument();
+    if (!document || !document->frame())
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    static NeverDestroyed<HashMap<String, Ref<DOMWrapperWorld>>> worlds;
+    Ref world = worlds->ensure(worldName, [&] {
+        return ScriptController::createWorld(worldName);
+    }).iterator->value;
+
+    CheckedRef scriptController = document->frame()->script();
+    auto* globalObject = scriptController->globalObject(world);
+    auto& vm = globalObject->vm();
+    JSC::JSLockHolder lock(vm);
+    globalObject->putDirect(vm, JSC::Identifier::fromString(vm, "gcTestObject"_s), toJS(globalObject, globalObject, object));
+    auto result = scriptController->executeScriptInWorldIgnoringException(world, source, JSC::SourceTaintedOrigin::Untainted);
+    if (!result)
+        return String { "(exception)"_s };
+    return String { result.toWTFString(globalObject) };
+}
+
 #if !PLATFORM(MAC)
 void Internals::setUsesOverlayScrollbars(bool enabled)
 {
@@ -5322,7 +5435,7 @@ void Internals::setUsesOverlayScrollbars(bool enabled)
 
 void Internals::forceAXObjectCacheUpdate() const
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (CheckedPtr cache = document->axObjectCache())
             cache->performDeferredCacheUpdate(ForceLayout::Yes);
     }
@@ -5345,7 +5458,7 @@ void Internals::setAccessibilityFormErrorSettleDelay(double seconds)
 bool Internals::isWatchingForAccessibilityFormErrors() const
 {
 #if PLATFORM(COCOA)
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (CheckedPtr cache = document->axObjectCache())
             return cache->isWatchingForFormErrors();
     }
@@ -5355,7 +5468,7 @@ bool Internals::isWatchingForAccessibilityFormErrors() const
 
 unsigned Internals::liveRegionSnapshotBuildCount() const
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (CheckedPtr cache = document->axObjectCache())
             return cache->liveRegionSnapshotBuildCount();
     }
@@ -5364,7 +5477,7 @@ unsigned Internals::liveRegionSnapshotBuildCount() const
 
 void Internals::resetLiveRegionSnapshotBuildCount() const
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (CheckedPtr cache = document->axObjectCache())
             cache->resetLiveRegionSnapshotBuildCount();
     }
@@ -5398,7 +5511,7 @@ void Internals::reloadExpiredOnly()
 
 void Internals::enableFixedWidthAutoSizeMode(bool enabled, int width, int height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return;
     protect(document->view())->enableFixedWidthAutoSizeMode(enabled, { width, height });
@@ -5406,7 +5519,7 @@ void Internals::enableFixedWidthAutoSizeMode(bool enabled, int width, int height
 
 void Internals::enableSizeToContentAutoSizeMode(bool enabled, int width, int height)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->view())
         return;
     protect(document->view())->enableSizeToContentAutoSizeMode(enabled, { width, height });
@@ -5454,13 +5567,13 @@ String Internals::getImageSourceURL(Element& element)
 
 unsigned Internals::mediaElementCount()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
 
     unsigned number = 0;
-    for (auto& mediaElement : HTMLMediaElement::allMediaElements()) {
-        if (&mediaElement->document() == document)
+    for (auto& weakMediaElement : HTMLMediaElement::allMediaElements()) {
+        if (auto* mediaElement = weakMediaElement.get(); mediaElement && &mediaElement->document() == document)
             ++number;
     }
 
@@ -5657,7 +5770,7 @@ ExceptionOr<bool> Internals::isCanvasContextHDR(const HTMLCanvasElement& canvas)
 
 ExceptionOr<void> Internals::setPageShouldSuppressHDR(bool shouldSuppressHDR)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5667,14 +5780,14 @@ ExceptionOr<void> Internals::setPageShouldSuppressHDR(bool shouldSuppressHDR)
 
 bool Internals::pageIsTakingSnapshotsForApplicationSuspension()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr page = document ? document->page() : nullptr;
     return page && page->isTakingSnapshotsForApplicationSuspension();
 }
 
 bool Internals::isSelectPopupVisible(HTMLSelectElement& element)
 {
-    protect(element.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    element.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
 #if !PLATFORM(IOS_FAMILY)
     return element.isOpen();
@@ -5699,7 +5812,7 @@ RefPtr<DOMPointReadOnly> Internals::lastSelectPopupLocation(const HTMLSelectElem
 
 ExceptionOr<String> Internals::captionsStyleSheetOverride()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5712,7 +5825,7 @@ ExceptionOr<String> Internals::captionsStyleSheetOverride()
 
 ExceptionOr<void> Internals::setCaptionsStyleSheetOverride(const String& override)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5726,7 +5839,7 @@ ExceptionOr<void> Internals::setCaptionsStyleSheetOverride(const String& overrid
 
 ExceptionOr<void> Internals::setPrimaryAudioTrackLanguageOverride(const String& language)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5740,7 +5853,7 @@ ExceptionOr<void> Internals::setPrimaryAudioTrackLanguageOverride(const String& 
 
 ExceptionOr<void> Internals::setPreferredAudioCharacteristicsForTesting(const Vector<String>& characteristics)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5754,7 +5867,7 @@ ExceptionOr<void> Internals::setPreferredAudioCharacteristicsForTesting(const Ve
 
 ExceptionOr<void> Internals::setCaptionDisplayMode(const String& mode)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -5779,7 +5892,7 @@ ExceptionOr<void> Internals::setCaptionDisplayMode(const String& mode)
 
 String Internals::captionDisplayMode() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return emptyString();
 
@@ -5799,12 +5912,12 @@ String Internals::captionDisplayMode() const
 }
 
 #if ENABLE(VIDEO)
-RefPtr<TextTrackCueGeneric> Internals::createGenericCue(double startTime, double endTime, const String& text)
+TextTrackCueGeneric* Internals::createGenericCue(double startTime, double endTime, const String& text)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return nullptr;
-    return TextTrackCueGeneric::create(*document, MediaTime::createWithDouble(startTime), MediaTime::createWithDouble(endTime), text);
+    return &TextTrackCueGeneric::create(*document, MediaTime::createWithDouble(startTime), MediaTime::createWithDouble(endTime), text);
 }
 
 ExceptionOr<String> Internals::textTrackBCP47Language(TextTrack& track)
@@ -5876,29 +5989,29 @@ void Internals::setProjectionViewportSizeForVideoElement(HTMLVideoElement& video
 
 ExceptionOr<Ref<DOMRect>> Internals::selectionBounds()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
     return DOMRect::create(protect(document->frame()->selection())->selectionBounds());
 }
 
-ExceptionOr<RefPtr<StaticRange>> Internals::selectedRange()
+ExceptionOr<StaticRange*> Internals::selectedRange()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return Exception { ExceptionCode::InvalidAccessError };
     auto range = contextDocument()->selection().selection().range();
     if (!range)
         return nullptr;
-    return RefPtr { StaticRange::create(*range) };
+    return &StaticRange::create(*range);
 }
 
-void Internals::setSelectionWithoutValidation(Ref<Node> baseNode, unsigned baseOffset, RefPtr<Node> extentNode, unsigned extentOffset)
+void Internals::setSelectionWithoutValidation(Node& baseNode, unsigned baseOffset, Node* extentNode, unsigned extentOffset)
 {
-    protect(protect(contextDocument())->frame()->selection())->moveTo(
-        VisiblePosition { makeDeprecatedLegacyPosition(baseNode.ptr(), baseOffset) },
-        VisiblePosition { makeDeprecatedLegacyPosition(extentNode.get(), extentOffset) });
+    protect(contextDocument()->frame()->selection())->moveTo(
+        VisiblePosition { makeDeprecatedLegacyPosition(&baseNode, baseOffset) },
+        VisiblePosition { makeDeprecatedLegacyPosition(extentNode, extentOffset) });
 }
 
 void Internals::setSelectionFromNone()
@@ -5911,7 +6024,7 @@ void Internals::setSelectionFromNone()
 
 void Internals::initializeMockMediaSource()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || (!document->settings().mediaSourceEnabled() && !document->settings().managedMediaSourceEnabled()))
         return;
 
@@ -6486,13 +6599,13 @@ ExceptionOr<unsigned> Internals::activeMediaElementPageSearchCount() const
 
 
 #if ENABLE(VIDEO)
-RefPtr<HTMLMediaElement> Internals::bestMediaElementForRemoteControls(Internals::PlaybackControlsPurpose purpose)
+HTMLMediaElement* Internals::bestMediaElementForRemoteControls(Internals::PlaybackControlsPurpose purpose)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return nullptr;
 
-    return protect(document->page())->bestMediaElementForRemoteControls(purpose, document.get());
+    return WTF::getPtr(protect(document->page())->bestMediaElementForRemoteControls(purpose, document));
 }
 
 Internals::MediaSessionState Internals::mediaSessionState(HTMLMediaElement& element)
@@ -6561,7 +6674,7 @@ ExceptionOr<bool> Internals::elementShouldDisplayPosterImage(HTMLVideoElement& e
 #if ENABLE(VIDEO)
 size_t Internals::mediaElementCount() const
 {
-    return HTMLMediaElement::allMediaElements().size();
+    return HTMLMediaElement::allMediaElements().computeSize();
 }
 
 void Internals::setMediaElementVolumeLocked(HTMLMediaElement& element, bool volumeLocked)
@@ -6580,9 +6693,9 @@ SpeechSynthesisUtterance* Internals::speechSynthesisUtteranceForCue(const VTTCue
     return cue.speechUtterance();
 }
 
-ExceptionOr<RefPtr<VTTCue>> Internals::mediaElementCurrentlySpokenCue(HTMLMediaElement& element)
+ExceptionOr<VTTCue*> Internals::mediaElementCurrentlySpokenCue(HTMLMediaElement& element)
 {
-    RefPtr cue = dynamicDowncast<VTTCue>(element.cueBeingSpoken());
+    auto* cue = dynamicDowncast<VTTCue>(element.cueBeingSpoken());
     ASSERT(cue);
     if (!cue)
         return Exception { ExceptionCode::InvalidAccessError };
@@ -6689,7 +6802,7 @@ bool Internals::isMonitoringWirelessRoutes() const
 
 ExceptionOr<Ref<MockPageOverlay>> Internals::installMockPageOverlay(PageOverlayType type, const MockPageOverlayOptions& options)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -6708,7 +6821,7 @@ ExceptionOr<Ref<MockPageOverlay>> Internals::installMockPageOverlay(PageOverlayT
 
 ExceptionOr<String> Internals::pageOverlayLayerTreeAsText(unsigned short flags) const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -6723,7 +6836,7 @@ ExceptionOr<String> Internals::pageOverlayLayerTreeAsText(unsigned short flags) 
 
 ExceptionOr<unsigned> Internals::pageOverlayCount() const
 {
-    RefPtr document { contextDocument() };
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -6732,7 +6845,7 @@ ExceptionOr<unsigned> Internals::pageOverlayCount() const
 
 void Internals::setPageMuted(StringView statesString)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -6752,7 +6865,7 @@ void Internals::setPageMuted(StringView statesString)
 
 String Internals::pageMediaState()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return emptyString();
 
@@ -6829,7 +6942,7 @@ String Internals::pageMediaState()
 
 void Internals::setPageDefersLoading(bool defersLoading)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
     if (RefPtr page = document->page())
@@ -6838,7 +6951,7 @@ void Internals::setPageDefersLoading(bool defersLoading)
 
 ExceptionOr<bool> Internals::pageDefersLoading()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
     return document->page()->defersLoading();
@@ -6846,7 +6959,7 @@ ExceptionOr<bool> Internals::pageDefersLoading()
 
 void Internals::grantUniversalAccess()
 {
-    if (RefPtr document = contextDocument())
+    if (auto* document = contextDocument())
         document->securityOrigin().grantUniversalAccess();
 }
 
@@ -6858,7 +6971,7 @@ void Internals::disableCORSForURL(const String& url)
 
 RefPtr<File> Internals::createFile(const String& path)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return nullptr;
 
@@ -6873,7 +6986,7 @@ RefPtr<File> Internals::createFile(const String& path)
 }
 void Internals::asyncCreateFile(const String& path, DOMPromiseDeferred<IDLInterface<File>>&& promise)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document) {
         promise.reject(ExceptionCode::InvalidStateError);
         return;
@@ -6887,8 +7000,8 @@ void Internals::asyncCreateFile(const String& path, DOMPromiseDeferred<IDLInterf
 
     if (RefPtr page = document->page()) {
         String fileSystemPath = url.fileSystemPath();
-        page->chrome().client().registerBlobPathForTesting(fileSystemPath, [promise = WTF::move(promise), weakDocument = WeakPtr { *document }, url = WTF::move(url)] () mutable {
-            RefPtr document = weakDocument;
+        page->chrome().client().registerBlobPathForTesting(fileSystemPath, [promise = WTF::move(promise), weakDocument = GCWeak { *document }, url = WTF::move(url)] mutable {
+            auto* document = weakDocument.get();
             if (!document) {
                 promise.reject(ExceptionCode::InvalidStateError);
                 return;
@@ -6915,7 +7028,7 @@ String Internals::createTemporaryFile(const String& name, const String& contents
 
 String Internals::documentIPAddressSpace() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return "unknown"_s;
 
@@ -6935,7 +7048,7 @@ String Internals::documentIPAddressSpace() const
 
 void Internals::setDocumentIPAddressSpace(const String& addressSpace)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -6949,17 +7062,17 @@ void Internals::setDocumentIPAddressSpace(const String& addressSpace)
 
 void Internals::setLoadSourceOriginOverride(const String& origin)
 {
-    if (RefPtr document = contextDocument())
+    if (auto* document = contextDocument())
         document->setLoadSourceOriginOverrideForTesting(SecurityOrigin::createFromString(origin));
 }
 
 void Internals::queueMicroTask(int testNumber)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
-    document->queueMicrotask([document, testNumber] {
+    document->queueMicrotask([document = GCPersistent { *document }, testNumber] {
         document->addConsoleMessage(MessageSource::JS, MessageLevel::Debug, makeString("MicroTask #"_s, testNumber, " has run."_s));
     });
 }
@@ -7032,7 +7145,7 @@ ExceptionOr<bool> Internals::isScrollSnapInProgress(Element& element)
 
 bool Internals::testPreloaderSettingViewport()
 {
-    return testPreloadScannerViewportSupport(protect(contextDocument()));
+    return testPreloadScannerViewportSupport(contextDocument());
 }
 
 ExceptionOr<String> Internals::pathStringWithShrinkWrappedRects(const Vector<double>& rectComponents, double radius)
@@ -7089,7 +7202,7 @@ void Internals::setMediaControlsHidePlaybackRates(HTMLMediaElement& mediaElement
 
 void Internals::setPageMediaVolume(float volume)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -7102,7 +7215,7 @@ void Internals::setPageMediaVolume(float volume)
 
 float Internals::pageMediaVolume()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
 
@@ -7116,7 +7229,7 @@ float Internals::pageMediaVolume()
 #if ENABLE(NSREFRESHCONTROLLER_TESTING)
 void Internals::setPageHasRefreshControllerForTesting(bool hasRefreshController)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -7139,7 +7252,7 @@ String Internals::userVisibleString(const DOMURL& url)
 
 void Internals::setShowAllPlugins(bool show)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -7202,7 +7315,7 @@ void Internals::setTrackingPreventionEnabled(bool enable)
 
 bool Internals::isThirdPartyScriptOnStack() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return false;
     Ref vm = document->vm();
@@ -7230,19 +7343,19 @@ bool Internals::isProcessingUserGesture()
 
 void Internals::withUserGesture(Ref<VoidCallback>&& callback)
 {
-    UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, protect(contextDocument()));
+    UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, contextDocument());
     callback->invoke();
 }
 
 void Internals::withoutUserGesture(Ref<VoidCallback>&& callback)
 {
-    UserGestureIndicator gestureIndicator(IsProcessingUserGesture::No, protect(contextDocument()));
+    UserGestureIndicator gestureIndicator(IsProcessingUserGesture::No, contextDocument());
     callback->invoke();
 }
 
 bool Internals::userIsInteracting()
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr page = document->page())
             return page->chrome().client().userIsInteracting();
     }
@@ -7251,7 +7364,7 @@ bool Internals::userIsInteracting()
 
 bool Internals::hasTransientActivation()
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr window = document->window())
             return window->hasTransientActivation();
     }
@@ -7260,7 +7373,7 @@ bool Internals::hasTransientActivation()
 
 bool Internals::consumeTransientActivation()
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr window = document->window())
             return window->consumeTransientActivation();
     }
@@ -7269,7 +7382,7 @@ bool Internals::consumeTransientActivation()
 
 double Internals::lastHandledUserGestureTimestamp()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
 
@@ -7287,7 +7400,7 @@ bool Internals::hasHistoryActionActivation()
 
 bool Internals::consumeHistoryActionUserActivation()
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr window = document->window())
             return window->consumeHistoryActionUserActivation();
     }
@@ -7296,7 +7409,7 @@ bool Internals::consumeHistoryActionUserActivation()
 
 void Internals::setUserInterfaceLayoutDirection(UserInterfaceLayoutDirection userInterfaceLayoutDirection)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -7374,7 +7487,7 @@ void Internals::reportBacktrace()
 
 void Internals::setBaseWritingDirection(BaseWritingDirection direction)
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr frame = document->frame()) {
             Ref editor = frame->editor();
             switch (direction) {
@@ -7395,7 +7508,7 @@ void Internals::setBaseWritingDirection(BaseWritingDirection direction)
 #if ENABLE(POINTER_LOCK)
 bool Internals::pageHasPendingPointerLock() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return false;
 
@@ -7408,7 +7521,7 @@ bool Internals::pageHasPendingPointerLock() const
 
 bool Internals::pageHasPointerLock() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return false;
 
@@ -7423,7 +7536,7 @@ bool Internals::pageHasPointerLock() const
 
 void Internals::postTask(Ref<VoidCallback>&& callback)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document) {
         callback->invoke();
         return;
@@ -7461,7 +7574,7 @@ ExceptionOr<void> Internals::queueTaskToQueueMicrotask(Document& document, const
         return Exception { ExceptionCode::NotSupportedError };
 
     ScriptExecutionContext& context = document; // This avoids unnecessarily exporting Document::eventLoop.
-    context.queueTask(*source, [movedCallback = WTF::move(callback), protectedDocument = Ref { document }] mutable {
+    context.queueTask(*source, [movedCallback = WTF::move(callback), protectedDocument = GCPersistent { document }] mutable {
         protectedDocument->queueMicrotask([callback = WTF::move(movedCallback)] {
             callback->invoke();
         });
@@ -7718,7 +7831,7 @@ void Internals::updatePageActivityState(OptionSet<ActivityState> statesToChange,
 
 bool Internals::isPageActive() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return false;
     Ref page = *document->page();
@@ -7880,7 +7993,7 @@ bool Internals::shouldAudioTrackPlay(const AudioTrack& track)
 #if ENABLE(WEB_RTC)
 String Internals::rtcNetworkInterfaceName() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     RefPtr rtcNetworkManager = document ? document->rtcNetworkManager() : nullptr;
     if (!rtcNetworkManager)
         return { };
@@ -8024,14 +8137,14 @@ void Internals::storeRegistrationsOnDisk(DOMPromiseDeferred<void>&& promise)
         return;
 
     Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
-    connection->storeRegistrationsOnDiskForTesting([promise = WTF::move(promise)]() mutable {
+    connection->storeRegistrationsOnDiskForTesting([promise = WTF::move(promise)] mutable {
         promise.resolve();
     });
 }
 
 void Internals::sendH2Ping(const String& url, DOMPromiseDeferred<IDLDouble>&& promise)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document) {
         promise.reject(ExceptionCode::InvalidStateError);
         return;
@@ -8053,7 +8166,7 @@ void Internals::sendH2Ping(const String& url, DOMPromiseDeferred<IDLDouble>&& pr
 
 void Internals::clearCacheStorageMemoryRepresentation(DOMPromiseDeferred<void>&& promise)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -8071,7 +8184,7 @@ void Internals::clearCacheStorageMemoryRepresentation(DOMPromiseDeferred<void>&&
 
 void Internals::cacheStorageEngineRepresentation(DOMPromiseDeferred<IDLDOMString>&& promise)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -8092,7 +8205,7 @@ void Internals::cacheStorageEngineRepresentation(DOMPromiseDeferred<IDLDOMString
 
 void Internals::updateQuotaBasedOnSpaceUsage()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -8140,7 +8253,7 @@ const String& Internals::responseNetworkLoadMetricsProtocol(const FetchResponse&
 
 void Internals::hasServiceWorkerRegistration(const String& clientURL, HasRegistrationPromise&& promise)
 {
-    RefPtr contextDocument = this->contextDocument();
+    auto* contextDocument = this->contextDocument();
     if (!contextDocument)
         return;
 
@@ -8167,7 +8280,7 @@ void Internals::whenServiceWorkerIsTerminated(ServiceWorker& worker, DOMPromiseD
 
 void Internals::numberOfWebSocketChannelsInNetworkProcess(DOMPromiseDeferred<IDLUnsignedLong>&& promise)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document) {
         promise.reject(ExceptionCode::InvalidStateError);
         return;
@@ -8241,15 +8354,15 @@ void Internals::requestTextRecognition(Element& element, Ref<VoidCallback>&& cal
         callback->invoke();
         return;
     }
-    page->chrome().client().requestTextRecognition(element, { }, [callback = WTF::move(callback)] (auto&&) {
+    page->chrome().client().requestTextRecognition(element, { }, [callback = WTF::move(callback)](auto&&) {
         callback->invoke();
     });
 }
 
-RefPtr<Element> Internals::textRecognitionCandidate() const
+Element* Internals::textRecognitionCandidate() const
 {
-    if (RefPtr frame = protect(contextDocument())->frame())
-        return frame->eventHandler().textRecognitionCandidateElement();
+    if (RefPtr frame = contextDocument()->frame())
+        return WTF::getPtr(frame->eventHandler().textRecognitionCandidateElement());
 
     return nullptr;
 }
@@ -8287,7 +8400,7 @@ void Internals::installImageOverlay(Element& element, Vector<ImageOverlayLine>&&
 bool Internals::hasActiveDataDetectorHighlight() const
 {
 #if ENABLE(DATA_DETECTION) && ENABLE(IMAGE_ANALYSIS)
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return false;
     if (auto* controller = document->page()->imageOverlayControllerIfExists())
@@ -8512,7 +8625,7 @@ bool Internals::validateAV1ConfigurationRecord(const String& parameters)
 
 void Internals::setCookie(CookieData&& cookieData)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -8525,7 +8638,7 @@ void Internals::setCookie(CookieData&& cookieData)
 
 void Internals::deleteCookie(const String& cookieName)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -8538,7 +8651,7 @@ void Internals::deleteCookie(const String& cookieName)
 
 auto Internals::getCookies() const -> Vector<CookieData>
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return { };
 
@@ -8623,7 +8736,7 @@ void Internals::processDidResume()
 
 void Internals::testDictionaryLogging()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
@@ -8663,10 +8776,10 @@ void Internals::setIsPlayingToAutomotiveHeadUnit(bool isPlaying)
 
 String Internals::highlightPseudoElementColor(const AtomString& highlightName, Element& element)
 {
-    Ref document = element.document();
-    document->updateStyleIfNeeded();
+    auto& document = element.document();
+    document.updateStyleIfNeeded();
 
-    Ref styleResolver = document->styleScope().resolver();
+    Ref styleResolver = document.styleScope().resolver();
     CheckedPtr parentStyle = element.computedStyle();
     if (!parentStyle)
         return { };
@@ -8699,7 +8812,7 @@ void Internals::addPrefetchLoadEventListener(HTMLLinkElement& link, RefPtr<Event
 #if ENABLE(WEB_AUTHN)
 void Internals::setMockWebAuthenticationConfiguration(const MockWebAuthenticationConfiguration& configuration)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
     RefPtr page = document->page();
@@ -8712,7 +8825,7 @@ void Internals::setMockWebAuthenticationConfiguration(const MockWebAuthenticatio
 #if ENABLE(PHONE_NUMBER_POSSESSION)
 void Internals::setMockPhoneNumberPossessionConfiguration(const MockPhoneNumberPossessionConfiguration& configuration)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
     RefPtr page = document->page();
@@ -8944,10 +9057,10 @@ Vector<String> Internals::appHighlightContextMenuItemTitles() const
 
 unsigned Internals::numberOfAppHighlights()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return 0;
-    auto appHighlightRegistry = document->appHighlightRegistryIfExists();
+    RefPtr appHighlightRegistry = document->appHighlightRegistryIfExists();
     if (!appHighlightRegistry)
         return 0;
     unsigned numHighlights = 0;
@@ -8958,14 +9071,14 @@ unsigned Internals::numberOfAppHighlights()
 
 bool Internals::appHighlightsVisible()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     return document && protect(document->appHighlightRegistry())->highlightsVisibility() == HighlightVisibility::Visible;
 }
 #endif
 
-Vector<Ref<AbstractRange>> Internals::textExtractionHighlightRanges() const
+Vector<GCPersistent<AbstractRange>> Internals::textExtractionHighlightRanges() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return { };
 
@@ -8974,8 +9087,10 @@ Vector<Ref<AbstractRange>> Internals::textExtractionHighlightRanges() const
         return { };
 
     return flatMap(copyToVector(registry->map().values()), [](auto&& highlight) {
-        return highlight->highlightRanges().map([](auto& range) {
-            return Ref { range->range() };
+        return compactMap(highlight->highlightRanges(), [](auto& range) -> std::optional<GCPersistent<AbstractRange>> {
+            if (auto* abstractRange = range->range())
+                return GCPersistent<AbstractRange> { abstractRange };
+            return std::nullopt;
         });
     });
 }
@@ -8992,7 +9107,7 @@ String Internals::focusRingColor()
 
 String Internals::autocorrectionReplacementMarkerColor(Node& textNode)
 {
-    protect(textNode.document())->updateLayout(LayoutOptions::IgnorePendingStylesheets);
+    textNode.document().updateLayout(LayoutOptions::IgnorePendingStylesheets);
     CheckedPtr renderer = dynamicDowncast<RenderText>(textNode.renderer());
     if (!renderer)
         return { };
@@ -9006,7 +9121,7 @@ double Internals::switchAnimationVisuallyOnDuration() const
 
 ExceptionOr<unsigned> Internals::createSleepDisabler(const String& reason, bool display)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->pageID())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -9025,7 +9140,7 @@ bool Internals::destroySleepDisabler(unsigned identifier)
 
 ExceptionOr<Ref<WebXRTest>> Internals::xrTest()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->window() || !document->settings().webXREnabled())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -9088,7 +9203,7 @@ void Internals::setTextScaleFactor(float textScaleFactor)
 unsigned Internals::telephoneNumberRangesChangedCount() const
 {
 #if PLATFORM(MAC)
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr page = document->page())
             return page->servicesOverlayController().telephoneNumberRangesChangedCountForTesting();
     }
@@ -9100,7 +9215,7 @@ unsigned Internals::telephoneNumberRangesChangedCount() const
 #if ENABLE(SERVICE_CONTROLS)
 void Internals::setHasRelevantSelectionServicesForTesting(bool hasServices)
 {
-    if (RefPtr document = contextDocument()) {
+    if (auto* document = contextDocument()) {
         if (RefPtr page = document->page())
             page->servicesOverlayController().setHasRelevantSelectionServicesForTesting(hasServices);
     }
@@ -9158,14 +9273,14 @@ void Internals::loadArtworkImage(String&& url, ArtworkImagePromise&& promise)
         return;
     }
     m_artworkImagePromise = makeUnique<ArtworkImagePromise>(WTF::move(promise));
-    Ref document = *contextDocument();
-    auto rendition = ImageRenditionOptions::forDocument(document, document->parseURL(url));
+    auto& document = *contextDocument();
+    auto rendition = ImageRenditionOptions::forDocument(document, document.parseURL(url));
     m_artworkLoader = ArtworkImageLoader::create(document, url, [weakThis = WeakPtr { *this }, rendition = WTF::move(rendition)](Image* image) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
 
-        RefPtr document = protectedThis->contextDocument();
+        auto* document = protectedThis->contextDocument();
         if (!document)
             return;
 
@@ -9203,7 +9318,7 @@ ExceptionOr<void> Internals::registerMockMediaSessionCoordinator(ScriptExecution
     if (m_mockMediaSessionCoordinator)
         return { };
 
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->window())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -9292,7 +9407,7 @@ bool Internals::rangeIntersectsRange(const AbstractRange& a, const AbstractRange
 
 String Internals::dumpStyleResolvers()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->window())
         return { };
 
@@ -9315,9 +9430,11 @@ String Internals::dumpStyleResolvers()
     dumpResolver("document resolver"_s, protect(document->styleScope().resolver()));
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref shadowRoot : document->inDocumentShadowRoots()) {
-        auto name = shadowRoot->mode() == ShadowRootMode::UserAgent ? "shadow root resolver (user agent)"_s : "shadow root resolver (author)"_s;
-        dumpResolver(name, protect(protect(const_cast<ShadowRoot&>(shadowRoot.get()).styleScope())->resolver()));
+    for (auto& weakShadowRoot : document->inDocumentShadowRoots()) {
+        if (auto* shadowRoot = weakShadowRoot.get()) {
+            auto name = shadowRoot->mode() == ShadowRootMode::UserAgent ? "shadow root resolver (user agent)"_s : "shadow root resolver (author)"_s;
+            dumpResolver(name, protect(protect(shadowRoot->styleScope())->resolver()));
+        }
     }
 
     return result.toString();
@@ -9341,12 +9458,16 @@ ExceptionOr<void> Internals::setDocumentAutoplayPolicy(Document& document, Inter
 
 void Internals::retainTextIteratorForDocumentContent()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return;
 
     auto range = makeRangeSelectingNodeContents(*document);
     m_textIterator = makeUnique<TextIterator>(range);
+    protect(document->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->m_textIterator = nullptr;
+    });
 }
 
 RefPtr<PushSubscription> Internals::createPushSubscription(const String& endpoint, std::optional<EpochTimeStamp> expirationTime, const ArrayBuffer& serverVAPIDPublicKey, const ArrayBuffer& clientECDHPublicKey, const ArrayBuffer& auth)
@@ -9356,7 +9477,7 @@ RefPtr<PushSubscription> Internals::createPushSubscription(const String& endpoin
 
 bool Internals::hasSleepDisabler() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     return document && document->hasSleepDisabler();
 }
 
@@ -9367,7 +9488,7 @@ void Internals::acceptTypedArrays(Int32Array&)
 
 Internals::SelectorFilterHashCounts Internals::selectorFilterHashCounts(const String& selector)
 {
-    auto selectorList = CSSSelectorParser::parseSelectorList(selector, CSSParserContext(*protect(contextDocument())));
+    auto selectorList = CSSSelectorParser::parseSelectorList(selector, CSSParserContext(*contextDocument()));
     if (!selectorList)
         return { };
 
@@ -9379,7 +9500,7 @@ Internals::SelectorFilterHashCounts Internals::selectorFilterHashCounts(const St
 // This produces statistics for every JS wrapper (including duplicate JS wrappers for the same dom node).
 JSC::JSValue Internals::dumpJSNodeStatistics()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return JSC::jsNull();
 
@@ -9404,13 +9525,13 @@ JSC::JSValue Internals::dumpJSNodeStatistics()
             if (!jsNode)
                 return IterationStatus::Continue;
 
-            Ref node = jsNode->wrapped();
+            auto& node = jsNode->wrapped();
             String nodeName;
-            if (node->isElementNode())
-                nodeName = downcast<Element>(node.get()).tagName();
+            if (node.isElementNode())
+                nodeName = downcast<Element>(node).tagName();
             else
-                nodeName = node->localName();
-            bool connected = node->isConnected();
+                nodeName = node.localName();
+            bool connected = node.isConnected();
 
             if (!nodeName)
                 return IterationStatus::Continue;
@@ -9443,7 +9564,7 @@ JSC::JSValue Internals::dumpJSNodeStatistics()
 
 bool Internals::isVisuallyNonEmpty() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return false;
 
@@ -9453,7 +9574,7 @@ bool Internals::isVisuallyNonEmpty() const
 
 bool Internals::isUsingUISideCompositing() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return false;
     RefPtr page = document->page();
@@ -9464,7 +9585,7 @@ bool Internals::isUsingUISideCompositing() const
 
 AccessibilityObject* Internals::axObjectForElement(Element& element) const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return nullptr;
     WebCore::AXObjectCache::enableAccessibility();
@@ -9504,7 +9625,7 @@ void Internals::setHistoryTotalStateObjectPayloadLimitOverride(uint32_t limit)
 
 void Internals::setPDFDisplayModeForTesting(Element& element, const String& displayMode) const
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return;
 
@@ -9517,7 +9638,7 @@ void Internals::setPDFDisplayModeForTesting(Element& element, const String& disp
 
 void Internals::unlockPDFDocumentForTesting(Element& element, const String& password) const
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return;
 
@@ -9530,7 +9651,7 @@ void Internals::unlockPDFDocumentForTesting(Element& element, const String& pass
 
 bool Internals::sendEditingCommandToPDFForTesting(Element& element, const String& commandName, const String& argument) const
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return false;
 
@@ -9543,7 +9664,7 @@ bool Internals::sendEditingCommandToPDFForTesting(Element& element, const String
 
 Vector<String> Internals::pdfContextMenuItemTitlesForTesting(Element& element, int x, int y) const
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return { };
 
@@ -9556,7 +9677,7 @@ Vector<String> Internals::pdfContextMenuItemTitlesForTesting(Element& element, i
 
 Ref<DOMRect> Internals::pdfBoundsOnScreenForTesting(Element& element) const
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return DOMRect::create();
 
@@ -9570,7 +9691,7 @@ Ref<DOMRect> Internals::pdfBoundsOnScreenForTesting(Element& element) const
 Vector<Internals::PDFAnnotationRect> Internals::pdfAnnotationRectsForTesting(Element& element) const
 {
     Vector<PDFAnnotationRect> annotationRects;
-    if (RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element)) {
+    if (auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element)) {
         if (RefPtr pluginViewBase = pluginElement ? pluginElement->pluginWidget() : nullptr) {
             for (auto& annotationRect : pluginViewBase->pdfAnnotationRectsForTesting())
                 annotationRects.append({ annotationRect.x(), annotationRect.y(), annotationRect.width(), annotationRect.height() });
@@ -9581,7 +9702,7 @@ Vector<Internals::PDFAnnotationRect> Internals::pdfAnnotationRectsForTesting(Ele
 
 void Internals::setPDFTextAnnotationValueForTesting(Element& element, unsigned pageIndex, unsigned annotationIndex, const String& value)
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return;
 
@@ -9594,7 +9715,7 @@ void Internals::setPDFTextAnnotationValueForTesting(Element& element, unsigned p
 
 void Internals::registerPDFTest(Ref<VoidCallback>&& callback, Element& element)
 {
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(element);
     if (!pluginElement)
         return;
 
@@ -9605,7 +9726,7 @@ void Internals::registerPDFTest(Ref<VoidCallback>&& callback, Element& element)
 String Internals::defaultSpatialTrackingLabel() const
 {
 #if HAVE(SPATIAL_TRACKING_LABEL)
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return nullString();
     if (RefPtr page = document->page())
@@ -9622,13 +9743,13 @@ bool Internals::isEffectivelyMuted(const HTMLMediaElement& element)
 
 Ref<EventTarget> Internals::addInternalEventTarget(HTMLMediaElement& element)
 {
-    return EventTargetForTesting::create(protect(element.document()), element);
+    return EventTargetForTesting::create(element.document(), element);
 }
 #endif
 
 std::optional<RenderingMode> Internals::getEffectiveRenderingModeOfNewlyCreatedAcceleratedImageBuffer()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return std::nullopt;
 
@@ -9639,7 +9760,7 @@ std::optional<RenderingMode> Internals::getEffectiveRenderingModeOfNewlyCreatedA
 
 void Internals::getImageBufferResourceLimits(ImageBufferResourceLimitsPromise&& promise)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page()) {
         promise.reject(Exception { ExceptionCode::InvalidStateError });
         return;
@@ -9656,7 +9777,7 @@ void Internals::getImageBufferResourceLimits(ImageBufferResourceLimitsPromise&& 
 
 void Internals::setResourceCachingDisabledByWebInspector(bool disabled)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -9669,7 +9790,7 @@ void Internals::setResourceCachingDisabledByWebInspector(bool disabled)
 // that subframe's process.
 bool Internals::isNetworkInterceptionConfiguredForTesting(const String& url)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return false;
 
@@ -9678,7 +9799,7 @@ bool Internals::isNetworkInterceptionConfiguredForTesting(const String& url)
 
 ExceptionOr<void> Internals::lowerAllFrameMemoryMonitorLimits()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
 
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
@@ -9690,7 +9811,7 @@ ExceptionOr<void> Internals::lowerAllFrameMemoryMonitorLimits()
 
 void Internals::setTopDocumentURLForQuirks(const String& urlString)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -9700,7 +9821,7 @@ void Internals::setTopDocumentURLForQuirks(const String& urlString)
 
 void Internals::setSubframeURLForQuirks(const String& urlString)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -9711,7 +9832,7 @@ void Internals::setSubframeURLForQuirks(const String& urlString)
 
 void Internals::setTopDocumentHostForQuirks(const String& host)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -9722,7 +9843,7 @@ void Internals::setTopDocumentHostForQuirks(const String& host)
 
 ExceptionOr<void> Internals::setQuirkTableForTesting(JSDOMGlobalObject& globalObject, JSC::JSValue table)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -9757,7 +9878,7 @@ ExceptionOr<void> Internals::setQuirkTableForTesting(JSDOMGlobalObject& globalOb
 
 Vector<String> Internals::activeQuirks() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return { };
 
@@ -9766,7 +9887,7 @@ Vector<String> Internals::activeQuirks() const
 
 Vector<String> Internals::activeQuirkNames() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return { };
 
@@ -9776,7 +9897,7 @@ Vector<String> Internals::activeQuirkNames() const
 #if ENABLE(DAMAGE_TESTING)
 ExceptionOr<Vector<Internals::FrameDamage>> Internals::getFrameDamageHistory() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::NotSupportedError };
 
@@ -9802,7 +9923,7 @@ ExceptionOr<Vector<Internals::FrameDamage>> Internals::getFrameDamageHistory() c
 
 ExceptionOr<bool> Internals::hasPendingRenderingUpdatesForTesting() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return Exception { ExceptionCode::NotSupportedError };
 
@@ -9812,7 +9933,7 @@ ExceptionOr<bool> Internals::hasPendingRenderingUpdatesForTesting() const
 
 RefPtr<MediaSessionManagerInterface> Internals::sessionManager() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return nullptr;
 
@@ -9825,7 +9946,7 @@ RefPtr<MediaSessionManagerInterface> Internals::sessionManager() const
 
 bool Internals::hasMediaSessionManager() const
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document)
         return false;
 
@@ -9902,7 +10023,7 @@ ExceptionOr<Ref<WritableStream>> Internals::writableStreamFromMessagePort(JSDOMG
 #if ENABLE(MODEL_ELEMENT)
 void Internals::disableModelLoadDelaysForTesting()
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->page())
         return;
 
@@ -9923,7 +10044,7 @@ bool Internals::isModelElementIntersectingViewport(HTMLModelElement& element)
 #if ENABLE(MODEL_PROCESS)
 void Internals::modelSceneGraphAsText(Element& element, const ModelSceneGraphAsTextOptions& options, DOMPromiseDeferred<IDLDOMString>&& promise)
 {
-    protect(element.document())->updateStyleIfNeeded();
+    element.document().updateStyleIfNeeded();
 
     auto completionHandler = [promise = WTF::move(promise)](String&& sceneGraph) mutable {
         if (sceneGraph.isNull()) {
@@ -9941,7 +10062,7 @@ void Internals::modelSceneGraphAsText(Element& element, const ModelSceneGraphAsT
     }
 #endif
 
-    RefPtr model = dynamicDowncast<HTMLModelElement>(element);
+    auto* model = dynamicDowncast<HTMLModelElement>(element);
     if (model) {
         model->sceneGraphAsTextForTesting(options, WTF::move(completionHandler));
         return;
@@ -9952,7 +10073,7 @@ void Internals::modelSceneGraphAsText(Element& element, const ModelSceneGraphAsT
 
 void Internals::modelLayerTreeAsText(Element& element, unsigned options, DOMPromiseDeferred<IDLDOMString>&& promise)
 {
-    protect(element.document())->updateStyleIfNeeded();
+    element.document().updateStyleIfNeeded();
 
     auto completionHandler = [promise = WTF::move(promise)](String&& layerTree) mutable {
         if (layerTree.isNull()) {
@@ -9994,7 +10115,7 @@ bool Internals::establishesSpatialPortal(Element& element)
     return element.establishesSpatialPortal();
 }
 
-RefPtr<Element> Internals::spatialPortalAnchorForModel(HTMLModelElement& model)
+Element* Internals::spatialPortalAnchorForModel(HTMLModelElement& model)
 {
     CheckedPtr controller = model.lastRegisteredPortalController();
     if (!controller)
@@ -10003,9 +10124,9 @@ RefPtr<Element> Internals::spatialPortalAnchorForModel(HTMLModelElement& model)
     return controller->anchorModelForChild(model.nodeIdentifier());
 }
 
-RefPtr<Element> Internals::spatialPortalAnchorForPromotedChild(Element& element)
+Element* Internals::spatialPortalAnchorForPromotedChild(Element& element)
 {
-    RefPtr portal = element.parentElement();
+    auto* portal = element.parentElement();
     CheckedPtr controller = portal ? portal->spatialPortalController() : nullptr;
     if (!controller)
         return nullptr;
@@ -10038,7 +10159,7 @@ String Internals::effectiveEnvironmentMap(Element& element)
     if (CheckedPtr controller = element.spatialPortalController())
         return controller->effectiveEnvironmentMapForTesting();
 
-    if (RefPtr model = dynamicDowncast<HTMLModelElement>(element))
+    if (auto* model = dynamicDowncast<HTMLModelElement>(element))
         return model->effectiveEnvironmentMapForTesting();
 #else
     UNUSED_PARAM(element);
@@ -10055,7 +10176,7 @@ String Internals::volumetricScenePresentationMode(Element& element)
 
 void Internals::volumetricSceneAsText(Element& element, DOMPromiseDeferred<IDLDOMString>&& promise)
 {
-    RefPtr page = protect(element.document())->page();
+    RefPtr page = element.document().page();
     if (!page) {
         promise.reject(Exception { ExceptionCode::InvalidStateError, "The element has no page"_s });
         return;
@@ -10081,7 +10202,7 @@ bool Internals::isAXCustomColorModeActive(const Document& document)
 
 ExceptionOr<void> Internals::copyImageAtLocation(int x, int y)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 

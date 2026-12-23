@@ -61,7 +61,6 @@
 #include "SourceBufferPrivate.h"
 #include "TextTrackList.h"
 #include "TimeRanges.h"
-#include "TrackOpaqueRoot.h"
 #include "VideoTrack.h"
 #include "VideoTrackList.h"
 #include "VideoTrackPrivate.h"
@@ -183,7 +182,6 @@ SourceBuffer::SourceBuffer(Ref<SourceBufferPrivate>&& sourceBufferPrivate, Media
     , m_private(WTF::move(sourceBufferPrivate))
     , m_client(SourceBufferClientImpl::create(*this))
     , m_source(&source)
-    , m_trackOpaqueRoot(TrackOpaqueRoot::create(opaqueRoot()))
     , m_appendWindowStart(MediaTime::zeroTime())
     , m_appendWindowEnd(MediaTime::positiveInfiniteTime())
     , m_appendState(WaitingForSegment)
@@ -203,7 +201,6 @@ SourceBuffer::~SourceBuffer()
 {
     ASSERT(isRemoved());
     ALWAYS_LOG(LOGIDENTIFIER);
-    m_trackOpaqueRoot->clear();
 }
 
 ExceptionOr<Ref<TimeRanges>> SourceBuffer::buffered()
@@ -490,7 +487,7 @@ ExceptionOr<void> SourceBuffer::changeType(const String& type)
     if (!mimeType)
         return Exception { ExceptionCode::NotSupportedError };
 
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext())) {
         if (!mimeTypeMeetsContainerAndCodecTypeRequirements(*mimeType, document->settings().allowedMediaContainerTypes(), document->settings().allowedMediaCodecTypes()))
             return Exception { ExceptionCode::NotSupportedError };
     }
@@ -573,6 +570,13 @@ void SourceBuffer::removedFromMediaSource()
     m_extraMemoryCost = 0;
 }
 
+void SourceBuffer::stop()
+{
+    m_videoTracks = nullptr;
+    m_audioTracks = nullptr;
+    m_textTracks = nullptr;
+}
+
 bool SourceBuffer::virtualHasPendingActivity() const
 {
     return !!m_source;
@@ -585,6 +589,8 @@ bool SourceBuffer::isRemoved() const
 
 void SourceBuffer::scheduleEvent(const AtomString& eventName)
 {
+    if (m_source && m_source->isBeingDestroyed())
+        return;
     queueTaskToDispatchEvent(*this, TaskSource::MediaElement, Event::create(eventName, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
@@ -738,31 +744,22 @@ uint64_t SourceBuffer::maximumBufferSize() const
 
 VideoTrackList& SourceBuffer::videoTracks()
 {
-    if (!m_videoTracks) {
-        Ref videoTracks = VideoTrackList::create(protect(scriptExecutionContext()).get());
-        lazyInitialize(m_videoTracks, videoTracks.copyRef());
-        videoTracks->setOpaqueRoot(m_trackOpaqueRoot);
-    }
+    if (!m_videoTracks)
+        m_videoTracks = VideoTrackList::create(protect(scriptExecutionContext()).get());
     return *m_videoTracks;
 }
 
 AudioTrackList& SourceBuffer::audioTracks()
 {
-    if (!m_audioTracks) {
-        Ref audioTracks = AudioTrackList::create(protect(scriptExecutionContext()).get());
-        lazyInitialize(m_audioTracks, audioTracks.copyRef());
-        audioTracks->setOpaqueRoot(m_trackOpaqueRoot);
-    }
+    if (!m_audioTracks)
+        m_audioTracks = AudioTrackList::create(protect(scriptExecutionContext()).get());
     return *m_audioTracks;
 }
 
 TextTrackList& SourceBuffer::textTracks()
 {
-    if (!m_textTracks) {
-        Ref textTracks = TextTrackList::create(protect(scriptExecutionContext()).get());
-        lazyInitialize(m_textTracks, textTracks.copyRef());
-        textTracks->setOpaqueRoot(m_trackOpaqueRoot);
-    }
+    if (!m_textTracks)
+        m_textTracks = TextTrackList::create(protect(scriptExecutionContext()).get());
     return *m_textTracks;
 }
 
@@ -781,7 +778,7 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    if (isRemoved())
+    if (isRemoved() || isContextStopped())
         return MediaPromise::createAndReject(PlatformMediaError::NotReady);
 
     // 3.5.8 Initialization Segment Received (ctd)
@@ -808,9 +805,9 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
     }
 
     // 3. If the first initialization segment flag is true, then run the following steps:
-    Ref audioTracks = this->audioTracks();
-    Ref videoTracks = this->videoTracks();
-    Ref textTracks = this->textTracks();
+    auto& audioTracks = this->audioTracks();
+    auto& videoTracks = this->videoTracks();
+    auto& textTracks = this->textTracks();
     if (m_receivedFirstInitializationSegment) {
         // 3.1. Verify the following properties. If any of the checks fail then run the append error algorithm
         // with the decode error parameter set to true and abort these steps.
@@ -822,47 +819,47 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
         Vector<std::pair<TrackID, TrackID>> trackIdPairs;
 
         // 3.2 Add the appropriate track descriptions from this initialization segment to each of the track buffers.
-        ASSERT(segment.audioTracks.size() == audioTracks->length());
+        ASSERT(segment.audioTracks.size() == audioTracks.length());
         for (auto& audioTrackInfo : borrow(segment.audioTracks)) {
             Ref audioTrackPrivate { *audioTrackInfo.track };
-            if (audioTracks->length() == 1) {
-                RefPtr track = audioTracks->item(0);
-                auto oldId = track->trackId();
+            if (audioTracks.length() == 1) {
+                auto& track = audioTracks.item(0);
+                auto oldId = track.trackId();
                 auto newId = audioTrackPrivate->id();
-                track->setPrivate(audioTrackPrivate);
+                track.setPrivate(audioTrackPrivate);
                 if (newId != oldId)
                     trackIdPairs.append(std::make_pair(oldId, newId));
                 break;
             }
 
-            auto audioTrack = audioTracks->getTrackById(audioTrackPrivate->id());
+            auto* audioTrack = WTF::getPtr(audioTracks.getTrackById(audioTrackPrivate->id()));
             ASSERT(audioTrack);
             audioTrack->setPrivate(audioTrackPrivate);
         }
 
-        ASSERT(segment.videoTracks.size() == videoTracks->length());
+        ASSERT(segment.videoTracks.size() == videoTracks.length());
         for (auto& videoTrackInfo : borrow(segment.videoTracks)) {
             Ref videoTrackPrivate { *videoTrackInfo.track };
-            if (videoTracks->length() == 1) {
-                RefPtr track = videoTracks->item(0);
-                auto oldId = track->trackId();
+            if (videoTracks.length() == 1) {
+                auto& track = videoTracks.item(0);
+                auto oldId = track.trackId();
                 auto newId = videoTrackPrivate->id();
-                track->setPrivate(videoTrackPrivate);
+                track.setPrivate(videoTrackPrivate);
                 if (newId != oldId)
                     trackIdPairs.append(std::make_pair(oldId, newId));
                 break;
             }
 
-            auto videoTrack = videoTracks->getTrackById(videoTrackPrivate->id());
+            auto* videoTrack = WTF::getPtr(videoTracks.getTrackById(videoTrackPrivate->id()));
             ASSERT(videoTrack);
             videoTrack->setPrivate(videoTrackPrivate);
         }
 
-        ASSERT(segment.textTracks.size() == textTracks->length());
+        ASSERT(segment.textTracks.size() == textTracks.length());
         for (auto& textTrackInfo : borrow(segment.textTracks)) {
             Ref textTrackPrivate { *textTrackInfo.track };
-            if (textTracks->length() == 1) {
-                RefPtr track = downcast<InbandTextTrack>(textTracks->item(0));
+            if (textTracks.length() == 1) {
+                auto* track = downcast<InbandTextTrack>(textTracks.item(0));
                 auto oldId = track->trackId();
                 auto newId = textTrackPrivate->id();
                 track->setPrivate(textTrackPrivate);
@@ -871,7 +868,7 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
                 break;
             }
 
-            auto textTrack = textTracks->getTrackById(textTrackPrivate->id());
+            auto* textTrack = WTF::getPtr(textTracks.getTrackById(textTrackPrivate->id()));
             ASSERT(textTrack);
             downcast<InbandTextTrack>(*textTrack).setPrivate(textTrackPrivate);
         }
@@ -892,7 +889,7 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
         // then run the append error algorithm with the decode error parameter set to true and abort these steps.
         // NOTE: This check is the responsibility of the SourceBufferPrivate.
         // appendError will be called once sourceBufferPrivateAppendComplete gets called once the completionHandler is run.
-        if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
+        if (auto* document = dynamicDowncast<Document>(scriptExecutionContext())) {
             if (auto& allowedMediaAudioCodecIDs = document->settings().allowedMediaAudioCodecIDs()) {
                 for (auto& audioTrackInfo : borrow(segment.audioTracks)) {
                     if (audioTrackInfo.description && allowedMediaAudioCodecIDs->contains(FourCC::fromString(audioTrackInfo.description->codec())))
@@ -917,15 +914,15 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
             // FIXME: Implement steps 5.2.1-5.2.8.1 as per Editor's Draft 09 January 2015, and reorder this
             // 5.2.1 Let new audio track be a new AudioTrack object.
             // 5.2.2 Generate a unique ID and assign it to the id property on new video track.
-            Ref newAudioTrack = AudioTrack::create(protect(scriptExecutionContext()).get(), audioTrackPrivate);
-            newAudioTrack->addClient(*this);
-            newAudioTrack->setSourceBuffer(this);
+            auto& newAudioTrack = AudioTrack::create(protect(scriptExecutionContext()).get(), audioTrackPrivate);
+            newAudioTrack.addClient(*this);
+            newAudioTrack.setSourceBuffer(this);
 
             // 5.2.3 If audioTracks.length equals 0, then run the following steps:
             bool enabled = false;
-            if (!audioTracks->length()) {
+            if (!audioTracks.length()) {
                 // 5.2.3.1 Set the enabled property on new audio track to true.
-                newAudioTrack->setEnabled(true);
+                newAudioTrack.setEnabled(true);
                 enabled = true;
 
                 // 5.2.3.2 Set active track flag to true.
@@ -936,14 +933,14 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
             // 5.2.5 Queue a task to fire a trusted event named addtrack, that does not bubble and is
             // not cancelable, and that uses the TrackEvent interface, at the AudioTrackList object
             // referenced by the audioTracks attribute on this SourceBuffer object.
-            audioTracks->append(newAudioTrack.copyRef());
+            audioTracks.append(newAudioTrack);
 
             // 5.2.6 Add new audio track to the audioTracks attribute on the HTMLMediaElement.
             // 5.2.7 Queue a task to fire a trusted event named addtrack, that does not bubble and is
             // not cancelable, and that uses the TrackEvent interface, at the AudioTrackList object
             // referenced by the audioTracks attribute on the HTMLMediaElement.
             if (isMainThread())
-                source->addAudioTrackToElement(WTF::move(newAudioTrack));
+                source->addAudioTrackToElement(newAudioTrack);
             else {
                 // 11.5.7.7.9 If the parent media source was constructed in a DedicatedWorkerGlobalScope:
                 // Post an internal create track mirror message to [[port to main]] whose implicit handler in Window runs the following steps:
@@ -966,15 +963,15 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
             // FIXME: Implement steps 5.3.1-5.3.8.1 as per Editor's Draft 09 January 2015, and reorder this
             // 5.3.1 Let new video track be a new VideoTrack object.
             // 5.3.2 Generate a unique ID and assign it to the id property on new video track.
-            Ref newVideoTrack = VideoTrack::create(protect(scriptExecutionContext()).get(), videoTrackPrivate);
-            newVideoTrack->addClient(*this);
-            newVideoTrack->setSourceBuffer(this);
+            auto& newVideoTrack = VideoTrack::create(protect(scriptExecutionContext()).get(), videoTrackPrivate);
+            newVideoTrack.addClient(*this);
+            newVideoTrack.setSourceBuffer(this);
 
             // 5.3.3 If videoTracks.length equals 0, then run the following steps:
             bool selected = false;
-            if (!videoTracks->length()) {
+            if (!videoTracks.length()) {
                 // 5.3.3.1 Set the selected property on new video track to true.
-                newVideoTrack->setSelected(true);
+                newVideoTrack.setSelected(true);
                 selected = true;
 
                 // 5.3.3.2 Set active track flag to true.
@@ -985,14 +982,14 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
             // 5.3.5 Queue a task to fire a trusted event named addtrack, that does not bubble and is
             // not cancelable, and that uses the TrackEvent interface, at the VideoTrackList object
             // referenced by the videoTracks attribute on this SourceBuffer object.
-            videoTracks->append(newVideoTrack.copyRef());
+            videoTracks.append(newVideoTrack);
 
             // 5.3.6 Add new video track to the videoTracks attribute on the HTMLMediaElement.
             // 5.3.7 Queue a task to fire a trusted event named addtrack, that does not bubble and is
             // not cancelable, and that uses the TrackEvent interface, at the VideoTrackList object
             // referenced by the videoTracks attribute on the HTMLMediaElement.
             if (isMainThread())
-                source->addVideoTrackToElement(WTF::move(newVideoTrack));
+                source->addVideoTrackToElement(newVideoTrack);
             else {
                 // 11.5.7.7.3.9 If the parent media source was constructed in a DedicatedWorkerGlobalScope:
                 // Post an internal create track mirror message to [[port to main]] whose implicit handler in Window runs the following steps:
@@ -1015,8 +1012,8 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
             // FIXME: Implement steps 5.4.1-5.4.8.1 as per Editor's Draft 09 January 2015, and reorder this
             // 5.4.1 Let new text track be a new TextTrack object with its properties populated with the
             // appropriate information from the initialization segment.
-            Ref newTextTrack = InbandTextTrack::create(*protect(scriptExecutionContext()), textTrackPrivate);
-            newTextTrack->addClient(*this);
+            auto& newTextTrack = InbandTextTrack::create(*protect(scriptExecutionContext()), textTrackPrivate);
+            newTextTrack.addClient(*this);
 
             // 5.4.2 If the mode property on new text track equals "showing" or "hidden", then set active
             // track flag to true.
@@ -1027,14 +1024,14 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
             // 5.4.4 Queue a task to fire a trusted event named addtrack, that does not bubble and is
             // not cancelable, and that uses the TrackEvent interface, at textTracks attribute on this
             // SourceBuffer object.
-            textTracks->append(newTextTrack);
+            textTracks.append(newTextTrack);
 
             // 5.4.5 Add new text track to the textTracks attribute on the HTMLMediaElement.
             // 5.4.6 Queue a task to fire a trusted event named addtrack, that does not bubble and is
             // not cancelable, and that uses the TrackEvent interface, at the TextTrackList object
             // referenced by the textTracks attribute on the HTMLMediaElement.
             if (isMainThread())
-                source->addTextTrackToElement(WTF::move(newTextTrack));
+                source->addTextTrackToElement(newTextTrack);
             else {
                 // 11.5.7.7.4.10 If the parent media source was constructed in a DedicatedWorkerGlobalScope:
                 // Post an internal create track mirror message to [[port to main]] whose implicit handler in Window runs the following steps:
@@ -1139,9 +1136,9 @@ void SourceBuffer::videoTrackSelectedChanged(VideoTrack& track)
     // 1. If the SourceBuffer associated with the previously selected video track is not associated with
     // any other enabled tracks, run the following steps:
     if (!track.selected()
-        && (!m_videoTracks || !protect(videoTracksIfExists())->isAnyTrackEnabled())
-        && (!m_audioTracks || !protect(audioTracksIfExists())->isAnyTrackEnabled())
-        && (!m_textTracks || !protect(textTracksIfExists())->isAnyTrackEnabled())) {
+        && (!m_videoTracks || !videoTracksIfExists()->isAnyTrackEnabled())
+        && (!m_audioTracks || !audioTracksIfExists()->isAnyTrackEnabled())
+        && (!m_textTracks || !textTracksIfExists()->isAnyTrackEnabled())) {
         // 1.1 Remove the SourceBuffer from activeSourceBuffers.
         // 1.2 Queue a task to fire a simple event named removesourcebuffer at activeSourceBuffers
         setActive(false);
@@ -1153,25 +1150,25 @@ void SourceBuffer::videoTrackSelectedChanged(VideoTrack& track)
         setActive(true);
     }
 
-    if (RefPtr videoTracks = m_videoTracks; videoTracks && videoTracks->contains(track))
+    if (auto* videoTracks = m_videoTracks.get(); videoTracks && videoTracks->contains(track))
         videoTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::videoTrackKindChanged(VideoTrack& track)
 {
-    if (RefPtr videoTracks = m_videoTracks; videoTracks && videoTracks->contains(track))
+    if (auto* videoTracks = m_videoTracks.get(); videoTracks && videoTracks->contains(track))
         videoTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::videoTrackLabelChanged(VideoTrack& track)
 {
-    if (RefPtr videoTracks = m_videoTracks; videoTracks && videoTracks->contains(track))
+    if (auto* videoTracks = m_videoTracks.get(); videoTracks && videoTracks->contains(track))
         videoTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::videoTrackLanguageChanged(VideoTrack& track)
 {
-    if (RefPtr videoTracks = m_videoTracks; videoTracks && videoTracks->contains(track))
+    if (auto* videoTracks = m_videoTracks.get(); videoTracks && videoTracks->contains(track))
         videoTracks->scheduleChangeEvent();
 }
 
@@ -1181,9 +1178,9 @@ void SourceBuffer::audioTrackEnabledChanged(AudioTrack& track)
     // If an audio track becomes disabled and the SourceBuffer associated with this track is not
     // associated with any other enabled or selected track, then run the following steps:
     if (!track.enabled()
-        && (!m_videoTracks || !protect(videoTracksIfExists())->isAnyTrackEnabled())
-        && (!m_audioTracks || !protect(audioTracksIfExists())->isAnyTrackEnabled())
-        && (!m_textTracks || !protect(textTracksIfExists())->isAnyTrackEnabled())) {
+        && (!m_videoTracks || !videoTracksIfExists()->isAnyTrackEnabled())
+        && (!m_audioTracks || !audioTracksIfExists()->isAnyTrackEnabled())
+        && (!m_textTracks || !textTracksIfExists()->isAnyTrackEnabled())) {
         // 1. Remove the SourceBuffer associated with the audio track from activeSourceBuffers
         // 2. Queue a task to fire a simple event named removesourcebuffer at activeSourceBuffers
         setActive(false);
@@ -1195,25 +1192,25 @@ void SourceBuffer::audioTrackEnabledChanged(AudioTrack& track)
         setActive(true);
     }
 
-    if (RefPtr audioTracks = m_audioTracks; audioTracks && audioTracks->contains(track))
+    if (auto* audioTracks = m_audioTracks.get(); audioTracks && audioTracks->contains(track))
         audioTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::audioTrackKindChanged(AudioTrack& track)
 {
-    if (RefPtr audioTracks = m_audioTracks; audioTracks && audioTracks->contains(track))
+    if (auto* audioTracks = m_audioTracks.get(); audioTracks && audioTracks->contains(track))
         audioTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::audioTrackLabelChanged(AudioTrack& track)
 {
-    if (RefPtr audioTracks = m_audioTracks; audioTracks && audioTracks->contains(track))
+    if (auto* audioTracks = m_audioTracks.get(); audioTracks && audioTracks->contains(track))
         audioTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::audioTrackLanguageChanged(AudioTrack& track)
 {
-    if (RefPtr audioTracks = m_audioTracks; audioTracks && audioTracks->contains(track))
+    if (auto* audioTracks = m_audioTracks.get(); audioTracks && audioTracks->contains(track))
         audioTracks->scheduleChangeEvent();
 }
 
@@ -1223,9 +1220,9 @@ void SourceBuffer::textTrackModeChanged(TextTrack& track, TextTrack::ModeChangeT
     // If a text track mode becomes "disabled" and the SourceBuffer associated with this track is not
     // associated with any other enabled or selected track, then run the following steps:
     if (track.mode() == TextTrack::Mode::Disabled
-        && (!m_videoTracks || !protect(videoTracksIfExists())->isAnyTrackEnabled())
-        && (!m_audioTracks || !protect(audioTracksIfExists())->isAnyTrackEnabled())
-        && (!m_textTracks || !protect(textTracksIfExists())->isAnyTrackEnabled())) {
+        && (!m_videoTracks || !videoTracksIfExists()->isAnyTrackEnabled())
+        && (!m_audioTracks || !audioTracksIfExists()->isAnyTrackEnabled())
+        && (!m_textTracks || !textTracksIfExists()->isAnyTrackEnabled())) {
         // 1. Remove the SourceBuffer associated with the audio track from activeSourceBuffers
         // 2. Queue a task to fire a simple event named removesourcebuffer at activeSourceBuffers
         setActive(false);
@@ -1237,19 +1234,19 @@ void SourceBuffer::textTrackModeChanged(TextTrack& track, TextTrack::ModeChangeT
         setActive(true);
     }
 
-    if (RefPtr textTracks = m_textTracks; textTracks && textTracks->contains(track))
+    if (auto* textTracks = m_textTracks.get(); textTracks && textTracks->contains(track))
         textTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::textTrackKindChanged(TextTrack& track)
 {
-    if (RefPtr textTracks = m_textTracks; textTracks && textTracks->contains(track))
+    if (auto* textTracks = m_textTracks.get(); textTracks && textTracks->contains(track))
         textTracks->scheduleChangeEvent();
 }
 
 void SourceBuffer::textTrackLanguageChanged(TextTrack& track)
 {
-    if (RefPtr textTracks = m_textTracks; textTracks && textTracks->contains(track))
+    if (auto* textTracks = m_textTracks.get(); textTracks && textTracks->contains(track))
         textTracks->scheduleChangeEvent();
 }
 
@@ -1501,15 +1498,15 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidAttach(SourceBufferPrivate
 
     ASSERT(m_receivedFirstInitializationSegment);
 
-    if (isRemoved())
+    if (isRemoved() || isContextStopped())
         return MediaPromise::createAndReject(PlatformMediaError::NotReady);
 
     RefPtr source = m_source.get();
     // 3.2 Add the appropriate track descriptions from this initialization segment to each of the track buffers.
-    ASSERT(segment.audioTracks.size() == protect(audioTracksIfExists())->length());
+    ASSERT(segment.audioTracks.size() == audioTracksIfExists()->length());
     for (auto& audioTrackInfo : borrow(segment.audioTracks)) {
         Ref audioTrackPrivate { *audioTrackInfo.track };
-        auto audioTrack = protect(audioTracksIfExists())->getTrackById(audioTrackPrivate->id());
+        auto* audioTrack = WTF::getPtr(audioTracksIfExists()->getTrackById(audioTrackPrivate->id()));
         ASSERT(audioTrack);
         audioTrack->setPrivate(audioTrackPrivate);
         if (isMainThread())
@@ -1524,11 +1521,11 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidAttach(SourceBufferPrivate
         }
     }
 
-    Ref videoTracks = this->videoTracks();
-    ASSERT(segment.videoTracks.size() == videoTracks->length());
+    auto& videoTracks = this->videoTracks();
+    ASSERT(segment.videoTracks.size() == videoTracks.length());
     for (auto& videoTrackInfo : borrow(segment.videoTracks)) {
         Ref videoTrackPrivate { *videoTrackInfo.track };
-        auto videoTrack = videoTracks->getTrackById(videoTrackPrivate->id());
+        auto* videoTrack = WTF::getPtr(videoTracks.getTrackById(videoTrackPrivate->id()));
         ASSERT(videoTrack);
         videoTrack->setPrivate(videoTrackPrivate);
         // 5.3.6 Add new video track to the videoTracks attribute on the HTMLMediaElement.
@@ -1547,11 +1544,11 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidAttach(SourceBufferPrivate
         }
     }
 
-    Ref textTracks = this->textTracks();
-    ASSERT(segment.textTracks.size() == textTracks->length());
+    auto& textTracks = this->textTracks();
+    ASSERT(segment.textTracks.size() == textTracks.length());
     for (auto& textTrackInfo : borrow(segment.textTracks)) {
         Ref textTrackPrivate { *textTrackInfo.track };
-        auto textTrack = textTracks->getTrackById(textTrackPrivate->id());
+        auto* textTrack = WTF::getPtr(textTracks.getTrackById(textTrackPrivate->id()));
         ASSERT(textTrack);
         downcast<InbandTextTrack>(*textTrack).setPrivate(textTrackPrivate);
         // 5.4.5 Add new text track to the textTracks attribute on the HTMLMediaElement.

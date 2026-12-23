@@ -152,7 +152,6 @@ public:
     static void didInsertDOMNode(Document&, Node&);
     static void willRemoveDOMNode(Document&, Node&);
     static void didRemoveDOMNode(Document&, Node&);
-    static void willDestroyDOMNode(Node&);
     static void didChangeRendererForDOMNode(Node&);
     static void didAddOrRemoveScrollbars(LocalFrameView&);
     static void didAddOrRemoveScrollbars(RenderObject&);
@@ -378,7 +377,6 @@ public:
 
     static void willApplyKeyframeEffect(const Styleable&, KeyframeEffect&, const ComputedEffectTiming&);
     static void didChangeStyleOriginatedAnimationPhase(StyleOriginatedAnimation&, AnimationEffectPhase previousPhase, AnimationEffectPhase);
-    static void willDestroyStyleOriginatedAnimation(StyleOriginatedAnimation&);
     static void didChangeWebAnimationName(WebAnimation&);
     static void didSetWebAnimationEffect(WebAnimation&);
     static void didChangeWebAnimationEffectTiming(WebAnimation&);
@@ -416,7 +414,6 @@ private:
     static void didInsertDOMNodeImpl(InstrumentingAgents&, Node&);
     static void willRemoveDOMNodeImpl(InstrumentingAgents&, Node&);
     static void didRemoveDOMNodeImpl(InstrumentingAgents&, Node&);
-    static void willDestroyDOMNodeImpl(InstrumentingAgents&, Node&);
     static void didChangeRendererForDOMNodeImpl(InstrumentingAgents&, Node&);
     static void didAddOrRemoveScrollbarsImpl(InstrumentingAgents&, LocalFrameView&);
     static void didAddOrRemoveScrollbarsImpl(InstrumentingAgents&, RenderObject&);
@@ -614,7 +611,6 @@ private:
 
     static void willApplyKeyframeEffectImpl(InstrumentingAgents&, const Styleable&, KeyframeEffect&, const ComputedEffectTiming&);
     static void didChangeStyleOriginatedAnimationPhaseImpl(InstrumentingAgents&, StyleOriginatedAnimation&, AnimationEffectPhase previousPhase, AnimationEffectPhase);
-    static void willDestroyStyleOriginatedAnimationImpl(InstrumentingAgents&, StyleOriginatedAnimation&);
     static void didChangeWebAnimationNameImpl(InstrumentingAgents&, WebAnimation&);
     static void didSetWebAnimationEffectImpl(InstrumentingAgents&, WebAnimation&);
     static void didChangeWebAnimationEffectTimingImpl(InstrumentingAgents&, WebAnimation&);
@@ -703,13 +699,6 @@ inline void InspectorInstrumentation::didRemoveDOMNode(Document& document, Node&
     FAST_RETURN_IF_NO_FRONTENDS(void());
     if (RefPtr agents = instrumentingAgents(document))
         didRemoveDOMNodeImpl(*agents, node);
-}
-
-inline void InspectorInstrumentation::willDestroyDOMNode(Node& node)
-{
-    FAST_RETURN_IF_NO_FRONTENDS(void());
-    if (RefPtr agents = instrumentingAgents(node.document()))
-        willDestroyDOMNodeImpl(*agents, node);
 }
 
 inline void InspectorInstrumentation::didChangeRendererForDOMNode(Node& node)
@@ -1054,7 +1043,7 @@ inline void InspectorInstrumentation::eventDidResetAfterDispatch(const Event& ev
     if (!is<Node>(event.target()))
         return;
 
-    RefPtr node = downcast<Node>(event.target());
+    auto* node = downcast<Node>(event.target());
     if (RefPtr agents = instrumentingAgents(protect(node->scriptExecutionContext())))
         return eventDidResetAfterDispatchImpl(*agents, event);
 }
@@ -1755,13 +1744,6 @@ inline void InspectorInstrumentation::didChangeStyleOriginatedAnimationPhase(Sty
     FAST_RETURN_IF_NO_FRONTENDS(void());
     if (RefPtr agents = instrumentingAgents(protect(animation.scriptExecutionContext())))
         didChangeStyleOriginatedAnimationPhaseImpl(*agents, animation, previousPhase, phase);
-}
-
-inline void InspectorInstrumentation::willDestroyStyleOriginatedAnimation(StyleOriginatedAnimation& animation)
-{
-    FAST_RETURN_IF_NO_FRONTENDS(void());
-    if (RefPtr agents = instrumentingAgents(protect(animation.scriptExecutionContext())))
-        willDestroyStyleOriginatedAnimationImpl(*agents, animation);
 }
 
 inline void InspectorInstrumentation::didChangeWebAnimationName(WebAnimation& animation)

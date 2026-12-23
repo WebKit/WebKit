@@ -68,6 +68,7 @@ class CodeBlockSet;
 class CollectingScope;
 class Collector;
 class ConservativeRoots;
+enum class RootMarkReason : uint8_t;
 class GCDeferralContext;
 class EdenGCActivityCallback;
 class FastMallocAlignedMemoryAllocator;
@@ -395,6 +396,7 @@ public:
     JS_EXPORT_PRIVATE void assertIsExclusiveAccessHolderOrConductorWithWorldStopped() const;
     // For asserts that thread-safety analysis cannot express.
     inline bool currentThreadIsConductor() const;
+    JS_EXPORT_PRIVATE bool currentThreadMayAllocate() const;
 #else
     ALWAYS_INLINE void assertIsAccessHolder() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_accessHolderRole) { }
     ALWAYS_INLINE void assertIsExclusiveAccessHolder() const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_accessHolderRole) { }
@@ -502,6 +504,8 @@ public:
     JS_EXPORT_PRIVATE void willStartIterating();
     JS_EXPORT_PRIVATE void didFinishIterating();
 
+    JS_EXPORT_PRIVATE void appendConservativeRootsToVerifierIfNeeded(const ConservativeRoots&, RootMarkReason);
+
     Seconds lastFullGCLength() const { return m_lastFullGCLength; }
     Seconds lastEdenGCLength() const { return m_lastEdenGCLength; }
 
@@ -509,6 +513,7 @@ public:
     size_t sizeAfterLastEdenCollection() const { return m_sizeAfterLastEdenCollect; }
     size_t sizeBeforeLastFullCollection() const { return m_sizeBeforeLastFullCollect; }
     size_t sizeAfterLastFullCollection() const { return m_sizeAfterLastFullCollect; }
+    size_t maxHeapSize() const { return m_maxHeapSize; }
 
     void deleteAllCodeBlocks(DeleteAllCodeEffort);
     void deleteAllUnlinkedCodeBlocks(DeleteAllCodeEffort);

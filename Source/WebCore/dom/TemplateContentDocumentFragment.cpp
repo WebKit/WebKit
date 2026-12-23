@@ -27,11 +27,12 @@
 #include "TemplateContentDocumentFragment.h"
 
 #include "HTMLTemplateElement.h"
+#include "JSDocumentFragment.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TemplateContentDocumentFragment);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TemplateContentDocumentFragment, DocumentFragment);
 
 TemplateContentDocumentFragment::TemplateContentDocumentFragment(Document& document, const HTMLTemplateElement& host)
     : DocumentFragment(document)

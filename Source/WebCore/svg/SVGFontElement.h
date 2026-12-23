@@ -41,10 +41,9 @@ struct SVGKerningPair {
 };
 
 class SVGFontElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFontElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFontElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFontElement);
 public:
-    static Ref<SVGFontElement> create(const QualifiedName&, Document&);
+    static SVGFontElement& create(const QualifiedName&, Document&);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFontElement, SVGElement>;
 

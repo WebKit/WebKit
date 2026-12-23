@@ -330,7 +330,7 @@ void NetworkProcessConnection::broadcastConsoleMessage(MessageSource source, Mes
     FAST_RETURN_IF_NO_FRONTENDS(void());
 
     Page::forEachPage([&] (auto& page) {
-        if (RefPtr localTopDocument = page.localTopDocument())
+        if (auto* localTopDocument = page.localTopDocument())
             localTopDocument->addConsoleMessage(source, level, message);
     });
 }

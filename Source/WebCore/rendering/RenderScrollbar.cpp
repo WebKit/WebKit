@@ -261,7 +261,7 @@ void RenderScrollbar::updateScrollbarPart(ScrollbarPart partType)
     if (auto& partRendererSlot = m_parts.add(partType, nullptr).iterator->value)
         partRendererSlot->setStyle(makeUniqueRefFromNonNullUniquePtr(WTF::move(partStyle)));
     else {
-        partRendererSlot = createRenderer<RenderScrollbarPart>(protect(owningRenderer()->document()), makeUniqueRefFromNonNullUniquePtr(WTF::move(partStyle)), this, partType);
+        partRendererSlot = createRenderer<RenderScrollbarPart>(owningRenderer()->document(), makeUniqueRefFromNonNullUniquePtr(WTF::move(partStyle)), this, partType);
         partRendererSlot->initializeStyle();
     }
 }

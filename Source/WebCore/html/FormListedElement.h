@@ -24,6 +24,7 @@
 #pragma once
 
 #include <WebCore/FormAssociatedElement.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/Node.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -45,6 +46,7 @@ class FormListedElement : public FormAssociatedElement, public CanMakeWeakPtr<Fo
     WTF_MAKE_NONCOPYABLE(FormListedElement);
 public:
     virtual ~FormListedElement();
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
 
     ValidityState& validity();
 
@@ -110,7 +112,7 @@ protected:
     NODELETE String customValidationMessage() const;
 
 private:
-    void setFormInternal(RefPtr<HTMLFormElement>&&) final;
+    void setFormInternal(HTMLFormElement*) final;
     // "willValidate" means "is a candidate for constraint validation".
     virtual bool willValidate() const = 0;
 

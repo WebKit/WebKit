@@ -30,6 +30,7 @@
 #include "ActiveDOMObject.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
+#include "GCWeak.h"
 #include "WebCoreOpaqueRoot.h"
 #include <wtf/HashMap.h>
 #include <wtf/LoggerHelper.h>
@@ -47,7 +48,7 @@ class RemotePlaybackAvailabilityCallback;
 class RemotePlayback final
     : public RefCounted<RemotePlayback>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
 {
     WTF_MAKE_TZONE_ALLOCATED(RemotePlayback);
 public:
@@ -78,7 +79,7 @@ public:
 
     NODELETE void invalidate();
 
-    WebCoreOpaqueRoot opaqueRoot() const final;
+    WebCoreOpaqueRoot opaqueRoot() const;
     NODELETE Node* ownerNode() const;
 
 private:
@@ -107,7 +108,7 @@ private:
     uint64_t m_logIdentifier { 0 };
 #endif
 
-    WeakPtr<HTMLMediaElement> m_mediaElement;
+    GCWeak<HTMLMediaElement> m_mediaElement;
     uint32_t m_nextId { 0 };
 
     using CallbackMap = HashMap<int32_t, Ref<RemotePlaybackAvailabilityCallback>>;

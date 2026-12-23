@@ -61,8 +61,8 @@ Ref<JSC::DOMJIT::CallDOMGetterSnippet> compileDocumentDocumentElementAttribute()
         JSValue globalObjectValue = params[2].value();
         GPRReg scratch = params.gpScratch(0);
 
-        jit.loadPtr(CCallHelpers::Address(document, JSDocument::offsetOfWrapped()), scratch);
-        static_assert(!JSDocument::hasCustomPtrTraits(), "Optimized JSDocument wrapper access should not be using RawPtrTraits");
+        DOMJIT::loadWrapped<JSDocument>(jit, document, scratch);
+        RELEASE_ASSERT_NOT_CAST_OFFSET(Node*, Document*);
 
         DOMJIT::loadDocumentElement(jit, scratch, scratch);
         auto nullCase = jit.branchTestPtr(CCallHelpers::Zero, scratch);
@@ -97,8 +97,8 @@ Ref<JSC::DOMJIT::CallDOMGetterSnippet> compileDocumentBodyAttribute()
         GPRReg scratch1 = params.gpScratch(0);
         GPRReg scratch2 = params.gpScratch(1);
 
-        jit.loadPtr(CCallHelpers::Address(document, JSDocument::offsetOfWrapped()), scratch1);
-        static_assert(!JSDocument::hasCustomPtrTraits(), "Optimized JSDocument wrapper access should not be using RawPtrTraits");
+        DOMJIT::loadWrapped<JSDocument>(jit, document, scratch1);
+        RELEASE_ASSERT_NOT_CAST_OFFSET(Node*, Document*);
 
         DOMJIT::loadDocumentElement(jit, scratch1, scratch1);
 

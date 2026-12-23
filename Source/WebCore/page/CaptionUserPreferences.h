@@ -28,6 +28,7 @@
 #if ENABLE(VIDEO)
 
 #include <WebCore/AudioTrack.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/TextTrack.h>
 #include <WebCore/Timer.h>
 #include <wtf/EnumTraits.h>
@@ -96,12 +97,12 @@ public:
 
     virtual String displayNameForTrack(const TextTrack&) const;
     MediaSelectionOption mediaSelectionOptionForTrack(const TextTrack&) const;
-    virtual Vector<Ref<TextTrack>> sortedTrackListForMenu(TextTrackList*, HashSet<TextTrack::Kind>);
-    RefPtr<TextTrack> bestTextTrackToEnable(const TextTrackList&) const;
+    virtual Vector<GCPersistent<TextTrack>> sortedTrackListForMenu(TextTrackList*, HashSet<TextTrack::Kind>);
+    TextTrack* bestTextTrackToEnable(const TextTrackList&) const;
 
     virtual String displayNameForTrack(const AudioTrack&) const;
     MediaSelectionOption mediaSelectionOptionForTrack(const AudioTrack&) const;
-    virtual Vector<Ref<AudioTrack>> sortedTrackListForMenu(AudioTrackList*);
+    virtual Vector<GCPersistent<AudioTrack>> sortedTrackListForMenu(AudioTrackList*);
 
     void setPrimaryAudioTrackLanguageOverride(const String& language) { m_primaryAudioTrackLanguageOverride = language;  }
     String primaryAudioTrackLanguageOverride() const;

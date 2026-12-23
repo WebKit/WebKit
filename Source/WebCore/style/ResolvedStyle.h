@@ -27,13 +27,13 @@ namespace WebCore::Style {
 
 struct UnadjustedStyle {
     std::unique_ptr<Style::ComputedStyle> style;
-    std::unique_ptr<Relations> relations { };
+    std::unique_ptr<CommittedRelations> relations { };
     RefPtr<const MatchResult> matchResult { };
 };
 
 struct ResolvedStyle {
     std::unique_ptr<Style::ComputedStyle> style;
-    std::unique_ptr<Relations> relations { };
+    std::unique_ptr<CommittedRelations> relations { };
     RefPtr<const MatchResult> matchResult { };
 };
 

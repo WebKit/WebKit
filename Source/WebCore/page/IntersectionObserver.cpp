@@ -40,6 +40,8 @@
 #include "Element.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameView.h"
+#include "GCFinalization.h"
+#include "GCRootedMalloc.h"
 #include "InspectorInstrumentation.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverEntry.h"
@@ -133,10 +135,10 @@ static ExceptionOr<IntersectionObserverMarginBox> parseMargin(String& margin, co
 
 ExceptionOr<Ref<IntersectionObserver>> IntersectionObserver::create(Document& document, Ref<IntersectionObserverCallback>&& callback, IntersectionObserver::Init&& init, IncludeObscuredInsets includeObscuredInsets)
 {
-    RefPtr<ContainerNode> root;
+    ContainerNode* root = nullptr;
     if (init.root) {
         root = WTF::switchOn(*init.root,
-            [](auto elementOrDocument) -> RefPtr<ContainerNode> {
+            [](auto& elementOrDocument) -> ContainerNode* {
                 return elementOrDocument.get();
             }
         );
@@ -168,7 +170,7 @@ ExceptionOr<Ref<IntersectionObserver>> IntersectionObserver::create(Document& do
             return Exception { ExceptionCode::RangeError, "Failed to construct 'IntersectionObserver': all thresholds must lie in the range [0.0, 1.0]."_s };
     }
 
-    return adoptRef(*new IntersectionObserver(document, WTF::move(callback), root.get(), rootMarginOrException.releaseReturnValue(), scrollMarginOrException.releaseReturnValue(), WTF::move(thresholds), includeObscuredInsets));
+    return adoptRef(*new IntersectionObserver(document, WTF::move(callback), root, rootMarginOrException.releaseReturnValue(), scrollMarginOrException.releaseReturnValue(), WTF::move(thresholds), includeObscuredInsets));
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(IntersectionObserver);
@@ -181,7 +183,7 @@ IntersectionObserver::IntersectionObserver(Document& document, Ref<IntersectionO
     , m_callback(WTF::move(callback))
     , m_includeObscuredInsets(includeObscuredInsets)
 {
-    if (RefPtr rootDocument = dynamicDowncast<Document>(root)) {
+    if (auto* rootDocument = dynamicDowncast<Document>(root)) {
         auto& observerData = rootDocument->ensureIntersectionObserverData();
         observerData.observers.append(*this);
     } else if (root) {
@@ -205,8 +207,8 @@ IntersectionObserver::IntersectionObserver(Document& document, Ref<IntersectionO
 
 IntersectionObserver::~IntersectionObserver()
 {
-    RefPtr root = m_root.get();
-    if (RefPtr document = dynamicDowncast<Document>(root))
+    auto* root = m_root.get();
+    if (auto* document = dynamicDowncast<Document>(root))
         document->intersectionObserverDataIfExists()->observers.removeFirst(this);
     else if (root)
         downcast<Element>(*root).intersectionObserverDataIfExists()->observers.removeFirst(this);
@@ -215,7 +217,8 @@ IntersectionObserver::~IntersectionObserver()
 
 Document* IntersectionObserver::trackingDocument() const
 {
-    return m_root ? &m_root->document() : m_implicitRootDocument.get();
+    auto* root = m_root.get();
+    return root ? &root->document() : m_implicitRootDocument.get();
 }
 
 static String marginBoxToString(const IntersectionObserverMarginBox& marginBox)
@@ -258,22 +261,33 @@ void IntersectionObserver::resetPreviousThresholdIndexForTarget(const Element& t
     }
 }
 
-Vector<Ref<Element>> IntersectionObserver::observationTargets() const
+Vector<GCPersistent<Element>> IntersectionObserver::observationTargets() const
 {
     Locker locker { m_observationTargetsLock };
-    return copyToVectorOf<Ref<Element>>(m_observationTargets);
+    Vector<GCPersistent<Element>> targets;
+    for (auto& weakTarget : m_observationTargets) {
+        if (auto* target = weakTarget.get())
+            targets.append(target);
+    }
+    return targets;
 }
 
-Vector<Ref<Element>> IntersectionObserver::takeAllTargets()
+Vector<GCPersistent<Element>> IntersectionObserver::takeAllTargets()
 {
     Locker locker { m_observationTargetsLock };
-    auto targets = copyToVectorOf<Ref<Element>>(m_observationTargets);
+    Vector<GCPersistent<Element>> targets;
+    for (auto& weakTarget : m_observationTargets) {
+        if (auto* target = weakTarget.get())
+            targets.append(target);
+    }
     m_observationTargets.clear();
+    m_observationTargetEntryCount = 0;
+    m_targetDeathsSinceCleanup = 0;
     m_targetsWaitingForFirstObservation.clear();
     return targets;
 }
 
-Vector<GCReachableRef<Element>> IntersectionObserver::takeTargetsWaitingForFirstObservation()
+Vector<GCPersistent<Element>> IntersectionObserver::takeTargetsWaitingForFirstObservation()
 {
     Locker locker { m_observationTargetsLock };
     return std::exchange(m_targetsWaitingForFirstObservation, { });
@@ -284,22 +298,39 @@ void IntersectionObserver::observe(Element& target)
     if (!trackingDocument() || isObserving(target))
         return;
 
+    if (m_targetsWithDeathCallbacks.add(target).isNewEntry) {
+        runAfterDeath(target, [weakThis = WeakPtr { *this }] {
+            if (RefPtr observer = weakThis)
+                observer->targetDied();
+        });
+    }
+
+    auto* document = trackingDocument();
+    bool holdUntilFirstObservation = canBeObserved(target);
     target.ensureIntersectionObserverData().registrations.append({ *this, std::nullopt });
-    bool hadObservationTargets = hasObservationTargets();
     {
         Locker locker { m_observationTargetsLock };
         m_observationTargets.add(target);
+        ++m_observationTargetEntryCount;
 
         // Per the specification, we should dispatch at least one observation for the target. For this reason, we make sure to keep the
         // target alive until this first observation. This, in turn, will keep the IntersectionObserver's JS wrapper alive via
         // isReachableFromOpaqueRoots(), so the callback stays alive.
-        m_targetsWaitingForFirstObservation.append(target);
+        if (holdUntilFirstObservation)
+            m_targetsWaitingForFirstObservation.append(target);
     }
 
-    RefPtr document = trackingDocument();
-    if (!hadObservationTargets)
+    if (!m_registeredDocument) {
         document->addIntersectionObserver(*this);
+        m_registeredDocument = *document;
+    }
     document->scheduleInitialIntersectionObservationUpdate();
+}
+
+bool IntersectionObserver::canBeObserved(const Element& target) const
+{
+    auto* document = trackingDocument();
+    return document && document->frame() && (root() || target.document().frame());
 }
 
 void IntersectionObserver::unobserve(Element& target)
@@ -311,25 +342,29 @@ void IntersectionObserver::unobserve(Element& target)
         Locker locker { m_observationTargetsLock };
         bool removed = m_observationTargets.remove(&target);
         ASSERT_UNUSED(removed, removed);
-        m_targetsWaitingForFirstObservation.removeFirstMatching([&](auto& pendingTarget) { return pendingTarget.ptr() == &target; });
+        --m_observationTargetEntryCount;
+        m_targetsWaitingForFirstObservation.removeFirstMatching([&](auto& pendingTarget) {
+            return pendingTarget.get() == &target;
+        });
     }
 
-    if (!hasObservationTargets()) {
-        if (RefPtr document = trackingDocument())
-            document->removeIntersectionObserver(*this);
-    }
+    if (!hasObservationTargets())
+        unregisterFromDocument();
 }
 
 void IntersectionObserver::disconnect()
 {
-    if (!hasObservationTargets()) {
-        ASSERT(!hasTargetsWaitingForFirstObservation());
-        return;
-    }
+    ASSERT(hasObservationTargets() || !hasTargetsWaitingForFirstObservation());
 
     removeAllTargets();
-    if (RefPtr document = trackingDocument())
+    unregisterFromDocument();
+}
+
+void IntersectionObserver::unregisterFromDocument()
+{
+    if (auto* document = m_registeredDocument.get())
         document->removeIntersectionObserver(*this);
+    m_registeredDocument = nullptr;
 }
 
 auto IntersectionObserver::takeRecords() -> TakenRecords
@@ -338,18 +373,19 @@ auto IntersectionObserver::takeRecords() -> TakenRecords
     return { WTF::move(m_queuedEntries), WTF::move(m_pendingTargets) };
 }
 
-void IntersectionObserver::targetDestroyed(Element& target)
+void IntersectionObserver::targetDied()
 {
+    if (2 * ++m_targetDeathsSinceCleanup < m_observationTargetEntryCount)
+        return;
     {
         Locker locker { m_observationTargetsLock };
-        m_observationTargets.remove(target);
-        ASSERT(!m_targetsWaitingForFirstObservation.containsIf([&](auto& pendingTarget) { return pendingTarget.ptr() == &target; }));
+        m_observationTargets.removeNullReferences();
+        m_observationTargetEntryCount = m_observationTargets.computeSize();
     }
+    m_targetDeathsSinceCleanup = 0;
 
-    if (!hasObservationTargets()) {
-        if (RefPtr document = trackingDocument())
-            document->removeIntersectionObserver(*this);
-    }
+    if (!m_observationTargetEntryCount)
+        unregisterFromDocument();
 }
 
 bool IntersectionObserver::removeTargetRegistration(Element& target)
@@ -366,17 +402,26 @@ bool IntersectionObserver::removeTargetRegistration(Element& target)
 
 void IntersectionObserver::removeAllTargets()
 {
-    for (Ref target : takeAllTargets()) {
-        bool removed = removeTargetRegistration(target);
+    for (auto& target : takeAllTargets()) {
+        bool removed = removeTargetRegistration(*target);
         ASSERT_UNUSED(removed, removed);
     }
 }
 
 void IntersectionObserver::rootDestroyed()
 {
-    ASSERT(m_root);
     disconnect();
     m_root = nullptr;
+}
+
+void IntersectionObserver::rootDidMoveToNewDocument(Document& newDocument)
+{
+    auto* registeredDocument = m_registeredDocument.get();
+    if (!registeredDocument || registeredDocument == &newDocument)
+        return;
+    registeredDocument->removeIntersectionObserver(*this);
+    newDocument.addIntersectionObserver(*this);
+    m_registeredDocument = newDocument;
 }
 
 static void expandRootBoundsWithRootMargin(FloatRect& rootBounds, const IntersectionObserverMarginBox& rootMargin, Style::ZoomFactor zoomFactor)
@@ -526,7 +571,7 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
         // e.g given the chain: main <- cross-origin <- same-origin 2 <- same-origin 1 <- target
         // then scroll margin is applied to same-origin frame 1/2 but not to cross-origin and main frames.
         // Clips are visited from the target's frame outwards, so stop applying scroll margin once we see a cross-origin frame.
-        Ref targetSecurityOrigin = protect(target.document())->securityOrigin();
+        Ref targetSecurityOrigin = target.document().securityOrigin();
         bool hasSeenCrossOriginFrame = false;
         auto applyScrollMargin = [&](const Frame& frame, const LayoutRect& clipRect) -> std::optional<LayoutRect> {
             if (!hasSeenCrossOriginFrame) {
@@ -621,7 +666,7 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
 
     // Cache Document::isFullyActive() because it's expensive, and it's likely that observation
     // targets all belong to a handful of documents.
-    auto isDocumentFullyActive = [cache = WeakHashMap<Document, bool, WeakPtrImplWithEventTargetData> { }] (const Document &document) mutable {
+    auto isDocumentFullyActive = [cache = GCWeakHashMap<Document, bool, WeakPtrImplWithEventTargetData> { }](const Document& document) mutable {
         auto isFullyActive = cache.ensure(document, [&] () {
             return document.isFullyActive();
         }).iterator->value;
@@ -631,12 +676,28 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
         return isFullyActive;
     };
 
-    for (const auto& target : observationTargets()) {
+    GCRootedVector<Element*> targets;
+    {
+        Locker locker { m_observationTargetsLock };
+        for (auto& weakTarget : m_observationTargets) {
+            if (auto* target = weakTarget.get())
+                targets.append(target);
+        }
+    }
+
+    for (auto* target : targets) {
         // Per HTML spec, "update the rendering" step (which includes "run the update intersection
         // observations") only occurs for fully active documents. Hence skip updating the target if
         // its document is not fully active.
-        if (!root() && !isDocumentFullyActive(protect(target->document())))
+        if (!root() && !isDocumentFullyActive(target->document())) {
+            if (!canBeObserved(*target)) {
+                Locker locker { m_observationTargetsLock };
+                m_targetsWaitingForFirstObservation.removeFirstMatching([&](auto& waitingTarget) {
+                    return waitingTarget.get() == target;
+                });
+            }
             continue;
+        }
 
         auto& targetRegistrations = target->intersectionObserverDataIfExists()->registrations;
         auto index = targetRegistrations.findIf([&](auto& registration) {
@@ -648,16 +709,16 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
 
         bool isSameOriginObservation = [&] () {
             if (RefPtr hostFrameSecurityOrigin = hostFrame.frameDocumentSecurityOrigin())
-                return protect(protect(target->document())->securityOrigin())->isSameOriginDomain(*hostFrameSecurityOrigin);
+                return protect(target->document().securityOrigin())->isSameOriginDomain(*hostFrameSecurityOrigin);
 
             return false;
         }();
         auto applyRootMargin = isSameOriginObservation ? ApplyRootMargin::Yes : ApplyRootMargin::No;
-        auto intersectionState = computeIntersectionState(registration, *hostFrameView, target, applyRootMargin);
+        auto intersectionState = computeIntersectionState(registration, *hostFrameView, *target, applyRootMargin);
 
         if (intersectionState.observationChanged) {
             if (intersectionState.isIntersecting) {
-                if (RefPtr document = dynamicDowncast<Document>(m_callback->scriptExecutionContext())) {
+                if (auto* document = dynamicDowncast<Document>(m_callback->scriptExecutionContext())) {
                     if (RefPtr page = document->page()) {
                         if (document->quirks().shouldDeferIntersectionObserversDuringResize() && page->isWithinResizeDebounceWindow()) {
                             registration.previousThresholdIndex = intersectionState.thresholdIndex;
@@ -719,22 +780,21 @@ std::optional<ReducedResolutionSeconds> IntersectionObserver::nowTimestamp() con
         RefPtr context = m_callback->scriptExecutionContext();
         if (!context)
             return std::nullopt;
-        Ref document = downcast<Document>(*context);
-        window = document->window();
+        auto& document = downcast<Document>(*context);
+        window = document.window();
         if (!window)
             return std::nullopt;
     }
     return window->frozenNowTimestamp();
 }
 
-void IntersectionObserver::appendQueuedEntry(Ref<IntersectionObserverEntry>&& entryMoveIn)
+void IntersectionObserver::appendQueuedEntry(IntersectionObserverEntry& entry)
 {
-    Ref entry = WTF::move(entryMoveIn);
     {
         Locker locker { m_observationTargetsLock };
-        m_pendingTargets.append(entry->target());
+        m_pendingTargets.append(entry.target());
     }
-    m_queuedEntries.append(WTF::move(entry));
+    m_queuedEntries.append(entry);
 }
 
 void IntersectionObserver::notify()
@@ -745,7 +805,7 @@ void IntersectionObserver::notify()
     }
 
     if (RefPtr context = m_callback->scriptExecutionContext()) {
-        if (RefPtr document = dynamicDowncast<Document>(context.get())) {
+        if (auto* document = dynamicDowncast<Document>(context)) {
             if (RefPtr page = document->page()) {
                 if (document->quirks().shouldDeferIntersectionObserversDuringResize() && page->isWithinResizeDebounceWindow())
                     return;
@@ -768,7 +828,8 @@ void IntersectionObserver::notify()
 #if !LOG_DISABLED
     if (LogIntersectionObserver.state == WTFLogChannelState::On) {
         TextStream recordsStream(TextStream::LineMode::MultipleLine);
-        recordsStream << takenRecords.records;
+        for (auto& record : takenRecords.records)
+            recordsStream << *record;
         LOG_WITH_STREAM(IntersectionObserver, stream << "IntersectionObserver " << this << " notify - records " << recordsStream.release());
     }
 #endif
@@ -783,20 +844,20 @@ bool IntersectionObserver::isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor& 
     Locker locker { m_observationTargetsLock };
 
     // Cannot ref on the GC thread.
-    for (SUPPRESS_UNCOUNTED_LOCAL auto& target : m_observationTargets) {
-        if (containsWebCoreOpaqueRoot(visitor, target))
+    for (SUPPRESS_UNCOUNTED_LOCAL auto& weakTarget : m_observationTargets) {
+        if (SUPPRESS_UNCOUNTED_LOCAL auto* target = weakTarget.unsafeGetForGCThread(); target && isGCNodeMarked(visitor, *target))
             return true;
     }
 
     // Cannot borrow on the GC thread.
     for (SUPPRESS_UNBORROWED_LOCAL auto& target : m_pendingTargets) {
-        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (containsWebCoreOpaqueRoot(visitor, target.get()))
+        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (isGCNodeMarked(visitor, *target))
             return true;
     }
 
     // Cannot borrow on the GC thread.
     for (SUPPRESS_UNBORROWED_LOCAL auto& target : m_targetsWaitingForFirstObservation) {
-        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (containsWebCoreOpaqueRoot(visitor, target.get()))
+        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (isGCNodeMarked(visitor, *target))
             return true;
     }
 

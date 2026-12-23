@@ -95,7 +95,6 @@
 #include <JavaScriptCore/IteratorOperations.h>
 #include <ranges>
 #include <wtf/Borrow.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
 #include <wtf/text/TextStream.h>
 
@@ -106,18 +105,19 @@
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(KeyframeEffect);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(KeyframeEffect);
 
 KeyframeEffect::~KeyframeEffect()
 {
-    if (m_inTargetEffectStack) {
-        if (auto target = targetStyleable()) {
-            if (auto* keyframeEffectStack = target->keyframeEffectStack())
-                keyframeEffectStack->removeEffect(*this);
-        }
+    if (m_inTargetEffectStack && m_targetOfEffectStack) {
+        deferUntilAfterSweep([target = WTF::move(m_targetOfEffectStack), pseudoElementIdentifier = m_pseudoElementIdentifier] {
+            if (auto* element = target.get()) {
+                if (auto* keyframeEffectStack = Styleable(*element, pseudoElementIdentifier).keyframeEffectStack())
+                    keyframeEffectStack->removeEffectsClearedByGC();
+            }
+        });
     }
-
-    ASSERT(!m_inTargetEffectStack);
+    m_inTargetEffectStack = false;
 }
 
 KeyframeEffect::ParsedKeyframe::ParsedKeyframe()
@@ -132,9 +132,9 @@ static inline void invalidateElement(const std::optional<const Styleable>& style
     if (!styleable)
         return;
 
-    Ref element = styleable->element;
-    if (!element->document().inStyleRecalc())
-        element->invalidateStyleForAnimation();
+    auto& element = styleable->element.get();
+    if (!element.document().inStyleRecalc())
+        element.invalidateStyleForAnimation();
 }
 
 String KeyframeEffect::CSSPropertyIDToIDLAttributeName(CSSPropertyID property)
@@ -264,7 +264,7 @@ static double computedOffset(Style::SingleAnimationRangeName rangeName, Style::P
     if (!animation)
         return computedOffsetWithinNamedRange;
 
-    auto attachmentRange = protect(animation)->range();
+    auto attachmentRange = animation->range();
     if (attachmentRange.isDefault())
         return computedOffsetWithinNamedRange;
 
@@ -791,10 +791,10 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
     return { };
 }
 
-ExceptionOr<Ref<KeyframeEffect>> KeyframeEffect::create(JSGlobalObject& lexicalGlobalObject, Document& document, Element* target, Strong<JSObject>&& keyframes, Variant<double, KeyframeEffectOptions>&& options)
+ExceptionOr<KeyframeEffect&> KeyframeEffect::create(JSGlobalObject& lexicalGlobalObject, Document& document, Element* target, Strong<JSObject>&& keyframes, Variant<double, KeyframeEffectOptions>&& options)
 {
-    auto keyframeEffect = adoptRef(*new KeyframeEffect(target, { }));
-    keyframeEffect->m_document = document;
+    auto& keyframeEffect = *new KeyframeEffect(target, { });
+    keyframeEffect.m_document = document;
 
     auto timing = WTF::switchOn(WTF::move(options),
         [&](double duration) -> ExceptionOr<OptionalEffectTiming> {
@@ -803,7 +803,7 @@ ExceptionOr<Ref<KeyframeEffect>> KeyframeEffect::create(JSGlobalObject& lexicalG
             return timing;
         },
         [&](KeyframeEffectOptions&& options) -> ExceptionOr<OptionalEffectTiming> {
-            auto setPseudoElementResult = keyframeEffect->setPseudoElement(WTF::move(options.pseudoElement));
+            auto setPseudoElementResult = keyframeEffect.setPseudoElement(WTF::move(options.pseudoElement));
             if (setPseudoElementResult.hasException())
                 return setPseudoElementResult.releaseException();
 
@@ -811,8 +811,8 @@ ExceptionOr<Ref<KeyframeEffect>> KeyframeEffect::create(JSGlobalObject& lexicalG
             if (!convertedDuration)
                 return Exception { ExceptionCode::TypeError };
 
-            keyframeEffect->setComposite(options.composite);
-            keyframeEffect->setIterationComposite(options.iterationComposite);
+            keyframeEffect.setComposite(options.composite);
+            keyframeEffect.setIterationComposite(options.iterationComposite);
 
             return OptionalEffectTiming {
                 options.delay,
@@ -829,31 +829,31 @@ ExceptionOr<Ref<KeyframeEffect>> KeyframeEffect::create(JSGlobalObject& lexicalG
     if (timing.hasException())
         return timing.releaseException();
 
-    auto updateTimingResult = keyframeEffect->updateTiming(document, timing.releaseReturnValue());
+    auto updateTimingResult = keyframeEffect.updateTiming(document, timing.releaseReturnValue());
     if (updateTimingResult.hasException())
         return updateTimingResult.releaseException();
 
-    auto processKeyframesResult = keyframeEffect->processKeyframes(lexicalGlobalObject, document, WTF::move(keyframes));
+    auto processKeyframesResult = keyframeEffect.processKeyframes(lexicalGlobalObject, document, WTF::move(keyframes));
     if (processKeyframesResult.hasException())
         return processKeyframesResult.releaseException();
 
     return keyframeEffect;
 }
 
-Ref<KeyframeEffect> KeyframeEffect::create(Ref<KeyframeEffect>&& source)
+KeyframeEffect& KeyframeEffect::create(KeyframeEffect& source)
 {
-    auto keyframeEffect = adoptRef(*new KeyframeEffect(nullptr, { }));
-    keyframeEffect->copyPropertiesFromSource(WTF::move(source));
+    auto& keyframeEffect = *new KeyframeEffect(nullptr, { });
+    keyframeEffect.copyPropertiesFromSource(source);
     return keyframeEffect;
 }
 
-Ref<KeyframeEffect> KeyframeEffect::create(const Element& target, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
+KeyframeEffect& KeyframeEffect::create(const Element& target, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
-    return adoptRef(*new KeyframeEffect(const_cast<Element*>(&target), pseudoElementIdentifier));
+    return *new KeyframeEffect(const_cast<Element*>(&target), pseudoElementIdentifier);
 }
 
 KeyframeEffect::KeyframeEffect(Element* target, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
-    : m_target(target)
+    : m_target(*this, target)
     , m_pseudoElementIdentifier(pseudoElementIdentifier)
 {
     ASSERT(!pseudoElementIdentifier || pseudoElementIdentifier->type != PseudoElementType::UserAgentPartFallback);
@@ -861,17 +861,16 @@ KeyframeEffect::KeyframeEffect(Element* target, const std::optional<Style::Pseud
         m_document = m_target->document();
 }
 
-void KeyframeEffect::copyPropertiesFromSource(Ref<KeyframeEffect>&& sourceMoveIn)
+void KeyframeEffect::copyPropertiesFromSource(KeyframeEffect& source)
 {
-    const Ref source = WTF::move(sourceMoveIn);
-    m_target = source->m_target;
-    m_pseudoElementIdentifier = source->m_pseudoElementIdentifier;
-    m_document = source->m_document;
-    m_compositeOperation = source->m_compositeOperation;
-    m_iterationCompositeOperation = source->m_iterationCompositeOperation;
+    m_target.set(*this, source.m_target.get());
+    m_pseudoElementIdentifier = source.m_pseudoElementIdentifier;
+    m_document = source.m_document;
+    m_compositeOperation = source.m_compositeOperation;
+    m_iterationCompositeOperation = source.m_iterationCompositeOperation;
 
     Vector<ParsedKeyframe> parsedKeyframes;
-    for (auto& sourceParsedKeyframe : borrow(source->m_parsedKeyframes)) {
+    for (auto& sourceParsedKeyframe : borrow(source.m_parsedKeyframes)) {
         ParsedKeyframe parsedKeyframe;
         parsedKeyframe.easing = sourceParsedKeyframe.easing;
         parsedKeyframe.offset = sourceParsedKeyframe.offset;
@@ -885,17 +884,17 @@ void KeyframeEffect::copyPropertiesFromSource(Ref<KeyframeEffect>&& sourceMoveIn
     }
     m_parsedKeyframes = WTF::move(parsedKeyframes);
 
-    setFill(source->fill());
-    setDelay(source->specifiedDelay());
-    setEndDelay(source->specifiedEndDelay());
-    setDirection(source->direction());
-    setIterations(source->iterations());
-    setTimingFunction(source->timingFunction());
-    setIterationStart(source->iterationStart());
-    setIterationDuration(source->specifiedIterationDuration());
+    setFill(source.fill());
+    setDelay(source.specifiedDelay());
+    setEndDelay(source.specifiedEndDelay());
+    setDirection(source.direction());
+    setIterations(source.iterations());
+    setTimingFunction(source.timingFunction());
+    setIterationStart(source.iterationStart());
+    setIterationDuration(source.specifiedIterationDuration());
 
     BlendingKeyframes blendingKeyframes(m_blendingKeyframes.identifier());
-    blendingKeyframes.copyKeyframes(source->m_blendingKeyframes);
+    blendingKeyframes.copyKeyframes(source.m_blendingKeyframes);
     setBlendingKeyframes(WTF::move(blendingKeyframes));
 }
 
@@ -909,7 +908,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
 {
     // https://drafts.csswg.org/web-animations-1/#dom-keyframeeffectreadonly-getkeyframes
 
-    if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
+    if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
         styleOriginatedAnimation->flushPendingStyleChanges();
 
     updateComputedKeyframeOffsetsIfNeeded();
@@ -933,11 +932,11 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
         return computedKeyframes;
     }
 
-    RefPtr target = m_target;
+    auto* target = m_target.get();
     CheckedPtr lastStyleChangeEventStyle = targetStyleable()->lastStyleChangeEventStyle();
     CheckedRef elementStyle = lastStyleChangeEventStyle ? *lastStyleChangeEventStyle : currentStyle();
 
-    Style::Extractor computedStyleExtractor { target.get(), false, m_pseudoElementIdentifier };
+    Style::Extractor computedStyleExtractor { target, false, m_pseudoElementIdentifier };
 
     BlendingKeyframes computedBlendingKeyframes(m_blendingKeyframes.identifier());
     computedBlendingKeyframes.copyKeyframes(m_blendingKeyframes);
@@ -946,7 +945,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
         computedBlendingKeyframes.fillImplicitKeyframes(*this, elementStyle);
 
     const auto keyframeRules = [&] -> const Vector<Ref<StyleRuleKeyframe>> {
-        RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation());
+        auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation());
         if (!cssAnimation)
             return { };
 
@@ -954,7 +953,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
             return { };
 
         auto& backingStyleAnimation = cssAnimation->backingStyleAnimation();
-        CheckedPtr styleScope = Style::Scope::forOrdinal(protect(*m_target), backingStyleAnimation.name().tryKeyframesName()->scopeOrdinal);
+        CheckedPtr styleScope = Style::Scope::forOrdinal(*m_target, backingStyleAnimation.name().tryKeyframesName()->scopeOrdinal);
         if (!styleScope)
             return { };
 
@@ -962,7 +961,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
     }();
 
     auto matchingStyleRuleKeyframe = [&](const BlendingKeyframe& keyframe) -> StyleRuleKeyframe* {
-        CheckedPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation());
+        auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation());
         if (!cssAnimation)
             return nullptr;
 
@@ -1014,10 +1013,10 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
 
     auto styleProperties = MutableStyleProperties::create();
     if (m_animationType == WebAnimationType::CSSAnimation && m_target->isConnected()) {
-        const auto matchingRules = protect(target->styleResolver())->pseudoStyleRulesForElement(target.get(), m_pseudoElementIdentifier, Style::Resolver::AllCSSRules);
+        const auto matchingRules = protect(target->styleResolver())->pseudoStyleRulesForElement(target, m_pseudoElementIdentifier, Style::Resolver::AllCSSRules);
         for (auto& matchedRule : matchingRules)
             styleProperties->mergeAndOverrideOnConflict(protect(matchedRule.rule->properties()));
-        if (RefPtr target = dynamicDowncast<StyledElement>(*m_target); target && !m_pseudoElementIdentifier) {
+        if (auto* target = dynamicDowncast<StyledElement>(*m_target); target && !m_pseudoElementIdentifier) {
             if (RefPtr inlineProperties = target->inlineStyle())
                 styleProperties->mergeAndOverrideOnConflict(*inlineProperties);
         }
@@ -1125,7 +1124,7 @@ ExceptionOr<void> KeyframeEffect::setKeyframes(JSGlobalObject& lexicalGlobalObje
 {
     auto processKeyframesResult = processKeyframes(lexicalGlobalObject, document, WTF::move(keyframesInput));
     if (!processKeyframesResult.hasException() && animation()) {
-        protect(animation())->effectTimingDidChange();
+        animation()->effectTimingDidChange();
 
         // Need a full style invalidation since the new keyframes may interact differently with the base style.
         if (auto target = targetStyleable())
@@ -1154,7 +1153,6 @@ void KeyframeEffect::customPropertyRegistrationDidChange(const AtomString& custo
 
 ExceptionOr<void> KeyframeEffect::processKeyframes(JSGlobalObject& lexicalGlobalObject, Document& document, Strong<JSObject>&& keyframesInput)
 {
-    Ref protectedDocument { document };
 
     // 1. If object is null, return an empty sequence of keyframes.
     if (!keyframesInput.get())
@@ -1200,7 +1198,7 @@ ExceptionOr<void> KeyframeEffect::processKeyframes(JSGlobalObject& lexicalGlobal
 
     // We take a slight detour from the spec text and compute the missing keyframe offsets right away
     // since they can be computed up-front.
-    computeMissingKeyframeOffsets(parsedKeyframes, activeScrollTimeline().get(), protect(animation()));
+    computeMissingKeyframeOffsets(parsedKeyframes, activeScrollTimeline().get(), animation());
 
     CSSParserContext parserContext(document);
 
@@ -1257,7 +1255,7 @@ void KeyframeEffect::updateBlendingKeyframes(Style::ComputedStyle& elementStyle,
         return;
 
     BlendingKeyframes blendingKeyframes(m_blendingKeyframes.identifier());
-    Ref styleResolver = protect(m_target)->styleResolver();
+    Ref styleResolver = m_target->styleResolver();
 
     for (auto& keyframe : borrow(m_parsedKeyframes)) {
         BlendingKeyframe blendingKeyframe(specifiedOffsetForParsedKeyframe(keyframe), nullptr);
@@ -1278,7 +1276,7 @@ void KeyframeEffect::updateBlendingKeyframes(Style::ComputedStyle& elementStyle,
         }
 
         auto keyframeRule = StyleRuleKeyframe::create(protect(keyframe.style)->immutableCopyIfNeeded());
-        blendingKeyframe.setStyle(styleResolver->styleForKeyframe(protect(*m_target), elementStyle, resolutionContext, keyframeRule.get(), blendingKeyframe));
+        blendingKeyframe.setStyle(styleResolver->styleForKeyframe(*m_target, elementStyle, resolutionContext, keyframeRule.get(), blendingKeyframe));
         blendingKeyframes.insert(WTF::move(blendingKeyframe));
         blendingKeyframes.updatePropertiesMetadata(protect(keyframeRule->properties()));
     }
@@ -1445,15 +1443,15 @@ void KeyframeEffect::computeCSSAnimationBlendingKeyframes(const Style::ComputedS
 
     BlendingKeyframes blendingKeyframes(AtomString { backingStyleAnimationName->name });
     if (m_target) {
-        Style::resolveTreeScopedReference(protect(*m_target), *backingStyleAnimationName, [&](const Style::Scope& scope, const Style::ScopedName&) {
+        Style::resolveTreeScopedReference(*m_target, *backingStyleAnimationName, [&](const Style::Scope& scope, const Style::ScopedName&) {
             ASSERT(scope.resolverIfExists());
-            return protect(scope.resolverIfExists())->keyframeStylesForAnimation(protect(*m_target), unanimatedStyle, resolutionContext, blendingKeyframes, protect(backingStyleAnimation.timingFunction().value).ptr());
+            return protect(scope.resolverIfExists())->keyframeStylesForAnimation(*m_target, unanimatedStyle, resolutionContext, blendingKeyframes, protect(backingStyleAnimation.timingFunction().value).ptr());
         });
 
         // Ensure resource loads for all the frames.
         for (auto& keyframe : blendingKeyframes) {
             if (CheckedPtr style = keyframe.style())
-                Style::loadPendingResources(*style, protect(*document()), protect(m_target).get());
+                Style::loadPendingResources(*style, *document(), m_target.get());
         }
     }
 
@@ -1470,11 +1468,11 @@ void KeyframeEffect::computeCSSTransitionBlendingKeyframes(const Style::Computed
     if (m_blendingKeyframes.size())
         return;
 
-    auto property = protect(downcast<CSSTransition>(animation()))->property();
+    auto property = downcast<CSSTransition>(animation())->property();
 
     auto toStyle = Style::ComputedStyle::clonePtr(newStyle);
     if (m_target)
-        Style::loadPendingResources(*toStyle, protect(*document()), protect(m_target).get());
+        Style::loadPendingResources(*toStyle, *document(), m_target.get());
 
     BlendingKeyframes blendingKeyframes(m_blendingKeyframes.identifier());
 
@@ -1583,14 +1581,13 @@ bool KeyframeEffect::targetsPseudoElement() const
     return m_target.get() && m_pseudoElementIdentifier;
 }
 
-void KeyframeEffect::setTarget(RefPtr<Element>&& newTarget)
+void KeyframeEffect::setTarget(Element* newTarget)
 {
-    if (m_target == newTarget)
+    if (m_target.get() == newTarget)
         return;
 
-    RefPtr protector = m_target;
     auto previousTargetStyleable = targetStyleable();
-    m_target = WTF::move(newTarget);
+    m_target.set(*this, newTarget);
     didChangeTargetStyleable(previousTargetStyleable);
 }
 
@@ -1608,7 +1605,7 @@ const String KeyframeEffect::pseudoElement() const
 ExceptionOr<void> KeyframeEffect::setPseudoElement(const String& pseudoElement)
 {
     // https://drafts.csswg.org/web-animations-1/#dom-keyframeeffect-pseudoelement
-    auto [parsed, pseudoElementIdentifier] = pseudoElementIdentifierFromString(pseudoElement, protect(document()));
+    auto [parsed, pseudoElementIdentifier] = pseudoElementIdentifierFromString(pseudoElement, document());
     if (!parsed)
         return Exception { ExceptionCode::SyntaxError, "Parsing pseudo-element selector failed"_s };
 
@@ -1626,7 +1623,7 @@ void KeyframeEffect::didChangeTargetStyleable(const std::optional<const Styleabl
 {
     auto newTargetStyleable = targetStyleable();
 
-    if (RefPtr effectAnimation = animation())
+    if (auto* effectAnimation = animation())
         effectAnimation->effectTargetDidChange(previousTargetStyleable, newTargetStyleable);
 
     clearBlendingKeyframes();
@@ -1682,7 +1679,7 @@ OptionSet<AnimationImpact> KeyframeEffect::apply(Style::ComputedStyle& targetSty
 
 bool KeyframeEffect::isRunningAccountingForSuspension() const
 {
-    RefPtr animation = this->animation();
+    auto* animation = this->animation();
     if (!animation)
         return false;
     if (animation->isSuspended())
@@ -1774,8 +1771,8 @@ void KeyframeEffect::computeAcceleratedPropertiesState()
     bool hasSomeAcceleratedProperties = false;
     bool hasSomeUnacceleratedProperties = false;
 
-    if (RefPtr document = this->document()) {
-        auto& settings = document->settings();
+    if (auto* document = this->document()) {
+        Ref settings = document->settings();
 
         auto isAcceleratedProperty = [&](AnimatableCSSProperty property) {
             if (std::holds_alternative<CSSPropertyID>(property) && !isPropertyValidForPseudoElement(m_pseudoElementIdentifier, std::get<CSSPropertyID>(property)))
@@ -1816,7 +1813,7 @@ void KeyframeEffect::computeSomeKeyframesUseStepsOrLinearTimingFunctionWithPoint
     // If we're dealing with a CSS Animation and it specifies a default steps() or linear() timing function,
     // we need to check that any of the specified keyframes either does not have an explicit timing
     // function or specifies an explicit steps() or linear() timing function.
-    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation())) {
+    if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation())) {
         RefPtr defaultTimingFunction = cssAnimation->backingStyleAnimation().timingFunction().value.ptr();
         auto defaultTimingFunctionIsSteps = is<StepsTimingFunction>(defaultTimingFunction);
         auto defaultTimingFunctionIsLinearWithPoints = isLinearTimingFunctionWithPoints(defaultTimingFunction.get());
@@ -1979,7 +1976,7 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
 
 const TimingFunction* KeyframeEffect::timingFunctionForBlendingKeyframe(const BlendingKeyframe& keyframe) const
 {
-    if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation())) {
+    if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation())) {
         // If we're dealing with a CSS Animation, the timing function is specified either on the keyframe itself.
         if (is<CSSAnimation>(styleOriginatedAnimation)) {
             if (auto* timingFunction = keyframe.timingFunction())
@@ -2013,7 +2010,7 @@ bool KeyframeEffect::canBeAccelerated() const
 
 bool KeyframeEffect::canBeAccelerated(AccountForTimelineAccelerationAbility accountForTimelineAccelerationAbility) const
 {
-    RefPtr animation = this->animation();
+    auto* animation = this->animation();
     if (!animation || !animation->timeline() || animation->isSkippedContentAnimation())
         return false;
 
@@ -2038,7 +2035,7 @@ bool KeyframeEffect::canBeAccelerated(AccountForTimelineAccelerationAbility acco
     if (!m_needsComputedKeyframeOffsetsUpdate && m_blendingKeyframes.hasKeyframeWithUnresolvedComputedOffset())
         return false;
 
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (document->quirks().shouldPreventKeyframeEffectAcceleration(*this))
             return false;
     }
@@ -2124,7 +2121,7 @@ void KeyframeEffect::updateAcceleratedActions()
     // which we need to do once we're in the active phase. Otherwise, there's no change in accelerated state to consider.
     bool isActive = computedTiming.phase == AnimationEffectPhase::Active;
     if (m_runningAccelerated == RunningAccelerated::NotStarted) {
-        if (isActive && protect(animation())->playState() == WebAnimation::PlayState::Running)
+        if (isActive && animation()->playState() == WebAnimation::PlayState::Running)
             addPendingAcceleratedAction(AcceleratedAction::Play);
         return;
     }
@@ -2135,7 +2132,7 @@ void KeyframeEffect::updateAcceleratedActions()
         return;
     }
 
-    auto playState = protect(animation())->playState();
+    auto playState = animation()->playState();
     // The only thing left to consider is whether we need to pause or resume the animation following a change of play-state.
     if (playState == WebAnimation::PlayState::Paused) {
         if (m_lastRecordedAcceleratedAction != AcceleratedAction::Pause) {
@@ -2170,7 +2167,7 @@ void KeyframeEffect::addPendingAcceleratedAction(AcceleratedAction action)
     m_pendingAcceleratedActions.append(action);
     if (action != AcceleratedAction::UpdateProperties && action != AcceleratedAction::TransformChange)
         m_lastRecordedAcceleratedAction = action;
-    protect(animation())->acceleratedStateDidChange();
+    animation()->acceleratedStateDidChange();
 }
 
 void KeyframeEffect::animationDidTick()
@@ -2241,7 +2238,7 @@ void KeyframeEffect::animationDidTick()
 #endif
 
     if (RefPtr scrollTimeline = activeScrollTimeline())
-        computeMissingKeyframeOffsets(m_parsedKeyframes, scrollTimeline.get(), protect(animation()));
+        computeMissingKeyframeOffsets(m_parsedKeyframes, scrollTimeline.get(), animation());
 }
 
 void KeyframeEffect::animationBecameReady()
@@ -2413,12 +2410,14 @@ void KeyframeEffect::animationWasCanceled()
 void KeyframeEffect::wasAddedToEffectStack()
 {
     m_inTargetEffectStack = true;
+    m_targetOfEffectStack = m_target.get();
     invalidate();
 }
 
 void KeyframeEffect::wasRemovedFromEffectStack()
 {
     m_inTargetEffectStack = false;
+    m_targetOfEffectStack = nullptr;
 
     if (!canBeAccelerated())
         return;
@@ -2432,8 +2431,8 @@ void KeyframeEffect::wasRemovedFromEffectStack()
     // since it will not be invalidated by a future call to KeyframeEffectStack::applyPendingAcceleratedActions().
     ASSERT(animation());
     if (isRunningAccelerated() || isAboutToRunAccelerated()) {
-        Ref animation = *this->animation();
-        bool isFinishingNaturally = animation->hasPendingFinishNotification() || animation->playState() == WebAnimation::PlayState::Finished;
+        auto& animation = *this->animation();
+        bool isFinishingNaturally = animation.hasPendingFinishNotification() || animation.playState() == WebAnimation::PlayState::Finished;
 
         m_pendingAcceleratedActions.clear();
         m_pendingAcceleratedActions.append(AcceleratedAction::Stop);
@@ -2442,8 +2441,8 @@ void KeyframeEffect::wasRemovedFromEffectStack()
             // Don't immediately stop animations that are finishing naturally - delay cleanup via microtask
             // to allow the finished promise callback to observe the final animation state (e.g., layer tree).
             // Only immediately stop animations removed mid-flight.
-            if (RefPtr context = animation->scriptExecutionContext()) {
-                context->queueMicrotask([protectedThis = Ref { *this }] {
+            if (RefPtr context = animation.scriptExecutionContext()) {
+                context->queueMicrotask([protectedThis = GCPersistent { *this }] {
                     protectedThis->applyPendingAcceleratedActions();
                 });
             }
@@ -2537,7 +2536,7 @@ void KeyframeEffect::applyPendingAcceleratedActions()
 
     auto timeOffset = [&] {
         // To simplify the code we use a default of 0s for an unresolved current time since for a Stop action that is acceptable.
-        auto cssNumberishTimeOffset = protect(animation())->currentTime().value_or(0_s) - delay();
+        auto cssNumberishTimeOffset = animation()->currentTime().value_or(0_s) - delay();
         ASSERT(cssNumberishTimeOffset.time());
         return cssNumberishTimeOffset.time()->seconds();
     };
@@ -2568,8 +2567,11 @@ void KeyframeEffect::applyPendingAcceleratedActions()
             return Style::ComputedStyle::clonePtr(protect(renderer->style()));
         }();
 
-        for (RefPtr effect : effectStack->sortedEffects()) {
-            if (this == effect.get())
+        for (auto& weakEffect : effectStack->sortedEffects()) {
+            auto* effect = weakEffect.get();
+            if (!effect)
+                continue;
+            if (this == effect)
                 break;
             auto computedTiming = effect->getComputedTiming();
             if (computedTiming.progress)
@@ -2598,14 +2600,14 @@ void KeyframeEffect::applyPendingAcceleratedActions()
         case AcceleratedAction::UpdateProperties:
             m_runningAccelerated = startAnimation();
             LOG_WITH_STREAM(Animations, stream << "KeyframeEffect " << this << " applyPendingAcceleratedActions " << m_blendingKeyframes.acceleratedAnimationName() << " UpdateProperties, started accelerated: " << isRunningAccelerated());
-            if (protect(animation())->playState() == WebAnimation::PlayState::Paused)
+            if (animation()->playState() == WebAnimation::PlayState::Paused)
                 renderer->animationPaused(timeOffset(), m_blendingKeyframes);
             break;
         case AcceleratedAction::Stop:
             ASSERT(document());
             renderer->animationFinished(m_blendingKeyframes);
             if (document()->renderTreeState() != Document::RenderTreeState::BeingDestroyed)
-                protect(m_target)->invalidateStyleAndLayerComposition();
+                m_target->invalidateStyleAndLayerComposition();
             m_runningAccelerated = canBeAccelerated() ? RunningAccelerated::NotStarted : RunningAccelerated::Prevented;
             break;
         case AcceleratedAction::TransformChange:
@@ -2617,7 +2619,7 @@ void KeyframeEffect::applyPendingAcceleratedActions()
 
 Ref<const GraphicsLayerAnimation> KeyframeEffect::backingAnimationForCompositedRenderer()
 {
-    Ref effectAnimation = *animation();
+    auto& effectAnimation = *animation();
 
     // FIXME: The iterationStart and endDelay AnimationEffectTiming properties do not have
     // corresponding GraphicsLayerAnimation properties.
@@ -2626,7 +2628,7 @@ Ref<const GraphicsLayerAnimation> KeyframeEffect::backingAnimationForCompositedR
     animation->setDelay(delay().time()->seconds());
     animation->setIterationCount(iterations());
     animation->setTimingFunction(protect(timingFunction())->clone());
-    animation->setPlaybackRate(effectAnimation->playbackRate());
+    animation->setPlaybackRate(effectAnimation.playbackRate());
     animation->setCompositeOperation(m_compositeOperation);
 
     switch (fill()) {
@@ -2663,7 +2665,7 @@ Ref<const GraphicsLayerAnimation> KeyframeEffect::backingAnimationForCompositedR
     // In the case of CSS Animations, we must set the default timing function for keyframes to match
     // the current value set for animation-timing-function on the target element which affects only
     // keyframes and not the animation-wide timing.
-    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(effectAnimation))
+    if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(effectAnimation))
         animation->setDefaultTimingFunctionForKeyframes(cssAnimation->backingStyleAnimation().timingFunction().value.ptr());
 
     return animation;
@@ -2749,7 +2751,7 @@ bool KeyframeEffect::computeExtentOfTransformAnimation(LayoutRect& bounds)
     if (animatesMotionPath())
         return true;
 
-    auto rendererBox = snapRectToDevicePixels(box->borderBoxRect(), protect(box->document())->deviceScaleFactor());
+    auto rendererBox = snapRectToDevicePixels(box->borderBoxRect(), box->document().deviceScaleFactor());
     TransformOperationData transformOperationData(rendererBox, box);
 
     LayoutRect cumulativeBounds;
@@ -2850,7 +2852,7 @@ std::optional<double> KeyframeEffect::progressUntilNextStep(double iterationProg
         // This will be a linear timing function unless we're dealing with a CSS Animation which might have
         // the default timing function for its keyframes defined on its backing Animation object.
         if (!i) {
-            if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation()))
+            if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation()))
                 return progressUntilNextStepInInterval(0, intervalEndProgress, cssAnimation->backingStyleAnimation().timingFunction().value.ptr());
             return std::nullopt;
         }
@@ -2862,7 +2864,7 @@ std::optional<double> KeyframeEffect::progressUntilNextStep(double iterationProg
     // This will be a linear timing function unless we're dealing with a CSS Animation which might have
     // the default timing function for its keyframes defined on its backing Animation object.
     auto& lastExplicitKeyframe = m_blendingKeyframes[m_blendingKeyframes.size() - 1];
-    if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation()))
+    if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation()))
         return progressUntilNextStepInInterval(lastExplicitKeyframe.offset(), 1, cssAnimation->backingStyleAnimation().timingFunction().value.ptr());
 
     // In any other case, we are not dealing with an interval with a steps() timing function.
@@ -2938,7 +2940,7 @@ void KeyframeEffect::setComposite(CompositeOperation compositeOperation)
 
 CompositeOperation KeyframeEffect::bindingsComposite() const
 {
-    if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
+    if (auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation()))
         styleOriginatedAnimation->flushPendingStyleChanges();
     return composite();
 }
@@ -3134,7 +3136,7 @@ void KeyframeEffect::computeAnimationIsAcceleratedAndAffectsAnchorGeometry()
             if (m_acceleratedPropertiesState == AcceleratedProperties::None)
                 return false;
 
-            RefPtr protectedDocument = document();
+            auto* protectedDocument = document();
             if (!protectedDocument)
                 return false;
 
@@ -3214,7 +3216,7 @@ void KeyframeEffect::effectStackNoLongerAllowsAccelerationDuringAcceleratedActio
 #if ENABLE(THREADED_ANIMATIONS)
     if (canHaveAcceleratedRepresentation()) {
         ASSERT([&] {
-            if (RefPtr document = this->document()) {
+            if (auto* document = this->document()) {
                 Ref settings = document->settings();
                 if (settings->threadedScrollDrivenAnimationsEnabled() && settings->threadedTimeBasedAnimationsEnabled())
                     return false;
@@ -3276,12 +3278,12 @@ KeyframeEffect::CanBeAcceleratedMutationScope::~CanBeAcceleratedMutationScope()
     if (!m_effect)
         return;
 
-    Ref effect = *m_effect;
-    if (m_couldOriginallyPreventAcceleration != effect->preventsAcceleration())
-        effect->abilityToBeAcceleratedDidChange();
+    auto& effect = *m_effect;
+    if (m_couldOriginallyPreventAcceleration != effect.preventsAcceleration())
+        effect.abilityToBeAcceleratedDidChange();
 #if ENABLE(THREADED_ANIMATIONS)
-    else if (m_couldOriginallyBeAccelerated != effect->canBeAccelerated())
-        effect->abilityToBeAcceleratedDidChange();
+    else if (m_couldOriginallyBeAccelerated != effect.canBeAccelerated())
+        effect.abilityToBeAcceleratedDidChange();
 #endif
 }
 
@@ -3383,7 +3385,7 @@ bool KeyframeEffect::preventsAnimationReadiness() const
 #if ENABLE(THREADED_ANIMATIONS)
 KeyframeEffect::StackMembershipMutationScope::StackMembershipMutationScope(KeyframeEffect& effect)
     : m_effect(&effect)
-    , m_originalTarget(effect.m_target)
+    , m_originalTarget(effect.m_target.get())
 {
     if (effect.m_target)
         m_originalPseudoElementIdentifier = effect.m_pseudoElementIdentifier;
@@ -3397,7 +3399,7 @@ KeyframeEffect::StackMembershipMutationScope::~StackMembershipMutationScope()
         return std::nullopt;
     }();
 
-    RefPtr effect = m_effect;
+    auto* effect = m_effect;
     if (effect->isRunningAccelerated()) {
         if (originalTargetStyleable != effect->targetStyleable())
             effect->scheduleAssociatedAcceleratedEffectStackUpdate(originalTargetStyleable);
@@ -3407,11 +3409,11 @@ KeyframeEffect::StackMembershipMutationScope::~StackMembershipMutationScope()
 
 bool KeyframeEffect::canHaveAcceleratedRepresentation() const
 {
-    if (RefPtr document = this->document()) {
-        auto& settings = document->settings();
-        if (m_isAssociatedWithProgressBasedTimeline && settings.threadedScrollDrivenAnimationsEnabled())
+    if (auto* document = this->document()) {
+        Ref settings = document->settings();
+        if (m_isAssociatedWithProgressBasedTimeline && settings->threadedScrollDrivenAnimationsEnabled())
             return true;
-        if (!m_isAssociatedWithProgressBasedTimeline && settings.threadedTimeBasedAnimationsEnabled())
+        if (!m_isAssociatedWithProgressBasedTimeline && settings->threadedTimeBasedAnimationsEnabled())
             return !document->quirks().shouldDisableThreadedAnimationsQuirk();
     }
 
@@ -3480,7 +3482,7 @@ bool KeyframeEffect::isPropertyAdditiveOrCumulative(KeyframeInterpolation::Prope
 
 RefPtr<const ScrollTimeline> KeyframeEffect::activeScrollTimeline() const
 {
-    RefPtr animation = this->animation();
+    auto* animation = this->animation();
     if (!animation)
         return nullptr;
 
@@ -3504,7 +3506,7 @@ void KeyframeEffect::updateComputedKeyframeOffsetsIfNeeded()
 
     // FIXME: also call this when metrics of the view timeline changes.
 
-    RefPtr animation = this->animation();
+    auto* animation = this->animation();
     if (!animation)
         return;
 
@@ -3516,12 +3518,12 @@ void KeyframeEffect::updateComputedKeyframeOffsetsIfNeeded()
         // Make a copy of m_parsedKeyframes to be processed by computeMissingKeyframeOffsets() to
         // guarantee we don't modify this member variable with a potential getKeyframes() re-entrancy.
         auto parsedKeyframes = m_parsedKeyframes;
-        computeMissingKeyframeOffsets(parsedKeyframes, scrollTimeline.get(), animation.get());
+        computeMissingKeyframeOffsets(parsedKeyframes, scrollTimeline.get(), animation);
         m_parsedKeyframes = WTF::move(parsedKeyframes);
     }
 
     m_blendingKeyframes.updatedComputedOffsets([&](auto& specifiedOffset) {
-        return computedOffset(specifiedOffset.name, specifiedOffset.value, scrollTimeline.get(), animation.get());
+        return computedOffset(specifiedOffset.name, specifiedOffset.value, scrollTimeline.get(), animation);
     });
 
     m_needsComputedKeyframeOffsetsUpdate = false;

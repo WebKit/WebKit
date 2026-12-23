@@ -27,6 +27,9 @@
 #include "GarbageCollectionController.h"
 
 #include "CommonVM.h"
+#include "DOMWindow.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
 #include "JSHTMLDocument.h"
 #include "Location.h"
 #include "WorkerGlobalScope.h"
@@ -84,13 +87,23 @@ void GarbageCollectionController::gcTimerFired()
     commonVM().heap.collectNow(Async, CollectionScope::Full);
 }
 
-void GarbageCollectionController::garbageCollectNow()
+NEVER_INLINE static void collectNowAndRunDeferredWork()
 {
     JSLockHolder lock(commonVM());
     if (!commonVM().heap.currentThreadIsDoingGCWork()) {
         commonVM().heap.collectNow(Sync, CollectionScope::Full);
+        auto& domHeap = gcDOMHeap(commonVM());
+        domHeap.moveDeathCallbacksOfDeadObjectsToDeferredWork();
+        drainDeferredGCWork(commonVM());
+        domHeap.runListUpkeep(GCDOMHeap::ListUpkeep::All);
         WTF::releaseFastMallocFreeMemory();
     }
+}
+
+void GarbageCollectionController::garbageCollectNow()
+{
+    clearDeadStackBelowCaller();
+    collectNowAndRunDeferredWork();
 }
 
 void GarbageCollectionController::garbageCollectNowIfNotDoneRecently()

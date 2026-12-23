@@ -26,11 +26,12 @@
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
 #include "HTMLNames.h"
+#include "JSHTMLUListElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLUListElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLUListElement);
 
 using namespace HTMLNames;
 
@@ -40,14 +41,14 @@ HTMLUListElement::HTMLUListElement(const QualifiedName& tagName, Document& docum
     ASSERT(hasTagName(ulTag));
 }
 
-Ref<HTMLUListElement> HTMLUListElement::create(Document& document)
+HTMLUListElement& HTMLUListElement::create(Document& document)
 {
-    return adoptRef(*new HTMLUListElement(ulTag, document));
+    return *new HTMLUListElement(ulTag, document);
 }
 
-Ref<HTMLUListElement> HTMLUListElement::create(const QualifiedName& tagName, Document& document)
+HTMLUListElement& HTMLUListElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLUListElement(tagName, document));
+    return *new HTMLUListElement(tagName, document);
 }
 
 bool HTMLUListElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const

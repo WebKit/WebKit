@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/DocumentFragment.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LocalFrame.h>
 #include <WebCore/Pasteboard.h>
 #include <WebCore/SimpleRange.h>
@@ -70,8 +71,13 @@ public:
         UNUSED_PARAM(allowPlainText);
     }
 
-    void addFragment(Ref<DocumentFragment>&&);
-    RefPtr<DocumentFragment> takeFragment() { return std::exchange(m_fragment, nullptr); }
+    void addFragment(DocumentFragment&);
+    DocumentFragment* takeFragment()
+    {
+        auto* fragment = m_fragment.get();
+        m_fragment = nullptr;
+        return fragment;
+    }
     DocumentFragment* fragment() const LIFETIME_BOUND { return m_fragment.get(); }
 
     bool madeFragmentFromPlainText() const { return m_madeFragmentFromPlainText; }
@@ -98,7 +104,7 @@ private:
     const bool m_allowPlainText;
 #endif
 
-    RefPtr<DocumentFragment> m_fragment;
+    GCPersistent<DocumentFragment> m_fragment;
     bool m_madeFragmentFromPlainText { false };
 };
 
@@ -133,7 +139,7 @@ private:
 
 #if PLATFORM(COCOA) && defined(__OBJC__)
 struct FragmentAndResources {
-    RefPtr<DocumentFragment> fragment;
+    GCPersistent<DocumentFragment> fragment;
     Vector<Ref<ArchiveResource>> resources;
 };
 
@@ -143,7 +149,7 @@ enum class FragmentCreationOptions : uint8_t {
     SanitizeMarkup = 1 << 2
 };
 
-WEBCORE_EXPORT RefPtr<DocumentFragment> createFragment(LocalFrame&, NSAttributedString *, OptionSet<FragmentCreationOptions> = { });
+WEBCORE_EXPORT DocumentFragment* createFragment(LocalFrame&, NSAttributedString *, OptionSet<FragmentCreationOptions> = { });
 #endif
 
 }

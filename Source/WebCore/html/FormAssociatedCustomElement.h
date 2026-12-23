@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CustomElementFormValue.h"
+#include "GCWeak.h"
 #include "HTMLMaybeFormAssociatedCustomElement.h"
 #include "ValidatedFormListedElement.h"
 #include "ValidityStateFlags.h"
@@ -77,8 +78,8 @@ protected:
     bool readOnlyBarsFromConstraintValidation() const final { return true; }
 
 private:
-    void refFormAssociatedElement() const final { m_element->ref(); }
-    void derefFormAssociatedElement() const final { m_element->deref(); }
+    void refFormAssociatedElement() const final { }
+    void derefFormAssociatedElement() const final { }
 
     HTMLElement* validationAnchorElement() final;
     void didChangeForm() final;
@@ -95,9 +96,9 @@ private:
     bool typeMismatch() const final { return m_validityStateFlags.typeMismatch; }
     bool valueMissing() const final { return m_validityStateFlags.valueMissing; }
 
-    WeakPtr<HTMLMaybeFormAssociatedCustomElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<HTMLMaybeFormAssociatedCustomElement, WeakPtrImplWithEventTargetData> m_element;
     ValidityStateFlags m_validityStateFlags;
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_validationAnchor { nullptr };
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_validationAnchor { nullptr };
     CustomElementFormValue m_submissionValue { nullptr };
     CustomElementFormValue m_state { nullptr };
 };

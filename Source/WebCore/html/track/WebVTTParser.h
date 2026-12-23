@@ -36,6 +36,8 @@
 
 #include <WebCore/BufferedLineReader.h>
 #include <WebCore/DocumentFragment.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLNames.h>
 #include <WebCore/TextResourceDecoder.h>
 #include <WebCore/VTTRegion.h>
@@ -140,11 +142,11 @@ public:
 
     // Transfers ownership of last parsed cues to caller.
     Vector<Ref<WebVTTCueData>> takeCues();
-    Vector<Ref<VTTRegion>> takeRegions();
+    Vector<GCPersistent<VTTRegion>> takeRegions();
     Vector<Ref<StyleSheetContents>> takeStyleSheets();
     
     // Create the DocumentFragment representation of the WebVTT cue text.
-    static Ref<DocumentFragment> createDocumentFragmentFromCueText(Document&, const String&);
+    static DocumentFragment& createDocumentFragmentFromCueText(Document&, const String&);
 
 private:
     void parse();
@@ -169,7 +171,7 @@ private:
 
     static bool collectTimeStamp(VTTScanner& input, MediaTime& timeStamp);
 
-    const WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    const GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     ParseState m_state { Initial };
 
     BufferedLineReader m_lineReader;
@@ -180,13 +182,13 @@ private:
     StringBuilder m_currentContent;
     String m_previousLine;
     String m_currentSettings;
-    RefPtr<VTTRegion> m_currentRegion;
+    GCPersistent<VTTRegion> m_currentRegion;
     StringBuilder m_currentSourceStyleSheet;
     
     WebVTTParserClient& m_client;
 
     Vector<Ref<WebVTTCueData>> m_cuelist;
-    Vector<Ref<VTTRegion>> m_regionList;
+    Vector<GCPersistent<VTTRegion>> m_regionList;
     Vector<Ref<StyleSheetContents>> m_styleSheets;
 };
 

@@ -49,6 +49,8 @@ class Subspace {
     WTF_MAKE_NONCOPYABLE(Subspace);
     WTF_MAKE_TZONE_ALLOCATED(Subspace);
 public:
+    using SweepPolicy = JSC::SweepPolicy;
+
     JS_EXPORT_PRIVATE virtual ~Subspace();
 
     const ASCIICString& name() const LIFETIME_BOUND { return m_name; }
@@ -99,6 +101,14 @@ public:
     bool isIsoSubspace() const { return kind() == SubspaceKind::IsoSubspace; }
     bool isPreciseOnly() const { return kind() == SubspaceKind::PreciseSubspace; }
 
+    SweepPolicy sweepPolicy() const { return m_sweepPolicy; }
+    void setSweepPolicy(SweepPolicy policy)
+    {
+        m_sweepPolicy = policy;
+        for (BlockDirectory* directory = m_firstDirectory; directory; directory = directory->nextDirectoryInSubspace())
+            directory->setSweepPolicy(policy);
+    }
+
 protected:
     Subspace(SubspaceKind, ASCIICString name, Heap&);
 
@@ -113,6 +123,7 @@ protected:
     SentinelLinkedList<PreciseAllocation, BasicRawSentinelNode<PreciseAllocation>> m_preciseAllocations;
 
     SubspaceKind m_kind;
+    SweepPolicy m_sweepPolicy { SweepPolicy::Immediate };
     uint8_t m_remainingLowerTierPreciseCount { 0 }; // Lower tier is a precise allocation but we use the term lower to avoid confusion with precise-only.
 
     ASCIICString m_name;
