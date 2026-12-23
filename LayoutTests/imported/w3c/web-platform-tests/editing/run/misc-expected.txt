@@ -1,5 +1,5 @@
 
-FAIL [["defaultparagraphseparator",""]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator",""]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "") return value
 PASS [["defaultparagraphseparator",""]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator",""]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator",""]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before
@@ -35,7 +35,7 @@ PASS [["defaultparagraphseparator","DIV"]] "foo[bar]baz" queryCommandValue("defa
 PASS [["defaultparagraphseparator","DIV"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","DIV"]] "foo[bar]baz" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","DIV"]] "foo[bar]baz" queryCommandValue("defaultparagraphseparator") after
-FAIL [["defaultparagraphseparator"," p "]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, " p ") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, " p ") return value
 PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before
@@ -44,7 +44,7 @@ PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" queryCommandValue("defa
 PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator"," p "]] "foo[bar]baz" queryCommandValue("defaultparagraphseparator") after
-FAIL [["defaultparagraphseparator","<p>"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "<p>") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator","<p>"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "<p>") return value
 PASS [["defaultparagraphseparator","<p>"]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator","<p>"]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator","<p>"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before
@@ -62,7 +62,7 @@ PASS [["defaultparagraphseparator","P"]] "foo[bar]baz" queryCommandValue("defaul
 PASS [["defaultparagraphseparator","P"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","P"]] "foo[bar]baz" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","P"]] "foo[bar]baz" queryCommandValue("defaultparagraphseparator") after
-FAIL [["defaultparagraphseparator"," div "]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, " div ") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, " div ") return value
 PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before
@@ -71,7 +71,7 @@ PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" queryCommandValue("de
 PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator"," div "]] "foo[bar]baz" queryCommandValue("defaultparagraphseparator") after
-FAIL [["defaultparagraphseparator","<div>"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "<div>") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "<div>") return value
 PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before
@@ -80,7 +80,7 @@ PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" queryCommandValue("de
 PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","<div>"]] "foo[bar]baz" queryCommandValue("defaultparagraphseparator") after
-FAIL [["defaultparagraphseparator","li"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "li") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator","li"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "li") return value
 PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before
@@ -89,7 +89,7 @@ PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" queryCommandValue("defau
 PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","li"]] "foo[bar]baz" queryCommandValue("defaultparagraphseparator") after
-FAIL [["defaultparagraphseparator","blockquote"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "blockquote") return value assert_equals: expected false but got true
+PASS [["defaultparagraphseparator","blockquote"]] "foo[bar]baz": execCommand("defaultparagraphseparator", false, "blockquote") return value
 PASS [["defaultparagraphseparator","blockquote"]] "foo[bar]baz" checks for modifications to non-editable content
 PASS [["defaultparagraphseparator","blockquote"]] "foo[bar]baz" compare innerHTML
 PASS [["defaultparagraphseparator","blockquote"]] "foo[bar]baz" queryCommandIndeterm("defaultparagraphseparator") before

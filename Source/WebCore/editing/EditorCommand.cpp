@@ -278,12 +278,17 @@ static bool executeClearText(LocalFrame& frame, Event*, EditorCommandSource, con
 
 static bool executeDefaultParagraphSeparator(LocalFrame& frame, Event*, EditorCommandSource, const String& value)
 {
-    if (equalLettersIgnoringASCIICase(value, "div"_s))
+    if (equalLettersIgnoringASCIICase(value, "div"_s)) {
         frame.editor().setDefaultParagraphSeparator(EditorParagraphSeparator::div);
-    else if (equalLettersIgnoringASCIICase(value, "p"_s))
-        frame.editor().setDefaultParagraphSeparator(EditorParagraphSeparator::p);
+        return true;
+    }
 
-    return true;
+    if (equalLettersIgnoringASCIICase(value, "p"_s)) {
+        frame.editor().setDefaultParagraphSeparator(EditorParagraphSeparator::p);
+        return true;
+    }
+
+    return false;
 }
 
 static bool executeDelete(LocalFrame& frame, Event*, EditorCommandSource source, const String&)
