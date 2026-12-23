@@ -65,6 +65,9 @@ final class HTTPServerCore {
     private var connections: [ManagedConnection] = []
     private var responses: [String: HTTPResponseData] = [:]
 
+    // Includes the held responses of replaced routes, whose requests may still wait for them.
+    private var heldResponses: [HeldResponse] = []
+
     private(set) var requestCount = 0
     private(set) var receivedRequests: [(request: HTTPRequest, body: Data)] = []
     private(set) var lastRequestCookies = ""
@@ -88,6 +91,7 @@ final class HTTPServerCore {
     ) throws {
         self.protocol = `protocol`
         self.responses = responses
+        self.heldResponses = responses.values.compactMap(\.heldResponse)
         self.customHandler = customHandler
 
         let parameters = Self.makeParameters(protocol: `protocol`, identity: identity, verifier: verifier)
@@ -149,6 +153,10 @@ final class HTTPServerCore {
         listener.stateUpdateHandler = nil
         listener.newConnectionHandler = nil
 
+        for heldResponse in exchange(&heldResponses, with: []) {
+            heldResponse.abandon()
+        }
+
         await terminateAllConnections()
     }
 
@@ -181,11 +189,21 @@ final class HTTPServerCore {
     func addResponse(_ response: HTTPResponseData, for path: String) {
         precondition(responses[path] == nil, "\(path) already has a response")
         responses[path] = response
+        trackHeldResponse(of: response)
     }
 
     func setResponse(_ response: HTTPResponseData, for path: String) {
         precondition(responses[path] != nil)
         responses[path] = response
+        trackHeldResponse(of: response)
+    }
+
+    private func trackHeldResponse(of response: HTTPResponseData) {
+        guard let heldResponse = response.heldResponse, !heldResponses.contains(where: { $0 === heldResponse }) else {
+            return
+        }
+
+        heldResponses.append(heldResponse)
     }
 
     // MARK: - Connections
@@ -261,6 +279,9 @@ final class HTTPServerCore {
                 return
 
             case .sendResponseNormally:
+                if let heldResponse = response.heldResponse, !(await heldResponse.waitUntilSent()) {
+                    return
+                }
                 try await connection.send(response.serialize())
 
             case .neverSendResponse:
@@ -315,6 +336,9 @@ final class HTTPServerCore {
             await terminateIfNeeded(connection)
 
         case .sendResponseNormally:
+            if let heldResponse = response.heldResponse, !(await heldResponse.waitUntilSent()) {
+                return
+            }
             try await connection.sendHTTPMessagingResponse(response)
 
         case .neverSendResponse:
