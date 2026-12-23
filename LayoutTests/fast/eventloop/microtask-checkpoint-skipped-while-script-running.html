@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Parser work reached synchronously from script must not perform a microtask checkpoint</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/webappapis.html#clean-up-after-running-script">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Each test runs synchronously from this inline script, so the JavaScript execution context stack is
+// never empty while the parser of the iframe document runs. This must not be moved into a promise
+// callback: a nested checkpoint inside a microtask is already a no-op, so the tests would pass trivially.
+
+const microtaskStates = [];
+
+function queueFlagMicrotask()
+{
+    const state = { ran: false };
+    microtaskStates.push(state);
+    Promise.resolve().then(() => { state.ran = true; });
+    return state;
+}
+
+function createFrame(test)
+{
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    test.add_cleanup(() => iframe.remove());
+    return iframe;
+}
+
+test(t => {
+    const doc = createFrame(t).contentDocument;
+    doc.open();
+    const microtask = queueFlagMicrotask();
+    let ranBeforeInlineScript;
+    window.inlineScriptRan = () => { ranBeforeInlineScript = microtask.ran; };
+    doc.write("<script>parent.inlineScriptRan()<\/script>");
+    assert_equals(ranBeforeInlineScript, false, "microtask must not run before the written script");
+    assert_false(microtask.ran, "microtask must not run inside document.write()");
+    doc.close();
+    assert_false(microtask.ran, "microtask must not run inside document.close()");
+}, "document.write() of a script element from script must not drain microtasks");
+
+test(t => {
+    const iframe = createFrame(t);
+    const doc = iframe.contentDocument;
+    doc.open();
+    let microtask;
+    let ranBeforeConstruction;
+    iframe.contentWindow.customElements.define("test-element", class extends iframe.contentWindow.HTMLElement {
+        constructor()
+        {
+            super();
+            ranBeforeConstruction = microtask.ran;
+        }
+    });
+    microtask = queueFlagMicrotask();
+    doc.write("<test-element></test-element>");
+    assert_equals(ranBeforeConstruction, false, "microtask must not run before the custom element is constructed");
+    assert_false(microtask.ran, "microtask must not run inside document.write()");
+    doc.close();
+    assert_false(microtask.ran, "microtask must not run inside document.close()");
+}, "document.write() of a custom element from script must not drain microtasks");
+
+test(t => {
+    const doc = createFrame(t).contentDocument;
+    doc.open();
+    doc.write("<p>text</p>");
+    const microtask = queueFlagMicrotask();
+    doc.close();
+    assert_false(microtask.ran, "microtask must not run inside document.close()");
+}, "document.close() from script must not drain microtasks when parsing finishes");
+</script>
+<script>
+test(() => {
+    assert_equals(microtaskStates.length, 3);
+    for (const state of microtaskStates)
+        assert_true(state.ran);
+}, "Microtasks skipped while script was running are performed once it exits");
+</script>
+</body>
+</html>

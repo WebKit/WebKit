@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<pre id="out"></pre>
+<script>
+// document.close() from a module script evaluated in a task must not drain microtasks. If it did, the
+// pending import() of the module whose evaluation is still in progress would re-enter that evaluation.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const out = document.getElementById("out");
+window.log = message => out.textContent += message + "\n";
+window.outElement = out;
+
+const dependencySource = `
+    window.runs = (window.runs || 0) + 1;
+    log("dep start: run=" + window.runs + " inDocClose=" + !!window.inDocClose);
+    if (window.runs === 1) {
+        document.open();
+        Promise.resolve().then(() => {
+            log("microtask ran inside document.close(): " + !!window.inDocClose);
+        });
+        import(import.meta.url).then(() => {
+            log("re-import resolved inside document.close(): " + !!window.inDocClose);
+            window.testRunner?.notifyDone();
+        });
+        window.inDocClose = true;
+        document.close();
+        window.inDocClose = false;
+        document.body.appendChild(window.outElement);
+    }
+    log("dep end: run=" + window.runs);
+`;
+
+const dependencyURL = URL.createObjectURL(new Blob([dependencySource], { type: "text/javascript" }));
+const rootURL = URL.createObjectURL(new Blob([`import "${dependencyURL}";`], { type: "text/javascript" }));
+
+window.addEventListener("load", () => {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.async = true;
+    script.src = rootURL;
+    document.body.appendChild(script);
+});
+</script>
