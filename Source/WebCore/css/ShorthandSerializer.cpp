@@ -1499,7 +1499,7 @@ String ShorthandSerializer::serializeGridTemplate() const
     // be able to completely represent them in this version of the grid-template shorthand.
     // We need to make sure that those values map to a value the syntax supports
     auto isValidExplicitTrackList = [&](const CSSValue& value) {
-        auto* templateList = dynamicDowncast<CSSGridTemplateListValue>(value);
+        RefPtr templateList = dynamicDowncast<CSSGridTemplateListValue>(value);
         if (!templateList)
             return false;
         return WTF::switchOn(templateList->list(),
@@ -1552,6 +1552,21 @@ String ShorthandSerializer::serializeGridTemplate() const
             return false;
         },
         [&](const CSS::GridTrackList& trackList) {
+            // "Sets grid-template-areas to the strings listed. Sets grid-template-rows to the <track-size>s following
+            // each string (filling in auto for any missing sizes), and splicing in the named lines defined before/after
+            // each size."
+            // https://drafts.csswg.org/css-grid-2/#explicit-grid-shorthand
+            // "If this algorithm is invoked with a list list: Let shorthand be the first shorthand property, in
+            // preferred shorthand order, that exactly maps to all of the longhand properties in list. If there is no
+            // such shorthand or shorthand cannot exactly represent the values of all the properties in list, return the
+            // empty string."
+            // https://drafts.csswg.org/cssom/#serialize-a-css-value
+            size_t trackSizeCount = std::ranges::count_if(trackList, [](auto& track) {
+                return WTF::holdsAlternative<CSS::GridTrackSize>(track);
+            });
+            if (trackSizeCount != areasValue->areas().map.rowCount)
+                return false;
+
             for (auto& track : trackList.value) {
                 if (!result.isEmpty())
                     result.append(' ');
