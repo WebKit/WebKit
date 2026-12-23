@@ -100,7 +100,7 @@ void ResourceMonitorChecker::setContentRuleList(ContentExtensions::ContentExtens
 {
     ASSERT(isMainThread());
 
-    m_workQueue->dispatch([this, backend = crossThreadCopy(WTF::move(backend))] mutable {
+    m_workQueue->dispatch([this, backend = WTF::move(backend)] mutable {
         m_ruleList = makeUnique<ContentExtensions::ContentExtensionsBackend>(WTF::move(backend));
         m_ruleListIsPreparing = false;
 

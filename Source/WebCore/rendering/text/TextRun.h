@@ -147,7 +147,7 @@ public:
     void setCharacterScanForCodePath(bool scan) { m_characterScanForCodePath = scan; }
     StringView text() const LIFETIME_BOUND { return m_text; }
 
-    TextRun isolatedCopy() const;
+    TextRun clone() const;
 
     const String& textAsString() const LIFETIME_BOUND { return m_text; }
 
@@ -159,11 +159,10 @@ private:
     bool m_characterScanForCodePath { true };
 };
 
-inline TextRun TextRun::isolatedCopy() const
+inline TextRun TextRun::clone() const
 {
     TextRun clone = *this;
-    // We need to ensure a deep copy here, calling `clone.m_text.isolatedCopy()`
-    // is insufficient (rdar://125823370).
+    // m_text may not own its characters, so copy them (rdar://125823370).
     if (clone.m_text.is8Bit())
         clone.m_text = clone.m_text.span8();
     else

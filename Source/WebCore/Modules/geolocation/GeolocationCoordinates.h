@@ -39,11 +39,6 @@ public:
         return adoptRef(*new GeolocationCoordinates(WTF::move(position)));
     }
 
-    Ref<GeolocationCoordinates> isolatedCopy() const
-    {
-        return GeolocationCoordinates::create(GeolocationPositionData(m_position));
-    }
-
     RefPtr<GeolocationCoordinates> coarsenedCopy() const
     {
         auto coarsened = m_position.coarsened();

@@ -117,7 +117,7 @@ void WorkerStorageConnection::getEstimate(ClientOrigin&& origin, StorageConnecti
 
         RefPtr mainThreadConnection = downcast<Document>(context).storageConnection();
         auto mainThreadCallback = [callbackIdentifier, contextIdentifier](ExceptionOr<StorageEstimate>&& result) mutable {
-            ScriptExecutionContext::postTaskTo(contextIdentifier, [callbackIdentifier, result = crossThreadCopy(WTF::move(result))] (auto& scope) mutable {
+            ScriptExecutionContext::postTaskTo(contextIdentifier, [callbackIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 protect(downcast<WorkerGlobalScope>(scope).storageConnection())->didGetEstimate(callbackIdentifier, WTF::move(result));
             });
         };

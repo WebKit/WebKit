@@ -120,7 +120,7 @@ void ServiceWorkerClients::openWindow(ScriptExecutionContext& context, const Str
     callOnMainThread([promiseIdentifier = addPendingPromise(WTF::move(promise)), serviceWorkerIdentifier, url] mutable {
         Ref connection = *SWContextManager::singleton().connection();
         connection->openWindow(serviceWorkerIdentifier, url, [promiseIdentifier, serviceWorkerIdentifier]<typename Result> (Result&& result) mutable {
-            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, result = crossThreadCopy(std::forward<Result>(result))] (ServiceWorkerGlobalScope& scope) mutable {
+            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, result = std::forward<Result>(result)](ServiceWorkerGlobalScope& scope) mutable {
                 LOG(ServiceWorker, "WebProcess %i finished ServiceWorkerClients::openWindow call result is %d.", getpid(), !result.hasException());
 
                 auto promise = scope.clients().takePendingPromise(promiseIdentifier);
@@ -156,7 +156,7 @@ void ServiceWorkerClients::claim(ScriptExecutionContext& context, Ref<DeferredPr
     callOnMainThread([promiseIdentifier = addPendingPromise(WTF::move(promise)), serviceWorkerIdentifier] () mutable {
         Ref connection = *SWContextManager::singleton().connection();
         connection->claim(serviceWorkerIdentifier, [promiseIdentifier, serviceWorkerIdentifier](ExceptionOr<void>&& result) mutable {
-            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 if (auto promise = scope.clients().takePendingPromise(promiseIdentifier)) {
                     DOMPromiseDeferred<void> pendingPromise { promise.releaseNonNull() };
                     pendingPromise.settle(WTF::move(result));

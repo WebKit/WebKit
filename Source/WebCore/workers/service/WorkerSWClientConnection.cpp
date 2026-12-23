@@ -274,7 +274,7 @@ void WorkerSWClientConnection::scheduleUnregisterJobInServer(ServiceWorkerRegist
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, contextIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->scheduleUnregisterJobInServer(registrationIdentifier, contextIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_unregisterRequests.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -295,7 +295,7 @@ void WorkerSWClientConnection::subscribeToPushService(ServiceWorkerRegistrationI
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, applicationServerKey]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->subscribeToPushService(registrationIdentifier, applicationServerKey, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_subscribeToPushServiceRequests.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -311,7 +311,7 @@ void WorkerSWClientConnection::unsubscribeFromPushService(ServiceWorkerRegistrat
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, subscriptionIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->unsubscribeFromPushService(registrationIdentifier, subscriptionIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_unsubscribeFromPushServiceRequests.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -327,7 +327,7 @@ void WorkerSWClientConnection::getPushSubscription(ServiceWorkerRegistrationIden
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->getPushSubscription(registrationIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_getPushSubscriptionRequests.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -343,7 +343,7 @@ void WorkerSWClientConnection::getPushPermissionState(ServiceWorkerRegistrationI
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->getPushPermissionState(registrationIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_getPushPermissionStateCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -360,7 +360,7 @@ void WorkerSWClientConnection::getNotifications(const URL& serviceWorkerRegistra
     callOnMainThread([thread = m_thread, requestIdentifier, serviceWorkerRegistrationURL, tag] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->getNotifications(serviceWorkerRegistrationURL, tag, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_getNotificationsCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -377,7 +377,7 @@ void WorkerSWClientConnection::enableNavigationPreload(ServiceWorkerRegistration
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->enableNavigationPreload(registrationIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_voidCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -393,7 +393,7 @@ void WorkerSWClientConnection::disableNavigationPreload(ServiceWorkerRegistratio
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->disableNavigationPreload(registrationIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_voidCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -409,7 +409,7 @@ void WorkerSWClientConnection::setNavigationPreloadHeaderValue(ServiceWorkerRegi
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, headerValue = WTF::move(headerValue)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->setNavigationPreloadHeaderValue(registrationIdentifier, WTF::move(headerValue), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_voidCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -425,7 +425,7 @@ void WorkerSWClientConnection::getNavigationPreloadState(ServiceWorkerRegistrati
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->getNavigationPreloadState(registrationIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_navigationPreloadStateCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -441,7 +441,7 @@ void WorkerSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIde
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier, requests = crossThreadCopy(WTF::move(requests)), options = WTF::move(options)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->startBackgroundFetch(registrationIdentifier, backgroundFetchIdentifier, WTF::move(requests), WTF::move(options), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_backgroundFetchInformationCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -457,7 +457,7 @@ void WorkerSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrat
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->backgroundFetchInformation(registrationIdentifier, backgroundFetchIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_backgroundFetchInformationCallbacks.take(requestIdentifier);
                 callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -588,7 +588,7 @@ void WorkerSWClientConnection::addCookieChangeSubscriptions(ServiceWorkerRegistr
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, subscriptions = WTF::move(subscriptions)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->addCookieChangeSubscriptions(registrationIdentifier, WTF::move(subscriptions), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 if (auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_voidCallbacks.take(requestIdentifier))
                     callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -604,7 +604,7 @@ void WorkerSWClientConnection::removeCookieChangeSubscriptions(ServiceWorkerRegi
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, subscriptions = WTF::move(subscriptions)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->removeCookieChangeSubscriptions(registrationIdentifier, WTF::move(subscriptions), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 if (auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_voidCallbacks.take(requestIdentifier))
                     callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());
@@ -620,7 +620,7 @@ void WorkerSWClientConnection::cookieChangeSubscriptions(ServiceWorkerRegistrati
     callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier]() mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->cookieChangeSubscriptions(registrationIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
-            thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
+            thread->runLoop().postTaskForMode([requestIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 if (auto callback = downcast<WorkerGlobalScope>(scope).swClientConnection().m_cookieChangeSubscriptionsCallback.take(requestIdentifier))
                     callback(WTF::move(result));
             }, WorkerRunLoop::defaultMode());

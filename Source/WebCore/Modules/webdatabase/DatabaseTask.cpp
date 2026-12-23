@@ -97,7 +97,7 @@ DatabaseOpenTask::DatabaseOpenTask(Database& database, bool setVersionInNewDatab
 
 void DatabaseOpenTask::doPerformTask()
 {
-    m_result = crossThreadCopy(database()->performOpenAndVerify(m_setVersionInNewDatabase));
+    m_result = database()->performOpenAndVerify(m_setVersionInNewDatabase);
 }
 
 #if !LOG_DISABLED
@@ -181,7 +181,6 @@ DatabaseTableNamesTask::DatabaseTableNamesTask(Database& database, DatabaseTaskS
 
 void DatabaseTableNamesTask::doPerformTask()
 {
-    // FIXME: Why no need for an isolatedCopy here?
     m_result = database()->performGetTableNames();
 }
 

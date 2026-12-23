@@ -38,9 +38,6 @@ struct WebCodecsAudioDecoderConfig {
     size_t sampleRate;
     size_t numberOfChannels;
     std::optional<BufferSource> description;
-
-    WebCodecsAudioDecoderConfig isolatedCopyWithoutDescription() && { return { WTF::move(codec), sampleRate, numberOfChannels, { } }; }
-    WebCodecsAudioDecoderConfig isolatedCopyWithoutDescription() const & { return { codec, sampleRate, numberOfChannels, { } }; }
 };
 
 }

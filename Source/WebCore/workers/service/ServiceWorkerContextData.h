@@ -68,8 +68,8 @@ struct ServiceWorkerContextData {
     using ImportedScript = ServiceWorkerImportedScript;
 
     WEBCORE_EXPORT ServiceWorkerContextData copy() const;
-    WEBCORE_EXPORT ServiceWorkerContextData isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerContextData isolatedCopy() &&;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerContextData> = true;

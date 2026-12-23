@@ -2692,7 +2692,7 @@ void NetworkStorageManager::importServiceWorkerRegistrationsForOrigin(const WebC
                 result = WTF::move(registrations);
         }
 
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), startTime, result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), startTime, result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
 #if !RELEASE_LOG_DISABLED
             auto elapsed = MonotonicTime::now() - startTime;
             RELEASE_LOG(Storage, "%p - NetworkStorageManager::importServiceWorkerRegistrationsForOrigin: Imported %zu registrations in %.0f ms", protectedThis.ptr(), result ? result->size() : 0, elapsed.milliseconds());
@@ -2751,7 +2751,7 @@ void NetworkStorageManager::updateServiceWorkerRegistrations(Vector<WebCore::Ser
     if (m_closed)
         return completionHandler(std::nullopt);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, registrationsToUpdate = crossThreadCopy(WTF::move(registrationsToUpdate)), registrationsToDelete = WTF::move(registrationsToDelete), completionHandler = WTF::move(completionHandler)] mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, registrationsToUpdate = WTF::move(registrationsToUpdate), registrationsToDelete = WTF::move(registrationsToDelete), completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
 
         std::optional<Vector<WebCore::ServiceWorkerScripts>> result;

@@ -91,7 +91,7 @@ MediaStreamTrackDataHolder::MediaStreamTrackDataHolder(MediaStreamTrackData&& da
 
 MediaStreamTrackDataHolder::~MediaStreamTrackDataHolder() = default;
 
-MediaStreamTrackData MediaStreamTrackData::isolatedCopy(ShouldUpdateId shouldUpdateId) const
+MediaStreamTrackData MediaStreamTrackData::clone(ShouldUpdateId shouldUpdateId) const
 {
     return {
         .trackId = shouldUpdateId == ShouldUpdateId::Yes ? createVersion4UUIDString() : trackId,
@@ -112,7 +112,7 @@ MediaStreamTrackData MediaStreamTrackData::isolatedCopy(ShouldUpdateId shouldUpd
 
 std::unique_ptr<MediaStreamTrackDataHolder> MediaStreamTrackDataHolder::copy() const
 {
-    return makeUnique<MediaStreamTrackDataHolder>(m_data.isolatedCopy(MediaStreamTrackData::ShouldUpdateId::No), m_source.copyRef());
+    return makeUnique<MediaStreamTrackDataHolder>(m_data.clone(MediaStreamTrackData::ShouldUpdateId::No), m_source.copyRef());
 }
 
 } // namespace WebCore

@@ -207,7 +207,7 @@ template <typename T> using TypeOrExceptionOrUnderlyingType = typename TypeOrExc
 namespace WTF {
 template<typename T> struct CrossThreadCopierBase<false, false, WebCore::ExceptionOr<T> > {
     using Type = WebCore::ExceptionOr<T>;
-    static constexpr bool IsNeeded = true;
+    static constexpr bool IsNeeded = CrossThreadCopier<std::remove_cvref_t<T>>::IsNeeded;
     static Type copy(const Type& source)
     {
         if (source.hasException())
@@ -224,7 +224,7 @@ template<typename T> struct CrossThreadCopierBase<false, false, WebCore::Excepti
 
 template<> struct CrossThreadCopierBase<false, false, WebCore::ExceptionOr<void> > {
     using Type = WebCore::ExceptionOr<void>;
-    static constexpr bool IsNeeded = true;
+    static constexpr bool IsNeeded = false;
     static Type copy(const Type& source)
     {
         if (source.hasException())

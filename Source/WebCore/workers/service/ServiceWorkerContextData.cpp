@@ -25,57 +25,8 @@
 
 #include "config.h"
 #include "ServiceWorkerContextData.h"
-#include <wtf/CrossThreadCopier.h>
 
 namespace WebCore {
-
-ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() const &
-{
-    return {
-        jobDataIdentifier,
-        registration,
-        serviceWorkerIdentifier,
-        script,
-        certificateInfo,
-        contentSecurityPolicy,
-        crossOriginEmbedderPolicy,
-        ipAddressSpace,
-        referrerPolicy,
-        scriptURL,
-        workerType,
-        loadedFromDisk,
-        lastNavigationWasAppInitiated,
-        scriptResourceMap,
-        serviceWorkerPageIdentifier,
-        navigationPreloadState,
-        map(routes, [](auto& route) { return route.copy(); }),
-        globalPrivacyControlEnabled
-    };
-}
-
-ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() &&
-{
-    return {
-        jobDataIdentifier,
-        WTF::move(registration),
-        serviceWorkerIdentifier,
-        WTF::move(script),
-        WTF::move(certificateInfo),
-        WTF::move(contentSecurityPolicy),
-        WTF::move(crossOriginEmbedderPolicy),
-        ipAddressSpace,
-        WTF::move(referrerPolicy),
-        WTF::move(scriptURL),
-        workerType,
-        loadedFromDisk,
-        lastNavigationWasAppInitiated,
-        WTF::move(scriptResourceMap),
-        serviceWorkerPageIdentifier,
-        WTF::move(navigationPreloadState),
-        WTF::move(routes),
-        globalPrivacyControlEnabled
-    };
-}
 
 ServiceWorkerContextData ServiceWorkerContextData::copy() const
 {

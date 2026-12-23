@@ -271,7 +271,7 @@ void DOMFileSystem::getParent(ScriptExecutionContext& context, FileSystemEntry& 
 
     m_workQueue->dispatch([protectedThis = Ref { *this }, context = Ref { context }, fullPath = WTF::move(fullPath), virtualPath = WTF::move(virtualPath), completionCallback = WTF::move(completionCallback)] mutable {
         auto validatedVirtualPath = validatePathIsExpectedType(fullPath, WTF::move(virtualPath), FileSystem::FileType::Directory);
-        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), validatedVirtualPath = crossThreadCopy(WTF::move(validatedVirtualPath)), completionCallback = WTF::move(completionCallback)]() mutable {
+        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), validatedVirtualPath = WTF::move(validatedVirtualPath), completionCallback = WTF::move(completionCallback)] mutable {
             if (validatedVirtualPath.hasException())
                 completionCallback(validatedVirtualPath.releaseException());
             else
@@ -343,7 +343,7 @@ void DOMFileSystem::getFile(ScriptExecutionContext& context, FileSystemFileEntry
     auto fullPath = evaluatePath(virtualPath);
     m_workQueue->dispatch([fullPath = WTF::move(fullPath), virtualPath = WTF::move(virtualPath), context = Ref { context }, completionCallback = WTF::move(completionCallback)] mutable {
         auto validatedVirtualPath = validatePathIsExpectedType(fullPath, WTF::move(virtualPath), FileSystem::FileType::Regular);
-        callOnMainThread([fullPath = WTF::move(fullPath), validatedVirtualPath = crossThreadCopy(WTF::move(validatedVirtualPath)), context = WTF::move(context), completionCallback = WTF::move(completionCallback)] mutable {
+        callOnMainThread([fullPath = WTF::move(fullPath), validatedVirtualPath = WTF::move(validatedVirtualPath), context = WTF::move(context), completionCallback = WTF::move(completionCallback)] mutable {
             if (validatedVirtualPath.hasException())
                 completionCallback(validatedVirtualPath.releaseException());
             else

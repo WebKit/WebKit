@@ -53,7 +53,7 @@ struct MediaStreamTrackData {
     size_t settingsCapabilitiesUpdateCount { 0 };
 
     enum class ShouldUpdateId : bool { No, Yes };
-    MediaStreamTrackData isolatedCopy(ShouldUpdateId) const;
+    MediaStreamTrackData clone(ShouldUpdateId) const;
 };
 
 class MediaStreamTrackDataHolder {

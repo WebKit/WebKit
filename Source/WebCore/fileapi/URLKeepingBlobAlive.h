@@ -51,8 +51,8 @@ public:
 
     WEBCORE_EXPORT void clear();
 
-    // We do not introduce a && version since it might break the register/unregister balance.
-    [[nodiscard]] WEBCORE_EXPORT URLKeepingBlobAlive isolatedCopy() const;
+    // Copies register the blob URL again, so they are explicit.
+    [[nodiscard]] WEBCORE_EXPORT URLKeepingBlobAlive clone() const;
 
 private:
     void registerBlobURLHandleIfNecessary();
@@ -63,3 +63,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::URLKeepingBlobAlive> = true;

@@ -46,9 +46,6 @@ struct WebCodecsVideoDecoderConfig {
     std::optional<bool> optimizeForLatency;
     double rotation { 0 };
     bool flip { false };
-
-    WebCodecsVideoDecoderConfig isolatedCopyWithoutDescription() && { return { WTF::move(codec), { }, codedWidth, codedHeight, displayAspectWidth, displayAspectHeight, colorSpace, hardwareAcceleration, optimizeForLatency, rotation, flip }; }
-    WebCodecsVideoDecoderConfig isolatedCopyWithoutDescription() const & { return { codec, { }, codedWidth, codedHeight, displayAspectWidth, displayAspectHeight, colorSpace, hardwareAcceleration, optimizeForLatency, rotation, flip }; }
 };
 
 }

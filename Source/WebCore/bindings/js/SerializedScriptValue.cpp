@@ -1195,7 +1195,7 @@ public:
         }
         if (RefPtr blob = JSBlob::toWrapped(vm, obj)) {
             write(BlobTag);
-            m_blobHandles.append(blob->handle().isolatedCopy());
+            m_blobHandles.append(blob->handle());
             write(String { blob->url().string() });
             write(blob->type());
             static_assert(sizeof(uint64_t) == sizeof(decltype(blob->size())));
@@ -1456,7 +1456,7 @@ private:
 
     void write(const File& file)
     {
-        m_blobHandles.append(file.handle().isolatedCopy());
+        m_blobHandles.append(file.handle());
         write(file.path());
         write(String { file.url().string() });
         write(file.type());
@@ -3923,7 +3923,7 @@ SerializedScriptValueInternals SerializedScriptValueInternals::clone() const
         .wasmModulesArray = wasmModulesArray ? makeUnique<WasmModuleArray>(*wasmModulesArray) : nullptr,
         .wasmMemoryHandlesArray = wasmMemoryHandlesArray ? makeUnique<WasmMemoryHandleArray>(*wasmMemoryHandlesArray) : nullptr,
 #endif
-        .blobHandles = blobHandles.map([](const auto& handle) { return handle.isolatedCopy(); }),
+        .blobHandles = blobHandles.map([](const auto& handle) { return handle.clone(); }),
         .sharedStrings = sharedStrings,
         .memoryCost = memoryCost
     };
@@ -3942,7 +3942,9 @@ bool SerializedScriptValue::hasBlobURLs() const
 
 Vector<URLKeepingBlobAlive> SerializedScriptValue::blobHandles() const
 {
-    return crossThreadCopy(m_internals->blobHandles);
+    return m_internals->blobHandles.map([](auto& handle) {
+        return handle.clone();
+    });
 }
 
 const Vector<uint8_t>& SerializedScriptValue::wireBytes() const
@@ -4569,7 +4571,7 @@ ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalOb
         , .wasmModulesArray = wasmModules.isEmpty() ? nullptr : makeUnique<WasmModuleArray>(WTF::move(wasmModules))
         , .wasmMemoryHandlesArray = makeUnique<WasmMemoryHandleArray>(WTF::move(wasmMemoryHandles))
 #endif
-        , .blobHandles = crossThreadCopy(WTF::move(blobHandles))
+        , .blobHandles = WTF::move(blobHandles)
         , .sharedStrings = WTF::move(sharedStrings)
     }));
 }
