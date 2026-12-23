@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<!-- A display: contents g element generates no box, so the parent box of the svg text element below is the
+     div's, and float: right makes it a float in the div's inline formatting context. -->
+<div id="container"></div>
+<script>
+const svgNamespace = "http://www.w3.org/2000/svg";
+const g = document.createElementNS(svgNamespace, "g");
+g.style.display = "contents";
+const text = document.createElementNS(svgNamespace, "text");
+text.style.float = "right";
+text.appendChild(document.createTextNode("text"));
+g.appendChild(text);
+const container = document.getElementById("container");
+container.appendChild(g);
+// Lay the document out, so the div builds inline items referring to the float's layout box.
+container.offsetHeight;
+</script>

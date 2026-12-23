@@ -302,8 +302,11 @@ LineLayout* LineLayout::containing(RenderObject& renderer)
 
     if (!renderer.isInline()) {
         // IFC may contain block level boxes (floats, out-of-flow boxes and block-in-inline).
-        if (renderer.isRenderSVGBlock()) {
+        if (renderer.isRenderSVGBlock() && (!renderer.parent() || renderer.parent()->isSVGRenderer())) {
             // SVG content inside svg root shows up as block (see RenderSVGBlock). We only support inline root svg as "atomic content".
+            // Such content is laid out by the SVG renderers and never takes part in an inline formatting context. An svg text element
+            // whose parent box is not an SVG box is not SVG content in this sense: it may well be a float or an out-of-flow box in an
+            // inline formatting context, which has to find it here.
             return { };
         }
         auto adjustedContainingBlock = [&] -> CheckedPtr<RenderBlockFlow> {

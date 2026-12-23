@@ -1,0 +1,3 @@
+Destroys a render tree in which an svg text element, with no SVG box as its parent, is a float in an inline formatting context. This test passes if it does not crash.
+
+PASS
