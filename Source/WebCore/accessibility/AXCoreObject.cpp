@@ -2160,10 +2160,36 @@ static std::optional<AXCoreObject::SetPosition> positionAmongListBoxOptions(cons
     return result;
 }
 
+static std::optional<AXCoreObject::SetPosition> positionAmongMenuItemsInGroup(const AXCoreObject& menuItem)
+{
+    RefPtr group = menuItem.parentObjectUnignored();
+    if (!group || !group->isGroup())
+        return std::nullopt;
+
+    RefPtr menu = group->parentObjectUnignored();
+    if (!menu || (!menu->isMenu() && !menu->isMenuBar()))
+        return std::nullopt;
+
+    AXCoreObject::SetPosition result;
+    auto siblings = group->unignoredChildren();
+    for (const auto& sibling : borrow(siblings)) {
+        if (!sibling->isMenuItem())
+            continue;
+        ++result.size;
+        if (sibling.ptr() == &menuItem)
+            result.position = result.size;
+    }
+    if (!result.position)
+        return std::nullopt;
+    return result;
+}
+
 std::optional<AXCoreObject::SetPosition> AXCoreObject::implicitSetPosition() const
 {
     if (isListBoxOption())
         return positionAmongListBoxOptions(*this);
+    if (isMenuItem())
+        return positionAmongMenuItemsInGroup(*this);
     return std::nullopt;
 }
 

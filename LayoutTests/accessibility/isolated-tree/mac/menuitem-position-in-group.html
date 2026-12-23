@@ -1,0 +1,75 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div role="menu" aria-label="Edit">
+    <div role="group" id="group1" aria-label="Clipboard">
+        <div role="menuitem" id="cut">Cut</div>
+        <div role="menuitem" id="copy">Copy</div>
+        <div role="menuitem" id="paste">Paste</div>
+    </div>
+    <div role="separator"></div>
+    <div role="group" id="group2" aria-label="View">
+        <div role="menuitemcheckbox" aria-checked="true" id="ruler">Ruler</div>
+        <div role="menuitemradio" aria-checked="false" id="grid">Grid</div>
+    </div>
+</div>
+
+<div role="menu" aria-label="File">
+    <div role="menuitem" id="open">Open</div>
+    <div role="menuitem" id="save">Save</div>
+</div>
+
+<div role="menu" aria-label="Authored">
+    <div role="group">
+        <div role="menuitem" id="authored1" aria-posinset="5" aria-setsize="10">Five</div>
+        <div role="menuitem" id="authored2">Six</div>
+    </div>
+</div>
+</div>
+
+<script>
+var output = "This test ensures that menu items in a group of a menu expose their position and set size within the group.\n\n";
+
+function dumpPosition(id) {
+    const item = accessibilityController.accessibleElementById(id);
+    const supported = item.isAttributeSupported("AXARIAPosInSet") && item.isAttributeSupported("AXARIASetSize");
+    if (!supported)
+        return `${id}: no position\n`;
+    return `${id}: ${item.numberAttributeValue("AXARIAPosInSet")} of ${item.numberAttributeValue("AXARIASetSize")}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    for (const id of ["cut", "copy", "paste", "ruler", "grid", "open", "save", "authored1", "authored2"])
+        output += dumpPosition(id);
+
+    output += "\nAdding a menu item to the first group.\n";
+    const undo = document.createElement("div");
+    undo.setAttribute("role", "menuitem");
+    undo.id = "undo";
+    undo.textContent = "Undo";
+    document.getElementById("group1").prepend(undo);
+
+    setTimeout(async function() {
+        await waitFor(() => {
+            const paste = accessibilityController.accessibleElementById("paste");
+            return accessibilityController.accessibleElementById("undo") && paste.numberAttributeValue("AXARIASetSize") == 4;
+        });
+        for (const id of ["undo", "cut", "copy", "paste"])
+            output += dumpPosition(id);
+
+        document.getElementById("content").style.display = "none";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

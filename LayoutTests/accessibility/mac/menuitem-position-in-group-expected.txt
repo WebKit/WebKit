@@ -1,0 +1,22 @@
+This test ensures that menu items in a group of a menu expose their position and set size within the group.
+
+cut: 1 of 3
+copy: 2 of 3
+paste: 3 of 3
+ruler: 1 of 2
+grid: 2 of 2
+open: no position
+save: no position
+authored1: 5 of 10
+authored2: 2 of 2
+
+Adding a menu item to the first group.
+undo: 1 of 4
+cut: 2 of 4
+copy: 3 of 4
+paste: 4 of 4
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
