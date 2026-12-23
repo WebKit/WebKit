@@ -4749,7 +4749,11 @@
                         "type": "Style::BorderShape"
                     }
                 },
-                "parser": "none | [ <basic-shape> <geometry-box>? ]{1,2}@(no-single-item-opt)"
+                "parser": {
+                    "function": "consumeBorderShape",
+                    "grammar-unused": "none | [ <basic-shape> <geometry-box>? ]{1,2}",
+                    "grammar-unused-reason": "Needs support for omitting default values that depend on the number of repetitions."
+                }
             },
             "specification": {
                 "category": "css-borders",
