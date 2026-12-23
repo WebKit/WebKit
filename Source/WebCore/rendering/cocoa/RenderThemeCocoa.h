@@ -283,6 +283,7 @@ protected:
 #endif
 
     bool isSubmitStyleButton(const Node*) const;
+    bool isSubmitStyleButton(const RenderElement&) const;
 
 private:
     void paintFileUploadIconDecorations(const RenderElement& inputRenderer, const RenderElement& buttonRenderer, const PaintInfo&, const FloatRect&, Icon*, FileUploadDecorations) final;

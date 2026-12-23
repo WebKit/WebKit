@@ -335,13 +335,7 @@ void RenderThemeIOS::paintTextFieldDecorations(const RenderBox& box, const Paint
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
 
-    auto shouldPaintFillAndInnerShadow = false;
-    RefPtr element = box.element();
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element)) {
-        if (input->isTextField() && !input->isSearchField())
-            shouldPaintFillAndInnerShadow = true;
-    } else if (is<HTMLTextAreaElement>(*element))
-        shouldPaintFillAndInnerShadow = true;
+    auto shouldPaintFillAndInnerShadow = box.layoutBox().formControlKind() == Layout::Box::FormControlKind::TextField || box.elementName() == ElementName::HTML_textarea;
 
     if (PAL::currentUserInterfaceIdiomIsVision() && shouldPaintFillAndInnerShadow) {
         auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(box.usedStyle(), LayoutRect(rect));
@@ -576,7 +570,7 @@ void RenderThemeIOS::paintMenuListButtonDecorations(const RenderBox& box, const 
         return RenderThemeCocoa::paintMenuListButtonDecorations(box, paintInfo, rect);
 #endif
 
-    if (is<HTMLInputElement>(box.element()))
+    if (box.elementName() == ElementName::HTML_input)
         return;
 
     auto& context = paintInfo.context();

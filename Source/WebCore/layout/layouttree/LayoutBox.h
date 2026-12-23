@@ -65,9 +65,18 @@ public:
 
     enum class IsAnonymous : bool { No, Yes };
 
+    // Input type identity the theme and layout need. A type change creates a new box.
+    enum class FormControlKind : uint8_t {
+        None,
+        TextField, // A text field other than a search field.
+        DateOrTimeInput,
+        SubmitInput,
+    };
+
     struct ElementAttributes {
         NodeType nodeType;
         IsAnonymous isAnonymous;
+        FormControlKind formControlKind;
     };
 
     enum BaseTypeFlag : uint8_t {
@@ -115,6 +124,7 @@ public:
     inline bool isContainingBlockForOutOfFlowPosition() const;
 
     bool isAnonymous() const { return m_isAnonymous; }
+    FormControlKind formControlKind() const { return static_cast<FormControlKind>(m_formControlKind); }
 
     // Block level elements generate block level boxes.
     NODELETE bool isBlockLevelBox() const;
@@ -274,6 +284,8 @@ private:
     bool m_textInheritsStyleFromDisplayContentsParent : 1 { false };
     uint8_t m_textContentGlyph : 2 { 0 }; // std::optional<SynthesizedGlyph>, 0 is none.
     uint8_t m_textContentCharacteristics : 6 { 0 }; // EnumSet<InlineTextBox::ContentCharacteristic>
+
+    PREFERRED_TYPE(FormControlKind) uint8_t m_formControlKind : 2 { 0 };
 
     Style::ComputedStyle m_style;
 

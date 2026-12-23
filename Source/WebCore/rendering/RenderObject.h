@@ -54,7 +54,6 @@ class AffineTransform;
 enum class BoxAxis : uint8_t;
 class Color;
 class ControlPart;
-struct FormControlValues;
 class Cursor;
 class Document;
 class FloatQuad;
@@ -97,6 +96,7 @@ class WeakPtrImplWithEventTargetData;
 
 struct InlineBoxAndOffset;
 struct PaintInfo;
+struct RenderElementFormControlValues;
 struct ScrollRectToVisibleOptions;
 struct SimpleRange;
 struct VisibleRectContext;
@@ -1351,12 +1351,10 @@ private:
         // From RenderElement
         std::unique_ptr<ReferencedSVGResources> referencedSVGResources;
         std::array<SingleThreadWeakPtr<RenderBox>, 3> pseudoElementRenderers;
+        std::unique_ptr<RenderElementFormControlValues> formControlValues;
 
         // From RenderBox
         RefPtr<ControlPart> controlPart;
-
-        // From RenderElement
-        std::unique_ptr<FormControlValues> formControlValues;
     };
 
     NODELETE WEBCORE_EXPORT const RenderObject::RenderObjectRareData& rareData() const;

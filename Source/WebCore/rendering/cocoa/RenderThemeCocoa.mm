@@ -246,7 +246,7 @@ NODELETE static const FloatRect switchTrackRect(const FloatRect& rect, float sca
     return isVertical ? logicalRect.transposedRect() : logicalRect;
 }
 
-static FormControlValues::Switch switchValues(const RenderObject& renderer)
+static RenderElementFormControlValues::Switch switchValues(const RenderObject& renderer)
 {
     if (auto* element = dynamicDowncast<RenderElement>(renderer); element && element->switchValues())
         return *element->switchValues();
@@ -1466,7 +1466,7 @@ bool RenderThemeCocoa::controlSupportsTints(const RenderElement& box) const
 #if PLATFORM(MAC)
     switch (box.style().usedAppearance()) {
     case StyleAppearance::Button:
-        return isSubmitStyleButton(protect(box.element()));
+        return isSubmitStyleButton(box);
     case StyleAppearance::Checkbox:
     case StyleAppearance::Radio:
         return isChecked(box) || isIndeterminate(box);
@@ -1801,19 +1801,6 @@ static RoundedShape roundedShape(const FloatRect& rect, const float cornerRadius
     Path path;
     path.addRoundedRect(FloatRoundedRect { rect, CornerRadii { cornerRadius, cornerRadius } });
     return { WTF::move(path), rect, cornerRadius, CornerType::Noncontinuous };
-}
-
-static bool nodeIsDateOrTimeRelatedInput(Node* node)
-{
-    if (auto* input = dynamicDowncast<HTMLInputElement>(node)) {
-        return input->isDateField()
-        || input->isDateTimeLocalField()
-        || input->isMonthField()
-        || input->isTimeField()
-        || input->isWeekField();
-    }
-
-    return false;
 }
 
 static RoundedShape shapeForButton(const RenderElement& box, const FloatRect& rect, ShouldComputePath computePath = ShouldComputePath::Yes)
@@ -2193,7 +2180,7 @@ bool RenderThemeCocoa::paintButtonForVectorBasedControls(const RenderElement& bo
 #if PLATFORM(MAC)
         isWindowActive = states.contains(ControlStyle::State::WindowActive);
 #endif
-        if (isSubmitStyleButton(protect(box.element())) && isWindowActive)
+        if (isSubmitStyleButton(box) && isWindowActive)
             backgroundColor = controlTintColorWithContrast(protect(box.style()), styleColorOptions);
         else
             backgroundColor = colorCompositedOverCanvasColor(CSSValueID::AppleSystemOpaqueSecondaryFill, styleColorOptions);
@@ -2318,7 +2305,7 @@ bool RenderThemeCocoa::paintColorWellSwatchForVectorBasedControls(const RenderEl
 
     if (CheckedPtr colorWell = colorWellRenderer(box)) {
         auto& values = *colorWell->colorWellValues();
-        if (values.hasAlpha && !values.color.isOpaque()) {
+        if (!values.color.isOpaque()) {
             inputValueIsOpaque = false;
             primarySwatchColor = values.color;
             secondarySwatchColor = blendSourceOver(Color::black, primarySwatchColor);
@@ -3421,9 +3408,7 @@ bool RenderThemeCocoa::paintMenuListButtonDecorationsForVectorBasedControls(cons
     if (!formControlRefreshEnabled(box))
         return false;
 
-    RefPtr element = box.element();
-
-    if (!element || is<HTMLInputElement>(element))
+    if (!box.element() || box.elementName() == ElementName::HTML_input)
         return true;
 
     auto& context = paintInfo.context();
@@ -4769,7 +4754,7 @@ std::optional<RoundedShape> RenderThemeCocoa::shapeForInteractionRegion(const Re
 
 FloatSize RenderThemeCocoa::inflateRectForInteractionRegion(const RenderElement& box, FloatRect& rect)
 {
-    if (nodeIsDateOrTimeRelatedInput(protect(box.element()))) {
+    if (box.layoutBox().formControlKind() == Layout::Box::FormControlKind::DateOrTimeInput) {
         const auto cssBorderWidth = box.style().usedZoom();
         rect.inflate(cssBorderWidth);
         return { cssBorderWidth, cssBorderWidth };
@@ -5397,6 +5382,15 @@ void RenderThemeCocoa::adjustTextControlInnerTextStyle(Style::ComputedStyle& sty
 #endif
 
     RenderTheme::adjustTextControlInnerTextStyle(style, shadowHostStyle, shadowHost);
+}
+
+bool RenderThemeCocoa::isSubmitStyleButton(const RenderElement& renderer) const
+{
+    if (renderer.layoutBox().formControlKind() == Layout::Box::FormControlKind::SubmitInput)
+        return true;
+    // FIXME: Rebuild the renderer when the type of a button changes, so this can be part of the form control kind.
+    RefPtr button = dynamicDowncast<HTMLButtonElement>(renderer.element());
+    return button && button->isExplicitlySetSubmitButton();
 }
 
 bool RenderThemeCocoa::isSubmitStyleButton(const Node* node) const

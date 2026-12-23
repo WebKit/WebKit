@@ -98,9 +98,7 @@ namespace WebCore {
 
 void RenderTreeUpdater::ElementState::update(const Element& element, RenderElement& renderer)
 {
-    bool controlNeedsRepaint = updateControlStates(element, renderer);
-    controlNeedsRepaint |= updateFormControlValues(element, renderer);
-    if (controlNeedsRepaint)
+    if (updateControl(element, renderer))
         repaintControl(renderer);
 
     switchOnType(renderer,
@@ -188,6 +186,13 @@ static EnumSet<RenderElement::ControlState> controlStates(const Element& element
     return states;
 }
 
+bool RenderTreeUpdater::ElementState::updateControl(const Element& element, RenderElement& renderer)
+{
+    bool needsRepaint = updateControlStates(element, renderer);
+    needsRepaint |= updateFormControlValues(element, renderer);
+    return needsRepaint;
+}
+
 void RenderTreeUpdater::ElementState::repaintControl(RenderElement& renderer)
 {
     if (renderer.parent() && renderer.style().hasUsedAppearance())
@@ -209,10 +214,7 @@ bool RenderTreeUpdater::ElementState::updateFormControlValues(const Element& ele
         });
     }
     if (input->isColorControl()) {
-        return renderer.setColorWellValues({
-            .color = input->valueAsColor(),
-            .hasAlpha = input->alpha(),
-        });
+        return renderer.setColorWellValues({ .color = input->valueAsColor() });
     }
     return false;
 }

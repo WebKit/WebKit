@@ -48,6 +48,7 @@ Box::Box(UniqueRef<Style::ComputedStyle>&& style, ElementAttributes elementAttri
     : m_nodeType(elementAttributes.nodeType)
     , m_isAnonymous(elementAttributes.isAnonymous == IsAnonymous::Yes)
     , m_baseTypeFlags(baseTypeFlags.toRaw())
+    , m_formControlKind(std::to_underlying(elementAttributes.formControlKind))
     , m_style(WTF::move(style.get()))
 {
 }
@@ -56,6 +57,7 @@ Box::Box(const Style::ComputedStyle& style, ElementAttributes elementAttributes,
     : m_nodeType(elementAttributes.nodeType)
     , m_isAnonymous(elementAttributes.isAnonymous == IsAnonymous::Yes)
     , m_baseTypeFlags(baseTypeFlags.toRaw())
+    , m_formControlKind(std::to_underlying(elementAttributes.formControlKind))
     , m_style(style, Style::ComputedStyle::Clone)
 {
 }

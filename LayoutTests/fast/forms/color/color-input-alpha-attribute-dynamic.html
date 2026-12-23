@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<style>
+input { width: 60px; height: 40px; }
+</style>
+<input type="color" id="added" value="#ff000080">
+<input type="color" id="removed" value="#ff000080" alpha>
+<script>
+document.body.offsetWidth;
+if (window.internals)
+    internals.updateLayoutAndStyleForAllFrames();
+document.getElementById("added").setAttribute("alpha", "");
+document.getElementById("removed").removeAttribute("alpha");
+</script>

@@ -134,7 +134,7 @@
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderElement);
-WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FormControlValues);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(RenderElementFormControlValues);
 
 struct SameSizeAsRenderElement : public RenderObject, private Layout::ElementBox {
     SingleThreadPackedWeakPtr<RenderObject> firstChild;
@@ -195,33 +195,33 @@ bool RenderElement::setControlStates(EnumSet<ControlState> states)
     return !changedStates.isEmpty();
 }
 
-const FormControlValues::Switch* RenderElement::switchValues() const
+const RenderElementFormControlValues::Switch* RenderElement::switchValues() const
 {
     if (!hasRareData() || !rareData().formControlValues)
         return nullptr;
-    return std::get_if<FormControlValues::Switch>(&rareData().formControlValues->values);
+    return std::get_if<RenderElementFormControlValues::Switch>(&rareData().formControlValues->values);
 }
 
-const FormControlValues::ColorWell* RenderElement::colorWellValues() const
+const RenderElementFormControlValues::ColorWell* RenderElement::colorWellValues() const
 {
     if (!hasRareData() || !rareData().formControlValues)
         return nullptr;
-    return std::get_if<FormControlValues::ColorWell>(&rareData().formControlValues->values);
+    return std::get_if<RenderElementFormControlValues::ColorWell>(&rareData().formControlValues->values);
 }
 
-bool RenderElement::setSwitchValues(const FormControlValues::Switch& values)
+bool RenderElement::setSwitchValues(const RenderElementFormControlValues::Switch& values)
 {
     if (auto* current = switchValues(); current && *current == values)
         return false;
-    ensureRareData().formControlValues = makeUnique<FormControlValues>(FormControlValues { values });
+    ensureRareData().formControlValues = makeUnique<RenderElementFormControlValues>(RenderElementFormControlValues { values });
     return true;
 }
 
-bool RenderElement::setColorWellValues(const FormControlValues::ColorWell& values)
+bool RenderElement::setColorWellValues(const RenderElementFormControlValues::ColorWell& values)
 {
     if (auto* current = colorWellValues(); current && *current == values)
         return false;
-    ensureRareData().formControlValues = makeUnique<FormControlValues>(FormControlValues { values });
+    ensureRareData().formControlValues = makeUnique<RenderElementFormControlValues>(RenderElementFormControlValues { values });
     return true;
 }
 

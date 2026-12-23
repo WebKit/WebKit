@@ -213,6 +213,9 @@ void ColorInputType::setValue(const String& value, bool valueChanged, TextFieldE
 
 void ColorInputType::attributeChanged(const QualifiedName& name)
 {
+    if (name == alphaAttr || name == colorspaceAttr)
+        updateColorSwatch();
+
     if (name == valueAttr) {
         updateColorSwatch();
 

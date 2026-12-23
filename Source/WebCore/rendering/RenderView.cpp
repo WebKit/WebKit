@@ -372,7 +372,7 @@ CheckedPtr<RenderElement> RenderView::rendererForRootBackground() const
         return documentRenderer;
 
     // We propagate the background only for HTML content.
-    if (!is<HTMLHtmlElement>(documentRenderer->element()))
+    if (documentRenderer->elementName() != ElementName::HTML_html)
         return documentRenderer;
 
     if (documentRenderer->shouldApplyAnyContainment())

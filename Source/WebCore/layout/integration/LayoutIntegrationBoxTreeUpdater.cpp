@@ -30,6 +30,7 @@
 #include "FontCascadeInlines.h"
 #include "FontSelector.h"
 #include "FormattingContextBoxIterator.h"
+#include "HTMLInputElement.h"
 #include "LayoutElementBox.h"
 #include "RenderBlock.h"
 #include "RenderBlockFlow.h"
@@ -242,7 +243,19 @@ Layout::Box::ElementAttributes elementAttributes(const RenderObject& renderer)
             return Layout::Box::NodeType::InlineBox;
         return Layout::Box::NodeType::GenericElement;
     }();
-    return { nodeType, renderer.isAnonymous() ? Layout::Box::IsAnonymous::Yes : Layout::Box::IsAnonymous::No };
+    auto formControlKind = [&] {
+        RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.node());
+        if (!input)
+            return Layout::Box::FormControlKind::None;
+        if (input->isSubmitButton())
+            return Layout::Box::FormControlKind::SubmitInput;
+        if (input->isDateField() || input->isDateTimeLocalField() || input->isMonthField() || input->isTimeField() || input->isWeekField())
+            return Layout::Box::FormControlKind::DateOrTimeInput;
+        if (input->isTextField() && !input->isSearchField())
+            return Layout::Box::FormControlKind::TextField;
+        return Layout::Box::FormControlKind::None;
+    }();
+    return { nodeType, renderer.isAnonymous() ? Layout::Box::IsAnonymous::Yes : Layout::Box::IsAnonymous::No, formControlKind };
 }
 
 void updateFirstLineStyleState(RenderElement& renderer)

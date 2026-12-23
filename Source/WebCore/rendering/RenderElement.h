@@ -63,8 +63,8 @@ struct Content;
 }
 
 // Values of form controls that the theme draws on a renderer without its own renderer class.
-struct FormControlValues {
-    WTF_MAKE_STRUCT_TZONE_ALLOCATED(FormControlValues);
+struct RenderElementFormControlValues {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(RenderElementFormControlValues);
 
     struct Switch {
         bool isVisuallyOn { false };
@@ -76,7 +76,6 @@ struct FormControlValues {
     };
     struct ColorWell {
         Color color;
-        bool hasAlpha { false };
 
         bool operator==(const ColorWell&) const = default;
     };
@@ -363,13 +362,13 @@ public:
         HighestEnumValue = Autofilled
     };
     EnumSet<ControlState> controlStates() const { return EnumSet<ControlState>::fromRaw(m_styleImageClientAndControlStates.type()); }
-    // These return whether the change needs a repaint.
-    bool setControlStates(EnumSet<ControlState>);
+    const RenderElementFormControlValues::Switch* switchValues() const;
+    const RenderElementFormControlValues::ColorWell* colorWellValues() const;
 
-    const FormControlValues::Switch* switchValues() const;
-    const FormControlValues::ColorWell* colorWellValues() const;
-    bool setSwitchValues(const FormControlValues::Switch&);
-    bool setColorWellValues(const FormControlValues::ColorWell&);
+    // The control setters return whether the change needs a repaint.
+    bool setControlStates(EnumSet<ControlState>);
+    bool setSwitchValues(const RenderElementFormControlValues::Switch&);
+    bool setColorWellValues(const RenderElementFormControlValues::ColorWell&);
 
     RenderObject* attachRendererInternal(RenderPtr<RenderObject> child, RenderObject* beforeChild);
     RenderPtr<RenderObject> detachRendererInternal(RenderObject&);

@@ -103,7 +103,7 @@ RenderLayerScrollableArea::RenderLayerScrollableArea(RenderLayer& layer)
     : m_layer(layer)
 {
     auto& renderer = m_layer->renderer();
-    if (renderer.pageSettings().cssScrollAnchoringEnabled && !is<HTMLHtmlElement>(renderer.element()) && !is<HTMLBodyElement>(renderer.element()))
+    if (renderer.pageSettings().cssScrollAnchoringEnabled && renderer.elementName() != ElementName::HTML_html && renderer.elementName() != ElementName::HTML_body)
         lazyInitialize(m_scrollAnchoringController, WTF::makeUnique<ScrollAnchoringController>(*this));
 }
 

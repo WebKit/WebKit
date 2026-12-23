@@ -26,8 +26,8 @@
 #include "config.h"
 #include "SubtreeScrollbarChangesState.h"
 
-#include "HTMLTextAreaElement.h"
 #include "LocalFrameViewLayoutContext.h"
+#include "NodeName.h"
 #include "RenderBlock.h"
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
@@ -38,7 +38,7 @@ namespace WebCore {
 bool SubtreeScrollbarChangesState::isEligibleForScrollbarHandlingByAncestor(const RenderBlock& renderer)
 {
     // Textareas have some behavior related to how scrollbars are incorporated into their sizing that needs some investigating.
-    return !is<HTMLTextAreaElement>(renderer.element());
+    return renderer.elementName() != ElementName::HTML_textarea;
 }
 
 EnumSet<LogicalBoxAxis> SubtreeScrollbarChangesState::sizesAffectedForSubtreeRootFromScrollbarChanges(const RenderBlock& rendererWithScrollbarChanges, EnumSet<ScrollbarOrientation> orientationsForChangedScrollbars) const

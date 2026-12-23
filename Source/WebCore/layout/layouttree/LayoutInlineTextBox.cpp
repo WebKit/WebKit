@@ -44,7 +44,7 @@ static_assert(std::to_underlying(InlineTextBox::ContentCharacteristic::HighestEn
 static_assert(std::to_underlying(SynthesizedGlyph::PickerDown) + 1 < 4, "Content glyph must fit in Box::m_textContentGlyph");
 
 InlineTextBox::InlineTextBox(const Style::ComputedStyle& style, std::optional<SynthesizedGlyph> contentGlyph)
-    : Box(style, { NodeType::Text, IsAnonymous::Yes }, Box::InlineTextBoxFlag)
+    : Box(style, { NodeType::Text, IsAnonymous::Yes, FormControlKind::None }, Box::InlineTextBoxFlag)
 {
     m_textContentGlyph = contentGlyph ? std::to_underlying(*contentGlyph) + 1 : 0;
 }
