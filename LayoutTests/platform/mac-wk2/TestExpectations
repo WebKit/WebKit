@@ -2831,3 +2831,4 @@ webkit.org/b/337344 http/wpt/service-workers/cache-control-request.html [ Pass F
 webkit.org/b/337345 http/tests/site-isolation/inspector/debugger/pause-does-not-ask-targets-in-another-process-created-during-pause.html [ Pass Failure ]
 webkit.org/b/313075 fast/events/before-unload-navigate-different-window.html [ Pass Failure ]
 webkit.org/b/337387 http/tests/site-isolation/accessibility/client/iframe-scroll-area-bounds-after-repaint.html [ Pass Timeout ]
+webkit.org/b/337389 [ Release ] compositing/layer-creation/overlap-animation.html [ Pass Failure ]
