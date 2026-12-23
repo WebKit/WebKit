@@ -77,6 +77,12 @@ void RedirectSOAuthorizationSession::completeInternal(const ResourceResponse& re
     }
 
     if (response.httpStatusCode() == httpStatus302Found) {
+        URL locationURL { response.httpHeaderFields().get(HTTPHeaderName::Location).impl() };
+        if (!locationURL.protocolIsInHTTPFamily()) {
+            AUTHORIZATIONSESSION_RELEASE_LOG("completeInternal: httpState=%d, so falling back to web path.", response.httpStatusCode());
+            fallBackToWebPathInternal();
+            return;
+        }
         invokeCallback(true);
 #if PLATFORM(IOS) || PLATFORM(VISION)
         // MobileSafari has a WBSURLSpoofingMitigator, which will not display the provisional URL for navigations without user gestures.
@@ -87,12 +93,12 @@ void RedirectSOAuthorizationSession::completeInternal(const ResourceResponse& re
         // show an empty URL or a blank page. These changes ensure a relevant URL bar and useful page content during the load.
         if (!navigationAction->isProcessingUserGesture()) {
             page->setShouldSuppressSOAuthorizationInNextNavigationPolicyDecision();
-            auto html = makeUTF8CString(makeString("<script>location = '"_s, response.httpHeaderFields().get(HTTPHeaderName::Location), "'</script>"_s));
+            auto html = makeUTF8CString(makeString("<script>location = '"_s, locationURL.string(), "'</script>"_s));
             page->loadData(SharedBuffer::create(html.span()), "text/html"_s, "UTF-8"_s, navigationAction->request().url().string(), nullptr, navigationAction->shouldOpenExternalURLsPolicy());
             return;
         }
 #endif
-        page->loadRequest(ResourceRequest(response.httpHeaderFields().get(HTTPHeaderName::Location)));
+        page->loadRequest(ResourceRequest(WTF::move(locationURL)));
         return;
     }
 
