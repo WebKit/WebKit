@@ -1,0 +1,6 @@
+
+PASS multiEntry index on the object store keyPath stores each subkey of an array primary key
+PASS multiEntry index created on the object store keyPath after the record was added stores each subkey
+PASS multiEntry index on the object store keyPath stores duplicate subkeys of an array primary key once
+PASS multiEntry index on the object store keyPath stores a non-array primary key as is
+
