@@ -1,0 +1,11 @@
+
+PASS setPathData() with a segment without values throws a TypeError and leaves d unchanged
+PASS setPathData() with a segment without type throws a TypeError and leaves d unchanged
+PASS setPathData() with values that is a number throws a TypeError and leaves d unchanged
+PASS setPathData() with a Symbol in values throws a TypeError and leaves d unchanged
+PASS setPathData() with null throws a TypeError and leaves d unchanged
+PASS setPathData() with a plain object instead of a sequence throws a TypeError and leaves d unchanged
+PASS setPathData() converts numeric strings in values to numbers
+PASS setPathData() with a value that converts to NaN removes d
+PASS setPathData() with a value too large for a float removes d
+
