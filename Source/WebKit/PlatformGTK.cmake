@@ -516,6 +516,8 @@ GLIB_COMPILE_RESOURCES(
                   ${WebCore_DERIVED_SOURCES_DIR}
                   ${CMAKE_SOURCE_DIR}/Source/WebCore/platform/audio/resources
                   ${CMAKE_SOURCE_DIR}/Source/WebKit/Resources/gtk
+    DEPENDS       WebCore_GenerateQuirkTable
+                  ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl
 )
 
 if (ENABLE_WAYLAND_TARGET)

@@ -23,7 +23,7 @@ endif ()
 function(GLIB_COMPILE_RESOURCES)
     set(zeroArgKeywords "")
     set(oneArgKeywords OUTPUT SOURCE_XML)
-    set(manyArgsKeywords RESOURCE_DIRS)
+    set(manyArgsKeywords RESOURCE_DIRS DEPENDS)
     cmake_parse_arguments(
         PARSE_ARGV 0 ARG
         "${zeroArgKeywords}" "${oneArgKeywords}" "${manyArgsKeywords}"
@@ -54,7 +54,7 @@ function(GLIB_COMPILE_RESOURCES)
 
     add_custom_command(
         OUTPUT  ${ARG_OUTPUT} ${ARG_OUTPUT}.deps
-        DEPENDS ${ARG_SOURCE_XML}
+        DEPENDS ${ARG_SOURCE_XML} ${ARG_DEPENDS}
         DEPFILE ${ARG_OUTPUT}.deps
         COMMAND ${CMAKE_COMMAND} -E make_directory "${output_dir}"
         COMMAND ${GLIB_COMPILE_RESOURCES_EXECUTABLE}

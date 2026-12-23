@@ -379,6 +379,8 @@ GLIB_COMPILE_RESOURCES(
                   ${WebCore_DERIVED_SOURCES_DIR}
                   ${CMAKE_SOURCE_DIR}/Source/WebCore/platform/audio/resources
                   ${CMAKE_SOURCE_DIR}/Source/WebKit/Resources/wpe
+    DEPENDS       WebCore_GenerateQuirkTable
+                  ${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl
 )
 
 list(APPEND WebKit_PRIVATE_INCLUDE_DIRECTORIES
