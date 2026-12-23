@@ -209,6 +209,7 @@ void RenderMultiColumnFlow::addFragmentToThread(RenderFragmentContainer* fragmen
         m_fragmentList.insertBefore(it, *columnSet);
     } else
         m_fragmentList.add(*columnSet);
+    fragmentListDidChange();
 }
 
 void RenderMultiColumnFlow::willBeRemovedFromTree()
