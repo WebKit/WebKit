@@ -139,7 +139,7 @@ BorderShapePainter BorderShapePainter::shapeForOffsetRect(const UsedStyle& usedS
 {
     auto usedEdgeWidths = applyClosedEdges(edgeWidths, closedEdges);
 
-    if (usedStyle.computedStyle().hasBorderShape()) {
+    if (usedStyle.hasBorderShape()) {
         // The edges are derived by offsetting the outer edge of the border-shape, rather than resolving the shape against the offset rect,
         // so that the offset is the same all around the shape.
         auto shape = BorderShapePainter { offsetRect, usedEdgeWidths };
@@ -517,24 +517,31 @@ bool BorderShapePainter::hasNonRoundCornerShape() const
         || isShaped(m_cornerCurvatures.bottomRight(), radii.bottomRight(), shapingRadii.bottomRight());
 }
 
-Vector<FloatPoint> BorderShapePainter::outerShapeAsPolygon(float tolerance) const
+Vector<Vector<FloatPoint>> BorderShapePainter::outerShapeAsPolygons(float deviceScaleFactor, float tolerance) const
 {
+    // border-shape paths are laid out in the same coordinate space as the border rect, and can extend outside it.
+    if (requiresPathBasedRendering())
+        return PathUtilities::flattenPath(pathForOuterShape(deviceScaleFactor), tolerance);
+
     if (!hasNonRoundCornerShape())
         return { };
 
     // This doesn't do pixel snapping, but the result is used for layout purposes, so that's OK.
     auto path = pathForOuterCornerShape(FloatRoundedRect { m_borderRect }, offsetReferenceRect());
-    return PathUtilities::flattenPathToContour(path, tolerance);
+    return PathUtilities::flattenPath(path, tolerance);
 }
 
-Vector<FloatPoint> BorderShapePainter::innerShapeAsPolygon(float tolerance) const
+Vector<Vector<FloatPoint>> BorderShapePainter::innerShapeAsPolygons(float deviceScaleFactor, float tolerance) const
 {
+    if (requiresPathBasedRendering())
+        return PathUtilities::flattenPath(pathForInnerShape(deviceScaleFactor), tolerance);
+
     if (!hasNonRoundCornerShape())
         return { };
 
     // This doesn't do pixel snapping, but the result is used for layout purposes, so that's OK.
     auto path = pathForInnerCornerShape(FloatRoundedRect { m_borderRect }, FloatRoundedRect { m_innerEdgeRect }, offsetReferenceRect());
-    return PathUtilities::flattenPathToContour(path, tolerance);
+    return PathUtilities::flattenPath(path, tolerance);
 }
 
 Path BorderShapePainter::pathForOuterRoundedRect(const FloatRoundedRect& outerSnapped) const

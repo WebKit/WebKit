@@ -71,6 +71,8 @@ public:
         AxisPosition<ParentFormattingContextRoot> marginBoxBottom() const { return AxisPosition<ParentFormattingContextRoot> { m_marginBoxRect.bottom() }; }
         AxisPosition<ParentFormattingContextRoot> marginBoxLeft() const { return AxisPosition<ParentFormattingContextRoot> { m_marginBoxRect.left() }; }
         AxisPosition<ParentFormattingContextRoot> marginBoxRight() const { return AxisPosition<ParentFormattingContextRoot> { m_marginBoxRect.right() }; }
+        // The bottom of the area that can affect wrapping. Normally the margin box, but a border-shape can extend below it.
+        AxisPosition<ParentFormattingContextRoot> wrappingAreaBottom() const;
         LayoutSize marginBoxSize() const { return m_marginBoxRect.size(); }
         AxisPosition<ParentFormattingContextRoot> borderBoxTop() const { return AxisPosition<ParentFormattingContextRoot> { BoxGeometry::borderBoxRect(m_absoluteBoxGeometry).top() }; }
         AxisPosition<ParentFormattingContextRoot> borderBoxLeft() const { return AxisPosition<ParentFormattingContextRoot> { BoxGeometry::borderBoxRect(m_absoluteBoxGeometry).left() }; }

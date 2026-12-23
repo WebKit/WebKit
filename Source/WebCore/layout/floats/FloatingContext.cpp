@@ -372,18 +372,23 @@ static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPo
 
     if (floatItem.isStartPositioned()) {
         auto shapeRight = floatItem.borderBoxLeft() + LayoutUnit { segment.logicalRight };
-        return std::pair { std::min(shapeRight, floatItem.marginBoxRight()), bottom };
+        auto rightEdge = shape->isClippedToMarginBox() ? std::min(shapeRight, floatItem.marginBoxRight()) : shapeRight;
+        return std::pair { rightEdge, bottom };
     }
     auto shapeLeft = floatItem.borderBoxLeft() + LayoutUnit { segment.logicalLeft };
-    return std::pair { std::max(shapeLeft, floatItem.marginBoxLeft()), bottom };
+    auto leftEdge = shape->isClippedToMarginBox() ? std::max(shapeLeft, floatItem.marginBoxLeft()) : shapeLeft;
+    return std::pair { leftEdge, bottom };
 }
 
 static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeFloatEdgeAndBottom(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight)
 {
-    if (!floatContainsLine(floatItem, candidateTop, candidateBottom, candidateHeight))
+    // A shape that isn't clipped to the margin box (border-shape) can affect lines outside the margin box; computeShapeEdge() checks the shape's own bounds.
+    RefPtr shape = floatItem.shape();
+    bool mayAffectLinesOutsideMarginBox = shape && !shape->isClippedToMarginBox();
+    if (!mayAffectLinesOutsideMarginBox && !floatContainsLine(floatItem, candidateTop, candidateBottom, candidateHeight))
         return { };
 
-    if (floatItem.shape())
+    if (shape)
         return computeShapeEdge(floatItem, candidateTop, candidateHeight);
 
     auto edge = floatItem.isStartPositioned() ? floatItem.marginBoxRight() : floatItem.marginBoxLeft();
