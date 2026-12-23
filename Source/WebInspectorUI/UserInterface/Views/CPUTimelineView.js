@@ -813,7 +813,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
 
         let graphWidth = (graphEndTime - graphStartTime) / secondsPerPixel;
         let size = new WI.Size(graphWidth, CPUTimelineView.indicatorViewHeight);
-        this._cpuUsageView.updateMainThreadIndicator(this._statisticsData.samples, size, visibleEndTime, xScaleIndicatorRange);
+        this._cpuUsageView.updateMainThreadIndicator(this._statisticsData.sampleSegments, size, visibleEndTime, xScaleIndicatorRange);
 
         this._layoutEnergyChart(average, visibleDuration);
 
@@ -828,9 +828,9 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         this._breakdownSubtitleElement.textContent = hasMultipleProcesses ? WI.UIString("Main Threads") : WI.UIString("Main Thread");
         this._breakdownSubtitleElement.title = hasMultipleProcesses ? WI.UIString("Breakdown of time spent on the main threads") : WI.UIString("Breakdown of time spent on the main thread");
 
-        let {samples, samplesScript, samplesLayout, samplesPaint, samplesStyle, samplesIdle} = this._statisticsData;
+        let {samplesCount, samplesScript, samplesLayout, samplesPaint, samplesStyle, samplesIdle} = this._statisticsData;
 
-        let nonIdleSamplesCount = samples.length - samplesIdle;
+        let nonIdleSamplesCount = samplesCount - samplesIdle;
         if (!nonIdleSamplesCount) {
             this._breakdownChart.clear();
             this._breakdownChart.needsLayout();
@@ -1224,11 +1224,12 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
     _computeStatisticsData(startTime, endTime)
     {
         // Compute per-millisecond samples of what the main thread was doing.
-        // We construct an array for every millisecond of the span the script and
-        // layout records cover between the start and end time, and mark each
-        // millisecond with the best representation of the work that was being
-        // done at that time. We start by populating the samples with all of the
-        // script periods and then override with layout and rendering samples.
+        // We mark each millisecond of the span the script and layout records
+        // cover between the start and end time with the best representation of
+        // the work that was being done at that time, and keep the marked ranges
+        // as a list of disjoint segments. We start by populating the samples
+        // with all of the script periods and then override with layout and
+        // rendering samples.
         // This means a forced layout would be counted as a layout:
         //
         // Initial:        [ ------, ------, ------, ------, ------ ]
@@ -1379,31 +1380,30 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         millisecondEndTime = Number.constrain(Math.round(recordsEndTime * 1000), millisecondStartTime, millisecondEndTime);
         let millisecondDuration = millisecondEndTime - millisecondStartTime;
 
-        let samples = new Array(millisecondDuration);
+        // Sorted, disjoint; a later paint replaces what it covers.
+        let sampleSegments = [];
 
-        function markRecordEntries(records, callback) {
-            for (let record of records) {
-                let recordStart = Math.round(record.startTime * 1000);
-                let recordEnd = Math.round(record.endTime * 1000);
-                if (recordStart > millisecondEndTime)
+        function appendSegmentsFromSamples(samples, baseIndex) {
+            let segmentStartIndex = 0;
+            let segmentType = undefined;
+            for (let i = 0; i <= samples.length; ++i) {
+                let type = i < samples.length ? samples[i] : undefined;
+                if (type === segmentType)
                     continue;
-                if (recordEnd < millisecondStartTime)
-                    continue;
-
-                recordStart = Math.max(recordStart, millisecondStartTime);
-                recordEnd = Math.min(recordEnd, millisecondEndTime);
-
-                let value = callback(record);
-                for (let t = recordStart; t <= recordEnd; ++t)
-                    samples[t - millisecondStartTime] = value;
+                if (segmentType !== undefined) {
+                    let startIndex = baseIndex + segmentStartIndex;
+                    let lastSegment = sampleSegments.lastValue;
+                    if (lastSegment && lastSegment.type === segmentType && lastSegment.endIndex + 1 === startIndex)
+                        lastSegment.endIndex = baseIndex + i - 1;
+                    else
+                        sampleSegments.push({startIndex, endIndex: baseIndex + i - 1, type: segmentType});
+                }
+                segmentType = type;
+                segmentStartIndex = i;
             }
         }
 
-        markRecordEntries(scriptRecords, (record) => {
-            return CPUTimelineView.SampleType.JavaScript;
-        });
-
-        markRecordEntries(layoutRecords, (record) => {
+        function sampleTypeForLayoutRecord(record) {
             switch (record.eventType) {
             case WI.LayoutTimelineRecord.EventType.RecalculateStyles:
                 return CPUTimelineView.SampleType.Style;
@@ -1414,35 +1414,91 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
             case WI.LayoutTimelineRecord.EventType.Composite:
                 return CPUTimelineView.SampleType.Paint;
             }
-        });
+        }
 
-        let samplesIdle = 0;
+        // Group the painted ranges into clusters separated by more than maxIdleMillisecondsInCluster
+        // of idle time and mark each cluster in an array of its own, so a long pause costs nothing.
+        const maxIdleMillisecondsInCluster = 1000;
+        let paintedRecords = [];
+        let maxSampleIndex = -1;
+
+        function collectRecordEntries(records, callback) {
+            for (let record of records) {
+                let recordStart = Math.round(record.startTime * 1000);
+                let recordEnd = Math.round(record.endTime * 1000);
+                if (recordStart > millisecondEndTime)
+                    continue;
+                if (recordEnd < millisecondStartTime)
+                    continue;
+
+                recordStart = Math.max(recordStart, millisecondStartTime);
+                recordEnd = Math.min(recordEnd, millisecondEndTime);
+                if (!(recordStart <= recordEnd))
+                    continue;
+
+                let endIndex = recordEnd - millisecondStartTime;
+                if (endIndex > maxSampleIndex)
+                    maxSampleIndex = endIndex;
+                paintedRecords.push({startIndex: recordStart - millisecondStartTime, endIndex, type: callback(record)});
+            }
+        }
+
+        collectRecordEntries(scriptRecords, (record) => CPUTimelineView.SampleType.JavaScript);
+        collectRecordEntries(layoutRecords, sampleTypeForLayoutRecord);
+
+        let clusters = [];
+        for (let entry of paintedRecords.slice().sort((a, b) => a.startIndex - b.startIndex)) {
+            let cluster = clusters.lastValue;
+            if (!cluster || entry.startIndex > cluster.endIndex + maxIdleMillisecondsInCluster + 1)
+                clusters.push({startIndex: entry.startIndex, endIndex: entry.endIndex, samples: null});
+            else if (entry.endIndex > cluster.endIndex)
+                cluster.endIndex = entry.endIndex;
+        }
+        for (let cluster of clusters)
+            cluster.samples = new Array(cluster.endIndex - cluster.startIndex + 1);
+
+        for (let entry of paintedRecords) {
+            let cluster = clusters[clusters.upperBound(entry.startIndex, (startIndex, cluster) => startIndex - cluster.startIndex) - 1];
+            let samples = cluster.samples;
+            let baseIndex = cluster.startIndex;
+            let type = entry.type;
+            for (let t = entry.startIndex; t <= entry.endIndex; ++t)
+                samples[t - baseIndex] = type;
+        }
+
+        for (let cluster of clusters)
+            appendSegmentsFromSamples(cluster.samples, cluster.startIndex);
+
+        // A record on the last millisecond makes the span one longer.
+        let samplesCount = Math.max(millisecondDuration, maxSampleIndex + 1);
+
+        let samplesIdle = samplesCount;
         let samplesScript = 0;
         let samplesLayout = 0;
         let samplesPaint = 0;
         let samplesStyle = 0;
-        for (let i = 0; i < samples.length; ++i) {
-            switch (samples[i]) {
-            case undefined:
-                samplesIdle++;
-                break;
+        for (let segment of sampleSegments) {
+            let segmentLength = segment.endIndex - segment.startIndex + 1;
+            samplesIdle -= segmentLength;
+            switch (segment.type) {
             case CPUTimelineView.SampleType.JavaScript:
-                samplesScript++;
+                samplesScript += segmentLength;
                 break;
             case CPUTimelineView.SampleType.Layout:
-                samplesLayout++;
+                samplesLayout += segmentLength;
                 break;
             case CPUTimelineView.SampleType.Paint:
-                samplesPaint++;
+                samplesPaint += segmentLength;
                 break;
             case CPUTimelineView.SampleType.Style:
-                samplesStyle++;
+                samplesStyle += segmentLength;
                 break;
             }
         }
 
         return {
-            samples,
+            sampleSegments,
+            samplesCount,
             millisecondStartTime,
             samplesIdle,
             samplesScript,
