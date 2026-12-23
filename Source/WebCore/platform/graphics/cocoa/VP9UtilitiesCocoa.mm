@@ -45,6 +45,7 @@
 #import "TrackInfo.h"
 #import "VideoDecoder.h"
 #import <JavaScriptCore/DataView.h>
+#import <atomic>
 #import <webm/common/vp9_header_parser.h>
 #import <wtf/cf/VectorCF.h>
 #import <wtf/text/StringToIntegerConversion.h>
@@ -215,6 +216,18 @@ NODELETE static bool isVP9HardwareDecoderAvailabilityKnown()
     return VP9TestingOverrides::singleton().hardwareDecoderDisabled() || VP9TestingOverrides::singleton().vp9HardwareDecoderEnabledOverride();
 }
 
+static std::atomic<bool> s_vpxDecodingAvailable { false };
+
+void setVPXDecodingAvailable()
+{
+    s_vpxDecodingAvailable = true;
+}
+
+NODELETE static bool isVPXDecodingAvailable()
+{
+    return s_vpxDecodingAvailable || VideoDecoder::isVPXSupported();
+}
+
 bool isVP9DecoderAvailable()
 {
     if (isSWDecodersAlwaysEnabled())
@@ -222,13 +235,13 @@ bool isVP9DecoderAvailable()
 #if PLATFORM(IOS) || PLATFORM(VISION)
     return vp9HardwareDecoderAvailable();
 #else
-    return (shouldEnableSWVP9Decoder() && VideoDecoder::isVPXSupported()) || vp9HardwareDecoderAvailable();
+    return (shouldEnableSWVP9Decoder() && isVPXDecodingAvailable()) || vp9HardwareDecoderAvailable();
 #endif
 }
 
 bool isVP8DecoderAvailable()
 {
-    return VideoDecoder::isVPXSupported();
+    return isVPXDecodingAvailable();
 }
 
 bool vp9HardwareDecoderAvailable()
