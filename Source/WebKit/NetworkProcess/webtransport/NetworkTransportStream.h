@@ -84,6 +84,9 @@ private:
     NetworkTransportStream();
 #endif
     void receiveLoop();
+    void handleConnectionFailure();
+
+    enum class ReceiveState : uint8_t { Idle, Pending, PendingAfterConnectionFailure };
 
     const WebCore::WebTransportStreamIdentifier m_identifier;
     WeakPtr<NetworkTransportSession> m_session;
@@ -92,6 +95,7 @@ private:
 #endif
     NetworkTransportStreamType m_streamType;
     NetworkTransportStreamState m_streamState;
+    ReceiveState m_receiveState { ReceiveState::Idle };
     uint64_t m_bytesSent { 0 };
     uint64_t m_bytesReceived { 0 };
 };

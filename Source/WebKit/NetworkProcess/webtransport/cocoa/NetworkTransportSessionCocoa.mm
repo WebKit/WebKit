@@ -218,7 +218,8 @@ static RetainPtr<nw_parameters_t> createParameters(NetworkConnectionToWebProcess
         MAYBE_SOFT_LINK(nw_webtransport_options_set_initial_max_streams_bidi)(options, maxStreamsBidi);
         for (auto& header : borrow(additionalHeaders))
             MAYBE_SOFT_LINK(nw_webtransport_options_add_connect_request_header)(options, makeUTF8CString(header.key).legacyCStringPointer(), makeUTF8CString(header.value).legacyCStringPointer());
-        MAYBE_SOFT_LINK(nw_webtransport_options_add_connect_request_header)(options, "wt-available-protocols", makeUTF8CString(protocols).legacyCStringPointer());
+        if (!protocols.isEmpty())
+            MAYBE_SOFT_LINK(nw_webtransport_options_add_connect_request_header)(options, "wt-available-protocols", makeUTF8CString(protocols).legacyCStringPointer());
     };
 
     auto configureTLS = [
@@ -572,10 +573,7 @@ void NetworkTransportSession::receiveDatagramLoop()
         if (!protectedThis)
             return;
         if (error) {
-            if (protectedThis->isSessionClosed())
-                return;
-            if (nw_error_get_error_domain(error) != nw_error_domain_posix || nw_error_get_error_code(error) != ECANCELED)
-                protectedThis->receiveDatagram({ }, false, WebCore::Exception(WebCore::ExceptionCode::NetworkError));
+            // Session failure leads to datagram connection failure.
             return;
         }
 
@@ -607,12 +605,17 @@ void NetworkTransportSession::terminate(WebCore::WebTransportSessionErrorCode co
         MAYBE_SOFT_LINK(nw_webtransport_metadata_set_session_error_message)(m_sessionMetadata.get(), message.legacyCStringPointer());
     }
 
+    cancelConnections();
+}
+
+void NetworkTransportSession::cancelConnections()
+{
     if (m_datagramConnection)
         nw_connection_cancel(m_datagramConnection.get());
 
     auto streams = std::exchange(m_streams, { });
     for (auto& stream : borrow(streams).values())
-        stream->cancel(code);
+        stream->cancel(std::nullopt);
 
     nw_connection_group_cancel(m_connectionGroup.get());
 }

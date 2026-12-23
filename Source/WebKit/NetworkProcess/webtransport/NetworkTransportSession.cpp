@@ -50,6 +50,7 @@ NetworkTransportSession::~NetworkTransportSession()
         streamRequest.completionHandler(std::nullopt);
     for (auto&& request : std::exchange(m_exportKeyingMaterialRequestsBeforeInitialization, { }))
         request.completionHandler(std::nullopt);
+    cancelConnections();
 }
 
 IPC::Connection* NetworkTransportSession::messageSenderConnection() const
@@ -264,6 +265,10 @@ void NetworkTransportSession::createStream(NetworkTransportStreamType, Completio
 }
 
 void NetworkTransportSession::terminate(WebCore::WebTransportSessionErrorCode, UTF8CString&&)
+{
+}
+
+void NetworkTransportSession::cancelConnections()
 {
 }
 

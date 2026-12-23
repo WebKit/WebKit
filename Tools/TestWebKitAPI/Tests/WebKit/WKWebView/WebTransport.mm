@@ -325,6 +325,98 @@ TEST(WebTransport, Unidirectional)
     EXPECT_TRUE(challenged);
 }
 
+TEST(WebTransport, ServerStreamsWithSeparateFin)
+{
+    constexpr unsigned streamCount = 8;
+
+    WebTransportServer server([&](ConnectionGroup group) -> ConnectionTask {
+        auto connection = co_await group.receiveIncomingConnection();
+        co_await connection.awaitableReceiveBytes();
+        Vector<Connection> streams;
+        for (unsigned i = 0; i < streamCount; i++) {
+            auto stream = group.createWebTransportConnection(ConnectionGroup::ConnectionType::Unidirectional);
+            co_await stream.awaitableSend("abc"_str, false);
+            co_await stream.awaitableSend(Vector<uint8_t> { }, true);
+            streams.append(WTF::move(stream));
+        }
+    }, nullptr, WebTransportServer::Protocol::H2);
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    enableWebTransport(configuration.get());
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    NSString *html = [NSString stringWithFormat:@""
+        "<script>async function test() {"
+        "  try {"
+        "    let t = new WebTransport('https://127.0.0.1:%d/');"
+        "    await t.ready;"
+        "    let c = await t.createUnidirectionalStream();"
+        "    let w = c.getWriter();"
+        "    await w.write(new TextEncoder().encode('go'));"
+        "    await w.close();"
+        "    let closed = 0, errors = 0, firstError = '';"
+        "    async function readToEnd(s) {"
+        "      let r = s.getReader();"
+        "      try {"
+        "        while (!(await r.read()).done) { }"
+        "        closed++;"
+        "      } catch (e) {"
+        "        errors++;"
+        "        if (!firstError) firstError = String(e);"
+        "      }"
+        "    }"
+        "    let sr = t.incomingUnidirectionalStreams.getReader();"
+        "    let reads = [];"
+        "    for (let i = 0; i < %u; i++) {"
+        "      let { value: s } = await sr.read();"
+        "      reads.push(readToEnd(s));"
+        "    }"
+        "    await Promise.all(reads);"
+        "    t.close();"
+        "    alert('closed ' + closed + ', errors ' + errors + (firstError ? ', first error ' + firstError : ''));"
+        "  } catch (e) { alert('caught ' + e); }"
+        "}; test();"
+        "</script>",
+        server.port(), streamCount];
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "closed 8, errors 0");
+}
+
+TEST(WebTransport, WebContentProcessCrashClosesSession)
+{
+    bool serverSawSessionEnd { false };
+    WebTransportServer server([&](ConnectionGroup group) -> ConnectionTask {
+        co_await group.awaitableFailure();
+        serverSawSessionEnd = true;
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    enableWebTransport(configuration.get());
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    NSString *html = [NSString stringWithFormat:@""
+        "<script>async function test() {"
+        "  try {"
+        "    let t = new WebTransport('https://127.0.0.1:%d/');"
+        "    await t.ready;"
+        "    alert('connected');"
+        "  } catch (e) { alert('caught ' + e); }"
+        "}; test();"
+        "</script>",
+        server.port()];
+    [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "connected");
+
+    [webView _killWebContentProcessAndResetState];
+    EXPECT_TRUE(Util::runFor(&serverSawSessionEnd, 5_s));
+}
+
 TEST(WebTransport, ServerBidirectional)
 {
     WebTransportServer echoServer([](ConnectionGroup group) -> ConnectionTask {

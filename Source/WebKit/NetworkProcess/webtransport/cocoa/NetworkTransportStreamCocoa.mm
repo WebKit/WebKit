@@ -84,38 +84,47 @@ void NetworkTransportStream::start(NetworkTransportStreamReadyHandler&& readyHan
                 return readyHandler(std::nullopt);
             if (!protectedThis)
                 return;
-            RefPtr session = protectedThis->m_session.get();
-            if (!session)
+            if (protectedThis->m_receiveState == ReceiveState::Pending) {
+                protectedThis->m_receiveState = ReceiveState::PendingAfterConnectionFailure;
                 return;
-
-            if (!session->isSessionClosed()) {
-                const auto defaultErrorCode = 0;
-                switch (protectedThis->m_streamState) {
-                case NetworkTransportStreamState::Ready: {
-                    session->streamSendError(protectedThis->m_identifier, defaultErrorCode);
-                    session->streamReceiveError(protectedThis->m_identifier, defaultErrorCode);
-                    break;
-                }
-                case NetworkTransportStreamState::ReadClosed: {
-                    session->streamSendError(protectedThis->m_identifier, defaultErrorCode);
-                    break;
-                }
-                case NetworkTransportStreamState::WriteClosed: {
-                    session->streamReceiveError(protectedThis->m_identifier, defaultErrorCode);
-                    break;
-                }
-                case NetworkTransportStreamState::Complete:
-                    break;
-                }
             }
-            protectedThis->m_streamState = NetworkTransportStreamState::Complete;
-            session->destroyStream(protectedThis->m_identifier, std::nullopt);
+            protectedThis->handleConnectionFailure();
             return;
         }
         }
     }).get());
     nw_connection_set_queue(m_connection.get(), mainDispatchQueueSingleton());
     nw_connection_start(m_connection.get());
+}
+
+void NetworkTransportStream::handleConnectionFailure()
+{
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    if (!session->isSessionClosed()) {
+        const auto defaultErrorCode = 0;
+        switch (m_streamState) {
+        case NetworkTransportStreamState::Ready: {
+            session->streamSendError(m_identifier, defaultErrorCode);
+            session->streamReceiveError(m_identifier, defaultErrorCode);
+            break;
+        }
+        case NetworkTransportStreamState::ReadClosed: {
+            session->streamSendError(m_identifier, defaultErrorCode);
+            break;
+        }
+        case NetworkTransportStreamState::WriteClosed: {
+            session->streamReceiveError(m_identifier, defaultErrorCode);
+            break;
+        }
+        case NetworkTransportStreamState::Complete:
+            break;
+        }
+    }
+    m_streamState = NetworkTransportStreamState::Complete;
+    session->destroyStream(m_identifier, std::nullopt);
 }
 
 void NetworkTransportStream::initializeReadyConnection()
@@ -244,15 +253,18 @@ void NetworkTransportStream::receiveLoop()
     if (m_streamState == NetworkTransportStreamState::ReadClosed || m_streamState == NetworkTransportStreamState::Complete)
         return;
 
+    m_receiveState = ReceiveState::Pending;
     nw_connection_receive(m_connection.get(), 0, std::numeric_limits<uint32_t>::max(), makeBlockPtr([weakThis = WeakPtr { *this }] (dispatch_data_t content, nw_content_context_t, bool withFin, nw_error_t error) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
+        bool connectionFailed = std::exchange(protectedThis->m_receiveState, ReceiveState::Idle) == ReceiveState::PendingAfterConnectionFailure;
         RefPtr session = protectedThis->m_session.get();
         if (!session)
             return;
         if (error) {
-            // Receive stream is errored only on incoming RESET_STREAM_AT or session error.
+            if (connectionFailed)
+                protectedThis->handleConnectionFailure();
             return;
         }
 
@@ -286,7 +298,11 @@ void NetworkTransportStream::receiveLoop()
             case NetworkTransportStreamState::Complete:
                 break;
             }
-        } else
+        }
+
+        if (connectionFailed)
+            protectedThis->handleConnectionFailure();
+        else if (!withFin)
             protectedThis->receiveLoop();
     }).get());
 }
