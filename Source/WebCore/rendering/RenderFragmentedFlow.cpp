@@ -72,6 +72,12 @@ static void forEachFragmentInRange(FragmentList& fragmentList, const RenderFragm
     }
 }
 
+static bool hasSingleFragment(const RenderFragmentContainerList& fragmentList)
+{
+    auto iterator = fragmentList.begin();
+    return iterator != fragmentList.end() && ++iterator == fragmentList.end();
+}
+
 RenderFragmentedFlow::RenderFragmentedFlow(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style)
     : RenderBlockFlow(type, document, WTF::move(style), BlockFlowFlag::IsFragmentedFlow)
     , m_fragmentsInvalidated(false)
@@ -262,7 +268,7 @@ CheckedPtr<RenderFragmentContainer> RenderFragmentedFlow::fragmentAtBlockOffset(
     if (m_fragmentList.computeIsEmpty())
         return nullptr;
 
-    if (m_fragmentList.computeSize() == 1 && extendLastFragment) {
+    if (extendLastFragment && hasSingleFragment(m_fragmentList)) {
         return const_cast<RenderFragmentContainer*>(&m_fragmentList.first());
     }
 
@@ -498,7 +504,7 @@ bool RenderFragmentedFlow::getFragmentRangeForBox(const RenderBox& box, RenderFr
     if (!hasValidFragmentInfo()) // We clear the ranges when we invalidate the fragments.
         return false;
 
-    if (m_fragmentList.computeSize() == 1) {
+    if (hasSingleFragment(m_fragmentList)) {
         startFragment = endFragment = const_cast<RenderFragmentContainer*>(&m_fragmentList.first());
         return true;
     }

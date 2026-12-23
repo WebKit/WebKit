@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<style>
+#multicol {
+    columns: 3;
+    column-gap: 10px;
+    width: 600px;
+}
+#multicol > h2 {
+    column-span: all;
+    margin: 0;
+    font-size: 16px;
+}
+#multicol > div {
+    height: 20px;
+}
+</style>
+</head>
+<body>
+<div id="multicol"></div>
+<script>
+// Each column-span: all spanner splits the multicol flow into another column set, so the
+// fragmented flow ends up with one fragment per spanner.
+const spannerCount = 200;
+const childrenPerSpanner = 10;
+
+const multicol = document.getElementById("multicol");
+const fragment = document.createDocumentFragment();
+for (let i = 0; i < spannerCount; ++i) {
+    const spanner = document.createElement("h2");
+    spanner.textContent = "Spanner " + i;
+    fragment.appendChild(spanner);
+    for (let j = 0; j < childrenPerSpanner; ++j) {
+        const child = document.createElement("div");
+        child.textContent = "Item " + i + "." + j;
+        fragment.appendChild(child);
+    }
+}
+multicol.appendChild(fragment);
+multicol.offsetHeight;
+
+let toggle = false;
+
+PerfTestRunner.measureTime({
+    description: "Measures relayout time of a multi-column container split into many column sets by column-span: all spanners.",
+    setup: function () {
+        toggle = !toggle;
+        multicol.style.width = toggle ? "601px" : "600px";
+    },
+    run: function () {
+        multicol.offsetHeight;
+    },
+    done: function () {
+        multicol.style.display = "none";
+    }
+});
+</script>
+</body>
+</html>
