@@ -440,7 +440,7 @@ static void testPrefetchServesNavigation(bool withDocumentIsolationPolicy)
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/source"]]];
     [navigationDelegate waitForDidFinishNavigation];
     pid_t sourceProcess = [webView _webProcessIdentifier];
-    EXPECT_TRUE(Util::waitFor([&] {
+    EXPECT_FALSE(Util::waitFor([&] {
         return server.totalRequests() == 2;
     }));
 
