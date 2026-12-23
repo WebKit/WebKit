@@ -2181,7 +2181,7 @@ void BBQJIT::emitThrowOnNullReference(ExceptionType type, Location ref)
 
     EMIT_BINARY(
         "I64Shl", TypeKind::I64,
-        BLOCK(Value::fromI64(lhs.asI64() << rhs.asI64())),
+        BLOCK(Value::fromI64(lhs.asI64() << (rhs.asI64() & 63))),
         BLOCK(
             emitI64Shl(lhsLocation, rhsLocation, resultLocation);
         ),
@@ -2225,7 +2225,7 @@ void BBQJIT::emitThrowOnNullReference(ExceptionType type, Location ref)
 
     EMIT_BINARY(
         "I64ShrS", TypeKind::I64,
-        BLOCK(Value::fromI64(lhs.asI64() >> rhs.asI64())),
+        BLOCK(Value::fromI64(lhs.asI64() >> (rhs.asI64() & 63))),
         BLOCK(
             emitI64ShrS(lhsLocation, rhsLocation, resultLocation);
         ),
@@ -2268,7 +2268,7 @@ void BBQJIT::emitThrowOnNullReference(ExceptionType type, Location ref)
 
     EMIT_BINARY(
         "I64ShrU", TypeKind::I64,
-        BLOCK(Value::fromI64(static_cast<uint64_t>(lhs.asI64()) >> static_cast<uint64_t>(rhs.asI64()))),
+        BLOCK(Value::fromI64(static_cast<uint64_t>(lhs.asI64()) >> static_cast<uint64_t>(rhs.asI64() & 63))),
         BLOCK(
             emitI64ShrU(lhsLocation, rhsLocation, resultLocation);
         ),
