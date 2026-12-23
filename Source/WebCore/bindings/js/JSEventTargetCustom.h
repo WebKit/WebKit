@@ -48,6 +48,7 @@ public:
 
     operator JSC::JSObject&() { ASSERT(m_wrapper); return *m_wrapper; }
     JSC::JSObject& wrapper() { ASSERT(m_wrapper); return *m_wrapper; }
+    JSDOMGlobalObject* realm() { return downcast<JSDOMGlobalObject>(wrapper().realm()); }
 
 private:
     // Only lives on the stack, while the JS wrapper keeps the wrapped object alive.

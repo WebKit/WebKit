@@ -4544,6 +4544,9 @@ sub GenerateRuntimeEnableConditionalString
             foreach my $orflag (@orflags) {
                 if ($interface->type->name eq "DOMWindow") {
                     push(@orconjuncts, "(scriptExecutionContext && scriptExecutionContext->settingsValues()." . ToMethodName($orflag) . ')');
+                } elsif ($interface->type->name eq "EventTarget") {
+                    # Remote windows also have an EventTarget prototype, but no ScriptExecutionContext.
+                    push(@orconjuncts, "(" . $jsDOMGlobalObjectExpr . "->scriptExecutionContext() && " . $jsDOMGlobalObjectExpr . "->scriptExecutionContext()->settingsValues()." . ToMethodName($orflag) . ')');
                 } elsif ($exposedToWindowOnly) {
                     # FIXME: This downcast<Document> doesn't seem necessary.
                     push(@orconjuncts, "downcast<Document>(" . $jsDOMGlobalObjectExpr . "->scriptExecutionContext())->settingsValues()." . ToMethodName($orflag));
