@@ -375,7 +375,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
     restyleAnonymousChildrenAfterChange(oldStyle);
     invalidateAsContainingBlockAfterChange(oldStyle);
     if (establishesInlineFormattingContext(m_renderer))
-        invalidateAsInlineFormattingContextRootAfterChange();
+        invalidateAsInlineFormattingContextRootAfterChange(oldStyle);
     else if (establishesFlexFormattingContext(m_renderer))
         invalidateAsFlexFormattingContextRootAfterChange(oldStyle);
     else if (establishesGridFormattingContext(m_renderer))
@@ -1593,10 +1593,29 @@ void StyleChangeInvalidation::invalidateAsContainingBlockAfterChange(const Style
         forceRelayoutChildrenForContentBoxChange();
 }
 
-void StyleChangeInvalidation::invalidateAsInlineFormattingContextRootAfterChange()
+void StyleChangeInvalidation::invalidateAsInlineFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle)
 {
     ASSERT(establishesInlineFormattingContext(m_renderer));
     CheckedRef blockFlow = downcast<RenderBlockFlow>(m_renderer);
+
+    auto invalidateCaretEndPadding = [&] {
+        // A clipping root editable block reserves room for the caret at the end of its content, see
+        // RenderBlockFlow::endPaddingWidthForCaret(). Editability is a repaint-only style change.
+        if (oldStyle.userModify() == blockFlow->style().userModify() || !blockFlow->hasNonVisibleOverflow())
+            return;
+        blockFlow->setNeedsLayout();
+
+        // A text field adds the room to its preferred width without asking its inner text for intrinsic widths, so those of the
+        // inner text stay invalid and invalidating them wouldn't reach the text field.
+        CheckedPtr innerText = dynamicDowncast<RenderTextControlInnerBlock>(m_renderer);
+        if (!innerText)
+            return;
+        CheckedPtr textField = ancestorsOfType<RenderTextControlSingleLine>(*innerText).first();
+        if (textField && textField->innerTextRenderer() == innerText)
+            textField->setNeedsLayoutAndInvalidateContentLogicalWidths();
+    };
+    invalidateCaretEndPadding();
+
     if (m_diff != Style::DifferenceResult::Layout || !blockFlow->selfNeedsLayout())
         return;
     for (auto walker = InlineWalker(blockFlow); !walker.atEnd(); walker.advance())

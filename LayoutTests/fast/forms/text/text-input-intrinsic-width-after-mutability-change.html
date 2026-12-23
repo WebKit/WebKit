@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>Each input should have the same width as when it starts in its final state.</p>
+<div><input id="disable"></div>
+<div><input id="enable" disabled></div>
+<div><input id="setReadOnly"></div>
+<div><input id="removeReadOnly" readonly></div>
+<fieldset id="fieldset"><input></fieldset>
+<script>
+document.body.offsetWidth;
+document.getElementById("disable").disabled = true;
+document.getElementById("enable").disabled = false;
+document.getElementById("setReadOnly").readOnly = true;
+document.getElementById("removeReadOnly").readOnly = false;
+document.getElementById("fieldset").disabled = true;
+</script>
+</body>
+</html>

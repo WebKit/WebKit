@@ -109,7 +109,7 @@ private:
     void invalidateAsTablePartAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsBlockLevelBoxAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsContainingBlockAfterChange(const Style::ComputedStyle& oldStyle);
-    void invalidateAsInlineFormattingContextRootAfterChange();
+    void invalidateAsInlineFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsFlexFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsTableFormattingContextRootAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateFloatsIfFloatPropagationWasLost(const Style::ComputedStyle& oldStyle);
