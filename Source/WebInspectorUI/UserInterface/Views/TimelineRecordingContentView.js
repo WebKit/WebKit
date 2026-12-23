@@ -398,8 +398,9 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
 
         let record = null;
         if (this.currentTimelineView.selectionPathComponents) {
-            let recordPathComponent = this.currentTimelineView.selectionPathComponents.find((element) => element.representedObject instanceof WI.TimelineRecord);
-            record = recordPathComponent ? recordPathComponent.representedObject : null;
+            // The Network view's path component holds the resource, so ask its grid node for the record.
+            let records = this.currentTimelineView.selectionPathComponents.map((element) => element.timelineDataGridNode?.record ?? element.representedObject);
+            record = records.find((object) => object instanceof WI.TimelineRecord) ?? null;
         }
 
         this._timelineOverview.selectRecord(event.target.representedObject, record);
