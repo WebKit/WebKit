@@ -26,13 +26,25 @@
 #import "config.h"
 #import "HardwareCapabilities.h"
 
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WGSL.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
+
 #import <algorithm>
+#import <atomic>
 #import <limits>
+#import <mutex>
 #import <ranges>
 #import <sys/sysctl.h>
+#import <wtf/Lock.h>
 #import <wtf/MathExtras.h>
 #import <wtf/PageBlock.h>
 #import <wtf/StdLibExtras.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 namespace WebGPU::Metal {
 
@@ -50,6 +62,10 @@ NODELETE static constexpr auto multipleOf4(auto input)
 }
 static uint64_t maxBufferSize(id<MTLDevice> device)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (device && isWebGPUSwiftEnabled())
+        return WebGPU::hardwareCapabilitiesMaxBufferSize(device);
+#endif
     constexpr auto maxBuffersToAllow = 3;
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
     auto result = std::max<uint64_t>(std::min<uint64_t>(device.maxBufferLength, GB), std::min<uint64_t>(INT_MAX, device.maxBufferLength / maxBuffersToAllow));
@@ -78,6 +94,10 @@ static bool isIntel(id<MTLDevice> device)
 
 bool supportsFamily(id<MTLDevice> device, MTLGPUFamily family)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (device && isWebGPUSwiftEnabled())
+        return WebGPU::hardwareCapabilitiesSupportsFamily(device, family);
+#endif
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
     // iOS-family simulators on Apple Silicon advertise Apple2 support, but their Metal capabilities
     // are closer to Apple7.
@@ -195,15 +215,187 @@ static Vector<WebGPU::FeatureName> baseFeatures(id<MTLDevice> device, const Hard
 
 bool isShaderValidationEnabled(id<MTLDevice> device)
 {
-    static bool result = [&] {
+    if (!device)
+        return false;
+
+    bool result = false;
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        result = WebGPU::hardwareCapabilitiesIsShaderValidationEnabled(device);
+    else
+#endif
+    {
         // Workaround for rdar://141660277
         NSString* deviceName = NSStringFromClass([device class]);
-        bool result = [deviceName containsString:@"Debug"] || [deviceName containsString:@"LegacySV"] || [deviceName containsString:@"CaptureMTLDevice"];
-        if (result)
+        result = [deviceName containsString:@"Debug"] || [deviceName containsString:@"LegacySV"] || [deviceName containsString:@"CaptureMTLDevice"];
+    }
+    if (result) {
+        static std::once_flag onceFlag;
+        std::call_once(onceFlag, [] {
             WTFLogAlways("WebGPU: Using DEBUG Metal device: retaining references"); // NOLINT
-        return result;
-    }();
+        });
+    }
     return result;
+}
+
+#if ENABLE(WEBGPU_SWIFT) && !(defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
+static std::optional<std::array<int, 4>> extractClangVersion()
+{
+    NSString* input = @(__clang_version__);
+    NSError *error = nil;
+    NSRegularExpression *regex = [NSRegularExpression
+        regularExpressionWithPattern:@"clang-([0-9]+)\\.([0-9]+)\\.([0-9]+)\\.([0-9]+)"
+        options:0
+        error:&error];
+
+    if (error)
+        return std::nullopt;
+
+    NSTextCheckingResult *match = [regex firstMatchInString:input options:0 range:NSMakeRange(0, input.length)];
+
+    if (match && match.numberOfRanges > 1) {
+        std::array<int, 4> result;
+        for (int i = 0; i < 4; ++i) {
+            NSRange clangRange = [match rangeAtIndex:i + 1];
+            NSString* substring = [input substringWithRange:clangRange];
+            result[i] = substring.intValue;
+        }
+        return result;
+    }
+
+    return std::nullopt;
+}
+
+static bool swiftCompilerSupportsWebGPU()
+{
+    static bool supported = [] {
+        auto maybeClangVersion = extractClangVersion();
+        if (!maybeClangVersion)
+            return false;
+
+        auto clangVersion = *maybeClangVersion;
+        if (clangVersion[0] == 1700
+            && clangVersion[1] >= 6
+            && (clangVersion[1] > 6 || clangVersion[2] >= 1)
+            && (clangVersion[1] > 6 || clangVersion[2] > 1 || clangVersion[3] >= 1))
+            return true;
+
+        if (clangVersion[0] == 2100
+            && clangVersion[1] >= 0
+            && (clangVersion[1] > 0 || clangVersion[2] >= 101)
+            && (clangVersion[1] > 0 || clangVersion[2] > 101 || clangVersion[3] >= 15))
+            return true;
+
+        if (clangVersion[0] > 2100)
+            return true;
+
+        return false;
+    }();
+    return supported;
+}
+
+static std::optional<bool> readUserDefaultBool(NSString *key)
+{
+    id object = [[NSUserDefaults standardUserDefaults] objectForKey:key];
+    if (auto *number = dynamic_objc_cast<NSNumber>(object))
+        return number.boolValue;
+    if (auto *string = dynamic_objc_cast<NSString>(object))
+        return string.boolValue;
+    return std::nullopt;
+}
+
+static Lock s_webGPUSwiftLock;
+static std::atomic<int> s_webGPUSwiftEnabledOverride { -1 };
+static std::atomic<int> s_lastLoggedBackend { -1 };
+
+static void logWebGPUBackendIfChanged(bool enabled)
+{
+    int value = enabled ? 1 : 0;
+    if (s_lastLoggedBackend.exchange(value, std::memory_order_relaxed) != value) {
+        if (enabled)
+            WTFLogAlways("WebGPU: using SWIFT backend"); // NOLINT
+        else
+            WTFLogAlways("WebGPU: using C++ backend"); // NOLINT
+    }
+}
+
+static void applyWebGPUSwiftEnabled(bool enabled)
+{
+    bool effective = enabled && swiftCompilerSupportsWebGPU();
+    {
+        Locker locker { s_webGPUSwiftLock };
+        WGSL::setSwiftEnabled(effective);
+        s_webGPUSwiftEnabledOverride.store(effective ? 1 : 0, std::memory_order_release);
+    }
+    logWebGPUBackendIfChanged(effective);
+}
+
+static bool initializeDefaultWebGPUSwiftEnabled()
+{
+    bool effective = false;
+    bool didInitialize = false;
+    {
+        Locker locker { s_webGPUSwiftLock };
+        int current = s_webGPUSwiftEnabledOverride.load(std::memory_order_relaxed);
+        if (current >= 0)
+            return static_cast<bool>(current);
+
+        bool requested = true;
+        if (auto debugOverride = readUserDefaultBool(@"WebKitDebugWebGPUSwiftEnabled"))
+            requested = *debugOverride;
+        else if (auto defaultOverride = readUserDefaultBool(@"WebKitWebGPUSwiftEnabled"))
+            requested = *defaultOverride;
+
+        effective = requested && swiftCompilerSupportsWebGPU();
+        WGSL::setSwiftEnabled(effective);
+        s_webGPUSwiftEnabledOverride.store(effective ? 1 : 0, std::memory_order_release);
+        didInitialize = true;
+    }
+    if (didInitialize)
+        logWebGPUBackendIfChanged(effective);
+    return effective;
+}
+#endif
+
+void setWebGPUSwiftEnabled(bool enabled)
+{
+#if !ENABLE(WEBGPU_SWIFT)
+    UNUSED_PARAM(enabled);
+#elif defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED
+    UNUSED_PARAM(enabled);
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [] {
+        WGSL::setSwiftEnabled(true);
+    });
+#else
+    if (auto debugOverride = readUserDefaultBool(@"WebKitDebugWebGPUSwiftEnabled")) {
+        applyWebGPUSwiftEnabled(*debugOverride);
+        return;
+    }
+    if (auto defaultOverride = readUserDefaultBool(@"WebKitWebGPUSwiftEnabled"); defaultOverride && !*defaultOverride) {
+        applyWebGPUSwiftEnabled(false);
+        return;
+    }
+    applyWebGPUSwiftEnabled(enabled);
+#endif
+}
+
+bool isWebGPUSwiftEnabled()
+{
+#if !ENABLE(WEBGPU_SWIFT)
+    return false;
+#elif defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED
+    static std::once_flag onceFlag;
+    std::call_once(onceFlag, [] {
+        WGSL::setSwiftEnabled(true);
+    });
+    return true;
+#else
+    int overrideValue = s_webGPUSwiftEnabledOverride.load(std::memory_order_acquire);
+    if (overrideValue >= 0)
+        return static_cast<bool>(overrideValue);
+    return initializeDefaultWebGPUSwiftEnabled();
+#endif
 }
 
 static HardwareCapabilities apple4(id<MTLDevice> device)
@@ -454,6 +646,10 @@ static T mergeAlignment(T previous, T next)
 
 static Limits mergeLimits(const Limits& previous, const Limits& next)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::hardwareCapabilitiesMergeLimits(previous, next);
+#endif
     return {
         .maxTextureDimension1D = mergeMaximum(previous.maxTextureDimension1D, next.maxTextureDimension1D),
         .maxTextureDimension2D = mergeMaximum(previous.maxTextureDimension2D, next.maxTextureDimension2D),

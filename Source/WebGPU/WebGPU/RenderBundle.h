@@ -34,6 +34,7 @@
 #import <wtf/FastMalloc.h>
 #import <wtf/HashSet.h>
 #import <wtf/Ref.h>
+#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/Vector.h>
 
@@ -98,6 +99,7 @@ public:
     NODELETE bool makeSubmitInvalid() const;
     bool rebindSamplersIfNeeded() const;
     void releaseDestroyedResources();
+    bool replaceDestroyedResources() { return replaceDestroyedResourcesWithPlaceholders(m_resources); }
     const Vector<WebGPU::Metal::BindableResources>& resources() LIFETIME_BOUND { return m_resources; }
 
 private:
@@ -120,6 +122,18 @@ private:
     float m_minDepth { 0.f };
     float m_maxDepth { 1.f };
     bool m_makeSubmitInvalid { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRenderBundle, derefRenderBundle) SWIFT_PRIVATE_FILEID("WebGPU/RenderBundle.swift");
 
 } // namespace WebGPU::Metal
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refRenderBundle(WebGPU::Metal::RenderBundle* obj)
+{
+    obj->ref();
+}
+
+inline void derefRenderBundle(WebGPU::Metal::RenderBundle* obj)
+{
+    obj->deref();
+}
+#endif

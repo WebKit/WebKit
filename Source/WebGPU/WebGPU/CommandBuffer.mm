@@ -27,7 +27,15 @@
 #import "CommandBuffer.h"
 
 #import "APIConversions.h"
+#import "CommandEncoder.h"
+#import "HardwareCapabilities.h"
 #import "Instance.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 
@@ -55,6 +63,16 @@ void CommandBuffer::retainTimestampsForOneUpdateLoop()
     // Workaround for rdar://143905417
     if (RefPtr commandEncoder = m_commandEncoder)
         m_device->getQueue()->retainTimestampsForOneUpdate(commandEncoder->timestampBuffers());
+}
+
+void CommandBuffer::clearPreCommitHandlers()
+{
+    m_preCommitHandlers.clear();
+}
+
+void CommandBuffer::clearCommandEncoder()
+{
+    m_commandEncoder = nullptr;
 }
 
 CommandBuffer::~CommandBuffer()
@@ -86,11 +104,23 @@ void CommandBuffer::releasePriorCommandBuffers()
 
 void CommandBuffer::setLabel(String&& label)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::commandBufferSetLabel(this, label.createNSString().get());
+        return;
+    }
+#endif
     m_commandBuffer.label = label.createNSString().get();
 }
 
 void CommandBuffer::makeInvalid(NSString* lastError)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::commandBufferMakeInvalid(this, lastError);
+        return;
+    }
+#endif
     if (!m_commandBuffer || m_commandBuffer.status >= MTLCommandBufferStatusEnqueued)
         return;
 
@@ -111,6 +141,10 @@ void CommandBuffer::makeInvalid(NSString* lastError)
 
 bool CommandBuffer::preCommitHandler()
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::commandBufferPreCommitHandler(this);
+#endif
     bool result = true;
     if (RefPtr commandEncoder = m_commandEncoder) {
         auto& commandEncoderRef = *commandEncoder;
@@ -126,6 +160,12 @@ bool CommandBuffer::preCommitHandler()
 
 void CommandBuffer::postCommitHandler()
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::commandBufferPostCommitHandler(this);
+        return;
+    }
+#endif
     for (auto& function : borrow(m_postCommitHandlers))
         function(m_cachedCommandBuffer);
 
@@ -178,6 +218,10 @@ NSString* CommandBuffer::lastError() const
 
 bool CommandBuffer::waitForCompletion()
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::commandBufferWaitForCompletion(this);
+#endif
     m_device->getQueue()->flushDeferredCommits();
     auto status = [m_cachedCommandBuffer status];
     constexpr auto commandBufferSubmissionTimeout = 500_ms;

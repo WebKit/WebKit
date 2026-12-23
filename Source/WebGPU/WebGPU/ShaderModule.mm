@@ -32,10 +32,16 @@
 #import "ASTStructure.h"
 #import "ASTStructureMember.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "Pipeline.h"
 #import "PipelineLayout.h"
 #import "Types.h"
 #import "WGSLShaderModule.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#endif
 
 #import <WebGPU/WebGPU.h>
 #import <atomic>
@@ -58,6 +64,10 @@ namespace WebGPU::Metal {
 
 static MTLCompileOptions *compileOptions(const WGSL::DeviceState& deviceState)
 {
+#if ENABLE(WEBGPU_SWIFT) && ENABLE(WEBGPU_BY_DEFAULT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::shaderModuleCompileOptions(deviceState.appleGPUFamily, deviceState.usesInvariant);
+#endif
     static bool requireSafeMath = false;
 #if ENABLE(WEBGPU_BY_DEFAULT)
     static auto mathMode = MTLMathModeRelaxed;
@@ -855,6 +865,92 @@ ShaderModule::ShaderModule(String&& source, WGSL::Configuration&& configuration,
 void ShaderModule::populateEntryPointMetadata()
 {
     bool allowVertexDefault = true, allowFragmentDefault = true, allowComputeDefault = true;
+    if (m_ast->isSwiftBacked()) {
+        for (const auto& ep : borrow(m_ast->swiftEntryPointMetadata())) {
+            String entryPointName = ep.originalName;
+            switch (ep.stage) {
+            case WGSL::ShaderStage::Vertex: {
+                VertexStageIn stageIn;
+                for (const auto& item : borrow(ep.vertexStageIn)) {
+                    WGSL::Types::Primitive primitive { item.primitiveKind };
+                    stageIn.add(item.location, vertexFormatTypeFromPrimitive(&primitive, item.vectorSize));
+                }
+                m_stageInTypesForEntryPoint.add(entryPointName, WTF::move(stageIn));
+
+                VertexOutputs vertexOutputs;
+                for (const auto& item : borrow(ep.vertexOutputs)) {
+                    WGSL::Types::Primitive primitive { item.primitiveKind };
+                    vertexOutputs.add(item.location, VertexOutputFragmentInput {
+                        .dataType = metalDataTypeFromPrimitive(&primitive, item.vectorSize),
+                        .interpolation = item.interpolation
+                    });
+                }
+                m_vertexReturnTypeForEntryPoint.add(entryPointName, WTF::move(vertexOutputs));
+
+                if (ep.clipDistancesCount)
+                    populateShaderModuleState(entryPointName).clipDistancesCount = ep.clipDistancesCount;
+
+                if (!allowVertexDefault || m_defaultVertexEntryPoint.length()) {
+                    allowVertexDefault = false;
+                    m_defaultVertexEntryPoint = emptyString();
+                    continue;
+                }
+                m_defaultVertexEntryPoint = WTF::move(entryPointName);
+                break;
+            }
+            case WGSL::ShaderStage::Fragment: {
+                FragmentInputs fragmentInputs;
+                for (const auto& item : borrow(ep.fragmentInputs)) {
+                    WGSL::Types::Primitive primitive { item.primitiveKind };
+                    fragmentInputs.add(item.location, VertexOutputFragmentInput {
+                        .dataType = metalDataTypeFromPrimitive(&primitive, item.vectorSize),
+                        .interpolation = item.interpolation
+                    });
+                }
+                m_fragmentInputsForEntryPoint.add(entryPointName, WTF::move(fragmentInputs));
+
+                FragmentOutputs fragmentOutputs;
+                for (const auto& item : borrow(ep.fragmentOutputs)) {
+                    WGSL::Types::Primitive primitive { item.primitiveKind };
+                    fragmentOutputs.add(item.location, metalDataTypeFromPrimitive(&primitive, item.vectorSize));
+                }
+                m_fragmentReturnTypeForEntryPoint.add(entryPointName, WTF::move(fragmentOutputs));
+
+                if (ep.usesFrontFacingInInput || ep.usesSampleIndexInInput || ep.usesSampleMaskInInput || ep.usesSampleMaskInOutput || ep.usesFragDepth || ep.usesDualSourceBlending || ep.usesPrimitiveIndexInInput || ep.usesSubgroupInvocationIdInInput || ep.usesSubgroupSizeInInput) {
+                    auto& state = populateShaderModuleState(entryPointName);
+                    state.usesFrontFacingInInput = ep.usesFrontFacingInInput;
+                    state.usesSampleIndexInInput = ep.usesSampleIndexInInput;
+                    state.usesSampleMaskInInput = ep.usesSampleMaskInInput;
+                    state.usesSampleMaskInOutput = ep.usesSampleMaskInOutput;
+                    state.usesFragDepth = ep.usesFragDepth;
+                    state.usesDualSourceBlending = ep.usesDualSourceBlending;
+                    state.usesPrimitiveIndexInInput = ep.usesPrimitiveIndexInInput;
+                    state.usesSubgroupInvocationIdInInput = ep.usesSubgroupInvocationIdInInput;
+                    state.usesSubgroupSizeInInput = ep.usesSubgroupSizeInInput;
+                }
+
+                if (!allowFragmentDefault || m_defaultFragmentEntryPoint.length()) {
+                    allowFragmentDefault = false;
+                    m_defaultFragmentEntryPoint = emptyString();
+                    continue;
+                }
+                m_defaultFragmentEntryPoint = WTF::move(entryPointName);
+                break;
+            }
+            case WGSL::ShaderStage::Compute: {
+                if (!allowComputeDefault || m_defaultComputeEntryPoint.length()) {
+                    allowComputeDefault = false;
+                    m_defaultComputeEntryPoint = emptyString();
+                    continue;
+                }
+                m_defaultComputeEntryPoint = WTF::move(entryPointName);
+                break;
+            }
+            }
+        }
+        return;
+    }
+
     for (auto& entryPoint : m_ast->callGraph().entrypoints()) {
         String entryPointName = entryPoint.originalName.get();
         switch (entryPoint.stage) {
@@ -1472,6 +1568,7 @@ void ShaderModule::purgeAllCachedASTs()
         Locker locker { cache.lock };
         cache.evictToBudgetLocked(0, evictedASTs);
     }
+    WGSL::purgeCaches();
 }
 
 auto ShaderModule::ast() const -> ASTHandle

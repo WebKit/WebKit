@@ -30,12 +30,19 @@
 #import "ASTExpression.h"
 #import "BindGroupLayout.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "Instance.h"
 #import "IsValidToUseWith.h"
 #import "Pipeline.h"
 #import "PipelineLayout.h"
 #import "ShaderModule.h"
 #import "WGSL.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <wtf/BlockPtr.h>
 #import <wtf/Scope.h>
 #import <wtf/threads/BinarySemaphore.h>
@@ -58,15 +65,13 @@ static MTLComputePipelineDescriptor *createComputePipelineDescriptor(id<MTLFunct
     return computePipelineDescriptor;
 }
 
-static std::optional<MTLSize> metalSize(WGSL::ShaderModule& shaderModule, auto workgroupSize, const HashMap<RefPtr<StringImpl>, WGSL::ConstantValue>& wgslConstantValues)
+static std::optional<MTLSize> metalSize(WGSL::ShaderModule& shaderModule, const WGSL::Reflection::WorkgroupSize& workgroupSize, const HashMap<RefPtr<StringImpl>, WGSL::ConstantValue>& wgslConstantValues)
 {
-    auto width = WGSL::evaluate(shaderModule, *workgroupSize.width, wgslConstantValues);
-    auto height = workgroupSize.height ? WGSL::evaluate(shaderModule, *workgroupSize.height, wgslConstantValues) : 1;
-    auto depth = workgroupSize.depth ? WGSL::evaluate(shaderModule, *workgroupSize.depth, wgslConstantValues) : 1;
-    if (!width.has_value() || !height.has_value() || !depth.has_value())
+    auto evaluated = WGSL::evaluateWorkgroupSize(shaderModule, workgroupSize, wgslConstantValues);
+    if (!evaluated)
         return std::nullopt;
 
-    return MTLSizeMake(width->integerValue(), height->integerValue(), depth->integerValue());
+    return MTLSizeMake(evaluated->width, evaluated->height, evaluated->depth);
 }
 
 static std::pair<Ref<ComputePipeline>, NSString*> returnInvalidComputePipeline(WebGPU::Metal::Device &object, bool isAsync, NSString* error = nil)
@@ -128,25 +133,32 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
     if (!evaluatedSize)
         return callback(returnInvalidComputePipeline(*this, isAsync, @"Failed to evaluate overrides"));
     auto size = *evaluatedSize;
-    if (entryPointInformation.sizeForWorkgroupVariables > deviceLimits.maxComputeWorkgroupStorageSize)
-        return callback(returnInvalidComputePipeline(*this, isAsync));
-
-    if (!size.width || size.width > deviceLimits.maxComputeWorkgroupSizeX || !size.height || size.height > deviceLimits.maxComputeWorkgroupSizeY || !size.depth || size.depth > deviceLimits.maxComputeWorkgroupSizeZ || size.width * size.height * size.depth > deviceLimits.maxComputeInvocationsPerWorkgroup)
-        return callback(returnInvalidComputePipeline(*this, isAsync));
-
     uint32_t allowedImmediateSize = (!pipelineToReplace && pipelineLayout->isAutoImmediateSize()) ? deviceLimits.maxImmediateSize : pipelineLayout->immediateSize();
-    if (entryPointInformation.immediateSize > allowedImmediateSize)
-        return callback(returnInvalidComputePipeline(*this, isAsync, @"Compute shader immediate data size exceeds layout or device limit"));
-
     uint64_t requiredImmediateSlots = entryPointInformation.requiredImmediateSlots;
     bool usesImmediates = entryPointInformation.immediateSize > 0;
-
     uint64_t maxLinearIndexingWorkgroups = std::numeric_limits<uint64_t>::max();
-    if (entryPointInformation.usesWorkgroupIndex)
-        maxLinearIndexingWorkgroups = std::min<uint64_t>(maxLinearIndexingWorkgroups, std::numeric_limits<uint32_t>::max());
-    if (entryPointInformation.usesGlobalInvocationIndex) {
-        uint64_t invocationsPerWorkgroup = static_cast<uint64_t>(size.width) * size.height * size.depth;
-        maxLinearIndexingWorkgroups = std::min<uint64_t>(maxLinearIndexingWorkgroups, std::numeric_limits<uint32_t>::max() / invocationsPerWorkgroup);
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        if (NSString* errorMsg = WebGPU::computePipelineValidateLimits(this, size.width, size.height, size.depth, entryPointInformation.sizeForWorkgroupVariables, entryPointInformation.immediateSize, allowedImmediateSize, entryPointInformation.usesWorkgroupIndex, entryPointInformation.usesGlobalInvocationIndex, maxLinearIndexingWorkgroups))
+            return callback(returnInvalidComputePipeline(*this, isAsync, errorMsg.length ? errorMsg : nil));
+    } else
+#endif
+    {
+        if (entryPointInformation.sizeForWorkgroupVariables > deviceLimits.maxComputeWorkgroupStorageSize)
+            return callback(returnInvalidComputePipeline(*this, isAsync));
+
+        if (!size.width || size.width > deviceLimits.maxComputeWorkgroupSizeX || !size.height || size.height > deviceLimits.maxComputeWorkgroupSizeY || !size.depth || size.depth > deviceLimits.maxComputeWorkgroupSizeZ || size.width * size.height * size.depth > deviceLimits.maxComputeInvocationsPerWorkgroup)
+            return callback(returnInvalidComputePipeline(*this, isAsync));
+
+        if (entryPointInformation.immediateSize > allowedImmediateSize)
+            return callback(returnInvalidComputePipeline(*this, isAsync, @"Compute shader immediate data size exceeds layout or device limit"));
+
+        if (entryPointInformation.usesWorkgroupIndex)
+            maxLinearIndexingWorkgroups = std::min<uint64_t>(maxLinearIndexingWorkgroups, std::numeric_limits<uint32_t>::max());
+        if (entryPointInformation.usesGlobalInvocationIndex) {
+            uint64_t invocationsPerWorkgroup = static_cast<uint64_t>(size.width) * size.height * size.depth;
+            maxLinearIndexingWorkgroups = std::min<uint64_t>(maxLinearIndexingWorkgroups, std::numeric_limits<uint32_t>::max() / invocationsPerWorkgroup);
+        }
     }
 
     if (m_pipelineId == Device::maxPipelines) {
@@ -419,6 +431,10 @@ ComputePipeline::~ComputePipeline()
 
 Ref<WebGPU::BindGroupLayout> ComputePipeline::getBindGroupLayout(uint32_t groupIndex)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::computePipelineGetBindGroupLayout(this, groupIndex);
+#endif
     Ref device = m_device;
     Ref pipelineLayout = m_pipelineLayout;
 

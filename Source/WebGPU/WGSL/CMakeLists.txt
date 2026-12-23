@@ -28,21 +28,28 @@
 # Build wgslc.
 # For simplicity, build it as a monolithic executable.
 
-# Target 'wgsl-types' generates TypeDeclarations.h and TypeOverloads.h in the build tree.
+# Target 'wgsl-types' generates TypeDeclarations.h, TypeOverloads.h, and TypeOverloads.swift in the build tree.
 add_custom_command(
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h
+    OUTPUT
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift
     COMMAND ${Ruby_EXECUTABLE}
         ${CMAKE_CURRENT_SOURCE_DIR}/generator/main.rb
         ${CMAKE_CURRENT_SOURCE_DIR}/TypeDeclarations.rb
         ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h
         ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift
     DEPENDS
         ${CMAKE_CURRENT_SOURCE_DIR}/generator/main.rb
         ${CMAKE_CURRENT_SOURCE_DIR}/TypeDeclarations.rb
     )
 add_custom_target(wgsl-types
     ALL
-    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h)
+    DEPENDS
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift)
 
 list(APPEND WGSLCore_UNIFIED_SOURCE_LIST_FILES
     "Sources.txt"
@@ -82,6 +89,7 @@ set(wgslc_HEADERS
     WGSL.h
     WGSLEnums.h
     WGSLShaderModule.h
+    WGSLSwiftBridge.h
     config.h
 
     AST/AST.h
@@ -163,6 +171,13 @@ set(wgslc_HEADERS
     Metal/MetalFunctionWriter.h
     )
 
+if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
+    set(WGSLCore_SWIFT_INTEROP_SOURCES
+        WGSLSwiftBridge.cpp
+    )
+    list(APPEND WGSLCore_UNIFIED_SOURCE_EXCLUDES "(^|/)WGSLSwiftBridge\\.cpp( |$)")
+endif ()
+
 # WGSLCore static library -- shared between wgslc and TestWGSL.
 WEBKIT_COMPUTE_SOURCES(WGSLCore)
 add_library(WGSLCore STATIC ${WGSLCore_SOURCES})
@@ -176,6 +191,70 @@ target_include_directories(WGSLCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Metal)
 target_link_libraries(WGSLCore PUBLIC WebKit::JavaScriptCore)
 add_dependencies(WGSLCore wgsl-types)
+
+if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
+    find_library(FOUNDATION_FRAMEWORK Foundation)
+    set(WGSLCore_FRAMEWORKS
+        JavaScriptCore
+        WTF
+        bmalloc
+    )
+    set(WGSLCore_DEPENDENCIES
+        wgsl-types
+    )
+    target_sources(WGSLCore PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AST.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AliasAnalysis.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AttributeValidator.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/BoundsCheck.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/CallGraph.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantFunctions.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantValue.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Constraints.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/EntryPointRewriter.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Evaluate.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/EvaluationOrderRewriter.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalSorting.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalVariableRewriter.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/IOValidator.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Lexer.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/MangleNames.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/MetalCodeGenerator.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Overload.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Parser.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/PointerRewriter.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Token.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeCheck.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeStore.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Types.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/UniformityAnalysis.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/VisibilityValidator.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLEnums.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLSwiftBridge.swift
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift
+    )
+    target_link_libraries(WGSLCore PUBLIC ${FOUNDATION_FRAMEWORK})
+    webkit_target_add_swift_options(WGSLCore
+        "-I${CMAKE_CURRENT_SOURCE_DIR}/Swift"
+        "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
+        "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${CMAKE_BINARY_DIR}"
+    )
+    set(WGSLCore_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS internal)
+    WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WGSLCore wgsl
+        "${CMAKE_CURRENT_SOURCE_DIR}/Swift"
+        "WGSLSwift-Generated.h")
+    add_dependencies(WGSLCore_SwiftGeneratedDeps wgsl-types)
+    if (WEBKIT_PLATFORM_MAC)
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WGSLCore SwiftPrewarmMac)
+    elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WGSLCore SwiftPrewarmIOS)
+    endif ()
+    WEBKIT_DEFINE_SUBTARGET(WGSLCore_SwiftInterop WGSLCore ${WGSLCore_SWIFT_INTEROP_SOURCES})
+    target_precompile_headers(WGSLCore_SwiftInterop REUSE_FROM WGSLCore)
+    target_link_libraries(WGSLCore INTERFACE $<TARGET_OBJECTS:WGSLCore_SwiftInterop>)
+endif ()
 
 # wgslc executable
 set(wgslc_SOURCES wgslc.cpp)
