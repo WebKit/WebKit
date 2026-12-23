@@ -1716,10 +1716,11 @@ void LocalDOMWindow::carryOverStickyActivationFromPreviousWindow(const LocalDOMW
     if (target.documentWasCreatedViaCrossOriginRedirects)
         return;
 
-    // FIXME: Carry over sticky activation for same-origin navigations that are not reloads.
-    // https://bugs.webkit.org/show_bug.cgi?id=313716
-    if (!target.isReload)
-        return;
+    if (!target.isReload) {
+        RefPtr initiatorOrigin = target.initiatorOrigin;
+        if (!initiatorOrigin || !initiatorOrigin->isSameOriginAs(targetOrigin))
+            return;
+    }
 
     m_hasStickyActivation = true;
 }

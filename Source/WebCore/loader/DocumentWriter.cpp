@@ -159,10 +159,21 @@ static void carryOverStickyActivation(FrameLoader& frameLoader, Document& newDoc
     if (!newWindow || !documentLoader)
         return;
 
+    // FIXME: Carry over for traversals using the initiator origin stored in the entry they land on,
+    // e.g. cross-origin X -> A2 -> A3 (activated), back to A2 must not carry over.
+    // https://bugs.webkit.org/show_bug.cgi?id=313716
+    if (isBackForwardLoadType(frameLoader.loadType()))
+        return;
+
+    RefPtr<SecurityOrigin> initiatorOrigin;
+    if (auto& requester = documentLoader->triggeringAction().requester())
+        initiatorOrigin = requester->securityOrigin.ptr();
+
     Ref previousOrigin = previousDocument.securityOrigin();
     newWindow->carryOverStickyActivationFromPreviousWindow(previousWindow, previousOrigin, {
         .documentWasCreatedViaCrossOriginRedirects = documentLoader->hasCrossOriginRedirect(),
         .isReload = isReloadNavigation(frameLoader.loadType(), *documentLoader),
+        .initiatorOrigin = WTF::move(initiatorOrigin),
     });
 }
 
