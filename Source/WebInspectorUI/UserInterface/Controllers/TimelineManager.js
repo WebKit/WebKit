@@ -482,9 +482,9 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         if (this._capturingState === TimelineManager.CapturingState.Starting || this._capturingState === TimelineManager.CapturingState.Active)
             this.stopCapturing();
 
-        // Nothing waits for a cleared capture anymore. Stop waiting for it, which resets its recording, so that what it
-        // still sends (e.g. its last Heap snapshot) is dropped instead of reaching the imported recording.
-        if (this._resetWhenStopped)
+        // Nothing waits for a stopping capture anymore. Stop waiting for it, so that what it still sends (e.g. its last
+        // Heap snapshot) is dropped instead of reaching the imported recording.
+        if (this._capturingState === TimelineManager.CapturingState.Stopping)
             this.stopWaitingForTargets();
 
         let oldRecording = this._activeRecording;
@@ -538,9 +538,9 @@ WI.TimelineManager = class TimelineManager extends WI.Object
             return;
 
         // A snapshot of a Heap capture is parsed in a worker and can arrive after its capture stopped,
-        // so drop it when its recording was cleared in the meantime.
+        // so drop it when its recording was cleared or replaced in the meantime.
         let capture = this._heapSnapshotCapturesByTimestamp.take(timestamp);
-        if (capture && capture.recording.resetCount !== capture.resetCount)
+        if (capture && (capture.recording !== this._activeRecording || capture.recording.resetCount !== capture.resetCount))
             return;
 
         this._addRecord(new WI.HeapAllocationsTimelineRecord(timestamp, snapshot));
