@@ -1900,8 +1900,13 @@ bool AccessibilityObject::performShowMenuAction()
 bool AccessibilityObject::dispatchTouchEvent()
 {
 #if ENABLE(IOS_TOUCH_EVENTS)
-    if (RefPtr frame = localMainFrame())
-        return frame->eventHandler().dispatchSimulatedTouchEvent(clickPoint());
+    if (RefPtr frame = localMainFrame()) {
+        // The main frame's event handler expects a window point, and clickPoint() is in this object's own frame's contents.
+        IntPoint location = clickPoint();
+        if (RefPtr frameView = documentFrameView())
+            location = frameView->contentsToWindow(location);
+        return frame->eventHandler().dispatchSimulatedTouchEvent(location);
+    }
 #endif
     return false;
 }

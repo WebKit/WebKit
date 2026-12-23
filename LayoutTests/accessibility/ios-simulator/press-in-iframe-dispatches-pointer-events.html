@@ -1,0 +1,44 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="top">Top button</button>
+<iframe id="frame" onload="runTest()" style="margin-top: 50px; margin-left: 30px" width="300" height="100" srcdoc="<button id='inner'>Inner button</button><script>for (const type of ['pointerdown', 'pointerup', 'click']) document.getElementById('inner').addEventListener(type, () => parent.log('inner ' + type)); document.addEventListener('pointerdown', (event) => parent.log('inner document pointerdown on ' + (event.target.id || event.target.nodeName)), true);</script>"></iframe>
+
+<script>
+var output = "This test ensures that pressing an element inside an iframe that listens for pointer events dispatches those events to that element, not to the main document.\n\n";
+
+var events = [];
+function log(event) { events.push(event); }
+for (const type of ["pointerdown", "pointerup", "click"])
+    document.getElementById("top").addEventListener(type, () => log("top " + type));
+document.addEventListener("pointerdown", (event) => log("document pointerdown on " + (event.target.id || event.target.nodeName)), true);
+
+window.jsTestIsAsync = true;
+async function runTest() {
+    if (!window.accessibilityController)
+        return;
+
+    accessibilityController.accessibleElementById("top").press();
+    output += `Top button: ${events.join(", ")}\n`;
+
+    events = [];
+    var inner;
+    await waitFor(() => inner = accessibilityController.accessibleElementById("inner"));
+    inner.press();
+    await waitFor(() => events.includes("inner click"));
+    output += `Inner button: ${events.join(", ")}\n`;
+    output += expect("events.includes('inner pointerdown')", "true");
+    output += expect("events.includes('inner pointerup')", "true");
+    output += expect("events.some((event) => event.startsWith('document pointerdown'))", "false");
+
+    debug(output);
+    finishJSTest();
+}
+</script>
+</body>
+</html>

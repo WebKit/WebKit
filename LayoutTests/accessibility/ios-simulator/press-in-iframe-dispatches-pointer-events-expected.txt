@@ -1,0 +1,12 @@
+This test ensures that pressing an element inside an iframe that listens for pointer events dispatches those events to that element, not to the main document.
+
+Top button: document pointerdown on top, top pointerdown, top pointerup, top click
+Inner button: inner document pointerdown on inner, inner pointerdown, inner pointerup, inner click
+PASS: events.includes('inner pointerdown') === true
+PASS: events.includes('inner pointerup') === true
+PASS: events.some((event) => event.startsWith('document pointerdown')) === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Top button
