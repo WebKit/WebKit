@@ -950,6 +950,39 @@ PASS: Should import every combined Memory record.
 PASS: Should keep no CPU samples per process.
 PASS: Should keep no Memory samples per process.
 
+-- Running test case: ProcessSampleTimeline.ExportRoundTripProcessNames
+PASS: The iframe's process should have reported first.
+PASS: The CPU timeline should list the page's process first, named after its host.
+PASS: The Memory timeline should list the page's process first, named after its host.
+PASS: Should not fail a frontend assertion.
+PASS: Should write the processes in the order of their samples.
+PASS: Should write the host of the iframe's process.
+PASS: Should not mark the iframe's process as the page's.
+PASS: Should write the host of the page's process.
+PASS: Should mark the page's process.
+PASS: Should not fail a frontend assertion.
+PASS: The imported CPU timeline should list the processes as the recording did.
+PASS: The imported Memory timeline should list the processes as the recording did.
+PASS: Should keep the CPU samples of process A.
+PASS: Should keep the Memory samples of process A.
+PASS: Should keep the CPU samples of process B.
+PASS: Should keep the Memory samples of process B.
+PASS: Should not fail a frontend assertion.
+PASS: An imported recording should export the same breakdown.
+
+-- Running test case: ProcessSampleTimeline.ImportFileWithoutProcessNames
+PASS: Should not fail a frontend assertion.
+PASS: Should keep the order of the file and name each process after its place. (CPU)
+PASS: Should keep the order of the file and name each process after its place. (Memory)
+
+-- Running test case: ProcessSampleTimeline.ImportFileWithHostOrPageFlagAlone
+PASS: Should not fail a frontend assertion.
+PASS: A host alone should name its process. (CPU)
+PASS: A host alone should name its process. (Memory)
+PASS: Should not fail a frontend assertion.
+PASS: The page flag alone should move its process first. (CPU)
+PASS: The page flag alone should move its process first. (Memory)
+
 -- Running test case: ProcessSampleTimeline.CaptureWithOneProcess
 timeline-record-type-cpu:
 PASS: Samples should come from the process of the main target.

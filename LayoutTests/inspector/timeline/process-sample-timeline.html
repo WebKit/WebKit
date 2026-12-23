@@ -181,6 +181,14 @@ function test()
         };
     }
 
+    function processNames(timeline) {
+        return timeline.processKeys.map((processKey) => `${processKey}: ${timeline.displayNameForProcess(processKey)}`);
+    }
+
+    function processSeries(timeline, processKey) {
+        return JSON.stringify(timeline.processRecords.get(processKey).map((record) => record.toJSON()));
+    }
+
     function createTwoProcessRecording() {
         let recording = createRecording();
         let leaders = [targetA, targetB];
@@ -1493,6 +1501,88 @@ function test()
             InspectorTest.expectEqual(importedMemoryTimeline.records.length, 2, "Should import every combined Memory record.");
             InspectorTest.expectEqual(importedCPUTimeline.processRecords.size, 0, "Should keep no CPU samples per process.");
             InspectorTest.expectEqual(importedMemoryTimeline.processRecords.size, 0, "Should keep no Memory samples per process.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ExportRoundTripProcessNames",
+        description: "An imported recording should name its processes after their hosts and list the page's process first, as the recording did.",
+        async test() {
+            const namedTargetB = {identifier: "frame-8", type: WI.TargetType.Frame, processIdentifier: "B", displayName: "https://frame.example/inner.html"};
+            let leaders = [targetA, namedTargetB];
+            let recording = createRecording();
+
+            // The iframe's process reports first, so it comes first in the file.
+            Object.defineProperty(WI.networkManager, "mainFrame", {get: () => ({url: "https://page.example/index.html"}), configurable: true});
+            try {
+                addSampleToRecording(recording, leaders, namedTargetB, cpuSample(10.2, [mainThread(10)]));
+                addSampleToRecording(recording, leaders, targetA, cpuSample(10.5, [mainThread(40)]));
+                addSampleToRecording(recording, leaders, namedTargetB, cpuSample(10.7, [mainThread(20)]));
+                addSampleToRecording(recording, leaders, targetA, cpuSample(11, [mainThread(30)]));
+                addSampleToRecording(recording, leaders, namedTargetB, memorySample(10.2, {images: 200}));
+                addSampleToRecording(recording, leaders, targetA, memorySample(10.5, {javascript: 100}));
+                flushRecording(recording, leaders);
+            } finally {
+                delete WI.networkManager.mainFrame;
+            }
+
+            let cpuTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let memoryTimeline = recording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+            const expectedNames = ["A: page.example", "B: frame.example"];
+            InspectorTest.expectShallowEqual(Array.from(cpuTimeline.processRecords.keys()), ["B", "A"], "The iframe's process should have reported first.");
+            InspectorTest.expectShallowEqual(processNames(cpuTimeline), expectedNames, "The CPU timeline should list the page's process first, named after its host.");
+            InspectorTest.expectShallowEqual(processNames(memoryTimeline), expectedNames, "The Memory timeline should list the page's process first, named after its host.");
+
+            let exportJSON = await exportRecording(recording);
+            InspectorTest.expectShallowEqual(exportJSON.processSamples.map((entry) => entry.processKey), ["B", "A"], "Should write the processes in the order of their samples.");
+            InspectorTest.expectEqual(exportJSON.processSamples[0].host, "frame.example", "Should write the host of the iframe's process.");
+            InspectorTest.expectThat(!("isPage" in exportJSON.processSamples[0]), "Should not mark the iframe's process as the page's.");
+            InspectorTest.expectEqual(exportJSON.processSamples[1].host, "page.example", "Should write the host of the page's process.");
+            InspectorTest.expectEqual(exportJSON.processSamples[1].isPage, true, "Should mark the page's process.");
+
+            let importedRecording = await importRecording(exportJSON);
+            let importedCPUTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU);
+            let importedMemoryTimeline = importedRecording.timelineForRecordType(WI.TimelineRecord.Type.Memory);
+            InspectorTest.expectShallowEqual(processNames(importedCPUTimeline), expectedNames, "The imported CPU timeline should list the processes as the recording did.");
+            InspectorTest.expectShallowEqual(processNames(importedMemoryTimeline), expectedNames, "The imported Memory timeline should list the processes as the recording did.");
+            for (let processKey of ["A", "B"]) {
+                InspectorTest.expectEqual(processSeries(importedCPUTimeline, processKey), processSeries(cpuTimeline, processKey), `Should keep the CPU samples of process ${processKey}.`);
+                InspectorTest.expectEqual(processSeries(importedMemoryTimeline, processKey), processSeries(memoryTimeline, processKey), `Should keep the Memory samples of process ${processKey}.`);
+            }
+
+            let reexportJSON = await exportRecording(importedRecording);
+            InspectorTest.expectEqual(JSON.stringify(reexportJSON.processSamples), JSON.stringify(exportJSON.processSamples), "An imported recording should export the same breakdown.");
+        }
+    });
+
+    // A process in a file, with the samples that the Memory and CPU timelines keep.
+    function importProcessNamesFile(extraForA) {
+        return importRecording(recordingJSON([cpuSample(10.5, [mainThread(40)]).toJSON(), memorySample(10.5, {javascript: 100}).toJSON()], [
+            {processKey: "B", cpu: [cpuSample(10.2, [mainThread(10)]).toJSON()], memory: [memorySample(10.2, {images: 200}).toJSON()]},
+            {processKey: "A", ...extraForA, cpu: [cpuSample(10.5, [mainThread(40)]).toJSON()], memory: [memorySample(10.5, {javascript: 100}).toJSON()]},
+        ]));
+    }
+
+    async function expectImportedProcessNames(extraForA, expectedNames, message) {
+        let recording = await importProcessNamesFile(extraForA);
+        InspectorTest.expectShallowEqual(processNames(recording.timelineForRecordType(WI.TimelineRecord.Type.CPU)), expectedNames, `${message} (CPU)`);
+        InspectorTest.expectShallowEqual(processNames(recording.timelineForRecordType(WI.TimelineRecord.Type.Memory)), expectedNames, `${message} (Memory)`);
+    }
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ImportFileWithoutProcessNames",
+        description: "A file written before the names were exported should import as it always did: in the order of the file, named after the place of the process.",
+        async test() {
+            await expectImportedProcessNames({}, ["B: Process 1", "A: Process 2"], "Should keep the order of the file and name each process after its place.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ProcessSampleTimeline.ImportFileWithHostOrPageFlagAlone",
+        description: "A host should name its process without moving it, and the page flag should move its process first without naming it.",
+        async test() {
+            await expectImportedProcessNames({host: "page.example"}, ["B: Process 1", "A: page.example"], "A host alone should name its process.");
+            await expectImportedProcessNames({isPage: true}, ["A: Process 1", "B: Process 2"], "The page flag alone should move its process first.");
         }
     });
 
