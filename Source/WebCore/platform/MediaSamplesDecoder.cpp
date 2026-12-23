@@ -201,7 +201,7 @@ static std::optional<VideoDecoderConfiguration> decoderConfiguration(const Video
         return { };
 
     auto configuration = videoDecoderConfiguration(info);
-    if (!configuration || !VideoDecoder::isVPXSupported())
+    if (!configuration || !VideoDecoder::isLibVPXSupported())
         return { };
     if (!filters.contains(MediaSamplesDecoder::Filter::ForceSoftware) && MediaSamplesDecoder::isHardwareDecodable(info))
         return { };

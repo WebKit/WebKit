@@ -424,6 +424,9 @@ private:
 #if ENABLE(VP9) && PLATFORM(COCOA)
     bool m_haveEnabledVP9Decoder { false };
     bool m_haveEnabledSWVP9Decoder { false };
+#if PLATFORM(MAC)
+    bool m_haveRegisteredRemoteVP9Decoder { false };
+#endif
 #endif
 };
 

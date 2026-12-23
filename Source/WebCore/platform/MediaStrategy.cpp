@@ -61,6 +61,11 @@ void MediaStrategy::hostedVideoLayerBoundsInGPUProcessForTesting(HTMLMediaElemen
 {
     completion(std::nullopt);
 }
+
+void MediaStrategy::decodeWithVideoToolboxPluginInGPUProcessForTesting(MediaSamplesBlock&&, CompletionHandler<void(Vector<uint32_t>&&)>&& completion)
+{
+    completion({ });
+}
 #endif
 
 void MediaStrategy::isRemoteCommandTargetSessionInGPUProcessForTesting(MediaSessionIdentifier, CompletionHandler<void(bool)>&& completion)

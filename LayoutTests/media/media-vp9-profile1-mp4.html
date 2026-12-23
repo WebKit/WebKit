@@ -1,0 +1,67 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ VideoToolboxDecodingInContentProcessEnabled=true ] -->
+<html>
+<head>
+<title>VP9 profile 1 in MP4 plays and renders the correct colors</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Clips remuxed with: ffmpeg -i http/wpt/media/resources/test-vp9-NAME-128x128.webm -c:v copy -an -movflags +faststart test-vp9-NAME-128x128.mp4
+const clips = [
+    { description: "4:2:2 8-bit", file: "content/test-vp9-yuv422p-128x128.mp4" },
+    { description: "4:4:4 8-bit", file: "content/test-vp9-yuv444p-128x128.mp4" },
+];
+
+const quadrants = [
+    { name: "top-left", x: 0.25, y: 0.25, color: [255, 0, 0] },
+    { name: "top-right", x: 0.75, y: 0.25, color: [0, 0, 255] },
+    { name: "bottom-left", x: 0.25, y: 0.75, color: [0, 255, 0] },
+    { name: "bottom-right", x: 0.75, y: 0.75, color: [255, 255, 0] },
+];
+
+async function checkColors(video)
+{
+    assert_equals(video.videoWidth, 128, "videoWidth");
+    assert_equals(video.videoHeight, 128, "videoHeight");
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    // drawImage() draws nothing until the current frame has been decoded.
+    while (true) {
+        context.drawImage(video, 0, 0);
+        if (context.getImageData(0, 0, 1, 1).data[3])
+            break;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+
+    for (const { name, x, y, color } of quadrants) {
+        const pixel = context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data;
+        assert_array_approx_equals(Array.from(pixel.slice(0, 3)), color, 20, name);
+    }
+}
+
+for (const { description, file } of clips) {
+    promise_test(async test => {
+        const video = document.createElement("video");
+        document.body.appendChild(video);
+        test.add_cleanup(() => video.remove());
+
+        video.muted = true;
+        video.src = file;
+        await new Promise((resolve, reject) => {
+            video.addEventListener("loadeddata", resolve, { once: true });
+            video.addEventListener("error", () => reject(video.error), { once: true });
+        });
+
+        video.currentTime = 0.04;
+        await new Promise(resolve => video.addEventListener("seeked", resolve, { once: true }));
+
+        await checkColors(video);
+    }, `VP9 profile 1 ${description} in MP4 renders the correct colors`);
+}
+</script>
+</body>
+</html>

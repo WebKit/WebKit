@@ -1,0 +1,45 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ allowTestOnlyIPC=true VideoToolboxDecodingInContentProcessEnabled=true ] -->
+<html>
+<head>
+<title>The GPU process VideoToolbox plugin decodes VP9 in the content process</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Key frame of a 128x128 VP9 profile 1 4:4:4 stream with 64x64 red, blue, green and yellow quadrants.
+const frame = "a24983424000fe00fec007048383000000187d8ff8eca91d07fc565480007ca903d3579892479785e71c7c2f383fded31cd672538069deeb19d991184d98b98b93bb5fa3eea2a9ddb164ca5fdec78f543ab340";
+
+const quadrants = [
+    { name: "top-left", color: [255, 0, 0] },
+    { name: "top-right", color: [0, 0, 255] },
+    { name: "bottom-left", color: [0, 255, 0] },
+    { name: "bottom-right", color: [255, 255, 0] },
+];
+
+// Resolves with the 0xAARRGGBB colour at the centre of each quadrant. The colour code points are those of ISO/IEC 23091-2.
+function decode(frame, colorPrimaries, transferCharacteristics, matrixCoefficients)
+{
+    const bytes = new Uint8Array(frame.match(/../g).map(byte => parseInt(byte, 16)));
+    return internals.decodeVP9WithVideoToolboxPluginInGPUProcess(bytes.buffer, colorPrimaries, transferCharacteristics, matrixCoefficients);
+}
+
+function checkColors(pixels)
+{
+    quadrants.forEach(({ name, color }, index) => {
+        const pixel = pixels[index];
+        assert_array_approx_equals([(pixel >>> 16) & 255, (pixel >>> 8) & 255, pixel & 255], color, 20, name);
+    });
+}
+
+promise_test(async () => {
+    checkColors(await decode(frame, 1, 1, 1));
+}, "VP9 profile 1 4:4:4 8-bit BT.709 decodes through the VideoToolbox plugin");
+
+promise_test(async () => {
+    // Only the BT.709 matrix coefficients; the primaries and transfer characteristics are unspecified.
+    checkColors(await decode(frame, 2, 2, 1));
+}, "VP9 profile 1 4:4:4 8-bit with only the BT.709 matrix renders the colours of BT.709");
+</script>
+</body>
+</html>

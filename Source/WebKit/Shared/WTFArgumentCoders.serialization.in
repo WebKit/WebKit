@@ -237,6 +237,9 @@ template: struct WebKit::RemoteGraphicsContextIdentifierType
 template: struct WebKit::RemoteDisplayListIdentifierType
 template: struct WebKit::RemoteDisplayListRecorderIdentifierType
 template: struct WebKit::RemoteGraphicsContextGLIdentifierType
+#if ENABLE(GPU_PROCESS) && PLATFORM(MAC)
+template: struct WebKit::RemoteVideoToolboxPluginDecoderIdentifierType
+#endif
 template: struct WebKit::RemoteMediaResourceIdentifierType
 template: struct WebKit::RemotePathImplIdentifierType
 template: struct WebKit::RemoteRenderingBackendIdentifierType

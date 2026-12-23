@@ -1,0 +1,77 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ VideoToolboxDecodingInContentProcessEnabled=true ] -->
+<html>
+<head>
+<title>VP9 profile 1 in MP4 with fully tagged colour properties renders the colours of its standard</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Clips made from 64x64 red, blue, green and yellow RGB quadrants with:
+// ffmpeg -f lavfi -i "color=c=0xFF0000:s=64x64:r=25:d=0.4,format=rgb24" (and likewise 0x0000FF, 0x00FF00, 0xFFFF00)
+//   -filter_complex "[0][1]hstack[top];[2][3]hstack[bottom];[top][bottom]vstack,scale=out_color_matrix=MATRIX:out_range=tv,format=PIXFMT,setparams=color_primaries=STD:color_trc=STD:colorspace=STD:range=tv"
+//   -c:v libvpx-vp9 -profile:v 1 -lossless 1 -color_primaries STD -color_trc STD -colorspace STD -color_range tv -movflags +faststart test-vp9-PIXFMT-STD-128x128.mp4
+// with STD and MATRIX bt709 and bt709, or smpte170m and bt601.
+// SMPTE C primaries are narrower than sRGB's, so the BT.601 clips don't render as pure sRGB colours.
+const bt709Colors = { "top-left": [255, 0, 0], "top-right": [0, 0, 255], "bottom-left": [0, 255, 0], "bottom-right": [255, 255, 0] };
+const bt601Colors = { "top-left": [247, 36, 0], "top-right": [26, 34, 255], "bottom-left": [63, 251, 0], "bottom-right": [253, 253, 0] };
+
+const clips = [
+    { description: "4:2:2 8-bit BT.709", file: "content/test-vp9-yuv422p-bt709-128x128.mp4", colors: bt709Colors },
+    { description: "4:4:4 8-bit BT.709", file: "content/test-vp9-yuv444p-bt709-128x128.mp4", colors: bt709Colors },
+    { description: "4:2:2 8-bit BT.601", file: "content/test-vp9-yuv422p-smpte170m-128x128.mp4", colors: bt601Colors },
+    { description: "4:4:4 8-bit BT.601", file: "content/test-vp9-yuv444p-smpte170m-128x128.mp4", colors: bt601Colors },
+];
+
+const quadrants = [
+    { name: "top-left", x: 0.25, y: 0.25 },
+    { name: "top-right", x: 0.75, y: 0.25 },
+    { name: "bottom-left", x: 0.25, y: 0.75 },
+    { name: "bottom-right", x: 0.75, y: 0.75 },
+];
+
+async function checkColors(video, colors)
+{
+    assert_equals(video.videoWidth, 128, "videoWidth");
+    assert_equals(video.videoHeight, 128, "videoHeight");
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    // drawImage() draws nothing until the current frame has been decoded.
+    while (true) {
+        context.drawImage(video, 0, 0);
+        if (context.getImageData(0, 0, 1, 1).data[3])
+            break;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+
+    for (const { name, x, y } of quadrants) {
+        const pixel = context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data;
+        assert_array_approx_equals(Array.from(pixel.slice(0, 3)), colors[name], 20, name);
+    }
+}
+
+for (const { description, file, colors } of clips) {
+    promise_test(async test => {
+        const video = document.createElement("video");
+        document.body.appendChild(video);
+        test.add_cleanup(() => video.remove());
+
+        video.muted = true;
+        video.src = file;
+        await new Promise((resolve, reject) => {
+            video.addEventListener("loadeddata", resolve, { once: true });
+            video.addEventListener("error", () => reject(video.error), { once: true });
+        });
+
+        video.currentTime = 0.04;
+        await new Promise(resolve => video.addEventListener("seeked", resolve, { once: true }));
+
+        await checkColors(video, colors);
+    }, `VP9 profile 1 ${description} in MP4 renders the colours of its standard`);
+}
+</script>
+</body>
+</html>

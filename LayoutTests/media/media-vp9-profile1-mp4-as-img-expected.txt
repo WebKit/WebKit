@@ -1,0 +1,4 @@
+
+PASS VP9 profile 1 4:2:2 8-bit in MP4 decodes as an image with the correct colors
+PASS VP9 profile 1 4:4:4 8-bit in MP4 decodes as an image with the correct colors
+
