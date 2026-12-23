@@ -67,6 +67,7 @@ bool WillChangeAnimatableFeature::propertyCreatesStackingContext(CSSPropertyID p
     case CSSPropertyID::WebkitBackdropFilter:
     case CSSPropertyID::MaskImage:
     case CSSPropertyID::MaskBorder:
+    case CSSPropertyID::MaskBorderSource:
     case CSSPropertyID::WebkitMaskBoxImage:
 #if ENABLE(WEBKIT_OVERFLOW_SCROLLING_CSS_PROPERTY)
     case CSSPropertyID::WebkitOverflowScrolling:
@@ -111,6 +112,52 @@ bool WillChangeAnimatableFeature::propertyTriggersCompositingOnBoxesOnly(CSSProp
     }
 }
 
+// MARK: WillChangeEffects
+
+WillChangeEffects WillChangeEffects::forProperty(CSSPropertyID property)
+{
+    switch (property) {
+    // https://drafts.csswg.org/css-will-change-1/#valdef-will-change-custom-ident
+    // "If any non-initial value of a property would cause the element to generate a containing block for fixed positioned
+    // elements, specifying that property in will-change must cause the element to generate a containing block for fixed
+    // positioned elements."
+    case CSSPropertyID::Perspective:
+    case CSSPropertyID::WebkitPerspective:
+    case CSSPropertyID::Transform:
+    case CSSPropertyID::TransformStyle:
+    case CSSPropertyID::Translate:
+    case CSSPropertyID::Rotate:
+    case CSSPropertyID::Scale:
+    case CSSPropertyID::OffsetPath:
+    case CSSPropertyID::Contain:
+        return { { Effect::ContainingBlockForOutOfFlowPositioned } };
+    case CSSPropertyID::Filter:
+    case CSSPropertyID::BackdropFilter:
+    case CSSPropertyID::WebkitBackdropFilter:
+        return { { Effect::ContainingBlockForOutOfFlowPositionedExceptOnRootElement, Effect::BackdropRoot } };
+    // https://drafts.csswg.org/css-will-change-1/#valdef-will-change-custom-ident
+    // "If any non-initial value of a property would cause the element to generate a containing block for absolutely
+    // positioned elements, specifying that property in will-change must cause the element to generate a containing
+    // block for absolutely positioned elements."
+    case CSSPropertyID::Position:
+        return { { Effect::ContainingBlockForAbsolutelyPositioned } };
+    // https://drafts.csswg.org/filter-effects-2/#BackdropRoot
+    case CSSPropertyID::Opacity:
+    case CSSPropertyID::ClipPath:
+    case CSSPropertyID::MixBlendMode:
+    case CSSPropertyID::Mask:
+    case CSSPropertyID::WebkitMask:
+    case CSSPropertyID::MaskImage:
+    case CSSPropertyID::MaskBorder:
+    case CSSPropertyID::WebkitMaskBoxImage:
+    case CSSPropertyID::MaskBorderSource:
+    case CSSPropertyID::ViewTransitionName:
+        return { { Effect::BackdropRoot } };
+    default:
+        return { };
+    }
+}
+
 // MARK: WillChangeAnimatableFeatures::Data
 
 void WillChangeAnimatableFeatures::Data::initializeCachedChecks()
@@ -119,6 +166,7 @@ void WillChangeAnimatableFeatures::Data::initializeCachedChecks()
         if (auto* value = std::get_if<WillChangeAnimatableFeature::CustomIdentWithCachedPropertyID>(&feature.value)) {
             auto propertyID = value->propertyID;
 
+            m_effects.add(WillChangeEffects::forProperty(propertyID));
             m_canCreateStackingContext |= WillChangeAnimatableFeature::propertyCreatesStackingContext(propertyID);
             m_canTriggerCompositingOnInline |= WillChangeAnimatableFeature::propertyTriggersCompositing(propertyID);
             m_canTriggerCompositing |= m_canTriggerCompositingOnInline | WillChangeAnimatableFeature::propertyTriggersCompositingOnBoxesOnly(propertyID);
@@ -156,43 +204,6 @@ bool WillChangeAnimatableFeatures::Data::containsProperty(CSSPropertyID property
             return true;
     }
     return false;
-}
-
-bool WillChangeAnimatableFeatures::Data::createsContainingBlockForAbsolutelyPositioned(bool isRootElement) const
-{
-    return createsContainingBlockForOutOfFlowPositioned(isRootElement)
-        || containsProperty(CSSPropertyID::Position);
-}
-
-bool WillChangeAnimatableFeatures::Data::createsContainingBlockForOutOfFlowPositioned(bool isRootElement) const
-{
-    return containsProperty(CSSPropertyID::Perspective)
-        || containsProperty(CSSPropertyID::WebkitPerspective)
-        // CSS transforms
-        || containsProperty(CSSPropertyID::Transform)
-        || containsProperty(CSSPropertyID::TransformStyle)
-        || containsProperty(CSSPropertyID::Translate)
-        || containsProperty(CSSPropertyID::Rotate)
-        || containsProperty(CSSPropertyID::Scale)
-        || containsProperty(CSSPropertyID::OffsetPath)
-        // CSS containment
-        || containsProperty(CSSPropertyID::Contain)
-        // CSS filter & backdrop-filter
-        || (containsProperty(CSSPropertyID::BackdropFilter) && !isRootElement)
-        || (containsProperty(CSSPropertyID::WebkitBackdropFilter) && !isRootElement)
-        || (containsProperty(CSSPropertyID::Filter) && !isRootElement);
-}
-
-bool WillChangeAnimatableFeatures::Data::canBeBackdropRoot() const
-{
-    return containsProperty(CSSPropertyID::Opacity)
-        || containsProperty(CSSPropertyID::BackdropFilter)
-        || containsProperty(CSSPropertyID::WebkitBackdropFilter)
-        || containsProperty(CSSPropertyID::ClipPath)
-        || containsProperty(CSSPropertyID::Filter)
-        || containsProperty(CSSPropertyID::MixBlendMode)
-        || containsProperty(CSSPropertyID::Mask)
-        || containsProperty(CSSPropertyID::ViewTransitionName);
 }
 
 // MARK: - Conversion

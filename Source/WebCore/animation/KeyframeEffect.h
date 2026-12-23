@@ -39,6 +39,7 @@
 #include <WebCore/KeyframeInterpolation.h>
 #include <WebCore/StyleComputedStyle.h>
 #include <WebCore/StyleInterpolationClient.h>
+#include <WebCore/StyleWillChange.h>
 #include <WebCore/Styleable.h>
 #include <WebCore/WebAnimationTypes.h>
 #include <wtf/Markable.h>
@@ -152,6 +153,7 @@ public:
     RenderElement* renderer() const final;
     const Style::ComputedStyle& currentStyle() const LIFETIME_BOUND final;
     bool triggersStackingContext() const { return m_triggersStackingContext; }
+    Style::WillChangeEffects willChangeEffects() const { return m_willChangeEffects; }
     bool isRunningAccelerated() const;
     bool isAboutToRunAccelerated() const;
 
@@ -237,7 +239,7 @@ private:
     const TimingFunction* timingFunctionForBlendingKeyframe(const BlendingKeyframe&) const;
     Ref<const GraphicsLayerAnimation> backingAnimationForCompositedRenderer();
     void computedNeedsForcedLayout();
-    void computeStackingContextImpact();
+    void computeWillChangeImpact();
     void computeSomeKeyframesUseStepsOrLinearTimingFunctionWithPoints();
     void clearBlendingKeyframes();
     void updateBlendingKeyframes(Style::ComputedStyle& elementStyle, const Style::ResolutionContext&);
@@ -333,6 +335,7 @@ private:
     Markable<double> m_currentIterationAtLastApplication;
     EndpointInclusiveActiveInterval m_endpointInclusiveActiveIntervalAtLastApplication { EndpointInclusiveActiveInterval::No };
     RunningAccelerated m_runningAccelerated { RunningAccelerated::NotStarted };
+    Style::WillChangeEffects m_willChangeEffects;
     bool m_needsForcedLayout : 1 { false };
     bool m_triggersStackingContext : 1 { false };
     bool m_inTargetEffectStack : 1 { false };
