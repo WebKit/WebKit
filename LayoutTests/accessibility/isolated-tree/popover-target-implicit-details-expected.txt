@@ -1,0 +1,29 @@
+This test ensures that an invoker exposes its popover as an implicit aria-details relation, unless the popover directly follows the invoker or aria-details is specified.
+
+separated: popover1
+adjacent: none
+authored: authored-details
+changing: none
+
+Showing popover1.
+
+Adding popovertarget=popover1 to the last button.
+PASS: detailsIds('changing') === 'popover1'
+PASS: detailsIds('separated') === 'popover1'
+
+Removing aria-details from the authored button.
+PASS: detailsIds('authored') === 'popover3'
+
+Removing popovertarget from the last button.
+PASS: detailsIds('changing') === 'none'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Separated
+Some text
+
+Adjacent  Authored
+Authored details
+
+Changing

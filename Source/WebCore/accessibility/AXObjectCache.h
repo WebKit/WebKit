@@ -1053,6 +1053,8 @@ private:
     bool addRelation(Element&, Element&, AXRelation);
     bool addRelation(AccessibilityObject*, AccessibilityObject*, AXRelation, AddSymmetricRelation = AddSymmetricRelation::Yes);
     bool addRelation(Element&, const QualifiedName&);
+    bool addRelationForAttribute(Element&, const QualifiedName&);
+    bool addImplicitPopoverDetailsRelation(Element&);
     void addLabelForRelation(Element&);
     void addDetectedFormErrorRelations();
     bool removeRelation(Element&, AXRelation);

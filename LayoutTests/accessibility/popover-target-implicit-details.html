@@ -1,0 +1,59 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="separated" popovertarget="popover1">Separated</button>
+<p>Some text</p>
+<div popover id="popover1">Popover one</div>
+
+<button id="adjacent" popovertarget="popover2">Adjacent</button><div popover id="popover2">Popover two</div>
+
+<button id="authored" popovertarget="popover3" aria-details="authored-details">Authored</button>
+<p id="authored-details">Authored details</p>
+<div popover id="popover3">Popover three</div>
+
+<button id="changing">Changing</button>
+
+<script>
+var output = "This test ensures that an invoker exposes its popover as an implicit aria-details relation, unless the popover directly follows the invoker or aria-details is specified.\n\n";
+
+function detailsIds(id) {
+    const details = accessibilityController.accessibleElementById(id).detailsElements();
+    return details && details.length ? details.map(element => element.domIdentifier).join(", ") : "none";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    for (const id of ["separated", "adjacent", "authored", "changing"])
+        output += `${id}: ${detailsIds(id)}\n`;
+
+    output += "\nShowing popover1.\n";
+    document.getElementById("popover1").showPopover();
+    output += "\nAdding popovertarget=popover1 to the last button.\n";
+    document.getElementById("changing").setAttribute("popovertarget", "popover1");
+
+    setTimeout(async function() {
+        output += await expectAsync("detailsIds('changing')", "'popover1'");
+        output += await expectAsync("detailsIds('separated')", "'popover1'");
+
+        output += "\nRemoving aria-details from the authored button.\n";
+        document.getElementById("authored").removeAttribute("aria-details");
+        output += await expectAsync("detailsIds('authored')", "'popover3'");
+
+        output += "\nRemoving popovertarget from the last button.\n";
+        document.getElementById("changing").removeAttribute("popovertarget");
+        output += await expectAsync("detailsIds('changing')", "'none'");
+
+        document.getElementById("popover1").hidePopover();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

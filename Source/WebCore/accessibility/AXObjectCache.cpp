@@ -8210,7 +8210,30 @@ bool AXObjectCache::idChangeCanAffectRelations(Element* element, const AtomStrin
     return shadowRoot && shadowRoot->hasReferenceTarget();
 }
 
+bool AXObjectCache::addImplicitPopoverDetailsRelation(Element& origin)
+{
+    // https://w3c.github.io/html-aam/#att-popovertarget: an invoker has an implicit aria-details relation
+    // to its popover, unless the author specified aria-details or the popover directly follows the invoker.
+    RefPtr control = dynamicDowncast<HTMLFormControlElement>(origin);
+    if (!control || !control->hasAttributeWithoutSynchronization(popovertargetAttr) || control->hasAttributeWithoutSynchronization(aria_detailsAttr))
+        return false;
+
+    RefPtr popover = control->popoverTargetElement();
+    if (!popover || popover == ElementTraversal::nextSibling(*control))
+        return false;
+    return addRelation(*control, *popover, AXRelation::Details);
+}
+
 bool AXObjectCache::addRelation(Element& origin, const QualifiedName& attribute)
+{
+    if (attribute == popovertargetAttr || attribute == aria_detailsAttr) [[unlikely]] {
+        bool addedRelation = addRelationForAttribute(origin, attribute);
+        return addImplicitPopoverDetailsRelation(origin) || addedRelation;
+    }
+    return addRelationForAttribute(origin, attribute);
+}
+
+bool AXObjectCache::addRelationForAttribute(Element& origin, const QualifiedName& attribute)
 {
     if (attribute == aria_labeledbyAttr && origin.hasAttribute(aria_labelledbyAttr)) {
         // The attribute name with British spelling should override the one with American spelling.
@@ -8544,6 +8567,8 @@ void AXObjectCache::updateRelations(Element& origin, const QualifiedName& attrib
     }
 
     bool changedRelation = removeRelation(origin, relation);
+    if (attribute == popovertargetAttr && !origin.hasAttributeWithoutSynchronization(aria_detailsAttr))
+        changedRelation |= removeRelation(origin, AXRelation::Details);
     changedRelation |= addRelation(origin, attribute);
     if (changedRelation)
         dirtyIsolatedTreeRelations();
