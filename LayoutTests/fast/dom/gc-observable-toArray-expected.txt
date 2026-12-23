@@ -1,0 +1,3 @@
+
+PASS Observable.toArray() keeps values alive without leaking those that reference the subscriber
+

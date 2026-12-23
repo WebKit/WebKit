@@ -69,6 +69,7 @@ public:
 
     // Promise-returning operators.
 
+    void toArray(ScriptExecutionContext&, SubscribeOptions&&, Ref<DeferredPromise>&&);
     void first(ScriptExecutionContext&, SubscribeOptions&&, Ref<DeferredPromise>&&);
     void forEach(ScriptExecutionContext&, Ref<VisitorCallback>&&, SubscribeOptions&&, Ref<DeferredPromise>&&);
     void last(ScriptExecutionContext&, SubscribeOptions&&, Ref<DeferredPromise>&&);

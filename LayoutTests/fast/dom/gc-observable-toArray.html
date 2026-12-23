@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/gc.js"></script>
+<script>
+promise_test(async () => {
+    const controller = new AbortController();
+    const weakRefs = [];
+    const callback = subscriber => {
+        const value = { subscriber };
+        weakRefs.push(new WeakRef(value));
+        subscriber.next(value);
+    };
+    for (let i = 0; i < 50; ++i)
+        new Observable(callback).toArray({ signal: controller.signal }).catch(() => { });
+
+    await turnEventLoop();
+    gc();
+    assert_false(anyCollected(weakRefs), "Values are collected while the subscription is active");
+
+    controller.abort();
+    assert_true(await gcUntil(() => anyCollected(weakRefs)), "Values are collected after the subscription ends");
+}, "Observable.toArray() keeps values alive without leaking those that reference the subscriber");
+</script>

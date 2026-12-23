@@ -43,6 +43,7 @@
 #include "InternalObserverReduce.h"
 #include "InternalObserverSome.h"
 #include "InternalObserverTake.h"
+#include "InternalObserverToArray.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSSubscriptionObserverCallback.h"
 #include "MapperCallback.h"
@@ -133,6 +134,11 @@ Ref<Observable> Observable::inspect(ScriptExecutionContext& context, InspectorUn
             return create(createSubscriberCallbackInspect(context, *this, WTF::move(inspector)));
         }
     );
+}
+
+void Observable::toArray(ScriptExecutionContext& context, SubscribeOptions&& options, Ref<DeferredPromise>&& promise)
+{
+    return createInternalObserverOperatorToArray(context, *this, WTF::move(options), WTF::move(promise));
 }
 
 void Observable::first(ScriptExecutionContext& context, SubscribeOptions&& options, Ref<DeferredPromise>&& promise)
