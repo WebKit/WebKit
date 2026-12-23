@@ -50,7 +50,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @implementation WKExperienceControllerDelegate {
-    WeakPtr<WebKit::VideoPresentationInterfaceAVKit> _parent;
+    ThreadSafeWeakPtr<WebKit::VideoPresentationInterfaceAVKit> _parent;
 }
 
 - (instancetype)initWithParent:(WebKit::VideoPresentationInterfaceAVKit&)parent
