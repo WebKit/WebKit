@@ -206,12 +206,6 @@ typedef NS_ENUM(NSInteger, WTAction) {
     WTActionCompositionRefine,
 };
 
-typedef NS_ENUM(NSInteger, WTFormSheetUIType) {
-    WTFormSheetUITypeUnspecified,
-    WTFormSheetUITypeEnrollment,
-    WTFormSheetUITypeShareSheet,
-};
-
 - (void)writingToolsSession:(WTSession *)session didReceiveAction:(WTAction)action;
 
 - (void)didEndWritingToolsSession:(WTSession *)session accepted:(BOOL)accepted;

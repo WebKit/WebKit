@@ -1253,8 +1253,6 @@ typedef void (^UINSPrintingDocumentGenerator)(NSDictionary *printInfoDict, void 
 @property (nonatomic, readonly) BOOL almondTouchAlternativesConfigureUIFeatureEnabled;
 @property (nonatomic, readonly) BOOL hasSystemInfoCreditsFile;
 
-@property (nonatomic, readwrite, copy, nullable) void (^requestProofreadingSessionWithDelegate)(id <WTTextViewDelegate_Proposed_v1> delegate, NSUUID *sessionUUID, NSUUID *suggestionUUID, NSRect rect, UIView *uiView);
-
 - (void)abortAllToolTips;
 
 @end
