@@ -269,7 +269,11 @@ static RetainPtr<CocoaTextPreview> textPreviewFromIndicator(const RefPtr<WebCore
     if (!textEffectID)
         return completionHandler();
 
-    [webView _page]->updateUnderlyingTextVisibilityForTextEffectID(*textEffectID, visibility == UnderlyingTextVisibility::Visible, [completionHandler = makeBlockPtr(completionHandler)] {
+    RefPtr page = [webView _page];
+    if (!page)
+        return completionHandler();
+
+    page->updateUnderlyingTextVisibilityForTextEffectID(*textEffectID, visibility == UnderlyingTextVisibility::Visible, [completionHandler = makeBlockPtr(completionHandler)] {
         if (completionHandler)
             completionHandler();
     });
@@ -295,10 +299,14 @@ static RetainPtr<CocoaTextPreview> textPreviewFromIndicator(const RefPtr<WebCore
         completion(textPreviewFromIndicator(textIndicator, containerView.get()).get());
     };
 
+    RefPtr page = [webView _page];
+    if (!page)
+        return completion(nil);
+
     if (textDecoration == cocoaWritingToolsCoordinatorTextDecorationGrammarUnderline)
-        [webView _page]->decorationIndicatorForTextEffectID(*textEffectID, WTF::move(previewFromIndicator));
+        page->decorationIndicatorForTextEffectID(*textEffectID, WTF::move(previewFromIndicator));
     else
-        [webView _page]->textIndicatorForTextEffectID(*textEffectID, WTF::move(previewFromIndicator));
+        page->textIndicatorForTextEffectID(*textEffectID, WTF::move(previewFromIndicator));
 }
 
 #pragma mark Writing Tools coordinator delegate

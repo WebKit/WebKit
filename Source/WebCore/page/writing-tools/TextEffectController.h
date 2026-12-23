@@ -54,7 +54,6 @@ public:
 
     void addTextEffect(const SimpleRange&, RefPtr<TextIndicator>&&, RefPtr<TextIndicator>&& decorationIndicator);
     void removeTextEffect(const SimpleRange&);
-    void removeAllTextEffects();
 
     RefPtr<TextIndicator> createTextIndicatorForRange(const SimpleRange&, IncludeDocumentMarkers = IncludeDocumentMarkers::No);
 

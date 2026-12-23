@@ -5898,7 +5898,7 @@ void WebViewImpl::addTextEffectForID(NSUUID *uuid, const WebCore::TextEffectData
         return;
 
     if (!m_textEffectManager)
-        lazyInitialize(m_textEffectManager, adoptNS([[WKTextEffectManager alloc] initWithWebView:view()]));
+        lazyInitialize(m_textEffectManager, adoptNS([[WKTextEffectManager alloc] initWithWebView:protect(view()).get()]));
 
     [m_textEffectManager addTextEffectForID:uuid withData:data];
 }
