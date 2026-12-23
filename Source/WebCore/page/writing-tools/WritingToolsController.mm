@@ -891,7 +891,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
 
     state->pendingReplacedRange = range;
 
-    if (session.compositionType == WritingTools::Session::CompositionType::Other) {
+    if (session.compositionType == WritingTools::Session::CompositionType::Other && session.isFromExternalResult == WritingTools::IsFromExternalResult::Yes) {
         compositionSessionDidReceiveTextWithReplacementRangeAsync({ }, { }, attributedText, range, context, finished, WebCore::TextAnimationRunMode::OnlyReplaceText);
         return;
     }

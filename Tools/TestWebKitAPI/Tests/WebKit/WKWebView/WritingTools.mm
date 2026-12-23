@@ -1914,6 +1914,55 @@ TEST(WritingTools, TextAnimationIndicatorsReleasedWhenWebProcessTerminates)
     EXPECT_EQ(0U, [webView _textAnimationIndicatorCountForTesting]);
 }
 
+#if PLATFORM(MAC)
+static bool hasTextEffectViewAfterPartialRewrite(WTCompositionSessionType compositionSessionType, BOOL isFromExternalResult)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+    [session setCompositionSessionType:compositionSessionType];
+    [session setIsFromExternalResult:isFromExternalResult];
+
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body id='p' contenteditable><p id='first'>AAAA BBBB CCCC</p></body>"]);
+    [webView focusDocumentBodyAndSelectAll];
+    [webView waitForNextPresentationUpdate];
+
+    __block bool finished = false;
+    __block bool foundEffectView = false;
+
+    [[webView writingToolsDelegate] willBeginWritingToolsSession:session.get() requestContexts:^(NSArray<WTContext *> *contexts) {
+        EXPECT_EQ(1UL, contexts.count);
+
+        [[webView writingToolsDelegate] didBeginWritingToolsSession:session.get() contexts:contexts];
+
+        RetainPtr attributedText = adoptNS([[NSAttributedString alloc] initWithString:@"ZZZZ"]);
+        [[webView writingToolsDelegate] compositionSession:session.get() didReceiveText:attributedText.get() replacementRange:NSMakeRange(5, 4) inContext:contexts.firstObject finished:NO];
+
+        [webView waitForContentValue:@"AAAA ZZZZ CCCC"];
+        [webView waitForNextPresentationUpdate];
+
+        for (NSView *subview in [webView subviews]) {
+            if ([subview isKindOfClass:[_WTTextEffectView class]])
+                foundEffectView = true;
+        }
+
+        finished = true;
+    }];
+
+    TestWebKitAPI::Util::run(&finished);
+    return foundEffectView;
+}
+
+TEST(WritingTools, RewriteRunsTextAnimation)
+{
+    EXPECT_TRUE(hasTextEffectViewAfterPartialRewrite(WTCompositionSessionTypeFriendly, NO));
+    EXPECT_TRUE(hasTextEffectViewAfterPartialRewrite(WTCompositionSessionTypeConcise, NO));
+}
+
+TEST(WritingTools, ExternalResultRewriteSkipsTextAnimation)
+{
+    EXPECT_FALSE(hasTextEffectViewAfterPartialRewrite(WTCompositionSessionTypeFriendly, YES));
+}
+#endif
+
 TEST(WritingTools, CompositionWithSelectionStartingAtNonEditableElement)
 {
     RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);

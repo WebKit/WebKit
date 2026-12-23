@@ -188,7 +188,9 @@ std::optional<WebCore::WritingTools::Session> convertToWebSession(WTSession *ses
     if (!sessionUUID)
         return std::nullopt;
 
-    return { { *sessionUUID, convertToWebSessionType(session.type), convertToWebCompositionSessionType(session.compositionSessionType) } };
+    auto isFromExternalResult = [session respondsToSelector:@selector(isFromExternalResult)] && session.isFromExternalResult ? WebCore::WritingTools::IsFromExternalResult::Yes : WebCore::WritingTools::IsFromExternalResult::No;
+
+    return { { *sessionUUID, convertToWebSessionType(session.type), convertToWebCompositionSessionType(session.compositionSessionType), WebCore::WritingTools::IsForProofreadingReview::No, isFromExternalResult } };
 }
 
 std::optional<WebCore::WritingTools::TextSuggestion> convertToWebTextSuggestion(WTTextSuggestion *suggestion)

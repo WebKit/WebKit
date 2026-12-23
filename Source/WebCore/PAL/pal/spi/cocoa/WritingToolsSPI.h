@@ -127,6 +127,7 @@ typedef NS_ENUM(NSInteger, WTSessionType) {
 
 @property (nonatomic) WTCompositionSessionType compositionSessionType;
 @property (nonatomic, readonly) WTRequestedTool requestedTool;
+@property (nonatomic) BOOL isFromExternalResult;
 
 @end
 
