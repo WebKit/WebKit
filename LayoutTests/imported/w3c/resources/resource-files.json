@@ -15947,6 +15947,7 @@
         "web-platform-tests/svg/painting/reftests/large-transform-ref.html",
         "web-platform-tests/svg/painting/reftests/marker-context-fill-transform-ref.html",
         "web-platform-tests/svg/painting/reftests/marker-orient-auto-closepath-ref.svg",
+        "web-platform-tests/svg/painting/reftests/marker-orient-auto-closepath-zero-length-ref.svg",
         "web-platform-tests/svg/painting/reftests/marker-path-001-ref.svg",
         "web-platform-tests/svg/painting/reftests/marker-path-002-ref.svg",
         "web-platform-tests/svg/painting/reftests/marker-path-003-ref.svg",

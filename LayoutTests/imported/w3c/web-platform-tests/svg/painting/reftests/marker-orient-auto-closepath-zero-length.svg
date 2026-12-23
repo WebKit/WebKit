@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="200" height="200">
+  <title>orient="auto" on a mid marker before a zero-length closepath uses the direction of the preceding segment</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#RenderingMarkers"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDirectionality"/>
+  <html:link rel="match" href="marker-orient-auto-closepath-zero-length-ref.svg"/>
+  <html:meta name="assert" content="When the current point is already the initial point of the subpath, the closepath has zero length, and the direction at its start is the direction at the end of the preceding segment, so a mid marker at the vertex before it points along that segment."/>
+  <marker id="m" orient="auto" markerUnits="userSpaceOnUse" overflow="visible">
+    <rect x="0" y="-4" width="40" height="8" fill="green"/>
+  </marker>
+  <path d="M 150 150 L 50 150 L 50 50 L 150 150 Z" fill="none" stroke="black" stroke-width="2" marker-mid="url(#m)"/>
+</svg>
