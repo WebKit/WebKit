@@ -34,9 +34,9 @@
 #include <Network/Network.h>
 #include <wtf/JSONValues.h>
 #include <wtf/OSObjectPtr.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/RunLoop.h>
+#include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/Vector.h>
 #include <wtf/cf/VectorCF.h>
 #include <wtf/darwin/DispatchExtras.h>
@@ -73,7 +73,7 @@ static bool hasVersion(CFHTTPMessageRef message, CFStringRef version)
     return messageVersion && CFEqual(messageVersion.get(), version);
 }
 
-class HTTPConnection : public RefCountedAndCanMakeWeakPtr<HTTPConnection> {
+class HTTPConnection : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<HTTPConnection, WTF::DestructionThread::MainRunLoop> {
 public:
     static Ref<HTTPConnection> create(nw_connection_t connection, HTTPRequestHandler& requestHandler)
     {
