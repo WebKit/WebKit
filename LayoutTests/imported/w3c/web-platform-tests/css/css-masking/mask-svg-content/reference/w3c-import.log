@@ -14,4 +14,5 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/reference/mask-green-square-001-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/reference/mask-negative-scale-001-ref.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/reference/mask-region-50pct-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/reference/mask-text-001-ref.svg

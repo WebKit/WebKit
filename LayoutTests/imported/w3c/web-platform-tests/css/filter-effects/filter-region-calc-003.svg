@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="100" height="100">
+  <title>filter: calc() in width, in userSpaceOnUse units</title>
+  <html:link rel="help" href="https://drafts.csswg.org/filter-effects-1/#element-attrdef-filter-width"/>
+  <html:link rel="help" href="https://drafts.csswg.org/css-values-4/#calc-notation"/>
+  <html:link rel="match" href="reference/filter-region-calc-003-ref.svg"/>
+  <!-- Pass: green on the left half, white on the right half, the same as the reference. -->
+  <filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="calc(25px + 25px)" height="100">
+    <feFlood flood-color="green"/>
+  </filter>
+  <rect width="100" height="100" fill="blue" filter="url(#f)"/>
+</svg>

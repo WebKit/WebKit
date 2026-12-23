@@ -809,19 +809,25 @@ FloatSize SVGSVGElement::computeCurrentViewportSizeExcludingZoom() const
     return { intrinsicWidth(), intrinsicHeight() };
 }
 
+// A percentage or a calc() does not set a natural size. Chrome and Firefox do not either for calc().
+static bool setsNaturalSize(const SVGLengthValue& length)
+{
+    return length.lengthType() != SVGLengthType::Percentage && !length.isCalculated();
+}
+
 bool SVGSVGElement::hasIntrinsicWidth() const
 {
-    return width().lengthType() != SVGLengthType::Percentage;
+    return setsNaturalSize(width());
 }
 
 bool SVGSVGElement::hasIntrinsicHeight() const
 {
-    return height().lengthType() != SVGLengthType::Percentage;
+    return setsNaturalSize(height());
 }
 
 float SVGSVGElement::intrinsicWidth() const
 {
-    if (width().lengthType() == SVGLengthType::Percentage)
+    if (!hasIntrinsicWidth())
         return 0;
 
     SVGLengthContext lengthContext(this);
@@ -830,7 +836,7 @@ float SVGSVGElement::intrinsicWidth() const
 
 float SVGSVGElement::intrinsicHeight() const
 {
-    if (height().lengthType() == SVGLengthType::Percentage)
+    if (!hasIntrinsicHeight())
         return 0;
 
     SVGLengthContext lengthContext(this);

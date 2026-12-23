@@ -25,6 +25,7 @@
 #include "SVGLengthContext.h"
 
 #include "ContainerNodeInlines.h"
+#include "CSSPrimitiveNumericTypes+EvaluateCalc.h"
 #include "CSSToLengthConversionData.h"
 #include "CSSUnits.h"
 #include "FontCascade.h"
@@ -38,6 +39,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleLengthResolution.h"
 #include "StylePreferredSize.h"
+#include "StylePrimitiveNumericTypes+Conversions.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleSVGCenterCoordinateComponent.h"
 #include "StyleSVGCoordinateComponent.h"
@@ -73,11 +75,12 @@ FloatRect SVGLengthContext::resolveRectangle(const SVGElement* context, SVGUnitT
     ASSERT(type != SVGUnitTypes::SVG_UNIT_TYPE_UNKNOWN);
     if (type != SVGUnitTypes::SVG_UNIT_TYPE_USERSPACEONUSE) {
         auto viewportSize = viewport.size();
+        SVGLengthContext lengthContext(context);
         return FloatRect(
-            clampTo<float>(convertValueFromPercentageToUserUnits(x.valueAsPercentage(), x.lengthMode(), viewportSize) + viewport.x()),
-            clampTo<float>(convertValueFromPercentageToUserUnits(y.valueAsPercentage(), y.lengthMode(), viewportSize) + viewport.y()),
-            clampTo<float>(convertValueFromPercentageToUserUnits(width.valueAsPercentage(), width.lengthMode(), viewportSize)),
-            clampTo<float>(convertValueFromPercentageToUserUnits(height.valueAsPercentage(), height.lengthMode(), viewportSize)));
+            clampTo<float>(convertValueFromPercentageToUserUnits(x.valueAsPercentage(lengthContext), x.lengthMode(), viewportSize) + viewport.x()),
+            clampTo<float>(convertValueFromPercentageToUserUnits(y.valueAsPercentage(lengthContext), y.lengthMode(), viewportSize) + viewport.y()),
+            clampTo<float>(convertValueFromPercentageToUserUnits(width.valueAsPercentage(lengthContext), width.lengthMode(), viewportSize)),
+            clampTo<float>(convertValueFromPercentageToUserUnits(height.valueAsPercentage(lengthContext), height.lengthMode(), viewportSize)));
     }
 
     SVGLengthContext lengthContext(context, viewport.size());
@@ -87,25 +90,23 @@ FloatRect SVGLengthContext::resolveRectangle(const SVGElement* context, SVGUnitT
 FloatPoint SVGLengthContext::resolvePoint(const SVGElement* context, SVGUnitTypes::SVGUnitType type, const SVGLengthValue& x, const SVGLengthValue& y)
 {
     ASSERT(type != SVGUnitTypes::SVG_UNIT_TYPE_UNKNOWN);
-    if (type == SVGUnitTypes::SVG_UNIT_TYPE_USERSPACEONUSE) {
-        SVGLengthContext lengthContext(context);
+    SVGLengthContext lengthContext(context);
+    if (type == SVGUnitTypes::SVG_UNIT_TYPE_USERSPACEONUSE)
         return FloatPoint(x.value(lengthContext), y.value(lengthContext));
-    }
 
     // FIXME: valueAsPercentage() won't be correct for relative units (e.g. em, ex). They need to be resolved in user space and then be considered in objectBoundingBox space.
-    return FloatPoint(x.valueAsPercentage(), y.valueAsPercentage());
+    return FloatPoint(x.valueAsPercentage(lengthContext), y.valueAsPercentage(lengthContext));
 }
 
 float SVGLengthContext::resolveLength(const SVGElement* context, SVGUnitTypes::SVGUnitType type, const SVGLengthValue& x)
 {
     ASSERT(type != SVGUnitTypes::SVG_UNIT_TYPE_UNKNOWN);
-    if (type == SVGUnitTypes::SVG_UNIT_TYPE_USERSPACEONUSE) {
-        SVGLengthContext lengthContext(context);
+    SVGLengthContext lengthContext(context);
+    if (type == SVGUnitTypes::SVG_UNIT_TYPE_USERSPACEONUSE)
         return x.value(lengthContext);
-    }
 
     // FIXME: valueAsPercentage() won't be correct for relative units (e.g. em, ex). They need to be resolved in user space and then be considered in objectBoundingBox space.
-    return x.valueAsPercentage();
+    return x.valueAsPercentage(lengthContext);
 }
 
 NODELETE static inline float dimensionForLengthMode(SVGLengthMode mode, FloatSize viewportSize)
@@ -226,6 +227,50 @@ ExceptionOr<float> SVGLengthContext::resolveValueToUserUnits(float value, const 
         return computeNonCalcLength(value, *lengthUnit);
     }
     }
+}
+
+float SVGLengthContext::evaluateCalcValue(const CSS::LengthPercentage<>& length, std::optional<SVGLengthMode> percentageLengthMode) const
+{
+    ASSERT(!length.raw());
+
+    auto styleLength = [&] -> std::optional<Style::LengthPercentage<>> {
+        if (auto conversionData = cssConversionData())
+            return Style::toStyle(length, *conversionData);
+        // Without a style, only calc() made of absolute units can be resolved.
+        if (!CSS::requiresConversionData(length))
+            return Style::toStyle(length, NoConversionDataRequiredToken { });
+        return std::nullopt;
+    }();
+    if (!styleLength)
+        return 0.0f;
+
+    // Only look up the viewport when there is a percentage to resolve, as for plain values.
+    // The outermost <svg> asks for its own width while computing its viewport.
+    if (styleLength->isFixed())
+        return Style::evaluate<float>(*styleLength, 0.0f, Style::ZoomFactor::none());
+
+    // In objectBoundingBox units the whole box is 1, so 100% is 1, as in valueAsPercentage().
+    float percentageBasis = 1;
+    if (percentageLengthMode) {
+        // Same percentage basis as convertValueFromPercentageToUserUnits(): the viewport, or 100 without an associated element.
+        percentageBasis = 0;
+        if (auto viewportSize = this->viewportSize())
+            percentageBasis = dimensionForLengthMode(*percentageLengthMode, *viewportSize);
+        else if (!m_context)
+            percentageBasis = 100;
+    }
+
+    return Style::evaluate<float>(*styleLength, percentageBasis, Style::ZoomFactor::none());
+}
+
+float SVGLengthContext::resolveCalcValueToUserUnits(const CSS::LengthPercentage<>& length, SVGLengthMode lengthMode) const
+{
+    return evaluateCalcValue(length, lengthMode);
+}
+
+float SVGLengthContext::resolveCalcValueInObjectBoundingBoxUnits(const CSS::LengthPercentage<>& length) const
+{
+    return evaluateCalcValue(length, std::nullopt);
 }
 
 ExceptionOr<CSS::LengthPercentage<>> SVGLengthContext::resolveValueFromUserUnits(float value, const CSS::LengthPercentageUnit& targetUnit, SVGLengthMode lengthMode) const

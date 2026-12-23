@@ -28,6 +28,7 @@
 #include "CSSPropertyParserConsumer+LengthPercentageDefinitions.h"
 #include "CSSPropertyParserConsumer+MetaParser.h"
 #include "CSSPropertyParserConsumer+NumberDefinitions.h"
+#include "CSSSerializationContext.h"
 #include "CSSToLengthConversionData.h"
 #include "CSSUnits.h"
 #include "ExceptionOr.h"
@@ -198,7 +199,17 @@ bool SVGLengthValue::isRelative() const
                 }
             }
 
-            return false;
+            // A calc() value may contain percentages or font-relative units.
+            return true;
+        }
+    );
+}
+
+bool SVGLengthValue::isCalculated() const
+{
+    return WTF::switchOn(m_value,
+        [](const auto& value) {
+            return !value.raw();
         }
     );
 }
@@ -258,6 +269,22 @@ float SVGLengthValue::valueAsPercentage() const
     );
 }
 
+// Same as valueAsPercentage(), but also resolves calc(), for lengths in objectBoundingBox units.
+float SVGLengthValue::valueAsPercentage(const SVGLengthContext& context) const
+{
+    return WTF::switchOn(m_value,
+        [&](const CSS::Number<>&) -> float {
+            return valueAsPercentage();
+        },
+        [&](const CSS::LengthPercentage<>& length) -> float {
+            if (!length.raw())
+                return context.resolveCalcValueInObjectBoundingBoxUnits(length);
+
+            return valueAsPercentage();
+        }
+    );
+}
+
 float SVGLengthValue::valueInSpecifiedUnits() const
 {
     // Per SVG spec: return 0 for non-scalar values like calc()
@@ -278,12 +305,12 @@ String SVGLengthValue::valueAsString() const
     return WTF::switchOn(m_value,
         [](const auto& value) {
             if (auto raw = value.raw()) {
-                // FIXME: Handle calc() expressions and consider exponential notation for very large/small values
+                // FIXME: Consider exponential notation for very large/small values
                 float numericValue = clampTo<float>(raw->value);
                 return formatCSSNumberValue(CSS::SerializableNumber { numericValue, CSS::unitString(raw->unit) });
             }
 
-            return String();
+            return CSS::serializationForCSS(CSS::defaultSerializationContext(), value);
         }
     );
 }
@@ -306,7 +333,7 @@ ExceptionOr<float> SVGLengthValue::valueForBindings(const SVGLengthContext& cont
             if (auto raw = length.raw())
                 return context.resolveValueToUserUnits(raw->value, raw->unit, m_lengthMode);
 
-            return Exception { ExceptionCode::NotFoundError };
+            return context.resolveCalcValueToUserUnits(length, m_lengthMode);
         }
     );
 }
@@ -375,9 +402,10 @@ ExceptionOr<void> SVGLengthValue::setValueAsString(StringView string)
         .context = parserContext
     };
 
-    // The raw types are used so that calc() is not consumed at all.
-    // FIXME: Add support for calculated lengths.
-    auto parsedValue = CSSPropertyParserHelpers::MetaParser<CSS::NumberRaw<>, CSS::LengthPercentageRaw<>>::parse(string, parserState,
+    // Scalar values are tried first as raw types, so their storage is unchanged.
+    // Anything left that is a valid <length-percentage> (calc() and the other
+    // math functions) is kept unevaluated, and resolved when it is read.
+    auto parsedValue = CSSPropertyParserHelpers::MetaParser<CSS::NumberRaw<>, CSS::LengthPercentageRaw<>, CSS::LengthPercentage<>>::parse(string, parserState,
         [&](CSS::NumberRaw<> number) -> decltype(m_value) {
             if (isFloatOverflow(number.value))
                 return CSS::Number<>(0);
@@ -385,6 +413,9 @@ ExceptionOr<void> SVGLengthValue::setValueAsString(StringView string)
         },
         [](CSS::LengthPercentageRaw<> length) -> decltype(m_value) {
             return CSS::LengthPercentage<> { length };
+        },
+        [](CSS::LengthPercentage<> length) -> decltype(m_value) {
+            return length;
         }
     );
     if (!parsedValue)

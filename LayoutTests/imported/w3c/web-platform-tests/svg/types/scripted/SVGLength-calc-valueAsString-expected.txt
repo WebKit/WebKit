@@ -1,0 +1,5 @@
+
+PASS detached SVGLength, valueAsString set to an absolute calc()
+PASS rect x baseVal, valueAsString set to an absolute calc()
+PASS valueAsString of a calc() attribute parses back to the same length
+

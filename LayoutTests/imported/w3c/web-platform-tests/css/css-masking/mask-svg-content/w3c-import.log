@@ -27,6 +27,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-on-thin-stroked-path-userspaceonuse-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-on-thin-stroked-path-userspaceonuse-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-on-thin-stroked-path-userspaceonuse.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-region-calc-objectboundingbox-expected.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-region-calc-objectboundingbox.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-text-001-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-text-001.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-masking/mask-svg-content/mask-type-001-expected.svg

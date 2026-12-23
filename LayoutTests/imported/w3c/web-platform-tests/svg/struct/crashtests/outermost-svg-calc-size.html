@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<title>An outermost svg element with calc() width and height does not crash</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#SizingSVGInCSS">
+<link rel="help" href="https://drafts.csswg.org/css-values-4/#calc-notation">
+<img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='calc(100px)' height='calc(50px)'/>">
+<img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='calc(50%25)' height='calc(50%25)'/>">
+<svg width="calc(100px)" height="calc(50px)"></svg>
+<svg width="calc(50%)" height="calc(50%)"></svg>

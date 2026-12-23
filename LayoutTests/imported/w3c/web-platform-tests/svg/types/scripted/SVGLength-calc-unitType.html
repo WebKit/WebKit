@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>SVGLength: unitType and valueInSpecifiedUnits of a calc() length</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGLength__unitType">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGLength__valueInSpecifiedUnits">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" style="font-size:10px">
+  <rect id="r" x="calc(10px + 5px)" width="40" height="40"/>
+  <linearGradient id="g" x2="calc(50%)"/>
+</svg>
+<script>
+// A calc() value is not scalar: unitType is SVG_LENGTHTYPE_UNKNOWN and
+// valueInSpecifiedUnits is 0.
+test(() => {
+  assert_equals(document.getElementById('r').x.baseVal.unitType, SVGLength.SVG_LENGTHTYPE_UNKNOWN);
+}, 'unitType of a calc() attribute value is SVG_LENGTHTYPE_UNKNOWN');
+
+test(() => {
+  assert_equals(document.getElementById('r').x.baseVal.valueInSpecifiedUnits, 0);
+}, 'valueInSpecifiedUnits of a calc() attribute value is 0');
+
+test(() => {
+  assert_equals(document.getElementById('g').x2.baseVal.unitType, SVGLength.SVG_LENGTHTYPE_UNKNOWN);
+}, 'unitType of a calc() value on a linearGradient attribute is SVG_LENGTHTYPE_UNKNOWN');
+</script>

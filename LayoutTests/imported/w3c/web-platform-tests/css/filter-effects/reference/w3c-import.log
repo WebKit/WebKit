@@ -73,6 +73,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/feturbulence-seed-zero-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-effect-remove-unattached-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-overflow-transformed-child-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-region-calc-002-ref.svg
+/LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-region-calc-003-ref.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-region-negative-positioned-child-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-region-transformed-child-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/filter-effects/reference/filter-region-transformed-composited-child-001-ref.html

@@ -75,6 +75,8 @@ public:
     float valueForLength(const Style::StrokeWidth&, Style::ZoomFactor, SVGLengthMode = SVGLengthMode::Other);
 
     ExceptionOr<float> resolveValueToUserUnits(float, const CSS::LengthPercentageUnit&, SVGLengthMode) const;
+    float resolveCalcValueToUserUnits(const CSS::LengthPercentage<>&, SVGLengthMode) const;
+    float resolveCalcValueInObjectBoundingBoxUnits(const CSS::LengthPercentage<>&) const;
     ExceptionOr<CSS::LengthPercentage<>> resolveValueFromUserUnits(float, const CSS::LengthPercentageUnit&, SVGLengthMode) const;
 
     std::optional<FloatSize> viewportSize() const;
@@ -89,6 +91,8 @@ private:
 
     std::optional<FloatSize> computeViewportSize() const;
     float computeNonCalcLength(float, CSS::LengthUnit) const;
+    // std::nullopt means objectBoundingBox units, where 100% is the whole box.
+    float evaluateCalcValue(const CSS::LengthPercentage<>&, std::optional<SVGLengthMode> percentageLengthMode) const;
 
     std::optional<CSSToLengthConversionData> cssConversionData() const;
 

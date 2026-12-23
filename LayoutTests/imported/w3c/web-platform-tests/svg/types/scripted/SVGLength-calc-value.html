@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>SVGLength: value resolves a calc() length to user units</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGLength__value">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// Each case gets its own svg, so percentages resolve against a 400 x 200
+// viewport and em against a 10px font size.
+function create(markup) {
+  const holder = document.createElement('div');
+  holder.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" style="font-size:10px">' + markup + '</svg>';
+  document.body.appendChild(holder);
+  return holder.firstElementChild.firstElementChild;
+}
+
+const cases = [
+  ['rect x, absolute calc()', '<rect x="calc(10px + 5px)" width="40" height="40"/>', el => el.x.baseVal.value, 15],
+  ['rect width, multiplied calc()', '<rect width="calc(20px * 2)" height="10"/>', el => el.width.baseVal.value, 40],
+  ['circle r, absolute calc()', '<circle cx="50" cy="50" r="calc(10px + 5px)"/>', el => el.r.baseVal.value, 15],
+  ['ellipse rx, absolute calc()', '<ellipse cx="50" cy="50" rx="calc(10px + 5px)" ry="10"/>', el => el.rx.baseVal.value, 15],
+  ['line x1, absolute calc()', '<line x1="calc(10px + 5px)" x2="30" y2="30"/>', el => el.x1.baseVal.value, 15],
+  ['rect x, calc() with em uses the font size', '<rect x="calc(1em + 5px)" width="40" height="40"/>', el => el.x.baseVal.value, 15],
+  ['rect x, calc() with a percentage uses the viewport width', '<rect x="calc(50% + 0px)" width="40" height="40"/>', el => el.x.baseVal.value, 200],
+  ['rect y, calc() with a percentage uses the viewport height', '<rect y="calc(50% + 10px)" width="40" height="40"/>', el => el.y.baseVal.value, 110],
+  ['rect x, animVal of a calc() value', '<rect x="calc(10px + 5px)" width="40" height="40"/>', el => el.x.animVal.value, 15],
+  ['rect x, invalid calc() gives the initial value', '<rect x="calc(10px +)" width="40" height="40"/>', el => el.x.baseVal.value, 0],
+  ['rect x, calc() replaced by a plain value', '<rect x="calc(10px + 5px)" width="40" height="40"/>', el => { el.setAttribute('x', '7'); return el.x.baseVal.value; }, 7],
+  ['rect x, plain value replaced by calc()', '<rect x="7" width="40" height="40"/>', el => { el.setAttribute('x', 'calc(10px + 5px)'); return el.x.baseVal.value; }, 15],
+  ['linearGradient x2, calc() with a percentage uses the viewport width', '<linearGradient x2="calc(50%)"/>', el => el.x2.baseVal.value, 200],
+  ['filter width, absolute calc()', '<filter width="calc(25px + 25px)"/>', el => el.width.baseVal.value, 50],
+];
+
+for (const [label, markup, read, expected] of cases) {
+  test(t => {
+    const el = create(markup);
+    t.add_cleanup(() => el.ownerSVGElement.parentNode.remove());
+    assert_equals(read(el), expected);
+  }, label);
+}
+</script>

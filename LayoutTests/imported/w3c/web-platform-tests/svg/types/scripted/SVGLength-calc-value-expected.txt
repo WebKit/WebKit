@@ -1,0 +1,16 @@
+
+PASS rect x, absolute calc()
+PASS rect width, multiplied calc()
+PASS circle r, absolute calc()
+PASS ellipse rx, absolute calc()
+PASS line x1, absolute calc()
+PASS rect x, calc() with em uses the font size
+PASS rect x, calc() with a percentage uses the viewport width
+PASS rect y, calc() with a percentage uses the viewport height
+PASS rect x, animVal of a calc() value
+PASS rect x, invalid calc() gives the initial value
+PASS rect x, calc() replaced by a plain value
+PASS rect x, plain value replaced by calc()
+PASS linearGradient x2, calc() with a percentage uses the viewport width
+PASS filter width, absolute calc()
+

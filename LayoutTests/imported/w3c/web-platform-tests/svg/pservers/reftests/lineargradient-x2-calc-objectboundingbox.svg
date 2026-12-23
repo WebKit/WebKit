@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="100" height="100">
+  <title>linearGradient: calc() in x2, in objectBoundingBox units</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#LinearGradientElementX2Attribute"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#ObjectBoundingBoxUnits"/>
+  <html:link rel="help" href="https://drafts.csswg.org/css-values-4/#calc-notation"/>
+  <html:link rel="match" href="reference/lineargradient-x2-50pct-ref.svg"/>
+  <!-- Pass: green up to the edge, blue after it, the same as the reference. -->
+  <linearGradient id="g" x2="calc(50%)">
+    <stop offset="0.5" stop-color="green"/>
+    <stop offset="0.5" stop-color="blue"/>
+  </linearGradient>
+  <rect width="100" height="100" fill="url(#g)"/>
+</svg>
