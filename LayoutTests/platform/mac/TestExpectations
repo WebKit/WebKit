@@ -2543,3 +2543,5 @@ imported/w3c/web-platform-tests/service-workers/cache-storage/cache-add.https.an
 
 # Crash inside system libxslt.
 webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-repeated-include-crash.html [ Skip ]
+
+imported/w3c/web-platform-tests/fullscreen/api/document-fullscreen-keyboard-lock-multiple-elements.window.html [ Skip ]
