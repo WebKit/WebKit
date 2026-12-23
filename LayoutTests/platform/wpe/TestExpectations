@@ -540,7 +540,6 @@ webkit.org/b/119253 fast/workers/dedicated-worker-lifecycle.html [ Pass ]
 
 webkit.org/b/213717 fast/scrolling/overflow-scrollable-after-back.html [ Timeout ]
 
-webkit.org/b/307143 imported/w3c/web-platform-tests/preload/preload-in-data-doc.html [ Pass ImageOnlyFailure ]
 
 # Flaky tests detected from 29Jan2023 to 23Feb2023
 webkit.org/b/281053 http/tests/media/user-gesture-preserved-across-xmlhttprequest.html [ Failure ]
@@ -555,7 +554,7 @@ webkit.org/b/235885 webrtc/multi-video.html [ Failure Pass ]
 
 webkit.org/b/257624 fast/mediastream/MediaStream-video-element-enter-background.html [ Failure Pass ]
 webkit.org/b/257624 [ Release ] imported/w3c/web-platform-tests/media-source/mediasource-redundant-seek.html [ Failure Pass ]
-webkit.org/b/312138 imported/w3c/web-platform-tests/media-source/mediasource-append-buffer.html [ Failure Pass ]
+webkit.org/b/312138 imported/w3c/web-platform-tests/media-source/mediasource-append-buffer.html [ Failure Pass Timeout ]
 webkit.org/b/337059 imported/w3c/web-platform-tests/media-source/mediasource-endofstream.html [ Pass Timeout ]
 webkit.org/b/337060 imported/w3c/web-platform-tests/media-source/mediasource-remove.html [ Pass Timeout ]
 
@@ -1096,7 +1095,7 @@ webkit.org/b/321279 accessibility/text-alternative-calculation-from-unrendered-t
 webkit.org/b/321282 [ arm64 ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletglobalscope-creation-time.https.html [ Failure Pass ]
 
 webkit.org/b/309266 [ Release x86_64 ] css3/scroll-snap/scroll-snap-drag-scrollbar-thumb.html [ Pass Failure ]
-webkit.org/b/252878 [ Debug ] fast/frames/exponential-frames.html [ Pass Timeout ]
+webkit.org/b/337413 [ x86_64 ] fast/frames/exponential-frames.html [ Pass Timeout ]
 
 webkit.org/b/277912 [ arm64 ] imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-inset-shadow.html [ ImageOnlyFailure ]
 webkit.org/b/277912 [ x86_64 ] imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-superellipse-negative-100.html [ ImageOnlyFailure ]
@@ -1222,10 +1221,8 @@ webkit.org/b/333080 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/ps
 webkit.org/b/334134 [ arm64 ] fast/scrolling/scroll-anchoring/heuristic-disabled-above-threshold.html [ Failure Pass ]
 webkit.org/b/334139 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/perform-microtask-checkpoint-before-construction.html [ Failure Pass Timeout ]
 
-imported/w3c/web-platform-tests/css/css-borders/border-shape-absolute-coords-shape.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-006.html [ Failure Pass ]
 imported/w3c/web-platform-tests/screen-orientation/orientation-reading.html [ Crash Pass ]
-[ arm64 ] svg/text/selection-doubleclick.svg [ Failure ]
 
 webkit.org/b/336424 webgl/webgl-modify-after-drawimage.html [ Slow ]
 webkit.org/b/336425 [ arm64 ] imported/w3c/web-platform-tests/cookies/attributes/expires.html [ Failure Pass ]
@@ -1239,3 +1236,6 @@ webkit.org/b/329969 [ Release x86_64 ] ipc/back-forward-list-item-for-id-cross-p
 
 webkit.org/b/337063 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Failure Pass ]
 webkit.org/b/306384 imported/w3c/web-platform-tests/css/filter-effects/root-element-with-opacity-filter-001.html [ ImageOnlyFailure ]
+
+webkit.org/b/337411 fast/forms/datalist/update-range-with-datalist.html [ ImageOnlyFailure Pass ]
+webkit.org/b/326554 [ Release x86_64 ] webgl/webgl2-default-framebuffer-read-buffer-none.html [ Failure Pass ]

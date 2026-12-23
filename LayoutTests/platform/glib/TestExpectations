@@ -289,8 +289,10 @@ imported/w3c/web-platform-tests/fetch/api/basic/request-upload.h2.any.servicewor
 imported/w3c/web-platform-tests/fetch/api/basic/request-upload.h2.any.sharedworker.html [ Skip ]
 
 imported/mozilla/svg/blend-hard-light.svg [ Pass ]
+imported/mozilla/svg/dynamic-conditions-03.svg [ Pass ]
 imported/mozilla/svg/dynamic-textPath-01.svg [ Pass ]
 imported/mozilla/svg/dynamic-textPath-02.svg [ Pass ]
+imported/mozilla/svg/svg-integration/dynamic-conditions-outer-svg-02.xhtml [ Pass ]
 imported/mozilla/svg/text/multiple-x-holes-multiple-dx-rtl.svg [ Pass ]
 imported/mozilla/svg/text-layout-05.svg [ Pass ]
 
@@ -473,8 +475,8 @@ imported/w3c/web-platform-tests/html/canvas/element/layers/2d.layer.global-state
 imported/w3c/web-platform-tests/html/canvas/element/manual/compositing/colr-glyph-composition.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/drawing-images-to-the-canvas/image-orientation/drawImage-from-bitmap-swap-width-height.tentative.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/filters/canvas-filter-opacity.html [ Pass ]
-imported/w3c/web-platform-tests/html/canvas/element/manual/filters/canvas-filter-opacity-alpha-and-fillStyle.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/filters/canvas-opacity-blend-modes.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/image-smoothing/imagesmoothing.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/text/direction-inherit-rtl.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/text/direction-rtl.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/compositing/2d.composite.grid.no_filter.no_shadow.fillRect.html [ Pass ]
@@ -2178,7 +2180,7 @@ webkit.org/b/212080 mathml/presentation/href-style.html [ ImageOnlyFailure ]
 webkit.org/b/203146 fast/canvas/offscreen-enabled.html [ Pass ]
 webkit.org/b/203146 http/wpt/offscreen-canvas [ Pass ]
 
-webkit.org/b/221311 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/manual/filter/offscreencanvas.filter.w.html [ Slow ]
+webkit.org/b/221311 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/manual/filter/offscreencanvas.filter.w.html [ Slow Failure ]
 
 # This failure is related with (incomplete?) webgl support for OffscreenCanvas.
 webgl/1.0.x/conformance/offscreencanvas/offscreencanvas-transfer-image-bitmap.html [ Timeout ]
@@ -2317,7 +2319,6 @@ http/tests/security/xss-ALLOWED-xsl-external-entity-xslt-docloader.html [ DumpJS
 webkit.org/b/298703 http/tests/security/webaudio-render-remote-audio-allowed-crossorigin-redirect.html [ Timeout Pass ]
 webkit.org/b/298703 [ Release ] http/tests/security/webaudio-render-remote-audio-blocked-no-crossorigin.html [ Timeout Pass ]
 
-webkit.org/b/336989 http/tests/security/embedded-self-reference-after-url-modified.html [ Failure ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Security-related bugs
@@ -5364,6 +5365,34 @@ webkit.org/b/336770 [ x86_64 ] fast/canvas/offscreen-toggle-display.html [ Image
 
 webkit.org/b/336692 imported/w3c/web-platform-tests/intersection-observer/target-in-different-window.html [ Failure Pass ]
 webkit.org/b/336692 imported/w3c/web-platform-tests/webrtc/protocol/h264-profile-levels.https.html?rest [ Failure Pass ]
+
+# FontGenericFamilies is used by the main thread and by workers at the same time.
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-baseline.tentative.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-baseline.tentative.w.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-drawing-styles-change.tentative.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-drawing-styles-change.tentative.w.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-font-change.tentative.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-font-change.tentative.w.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-options.tentative.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fontBoundingBox.ahem.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fontBoundingBox.ahem.worker.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fontBoundingBox-zero-descent.worker.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.getActualBoundingBox-exceptions.tentative.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-baseline.tentative.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-baseline.tentative.w.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-drawing-styles-change.tentative.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-drawing-styles-change.tentative.w.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-font-change.tentative.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-font-change.tentative.w.html [ ImageOnlyFailure Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-options.tentative.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-options.tentative.worker.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-range.tentative.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.text-clusters-exceptions.tentative.worker.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.width.basic.html [ Pass Crash ]
+
+webkit.org/b/337308 [ Debug ] imported/w3c/web-platform-tests/css/css-break/firefox-bug-2021187-crash.html [ Crash ]
+
+webkit.org/b/307143 imported/w3c/web-platform-tests/preload/preload-in-data-doc.html [ Pass ImageOnlyFailure ]
 
 # End: Common failures between GTK and WPE.
 

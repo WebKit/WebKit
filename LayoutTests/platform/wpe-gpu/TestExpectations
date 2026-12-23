@@ -21,6 +21,10 @@ fast/canvas/canvas-strokePath-gradient-shadow.html [ Pass ]
 fast/canvas/canvas-strokeRect-alpha-shadow.html [ Pass ]
 fast/canvas/canvas-strokeRect-gradient-shadow.html [ Pass ]
 
+imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.getcontext.worker.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.transfer.to.imagebitmap.w.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.transferrable.w.html [ Pass ]
+imported/w3c/web-platform-tests/webcodecs/videoFrame-texImage.any.worker.html [ Pass ]
 webgl/1.0.x/conformance/offscreencanvas/context-creation-worker.html [ Pass ]
 webgl/1.0.x/conformance/offscreencanvas/methods-worker.html [ Pass ]
 webgl/1.0.x/conformance/offscreencanvas/offscreencanvas-timer-query.html [ Pass ]
@@ -56,3 +60,6 @@ webkit.org/b/334196 media/video-with-alpha-422.html [ Failure ]
 # Same alpha loss as above. Sometimes crashes in the Mesa driver while GStreamer
 # creates a 16-bit single-channel texture (gstglmemory.c _new_texture).
 webkit.org/b/334196 media/video-with-alpha-422-10bit.html [ Failure Crash ]
+
+# The page is painted with alpha, the reference is not.
+webkit.org/b/337412 platform/glib/non-compositing/simple-dom-with-different-acceleration-settings.html [ ImageOnlyFailure ]
