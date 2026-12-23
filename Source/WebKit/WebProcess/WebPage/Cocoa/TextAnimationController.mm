@@ -407,19 +407,6 @@ void TextAnimationController::clearAnimationsForActiveWritingToolsSession()
     m_activeAnimation = std::nullopt;
 }
 
-// FIXME: This shouldn't be called anymore, make sure that that is true, and remove.
-void TextAnimationController::createTextIndicatorForTextAnimationID(const WTF::UUID& uuid, CompletionHandler<void(RefPtr<WebCore::TextIndicator>&&)>&& completionHandler)
-{
-    auto sessionRange = contextRangeForTextAnimationID(uuid);
-
-    if (!sessionRange) {
-        completionHandler(nullptr);
-        return;
-    }
-
-    completionHandler(createTextIndicatorForRange(*sessionRange));
-}
-
 } // namespace WebKit
 
 #endif // ENABLE(WRITING_TOOLS)

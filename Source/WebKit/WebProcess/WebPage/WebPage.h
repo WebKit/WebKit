@@ -2312,7 +2312,6 @@ public:
     bool writingToolsAvailable() const { return m_writingToolsAvailable; }
     void setWritingToolsAvailable(bool);
 
-    void createTextIndicatorForTextAnimationID(const WTF::UUID&, CompletionHandler<void(RefPtr<WebCore::TextIndicator>&&)>&&);
 
     void didEndPartialIntelligenceTextAnimation();
 #endif
