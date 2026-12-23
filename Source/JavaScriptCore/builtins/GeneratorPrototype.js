@@ -24,31 +24,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// This implements https://tc39.es/ecma262/#sec-generatorresume and https://tc39.es/ecma262/#sec-generatorresumeabrupt
-// with exception of [[GeneratorBrand]] check and handling of [[GeneratorState]] equal to *completed*.
-@linkTimeConstant
-function generatorResume(generator, state, value, resumeMode)
-{
-    "use strict";
-
-    var done = true;
-    if (state !== @GeneratorStateCompleted) {
-        @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateExecuting);
-
-        try {
-            var value = @getGeneratorInternalField(generator, @generatorFieldNext).@call(@getGeneratorInternalField(generator, @generatorFieldThis), generator, state, value, resumeMode);
-        } catch (error) {
-            @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateCompleted);
-            throw error;
-        }
-
-        done = @getGeneratorInternalField(generator, @generatorFieldState) === @GeneratorStateExecuting;
-        if (done)
-            @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateCompleted);
-    }
-    return { value, done };
-}
-
+@alwaysInline
 function next(value)
 {
     "use strict";
@@ -61,9 +37,21 @@ function next(value)
         @throwTypeError("Generator is executing");
 
     if (state === @GeneratorStateCompleted)
-        value = @undefined;
+        return { value: @undefined, done: true };
 
-    return @generatorResume(this, state, value, @GeneratorResumeModeNormal);
+    @putGeneratorInternalField(this, @generatorFieldState, @GeneratorStateExecuting);
+
+    try {
+        value = @getGeneratorInternalField(this, @generatorFieldNext).@call(@getGeneratorInternalField(this, @generatorFieldThis), this, state, value, @GeneratorResumeModeNormal);
+    } catch (error) {
+        @putGeneratorInternalField(this, @generatorFieldState, @GeneratorStateCompleted);
+        throw error;
+    }
+
+    var done = @getGeneratorInternalField(this, @generatorFieldState) === @GeneratorStateExecuting;
+    if (done)
+        @putGeneratorInternalField(this, @generatorFieldState, @GeneratorStateCompleted);
+    return { value, done };
 }
 
 function return(value)
@@ -77,22 +65,20 @@ function return(value)
     if (state === @GeneratorStateExecuting)
         @throwTypeError("Generator is executing");
 
-    return @generatorResume(this, state, value, @GeneratorResumeModeReturn);
-}
-
-function throw(exception)
-{
-    "use strict";
-
-    if (!@isGenerator(this))
-        @throwTypeError("|this| should be a generator");
-
-    var state = @getGeneratorInternalField(this, @generatorFieldState);
-    if (state === @GeneratorStateExecuting)
-        @throwTypeError("Generator is executing");
-
     if (state === @GeneratorStateCompleted)
-        throw exception;
+        return { value, done: true };
 
-    return @generatorResume(this, state, exception, @GeneratorResumeModeThrow);
+    @putGeneratorInternalField(this, @generatorFieldState, @GeneratorStateExecuting);
+
+    try {
+        value = @getGeneratorInternalField(this, @generatorFieldNext).@call(@getGeneratorInternalField(this, @generatorFieldThis), this, state, value, @GeneratorResumeModeReturn);
+    } catch (error) {
+        @putGeneratorInternalField(this, @generatorFieldState, @GeneratorStateCompleted);
+        throw error;
+    }
+
+    var done = @getGeneratorInternalField(this, @generatorFieldState) === @GeneratorStateExecuting;
+    if (done)
+        @putGeneratorInternalField(this, @generatorFieldState, @GeneratorStateCompleted);
+    return { value, done };
 }

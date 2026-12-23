@@ -28,6 +28,7 @@
 #include "BuiltinExecutables.h"
 
 #include "BuiltinNames.h"
+#include "FunctionExecutable.h"
 #include "JSCJSValueInlines.h"
 #include "Parser.h"
 #include "SourceCharacters.h"
@@ -268,6 +269,21 @@ DEFINE_VISIT_AGGREGATE(BuiltinExecutables);
 void BuiltinExecutables::clear()
 {
     std::ranges::fill(m_unlinkedExecutables, nullptr);
+}
+
+bool BuiltinExecutables::isGeneratorNextBuiltin(const FunctionExecutable* executable) const
+{
+    if (!executable->isBuiltinFunction())
+        return false;
+    const SourceCode& source = executable->source();
+    if (source.provider() != m_combinedSourceProvider.ptr())
+        return false;
+    auto matches = [&](const char* code, BuiltinCodeIndex index) {
+        int offset = static_cast<int>(code - s_JSCCombinedCode);
+        return source.startOffset() == offset + static_cast<int>(s_JSCBuiltinSourceMetadata[static_cast<unsigned>(index)].parametersStart);
+    };
+    return matches(s_generatorPrototypeNextCode, BuiltinCodeIndex::generatorPrototypeNextCode)
+        || matches(s_jsIteratorHelperPrototypeNextCode, BuiltinCodeIndex::jsIteratorHelperPrototypeNextCode);
 }
 
 #define DEFINE_BUILTIN_EXECUTABLES(name, functionName, executableName, length) \

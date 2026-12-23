@@ -24,6 +24,7 @@
  */
 
 // https://tc39.es/proposal-iterator-helpers/#sec-%iteratorhelperprototype%.next
+@alwaysInline
 function next()
 {
     "use strict";
@@ -36,7 +37,22 @@ function next()
     if (state === @GeneratorStateExecuting)
         @throwTypeError("Generator is executing");
 
-    return @generatorResume(generator, state, @undefined, @GeneratorResumeModeNormal);
+    if (state === @GeneratorStateCompleted)
+        return { value: @undefined, done: true };
+
+    @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateExecuting);
+
+    try {
+        var value = @getGeneratorInternalField(generator, @generatorFieldNext).@call(@getGeneratorInternalField(generator, @generatorFieldThis), generator, state, @undefined, @GeneratorResumeModeNormal);
+    } catch (error) {
+        @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateCompleted);
+        throw error;
+    }
+
+    var done = @getGeneratorInternalField(generator, @generatorFieldState) === @GeneratorStateExecuting;
+    if (done)
+        @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateCompleted);
+    return { value, done };
 }
 
 // https://tc39.es/proposal-iterator-helpers/#sec-%iteratorhelperprototype%.return
@@ -62,5 +78,20 @@ function return()
     if (state === @GeneratorStateExecuting)
         @throwTypeError("Generator is executing");
 
-    return @generatorResume(generator, state, @undefined, @GeneratorResumeModeReturn);
+    if (state === @GeneratorStateCompleted)
+        return { value: @undefined, done: true };
+
+    @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateExecuting);
+
+    try {
+        var value = @getGeneratorInternalField(generator, @generatorFieldNext).@call(@getGeneratorInternalField(generator, @generatorFieldThis), generator, state, @undefined, @GeneratorResumeModeReturn);
+    } catch (error) {
+        @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateCompleted);
+        throw error;
+    }
+
+    var done = @getGeneratorInternalField(generator, @generatorFieldState) === @GeneratorStateExecuting;
+    if (done)
+        @putGeneratorInternalField(generator, @generatorFieldState, @GeneratorStateCompleted);
+    return { value, done };
 }

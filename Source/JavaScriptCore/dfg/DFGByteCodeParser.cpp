@@ -32,6 +32,7 @@
 #include "ArrayConstructor.h"
 #include "ArrayPrototype.h"
 #include "BooleanConstructor.h"
+#include "BuiltinExecutables.h"
 #include "BuiltinNames.h"
 #include "BytecodeGenerator.h"
 #include "BytecodeOperandsForCheckpoint.h"
@@ -2300,10 +2301,21 @@ std::tuple<unsigned, InlineAttribute> ByteCodeParser::inliningCost(CallVariant c
     }
     
     VERBOSE_LOG("    Inlining should be possible.\n");
-    
+
+    InlineAttribute inlineAttribute = codeBlock->ownerExecutable()->inlineAttribute();
+    // A generator body that delegates with `yield*` or calls next() itself tends to resume many kinds of
+    // generators from that one site, unlike a for-of loop over its source; there, inlining next() in the
+    // DFG only makes the body's first compile larger.
+    if (inlineAttribute == InlineAttribute::Always && !m_graph.m_plan.isFTL()
+        && m_inlineStackTop->m_codeBlock->unlinkedCodeBlock()->parseMode() == SourceParseMode::GeneratorBodyMode
+        && m_graph.m_vm.builtinExecutables()->isGeneratorNextBuiltin(executable)) {
+        if (!m_currentInstruction || !m_currentInstruction->is<OpIteratorNext>())
+            inlineAttribute = InlineAttribute::None;
+    }
+
     // It might be possible to inline.
     unsigned cost = m_graph.m_plan.isFTL() ? targetCodeBlock->bytecodeCostForFTLInlining() : targetCodeBlock->bytecodeCost();
-    return { cost, codeBlock->ownerExecutable()->inlineAttribute() };
+    return { cost, inlineAttribute };
 }
 
 template<typename ChecksFunctor>
@@ -2785,6 +2797,18 @@ bool ByteCodeParser::handleVarargsInlining(Node* callTargetNode, Operand result,
     return true;
 }
 
+static bool callsOnlyGeneratorBodies(const CallLinkStatus& callLinkStatus)
+{
+    if (!callLinkStatus.size())
+        return false;
+    for (unsigned i = 0; i < callLinkStatus.size(); ++i) {
+        auto* executable = callLinkStatus[i].functionExecutable();
+        if (!executable || executable->parseMode() != SourceParseMode::GeneratorBodyMode)
+            return false;
+    }
+    return true;
+}
+
 unsigned ByteCodeParser::getInliningBalance(const CallLinkStatus& callLinkStatus, CodeSpecializationKind specializationKind)
 {
     unsigned inliningBalance = m_graph.m_plan.isFTL() ? Options::maximumFunctionForCallInlineCandidateBytecodeCostForFTL() : Options::maximumFunctionForCallInlineCandidateBytecodeCostForDFG();
@@ -2867,6 +2891,15 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleInlining(
     // also.
     if (!m_graph.m_plan.isFTL() || !Options::usePolymorphicCallInlining()) {
         VERBOSE_LOG("Bailing inlining (hard).\nStack: ", currentCodeOrigin(), "\n");
+        return CallOptimizationResult::DidNothing;
+    }
+
+    // A generator body resuming several others from one site, such as an interpreter delegating to one generator
+    // per statement kind, or a standalone builtin shared across every generator in the program, tends to meet new
+    // bodies later; a closed switch over the ones seen so far makes a large graph that exits when the next one arrives.
+    if (callsOnlyGeneratorBodies(callLinkStatus)
+        && (m_graph.m_codeBlock->unlinkedCodeBlock()->parseMode() == SourceParseMode::GeneratorBodyMode || m_graph.m_codeBlock->unlinkedCodeBlock()->isBuiltinFunction())) {
+        VERBOSE_LOG("Bailing inlining (polymorphic generator bodies).\nStack: ", currentCodeOrigin(), "\n");
         return CallOptimizationResult::DidNothing;
     }
     

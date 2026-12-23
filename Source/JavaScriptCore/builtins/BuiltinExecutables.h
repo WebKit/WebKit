@@ -35,6 +35,7 @@
 
 namespace JSC {
 
+class FunctionExecutable;
 class UnlinkedFunctionExecutable;
 class Identifier;
 class VM;
@@ -79,6 +80,8 @@ SourceCode name##Source();
     UnlinkedFunctionExecutable* createDefaultConstructor(ConstructorKind, UniquedStringImpl* name, NeedsClassFieldInitializer, PrivateBrandRequirement);
 
     static UnlinkedFunctionExecutable* createExecutable(VM&, const SourceCode&, UniquedStringImpl* name, ImplementationVisibility, ConstructorKind, ConstructAbility, InlineAttribute, NeedsClassFieldInitializer, PrivateBrandRequirement = PrivateBrandRequirement::None);
+
+    bool isGeneratorNextBuiltin(const FunctionExecutable*) const;
 
     DECLARE_VISIT_AGGREGATE;
 

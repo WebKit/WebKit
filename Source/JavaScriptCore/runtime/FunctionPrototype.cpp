@@ -339,7 +339,7 @@ JSC_DEFINE_CUSTOM_GETTER(callerGetter, (JSGlobalObject* globalObject, EncodedJSV
         return JSValue::encode(jsNull());
 
     // Prevent bodies (private implementations) of generator / async functions from being exposed.
-    // They expect to be called by @generatorResume() & friends with certain arguments, and crash otherwise.
+    // They expect to be called by generator and async resumption code with internal arguments, and crash otherwise.
     // 14. If caller.[[ECMAScriptCode]] is a GeneratorBody, an AsyncFunctionBody, an AsyncGeneratorBody, or an AsyncConciseBody, return null.
     SourceParseMode parseMode = function->jsExecutable()->parseMode();
     if (isGeneratorParseMode(parseMode) || isAsyncFunctionParseMode(parseMode))

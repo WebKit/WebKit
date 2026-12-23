@@ -126,7 +126,6 @@ enum class LinkTimeConstant : int32_t;
     macro(generatorFieldNext) \
     macro(generatorFieldThis) \
     macro(GeneratorResumeModeNormal) \
-    macro(GeneratorResumeModeThrow) \
     macro(GeneratorResumeModeReturn) \
     macro(GeneratorStateCompleted) \
     macro(GeneratorStateExecuting) \

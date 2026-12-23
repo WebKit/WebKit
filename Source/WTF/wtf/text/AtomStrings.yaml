@@ -602,7 +602,6 @@
 - generatorFieldNext
 - generatorFieldThis
 - GeneratorResumeModeNormal
-- GeneratorResumeModeThrow
 - GeneratorResumeModeReturn
 - GeneratorStateCompleted
 - GeneratorStateExecuting
@@ -801,7 +800,6 @@
 - flatMap
 - fromAsync
 - fromEntries
-- generatorResume
 - getAsyncDisposeMethod
 - getDisposeMethod
 - getIteratorFlattenable

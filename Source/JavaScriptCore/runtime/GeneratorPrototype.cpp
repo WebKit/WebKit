@@ -28,7 +28,15 @@
 #include "GeneratorPrototype.h"
 
 #include "FunctionExecutable.h"
+#include "IteratorOperations.h"
 #include "JSCInlines.h"
+#include "JSGenerator.h"
+
+namespace JSC {
+
+static JSC_DECLARE_HOST_FUNCTION(generatorPrototypeThrow);
+
+} // namespace JSC
 
 #include "GeneratorPrototype.lut.h"
 
@@ -38,9 +46,9 @@ const ClassInfo GeneratorPrototype::s_info = { "Generator"_s, &Base::s_info, &ge
 
 /* Source for GeneratorPrototype.lut.h
 @begin generatorPrototypeTable
-  next      JSBuiltin    DontEnum|Function 1
-  return    JSBuiltin    DontEnum|Function 1
-  throw     JSBuiltin    DontEnum|Function 1
+  next      JSBuiltin                  DontEnum|Function 1
+  return    JSBuiltin                  DontEnum|Function 1
+  throw     generatorPrototypeThrow    DontEnum|Function 1
 @end
 */
 
@@ -49,6 +57,55 @@ void GeneratorPrototype::finishCreation(VM& vm)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
+}
+
+JSC_DEFINE_HOST_FUNCTION(generatorPrototypeThrow, (JSGlobalObject* globalObject, CallFrame* callFrame))
+{
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    auto* generator = dynamicDowncast<JSGenerator>(callFrame->thisValue());
+    if (!generator) [[unlikely]]
+        return throwVMTypeError(globalObject, scope, "|this| should be a generator"_s);
+
+    int32_t state = generator->state();
+    if (state == static_cast<int32_t>(JSGenerator::State::Executing)) [[unlikely]]
+        return throwVMTypeError(globalObject, scope, "Generator is executing"_s);
+
+    JSValue exception = callFrame->argument(0);
+    if (state == static_cast<int32_t>(JSGenerator::State::Init)) {
+        generator->setState(static_cast<int32_t>(JSGenerator::State::Completed));
+        throwException(globalObject, scope, exception);
+        return { };
+    }
+    if (state == static_cast<int32_t>(JSGenerator::State::Completed)) {
+        throwException(globalObject, scope, exception);
+        return { };
+    }
+
+    generator->setState(static_cast<int32_t>(JSGenerator::State::Executing));
+
+    JSValue nextFunction = generator->next();
+    auto callData = JSC::getCallData(nextFunction);
+    ASSERT(callData.type != CallData::Type::None);
+
+    auto arguments = WTF::toArray<EncodedJSValue>({
+        JSValue::encode(generator),
+        JSValue::encode(jsNumber(state)),
+        JSValue::encode(exception),
+        JSValue::encode(jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode))),
+    });
+
+    JSValue value = call(globalObject, nextFunction, callData, generator->thisValue(), ArgList { arguments.data(), arguments.size() });
+    if (scope.exception()) [[unlikely]] {
+        generator->setState(static_cast<int32_t>(JSGenerator::State::Completed));
+        return { };
+    }
+
+    bool done = generator->state() == static_cast<int32_t>(JSGenerator::State::Executing);
+    if (done)
+        generator->setState(static_cast<int32_t>(JSGenerator::State::Completed));
+    return JSValue::encode(createIteratorResultObject(globalObject, value, done));
 }
 
 } // namespace JSC
