@@ -40,6 +40,16 @@
 
 namespace WebCore {
 
+void lockBaseAddress(CVPixelBufferRef pixelBuffer)
+{
+    CVPixelBufferLockBaseAddress(pixelBuffer, 0);
+}
+
+void unlockBaseAddress(CVPixelBufferRef pixelBuffer)
+{
+    CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
+}
+
 RetainPtr<CVPixelBufferRef> createScratchCVPixelBuffer(unsigned width, unsigned height, OSType pixelFormat, CFDictionaryRef attributes, CGColorSpaceRef colorSpace, float headroom)
 {
     CVPixelBufferRef pixelBuffer = nullptr;
@@ -93,24 +103,45 @@ static RetainPtr<CVPixelBufferRef> createCVPixelBufferFromImage(PlatformImagePtr
     if (!targetPixelBuffer)
         return nullptr;
 
-    unsigned width = CGImageGetWidth(platformImage);
-    unsigned height = CGImageGetHeight(platformImage);
-    RetainPtr colorSpace = CGImageGetColorSpace(platformImage);
+    unsigned imageWidth = CGImageGetWidth(platformImage);
+    unsigned imageHeight = CGImageGetHeight(platformImage);
+    unsigned bufferWidth = CVPixelBufferGetWidth(targetPixelBuffer);
+    unsigned bufferHeight = CVPixelBufferGetHeight(targetPixelBuffer);
+
+    if (bufferWidth < imageWidth || bufferHeight < imageHeight)
+        return nullptr;
+
+    // If the image color space is Gray, CMYK or extended-range, it has to be converted into sRGB.
+    auto colorSpace = ColorSpace(CGImageGetColorSpace(platformImage));
+    if (!colorSpace.usesRGBColorModel() || colorSpace.usesExtendedRange())
+        colorSpace = ColorSpace::SRGB();
 
     // FIXME: There should be an API that does the opposite of VTCreateCGImageFromCVPixelBuffer()
     // - one that converts a CGImage into a CVPixelBuffer.
-    CVPixelBufferLockBaseAddress(targetPixelBuffer, 0);
     {
+        CVPixelBufferBaseAddressLocker locker(targetPixelBuffer.get());
+
         unsigned destinationBytesPerRow = CVPixelBufferGetBytesPerRow(targetPixelBuffer);
+        CheckedSize destinationSize = CheckedSize { bufferHeight } * destinationBytesPerRow;
+        if (destinationSize.hasOverflowed())
+            return nullptr;
+
         auto* destinationBaseAddress = static_cast<uint8_t*>(CVPixelBufferGetBaseAddress(targetPixelBuffer));
+        if (!destinationBaseAddress)
+            return nullptr;
 
         // kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst => BGRA layout
         auto bitmapInfo = static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Little) | static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst);
 
-        RetainPtr context = adoptCF(CGBitmapContextCreate(destinationBaseAddress, width, height, 8, destinationBytesPerRow, colorSpace, bitmapInfo));
-        CGContextDrawImage(context, CGRectMake(0, 0, static_cast<CGFloat>(width), static_cast<CGFloat>(height)), platformImage);
+        RetainPtr context = adoptCF(CGBitmapContextCreate(destinationBaseAddress, imageWidth, imageHeight, 8, destinationBytesPerRow, protect(colorSpace.platformColorSpace()).get(), bitmapInfo));
+        if (!context)
+            return nullptr;
+
+        if (imageWidth < bufferWidth || imageHeight < bufferHeight)
+            zeroSpan(unsafeMakeSpan(destinationBaseAddress, destinationSize.value()));
+
+        CGContextDrawImage(context, CGRectMake(0, 0, static_cast<CGFloat>(imageWidth), static_cast<CGFloat>(imageHeight)), platformImage);
     }
-    CVPixelBufferUnlockBaseAddress(targetPixelBuffer, 0);
 
     return WTF::move(targetPixelBuffer);
 }
