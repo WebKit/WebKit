@@ -71,7 +71,7 @@ private:
     // Applies one kind of clip-path. The constructor picks which based on the renderer's clip-path.
     void applyBasicShapeOrBoxClip(GraphicsContext&, RenderLayerModelObject&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, bool isCollectingEventRegion, CoordinateMode);
     void applySVGResourceClip(GraphicsContext&, RenderLayerModelObject&, RenderSVGResourceClipper&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds, CoordinateMode);
-    void applyLegacySVGResourceClip(GraphicsContext&, RenderLayerModelObject&, LegacyRenderSVGResourceClipper&, const LayoutSize& offsetFromRoot, const LayoutRect& clippedContentBounds);
+    void applyLegacySVGResourceClip(GraphicsContext&, RenderLayerModelObject&, LegacyRenderSVGResourceClipper&, const LayoutSize& offsetFromRoot, const LayoutSize& subpixelOffset, const LayoutRect& clippedContentBounds);
     void saveContextStateIfNeeded();
 
     GraphicsContextStateSaver m_clipSaver;

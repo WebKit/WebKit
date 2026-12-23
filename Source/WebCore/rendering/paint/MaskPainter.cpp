@@ -78,14 +78,14 @@ void MaskPainter::paintClippingMask()
     if (!m_paintInfo.shouldPaintWithinRoot(m_renderer) || m_renderer->usedStyle().visibility() != UsedVisibility::Visible || m_paintInfo.phase != PaintPhase::ClippingMask || m_paintInfo.context().paintingDisabled())
         return;
 
-    LayoutRect paintRect = LayoutRect(m_paintOffset, m_box.borderBoxSize());
+    auto snappedPaintRect = snapRectToDevicePixels(LayoutRect(m_paintOffset, m_box.borderBoxSize()), m_renderer->documentState().deviceScaleFactor);
 
     if (m_renderer->pageSettings().layerBasedSVGEngineEnabled && WTF::holdsAlternative<Style::ReferencePath>(m_renderer->style().clipPath())) {
-        m_renderer->paintSVGClippingMask(m_paintInfo, paintRect);
+        m_renderer->paintSVGClippingMask(m_paintInfo, snappedPaintRect);
         return;
     }
 
-    m_paintInfo.context().fillRect(snappedIntRect(paintRect), Color::black);
+    m_paintInfo.context().fillRect(snappedPaintRect, Color::black);
 }
 
 void MaskPainter::paintMaskImages(const LayoutRect& paintRect)
