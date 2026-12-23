@@ -6714,11 +6714,8 @@ bool WebViewImpl::shouldSendSelectionUpdatesForWritingToolsAffordance() const
         return false;
 
 #if HAVE(APPKIT_SIRI_AFFORDANCE)
-    if (!PAL::isWritingToolsUIFrameworkAvailable())
-        return false;
-
     // FIXME: We shouldn't need to consult `isEnhancedSiriAvailable` once rdar://189956835 is fixed.
-    return [PAL::getWTWritingToolsViewControllerClassSingleton() isEnhancedSiriAvailable];
+    return NSWritingToolsCoordinator.isEnhancedSiriAvailable;
 #else
     return false;
 #endif
@@ -8198,7 +8195,7 @@ bool WebViewImpl::canHandleContextMenuWritingTools() const
         return false;
 
 #if HAVE(APPKIT_SIRI_AFFORDANCE)
-    if ([PAL::getWTWritingToolsViewControllerClassSingleton() isEnhancedSiriAvailable])
+    if (NSWritingToolsCoordinator.isEnhancedSiriAvailable)
         return false;
 #endif
 

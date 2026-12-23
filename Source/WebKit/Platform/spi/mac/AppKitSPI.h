@@ -81,6 +81,7 @@ DECLARE_SYSTEM_HEADER
 
 #if HAVE(APPKIT_SIRI_AFFORDANCE)
 #import <AppKit/NSCampoLightweightUIController.h>
+#import <AppKit/NSWritingToolsCoordinator_Private.h>
 #endif
 
 #if HAVE(NSREFRESHCONTROLLER)
@@ -246,6 +247,10 @@ typedef NS_ENUM(NSInteger, _NSGlassEffectViewAdaptiveAppearance) {
 + (instancetype)sharedInstance;
 - (void)dismiss;
 @property (nonatomic, readonly) BOOL isVisible;
+@end
+
+@interface NSWritingToolsCoordinator ()
+@property (class, readonly) BOOL isEnhancedSiriAvailable;
 @end
 
 #endif
