@@ -21,6 +21,8 @@ if (DEVELOPER_MODE AND SWIFT_REQUIRED)
 
     webkit_target_compile_definitions(testapi PRIVATE JSC_SUPPORTS_SWIFT=1)
 
+    # The testapi Clang module is Swift-only, as SWIFT_INCLUDE_PATHS is in Xcode.
+    set(testapi_SWIFT_INTEROP_MODULE_PATH_SWIFT_ONLY TRUE)
     set(testapi_SWIFT_TYPECHECK_SOURCES "")
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(testapi testapi
         "${JAVASCRIPTCORE_DIR}/API/tests/Modules"
@@ -29,6 +31,10 @@ if (DEVELOPER_MODE AND SWIFT_REQUIRED)
     webkit_target_add_swift_options(testapi
         -parse-as-library
         -I$<TARGET_PROPERTY:JavaScriptCore,BINARY_DIR>
+        -I${JAVASCRIPTCORE_DIR}/API/swift/Modules
+        "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${CMAKE_BINARY_DIR}"
     )
 endif ()
 
