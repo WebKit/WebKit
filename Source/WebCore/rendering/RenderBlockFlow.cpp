@@ -1373,7 +1373,8 @@ void RenderBlockFlow::layoutBlockChild(RenderBox& child, MarginInfo& marginInfo,
             childBlockFlow->markAllDescendantsWithFloatsForLayout();
         if (!child.isWritingModeRoot())
             previousFloatLogicalBottom = std::max(previousFloatLogicalBottom, oldLogicalTop + childBlockFlow->lowestFloatLogicalBottom());
-    }
+    } else if (markDescendantsWithFloats)
+        child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
 
     child.markForPaginationRelayoutIfNeeded();
 
