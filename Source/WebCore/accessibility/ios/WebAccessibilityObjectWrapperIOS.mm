@@ -74,6 +74,7 @@
 #import "WAKWindow.h"
 #import "WebCoreThread.h"
 #import <CoreText/CoreText.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/Borrow.h>
 #import <wtf/HashFunctions.h>
 #import <wtf/IterationStatus.h>
@@ -1054,6 +1055,25 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     });
 }
 
+- (BOOL)_isLabeledTextOnlyListItem
+{
+    RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
+    if (!backingObject || backingObject->role() != AccessibilityRole::ListItem)
+        return NO;
+    if (backingObject->getAttribute(aria_labelAttr).isEmpty() && backingObject->labeledByObjects().isEmpty())
+        return NO;
+
+    bool hasText = false;
+    for (const auto& child : backingObject->unignoredChildren()) {
+        if (child->role() == AccessibilityRole::ListMarker)
+            continue;
+        if (!child->isStaticText() && !(child->isGroup() && child->containsOnlyStaticText()))
+            return NO;
+        hasText = true;
+    }
+    return hasText;
+}
+
 - (BOOL)determineIsAccessibilityElement
 {
     RefPtr<AXCoreObject> backingObject = self.axBackingObject;
@@ -1078,6 +1098,9 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
 
     // Empty cells of a data table are still cells a user should be able to navigate to.
     if (backingObject->isExposedTableCell() && ![self accessibilityElementCount])
+        return true;
+
+    if ([self _isLabeledTextOnlyListItem])
         return true;
 
     switch (backingObject->role()) {
@@ -1124,6 +1147,12 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         // Text elements that are just pieces of links or headers should not be exposed.
         if (RefPtr link = Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) { return ancestor.isLink() || ancestor.role() == AccessibilityRole::Summary; })) {
             if ([protect(link->wrapper()) containsUnnaturallySegmentedChildren])
+                return false;
+        }
+
+        // The text of a list item named by its author is replaced by that name.
+        if (RefPtr listItem = Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) { return ancestor.role() == AccessibilityRole::ListItem; })) {
+            if ([protect(listItem->wrapper()) _isLabeledTextOnlyListItem])
                 return false;
         }
 
@@ -1387,6 +1416,12 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
         return label;
 
     RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
+
+    if ([self _isLabeledTextOnlyListItem]) {
+        if (!backingObject->descriptionAttributeValue().isEmpty())
+            return backingObject->descriptionAttributeValue().createNSString().autorelease();
+        return backingObject->title().createNSString().autorelease();
+    }
 
     // If self is static text inside a heading, the label should be the string
     // value of the static text object, except when the heading has alternative
@@ -1686,7 +1721,8 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
         return NSMakeRange(rowRange.first, rowRange.second);
     }
 
-    if (listItemAncestor && listItemAncestor.get() != self.axBackingObject) {
+    bool isListItemElement = listItemAncestor.get() == self.axBackingObject && [self isAccessibilityElement];
+    if (listItemAncestor && (listItemAncestor.get() != self.axBackingObject || isListItemElement)) {
         const auto& listItemChildren = listItemAncestor->stitchedUnignoredChildren();
         if (listItemChildren.isEmpty())
             return NSMakeRange(NSNotFound, 0);
@@ -1694,6 +1730,8 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
         // Only expose positional information for the first element of the first non-list-marker child in a list item.
         RefPtr<AXCoreObject> firstContent;
         for (const auto& child : borrow(listItemChildren)) {
+            if (isListItemElement)
+                break;
             if (child->role() != AccessibilityRole::ListMarker) {
                 firstContent = child.ptr();
                 break;
