@@ -2281,6 +2281,69 @@ TEST(SiteIsolation, DrawPagesToPDFSynchronouslyIncludesCrossSiteFrames)
     EXPECT_TRUE([text containsString:@"Nested"]);
 }
 
+TEST(SiteIsolation, DrawPagesToPDFSynchronouslyPrintsCrossSiteFramesWithPrintMedia)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin:0'><iframe style='display:block;border:0;width:400px;height:200px' src='https://b.com/subframe'></iframe></body>"_s } },
+        { "/subframe"_s, { "<style>body{margin:0;print-color-adjust:exact}div{width:200px;height:200px;background:rgb(255,0,0)}@media print{div{background:rgb(0,128,0)}}</style><div></div>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"RemoteSnapshottingEnabled", true);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    RetainPtr<WKFrameInfo> mainFrame = [webView mainFrame].info;
+    RetainPtr<WKFrameInfo> subframe = [webView mainFrame].childFrames.firstObject.info;
+    EXPECT_NE([mainFrame _processIdentifier], [subframe _processIdentifier]);
+
+    [webView _computePagesForPrinting:[mainFrame _handle] completionHandler:^{ }];
+    RetainPtr data = [webView _drawPagesToPDFSynchronouslyForTesting:[mainFrame _handle] pageCount:1];
+    ASSERT_NOT_NULL(data.get());
+
+    constexpr std::array<uint8_t, 3> green { 0, 128, 0 };
+    EXPECT_TRUE(pdfPageHasColorAtCSSPixel(data.get(), 1, { 100, 100 }, green));
+}
+
+TEST(SiteIsolation, DrawPagesToPDFSynchronouslyPrintsCrossSiteFrameWaitingOnAlertWithPrintMedia)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body style='margin:0'><iframe style='display:block;border:0;width:400px;height:200px' src='https://b.com/subframe'></iframe></body>"_s } },
+        { "/subframe"_s, { "<style>body{margin:0;print-color-adjust:exact}div{width:200px;height:200px;background:rgb(255,0,0)}@media print{div{background:rgb(0,128,0)}}</style><div></div>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"RemoteSnapshottingEnabled", true);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    __block bool alerted = false;
+    __block BlockPtr<void()> dismissAlert;
+    uiDelegate.get().runJavaScriptAlertPanelWithMessage = ^(WKWebView *, NSString *, WKFrameInfo *, void (^completionHandler)(void)) {
+        dismissAlert = makeBlockPtr(completionHandler);
+        alerted = true;
+    };
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
+
+    RetainPtr<WKFrameInfo> mainFrame = [webView mainFrame].info;
+    RetainPtr<WKFrameInfo> subframe = [webView mainFrame].childFrames.firstObject.info;
+    EXPECT_NE([mainFrame _processIdentifier], [subframe _processIdentifier]);
+
+    [webView evaluateJavaScript:@"alert('wait')" inFrame:subframe.get() inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+    Util::run(&alerted);
+
+    [webView _computePagesForPrinting:[mainFrame _handle] completionHandler:^{ }];
+    RetainPtr data = [webView _drawPagesToPDFSynchronouslyForTesting:[mainFrame _handle] pageCount:1];
+    dismissAlert();
+    ASSERT_NOT_NULL(data.get());
+
+    constexpr std::array<uint8_t, 3> green { 0, 128, 0 };
+    EXPECT_TRUE(pdfPageHasColorAtCSSPixel(data.get(), 1, { 100, 100 }, green));
+}
+
 TEST(SiteIsolation, DrawToPDFIncludesSameSiteFrames)
 {
     HTTPServer server({

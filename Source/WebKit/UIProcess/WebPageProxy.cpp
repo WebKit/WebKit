@@ -10629,10 +10629,12 @@ void WebPageProxy::setFramePrinting(IPC::Connection& connection, WebCore::FrameI
     if (!fromFrameProcess && !fromParentProcess)
         return;
 
+    // Kept in the same dispatch queue as DrawFrameToSnapshot so printing state changes stay ordered
+    // with snapshot recording, including while the frame's process waits on an unbounded sync reply.
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
         if (webProcess.hasConnection(connection))
             return;
-        webProcess.send(Messages::WebPage::SetFramePrinting(frameID, printing, pageSize, originalPageSize, maximumShrinkRatio, shouldAdjustViewSize), pageID);
+        webProcess.send(Messages::WebPage::SetFramePrinting(frameID, printing, pageSize, originalPageSize, maximumShrinkRatio, shouldAdjustViewSize), pageID, IPC::SendOption::DispatchMessageEvenWhenWaitingForUnboundedSyncReply);
     });
 }
 

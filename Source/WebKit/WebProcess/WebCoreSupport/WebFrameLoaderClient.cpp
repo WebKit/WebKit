@@ -302,8 +302,10 @@ void WebFrameLoaderClient::updateOpener(std::optional<WebCore::FrameIdentifier> 
 
 void WebFrameLoaderClient::setPrinting(bool printing, FloatSize pageSize, FloatSize originalPageSize, float maximumShrinkRatio, AdjustViewSize adjustViewSize)
 {
+    // Kept in the same dispatch queue as DrawFrameToSnapshot so printing state changes cannot be
+    // reordered with snapshot recording on the UI process.
     if (RefPtr webPage = m_frame->page())
-        webPage->send(Messages::WebPageProxy::SetFramePrinting(m_frame->frameID(), printing, pageSize, originalPageSize, maximumShrinkRatio, adjustViewSize));
+        webPage->send(Messages::WebPageProxy::SetFramePrinting(m_frame->frameID(), printing, pageSize, originalPageSize, maximumShrinkRatio, adjustViewSize), IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
 }
 
 void WebFrameLoaderClient::broadcastFrameTreeSyncDataToOtherProcesses(FrameTreeSyncSerializationData&& data)
