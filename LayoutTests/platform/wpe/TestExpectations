@@ -991,6 +991,9 @@ webkit.org/b/313803 webkit.org/b/309635 [ arm64 ] webgl/2.0.y/conformance2/textu
 
 webkit.org/b/309636 [ arm64 ] webgl/tex-2d-video-no-change-wrap.html [ Pass Failure ]
 
+webkit.org/b/337354 [ arm64 ] fast/events/drag-and-drop-link.html [ Failure ]
+webkit.org/b/337354 [ arm64 ] svg/custom/linking-uri-01-b.svg [ Timeout ]
+
 webkit.org/b/312150 [ arm64 ] imported/w3c/web-platform-tests/encoding/textdecoder-mistakes.any.html [ Failure ]
 webkit.org/b/312150 [ arm64 ] imported/w3c/web-platform-tests/encoding/textdecoder-mistakes.any.worker.html [ Failure ]
 
