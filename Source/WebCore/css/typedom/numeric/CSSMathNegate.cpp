@@ -57,7 +57,7 @@ void CSSMathNegate::serialize(StringBuilder& builder, OptionSet<SerializationArg
     if (!arguments.contains(SerializationArguments::WithoutParentheses))
         builder.append(arguments.contains(SerializationArguments::Nested) ? "("_s : "calc("_s);
     builder.append('-');
-    m_value->serialize(builder, arguments);
+    m_value->serialize(builder, SerializationArguments::Nested);
     if (!arguments.contains(SerializationArguments::WithoutParentheses))
         builder.append(')');
 }

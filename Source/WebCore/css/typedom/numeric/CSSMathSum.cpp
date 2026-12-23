@@ -66,17 +66,15 @@ void CSSMathSum::serialize(StringBuilder& builder, OptionSet<SerializationArgume
     if (!arguments.contains(SerializationArguments::WithoutParentheses))
         builder.append(arguments.contains(SerializationArguments::Nested) ? "("_s : "calc("_s);
     m_values->forEach([&](auto& numericValue, bool first) {
-        OptionSet<SerializationArguments> operandSerializationArguments { SerializationArguments::Nested };
-        operandSerializationArguments.set(SerializationArguments::WithoutParentheses, arguments.contains(SerializationArguments::WithoutParentheses));
         if (!first) {
             if (auto* mathNegate = dynamicDowncast<CSSMathNegate>(numericValue)) {
                 builder.append(" - "_s);
-                mathNegate->value().serialize(builder, operandSerializationArguments);
+                mathNegate->value().serialize(builder, SerializationArguments::Nested);
                 return;
             }
             builder.append(" + "_s);
         }
-        numericValue.serialize(builder, operandSerializationArguments);
+        numericValue.serialize(builder, SerializationArguments::Nested);
     });
     if (!arguments.contains(SerializationArguments::WithoutParentheses))
         builder.append(')');

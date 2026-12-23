@@ -1,0 +1,12 @@
+
+PASS CSSMathNegate containing a CSSMathSum serializes correctly
+PASS CSSMathNegate containing a CSSMathNegate serializes correctly
+PASS CSSMathInvert containing a CSSMathSum serializes correctly
+PASS CSSMathInvert containing a CSSMathProduct serializes correctly
+PASS CSSMathMax containing a CSSMathNegate of a CSSMathSum serializes correctly
+PASS CSSMathMax containing a CSSMathSum nested inside a CSSMathSum serializes correctly
+PASS CSSMathMax containing a CSSMathSum with a negated CSSMathSum serializes correctly
+PASS CSSMathMin containing a CSSMathProduct with an inverted CSSMathProduct serializes correctly
+PASS CSSMathMin containing a CSSMathInvert of a CSSMathSum serializes correctly
+PASS CSSMathClamp containing a CSSMathProduct of a CSSMathSum serializes correctly
+
