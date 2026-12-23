@@ -1,0 +1,4 @@
+
+PASS Reaching the end by playback fires timeupdate, pause and ended in that order
+PASS Reaching the end by seeking to the duration fires timeupdate, pause and ended in that order
+
