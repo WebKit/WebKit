@@ -1387,7 +1387,13 @@ template<GridTrackSizingDirection direction> Ref<CSSValue> extractGridTemplateVa
 
     CheckedPtr renderGrid = dynamicDowncast<RenderGrid>(state.renderer);
 
-    auto& tracks = state.style->gridTemplateList(direction);
+    // https://drafts.csswg.org/css-grid-2/#subgrid-listing
+    // "If there is no parent grid, or if the grid container is otherwise forced to establish an independent formatting
+    // context (for example, due to layout containment [CSS-CONTAIN-2] or absolute positioning [CSS-POSITION-3]), the
+    // used value is the initial value, none, and the grid container is not a subgrid."
+    bool specifiesSubgridButIsNotASubgrid = renderGrid && state.style->gridTemplateList(direction).subgrid && !renderGrid->isSubgrid(direction);
+    static NeverDestroyed<const GridTemplateList> none { CSS::Keyword::None { } };
+    auto& tracks = specifiesSubgridButIsNotASubgrid ? none.get() : state.style->gridTemplateList(direction);
     auto& trackSizes = tracks.sizes;
     auto& autoRepeatTrackSizes = tracks.autoRepeatSizes;
     bool isSubgrid = tracks.subgrid;
@@ -1404,10 +1410,9 @@ template<GridTrackSizingDirection direction> Ref<CSSValue> extractGridTemplateVa
 
     // If the element is a grid container, the resolved value is the used value,
     // specifying track sizes in pixels and expanding the repeat() notation.
-    // If subgrid was specified, but the element isn't a subgrid (due to not having
-    // an appropriate grid parent), then we fall back to using the specified value.
-    if (renderGrid && (!isSubgrid || renderGrid->isSubgrid(direction))) {
+    if (renderGrid) {
         if (isSubgrid) {
+            ASSERT(renderGrid->isSubgrid(direction));
             CSS::GridSubgrid subgrid;
 
             OrderedNamedLinesCollectorInSubgridLayout collector(state, tracks, renderGrid->numTracks(direction));
