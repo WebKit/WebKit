@@ -12,7 +12,7 @@ function test() {
 
     addDOMBreakpointTestCase(suite, {
         name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SameProcessFrames.NestedFrameNode",
-        description: "The same-process frame nested in the cross-origin iframe has its own frame target, whose document is spliced into the cross-origin iframe's tree. A DOM breakpoint on its node should go to that target and pause for the nested frame's own script, but not for script of its parent frame.",
+        description: "A DOM breakpoint on a node of a nested same-process frame should pause for both the nested frame's script and the parent frame's script.",
         async test() {
             InspectorTest.log(`Adding "attribute-modified" DOM Breakpoint on the nested frame's #nested-target...`);
             let node = await nodeForExpression(nestedTarget, `document.getElementById("nested-target")`);
@@ -21,41 +21,150 @@ function test() {
             await evaluateInFrameTarget(nestedTarget, "0");
             InspectorTest.expectThat(WI.domDebuggerManager.domBreakpointsForNode(node).includes(breakpoint), "Breakpoint should be listed for the node.");
 
-            InspectorTest.log("Script of the nested frame sets a property of the node, then calls a method of it...");
+            InspectorTest.log("Script of the nested frame sets a property, calls a method, and updates inline style...");
             await expectDOMBreakpointPause("modifyOwnAttribute()", breakpoint, {functionName: "modifyOwnAttribute", inNestedFrame: true});
             await expectDOMBreakpointPause("setOwnAttributeByMethod()", breakpoint, {functionName: "setOwnAttributeByMethod", inNestedFrame: true});
+            await expectDOMBreakpointPause("modifyOwnStyle()", breakpoint, {functionName: "modifyOwnStyle", inNestedFrame: true});
 
-            InspectorTest.log("Script of the parent frame sets a property of the node, then calls a method of it...");
-            await expectNoPause("modifyNestedAttribute()", "Should not pause when script of the parent frame sets a property of the node.");
-            await expectNoPause("setNestedAttributeByMethod()", "Should not pause when script of the parent frame calls a method of the node.");
+            InspectorTest.log("Script of the parent frame sets a property, calls a method, and updates inline style...");
+            await expectDOMBreakpointPause("modifyNestedAttribute()", breakpoint, {functionName: "modifyNestedAttribute", pauseTarget: crossOriginTarget});
+            await expectDOMBreakpointPause("setNestedAttributeByMethod()", breakpoint, {functionName: "setNestedAttributeByMethod", pauseTarget: nestedTarget});
+            await expectDOMBreakpointPause("modifyNestedStyle()", breakpoint, {functionName: "modifyNestedStyle", pauseTarget: crossOriginTarget});
 
             InspectorTest.log("Script of the parent frame calls a function of the nested frame...");
-            await expectDOMBreakpointPause(`document.getElementById("nested-frame").contentWindow.modifyOwnAttribute()`, breakpoint, {functionName: "modifyOwnAttribute"});
-
-            InspectorTest.log(`Setting a "subtree-modified" DOM Breakpoint on the same node in the cross-origin frame target directly...`);
-            let {result} = await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: "nestedNode()", objectGroup: "test"});
-            let {nodeId} = await crossOriginTarget.DOMAgent.requestNode(result.objectId);
-            await InspectorTest.expectException(async () => {
-                await crossOriginTarget.DOMDebuggerAgent.setDOMBreakpoint.invoke({nodeId, type: WI.DOMBreakpoint.Type.SubtreeModified});
-            });
+            await expectDOMBreakpointPause(`document.getElementById("nested-frame").contentWindow.modifyOwnAttribute()`, breakpoint, {functionName: "modifyOwnAttribute", pauseTarget: nestedTarget});
         }
     });
 
     addDOMBreakpointTestCase(suite, {
         name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SameProcessFrames.ScriptOfNestedFrame",
-        description: "A DOM breakpoint on a node of the cross-origin iframe should pause for the iframe's own script, also when the nested same-process frame calls it, but not when script of the nested frame mutates the node itself, since the iframe's debugger cannot pause that script.",
+        description: "A DOM breakpoint on a node of the cross-origin iframe should pause when script of the nested same-process frame mutates it directly or via a method.",
         async test() {
             let breakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
 
-            InspectorTest.log("Script of the nested frame sets a property of the node, then calls a method of it...");
-            await expectNoPause("modifyParentAttribute()", "Should not pause when script of the nested frame sets a property of the node.", {inNestedFrame: true});
-            await expectNoPause("setParentAttributeByMethod()", "Should not pause when script of the nested frame calls a method of the node.", {inNestedFrame: true});
+            InspectorTest.log("Script of the nested frame sets a property, calls a method, and updates inline style...");
+            await expectDOMBreakpointPause("modifyParentAttribute()", breakpoint, {functionName: "modifyParentAttribute", pauseTarget: nestedTarget, inNestedFrame: true});
+            await expectDOMBreakpointPause("setParentAttributeByMethod()", breakpoint, {functionName: "setParentAttributeByMethod", pauseTarget: crossOriginTarget, inNestedFrame: true});
+            await expectDOMBreakpointPause("modifyParentStyle()", breakpoint, {functionName: "modifyParentStyle", pauseTarget: nestedTarget, inNestedFrame: true});
 
             InspectorTest.log("Script of the nested frame calls a function of the cross-origin iframe...");
-            await expectDOMBreakpointPause("callParentFunction()", breakpoint, {functionName: "modifyAttribute", inNestedFrame: true});
+            await expectDOMBreakpointPause("callParentFunction()", breakpoint, {functionName: "modifyAttribute", pauseTarget: crossOriginTarget, inNestedFrame: true});
 
             InspectorTest.log("Script of the cross-origin iframe calls a method of the node...");
-            await expectDOMBreakpointPause("setAttributeByMethod()", breakpoint, {functionName: "setAttributeByMethod"});
+            await expectDOMBreakpointPause("setAttributeByMethod()", breakpoint, {functionName: "setAttributeByMethod", pauseTarget: crossOriginTarget});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SameProcessFrames.DirectProtocolBreakpoints",
+        description: "The outer frame target should accept a DOM breakpoint on a nested same-process frame's node, while the nested frame target should reject a breakpoint on the outer frame's node.",
+        async test() {
+            InspectorTest.log(`Setting an "attribute-modified" DOM Breakpoint on #nested-target in the cross-origin frame target directly...`);
+            let {result} = await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: "nestedNode()", objectGroup: "test"});
+            let {nodeId} = await crossOriginTarget.DOMAgent.requestNode(result.objectId);
+            await crossOriginTarget.DOMDebuggerAgent.setDOMBreakpoint.invoke({nodeId, type: WI.DOMBreakpoint.Type.AttributeModified});
+
+            let {pauses, backendPauseCount} = await capturePausesDuring(() => evaluateInFrameTarget(nestedTarget, "modifyOwnAttribute()"));
+            InspectorTest.expectEqual(backendPauseCount, 1, "Should pause once when the nested frame mutates the node.");
+            InspectorTest.expectEqual(pauses[0]?.reason, WI.DebuggerManager.PauseReason.DOM, "Pause reason should be DOM.");
+            InspectorTest.expectEqual(pauses[0]?.data?.type, WI.DOMBreakpoint.Type.AttributeModified, `Pause type should be "attribute-modified".`);
+            InspectorTest.expectEqual(pauses[0]?.data?.nodeId, nodeId, "Pause nodeId should be in the cross-origin frame target's id space.");
+            InspectorTest.expectEqual(pauses[0]?.functionName, "modifyOwnAttribute", `Top call frame should be "modifyOwnAttribute".`);
+
+            await crossOriginTarget.DOMDebuggerAgent.removeDOMBreakpoint.invoke({nodeId, type: WI.DOMBreakpoint.Type.AttributeModified});
+            await expectNoPause("modifyOwnAttribute()", "Should not pause after removing the direct breakpoint.", {inNestedFrame: true});
+
+            InspectorTest.log(`Setting a "subtree-modified" DOM Breakpoint on the outer frame's node in the nested frame target directly...`);
+            let parentEval = await nestedTarget.RuntimeAgent.evaluate.invoke({expression: "parentNode()", objectGroup: "test"});
+            let parentNodeResult = await nestedTarget.DOMAgent.requestNode(parentEval.result.objectId);
+            await InspectorTest.expectException(async () => {
+                await nestedTarget.DOMDebuggerAgent.setDOMBreakpoint.invoke({nodeId: parentNodeResult.nodeId, type: WI.DOMBreakpoint.Type.SubtreeModified});
+            });
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SameProcessFrames.SubtreeModifiedAcrossNestedFrame",
+        description: "A subtree-modified breakpoint on an ancestor in the outer frame should see insertions and removals inside the nested same-process frame, while a nearer breakpoint in the nested frame should win.",
+        async test() {
+            let outerBreakpoint = await addDOMBreakpoint("nested-frame-wrapper", WI.DOMBreakpoint.Type.SubtreeModified);
+
+            InspectorTest.log("Nested frame script inserts a child under #nested-target...");
+            await expectDOMBreakpointPause("addOwnChild()", outerBreakpoint, {functionName: "addOwnChild", insertion: true, pauseTarget: nestedTarget, inNestedFrame: true});
+
+            InspectorTest.log("Outer frame script inserts a child under #nested-target...");
+            await expectDOMBreakpointPause("addChildToNestedTarget()", outerBreakpoint, {functionName: "addChildToNestedTarget", insertion: true, pauseTarget: nestedTarget});
+
+            InspectorTest.log("Adding a nearer subtree-modified breakpoint on #nested-target in the nested frame...");
+            let nestedTargetNode = await nodeForExpression(nestedTarget, `document.getElementById("nested-target")`);
+            let innerBreakpoint = addDOMBreakpointForNode(nestedTargetNode, WI.DOMBreakpoint.Type.SubtreeModified);
+            await evaluateInFrameTarget(nestedTarget, "0");
+
+            await expectDOMBreakpointPause("addOwnChild()", innerBreakpoint, {functionName: "addOwnChild", insertion: true, pauseTarget: nestedTarget, inNestedFrame: true});
+
+            removeDOMBreakpoint(innerBreakpoint);
+            await evaluateInFrameTarget(nestedTarget, "0");
+
+            InspectorTest.log("Nested frame script removes #nested-child...");
+            let nestedChildNode = await nodeForExpression(nestedTarget, `document.getElementById("nested-child")`);
+            await expectDOMBreakpointPause("removeOwnChild()", outerBreakpoint, {functionName: "removeOwnChild", targetNode: nestedChildNode, pauseTarget: nestedTarget, inNestedFrame: true});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SameProcessFrames.NestedFrameNavigationCleanup",
+        description: "Reloading the nested same-process frame should drop breakpoints inside it and on its iframe element while keeping breakpoints on outer ancestors.",
+        async test() {
+            let attrBreakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
+            let wrapperBreakpoint = await addDOMBreakpoint("nested-frame-wrapper", WI.DOMBreakpoint.Type.SubtreeModified);
+            let iframeBreakpoint = await addDOMBreakpoint("nested-frame", WI.DOMBreakpoint.Type.SubtreeModified);
+
+            let nestedTargetNode = await nodeForExpression(nestedTarget, `document.getElementById("nested-target")`);
+            let nestedBreakpoint = addDOMBreakpointForNode(nestedTargetNode, WI.DOMBreakpoint.Type.AttributeModified);
+            await evaluateInFrameTarget(nestedTarget, "0");
+
+            let iframeRemoval = trackDOMBreakpointRemoval(iframeBreakpoint);
+            let nestedRemoval = trackDOMBreakpointRemoval(nestedBreakpoint);
+
+            // Also add a direct backend breakpoint on the nested frame's node in crossOriginTarget to confirm backend cleanup.
+            let {result} = await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: "nestedNode()", objectGroup: "test"});
+            let {nodeId: directNestedNodeId} = await crossOriginTarget.DOMAgent.requestNode(result.objectId);
+            await crossOriginTarget.DOMDebuggerAgent.setDOMBreakpoint.invoke({nodeId: directNestedNodeId, type: WI.DOMBreakpoint.Type.AttributeModified});
+
+            InspectorTest.log("Reloading the nested frame...");
+            let oldNestedDocument = WI.domManager.frameTargetDocumentForTarget(nestedTarget);
+            await evaluateInFrameTarget(crossOriginTarget, "reloadNestedFrame()");
+            while (!WI.domManager.frameTargetDocumentForTarget(nestedTarget) || WI.domManager.frameTargetDocumentForTarget(nestedTarget) === oldNestedDocument)
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+            InspectorTest.assert(await waitForExpressionInTarget(nestedTarget, "!!window.modifyOwnAttribute", 50), "Nested frame should reload.");
+
+            InspectorTest.expectThat(nestedRemoval.removed, "Breakpoint inside the reloaded nested frame should be removed.");
+            InspectorTest.expectThat(iframeRemoval.removed, "Breakpoint on the reloaded iframe element should be removed.");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(attrBreakpoint), "Outer attribute breakpoint should remain.");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(wrapperBreakpoint), "Outer wrapper subtree breakpoint should remain.");
+
+            await expectNoPause("modifyOwnAttribute()", "Should not pause for dropped breakpoints in the reloaded nested frame.", {inNestedFrame: true});
+            await expectDOMBreakpointPause("modifyAttribute()", attrBreakpoint, {functionName: "modifyAttribute", pauseTarget: crossOriginTarget});
+            await expectDOMBreakpointPause("addOwnChild()", wrapperBreakpoint, {functionName: "addOwnChild", insertion: true, pauseTarget: nestedTarget, inNestedFrame: true});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SameProcessFrames.NodeRemovedWhenNestedFrameRemoved",
+        description: "A node-removed breakpoint inside the nested same-process frame should pause when the iframe element is removed in the outer frame and beat a subtree-modified breakpoint on an outer ancestor.",
+        async test() {
+            await addDOMBreakpoint("nested-frame-wrapper", WI.DOMBreakpoint.Type.SubtreeModified);
+            let iframeNode = await nodeForElementId("nested-frame");
+            let nestedTargetNode = await nodeForExpression(nestedTarget, `document.getElementById("nested-target")`);
+            let nodeRemovedBreakpoint = addDOMBreakpointForNode(nestedTargetNode, WI.DOMBreakpoint.Type.NodeRemoved);
+            await evaluateInFrameTarget(nestedTarget, "0");
+
+            let removal = trackDOMBreakpointRemoval(nodeRemovedBreakpoint);
+            await expectDOMBreakpointPause("removeNestedFrame()", nodeRemovedBreakpoint, {functionName: "removeNestedFrame", targetNode: iframeNode, pauseTarget: crossOriginTarget});
+
+            // Wait for TargetRemoved / ChildFrameWasRemoved to remove the breakpoint.
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+            InspectorTest.expectThat(removal.removed, "Breakpoint inside the removed nested frame should be removed.");
         }
     });
 
@@ -64,6 +173,6 @@ function test() {
 </script>
 
 <body onload="runTest()">
-<p>Test that a frame target's DOM breakpoints pause for script of that frame, whether it sets a property or calls a method of the node, and do not pause for script of another frame in the same process.</p>
+<p>Test that DOM breakpoints work across same-process frames nested in a cross-origin iframe, including cross-frame script mutations, subtree-modified across frame boundaries, and cleanup on navigation or removal.</p>
 <iframe src="http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html"></iframe>
 </body>

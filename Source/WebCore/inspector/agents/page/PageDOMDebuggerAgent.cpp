@@ -178,6 +178,16 @@ NODELETE static std::optional<size_t> calculateDistance(Node& child, Node& ances
     return distance;
 }
 
+NODELETE static LocalFrame* pausingFrameForNode(Node& node)
+{
+    auto& document = node.document();
+    if (auto* frame = document.frame())
+        return frame;
+    if (auto* templateHost = document.templateDocumentHost(); templateHost && !templateHost->isInDestructor())
+        return templateHost->frame();
+    return nullptr;
+}
+
 void PageDOMDebuggerAgent::willInsertDOMNode(Node& parent)
 {
     if (m_domSubtreeModifiedBreakpoints.isEmpty())
@@ -208,7 +218,7 @@ void PageDOMDebuggerAgent::willInsertDOMNode(Node& parent)
     // Resolve and gate on the frame that owns the breakpoint, not the one that mutated:
     // innerParentNode crosses iframe boundaries, so an ancestor breakpoint can match a mutation in a
     // descendant frame, and the two frames' debuggers can disagree about breakpointsActive().
-    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(RefPtr { closestBreakpointOwner->document().frame() });
+    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(pausingFrameForNode(*closestBreakpointOwner));
     if (!debuggerAgent->breakpointsActive())
         return;
 
@@ -266,7 +276,7 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
     ASSERT(closestBreakpointOwner);
 
     // See willInsertDOMNode: resolve and gate on the breakpoint owner's frame, not the mutated node's.
-    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(RefPtr { closestBreakpointOwner->document().frame() });
+    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(pausingFrameForNode(*closestBreakpointOwner));
     if (!debuggerAgent->breakpointsActive())
         return;
 
@@ -282,15 +292,12 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
 
 void PageDOMDebuggerAgent::didRemoveDOMNode(Node& node)
 {
-    m_domSubtreeModifiedBreakpoints.removeIf([&](auto& entry) {
-        return node.contains(entry.key);
-    });
-    m_domAttributeModifiedBreakpoints.removeIf([&](auto& entry) {
-        return node.contains(entry.key);
-    });
-    m_domNodeRemovedBreakpoints.removeIf([&](auto& entry) {
-        return node.contains(entry.key);
-    });
+    auto isInRemovedSubtree = [node = Ref { node }](auto& entry) {
+        return entry.key && calculateDistance(*entry.key, node).has_value();
+    };
+    m_domSubtreeModifiedBreakpoints.removeIf(isInRemovedSubtree);
+    m_domAttributeModifiedBreakpoints.removeIf(isInRemovedSubtree);
+    m_domNodeRemovedBreakpoints.removeIf(isInRemovedSubtree);
 }
 
 void PageDOMDebuggerAgent::willDestroyDOMNode(Node& node)
@@ -302,7 +309,7 @@ void PageDOMDebuggerAgent::willDestroyDOMNode(Node& node)
 
 void PageDOMDebuggerAgent::willModifyDOMAttr(Element& element)
 {
-    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(RefPtr { element.document().frame() });
+    CheckedPtr debuggerAgent = pausingDebuggerAgentForFrame(pausingFrameForNode(element));
     if (!debuggerAgent->breakpointsActive())
         return;
 
@@ -316,7 +323,7 @@ void PageDOMDebuggerAgent::willModifyDOMAttr(Element& element)
 
 Ref<JSON::Object> PageDOMDebuggerAgent::buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType breakpointType, Node& breakpointOwner)
 {
-    ASSERT(pausingDebuggerAgentForFrame(RefPtr { breakpointOwner.document().frame() })->breakpointsActive());
+    ASSERT(pausingDebuggerAgentForFrame(pausingFrameForNode(breakpointOwner))->breakpointsActive());
     ASSERT(m_domSubtreeModifiedBreakpoints.contains(&breakpointOwner) || m_domAttributeModifiedBreakpoints.contains(&breakpointOwner) || m_domNodeRemovedBreakpoints.contains(&breakpointOwner));
 
     auto pauseData = JSON::Object::create();

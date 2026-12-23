@@ -215,14 +215,19 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
 
         let breakpoints = [];
 
-        if (node.children) {
-            let children = Array.from(node.children);
-            while (children.length) {
-                let child = children.pop();
-                if (child.children)
-                    children.pushAll(child.children);
-                breakpoints.pushAll(this.domBreakpointsForNode(child));
-            }
+        let children = [];
+        if (node.children)
+            children.pushAll(node.children);
+        if (node.templateContent())
+            children.push(node.templateContent());
+
+        while (children.length) {
+            let child = children.pop();
+            if (child.children)
+                children.pushAll(child.children);
+            if (child.templateContent())
+                children.push(child.templateContent());
+            breakpoints.pushAll(this.domBreakpointsForNode(child));
         }
 
         return breakpoints;
@@ -312,15 +317,28 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
         if (!target.hasCommand("DOMDebugger.setDOMBreakpoint"))
             return false;
 
-        // Matches FrameDOMDebuggerAgent::setDOMBreakpoint, which only accepts nodes of its frame's own document.
-        return WI.domManager.isNodeInFrameTargetDocument(node, target);
+        // Matches FrameDOMDebuggerAgent::setDOMBreakpoint, which accepts nodes of its frame's
+        // document, template contents, and nested same-process frames.
+        let frameDocument = WI.domManager.frameTargetDocumentForTarget(target);
+        for (let ancestor = node; ancestor; ancestor = ancestor.parentNode) {
+            if (ancestor === frameDocument)
+                return true;
+        }
+        return false;
     }
 
     domBreakpointForPauseData(pauseData, target)
     {
         // Under Site Isolation the page target's agent also pauses in frame targets, with node ids of the page target,
-        // which can collide with the frame target's own. Only the frame target's agent sets `frameTarget`.
-        let node = pauseData.frameTarget ? WI.domManager.nodeForIdInFrameTarget(pauseData.nodeId, target) : WI.domManager.nodeForId(pauseData.nodeId);
+        // which can collide with the frame target's own. Only the frame target's agent sets `frameTarget`, and when
+        // script of another same-process frame triggered the pause, `frameId` names the frame target whose DOM agent
+        // produced `nodeId`.
+        let node;
+        if (pauseData.frameTarget) {
+            let nodeTarget = pauseData.frameId ? WI.domManager.frameTargetForFrameIdentifier(pauseData.frameId) : target;
+            node = nodeTarget ? WI.domManager.nodeForIdInFrameTarget(pauseData.nodeId, nodeTarget) : null;
+        } else
+            node = WI.domManager.nodeForId(pauseData.nodeId);
         if (!node)
             return null;
         return this.domBreakpointsForNode(node).find((breakpoint) => breakpoint.type === pauseData.type) || null;
