@@ -51,6 +51,7 @@
 #include "UsedStyle.h"
 #include "UsedTrackSizes.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
 namespace WebCore::Layout {
@@ -60,22 +61,6 @@ GridFormattingContext::GridFormattingContext(const ElementBox& gridBox, LayoutSt
     , m_globalLayoutState(layoutState)
     , m_integrationUtils(layoutState)
 {
-}
-
-static LogicalGridItems constructLogicalGridItems(const ElementBox& gridBox)
-{
-    LogicalGridItems logicalGridItems;
-    for (CheckedRef gridItem : childrenOfType<ElementBox>(gridBox)) {
-        if (gridItem->isOutOfFlowPositioned())
-            continue;
-
-        logicalGridItems.append(gridItem);
-    }
-
-    std::ranges::stable_sort(logicalGridItems, { }, [](auto& gridItem) {
-        return gridItem->style().order().value;
-    });
-    return logicalGridItems;
 }
 
 static LeadingImplicitTracks computeLeadingImplicitTracks(const LogicalGridItems& logicalGridItems, const ExplicitGridTrackSizes& explicitGridTrackSizes)
@@ -91,7 +76,7 @@ static LeadingImplicitTracks computeLeadingImplicitTracks(const LogicalGridItems
     int minimumColumnLine = 0;
     int minimumRowLine = 0;
     for (auto& gridItem : logicalGridItems) {
-        CheckedRef gridItemStyle = gridItem->style();
+        CheckedRef gridItemStyle = gridItem.layoutBox->style();
         if (auto columnRange = UnplacedGridItem::resolveDefinitePosition(gridItemStyle->gridItemColumnStart(), gridItemStyle->gridItemColumnEnd(), explicitColumnCount)) {
             auto [startLine, endLine] = *columnRange;
             minimumColumnLine = std::min({ minimumColumnLine, startLine, endLine });
@@ -121,7 +106,7 @@ static GridAutoFlowRelativeItemPositions gridAutoFlowRelativeItemPositions(const
 {
     bool isColumnFlow = direction == GridAutoFlowDirection::Column;
     return logicalGridItems.map([&](auto& gridItem) {
-        CheckedRef gridItemStyle = gridItem->style();
+        CheckedRef gridItemStyle = gridItem.layoutBox->style();
 
         auto gridItemColumnStart = gridItemStyle->gridItemColumnStart();
         auto gridItemColumnEnd = gridItemStyle->gridItemColumnEnd();
@@ -129,7 +114,7 @@ static GridAutoFlowRelativeItemPositions gridAutoFlowRelativeItemPositions(const
         auto gridItemRowEnd = gridItemStyle->gridItemRowEnd();
 
         return GridAutoFlowRelativeItemPosition {
-            gridItem,
+            gridItem.layoutBox,
             isColumnFlow ? gridItemRowStart : gridItemColumnStart,
             isColumnFlow ? gridItemRowEnd : gridItemColumnEnd,
             isColumnFlow ? gridItemColumnStart : gridItemRowStart,
@@ -416,9 +401,8 @@ LayoutUnit GridFormattingContext::usedAutoBlockContentSize(LayoutUnit blockConte
     return blockContentSize;
 }
 
-GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConstraints)
+GridLayoutResult GridFormattingContext::layout(const LogicalGridItems& logicalGridItems, GridLayoutConstraints layoutConstraints)
 {
-    auto logicalGridItems = constructLogicalGridItems(root());
     CheckedRef gridStyle = root().style();
     auto usedColumnGap = usedGapValue(gridStyle->columnGap(), gridStyle);
     auto usedRowGap = usedGapValue(gridStyle->rowGap(), gridStyle);
@@ -468,7 +452,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto collapsedColumnTracks = gridStyle->gridTemplateColumns().autoRepeatType == AutoRepeatType::Fit ? collapsedColumnTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
     auto collapsedRowTracks = gridStyle->gridTemplateRows().autoRepeatType == AutoRepeatType::Fit ? collapsedRowTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
 
-    auto placedGridItems = constructPlacedGridItems(gridAreas);
+    auto placedGridItems = constructPlacedGridItems(logicalGridItems, gridAreas);
     auto columnTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.columnsCount, leadingImplicitTracks.columnsCount, gridDefinition.explicitGridTrackSizes.columnTrackSizes, gridDefinition.gridAutoColumns, collapsedColumnTracks, gridDefinition.zoom);
     auto rowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, gridDefinition.explicitGridTrackSizes.rowTrackSizes, gridDefinition.gridAutoRows, collapsedRowTracks, gridDefinition.zoom);
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, layoutConstraints);
@@ -541,14 +525,15 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
         layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, baselines };
 }
 
-PlacedGridItems GridFormattingContext::constructPlacedGridItems(const GridAreas& gridAreas) const
+PlacedGridItems GridFormattingContext::constructPlacedGridItems(const LogicalGridItems& logicalGridItems, const GridAreas& gridAreas) const
 {
+    ASSERT(logicalGridItems.size() == gridAreas.size());
     PlacedGridItems placedGridItems(ReserveCapacityTag { }, gridAreas.size());
-    CheckedRef formattingContextStyle = root().style();
-    for (auto& [ unplacedGridItem, gridAreaLines ] : gridAreas) {
-        CheckedRef gridItem = unplacedGridItem.m_layoutBox;
-        CheckedRef gridContainerStyle = this->gridContainerStyle();
-        placedGridItems.constructAndAppend(gridItem, gridAreaLines, gridContainerStyle);
+    Borrow borrowedLogicalGridItems = logicalGridItems;
+    for (size_t gridItemIndex = 0; gridItemIndex < gridAreas.size(); ++gridItemIndex) {
+        auto& logicalGridItem = borrowedLogicalGridItems[gridItemIndex];
+        ASSERT(gridAreas[gridItemIndex].first.m_layoutBox.ptr() == logicalGridItem.layoutBox.ptr());
+        placedGridItems.constructAndAppend(logicalGridItem, gridAreas[gridItemIndex].second);
     }
     return placedGridItems;
 }
@@ -603,8 +588,8 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
     auto containerWritingMode = writingMode();
 
     auto anyGridItemInlineContributionMayRequireFullSizingAlgorithm = [&] {
-        for (CheckedRef gridItem : logicalGridItems) {
-            if (GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(gridItem, containerWritingMode))
+        for (auto& gridItem : borrow(logicalGridItems)) {
+            if (GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(protect(gridItem.layoutBox), containerWritingMode))
                 return true;
         }
         return false;
@@ -619,7 +604,7 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
 // The max-content size (min-content size) of a grid container is the sum of
 // the grid container's track sizes (including gutters) in the appropriate axis,
 // when the grid is sized under a max-content constraint (min-content constraint).
-GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint)
+GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const LogicalGridItems& logicalGridItems, const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint)
 {
     CheckedRef gridStyle = root().style();
     GridAutoFlowOptions autoFlowOptions {
@@ -644,7 +629,6 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto usedJustifyContent = contentAlignmentWithLogicalPosition(root().usedStyle().justifyContent(), writingMode());
     auto usedAlignContent = root().usedStyle().alignContent();
 
-    auto logicalGridItems = constructLogicalGridItems(root());
     auto leadingImplicitTracks = computeLeadingImplicitTracks(logicalGridItems, gridDefinition.explicitGridTrackSizes);
 
     // https://drafts.csswg.org/css-grid-1/#layout-algorithm
@@ -660,7 +644,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto collapsedColumnTracks = gridStyle->gridTemplateColumns().autoRepeatType == AutoRepeatType::Fit ? collapsedColumnTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
     auto collapsedRowTracks = gridStyle->gridTemplateRows().autoRepeatType == AutoRepeatType::Fit ? collapsedRowTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
 
-    auto placedGridItems = constructPlacedGridItems(gridAreas);
+    auto placedGridItems = constructPlacedGridItems(logicalGridItems, gridAreas);
     auto columnTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.columnsCount, leadingImplicitTracks.columnsCount, gridDefinition.explicitGridTrackSizes.columnTrackSizes, gridDefinition.gridAutoColumns, collapsedColumnTracks, gridDefinition.zoom);
     auto rowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, gridDefinition.explicitGridTrackSizes.rowTrackSizes, gridDefinition.gridAutoRows, collapsedRowTracks, gridDefinition.zoom);
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList,

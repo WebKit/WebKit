@@ -27,10 +27,7 @@
 
 #include "GridAreaLines.h"
 #include "LayoutElementBox.h"
-#include "StyleMargin.h"
-#include "StyleMaximumSize.h"
-#include "StyleMinimumSize.h"
-#include "StylePreferredSize.h"
+#include "LogicalGridItem.h"
 #include "StyleSelfAlignmentData.h"
 #include <wtf/HashTraits.h>
 
@@ -38,18 +35,9 @@ namespace WebCore::Layout {
 
 class UnplacedGridItem;
 
-struct ComputedSizes {
-    Style::PreferredSize preferredSize;
-    Style::MinimumSize minimumSize;
-    Style::MaximumSize maximumSize;
-
-    Style::MarginEdge marginStart;
-    Style::MarginEdge marginEnd;
-};
-
 class PlacedGridItem {
 public:
-    PlacedGridItem(const ElementBox& gridItem, const GridAreaLines&, const Style::ComputedStyle& gridContainerWritingMode);
+    PlacedGridItem(const LogicalGridItem&, const GridAreaLines&);
 
     const ComputedSizes& inlineAxisSizes() const LIFETIME_BOUND { return m_inlineAxisSizes; }
     const ComputedSizes& blockAxisSizes() const LIFETIME_BOUND { return m_blockAxisSizes; }
@@ -74,8 +62,6 @@ public:
     const Style::ZoomFactor& usedZoom() const LIFETIME_BOUND { return m_usedZoom; }
 
 private:
-    PlacedGridItem(const ElementBox& gridItem, const GridAreaLines&, const Style::ComputedStyle& gridContainerWritingMode, const Style::ComputedStyle& gridItemWritingMode);
-
     const CheckedRef<const ElementBox> m_layoutBox;
 
     const ComputedSizes m_inlineAxisSizes;

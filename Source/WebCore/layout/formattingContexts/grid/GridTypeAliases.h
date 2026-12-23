@@ -48,6 +48,7 @@ struct FlexTrack;
 struct GridAreaLines;
 struct GridAutoFlowRelativeAreaLines;
 struct GridItemRect;
+struct LogicalGridItem;
 struct TrackSizingFunctions;
 struct TrackSizingItem;
 struct UnsizedTrack;
@@ -73,7 +74,7 @@ using GridItemRects = Vector<GridItemRect>;
 // One auto-flow track of the implicit grid: the bit is set where a grid item covers the cell.
 using AutoFlowTrack = BitVector;
 using GridMatrix = Vector<AutoFlowTrack>;
-using LogicalGridItems = Vector<WTF::CheckedRef<const ElementBox>>;
+using LogicalGridItems = Vector<LogicalGridItem>;
 using PlacedGridItems = Vector<PlacedGridItem>;
 using PlacedGridItemSpanList = Vector<WTF::Range<size_t>>;
 using TrackIndexes = Vector<size_t>;

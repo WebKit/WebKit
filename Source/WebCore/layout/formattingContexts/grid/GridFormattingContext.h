@@ -28,6 +28,7 @@
 #include "ExplicitGridTrackSizes.h"
 #include "GridContainerBaselines.h"
 #include "GridTypeAliases.h"
+#include "LogicalGridItem.h"
 #include "TrackPositions.h"
 #include <WebCore/LayoutIntegrationUtils.h>
 #include <WebCore/LayoutState.h>
@@ -112,7 +113,7 @@ public:
 
     GridFormattingContext(const ElementBox& gridBox, LayoutState&);
 
-    GridLayoutResult layout(GridLayoutConstraints);
+    GridLayoutResult layout(const LogicalGridItems&, GridLayoutConstraints);
 
     static LayoutUnit usedAutoBlockContentSize(LayoutUnit blockContentSize, const AxisConstraint& blockAxisConstraint);
 
@@ -121,9 +122,9 @@ public:
         LayoutUnit maximum;
     };
 
-    IntrinsicWidths computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint);
+    IntrinsicWidths computeIntrinsicWidths(const LogicalGridItems&, const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint);
 
-    PlacedGridItems constructPlacedGridItems(const GridAreas&) const;
+    PlacedGridItems constructPlacedGridItems(const LogicalGridItems&, const GridAreas&) const;
 
     const ElementBox& root() const LIFETIME_BOUND { return m_gridBox; }
 
@@ -140,8 +141,6 @@ private:
     BoxGeometry& geometryForGridItem(const ElementBox&) LIFETIME_BOUND;
     void setGridItemGeometries(const GridItemRects&);
     GridContainerBaselines computeGridContainerBaselines(const PlacedGridItems&, const GridItemRects&) const;
-
-    const Style::ComputedStyle& gridContainerStyle() const LIFETIME_BOUND { return m_gridBox->style(); }
 
     const CheckedRef<const ElementBox> m_gridBox;
     const CheckedRef<LayoutState> m_globalLayoutState;

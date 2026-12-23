@@ -553,6 +553,36 @@ void GridLayout::invalidateFormattingContextRootRenderer(RenderGrid& renderGrid)
     renderGrid.currentGrid().setNeedsItemsPlacement(true);
 }
 
+static Layout::LogicalGridItems constructLogicalGridItems(const Layout::ElementBox& gridBox)
+{
+    Vector<CheckedRef<const Layout::ElementBox>> gridItems;
+    for (CheckedRef gridItem : Layout::childrenOfType<Layout::ElementBox>(gridBox)) {
+        if (gridItem->isOutOfFlowPositioned())
+            continue;
+
+        gridItems.append(gridItem);
+    }
+
+    std::ranges::stable_sort(gridItems, { }, [](auto& gridItem) {
+        return gridItem->style().order().value;
+    });
+
+    CheckedRef gridContainerStyle = gridBox.style();
+    return gridItems.map([&](auto& gridItem) {
+        CheckedRef gridItemStyle = gridItem->style();
+        return Layout::LogicalGridItem {
+            .layoutBox = gridItem,
+            .inlineAxisSizes = { gridItemStyle->width(), gridItemStyle->minWidth(), gridItemStyle->maxWidth(), gridItemStyle->marginLeft(), gridItemStyle->marginRight() },
+            .blockAxisSizes = { gridItemStyle->height(), gridItemStyle->minHeight(), gridItemStyle->maxHeight(), gridItemStyle->marginTop(), gridItemStyle->marginBottom() },
+            .inlineAxisAlignment = gridItemStyle->justifySelf().resolve(gridContainerStyle.ptr()),
+            .blockAxisAlignment = gridItemStyle->alignSelf().resolve(gridContainerStyle.ptr()),
+            .writingMode = gridItemStyle->writingMode(),
+            .boxSizing = gridItemStyle->boxSizing(),
+            .usedZoom = gridItemStyle->usedZoomForLength()
+        };
+    });
+}
+
 std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
 {
     CheckedRef gridContainerRenderer = gridBoxRenderer();
@@ -563,7 +593,7 @@ std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
     auto blockAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint };
 
     auto gridFormattingContext = Layout::GridFormattingContext { gridBox(), protect(layoutState()) };
-    auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint);
+    auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(constructLogicalGridItems(gridBox()), inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint);
     return { intrinsicWidths.minimum, intrinsicWidths.maximum };
 }
 
@@ -602,7 +632,7 @@ void GridLayout::layout()
     auto [ usedTrackPositions, gridItemRects, usedBlockContentSize,
         autoRepeatColumnsCount, autoRepeatRowsCount,
         leadingImplicitColumnsCount, leadingImplicitRowsCount,
-        collapsedColumnTracks, collapsedRowTracks, baselines ] = Layout::GridFormattingContext { gridBox(), protect(layoutState()) }.layout(gridLayoutConstraints);
+        collapsedColumnTracks, collapsedRowTracks, baselines ] = Layout::GridFormattingContext { gridBox(), protect(layoutState()) }.layout(constructLogicalGridItems(gridBox()), gridLayoutConstraints);
 
     updateGridContent(baselines);
     updateGridItemRenderers(previousGridItemRects);

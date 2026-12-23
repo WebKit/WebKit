@@ -4492,6 +4492,7 @@
 		A5AFABD92E8D97F600485152 /* UsedTrackSizes.h in Headers */ = {isa = PBXBuildFile; fileRef = A5AFABD82E8D97F100485152 /* UsedTrackSizes.h */; };
 		A5AFB350115151A700B045CB /* StepRange.h in Headers */ = {isa = PBXBuildFile; fileRef = A5AFB34E115151A700B045CB /* StepRange.h */; };
 		A5AFB350115151A700B045CC /* SwitchTrigger.h in Headers */ = {isa = PBXBuildFile; fileRef = A5AFB34E115151A700B045CC /* SwitchTrigger.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		0FB5B0B6164A9F7428AFFD6E /* LogicalGridItem.h in Headers */ = {isa = PBXBuildFile; fileRef = 7631D495CE0CCE2DBC81428E /* LogicalGridItem.h */; };
 		A5B342862E77F75A009BFF3F /* PlacedGridItem.h in Headers */ = {isa = PBXBuildFile; fileRef = A5B342842E77F755009BFF3F /* PlacedGridItem.h */; };
 		A5B81CA71FAA44620037D1E6 /* InspectorApplicationCacheAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = A5B81C971FAA44260037D1E6 /* InspectorApplicationCacheAgent.h */; };
 		A5B81CA81FAA44620037D1E6 /* InspectorCanvasAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = A5B81C911FAA44260037D1E6 /* InspectorCanvasAgent.h */; };
@@ -17899,6 +17900,7 @@
 		A5AFB34D115151A700B045CB /* StepRange.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = StepRange.cpp; sourceTree = "<group>"; };
 		A5AFB34E115151A700B045CB /* StepRange.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StepRange.h; sourceTree = "<group>"; };
 		A5AFB34E115151A700B045CC /* SwitchTrigger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SwitchTrigger.h; sourceTree = "<group>"; };
+		7631D495CE0CCE2DBC81428E /* LogicalGridItem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LogicalGridItem.h; sourceTree = "<group>"; };
 		A5B342842E77F755009BFF3F /* PlacedGridItem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlacedGridItem.h; sourceTree = "<group>"; };
 		A5B342852E77F755009BFF3F /* PlacedGridItem.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PlacedGridItem.cpp; sourceTree = "<group>"; };
 		A5B81C851FAA44260037D1E6 /* InspectorMemoryAgent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = InspectorMemoryAgent.cpp; path = inspector/agents/InspectorMemoryAgent.cpp; sourceTree = SOURCE_ROOT; };
@@ -35042,6 +35044,7 @@
 				A5FA576D2E85F8A400EF058F /* GridTypeAliases.h */,
 				A532262E2E7492C100DDFA5E /* ImplicitGrid.cpp */,
 				A532262D2E7492C100DDFA5E /* ImplicitGrid.h */,
+				7631D495CE0CCE2DBC81428E /* LogicalGridItem.h */,
 				A5B342852E77F755009BFF3F /* PlacedGridItem.cpp */,
 				A5B342842E77F755009BFF3F /* PlacedGridItem.h */,
 				A521FD7671FEA122B5D7DB27 /* TrackPositions.h */,
@@ -44762,16 +44765,16 @@
 				B2C3DA5A0D006CD600EF6F26 /* FontSelector.h */,
 				E419041E1CC6486B00C35F5D /* FontSelectorClient.h */,
 				7C5E10072F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h */,
-				7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */,
-				7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */,
 				7C5E10A12F9A4D1100E3B0A1 /* GlyphInkIntersections.cpp */,
 				7C5E10A22F9A4D1100E3B0A1 /* GlyphInkIntersections.h */,
+				7C5E10042F9A4D1100E3B0A1 /* GlyphPainter.cpp */,
+				7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */,
 				7C5E10092F9A4D1100E3B0A1 /* SmallCapsSynthesis.cpp */,
 				7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */,
 				B23540F00D00782E002382FA /* StringTruncator.cpp */,
 				B23540F10D00782E002382FA /* StringTruncator.h */,
-				7C5E10042F9A4D1100E3B0A1 /* GlyphPainter.cpp */,
-				7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */,
+				7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */,
+				7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */,
 				1411DCB0164C39A800D49BC1 /* TextMeasurementCache.h */,
 				376DCCE013B4F966002EBEFC /* TextRun.cpp */,
 				A824B4640E2EF2EA0081A7B7 /* TextRun.h */,
@@ -48253,6 +48256,7 @@
 				BCE1C41B0D982980003B02F2 /* Location.h in Headers */,
 				E3C788EE2D035C9500D6C13D /* LogClient.h in Headers */,
 				A8239E0109B3CF8A00B60641 /* Logging.h in Headers */,
+				0FB5B0B6164A9F7428AFFD6E /* LogicalGridItem.h in Headers */,
 				9BA273F4172206BB0097CE47 /* LogicalSelectionOffsetCaches.h in Headers */,
 				CD9E01772E860CD6002B5029 /* LogicalSelectionOffsetCachesInlines.h in Headers */,
 				0FDCD7F31D47E655009F08BC /* LogInitialization.h in Headers */,
