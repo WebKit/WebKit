@@ -78,6 +78,7 @@ private:
     void expandFilterRegionForSVGReferences();
 
     OptionSet<FilterRenderingMode> supportedFilterRenderingModes(OptionSet<FilterRenderingMode> preferredFilterRenderingModes) const final;
+    bool renderingTaintsOrigin() const final;
 
     static IntOutsets calculateOutsets(const RenderElement*, const Style::ComputedStyle&, const Style::Filter&, const FloatRect& targetBoundingBox);
 

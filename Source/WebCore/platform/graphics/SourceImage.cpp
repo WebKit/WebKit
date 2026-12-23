@@ -32,8 +32,9 @@
 
 namespace WebCore {
 
-SourceImage::SourceImage(ImageVariant&& imageVariant)
+SourceImage::SourceImage(ImageVariant&& imageVariant, bool renderingTaintsOrigin)
     : m_imageVariant(WTF::move(imageVariant))
+    , m_renderingTaintsOrigin(renderingTaintsOrigin)
 {
 }
 
@@ -46,6 +47,11 @@ SourceImage::~SourceImage() = default;
 bool SourceImage::operator==(const SourceImage& other) const
 {
     return imageIdentifier() == other.imageIdentifier();
+}
+
+bool SourceImage::renderingTaintsOrigin() const
+{
+    return m_renderingTaintsOrigin;
 }
 
 NODELETE static inline NativeImage* nativeImageOf(const SourceImage::ImageVariant& imageVariant)

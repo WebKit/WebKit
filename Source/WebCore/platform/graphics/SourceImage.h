@@ -41,7 +41,7 @@ public:
         RenderingResourceIdentifier
     >;
 
-    SourceImage(ImageVariant&&);
+    SourceImage(ImageVariant&&, bool renderingTaintsOrigin = false);
 
     SourceImage(const SourceImage&);
     SourceImage(SourceImage&&);
@@ -50,6 +50,8 @@ public:
     ~SourceImage();
 
     bool operator==(const SourceImage&) const;
+
+    bool renderingTaintsOrigin() const;
 
     NODELETE NativeImage* nativeImageIfExists() const;
     NativeImage* nativeImage() const;
@@ -63,6 +65,7 @@ public:
 
 private:
     ImageVariant m_imageVariant;
+    bool m_renderingTaintsOrigin { false };
     mutable std::optional<ImageVariant> m_transformedImageVariant;
 };
 

@@ -81,10 +81,10 @@ SVGFEImageElement::~SVGFEImageElement()
 
 bool SVGFEImageElement::renderingTaintsOrigin() const
 {
-    if (!m_cachedImage)
+    RefPtr cachedImage = m_cachedImage;
+    if (!cachedImage)
         return false;
-    RefPtr image = protect(m_cachedImage)->image();
-    return image && image->renderingTaintsOrigin();
+    return cachedImage->renderingTaintsOrigin();
 }
 
 bool SVGFEImageElement::isOriginClean(SecurityOrigin& origin) const
@@ -369,7 +369,7 @@ RefPtr<FilterEffect> SVGFEImageElement::imageEffect(const GraphicsContext& desti
 
     FloatRect imageRect { visiblePixels };
     imageRect.scale(1 / placement.filterScale.width(), 1 / placement.filterScale.height());
-    return FEImage::create({ nativeImage.releaseNonNull() }, imageRect);
+    return FEImage::create({ nativeImage.releaseNonNull(), renderingTaintsOrigin() }, imageRect);
 }
 
 RefPtr<FilterEffect> SVGFEImageElement::createFilterEffect(const FilterEffectVector&, const GraphicsContext& destinationContext) const

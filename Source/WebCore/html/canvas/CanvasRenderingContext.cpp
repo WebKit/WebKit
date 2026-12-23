@@ -134,6 +134,11 @@ bool CanvasRenderingContext::taintsOrigin(const CanvasPattern* pattern)
     return pattern && !pattern->originClean();
 }
 
+bool CanvasRenderingContext::taintsOrigin(const Filter* filter)
+{
+    return filter && filter->renderingTaintsOrigin();
+}
+
 bool CanvasRenderingContext::taintsOrigin(const CanvasBase* sourceCanvas)
 {
     return sourceCanvas && !isOriginClean(*sourceCanvas, *protect(protect(m_canvas)->securityOrigin()));

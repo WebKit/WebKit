@@ -244,6 +244,15 @@ OptionSet<FilterRenderingMode> CSSFilterRenderer::supportedFilterRenderingModes(
     return modes;
 }
 
+bool CSSFilterRenderer::renderingTaintsOrigin() const
+{
+    for (auto& function : m_functions) {
+        if (function->renderingTaintsOrigin())
+            return true;
+    }
+    return false;
+}
+
 void CSSFilterRenderer::expandFilterRegionForSVGReferences()
 {
     // Each function contributes the area it paints into, and the filter region is their union.

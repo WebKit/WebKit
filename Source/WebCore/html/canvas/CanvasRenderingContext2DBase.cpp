@@ -1178,9 +1178,9 @@ GraphicsContext* CanvasRenderingContext2DBase::effectiveDrawingContextSync()
     return context;
 }
 
-void CanvasRenderingContext2DBase::setTargetSwitcherForDraw(RefPtr<CanvasLayerContextSwitcher>&& targetSwitcher)
+RefPtr<CanvasLayerContextSwitcher> CanvasRenderingContext2DBase::setTargetSwitcherForDraw(RefPtr<CanvasLayerContextSwitcher>&& targetSwitcher)
 {
-    m_stateStack.last().targetSwitcher = WTF::move(targetSwitcher);
+    return std::exchange(m_stateStack.last().targetSwitcher, WTF::move(targetSwitcher));
 }
 
 void CanvasRenderingContext2DBase::setGlobalAlpha(double alpha)

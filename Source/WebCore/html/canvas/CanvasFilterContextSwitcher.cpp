@@ -58,7 +58,9 @@ CanvasFilterContextSwitcher::CanvasFilterContextSwitcher(CanvasRenderingContext2
 
 CanvasFilterContextSwitcher::~CanvasFilterContextSwitcher()
 {
-    protect(m_context)->setTargetSwitcherForDraw(WTF::move(m_contextOldTargetSwitcher));
+    RefPtr targetSwitcher = protect(m_context)->setTargetSwitcherForDraw(WTF::move(m_contextOldTargetSwitcher));
+    if (RefPtr filter = targetSwitcher ? targetSwitcher->filter() : nullptr)
+        protect(m_context)->checkOrigin(filter.get());
 }
 
 FloatRect CanvasFilterContextSwitcher::expandedBounds() const
