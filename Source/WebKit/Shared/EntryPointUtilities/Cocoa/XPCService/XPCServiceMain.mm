@@ -130,7 +130,7 @@ static bool s_isWebProcess = false;
 
 static void setUserDirSuffix(String&& suffix)
 {
-#if PLATFORM(IOS_FAMILY)
+#if PLATFORM(IOS_FAMILY) && !PLATFORM(MACCATALYST)
     if (_set_user_dir_suffix(makeUTF8CString(suffix).legacyCStringPointer())) {
         RELEASE_LOG(IPC, "Successfully set temp dir");
         confstr(_CS_DARWIN_USER_TEMP_DIR, nullptr, 0);
