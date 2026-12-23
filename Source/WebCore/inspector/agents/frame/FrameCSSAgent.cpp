@@ -255,7 +255,7 @@ static std::optional<Inspector::Protocol::CSS::PseudoId> toProtocolForUserAgentP
     return std::nullopt;
 }
 
-Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::PseudoIdMatches>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>>> FrameCSSAgent::getMatchedStylesForNode(Inspector::Protocol::DOM::NodeId nodeId, std::optional<bool>&& includePseudo, std::optional<bool>&& includeInherited, std::optional<bool>&& includeKeyframes)
+Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::PseudoIdMatches>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>>, RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>>> FrameCSSAgent::getMatchedStylesForNode(Inspector::Protocol::DOM::NodeId nodeId, std::optional<bool>&& includePseudo, std::optional<bool>&& includeInherited, std::optional<bool>&& includeKeyframes)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -276,6 +276,12 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
 
     Ref styleResolver = element->styleResolver();
     auto matchedRules = styleResolver->pseudoStyleRulesForElement(element, elementPseudoId, Style::Resolver::AllCSSRules);
+
+    // The @function rules that the rules shown in Web Inspector call.
+    InspectorFunctionRulesCollector functionRulesCollector;
+    functionRulesCollector.addFunctionsCalledByRules(*element, matchedRules);
+    if (RefPtr styledElement = dynamicDowncast<StyledElement>(*element); styledElement && styledElement->inlineStyle())
+        functionRulesCollector.addFunctionsCalledByDeclarations(*element, protect(*styledElement->inlineStyle()), Style::ScopeOrdinal::Element);
     auto matchedCSSRules = buildArrayForMatchedRuleList(matchedRules, styleResolver, *element);
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::PseudoIdMatches>> pseudoElements;
     RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>> inherited;
@@ -297,6 +303,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
 
                 if (auto protocolPseudoId = protocolValueForPseudoElementType(pseudoElementType)) {
                     auto pseudoRules = styleResolver->pseudoStyleRulesForElement(element, pseudoElementType, Style::Resolver::AllCSSRules);
+                    functionRulesCollector.addFunctionsCalledByRules(*element, pseudoRules);
                     if (!pseudoRules.isEmpty()) {
                         auto matches = Inspector::Protocol::CSS::PseudoIdMatches::create()
                             .setPseudoId(protocolPseudoId.value())
@@ -327,6 +334,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                         descendantStyleResolver->inspectorCSSOMWrappers().collectDocumentWrappers(*extensionStyleSheets);
                     descendantStyleResolver->inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*element)));
                     auto partMatchedRules = descendantStyleResolver->styleRulesForElement(descendant.ptr(), Style::Resolver::AllCSSRules);
+                    functionRulesCollector.addFunctionsCalledByRules(descendant, partMatchedRules);
                     if (partMatchedRules.isEmpty())
                         continue;
 
@@ -346,6 +354,9 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
         for (RefPtr ancestor = originalElement->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
             Ref parentStyleResolver = ancestor->styleResolver();
             auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor.get(), Style::Resolver::AllCSSRules);
+            functionRulesCollector.addFunctionsCalledByRules(*ancestor, parentMatchedRules, InspectorFunctionRulesCollector::OnlyInheritedProperties::Yes);
+            if (RefPtr styledAncestor = dynamicDowncast<StyledElement>(*ancestor); styledAncestor && styledAncestor->inlineStyle())
+                functionRulesCollector.addFunctionsCalledByDeclarations(*ancestor, protect(*styledAncestor->inlineStyle()), Style::ScopeOrdinal::Element, InspectorFunctionRulesCollector::OnlyInheritedProperties::Yes);
             auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
                 .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, *ancestor))
                 .release();
@@ -364,7 +375,16 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
             keyframes = buildArrayForKeyframes(*element, *elementComputedStyle);
     }
 
-    return { { WTF::move(matchedCSSRules), WTF::move(pseudoElements), WTF::move(inherited), WTF::move(keyframes) } };
+    RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> functionRules;
+    if (auto functionDeclarationsRules = functionRulesCollector.functionDeclarationsRules(); !functionDeclarationsRules.isEmpty()) {
+        functionRules = JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>::create();
+        for (auto& rule : functionDeclarationsRules) {
+            if (auto rulePayload = buildObjectForRule(rule.ptr()))
+                functionRules->addItem(rulePayload.releaseNonNull());
+        }
+    }
+
+    return { { WTF::move(matchedCSSRules), WTF::move(pseudoElements), WTF::move(inherited), WTF::move(keyframes), WTF::move(functionRules) } };
 }
 
 Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyleSheetHeader>>> FrameCSSAgent::getAllStyleSheets()

@@ -41,16 +41,22 @@ struct CustomFunction : CanMakeCheckedPtr<CustomFunction> {
     // A function body without conditional group rules is a single block.
     using DeclarationsBlocks = Vector<DeclarationsBlock, 1>;
 
-    AtomString name;
-    const Vector<StyleRuleFunction::Parameter> parameters;
-    const CSSCustomPropertySyntax returnType;
+    const Ref<const StyleRuleFunction> rule;
     DeclarationsBlocks declarationBlocks;
 
-    CustomFunction(const AtomString&, const Vector<StyleRuleFunction::Parameter>&, const CSSCustomPropertySyntax& returnType, DeclarationsBlocks&&);
+    const Vector<StyleRuleFunction::Parameter>& parameters() const LIFETIME_BOUND { return rule->parameters(); }
+    const CSSCustomPropertySyntax& returnType() const LIFETIME_BOUND { return rule->returnType(); }
+
+    CustomFunction(const StyleRuleFunction&, DeclarationsBlocks&&);
 
     WTF_MAKE_STRUCT_TZONE_ALLOCATED(CustomFunction);
     WTF_STRUCT_OVERRIDE_DELETE_FOR_CHECKED_PTR(CustomFunction);
 };
+
+class Scope;
+
+// The function with the name that the scope has, if any.
+const CustomFunction* customFunctionForName(const Scope&, const AtomString&);
 
 class CustomFunctionRegistry : public CanMakeCheckedPtr<CustomFunctionRegistry> {
     WTF_MAKE_TZONE_ALLOCATED(CustomFunctionRegistry);

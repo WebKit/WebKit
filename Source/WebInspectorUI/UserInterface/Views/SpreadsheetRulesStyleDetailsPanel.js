@@ -222,6 +222,11 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
             section.propertyVisibilityMode = propertyVisibilityMode;
     }
 
+    spreadsheetCSSStyleDeclarationSectionShowFunction(section, name)
+    {
+        this._delegate?.styleDetailsPanelShowFunction?.(this, name);
+    }
+
     spreadsheetCSSStyleDeclarationSectionStyleLockedChanged(section, locked)
     {
         if (locked)

@@ -29,12 +29,14 @@
 
 namespace WebCore {
 
+class CSSFunctionRule;
 class CSSKeyframesRule;
 class CSSNestedDeclarations;
 class CSSStyleRule;
 class CSSStyleSheet;
 class ExtensionStyleSheets;
 class StyleRule;
+class StyleRuleFunction;
 class StyleRuleKeyframes;
 class StyleSheetContents;
 
@@ -49,6 +51,7 @@ public:
     CSSStyleRule* getWrapperForStyleRuleInSheets(const StyleRule*);
     CSSNestedDeclarations* getWrapperForNestedDeclarationsRuleInSheets(const StyleRule*);
     CSSKeyframesRule* getWrapperForKeyframesRuleInSheets(const StyleRuleKeyframes*);
+    CSSFunctionRule* getWrapperForFunctionRuleInSheets(const StyleRuleFunction*);
     void collectFromStyleSheetIfNeeded(CSSStyleSheet&);
     void collectDocumentWrappers(ExtensionStyleSheets&);
     void collectScopeWrappers(Scope&);
@@ -64,6 +67,7 @@ private:
     HashMap<Ref<const StyleRule>, Ref<CSSStyleRule>> m_styleRuleToCSSOMWrapperMap;
     HashMap<Ref<const StyleRule>, Ref<CSSNestedDeclarations>> m_nestedDeclarationsRuleToCSSOMWrapperMap;
     HashMap<Ref<const StyleRuleKeyframes>, Ref<CSSKeyframesRule>> m_keyframesRuleToCSSOMWrapperMap;
+    HashMap<const StyleRuleFunction*, Ref<CSSFunctionRule>> m_functionRuleToCSSOMWrapperMap;
     HashSet<Ref<CSSStyleSheet>> m_styleSheetCSSOMWrapperSet;
 };
 

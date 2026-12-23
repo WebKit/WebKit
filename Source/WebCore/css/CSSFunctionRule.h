@@ -47,9 +47,9 @@ public:
 
     String cssText() const final;
 
-private:
     NODELETE const StyleRuleFunction& styleRuleFunction() const;
 
+private:
     CSSFunctionRule(StyleRuleFunction&, CSSStyleSheet*);
     StyleRuleType styleRuleType() const final { return StyleRuleType::Function; }
 };

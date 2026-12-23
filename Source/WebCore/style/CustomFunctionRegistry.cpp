@@ -26,6 +26,8 @@
 #include "CustomFunctionRegistry.h"
 
 #include "StylePropertiesInlines.h"
+#include "StyleResolver.h"
+#include "StyleScope.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore::Style {
@@ -33,10 +35,8 @@ namespace WebCore::Style {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CustomFunction);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CustomFunctionRegistry);
 
-CustomFunction::CustomFunction(const AtomString& name, const Vector<StyleRuleFunction::Parameter>& parameters, const CSSCustomPropertySyntax& returnType, DeclarationsBlocks&& declarationBlocks)
-    : name(name)
-    , parameters(parameters)
-    , returnType(returnType)
+CustomFunction::CustomFunction(const StyleRuleFunction& rule, DeclarationsBlocks&& declarationBlocks)
+    : rule(rule)
     , declarationBlocks(WTF::move(declarationBlocks))
 {
 }
@@ -46,7 +46,7 @@ void CustomFunctionRegistry::registerFunction(const StyleRuleFunction& function,
     if (declarationBlocks.isEmpty())
         return;
 
-    auto customFunction = makeUniqueRef<CustomFunction>(function.name(), function.parameters(), function.returnType(), WTF::move(declarationBlocks));
+    auto customFunction = makeUniqueRef<CustomFunction>(function, WTF::move(declarationBlocks));
 
     // Last function with the same name wins.
     m_functions.set(function.name(), WTF::move(customFunction));
@@ -55,6 +55,13 @@ void CustomFunctionRegistry::registerFunction(const StyleRuleFunction& function,
 const CustomFunction* CustomFunctionRegistry::functionForName(const AtomString& name) const
 {
     return m_functions.get(name);
+}
+
+const CustomFunction* customFunctionForName(const Scope& scope, const AtomString& name)
+{
+    RefPtr resolver = scope.resolverIfExists();
+    CheckedPtr registry = resolver ? resolver->customFunctionRegistry() : nullptr;
+    return registry ? registry->functionForName(name) : nullptr;
 }
 
 }

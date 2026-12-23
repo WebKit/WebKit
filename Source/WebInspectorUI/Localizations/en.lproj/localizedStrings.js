@@ -882,6 +882,8 @@ localizedStrings["Full-Screen from \u201C%s\u201D"] = "Full-Screen from \u201C%s
 localizedStrings["Full-Width Variants @ Font Details Sidebar Property Value"] = "Full-Width Variants";
 localizedStrings["Function"] = "Function";
 localizedStrings["Function Name Variable"] = "Function Name Variable";
+/* Title of the group of the CSS functions that the styles of the selected element call */
+localizedStrings["Functions @ Styles details sidebar panel"] = "Functions";
 localizedStrings["GIF"] = "GIF";
 localizedStrings["Garbage Collection"] = "Garbage Collection";
 localizedStrings["General"] = "General";
@@ -895,6 +897,7 @@ localizedStrings["Global Lexical Environment"] = "Global Lexical Environment";
 /* Settings tab checkbox label for whether the global search should populate from the current selection. */
 localizedStrings["Global Search From Selection @ Settings"] = "%s from selection";
 localizedStrings["Global Variables"] = "Global Variables";
+localizedStrings["Go to function"] = "Go to function";
 localizedStrings["Go to variable"] = "Go to variable";
 localizedStrings["Grammar"] = "Grammar";
 /* Name of Graphics Tab */
