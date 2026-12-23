@@ -2827,3 +2827,4 @@ webkit.org/b/337153 http/tests/site-isolation/inspector/dom/highlight-page-wide-
 webkit.org/b/337324 [ Debug ] http/tests/site-isolation/post-message-forged-frame-commit.html [ Pass Timeout ]
 webkit.org/b/337324 [ Debug ] http/tests/site-isolation/post-message-forged-provisional-url-change.html [ Pass Timeout ]
 webkit.org/b/337333 [ Debug ] imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/track/track-element/track-cues-add-new-track.html [ Pass Failure ]
+webkit.org/b/337344 http/wpt/service-workers/cache-control-request.html [ Pass Failure ]
