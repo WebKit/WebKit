@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>justify-self: stretch does not stretch a block-level widget with auto inline margins</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#valdef-justify-self-stretch">
+<link rel="match" href="justify-self-stretch-auto-margins-ref.html">
+<style>
+.widget {
+  display: block;
+  width: auto;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+</style>
+<input class="widget" style="justify-self: stretch">
+<select class="widget" style="justify-self: stretch"></select>
+<textarea class="widget" style="justify-self: stretch"></textarea>
+<button class="widget" style="justify-self: stretch">Stretch</button>

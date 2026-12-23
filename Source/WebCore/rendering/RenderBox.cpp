@@ -2694,22 +2694,34 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
         return true;
 
     // Button, input, select, textarea, and legend treat width value of 'auto' as 'intrinsic' unless it's in a
-    // stretching column flexbox.
+    // stretching column flexbox, or they are block-level boxes whose justify-self resolves to stretch.
     // FIXME: Think about block-flow here.
     // https://bugs.webkit.org/show_bug.cgi?id=46473
-    auto isIntrinsicWidthElement = [&] {
+    // https://drafts.csswg.org/css-align-3/#valdef-justify-self-stretch
+    auto shrinkWrapsAsFormControl = [&] {
         switch (elementName()) {
         case ElementName::HTML_button:
         case ElementName::HTML_input:
         case ElementName::HTML_legend:
         case ElementName::HTML_select:
         case ElementName::HTML_textarea:
-            return true;
+            break;
         default:
             return false;
         }
+
+        // style() returns a member of the containing block, which outlives this call.
+        SUPPRESS_UNCHECKED_LOCAL auto& containerStyle = containingBlock()->style();
+
+        if (!style.justifySelf().resolve(&containerStyle).isStretch())
+            return true;
+
+        auto containerWritingMode = containerStyle.writingMode();
+        auto hasAutoInlineMargin = style.marginStart(containerWritingMode).isAuto() || style.marginEnd(containerWritingMode).isAuto();
+        return hasAutoInlineMargin;
     };
-    if (logicalWidth.isAuto() && !isStretchingColumnFlexItem() && isIntrinsicWidthElement())
+
+    if (logicalWidth.isAuto() && !isStretchingColumnFlexItem() && shrinkWrapsAsFormControl())
         return true;
 
     if (isHorizontalWritingMode() != containingBlock()->isHorizontalWritingMode())
