@@ -21,15 +21,15 @@ else {
     internals.setTopDocumentURLForQuirks(url);
     log("Before: " + JSON.stringify(internals.activeQuirks()));
 
-    internals.setQuirkTableForTesting({ quirks: [{
+    internals.setQuirkTableForTesting([{
         matches: ["*://custom-quirk-table.test/*"],
         behaviors: [{ id: "ShouldExposeShowModalDialog" }]
-    }] });
+    }]);
     internals.setTopDocumentURLForQuirks(url);
     log("After custom table: " + JSON.stringify(internals.activeQuirks()));
 
     try {
-        internals.setQuirkTableForTesting({ quirks: [{ matches: ["*://*.example.com/*"] }] });
+        internals.setQuirkTableForTesting([{ matches: ["*://*.example.com/*"] }]);
         log("FAIL: invalid table was accepted.");
     } catch (e) {
         log("Invalid table: " + e.name);

@@ -9731,7 +9731,16 @@ ExceptionOr<void> Internals::setQuirkTableForTesting(JSDOMGlobalObject& globalOb
     String json = JSC::JSONStringify(&globalObject, table, 0u);
     RETURN_IF_EXCEPTION(scope, Exception { ExceptionCode::ExistingExceptionError });
 
-    auto result = parseQuirkTable(json);
+    RefPtr root = JSON::Value::parseJSON(json);
+    RefPtr rows = root ? root->asArray() : nullptr;
+    if (!rows)
+        return Exception { ExceptionCode::SyntaxError, "the quirk table must be an array of rows"_s };
+
+    StringBuilder lines;
+    for (auto& row : *rows)
+        lines.append(row->toJSONString(), '\n');
+
+    auto result = parseQuirkTable(lines.toString());
     if (!result.errors.isEmpty()) {
         StringBuilder message;
         for (auto& error : borrow(result.errors))
