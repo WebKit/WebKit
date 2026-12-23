@@ -208,7 +208,7 @@ Layout::BoxGeometry::Edges BoxGeometryUpdater::logicalPadding(const RenderBoxMod
     return { { paddingInlineStart, paddingInlineEnd }, { paddingLineOver, paddingLineUnder } };
 }
 
-static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer)
+static inline LayoutSize physicalScrollbarSize(const RenderBox& renderer)
 {
     // Scrollbars eat into the padding box area. They never stretch the border box but they may shrink the padding box.
     // In legacy render tree, RenderBox::contentWidth/contentHeight values are adjusted to accommodate the scrollbar width/height.
@@ -216,6 +216,12 @@ static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer)
     auto horizontalSpaceReservedForScrollbar = std::max(0_lu, renderer.paddingBoxRectIncludingScrollbar().width() - renderer.paddingBoxWidth());
     auto verticalSpaceReservedForScrollbar = std::max(0_lu, renderer.paddingBoxRectIncludingScrollbar().height() - renderer.paddingBoxHeight());
     return { horizontalSpaceReservedForScrollbar, verticalSpaceReservedForScrollbar };
+}
+
+static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer, WritingMode writingMode)
+{
+    auto size = physicalScrollbarSize(renderer);
+    return writingMode.isHorizontal() ? size : size.transposedSize();
 }
 
 static LayoutUnit fontMetricsBasedBaseline(const RenderBox& renderBox)
@@ -599,7 +605,7 @@ void BoxGeometryUpdater::updateLayoutBoxDimensions(const RenderBox& renderBox, s
     if (!intrinsicWidthMode)
         padding.vertical += intrinsicPaddingForTableCell(renderBox);
 
-    auto scrollbarSize = scrollbarLogicalSize(renderBox);
+    auto scrollbarSize = scrollbarLogicalSize(renderBox, writingMode);
 
     if (intrinsicWidthMode) {
         boxGeometry.setHorizontalSpaceForScrollbar(scrollbarSize.width());
@@ -701,7 +707,7 @@ void BoxGeometryUpdater::setFormattingContextRootGeometry(LayoutUnit availableWi
     rootGeometry.setContentBoxWidth(writingMode.isHorizontal() ? rootRenderer->contentBoxWidth() : rootRenderer->contentBoxHeight());
     rootGeometry.setPadding(padding);
     rootGeometry.setBorder(border);
-    rootGeometry.setSpaceForScrollbar(scrollbarLogicalSize(rootRenderer));
+    rootGeometry.setSpaceForScrollbar(scrollbarLogicalSize(rootRenderer, writingMode));
     rootGeometry.setHorizontalMargin(horizontalLogicalMargin(rootRenderer, availableWidth, writingMode));
     rootGeometry.setVerticalMargin(verticalLogicalMargin(rootRenderer, availableWidth, writingMode));
 }
@@ -725,7 +731,7 @@ Layout::ConstraintsForInlineContent BoxGeometryUpdater::formattingContextConstra
     }
     padding.vertical += intrinsicPaddingForTableCell(rootRenderer);
 
-    auto scrollbarSize = scrollbarLogicalSize(rootRenderer);
+    auto scrollbarSize = physicalScrollbarSize(rootRenderer);
     auto shouldPlaceVerticalScrollbarOnLeft = rootRenderer->shouldPlaceVerticalScrollbarOnLeft();
 
     auto contentBoxWidth = writingMode.isHorizontal() ? rootRenderer->contentBoxWidth() : rootRenderer->contentBoxHeight();
@@ -756,7 +762,7 @@ void BoxGeometryUpdater::updateBoxGeometryAfterIntegrationLayout(const Layout::E
 
     auto& boxGeometry = layoutState->ensureGeometryForBox(layoutBox);
     boxGeometry.setContentBoxSize(renderBox->contentBoxLogicalSize());
-    boxGeometry.setSpaceForScrollbar(scrollbarLogicalSize(*renderBox));
+    boxGeometry.setSpaceForScrollbar(scrollbarLogicalSize(*renderBox, writingMode()));
 
     auto integrationAdjustments = [&] {
         // FIXME: These should eventually be all absorbed by LFC layout.
