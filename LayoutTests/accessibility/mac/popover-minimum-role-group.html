@@ -1,0 +1,56 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="div-popover" popover>Div popover</div>
+<span id="span-popover" popover="manual">Span popover</span>
+<div id="nav-popover" role="navigation" popover="manual">Navigation popover</div>
+<div id="generic" tabindex="0">Generic div</div>
+<b id="b-popover" popover="manual">Bold popover</b>
+<small id="small-popover" popover="manual">Small popover</small>
+<zzz id="unknown-popover" popover="manual">Unknown element popover</zzz>
+
+<div id="closed-popover" popover>Closed popover</div>
+<div style="visibility: hidden"><div id="hidden-button" role="button">Hidden button</div></div>
+<div id="visible-button" role="button">Visible button</div>
+<select id="select"><option id="option">Option</option></select>
+
+<script>
+var output = "This test ensures an element with the popover attribute that would otherwise be generic is exposed with a minimum role of group, and that elements that are not rendered or are visibility: hidden have no computed role.\n\n";
+
+function roleAndSubrole(id) {
+    var element = accessibilityController.accessibleElementById(id);
+    return element ? `${element.role} ${element.subrole}` : "not exposed";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    document.getElementById("div-popover").showPopover();
+    document.getElementById("span-popover").showPopover();
+    document.getElementById("nav-popover").showPopover();
+    for (const id of ["b-popover", "small-popover", "unknown-popover"])
+        document.getElementById(id).showPopover();
+    setTimeout(async function() {
+        output += await expectAsync("roleAndSubrole('div-popover')", "'AXRole: AXGroup AXSubrole: AXApplicationGroup'");
+        output += await expectAsync("roleAndSubrole('span-popover')", "'AXRole: AXGroup AXSubrole: AXApplicationGroup'");
+        output += await expectAsync("roleAndSubrole('nav-popover')", "'AXRole: AXGroup AXSubrole: AXLandmarkNavigation'");
+        output += expect("roleAndSubrole('generic')", "'AXRole: AXGroup AXSubrole: '");
+        for (const id of ["b-popover", "small-popover", "unknown-popover"])
+            output += await expectAsync(`roleAndSubrole('${id}')`, "'AXRole: AXGroup AXSubrole: AXApplicationGroup'");
+
+        output += "\n";
+        for (const id of ["closed-popover", "hidden-button", "visible-button", "option"])
+            output += `Computed role of ${id}: ${internals.getComputedRole(document.getElementById(id))}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
