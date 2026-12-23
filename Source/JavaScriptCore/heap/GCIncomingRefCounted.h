@@ -43,41 +43,37 @@ template<typename> class GCIncomingRefCountedSet;
 template<typename T>
 class GCIncomingRefCounted : public DeferrableRefCounted<T> {
 public:
-    GCIncomingRefCounted()
-        : m_encodedPointer(0)
-    {
-    }
-    
+    GCIncomingRefCounted() = default;
+
     ~GCIncomingRefCounted()
     {
         if (hasVectorOfCells())
             delete vectorOfCells();
     }
-    
+
     size_t numberOfIncomingReferences() const
     {
-        if (!hasAnyIncoming())
-            return 0;
-        if (hasSingleton())
-            return 1;
-        return vectorOfCells()->size();
+        if (hasVectorOfCells())
+            return vectorOfCells()->size();
+        size_t count = 0;
+        while (count < numberOfInlineCells && m_cells[count])
+            ++count;
+        return count;
     }
-    
+
     JSCell* incomingReferenceAt(size_t index) const
     {
-        ASSERT(hasAnyIncoming());
-        if (hasSingleton()) {
-            ASSERT(!index);
-            return singleton();
-        }
-        return vectorOfCells()->at(index);
+        ASSERT(index < numberOfIncomingReferences());
+        if (hasVectorOfCells())
+            return vectorOfCells()->at(index);
+        return m_cells[index];
     }
-    
+
     // It's generally not a good idea to call this directly, since if this
     // returns true, you're supposed to add this object to the GC's list.
     // Call GCIncomingRefCountedSet::addReference() instead.
     bool addIncomingReference(JSCell*);
-    
+
     // Drops each incoming reference for which the filter returns false. Returns true if
     // none remain: the object then leaves the GC's custody, and if its refcount is zero
     // it is passed to destroyFunction. A caller whose filter can return false must be
@@ -88,33 +84,27 @@ public:
 private:
     template<typename> friend class GCIncomingRefCountedSet;
 
-    static uintptr_t singletonFlag() { return 1; }
-    
-    bool hasVectorOfCells() const { return !(m_encodedPointer & singletonFlag()); }
-    bool hasAnyIncoming() const { return !!m_encodedPointer; }
-    bool hasSingleton() const { return hasAnyIncoming() && !hasVectorOfCells(); }
-    
-    JSCell* singleton() const
-    {
-        ASSERT(hasSingleton());
-        return std::bit_cast<JSCell*>(m_encodedPointer & ~singletonFlag());
-    }
-    
-    // An ArrayBuffer typically has a few wrappers (the JSArrayBuffer plus a view or two), so keep them
-    // inline rather than paying a second allocation for the vector's buffer.
+    static constexpr uintptr_t vectorFlag = 1;
+
+    bool hasAnyIncoming() const { return !!m_cells[0]; }
+    bool hasVectorOfCells() const { return std::bit_cast<uintptr_t>(m_cells[0]) & vectorFlag; }
+
+    // An ArrayBuffer typically has a few wrappers (the JSArrayBuffer plus a view or two). They are kept in the
+    // object itself, so that neither adding them nor checking them in the GC end phase touches another allocation.
+    static constexpr unsigned numberOfInlineCells = 3;
     using VectorOfCells = Vector<JSCell*, 4>;
 
     VectorOfCells* vectorOfCells() const
     {
         ASSERT(hasVectorOfCells());
-        return std::bit_cast<VectorOfCells*>(m_encodedPointer);
+        return std::bit_cast<VectorOfCells*>(std::bit_cast<uintptr_t>(m_cells[0]) & ~vectorFlag);
     }
-    
+
     bool m_needsFilteringIncomingReferences { false };
 
-    // Singleton flag is set: this is a JSCell*.
-    // Singleton flag not set: this is a pointer to a vector of cells.
-    uintptr_t m_encodedPointer;
+    // Used cells come first and unused slots are null. If m_cells[0] has the low bit set, that word
+    // is a tagged VectorOfCells* holding all the cells, and the other slots are null.
+    std::array<JSCell*, numberOfInlineCells> m_cells { };
 };
 
 } // namespace JSC

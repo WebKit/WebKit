@@ -33,25 +33,39 @@ namespace JSC {
 template<typename T>
 bool GCIncomingRefCounted<T>::addIncomingReference(JSCell* cell)
 {
+    ASSERT(cell);
+    ASSERT(!(std::bit_cast<uintptr_t>(cell) & vectorFlag));
+
     if (!hasAnyIncoming()) {
-        m_encodedPointer = std::bit_cast<uintptr_t>(cell) | singletonFlag();
+        m_cells[0] = cell;
         this->setIsDeferred(true);
-        ASSERT(hasSingleton());
+        ASSERT(!hasVectorOfCells());
         return true;
     }
-    
+
     ASSERT(Heap::heap(incomingReferenceAt(0)) == Heap::heap(cell));
-    
-    if (hasSingleton()) {
-        auto* vector = new VectorOfCells();
-        vector->append(singleton());
-        vector->append(cell);
-        m_encodedPointer = std::bit_cast<uintptr_t>(vector);
-        ASSERT(hasVectorOfCells());
+
+    if (hasVectorOfCells()) {
+        vectorOfCells()->append(cell);
         return false;
     }
-    
-    vectorOfCells()->append(cell);
+
+    for (auto& slot : m_cells) {
+        if (!slot) {
+            slot = cell;
+            return false;
+        }
+    }
+
+    auto* vector = new VectorOfCells();
+    for (auto& slot : m_cells) {
+        vector->append(slot);
+        slot = nullptr;
+    }
+    vector->append(cell);
+    ASSERT(!(std::bit_cast<uintptr_t>(vector) & vectorFlag));
+    m_cells[0] = std::bit_cast<JSCell*>(std::bit_cast<uintptr_t>(vector) | vectorFlag);
+    ASSERT(hasVectorOfCells());
     return false;
 }
 
@@ -70,58 +84,50 @@ bool GCIncomingRefCounted<T>::filterIncomingReferences(NOESCAPE const Invocable<
             dataLog("    Has no incoming.\n");
         return false;
     }
-    
+
     ASSERT(this->isDeferred());
-    
-    if (hasSingleton()) {
-        if (filterFunction(singleton())) {
+
+    if (hasVectorOfCells()) {
+        auto* vector = vectorOfCells();
+        if (verbose)
+            dataLog("   Has ", vector->size(), " entries.\n");
+        for (size_t i = 0; i < vector->size(); ++i) {
+            if (filterFunction(vector->at(i)))
+                continue;
+            vector->at(i--) = vector->last();
+            vector->removeLast();
+        }
+
+        if (vector->size() > numberOfInlineCells) {
             if (verbose)
-                dataLog("   Singleton passed.\n");
+                dataLog("   Still has ", vector->size(), " entries.\n");
             return false;
         }
-        
+
         if (verbose)
-            dataLog("   Removing singleton.\n");
-        m_encodedPointer = 0;
-        ASSERT(!hasAnyIncoming());
-        if (this->setIsDeferredBase(false))
-            SUPPRESS_MEMORY_UNSAFE_CAST destroyFunction(static_cast<T*>(this));
-        return true;
+            dataLog("   Shrinking to ", vector->size(), " inline entries.\n");
+        m_cells = { };
+        for (size_t i = 0; i < vector->size(); ++i)
+            m_cells[i] = vector->at(i);
+        delete vector;
+    } else {
+        unsigned survivorCount = 0;
+        for (unsigned i = 0; i < numberOfInlineCells && m_cells[i]; ++i) {
+            JSCell* cell = std::exchange(m_cells[i], nullptr);
+            if (filterFunction(cell))
+                m_cells[survivorCount++] = cell;
+        }
     }
-    
-    if (verbose)
-        dataLog("   Has ", vectorOfCells()->size(), " entries.\n");
-    for (size_t i = 0; i < vectorOfCells()->size(); ++i) {
-        if (filterFunction(vectorOfCells()->at(i)))
-            continue;
-        vectorOfCells()->at(i--) = vectorOfCells()->last();
-        vectorOfCells()->removeLast();
-    }
-    
-    if (vectorOfCells()->size() >= 2) {
-        if (verbose)
-            dataLog("   Still has ", vectorOfCells()->size(), " entries.\n");
+
+    ASSERT(!hasVectorOfCells());
+    if (hasAnyIncoming())
         return false;
-    }
-    
-    if (vectorOfCells()->isEmpty()) {
-        if (verbose)
-            dataLog("   Removing.\n");
-        delete vectorOfCells();
-        m_encodedPointer = 0;
-        ASSERT(!hasAnyIncoming());
-        if (this->setIsDeferredBase(false))
-            SUPPRESS_MEMORY_UNSAFE_CAST destroyFunction(static_cast<T*>(this));
-        return true;
-    }
-    
+
     if (verbose)
-        dataLog("   Shrinking to singleton.\n");
-    JSCell* singleton = vectorOfCells()->at(0);
-    delete vectorOfCells();
-    m_encodedPointer = std::bit_cast<uintptr_t>(singleton) | singletonFlag();
-    ASSERT(hasSingleton());
-    return false;
+        dataLog("   Removing.\n");
+    if (this->setIsDeferredBase(false))
+        SUPPRESS_MEMORY_UNSAFE_CAST destroyFunction(static_cast<T*>(this));
+    return true;
 }
 
 } // namespace JSC

@@ -125,7 +125,6 @@ ftl/FTLOutput.h
 heap/Collector.cpp
 heap/Collector.h
 heap/CollectorInlines.h
-heap/GCIncomingRefCountedInlines.h
 heap/Heap.cpp
 heap/HeapSnapshotBuilder.cpp
 heap/JITStubRoutineSet.cpp
