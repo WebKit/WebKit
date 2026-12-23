@@ -1131,6 +1131,17 @@ static BOOL areEssentiallyEqual(double a, double b)
     return WKDragDestinationActionAny;
 }
 
+- (void)_webView:(WKWebView *)webView didNotHandleMouseEvent:(NSEvent *)event
+{
+    if (event.type != NSEventTypeOtherMouseUp)
+        return;
+
+    if (event.buttonNumber == 3)
+        [webView goBack];
+    else if (event.buttonNumber == 4)
+        [webView goForward];
+}
+
 - (void)_webView:(WKWebView *)webView setWindowFrame:(CGRect)frame
 {
     if (!webView.configuration._isControlledByAutomation)

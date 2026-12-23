@@ -5504,6 +5504,11 @@ void WebPageProxy::sendMouseEvent(FrameIdentifier frameID, Ref<NativeWebMouseEve
         else if (!remoteUserInputEventData)
             protectedThis->mouseMoveWasHandledInFrame(frameID);
 
+        // Only a real reply from the frame that dispatched the event counts as unhandled; events retired early
+        // (crashes, timeouts, debugger pauses) may never have reached the page, or may still be prevented by it.
+        if (!handled && !remoteUserInputEventData && (eventType == WebEventType::MouseDown || eventType == WebEventType::MouseUp))
+            protectedThis->m_uiClient->didNotHandleMouseEvent(*protectedThis, sentEvent.get());
+
         protectedThis->mouseEventHandlingCompleted(handled, WTF::move(remoteUserInputEventData));
     });
 }

@@ -74,6 +74,7 @@ using MediaProducerMediaStateFlags = OptionSet<MediaProducerMediaState>;
 
 namespace WebKit {
 class NativeWebKeyboardEvent;
+class NativeWebMouseEvent;
 class NativeWebWheelEvent;
 class UserMediaPermissionRequestProxy;
 class WebColorPickerResultListenerProxy;
@@ -125,6 +126,7 @@ public:
 
     virtual void didNotHandleKeyEvent(WebKit::WebPageProxy*, const WebKit::NativeWebKeyboardEvent&) { }
     virtual void didNotHandleWheelEvent(WebKit::WebPageProxy*, const WebKit::NativeWebWheelEvent&) { }
+    virtual void didNotHandleMouseEvent(WebKit::WebPageProxy&, const WebKit::NativeWebMouseEvent&) { }
 
 #if !PLATFORM(COCOA)
     virtual void toolbarsAreVisible(WebKit::WebPageProxy&, Function<void(bool)>&& completionHandler) { completionHandler(true); }
