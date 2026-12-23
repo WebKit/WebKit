@@ -1,5 +1,4 @@
 
 
-Harness Error (TIMEOUT), message = null
-
+PASS navigation.back()/forward() in an opaque origin iframe
 
