@@ -322,6 +322,14 @@ static bool keepsDisplayNoneStyle(const Element& element)
     return false;
 }
 
+static bool styleChangeAffectsRelativeUnits(const Style::ComputedStyle& style, const Style::ComputedStyle* existingStyle)
+{
+    if (!existingStyle)
+        return true;
+    return !existingStyle->fontCascadeEqual(style)
+        || existingStyle->usedLineHeight() != style.usedLineHeight();
+}
+
 auto TreeResolver::computeDescendantsToResolve(const ElementUpdate& update, const Style::ComputedStyle* existingStyle, Validity validity) const -> DescendantsToResolve
 {
     if (parent().descendantsToResolve == DescendantsToResolve::All)
@@ -341,6 +349,12 @@ auto TreeResolver::computeDescendantsToResolve(const ElementUpdate& update, cons
         }();
         if (customPropertyInStyleContainerQueryChanged)
             return DescendantsToResolve::All;
+
+        // Any descendant may compare a value in units relative to this element via a style query.
+        if (scope().resolver->ruleSets().hasStyleContainerQueriesWithValues()) {
+            if (styleChangeAffectsRelativeUnits(protect(*update.style), existingStyle) || existingStyle->writingMode() != update.style->writingMode())
+                return DescendantsToResolve::All;
+        }
     }
 
     if (update.changes.containsAny({ Change::Container, Change::Renderer }))
@@ -355,14 +369,6 @@ auto TreeResolver::computeDescendantsToResolve(const ElementUpdate& update, cons
     ASSERT(!update.changes);
     return DescendantsToResolve::None;
 };
-
-static bool styleChangeAffectsRelativeUnits(const Style::ComputedStyle& style, const Style::ComputedStyle* existingStyle)
-{
-    if (!existingStyle)
-        return true;
-    return !existingStyle->fontCascadeEqual(style)
-        || existingStyle->usedLineHeight() != style.usedLineHeight();
-}
 
 auto TreeResolver::resolveElement(Element& element, const Style::ComputedStyle* existingStyle, ResolutionType resolutionType) -> std::pair<ElementUpdate, DescendantsToResolve>
 {
