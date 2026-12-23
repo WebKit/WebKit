@@ -162,6 +162,7 @@ namespace WebCore {
     macro(CSSUnparsedValue) \
     macro(CSSVariableReferenceValue) \
     macro(CSSViewTransitionRule) \
+    macro(CanvasPaintEvent) \
     macro(CommandEvent) \
     macro(CookieChangeEvent) \
     macro(CookieStore) \
@@ -350,7 +351,6 @@ namespace WebCore {
     macro(OffscreenCanvasRenderingContext2D) \
     macro(Origin) \
     macro(OscillatorNode) \
-    macro(PaintEvent) \
     macro(PaintRenderingContext2D) \
     macro(PannerNode) \
     macro(PaymentAddress) \

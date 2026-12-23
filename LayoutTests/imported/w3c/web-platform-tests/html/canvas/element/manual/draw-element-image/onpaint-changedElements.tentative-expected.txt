@@ -1,0 +1,4 @@
+
+PASS CanvasPaintEvent constructor and [SameObject] changedElements
+PASS onpaint event should have a list of changed elements
+
