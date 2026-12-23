@@ -403,7 +403,8 @@ std::optional<WebAutomationSession::PlatformClientWindowState> WebAutomationSess
     auto state = gdk_toplevel_get_state(GDK_TOPLEVEL(surface));
     if (state & GDK_TOPLEVEL_STATE_FULLSCREEN)
         return PlatformClientWindowState { ClientWindowState::Fullscreen, isActive };
-    if (state & GDK_TOPLEVEL_STATE_MINIMIZED)
+    // Minimizing a window for automation also hides it, which is all that happens without a window manager.
+    if ((state & GDK_TOPLEVEL_STATE_MINIMIZED) || !gdk_surface_get_mapped(surface))
         return PlatformClientWindowState { ClientWindowState::Minimized, isActive };
     if (state & GDK_TOPLEVEL_STATE_MAXIMIZED)
         return PlatformClientWindowState { ClientWindowState::Maximized, isActive };
@@ -419,7 +420,8 @@ std::optional<WebAutomationSession::PlatformClientWindowState> WebAutomationSess
     auto state = gdk_window_get_state(window);
     if (state & GDK_WINDOW_STATE_FULLSCREEN)
         return PlatformClientWindowState { ClientWindowState::Fullscreen, isActive };
-    if (state & GDK_WINDOW_STATE_ICONIFIED)
+    // Minimizing a window for automation also hides it, which is all that happens without a window manager.
+    if ((state & GDK_WINDOW_STATE_ICONIFIED) || !gtk_widget_get_mapped(toplevel))
         return PlatformClientWindowState { ClientWindowState::Minimized, isActive };
     if (state & GDK_WINDOW_STATE_MAXIMIZED)
         return PlatformClientWindowState { ClientWindowState::Maximized, isActive };
