@@ -33,6 +33,8 @@ function test()
 
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.MemoryCrossOriginIframes");
 
+    const frameTargetTimeout = 15000;
+
     // What each cross-origin iframe allocates, in memory-frame.html.
     const allocationSize = 32 * 1024 * 1024;
 
@@ -85,9 +87,10 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.MemoryCrossOriginIframes.RecordsEveryProcess",
         description: "The Memory timeline should add up the main process and the process of the cross-origin iframes, and count each process once.",
+        timeout: -1,
         async test() {
-            firstFrameTarget = await waitForFrameTargetForURLContaining("memory-frame.html?memory-cross-origin-iframes-first", 8000);
-            secondFrameTarget = await waitForFrameTargetForURLContaining("memory-frame.html?memory-cross-origin-iframes-second", 8000);
+            firstFrameTarget = await waitForFrameTargetForURLContaining("memory-frame.html?memory-cross-origin-iframes-first", frameTargetTimeout);
+            secondFrameTarget = await waitForFrameTargetForURLContaining("memory-frame.html?memory-cross-origin-iframes-second", frameTargetTimeout);
             InspectorTest.expectThat(firstFrameTarget && secondFrameTarget, "Should find the frame targets of the cross-origin iframes.");
             if (!firstFrameTarget || !secondFrameTarget)
                 throw new Error("Missing a frame target.");
@@ -98,7 +101,7 @@ function test()
             mainProcessKey = WI.TargetManager.processKeyForTarget(WI.mainTarget);
             iframeProcessKey = WI.TargetManager.processKeyForTarget(firstFrameTarget);
 
-            MemoryTimelineTest.ensureMemoryInstrument();
+            FrameTimelineTest.setTimelineTypes([WI.TimelineRecord.Type.Memory]);
             MemoryTest.clearEvents();
             await FrameTimelineTest.startCapturing([]);
             InspectorTest.pass("Capturing is active.");
@@ -138,6 +141,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.MemoryCrossOriginIframes.LeaderRemoved",
         description: "When the iframe whose frame target leads its process is removed, the other frame target of the process should take over without a dip. When the last one is removed, the process should leave the timeline.",
+        timeout: -1,
         async test() {
             try {
                 let timeline = MemoryTimelineTest.memoryTimeline();
@@ -181,6 +185,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.MemoryCrossOriginIframes.LeaderDisabledDuringCapture",
         description: "An iframe added during a capture should be started once it leads its process. Disabling its Memory domain should report one stop and keep capturing.",
+        timeout: -1,
         async test() {
             let starts = [];
             let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
@@ -198,7 +203,7 @@ function test()
                 let addedURLSubstring = "memory-cross-origin-iframes-added-" + (++addedIFrameCount);
                 await InspectorTest.evaluateInPage(`addCrossOriginIFrame(${addedIFrameCount})`);
                 addedIFrame = true;
-                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, 8000);
+                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, frameTargetTimeout);
                 InspectorTest.expectNotNull(addedTarget, "The added iframe should commit a frame target.");
                 if (!addedTarget)
                     throw new Error("The added iframe did not commit a frame target.");
@@ -227,10 +232,10 @@ function test()
                 await removedPromise;
             } finally {
                 WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
-                if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
-                    await FrameTimelineTest.stopCapturing();
                 if (addedIFrame)
                     await InspectorTest.evaluateInPage(`removeLastAddedIFrame()`);
+                if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
+                    await FrameTimelineTest.stopCapturing();
             }
         },
     });
@@ -238,11 +243,13 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.MemoryCrossOriginIframes.StopWhileLeaderStartIsInFlight",
         description: "Capturing should finish stopping when it stops before an added iframe's frame target reports that Memory started.",
+        timeout: -1,
         async test() {
             await FrameTimelineTest.startCapturing([]);
             InspectorTest.pass("Capturing is active.");
 
             let inactivePromise = null;
+            let addedIFrame = false;
             // Added after the listener of `WI.timelineManager`, so this runs after it has started the new leader.
             let processLeaderChangedListener = WI.targetManager.addEventListener(WI.TargetManager.Event.ProcessLeaderChanged, (event) => {
                 if (!event.data.leader || event.data.leader === WI.mainTarget)
@@ -255,7 +262,8 @@ function test()
             try {
                 let addedURLSubstring = "memory-cross-origin-iframes-added-" + (++addedIFrameCount);
                 await InspectorTest.evaluateInPage(`addCrossOriginIFrame(${addedIFrameCount})`);
-                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, 8000);
+                addedIFrame = true;
+                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, frameTargetTimeout);
                 InspectorTest.expectNotNull(addedTarget, "The added iframe should commit a frame target.");
                 if (!addedTarget)
                     throw new Error("The added iframe did not commit a frame target.");
@@ -269,6 +277,8 @@ function test()
                 InspectorTest.expectEqual(MemoryTest.events(addedTarget, "trackingComplete").length, 1, "The added frame target should report once that Memory stopped.");
             } finally {
                 WI.targetManager.removeEventListener(WI.TargetManager.Event.ProcessLeaderChanged, processLeaderChangedListener);
+                if (addedIFrame)
+                    await InspectorTest.evaluateInPage(`removeLastAddedIFrame()`);
                 if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
                     await FrameTimelineTest.stopCapturing();
             }

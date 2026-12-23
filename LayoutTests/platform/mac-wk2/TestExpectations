@@ -2758,6 +2758,11 @@ webkit.org/b/334724 [ Asan ] http/tests/site-isolation/inspector/debugger/pause-
 webkit.org/b/335285 [ Asan ] http/tests/site-isolation/inspector/page/archive-cross-origin-iframe.html [ Slow ]
 webkit.org/b/335286 [ Asan ] http/tests/site-isolation/inspector/network/reload-with-iframes-single-rows.html [ Slow ]
 webkit.org/b/335286 [ Debug ] http/tests/site-isolation/inspector/network/reload-with-iframes-single-rows.html [ Slow ]
+webkit.org/b/337130 [ Asan ] http/tests/site-isolation/inspector/timeline/cpu-cross-origin-iframes.html [ Slow ]
+webkit.org/b/337130 [ Asan ] http/tests/site-isolation/inspector/timeline/main-target-replaced-during-recording.html [ Slow ]
+webkit.org/b/337130 [ Asan ] http/tests/site-isolation/inspector/timeline/memory-cross-origin-iframes.html [ Slow ]
+webkit.org/b/337130 [ Asan ] http/tests/site-isolation/inspector/timeline/process-sample-capture-start-paths.html [ Slow ]
+webkit.org/b/337130 [ Asan ] http/tests/site-isolation/inspector/timeline/process-sample-navigation-during-recording.html [ Slow ]
 
 webkit.org/b/329901 [ Sequoia+ Debug arm64 ] http/tests/security/xss-DENIED-xsl-document-securityOrigin.xml [ Pass Failure Timeout ]
 
