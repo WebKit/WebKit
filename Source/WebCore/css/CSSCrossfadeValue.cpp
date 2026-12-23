@@ -28,7 +28,9 @@
 #include "CSSCrossfadeValue.h"
 
 #include "CSSPrimitiveNumericTypes+CSSValueVisitation.h"
+#include "CSSPrimitiveNumericTypes+ComputedStyleDependencies.h"
 #include "CSSPrimitiveNumericTypes+Serialization.h"
+#include "ComputedStyleDependencies.h"
 #include "StyleBuilderState.h"
 #include "StyleCrossfadeImage.h"
 #include "StylePrimitiveNumericTypes+Conversions.h"
@@ -62,6 +64,11 @@ CSSCrossfadeValue::~CSSCrossfadeValue() = default;
 bool CSSCrossfadeValue::equals(const CSSCrossfadeValue& other) const
 {
     return m_function == other.m_function;
+}
+
+void CSSCrossfadeValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    CSS::collectComputedStyleDependencies(dependencies, m_function);
 }
 
 String CSSCrossfadeValue::customCSSText(const CSS::SerializationContext& context) const

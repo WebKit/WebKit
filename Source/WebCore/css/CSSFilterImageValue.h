@@ -48,6 +48,7 @@ public:
 
     bool equals(const CSSFilterImageValue&) const;
     bool equalInputImages(const CSSFilterImageValue&) const;
+    void collectComputedStyleDependencies(ComputedStyleDependencies&) const;
 
     String customCSSText(const CSS::SerializationContext&) const;
     IterationStatus customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>&) const;

@@ -185,6 +185,30 @@ void CSSValue::collectComputedStyleDependencies(ComputedStyleDependencies& depen
         [&](const CSSCalcSizeValue& calcSizeValue) {
             calcSizeValue.collectComputedStyleDependencies(dependencies);
         },
+        [&](const CSSColorValue& colorValue) {
+            colorValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSColorImageValue& colorImageValue) {
+            colorImageValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSGradientValue& gradientValue) {
+            gradientValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSMeshGradientValue& meshGradientValue) {
+            meshGradientValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSFreeformGradientValue& freeformGradientValue) {
+            freeformGradientValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSFilterImageValue& filterImageValue) {
+            filterImageValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSCrossfadeValue& crossfadeValue) {
+            crossfadeValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSLightDarkImageValue& lightDarkImageValue) {
+            lightDarkImageValue.collectComputedStyleDependencies(dependencies);
+        },
         [](const CSSValue&) { }
     );
 }

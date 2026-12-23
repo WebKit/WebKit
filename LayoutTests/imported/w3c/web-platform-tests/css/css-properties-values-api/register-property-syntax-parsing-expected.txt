@@ -241,8 +241,39 @@ PASS syntax:'<transform-function>', initialValue:'scale()' is invalid
 PASS syntax:'<transform-list>', initialValue:'scale()' is invalid
 PASS syntax:'<transform-list>+', initialValue:'translateX(2px) rotate(20deg)' is invalid
 PASS syntax:'<color>', initialValue:'fancy-looking' is invalid
+PASS syntax:'<color>', initialValue:'light-dark(red, blue)' is invalid
+PASS syntax:'<color>', initialValue:'rgb(from light-dark(red, blue) r g b)' is invalid
+PASS syntax:'<color>', initialValue:'rgba(from light-dark(red, blue) r g b)' is invalid
+PASS syntax:'<color>', initialValue:'hsl(from light-dark(red, blue) h s l)' is invalid
+PASS syntax:'<color>', initialValue:'hsla(from light-dark(red, blue) h s l)' is invalid
+PASS syntax:'<color>', initialValue:'hwb(from light-dark(red, blue) h w b)' is invalid
+PASS syntax:'<color>', initialValue:'lab(from light-dark(red, blue) l a b)' is invalid
+PASS syntax:'<color>', initialValue:'lch(from light-dark(red, blue) l c h)' is invalid
+PASS syntax:'<color>', initialValue:'oklab(from light-dark(red, blue) l a b)' is invalid
+PASS syntax:'<color>', initialValue:'oklch(from light-dark(red, blue) l c h)' is invalid
+PASS syntax:'<color>', initialValue:'color(from light-dark(red, blue) srgb r g b)' is invalid
+PASS syntax:'<color>', initialValue:'alpha(from light-dark(red, blue) / 0.5)' is invalid
+PASS syntax:'<color>', initialValue:'color-mix(in srgb, light-dark(red, blue), green)' is invalid
+PASS syntax:'<color>', initialValue:'color-mix(in srgb, rgb(from light-dark(red, blue) r g b), green)' is invalid
+PASS syntax:'<color>', initialValue:'contrast-color(light-dark(red, blue))' is invalid
+PASS syntax:'<color>', initialValue:'color-layers(light-dark(red, blue), green)' is invalid
 PASS syntax:'<image>', initialValue:'banana.png' is invalid
 PASS syntax:'<image>', initialValue:'none' is invalid
+PASS syntax:'<image>', initialValue:'light-dark(url(a.png), url(b.png))' is invalid
+PASS syntax:'<image>', initialValue:'light-dark(linear-gradient(red, red), linear-gradient(blue, blue))' is invalid
+PASS syntax:'<image>', initialValue:'light-dark(light-dark(url(a.png), url(b.png)), light-dark(url(a.png), url(b.png)))' is invalid
+PASS syntax:'<image>', initialValue:'image(light-dark(red, blue))' is invalid
+PASS syntax:'<image>', initialValue:'linear-gradient(light-dark(red, blue), green)' is invalid
+PASS syntax:'<image>', initialValue:'linear-gradient(color-mix(in srgb, light-dark(red, blue), green), green)' is invalid
+PASS syntax:'<image>', initialValue:'repeating-linear-gradient(light-dark(red, blue), green 10px)' is invalid
+PASS syntax:'<image>', initialValue:'radial-gradient(light-dark(red, blue), green)' is invalid
+PASS syntax:'<image>', initialValue:'repeating-radial-gradient(light-dark(red, blue), green 10px)' is invalid
+PASS syntax:'<image>', initialValue:'conic-gradient(light-dark(red, blue), green)' is invalid
+PASS syntax:'<image>', initialValue:'repeating-conic-gradient(light-dark(red, blue), green 10deg)' is invalid
+PASS syntax:'<image>', initialValue:'cross-fade(light-dark(url(a.png), url(b.png)), url(c.png))' is invalid
+PASS syntax:'<image>', initialValue:'cross-fade(linear-gradient(light-dark(red, blue), green), url(c.png))' is invalid
+PASS syntax:'<image>', initialValue:'filter(light-dark(url(a.png), url(b.png)), blur(1px))' is invalid
+PASS syntax:'<image>', initialValue:'filter(url(a.png), drop-shadow(1px 1px light-dark(red, blue)))' is invalid
 PASS syntax:'<url>', initialValue:'banana.png' is invalid
 PASS syntax:'<string>', initialValue:'foo bar'' is invalid
 PASS syntax:'<string>', initialValue:'foo bar"' is invalid

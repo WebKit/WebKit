@@ -52,4 +52,10 @@ template<> struct DeprecatedCSSOMValueCreation<ImageWrapper> { Ref<DeprecatedCSS
 
 template<> struct Serialize<ImageWrapper> { void operator()(StringBuilder&, const SerializationContext&, const ImageWrapper&); };
 
+// MARK: - Computed Style Dependencies
+
+template<> struct ComputedStyleDependenciesCollector<ImageWrapper> {
+    void operator()(ComputedStyleDependencies&, const ImageWrapper&);
+};
+
 } // namespace WebCore::CSS

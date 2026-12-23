@@ -51,4 +51,11 @@ void Serialize<ImageWrapper>::operator()(StringBuilder& builder, const Serializa
     builder.append(protect(value.value)->cssText(context));
 }
 
+// MARK: - Computed Style Dependencies
+
+void ComputedStyleDependenciesCollector<ImageWrapper>::operator()(ComputedStyleDependencies& dependencies, const ImageWrapper& value)
+{
+    protect(value.value)->collectComputedStyleDependencies(dependencies);
+}
+
 } // namespace WebCore::CSS
