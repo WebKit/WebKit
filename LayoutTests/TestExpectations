@@ -2708,24 +2708,6 @@ webkit.org/b/291197 imported/w3c/web-platform-tests/infrastructure/testdriver/bi
 # WPT testdriver: minimize_window() and set_window_rect() in a popup wait for a visibilitychange that appears never to fire, so the test times out.
 imported/w3c/web-platform-tests/infrastructure/testdriver/minimize_restore_popup.html [ Skip ]
 
-# WPT testdriver: testdriver-vendor.js cannot mix key and pointer sources in one action chain, so the test times out.
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/textEditCommands.html [ Skip ]
-
-# WPT testdriver: testdriver-vendor.js does not support multi-touch or pen. It keeps only the last pointer source,
-# handles one touch per command, and sends pen input as mouse.
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPoints.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseFirstPoint.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsReleaseSecondPoint.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsSimultaneousMove.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsTwoTouchStarts.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/multiTouchPointsWithPause.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEventProperties.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEvents.html [ Skip ]
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/touchPointerEventProperties.html [ Skip ]
-
-# WPT testdriver: testdriver-vendor.js ignores a pause-only action source, so the measured delay is 0.
-imported/w3c/web-platform-tests/infrastructure/testdriver/actions/pause.html [ Skip ]
-
 # WPT reftests: these hang by design and are smoketests for timeout handling.
 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_timeout.html [ Timeout ]
 imported/w3c/web-platform-tests/infrastructure/reftest/reftest_ref_timeout.html [ Timeout ]
