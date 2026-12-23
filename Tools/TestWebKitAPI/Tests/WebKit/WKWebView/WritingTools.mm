@@ -149,7 +149,15 @@ using PlatformTextPlaceholder = UITextPlaceholder;
 using PlatformTextPlaceholder = NSTextPlaceholder;
 #endif
 
-#if PLATFORM(MAC)
+#if PLATFORM(MAC) && HAVE(NSWRITINGTOOLSCOORDINATOR)
+#define FORCE_WRITING_TOOLS_AVAILABLE() \
+ClassMethodSwizzler availabilitySwizzler(PAL::getWTWritingToolsViewControllerClassSingleton(), @selector(isAvailable), imp_implementationWithBlock(^{ \
+    return YES; \
+})); \
+ClassMethodSwizzler coordinatorAvailabilitySwizzler(NSWritingToolsCoordinator.class, @selector(isWritingToolsAvailable), imp_implementationWithBlock(^{ \
+    return YES; \
+}));
+#elif PLATFORM(MAC)
 #define FORCE_WRITING_TOOLS_AVAILABLE() \
 ClassMethodSwizzler availabilitySwizzler(PAL::getWTWritingToolsViewControllerClassSingleton(), @selector(isAvailable), imp_implementationWithBlock(^{ \
     return YES; \
@@ -4198,6 +4206,42 @@ TEST(WritingTools, ContextMenuItemsEditableEmpty)
     }
 #endif
 }
+
+#if HAVE(NSWRITINGTOOLSCOORDINATOR)
+TEST(WritingTools, ContextMenuItemsHiddenWhenWritingToolsUnavailable)
+{
+    FORCE_WRITING_TOOLS_AVAILABLE()
+    FORCE_ENHANCED_SIRI_UNAVAILABLE()
+
+    ClassMethodSwizzler unavailableSwizzler(NSWritingToolsCoordinator.class, @selector(isWritingToolsAvailable), imp_implementationWithBlock(^{
+        return NO;
+    }));
+
+    RetainPtr delegate = adoptNS([[TestUIDelegate alloc] init]);
+
+    __block RetainPtr<NSMenu> proposedMenu;
+    __block bool gotProposedMenu = false;
+    [delegate setGetContextMenuFromProposedMenu:^(NSMenu *menu, _WKContextMenuElementInfo *, id<NSSecureCoding>, void (^completion)(NSMenu *)) {
+        proposedMenu = menu;
+        completion(nil);
+        gotProposedMenu = true;
+    }];
+
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body contenteditable><p>AAAA BBBB CCCC</p></body>" writingToolsBehavior:CocoaWritingToolsBehaviorComplete]);
+    [webView setUIDelegate:delegate.get()];
+
+    [webView focusDocumentBodyAndSelectAll];
+
+    [webView rightClickAtPoint:NSMakePoint(10, [webView frame].size.height - 10)];
+    TestWebKitAPI::Util::run(&gotProposedMenu);
+
+    EXPECT_NULL([proposedMenu itemWithIdentifier:_WKMenuItemIdentifierWritingTools]);
+#if ENABLE(TOP_LEVEL_WRITING_TOOLS_CONTEXT_MENU_ITEMS)
+    EXPECT_NULL([proposedMenu itemWithIdentifier:_WKMenuItemIdentifierProofread]);
+    EXPECT_NULL([proposedMenu itemWithIdentifier:_WKMenuItemIdentifierRewrite]);
+#endif
+}
+#endif
 
 TEST(WritingTools, AppMenuNonEditable)
 {

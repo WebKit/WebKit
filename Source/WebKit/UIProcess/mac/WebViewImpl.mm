@@ -8186,7 +8186,15 @@ void WebViewImpl::handleContextMenuTranslation(const WebCore::TranslationContext
 
 bool WebViewImpl::canHandleContextMenuWritingTools() const
 {
-    if (!PAL::isWritingToolsUIFrameworkAvailable() || ![PAL::getWTWritingToolsViewControllerClassSingleton() isAvailable] || m_page->writingToolsBehavior() == WebCore::WritingTools::Behavior::None)
+#if HAVE(NSWRITINGTOOLSCOORDINATOR)
+    if (!NSWritingToolsCoordinator.isWritingToolsAvailable)
+        return false;
+#else
+    if (!PAL::isWritingToolsUIFrameworkAvailable() || ![PAL::getWTWritingToolsViewControllerClassSingleton() isAvailable])
+        return false;
+#endif
+
+    if (m_page->writingToolsBehavior() == WebCore::WritingTools::Behavior::None)
         return false;
 
 #if HAVE(APPKIT_SIRI_AFFORDANCE)
