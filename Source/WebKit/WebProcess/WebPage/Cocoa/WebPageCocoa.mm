@@ -5183,12 +5183,15 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
 {
     LOG_WITH_STREAM(VisibleRects, stream << "\nWebPage " << m_identifier << " updateVisibleContentRects " << visibleContentRectUpdateInfo);
 
+    RefPtr localMainFrame = protect(m_page)->localMainFrame();
+    RefPtr frameView = localMainFrame ? localMainFrame->view() : nullptr;
+    bool delegatesScrollingToNativeView = frameView && frameView->delegatesScrollingToNativeView();
+    bool delegatesPageScaleWithoutNativeScrollView = frameView && m_page->delegatesScaling() && !delegatesScrollingToNativeView;
+
     // Skip any VisibleContentRectUpdate that have been queued before DidCommitLoad suppresses the updates in the UIProcess.
     if (m_mainFrame->firstLayerTreeTransactionIDAfterDidCommitLoad() && visibleContentRectUpdateInfo.lastLayerTreeTransactionID().lessThanSameProcess(*m_mainFrame->firstLayerTreeTransactionIDAfterDidCommitLoad()) && !visibleContentRectUpdateInfo.isFirstUpdateForNewViewSize()) {
-#if PLATFORM(MAC)
-        if (m_page->delegatesScaling() && visibleContentRectUpdateInfo.inStableState())
+        if (delegatesPageScaleWithoutNativeScrollView && visibleContentRectUpdateInfo.inStableState())
             protect(m_drawingArea)->triggerRenderingUpdate();
-#endif
         return;
     }
 
@@ -5201,12 +5204,12 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
     if (scaleFromUIProcess && !m_isInStableState && MemoryPressureHandler::singleton().isUnderMemoryPressure())
         return;
 
-#if PLATFORM(MAC)
-    auto triggerRenderingUpdateIfStable = makeScopeExit([this, protectedThis = Ref { *this }] {
-        if (m_page->delegatesScaling() && m_isInStableState)
+    // Without a native scroll view we skip setExposedContentRect() below, which is what otherwise schedules
+    // rendering updates during unstable zoom updates as well as stable commits.
+    auto triggerRenderingUpdate = makeScopeExit([this, protectedThis = Ref { *this }, delegatesPageScaleWithoutNativeScrollView] {
+        if (delegatesPageScaleWithoutNativeScrollView)
             protect(m_drawingArea)->triggerRenderingUpdate();
     });
-#endif
 
     if (m_isInStableState)
         m_hasStablePageScaleFactor = true;
@@ -5215,22 +5218,22 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
             m_oldestNonStableUpdateVisibleContentRectsTimestamp = oldestTimestamp;
     }
 
-    float scaleToUse = scaleFromUIProcess.value_or(m_page->pageScaleFactor());
-    FloatRect exposedContentRect = visibleContentRectUpdateInfo.exposedContentRect();
-    FloatRect adjustedExposedContentRect = adjustExposedRectForNewScale(exposedContentRect, visibleContentRectUpdateInfo.scale(), scaleToUse);
-    protect(m_drawingArea)->setExposedContentRect(adjustedExposedContentRect);
-    RefPtr localMainFrame = protect(m_page)->localMainFrame();
-    if (!localMainFrame)
+    if (!localMainFrame || !frameView)
         return;
-    RefPtr frameView = *localMainFrame->view();
 
-#if PLATFORM(MAC)
+    float scaleToUse = scaleFromUIProcess.value_or(m_page->pageScaleFactor());
+    if (delegatesScrollingToNativeView) {
+        FloatRect exposedContentRect = visibleContentRectUpdateInfo.exposedContentRect();
+        FloatRect adjustedExposedContentRect = adjustExposedRectForNewScale(exposedContentRect, visibleContentRectUpdateInfo.scale(), scaleToUse);
+        protect(m_drawingArea)->setExposedContentRect(adjustedExposedContentRect);
+    }
+
     // The frame view keeps its old scroll position until applyScrollUpdate() below gives it this update's, and by then
     // the new scale and viewport size are already in. If ScrollView::updateScrollbars() clamped the old position
     // against those, the clamped scroll would go back to the UI process as a programmatic scroll, land after this
     // update, and undo its scroll position.
     std::optional<ScrollClamping> scrollClampingBeforeUpdate;
-    if (m_page->delegatesScaling() && m_isInStableState) {
+    if (delegatesPageScaleWithoutNativeScrollView && m_isInStableState) {
         scrollClampingBeforeUpdate = frameView->scrollClamping();
         frameView->setScrollClamping(ScrollClamping::Unclamped);
     }
@@ -5238,7 +5241,6 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
         if (scrollClampingBeforeUpdate)
             frameView->setScrollClamping(*scrollClampingBeforeUpdate);
     });
-#endif
 
 #if ENABLE(PDF_PLUGIN) && PLATFORM(MAC)
     auto updatePluginTransformsIfStable = makeScopeExit([this, protectedThis = Ref { *this }] {
@@ -5280,10 +5282,9 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
     if (std::abs(unobscuredContentRectLocation.x() - layoutViewportRectLocation.x()) <= epsilonX && std::abs(unobscuredContentRectLocation.y() - layoutViewportRectLocation.y()) <= epsilonY)
         layoutViewportRect.setLocation(scrollPosition);
 
-#if PLATFORM(MAC)
-    if (m_page->delegatesScaling())
-        frameView->setUnobscuredContentSize(unobscuredContentRect.size());
-#endif
+    bool isAtUnityForDelegatedScaling = delegatesPageScaleWithoutNativeScrollView
+        && scalesAreEssentiallyEqual(visibleContentRectUpdateInfo.scale(), 1)
+        && scalesAreEssentiallyEqual(scaleToUse, 1);
 
     bool pageHasBeenScaledSinceLastLayerTreeCommitThatChangedPageScale = ([&] {
         if (!m_internals->lastLayerTreeTransactionIdAndPageScaleBeforeScalingPage)
@@ -5299,19 +5300,31 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
         return transactionIdBeforeScalingPage.greaterThanOrEqualSameProcess( visibleContentRectUpdateInfo.lastLayerTreeTransactionID());
     })();
 
-    if (!pageHasBeenScaledSinceLastLayerTreeCommitThatChangedPageScale) {
-        bool shouldSetCorePageScale = [this, protectedThis = Ref { *this }] {
+    bool shouldSetCorePageScale = [this, protectedThis = Ref { *this }] {
 #if ENABLE(PDF_PLUGIN)
-            RefPtr pluginView = mainFramePlugIn();
-            if (!pluginView)
-                return true;
-            return !pluginView->pluginHandlesPageScaleFactor();
-#else
-            UNUSED_PARAM(this);
+        RefPtr pluginView = mainFramePlugIn();
+        if (!pluginView)
             return true;
+        return !pluginView->pluginHandlesPageScaleFactor();
+#else
+        UNUSED_PARAM(this);
+        return true;
 #endif
-        }();
+    }();
 
+    if (delegatesPageScaleWithoutNativeScrollView) {
+        // Clear the stored unobscured size whenever pageScaleFactor() matches this update's scale so ScrollView
+        // derives unobscuredContentRect() from its frame, scrollbars, and obscured insets directly (including
+        // during Page::setPageScaleFactor() below). Keep it only while the UI process's scale diverges from
+        // pageScaleFactor() (e.g. elastic zoom-out below unity or a plug-in handling page scale).
+        float resultingPageScaleFactor = (!pageHasBeenScaledSinceLastLayerTreeCommitThatChangedPageScale && shouldSetCorePageScale) ? scaleToUse : m_page->pageScaleFactor();
+        if (pageHasBeenScaledSinceLastLayerTreeCommitThatChangedPageScale || scalesAreEssentiallyEqual(visibleContentRectUpdateInfo.scale(), resultingPageScaleFactor))
+            frameView->clearDelegatedScrollingGeometry();
+        else
+            frameView->setUnobscuredContentSize(unobscuredContentRect.size());
+    }
+
+    if (!pageHasBeenScaledSinceLastLayerTreeCommitThatChangedPageScale) {
         auto setCorePageScaleFactor = [this, protectedThis = Ref { *this }](float scale, const auto& origin, bool inStableState) {
             protect(m_page)->setPageScaleFactor(scale, origin, inStableState);
 #if ENABLE(PDF_PLUGIN)
@@ -5364,16 +5377,18 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
 
     frameView->clearObscuredInsetsAdjustmentsIfNeeded();
 
-    // FIXME: unobscuredContentSize has two incompatible callers. Scroll limits want the zoomed size, while layout
-    // and scrollbars want the unzoomed view size. We pass the zoomed size to keep scrolling correct and fix up
-    // the callers that need the other one.
-    auto unobscuredContentSize = unobscuredContentRect.size();
-#if ENABLE(META_VIEWPORT)
-    if (m_viewportConfiguration.viewportArguments().interactiveWidgetValue == InteractiveWidgetValue::ResizesContent)
-        unobscuredContentSize = visibleContentRectUpdateInfo.unobscuredContentRectRespectingInputViewBounds().size();
-#endif
-    frameView->setUnobscuredContentSize(unobscuredContentSize);
     Ref page = *m_page;
+    if (!delegatesPageScaleWithoutNativeScrollView) {
+        // FIXME: unobscuredContentSize has two incompatible callers. Scroll limits want the zoomed size, while layout
+        // and scrollbars want the unzoomed view size. We pass the zoomed size to keep scrolling correct and fix up
+        // the callers that need the other one.
+        auto unobscuredContentSize = unobscuredContentRect.size();
+#if ENABLE(META_VIEWPORT)
+        if (m_viewportConfiguration.viewportArguments().interactiveWidgetValue == InteractiveWidgetValue::ResizesContent)
+            unobscuredContentSize = visibleContentRectUpdateInfo.unobscuredContentRectRespectingInputViewBounds().size();
+#endif
+        frameView->setUnobscuredContentSize(unobscuredContentSize);
+    }
     page->setContentInsets(visibleContentRectUpdateInfo.contentInsets());
     page->setUnobscuredSafeAreaInsets(visibleContentRectUpdateInfo.unobscuredSafeAreaInsets());
 #if PLATFORM(IOS_FAMILY)
@@ -5396,10 +5411,7 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
     // The visual viewport override is how the zoomed rect from the tree gets to WebCore. Without it the web
     // process computes its own from an unscaled view size.
     bool visualViewportChanged = unobscuredContentRect != visibleContentRectUpdateInfo.unobscuredContentRectRespectingInputViewBounds();
-#if PLATFORM(MAC)
-    // Page::delegatesScaling() is true on iOS too, but there the override has to come from
-    // unobscuredContentRectRespectingInputViewBounds() so the keyboard is accounted for.
-    if (m_page->delegatesScaling()) {
+    if (delegatesPageScaleWithoutNativeScrollView) {
         // Use the scale this update carries; pageScaleFactor() may not have it yet, and a stale value leaves the
         // override installed at the wrong size.
         if (scalesAreEssentiallyEqual(scaleToUse, 1))
@@ -5407,9 +5419,7 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
         else
             frameView->setVisualViewportOverrideRect(LayoutRect(unobscuredContentRect));
         visualViewportChanged = true;
-    } else
-#endif
-    if (visualViewportChanged)
+    } else if (visualViewportChanged)
         frameView->setVisualViewportOverrideRect(LayoutRect(visibleContentRectUpdateInfo.unobscuredContentRectRespectingInputViewBounds()));
     else if (m_isInStableState) {
         frameView->setVisualViewportOverrideRect(std::nullopt);
@@ -5421,14 +5431,15 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
 
     LOG_WITH_STREAM(VisibleRects, stream << "WebPage::updateVisibleContentRects - setLayoutViewportOverrideRect " << layoutViewportRect);
 
-#if PLATFORM(MAC)
-    // Clear the override at unity instead of refreshing it. The UI process stops sending layout viewport updates
-    // there, so one left behind would stay stuck where the un-zoom ended and cull content away as the page scrolls.
-    if (m_page->delegatesScaling() && scalesAreEssentiallyEqual(visibleContentRectUpdateInfo.scale(), 1))
+    auto previousLayoutViewportRect = frameView->layoutViewportRect();
+
+    // Clear the override at unity when scrolling isn't delegated to a native scroll view. The UI process stops
+    // sending layout viewport updates there, so one left behind would stay stuck where the un-zoom ended and cull
+    // content away as the page scrolls.
+    if (isAtUnityForDelegatedScaling)
         frameView->setLayoutViewportOverrideRect(std::nullopt, shouldPerformLayout ? LocalFrameView::TriggerLayoutOrNot::Yes : LocalFrameView::TriggerLayoutOrNot::No);
     else
-#endif
-    frameView->setLayoutViewportOverrideRect(LayoutRect(layoutViewportRect), shouldPerformLayout ? LocalFrameView::TriggerLayoutOrNot::Yes : LocalFrameView::TriggerLayoutOrNot::No);
+        frameView->setLayoutViewportOverrideRect(LayoutRect(layoutViewportRect), shouldPerformLayout ? LocalFrameView::TriggerLayoutOrNot::Yes : LocalFrameView::TriggerLayoutOrNot::No);
 
     if (m_isInStableState) {
         if (selectionIsInsideFixedPositionContainer(*localMainFrame)) {
@@ -5441,19 +5452,21 @@ void WebPage::updateVisibleContentRects(const VisibleContentRectUpdateInfo& visi
     if (visualViewportChanged)
         frameView->layoutOrVisualViewportChanged();
 
-    // Size this from the scroll-view rect, which is in view coordinates and doesn't change as we zoom. Otherwise
-    // the page sees a resize on every frame of an interactive zoom, and can relayout mid-gesture.
-    if (!isChangingObscuredInsetsInteractively)
+    // Size this from the scroll-view rect when scrolling is delegated to a native view, since LocalFrameView's frame
+    // rect isn't the scroll view's bounds. Without a native scroll view, sizeForResizeEvent() uses
+    // sizeForUnobscuredContent() directly so resizing updates the baseline without leaving it pinned.
+    if (delegatesScrollingToNativeView && !isChangingObscuredInsetsInteractively)
         frameView->setCustomSizeForResizeEvent(expandedIntSize(visibleContentRectUpdateInfo.unobscuredRectInScrollViewCoordinates().size()));
 
     if (RefPtr scrollingCoordinator = this->scrollingCoordinator()) {
-#if PLATFORM(MAC)
-        // The UI process owns the scroll position mid-gesture, so echoing it back starts a round trip whose reply
-        // lands a few frames later and clobbers the newer value in the tree. iOS does need these unstable
-        // updates, which is how momentum scrolling and rubber-banding get to the scrolling tree.
-        if (m_page->delegatesScaling() && !m_isInStableState)
+        // Without a native scroll view, the UI process owns the scroll position mid-gesture, so echoing it back
+        // starts a round trip whose reply lands a few frames later and clobbers the newer value in the tree.
+        // Native scroll views do need these unstable updates for momentum scrolling and rubber-banding.
+        if (delegatesPageScaleWithoutNativeScrollView && !m_isInStableState) {
+            if (previousLayoutViewportRect != frameView->layoutViewportRect())
+                frameView->updateLayerPositionsAfterScrolling();
             return;
-#endif
+        }
 
         auto viewportStability = ViewportRectStability::Stable;
         auto layerAction = ScrollingLayerPositionAction::Sync;

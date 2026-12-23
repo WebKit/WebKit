@@ -283,7 +283,7 @@ public:
     void scheduleScrollToFocusedElement(SelectionRevealMode);
     void cancelScheduledScrolls();
     void scrollToFocusedElementImmediatelyIfNeeded();
-    void updateLayerPositionsAfterScrolling() final;
+    WEBCORE_EXPORT void updateLayerPositionsAfterScrolling() final;
     void updateLayerPositionsAfterOverflowScroll(RenderLayer&);
     void updateCompositingLayersAfterScrolling() final;
     static WEBCORE_EXPORT bool scrollRectToVisible(const LayoutRect& absoluteRect, const RenderObject&, bool insideFixed, const ScrollRectToVisibleOptions&);
@@ -890,7 +890,10 @@ private:
     void scrollbarModesDidChange() final;
 
     void unobscuredContentSizeChanged() final;
-    
+    void scheduleDelegatedViewportUpdateForViewSizeChange();
+    bool consumeNeedsDelegatedViewportUpdate();
+    bool updateDelegatedViewportForViewSizeChange();
+
     void scrollToTextFragmentRetryTimerFired();
     void textFragmentIndicatorTimerFired();
 
@@ -1151,6 +1154,7 @@ private:
 
     bool m_needsDeferredScrollbarsUpdate { false };
     bool m_needsDeferredPositionScrollbarLayers { false };
+    bool m_needsDelegatedViewportUpdate { false };
     bool m_speculativeTilingEnabled { false };
     bool m_hasFlippedBlockRenderers { false };
     bool m_speculativeTilingDelayDisabledForTesting { false };

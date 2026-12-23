@@ -73,6 +73,8 @@ static NSString * const transientScrolledContentsPositionAnimationKey = @"wkTran
 static NSString * const transientZoomScrollPositionOverrideAnimationKey = @"wkScrollPositionOverride";
 static NSString * const delegatedZoomSnapAnimationKey = @"wkDelegatedZoomSnap";
 
+static constexpr double delegatedScaleEpsilon = 0.0001;
+
 class RemoteLayerTreeDisplayLinkClient final : public DisplayLink::Client, public ThreadSafeRefCounted<RemoteLayerTreeDisplayLinkClient> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeDisplayLinkClient);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeDisplayLinkClient);
@@ -269,8 +271,7 @@ void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection&, co
             // Keep showing the committed scale while the hold lasts, so an in-flight commit can't move the layer.
             scaleToApply = *m_delegatedZoomCommittedScale;
 
-            constexpr double committedScaleEpsilon = 0.0001;
-            if (WTF::areEssentiallyEqual(mainFrameCommitData.pageScaleFactor, *m_delegatedZoomCommittedScale, committedScaleEpsilon)
+            if (WTF::areEssentiallyEqual(mainFrameCommitData.pageScaleFactor, *m_delegatedZoomCommittedScale, delegatedScaleEpsilon)
                 || ++m_commitsSinceCommittingDelegatedZoom > maxCommitsToHoldDelegatedZoomScale) {
                 m_delegatedZoomCommittedScale = { };
                 m_delegatedZoomCommittedScrollPosition = { };
@@ -289,13 +290,16 @@ void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection&, co
         if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
             scrollingCoordinatorProxy->setDelegatedPageScaleFactor(scaleToApply);
 
-        // Auto-sizing resizes the view without a visible content rect update, which would leave the web process's visual viewport stale.
-        bool viewSizesToContent = page->minimumSizeForAutoLayout().width() > 0 || !page->sizeToContentAutoSizeMaximumSize().isEmpty();
+        // Resizing the view or changing its obscured insets while zoomed doesn't send a visible content rect update,
+        // which would leave the UI process's cached viewport and the web process's layout viewport override stale.
         auto currentUnobscuredViewportSize = unobscuredViewportSize();
-        if (viewSizesToContent && m_viewportSizeForLastVisibleContentRectUpdate && !m_delegatedZoomCommittedScale && !m_visibleContentRectUpdateAfterSnapBack
-            && !currentUnobscuredViewportSize.isEmpty() && *m_viewportSizeForLastVisibleContentRectUpdate != currentUnobscuredViewportSize) {
-            endDelegatedZoomSnapBack(scaleToApply);
-            sendVisibleContentRectUpdate(scaleToApply, IsStableState::Yes);
+        if (!m_delegatedZoomCommittedScale && !m_visibleContentRectUpdateAfterSnapBack) {
+            if (WTF::areEssentiallyEqual(scaleToApply, 1.0, delegatedScaleEpsilon))
+                m_viewportSizeForLastVisibleContentRectUpdate = { };
+            else if (m_viewportSizeForLastVisibleContentRectUpdate && !currentUnobscuredViewportSize.isEmpty() && *m_viewportSizeForLastVisibleContentRectUpdate != currentUnobscuredViewportSize) {
+                endDelegatedZoomSnapBack(scaleToApply);
+                sendVisibleContentRectUpdate(scaleToApply, IsStableState::Yes);
+            }
         }
     } else if (m_transactionIDAfterEndingTransientZoom && transactionID.greaterThanOrEqualSameProcess(*m_transactionIDAfterEndingTransientZoom)) {
         removeTransientZoomFromLayer();
@@ -855,8 +859,7 @@ void RemoteLayerTreeDrawingAreaProxyMac::reassertDelegatedZoom(double scaleToApp
         return;
 
     // At unity the zoom comes off the layer, unless the page is held past the document, which needs the position override.
-    constexpr double unityScaleEpsilon = 0.0001;
-    if (WTF::areEssentiallyEqual(scaleToApply, 1.0, unityScaleEpsilon) && m_delegatedZoomScrollPastDocumentHeld.isZero()) {
+    if (WTF::areEssentiallyEqual(scaleToApply, 1.0, delegatedScaleEpsilon) && m_delegatedZoomScrollPastDocumentHeld.isZero()) {
         m_delegatedZoomOriginInVisibleRect = { };
         m_delegatedZoomCommittedScrollPosition = { };
         removeDelegatedZoomFromLayer();
@@ -1182,8 +1185,7 @@ void RemoteLayerTreeDrawingAreaProxyMac::updateLayoutViewportForScroll(IsStableS
     auto scale = m_delegatedZoomAppliedScale.value_or(1);
 
     // At unity the layout viewport is just the unobscured rect, and the web process keeps that up to date itself.
-    constexpr double unityScaleEpsilon = 0.0001;
-    if (scale <= 0 || WTF::areEssentiallyEqual(scale, 1.0, unityScaleEpsilon))
+    if (scale <= 0 || WTF::areEssentiallyEqual(scale, 1.0, delegatedScaleEpsilon))
         return;
 
     sendVisibleContentRectUpdate(scale, isStableState);

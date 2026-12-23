@@ -45,8 +45,9 @@
             return { x: state.x + origin.x / state.scale, y: state.y + origin.y / state.scale };
         }
 
-        // window.inner* is the viewport in content coordinates, so taking the scale out gives its size at scale 1,
-        // which is the size the settled page is scrolled within. At any other scale it is that over the scale.
+        // window.visualViewport is the viewport in content coordinates excluding classic scrollbars, so taking the scale
+        // out gives its size at scale 1, which is the size the settled page is scrolled within. At any other scale it
+        // is that over the scale.
         function scrollRange(layout, scale)
         {
             return {
@@ -105,7 +106,7 @@
             await UIHelper.renderingUpdate();
 
             const before = { scale: await UIHelper.zoomScale(), x: window.scrollX, y: window.scrollY };
-            const layout = { width: window.innerWidth * before.scale, height: window.innerHeight * before.scale };
+            const layout = { width: window.visualViewport.width * before.scale, height: window.visualViewport.height * before.scale };
 
             output.push(`Zoomed in at (100, 100) to scale ${before.scale.toFixed(2)}, scrolled to just short of the right edge, then held a zoom out at (${zoomOutOrigin.x}, ${zoomOutOrigin.y}):`);
 
