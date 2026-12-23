@@ -37,11 +37,12 @@ namespace WebCore {
 
 class CoordinatedPlatformLayerBufferSkiaDeferredImage final : public CoordinatedPlatformLayerBuffer {
 public:
-    static std::unique_ptr<CoordinatedPlatformLayerBufferSkiaDeferredImage> create(sk_sp<GrDeferredDisplayList>&&);
-    CoordinatedPlatformLayerBufferSkiaDeferredImage(sk_sp<GrDeferredDisplayList>&&, AlphaMode);
+    static Ref<CoordinatedPlatformLayerBufferSkiaDeferredImage> create(sk_sp<GrDeferredDisplayList>&&);
     virtual ~CoordinatedPlatformLayerBufferSkiaDeferredImage() = default;
 
 private:
+    CoordinatedPlatformLayerBufferSkiaDeferredImage(sk_sp<GrDeferredDisplayList>&&, AlphaMode);
+
     sk_sp<SkImage> skiaImage() override;
 
     sk_sp<GrDeferredDisplayList> m_displayList;

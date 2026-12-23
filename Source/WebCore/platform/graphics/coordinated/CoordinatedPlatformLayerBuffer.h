@@ -28,6 +28,7 @@
 #if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
 #include "IntSize.h"
 #include <wtf/OptionSet.h>
+#include <wtf/ThreadSafeRefCounted.h>
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkImage.h>
@@ -36,9 +37,7 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
-class CoordinatedPlatformLayerBuffer {
-    WTF_MAKE_NONCOPYABLE(CoordinatedPlatformLayerBuffer);
-    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CoordinatedPlatformLayerBuffer);
+class CoordinatedPlatformLayerBuffer : public ThreadSafeRefCounted<CoordinatedPlatformLayerBuffer> {
 public:
     enum class Type : uint8_t {
         HolePunch,

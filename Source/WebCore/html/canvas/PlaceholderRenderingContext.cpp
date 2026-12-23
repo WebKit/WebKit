@@ -66,7 +66,7 @@ bool PlaceholderLayerContents::displaySurface(const MachSendRight& surface, Cont
     return true;
 }
 #elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
-bool PlaceholderLayerContents::displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
+bool PlaceholderLayerContents::displayBuffer(Ref<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
     Locker locker { m_lock };
     // While the page reads the placeholder back, frames take the copy path.
@@ -201,7 +201,7 @@ bool PlaceholderRenderingContextSource::acceptsDisplayBuffer() const
     return !m_layerContents->needsFrameBuffers();
 }
 
-bool PlaceholderRenderingContextSource::setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, const IntSize& size, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
+bool PlaceholderRenderingContextSource::setPlaceholderDisplayBuffer(Ref<CoordinatedPlatformLayerBuffer>&& buffer, const IntSize& size, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect)
 {
     auto frame = m_lastFrame.increment();
     if (!m_layerContents->displayBuffer(WTF::move(buffer), frame, dirtyRect))

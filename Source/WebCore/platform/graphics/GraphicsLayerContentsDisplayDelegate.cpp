@@ -68,14 +68,13 @@ void GraphicsLayerContentsDisplayDelegate::clearTargetLayer(CoordinatedPlatformL
 }
 
 #if !USE(TEXTURE_MAPPER)
-std::unique_ptr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegate::takeDisplayBuffer()
+RefPtr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegate::takeDisplayBuffer()
 {
     return nullptr;
 }
 #endif
-#endif
 
-#if USE(COORDINATED_GRAPHICS) && USE(SKIA)
+#if USE(SKIA)
 void GraphicsLayerContentsDisplayDelegate::setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
 {
     m_threadSafeGrContext = threadSafeGrContext;
@@ -85,6 +84,7 @@ const sk_sp<GrContextThreadSafeProxy>& GraphicsLayerContentsDisplayDelegate::thr
 {
     return m_threadSafeGrContext;
 }
+#endif
 #endif
 
 } // namespace WebCore

@@ -91,7 +91,7 @@ public:
         CoordinatedPlatformLayerBuffer* frame = nullptr;
         m_producerQueue->dispatchSync([&] {
             auto buffer = makeBuffer(size);
-            frame = buffer.get();
+            frame = buffer.ptr();
             m_layer->setOffscreenCanvasContentsBuffer(WTF::move(buffer), m_lastFrame.increment(), dirtyRect);
         });
         return frame;
@@ -190,11 +190,11 @@ public:
     }
 
 private:
-    static std::unique_ptr<CoordinatedPlatformLayerBuffer> makeBuffer(const IntSize& size)
+    static Ref<CoordinatedPlatformLayerBuffer> makeBuffer(const IntSize& size)
     {
         auto surface = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(size.width(), size.height()));
         surface->getCanvas()->clear(SK_ColorGREEN);
-        return CoordinatedPlatformLayerBufferSkiaImage::create(surface->makeImageSnapshot(), nullptr);
+        return CoordinatedPlatformLayerBufferSkiaImage::create(surface->makeImageSnapshot(), CoordinatedPlatformLayerBuffer::AlphaMode::Premultiplied, CoordinatedPlatformLayerBuffer::Rotation::None);
     }
 
     Ref<WorkQueue> m_compositingQueue;

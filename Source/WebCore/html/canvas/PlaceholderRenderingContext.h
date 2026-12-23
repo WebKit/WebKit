@@ -53,7 +53,7 @@ public:
 #if PLATFORM(COCOA)
     bool displaySurface(const MachSendRight&, ContentsFormat, bool opaque, PlaceholderFrameIdentifier);
 #elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
-    bool displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
+    bool displayBuffer(Ref<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
 #endif
     NODELETE bool needsFrameBuffers() const;

@@ -70,13 +70,17 @@ public:
     virtual GraphicsLayerCompositingCoordinatesOrientation orientation() const;
     virtual std::optional<PlatformCALayerDelegatedContents> delegatedContents() const;
 #elif USE(COORDINATED_GRAPHICS)
+#if USE(TEXTURE_MAPPER)
     virtual void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) = 0;
+#else
+    virtual void setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&) = 0;
+#endif
     virtual void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) = 0;
     // Called on the main thread with the layer that gets buffers without waiting for display().
     virtual void setTargetLayer(CoordinatedPlatformLayer&);
     virtual void clearTargetLayer(CoordinatedPlatformLayer&);
 #if !USE(TEXTURE_MAPPER)
-    virtual std::unique_ptr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer();
+    virtual RefPtr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer();
 #endif
 #if USE(SKIA)
     void setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>&);
@@ -105,7 +109,7 @@ public:
 #elif USE(COORDINATED_GRAPHICS)
 #if !USE(TEXTURE_MAPPER)
     // Shows a buffer that the compositor can use as-is (zero-copy).
-    virtual bool tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& /* dirtyRect */) { return false; }
+    virtual bool tryDisplayBuffer(Ref<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& /* dirtyRect */) { return false; }
 #endif
     virtual bool needsFrame() { return false; }
 #endif

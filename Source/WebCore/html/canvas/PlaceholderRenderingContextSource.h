@@ -66,7 +66,7 @@ public:
 #elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
     bool acceptsDisplayBuffer() const;
-    bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect);
+    bool setPlaceholderDisplayBuffer(Ref<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect);
 #endif
     void setRecommitHandler(Function<void()>&&);
 

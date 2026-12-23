@@ -128,8 +128,8 @@ public:
     void processPendingTileUpdates();
     bool processPendingTileUpdatesIncludingPreRendered(const Function<bool()>& shouldStopProcessingTiles);
     void setImageBackingStore(CoordinatedImageBackingStore*);
-    void setContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> takeContentsBuffer();
+    void setContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&);
+    RefPtr<CoordinatedPlatformLayerBuffer> takeContentsBuffer();
     CoordinatedPlatformLayerBuffer* contentsBuffer() const { return m_contentsBuffer.get(); }
     void setContentsSolidColor(Color&&);
 
@@ -375,7 +375,7 @@ private:
     std::unique_ptr<SkiaBackingStore> m_backingStore;
     RefPtr<CoordinatedAnimatedBackingStoreClient> m_animatedBackingStoreClient;
     RefPtr<CoordinatedImageBackingStore> m_imageBackingStore;
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> m_contentsBuffer;
+    RefPtr<CoordinatedPlatformLayerBuffer> m_contentsBuffer;
     Color m_backgroundColor;
     Color m_contentsSolidColor;
     std::optional<DebugBorder> m_debugBorder;

@@ -48,14 +48,19 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
-std::unique_ptr<CoordinatedPlatformLayerBufferSkiaImage> CoordinatedPlatformLayerBufferSkiaImage::create(const sk_sp<SkImage>& image, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
+RefPtr<CoordinatedPlatformLayerBufferSkiaImage> CoordinatedPlatformLayerBufferSkiaImage::create(const sk_sp<SkImage>& image, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
 {
     sk_sp<SkImage> skiaImage = image->isTextureBacked() ? SkiaUtilities::createPromiseImageIfNeeded(image, threadSafeGrContext) : image;
     // Skia makes no promise image once the compositor's context is abandoned, as when the page closes.
     if (!skiaImage)
         return nullptr;
 
-    return makeUnique<CoordinatedPlatformLayerBufferSkiaImage>(WTF::move(skiaImage), image->isOpaque() ? AlphaMode::Opaque : AlphaMode::Premultiplied, Rotation::None);
+    return create(WTF::move(skiaImage), image->isOpaque() ? AlphaMode::Opaque : AlphaMode::Premultiplied, Rotation::None);
+}
+
+Ref<CoordinatedPlatformLayerBufferSkiaImage> CoordinatedPlatformLayerBufferSkiaImage::create(sk_sp<SkImage>&& image, AlphaMode alphaMode, Rotation rotation)
+{
+    return adoptRef(*new CoordinatedPlatformLayerBufferSkiaImage(WTF::move(image), alphaMode, rotation));
 }
 
 #if ENABLE(WEBGL)
@@ -94,7 +99,7 @@ struct PromiseWebGLImageContext {
 
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(PromiseWebGLImageContext);
 
-std::unique_ptr<CoordinatedPlatformLayerBufferSkiaImage> CoordinatedPlatformLayerBufferSkiaImage::create(Ref<CoordinatedWebGLTextureWrapper>&& textureWrapper, const IntSize& size, AlphaMode alphaMode, std::unique_ptr<GLFence>&& fence, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
+RefPtr<CoordinatedPlatformLayerBufferSkiaImage> CoordinatedPlatformLayerBufferSkiaImage::create(Ref<CoordinatedWebGLTextureWrapper>&& textureWrapper, const IntSize& size, AlphaMode alphaMode, std::unique_ptr<GLFence>&& fence, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
 {
     if (!threadSafeGrContext)
         return nullptr;
@@ -115,7 +120,7 @@ std::unique_ptr<CoordinatedPlatformLayerBufferSkiaImage> CoordinatedPlatformLaye
     if (!skiaImage)
         return nullptr;
 
-    return makeUnique<CoordinatedPlatformLayerBufferSkiaImage>(WTF::move(skiaImage), alphaMode, Rotation::None);
+    return create(WTF::move(skiaImage), alphaMode, Rotation::None);
 }
 #endif
 

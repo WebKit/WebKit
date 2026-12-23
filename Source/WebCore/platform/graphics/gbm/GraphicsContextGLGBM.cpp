@@ -280,7 +280,7 @@ void GraphicsContextGLGBM::prepareForDisplay()
         return;
 
     RELEASE_ASSERT(m_layerContentsDisplayDelegate);
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> buffer;
+    RefPtr<CoordinatedPlatformLayerBuffer> buffer;
     auto alphaMode = contextAttributes().alpha ? CoordinatedPlatformLayerBuffer::AlphaMode::Premultiplied : CoordinatedPlatformLayerBuffer::AlphaMode::Opaque;
     auto origin = CoordinatedPlatformLayerBuffer::Origin::BottomLeft;
     if (fenceFD)

@@ -5199,7 +5199,7 @@ bool WebGLRenderingContextBase::commitToPlaceholder(PlaceholderRenderingContextS
     if (!buffer || buffer->type() != CoordinatedPlatformLayerBuffer::Type::DMABuf)
         return false;
     Ref canvas = canvasBase();
-    return source.setPlaceholderDisplayBuffer(WTF::move(buffer), clampedCanvasSize(), canvas->originClean(), isOpaque(), std::nullopt);
+    return source.setPlaceholderDisplayBuffer(buffer.releaseNonNull(), clampedCanvasSize(), canvas->originClean(), isOpaque(), std::nullopt);
 }
 #endif
 

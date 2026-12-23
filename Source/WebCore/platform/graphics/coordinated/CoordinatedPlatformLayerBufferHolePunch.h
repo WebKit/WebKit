@@ -39,11 +39,9 @@ class IntRect;
 
 class CoordinatedPlatformLayerBufferHolePunch final : public CoordinatedPlatformLayerBuffer {
 public:
-    static std::unique_ptr<CoordinatedPlatformLayerBufferHolePunch> create(const IntSize&);
-    explicit CoordinatedPlatformLayerBufferHolePunch(const IntSize&);
+    static Ref<CoordinatedPlatformLayerBufferHolePunch> create(const IntSize&);
 #if USE(GSTREAMER)
-    static std::unique_ptr<CoordinatedPlatformLayerBufferHolePunch> create(const IntSize&, GstElement*, RefPtr<GStreamerQuirksManager>&&);
-    CoordinatedPlatformLayerBufferHolePunch(const IntSize&, GstElement*, RefPtr<GStreamerQuirksManager>&&);
+    static Ref<CoordinatedPlatformLayerBufferHolePunch> create(const IntSize&, GstElement*, RefPtr<GStreamerQuirksManager>&&);
 #endif
     virtual ~CoordinatedPlatformLayerBufferHolePunch();
 
@@ -52,7 +50,10 @@ public:
 #endif
 
 private:
+    explicit CoordinatedPlatformLayerBufferHolePunch(const IntSize&);
 #if USE(GSTREAMER)
+    CoordinatedPlatformLayerBufferHolePunch(const IntSize&, GstElement*, RefPtr<GStreamerQuirksManager>&&);
+
     GRefPtr<GstElement> m_videoSink;
     const RefPtr<GStreamerQuirksManager> m_quirksManager;
 #endif

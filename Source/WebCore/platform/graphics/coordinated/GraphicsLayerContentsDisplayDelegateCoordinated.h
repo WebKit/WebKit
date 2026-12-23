@@ -40,16 +40,22 @@ public:
     virtual ~GraphicsLayerContentsDisplayDelegateCoordinated();
 
 private:
+#if USE(TEXTURE_MAPPER)
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) final;
-    void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) final;
-#if !USE(TEXTURE_MAPPER)
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer() final;
+#else
+    void setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&) final;
+    RefPtr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer() final;
 #endif
+    void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) final;
 
 protected:
     GraphicsLayerContentsDisplayDelegateCoordinated();
 
+#if USE(TEXTURE_MAPPER)
     std::unique_ptr<CoordinatedPlatformLayerBuffer> m_displayBuffer;
+#else
+    RefPtr<CoordinatedPlatformLayerBuffer> m_displayBuffer;
+#endif
 };
 
 } // namespace WebCore

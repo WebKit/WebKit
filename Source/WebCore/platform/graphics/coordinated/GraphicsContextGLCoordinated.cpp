@@ -221,17 +221,16 @@ void GraphicsContextGLCoordinated::prepareForDisplay()
     if (!displayBuffer)
         return;
 
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> buffer;
     auto fboSize = getInternalFramebufferSize();
     auto fence = GLFence::create(PlatformDisplay::sharedDisplay().glDisplay());
 #if USE(TEXTURE_MAPPER)
     OptionSet<TextureMapperFlags> flags = TextureMapperFlags::ShouldFlipTexture;
     if (contextAttributes().alpha)
         flags.add(TextureMapperFlags::ShouldBlend);
-    buffer = CoordinatedPlatformLayerBufferRGB::create(displayBuffer.textureWrapper()->id(), fboSize, flags, WTF::move(fence));
+    auto buffer = CoordinatedPlatformLayerBufferRGB::create(displayBuffer.textureWrapper()->id(), fboSize, flags, WTF::move(fence));
 #else
     auto alphaMode = contextAttributes().alpha ? CoordinatedPlatformLayerBuffer::AlphaMode::Premultiplied : CoordinatedPlatformLayerBuffer::AlphaMode::Opaque;
-    buffer = CoordinatedPlatformLayerBufferSkiaImage::create(Ref { *displayBuffer.textureWrapper() }, fboSize, alphaMode, WTF::move(fence), m_layerContentsDisplayDelegate->threadSafeGrContext());
+    auto buffer = CoordinatedPlatformLayerBufferSkiaImage::create(Ref { *displayBuffer.textureWrapper() }, fboSize, alphaMode, WTF::move(fence), m_layerContentsDisplayDelegate->threadSafeGrContext());
 #endif
     m_layerContentsDisplayDelegate->setDisplayBuffer(WTF::move(buffer));
 }

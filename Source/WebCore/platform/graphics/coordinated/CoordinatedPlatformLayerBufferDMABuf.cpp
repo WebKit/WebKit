@@ -32,18 +32,18 @@
 
 namespace WebCore {
 
-std::unique_ptr<CoordinatedPlatformLayerBufferDMABuf> CoordinatedPlatformLayerBufferDMABuf::create(Ref<DMABufBuffer>&& dmabuf, AlphaMode alphaMode, Origin origin, std::unique_ptr<GLFence>&& fence, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
+RefPtr<CoordinatedPlatformLayerBufferDMABuf> CoordinatedPlatformLayerBufferDMABuf::create(Ref<DMABufBuffer>&& dmabuf, AlphaMode alphaMode, Origin origin, std::unique_ptr<GLFence>&& fence, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
 {
     if (!threadSafeGrContext)
         return nullptr;
-    return makeUnique<CoordinatedPlatformLayerBufferDMABuf>(WTF::move(dmabuf), alphaMode, origin, WTF::move(fence), threadSafeGrContext);
+    return adoptRef(new CoordinatedPlatformLayerBufferDMABuf(WTF::move(dmabuf), alphaMode, origin, WTF::move(fence), threadSafeGrContext));
 }
 
-std::unique_ptr<CoordinatedPlatformLayerBufferDMABuf> CoordinatedPlatformLayerBufferDMABuf::create(Ref<DMABufBuffer>&& dmabuf, AlphaMode alphaMode, Origin origin, UnixFileDescriptor&& fenceFD, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
+RefPtr<CoordinatedPlatformLayerBufferDMABuf> CoordinatedPlatformLayerBufferDMABuf::create(Ref<DMABufBuffer>&& dmabuf, AlphaMode alphaMode, Origin origin, UnixFileDescriptor&& fenceFD, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
 {
     if (!threadSafeGrContext)
         return nullptr;
-    return makeUnique<CoordinatedPlatformLayerBufferDMABuf>(WTF::move(dmabuf), alphaMode, origin, WTF::move(fenceFD), threadSafeGrContext);
+    return adoptRef(new CoordinatedPlatformLayerBufferDMABuf(WTF::move(dmabuf), alphaMode, origin, WTF::move(fenceFD), threadSafeGrContext));
 }
 
 CoordinatedPlatformLayerBufferDMABuf::CoordinatedPlatformLayerBufferDMABuf(Ref<DMABufBuffer>&& dmabuf, AlphaMode alphaMode, Origin origin, std::unique_ptr<GLFence>&& fence, const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)

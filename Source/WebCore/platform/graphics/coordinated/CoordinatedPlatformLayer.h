@@ -183,16 +183,25 @@ public:
 #else
     float contentsScale() const;
 #endif
+#if USE(TEXTURE_MAPPER)
     void setContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, std::optional<Damage>&& = std::nullopt) REQUIRE_LOCK_OR_MAIN_THREAD;
     void setScrollbarContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const FloatRect&);
+#else
+    void setContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&, std::optional<Damage>&& = std::nullopt) REQUIRE_LOCK_OR_MAIN_THREAD;
+    void setScrollbarContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&, const FloatRect&);
+#endif
     void clearScrollbarContentsBuffer();
     enum class RequireComposition : bool { No, Yes };
+#if USE(TEXTURE_MAPPER)
     void setVideoContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, RequireComposition);
+#else
+    void setVideoContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&, RequireComposition);
+#endif
     void clearVideoContentsBuffer();
     void discardVideoContentsBuffer();
 #if !USE(TEXTURE_MAPPER)
     // This can be used from any thread.
-    void setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
+    void setOffscreenCanvasContentsBuffer(Ref<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void discardOffscreenCanvasContentsBuffer();
     // This must be used on the main thread, in the layer flush that brings the geometry for the last frame.
     void commitOffscreenCanvasBufferSize();
@@ -382,7 +391,7 @@ private:
         FloatSize contentsTileSize;
         FloatSize contentsTilePhase;
         RefPtr<CoordinatedImageBackingStore> imageBackingStore;
-        std::unique_ptr<CoordinatedPlatformLayerBuffer> contentsBuffer;
+        RefPtr<CoordinatedPlatformLayerBuffer> contentsBuffer;
         IntSize offscreenCanvasBufferSize;
         bool hasBackingStore { false };
         RefPtr<CoordinatedAnimatedBackingStoreClient> animatedBackingStoreClient;
@@ -451,7 +460,7 @@ private:
     std::optional<CoordinatedBackingStoreProxy::Update> m_tilesUpdate WTF_GUARDED_BY_CAPABILITY(mainThread);
     RefPtr<CoordinatedImageBackingStore> m_imageBackingStore WTF_GUARDED_BY_CAPABILITY(mainThread);
     bool m_didNotifyBackingStoreUpdateRequired WTF_GUARDED_BY_CAPABILITY(mainThread) { false };
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> m_contentsBuffer WTF_GUARDED_BY_CAPABILITY(mainThread);
+    RefPtr<CoordinatedPlatformLayerBuffer> m_contentsBuffer WTF_GUARDED_BY_CAPABILITY(mainThread);
     struct {
         Path path;
         WindRule windRule { WindRule::NonZero };
@@ -535,12 +544,20 @@ private:
 
     struct {
         Lock lock;
+#if USE(TEXTURE_MAPPER)
         std::optional<std::unique_ptr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
+#else
+        std::optional<RefPtr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
+#endif
         std::optional<FloatRect> rect WTF_GUARDED_BY_LOCK(lock);
     } m_scrollbarContents;
     struct {
         Lock lock;
+#if USE(TEXTURE_MAPPER)
         std::optional<std::unique_ptr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
+#else
+        std::optional<RefPtr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
+#endif
     } m_videoContents;
 
     struct {
@@ -569,7 +586,7 @@ private:
     // Frames that an OffscreenCanvas commits on its own thread.
     struct {
         Lock lock;
-        std::optional<std::unique_ptr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
+        std::optional<RefPtr<CoordinatedPlatformLayerBuffer>> buffer WTF_GUARDED_BY_LOCK(lock);
         std::optional<IntRect> dirtyRect WTF_GUARDED_BY_LOCK(lock);
         PlaceholderFrameIdentifier lastFrameID WTF_GUARDED_BY_LOCK(lock);
         // The size of the last buffer, and the one committed in the rendering update that the compositor applied last.

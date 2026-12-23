@@ -64,7 +64,7 @@ void CoordinatedPlatformLayerBufferProxy::invalidate()
 }
 
 #if USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH)
-void CoordinatedPlatformLayerBufferProxy::setInitialDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer)
+void CoordinatedPlatformLayerBufferProxy::setInitialDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& buffer)
 {
     assertIsMainThread();
     if (!m_layer)
@@ -74,14 +74,14 @@ void CoordinatedPlatformLayerBufferProxy::setInitialDisplayBuffer(std::unique_pt
 }
 #endif
 
-std::unique_ptr<CoordinatedPlatformLayerBuffer> CoordinatedPlatformLayerBufferProxy::takePendingBuffer()
+RefPtr<CoordinatedPlatformLayerBuffer> CoordinatedPlatformLayerBufferProxy::takePendingBuffer()
 {
     assertIsMainThread();
     auto buffer = std::exchange(m_pendingBuffer, nullptr);
     return m_layer ? WTF::move(buffer) : nullptr;
 }
 
-void CoordinatedPlatformLayerBufferProxy::setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer)
+void CoordinatedPlatformLayerBufferProxy::setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& buffer)
 {
     if (RefPtr layer = m_layer)
         layer->setVideoContentsBuffer(WTF::move(buffer), CoordinatedPlatformLayer::RequireComposition::Yes);

@@ -183,7 +183,7 @@ bool OffscreenCanvasRenderingContext2D::commitToPlaceholder(PlaceholderRendering
         return false;
 
     Ref canvas = canvasBase();
-    return source.setPlaceholderDisplayBuffer(WTF::move(buffer), canvas->size(), canvas->originClean(), isOpaque(), dirtyRect);
+    return source.setPlaceholderDisplayBuffer(buffer.releaseNonNull(), canvas->size(), canvas->originClean(), isOpaque(), dirtyRect);
 }
 #endif
 

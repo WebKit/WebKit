@@ -40,17 +40,16 @@ class GLFence;
 
 class CoordinatedPlatformLayerBufferDMABuf final : public CoordinatedPlatformLayerBuffer {
 public:
-    static std::unique_ptr<CoordinatedPlatformLayerBufferDMABuf> create(Ref<DMABufBuffer>&&, AlphaMode, Origin, std::unique_ptr<GLFence>&&, const sk_sp<GrContextThreadSafeProxy>&);
-    static std::unique_ptr<CoordinatedPlatformLayerBufferDMABuf> create(Ref<DMABufBuffer>&&, AlphaMode, Origin, WTF::UnixFileDescriptor&&, const sk_sp<GrContextThreadSafeProxy>&);
-    CoordinatedPlatformLayerBufferDMABuf(Ref<DMABufBuffer>&&, AlphaMode, Origin, std::unique_ptr<GLFence>&&, const sk_sp<GrContextThreadSafeProxy>&);
-    CoordinatedPlatformLayerBufferDMABuf(Ref<DMABufBuffer>&&, AlphaMode, Origin, WTF::UnixFileDescriptor&&, const sk_sp<GrContextThreadSafeProxy>&);
+    static RefPtr<CoordinatedPlatformLayerBufferDMABuf> create(Ref<DMABufBuffer>&&, AlphaMode, Origin, std::unique_ptr<GLFence>&&, const sk_sp<GrContextThreadSafeProxy>&);
+    static RefPtr<CoordinatedPlatformLayerBufferDMABuf> create(Ref<DMABufBuffer>&&, AlphaMode, Origin, WTF::UnixFileDescriptor&&, const sk_sp<GrContextThreadSafeProxy>&);
     virtual ~CoordinatedPlatformLayerBufferDMABuf();
 
 private:
+    CoordinatedPlatformLayerBufferDMABuf(Ref<DMABufBuffer>&&, AlphaMode, Origin, std::unique_ptr<GLFence>&&, const sk_sp<GrContextThreadSafeProxy>&);
+    CoordinatedPlatformLayerBufferDMABuf(Ref<DMABufBuffer>&&, AlphaMode, Origin, WTF::UnixFileDescriptor&&, const sk_sp<GrContextThreadSafeProxy>&);
+
     void initializeSkiaImage(const sk_sp<GrContextThreadSafeProxy>&, Origin, std::unique_ptr<GLFence>&&, WTF::UnixFileDescriptor&&);
     sk_sp<SkImage> skiaImage() override { return m_image; }
-
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> importDMABuf() const;
 
     const Ref<DMABufBuffer> m_dmabuf;
     sk_sp<SkImage> m_image;

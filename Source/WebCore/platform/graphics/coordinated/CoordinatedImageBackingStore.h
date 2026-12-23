@@ -59,7 +59,11 @@ private:
     CoordinatedImageBackingStore(Ref<NativeImage>&&, const sk_sp<GrContextThreadSafeProxy>&);
 #endif
 
+#if USE(TEXTURE_MAPPER)
     const std::unique_ptr<CoordinatedPlatformLayerBuffer> m_buffer;
+#else
+    const RefPtr<CoordinatedPlatformLayerBuffer> m_buffer;
+#endif
     uint64_t m_uniqueID { 0 };
 };
 

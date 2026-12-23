@@ -39,14 +39,16 @@ class CoordinatedWebGLTextureWrapper;
 
 class CoordinatedPlatformLayerBufferSkiaImage final : public CoordinatedPlatformLayerBuffer {
 public:
-    static std::unique_ptr<CoordinatedPlatformLayerBufferSkiaImage> create(const sk_sp<SkImage>&, const sk_sp<GrContextThreadSafeProxy>&);
+    static RefPtr<CoordinatedPlatformLayerBufferSkiaImage> create(const sk_sp<SkImage>&, const sk_sp<GrContextThreadSafeProxy>&);
+    static Ref<CoordinatedPlatformLayerBufferSkiaImage> create(sk_sp<SkImage>&&, AlphaMode, Rotation);
 #if ENABLE(WEBGL)
-    static std::unique_ptr<CoordinatedPlatformLayerBufferSkiaImage> create(Ref<CoordinatedWebGLTextureWrapper>&&, const IntSize&, AlphaMode, std::unique_ptr<GLFence>&&, const sk_sp<GrContextThreadSafeProxy>&);
+    static RefPtr<CoordinatedPlatformLayerBufferSkiaImage> create(Ref<CoordinatedWebGLTextureWrapper>&&, const IntSize&, AlphaMode, std::unique_ptr<GLFence>&&, const sk_sp<GrContextThreadSafeProxy>&);
 #endif
-    CoordinatedPlatformLayerBufferSkiaImage(sk_sp<SkImage>&&, AlphaMode, Rotation);
     virtual ~CoordinatedPlatformLayerBufferSkiaImage() = default;
 
 private:
+    CoordinatedPlatformLayerBufferSkiaImage(sk_sp<SkImage>&&, AlphaMode, Rotation);
+
     sk_sp<SkImage> skiaImage() override { return m_image; }
 
     sk_sp<SkImage> m_image;

@@ -45,23 +45,28 @@ public:
 private:
     GraphicsLayerAsyncContentsDisplayDelegateCoordinated();
 
-    // Can be used from any thread. Hands the buffer to the target layer, or keeps it for display().
+#if USE(TEXTURE_MAPPER)
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) override;
     void setOffscreenCanvasBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
-    void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
-#if !USE(TEXTURE_MAPPER)
+#else
+    void setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&) override;
+    // Can be used from any thread. Hands the buffer to the target layer, and keeps it.
+    void setOffscreenCanvasBuffer(Ref<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void setTargetLayer(CoordinatedPlatformLayer&) override;
     void clearTargetLayer(CoordinatedPlatformLayer&) override;
+    bool tryDisplayBuffer(Ref<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>&) override;
 #endif
+    void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
 
     bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect) override;
-#if !USE(TEXTURE_MAPPER)
-    bool tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>&) override;
-#endif
     bool needsFrame() override;
 
     Lock m_displayBufferLock;
+#if USE(TEXTURE_MAPPER)
     std::unique_ptr<CoordinatedPlatformLayerBuffer> m_displayBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
+#else
+    RefPtr<CoordinatedPlatformLayerBuffer> m_displayBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
+#endif
     RefPtr<CoordinatedPlatformLayer> m_targetLayer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
     bool m_targetLayerHasBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock) { false };
 };

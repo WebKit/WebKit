@@ -51,12 +51,16 @@ public:
     void invalidate();
     bool isValid() const { return !!m_layer; }
 
+#if USE(TEXTURE_MAPPER)
     std::unique_ptr<CoordinatedPlatformLayerBuffer> takePendingBuffer();
-
-#if USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH)
-    void setInitialDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
-#endif
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
+#else
+#if USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH)
+    void setInitialDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&);
+#endif
+    RefPtr<CoordinatedPlatformLayerBuffer> takePendingBuffer();
+    void setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&);
+#endif
 
 #if ENABLE(VIDEO) && USE(GSTREAMER_GL)
     enum class ShouldWait : bool { No, Yes };
@@ -71,7 +75,11 @@ private:
     explicit CoordinatedPlatformLayerBufferProxy(Ref<CoordinatedPlatformLayer>&&);
 
     RefPtr<CoordinatedPlatformLayer> m_layer;
+#if USE(TEXTURE_MAPPER)
     std::unique_ptr<CoordinatedPlatformLayerBuffer> m_pendingBuffer WTF_GUARDED_BY_CAPABILITY(mainThread);
+#else
+    RefPtr<CoordinatedPlatformLayerBuffer> m_pendingBuffer WTF_GUARDED_BY_CAPABILITY(mainThread);
+#endif
 #if ENABLE(VIDEO) && USE(GSTREAMER)
     RefPtr<RunLoop> m_compositingRunLoop;
 #endif

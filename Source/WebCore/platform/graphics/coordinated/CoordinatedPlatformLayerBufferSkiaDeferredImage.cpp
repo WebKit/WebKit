@@ -37,7 +37,7 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
 
-std::unique_ptr<CoordinatedPlatformLayerBufferSkiaDeferredImage> CoordinatedPlatformLayerBufferSkiaDeferredImage::create(sk_sp<GrDeferredDisplayList>&& displayList)
+Ref<CoordinatedPlatformLayerBufferSkiaDeferredImage> CoordinatedPlatformLayerBufferSkiaDeferredImage::create(sk_sp<GrDeferredDisplayList>&& displayList)
 {
     auto alphaMode = [&] {
         switch (displayList->characterization().imageInfo().alphaType()) {
@@ -51,7 +51,7 @@ std::unique_ptr<CoordinatedPlatformLayerBufferSkiaDeferredImage> CoordinatedPlat
         }
         RELEASE_ASSERT_NOT_REACHED();
     }();
-    return makeUnique<CoordinatedPlatformLayerBufferSkiaDeferredImage>(WTF::move(displayList), alphaMode);
+    return adoptRef(*new CoordinatedPlatformLayerBufferSkiaDeferredImage(WTF::move(displayList), alphaMode));
 }
 
 CoordinatedPlatformLayerBufferSkiaDeferredImage::CoordinatedPlatformLayerBufferSkiaDeferredImage(sk_sp<GrDeferredDisplayList>&& displayList, AlphaMode alphaMode)

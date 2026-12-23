@@ -40,15 +40,16 @@ struct ImageOrientation;
 
 class CoordinatedPlatformLayerBufferVideo final : public CoordinatedPlatformLayerBuffer {
 public:
-    static std::unique_ptr<CoordinatedPlatformLayerBufferVideo> create(Ref<VideoFrameGStreamer>&&, std::optional<GstVideoDecoderPlatform>, bool gstGLEnabled, const ImageOrientation&, const sk_sp<GrContextThreadSafeProxy>&);
-    CoordinatedPlatformLayerBufferVideo(Ref<VideoFrameGStreamer>&&, IntSize&&, std::optional<GstVideoDecoderPlatform>, bool gstGLEnabled, Origin, Rotation, const sk_sp<GrContextThreadSafeProxy>&);
+    static Ref<CoordinatedPlatformLayerBufferVideo> create(Ref<VideoFrameGStreamer>&&, std::optional<GstVideoDecoderPlatform>, bool gstGLEnabled, const ImageOrientation&, const sk_sp<GrContextThreadSafeProxy>&);
     virtual ~CoordinatedPlatformLayerBufferVideo();
 
 #if USE(GSTREAMER_GL)
-    std::unique_ptr<CoordinatedPlatformLayerBuffer> copyBuffer() const;
+    RefPtr<CoordinatedPlatformLayerBuffer> copyBuffer() const;
 #endif
 
 private:
+    CoordinatedPlatformLayerBufferVideo(Ref<VideoFrameGStreamer>&&, IntSize&&, std::optional<GstVideoDecoderPlatform>, bool gstGLEnabled, Origin, Rotation, const sk_sp<GrContextThreadSafeProxy>&);
+
     sk_sp<SkImage> skiaImage() override { return m_image; }
 
     void createSkiaImageIfNeeded(const sk_sp<GrContextThreadSafeProxy>&, bool gstGLEnabled, Origin);

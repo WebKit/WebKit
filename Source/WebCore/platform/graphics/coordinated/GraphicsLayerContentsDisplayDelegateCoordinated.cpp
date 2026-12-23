@@ -41,13 +41,18 @@ GraphicsLayerContentsDisplayDelegateCoordinated::GraphicsLayerContentsDisplayDel
 
 GraphicsLayerContentsDisplayDelegateCoordinated::~GraphicsLayerContentsDisplayDelegateCoordinated() = default;
 
+#if USE(TEXTURE_MAPPER)
 void GraphicsLayerContentsDisplayDelegateCoordinated::setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& displayBuffer)
 {
     m_displayBuffer = WTF::move(displayBuffer);
 }
+#else
+void GraphicsLayerContentsDisplayDelegateCoordinated::setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& displayBuffer)
+{
+    m_displayBuffer = WTF::move(displayBuffer);
+}
 
-#if !USE(TEXTURE_MAPPER)
-std::unique_ptr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegateCoordinated::takeDisplayBuffer()
+RefPtr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegateCoordinated::takeDisplayBuffer()
 {
     return WTF::move(m_displayBuffer);
 }

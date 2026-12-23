@@ -205,12 +205,12 @@ void SkiaCompositingLayer::setImageBackingStore(CoordinatedImageBackingStore* im
     m_imageBackingStore = imageBackingStore;
 }
 
-void SkiaCompositingLayer::setContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& contentsBuffer)
+void SkiaCompositingLayer::setContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& contentsBuffer)
 {
     m_contentsBuffer = WTF::move(contentsBuffer);
 }
 
-std::unique_ptr<CoordinatedPlatformLayerBuffer> SkiaCompositingLayer::takeContentsBuffer()
+RefPtr<CoordinatedPlatformLayerBuffer> SkiaCompositingLayer::takeContentsBuffer()
 {
     return WTF::move(m_contentsBuffer);
 }

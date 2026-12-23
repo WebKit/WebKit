@@ -545,7 +545,7 @@ float CoordinatedPlatformLayer::contentsScale() const
     return m_contentsScale;
 }
 
-void CoordinatedPlatformLayer::setContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, std::optional<Damage>&& dirtyRegion)
+void CoordinatedPlatformLayer::setContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& buffer, std::optional<Damage>&& dirtyRegion)
 {
     assertIsMainThread();
     m_contentsBuffer = WTF::move(buffer);
@@ -557,7 +557,7 @@ void CoordinatedPlatformLayer::setContentsBuffer(std::unique_ptr<CoordinatedPlat
         damageWholeLayer();
 }
 
-void CoordinatedPlatformLayer::setScrollbarContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, const FloatRect& rect)
+void CoordinatedPlatformLayer::setScrollbarContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& buffer, const FloatRect& rect)
 {
     ASSERT(buffer);
     {
@@ -580,7 +580,7 @@ void CoordinatedPlatformLayer::clearScrollbarContentsBuffer()
     notifyCompositionRequired();
 }
 
-void CoordinatedPlatformLayer::setVideoContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, RequireComposition requireComposition)
+void CoordinatedPlatformLayer::setVideoContentsBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&& buffer, RequireComposition requireComposition)
 {
     ASSERT(buffer);
     {
@@ -610,9 +610,8 @@ void CoordinatedPlatformLayer::discardVideoContentsBuffer()
     m_videoContents.buffer = std::nullopt;
 }
 
-void CoordinatedPlatformLayer::setOffscreenCanvasContentsBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
+void CoordinatedPlatformLayer::setOffscreenCanvasContentsBuffer(Ref<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
-    ASSERT(buffer);
     bool needsComposition;
     {
         Locker locker { m_offscreenCanvasContents.lock };
