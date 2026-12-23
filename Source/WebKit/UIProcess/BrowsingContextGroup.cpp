@@ -407,16 +407,21 @@ void BrowsingContextGroup::removeFrameProcess(FrameProcess& process)
         if (m_processMap.get(key) == &process)
             m_processMap.remove(key);
     }
+
+    Vector<Ref<RemotePageProxy>> remotePagesInProcess;
     m_remotePages.removeIf([&] (auto& pair) {
         auto& set = pair.value;
         set.removeIf([&] (auto& remotePage) {
             if (remotePage->process().coreProcessIdentifier() != process.process().coreProcessIdentifier())
                 return false;
-            remotePage->disconnect();
+            remotePagesInProcess.append(remotePage);
             return true;
         });
         return set.isEmpty();
     });
+
+    for (Ref remotePage : remotePagesInProcess)
+        remotePage->disconnect();
 }
 
 void BrowsingContextGroup::addPage(WebPageProxy& page)
