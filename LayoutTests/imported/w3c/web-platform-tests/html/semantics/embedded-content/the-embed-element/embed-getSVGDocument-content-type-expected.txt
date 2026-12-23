@@ -1,0 +1,4 @@
+
+PASS image/svg+xml: getSVGDocument() returns the document
+PASS SVG markup served as text/xml: getSVGDocument() returns null
+
