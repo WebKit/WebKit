@@ -53,6 +53,11 @@ public:
         return frames(isProvisional).add(frameID, key).isNewEntry;
     }
 
+    std::optional<Key> get(WebCore::FrameIdentifier frameID, IsProvisionalFrame isProvisional) const
+    {
+        return frames(isProvisional).getOptional(frameID);
+    }
+
     std::optional<Key> take(WebCore::FrameIdentifier frameID, IsProvisionalFrame isProvisional)
     {
         auto& frames = this->frames(isProvisional);
@@ -97,6 +102,11 @@ public:
 
 private:
     HashMap<WebCore::FrameIdentifier, Key>& frames(IsProvisionalFrame isProvisional)
+    {
+        return isProvisional == IsProvisionalFrame::Yes ? m_provisionalFrames : m_committedFrames;
+    }
+
+    const HashMap<WebCore::FrameIdentifier, Key>& frames(IsProvisionalFrame isProvisional) const
     {
         return isProvisional == IsProvisionalFrame::Yes ? m_provisionalFrames : m_committedFrames;
     }

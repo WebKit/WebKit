@@ -95,7 +95,6 @@ FrameNetworkAgentProxy::FrameNetworkAgentProxy(WebAgentContext& context, WebPage
 {
 }
 
-// FIXME: A socket still open when this proxy is destroyed (its frame was removed) is never reported closed, because the UI process stops listening for this process before the close arrives. The UI process should track open sockets and report them closed. https://bugs.webkit.org/show_bug.cgi?id=332479
 FrameNetworkAgentProxy::~FrameNetworkAgentProxy()
 {
     std::ignore = disable();

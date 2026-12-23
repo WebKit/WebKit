@@ -1,0 +1,31 @@
+Tests that open WebSockets in a cross-origin iframe receive Network.webSocketClosed when the iframe is removed or navigates cross-process under Site Isolation.
+
+
+== Running test suite: SiteIsolation.Network.WebSocketClosedOnRemoval
+-- Running test case: SiteIsolation.Network.WebSocketClosedOnRemoval.RemoveCrossOriginIFrame
+PASS: WebSocket should be open before iframe removal.
+PASS: WebSocket should belong to the cross-origin iframe.
+PASS: Open WebSocket should be in active request map.
+PASS: WebSocket should transition to Closed when its iframe is removed.
+PASS: Closed WebSocket should be removed from active request map.
+
+-- Running test case: SiteIsolation.Network.WebSocketClosedOnRemoval.TwoSameSiteCrossOriginIFrames
+PASS: Both same-site cross-origin iframes should share a process.
+PASS: Each WebSocket should belong to its own iframe.
+PASS: WebSockets should have distinct requestIds.
+PASS: First iframe's WebSocket should be open.
+PASS: Sibling iframe's WebSocket should be open.
+PASS: Removed iframe's WebSocket should be closed.
+PASS: Removed iframe's WebSocket should be removed from active request map.
+PASS: Sibling iframe's WebSocket should remain open.
+PASS: Sibling iframe's WebSocket should remain in active request map.
+PASS: Sibling iframe's WebSocket should still exchange messages after first iframe removal.
+PASS: Sibling iframe's WebSocket should close cleanly.
+PASS: Sibling iframe's WebSocket should be removed from active request map after closing.
+
+-- Running test case: SiteIsolation.Network.WebSocketClosedOnRemoval.CrossProcessNavigation
+PASS: WebSocket should be open before cross-process navigation.
+PASS: Navigated iframe should move to a different process.
+PASS: WebSocket should transition to Closed on cross-process navigation.
+PASS: Closed WebSocket should be removed from active request map.
+

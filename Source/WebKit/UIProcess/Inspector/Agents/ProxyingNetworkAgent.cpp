@@ -261,6 +261,8 @@ void ProxyingNetworkAgent::didRemoveLastRegistrationForProcess(WebCore::ProcessI
     };
     m_pendingInterceptRequests.removeIf(isInProcess);
     m_pendingInterceptResponses.removeIf(isInProcess);
+
+    closeWebSocketsForProcess(processID);
 }
 
 void ProxyingNetworkAgent::registerFrame(WebKit::WebFrameProxy& frame)
@@ -324,6 +326,10 @@ bool ProxyingNetworkAgent::unregisterFrame(WebCore::FrameIdentifier frameID, IsP
     if (!key)
         return false;
 
+    auto otherKind = isProvisional == IsProvisionalFrame::Yes ? IsProvisionalFrame::No : IsProvisionalFrame::Yes;
+    if (auto otherKey = m_frameRecord.get(frameID, otherKind); !otherKey || otherKey->first != key->first)
+        closeWebSocketsForFrame(key->first, frameID);
+
     // processDidTerminate() already dropped the key and the pin of a terminated process.
     if (RefPtr process = m_pinnedInstrumentedProcesses.get(key->first))
         disableInstrumentationForProcess(*process, key->second, closedPage && *key == *closedPage ? WebKit::ShouldNotifyWebProcess::No : WebKit::ShouldNotifyWebProcess::Yes);
@@ -332,9 +338,8 @@ bool ProxyingNetworkAgent::unregisterFrame(WebCore::FrameIdentifier frameID, IsP
 
 void ProxyingNetworkAgent::didCommitProvisionalFrame(WebCore::FrameIdentifier frameID)
 {
-    auto provisionalKey = m_frameRecord.take(frameID, IsProvisionalFrame::Yes);
     unregisterFrame(frameID, IsProvisionalFrame::No);
-    if (provisionalKey)
+    if (auto provisionalKey = m_frameRecord.take(frameID, IsProvisionalFrame::Yes))
         m_frameRecord.add(frameID, *provisionalKey, IsProvisionalFrame::No);
 }
 
@@ -414,6 +419,7 @@ CommandResult<void> ProxyingNetworkAgent::disable()
         return { };
 
     m_enabled = false;
+    m_openWebSockets.clear();
 
     // Force-teardown: disable all processes unconditionally, bypassing the
     // refcount discipline in disableInstrumentationForProcess(). This is
@@ -1019,6 +1025,18 @@ void ProxyingNetworkAgent::requestServedFromMemoryCache(ResourceID resourceID, F
 // WebSocket events. Only FrameNetworkAgentProxy sends these, so each socket is reported once, by the process
 // whose document opened it; the frame and loader on webSocketCreated attribute it to that frame.
 
+static bool isFrameHostedByProcess(const WebKit::WebPageProxy& inspectedPage, FrameID frameID, WebCore::ProcessIdentifier processID)
+{
+    RefPtr frame = WebKit::WebFrameProxy::webFrame(frameID);
+    if (!frame || frame->page() != &inspectedPage)
+        return false;
+    if (protect(frame->process())->coreProcessIdentifier() == processID)
+        return true;
+    if (RefPtr provisionalFrame = frame->provisionalFrame(); provisionalFrame && protect(provisionalFrame->process())->coreProcessIdentifier() == processID)
+        return true;
+    return false;
+}
+
 static Ref<Protocol::Network::WebSocketFrame> buildObjectForWebSocketFrame(int opcode, bool mask, const String& payloadData, uint64_t payloadLength)
 {
     return Protocol::Network::WebSocketFrame::create()
@@ -1029,12 +1047,56 @@ static Ref<Protocol::Network::WebSocketFrame> buildObjectForWebSocketFrame(int o
         .release();
 }
 
+void ProxyingNetworkAgent::closeWebSocketsMatching(NOESCAPE const Function<bool(const WebSocketKey&, const OpenWebSocket&)>& predicate)
+{
+    Vector<String> closedRequestIds;
+    m_openWebSockets.removeIf([&](auto& entry) {
+        if (!predicate(entry.key, entry.value))
+            return false;
+        // NetworkManager registers the WebSocketResource at handshake, so emitting webSocketClosed earlier asserts.
+        if (m_enabled && entry.value.didSendHandshakeRequest)
+            closedRequestIds.append(IdentifierRegistry::protocolWebSocketRequestId(entry.key.first, entry.key.second));
+        return true;
+    });
+
+    if (closedRequestIds.isEmpty())
+        return;
+
+    Ref protectedThis { *this };
+    auto timestamp = monotonicTimeToProtocolSeconds(MonotonicTime::now());
+    for (auto& requestId : borrow(closedRequestIds)) {
+        if (!m_enabled)
+            break;
+        m_frontendDispatcher->webSocketClosed(requestId, timestamp);
+    }
+}
+
+void ProxyingNetworkAgent::closeWebSocketsForFrame(WebCore::ProcessIdentifier processID, FrameID frameID)
+{
+    closeWebSocketsMatching([processID, frameID](const WebSocketKey& key, const OpenWebSocket& webSocket) {
+        return key.first == processID && webSocket.frameID == frameID;
+    });
+}
+
+void ProxyingNetworkAgent::closeWebSocketsForProcess(WebCore::ProcessIdentifier processID)
+{
+    closeWebSocketsMatching([processID](const WebSocketKey& key, const OpenWebSocket&) {
+        return key.first == processID;
+    });
+}
+
 void ProxyingNetworkAgent::webSocketCreated(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, FrameID frameID, const String& loaderId, const String& requestURL)
 {
     // The requestId names the reporting process, so only that process may report the socket.
     MESSAGE_CHECK_BASE(processID == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 
     if (!m_enabled)
+        return;
+
+    if (!isFrameHostedByProcess(protect(m_inspectedPage), frameID, processID))
+        return;
+
+    if (!m_openWebSockets.add(WebSocketKey { processID, channelID }, OpenWebSocket { frameID, false }).isNewEntry)
         return;
 
     auto requestId = IdentifierRegistry::protocolWebSocketRequestId(processID, channelID);
@@ -1049,6 +1111,12 @@ void ProxyingNetworkAgent::webSocketWillSendHandshakeRequest(IPC::Connection& co
     if (!m_enabled)
         return;
 
+    auto it = m_openWebSockets.find(WebSocketKey { processID, channelID });
+    if (it == m_openWebSockets.end() || it->value.didSendHandshakeRequest)
+        return;
+
+    it->value.didSendHandshakeRequest = true;
+
     auto requestObject = Protocol::Network::WebSocketRequest::create()
         .setHeaders(ResourceUtilities::buildObjectForHeaders(headers))
         .release();
@@ -1060,6 +1128,10 @@ void ProxyingNetworkAgent::webSocketHandshakeResponseReceived(IPC::Connection& c
     MESSAGE_CHECK_BASE(processID == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 
     if (!m_enabled)
+        return;
+
+    auto it = m_openWebSockets.find(WebSocketKey { processID, channelID });
+    if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
         return;
 
     auto responseObject = Protocol::Network::WebSocketResponse::create()
@@ -1077,6 +1149,10 @@ void ProxyingNetworkAgent::webSocketFrameReceived(IPC::Connection& connection, W
     if (!m_enabled)
         return;
 
+    auto it = m_openWebSockets.find(WebSocketKey { processID, channelID });
+    if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
+        return;
+
     m_frontendDispatcher->webSocketFrameReceived(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, buildObjectForWebSocketFrame(opcode, mask, payloadData, payloadLength));
 }
 
@@ -1085,6 +1161,10 @@ void ProxyingNetworkAgent::webSocketFrameSent(IPC::Connection& connection, WebCo
     MESSAGE_CHECK_BASE(processID == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 
     if (!m_enabled)
+        return;
+
+    auto it = m_openWebSockets.find(WebSocketKey { processID, channelID });
+    if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
         return;
 
     m_frontendDispatcher->webSocketFrameSent(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, buildObjectForWebSocketFrame(opcode, mask, payloadData, payloadLength));
@@ -1097,6 +1177,10 @@ void ProxyingNetworkAgent::webSocketFrameError(IPC::Connection& connection, WebC
     if (!m_enabled)
         return;
 
+    auto it = m_openWebSockets.find(WebSocketKey { processID, channelID });
+    if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
+        return;
+
     m_frontendDispatcher->webSocketFrameError(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, errorMessage);
 }
 
@@ -1105,6 +1189,10 @@ void ProxyingNetworkAgent::webSocketClosed(IPC::Connection& connection, WebCore:
     MESSAGE_CHECK_BASE(processID == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 
     if (!m_enabled)
+        return;
+
+    auto openWebSocket = m_openWebSockets.takeOptional(WebSocketKey { processID, channelID });
+    if (!openWebSocket || !openWebSocket->didSendHandshakeRequest)
         return;
 
     m_frontendDispatcher->webSocketClosed(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp);
