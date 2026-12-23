@@ -740,8 +740,7 @@ void GPUConnectionToWebProcess::createGraphicsContextGL(RemoteGraphicsContextGLI
 #endif
     MESSAGE_CHECK(!attributes.supportWebGLDraftExtensions || m_sharedPreferencesForWebProcess.webGLDraftExtensionsEnabled);
 
-    RefPtr renderingBackend = m_remoteRenderingBackendMap.get(renderingBackendIdentifier);
-    if (!renderingBackend)
+    if (!m_remoteRenderingBackendMap.contains(renderingBackendIdentifier))
         return;
 
     IPC::StreamServerConnectionParameters params;
@@ -752,7 +751,7 @@ void GPUConnectionToWebProcess::createGraphicsContextGL(RemoteGraphicsContextGLI
     MESSAGE_CHECK(streamConnection);
 
     bool isNewEntry = m_remoteGraphicsContextGLMap.ensure(identifier, [&] {
-        return IPC::ScopedActiveMessageReceiveQueue { RemoteGraphicsContextGL::create(*this, WTF::move(attributes), identifier, *renderingBackend, streamConnection.releaseNonNull()) };
+        return IPC::ScopedActiveMessageReceiveQueue { RemoteGraphicsContextGL::create(*this, WTF::move(attributes), identifier, streamConnection.releaseNonNull()) };
     }).isNewEntry;
     ASSERT_UNUSED(isNewEntry, isNewEntry);
 }
