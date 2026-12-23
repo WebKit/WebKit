@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<script src="../../resources/gc.js"></script>
+</head>
+<body>
+<script>
+description("Tests that mutating a ViewTransitionTypeSet after its document is destroyed stays consistent with the backing JS Set and does not trigger an assertion failure.");
+
+window.jsTestIsAsync = true;
+
+let iframe = document.createElement("iframe");
+document.body.appendChild(iframe);
+
+let transition = iframe.contentDocument.startViewTransition({ update: () => { }, types: ["foo"] });
+transition.ready.catch(() => { });
+transition.finished.catch(() => { });
+window.types = transition.types;
+transition = null;
+
+iframe.remove();
+iframe = null;
+
+setTimeout(() => {
+    gc();
+    setTimeout(() => {
+        gc();
+        shouldBeTrue("types.has('foo')");
+        shouldBeTrue("types.delete('foo')");
+        shouldBeFalse("types.has('foo')");
+        shouldBeFalse("types.delete('foo')");
+
+        types.add("bar");
+        shouldBeTrue("types.has('bar')");
+        shouldBeEqualToNumber("types.size", 1);
+        shouldBeTrue("types.delete('bar')");
+        shouldBeEqualToNumber("types.size", 0);
+
+        types.add("baz");
+        types.clear();
+        shouldBeEqualToNumber("types.size", 0);
+        finishJSTest();
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>
