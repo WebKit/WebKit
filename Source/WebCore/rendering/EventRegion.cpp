@@ -26,6 +26,7 @@
 #include "config.h"
 #include "EventRegion.h"
 
+#include "BorderShapePainter.h"
 #include "ContainerNodeInlines.h"
 #include "DocumentQuirks.h"
 #include "ElementInlines.h"
@@ -61,15 +62,111 @@ EventRegionContext::EventRegionContext(EventRegion& eventRegion)
 
 EventRegionContext::~EventRegionContext() = default;
 
+static Region approximateShapeAsRegion(const Paint::BorderShapePainter& borderShape, unsigned stepLength = defaultRegionApproximationStepLength)
+{
+    auto shapeRect = FloatRect { borderShape.borderRect() };
+    Region region { enclosingIntRect(shapeRect) };
+
+    auto polygon = borderShape.outerShapeAsPolygon();
+    if (polygon.isEmpty())
+        return region;
+
+    auto rectBetween = [](FloatPoint a, FloatPoint b) {
+        FloatPoint minimumPoint { std::min(a.x(), b.x()), std::min(a.y(), b.y()) };
+        FloatPoint maximumPoint { std::max(a.x(), b.x()), std::max(a.y(), b.y()) };
+        return enclosingIntRect(FloatRect { minimumPoint, FloatSize { maximumPoint.x() - minimumPoint.x(), maximumPoint.y() - minimumPoint.y() } });
+    };
+
+    auto subtractCorner = [&](const FloatPoint& corner, const FloatRect& cornerBox) {
+        if (cornerBox.isEmpty())
+            return;
+
+        auto searchBox = cornerBox;
+        searchBox.inflate(1);
+
+        auto isInCorner = [&](size_t index) {
+            return searchBox.contains(polygon[index % polygon.size()]);
+        };
+
+        std::optional<size_t> runStart;
+        for (size_t index = 0; index < polygon.size(); ++index) {
+            if (isInCorner(index) && !isInCorner(index + polygon.size() - 1)) {
+                runStart = index;
+                break;
+            }
+        }
+        if (!runStart)
+            return;
+
+        Vector<FloatPoint> outline;
+        for (size_t index = *runStart; isInCorner(index) && outline.size() < polygon.size(); ++index)
+            outline.append(polygon[index % polygon.size()]);
+        if (outline.size() < 2)
+            return;
+
+        Vector<float> lengthUpTo { 0 };
+        for (size_t index = 1; index < outline.size(); ++index)
+            lengthUpTo.append(lengthUpTo.last() + (outline[index] - outline[index - 1]).diagonalLength());
+        auto totalLength = lengthUpTo.last();
+        if (!totalLength)
+            return;
+
+        auto count = regionApproximationRectCountForCorner(cornerBox.size(), stepLength);
+        size_t segment = 1;
+        for (unsigned sample = 1; sample <= count; ++sample) {
+            auto targetLength = totalLength * sample / (count + 1);
+            while (segment < outline.size() - 1 && lengthUpTo[segment] < targetLength)
+                ++segment;
+            auto segmentLength = lengthUpTo[segment] - lengthUpTo[segment - 1];
+            auto fraction = segmentLength ? (targetLength - lengthUpTo[segment - 1]) / segmentLength : 0;
+            auto point = outline[segment - 1] + (outline[segment] - outline[segment - 1]) * fraction;
+            region.subtract(rectBetween(corner, point));
+        }
+    };
+
+    auto& radii = borderShape.radii();
+
+    auto cornerBoxAt = [&](const FloatPoint& corner, const LayoutSize& radius, float xDirection, float yDirection) {
+        auto size = FloatSize { radius };
+        FloatPoint origin {
+            xDirection > 0 ? corner.x() : corner.x() - size.width(),
+            yDirection > 0 ? corner.y() : corner.y() - size.height(),
+        };
+        return FloatRect { origin, size };
+    };
+
+    subtractCorner(shapeRect.minXMinYCorner(), cornerBoxAt(shapeRect.minXMinYCorner(), radii.topLeft(), 1, 1));
+    subtractCorner(shapeRect.maxXMinYCorner(), cornerBoxAt(shapeRect.maxXMinYCorner(), radii.topRight(), -1, 1));
+    subtractCorner(shapeRect.minXMaxYCorner(), cornerBoxAt(shapeRect.minXMaxYCorner(), radii.bottomLeft(), 1, -1));
+    subtractCorner(shapeRect.maxXMaxYCorner(), cornerBoxAt(shapeRect.maxXMaxYCorner(), radii.bottomRight(), -1, -1));
+
+    return region;
+}
+
 void EventRegionContext::unite(const FloatRoundedRect& roundedRect, const RenderObject& renderer, const Style::ComputedStyle& style, bool overrideUserModifyIsEditable, ContributeToInteractionRegions contributeToInteractionRegions)
 {
-    m_eventRegion.unite(transformAndClip(approximateAsRegion(roundedRect)), renderer, style, overrideUserModifyIsEditable);
+    uniteShapeRegion(approximateAsRegion(roundedRect), roundedRect.rect(), renderer, style, overrideUserModifyIsEditable, contributeToInteractionRegions);
+}
+
+void EventRegionContext::unite(const Paint::BorderShapePainter& borderShape, float deviceScaleFactor, const RenderObject& renderer, const Style::ComputedStyle& style, bool overrideUserModifyIsEditable, ContributeToInteractionRegions contributeToInteractionRegions)
+{
+    if (!borderShape.hasNonRoundCornerShape()) {
+        unite(borderShape.deprecatedPixelSnappedRoundedRect(deviceScaleFactor), renderer, style, overrideUserModifyIsEditable, contributeToInteractionRegions);
+        return;
+    }
+
+    uniteShapeRegion(approximateShapeAsRegion(borderShape), FloatRect { borderShape.borderRect() }, renderer, style, overrideUserModifyIsEditable, contributeToInteractionRegions);
+}
+
+void EventRegionContext::uniteShapeRegion(Region&& shapeRegion, const FloatRect& shapeBounds, const RenderObject& renderer, const Style::ComputedStyle& style, bool overrideUserModifyIsEditable, ContributeToInteractionRegions contributeToInteractionRegions)
+{
+    m_eventRegion.unite(transformAndClip(WTF::move(shapeRegion)), renderer, style, overrideUserModifyIsEditable);
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     if (contributeToInteractionRegions == ContributeToInteractionRegions::No)
         return;
 
-    auto rect = roundedRect.rect();
+    auto rect = shapeBounds;
     if (auto* modelObject = dynamicDowncast<RenderLayerModelObject>(renderer))
         rect = snapRectToDevicePixelsIfNeeded(rect, *modelObject);
     // Same transform and clip as transformAndClip().
@@ -93,6 +190,7 @@ void EventRegionContext::unite(const FloatRoundedRect& roundedRect, const Render
 
     uniteInteractionRegions(renderer, layerBounds, clipOffset, transform);
 #else
+    UNUSED_PARAM(shapeBounds);
     UNUSED_PARAM(renderer);
     UNUSED_PARAM(contributeToInteractionRegions);
 #endif

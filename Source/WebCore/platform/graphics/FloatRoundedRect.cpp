@@ -159,6 +159,15 @@ Path FloatRoundedRect::path() const
     return path;
 }
 
+unsigned regionApproximationRectCountForCorner(const FloatSize& radii, unsigned stepLength)
+{
+    auto arcLengthFactor = roundToInt(std::min(radii.width(), radii.height()));
+    auto count = (arcLengthFactor + (stepLength / 2)) / stepLength;
+
+    constexpr auto maximumCount = 20u;
+    return std::min(maximumCount, count);
+}
+
 Region approximateAsRegion(const FloatRoundedRect& roundedRect, unsigned stepLength)
 {
     Region region;
@@ -184,12 +193,7 @@ Region approximateAsRegion(const FloatRoundedRect& roundedRect, unsigned stepLen
     auto subtractCornerRects = [&] (LayoutPoint corner, LayoutPoint ellipsisCenter, FloatSize axes, double fromAngle) {
         double toAngle = fromAngle + std::numbers::pi / 2;
 
-        // Substract more rects for longer, more rounded arcs.
-        auto arcLengthFactor = roundToInt(std::min(axes.width(), axes.height()));
-        auto count = (arcLengthFactor + (stepLength / 2)) / stepLength;
-
-        constexpr auto maximumCount = 20u;
-        count = std::min(maximumCount, count);
+        auto count = regionApproximationRectCountForCorner(axes, stepLength);
 
         for (decltype(count) i = 0; i < count; ++i) {
             auto angle = fromAngle + (i + 1) * (toAngle - fromAngle) / (count + 1);

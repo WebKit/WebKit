@@ -139,8 +139,12 @@ inline float calcBorderRadiiConstraintScaleFor(const FloatRect& rect, const Corn
 
 WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const FloatRoundedRect&);
 
+constexpr unsigned defaultRegionApproximationStepLength = 20;
+
+WEBCORE_EXPORT unsigned regionApproximationRectCountForCorner(const FloatSize& radii, unsigned stepLength = defaultRegionApproximationStepLength);
+
 // Snip away rectangles from corners, roughly one per step length of arc.
-WEBCORE_EXPORT Region approximateAsRegion(const FloatRoundedRect&, unsigned stepLength = 20);
+WEBCORE_EXPORT Region approximateAsRegion(const FloatRoundedRect&, unsigned stepLength = defaultRegionApproximationStepLength);
 
 } // namespace WebCore
 
