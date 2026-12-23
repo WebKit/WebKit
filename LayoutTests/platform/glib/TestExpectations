@@ -4163,8 +4163,6 @@ imported/w3c/web-platform-tests/html/rendering/widgets/input-checkbox-switch-sta
 imported/w3c/web-platform-tests/html/rendering/widgets/input-checkbox-switch-states-vertical.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/rendering/widgets/input-checkbox-switch-states.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-021.svg [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-022.svg [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-023.svg [ ImageOnlyFailure ]
 media/media-vp9-yuv422p10.html [ ImageOnlyFailure Pass Timeout ]
 
 webkit.org/b/223830 inspector/debugger/csp-exceptions.html [ Timeout ]
