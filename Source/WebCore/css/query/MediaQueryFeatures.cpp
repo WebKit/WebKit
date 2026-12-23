@@ -477,6 +477,19 @@ static const IdentifierSchema& hoverFeatureSchema()
     return schema;
 }
 
+bool documentHasInvertedColors(const Document& document)
+{
+    switch (document.settings().forcedColorsAreInvertedAccessibilityValue()) {
+    case ForcedAccessibilityValue::On:
+        return true;
+    case ForcedAccessibilityValue::Off:
+        return false;
+    case ForcedAccessibilityValue::System:
+        break;
+    }
+    return screenHasInvertedColors();
+}
+
 static const IdentifierSchema& invertedColorsFeatureSchema()
 {
     static MainThreadNeverDestroyed<IdentifierSchema> schema {
@@ -484,16 +497,8 @@ static const IdentifierSchema& invertedColorsFeatureSchema()
         FixedVector { CSSValueID::None, CSSValueID::Inverted },
         MediaQueryDynamicDependency::Accessibility,
         [](auto& context) {
-            bool isInverted = [&] {
-                Ref frame = *context.document->frame();
-                if (frame->settings().forcedColorsAreInvertedAccessibilityValue() == ForcedAccessibilityValue::On)
-                    return true;
-                if (frame->settings().forcedColorsAreInvertedAccessibilityValue() == ForcedAccessibilityValue::Off)
-                    return false;
-                return screenHasInvertedColors();
-            }();
-
-            return MatchingIdentifiers { isInverted ? CSSValueID::Inverted : CSSValueID::None };
+            Ref document = context.document;
+            return MatchingIdentifiers { documentHasInvertedColors(document) ? CSSValueID::Inverted : CSSValueID::None };
         }
     };
     return schema;
