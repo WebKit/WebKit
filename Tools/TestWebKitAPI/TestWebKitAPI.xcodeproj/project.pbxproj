@@ -639,6 +639,8 @@
 				WebKit/WKWebView/ProcessSwapStaleNavigationTests.swift,
 				WebKit/WKWebView/ProcessSwapWebInspectorTests.swift,
 				WebKit/WKWebView/ProvisionalNavigationPageStateTests.swift,
+				WebKit/WKWebView/RestoreLocalStorage.swift,
+				WebKit/WKWebView/RestoreSessionStorage.swift,
 				WebKit/WKWebView/SessionStorageTests.swift,
 				WebKit/WKWebView/SiteIsolationAnimationControlTests.swift,
 				WebKit/WKWebView/SiteIsolationAppPrivacyReportTests.swift,

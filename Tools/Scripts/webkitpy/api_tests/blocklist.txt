@@ -41,7 +41,6 @@ TestWebKitAPI.WebAuthenticationPanel.GetAssertionPinProtocol2
 TestWebKitAPI.WebAuthenticationPanel.NoPanelNfcSucceed
 TestWebKitAPI.WebAuthenticationPanel.PanelRacy1
 TestWebKitAPI.WebAuthenticationPanel.PanelRacy2
-TestWebKitAPI.WebKit.RestoreSessionStorageFromPersistentDataStore
 TestWebKitAPI.WebTransport
 TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 
@@ -265,9 +264,6 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WebKit.ManagedMSEMediaStreamingActivityClearedOnProcessCrash
 [ mac ] TestWebKitAPI.WebKit.NavigationClientDefaultCrypto
 [ mac ] TestWebKitAPI.WebKit.PreferenceChanges
-[ mac ] TestWebKitAPI.WebKit.RestoreLocalStorageFromEphemeralDataStore
-[ mac ] TestWebKitAPI.WebKit.RestoreLocalStorageFromPersistentDataStore
-[ mac ] TestWebKitAPI.WebKit.RestoreSessionStorageFromEphemeralDataStore
 [ mac ] TestWebKitAPI.WebKit.ServiceWorkerDatabaseWithRecordsTableButUnexpectedSchema
 [ mac ] TestWebKitAPI.WebKit.WKNavigationResponseDownloadAttribute
 [ mac ] TestWebKitAPI.WebKit.WebsiteDataStoreEphemeral
