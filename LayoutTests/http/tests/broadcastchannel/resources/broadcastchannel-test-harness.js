@@ -101,6 +101,10 @@ function broadcastChannelTest(createValueFn, expected) {
                 var bc = new BroadcastChannel("test");
                 bc.postMessage(value);
                 bc.close();
+                // postMessage() has already cloned the frame, so close the original to avoid a console
+                // warning about it being destroyed without having been closed.
+                if (typeof VideoFrame !== "undefined" && value instanceof VideoFrame)
+                    value.close();
             }, function(e) {
                 log("FAIL: Error creating value: " + e.message);
                 done();
