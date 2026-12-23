@@ -1,0 +1,149 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+let iframe;
+
+function addCrossOriginIFrame() {
+    let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    iframe = document.createElement("iframe");
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/network/resources/intercept-fetch-iframe.html`;
+    document.body.appendChild(iframe);
+}
+
+function fetchInIFrame(url) {
+    iframe.contentWindow.postMessage({type: "Fetch", url}, "*");
+}
+
+window.addEventListener("message", (event) => {
+    if (event.data.type === "Ready")
+        TestPage.dispatchEventToFrontend("IFrameReady");
+    else if (event.data.type === "FetchResult")
+        TestPage.dispatchEventToFrontend("FetchResult", event.data);
+});
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.InterceptWithRequestModifications");
+
+    const urlPattern = "intercept-echo\\.py";
+    const requestStageParameters = {url: urlPattern, stage: "request", isRegex: true};
+
+    // Leave every intercepted load paused instead of letting the frontend resolve it, so each test
+    // case decides how the load is resolved.
+    let pausedResolver = null;
+    WI.networkManager.requestIntercepted = function(target, requestId, request) {
+        pausedResolver?.(requestId);
+        pausedResolver = null;
+    };
+    WI.networkManager.responseIntercepted = function(target, requestId, response) {
+        pausedResolver?.(requestId);
+        pausedResolver = null;
+    };
+
+    // Invoke the commands directly against the backend connection, which hosts the Network domain
+    // under Site Isolation.
+    function invokeNetworkCommand(name, parameters) {
+        return InspectorBackend.invokeCommand(`Network.${name}`, WI.TargetType.Page, WI.backendTarget.connection, parameters || {});
+    }
+
+    // Returns the error a command fails with, or null if it succeeds.
+    async function commandError(name, parameters) {
+        try {
+            await invokeNetworkCommand(name, parameters);
+        } catch (e) {
+            return e.message || String(e);
+        }
+        return null;
+    }
+
+    // Start a fetch in the cross-origin iframe and wait until it is paused. Returns the paused
+    // load's id and a promise for the fetch result.
+    async function fetchAndAwaitPause(url) {
+        let fetchCompleted = false;
+        let fetchResultPromise = InspectorTest.awaitEvent("FetchResult").then((event) => {
+            fetchCompleted = true;
+            return event.data;
+        });
+        let pausedPromise = new Promise((resolve) => { pausedResolver = resolve; });
+
+        InspectorTest.evaluateInPage(`fetchInIFrame(${JSON.stringify(url)})`);
+        let requestId = await pausedPromise;
+        InspectorTest.expectFalse(fetchCompleted, "Fetch should not complete while its load is paused.");
+        return {requestId, fetchResultPromise};
+    }
+
+    function echoURL() {
+        return "/inspector/network/resources/intercept-echo.py?" + Math.random();
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.InterceptWithRequestModifications.CrossOriginIFrameTargetExists",
+        description: "A separate-process cross-origin iframe should exist before interception is configured.",
+        async test() {
+            let [targetAddedEvent] = await Promise.all([
+                WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetAdded),
+                InspectorTest.awaitEvent("IFrameReady"),
+                InspectorTest.evaluateInPage("addCrossOriginIFrame()"),
+            ]);
+            InspectorTest.expectThat(targetAddedEvent.data.target instanceof WI.FrameTarget, "Added target should be a FrameTarget, proving a separate-process OOPIF.");
+            InspectorTest.expectThat(WI.networkManager.networkTargetForCommand(WI.mainTarget, "Network.interceptContinue") === WI.backendTarget, "Network should be enabled on the backend target.");
+        }
+    });
+
+    function logEcho(result) {
+        InspectorTest.log("Echoed method: " + (result.text.match(/"method": "([^"]*)"/)?.[1] ?? "(none)"));
+        InspectorTest.log("Echoed X-Inspector-Edit: " + (result.text.match(/"X-Inspector-Edit": "([^"]*)"/)?.[1] ?? "(none)"));
+        InspectorTest.log("Echoed post field edited: " + (result.text.match(/"edited": "([^"]*)"/)?.[1] ?? "(none)"));
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.InterceptWithRequestModifications.Unedited",
+        description: "A paused request resumed without edits should reach the server as the page sent it.",
+        async test() {
+            await invokeNetworkCommand("setInterceptionEnabled", {enabled: true});
+            await invokeNetworkCommand("addInterception", requestStageParameters);
+
+            let {requestId, fetchResultPromise} = await fetchAndAwaitPause(echoURL());
+
+            await invokeNetworkCommand("interceptContinue", {requestId, stage: "request"});
+
+            let result = await fetchResultPromise;
+            InspectorTest.expectEqual(result.status, 200, "Status should be the original one.");
+            logEcho(result);
+            InspectorTest.expectThat(result.text.includes('"method": "GET"'), "The unedited request should reach the echo as a GET.");
+            InspectorTest.expectThat(!result.text.includes("X-Inspector-Edit"), "The unedited request should not carry the edited header.");
+
+            await invokeNetworkCommand("removeInterception", requestStageParameters);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.InterceptWithRequestModifications.EditMethodHeadersPostData",
+        description: "A paused request resumed with an edited method, headers and postData should reach the server with those edits.",
+        async test() {
+            await invokeNetworkCommand("setInterceptionEnabled", {enabled: true});
+            await invokeNetworkCommand("addInterception", requestStageParameters);
+
+            let {requestId, fetchResultPromise} = await fetchAndAwaitPause(echoURL());
+
+            // The edited headers replace the request's headers, so they include the Content-Type of the edited postData.
+            InspectorTest.expectEqual(await commandError("interceptWithRequest", {requestId, method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded", "X-Inspector-Edit": "edited-value"}, postData: btoa("edited=edited-body")}), null, "Network.interceptWithRequest with an edited method, headers and postData should succeed.");
+
+            let result = await fetchResultPromise;
+            InspectorTest.expectEqual(result.status, 200, "Status should be the original one.");
+            logEcho(result);
+            InspectorTest.expectThat(result.text.includes('"method": "POST"'), "The echoed request method should be the edited method.");
+            InspectorTest.expectThat(result.text.includes('"X-Inspector-Edit": "edited-value"'), "The echoed request should carry the edited header.");
+            InspectorTest.expectThat(result.text.includes('"Content-Type": "application/x-www-form-urlencoded"'), "The echoed request should carry the edited Content-Type.");
+            InspectorTest.expectThat(result.text.includes('"edited": "edited-body"'), "The echoed request body should carry the edited postData.");
+
+            await invokeNetworkCommand("removeInterception", requestStageParameters);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that Network.interceptWithRequest edits the method, headers and postData of a request Web Inspector paused in a cross-origin iframe's process, as the server receives it.</p>
+</body>
