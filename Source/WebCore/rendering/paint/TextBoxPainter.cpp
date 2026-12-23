@@ -189,10 +189,8 @@ TextBoxPainter::TextBoxPainter(const LayoutIntegration::InlineContent& inlineCon
     , m_renderer(m_textBox.renderer())
     , m_document(m_renderer->document())
     , m_style(style)
-    , m_logicalRect(m_textBox.visibleLogicalRectIgnoringInlineDirection())
-    , m_paintTextRun(m_textBox.textRun())
+    , m_visibleContent(m_textBox.visibleContent())
     , m_paintInfo(paintInfo)
-    , m_selectableRange(m_textBox.selectableRange())
     , m_paintOffset(paintOffset)
     , m_paintRect(computePaintRect(paintOffset))
     , m_isFirstLine(m_textBox.displayBox().isFirstFormattedLine())
@@ -325,7 +323,7 @@ void TextBoxPainter::paint()
 
 std::pair<unsigned, unsigned> TextBoxPainter::selectionStartEnd() const
 {
-    return m_renderer->view().selection().rangeForTextBox(m_renderer, m_selectableRange);
+    return m_renderer->view().selection().rangeForTextBox(m_renderer, m_visibleContent.selectableRange);
 }
 
 MarkedText TextBoxPainter::createMarkedTextFromSelectionInBox()
@@ -377,7 +375,7 @@ void TextBoxPainter::paintCompositionForeground(const StyledMarkedText& markedTe
         if (highlight.startOffset >= textBox().end())
             break;
 
-        auto [clampedStart, clampedEnd] = m_selectableRange.clamp(highlight.startOffset, highlight.endOffset);
+        auto [clampedStart, clampedEnd] = m_visibleContent.selectableRange.clamp(highlight.startOffset, highlight.endOffset);
 
         if (highlight.foregroundColor)
             style.textStyles.fillColor = *highlight.foregroundColor;
@@ -393,10 +391,10 @@ void TextBoxPainter::paintForegroundAndDecorations()
 {
     auto shouldPaintSelectionForeground = m_haveSelection && !m_compositionWithCustomUnderlines;
     auto hasTextDecoration = !m_style->textDecorationLineInEffect().isNone();
-    auto hasHighlightDecoration = m_document->hasHighlight() && !MarkedText::collectForHighlights(m_renderer, m_selectableRange, MarkedText::PaintPhase::Decoration).isEmpty();
+    auto hasHighlightDecoration = m_document->hasHighlight() && !MarkedText::collectForHighlights(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Decoration).isEmpty();
 
     auto hasSpellingOrGrammarDecoration = [&] {
-        auto markedTexts = MarkedText::collectForDocumentMarkers(m_renderer, m_selectableRange, MarkedText::PaintPhase::Decoration, m_paintInfo.paintBehavior);
+        auto markedTexts = MarkedText::collectForDocumentMarkers(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Decoration, m_paintInfo.paintBehavior);
 
         auto hasSpellingError = markedTexts.containsIf([](auto&& markedText) {
             return markedText.type == MarkedText::Type::SpellingError;
@@ -441,8 +439,8 @@ void TextBoxPainter::paintForegroundAndDecorations()
             return true;
         return false;
     };
-    auto startPosition = m_selectableRange.clamp(textBox().start());
-    auto endPosition = m_selectableRange.clamp(textBox().end());
+    auto startPosition = m_visibleContent.selectableRange.clamp(textBox().start());
+    auto endPosition = m_visibleContent.selectableRange.clamp(textBox().end());
 
     if (!contentMayNeedStyledMarkedText()) {
         auto markedText = MarkedText { startPosition, endPosition, MarkedText::Type::Unmarked };
@@ -457,22 +455,22 @@ void TextBoxPainter::paintForegroundAndDecorations()
         markedTexts.append({ startPosition, endPosition, MarkedText::Type::Unmarked });
 
         if (!m_isPrinting) {
-            markedTexts.appendVector(MarkedText::collectForDocumentMarkers(m_renderer, m_selectableRange, MarkedText::PaintPhase::Foreground, m_paintInfo.paintBehavior));
-            markedTexts.appendVector(MarkedText::collectForHighlights(m_renderer, m_selectableRange, MarkedText::PaintPhase::Foreground));
+            markedTexts.appendVector(MarkedText::collectForDocumentMarkers(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Foreground, m_paintInfo.paintBehavior));
+            markedTexts.appendVector(MarkedText::collectForHighlights(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Foreground));
 
             bool shouldPaintDraggedContent = !(m_paintInfo.paintBehavior.contains(PaintBehavior::ExcludeSelection));
             if (shouldPaintDraggedContent) {
-                auto markedTextsForDraggedContent = MarkedText::collectForDraggedAndTransparentContent(DocumentMarkerType::DraggedContent, m_renderer, m_selectableRange);
+                auto markedTextsForDraggedContent = MarkedText::collectForDraggedAndTransparentContent(DocumentMarkerType::DraggedContent, m_renderer, m_visibleContent.selectableRange);
                 if (!markedTextsForDraggedContent.isEmpty()) {
                     shouldPaintSelectionForeground = false;
                     markedTexts.appendVector(WTF::move(markedTextsForDraggedContent));
                 }
             }
-            auto markedTextsForTransparentContent = MarkedText::collectForDraggedAndTransparentContent(DocumentMarkerType::TransparentContent, m_renderer, m_selectableRange);
+            auto markedTextsForTransparentContent = MarkedText::collectForDraggedAndTransparentContent(DocumentMarkerType::TransparentContent, m_renderer, m_visibleContent.selectableRange);
             if (!markedTextsForTransparentContent.isEmpty())
                 markedTexts.appendVector(WTF::move(markedTextsForTransparentContent));
 
-            markedTexts.appendVector(MarkedText::collectForDictationStreamingOpacity(m_renderer, m_selectableRange));
+            markedTexts.appendVector(MarkedText::collectForDictationStreamingOpacity(m_renderer, m_visibleContent.selectableRange));
         }
     }
     // The selection marked text acts as a placeholder when computing the marked texts for the gaps...
@@ -493,7 +491,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
     }
 
     if (hasDecoration && m_paintInfo.phase != PaintPhase::Selection) {
-        unsigned length = m_paintTextRun.length();
+        unsigned length = m_visibleContent.textRun.length();
         unsigned selectionStart = 0;
         unsigned selectionEnd = 0;
         if (m_haveSelection)
@@ -504,7 +502,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
             textDecorationSelectionClipOutRect = m_paintRect;
             float logicalWidthBeforeRange;
             float logicalWidthAfterRange;
-            float logicalSelectionWidth = fontCascade().widthOfTextRange(m_paintTextRun, selectionStart, selectionEnd, logicalWidthBeforeRange, logicalWidthAfterRange);
+            float logicalSelectionWidth = fontCascade().widthOfTextRange(m_visibleContent.textRun, selectionStart, selectionEnd, logicalWidthBeforeRange, logicalWidthAfterRange);
             // FIXME: Do we need to handle vertical bottom to top text?
             if (!textBox().isHorizontal()) {
                 textDecorationSelectionClipOutRect.move(0, logicalWidthBeforeRange);
@@ -526,11 +524,11 @@ void TextBoxPainter::paintForegroundAndDecorations()
             unsigned endOffset = markedText.endOffset;
             if (startOffset < endOffset) {
                 // Avoid measuring the text when the entire line box is selected as an optimization.
-                auto snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(LayoutRect { m_paintRect }, m_renderer->documentState().deviceScaleFactor, m_paintTextRun.ltr());
-                if (startOffset || endOffset != m_paintTextRun.length()) {
+                auto snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(LayoutRect { m_paintRect }, m_renderer->documentState().deviceScaleFactor, m_visibleContent.textRun.ltr());
+                if (startOffset || endOffset != m_visibleContent.textRun.length()) {
                     LayoutRect selectionRect = { m_paintRect.x(), m_paintRect.y(), m_paintRect.width(), m_paintRect.height() };
-                    fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_paintTextRun, selectionRect, startOffset, endOffset);
-                    snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, m_renderer->documentState().deviceScaleFactor, m_paintTextRun.ltr());
+                    fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, selectionRect, startOffset, endOffset);
+                    snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, m_renderer->documentState().deviceScaleFactor, m_visibleContent.textRun.ltr());
                 }
                 auto decorationPaintRect = writingMode().isHorizontal() ? FloatRect { snappedPaintRect.x(), m_paintRect.y(), snappedPaintRect.width(), snappedPaintRect.height() } : snappedPaintRect;
                 auto decorationPainter = createDecorationPainter(markedText, textDecorationSelectionClipOutRect);
@@ -572,21 +570,21 @@ void TextBoxPainter::paintBackgroundFill()
                 if (highlight.startOffset >= textBox().end())
                     break;
 
-                auto [clampedStart, clampedEnd] = m_selectableRange.clamp(highlight.startOffset, highlight.endOffset);
+                auto [clampedStart, clampedEnd] = m_visibleContent.selectableRange.clamp(highlight.startOffset, highlight.endOffset);
                 paintBackgroundFillForRange(clampedStart, clampedEnd, contentLogicalTop, contentLogicalBottom, *highlight.backgroundColor, BackgroundStyle::Rounded);
 
                 if (highlight.endOffset > textBox().end())
                     break;
             }
         } else {
-            auto [clampedStart, clampedEnd] = m_selectableRange.clamp(editor->compositionStart(), editor->compositionEnd());
+            auto [clampedStart, clampedEnd] = m_visibleContent.selectableRange.clamp(editor->compositionStart(), editor->compositionEnd());
             paintBackgroundFillForRange(clampedStart, clampedEnd, contentLogicalTop, contentLogicalBottom, CompositionHighlight::defaultCompositionFillColor, BackgroundStyle::Normal);
         }
     }
 
     Vector<MarkedText> markedTexts;
-    markedTexts.appendVector(MarkedText::collectForDocumentMarkers(m_renderer, m_selectableRange, MarkedText::PaintPhase::Background, m_paintInfo.paintBehavior));
-    markedTexts.appendVector(MarkedText::collectForHighlights(m_renderer, m_selectableRange, MarkedText::PaintPhase::Background));
+    markedTexts.appendVector(MarkedText::collectForDocumentMarkers(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Background, m_paintInfo.paintBehavior));
+    markedTexts.appendVector(MarkedText::collectForHighlights(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Background));
 
     auto styledMarkedTexts = StyledMarkedText::subdivideAndResolve(markedTexts, m_renderer, m_isFirstLine, m_paintInfo);
 
@@ -612,12 +610,12 @@ void TextBoxPainter::paintBackgroundFill()
 
 LayoutRect TextBoxPainter::backgroundRectForRange(unsigned startOffset, unsigned endOffset, float logicalTop, float logicalBottom) const
 {
-    float boxWidth = m_logicalRect.width();
+    float boxWidth = m_visibleContent.logicalRect.width();
     float textSpaceStart = 0;
     float textSpaceEnd = boxWidth;
 
-    bool rangeReachesVisualLeft = m_paintTextRun.ltr() ? !startOffset : endOffset == m_paintTextRun.length();
-    bool rangeReachesVisualRight = m_paintTextRun.ltr() ? endOffset == m_paintTextRun.length() : !startOffset;
+    bool rangeReachesVisualLeft = m_visibleContent.textRun.ltr() ? !startOffset : endOffset == m_visibleContent.textRun.length();
+    bool rangeReachesVisualRight = m_visibleContent.textRun.ltr() ? endOffset == m_visibleContent.textRun.length() : !startOffset;
     if (!rangeReachesVisualLeft || !rangeReachesVisualRight) {
         auto runLeft = LayoutUnit { m_paintRect.x() };
         auto measuredRect = measuredSelectionRectForRange(startOffset, endOffset);
@@ -627,11 +625,11 @@ LayoutRect TextBoxPainter::backgroundRectForRange(unsigned startOffset, unsigned
             textSpaceEnd = (measuredRect.maxX() - runLeft).toFloat();
     }
 
-    float inlineStart = m_logicalRect.x() + textSpaceStart;
-    float inlineEnd = m_logicalRect.x() + textSpaceEnd;
+    float inlineStart = m_visibleContent.logicalRect.x() + textSpaceStart;
+    float inlineEnd = m_visibleContent.logicalRect.x() + textSpaceEnd;
     if (!textBox().isHorizontal() && textBox().writingMode().isLineOverLeft()) {
-        inlineStart = m_logicalRect.x() + boxWidth - textSpaceEnd;
-        inlineEnd = m_logicalRect.x() + boxWidth - textSpaceStart;
+        inlineStart = m_visibleContent.logicalRect.x() + boxWidth - textSpaceEnd;
+        inlineEnd = m_visibleContent.logicalRect.x() + boxWidth - textSpaceStart;
     }
 
     auto logicalRect = LineSelection::logicalRectForPainting({ FloatPoint { inlineStart, logicalTop }, FloatPoint { inlineEnd, logicalBottom } });
@@ -642,14 +640,14 @@ LayoutRect TextBoxPainter::measuredSelectionRectForRange(unsigned startOffset, u
 {
     // Note that if the text is truncated, we let the thing being painted in the truncation
     // draw its own highlight.
-    auto rect = LayoutRect { LayoutUnit(m_paintRect.x()), LayoutUnit(m_paintRect.y()), LayoutUnit(m_logicalRect.width()), LayoutUnit(m_logicalRect.height()) };
+    auto rect = LayoutRect { LayoutUnit(m_paintRect.x()), LayoutUnit(m_paintRect.y()), LayoutUnit(m_visibleContent.logicalRect.width()), LayoutUnit(m_visibleContent.logicalRect.height()) };
 
     if (isInsideShapedContent()) {
         auto shapedContent = ShapedContent { };
 
         buildTextForShaping(shapedContent, makeIterator(), true);
         if (shapedContent.text.isEmpty()) {
-            fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_paintTextRun, rect, startOffset, endOffset);
+            fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, rect, startOffset, endOffset);
             return rect;
         }
         rect.setX(rect.x() - shapedContent.textBoxVisualLeft);
@@ -673,7 +671,7 @@ LayoutRect TextBoxPainter::measuredSelectionRectForRange(unsigned startOffset, u
         return rect;
     }
 
-    fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_paintTextRun, rect, startOffset, endOffset);
+    fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, rect, startOffset, endOffset);
     return rect;
 }
 
@@ -825,12 +823,12 @@ void TextBoxPainter::paintForeground(const StyledMarkedText& markedText)
 
     // Backgrounds paint before all text, so clip a stroked partial segment to its forward edge to keep its stroke overflow off a following highlight's background (adjacent inline boxes composite this way); the slack leaves the other edges effectively unclipped.
     GraphicsContextStateSaver clipStateSaver(context, false);
-    if (markedText.style.textStyles.strokeWidth > 0 && markedText.endOffset < m_paintTextRun.length()) {
+    if (markedText.style.textStyles.strokeWidth > 0 && markedText.endOffset < m_visibleContent.textRun.length()) {
         LayoutRect segmentRect { m_paintRect };
-        fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_paintTextRun, segmentRect, markedText.startOffset, markedText.endOffset);
-        auto snapped = snapRectToDevicePixelsWithWritingDirection(segmentRect, m_renderer->documentState().deviceScaleFactor, m_paintTextRun.ltr());
+        fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, segmentRect, markedText.startOffset, markedText.endOffset);
+        auto snapped = snapRectToDevicePixelsWithWritingDirection(segmentRect, m_renderer->documentState().deviceScaleFactor, m_visibleContent.textRun.ltr());
         static constexpr float overflowSlack = 4096;
-        bool ltr = m_paintTextRun.ltr();
+        bool ltr = m_visibleContent.textRun.ltr();
         FloatRect clipRect;
         if (writingMode().isHorizontal()) {
             float minX = ltr ? m_paintRect.x() - overflowSlack : snapped.x();
@@ -845,9 +843,9 @@ void TextBoxPainter::paintForeground(const StyledMarkedText& markedText)
         context.clip(clipRect);
     }
 
-    textPainter.setGlyphDisplayListIfNeeded(textBox().displayBox(), m_paintInfo, m_style, m_paintTextRun);
+    textPainter.setGlyphDisplayListIfNeeded(textBox().displayBox(), m_paintInfo, m_style, m_visibleContent.textRun);
     // TextPainter wants the box rectangle and text origin of the entire line box.
-    textPainter.paintRange(m_paintTextRun, m_paintRect, textOriginFromPaintRect(m_paintRect), markedText.startOffset, markedText.endOffset);
+    textPainter.paintRange(m_visibleContent.textRun, m_paintRect, textOriginFromPaintRect(m_paintRect), markedText.startOffset, markedText.endOffset);
 }
 
 bool TextBoxPainter::paintForegroundForShapeRange(TextPainter& textPainter)
@@ -1150,7 +1148,7 @@ std::pair<FloatPoint, float> TextBoxPainter::insetAdjustedDecorationLocationAndW
     bool ownsLineLeftEdge = !decoratingInlineBox || textBox == decoratingInlineBox->firstLeafBox();
     bool ownsLineRightEdge = !decoratingInlineBox || textBox == decoratingInlineBox->lastLeafBox();
     bool ownsLogicalStart = !markedText.startOffset;
-    bool ownsLogicalEnd = markedText.endOffset == m_paintTextRun.length();
+    bool ownsLogicalEnd = markedText.endOffset == m_visibleContent.textRun.length();
 
     auto visualLeftInset = isLTR ? startInset : endInset;
     auto visualRightInset = isLTR ? endInset : startInset;
@@ -1181,7 +1179,7 @@ void TextBoxPainter::paintBackgroundDecorations(TextDecorationPainter& decoratio
     if (m_isCombinedText)
         m_paintInfo.context().concatCTM(rotation(m_paintRect, RotationDirection::Clockwise));
 
-    auto textRun = m_paintTextRun.subRun(markedText.startOffset, markedText.endOffset - markedText.startOffset);
+    auto textRun = m_visibleContent.textRun.subRun(markedText.startOffset, markedText.endOffset - markedText.startOffset);
 
     auto textBox = makeIterator();
     auto decoratingBoxList = DecoratingBoxList { };
@@ -1400,7 +1398,7 @@ void TextBoxPainter::fillCompositionUnderline(float start, float width, const Co
         // If there's not enough space the underline will touch or overlap characters.
         int lineThickness = 1;
         int baseline = m_style->metricsOfPrimaryFont().ascent();
-        if (underline.thick && m_logicalRect.height() - baseline >= 2)
+        if (underline.thick && m_visibleContent.logicalRect.height() - baseline >= 2)
             lineThickness = 2;
 
         // We need to have some space between underlines of subsequent clauses, because some input methods do not use different underline styles for those.
@@ -1415,7 +1413,7 @@ void TextBoxPainter::fillCompositionUnderline(float start, float width, const Co
         auto& context = m_paintInfo.context();
         context.setStrokeColor(underlineColor);
         context.setStrokeThickness(lineThickness);
-        context.drawLineForText(FloatRect(m_paintRect.x() + start, m_paintRect.y() + m_logicalRect.height() - lineThickness, width, lineThickness), m_isPrinting);
+        context.drawLineForText(FloatRect(m_paintRect.x() + start, m_paintRect.y() + m_visibleContent.logicalRect.height() - lineThickness, width, lineThickness), m_isPrinting);
         return;
     }
 
@@ -1428,7 +1426,7 @@ void TextBoxPainter::fillCompositionUnderline(float start, float width, const Co
     // If there's not enough space the underline will touch or overlap characters.
     int lineThickness = 1;
     int baseline = m_style->metricsOfPrimaryFont().ascent();
-    if (m_logicalRect.height() - baseline >= 2)
+    if (m_visibleContent.logicalRect.height() - baseline >= 2)
         lineThickness = 2;
 
     auto underlineColor = [this] {
@@ -1448,7 +1446,7 @@ void TextBoxPainter::fillCompositionUnderline(float start, float width, const Co
     context.setStrokeColor(underlineColor);
     context.setStrokeThickness(lineThickness);
 
-    auto rect = FloatRect(m_paintRect.x() + start, m_paintRect.y() + m_logicalRect.height() - lineThickness, width, lineThickness);
+    auto rect = FloatRect(m_paintRect.x() + start, m_paintRect.y() + m_visibleContent.logicalRect.height() - lineThickness, width, lineThickness);
 
     if (radii.isZero()) {
         context.drawLineForText(rect, m_isPrinting);
@@ -1529,10 +1527,10 @@ void TextBoxPainter::paintCompositionUnderlines()
 void TextBoxPainter::paintCompositionUnderline(const CompositionUnderline& underline, const CornerRadii& radii, bool hasLiveConversion)
 {
     float start = 0; // start of line to draw, relative to tx
-    float width = m_logicalRect.width(); // how much line to draw
+    float width = m_visibleContent.logicalRect.width(); // how much line to draw
     bool useWholeWidth = true;
-    unsigned paintStart = m_selectableRange.start;
-    unsigned paintEnd = m_selectableRange.start + m_selectableRange.length;
+    unsigned paintStart = m_visibleContent.selectableRange.start;
+    unsigned paintEnd = m_visibleContent.selectableRange.start + m_visibleContent.selectableRange.length;
     if (paintStart <= underline.startOffset) {
         paintStart = underline.startOffset;
         useWholeWidth = false;
@@ -1546,8 +1544,8 @@ void TextBoxPainter::paintCompositionUnderline(const CompositionUnderline& under
     if (!useWholeWidth) {
         float widthBeforeRange;
         float widthAfterRange;
-        width = fontCascade().widthOfTextRange(m_paintTextRun, paintStart - m_selectableRange.start, paintEnd - m_selectableRange.start, widthBeforeRange, widthAfterRange);
-        start = m_paintTextRun.ltr() ? widthBeforeRange : widthAfterRange;
+        width = fontCascade().widthOfTextRange(m_visibleContent.textRun, paintStart - m_visibleContent.selectableRange.start, paintEnd - m_visibleContent.selectableRange.start, widthBeforeRange, widthAfterRange);
+        start = m_visibleContent.textRun.ltr() ? widthBeforeRange : widthAfterRange;
     }
 
     fillCompositionUnderline(start, width, underline, radii, hasLiveConversion);
@@ -1592,7 +1590,7 @@ void TextBoxPainter::paintPlatformDocumentMarkers()
     if (m_paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting) && !m_paintInfo.paintBehavior.contains(PaintBehavior::IncludeDocumentMarkers))
         return;
 
-    auto markedTexts = MarkedText::collectForDocumentMarkers(m_renderer, m_selectableRange, MarkedText::PaintPhase::Decoration, m_paintInfo.paintBehavior);
+    auto markedTexts = MarkedText::collectForDocumentMarkers(m_renderer, m_visibleContent.selectableRange, MarkedText::PaintPhase::Decoration, m_paintInfo.paintBehavior);
     // We want to paint text-decoration-line: spelling-error and grammar-error the same way we natively paint text marked with spelling errors
     auto textDecorationLineSpellingErrorAsMarkedText = markedTextForTextDecorationLineSpellingError(m_renderer);
     auto textDecorationLineGrammarErrorAsMarkedText = markedTextForTextDecorationLineGrammarError(m_renderer);
@@ -1603,13 +1601,13 @@ void TextBoxPainter::paintPlatformDocumentMarkers()
     // Defer painting to TextDecorationPainter if needed
     removeMarkersPaintedByTextDecorationPainter(m_renderer, markedTexts);
 
-    auto transparentContentMarkedTexts = MarkedText::collectForDraggedAndTransparentContent(DocumentMarkerType::TransparentContent, m_renderer, m_selectableRange);
+    auto transparentContentMarkedTexts = MarkedText::collectForDraggedAndTransparentContent(DocumentMarkerType::TransparentContent, m_renderer, m_visibleContent.selectableRange);
 
     // Ensure the transparent content marked texts go first in the vector, so that they take precedence over
     // the other marked texts when being subdivided so that they do not get painted.
     Vector<MarkedText> allMarkedTexts;
     allMarkedTexts.appendVector(transparentContentMarkedTexts);
-    allMarkedTexts.appendVector(MarkedText::collectForDictationStreamingOpacity(m_renderer, m_selectableRange));
+    allMarkedTexts.appendVector(MarkedText::collectForDictationStreamingOpacity(m_renderer, m_visibleContent.selectableRange));
     allMarkedTexts.appendVector(markedTexts);
     if (textDecorationLineSpellingErrorAsMarkedText)
         allMarkedTexts.append(*textDecorationLineSpellingErrorAsMarkedText);
@@ -1736,13 +1734,13 @@ FloatRect TextBoxPainter::computePaintRect(const LayoutPoint& paintOffset)
 {
     FloatPoint localPaintOffset(paintOffset);
     if (writingMode().isVertical()) {
-        localPaintOffset.move(0, -m_logicalRect.height());
+        localPaintOffset.move(0, -m_visibleContent.logicalRect.height());
         if (writingMode().isLineOverLeft())
-            localPaintOffset.move(m_logicalRect.height(), m_logicalRect.width());
+            localPaintOffset.move(m_visibleContent.logicalRect.height(), m_visibleContent.logicalRect.width());
     }
 
-    // Truncated text paints only its visible part (see InlineIterator::TextBox::visibleLogicalRectIgnoringInlineDirection()).
-    auto visualRect = textBox().isHorizontal() ? m_logicalRect : m_logicalRect.transposedRect();
+    // Truncated text paints only its visible part (see InlineIterator::TextBox::visibleContent()).
+    auto visualRect = textBox().isHorizontal() ? m_visibleContent.logicalRect : m_visibleContent.logicalRect.transposedRect();
     textBox().formattingContextRoot().blockStartRelativeToPhysical(visualRect);
 
     auto boxOrigin = visualRect.location();
@@ -1752,7 +1750,7 @@ FloatRect TextBoxPainter::computePaintRect(const LayoutPoint& paintOffset)
         // This is required by the CTM rotation we do for vertical content.
         boxOrigin.setX(roundToDevicePixel(LayoutUnit { boxOrigin.x() }, m_renderer->documentState().deviceScaleFactor));
     }
-    return { boxOrigin, FloatSize(m_logicalRect.width(), m_logicalRect.height()) };
+    return { boxOrigin, FloatSize(m_visibleContent.logicalRect.width(), m_visibleContent.logicalRect.height()) };
 }
 
 FloatRect calculateDocumentMarkerBounds(const InlineIterator::TextBoxIterator& textBox, const MarkedText& markedText)
@@ -1761,14 +1759,14 @@ FloatRect calculateDocumentMarkerBounds(const InlineIterator::TextBoxIterator& t
     auto [y, height] = DocumentMarkerController::markerYPositionAndHeightForFont(font);
 
     // Avoid measuring the text when the entire line box is selected as an optimization.
-    if (markedText.startOffset || markedText.endOffset != textBox->selectableRange().clamp(textBox->end())) {
-        auto run = textBox->textRun();
+    auto visibleContent = textBox->visibleContent();
+    if (markedText.startOffset || markedText.endOffset != visibleContent.selectableRange.clamp(textBox->end())) {
         auto selectionRect = LayoutRect { 0_lu, y, 0_lu, height };
-        font.adjustSelectionRectForText(textBox->renderer().canUseSimplifiedTextMeasuring(), run, selectionRect, markedText.startOffset, markedText.endOffset);
+        font.adjustSelectionRectForText(textBox->renderer().canUseSimplifiedTextMeasuring(), visibleContent.textRun, selectionRect, markedText.startOffset, markedText.endOffset);
         return selectionRect;
     }
 
-    return FloatRect(0, y, textBox->visibleLogicalRectIgnoringInlineDirection().width(), height);
+    return FloatRect(0, y, visibleContent.logicalRect.width(), height);
 }
 
 bool TextBoxPainter::computeHaveSelection() const
@@ -1776,7 +1774,7 @@ bool TextBoxPainter::computeHaveSelection() const
     if (m_isPrinting || m_paintInfo.phase == PaintPhase::TextClip)
         return false;
 
-    return m_renderer->view().selection().highlightStateForTextBox(m_renderer, m_selectableRange) != RenderObject::HighlightState::None;
+    return m_renderer->view().selection().highlightStateForTextBox(m_renderer, m_visibleContent.selectableRange) != RenderObject::HighlightState::None;
 }
 
 const FontCascade& TextBoxPainter::fontCascade() const

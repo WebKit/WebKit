@@ -201,7 +201,7 @@ static LayoutRect computeCaretRectForText(const InlineBoxAndOffset& boxAndOffset
         if (textBox->isLineBreak())
             return 0;
 
-        auto selectableRange = textBox->selectableRange();
+        auto [textRun, selectableRange, textRect] = textBox->visibleContent(InlineIterator::TextRunMode::Editing);
         auto [startOffset, endOffset] = [&] {
             if (textBox->direction() == TextDirection::RTL)
                 return std::pair { selectableRange.clamp(offset), selectableRange.length };
@@ -210,13 +210,10 @@ static LayoutRect computeCaretRectForText(const InlineBoxAndOffset& boxAndOffset
 
         LayoutRect selectionRect;
         // Get logical x coordinate relative to text run.
-        // The caret is placed in the visible part of truncated text, which is what is rendered.
-        auto textRun = textBox->isPartiallyVisible() ? textBox->textRun() : textBox->textRun(InlineIterator::TextRunMode::Editing);
         textBox->fontCascade().adjustSelectionRectForText(textBox->renderer().canUseSimplifiedTextMeasuring(), textRun, selectionRect, startOffset, endOffset);
         selectionRect.shiftXEdgeTo(selectionRect.maxX());
 
         // Convert to box coordinates.
-        auto textRect = textBox->visibleLogicalRectIgnoringInlineDirection();
         if (!textBox->writingMode().isLogicalLeftLineLeft())
             selectionRect.setX(textRect.width() - selectionRect.x());
         selectionRect.move(textRect.x(), 0);

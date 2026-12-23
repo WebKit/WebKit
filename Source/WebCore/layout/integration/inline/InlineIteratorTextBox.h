@@ -27,6 +27,7 @@
 
 #include <WebCore/InlineIteratorBox.h>
 #include <WebCore/RenderText.h>
+#include <WebCore/TextRun.h>
 
 namespace WebCore::InlineIterator {
 
@@ -45,16 +46,22 @@ public:
     unsigned end() const;
     unsigned length() const;
 
-    // Truncated text (see text-overflow) is rendered as its visible part.
-    bool isPartiallyVisible() const { return displayBox().text().isPartiallyVisible(); }
     TextBoxSelectableRange selectableRange() const;
+    // The part of truncated text (see text-overflow) that is hidden.
     std::optional<TextBoxSelectableRange> hiddenRange() const;
-    // The part of the box where the text is rendered: all of it, or the part where the visible part of truncated text is.
-    FloatRect visibleLogicalRectIgnoringInlineDirection() const;
 
     NODELETE const FontCascade& fontCascade() const;
 
     TextRun textRun(TextRunMode = TextRunMode::Painting) const;
+
+    // The content that is visible, with the run, the selectable range and the rect that measure it together: all of it,
+    // or only the visible part of truncated text (see text-overflow). In editing mode, the run leaves out the hyphen.
+    struct VisibleContent {
+        TextRun textRun;
+        TextBoxSelectableRange selectableRange;
+        FloatRect logicalRect; // Ignoring inline direction, like logicalRectIgnoringInlineDirection().
+    };
+    VisibleContent visibleContent(TextRunMode = TextRunMode::Painting) const;
 
     const RenderText& renderer() const { return downcast<RenderText>(Box::renderer()); }
 

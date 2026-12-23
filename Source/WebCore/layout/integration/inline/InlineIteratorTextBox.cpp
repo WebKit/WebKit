@@ -74,18 +74,19 @@ TextRun TextBox::textRun(TextRunMode mode) const
     } };
 }
 
-FloatRect TextBox::visibleLogicalRectIgnoringInlineDirection() const
+auto TextBox::visibleContent(TextRunMode mode) const -> VisibleContent
 {
-    auto rect = logicalRectIgnoringInlineDirection();
     auto& textContent = displayBox().text();
+    auto logicalRect = logicalRectIgnoringInlineDirection();
     if (!textContent.isPartiallyVisible())
-        return rect;
-    // The visible part of truncated text is at the line-start edge of the box (see InlineDisplayLineBuilder's truncateOverflowingDisplayBoxes()).
+        return { textRun(mode), selectableRange(), logicalRect };
+
+    // The visible part of truncated text, which has no hyphen, is at the line-start edge of the box (see InlineDisplayLineBuilder's truncateOverflowingDisplayBoxes()).
     auto visibleWidth = textContent.visibleContentWidth();
     if (!line().isLeftToRightInlineDirection())
-        rect.shiftXEdgeTo(rect.maxX() - visibleWidth);
-    rect.setWidth(visibleWidth);
-    return rect;
+        logicalRect.shiftXEdgeTo(logicalRect.maxX() - visibleWidth);
+    logicalRect.setWidth(visibleWidth);
+    return { textRun(TextRunMode::Painting), selectableRange(), logicalRect };
 }
 
 TextBoxIterator TextBox::nextTextBox() const

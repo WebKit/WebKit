@@ -367,7 +367,8 @@ static LayoutRect selectionRectForTextBox(const InlineIterator::TextBox& textBox
 
     bool isCaretCase = rangeStart == rangeEnd;
 
-    auto [clampedStart, clampedEnd] = textBox.selectableRange().clamp(rangeStart, rangeEnd);
+    auto visibleContent = textBox.visibleContent();
+    auto [clampedStart, clampedEnd] = visibleContent.selectableRange.clamp(rangeStart, rangeEnd);
 
     if (clampedStart >= clampedEnd) {
         if (isCaretCase) {
@@ -394,10 +395,10 @@ static LayoutRect selectionRectForTextBox(const InlineIterator::TextBox& textBox
 
     auto lineBox = textBox.lineBox();
     auto lineRect = lineExtent == LineExtent::Selection ? LineSelection::logicalRect(lineBox) : lineBox.contentAreaLogicalRectAdjustedForAdjacentLineBoxes();
-    auto textRect = textBox.visibleLogicalRectIgnoringInlineDirection();
+    auto& textRect = visibleContent.logicalRect;
     auto selectionRect = LayoutRect { 0, lineRect.y(), textRect.width(), lineRect.height() };
 
-    auto textRun = textBox.textRun();
+    auto& textRun = visibleContent.textRun;
     if (clampedStart || clampedEnd != textRun.length())
         textBox.fontCascade().adjustSelectionRectForText(textBox.renderer().canUseSimplifiedTextMeasuring(), textRun, selectionRect, clampedStart, clampedEnd);
 
@@ -740,9 +741,10 @@ static Vector<LayoutRect> characterRects(const InlineIterator::TextBox& run, uns
     }
 
     auto lineRect = run.lineBox().contentAreaLogicalRectAdjustedForAdjacentLineBoxes();
-    auto textRect = run.visibleLogicalRectIgnoringInlineDirection();
+    auto visibleContent = run.visibleContent();
+    auto& textRect = visibleContent.logicalRect;
     auto selectionRect = LayoutRect { textRect.x(), lineRect.y(), textRect.width(), lineRect.height() };
-    return run.fontCascade().characterSelectionRectsForText(run.textRun(), selectionRect, clampedStart, clampedEnd).map([&](auto& characterRect) {
+    return run.fontCascade().characterSelectionRectsForText(visibleContent.textRun, selectionRect, clampedStart, clampedEnd).map([&](auto& characterRect) {
         return snappedSelectionRect(characterRect, textRect.maxX(), run.writingMode());
     });
 }
