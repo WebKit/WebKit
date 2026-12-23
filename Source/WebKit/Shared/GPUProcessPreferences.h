@@ -40,6 +40,10 @@ struct GPUProcessPreferences {
     std::optional<bool> vp9DecoderEnabled;
     bool swVPDecodersAlwaysEnabled { false };
 #endif
+
+#if PLATFORM(MAC)
+    bool videoToolboxDecodingInContentProcessEnabled { false };
+#endif
 };
 
 } // namespace WebKit

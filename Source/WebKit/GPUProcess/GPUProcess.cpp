@@ -94,6 +94,11 @@
 #include <WebCore/VP9UtilitiesCocoa.h>
 #endif
 
+#if PLATFORM(MAC)
+#include "RemoteVideoToolboxPluginDecoder.h"
+#include <WebCore/WebCoreDecompressionSession.h>
+#endif
+
 #if HAVE(SCREEN_CAPTURE_KIT)
 #include <WebCore/ScreenCaptureKitCaptureSource.h>
 #endif
@@ -380,10 +385,29 @@ void GPUProcess::updateGPUProcessPreferences(GPUProcessPreferences&& preferences
 #endif
     }
 #if PLATFORM(COCOA)
+#if PLATFORM(MAC)
+    if (preferences.videoToolboxDecodingInContentProcessEnabled)
+        m_preferences.videoToolboxDecodingInContentProcessEnabled = true;
+
+    // Registered even with a VP9 hardware decoder, which outranks it, so that content the hardware
+    // decoder rejects (such as profile 1) is decoded in the content process.
+    if (!m_haveRegisteredRemoteVP9Decoder && m_preferences.videoToolboxDecodingInContentProcessEnabled) {
+        m_haveRegisteredRemoteVP9Decoder = registerRemoteVideoToolboxPluginDecoder(kCMVideoCodecType_VP9);
+        if (m_haveRegisteredRemoteVP9Decoder) {
+            registerRemoteVideoToolboxPluginDecoder('vp08');
+            WebCoreDecompressionSession::disableVideoDecoderFallback();
+            setVPXDecodingAvailable();
+        }
+    }
+    bool needsSWVP9Decoder = !m_haveRegisteredRemoteVP9Decoder;
+#else
+    bool needsSWVP9Decoder = true;
+#endif
+
     if (preferences.swVPDecodersAlwaysEnabled != std::exchange(m_preferences.swVPDecodersAlwaysEnabled, preferences.swVPDecodersAlwaysEnabled))
         VP9TestingOverrides::singleton().setSWVPDecodersAlwaysEnabled(m_preferences.swVPDecodersAlwaysEnabled);
 
-    if (!m_haveEnabledSWVP9Decoder && WebCore::shouldEnableSWVP9Decoder()) {
+    if (needsSWVP9Decoder && !m_haveEnabledSWVP9Decoder && WebCore::shouldEnableSWVP9Decoder()) {
         WebCore::registerWebKitVP9Decoder();
         m_haveEnabledSWVP9Decoder = true;
     }

@@ -61,6 +61,9 @@ public:
     WEBCORE_EXPORT static Ref<WebCoreDecompressionSession> createRGB(GuaranteedSerialFunctionDispatcher* = nullptr);
     static Ref<WebCoreDecompressionSession> create(NSDictionary *pixelBufferAttributes, GuaranteedSerialFunctionDispatcher* dispatcher = nullptr) { return adoptRef(*new WebCoreDecompressionSession(pixelBufferAttributes, dispatcher)); }
 
+    // Process-wide: fail when no VTDecompressionSession can be created instead of decoding with a VideoDecoder.
+    WEBCORE_EXPORT static void disableVideoDecoderFallback();
+
     WEBCORE_EXPORT ~WebCoreDecompressionSession();
     WEBCORE_EXPORT void invalidate();
 

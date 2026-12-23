@@ -176,6 +176,8 @@
 #include "MediaPlayer.h"
 #include "MediaProducer.h"
 #include "MediaResourceLoader.h"
+#include "MediaSample.h"
+#include "MediaSamplesBlock.h"
 #include "MediaSession.h"
 #include "MediaSessionActionDetails.h"
 #include "MediaSessionArtworkSizing.h"
@@ -261,6 +263,7 @@
 #include "ServiceWorkerRegistrationData.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
+#include "SharedBuffer.h"
 #include "ShouldPartitionCookie.h"
 #include "SimulatedWebGLContextEvent.h"
 #include "SocketProvider.h"
@@ -288,6 +291,7 @@
 #include "TextPlaceholderElement.h"
 #include "TextRecognitionOptions.h"
 #include "ThreadableBlobRegistry.h"
+#include "TrackInfo.h"
 #include "TreeScopeInlines.h"
 #include "TypeConversions.h"
 #include "UserContentURLPattern.h"
@@ -6612,6 +6616,46 @@ void Internals::hostedVideoLayerBoundsInGPUProcess(HTMLMediaElement& element, DO
         }
         promise.resolve(DOMRect::create(*bounds));
     });
+}
+
+void Internals::decodeVP9WithVideoToolboxPluginInGPUProcess(const ArrayBuffer& frame, uint8_t colorPrimaries, uint8_t transferCharacteristics, uint8_t matrixCoefficients, DOMPromiseDeferred<IDLSequence<IDLUnsignedLong>>&& promise)
+{
+#if PLATFORM(COCOA) && ENABLE(VP9)
+    auto data = frame.toVector();
+    RefPtr streamInfo = createVideoInfoFromVP9Stream(data.span(), 0, 0);
+    auto record = streamInfo ? parseVPCodecParameters(streamInfo->codecString()) : std::nullopt;
+    if (!record) {
+        promise.reject(ExceptionCode::NotSupportedError);
+        return;
+    }
+    record->frameWidth = streamInfo->size().width();
+    record->frameHeight = streamInfo->size().height();
+    record->colorPrimaries = colorPrimaries;
+    record->transferCharacteristics = transferCharacteristics;
+    record->matrixCoefficients = matrixCoefficients;
+    Ref info = createVideoInfoFromVPCodecConfigurationRecord(*record);
+
+    MediaSamplesBlock block { info.ptr(), { {
+        .presentationTime = MediaTime::zeroTime(),
+        .decodeTime = MediaTime::zeroTime(),
+        .duration = MediaTime(1, 30),
+        .data = SharedBuffer::create(WTF::move(data)),
+        .flags = MediaSample::IsSync
+    } } };
+    platformStrategies()->mediaStrategy()->decodeWithVideoToolboxPluginInGPUProcessForTesting(WTF::move(block), [promise = WTF::move(promise)](Vector<uint32_t>&& pixels) mutable {
+        if (pixels.isEmpty()) {
+            promise.reject(ExceptionCode::NotSupportedError);
+            return;
+        }
+        promise.resolve(WTF::move(pixels));
+    });
+#else
+    UNUSED_PARAM(frame);
+    UNUSED_PARAM(colorPrimaries);
+    UNUSED_PARAM(transferCharacteristics);
+    UNUSED_PARAM(matrixCoefficients);
+    promise.reject(ExceptionCode::NotSupportedError);
+#endif
 }
 
 void Internals::elementIsRemoteCommandTargetInGPUProcess(HTMLMediaElement& element, DOMPromiseDeferred<IDLBoolean>&& promise)

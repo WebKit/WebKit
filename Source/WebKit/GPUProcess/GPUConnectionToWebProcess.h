@@ -103,6 +103,7 @@ enum class Synchronous : bool;
 
 namespace WebCore {
 class MediaPlayer;
+class MediaSamplesBlock;
 class SecurityOrigin;
 class SecurityOriginData;
 }
@@ -347,6 +348,9 @@ private:
     void postNowPlayingRemoteControlCommandForTesting(WebCore::PlatformMediaSessionRemoteControlCommandType, const WebCore::PlatformMediaSessionRemoteCommandArgument&);
 #if PLATFORM(COCOA) && ENABLE(VIDEO)
     void hostedVideoLayerBoundsForTesting(WebCore::MediaPlayerClientIdentifier, CompletionHandler<void(std::optional<WebCore::FloatRect>)>&&);
+#endif
+#if PLATFORM(MAC)
+    void decodeWithVideoToolboxPluginForTesting(WebCore::MediaSamplesBlock&&, CompletionHandler<void(bool, uint32_t, uint32_t, uint32_t, uint32_t)>&&);
 #endif
 
 #if PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)

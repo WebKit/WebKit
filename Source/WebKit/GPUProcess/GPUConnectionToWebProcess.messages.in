@@ -49,6 +49,9 @@ messages -> GPUConnectionToWebProcess WantsDispatchMessage {
 #if PLATFORM(COCOA) && ENABLE(VIDEO)
     [EnabledBy=AllowTestOnlyIPC] HostedVideoLayerBoundsForTesting(WebCore::MediaPlayerClientIdentifier mediaElementIdentifier) -> (std::optional<WebCore::FloatRect> bounds)
 #endif
+#if PLATFORM(MAC)
+    [EnabledBy=AllowTestOnlyIPC] DecodeWithVideoToolboxPluginForTesting(WebCore::MediaSamplesBlock block) -> (bool decoded, uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft, uint32_t bottomRight)
+#endif
 #if USE(AUDIO_SESSION)
     [EnabledBy=UseGPUProcessForMediaEnabled && MediaPlaybackEnabled] EnsureAudioSession() -> (struct WebKit::RemoteAudioSessionConfiguration configuration) Synchronous
 #endif
