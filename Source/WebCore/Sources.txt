@@ -2282,6 +2282,7 @@ loader/images/ImageAnimationTimeline.cpp
 loader/images/ImageContentSettings.cpp
 loader/images/ImageDrawDescriptor.cpp
 loader/images/ImageRenditionOptions.cpp
+loader/images/ParsedImageURL.cpp
 loader/images/bitmap/BitmapImage.cpp
 loader/images/bitmap/BitmapImageDescriptor.cpp
 loader/images/bitmap/BitmapImageSource.cpp
@@ -3755,6 +3756,8 @@ svg/SVGFontFaceNameElement.cpp
 svg/SVGFontFaceSrcElement.cpp
 svg/SVGFontFaceUriElement.cpp
 svg/SVGForeignObjectElement.cpp
+svg/SVGFragmentIdentifier.cpp
+svg/SVGFragmentIdentifierCandidates.cpp
 svg/SVGGElement.cpp @header:RenderStyleGetters
 svg/SVGGeometryElement.cpp
 svg/SVGGradientElement.cpp

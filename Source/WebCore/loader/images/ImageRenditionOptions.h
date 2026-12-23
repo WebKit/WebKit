@@ -29,9 +29,9 @@
 #include <WebCore/ImageContentSettings.h>
 #include <WebCore/ImageDrawDescriptorTypes.h>
 #include <WebCore/ImageTypes.h>
+#include <WebCore/ParsedImageURL.h>
 #include <WebCore/PlatformDynamicRangeLimit.h>
 #include <WebCore/StyleLinkParameters.h>
-#include <wtf/URL.h>
 #include <wtf/text/ASCIILiteral.h>
 
 namespace WebCore {
@@ -46,7 +46,7 @@ class ComputedStyle;
 // The parts of an ImageDrawDescriptor that change what an image draws, rather than where or how it is
 // composited. Caches of an image's output are keyed on these.
 struct ImageRenditionOptions {
-    URL fragmentURL;
+    ParsedImageURL parsedURL;
     Style::LinkParameters linkParameters { CSS::Keyword::None { } };
     float deviceScaleFactor { 1 };
     IgnoreRootPreserveAspectRatio ignoreRootPreserveAspectRatio { IgnoreRootPreserveAspectRatio::No };
@@ -69,6 +69,7 @@ struct ImageRenditionOptions {
 
     // Like forDocument(), but takes the color-scheme and link-parameters from the style, when there is one.
     WEBCORE_EXPORT static ImageRenditionOptions forStyle(const Document&, const Style::ComputedStyle*, URL, std::span<const CSS::ParamFunction> urlLinkParameters = { });
+    WEBCORE_EXPORT static ImageRenditionOptions forStyle(const Document&, const Style::ComputedStyle*, ParsedImageURL, std::span<const CSS::ParamFunction> urlLinkParameters = { });
 
     // For when there is no document drawing the image. Fills in only the URL of the image with its param() modifiers.
     WEBCORE_EXPORT static ImageRenditionOptions forParserContext(const CSSParserContext&, URL, std::span<const CSS::ParamFunction> urlLinkParameters = { });
@@ -76,7 +77,7 @@ struct ImageRenditionOptions {
     bool operator==(const ImageRenditionOptions&) const = default;
 
 private:
-    void setImageURL(const CSSParserContext&, URL, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty = CSS::Keyword::None { });
+    void setParsedURL(ParsedImageURL, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty = CSS::Keyword::None { });
 };
 
 } // namespace WebCore

@@ -29,7 +29,6 @@
 namespace WebCore {
 
 class SVGTransformList final : public SVGValuePropertyList<SVGTransform> {
-    friend class SVGViewSpec;
     using Base = SVGValuePropertyList<SVGTransform>;
 
 public:
@@ -60,8 +59,23 @@ public:
     ExceptionOr<RefPtr<SVGTransform>> consolidate();
     NODELETE std::optional<AffineTransform> concatenate() const;
 
+    // A transform function as read from the attribute, before it is written
+    // into an SVGTransform. Holds no SVGMatrix.
+    struct ParsedTransform {
+        SVGTransformValue::SVGTransformType type;
+        std::array<float, 6> values;
+        int valueCount;
+    };
+    using ParsedTransforms = Vector<ParsedTransform, 4>;
+
     bool parse(StringView);
     String valueAsString() const override;
+
+    // Stops at the first character that can't be parsed, such as the ')' that closes transform(...) in an svgView() fragment.
+    static void parsePrefix(StringParsingBuffer<Latin1Character>&, ParsedTransforms&);
+    static void parsePrefix(StringParsingBuffer<char16_t>&, ParsedTransforms&);
+    using Base::append;
+    void append(const ParsedTransforms&);
 
     static std::optional<SVGTransformValue::SVGTransformType> parseTransformType(StringView);
     NODELETE static std::optional<SVGTransformValue::SVGTransformType> parseTransformType(StringParsingBuffer<Latin1Character>&);
@@ -72,23 +86,11 @@ private:
     SVGTransformList(SVGPropertyOwner*, SVGPropertyAccess);
     SVGTransformList(const SVGTransformList&, SVGPropertyAccess);
 
-    // A transform function as read from the attribute, before it is written
-    // into an SVGTransform. Holds no SVGMatrix.
-    struct ParsedTransform {
-        SVGTransformValue::SVGTransformType type;
-        std::array<float, 6> values;
-        int valueCount;
-    };
-    using ParsedTransforms = Vector<ParsedTransform, 4>;
-
     template<typename CharacterType>
     static std::optional<ParsedTransform> parseTransform(SVGTransformValue::SVGTransformType, StringParsingBuffer<CharacterType>&); // Defined in SVGTransformListInlines.h
     static void setTransformValue(SVGTransformValue&, const ParsedTransform&);
 
     template<typename CharacterType> static bool parseGeneric(StringParsingBuffer<CharacterType>&, ParsedTransforms&);
-    template<typename CharacterType> bool parseAndAppend(StringParsingBuffer<CharacterType>&);
-    bool parse(StringParsingBuffer<Latin1Character>&);
-    bool parse(StringParsingBuffer<char16_t>&);
 };
 
 } // namespace WebCore

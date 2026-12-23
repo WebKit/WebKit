@@ -122,7 +122,7 @@ std::optional<FloatRect> SpatialMediaFragment::viewBox(const NaturalDimensions& 
 }
 
 // MediaFragment ::= ( timesegment | spacesegment ) *( "&" ( timesegment | spacesegment ) )
-std::optional<FloatRect> viewBoxForSpatialMediaFragment(StringView fragmentIdentifier, const NaturalDimensions& naturalDimensions)
+std::optional<SpatialMediaFragment> SpatialMediaFragment::parseFragmentIdentifier(StringView fragmentIdentifier)
 {
     std::optional<SpatialMediaFragment> spatialFragment;
     for (auto segment : fragmentIdentifier.split('&')) {
@@ -141,9 +141,7 @@ std::optional<FloatRect> viewBoxForSpatialMediaFragment(StringView fragmentIdent
             spatialFragment = parsedFragment;
     }
 
-    if (!spatialFragment)
-        return std::nullopt;
-    return spatialFragment->viewBox(naturalDimensions);
+    return spatialFragment;
 }
 
 } // namespace WebCore

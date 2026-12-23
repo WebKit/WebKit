@@ -44,6 +44,7 @@
 #include "SVGElementTypeHelpers.h"
 #include "SVGFEImageElement.h"
 #include "SVGForeignObjectElement.h"
+#include "SVGFragmentIdentifierCandidates.h"
 #include "SVGImageClients.h"
 #include "SVGImageElement.h"
 #include "SVGImageInstance.h"
@@ -316,11 +317,12 @@ NaturalDimensions SVGImage::unorientedNaturalDimensions(const ImageRenditionOpti
     if (!rootElement)
         return NaturalDimensions::none();
 
-    if (!rendition.fragmentURL.hasFragmentIdentifier())
+    auto* candidates = rendition.parsedURL.svgFragmentIdentifierCandidates();
+    if (!candidates)
         return rootElement->naturalDimensions();
 
     auto allowsSpatialMediaFragments = rendition.contentSettings && rendition.contentSettings->svgSpatialMediaFragmentsEnabled ? AllowsSpatialMediaFragments::Yes : AllowsSpatialMediaFragments::No;
-    return rootElement->naturalDimensionsForFragment(rendition.fragmentURL.fragmentIdentifier(), allowsSpatialMediaFragments);
+    return rootElement->naturalDimensionsForFragment(*candidates, allowsSpatialMediaFragments);
 }
 
 void SVGImage::dump(TextStream& ts) const

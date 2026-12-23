@@ -56,6 +56,9 @@ public:
     String viewBoxString() const { return SVGPropertyTraits<FloatRect>::toString(viewBox()); }
     String preserveAspectRatioString() const { return preserveAspectRatio().valueAsString(); }
 
+    static std::optional<FloatRect> parseViewBoxPrefix(StringParsingBuffer<Latin1Character>&);
+    static std::optional<FloatRect> parseViewBoxPrefix(StringParsingBuffer<char16_t>&);
+
     bool hasValidViewBox() const { return m_isViewBoxValid && viewBox().width() >= 0 && viewBox().height() >= 0; }
     bool hasEmptyViewBox() const { return hasValidViewBox() && viewBox().isEmpty(); }
 
@@ -67,13 +70,8 @@ protected:
     void reset();
     bool parseAttribute(const QualifiedName&, const AtomString&);
 
-    enum class ParsingContext : bool { Attribute, FragmentIdentifier };
-    std::optional<FloatRect> parseViewBox(StringView, ParsingContext);
-    std::optional<FloatRect> parseViewBox(StringParsingBuffer<Latin1Character>&, ParsingContext);
-    std::optional<FloatRect> parseViewBox(StringParsingBuffer<char16_t>&, ParsingContext);
-
 private:
-    template<typename CharacterType> std::optional<FloatRect> parseViewBoxGeneric(StringParsingBuffer<CharacterType>&, ParsingContext);
+    std::optional<FloatRect> parseViewBoxAttribute(StringView);
 
     const Ref<SVGAnimatedRect> m_viewBox;
     const Ref<SVGAnimatedPreserveAspectRatio> m_preserveAspectRatio;

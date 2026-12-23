@@ -26,7 +26,6 @@
 #include "config.h"
 #include "ImageRenditionOptions.h"
 
-#include "CSSPropertyParserConsumer+LinkParameters.h"
 #include "Document.h"
 #include "DocumentPage.h"
 #include "Page.h"
@@ -48,7 +47,7 @@ static ImageRenditionOptions optionsWithDocumentAppearanceAndSettings(const Docu
 ImageRenditionOptions ImageRenditionOptions::forDocument(const Document& document, URL url, std::span<const CSS::ParamFunction> urlLinkParameters)
 {
     auto options = optionsWithDocumentAppearanceAndSettings(document);
-    options.setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters);
+    options.setParsedURL({ WTF::move(url), document.cssParserContext() }, urlLinkParameters);
     return options;
 }
 
@@ -65,28 +64,32 @@ static UseDarkAppearance resolveUseDarkAppearance(const Document& document, [[ma
 
 ImageRenditionOptions ImageRenditionOptions::forStyle(const Document& document, const Style::ComputedStyle* style, URL url, std::span<const CSS::ParamFunction> urlLinkParameters)
 {
+    return forStyle(document, style, ParsedImageURL { WTF::move(url), document.cssParserContext() }, urlLinkParameters);
+}
+
+ImageRenditionOptions ImageRenditionOptions::forStyle(const Document& document, const Style::ComputedStyle* style, ParsedImageURL parsedURL, std::span<const CSS::ParamFunction> urlLinkParameters)
+{
     auto options = optionsWithDocumentAppearanceAndSettings(document);
     options.useDarkAppearance = resolveUseDarkAppearance(document, style);
     if (style)
-        options.setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters, style->linkParametersOutOfLine());
+        options.setParsedURL(WTF::move(parsedURL), urlLinkParameters, style->linkParametersOutOfLine());
     else
-        options.setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters);
+        options.setParsedURL(WTF::move(parsedURL), urlLinkParameters);
     return options;
 }
 
 ImageRenditionOptions ImageRenditionOptions::forParserContext(const CSSParserContext& context, URL url, std::span<const CSS::ParamFunction> urlLinkParameters)
 {
     ImageRenditionOptions options;
-    options.setImageURL(context, WTF::move(url), urlLinkParameters);
+    options.setParsedURL({ WTF::move(url), context }, urlLinkParameters);
     return options;
 }
 
-void ImageRenditionOptions::setImageURL(const CSSParserContext& context, URL url, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty)
+void ImageRenditionOptions::setParsedURL(ParsedImageURL url, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty)
 {
-    auto fragmentDirective = url.consumeFragmentDirective();
-    auto parameters = CSSPropertyParserHelpers::parseLinkParametersFromFragmentDirective(fragmentDirective, context);
+    Vector<CSS::ParamFunction> parameters { url.linkParameters() };
     parameters.append(urlLinkParameters);
-    fragmentURL = WTF::move(url);
+    parsedURL = WTF::move(url);
     linkParameters = Style::linkParametersForResource(linkParametersProperty, parameters);
 }
 

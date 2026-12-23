@@ -51,6 +51,8 @@
 #include "SVGAngle.h"
 #include "SVGDocumentExtensions.h"
 #include "SVGElementTypeHelpers.h"
+#include "SVGFragmentIdentifier.h"
+#include "SVGFragmentIdentifierCandidates.h"
 #include "SVGImage.h"
 #include "SVGLength.h"
 #include "SVGMatrix.h"
@@ -62,13 +64,11 @@
 #include "SVGViewElement.h"
 #include "SVGViewSpec.h"
 #include "Settings.h"
-#include "SpatialMediaFragment.h"
 #include "StaticNodeList.h"
 #include "TransformState.h"
 #include "TreeScopeInlines.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/URLEscapeSequences.h>
 
 namespace WebCore {
 
@@ -842,12 +842,12 @@ NaturalDimensions SVGSVGElement::naturalDimensions() const
     return naturalDimensions(viewBox());
 }
 
-NaturalDimensions SVGSVGElement::naturalDimensionsForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments)
+NaturalDimensions SVGSVGElement::naturalDimensionsForFragment(const SVGFragmentIdentifierCandidates& candidates, AllowsSpatialMediaFragments allowsSpatialMediaFragments)
 {
     // https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS
-    auto viewBox = viewBoxForFragment(fragmentIdentifier, allowsSpatialMediaFragments);
-    if (!viewBox && fragmentIdentifier.contains('%'))
-        viewBox = viewBoxForFragment(decodeURLEscapeSequences(fragmentIdentifier), allowsSpatialMediaFragments);
+    auto viewBox = viewBoxForFragment(candidates.asWritten(), allowsSpatialMediaFragments);
+    if (!viewBox && candidates.percentDecoded())
+        viewBox = viewBoxForFragment(*candidates.percentDecoded(), allowsSpatialMediaFragments);
     return viewBox ? naturalDimensions(*viewBox) : naturalDimensions();
 }
 
@@ -930,39 +930,44 @@ void SVGSVGElement::invalidateCurrentView(RenderElement& renderer)
     LegacyRenderSVGResource::markForLayoutAndParentResourceInvalidation(renderer);
 }
 
-auto SVGSVGElement::resolveViewForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments, SVGViewSpec& view) const -> std::optional<SelectedView>
+auto SVGSVGElement::resolveViewForFragment(const SVGFragmentIdentifier& fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments, SVGViewSpec& view) const -> std::optional<SelectedView>
 {
     // https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions
 
-    if (fragmentIdentifier.startsWith("svgView("_s)) {
-        // Spec: Unspecified parameters of the svgView specification don't reset the values defined on the root 'svg' element.
-        copyViewAttributesTo(view);
-        if (!view.parseViewSpec(fragmentIdentifier))
+    return WTF::switchOn(fragmentIdentifier.value(),
+        [](const SVGFragmentIdentifier::InvalidViewSpecification&) -> std::optional<SelectedView> {
             return std::nullopt;
-        return SelectedView { };
-    }
-
-    // Spec: If the SVG fragment identifier addresses a "view" element within an SVG document (e.g., MyDrawing.svg#MyView)
-    // then the root 'svg' element is displayed in the SVG viewport.
-    // Any view specification attributes included on the given "view" element override the corresponding view specification
-    // attributes on the root 'svg' element.
-    if (RefPtr viewElement = findViewAnchor(fragmentIdentifier)) {
-        copyViewAttributesTo(view, *viewElement);
-        return SelectedView { WTF::move(viewElement) };
-    }
-
-    if (allowsSpatialMediaFragments == AllowsSpatialMediaFragments::Yes) {
-        if (auto fragmentViewBox = viewBoxForSpatialMediaFragment(fragmentIdentifier, naturalDimensions())) {
+        },
+        [&](const SVGFragmentIdentifier::ViewSpecification& viewSpecification) -> std::optional<SelectedView> {
+            // Spec: Unspecified parameters of the svgView specification don't reset the values defined on the root 'svg' element.
             copyViewAttributesTo(view);
-            view.setViewBox(*fragmentViewBox);
+            view.apply(viewSpecification);
             return SelectedView { };
-        }
-    }
+        },
+        [&](const SVGFragmentIdentifier::IdentifierOrMediaFragment& identifierOrMediaFragment) -> std::optional<SelectedView> {
+            // Spec: If the SVG fragment identifier addresses a "view" element within an SVG document (e.g., MyDrawing.svg#MyView)
+            // then the root 'svg' element is displayed in the SVG viewport.
+            // Any view specification attributes included on the given "view" element override the corresponding view specification
+            // attributes on the root 'svg' element.
+            if (RefPtr viewElement = findViewAnchor(identifierOrMediaFragment.identifier)) {
+                copyViewAttributesTo(view, *viewElement);
+                return SelectedView { WTF::move(viewElement) };
+            }
 
-    return std::nullopt;
+            if (allowsSpatialMediaFragments == AllowsSpatialMediaFragments::Yes && identifierOrMediaFragment.spatialMediaFragment) {
+                if (auto fragmentViewBox = identifierOrMediaFragment.spatialMediaFragment->viewBox(naturalDimensions())) {
+                    copyViewAttributesTo(view);
+                    view.setViewBox(*fragmentViewBox);
+                    return SelectedView { };
+                }
+            }
+
+            return std::nullopt;
+        }
+    );
 }
 
-std::optional<FloatRect> SVGSVGElement::viewBoxForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments)
+std::optional<FloatRect> SVGSVGElement::viewBoxForFragment(const SVGFragmentIdentifier& fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments)
 {
     Ref view = SVGViewSpec::create(*this);
     if (!resolveViewForFragment(fragmentIdentifier, allowsSpatialMediaFragments, view) || !view->hasValidViewBox())
@@ -992,7 +997,7 @@ bool SVGSVGElement::setViewForFragment(StringView fragmentIdentifier)
 
     bool hadUseCurrentView = m_useCurrentView;
     auto allowsSpatialMediaFragments = document().settings().svgSpatialMediaFragmentsEnabled() ? AllowsSpatialMediaFragments::Yes : AllowsSpatialMediaFragments::No;
-    auto selectedView = resolveViewForFragment(fragmentIdentifier, allowsSpatialMediaFragments, view);
+    auto selectedView = resolveViewForFragment(SVGFragmentIdentifier { fragmentIdentifier }, allowsSpatialMediaFragments, view);
     m_useCurrentView = selectedView.has_value();
 
     if (!selectedView)
