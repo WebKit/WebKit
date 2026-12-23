@@ -198,6 +198,27 @@ WI.TargetManager = class TargetManager extends WI.Object
         return null;
     }
 
+    frameTargetForFrameIdentifier(frameIdentifier)
+    {
+        if (!frameIdentifier)
+            return null;
+
+        let fallbackTarget = null;
+        for (let target of this._targets.values()) {
+            if (!(target instanceof WI.FrameTarget))
+                continue;
+
+            if (target.frameIdentifier === frameIdentifier)
+                return target;
+
+            // COMPATIBILITY (macOS X.Y, iOS X.Y): `Target.TargetInfo.frameId` did not exist yet.
+            if (!target.frameIdentifier && target.executionContext?.frameId === frameIdentifier)
+                fallbackTarget ||= target;
+        }
+
+        return fallbackTarget;
+    }
+
     addTarget(target)
     {
         console.assert(target);
@@ -324,7 +345,7 @@ WI.TargetManager = class TargetManager extends WI.Object
     _createTarget(parentTarget, targetInfo, connection)
     {
         // COMPATIBILITY (iOS 13.0): `Target.TargetInfo.isProvisional` and `Target.TargetInfo.isPaused` did not exist yet.
-        let {targetId, type, isProvisional, isPaused, processIdentifier} = targetInfo;
+        let {targetId, type, isProvisional, isPaused, processIdentifier, frameId} = targetInfo;
 
         switch (type) {
         case InspectorBackend.Enum.Target.TargetInfoType.Page:
@@ -337,7 +358,7 @@ WI.TargetManager = class TargetManager extends WI.Object
             return new WI.WorkerTarget(parentTarget, targetId, null, WI.UIString("ServiceWorker"), connection, {isPaused});
         case InspectorBackend.Enum.Target.TargetInfoType.Frame:
             // FIXME: <https://webkit.org/b/298977> Consider setting a more meaningful name for the frame target.
-            return new WI.FrameTarget(parentTarget, targetId, WI.UIString("Frame"), connection, {isProvisional, isPaused, processIdentifier});
+            return new WI.FrameTarget(parentTarget, targetId, WI.UIString("Frame"), connection, {isProvisional, isPaused, processIdentifier, frameIdentifier: frameId});
         }
 
         throw "Unknown Target type: " + type;

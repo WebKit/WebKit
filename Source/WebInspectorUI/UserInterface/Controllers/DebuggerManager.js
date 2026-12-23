@@ -529,18 +529,22 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
 
     // Resolves a script identifier from a stack trace payload, which may name a script that `target`
     // does not own. Pass `deliveredOnTarget` only when the payload arrived over `target`'s own
-    // connection. Prefer `scriptForIdentifier` wherever the caller knows the target owns the identifier.
-    scriptForStackTraceIdentifier(id, target, {deliveredOnTarget} = {})
+    // connection. Pass `sameProcess` when the payload arrived on another connection (such as a proxied
+    // Network event) but is known to have been captured in `target`'s process; this only searches
+    // same-process frame targets and never triggers the page-target fallback. Prefer
+    // `scriptForIdentifier` wherever the caller knows the target owns the identifier.
+    scriptForStackTraceIdentifier(id, target, {deliveredOnTarget, sameProcess} = {})
     {
         let script = this.scriptForIdentifier(id, target);
         if (script)
             return script;
 
-        if (!deliveredOnTarget)
+        if (!deliveredOnTarget && !sameProcess)
             return null;
 
-        // Only a frame target's connection is bound to a single process, where script identifiers are unique.
-        // A page target also relays events from other processes, so it must not search other targets.
+        // A frame target belongs to a single process, where script identifiers are unique across its
+        // frames. A page target also relays events from other processes, so it must not search other
+        // targets here.
         if (target instanceof WI.FrameTarget && target.processIdentifier) {
             for (let [otherTarget, targetData] of this._targetDebuggerDataMap) {
                 if (otherTarget === target || !(otherTarget instanceof WI.FrameTarget) || otherTarget.processIdentifier !== target.processIdentifier)
@@ -557,7 +561,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         // frame's process, so an identifier delivered on it names a script in that process. A payload that is
         // only resolved against the page target, such as a Network initiator, may come from any process, and
         // script identifiers collide across processes.
-        if (!(target instanceof WI.PageTarget))
+        if (!deliveredOnTarget || !(target instanceof WI.PageTarget))
             return null;
 
         let mainFrame = WI.networkManager.mainFrame;

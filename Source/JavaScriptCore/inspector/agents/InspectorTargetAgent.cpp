@@ -124,6 +124,8 @@ static Ref<Protocol::Target::TargetInfo> buildTargetInfoObject(const InspectorTa
         result->setIsPaused(true);
     if (auto processIdentifier = target.processIdentifier(); !processIdentifier.isEmpty())
         result->setProcessIdentifier(processIdentifier);
+    if (auto frameIdentifier = target.frameIdentifier(); !frameIdentifier.isEmpty())
+        result->setFrameId(frameIdentifier);
     return result;
 }
 
