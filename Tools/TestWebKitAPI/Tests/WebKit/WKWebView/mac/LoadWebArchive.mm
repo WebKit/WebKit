@@ -38,6 +38,7 @@
 #import <WebKit/WKWebView.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <WebKit/WKWebpagePreferencesPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/RetainPtr.h>
@@ -733,6 +734,79 @@ TEST(LoadWebArchive, QuarantinedWebArchiveWithFragmentInName)
     EXPECT_FALSE(loaded);
 
     [[NSFileManager defaultManager] removeItemAtPath:directory.get() error:nil];
+}
+
+TEST(LoadWebArchive, ShouldIgnoreWebsiteDataStoreFromWebpagePreferences)
+{
+    NSDictionary *archive = @{
+        @"WebMainResource" : @{
+            @"WebResourceData" : [@"<script>try { window.result = typeof document.cookie; } catch (error) { window.result = error.name; }</script>" dataUsingEncoding:NSUTF8StringEncoding],
+            @"WebResourceFrameName" : @"",
+            @"WebResourceMIMEType" : @"text/html",
+            @"WebResourceTextEncodingName" : @"UTF-8",
+            @"WebResourceURL" : @"https://webkit.org/"
+        }
+    };
+    NSData *archiveData = [NSPropertyListSerialization dataWithPropertyList:archive format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"WebpagePreferencesStore-%@.webarchive", NSUUID.UUID.UUIDString]];
+    EXPECT_TRUE([archiveData writeToFile:path atomically:YES]);
+
+    RetainPtr dataStore = [WKWebsiteDataStore nonPersistentDataStore];
+    __block bool done = false;
+    RetainPtr cookie = [NSHTTPCookie cookieWithProperties:@{
+        NSHTTPCookiePath: @"/",
+        NSHTTPCookieName: @"name",
+        NSHTTPCookieValue: @"value",
+        NSHTTPCookieDomain: @"webkit.org",
+    }];
+    [[dataStore httpCookieStore] setCookie:cookie.get() completionHandler:^{
+        done = true;
+    }];
+    Util::run(&done);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:adoptNS([WKWebViewConfiguration new]).get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *, WKWebpagePreferences *preferences, void (^completionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        preferences._websiteDataStore = dataStore.get();
+        completionHandler(WKNavigationActionPolicyAllow, preferences);
+    };
+    __block bool webProcessTerminated = false;
+    __block RetainPtr<NSError> loadError;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        done = true;
+    };
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *error) {
+        loadError = error;
+        done = true;
+    };
+    navigationDelegate.get().didFailNavigation = ^(WKWebView *, WKNavigation *, NSError *error) {
+        loadError = error;
+        done = true;
+    };
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+        done = true;
+    };
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    done = false;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL fileURLWithPath:path isDirectory:NO]]];
+    Util::run(&done);
+    EXPECT_NULL(loadError.get());
+    EXPECT_FALSE(webProcessTerminated);
+    if (!webProcessTerminated) {
+        EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"window.result"], "string");
+        EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"document.cookie"], "");
+    }
+
+    done = false;
+    [webView reload];
+    Util::run(&done);
+    [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+    EXPECT_NULL(loadError.get());
+    EXPECT_FALSE(webProcessTerminated);
+    if (!webProcessTerminated)
+        EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"window.result"], "string");
 }
 
 } // namespace TestWebKitAPI
