@@ -182,6 +182,7 @@
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/spi/darwin/SandboxSPI.h>
+#import <wtf/text/StringHash.h>
 #import <wtf/text/StringToIntegerConversion.h>
 
 #if ENABLE(GPU_PROCESS) && PLATFORM(COCOA)
@@ -1413,7 +1414,7 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
     }
 
     bool allowLowEntropyException = !(hasOptedInToLinkDecorationFiltering || needsConsistentQueryParameterFiltering);
-    HashSet<String> keysWithLowEntropyException;
+    HashSet<String, ASCIICaseInsensitiveHash> keysWithLowEntropyException;
     const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [&](StringImpl* key, StringImpl* value, StringView rawParameter) {
         Borrow linkDecorationFilteringData { m_internals->linkDecorationFilteringData };
         auto it = linkDecorationFilteringData->find(key);
@@ -1606,7 +1607,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
 
             return linkComponentRules->containsIf([&](const auto& rule) {
                 return rule.component == LinkComponent::Query
-                    && rule.queryParameter == key
+                    && equalIgnoringASCIICase(rule.queryParameter.impl(), key)
                     && linkComponentRuleAppliesToURL(rule, url, domain, navigationSourceURL, navigationSourceDomain)
                     && matchesLinkComponentPattern(rule.pattern, value);
             });
