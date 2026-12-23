@@ -27,6 +27,7 @@
 #include <WebCore/TextFlags.h>
 #include <WebCore/TextSpacing.h>
 #include <WebCore/WritingMode.h>
+#include <optional>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/StringView.h>
 
@@ -47,8 +48,14 @@ class TextRun final {
 public:
     struct Spacing {
         float xPos { 0 }; // Relative to the left start of the line, not of the containing block. Only used for the width of tabs.
+        std::optional<TabSize> tabSize { }; // Tabs are drawn as spaces when unset.
+        float horizontalGlyphStretch { 1 };
         float expansion { 0 };
         ExpansionBehavior expansionBehavior { };
+        TextSpacing::SpacingState textSpacingState { };
+        bool isDisabled { false }; // Ignores letter-spacing, word-spacing and expansion.
+
+        bool operator==(const Spacing&) const = default;
     };
 
     struct Parameters {
@@ -70,16 +77,10 @@ public:
 
     TextRun(const String& text, const Parameters& parameters)
         : m_text(text)
-        , m_tabSize(0)
-        , m_xpos(parameters.spacing.xPos)
-        , m_horizontalGlyphStretch(1)
-        , m_expansion(parameters.spacing.expansion)
-        , m_expansionBehavior(parameters.spacing.expansionBehavior)
-        , m_allowTabs(false)
-        , m_direction(static_cast<unsigned>(parameters.direction))
+        , m_spacing(parameters.spacing)
+        , m_direction(parameters.direction)
         , m_directionalOverride(parameters.directionalOverride)
         , m_characterScanForCodePath(parameters.characterScanForCodePath)
-        , m_disableSpacing(false)
     {
         ASSERT(!m_text.isNull());
     }
@@ -91,37 +92,16 @@ public:
 
     explicit TextRun(WTF::HashTableDeletedValueType)
         : m_text(WTF::HashTableDeletedValue)
-        , m_tabSize(0)
-        , m_xpos(0)
-        , m_horizontalGlyphStretch(0)
-        , m_expansion(0)
-        , m_expansionBehavior(ExpansionBehavior::defaultBehavior())
-        , m_allowTabs(0)
-        , m_direction(0)
-        , m_directionalOverride(0)
-        , m_characterScanForCodePath(0)
-        , m_disableSpacing(0)
     {
     }
 
     explicit TextRun(WTF::HashTableEmptyValueType)
-        : m_text()
-        , m_tabSize(0)
-        , m_xpos(0)
-        , m_horizontalGlyphStretch(0)
-        , m_expansion(0)
-        , m_expansionBehavior(ExpansionBehavior::defaultBehavior())
-        , m_allowTabs(0)
-        , m_direction(0)
-        , m_directionalOverride(0)
-        , m_characterScanForCodePath(0)
-        , m_disableSpacing(0)
     {
     }
 
     TextRun(const TextRun&) = default;
     TextRun& operator=(const TextRun&) = default;
-    bool operator==(const TextRun&) const;
+    bool operator==(const TextRun&) const = default;
 
     bool isHashTableEmptyValue() const { return m_text.isNull(); }
     bool isHashTableDeletedValue() const { return m_text.isHashTableDeletedValue(); }
@@ -153,25 +133,16 @@ public:
 
     void setText(StringView text) { ASSERT(!text.isNull()); m_text = text.toStringWithoutCopying(); }
 
-    float horizontalGlyphStretch() const { return m_horizontalGlyphStretch; }
-    void setHorizontalGlyphStretch(float scale) { m_horizontalGlyphStretch = scale; }
+    const Spacing& spacing() const LIFETIME_BOUND { return m_spacing; }
+    Spacing& spacing() LIFETIME_BOUND { return m_spacing; }
 
-    bool allowTabs() const { return m_allowTabs; }
-    const TabSize& tabSize() const LIFETIME_BOUND { return m_tabSize; }
-    void setTabSize(bool, const TabSize&);
-
-    float xPos() const { return m_xpos; }
-    float expansion() const { return m_expansion; }
-    ExpansionBehavior expansionBehavior() const { return m_expansionBehavior; }
-    TextDirection direction() const { return static_cast<TextDirection>(m_direction); }
-    bool rtl() const { return static_cast<TextDirection>(m_direction) == TextDirection::RTL; }
-    bool ltr() const { return static_cast<TextDirection>(m_direction) == TextDirection::LTR; }
+    TextDirection direction() const { return m_direction; }
+    bool rtl() const { return m_direction == TextDirection::RTL; }
+    bool ltr() const { return m_direction == TextDirection::LTR; }
     bool directionalOverride() const { return m_directionalOverride; }
     bool characterScanForCodePath() const { return m_characterScanForCodePath; }
-    bool spacingDisabled() const { return m_disableSpacing; }
 
-    void disableSpacing() { m_disableSpacing = true; }
-    void setDirection(TextDirection direction) { m_direction = static_cast<unsigned>(direction); }
+    void setDirection(TextDirection direction) { m_direction = direction; }
     void setDirectionalOverride(bool override) { m_directionalOverride = override; }
     void setCharacterScanForCodePath(bool scan) { m_characterScanForCodePath = scan; }
     StringView text() const LIFETIME_BOUND { return m_text; }
@@ -180,34 +151,13 @@ public:
 
     const String& textAsString() const LIFETIME_BOUND { return m_text; }
 
-    void setTextSpacingState(TextSpacing::SpacingState spacingState) { m_textSpacingState = spacingState; }
-    TextSpacing::SpacingState textSpacingState() const { return m_textSpacingState; }
-
 private:
     String m_text;
-
-    TabSize m_tabSize;
-
-    float m_xpos;
-    float m_horizontalGlyphStretch;
-
-    float m_expansion;
-    ExpansionBehavior m_expansionBehavior;
-
-    TextSpacing::SpacingState m_textSpacingState;
-
-    unsigned m_allowTabs : 1;
-    unsigned m_direction : 1;
-    unsigned m_directionalOverride : 1;
-    unsigned m_characterScanForCodePath : 1;
-    unsigned m_disableSpacing : 1;
+    Spacing m_spacing;
+    TextDirection m_direction { TextDirection::LTR };
+    bool m_directionalOverride { false };
+    bool m_characterScanForCodePath { true };
 };
-
-inline void TextRun::setTabSize(bool allow, const TabSize& size)
-{
-    m_allowTabs = allow;
-    m_tabSize = size;
-}
 
 inline TextRun TextRun::isolatedCopy() const
 {

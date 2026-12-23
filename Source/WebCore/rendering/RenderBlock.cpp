@@ -2436,9 +2436,13 @@ static TextRun constructTextRunFromString(String&& string, const Style::Computed
 
     // This replacement doesn't affect string indices. We're replacing a single Unicode code unit with another Unicode code unit.
     auto updatedString = RenderBlock::updateSecurityDiscCharacters(style, WTF::move(string));
-    TextRun run { WTF::move(updatedString), { .direction = textDirection, .directionalOverride = directionalOverride } };
-    run.setTabSize(!style.collapseWhiteSpace(), Style::toPlatform(style.tabSize(), style.usedZoomForLength()));
-    return run;
+    return TextRun { WTF::move(updatedString), {
+        .direction = textDirection,
+        .directionalOverride = directionalOverride,
+        .spacing = {
+            .tabSize = style.collapseWhiteSpace() ? std::nullopt : std::make_optional(Style::toPlatform(style.tabSize(), style.usedZoomForLength())),
+        },
+    } };
 }
 
 TextRun RenderBlock::constructTextRun(StringView stringView, const Style::ComputedStyle& style, TextRunFlags flags)

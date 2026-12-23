@@ -52,7 +52,7 @@ ComplexTextController::ComplexTextController(const FontCascade& fontCascade, con
     , m_expansion(run, TextExpansion::Order::Visual)
     , m_mayUseNaturalWritingDirection(mayUseNaturalWritingDirection)
     , m_forTextEmphasis(forTextEmphasis)
-    , m_textSpacingState(run.textSpacingState())
+    , m_textSpacingState(run.spacing().textSpacingState)
 {
     collectComplexTextRuns();
 
@@ -608,7 +608,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             char16_t character = charactersSpan[characterIndex];
 
             bool treatAsSpace = TextRenderingPolicies::treatAsSpace(character);
-            bool isTabWithTabStops = character == tabCharacter && m_run.allowTabs();
+            bool isTabWithTabStops = character == tabCharacter && m_run.spacing().tabSize;
             CGGlyph glyph = glyphs[glyphIndex];
             FloatSize advance = treatAsSpace ? FloatSize(spaceWidth, advances[glyphIndex].height()) : advances[glyphIndex];
 
@@ -624,7 +624,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             float advanceAdjustmentExcludedFromMarkCompensation = 0;
 
             if (isTabWithTabStops) {
-                advance.setWidth(m_fontCascade.tabWidth(font.get(), m_run.tabSize(), m_run.xPos() + m_totalAdvance.width()));
+                advance.setWidth(m_fontCascade.tabWidth(font.get(), *m_run.spacing().tabSize, m_run.spacing().xPos + m_totalAdvance.width()));
                 // Like simple text path in WidthIterator::applyCSSVisibilityRules,
                 // make tabCharacter glyph invisible after advancing.
                 glyph = deletedGlyph;
@@ -646,8 +646,8 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             }
 
             // Like WidthIterator::applyHorizontalGlyphStretch(), stretch the shaped advance before any spacing is added.
-            if (m_run.horizontalGlyphStretch() != 1 && character != tabCharacter)
-                advance.setWidth(advance.width() * m_run.horizontalGlyphStretch());
+            if (m_run.spacing().horizontalGlyphStretch != 1 && character != tabCharacter)
+                advance.setWidth(advance.width() * m_run.spacing().horizontalGlyphStretch);
 
             if (!glyphIndex) {
                 advance.expand(complexTextRun->initialAdvance().width(), complexTextRun->initialAdvance().height());
@@ -692,7 +692,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 advance.expand(expansion.right, 0);
 
                 // Account for word-spacing. Test for it first: it is rare, and the rest of these checks are not free.
-                if (m_fontCascade.wordSpacing() && treatAsSpace && (character != '\t' || !m_run.allowTabs()) && (characterIndex > 0 || runIndex > 0 || character == noBreakSpace))
+                if (m_fontCascade.wordSpacing() && treatAsSpace && (character != '\t' || !m_run.spacing().tabSize) && (characterIndex > 0 || runIndex > 0 || character == noBreakSpace))
                     advance.expand(m_fontCascade.wordSpacing(), 0);
             }
 

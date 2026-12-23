@@ -184,13 +184,14 @@ public:
         if (shapingContext.hasWordSpacingOrLetterSpacing)
             return nullptr;
         // The run's spacing is not part of the key.
-        if (run.expansion() || run.horizontalGlyphStretch() != 1)
+        auto& spacing = run.spacing();
+        if (spacing.expansion || spacing.horizontalGlyphStretch != 1)
             return nullptr;
         // If a tab occurs inside a word, the width of the word varies based on its position on the line.
-        if (run.allowTabs() && run.text().contains(tabCharacter))
+        if (spacing.tabSize && run.text().contains(tabCharacter))
             return nullptr;
         // width calculation with text-spacing depends on context of adjacent characters.
-        if (shapingContext.hasTextSpacing && (run.textSpacingState().lastCharacterClassFromPreviousRun == TextSpacing::CharacterClass::Ideograph || invalidateCacheForTextSpacing(run)))
+        if (shapingContext.hasTextSpacing && (spacing.textSpacingState.lastCharacterClassFromPreviousRun == TextSpacing::CharacterClass::Ideograph || invalidateCacheForTextSpacing(run)))
             return nullptr;
 
         return add(run.text(), WTF::move(entry), run.direction(), run.directionalOverride() ? DirectionalOverride::Yes : DirectionalOverride::No);

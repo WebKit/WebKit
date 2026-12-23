@@ -29,6 +29,8 @@
 
 #pragma once
 
+#include <wtf/text/TextStream.h>
+
 namespace WebCore {
 
 enum TabSizeValueType {
@@ -66,5 +68,10 @@ struct TabSize {
     float m_value { 0 };
     bool m_isSpaces { false };
 };
+
+inline WTF::TextStream& operator<<(WTF::TextStream& ts, const TabSize& tabSize)
+{
+    return ts << tabSize.value() << (tabSize.isSpaces() ? " spaces"_s : "px"_s);
+}
 
 } // namespace WebCore

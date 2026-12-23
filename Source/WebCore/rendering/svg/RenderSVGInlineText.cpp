@@ -147,7 +147,7 @@ static int offsetForPositionInFragment(const InlineIterator::SVGTextBox& textBox
     AffineTransform fragmentTransform;
     fragment.buildFragmentTransform(fragmentTransform);
     if (!fragmentTransform.isIdentity())
-        textRun.setHorizontalGlyphStretch(narrowPrecisionToFloat(fragmentTransform.xScale()));
+        textRun.spacing().horizontalGlyphStretch = narrowPrecisionToFloat(fragmentTransform.xScale());
 
     const bool includePartialGlyphs = true;
     return fragment.characterOffset - textBox.start() + textBox.renderer().scaledFont().offsetForPosition(textRun, position * scalingFactor, includePartialGlyphs);

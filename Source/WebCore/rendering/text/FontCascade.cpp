@@ -1037,7 +1037,7 @@ void FontCascade::adjustSelectionRectForComplexText(const TextRun& run, LayoutRe
 
 void FontCascade::adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun& run, LayoutRect& selectionRect, unsigned from, unsigned to) const
 {
-    bool whitespaceIsCollapsed = !run.allowTabs();
+    bool whitespaceIsCollapsed = !run.spacing().tabSize;
     float beforeWidth = widthForSimpleTextWithFixedPitch(run.text().left(from), whitespaceIsCollapsed);
     float afterWidth = widthForSimpleTextWithFixedPitch(run.text().left(to), whitespaceIsCollapsed);
     if (run.rtl()) {

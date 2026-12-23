@@ -888,9 +888,9 @@ bool TextBoxPainter::paintForegroundForShapeRange(TextPainter& textPainter)
             .xPos = paintRect.x(),
             .expansion = expansion.horizontalExpansion,
             .expansionBehavior = expansion.behavior,
+            .isDisabled = true,
         },
     } };
-    run.disableSpacing();
 
     textPainter.paintRange(run, paintRect, textOriginFromPaintRect(paintRect), 0, shapedContent.text.length());
     return true;

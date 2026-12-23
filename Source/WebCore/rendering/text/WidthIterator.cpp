@@ -311,9 +311,9 @@ auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBuff
 
     auto character = m_run[currentCharacterIndex];
 
-    if (character == tabCharacter && m_run.allowTabs()) {
+    if (character == tabCharacter && m_run.spacing().tabSize) {
         Ref font = glyphBuffer.fontAt(trailingGlyphIndex);
-        auto newWidth = m_fontCascade.tabWidth(font, m_run.tabSize(), position);
+        auto newWidth = m_fontCascade.tabWidth(font, *m_run.spacing().tabSize, position);
         auto currentWidth = width(glyphBuffer.advanceAt(trailingGlyphIndex));
         rightAdditionalWidth += newWidth - currentWidth;
     }
@@ -328,7 +328,7 @@ auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBuff
         if (baseWidth)
             rightAdditionalWidth += m_fontCascade.letterSpacing();
 
-        if (treatAsSpace && (character != tabCharacter || !m_run.allowTabs()) && (currentCharacterIndex || character == noBreakSpace) && m_fontCascade.wordSpacing())
+        if (treatAsSpace && (character != tabCharacter || !m_run.spacing().tabSize) && (currentCharacterIndex || character == noBreakSpace) && m_fontCascade.wordSpacing())
             rightAdditionalWidth += m_fontCascade.wordSpacing();
 
         bool isLeftmostCharacter = !currentCharacterIndex;
@@ -413,7 +413,7 @@ static CharacterToGlyphMapping buildCharacterToGlyphMapping(const GlyphBuffer& g
 
 void WidthIterator::applyHorizontalGlyphStretch(GlyphBuffer& glyphBuffer, unsigned glyphBufferStartIndex)
 {
-    if (m_run.horizontalGlyphStretch() == 1)
+    if (m_run.spacing().horizontalGlyphStretch == 1)
         return;
 
     for (unsigned glyphIndex = glyphBufferStartIndex; glyphIndex < glyphBuffer.size(); ++glyphIndex) {
@@ -424,7 +424,7 @@ void WidthIterator::applyHorizontalGlyphStretch(GlyphBuffer& glyphBuffer, unsign
             continue;
 
         auto currentAdvance = width(glyphBuffer.advanceAt(glyphIndex));
-        auto newAdvance = currentAdvance * m_run.horizontalGlyphStretch();
+        auto newAdvance = currentAdvance * m_run.spacing().horizontalGlyphStretch;
         glyphBuffer.expandAdvance(glyphIndex, newAdvance - currentAdvance);
         m_runWidthSoFar += newAdvance - currentAdvance;
     }
@@ -449,8 +449,8 @@ void WidthIterator::applyExtraSpacingAfterShaping(GlyphBuffer& glyphBuffer, unsi
     auto [characterIndexToGlyphIndexRange, advanceWidths] = buildCharacterToGlyphMapping(glyphBuffer, glyphBufferStartIndex, m_run.length());
     applyHorizontalGlyphStretch(glyphBuffer, glyphBufferStartIndex);
 
-    auto previousCharacterClass = m_run.textSpacingState().lastCharacterClassFromPreviousRun;
-    float position = m_run.xPos() + startingRunWidth;
+    auto previousCharacterClass = m_run.spacing().textSpacingState.lastCharacterClassFromPreviousRun;
+    float position = m_run.spacing().xPos + startingRunWidth;
     auto textAutospace = m_fontCascade.fontDescription().textAutospace();
     for (auto characterIndex = characterStartIndex; characterIndex < characterDestinationIndex; ++characterIndex) {
         auto& glyphIndexRange = characterIndexToGlyphIndexRange[characterIndex];
@@ -600,7 +600,7 @@ void WidthIterator::advance(unsigned offset, GlyphBuffer& glyphBuffer)
         m_leftoverJustificationWidth = 0;
     }
 
-    if (m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining()) || m_containsTabs || m_run.horizontalGlyphStretch() != 1 || !m_fontCascade.fontDescription().textAutospace().isNoAutospace())
+    if (m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining()) || m_containsTabs || m_run.spacing().horizontalGlyphStretch != 1 || !m_fontCascade.fontDescription().textAutospace().isNoAutospace())
         applyExtraSpacingAfterShaping(glyphBuffer, characterStartIndex, glyphBufferStartIndex, offset, startingRunWidth);
 
     applyCSSVisibilityRules(glyphBuffer, glyphBufferStartIndex);

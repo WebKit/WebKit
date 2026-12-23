@@ -532,13 +532,13 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAFollowingMark)
 
     std::array<char16_t, 3> characters { 'a', '\t', 0x336 };
     TextRun textRun { StringView(characters) };
-    textRun.setTabSize(true, TabSize(8));
+    textRun.spacing().tabSize = TabSize(8);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(makeMarkOnBaseRun(font.primaryFont(), std::span { characters }));
     ComplexTextController controller(font, textRun, runs);
 
     // The tab starts where the leading glyph ended, so that is the position the next tab stop is measured from.
-    auto tabWidth = font.tabWidth(font.primaryFont(), textRun.tabSize(), leadingGlyphAdvance);
+    auto tabWidth = font.tabWidth(font.primaryFont(), *textRun.spacing().tabSize, leadingGlyphAdvance);
     EXPECT_GT(tabWidth, 0);
     // Otherwise the substitution would be a no-op and the test could not tell compensated from uncompensated.
     EXPECT_NE(tabWidth, clusterAdvance);
@@ -640,13 +640,13 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAMarkInRTL)
 
     std::array<char16_t, 4> characters { 0x627, 0x336, '\t', 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    textRun.setTabSize(true, TabSize(8));
+    textRun.spacing().tabSize = TabSize(8);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(makeMarkOnBaseRunRTL(font.primaryFont(), std::span { characters }));
     ComplexTextController controller(font, textRun, runs);
 
     // The tab is the first glyph with an advance, so the next tab stop is measured from zero.
-    auto tabWidth = font.tabWidth(font.primaryFont(), textRun.tabSize(), 0);
+    auto tabWidth = font.tabWidth(font.primaryFont(), *textRun.spacing().tabSize, 0);
     EXPECT_GT(tabWidth, 0);
     // Otherwise the substitution would be a no-op and the test could not tell compensated from uncompensated.
     EXPECT_NE(tabWidth, clusterAdvance);

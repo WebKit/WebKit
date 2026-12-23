@@ -36,30 +36,26 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(TextRun);
 
 struct ExpectedTextRunSize final {
     String text;
-    TabSize tabSize;
-    float float1;
-    float float2;
-    float float3;
-    ExpansionBehavior expansionBehavior;
-    TextSpacing::SpacingState spacingState;
-    unsigned bitfields : 5;
+    std::optional<TabSize> tabSize;
+    std::array<float, 3> floats;
+    std::array<uint8_t, 7> bytes;
 };
 
 static_assert(sizeof(TextRun) == sizeof(ExpectedTextRunSize), "TextRun should be small");
 
 TextStream& operator<<(TextStream& ts, const TextRun& textRun)
 {
+    auto& spacing = textRun.spacing();
     ts.dumpProperty("text"_s, textRun.text());
-    ts.dumpProperty("tab-size"_s, textRun.tabSize());
-    ts.dumpProperty("x-pos"_s, textRun.xPos());
-    ts.dumpProperty("horizontal-glyph-streatch"_s, textRun.horizontalGlyphStretch());
-    ts.dumpProperty("expansion"_s, textRun.expansion());
-    ts.dumpProperty("expansion-behavior"_s, textRun.expansionBehavior());
-    ts.dumpProperty("allow-tabs"_s, textRun.allowTabs());
+    ts.dumpProperty("x-pos"_s, spacing.xPos);
+    ts.dumpProperty("tab-size"_s, spacing.tabSize);
+    ts.dumpProperty("expansion"_s, spacing.expansion);
+    ts.dumpProperty("expansion-behavior"_s, spacing.expansionBehavior);
+    ts.dumpProperty("horizontal-glyph-stretch"_s, spacing.horizontalGlyphStretch);
+    ts.dumpProperty("spacing-disabled"_s, spacing.isDisabled);
     ts.dumpProperty("direction"_s, textRun.direction());
     ts.dumpProperty("directional-override"_s, textRun.directionalOverride());
     ts.dumpProperty("character-scan-for-code-path"_s, textRun.characterScanForCodePath());
-    ts.dumpProperty("spacing-disabled"_s, textRun.spacingDisabled());
     return ts;
 }
 

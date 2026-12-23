@@ -37,25 +37,19 @@ inline void add(Hasher& hasher, const ExpansionBehavior& expansionBehavior)
     add(hasher, expansionBehavior.left, expansionBehavior.right);
 }
 
-inline void add(Hasher& hasher, const TextRun& textRun)
+inline void add(Hasher& hasher, const TabSize& tabSize)
 {
-    add(hasher, textRun.m_text, textRun.m_tabSize, textRun.m_xpos, textRun.m_horizontalGlyphStretch, textRun.m_expansion, textRun.m_expansionBehavior, textRun.m_allowTabs, textRun.m_direction, textRun.m_directionalOverride, textRun.m_characterScanForCodePath, textRun.m_disableSpacing);
+    add(hasher, tabSize.value(), tabSize.isSpaces());
 }
 
-inline bool TextRun::operator==(const TextRun& other) const
+inline void add(Hasher& hasher, const TextRun::Spacing& spacing)
 {
-    return m_text == other.m_text
-        && m_tabSize == other.m_tabSize
-        && m_xpos == other.m_xpos
-        && m_horizontalGlyphStretch == other.m_horizontalGlyphStretch
-        && m_expansion == other.m_expansion
-        && m_expansionBehavior == other.m_expansionBehavior
-        && m_allowTabs == other.m_allowTabs
-        && m_direction == other.m_direction
-        && m_directionalOverride == other.m_directionalOverride
-        && m_characterScanForCodePath == other.m_characterScanForCodePath
-        && m_disableSpacing == other.m_disableSpacing
-        && m_textSpacingState == other.m_textSpacingState;
+    add(hasher, spacing.xPos, spacing.tabSize, spacing.expansion, spacing.expansionBehavior, spacing.textSpacingState.lastCharacterClassFromPreviousRun, spacing.horizontalGlyphStretch, spacing.isDisabled);
+}
+
+inline void add(Hasher& hasher, const TextRun& textRun)
+{
+    add(hasher, textRun.m_text, textRun.m_spacing, textRun.m_direction, textRun.m_directionalOverride, textRun.m_characterScanForCodePath);
 }
 
 } // namespace WebCore

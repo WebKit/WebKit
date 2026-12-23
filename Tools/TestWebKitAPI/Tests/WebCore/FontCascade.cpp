@@ -225,13 +225,12 @@ TEST(FontCascadeTest, CachedWidthsDependOnRunSpacing)
 
     String text = "a b"_s;
     auto plainWidth = fontCascade.width(TextRun { text });
-    TextRun afterIdeograph { text };
-    afterIdeograph.setTextSpacingState({ TextSpacing::CharacterClass::Ideograph });
-    TextRun expanded { text, { .spacing = { .expansion = 10 } } };
+    TextRun::Spacing afterIdeograph { .textSpacingState = { TextSpacing::CharacterClass::Ideograph } };
+    TextRun::Spacing expanded { .expansion = 10 };
     // The cache only samples some of the widths.
     for (unsigned i = 0; i < 100; ++i) {
-        EXPECT_GT(fontCascade.width(afterIdeograph), plainWidth + 1);
-        EXPECT_NEAR(fontCascade.width(expanded), plainWidth + 10, 0.001);
+        EXPECT_GT(fontCascade.width(TextRun { text, { .spacing = afterIdeograph } }), plainWidth + 1);
+        EXPECT_NEAR(fontCascade.width(TextRun { text, { .spacing = expanded } }), plainWidth + 10, 0.001);
         EXPECT_NEAR(fontCascade.width(TextRun { text }), plainWidth, 0.001);
     }
 }

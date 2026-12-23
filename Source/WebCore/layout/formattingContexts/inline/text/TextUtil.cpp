@@ -131,12 +131,12 @@ InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontC
         auto run = WebCore::TextRun { StringView(text).substring(from, to - from), {
             .direction = direction,
             .directionalOverride = directionalOverride == DirectionalOverride::Yes,
-            .spacing = { .xPos = contentLogicalLeft },
+            .spacing = {
+                .xPos = contentLogicalLeft,
+                .tabSize = style->collapseWhiteSpace() ? std::nullopt : std::make_optional(Style::toPlatform(style->tabSize(), style->usedZoomForLength())),
+                .textSpacingState = spacingState,
+            },
         } };
-        if (!style->collapseWhiteSpace())
-            run.setTabSize(true, Style::toPlatform(style->tabSize(), style->usedZoomForLength()));
-        // FIXME: consider moving this to TextRun ctor
-        run.setTextSpacingState(spacingState);
         width = fontCascade.width(run, glyphOverflow);
     }
 

@@ -645,11 +645,12 @@ void SVGTextBoxPainter::paintText(const Style::ComputedStyle& style, const Style
 
 TextRun constructTextRun(StringView text, TextDirection direction, const Style::ComputedStyle& style)
 {
-    TextRun run { text, { .direction = direction, .directionalOverride = style.rtlOrdering() == Order::Visual } };
-
-    // We handle letter & word spacing ourselves.
-    run.disableSpacing();
-    return run;
+    return TextRun { text, {
+        .direction = direction,
+        .directionalOverride = style.rtlOrdering() == Order::Visual,
+        // We handle letter & word spacing ourselves.
+        .spacing = { .isDisabled = true },
+    } };
 }
 
 TextRun constructTextRun(StringView text, TextDirection direction, const Style::ComputedStyle& style, const SVGTextFragment& fragment)

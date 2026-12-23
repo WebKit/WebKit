@@ -140,17 +140,17 @@ auto TextExpansion::opportunities(StringView stringView, TextDirection direction
 
 float TextExpansion::amountPerOpportunity(const TextRun& run)
 {
-    if (!run.expansion())
+    if (!run.spacing().expansion)
         return 0;
 
-    auto count = opportunities(run.text(), run.direction(), run.expansionBehavior()).count;
-    return count ? run.expansion() / count : 0;
+    auto count = opportunities(run.text(), run.direction(), run.spacing().expansionBehavior).count;
+    return count ? run.spacing().expansion / count : 0;
 }
 
 TextExpansion::TextExpansion(const TextRun& run, Order order)
-    : m_remaining(run.expansion())
+    : m_remaining(run.spacing().expansion)
     , m_amountPerOpportunity(amountPerOpportunity(run))
-    , m_behavior(run.expansionBehavior())
+    , m_behavior(run.spacing().expansionBehavior)
     , m_direction(run.direction())
     , m_order(order)
     , m_isAfterExpansion(m_behavior.left == ExpansionBehavior::Behavior::Forbid)
