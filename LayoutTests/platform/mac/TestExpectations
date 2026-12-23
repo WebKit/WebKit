@@ -2545,3 +2545,5 @@ imported/w3c/web-platform-tests/service-workers/cache-storage/cache-add.https.an
 webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-repeated-include-crash.html [ Skip ]
 
 imported/w3c/web-platform-tests/fullscreen/api/document-fullscreen-keyboard-lock-multiple-elements.window.html [ Skip ]
+
+webkit.org/b/337308 [ Debug ] imported/w3c/web-platform-tests/css/css-break/firefox-bug-2021187-crash.html [ Skip ]

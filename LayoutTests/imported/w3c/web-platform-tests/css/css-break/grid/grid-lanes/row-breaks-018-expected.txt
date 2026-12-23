@@ -1,0 +1,4 @@
+
+FAIL Row geometry is independent of overflow compensation with writing-mode: vertical-lr assert_equals: Consumed overflow does not expand the item expected 0 but got 50
+FAIL Row geometry is independent of overflow compensation with overflow: hidden assert_equals: Consumed overflow does not expand the item expected 0 but got 50
+

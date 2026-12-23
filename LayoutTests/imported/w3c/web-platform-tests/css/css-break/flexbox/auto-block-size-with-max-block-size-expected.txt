@@ -1,0 +1,54 @@
+
+FAIL horizontal-tb, row wrap: no maximum assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL horizontal-tb, row wrap: maximum not reached assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL horizontal-tb, row wrap: maximum reached in the first fragment assert_array_equals: expected property 0 to be 100 but got 60 (expected array [100] got [60])
+FAIL horizontal-tb, row wrap: maximum reached partway through a later fragment assert_array_equals: lengths differ, expected array [100, 50] length 2, got [60] length 1
+FAIL horizontal-tb, row wrap: maximum reached at a later fragment boundary assert_array_equals: lengths differ, expected array [100, 100] length 2, got [60] length 1
+PASS horizontal-tb, row wrap: zero maximum
+PASS horizontal-tb, row wrap: minimum overrides maximum
+PASS horizontal-tb, row wrap: definite block-size
+FAIL horizontal-tb, column nowrap: no maximum assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL horizontal-tb, column nowrap: maximum not reached assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL horizontal-tb, column nowrap: maximum reached in the first fragment assert_array_equals: expected property 0 to be 100 but got 60 (expected array [100] got [60])
+FAIL horizontal-tb, column nowrap: maximum reached partway through a later fragment assert_array_equals: lengths differ, expected array [100, 50] length 2, got [60] length 1
+FAIL horizontal-tb, column nowrap: maximum reached at a later fragment boundary assert_array_equals: lengths differ, expected array [100, 100] length 2, got [60] length 1
+PASS horizontal-tb, column nowrap: zero maximum
+PASS horizontal-tb, column nowrap: minimum overrides maximum
+PASS horizontal-tb, column nowrap: definite block-size
+FAIL vertical-lr, row wrap: no maximum assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-lr, row wrap: maximum not reached assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-lr, row wrap: maximum reached in the first fragment assert_array_equals: expected property 0 to be 100 but got 60 (expected array [100] got [60])
+FAIL vertical-lr, row wrap: maximum reached partway through a later fragment assert_array_equals: lengths differ, expected array [100, 50] length 2, got [60] length 1
+FAIL vertical-lr, row wrap: maximum reached at a later fragment boundary assert_array_equals: lengths differ, expected array [100, 100] length 2, got [60] length 1
+PASS vertical-lr, row wrap: zero maximum
+PASS vertical-lr, row wrap: minimum overrides maximum
+PASS vertical-lr, row wrap: definite block-size
+FAIL vertical-lr, column nowrap: no maximum assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-lr, column nowrap: maximum not reached assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-lr, column nowrap: maximum reached in the first fragment assert_array_equals: expected property 0 to be 100 but got 60 (expected array [100] got [60])
+FAIL vertical-lr, column nowrap: maximum reached partway through a later fragment assert_array_equals: lengths differ, expected array [100, 50] length 2, got [60] length 1
+FAIL vertical-lr, column nowrap: maximum reached at a later fragment boundary assert_array_equals: lengths differ, expected array [100, 100] length 2, got [60] length 1
+PASS vertical-lr, column nowrap: zero maximum
+PASS vertical-lr, column nowrap: minimum overrides maximum
+PASS vertical-lr, column nowrap: definite block-size
+FAIL vertical-rl, row wrap: no maximum assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-rl, row wrap: maximum not reached assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-rl, row wrap: maximum reached in the first fragment assert_array_equals: expected property 0 to be 100 but got 60 (expected array [100] got [60])
+FAIL vertical-rl, row wrap: maximum reached partway through a later fragment assert_array_equals: lengths differ, expected array [100, 50] length 2, got [60] length 1
+FAIL vertical-rl, row wrap: maximum reached at a later fragment boundary assert_array_equals: lengths differ, expected array [100, 100] length 2, got [60] length 1
+PASS vertical-rl, row wrap: zero maximum
+PASS vertical-rl, row wrap: minimum overrides maximum
+PASS vertical-rl, row wrap: definite block-size
+FAIL vertical-rl, column nowrap: no maximum assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-rl, column nowrap: maximum not reached assert_array_equals: lengths differ, expected array [100, 100, 20] length 3, got [60] length 1
+FAIL vertical-rl, column nowrap: maximum reached in the first fragment assert_array_equals: expected property 0 to be 100 but got 60 (expected array [100] got [60])
+FAIL vertical-rl, column nowrap: maximum reached partway through a later fragment assert_array_equals: lengths differ, expected array [100, 50] length 2, got [60] length 1
+FAIL vertical-rl, column nowrap: maximum reached at a later fragment boundary assert_array_equals: lengths differ, expected array [100, 100] length 2, got [60] length 1
+PASS vertical-rl, column nowrap: zero maximum
+PASS vertical-rl, column nowrap: minimum overrides maximum
+PASS vertical-rl, column nowrap: definite block-size
+PASS row wrap, max-block-size: none: unforced breaks inside an item
+PASS row wrap, max-block-size: 1000px: unforced breaks inside an item
+PASS column nowrap, max-block-size: none: unforced breaks inside an item
+PASS column nowrap, max-block-size: 1000px: unforced breaks inside an item
+

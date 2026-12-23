@@ -1,0 +1,8 @@
+
+FAIL max-block-size: none: resizing a descendant reflows later columns assert_greater_than: The following block must move to the next column expected a number greater than 8 but got 8
+PASS max-block-size: none: insertion preserves later descendants
+FAIL max-block-size: 1100px: resizing a descendant reflows later columns assert_greater_than: The following block must move to the next column expected a number greater than 8 but got 8
+PASS max-block-size: 1100px: insertion preserves later descendants
+FAIL max-block-size: 2700px: resizing a descendant reflows later columns assert_greater_than: The following block must move to the next column expected a number greater than 8 but got 8
+PASS max-block-size: 2700px: insertion preserves later descendants
+
