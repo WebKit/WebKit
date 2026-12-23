@@ -829,6 +829,14 @@ void run(const TestConfig* config)
     RUN(testCheckTrue());
     RUN(testCheckTrueBeforeTerminalWithResult());
     RUN(testCheckLessThan());
+    RUN(testBranch64SignBitOrUnsignedRightShift(1));
+    RUN(testBranch64SignBitOrUnsignedRightShift(15));
+    RUN(testBranch64SignBitOrUnsignedRightShift(49));
+    RUN(testBranch64SignBitOrUnsignedRightShift(63));
+    RUN(testCheck64SignBitOrUnsignedRightShift(1));
+    RUN(testCheck64SignBitOrUnsignedRightShift(15));
+    RUN(testCheck64SignBitOrUnsignedRightShift(63));
+    RUN(testBranch64SignBitOrUnsignedRightShiftSharedOperand());
     RUN(testCheckMegaCombo());
     RUN(testCheckTrickyMegaCombo());
     RUN(testCheckTwoMegaCombos());

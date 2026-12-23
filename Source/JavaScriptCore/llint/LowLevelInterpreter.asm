@@ -186,10 +186,15 @@ const ValueFalse      = constexpr JSValue::ValueFalse
 const ValueTrue       = constexpr JSValue::ValueTrue
 const ValueUndefined  = constexpr JSValue::ValueUndefined
 const ValueNull       = constexpr JSValue::ValueNull
-const TagNumber       = constexpr JSValue::NumberTag
 const NotCellMask     = constexpr JSValue::NotCellMask
-const NotCellMaskLowBits = constexpr (JSValue::NotCellMask - JSValue::NumberTag)
-const LowestOfHighBits = constexpr JSValue::LowestOfHighBits
+const NumberMask      = constexpr JSValue::NumberMask
+const Int32Tag        = constexpr JSValue::Int32Tag
+const Int32UpperBound = constexpr JSValue::Int32UpperBound
+const DoubleMask      = constexpr JSValue::DoubleMask
+const NumberTagShift  = constexpr JSValue::NumberTagShift
+const TagRotationAmount = constexpr JSValue::TagRotationAmount
+const RotatedNotCellMask = constexpr JSValue::RotatedNotCellMask
+const RotatedDoubleMask = constexpr JSValue::RotatedDoubleMask
 
 if LARGE_TYPED_ARRAYS
     const SmallTypedArrayMaxLength = constexpr ArrayProfile::s_smallTypedArrayMaxLength
@@ -198,7 +203,7 @@ end
 const maxFrameExtentForSlowPathCall = constexpr maxFrameExtentForSlowPathCall
 
 if X86_64 or ARM64 or ARM64E or RISCV64
-    const CalleeSaveSpaceAsVirtualRegisters = 4
+    const CalleeSaveSpaceAsVirtualRegisters = 2
 elsif C_LOOP
     const CalleeSaveSpaceAsVirtualRegisters = 1
 else
@@ -347,30 +352,107 @@ end
 # - C calls are still given the Instruction* rather than the PC index.
 #   This requires an add before the call, and a sub after.
 const PC = t4 # When changing this, make sure LLIntPC is up to date in LLIntPCRanges.h
-if ARM64 or ARM64E
+if ARM64 or ARM64E or RISCV64
     const metadataTable = csr6
     const PB = csr7
-    const numberTag = csr8
-    const numberTagMask = TagNumber
-    const notCellMask = NotCellMask
-elsif RISCV64
-    const metadataTable = csr6
-    const PB = csr7
-    const numberTag = csr8
-    const numberTagMask = numberTag
-    const notCellMask = csr9
 elsif X86_64
     const metadataTable = csr1
     const PB = csr2
-    const numberTag = csr3
-    const numberTagMask = numberTag
-    const notCellMask = csr4
 elsif C_LOOP
     const PB = csr0
-    const numberTag = csr1
-    const numberTagMask = numberTag
-    const notCellMask = csr2
     const metadataTable = csr3
+end
+
+macro branchIfInt32(value, target)
+    if ARM64 or ARM64E
+        bcmpqlsro value, value, 15, target
+    else
+        bqlt value, Int32UpperBound, target
+    end
+end
+
+macro branchIfNotInt32(value, target)
+    if ARM64 or ARM64E
+        bcmpqlsrno value, value, 15, target
+    else
+        bqgteq value, Int32UpperBound, target
+    end
+end
+
+macro branchIfNumber(value, target)
+    if X86_64
+        x86_urshiftq_btqnz value, NumberTagShift, target
+    else
+        btqnz value, NumberMask, target
+    end
+end
+
+macro branchIfNotNumber(value, target)
+    if X86_64
+        x86_urshiftq_btqz value, NumberTagShift, target
+    else
+        btqz value, NumberMask, target
+    end
+end
+
+macro branchIfDouble(value, target)
+    if X86_64
+        x86_rotlq_btinz value, TagRotationAmount, RotatedDoubleMask, target
+    else
+        btqnz value, DoubleMask, target
+    end
+end
+
+macro branchIfNotDouble(value, target)
+    if X86_64
+        x86_rotlq_btiz value, TagRotationAmount, RotatedDoubleMask, target
+    else
+        btqz value, DoubleMask, target
+    end
+end
+
+macro branchIfCell(value, target)
+    if X86_64
+        x86_rotlq_btiz value, TagRotationAmount, RotatedNotCellMask, target
+    else
+        btqz value, NotCellMask, target
+    end
+end
+
+macro branchIfNotCell(value, target)
+    if X86_64
+        x86_rotlq_btinz value, TagRotationAmount, RotatedNotCellMask, target
+    else
+        btqnz value, NotCellMask, target
+    end
+end
+
+macro boxInt32(reg)
+    if X86_64
+        btsq 63, reg
+    else
+        orq Int32Tag, reg
+    end
+end
+
+macro boxDoubleBits(reg)
+    notq reg
+end
+
+macro unboxDoubleBits(reg)
+    notq reg
+end
+
+macro unboxDoubleBitsTo(src, dst)
+    notq src, dst
+end
+
+macro testIsNumber(value, dest)
+    if X86_64
+        x86_urshiftq_tqnz value, NumberTagShift, dest
+    else
+        tqnz value, NumberMask, dest
+    end
 end
 
 if GIGACAGE_ENABLED
@@ -866,18 +948,13 @@ macro preserveCalleeSavesUsedByLLInt()
     if C_LOOP
         storep metadataTable, -PtrSize[cfr]
     elsif ARM64 or ARM64E
-        storepairq csr8, csr9, -16[cfr]
-        storepairq csr6, csr7, -32[cfr]
+        storepairq csr6, csr7, -16[cfr]
     elsif X86_64
-        storep csr4, -8[cfr]
-        storep csr3, -16[cfr]
-        storep csr2, -24[cfr]
-        storep csr1, -32[cfr]
+        storep csr2, -8[cfr]
+        storep csr1, -16[cfr]
     elsif RISCV64
-        storep csr9, -8[cfr]
-        storep csr8, -16[cfr]
-        storep csr7, -24[cfr]
-        storep csr6, -32[cfr]
+        storep csr7, -8[cfr]
+        storep csr6, -16[cfr]
     end
 end
 
@@ -885,18 +962,13 @@ macro restoreCalleeSavesUsedByLLInt()
     if C_LOOP
         loadp -PtrSize[cfr], metadataTable
     elsif ARM64 or ARM64E
-        loadpairq -32[cfr], csr6, csr7
-        loadpairq -16[cfr], csr8, csr9
+        loadpairq -16[cfr], csr6, csr7
     elsif X86_64
-        loadp -32[cfr], csr1
-        loadp -24[cfr], csr2
-        loadp -16[cfr], csr3
-        loadp -8[cfr], csr4
+        loadp -16[cfr], csr1
+        loadp -8[cfr], csr2
     elsif RISCV64
-        loadp -32[cfr], csr6
-        loadp -24[cfr], csr7
-        loadp -16[cfr], csr8
-        loadp -8[cfr], csr9
+        loadp -16[cfr], csr6
+        loadp -8[cfr], csr7
     end
 end
 
@@ -1618,11 +1690,6 @@ end
     end
 
     loadp CodeBlock::m_metadata[t1], metadataTable
-
-    move TagNumber, numberTag
-    if not (ARM64 or ARM64E)
-        addq NotCellMaskLowBits, numberTag, notCellMask
-    end
 end
 
 # Expects that CodeBlock is in t1, which is what prologue() leaves behind.
@@ -2735,7 +2802,7 @@ end
 # t0 is callee
 # t2 is CallLinkInfo*
 macro virtualThunkFor(offsetOfJITCodeWithArityCheck, offsetOfCodeBlock, internalFunctionTrampoline, slowCase)
-    btqnz t0, NotCellMask, slowCase
+    branchIfNotCell(t0, slowCase)
     bbneq JSCell::m_type[t0], JSFunctionType, .notJSFunction
     loadp JSFunction::m_executableOrRareData[t0], t5
     btpz t5, (constexpr JSFunction::rareDataTag), .isExecutable
@@ -2811,7 +2878,7 @@ end)
 # t0 is callee
 # t2 is CallLinkInfo*
 op(llint_polymorphic_closure_call_trampoline, macro ()
-    btqnz t0, NotCellMask, .slowCase
+    branchIfNotCell(t0, .slowCase)
     bbneq JSCell::m_type[t0], JSFunctionType, .slowCase
     loadp JSFunction::m_executableOrRareData[t0], t6
     btpz t6, (constexpr JSFunction::rareDataTag), .isExecutable

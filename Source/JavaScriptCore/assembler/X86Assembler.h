@@ -549,6 +549,7 @@ private:
         ESCAPE_DD_FSTP_doubleReal = 3,
 
         GROUP_BT_OP_BT = 4,
+        GROUP_BT_OP_BTS = 5,
     } GroupOpcodeID;
     
     class X86InstructionFormatter;
@@ -2276,6 +2277,13 @@ public:
     {
         ASSERT(-128 <= bitOffset && bitOffset < 128);
         m_formatter.twoByteOp64(OP2_GROUP_BT_EvIb, GROUP_BT_OP_BT, testValue);
+        m_formatter.immediate8(bitOffset);
+    }
+
+    void btsq_ir(int bitOffset, RegisterID dst)
+    {
+        ASSERT(0 <= bitOffset && bitOffset < 64);
+        m_formatter.twoByteOp64(OP2_GROUP_BT_EvIb, GROUP_BT_OP_BTS, dst);
         m_formatter.immediate8(bitOffset);
     }
 

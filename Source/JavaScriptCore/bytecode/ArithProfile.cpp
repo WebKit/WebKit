@@ -33,7 +33,7 @@ namespace JSC {
 
 #if ENABLE(JIT)
 template<typename BitfieldType>
-void ArithProfile<BitfieldType>::emitObserveResult(CCallHelpers& jit, GPRReg valueGPR, GPRReg tempGPR, TagRegistersMode mode)
+void ArithProfile<BitfieldType>::emitObserveResult(CCallHelpers& jit, GPRReg valueGPR, GPRReg tempGPR)
 {
     if (!shouldEmitSetDouble() && !shouldEmitSetNonNumeric() && !shouldEmitSetHeapBigInt())
         return;
@@ -41,18 +41,14 @@ void ArithProfile<BitfieldType>::emitObserveResult(CCallHelpers& jit, GPRReg val
     CCallHelpers::JumpList done;
     CCallHelpers::JumpList nonNumeric;
 
-    done.append(jit.branchIfInt32(valueGPR, mode));
-    CCallHelpers::Jump notDouble = jit.branchIfNotDoubleKnownNotInt32(valueGPR, mode);
+    done.append(jit.branchIfInt32(valueGPR));
+    CCallHelpers::Jump notDouble = jit.branchIfNotDoubleKnownNotInt32(valueGPR);
     if (shouldEmitSetDouble()) {
         constexpr BitfieldType doubleBits = ObservedResults::Int32Overflow | ObservedResults::NegZeroDouble | ObservedResults::NonNegZeroDouble;
         if ((m_bits & doubleBits) != doubleBits)
             emitUnconditionalSet(jit, doubleBits);
         if (!didObserveInt52Overflow()) {
-            if (mode == DoNotHaveTagRegisters) {
-                jit.move(CCallHelpers::TrustedImm64(JSValue::NumberTag), tempGPR);
-                jit.add64(valueGPR, tempGPR);
-            } else
-                jit.add64(GPRInfo::numberTagRegister, valueGPR, tempGPR);
+            jit.not64(valueGPR, tempGPR);
             emitSetInt52OverflowIfNeeded(jit, tempGPR);
         }
     }
@@ -60,7 +56,7 @@ void ArithProfile<BitfieldType>::emitObserveResult(CCallHelpers& jit, GPRReg val
 
     notDouble.link(&jit);
 
-    nonNumeric.append(jit.branchIfNotCell(valueGPR, mode));
+    nonNumeric.append(jit.branchIfNotCell(valueGPR));
     nonNumeric.append(jit.branchIfNotHeapBigInt(valueGPR));
     emitSetHeapBigInt(jit);
     done.append(jit.jump());

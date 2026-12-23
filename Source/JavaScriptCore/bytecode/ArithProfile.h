@@ -28,7 +28,6 @@
 #include <JavaScriptCore/GPRInfo.h>
 #include <JavaScriptCore/JSCJSValue.h>
 #include <JavaScriptCore/ResultType.h>
-#include <JavaScriptCore/TagRegistersMode.h>
 
 namespace JSC {
 
@@ -150,7 +149,7 @@ public:
 
 #if ENABLE(JIT)
     // Records the same bits as observeResult().
-    void emitObserveResult(CCallHelpers&, GPRReg, GPRReg tempGPR, TagRegistersMode = HaveTagRegisters);
+    void emitObserveResult(CCallHelpers&, GPRReg, GPRReg tempGPR);
 
     // Clobbers doubleBitsGPR, which holds the raw bits of a double result.
     void emitSetInt52OverflowIfNeeded(CCallHelpers&, GPRReg doubleBitsGPR) const;

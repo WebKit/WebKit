@@ -535,6 +535,9 @@ x86_64: RotateLeft64 U:G:64, UD:G:64
     Tmp*, Tmp
     Imm, Tmp
 
+x86_64: SetBit64 U:G:32, UD:G:64
+    Imm, Tmp
+
 Or32 U:G:32, U:G:32, ZD:G:32
     Tmp, Tmp, Tmp
     arm64: BitImm, Tmp, Tmp
@@ -1577,6 +1580,11 @@ Branch32 U:G:32, U:G:32, U:G:32 /branch
     x86_64: RelCond, Addr, Tmp
     x86_64: RelCond, Addr, Imm
     x86_64: RelCond, Index, Tmp
+
+# Branches on the signed comparison RelCond(left, (right >>> amount) | (1 << 63)), where RelCond is
+# LessThan or GreaterThanOrEqual and amount is in [1, 63].
+arm64: Branch64SignBitOrUnsignedRightShift U:G:32, U:G:64, U:G:64, U:G:32 /branch
+    RelCond, Tmp, Tmp, Imm
 
 BranchTest8 U:G:32, U:G:8, U:G:8 /branch
     x86_64: ResCond, Addr, BitImm

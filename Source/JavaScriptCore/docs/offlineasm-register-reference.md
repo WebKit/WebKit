@@ -49,8 +49,8 @@ JavaScriptCore's offline assembler (offlineasm) uses portable logical register n
 | csr5 | - | - | x24 | - | Callee-save (ARM64 only) |
 | csr6 | metadataTable | MC (ARM64) | x25 | - | Metadata Table (LLInt) / Metadata Counter (IPInt ARM64) |
 | csr7 | PB | PC (ARM64) | x26 | - | PB register (LLInt) / Program Counter (IPInt ARM64) |
-| csr8 | numberTag | - | x27 | - | Number tag (LLInt ARM64) |
-| csr9 | notCellMask (RISCV64) | sc2 (RISCV64) | x28 | - | Callee-save / Not cell mask (LLInt RISCV64) / Safe call 2 (IPInt RISCV64) |
+| csr8 | - | - | x27 | - | Callee-save (ARM64) |
+| csr9 | - | sc2 (RISCV64) | x28 | - | Callee-save / Safe call 2 (IPInt RISCV64) |
 | csr10 | - | PL (RISCV64), sc3 (RISCV64) | - | - | Pointer to Locals / Safe call 3 (IPInt RISCV64) |
 
 ## Floating Point Registers (FPRs)
@@ -166,10 +166,6 @@ JavaScriptCore's offline assembler (offlineasm) uses portable logical register n
 | **PC** (Program Counter) | csr7 | x26 | r13 | Bytecode program counter |
 | **PB** (Program Base) | csr7 | x26 | r13 | Same as PC in LLInt |
 | **Metadata Table** | csr6 | x25 | r12 | Metadata pointer |
-| **Number Tag** | csr8 | x27 | - | Number type tag (ARM64 only) |
-| **Not Cell Mask** | NotCellMask | - | - | Cell type mask, encoded as a logical immediate on ARM64 |
-| **Tag Type Number** | csr3 | x22 | r14 | Type number for tagging |
-| **Tag Mask** | csr4 | x23 | r15 | Mask for type tags |
 | **Wasm Instance** | csr0 | x19 | rbx | WebAssembly instance pointer |
 | **Arguments** | t0-t7 | x0-x7 | rax,rsi,rdx,rcx,r8,r10,rdi,r9 | Function argument registers |
 | **FP Arguments** | ft0-ft3 | q0-q3 | xmm0-xmm3 | Floating-point arguments |

@@ -1886,6 +1886,8 @@ void JIT::emit_op_enumerator_next(const JSInstruction* currentInstruction)
 
         emitGetVirtualRegister(mode, modeGPR);
         emitGetVirtualRegister(index, indexGPR);
+        operationCases.append(branchIfNotInt32(modeGPR));
+        operationCases.append(branchIfNotInt32(indexGPR));
         Jump notInit = branchTest32(Zero, modeGPR);
         // Need to use add64 since this is a JSValue int32.
         add64(TrustedImm32(1), indexGPR);
@@ -1926,6 +1928,7 @@ void JIT::emit_enumerator_has_propertyImpl(const Bytecode& bytecode, SlowPathFun
     JumpList slowCases;
 
     emitGetVirtualRegister(mode, regT0);
+    slowCases.append(branchIfNotInt32(regT0));
     load8FromMetadata(bytecode, Bytecode::Metadata::offsetOfEnumeratorMetadata(), regT1);
     or32(regT0, regT1);
     store8ToMetadata(regT1, bytecode, Bytecode::Metadata::offsetOfEnumeratorMetadata());
@@ -1973,6 +1976,7 @@ void JIT::emit_op_enumerator_get_by_val(const JSInstruction* currentInstruction)
     VirtualRegister enumerator = bytecode.m_enumerator;
 
     JumpList doneCases;
+    JumpList enumeratorSlowPath;
 
     constexpr GPRReg resultGPR = BaselineJITRegisters::EnumeratorGetByVal::resultGPR;
     constexpr GPRReg baseGPR = BaselineJITRegisters::EnumeratorGetByVal::baseGPR;
@@ -1985,6 +1989,8 @@ void JIT::emit_op_enumerator_get_by_val(const JSInstruction* currentInstruction)
 
     emitGetVirtualRegisters({ { base, baseGPR }, { mode, scratch3GPR }, { propertyName, propertyGPR } });
 
+    enumeratorSlowPath.append(branchIfNotInt32(scratch3GPR));
+
     load8FromMetadata(bytecode, OpEnumeratorGetByVal::Metadata::offsetOfEnumeratorMetadata(), scratch2GPR);
     or32(scratch3GPR, scratch2GPR);
     store8ToMetadata(scratch2GPR, bytecode, OpEnumeratorGetByVal::Metadata::offsetOfEnumeratorMetadata());
@@ -1994,7 +2000,6 @@ void JIT::emit_op_enumerator_get_by_val(const JSInstruction* currentInstruction)
     materializePointerIntoMetadata(bytecode, OpEnumeratorGetByVal::Metadata::offsetOfArrayProfile(), profileGPR);
 
     addSlowCase(branchIfNotCell(baseGPR));
-    // This is always an int32 encoded value.
     Jump isNotOwnStructureMode = branchTest32(NonZero, scratch3GPR, TrustedImm32(JSPropertyNameEnumerator::IndexedMode | JSPropertyNameEnumerator::GenericMode));
 
     // Check the structure
@@ -2004,6 +2009,7 @@ void JIT::emit_op_enumerator_get_by_val(const JSInstruction* currentInstruction)
 
     // Compute the offset.
     emitGetVirtualRegister(index, scratch2GPR);
+    enumeratorSlowPath.append(branchIfNotInt32(scratch2GPR));
     // If index is less than the enumerator's cached inline storage, then it's an inline access
     Jump outOfLineAccess = branch32(AboveOrEqual, scratch2GPR, Address(scratch1GPR, JSPropertyNameEnumerator::cachedInlineCapacityOffset()));
     signExtend32ToPtr(scratch2GPR, scratch2GPR);
@@ -2045,6 +2051,13 @@ void JIT::emit_op_enumerator_get_by_val(const JSInstruction* currentInstruction)
     setFastPathResumePoint();
     emitValueProfilingSite(bytecode, returnValueGPR);
     emitPutVirtualRegister(dst, returnValueGPR);
+    Jump finished = jump();
+
+    enumeratorSlowPath.link(this);
+    JITSlowPathCall slowPathCall(this, slow_path_enumerator_get_by_val);
+    slowPathCall.call();
+
+    finished.link(this);
 }
 
 void JIT::emitSlow_op_enumerator_get_by_val(const JSInstruction* currentInstruction, Vector<SlowCaseEntry>::iterator& iter)
@@ -2063,6 +2076,7 @@ void JIT::emit_op_enumerator_put_by_val(const JSInstruction* currentInstruction)
     VirtualRegister enumerator = bytecode.m_enumerator;
 
     JumpList doneCases;
+    JumpList enumeratorSlowPath;
 
     constexpr GPRReg valueGPR = BaselineJITRegisters::EnumeratorPutByVal::valueGPR;
     constexpr GPRReg baseGPR = BaselineJITRegisters::EnumeratorPutByVal::baseGPR;
@@ -2077,6 +2091,7 @@ void JIT::emit_op_enumerator_put_by_val(const JSInstruction* currentInstruction)
     materializePointerIntoMetadata(bytecode, OpEnumeratorPutByVal::Metadata::offsetOfArrayProfile(), profileGPR);
 
     emitGetVirtualRegister(mode, scratch2GPR);
+    enumeratorSlowPath.append(branchIfNotInt32(scratch2GPR));
 
     load8FromMetadata(bytecode, OpEnumeratorPutByVal::Metadata::offsetOfEnumeratorMetadata(), scratch1GPR);
     or32(scratch2GPR, scratch1GPR);
@@ -2086,7 +2101,6 @@ void JIT::emit_op_enumerator_put_by_val(const JSInstruction* currentInstruction)
     loadPropertyInlineCache(propertyCacheIndex, propertyCacheGPR);
 
     addSlowCase(branchIfNotCell(baseGPR));
-    // This is always an int32 encoded value.
     Jump isNotOwnStructureMode = branchTest32(NonZero, scratch2GPR, TrustedImm32(JSPropertyNameEnumerator::IndexedMode | JSPropertyNameEnumerator::GenericMode));
 
     // Check the structure
@@ -2099,6 +2113,7 @@ void JIT::emit_op_enumerator_put_by_val(const JSInstruction* currentInstruction)
 
     // Compute the offset.
     emitGetVirtualRegister(index, scratch2GPR);
+    enumeratorSlowPath.append(branchIfNotInt32(scratch2GPR));
     // If index is less than the enumerator's cached inline storage, then it's an inline access
     Jump outOfLineAccess = branch32(AboveOrEqual, scratch2GPR, Address(scratch1GPR, JSPropertyNameEnumerator::cachedInlineCapacityOffset()));
     signExtend32ToPtr(scratch2GPR, scratch2GPR);
@@ -2139,6 +2154,13 @@ void JIT::emit_op_enumerator_put_by_val(const JSInstruction* currentInstruction)
     doneCases.link(this);
 
     emitWriteBarrier(base, ShouldFilterBase);
+    Jump finished = jump();
+
+    enumeratorSlowPath.link(this);
+    JITSlowPathCall slowPathCall(this, slow_path_enumerator_put_by_val);
+    slowPathCall.call();
+
+    finished.link(this);
 }
 
 void JIT::emitSlow_op_enumerator_put_by_val(const JSInstruction* currentInstruction, Vector<SlowCaseEntry>::iterator& iter)

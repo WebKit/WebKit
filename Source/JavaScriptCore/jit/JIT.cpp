@@ -222,7 +222,6 @@ void JIT::privateCompileMainPass()
     if (JITInternal::verbose)
         dataLog("Compiling ", *m_profiledCodeBlock, "\n");
     
-    jitAssertTagsInPlace();
     jitAssertArgumentCountSane();
     
     auto& instructions = m_unlinkedCodeBlock->instructions();
@@ -899,7 +898,6 @@ RefPtr<BaselineJITCode> JIT::compileAndLinkWithoutFinalizing(JITCompilationEffor
     checkStackPointerAlignment();
 
     emitSaveCalleeSaves();
-    emitMaterializeTagCheckRegisters();
     emitMaterializeMetadataAndConstantPoolRegisters();
 
     if (m_unlinkedCodeBlock->codeType() == FunctionCode) {

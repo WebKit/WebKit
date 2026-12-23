@@ -1840,6 +1840,16 @@ public:
         m_assembler.mvn<64>(srcDst, srcDst);
     }
 
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        m_assembler.vectorNot<64>(dest, src);
+    }
+
+    void notDouble(FPRegisterID srcDst)
+    {
+        m_assembler.vectorNot<64>(srcDst, srcDst);
+    }
+
     // Memory access operations:
     Assembler::ExtendType indexExtendType(BaseIndex address)
     {
@@ -3043,6 +3053,12 @@ public:
     {
         m_assembler.fcmp<64>(left, right);
         return jumpAfterFloatingPointCompare(cond);
+    }
+
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        m_assembler.fcmp<64>(left, right);
+        return Jump(makeBranch(Assembler::ConditionVS));
     }
 
     Jump branchFloat(DoubleCondition cond, FPRegisterID left, FPRegisterID right)
@@ -4802,6 +4818,32 @@ public:
         ASSERT(right != ARM64Registers::sp);
         m_assembler.cmp<64>(left, right, Assembler::LSL, amount.m_value);
         return Jump(makeBranch(cond));
+    }
+
+    // Branches on the signed comparison cond(left, (right >>> amount) | (1 << 63)), for cond LessThan or
+    // GreaterThanOrEqual. The second operand is INT64_MIN + (right >>> amount), so left - (right >>> amount)
+    // overflows exactly when left is below it.
+    Jump branch64SignBitOrUnsignedRightShift(RelationalCondition cond, RegisterID left, RegisterID right, TrustedImm32 amount)
+    {
+        ASSERT(cond == LessThan || cond == GreaterThanOrEqual);
+        ASSERT(amount.m_value >= 1 && amount.m_value <= 63);
+        ASSERT(left != ARM64Registers::sp);
+        ASSERT(right != ARM64Registers::sp);
+        m_assembler.cmp<64>(left, right, Assembler::LSR, amount.m_value);
+        return Jump(makeBranch(cond == LessThan ? Assembler::ConditionVS : Assembler::ConditionVC));
+    }
+
+    // Tests (left | right) against mask; if zero, performs CCMN(left, right, 0, EQ) so Carry
+    // is set iff both sign bits are set, then branches on CC (not both) or CS (both).
+    Jump branchTest64OrCCMNCarry(RegisterID left, RegisterID right, RegisterID scratch, TrustedImm64 mask, bool branchIfCarrySet = false)
+    {
+        ASSERT(left != ARM64Registers::sp && right != ARM64Registers::sp && scratch != ARM64Registers::sp);
+        or64(left, right, scratch);
+        LogicalImmediate logicalImm = LogicalImmediate::create64(mask.m_value);
+        RELEASE_ASSERT(logicalImm.isValid());
+        m_assembler.tst<64>(scratch, logicalImm);
+        m_assembler.ccmn<64>(left, right, 0, Assembler::ConditionEQ);
+        return Jump(makeBranch(branchIfCarrySet ? Assembler::ConditionCS : Assembler::ConditionCC));
     }
 
     Jump branch64(RelationalCondition cond, RegisterID left, TrustedImm32 right)

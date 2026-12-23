@@ -45,8 +45,6 @@ enum AbortReason {
     AHStackPointerMisaligned                          = 100,
     AHInvalidCodeBlock                                = 101,
     AHStructureIDIsValid                              = 110,
-    AHNotCellMaskNotInPlace                           = 120,
-    AHNumberTagNotInPlace                             = 130,
     AHTypeInfoInlineTypeFlagsAreValid                 = 140,
     AHTypeInfoIsValid                                 = 150,
     B3Oops                                            = 155,

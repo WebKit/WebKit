@@ -904,12 +904,8 @@ SpeculatedType typeOfDoubleMinMax(SpeculatedType a, SpeculatedType b)
 
 SpeculatedType typeOfDoubleNegation(SpeculatedType value)
 {
-    // Changing bits can make pure NaN impure and vice versa:
-    // 0xefff000000000000 (pure) - 0xffff000000000000 (impure)
-    // But we don't allow such pure NaN patterns. Thus we don't
-    // need any special handling for those pure NaNs
-    if (value & SpecDoubleImpureNaN)
-        value |= SpecDoubleNaN;
+    // Negation and abs only change the sign bit, and isImpureNaN() ignores the sign bit,
+    // so a NaN stays pure or impure.
     // We could get negative zero, which mixes SpecAnyIntAsDouble and SpecNotIntAsDouble.
     // We could also overflow a large negative int into something that is no longer
     // representable as an int.
