@@ -1859,6 +1859,15 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     return textIndicator->textBoundingRectInRootViewCoordinates();
 }
 
+- (NSUInteger)_textAnimationIndicatorCountForTesting
+{
+#if ENABLE(WRITING_TOOLS)
+    return _page->textAnimationIndicatorCountForTesting();
+#else
+    return 0;
+#endif
+}
+
 - (void)_setTextIndicatorFadeSuspendedForTesting:(BOOL)suspended
 {
     _page->setIsTextIndicatorFadeSuspendedForTesting(suspended);

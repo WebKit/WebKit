@@ -1876,6 +1876,44 @@ TEST(WritingTools, Composition)
     TestWebKitAPI::Util::run(&finished);
 }
 
+static void beginCompositionWithPartialReplacement(WritingToolsWKWebView *webView, WTSession *session, void (^completion)(WTContext *))
+{
+    __block bool done = false;
+    [[webView writingToolsDelegate] willBeginWritingToolsSession:session requestContexts:^(NSArray<WTContext *> *contexts) {
+        EXPECT_EQ(1UL, contexts.count);
+
+        [[webView writingToolsDelegate] didBeginWritingToolsSession:session contexts:contexts];
+
+        RetainPtr partialText = adoptNS([[NSAttributedString alloc] initWithString:@"ZZZZ"]);
+        [[webView writingToolsDelegate] compositionSession:session didReceiveText:partialText.get() replacementRange:NSMakeRange(5, 4) inContext:contexts.firstObject finished:NO];
+
+        [webView waitForContentValue:@"AAAA ZZZZ CCCC"];
+        [webView waitForNextPresentationUpdate];
+
+        completion(contexts.firstObject);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+}
+
+TEST(WritingTools, TextAnimationIndicatorsReleasedWhenWebProcessTerminates)
+{
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+    RetainPtr webView = adoptNS([[WritingToolsWKWebView alloc] initWithHTMLString:@"<body id='p' contenteditable><p id='first'>AAAA BBBB CCCC</p></body>"]);
+    [webView focusDocumentBodyAndSelectAll];
+    [webView waitForNextPresentationUpdate];
+
+    beginCompositionWithPartialReplacement(webView.get(), session.get(), ^(WTContext *) { });
+    EXPECT_GT([webView _textAnimationIndicatorCountForTesting], 0U);
+
+    [webView _killWebContentProcessAndResetState];
+
+    TestWebKitAPI::Util::waitForConditionWithLogging([&] {
+        return ![webView _textAnimationIndicatorCountForTesting];
+    }, 2, @"Expected text animation indicators to be released after the web process terminated.");
+    EXPECT_EQ(0U, [webView _textAnimationIndicatorCountForTesting]);
+}
+
 TEST(WritingTools, CompositionWithSelectionStartingAtNonEditableElement)
 {
     RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);

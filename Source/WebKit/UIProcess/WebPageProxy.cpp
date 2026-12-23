@@ -18139,8 +18139,12 @@ void WebPageProxy::clearStateForTerminatedProcess(WebProcessProxy& process)
 void WebPageProxy::removeTextAnimationsForProcess(const WebProcessProxy& process)
 {
     auto& processForTextAnimationID = internals().processForTextAnimationID;
+    auto& textIndicatorForAnimationID = internals().textIndicatorForAnimationID;
     processForTextAnimationID.removeIf([&](auto& entry) {
-        return !entry.value || entry.value.get() == &process;
+        if (entry.value && entry.value.get() != &process)
+            return false;
+        textIndicatorForAnimationID.remove(entry.key);
+        return true;
     });
     internals().unanimatedRangeIDForTextAnimationID.removeIf([&](auto& entry) {
         return !processForTextAnimationID.contains(entry.key);
@@ -18611,6 +18615,10 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
     completionHandlers.clear();
     internals().processForTextAnimationID.clear();
     internals().unanimatedRangeIDForTextAnimationID.clear();
+    internals().textIndicatorForAnimationID.clear();
+#if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
+    internals().decorationIndicatorForAnimationID.clear();
+#endif
 #endif
 
     m_nowPlayingMetadataObservers.clear();

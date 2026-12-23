@@ -2032,6 +2032,15 @@ void WebPageProxy::storeDestinationCompletionHandlerForAnimationID(const WTF::UU
 }
 #endif
 
+size_t WebPageProxy::textAnimationIndicatorCountForTesting() const
+{
+    size_t count = internals().textIndicatorForAnimationID.size();
+#if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
+    count += internals().decorationIndicatorForAnimationID.size();
+#endif
+    return count;
+}
+
 void WebPageProxy::getTextIndicatorForID(const WTF::UUID& uuid, CompletionHandler<void(RefPtr<WebCore::TextIndicator>&&)>&& completionHandler)
 {
     if (!hasRunningProcess()) {
