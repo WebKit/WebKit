@@ -14510,6 +14510,9 @@
 		720A3757306344850022199A /* CanvasDrawElementImageOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CanvasDrawElementImageOptions.idl; sourceTree = "<group>"; };
 		720A3758306345980022199A /* CanvasDrawElementImageOptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CanvasDrawElementImageOptions.h; sourceTree = "<group>"; };
 		7211B5D6276536820076FEF8 /* FilterResults.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FilterResults.h; sourceTree = "<group>"; };
+		7A1C3E01308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = CanvasElementGeometryUpdateEvent.h; sourceTree = "<group>"; };
+		7A1C3E02308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasElementGeometryUpdateEvent.cpp; sourceTree = "<group>"; };
+		7A1C3E03308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CanvasElementGeometryUpdateEvent.idl; sourceTree = "<group>"; };
 		721292A1301AE64C009DA7C9 /* CanvasPaintEvent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = CanvasPaintEvent.h; sourceTree = "<group>"; };
 		721292A2301AE64C009DA7C9 /* CanvasPaintEvent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasPaintEvent.cpp; sourceTree = "<group>"; };
 		721292A4301BAE1A009DA7C9 /* GPUDrawElementImageSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUDrawElementImageSource.h; sourceTree = "<group>"; };
@@ -28740,6 +28743,9 @@
 				7C193B9A1F5E0EA70088F3E6 /* CanvasDrawImage.idl */,
 				3BD120F885B67FA75D46CBE1 /* CanvasDrawImageSizing.h */,
 				7C193BA61F5E0EAE0088F3E6 /* CanvasDrawPath.idl */,
+				7A1C3E02308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.cpp */,
+				7A1C3E01308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.h */,
+				7A1C3E03308F4B6D00C1D2E1 /* CanvasElementGeometryUpdateEvent.idl */,
 				7224293C301ABB3600856621 /* CanvasElementImage.cpp */,
 				7224293B301ABB3600856621 /* CanvasElementImage.h */,
 				72242937301AA86900856621 /* CanvasElementImage.idl */,

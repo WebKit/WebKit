@@ -184,6 +184,7 @@ namespace WebCore {
     macro(DocumentPictureInPictureEvent) \
     macro(DocumentTimeline) \
     macro(DynamicsCompressorNode) \
+    macro(ElementGeometryUpdateEvent) \
     macro(ElementImage) \
     macro(ElementInternals) \
     macro(EncodedAudioChunk) \

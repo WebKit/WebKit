@@ -1413,6 +1413,7 @@ set(WebCore_NON_SVG_IDL_FILES
     html/VoidCallback.idl
 
     html/canvas/CanvasDirection.idl
+    html/canvas/CanvasElementGeometryUpdateEvent.idl
     html/canvas/CanvasElementImage.idl
     html/canvas/CanvasFillRule.idl
     html/canvas/CanvasFontKerning.idl
