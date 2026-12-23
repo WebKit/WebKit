@@ -43,6 +43,7 @@
 #include "StyleTranslate.h"
 #include "TransformOperations.h"
 #include "TranslateTransformOperation.h"
+#include <wtf/Borrow.h>
 #include <wtf/CryptographicallyRandomNumber.h>
 #include <wtf/ZippedRange.h>
 
@@ -98,7 +99,7 @@ void BlendingKeyframes::insert(BlendingKeyframe&& keyframe)
     bool inserted = false;
     size_t i = 0;
     for (; i < m_keyframes.size(); ++i) {
-        if (m_keyframes[i].offset() > keyframe.offset()) {
+        if (borrow(m_keyframes)[i].offset() > keyframe.offset()) {
             // insert before
             m_keyframes.insert(i, WTF::move(keyframe));
             inserted = true;
@@ -109,14 +110,15 @@ void BlendingKeyframes::insert(BlendingKeyframe&& keyframe)
     if (!inserted)
         m_keyframes.append(WTF::move(keyframe));
 
-    auto& insertedKeyframe = m_keyframes[i];
-    for (auto& property : insertedKeyframe.properties())
+    Borrow keyframes { m_keyframes };
+    for (auto& property : keyframes[i].properties())
         m_properties.add(property);
 }
 
 bool BlendingKeyframes::hasImplicitKeyframes() const
 {
-    return size() && (m_keyframes[0].offset() || m_keyframes[size() - 1].offset() != 1);
+    Borrow keyframes { m_keyframes };
+    return size() && (keyframes[0].offset() || keyframes[size() - 1].offset() != 1);
 }
 
 bool BlendingKeyframes::hasImplicitKeyframeForProperty(AnimatableCSSProperty property) const
@@ -205,7 +207,7 @@ void BlendingKeyframes::fillImplicitKeyframes(const KeyframeEffect& effect, cons
         return false;
     };
 
-    for (auto& keyframe : m_keyframes) {
+    for (auto& keyframe : borrow(m_keyframes)) {
         if (keyframe.offset() <= 0) {
             for (auto property : keyframe.properties())
                 zeroKeyframeExplicitProperties.add(property);
@@ -248,7 +250,7 @@ void BlendingKeyframes::fillImplicitKeyframes(const KeyframeEffect& effect, cons
     HashSet<AnimatableCSSProperty> oneKeyframeExplicitProperties;
     BlendingKeyframe* implicitOneKeyframe = nullptr;
 
-    for (auto& keyframe : m_keyframes) {
+    for (auto& keyframe : borrow(m_keyframes)) {
         if (keyframe.offset() >= 1) {
             for (auto property : keyframe.properties())
                 oneKeyframeExplicitProperties.add(property);
@@ -443,7 +445,7 @@ void BlendingKeyframes::analyzeKeyframe(const BlendingKeyframe& keyframe)
 
 void BlendingKeyframes::updatedComputedOffsets(NOESCAPE const Function<double(const BlendingKeyframe::Offset&)>& callback)
 {
-    for (auto& keyframe : m_keyframes)
+    for (auto& keyframe : borrow(m_keyframes))
         keyframe.setComputedOffset(callback(keyframe.specifiedOffset()));
 
     std::ranges::stable_sort(m_keyframes, [](double a, double b) {
@@ -457,7 +459,7 @@ void BlendingKeyframes::updatedComputedOffsets(NOESCAPE const Function<double(co
 
 bool BlendingKeyframes::hasKeyframeWithUnresolvedComputedOffset() const
 {
-    for (auto& keyframe : m_keyframes) {
+    for (auto& keyframe : borrow(m_keyframes)) {
         if (std::isnan(keyframe.offset()))
             return true;
     }

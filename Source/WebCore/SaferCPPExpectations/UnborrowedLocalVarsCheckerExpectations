@@ -1,11 +1,5 @@
 Modules/webaudio/AudioNode.cpp
-animation/AnimationTimelinesController.cpp
-animation/BlendingKeyframes.cpp
-animation/DocumentTimeline.cpp
 animation/KeyframeEffect.cpp
-animation/KeyframeInterpolation.cpp
-animation/ScopedTimelines.cpp
-animation/WebAnimation.cpp
 bindings/js/DOMPromiseProxy.h
 bindings/js/IDBBindingUtilities.cpp
 bindings/js/JSCustomElementInterface.cpp

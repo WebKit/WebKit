@@ -181,7 +181,7 @@ template<typename Entry>
 Vector<WeakStyleable> ScopedTimelines<Entry>::scopeElements(const Style::CustomIdent& name)
 {
     Vector<WeakStyleable> timelineScopeElements;
-    for (auto& scope : m_scopeEntries) {
+    for (auto& scope : borrow(m_scopeEntries)) {
         if (scope.second && (scope.first.type == Style::NameScope::Type::All || (scope.first.type == Style::NameScope::Type::Ident && scope.first.names.contains(name))))
             timelineScopeElements.append(scope.second);
     }
@@ -203,7 +203,7 @@ RefPtr<Entry> ScopedTimelines<Entry>::scopedTimelineForElement(const Vector<Ref<
     RefPtr element = styleable.element.ptr();
     while (element) {
         Vector<Ref<Entry>> matchedTimelines;
-        for (auto& timeline : ancestorTimelines) {
+        for (auto& timeline : borrow(ancestorTimelines)) {
             // A timeline hoisted by an ancestor's timeline-scope is still referenceable from its own declaring element's subtree.
             if (element == originatingElementIncludingTimelineScope(timeline) || element == originatingElement(timeline))
                 matchedTimelines.append(timeline);
@@ -301,7 +301,7 @@ RefPtr<Entry> ScopedTimelines<Entry>::timelineForElement(const Vector<Ref<Entry>
     // target's hierarchy yields no match at all.
     Vector<Ref<Entry>> timelinesInTargetHierarchy;
     Vector<Ref<Entry>> timelinesOutsideTargetHierarchy;
-    for (auto& timeline : timelines) {
+    for (auto& timeline : borrow(timelines)) {
         RefPtr elementForTimeline = originatingElementIncludingTimelineScope(timeline);
         if (!elementForTimeline)
             continue;
@@ -348,7 +348,7 @@ void ScopedTimelines<Entry>::updateTimelineForTimelineScope(const Ref<Entry>& ti
     if (!timelineElement)
         return;
 
-    for (auto& entry : m_scopeEntries) {
+    for (auto& entry : borrow(m_scopeEntries)) {
         if (auto entryElement = entry.second.styleable()) {
             Ref protectedEntryElement { entryElement->element };
             if (timelineElement->isComposedTreeInclusiveDescendantOf(protectedEntryElement.get()) && (entry.first.type == Style::NameScope::Type::All || entry.first.names.contains(Style::CustomIdent { name })))
@@ -565,7 +565,7 @@ template<typename Entry>
 void ScopedTimelines<Entry>::updateTimelinesForScope(Vector<Ref<Entry>> entries, const Styleable& styleable)
 {
     Ref element { styleable.element };
-    for (auto& entry : entries) {
+    for (auto& entry : borrow(entries)) {
         RefPtr entryElement = originatingElement(entry);
         if (!entryElement || !entryElement->isComposedTreeInclusiveDescendantOf(element))
             continue;
@@ -602,7 +602,7 @@ void ScopedTimelines<Entry>::updateNamedTimelineMapForTimelineScope(const Style:
     case Style::NameScope::Type::None: {
         HashSet<Ref<Entry>> namedTimelinesToUpdate;
         for (auto& entry : m_nameToTimelineMap) {
-            for (auto& timeline : entry.value) {
+            for (auto& timeline : borrow(entry.value)) {
                 if (timeline->scopeElement() == styleable.element.ptr()) {
                     timeline->clearScopeElement();
                     namedTimelinesDidChange();
@@ -656,7 +656,7 @@ void ScopedTimelines<Entry>::unregisterNamedTimelinesAssociatedWithElement(const
     m_nameToTimelineMap.removeIf([&](auto& entry) {
         auto& timelines = entry.value;
         for (size_t i = 0; i < timelines.size(); ++i) {
-            auto& timeline = timelines[i];
+            Ref timeline = copy(timelines[i]);
             if (originatingStyleable(timeline) == styleable) {
                 m_removedTimelines.add(timeline.get());
                 timelines.removeAt(i--);

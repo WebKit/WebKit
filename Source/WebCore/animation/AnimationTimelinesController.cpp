@@ -53,6 +53,7 @@
 #include "ViewTimeline.h"
 #include "WebAnimation.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 #include <wtf/Ref.h>
 #include <wtf/text/TextStream.h>
@@ -129,7 +130,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     LOG_WITH_STREAM(Animations, stream << "AnimationTimelinesController::updateAnimationsAndSendEvents for time " << timestamp);
 
     // We need to copy m_timelines before iterating over its members since the steps in this procedure may mutate m_timelines.
-    auto protectedTimelines = copyToVectorOf<Ref<AnimationTimeline>>(m_timelines);
+    const auto protectedTimelines = copyToVectorOf<Ref<AnimationTimeline>>(m_timelines);
 
     // We need to freeze the current time even if no animation is running.
     // document.timeline.currentTime may be called from a rAF callback and
@@ -184,7 +185,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         animationTriggersController->updateTriggers();
 
     // Finally, we can update animations.
-    for (auto& timeline : timelinesToUpdate) {
+    for (auto& timeline : borrow(timelinesToUpdate)) {
         for (auto& animation : copyToVector(timeline->relevantAnimations())) {
             if (animation->isSkippedContentAnimation())
                 continue;
@@ -271,11 +272,11 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder, &PendingAnimationEvent::event);
 
     // 7. Dispatch each of the events in events to dispatch at their corresponding target using the order established in the previous step.
-    for (auto& pendingEvent : events)
+    for (auto& pendingEvent : borrow(events))
         protect(pendingEvent.event->target())->dispatchEvent(pendingEvent.event);
 
     // This will cancel any scheduled invalidation if we end up removing all animations.
-    for (auto& animation : animationsToRemove) {
+    for (auto& animation : borrow(animationsToRemove)) {
         // An animation that was initially marked as irrelevant may have changed while
         // we were sending events, so redo the the check for whether it should be removed.
         if (RefPtr timeline = animation->timeline()) {
@@ -287,7 +288,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     // Now that animations that needed removal have been removed, update the list of completed transitions.
     // This needs to happen after dealing with the list of animations to remove as the animation may have been
     // removed from the list of completed transitions otherwise.
-    for (auto& completedTransition : completedTransitions) {
+    for (auto& completedTransition : borrow(completedTransitions)) {
         if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(completedTransition->timeline()))
             documentTimeline->transitionDidComplete(WTF::move(completedTransition));
     }

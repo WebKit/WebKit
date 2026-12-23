@@ -1,7 +1,3 @@
-animation/BlendingKeyframes.cpp
-animation/KeyframeEffect.cpp
-animation/KeyframeInterpolation.cpp
-animation/ViewTimelineInsetValue.cpp
 bindings/js/IDBBindingUtilities.cpp
 bindings/js/JSCustomElementInterface.cpp
 bindings/js/JSIDBRequestCustom.cpp

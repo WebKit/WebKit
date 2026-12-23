@@ -67,6 +67,7 @@
 #include "WebAnimationTypes.h"
 #include "WebAnimationUtilities.h"
 #include <JavaScriptCore/HeapCellInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
@@ -1989,7 +1990,7 @@ ExceptionOr<void> WebAnimation::commitStyles()
         // We actually perform those steps in a different way: instead of building a copy of the sorted animation list and then removing stuff, we iterate through the
         // sorted animation list and stop when we've found this animation's effect or when we've found an effect associated with an animation with a higher composite order.
         auto animatedStyle = Style::ComputedStyle::clonePtr(unanimatedStyle);
-        for (const auto& animation : sortedAnimations) {
+        for (const auto& animation : borrow(sortedAnimations)) {
             RefPtr effectInStack = animation->keyframeEffect();
             if (!effectInStack)
                 continue;

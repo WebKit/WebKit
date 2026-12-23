@@ -94,6 +94,7 @@
 #include <JavaScriptCore/Exception.h>
 #include <JavaScriptCore/IteratorOperations.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
 #include <wtf/text/TextStream.h>
@@ -288,7 +289,7 @@ static inline void computeMissingKeyframeOffsets(Vector<KeyframeEffect::ParsedKe
     // In our implementation, we only set non-null values to avoid making computedOffset std::optional<double>. Instead, we'll know
     // that a keyframe hasn't had a computed offset by checking if it has a null offset and a 0 computedOffset, since the first
     // keyframe will already have a 0 computedOffset.
-    for (auto& keyframe : keyframes) {
+    for (auto& keyframe : borrow(keyframes)) {
         auto& offset = keyframe.offset;
         if (auto* timelineRangeOffset = std::get_if<TimelineRangeOffset>(&offset)) {
             auto rangeName = Style::convertRangeStringToSingleTimelineRangeName(timelineRangeOffset->rangeName);
@@ -380,7 +381,7 @@ static inline ExceptionOr<KeyframeEffect::KeyframeLikeObject> processKeyframeLik
 
         // Convert string offsets to TimelineRangeOffset in case we were provided with a list of offsets.
         if (auto* offsets = std::get_if<Vector<KeyframeEffect::KeyframeOffset>>(&baseProperties.offset)) {
-            for (auto& offset : *offsets) {
+            for (auto& offset : borrow(*offsets)) {
                 auto* stringOffset = std::get_if<String>(&offset);
                 if (!stringOffset)
                     continue;
@@ -568,7 +569,7 @@ static inline ExceptionOr<void> processIterableKeyframes(JSGlobalObject& lexical
         auto processKeyframeLikeObjectResult = processKeyframeLikeObject(lexicalGlobalObject, document, Strong<JSObject>(vm, nextValue.toObject(&lexicalGlobalObject)), false);
         if (processKeyframeLikeObjectResult.hasException())
             return;
-        auto keyframeLikeObject = processKeyframeLikeObjectResult.releaseReturnValue();
+        const auto keyframeLikeObject = processKeyframeLikeObjectResult.releaseReturnValue();
 
         KeyframeEffect::ParsedKeyframe keyframeOutput;
 
@@ -626,7 +627,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
     CSSParserContext parserContext(document);
 
     // 2. For each member, m, in property-indexed keyframe, perform the following steps:
-    for (auto& m : propertyIndexedKeyframe.propertiesAndValues) {
+    for (auto& m : borrow(propertyIndexedKeyframe.propertiesAndValues)) {
         // 1. Let property name be the key for m.
         auto propertyName = m.property;
         // 2. If property name is “composite”, or “easing”, or “offset”, skip the remaining steps in this loop and continue from the next member in property-indexed
@@ -637,7 +638,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
         // 4. Let property keyframes be an empty sequence of keyframes.
         Vector<KeyframeEffect::ParsedKeyframe> propertyKeyframes;
         // 5. For each value, v, in property values perform the following steps:
-        for (auto& v : propertyValues) {
+        for (auto& v : borrow(propertyValues)) {
             // 1. Let k be a new keyframe with a null keyframe offset.
             KeyframeEffect::ParsedKeyframe k;
             // 2. Add the property-value pair, property name → v, to k.
@@ -668,29 +669,32 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
     // 4. Merge adjacent keyframes in processed keyframes when they have equal computed keyframe offsets.
     size_t i = 1;
     while (i < parsedKeyframes.size()) {
-        auto& keyframe = parsedKeyframes[i];
-        auto& previousKeyframe = parsedKeyframes[i - 1];
-        // If the offsets of this keyframe and the previous keyframe are different,
-        // this means that the two keyframes should not be merged and we can move
-        // on to the next keyframe.
-        if (keyframe.computedOffset != previousKeyframe.computedOffset) {
-            i++;
-            continue;
-        }
-        // Otherwise, both this keyframe and the previous keyframe should be merged.
-        // Unprocessed keyframes in parsedKeyframes at this stage have at most a single
-        // property in cssPropertiesAndValues, so just set this on the previous keyframe.
-        // In case an invalid or null value was originally provided, then the property
-        // was not set and the property count is 0, in which case there is nothing to merge.
-        if (keyframe.styleStrings.size()) {
-            protect(previousKeyframe.style)->mergeAndOverrideOnConflict(protect(keyframe.style));
-            for (auto& [property, value] : keyframe.styleStrings)
-                previousKeyframe.styleStrings.set(property, value);
-        }
-        if (keyframe.customStyleStrings.size()) {
-            protect(previousKeyframe.style)->mergeAndOverrideOnConflict(protect(keyframe.style));
-            for (auto& [customProperty, value] : keyframe.customStyleStrings)
-                previousKeyframe.customStyleStrings.set(customProperty, value);
+        {
+            Borrow keyframes { parsedKeyframes };
+            auto& keyframe = keyframes[i];
+            auto& previousKeyframe = keyframes[i - 1];
+            // If the offsets of this keyframe and the previous keyframe are different,
+            // this means that the two keyframes should not be merged and we can move
+            // on to the next keyframe.
+            if (keyframe.computedOffset != previousKeyframe.computedOffset) {
+                i++;
+                continue;
+            }
+            // Otherwise, both this keyframe and the previous keyframe should be merged.
+            // Unprocessed keyframes in parsedKeyframes at this stage have at most a single
+            // property in cssPropertiesAndValues, so just set this on the previous keyframe.
+            // In case an invalid or null value was originally provided, then the property
+            // was not set and the property count is 0, in which case there is nothing to merge.
+            if (keyframe.styleStrings.size()) {
+                protect(previousKeyframe.style)->mergeAndOverrideOnConflict(protect(keyframe.style));
+                for (auto& [property, value] : keyframe.styleStrings)
+                    previousKeyframe.styleStrings.set(property, value);
+            }
+            if (keyframe.customStyleStrings.size()) {
+                protect(previousKeyframe.style)->mergeAndOverrideOnConflict(protect(keyframe.style));
+                for (auto& [customProperty, value] : keyframe.customStyleStrings)
+                    previousKeyframe.customStyleStrings.set(customProperty, value);
+            }
         }
         // Since we've processed this keyframe, we can remove it and keep i the same
         // so that we process the next keyframe in the next loop iteration.
@@ -703,7 +707,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
     Vector<KeyframeEffect::KeyframeOffset> offsets;
     auto* sourceOffsets = &propertyIndexedKeyframe.baseProperties.offset;
     if (auto* vectorOfKeyframeOffsets = std::get_if<Vector<KeyframeEffect::KeyframeOffset>>(sourceOffsets)) {
-        for (auto& keyframeOffset : *vectorOfKeyframeOffsets) {
+        for (auto& keyframeOffset : borrow(*vectorOfKeyframeOffsets)) {
             auto validatedOffset = validateKeyframeOffset(keyframeOffset, document);
             if (!validatedOffset)
                 return Exception { ExceptionCode::TypeError };
@@ -728,7 +732,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
 
     // 6. Assign each value in offsets to the keyframe offset of the keyframe with corresponding position in property keyframes until the end of either sequence is reached.
     for (size_t i = 0; i < offsets.size() && i < parsedKeyframes.size(); ++i)
-        parsedKeyframes[i].offset = offsets[i];
+        parsedKeyframes[i].offset = borrow(offsets)[i];
 
     // 7. Let easings be a sequence of DOMString values assigned based on the type of the “easing” member of the property-indexed keyframe as follows:
     //    - sequence<DOMString>, the value of “easing” as-is.
@@ -748,7 +752,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
     if (easings.size() < parsedKeyframes.size()) {
         size_t initialNumberOfEasings = easings.size();
         for (i = initialNumberOfEasings; i < parsedKeyframes.size(); ++i)
-            easings.append(easings[i % initialNumberOfEasings]);
+            easings.append(copy(easings[i % initialNumberOfEasings]));
     }
 
     // 10. If easings has more items than property keyframes, store the excess items as unused easings.
@@ -758,7 +762,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
     // 11. Assign each value in easings to a property named “easing” on the keyframe with the corresponding position in property keyframes until the end of property keyframes
     //     is reached.
     for (size_t i = 0; i < parsedKeyframes.size(); ++i)
-        parsedKeyframes[i].easing = easings[i];
+        parsedKeyframes[i].easing = borrow(easings)[i];
 
     // 12. If the “composite” member of the property-indexed keyframe is not an empty sequence:
     Vector<CompositeOperationOrAuto> compositeModes;
@@ -774,7 +778,7 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
         if (compositeModes.size() < parsedKeyframes.size()) {
             size_t initialNumberOfCompositeModes = compositeModes.size();
             for (i = initialNumberOfCompositeModes; i < parsedKeyframes.size(); ++i)
-                compositeModes.append(compositeModes[i % initialNumberOfCompositeModes]);
+                compositeModes.append(copy(compositeModes[i % initialNumberOfCompositeModes]));
         }
         // 3. Assign each value in composite modes that is not auto to the keyframe-specific composite operation on the keyframe with the corresponding position in processed
         //    keyframes until the end of processed keyframes is reached.
@@ -867,7 +871,7 @@ void KeyframeEffect::copyPropertiesFromSource(Ref<KeyframeEffect>&& sourceMoveIn
     m_iterationCompositeOperation = source->m_iterationCompositeOperation;
 
     Vector<ParsedKeyframe> parsedKeyframes;
-    for (auto& sourceParsedKeyframe : source->m_parsedKeyframes) {
+    for (auto& sourceParsedKeyframe : borrow(source->m_parsedKeyframes)) {
         ParsedKeyframe parsedKeyframe;
         parsedKeyframe.easing = sourceParsedKeyframe.easing;
         parsedKeyframe.offset = sourceParsedKeyframe.offset;
@@ -913,8 +917,9 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
     Vector<ComputedKeyframe> computedKeyframes;
 
     if (!m_parsedKeyframes.isEmpty() || m_animationType == WebAnimationType::WebAnimation || !m_blendingKeyframes.containsAnimatableCSSProperty()) {
-        for (size_t i = 0; i < m_parsedKeyframes.size(); ++i) {
-            auto& parsedKeyframe = m_parsedKeyframes[i];
+        Borrow parsedKeyframes { m_parsedKeyframes };
+        for (size_t i = 0; i < parsedKeyframes->size(); ++i) {
+            auto& parsedKeyframe = parsedKeyframes[i];
             ComputedKeyframe computedKeyframe { parsedKeyframe };
             for (auto& [cssPropertyId, stringValue] : computedKeyframe.styleStrings) {
                 if (cssPropertyId == CSSPropertyID::Custom)
@@ -940,7 +945,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
     if (computedBlendingKeyframes.hasKeyframeNotUsingRangeOffset() || activeScrollTimeline())
         computedBlendingKeyframes.fillImplicitKeyframes(*this, elementStyle);
 
-    auto keyframeRules = [&]() -> const Vector<Ref<StyleRuleKeyframe>> {
+    const auto keyframeRules = [&] -> const Vector<Ref<StyleRuleKeyframe>> {
         RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation());
         if (!cssAnimation)
             return { };
@@ -970,7 +975,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
         if (!timingFunction)
             timingFunction = defaultTimingFunction;
 
-        auto compositeOperationForStyleRuleKeyframe = [&](Ref<StyleRuleKeyframe>& styleRuleKeyframe) {
+        auto compositeOperationForStyleRuleKeyframe = [&](const Ref<StyleRuleKeyframe>& styleRuleKeyframe) {
             if (auto compositeOperationCSSValue = protect(styleRuleKeyframe->properties())->getPropertyCSSValue(CSSPropertyID::AnimationComposition)) {
                 if (auto compositeOperation = toCompositeOperation(*compositeOperationCSSValue))
                     return *compositeOperation;
@@ -978,7 +983,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
             return defaultCompositeOperation;
         };
 
-        auto timingFunctionForStyleRuleKeyframe = [&](Ref<StyleRuleKeyframe>& styleRuleKeyframe) -> RefPtr<const TimingFunction> {
+        auto timingFunctionForStyleRuleKeyframe = [&](const Ref<StyleRuleKeyframe>& styleRuleKeyframe) -> RefPtr<const TimingFunction> {
             if (auto timingFunctionCSSValue = protect(styleRuleKeyframe->properties())->getPropertyCSSValue(CSSPropertyID::AnimationTimingFunction)) {
                 if (auto timingFunction = Style::createTimingFunctionDeprecated(*timingFunctionCSSValue))
                     return timingFunction;
@@ -1009,7 +1014,7 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
 
     auto styleProperties = MutableStyleProperties::create();
     if (m_animationType == WebAnimationType::CSSAnimation && m_target->isConnected()) {
-        auto matchingRules = protect(target->styleResolver())->pseudoStyleRulesForElement(target.get(), m_pseudoElementIdentifier, Style::Resolver::AllCSSRules);
+        const auto matchingRules = protect(target->styleResolver())->pseudoStyleRulesForElement(target.get(), m_pseudoElementIdentifier, Style::Resolver::AllCSSRules);
         for (auto& matchedRule : matchingRules)
             styleProperties->mergeAndOverrideOnConflict(protect(matchedRule.rule->properties()));
         if (RefPtr target = dynamicDowncast<StyledElement>(*m_target); target && !m_pseudoElementIdentifier) {
@@ -1200,7 +1205,7 @@ ExceptionOr<void> KeyframeEffect::processKeyframes(JSGlobalObject& lexicalGlobal
     CSSParserContext parserContext(document);
 
     // 8. For each frame in processed keyframes, perform the following steps:
-    for (auto& keyframe : parsedKeyframes) {
+    for (auto& keyframe : borrow(parsedKeyframes)) {
         // Let the timing function of frame be the result of parsing the “easing” property on frame using the CSS syntax
         // defined for the easing property of the AnimationEffectTiming interface.
         // If parsing the “easing” property fails, throw a TypeError and abort this procedure.
@@ -1215,7 +1220,7 @@ ExceptionOr<void> KeyframeEffect::processKeyframes(JSGlobalObject& lexicalGlobal
     // 9. Parse each of the values in unused easings using the CSS syntax defined for easing property of the
     //    AnimationEffectTiming interface, and if any of the values fail to parse, throw a TypeError
     //    and abort this procedure.
-    for (auto& easing : unusedEasings) {
+    for (auto& easing : borrow(unusedEasings)) {
         // FIXME: Determine the how calc() and relative units should be resolved and switch to the non-deprecated parsing function.
         auto timingFunctionResult = CSSPropertyParserHelpers::parseEasingFunctionDeprecated(easing, parserContext);
         if (!timingFunctionResult)
@@ -1254,7 +1259,7 @@ void KeyframeEffect::updateBlendingKeyframes(Style::ComputedStyle& elementStyle,
     BlendingKeyframes blendingKeyframes(m_blendingKeyframes.identifier());
     Ref styleResolver = protect(m_target)->styleResolver();
 
-    for (auto& keyframe : m_parsedKeyframes) {
+    for (auto& keyframe : borrow(m_parsedKeyframes)) {
         BlendingKeyframe blendingKeyframe(specifiedOffsetForParsedKeyframe(keyframe), nullptr);
         blendingKeyframe.setTimingFunction(protect(keyframe.timingFunction)->clone());
 
@@ -1287,7 +1292,7 @@ const HashSet<AnimatableCSSProperty>& KeyframeEffect::animatedProperties()
         return m_blendingKeyframes.properties();
 
     if (m_animatedProperties.isEmpty()) {
-        for (auto& keyframe : m_parsedKeyframes) {
+        for (auto& keyframe : borrow(m_parsedKeyframes)) {
             for (auto keyframeCustomProperty : keyframe.customStyleStrings.keys())
                 m_animatedProperties.add(keyframeCustomProperty);
             for (auto keyframeProperty : keyframe.styleStrings.keys())
@@ -2527,7 +2532,7 @@ void KeyframeEffect::applyPendingAcceleratedActions()
         return;
     }
 
-    auto pendingAcceleratedActions = m_pendingAcceleratedActions;
+    const auto pendingAcceleratedActions = m_pendingAcceleratedActions;
     m_pendingAcceleratedActions.clear();
 
     auto timeOffset = [&] {
@@ -2986,7 +2991,7 @@ void KeyframeEffect::computeHasImplicitKeyframeForAcceleratedProperty()
 
         // We may not have computed keyframes yet, so we should check our parsed keyframes in the
         // same way we checked computed keyframes.
-        for (auto& keyframe : m_parsedKeyframes) {
+        for (auto& keyframe : borrow(m_parsedKeyframes)) {
             // We keep three property lists, one which contains all properties seen across keyframes
             // which will be filtered eventually to only contain implicit properties, one containing
             // properties seen on the 0% keyframe and one containing properties seen on the 100% keyframe.
@@ -3049,7 +3054,7 @@ void KeyframeEffect::computeHasKeyframeComposingAcceleratedProperty()
 
         // We may not have computed keyframes yet, so we should check our parsed keyframes in the
         // same way we checked computed keyframes.
-        for (auto& keyframe : m_parsedKeyframes) {
+        for (auto& keyframe : borrow(m_parsedKeyframes)) {
             if (keyframe.composite != CompositeOperationOrAuto::Add && keyframe.composite != CompositeOperationOrAuto::Accumulate)
                 continue;
             auto styleProperties = keyframe.style;

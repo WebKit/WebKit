@@ -26,6 +26,8 @@
 #include "config.h"
 #include "KeyframeInterpolation.h"
 
+#include <wtf/Borrow.h>
+
 namespace WebCore {
 
 const KeyframeInterpolation::KeyframeInterval KeyframeInterpolation::interpolationKeyframes(Property property, double iterationProgress, const Keyframe& defaultStartKeyframe, const Keyframe& defaultEndKeyframe) const
@@ -80,16 +82,17 @@ const KeyframeInterpolation::KeyframeInterval KeyframeInterpolation::interpolati
 
     // 10. Let interval endpoints be an empty sequence of keyframes.
     Vector<const Keyframe*> intervalEndpoints;
+    Borrow borrowedKeyframes { propertySpecificKeyframes };
 
     // 11. Populate interval endpoints by following the steps from the first matching condition from below:
     if (iterationProgress < 0 && numberOfKeyframesWithZeroOffset > 1) {
         // If iteration progress < 0 and there is more than one keyframe in property-specific keyframes with a computed keyframe offset of 0,
         // Add the first keyframe in property-specific keyframes to interval endpoints.
-        intervalEndpoints.append(propertySpecificKeyframes.first());
+        intervalEndpoints.append(borrowedKeyframes->first());
     } else if (iterationProgress >= 1 && numberOfKeyframesWithOneOffset > 1) {
         // If iteration progress ≥ 1 and there is more than one keyframe in property-specific keyframes with a computed keyframe offset of 1,
         // Add the last keyframe in property-specific keyframes to interval endpoints.
-        intervalEndpoints.append(propertySpecificKeyframes.last());
+        intervalEndpoints.append(borrowedKeyframes->last());
     } else {
         // Otherwise,
         // 1. Append to interval endpoints the last keyframe in property-specific keyframes whose computed keyframe offset is less than or equal
@@ -98,8 +101,8 @@ const KeyframeInterpolation::KeyframeInterval KeyframeInterpolation::interpolati
         // 2. Append to interval endpoints the next keyframe in property-specific keyframes after the one added in the previous step.
         size_t indexOfLastKeyframeWithZeroOffset = 0;
         int indexOfFirstKeyframeToAddToIntervalEndpoints = -1;
-        for (size_t i = 0; i < propertySpecificKeyframes.size(); ++i) {
-            auto offset = propertySpecificKeyframes[i]->offset();
+        for (size_t i = 0; i < borrowedKeyframes->size(); ++i) {
+            auto offset = borrowedKeyframes[i]->offset();
             if (!offset)
                 indexOfLastKeyframeWithZeroOffset = i;
             if (offset <= iterationProgress && offset < 1)
@@ -109,12 +112,12 @@ const KeyframeInterpolation::KeyframeInterval KeyframeInterpolation::interpolati
         }
 
         if (indexOfFirstKeyframeToAddToIntervalEndpoints >= 0) {
-            intervalEndpoints.append(propertySpecificKeyframes[indexOfFirstKeyframeToAddToIntervalEndpoints]);
-            intervalEndpoints.append(propertySpecificKeyframes[indexOfFirstKeyframeToAddToIntervalEndpoints + 1]);
+            intervalEndpoints.append(borrowedKeyframes[indexOfFirstKeyframeToAddToIntervalEndpoints]);
+            intervalEndpoints.append(borrowedKeyframes[indexOfFirstKeyframeToAddToIntervalEndpoints + 1]);
         } else {
-            ASSERT(indexOfLastKeyframeWithZeroOffset < propertySpecificKeyframes.size() - 1);
-            intervalEndpoints.append(propertySpecificKeyframes[indexOfLastKeyframeWithZeroOffset]);
-            intervalEndpoints.append(propertySpecificKeyframes[indexOfLastKeyframeWithZeroOffset + 1]);
+            ASSERT(indexOfLastKeyframeWithZeroOffset < borrowedKeyframes->size() - 1);
+            intervalEndpoints.append(borrowedKeyframes[indexOfLastKeyframeWithZeroOffset]);
+            intervalEndpoints.append(borrowedKeyframes[indexOfLastKeyframeWithZeroOffset + 1]);
         }
     }
 
@@ -134,8 +137,8 @@ void KeyframeInterpolation::interpolateKeyframes(Property property, const Keyfra
     if (intervalEndpoints.isEmpty())
         return;
 
-    auto& startKeyframe = *intervalEndpoints.first();
-    auto& endKeyframe = *intervalEndpoints.last();
+    auto& startKeyframe = *copy(intervalEndpoints.first());
+    auto& endKeyframe = *copy(intervalEndpoints.last());
 
     auto usedInterpolationForAccumulativeIteration = false;
 

@@ -44,6 +44,7 @@
 #include "StyleOriginatedAnimation.h"
 #include "WebAnimationTypes.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 
 #if ENABLE(THREADED_ANIMATIONS)
 #include "LocalDOMWindow.h"
@@ -169,7 +170,7 @@ IGNORE_GCC_WARNINGS_END
     for (auto property : keyframeEffect->animatedProperties())
         propertiesToMatch.add(resolvedProperty(property));
 
-    auto protectedAnimations = [&]() -> Vector<RefPtr<WebAnimation>> {
+    const auto protectedAnimations = [&] -> Vector<RefPtr<WebAnimation>> {
         if (auto* effectStack = target->keyframeEffectStack()) {
             return effectStack->sortedEffects().map([](auto& effect) -> RefPtr<WebAnimation> {
                 return effect->animation();
@@ -234,7 +235,7 @@ void DocumentTimeline::removeReplacedAnimations()
         animationsToRemove.append(animation.get());
     }
 
-    for (auto& animation : animationsToRemove) {
+    for (auto& animation : borrow(animationsToRemove)) {
         if (RefPtr timeline = animation->timeline())
             timeline->removeAnimation(animation);
     }
