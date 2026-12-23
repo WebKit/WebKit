@@ -894,6 +894,7 @@ struct InstanceDescriptor {
     // The task that owns the resources the instance allocates.
     std::optional<MachSendRight> webProcessResourceOwner;
 #endif
+    std::optional<bool> useSwift { std::nullopt };
 };
 
 #if PLATFORM(COCOA)
