@@ -34,45 +34,7 @@
 #include <wtf/Assertions.h>
 #include <wtf/StdLibExtras.h>
 
-#if __has_include(<ptrauth.h>)
-#include <ptrauth.h>
-
-#ifdef __ptrauth_block_copy_helper
-#define WTF_COPY_FUNCTION_POINTER_QUALIFIER __ptrauth_block_copy_helper
-#else
-#define WTF_COPY_FUNCTION_POINTER_QUALIFIER
-#endif
-
-#ifdef __ptrauth_block_destroy_helper
-#define WTF_DISPOSE_FUNCTION_POINTER_QUALIFIER __ptrauth_block_destroy_helper
-#else
-#define WTF_DISPOSE_FUNCTION_POINTER_QUALIFIER
-#endif
-
-#ifdef __ptrauth_block_invocation_pointer
-#define WTF_INVOKE_FUNCTION_POINTER_QUALIFIER __ptrauth_block_invocation_pointer
-#else
-#define WTF_INVOKE_FUNCTION_POINTER_QUALIFIER
-#endif
-
-#ifdef __ptrauth_objc_isa_pointer
-#define WTF_ISA_POINTER_QUALIFIER __ptrauth_objc_isa_pointer
-#else
-#define WTF_ISA_POINTER_QUALIFIER
-#endif
-
-#else
-
-#define WTF_COPY_FUNCTION_POINTER_QUALIFIER
-#define WTF_DISPOSE_FUNCTION_POINTER_QUALIFIER
-#define WTF_INVOKE_FUNCTION_POINTER_QUALIFIER
-#define WTF_ISA_POINTER_QUALIFIER
-
-#endif
-
 namespace WTF {
-
-extern "C" void* _NSConcreteMallocBlock[32];
 
 template<typename> class BlockPtr;
 
@@ -84,60 +46,26 @@ public:
     template<typename F>
     static BlockPtr fromCallable(F function)
     {
-        struct Descriptor {
-            uintptr_t reserved;
-            uintptr_t size;
-            void (*WTF_COPY_FUNCTION_POINTER_QUALIFIER copy)(void *dst, const void *src);
-            void (*WTF_DISPOSE_FUNCTION_POINTER_QUALIFIER dispose)(const void *);
-        };
-
-        struct Block {
-            void* WTF_ISA_POINTER_QUALIFIER isa;
-            int32_t flags;
-            int32_t reserved;
-            R (*WTF_INVOKE_FUNCTION_POINTER_QUALIFIER invoke)(void *, Args...);
-            const struct Descriptor* descriptor;
-            F f;
-        };
-
-        static const Descriptor descriptor {
-            0,
-            sizeof(Block),
-
-            // We keep the copy function null - the block is already on the heap
-            // so it should never be copied.
-            nullptr,
-
-            [](const void* ptr) {
-                static_cast<Block*>(const_cast<void*>(ptr))->f.~F();
+        // Blocks copy their C++ captures with the const copy constructor. Moving instead
+        // supports move-only callables, and is safe since the stack block is copied only once.
+        struct MoveOnCopy {
+            explicit MoveOnCopy(F&& callable)
+                : function(WTF::move(callable))
+            {
             }
+
+            MoveOnCopy(const MoveOnCopy& other)
+                : function(WTF::move(other.function))
+            {
+            }
+
+            MoveOnCopy& operator=(const MoveOnCopy&) = delete;
+
+            mutable F function;
         };
 
-        Block* block = static_cast<Block*>(malloc(sizeof(Block)));
-        block->isa = _NSConcreteMallocBlock;
-
-        enum {
-            BLOCK_NEEDS_FREE = (1 << 24),
-            BLOCK_HAS_COPY_DISPOSE = (1 << 25),
-        };
-        const unsigned retainCount = 1;
-
-        block->flags = BLOCK_HAS_COPY_DISPOSE | BLOCK_NEEDS_FREE | (retainCount << 1);
-        block->reserved = 0;
-        block->invoke = [](void *ptr, Args... args) -> R {
-            return static_cast<Block*>(ptr)->f(std::forward<Args>(args)...);
-        };
-        block->descriptor = &descriptor;
-
-        new (&block->f) F { std::move(function) };
-
-#if __has_feature(objc_arc)
-        return BlockPtr { (__bridge_transfer BlockType)block };
-#else
-        BlockPtr blockPtr;
-        blockPtr.m_block = reinterpret_cast<BlockType>(block);
-        return blockPtr;
-#endif
+        MoveOnCopy wrapper { WTF::move(function) };
+        return BlockPtr { ^R(Args... args) { return wrapper.function(std::forward<Args>(args)...); } };
     }
 
     BlockPtr()
