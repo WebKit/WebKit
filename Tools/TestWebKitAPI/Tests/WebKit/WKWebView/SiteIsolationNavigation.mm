@@ -5515,6 +5515,68 @@ TEST(SiteIsolation, GlobalPrivacyControlInheritedByCrossSiteIframe)
     EXPECT_TRUE(subframeSubresourceHadGPCHeader);
 }
 
+#if PLATFORM(MAC)
+
+TEST(SiteIsolation, AutoplayQuirksAppliedToCrossSiteIframeNavigatedByAnotherProcess)
+{
+    constexpr auto mainframeHTML = "<!DOCTYPE html><body><iframe id='frame' src='https://b.com/first'></iframe></body>"_s;
+    constexpr auto firstFrameHTML = "<!DOCTYPE html><body>first</body>"_s;
+    constexpr auto secondFrameHTML = "<!DOCTYPE html><body onload=\"window.webkit.messageHandlers.testHandler.postMessage('second-loaded')\">"
+        "<video id='video'></video>"
+        "<script>"
+        "function tryToPlay() {"
+        "    document.getElementById('video').play().then(() => window.webkit.messageHandlers.testHandler.postMessage('result:played'), error => window.webkit.messageHandlers.testHandler.postMessage('result:' + error.name));"
+        "    setTimeout(() => window.webkit.messageHandlers.testHandler.postMessage('result:pending'), 1000);"
+        "}"
+        "</script>"
+        "</body>"_s;
+
+    HTTPServer server({
+        { "/mainframe"_s, { mainframeHTML } },
+        { "/first"_s, { firstFrameHTML } },
+        { "/second"_s, { secondFrameHTML } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setMediaTypesRequiringUserActionForPlayback:WKAudiovisualMediaTypeAll];
+
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600), true);
+    navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *, WKWebpagePreferences *preferences, void (^completionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        [preferences _setAllowedAutoplayQuirks:_WKWebsiteAutoplayQuirkInheritedUserGestures];
+        completionHandler(WKNavigationActionPolicyAllow, preferences);
+    };
+
+    loadAndWaitForCrossSiteChildFrame(webView.get(), navigationDelegate.get(), @"https://a.com/mainframe", @"b.com");
+
+    const NSPoint clickPoint = NSMakePoint(700, 100);
+    [webView mouseDownAtPoint:clickPoint simulatePressure:NO];
+    [webView mouseUpAtPoint:clickPoint];
+
+    __block bool secondFrameLoaded { false };
+    [webView performAfterReceivingMessage:@"second-loaded" action:^{
+        secondFrameLoaded = true;
+    }];
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('frame').src = 'https://b.com/second'; true"];
+    Util::run(&secondFrameLoaded);
+
+    RetainPtr childFrame = [webView firstChildFrame];
+
+    __block RetainPtr<NSString> result;
+    __block bool receivedResult { false };
+    [webView performAfterReceivingAnyMessage:^(NSString *message) {
+        if ([message hasPrefix:@"result:"] && !receivedResult) {
+            result = message;
+            receivedResult = true;
+        }
+    }];
+    [webView objectByEvaluatingJavaScript:@"tryToPlay()" inFrame:childFrame.get()];
+    Util::run(&receivedResult);
+
+    EXPECT_WK_STREQ(result, "result:pending");
+}
+
+#endif // PLATFORM(MAC)
+
 // With noise injection active, two identical OfflineAudioContext renders produce different results.
 TEST(SiteIsolation, AdvancedPrivacyProtectionsInheritedByCrossSiteIframeDocument)
 {
