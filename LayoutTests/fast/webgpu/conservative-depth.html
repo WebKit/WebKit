@@ -1,0 +1,80 @@
+<script src="../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+description("Tests WGSL conservative_depth language feature rename and validation forbidding @builtin(position) with @builtin(frag_depth, less/greater).");
+
+async function expectShaderModuleValid(device, code, label) {
+    device.pushErrorScope('validation');
+    device.createShaderModule({ code });
+    const err = await device.popErrorScope();
+    globalThis[label] = err;
+    shouldBeNull(label);
+}
+
+async function expectShaderModuleInvalid(device, code, label) {
+    device.pushErrorScope('validation');
+    device.createShaderModule({ code });
+    const err = await device.popErrorScope();
+    globalThis[label] = err;
+    shouldBeTrue(`${label} !== null`);
+}
+
+onload = async () => {
+    shouldBeTrue("navigator.gpu.wgslLanguageFeatures.has('conservative_depth')");
+    shouldBeFalse("navigator.gpu.wgslLanguageFeatures.has('fragment_depth')");
+
+    const adapter = await navigator.gpu.requestAdapter();
+    const device = await adapter.requestDevice();
+
+    await expectShaderModuleValid(device, `
+        requires conservative_depth;
+        @fragment fn main() -> @builtin(frag_depth, less) f32 { return 0.5; }
+    `, "requiresConservativeDepthLess");
+
+    await expectShaderModuleValid(device, `
+        requires conservative_depth;
+        @fragment fn main() -> @builtin(frag_depth, greater) f32 { return 0.5; }
+    `, "requiresConservativeDepthGreater");
+
+    await expectShaderModuleInvalid(device, `
+        requires fragment_depth;
+        @fragment fn main() -> @builtin(frag_depth, less) f32 { return 0.5; }
+    `, "requiresOldFragmentDepth");
+
+    await expectShaderModuleValid(device, `
+        @fragment fn main(@builtin(position) pos: vec4f) -> @builtin(frag_depth) f32 { return pos.z; }
+    `, "positionWithUnqualifiedFragDepth");
+
+    await expectShaderModuleValid(device, `
+        @vertex fn vs() -> @builtin(position) vec4f { return vec4f(0, 0, 0, 1); }
+        @fragment fn fs() -> @builtin(frag_depth, greater) f32 { return 0.5; }
+    `, "vertexPositionWithFragmentConservativeDepth");
+
+    await expectShaderModuleInvalid(device, `
+        @fragment fn main(@builtin(position) pos: vec4f) -> @builtin(frag_depth, less) f32 { return pos.z; }
+    `, "positionWithFragDepthLess");
+
+    await expectShaderModuleInvalid(device, `
+        @fragment fn main(@builtin(position) pos: vec4f) -> @builtin(frag_depth, greater) f32 { return pos.z; }
+    `, "positionWithFragDepthGreater");
+
+    await expectShaderModuleInvalid(device, `
+        struct In { @builtin(position) pos: vec4f }
+        struct Out { @location(0) color: vec4f, @builtin(frag_depth, less) depth: f32 }
+        @fragment fn main(in: In) -> Out { return Out(vec4f(1), in.pos.z); }
+    `, "structPositionWithStructFragDepthLess");
+
+    await expectShaderModuleInvalid(device, `
+        struct In { @builtin(position) pos: vec4f }
+        @fragment fn main(in: In) -> @builtin(frag_depth, greater) f32 { return in.pos.z; }
+    `, "structPositionWithFragDepthGreater");
+
+    await expectShaderModuleInvalid(device, `
+        struct Out { @builtin(frag_depth, greater) depth: f32 }
+        @fragment fn main(@builtin(position) pos: vec4f) -> Out { return Out(pos.z); }
+    `, "positionWithStructFragDepthGreater");
+
+    finishJSTest();
+};
+</script>

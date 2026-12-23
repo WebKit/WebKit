@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ASTAttribute.h"
+#include "ASTBuiltinAttribute.h"
 #include "ASTCompoundStatement.h"
 #include "ASTDeclaration.h"
 #include "ASTDiagnostic.h"
@@ -65,6 +66,7 @@ public:
 
     bool returnTypeInvariant() const { return m_returnTypeInvariant; }
     std::optional<Builtin> returnTypeBuiltin() const { return m_returnTypeBuiltin; }
+    DepthMode returnTypeDepthMode() const { return m_returnTypeDepthMode; }
     std::optional<Interpolation> returnTypeInterpolation() const { return m_returnTypeInterpolation; }
     std::optional<unsigned> returnTypeLocation() const { return m_returnTypeLocation; }
 
@@ -101,6 +103,7 @@ private:
 
     bool m_returnTypeInvariant { false };
     std::optional<Builtin> m_returnTypeBuiltin;
+    DepthMode m_returnTypeDepthMode { DepthMode::Any };
     std::optional<Interpolation> m_returnTypeInterpolation;
     std::optional<unsigned> m_returnTypeLocation;
 };

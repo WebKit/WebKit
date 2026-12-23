@@ -1,0 +1,21 @@
+Tests WGSL conservative_depth language feature rename and validation forbidding @builtin(position) with @builtin(frag_depth, less/greater).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS navigator.gpu.wgslLanguageFeatures.has('conservative_depth') is true
+PASS navigator.gpu.wgslLanguageFeatures.has('fragment_depth') is false
+PASS requiresConservativeDepthLess is null
+PASS requiresConservativeDepthGreater is null
+PASS requiresOldFragmentDepth !== null is true
+PASS positionWithUnqualifiedFragDepth is null
+PASS vertexPositionWithFragmentConservativeDepth is null
+PASS positionWithFragDepthLess !== null is true
+PASS positionWithFragDepthGreater !== null is true
+PASS structPositionWithStructFragDepthLess !== null is true
+PASS structPositionWithFragDepthGreater !== null is true
+PASS positionWithStructFragDepthGreater !== null is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
