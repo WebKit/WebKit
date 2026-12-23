@@ -36,8 +36,6 @@
 
 namespace WebCore::Layout {
 
-class UnplacedGridItem;
-
 struct ComputedSizes {
     Style::PreferredSize preferredSize;
     Style::MinimumSize minimumSize;
@@ -67,7 +65,13 @@ public:
 
     BoxSizing boxSizing() const { return m_boxSizing; }
 
-    bool isReplacedElement() const { return m_layoutBox->isReplacedBox(); }
+    bool isReplacedElement() const { return m_isReplacedElement; }
+
+    Overflow inlineAxisOverflow() const { return m_inlineAxisOverflow; }
+    Overflow blockAxisOverflow() const { return m_blockAxisOverflow; }
+
+    std::optional<double> preferredAspectRatio() const { return m_preferredAspectRatio; }
+    BoxSizing boxSizingForAspectRatio() const { return m_boxSizingForAspectRatio; }
 
     const GridAreaLines& gridAreaLines() const LIFETIME_BOUND { return m_gridAreaLines; }
 
@@ -91,6 +95,14 @@ private:
     const Style::ZoomFactor m_usedZoom { 1.0f };
 
     const GridAreaLines m_gridAreaLines;
+
+    const bool m_isReplacedElement;
+
+    const Overflow m_inlineAxisOverflow;
+    const Overflow m_blockAxisOverflow;
+
+    const BoxSizing m_boxSizingForAspectRatio;
+    const std::optional<double> m_preferredAspectRatio;
 };
 
 } // namespace WebCore::Layout
