@@ -178,6 +178,9 @@ private:
     FloatRect platformBoundsForGlyph(Glyph) const;
     Vector<FloatRect, inlineGlyphRunCapacity> platformBoundsForGlyphs(const Vector<Glyph, inlineGlyphRunCapacity>&) const;
     float platformWidthForGlyph(Glyph) const;
+#if USE(CORE_TEXT)
+    bool hasOnlyAATSubstitutions() const;
+#endif
     Path platformPathForGlyph(Glyph) const;
 
     mutable HashMap<unsigned, RefPtr<GlyphPage>> m_glyphPages;
@@ -208,6 +211,10 @@ private:
 
 #if PLATFORM(WIN)
     mutable SCRIPT_CACHE m_scriptCache { 0 };
+#endif
+
+#if USE(CORE_TEXT)
+    mutable std::optional<bool> m_hasOnlyAATSubstitutions;
 #endif
 
     Glyph m_spaceGlyph { 0 };
