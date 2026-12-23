@@ -17104,6 +17104,14 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
 
     MESSAGE_CHECK_COMPLETION(process, !destinationExtension.contains('/') && destinationExtension != ".."_s, completionHandler({ }));
 
+    for (auto& path : transcodingPaths) {
+        if (path.isNull())
+            continue;
+        String resolvedPath = path.isEmpty() ? path : String { FileSystem::realPath(path.impl()) };
+        MESSAGE_CHECK_COMPLETION(process, !resolvedPath.isEmpty() && process->hasGrantedSandboxExtensionForFile(URL::fileURLWithFileSystemPath(resolvedPath)), completionHandler({ }));
+        path = WTF::move(resolvedPath);
+    }
+
     transcodeImagesInBackgroundQueue(WTF::move(transcodingPaths), WTF::move(destinationUTI), WTF::move(destinationExtension), [this, protectedThis = Ref { *this }, process = WTF::move(process), completionHandler = WTF::move(completionHandler)](auto&& replacementPaths) mutable {
         const Vector transcodedPaths = [&] {
             Vector<String> transcodedPaths;

@@ -129,6 +129,7 @@ http/tests/iframe-monitor/ [ Pass ]
 http/tests/site-isolation/iframe-monitor/ [ Pass ]
 
 http/tests/ipc/write-web-archive-frame-ancestry-check.html [ Pass ]
+[ Debug ] http/tests/ipc/transcode-chosen-files-sender-authorization.html [ Pass ]
 
 # Some of these have failing results: webkit.org/b/293983
 imported/w3c/web-platform-tests/dom/events/scrolling/iframe-chains.html [ Pass ]

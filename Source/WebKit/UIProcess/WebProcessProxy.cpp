@@ -2227,8 +2227,12 @@ void WebProcessProxy::addPreviouslyApprovedFileURL(const URL& url)
 {
     ASSERT(url.protocolIsFile());
     String fileSystemPath = url.fileSystemPath();
-    if (!fileSystemPath.isEmpty())
-        m_previouslyApprovedFilePaths.add(fileSystemPath);
+    if (fileSystemPath.isEmpty())
+        return;
+    m_previouslyApprovedFilePaths.add(fileSystemPath);
+    String resolvedPath = FileSystem::realPath(fileSystemPath.impl());
+    if (!resolvedPath.isEmpty() && resolvedPath != fileSystemPath)
+        m_previouslyApprovedFilePaths.add(resolvedPath);
 }
 
 void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const FrameState& frameState)

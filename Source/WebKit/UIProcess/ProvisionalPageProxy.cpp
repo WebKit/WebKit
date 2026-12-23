@@ -114,6 +114,11 @@ ProvisionalPageProxy::ProvisionalPageProxy(WebPageProxy& page, Ref<FrameProcess>
     process->addProvisionalPageProxy(*this);
     ASSERT(!page.preferences().siteIsolationEnabled() || navigation.processID() == process->coreProcessIdentifier());
 
+#if ENABLE(IPC_TESTING_API)
+    if (protect(page.preferences())->ipcTestingAPIEnabled() && protect(page.preferences())->ignoreInvalidMessageWhenIPCTestingAPIEnabled())
+        process->setIgnoreInvalidMessageForTesting();
+#endif
+
     RefPtr dataStore = process->websiteDataStore();
     m_websiteDataStore = dataStore.copyRef();
     ASSERT(dataStore);
