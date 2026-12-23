@@ -1313,6 +1313,7 @@ void TestController::createWebViewWithOptions(const TestOptions& options)
     // most tests, only for configureWebsiteDataStoreForTest() to override it.
     m_scriptWrittenStorageRemovalEnabled = std::nullopt;
     setStatisticsScriptWrittenStorageRemovalEnabled(!options.filterLinkDecorationByDefaultEnabled());
+    m_exemptAllowlistedCookiesFromITP = std::nullopt;
 
     // Some preferences (notably mock scroll bars setting) currently cannot be re-applied to an existing view, so we need to set them now.
     // FIXME: Migrate these preferences to WKContextConfigurationRef.
@@ -2317,6 +2318,13 @@ void TestController::configureWebsiteDataStoreForTest(const TestInvocation& test
     bool enabled = !test.options().filterLinkDecorationByDefaultEnabled();
     if (m_scriptWrittenStorageRemovalEnabled != enabled)
         setStatisticsScriptWrittenStorageRemovalEnabled(enabled);
+
+    // ExemptAllowlistedCookiesFromItp is also read by the network process, but the preference change is only pushed
+    // to it fire-and-forget and is lost if the session does not exist yet or the network process relaunches. Push the
+    // effective preference value explicitly and wait for the reply so the header takes effect deterministically.
+    bool exemptAllowlistedCookies = WKPreferencesGetBoolValueForKeyForTesting(m_preferences.get(), toWK("ExemptAllowlistedCookiesFromItp").get());
+    if (m_exemptAllowlistedCookiesFromITP != exemptAllowlistedCookies)
+        setStatisticsExemptAllowlistedCookiesFromITP(exemptAllowlistedCookies);
 }
 
 void TestController::configureViewForTest(const TestInvocation& test)
@@ -5701,6 +5709,14 @@ void TestController::statisticsResetToConsistentState()
     runUntil(context.done, noTimeout);
     // WKWebsiteDataStoreStatisticsResetToConsistentState re-enables script-written storage removal.
     m_scriptWrittenStorageRemovalEnabled = true;
+}
+
+void TestController::setStatisticsExemptAllowlistedCookiesFromITP(bool exempt)
+{
+    ResourceStatisticsCallbackContext context(*this);
+    WKWebsiteDataStoreSetExemptAllowlistedCookiesFromITPForTesting(websiteDataStore(), exempt, &context, resourceStatisticsVoidResultCallback);
+    runUntil(context.done, noTimeout);
+    m_exemptAllowlistedCookiesFromITP = exempt;
 }
 
 void TestController::setStatisticsScriptWrittenStorageRemovalEnabled(bool enabled)

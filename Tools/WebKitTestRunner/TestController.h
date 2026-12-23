@@ -340,6 +340,7 @@ public:
     void setManagedDomains(WKArrayRef originURLs, CompletionHandler<void(WKTypeRef)>&&);
     void statisticsResetToConsistentState();
     void setStatisticsScriptWrittenStorageRemovalEnabled(bool);
+    void setStatisticsExemptAllowlistedCookiesFromITP(bool);
 
     void removeAllCookies(CompletionHandler<void(WKTypeRef)>&&);
 
@@ -934,6 +935,7 @@ private:
     std::unique_ptr<EventSenderProxy> m_eventSenderProxy;
     WKRetainPtr<WKWebsiteDataStoreRef> m_websiteDataStore;
     std::optional<bool> m_scriptWrittenStorageRemovalEnabled;
+    std::optional<bool> m_exemptAllowlistedCookiesFromITP;
 
     WorkQueueManager m_workQueueManager;
 
