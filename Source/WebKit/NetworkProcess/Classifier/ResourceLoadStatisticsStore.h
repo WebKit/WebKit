@@ -162,6 +162,7 @@ public:
     NODELETE void setShouldClassifyResourcesBeforeDataRecordsRemoval(bool);
     NODELETE void setTimeToLiveUserInteraction(Seconds);
     NODELETE void setMinimumTimeBetweenDataRecordsRemoval(Seconds);
+    NODELETE void setDataRecordsRemovalPostponement(Seconds quietPeriod, Seconds maximumPostponement);
     void setResourceLoadStatisticsDebugMode(bool);
     bool isDebugModeEnabled() const { return m_debugModeEnabled; };
     void setPrevalentResourceForDebugMode(const RegistrableDomain&);
@@ -190,6 +191,7 @@ public:
     void grantStorageAccess(SubFrameDomain&&, TopFrameDomain&&, WebCore::FrameIdentifier, WebPageProxyIdentifier, WebCore::StorageAccessPromptWasShown, WebCore::StorageAccessScope, CompletionHandler<void(WebCore::StorageAccessWasGranted)>&&);
 
     void logFrameNavigation(const NavigatedToDomain&, const TopFrameDomain&, const NavigatedFromDomain&, bool isRedirect, bool isMainFrame, Seconds delayAfterMainFrameDocumentLoad, bool wasPotentiallyInitiatedByUser);
+    void logTopFrameNavigationActivity();
     void logCrossSiteLoadWithLinkDecoration(const NavigatedFromDomain&, const NavigatedToDomain&, DidFilterKnownLinkDecoration);
 
     void logUserInteraction(const TopFrameDomain&, CompletionHandler<void()>&&);
@@ -227,6 +229,8 @@ private:
         size_t maxStatisticsEntries { 1000 };
         std::optional<Seconds> timeToLiveUserInteraction;
         Seconds minimumTimeBetweenDataRecordsRemoval { 1_h };
+        Seconds dataRecordsRemovalNavigationQuietPeriod { 10_s };
+        Seconds maximumDataRecordsRemovalPostponement { 2_min };
         Seconds grandfatheringTime { 24_h * 7 };
         Seconds cacheMaxAgeCapTime { 24_h * 7 };
         Seconds clientSideCookiesAgeCapTime { 24_h * 7 };
@@ -324,6 +328,7 @@ private:
     RegistrableDomainsToDeleteOrRestrictWebsiteDataFor registrableDomainsToDeleteOrRestrictWebsiteDataFor();
 
     bool shouldRemoveDataRecords() const;
+    bool shouldPostponeDataRecordsRemoval();
     void setDebugLogggingEnabled(bool enabled) { m_debugLoggingEnabled  = enabled; }
     Vector<RegistrableDomain> ensurePrevalentResourcesForDebugMode();
     void setDataRecordsBeingRemoved(bool);
@@ -368,6 +373,8 @@ private:
     WallTime m_endOfGrandfatheringTimestamp;
     RegistrableDomain m_debugManualPrevalentResource;
     MonotonicTime m_lastTimeDataRecordsWereRemoved;
+    MonotonicTime m_lastTopFrameNavigationTime;
+    Markable<MonotonicTime> m_dataRecordsRemovalPostponedSince;
     uint64_t m_lastStatisticsProcessingRequestIdentifier { 0 };
     std::optional<uint64_t> m_pendingStatisticsProcessingRequestIdentifier;
     const RegistrableDomain m_debugStaticPrevalentResource { URL { "https://3rdpartytestwebkit.org"_s } };

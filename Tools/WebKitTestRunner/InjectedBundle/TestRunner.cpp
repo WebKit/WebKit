@@ -1128,6 +1128,14 @@ void TestRunner::setStatisticsMinimumTimeBetweenDataRecordsRemoval(double second
     postSynchronousMessage("SetStatisticsMinimumTimeBetweenDataRecordsRemoval", seconds);
 }
 
+void TestRunner::setStatisticsDataRecordsRemovalPostponement(double quietPeriod, double maximumPostponement)
+{
+    postSynchronousMessage("SetStatisticsDataRecordsRemovalPostponement", createWKDictionary({
+        { "QuietPeriod", adoptWK(WKDoubleCreate(quietPeriod)) },
+        { "MaximumPostponement", adoptWK(WKDoubleCreate(maximumPostponement)) },
+    }));
+}
+
 void TestRunner::setStatisticsGrandfatheringTime(double seconds)
 {
     postSynchronousMessage("SetStatisticsGrandfatheringTime", seconds);

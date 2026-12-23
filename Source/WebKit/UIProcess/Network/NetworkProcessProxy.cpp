@@ -1239,6 +1239,16 @@ void NetworkProcessProxy::setMinimumTimeBetweenDataRecordsRemoval(PAL::SessionID
     sendWithAsyncReply(Messages::NetworkProcess::SetMinimumTimeBetweenDataRecordsRemoval(sessionID, seconds), WTF::move(completionHandler));
 }
 
+void NetworkProcessProxy::setDataRecordsRemovalPostponement(PAL::SessionID sessionID, Seconds quietPeriod, Seconds maximumPostponement, CompletionHandler<void()>&& completionHandler)
+{
+    if (!canSendMessage()) {
+        completionHandler();
+        return;
+    }
+
+    sendWithAsyncReply(Messages::NetworkProcess::SetDataRecordsRemovalPostponement(sessionID, quietPeriod, maximumPostponement), WTF::move(completionHandler));
+}
+
 void NetworkProcessProxy::setPruneEntriesDownTo(PAL::SessionID sessionID, size_t pruneTargetCount, CompletionHandler<void()>&& completionHandler)
 {
     if (!canSendMessage()) {

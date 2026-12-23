@@ -1,0 +1,4 @@
+Cookie present right after the first removal pass: true
+Cookie removed while navigating continuously: true
+Cookie removed no earlier than the maximum postponement: true
+

@@ -289,6 +289,7 @@ interface TestRunner {
     undefined setStatisticsIsRunningTest(boolean value);
     undefined setStatisticsShouldClassifyResourcesBeforeDataRecordsRemoval(boolean value);
     undefined setStatisticsMinimumTimeBetweenDataRecordsRemoval(double seconds);
+    undefined setStatisticsDataRecordsRemovalPostponement(double quietPeriodSeconds, double maximumPostponementSeconds);
     undefined setStatisticsGrandfatheringTime(double seconds);
     undefined setStatisticsMaxStatisticsEntries(unsigned long entries);
     undefined setStatisticsPruneEntriesDownTo(unsigned long entries);

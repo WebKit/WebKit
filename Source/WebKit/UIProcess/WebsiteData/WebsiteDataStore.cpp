@@ -1184,6 +1184,13 @@ void WebsiteDataStore::setGrandfatheringTime(Seconds seconds, CompletionHandler<
     protect(networkProcess())->setGrandfatheringTime(m_sessionID, seconds, WTF::move(completionHandler));
 }
 
+void WebsiteDataStore::setDataRecordsRemovalPostponement(Seconds quietPeriod, Seconds maximumPostponement, CompletionHandler<void()>&& completionHandler)
+{
+    ASSERT(RunLoop::isMain());
+
+    protect(networkProcess())->setDataRecordsRemovalPostponement(m_sessionID, quietPeriod, maximumPostponement, WTF::move(completionHandler));
+}
+
 void WebsiteDataStore::setMinimumTimeBetweenDataRecordsRemoval(Seconds seconds, CompletionHandler<void()>&& completionHandler)
 {
     ASSERT(RunLoop::isMain());
