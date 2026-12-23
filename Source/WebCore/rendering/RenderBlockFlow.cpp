@@ -1169,6 +1169,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
             }
             child->setIsClippedByLineClamp(LineClampUpdater::isInsideLineClampContainer(child));
             markSiblingsIfIntrudingForLayout();
+            previousFloatLogicalBottom = std::max(previousFloatLogicalBottom, logicalTopForChild(child) + logicalHeightForChild(child) + marginAfterForChild(child));
             insertFloatingBoxAndMarkForLayout(child, marginInfo);
             continue;
         }
@@ -1361,8 +1362,9 @@ void RenderBlockFlow::layoutBlockChild(RenderBox& child, MarginInfo& marginInfo,
     else if (!child.avoidsFloats() || child.shrinkToAvoidFloats()) {
         // If an element might be affected by the presence of floats, then always mark it for
         // layout.
-        LayoutUnit fb = std::max(previousFloatLogicalBottom, lowestFloatLogicalBottom());
-        if (fb > logicalTopEstimate)
+        auto floatsIntrudeIntoChild = lowestFloatLogicalBottom() > logicalTopEstimate;
+        auto floatsIntrudedIntoChild = child.everHadLayout() && previousFloatLogicalBottom > oldLogicalTop;
+        if (floatsIntrudeIntoChild || floatsIntrudedIntoChild)
             markDescendantsWithFloats = true;
     }
 
