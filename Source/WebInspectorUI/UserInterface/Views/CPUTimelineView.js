@@ -462,7 +462,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         let graphStartTime = this.startTime;
         let graphEndTime = this.endTime;
 
-        // When viewing a timeline recording from JSON, this.currentTime is always 0.
+        // currentTime is 0 or NaN until the first time update.
         let visibleEndTime = Math.min(this.endTime, this.currentTime) || this.endTime;
         let visibleDuration = visibleEndTime - graphStartTime;
 
