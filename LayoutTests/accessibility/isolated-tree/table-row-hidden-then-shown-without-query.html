@@ -1,0 +1,53 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="grid" role="grid" aria-label="Characters" aria-rowcount="20" aria-colcount="2">
+    <div role="row" aria-rowindex="1"><div role="columnheader">Name</div><div role="columnheader">Mass</div></div>
+    <div id="row2" role="row" aria-rowindex="2"><div role="gridcell">r2</div><div role="gridcell">m2</div></div>
+    <div id="row3" role="row" aria-rowindex="3"><div role="gridcell">r3</div><div role="gridcell">m3</div></div>
+</div>
+
+<script>
+var output = "This test ensures a table row that is hidden and then shown again, with no accessibility query in between, is still exposed as a child of the table.\n\n";
+
+function dump(label) {
+    const grid = accessibilityController.accessibleElementById("grid");
+    let rowsIgnored = [];
+    for (let i = 0; i < grid.rowCount; i++)
+        rowsIgnored.push(grid.rowAtIndex(i).isIgnored);
+    output += `${label}: rowCount=${grid.rowCount} childrenCount=${grid.childrenCount} rowsIgnored=${rowsIgnored.join(",")}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+
+    setTimeout(async () => {
+        dump("initial");
+
+        const row = document.getElementById("row2");
+        row.style.display = "none";
+        await wait();
+        row.style.display = "";
+        await wait();
+        dump("after hiding and showing a row");
+
+        const rowgroupLikeRow = document.getElementById("row3");
+        rowgroupLikeRow.setAttribute("aria-hidden", "true");
+        await wait();
+        rowgroupLikeRow.removeAttribute("aria-hidden");
+        await wait();
+        dump("after aria-hidden toggle");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

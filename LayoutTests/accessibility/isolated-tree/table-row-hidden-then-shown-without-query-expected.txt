@@ -1,0 +1,15 @@
+This test ensures a table row that is hidden and then shown again, with no accessibility query in between, is still exposed as a child of the table.
+
+initial: rowCount=3 childrenCount=6 rowsIgnored=false,false,false
+after hiding and showing a row: rowCount=3 childrenCount=6 rowsIgnored=false,false,false
+after aria-hidden toggle: rowCount=3 childrenCount=6 rowsIgnored=false,false,false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Name
+Mass
+r2
+m2
+r3
+m3

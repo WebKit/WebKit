@@ -389,21 +389,20 @@ void AXIsolatedTree::queueChange(NodeChange&& nodeChange)
     auto& pending = markDirtyAndGetWorkingChanges();
     pending.appends.append(WTF::move(nodeChange));
 
-    // An append carries a full, fresh copy of the node's properties, so it supersedes a SelectedTextRange
-    // update already queued for this object in an earlier cycle. Drop that stale update; without this it
-    // would apply after the append on the reader thread (appends are applied before property changes) and
-    // clobber the fresh selection. Updates queued after this append are preserved (last-writer-wins).
-    // Only text controls carry a SelectedTextRange, so this is safely scoped to them, which also avoids
-    // scanning propertyChanges on the common non-text-control append.
+    // An append carries a full, fresh copy of the node's properties, so it supersedes a SelectedTextRange or
+    // IsIgnored update already queued for this object in an earlier cycle. Drop those stale updates; without this
+    // they would apply after the append on the reader thread (appends are applied before property changes) and
+    // clobber the fresh selection or ignored state. Updates queued after this append are preserved (last-writer-wins).
+    // SelectedTextRange only exists on text controls, which keeps this scan off the common append.
     //
     // FIXME: An append supersedes *any* earlier-queued property change for the same object (as the
-    // same-cycle dedup in processQueuedNodeUpdates() already assumes), but we limit this to SelectedTextRange
+    // same-cycle dedup in processQueuedNodeUpdates() already assumes), but we limit this to these properties
     // for now since other properties may intentionally be pushed as targeted updates. Consider generalizing.
-    if (isTextControl) {
+    if (!pending.propertyChanges.isEmpty()) {
         for (auto& change : borrow(pending.propertyChanges)) {
             if (change.axID == objectID) {
-                change.properties.removeAllMatching([] (const auto& property) {
-                    return property.first == AXProperty::SelectedTextRange;
+                change.properties.removeAllMatching([isTextControl](const auto& property) {
+                    return property.first == AXProperty::IsIgnored || (isTextControl && property.first == AXProperty::SelectedTextRange);
                 });
             }
         }
@@ -1779,6 +1778,25 @@ void AXIsolatedTree::PendingChanges::merge(PendingChanges&& source)
         else
             destinationVector.appendVector(WTF::move(sourceVector));
     };
+
+    // An append in the source carries a fresh IsIgnored, so an earlier IsIgnored update that has not been applied yet would clobber it,
+    // as appends are applied before property changes.
+    if (!propertyChanges.isEmpty() && !source.appends.isEmpty()) {
+        HashSet<AXID> appendedIDs;
+        for (const auto& append : borrow(source.appends))
+            appendedIDs.add(append.data.axID);
+        for (auto& change : borrow(propertyChanges)) {
+            if (appendedIDs.contains(change.axID)) {
+                change.properties.removeAllMatching([](const auto& property) {
+                    return property.first == AXProperty::IsIgnored;
+                });
+            }
+        }
+        propertyChanges.removeAllMatching([](const auto& change) {
+            return change.properties.isEmpty();
+        });
+    }
+
     mergeVector(appends, WTF::move(source.appends));
     mergeVector(subtreeRemovals, WTF::move(source.subtreeRemovals));
     mergeVector(propertyChanges, WTF::move(source.propertyChanges));
