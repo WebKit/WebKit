@@ -1826,7 +1826,23 @@ AXTextRuns AccessibilityRenderObject::textRuns()
 
         fullString.append(lineString.toString());
     }
-    return { renderText->containingBlock(), WTF::move(runs), String { fullString.toString() }, containsOnlyASCII };
+
+    CheckedPtr containingBlock = renderText->containingBlock();
+    void* lineIDContainingBlock = containingBlock.get();
+    // Text on a single line inside an inline-block, like the label of a <button>, is on the line of the block around it.
+    CheckedPtr<RenderBlock> atomicInline = containingBlock;
+    while (atomicInline && atomicInline->isAnonymous() && !atomicInline->isNonReplacedAtomicInlineLevelBox())
+        atomicInline = atomicInline->containingBlock();
+    if (atomicInline && atomicInline->isNonReplacedAtomicInlineLevelBox() && std::ranges::all_of(runs, [](auto& run) { return !run.lineIndex; })) {
+        auto atomicInlineBox = InlineIterator::boxFor(*atomicInline);
+        CheckedPtr outerContainingBlock = atomicInline->containingBlock();
+        if (atomicInlineBox && outerContainingBlock) {
+            lineIDContainingBlock = outerContainingBlock.get();
+            for (auto& run : runs)
+                run.lineIndex = atomicInlineBox->lineIndex();
+        }
+    }
+    return { lineIDContainingBlock, WTF::move(runs), String { fullString.toString() }, containsOnlyASCII };
 }
 
 String AccessibilityRenderObject::listMarkerText() const

@@ -1,0 +1,15 @@
+This test ensures that the line range for a text marker includes the text after an inline button on the same line.
+
+one-line line: "Before the button ￼P"
+one-line line: "￼Press "
+one-line line: "Before the button ￼Press and after the button."
+wrapped line: "First line\n"
+wrapped line: "Two ￼G"
+wrapped line: "￼Go "
+wrapped line: "Two ￼Go three\n"
+wrapped line: "Last line"
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

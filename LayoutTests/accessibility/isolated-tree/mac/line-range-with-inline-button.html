@@ -1,0 +1,42 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<p id="one-line">Before the button <button>Press</button> and after the button.</p>
+<p id="wrapped" style="width: 400px; font: 16px Ahem;">First line<br>Two <button style="font: 16px Ahem;">Go</button> three<br>Last line</p>
+</div>
+
+<script>
+var output = "This test ensures that the line range for a text marker includes the text after an inline button on the same line.\n\n";
+
+function lines(id) {
+    const element = accessibilityController.accessibleElementById(id);
+    const range = element.textMarkerRangeForElement(element);
+    const end = element.endTextMarkerForTextMarkerRange(range);
+    let marker = element.startTextMarkerForTextMarkerRange(range);
+    let result = "";
+    for (let i = 0; i < 10; i++) {
+        const line = element.lineTextMarkerRangeForTextMarker(marker);
+        result += `${id} line: "${element.stringForTextMarkerRange(line).replace(/￼/g, "<obj>").replace(/\n/g, "\\n")}"\n`;
+        const lineEnd = element.endTextMarkerForTextMarkerRange(line);
+        if (!element.textMarkerRangeLength(element.textMarkerRangeForMarkers(lineEnd, end)))
+            break;
+        marker = element.nextTextMarker(lineEnd);
+    }
+    return result;
+}
+
+if (window.accessibilityController) {
+    output += lines("one-line");
+    output += lines("wrapped");
+    document.getElementById("content").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>
