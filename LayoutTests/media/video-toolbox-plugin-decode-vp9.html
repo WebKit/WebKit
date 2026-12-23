@@ -35,6 +35,11 @@ function checkColors(pixels)
 promise_test(async () => {
     checkColors(await decode(frame, 1, 1, 1));
 }, "VP9 profile 1 4:4:4 8-bit BT.709 decodes through the VideoToolbox plugin");
+
+promise_test(async () => {
+    // Only the BT.709 matrix coefficients; the primaries and transfer characteristics are unspecified.
+    checkColors(await decode(frame, 2, 2, 1));
+}, "VP9 profile 1 4:4:4 8-bit with only the BT.709 matrix renders the colours of BT.709");
 </script>
 </body>
 </html>
