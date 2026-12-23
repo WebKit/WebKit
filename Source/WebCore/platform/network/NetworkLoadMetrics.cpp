@@ -26,7 +26,6 @@
 #include "config.h"
 #include "NetworkLoadMetrics.h"
 
-#include <wtf/CrossThreadCopier.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
@@ -138,7 +137,7 @@ const NetworkLoadMetrics& NetworkLoadMetrics::emptyMetrics()
     return metrics.get();
 }
 
-Ref<AdditionalNetworkLoadMetricsForWebInspector> AdditionalNetworkLoadMetricsForWebInspector::isolatedCopy()
+Ref<AdditionalNetworkLoadMetricsForWebInspector> AdditionalNetworkLoadMetricsForWebInspector::copy() const
 {
     auto copy = AdditionalNetworkLoadMetricsForWebInspector::create();
     copy->priority = priority;
@@ -151,54 +150,6 @@ Ref<AdditionalNetworkLoadMetricsForWebInspector> AdditionalNetworkLoadMetricsFor
     copy->responseHeaderBytesReceived = responseHeaderBytesReceived;
     copy->requestBodyBytesSent = requestBodyBytesSent;
     copy->isProxyConnection = isProxyConnection;
-    return copy;
-}
-
-NetworkLoadMetrics NetworkLoadMetrics::isolatedCopy() const
-{
-    NetworkLoadMetrics copy;
-
-    copy.redirectStart = redirectStart;
-    copy.fetchStart = fetchStart;
-    copy.domainLookupStart = domainLookupStart;
-    copy.domainLookupEnd = domainLookupEnd;
-    copy.connectStart = connectStart;
-    copy.secureConnectionStart = secureConnectionStart;
-    copy.connectEnd = connectEnd;
-    copy.requestStart = requestStart;
-    copy.responseStart = responseStart;
-    copy.responseEnd = responseEnd;
-    copy.workerStart = workerStart;
-    copy.firstInterimResponseStart = firstInterimResponseStart;
-
-    copy.protocol = protocol;
-
-    copy.redirectCount = redirectCount;
-
-    copy.complete = complete;
-    copy.cellular = cellular;
-    copy.expensive = expensive;
-    copy.constrained = constrained;
-    copy.multipath = multipath;
-    copy.isReusedConnection = isReusedConnection;
-    copy.failsTAOCheck = failsTAOCheck;
-    copy.hasCrossOriginRedirect = hasCrossOriginRedirect;
-    copy.fromPrefetch = fromPrefetch;
-    copy.fromCache = fromCache;
-
-    copy.privacyStance = privacyStance;
-
-    copy.responseBodyBytesReceived = responseBodyBytesReceived;
-    copy.responseBodyDecodedSize = responseBodyDecodedSize;
-
-    copy.workerRouterEvaluationStart = workerRouterEvaluationStart;
-    copy.workerCacheLookupStart = workerCacheLookupStart;
-    copy.workerMatchedRouterSource = workerMatchedRouterSource;
-    copy.workerFinalRouterSource = workerFinalRouterSource;
-
-    if (RefPtr metrics = additionalNetworkLoadMetricsForWebInspector)
-        copy.additionalNetworkLoadMetricsForWebInspector = metrics->isolatedCopy();
-
     return copy;
 }
 

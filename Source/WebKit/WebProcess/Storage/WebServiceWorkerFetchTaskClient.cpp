@@ -227,7 +227,7 @@ void WebServiceWorkerFetchTaskClient::didFinishInternal(const NetworkLoadMetrics
         RELEASE_LOG(ServiceWorker, "ServiceWorkerFrameLoaderClient::didFinish while waiting, fetch identifier %" PRIu64, m_fetchIdentifier.toUInt64());
 
         m_didFinish = true;
-        m_networkLoadMetrics = metrics.isolatedCopy();
+        m_networkLoadMetrics = metrics;
         return;
     }
 

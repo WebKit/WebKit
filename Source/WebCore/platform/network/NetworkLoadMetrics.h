@@ -30,6 +30,7 @@
 #include <wtf/Box.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/Platform.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/WTFString.h>
 
 #if PLATFORM(COCOA)
@@ -68,8 +69,6 @@ public:
     NODELETE WEBCORE_EXPORT NetworkLoadMetrics(MonotonicTime&& redirectStart, MonotonicTime&& fetchStart, MonotonicTime&& domainLookupStart, MonotonicTime&& domainLookupEnd, MonotonicTime&& connectStart, MonotonicTime&& secureConnectionStart, MonotonicTime&& connectEnd, MonotonicTime&& requestStart, MonotonicTime&& responseStart, MonotonicTime&& responseEnd, MonotonicTime&& workerStart, MonotonicTime&& firstInterimResponseStart, String&& protocol, uint16_t redirectCount, bool complete, bool cellular, bool expensive, bool constrained, bool multipath, bool isReusedConnection, bool failsTAOCheck, bool hasCrossOriginRedirect, bool fromPrefetch, bool fromCache, PrivacyStance, uint64_t responseBodyBytesReceived, uint64_t responseBodyDecodedSize, RefPtr<AdditionalNetworkLoadMetricsForWebInspector>&&);
 
     NODELETE WEBCORE_EXPORT static const NetworkLoadMetrics& emptyMetrics();
-
-    WEBCORE_EXPORT NetworkLoadMetrics isolatedCopy() const;
 
     bool isComplete() const { return complete; }
     bool isCellular() const { return cellular; }
@@ -128,12 +127,12 @@ public:
     RefPtr<AdditionalNetworkLoadMetricsForWebInspector> additionalNetworkLoadMetricsForWebInspector;
 };
 
-struct AdditionalNetworkLoadMetricsForWebInspector : public RefCounted<AdditionalNetworkLoadMetricsForWebInspector> {
+// Copies of NetworkLoadMetrics share this object, possibly on different threads, so it must not be modified once shared.
+struct AdditionalNetworkLoadMetricsForWebInspector : public ThreadSafeRefCounted<AdditionalNetworkLoadMetricsForWebInspector> {
 
     static Ref<AdditionalNetworkLoadMetricsForWebInspector> create() { return adoptRef(*new AdditionalNetworkLoadMetricsForWebInspector()); }
     NODELETE WEBCORE_EXPORT static Ref<AdditionalNetworkLoadMetricsForWebInspector> create(NetworkLoadPriority&&, String&& remoteAddress, String&& connectionIdentifier, String&& tlsProtocol, String&& tlsCipher, HTTPHeaderMap&& requestHeaders, uint64_t requestHeaderBytesSent, uint64_t responseHeaderBytesReceived, uint64_t requestBodyBytesSent, bool isProxyConnection);
-    Ref<AdditionalNetworkLoadMetricsForWebInspector> isolatedCopy() const;
-    Ref<AdditionalNetworkLoadMetricsForWebInspector> isolatedCopy();
+    WEBCORE_EXPORT Ref<AdditionalNetworkLoadMetricsForWebInspector> copy() const;
 
     NetworkLoadPriority priority { NetworkLoadPriority::Unknown };
 
@@ -161,3 +160,5 @@ WEBCORE_EXPORT Box<NetworkLoadMetrics> copyTimingData(NSURLSessionTaskMetrics *i
 #endif
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::NetworkLoadMetrics> = true;

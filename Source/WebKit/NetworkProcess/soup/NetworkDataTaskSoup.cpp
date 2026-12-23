@@ -1152,9 +1152,14 @@ static String tlsProtocolVersionToString(GTlsProtocolVersion version)
 
 WebCore::AdditionalNetworkLoadMetricsForWebInspector& NetworkDataTaskSoup::additionalNetworkLoadMetricsForWebInspector()
 {
-    if (!m_networkLoadMetrics.additionalNetworkLoadMetricsForWebInspector)
-        m_networkLoadMetrics.additionalNetworkLoadMetricsForWebInspector = WebCore::AdditionalNetworkLoadMetricsForWebInspector::create();
-    return *m_networkLoadMetrics.additionalNetworkLoadMetricsForWebInspector;
+    auto& metrics = m_networkLoadMetrics.additionalNetworkLoadMetricsForWebInspector;
+    if (!metrics)
+        metrics = WebCore::AdditionalNetworkLoadMetricsForWebInspector::create();
+    else if (!metrics->hasOneRef()) {
+        // Copies of the metrics share this object and may be used on other threads.
+        metrics = metrics->copy();
+    }
+    return *metrics;
 }
 
 void NetworkDataTaskSoup::didGetHeaders()

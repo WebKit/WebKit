@@ -55,8 +55,6 @@ public:
     Vector<Ref<PerformanceServerTiming>> populateServerTiming() const;
     const Vector<ServerTiming>& serverTiming() const LIFETIME_BOUND { return m_serverTiming; }
     bool isSameOriginRequest() const { return m_isSameOriginRequest; }
-    ResourceTiming isolatedCopy() const &;
-    ResourceTiming isolatedCopy() &&;
 
     void updateExposure(const SecurityOrigin&);
     void overrideInitiatorType(const String& type) { m_initiatorType = type; }
@@ -77,3 +75,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ResourceTiming> = true;

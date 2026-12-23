@@ -111,8 +111,7 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
     result.httpStatusText = httpStatusText;
     result.httpVersion = httpVersion;
     result.httpHeaderFields = httpHeaderFields;
-    if (networkLoadMetrics)
-        result.networkLoadMetrics = networkLoadMetrics->isolatedCopy();
+    result.networkLoadMetrics = networkLoadMetrics;
     result.source = source;
     result.type = type;
     result.tainting = tainting;
@@ -141,7 +140,7 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
 
     data.httpHeaderFields = httpHeaderFields();
     if (m_networkLoadMetrics)
-        data.networkLoadMetrics = m_networkLoadMetrics->isolatedCopy();
+        data.networkLoadMetrics = *m_networkLoadMetrics;
     data.source = m_source;
     data.type = m_type;
     data.tainting = m_tainting;

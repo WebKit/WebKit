@@ -53,7 +53,7 @@ public:
         copy.httpVersion = httpVersion;
 
         copy.certificateInfo = certificateInfo;
-        copy.networkLoadMetrics = networkLoadMetrics.isolatedCopy();
+        copy.networkLoadMetrics = networkLoadMetrics;
 
         return copy;
     }

@@ -32,7 +32,6 @@
 #include "PerformanceServerTiming.h"
 #include "SecurityOrigin.h"
 #include "ServerTimingParser.h"
-#include <wtf/CrossThreadCopier.h>
 
 namespace WebCore {
 
@@ -99,32 +98,6 @@ Vector<Ref<PerformanceServerTiming>> ResourceTiming::populateServerTiming() cons
     return WTF::map(m_serverTiming, [] (auto& entry) {
         return PerformanceServerTiming::create(String(entry.name), entry.duration, String(entry.description));
     });
-}
-
-ResourceTiming ResourceTiming::isolatedCopy() const &
-{
-    return ResourceTiming {
-        URL { m_url },
-        String { m_initiatorType },
-        ResourceLoadTiming { m_resourceLoadTiming },
-        m_networkLoadMetrics.isolatedCopy(),
-        Vector<ServerTiming> { m_serverTiming },
-        m_isLoadedFromServiceWorker,
-        m_isSameOriginRequest
-    };
-}
-
-ResourceTiming ResourceTiming::isolatedCopy() &&
-{
-    return ResourceTiming {
-        WTF::move(m_url),
-        WTF::move(m_initiatorType),
-        WTF::move(m_resourceLoadTiming),
-        WTF::move(m_networkLoadMetrics).isolatedCopy(),
-        WTF::move(m_serverTiming),
-        m_isLoadedFromServiceWorker,
-        m_isSameOriginRequest
-    };
 }
 
 } // namespace WebCore
