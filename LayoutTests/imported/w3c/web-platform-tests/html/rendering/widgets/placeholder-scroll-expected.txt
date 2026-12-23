@@ -1,0 +1,5 @@
+
+
+PASS Placeholder does not cause overflow on input
+PASS Placeholder causes overflow on textarea
+

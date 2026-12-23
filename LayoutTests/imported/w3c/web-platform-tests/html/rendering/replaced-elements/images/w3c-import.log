@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/WEB_FEATURES.yml
@@ -26,6 +24,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/img-fallback-baseline-alignment.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/img-represents-image-size-before-partially-available.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/img-represents-nothing-style-mutation.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/img-size-dynamic-while-disconnected-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/img-size-dynamic-while-disconnected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/img-sizes-auto.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/input-image-content-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/replaced-elements/images/input-image-content-ref.html

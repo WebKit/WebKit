@@ -2,6 +2,7 @@
 
 PASS Empty value
 PASS Empty value with cols/rows
+PASS Disabled textarea with an empty value should have one-line height
 PASS Auto width and auto height with a long text
 PASS Explicit width and heigth
 PASS Explicit width and auto height
