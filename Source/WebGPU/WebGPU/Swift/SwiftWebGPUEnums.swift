@@ -21,18 +21,20 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Foundation
 internal import Metal
 
-// Raw values match Source/WebGPU/WebGPUCpp.h 1-to-1 and are verified by compile-time static_asserts in WebGPUSwiftAdapter.mm.
+// Raw values match Source/WebGPU/WebGPUCpp.h 1-to-1.
 
-enum SwiftAddressMode: UInt8 {
+public enum SwiftAddressMode: UInt8, Sendable {
     case clampToEdge = 0
     case `repeat` = 1
     case mirrorRepeat = 2
 }
 
-enum SwiftBlendFactor: UInt8 {
+public enum SwiftBlendFactor: UInt8, Sendable {
     case zero = 0
     case one
     case src
@@ -52,7 +54,7 @@ enum SwiftBlendFactor: UInt8 {
     case oneMinusSrc1Alpha
 }
 
-enum SwiftBlendOperation: UInt8 {
+public enum SwiftBlendOperation: UInt8, Sendable {
     case add = 0
     case subtract
     case reverseSubtract
@@ -60,48 +62,50 @@ enum SwiftBlendOperation: UInt8 {
     case max
 }
 
-enum SwiftBufferBindingType: UInt8 {
+public enum SwiftBufferBindingType: UInt8, Sendable {
     case uniform = 0
     case storage
     case readOnlyStorage
 }
 
-struct SwiftBufferUsage: OptionSet, Sendable {
-    let rawValue: UInt16
-    static let mapRead = Self(rawValue: 1 << 0)
-    static let mapWrite = Self(rawValue: 1 << 1)
-    static let copySource = Self(rawValue: 1 << 2)
-    static let copyDestination = Self(rawValue: 1 << 3)
-    static let index = Self(rawValue: 1 << 4)
-    static let vertex = Self(rawValue: 1 << 5)
-    static let uniform = Self(rawValue: 1 << 6)
-    static let storage = Self(rawValue: 1 << 7)
-    static let indirect = Self(rawValue: 1 << 8)
-    static let queryResolve = Self(rawValue: 1 << 9)
-    static let invalid = Self(rawValue: 1 << 10)
+public struct SwiftBufferUsage: OptionSet, Sendable {
+    public let rawValue: UInt16
+    public init(rawValue: UInt16) { self.rawValue = rawValue }
+    public static let mapRead = Self(rawValue: 1 << 0)
+    public static let mapWrite = Self(rawValue: 1 << 1)
+    public static let copySource = Self(rawValue: 1 << 2)
+    public static let copyDestination = Self(rawValue: 1 << 3)
+    public static let index = Self(rawValue: 1 << 4)
+    public static let vertex = Self(rawValue: 1 << 5)
+    public static let uniform = Self(rawValue: 1 << 6)
+    public static let storage = Self(rawValue: 1 << 7)
+    public static let indirect = Self(rawValue: 1 << 8)
+    public static let queryResolve = Self(rawValue: 1 << 9)
+    public static let invalid = Self(rawValue: 1 << 10)
 }
 
-enum SwiftCanvasAlphaMode: UInt8 {
+public enum SwiftCanvasAlphaMode: UInt8, Sendable {
     case opaque = 0
     case premultiplied
 }
 
-enum SwiftCanvasToneMappingMode: UInt8 {
+public enum SwiftCanvasToneMappingMode: UInt8, Sendable {
     case standard = 0
     case extended
 }
 
-struct SwiftColorWrite: OptionSet, Sendable {
-    let rawValue: UInt8
-    static let red = Self(rawValue: 1 << 0)
-    static let green = Self(rawValue: 1 << 1)
-    static let blue = Self(rawValue: 1 << 2)
-    static let alpha = Self(rawValue: 1 << 3)
-    static let invalid = Self(rawValue: 1 << 4)
-    static let all: Self = [.red, .green, .blue, .alpha]
+public struct SwiftColorWrite: OptionSet, Sendable {
+    public let rawValue: UInt8
+    public init(rawValue: UInt8) { self.rawValue = rawValue }
+    public static let red = Self(rawValue: 1 << 0)
+    public static let green = Self(rawValue: 1 << 1)
+    public static let blue = Self(rawValue: 1 << 2)
+    public static let alpha = Self(rawValue: 1 << 3)
+    public static let invalid = Self(rawValue: 1 << 4)
+    public static let all: Self = [.red, .green, .blue, .alpha]
 }
 
-enum SwiftCompareFunction: UInt8 {
+public enum SwiftCompareFunction: UInt8, Sendable {
     case never = 0
     case less
     case equal
@@ -112,13 +116,13 @@ enum SwiftCompareFunction: UInt8 {
     case always
 }
 
-enum SwiftCompilationMessageType: UInt8 {
+public enum SwiftCompilationMessageType: UInt8, Sendable {
     case error = 0
     case warning
     case info
 }
 
-enum SwiftComponentSwizzle: UInt8 {
+public enum SwiftComponentSwizzle: UInt8, Sendable {
     case zero = 0
     case one
     case r
@@ -127,30 +131,30 @@ enum SwiftComponentSwizzle: UInt8 {
     case a
 }
 
-enum SwiftCullMode: UInt8 {
+public enum SwiftCullMode: UInt8, Sendable {
     case none = 0
     case front
     case back
 }
 
-enum SwiftDeviceLostReason: UInt8 {
+public enum SwiftDeviceLostReason: UInt8, Sendable {
     case destroyed = 0
     case unknown
 }
 
-enum SwiftErrorFilter: UInt8 {
+public enum SwiftErrorFilter: UInt8, Sendable {
     case outOfMemory = 0
     case validation
     case `internal`
 }
 
-enum SwiftErrorType: UInt8 {
+public enum SwiftErrorType: UInt8, Sendable {
     case validation = 0
     case outOfMemory
     case `internal`
 }
 
-enum SwiftFeatureName: UInt8, CaseIterable, Hashable, Sendable {
+public enum SwiftFeatureName: UInt8, CaseIterable, Hashable, Sendable {
     case depthClipControl = 0
     case depth32floatStencil8
     case textureCompressionBc
@@ -177,61 +181,62 @@ enum SwiftFeatureName: UInt8, CaseIterable, Hashable, Sendable {
     case textureComponentSwizzle
 }
 
-enum SwiftFilterMode: UInt8 {
+public enum SwiftFilterMode: UInt8, Sendable {
     case nearest = 0
     case linear
 }
 
-enum SwiftFrontFace: UInt8 {
+public enum SwiftFrontFace: UInt8, Sendable {
     case ccw = 0
     case cw
 }
 
-enum SwiftIndexFormat: UInt8 {
+public enum SwiftIndexFormat: UInt8, Sendable {
     case uint16 = 0
     case uint32
 }
 
-enum SwiftLoadOp: UInt8 {
+public enum SwiftLoadOp: UInt8, Sendable {
     case load = 0
     case clear
 }
 
-struct SwiftMapMode: OptionSet, Sendable {
-    let rawValue: UInt8
-    static let read = Self(rawValue: 1 << 0)
-    static let write = Self(rawValue: 1 << 1)
+public struct SwiftMapMode: OptionSet, Sendable {
+    public let rawValue: UInt8
+    public init(rawValue: UInt8) { self.rawValue = rawValue }
+    public static let read = Self(rawValue: 1 << 0)
+    public static let write = Self(rawValue: 1 << 1)
 }
 
-enum SwiftBufferMapState: UInt8 {
+public enum SwiftBufferMapState: UInt8, Sendable {
     case unmapped = 0
     case pending
     case mapped
 }
 
-enum SwiftMipmapFilterMode: UInt8 {
+public enum SwiftMipmapFilterMode: UInt8, Sendable {
     case nearest = 0
     case linear
 }
 
-enum SwiftPipelineErrorReason: UInt8 {
+public enum SwiftPipelineErrorReason: UInt8, Sendable {
     case validation = 0
     case `internal`
 }
 
-enum SwiftPowerPreference: UInt8 {
+public enum SwiftPowerPreference: UInt8, Sendable {
     case lowPower = 0
     case highPerformance
 }
 
-enum SwiftPredefinedColorSpace: UInt8 {
+public enum SwiftPredefinedColorSpace: UInt8, Sendable {
     case srgb = 0
     case srgbLinear
     case displayP3
     case displayP3Linear
 }
 
-enum SwiftPrimitiveTopology: UInt8 {
+public enum SwiftPrimitiveTopology: UInt8, Sendable {
     case pointList = 0
     case lineList
     case lineStrip
@@ -239,25 +244,26 @@ enum SwiftPrimitiveTopology: UInt8 {
     case triangleStrip
 }
 
-enum SwiftQueryType: UInt8 {
+public enum SwiftQueryType: UInt8, Sendable {
     case occlusion = 0
     case timestamp
 }
 
-enum SwiftSamplerBindingType: UInt8 {
+public enum SwiftSamplerBindingType: UInt8, Sendable {
     case filtering = 0
     case nonFiltering
     case comparison
 }
 
-struct SwiftShaderStage: OptionSet, Sendable, Hashable {
-    let rawValue: UInt8
-    static let vertex = Self(rawValue: 1 << 0)
-    static let fragment = Self(rawValue: 1 << 1)
-    static let compute = Self(rawValue: 1 << 2)
+public struct SwiftShaderStage: OptionSet, Sendable, Hashable {
+    public let rawValue: UInt8
+    public init(rawValue: UInt8) { self.rawValue = rawValue }
+    public static let vertex = Self(rawValue: 1 << 0)
+    public static let fragment = Self(rawValue: 1 << 1)
+    public static let compute = Self(rawValue: 1 << 2)
 }
 
-enum SwiftStencilOperation: UInt8 {
+public enum SwiftStencilOperation: UInt8, Sendable {
     case keep = 0
     case zero
     case replace
@@ -268,30 +274,30 @@ enum SwiftStencilOperation: UInt8 {
     case decrementWrap
 }
 
-enum SwiftStorageTextureAccess: UInt8 {
+public enum SwiftStorageTextureAccess: UInt8, Sendable {
     case writeOnly = 0
     case readOnly
     case readWrite
 }
 
-enum SwiftStoreOp: UInt8 {
+public enum SwiftStoreOp: UInt8, Sendable {
     case store = 0
     case discard
 }
 
-enum SwiftTextureAspect: UInt8 {
+public enum SwiftTextureAspect: UInt8, Sendable {
     case all = 0
     case stencilOnly
     case depthOnly
 }
 
-enum SwiftTextureDimension: UInt8 {
+public enum SwiftTextureDimension: UInt8, Sendable {
     case d1 = 0
     case d2
     case d3
 }
 
-enum SwiftTextureFormat: UInt8, CaseIterable, Hashable, Sendable {
+public enum SwiftTextureFormat: UInt8, CaseIterable, Hashable, Sendable {
     case r8unorm = 0
     case r8snorm
     case r8uint
@@ -395,7 +401,7 @@ enum SwiftTextureFormat: UInt8, CaseIterable, Hashable, Sendable {
     case astc12x12UnormSRGB
 }
 
-enum SwiftTextureSampleType: UInt8 {
+public enum SwiftTextureSampleType: UInt8, Sendable {
     case float = 0
     case unfilterableFloat
     case depth
@@ -403,18 +409,19 @@ enum SwiftTextureSampleType: UInt8 {
     case uint
 }
 
-struct SwiftTextureUsage: OptionSet, Sendable {
-    let rawValue: UInt8
-    static let copySource = Self(rawValue: 1 << 0)
-    static let copyDestination = Self(rawValue: 1 << 1)
-    static let textureBinding = Self(rawValue: 1 << 2)
-    static let storageBinding = Self(rawValue: 1 << 3)
-    static let renderAttachment = Self(rawValue: 1 << 4)
-    static let transient = Self(rawValue: 1 << 5)
-    static let invalid = Self(rawValue: 1 << 6)
+public struct SwiftTextureUsage: OptionSet, Sendable {
+    public let rawValue: UInt8
+    public init(rawValue: UInt8) { self.rawValue = rawValue }
+    public static let copySource = Self(rawValue: 1 << 0)
+    public static let copyDestination = Self(rawValue: 1 << 1)
+    public static let textureBinding = Self(rawValue: 1 << 2)
+    public static let storageBinding = Self(rawValue: 1 << 3)
+    public static let renderAttachment = Self(rawValue: 1 << 4)
+    public static let transient = Self(rawValue: 1 << 5)
+    public static let invalid = Self(rawValue: 1 << 6)
 }
 
-enum SwiftTextureViewDimension: UInt8 {
+public enum SwiftTextureViewDimension: UInt8, Sendable {
     case d1 = 0
     case d2
     case d2Array
@@ -423,7 +430,7 @@ enum SwiftTextureViewDimension: UInt8 {
     case d3
 }
 
-enum SwiftVertexFormat: UInt8 {
+public enum SwiftVertexFormat: UInt8, Sendable {
     case uint8 = 0
     case uint8x2
     case uint8x4
@@ -468,190 +475,428 @@ enum SwiftVertexFormat: UInt8 {
     case unorm8x4Bgra
 }
 
-enum SwiftVertexStepMode: UInt8 {
+public enum SwiftVertexStepMode: UInt8, Sendable {
     case vertex = 0
     case instance
 }
 
-enum SwiftDispatchEventsResult: UInt8 {
+public enum SwiftDispatchEventsResult: UInt8, Sendable {
     case notNeeded = 0
     case dispatched
     case timedOut
     case failed
 }
 
-internal struct SwiftLimitsValues: Sendable {
-    var maxTextureDimension1D: UInt32 = 8192
-    var maxTextureDimension2D: UInt32 = 8192
-    var maxTextureDimension3D: UInt32 = 2048
-    var maxTextureArrayLayers: UInt32 = 256
-    var maxBindGroups: UInt32 = 4
-    var maxBindGroupsPlusVertexBuffers: UInt32 = 24
-    var maxBindingsPerBindGroup: UInt32 = 1000
-    var maxDynamicUniformBuffersPerPipelineLayout: UInt32 = 8
-    var maxDynamicStorageBuffersPerPipelineLayout: UInt32 = 4
-    var maxSampledTexturesPerShaderStage: UInt32 = 16
-    var maxSamplersPerShaderStage: UInt32 = 16
-    var maxStorageBuffersPerShaderStage: UInt32 = 8
-    var maxStorageTexturesPerShaderStage: UInt32 = 4
-    var maxUniformBuffersPerShaderStage: UInt32 = 12
-    var maxUniformBufferBindingSize: UInt64 = 65536
-    var maxStorageBufferBindingSize: UInt64 = 134_217_728
-    var minUniformBufferOffsetAlignment: UInt32 = 256
-    var minStorageBufferOffsetAlignment: UInt32 = 256
-    var maxVertexBuffers: UInt32 = 8
-    var maxBufferSize: UInt64 = 268_435_456
-    var maxVertexAttributes: UInt32 = 16
-    var maxVertexBufferArrayStride: UInt32 = 2048
-    var maxInterStageShaderVariables: UInt32 = 16
-    var maxColorAttachments: UInt32 = 8
-    var maxColorAttachmentBytesPerSample: UInt32 = 32
-    var maxComputeWorkgroupStorageSize: UInt32 = 16384
-    var maxComputeInvocationsPerWorkgroup: UInt32 = 256
-    var maxComputeWorkgroupSizeX: UInt32 = 256
-    var maxComputeWorkgroupSizeY: UInt32 = 256
-    var maxComputeWorkgroupSizeZ: UInt32 = 64
-    var maxComputeWorkgroupsPerDimension: UInt32 = 65535
-    var maxStorageBuffersInFragmentStage: UInt32 = 8
-    var maxStorageTexturesInFragmentStage: UInt32 = 4
-    var maxStorageBuffersInVertexStage: UInt32 = 8
-    var maxStorageTexturesInVertexStage: UInt32 = 4
-    var maxImmediateSize: UInt32 = 64
+public struct SwiftLimitsValues: Sendable {
+    public var maxTextureDimension1D: UInt32 = 8192
+    public var maxTextureDimension2D: UInt32 = 8192
+    public var maxTextureDimension3D: UInt32 = 2048
+    public var maxTextureArrayLayers: UInt32 = 256
+    public var maxBindGroups: UInt32 = 4
+    public var maxBindGroupsPlusVertexBuffers: UInt32 = 24
+    public var maxBindingsPerBindGroup: UInt32 = 1000
+    public var maxDynamicUniformBuffersPerPipelineLayout: UInt32 = 8
+    public var maxDynamicStorageBuffersPerPipelineLayout: UInt32 = 4
+    public var maxSampledTexturesPerShaderStage: UInt32 = 16
+    public var maxSamplersPerShaderStage: UInt32 = 16
+    public var maxStorageBuffersPerShaderStage: UInt32 = 8
+    public var maxStorageTexturesPerShaderStage: UInt32 = 4
+    public var maxUniformBuffersPerShaderStage: UInt32 = 12
+    public var maxUniformBufferBindingSize: UInt64 = 65536
+    public var maxStorageBufferBindingSize: UInt64 = 134_217_728
+    public var minUniformBufferOffsetAlignment: UInt32 = 256
+    public var minStorageBufferOffsetAlignment: UInt32 = 256
+    public var maxVertexBuffers: UInt32 = 8
+    public var maxBufferSize: UInt64 = 268_435_456
+    public var maxVertexAttributes: UInt32 = 16
+    public var maxVertexBufferArrayStride: UInt32 = 2048
+    public var maxInterStageShaderVariables: UInt32 = 16
+    public var maxColorAttachments: UInt32 = 8
+    public var maxColorAttachmentBytesPerSample: UInt32 = 32
+    public var maxComputeWorkgroupStorageSize: UInt32 = 16384
+    public var maxComputeInvocationsPerWorkgroup: UInt32 = 256
+    public var maxComputeWorkgroupSizeX: UInt32 = 256
+    public var maxComputeWorkgroupSizeY: UInt32 = 256
+    public var maxComputeWorkgroupSizeZ: UInt32 = 64
+    public var maxComputeWorkgroupsPerDimension: UInt32 = 65535
+    public var maxStorageBuffersInFragmentStage: UInt32 = 8
+    public var maxStorageTexturesInFragmentStage: UInt32 = 4
+    public var maxStorageBuffersInVertexStage: UInt32 = 8
+    public var maxStorageTexturesInVertexStage: UInt32 = 4
+    public var maxImmediateSize: UInt32 = 64
+
+    public init() {}
 }
 
 // MARK: - Pure-Swift Descriptor Value Types
 
-internal struct SwiftWebGPUAdapterInfo: Sendable {
-    let name: String
-    let isFallbackAdapter: Bool
-    let subgroupMinSize: UInt32
-    let subgroupMaxSize: UInt32
-    let hasUnifiedMemory: Bool
+public struct SwiftWebGPUAdapterInfo: Sendable {
+    public let name: String
+    public let isFallbackAdapter: Bool
+    public let subgroupMinSize: UInt32
+    public let subgroupMaxSize: UInt32
+    public let hasUnifiedMemory: Bool
+
+    public init(
+        name: String,
+        isFallbackAdapter: Bool,
+        subgroupMinSize: UInt32,
+        subgroupMaxSize: UInt32,
+        hasUnifiedMemory: Bool
+    ) {
+        self.name = name
+        self.isFallbackAdapter = isFallbackAdapter
+        self.subgroupMinSize = subgroupMinSize
+        self.subgroupMaxSize = subgroupMaxSize
+        self.hasUnifiedMemory = hasUnifiedMemory
+    }
 }
 
-internal struct SwiftWebGPUCompilationMessage: Sendable {
-    let message: String
-    let typeRaw: UInt8
-    let lineNum: UInt64
-    let linePos: UInt64
-    let offset: UInt64
-    let length: UInt64
+public struct SwiftWebGPUCompilationMessage: Sendable {
+    public let message: String
+    public let typeRaw: UInt8
+    public let lineNum: UInt64
+    public let linePos: UInt64
+    public let offset: UInt64
+    public let length: UInt64
+
+    public init(
+        message: String,
+        typeRaw: UInt8,
+        lineNum: UInt64,
+        linePos: UInt64,
+        offset: UInt64,
+        length: UInt64
+    ) {
+        self.message = message
+        self.typeRaw = typeRaw
+        self.lineNum = lineNum
+        self.linePos = linePos
+        self.offset = offset
+        self.length = length
+    }
 }
 
-internal struct SwiftWebGPUShaderCompilationHint {
-    let entryPoint: String
-    let layout: SwiftWebGPUPipelineLayout
+public struct SwiftWebGPUShaderCompilationHint: Sendable {
+    public let entryPoint: String
+    public let layout: SwiftWebGPUPipelineLayout
+
+    public init(entryPoint: String, layout: SwiftWebGPUPipelineLayout) {
+        self.entryPoint = entryPoint
+        self.layout = layout
+    }
 }
 
-internal struct SwiftWebGPUBindGroupLayoutEntryDesc: Sendable {
-    let binding: UInt32
-    let visibilityRaw: UInt8
-    let bindingKind: UInt8 // 0=buffer, 1=sampler, 2=texture, 3=storageTexture, 4=externalTexture, 255=invalid
-    let bufferTypeRaw: UInt8
-    let hasDynamicOffset: Bool
-    let minBindingSize: UInt64
-    let samplerTypeRaw: UInt8
-    let textureSampleTypeRaw: UInt8
-    let viewDimensionRaw: UInt8
-    let multisampled: Bool
-    let storageAccessRaw: UInt8
-    let storageFormatRaw: UInt8
+public struct SwiftWebGPUBindGroupLayoutEntryDesc: Sendable {
+    public let binding: UInt32
+    public let visibilityRaw: UInt8
+    public let bindingKind: UInt8 // 0=buffer, 1=sampler, 2=texture, 3=storageTexture, 4=externalTexture, 255=invalid
+    public let bufferTypeRaw: UInt8
+    public let hasDynamicOffset: Bool
+    public let minBindingSize: UInt64
+    public let samplerTypeRaw: UInt8
+    public let textureSampleTypeRaw: UInt8
+    public let viewDimensionRaw: UInt8
+    public let multisampled: Bool
+    public let storageAccessRaw: UInt8
+    public let storageFormatRaw: UInt8
+
+    public init(
+        binding: UInt32,
+        visibilityRaw: UInt8,
+        bindingKind: UInt8,
+        bufferTypeRaw: UInt8,
+        hasDynamicOffset: Bool,
+        minBindingSize: UInt64,
+        samplerTypeRaw: UInt8,
+        textureSampleTypeRaw: UInt8,
+        viewDimensionRaw: UInt8,
+        multisampled: Bool,
+        storageAccessRaw: UInt8,
+        storageFormatRaw: UInt8
+    ) {
+        self.binding = binding
+        self.visibilityRaw = visibilityRaw
+        self.bindingKind = bindingKind
+        self.bufferTypeRaw = bufferTypeRaw
+        self.hasDynamicOffset = hasDynamicOffset
+        self.minBindingSize = minBindingSize
+        self.samplerTypeRaw = samplerTypeRaw
+        self.textureSampleTypeRaw = textureSampleTypeRaw
+        self.viewDimensionRaw = viewDimensionRaw
+        self.multisampled = multisampled
+        self.storageAccessRaw = storageAccessRaw
+        self.storageFormatRaw = storageFormatRaw
+    }
 }
 
-internal struct SwiftWebGPUBindGroupEntryDesc {
-    let binding: UInt32
-    let resourceKind: UInt8 // 0=buffer, 1=sampler, 2=textureView, 3=texture, 4=externalTexture
-    let buffer: SwiftWebGPUBuffer?
-    let bufferOffset: UInt64
-    let hasBufferSize: Bool
-    let bufferSize: UInt64
-    let sampler: SwiftWebGPUSampler?
-    let textureView: SwiftWebGPUTextureView?
-    let texture: SwiftWebGPUTexture?
-    let externalTexture: SwiftWebGPUExternalTexture?
+public struct SwiftWebGPUBindGroupEntryDesc {
+    public let binding: UInt32
+    public let resourceKind: UInt8 // 0=buffer, 1=sampler, 2=textureView, 3=texture, 4=externalTexture
+    public let buffer: SwiftWebGPUBuffer?
+    public let bufferOffset: UInt64
+    public let hasBufferSize: Bool
+    public let bufferSize: UInt64
+    public let sampler: SwiftWebGPUSampler?
+    public let textureView: SwiftWebGPUTextureView?
+    public let texture: SwiftWebGPUTexture?
+    public let externalTexture: SwiftWebGPUExternalTexture?
+
+    public init(
+        binding: UInt32,
+        resourceKind: UInt8,
+        buffer: SwiftWebGPUBuffer?,
+        bufferOffset: UInt64,
+        hasBufferSize: Bool,
+        bufferSize: UInt64,
+        sampler: SwiftWebGPUSampler?,
+        textureView: SwiftWebGPUTextureView?,
+        texture: SwiftWebGPUTexture?,
+        externalTexture: SwiftWebGPUExternalTexture?
+    ) {
+        self.binding = binding
+        self.resourceKind = resourceKind
+        self.buffer = buffer
+        self.bufferOffset = bufferOffset
+        self.hasBufferSize = hasBufferSize
+        self.bufferSize = bufferSize
+        self.sampler = sampler
+        self.textureView = textureView
+        self.texture = texture
+        self.externalTexture = externalTexture
+    }
 }
 
-internal struct SwiftWebGPUConstantEntryDesc: Sendable {
-    let key: String
-    let value: Double
+public struct SwiftWebGPUConstantEntryDesc: Sendable {
+    public let key: String
+    public let value: Double
+
+    public init(key: String, value: Double) {
+        self.key = key
+        self.value = value
+    }
 }
 
-internal struct SwiftWebGPUVertexAttributeDesc: Sendable {
-    let formatRaw: UInt8
-    let offset: UInt64
-    let shaderLocation: UInt32
+public struct SwiftWebGPUVertexAttributeDesc: Sendable {
+    public let formatRaw: UInt8
+    public let offset: UInt64
+    public let shaderLocation: UInt32
+
+    public init(formatRaw: UInt8, offset: UInt64, shaderLocation: UInt32) {
+        self.formatRaw = formatRaw
+        self.offset = offset
+        self.shaderLocation = shaderLocation
+    }
 }
 
-internal struct SwiftWebGPUVertexBufferLayoutDesc: Sendable {
-    let present: Bool
-    let arrayStride: UInt64
-    let stepModeRaw: UInt8
-    let attributes: [SwiftWebGPUVertexAttributeDesc]
+public struct SwiftWebGPUVertexBufferLayoutDesc: Sendable {
+    public let present: Bool
+    public let arrayStride: UInt64
+    public let stepModeRaw: UInt8
+    public let attributes: [SwiftWebGPUVertexAttributeDesc]
+
+    public init(
+        present: Bool,
+        arrayStride: UInt64,
+        stepModeRaw: UInt8,
+        attributes: [SwiftWebGPUVertexAttributeDesc]
+    ) {
+        self.present = present
+        self.arrayStride = arrayStride
+        self.stepModeRaw = stepModeRaw
+        self.attributes = attributes
+    }
 }
 
-internal struct SwiftWebGPUColorTargetDesc: Sendable {
-    let present: Bool
-    let formatRaw: UInt8
-    let writeMaskRaw: UInt8
-    let hasBlend: Bool
-    let colorOpRaw: UInt8
-    let colorSrcRaw: UInt8
-    let colorDstRaw: UInt8
-    let alphaOpRaw: UInt8
-    let alphaSrcRaw: UInt8
-    let alphaDstRaw: UInt8
+public struct SwiftWebGPUColorTargetDesc: Sendable {
+    public let present: Bool
+    public let formatRaw: UInt8
+    public let writeMaskRaw: UInt8
+    public let hasBlend: Bool
+    public let colorOpRaw: UInt8
+    public let colorSrcRaw: UInt8
+    public let colorDstRaw: UInt8
+    public let alphaOpRaw: UInt8
+    public let alphaSrcRaw: UInt8
+    public let alphaDstRaw: UInt8
+
+    public init(
+        present: Bool,
+        formatRaw: UInt8,
+        writeMaskRaw: UInt8,
+        hasBlend: Bool,
+        colorOpRaw: UInt8,
+        colorSrcRaw: UInt8,
+        colorDstRaw: UInt8,
+        alphaOpRaw: UInt8,
+        alphaSrcRaw: UInt8,
+        alphaDstRaw: UInt8
+    ) {
+        self.present = present
+        self.formatRaw = formatRaw
+        self.writeMaskRaw = writeMaskRaw
+        self.hasBlend = hasBlend
+        self.colorOpRaw = colorOpRaw
+        self.colorSrcRaw = colorSrcRaw
+        self.colorDstRaw = colorDstRaw
+        self.alphaOpRaw = alphaOpRaw
+        self.alphaSrcRaw = alphaSrcRaw
+        self.alphaDstRaw = alphaDstRaw
+    }
 }
 
-internal struct SwiftWebGPUDepthStencilDesc: Sendable {
-    let formatRaw: UInt8
-    let hasDepthWriteEnabled: Bool
-    let depthWriteEnabled: Bool
-    let hasDepthCompare: Bool
-    let depthCompareRaw: UInt8
-    let stencilFrontCompareRaw: UInt8
-    let stencilFrontFailOpRaw: UInt8
-    let stencilFrontDepthFailOpRaw: UInt8
-    let stencilFrontPassOpRaw: UInt8
-    let stencilBackCompareRaw: UInt8
-    let stencilBackFailOpRaw: UInt8
-    let stencilBackDepthFailOpRaw: UInt8
-    let stencilBackPassOpRaw: UInt8
-    let stencilReadMask: UInt32
-    let stencilWriteMask: UInt32
-    let depthBias: Int32
-    let depthBiasSlopeScale: Float
-    let depthBiasClamp: Float
+public struct SwiftWebGPUDepthStencilDesc: Sendable {
+    public let formatRaw: UInt8
+    public let hasDepthWriteEnabled: Bool
+    public let depthWriteEnabled: Bool
+    public let hasDepthCompare: Bool
+    public let depthCompareRaw: UInt8
+    public let stencilFrontCompareRaw: UInt8
+    public let stencilFrontFailOpRaw: UInt8
+    public let stencilFrontDepthFailOpRaw: UInt8
+    public let stencilFrontPassOpRaw: UInt8
+    public let stencilBackCompareRaw: UInt8
+    public let stencilBackFailOpRaw: UInt8
+    public let stencilBackDepthFailOpRaw: UInt8
+    public let stencilBackPassOpRaw: UInt8
+    public let stencilReadMask: UInt32
+    public let stencilWriteMask: UInt32
+    public let depthBias: Int32
+    public let depthBiasSlopeScale: Float
+    public let depthBiasClamp: Float
+
+    public init(
+        formatRaw: UInt8,
+        hasDepthWriteEnabled: Bool,
+        depthWriteEnabled: Bool,
+        hasDepthCompare: Bool,
+        depthCompareRaw: UInt8,
+        stencilFrontCompareRaw: UInt8,
+        stencilFrontFailOpRaw: UInt8,
+        stencilFrontDepthFailOpRaw: UInt8,
+        stencilFrontPassOpRaw: UInt8,
+        stencilBackCompareRaw: UInt8,
+        stencilBackFailOpRaw: UInt8,
+        stencilBackDepthFailOpRaw: UInt8,
+        stencilBackPassOpRaw: UInt8,
+        stencilReadMask: UInt32,
+        stencilWriteMask: UInt32,
+        depthBias: Int32,
+        depthBiasSlopeScale: Float,
+        depthBiasClamp: Float
+    ) {
+        self.formatRaw = formatRaw
+        self.hasDepthWriteEnabled = hasDepthWriteEnabled
+        self.depthWriteEnabled = depthWriteEnabled
+        self.hasDepthCompare = hasDepthCompare
+        self.depthCompareRaw = depthCompareRaw
+        self.stencilFrontCompareRaw = stencilFrontCompareRaw
+        self.stencilFrontFailOpRaw = stencilFrontFailOpRaw
+        self.stencilFrontDepthFailOpRaw = stencilFrontDepthFailOpRaw
+        self.stencilFrontPassOpRaw = stencilFrontPassOpRaw
+        self.stencilBackCompareRaw = stencilBackCompareRaw
+        self.stencilBackFailOpRaw = stencilBackFailOpRaw
+        self.stencilBackDepthFailOpRaw = stencilBackDepthFailOpRaw
+        self.stencilBackPassOpRaw = stencilBackPassOpRaw
+        self.stencilReadMask = stencilReadMask
+        self.stencilWriteMask = stencilWriteMask
+        self.depthBias = depthBias
+        self.depthBiasSlopeScale = depthBiasSlopeScale
+        self.depthBiasClamp = depthBiasClamp
+    }
 }
 
-internal struct SwiftWebGPURenderPassColorAttachmentDesc {
-    let present: Bool
-    let view: SwiftWebGPUTextureView?
-    let texture: SwiftWebGPUTexture?
-    let hasDepthSlice: Bool
-    let depthSlice: UInt32
-    let resolveView: SwiftWebGPUTextureView?
-    let resolveTexture: SwiftWebGPUTexture?
-    let clearR: Double
-    let clearG: Double
-    let clearB: Double
-    let clearA: Double
-    let loadOpRaw: UInt8
-    let storeOpRaw: UInt8
+public struct SwiftWebGPURenderPassColorAttachmentDesc {
+    public let present: Bool
+    public let view: SwiftWebGPUTextureView?
+    public let texture: SwiftWebGPUTexture?
+    public let hasDepthSlice: Bool
+    public let depthSlice: UInt32
+    public let resolveView: SwiftWebGPUTextureView?
+    public let resolveTexture: SwiftWebGPUTexture?
+    public let clearR: Double
+    public let clearG: Double
+    public let clearB: Double
+    public let clearA: Double
+    public let loadOpRaw: UInt8
+    public let storeOpRaw: UInt8
+
+    public init(
+        present: Bool,
+        view: SwiftWebGPUTextureView?,
+        texture: SwiftWebGPUTexture?,
+        hasDepthSlice: Bool,
+        depthSlice: UInt32,
+        resolveView: SwiftWebGPUTextureView?,
+        resolveTexture: SwiftWebGPUTexture?,
+        clearR: Double,
+        clearG: Double,
+        clearB: Double,
+        clearA: Double,
+        loadOpRaw: UInt8,
+        storeOpRaw: UInt8
+    ) {
+        self.present = present
+        self.view = view
+        self.texture = texture
+        self.hasDepthSlice = hasDepthSlice
+        self.depthSlice = depthSlice
+        self.resolveView = resolveView
+        self.resolveTexture = resolveTexture
+        self.clearR = clearR
+        self.clearG = clearG
+        self.clearB = clearB
+        self.clearA = clearA
+        self.loadOpRaw = loadOpRaw
+        self.storeOpRaw = storeOpRaw
+    }
 }
 
-internal struct SwiftWebGPURenderPassDepthStencilAttachmentDesc {
-    let view: SwiftWebGPUTextureView?
-    let texture: SwiftWebGPUTexture?
-    let depthClearValue: Float
-    let hasDepthLoadOp: Bool
-    let depthLoadOpRaw: UInt8
-    let hasDepthStoreOp: Bool
-    let depthStoreOpRaw: UInt8
-    let depthReadOnly: Bool
-    let stencilClearValue: UInt32
-    let hasStencilLoadOp: Bool
-    let stencilLoadOpRaw: UInt8
-    let hasStencilStoreOp: Bool
-    let stencilStoreOpRaw: UInt8
-    let stencilReadOnly: Bool
+public struct SwiftWebGPURenderPassDepthStencilAttachmentDesc {
+    public let view: SwiftWebGPUTextureView?
+    public let texture: SwiftWebGPUTexture?
+    public let depthClearValue: Float
+    public let hasDepthLoadOp: Bool
+    public let depthLoadOpRaw: UInt8
+    public let hasDepthStoreOp: Bool
+    public let depthStoreOpRaw: UInt8
+    public let depthReadOnly: Bool
+    public let stencilClearValue: UInt32
+    public let hasStencilLoadOp: Bool
+    public let stencilLoadOpRaw: UInt8
+    public let hasStencilStoreOp: Bool
+    public let stencilStoreOpRaw: UInt8
+    public let stencilReadOnly: Bool
+
+    public init(
+        view: SwiftWebGPUTextureView?,
+        texture: SwiftWebGPUTexture?,
+        depthClearValue: Float,
+        hasDepthLoadOp: Bool,
+        depthLoadOpRaw: UInt8,
+        hasDepthStoreOp: Bool,
+        depthStoreOpRaw: UInt8,
+        depthReadOnly: Bool,
+        stencilClearValue: UInt32,
+        hasStencilLoadOp: Bool,
+        stencilLoadOpRaw: UInt8,
+        hasStencilStoreOp: Bool,
+        stencilStoreOpRaw: UInt8,
+        stencilReadOnly: Bool
+    ) {
+        self.view = view
+        self.texture = texture
+        self.depthClearValue = depthClearValue
+        self.hasDepthLoadOp = hasDepthLoadOp
+        self.depthLoadOpRaw = depthLoadOpRaw
+        self.hasDepthStoreOp = hasDepthStoreOp
+        self.depthStoreOpRaw = depthStoreOpRaw
+        self.depthReadOnly = depthReadOnly
+        self.stencilClearValue = stencilClearValue
+        self.hasStencilLoadOp = hasStencilLoadOp
+        self.stencilLoadOpRaw = stencilLoadOpRaw
+        self.hasStencilStoreOp = hasStencilStoreOp
+        self.stencilStoreOpRaw = stencilStoreOpRaw
+        self.stencilReadOnly = stencilReadOnly
+    }
 }

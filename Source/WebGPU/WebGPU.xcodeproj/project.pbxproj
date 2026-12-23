@@ -304,12 +304,8 @@
 		F1000001202600000000001D /* GlobalVariableRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001D /* GlobalVariableRewriter.swift */; };
 		F1000001202600000000001E /* MetalCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001E /* MetalCodeGenerator.swift */; };
 		F1000001202600000000001F /* TypeOverloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001F /* TypeOverloads.swift */; };
-		F30000012026000000000001 /* WebGPUSwiftAdapter.h in Headers */ = {isa = PBXBuildFile; fileRef = F30000022026000000000001 /* WebGPUSwiftAdapter.h */; };
-		9C41E72B8A305D1F6E82B419 /* WebGPUSwiftCAPI.h in Headers */ = {isa = PBXBuildFile; fileRef = 3D9A610C5E27B84F19C3A562 /* WebGPUSwiftCAPI.h */; };
-		F30000012026000000000002 /* WebGPUSwiftAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = F30000022026000000000002 /* WebGPUSwiftAdapter.mm */; };
 		F3000001202600000000000A /* SwiftWebGPUBindGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000A /* SwiftWebGPUBindGroup.swift */; };
 		F3000001202600000000000B /* SwiftWebGPUBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000B /* SwiftWebGPUBuffer.swift */; };
-		7E28B94C1D60A3F58B41C79E /* SwiftWebGPUCAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B70D3E9A2581C6F9E14D80B /* SwiftWebGPUCAPI.swift */; };
 		F3000001202600000000000C /* SwiftWebGPUDeviceAndQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000C /* SwiftWebGPUDeviceAndQueue.swift */; };
 		F3000001202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift */; };
 		F3000001202600000000000E /* SwiftWebGPUEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000E /* SwiftWebGPUEnums.swift */; };
@@ -721,12 +717,8 @@
 		F1000002202600000000001D /* GlobalVariableRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalVariableRewriter.swift; sourceTree = "<group>"; };
 		F1000002202600000000001E /* MetalCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalCodeGenerator.swift; sourceTree = "<group>"; };
 		F1000002202600000000001F /* TypeOverloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TypeOverloads.swift; path = DerivedSources/WGSL/TypeOverloads.swift; sourceTree = BUILT_PRODUCTS_DIR; };
-		F30000022026000000000001 /* WebGPUSwiftAdapter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebGPUSwiftAdapter.h; sourceTree = "<group>"; };
-		3D9A610C5E27B84F19C3A562 /* WebGPUSwiftCAPI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebGPUSwiftCAPI.h; sourceTree = "<group>"; };
-		F30000022026000000000002 /* WebGPUSwiftAdapter.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebGPUSwiftAdapter.mm; sourceTree = "<group>"; };
 		F3000002202600000000000A /* SwiftWebGPUBindGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUBindGroup.swift; sourceTree = "<group>"; };
 		F3000002202600000000000B /* SwiftWebGPUBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUBuffer.swift; sourceTree = "<group>"; };
-		4B70D3E9A2581C6F9E14D80B /* SwiftWebGPUCAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUCAPI.swift; sourceTree = "<group>"; };
 		F3000002202600000000000C /* SwiftWebGPUDeviceAndQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUDeviceAndQueue.swift; sourceTree = "<group>"; };
 		F3000002202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUEncodersAndPresentation.swift; sourceTree = "<group>"; };
 		F3000002202600000000000E /* SwiftWebGPUEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUEnums.swift; sourceTree = "<group>"; };
@@ -917,9 +909,6 @@
 				1CC0C8C9273A7D8900D0B481 /* WebGPU.modulemap */,
 				07607E0D2EFC966700A2F311 /* WebGPU_Private.modulemap */,
 				A1C0DE0100000000CAFE0002 /* WebGPUCAPIHandles.h */,
-				F30000022026000000000001 /* WebGPUSwiftAdapter.h */,
-				F30000022026000000000002 /* WebGPUSwiftAdapter.mm */,
-				3D9A610C5E27B84F19C3A562 /* WebGPUSwiftCAPI.h */,
 				DDE7487F2F7B4331008013AB /* WorkAround173516139.h */,
 				0D943C0D2C6571BC00D33BA5 /* XRBinding.h */,
 				0D943C0E2C6571BC00D33BA5 /* XRBinding.mm */,
@@ -1220,7 +1209,6 @@
 			children = (
 				F3000002202600000000000A /* SwiftWebGPUBindGroup.swift */,
 				F3000002202600000000000B /* SwiftWebGPUBuffer.swift */,
-				4B70D3E9A2581C6F9E14D80B /* SwiftWebGPUCAPI.swift */,
 				F3000002202600000000000C /* SwiftWebGPUDeviceAndQueue.swift */,
 				F3000002202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift */,
 				F3000002202600000000000E /* SwiftWebGPUEnums.swift */,
@@ -1281,8 +1269,6 @@
 				A1C0DE0100000000CAFE0001 /* WebGPUCAPIHandles.h in Headers */,
 				596E957DAF12D022D09D9ED4 /* WebGPUCpp.h in Headers */,
 				1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */,
-				F30000012026000000000001 /* WebGPUSwiftAdapter.h in Headers */,
-				9C41E72B8A305D1F6E82B419 /* WebGPUSwiftCAPI.h in Headers */,
 				DDE748802F7B4337008013AB /* WorkAround173516139.h in Headers */,
 				0D943C0F2C6571BC00D33BA5 /* XRBinding.h in Headers */,
 				0DD5FD352C66947B004AF552 /* XRProjectionLayer.h in Headers */,
@@ -1708,7 +1694,6 @@
 				1C5ACACE273A426E0095F8D5 /* ShaderModule.mm in Sources */,
 				F3000001202600000000000A /* SwiftWebGPUBindGroup.swift in Sources */,
 				F3000001202600000000000B /* SwiftWebGPUBuffer.swift in Sources */,
-				7E28B94C1D60A3F58B41C79E /* SwiftWebGPUCAPI.swift in Sources */,
 				F3000001202600000000000C /* SwiftWebGPUDeviceAndQueue.swift in Sources */,
 				F3000001202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift in Sources */,
 				F3000001202600000000000E /* SwiftWebGPUEnums.swift in Sources */,
@@ -1719,7 +1704,6 @@
 				F30000012026000000000013 /* SwiftWebGPUTexture.swift in Sources */,
 				1C5ACACF273A426E0095F8D5 /* Texture.mm in Sources */,
 				1C5ACAEB273A560D0095F8D5 /* TextureView.mm in Sources */,
-				F30000012026000000000002 /* WebGPUSwiftAdapter.mm in Sources */,
 				0D943C102C6571BC00D33BA5 /* XRBinding.mm in Sources */,
 				0DD5FD362C66947B004AF552 /* XRProjectionLayer.mm in Sources */,
 				0D943C232C65E46400D33BA5 /* XRSubImage.mm in Sources */,

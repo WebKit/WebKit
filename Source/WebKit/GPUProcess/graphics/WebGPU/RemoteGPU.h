@@ -80,6 +80,9 @@ namespace WebKit {
 class GPUConnectionToWebProcess;
 class RemoteRenderingBackend;
 class RemoteSharedResourceCache;
+#if ENABLE(WEBGPU_SWIFT)
+class RemoteWebGPUSwiftDispatcher;
+#endif
 
 namespace WebGPU {
 class ObjectHeap;
@@ -162,6 +165,9 @@ private:
     const Ref<IPC::StreamConnectionWorkQueue> m_workQueue;
     RefPtr<IPC::StreamServerConnection> m_streamConnection;
     RefPtr<WebCore::WebGPUIntegration> m_backing WTF_GUARDED_BY_CAPABILITY(workQueue());
+#if ENABLE(WEBGPU_SWIFT)
+    RefPtr<RemoteWebGPUSwiftDispatcher> m_swiftDispatcher WTF_GUARDED_BY_CAPABILITY(workQueue());
+#endif
     const Ref<WebGPU::ObjectHeap> m_objectHeap WTF_GUARDED_BY_CAPABILITY(workQueue());
     const Ref<ModelObjectHeap> m_modelObjectHeap WTF_GUARDED_BY_CAPABILITY(workQueue());
     const RemoteGPUIdentifier m_identifier;

@@ -21,8 +21,10 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Foundation
-internal import IOSurface
+public import IOSurface
 internal import Metal
 internal import Synchronization
 
@@ -158,7 +160,7 @@ internal final class SwiftImmediateBufferPool: Sendable {
 
 // MARK: - SwiftWebGPUDevice
 
-internal final class SwiftWebGPUDevice: Sendable {
+public final class SwiftWebGPUDevice: Sendable {
     struct ErrorScope: Sendable {
         let filter: SwiftErrorFilter
         var capturedError: (type: SwiftErrorType, message: String)?
@@ -195,7 +197,7 @@ internal final class SwiftWebGPUDevice: Sendable {
     private let placeholderLock = Mutex<PlaceholderState>(PlaceholderState())
     let pipelineCache = SwiftWebGPUPipelineCache()
     let immediateBufferPool = SwiftImmediateBufferPool()
-    let isValid: Bool
+    public let isValid: Bool
 
     var instanceRef: SwiftWebGPUInstance? { instanceBox.withLock { $0.value } }
 
@@ -237,39 +239,39 @@ internal final class SwiftWebGPUDevice: Sendable {
         return recommendedMax > 0 ? min(processBudget, recommendedMax * 3 / 4) : processBudget
     }
 
-    var isDestroyed: Bool {
+    public var isDestroyed: Bool {
         stateLock.withLock { $0.isDestroyed }
     }
 
-    func isLost() -> Bool {
+    public func isLost() -> Bool {
         stateLock.withLock { $0.isLost }
     }
 
-    func adapter() -> SwiftWebGPUAdapter {
+    public func adapter() -> SwiftWebGPUAdapter {
         adapterRef
     }
 
-    func instance() -> SwiftWebGPUInstance? {
+    public func instance() -> SwiftWebGPUInstance? {
         instanceRef
     }
 
-    func featureRawValues() -> [UInt8] {
+    public func featureRawValues() -> [UInt8] {
         enabledFeatures.map(\.rawValue)
     }
 
-    func limits() -> SwiftLimitsValues {
+    public func limits() -> SwiftLimitsValues {
         limitsValue
     }
 
-    func queue() -> SwiftWebGPUQueue {
+    public func queue() -> SwiftWebGPUQueue {
         defaultQueue
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         stateLock.withLock { $0.label = label }
     }
 
-    func hasFeature(_ f: SwiftFeatureName) -> Bool {
+    public func hasFeature(_ f: SwiftFeatureName) -> Bool {
         enabledFeatureSet.contains(f)
     }
 
@@ -341,7 +343,7 @@ internal final class SwiftWebGPUDevice: Sendable {
         callbackToInvoke?(type.rawValue, message)
     }
 
-    func generateValidationError(_ message: String) {
+    public func generateValidationError(_ message: String) {
         generateError(.validation, message: message)
     }
 
@@ -353,7 +355,7 @@ internal final class SwiftWebGPUDevice: Sendable {
         generateError(.internal, message: message)
     }
 
-    func pushErrorScope(filterRaw: UInt8) {
+    public func pushErrorScope(filterRaw: UInt8) {
         guard let filter = SwiftErrorFilter(rawValue: filterRaw) else {
             generateValidationError("Invalid error filter")
             return
@@ -363,7 +365,7 @@ internal final class SwiftWebGPUDevice: Sendable {
         }
     }
 
-    func popErrorScope(completion: @escaping @Sendable (Bool, Bool, UInt8, String) -> Void) {
+    public func popErrorScope(completion: @escaping @Sendable (Bool, Bool, UInt8, String) -> Void) {
         let popped: (ok: Bool, err: (type: SwiftErrorType, message: String)?) = stateLock.withLock { state in
             guard let scope = state.errorScopes.popLast() else {
                 return (false, nil)
@@ -387,19 +389,19 @@ internal final class SwiftWebGPUDevice: Sendable {
         }
     }
 
-    func setUncapturedErrorCallback(_ callback: (@Sendable (UInt8, String) -> Void)?) {
+    public func setUncapturedErrorCallback(_ callback: (@Sendable (UInt8, String) -> Void)?) {
         stateLock.withLock { state in
             state.uncapturedErrorCallback = callback
         }
     }
 
-    func pauseAllErrorReporting(_ pause: Bool) {
+    public func pauseAllErrorReporting(_ pause: Bool) {
         stateLock.withLock { state in
             state.pauseErrorReporting = pause
         }
     }
 
-    func resolveDeviceLostPromise(_ callback: @escaping @Sendable (UInt8, String) -> Void) {
+    public func resolveDeviceLostPromise(_ callback: @escaping @Sendable (UInt8, String) -> Void) {
         enum Action: Sendable {
             case invokeImmediately(SwiftDeviceLostReason, String)
             case invokePrevious(@Sendable (UInt8, String) -> Void)
@@ -426,7 +428,7 @@ internal final class SwiftWebGPUDevice: Sendable {
         }
     }
 
-    func destroy() {
+    public func destroy() {
         let cb: (@Sendable (UInt8, String) -> Void)? = stateLock.withLock { state in
             if state.isDestroyed {
                 return nil
@@ -447,7 +449,7 @@ internal final class SwiftWebGPUDevice: Sendable {
 
     // MARK: - Resource Factories
 
-    func createBuffer(label: String, usageRaw: UInt16, size: UInt64, mappedAtCreation: Bool) -> SwiftWebGPUBuffer {
+    public func createBuffer(label: String, usageRaw: UInt16, size: UInt64, mappedAtCreation: Bool) -> SwiftWebGPUBuffer {
         SwiftWebGPUBuffer.create(
             device: self,
             label: label,
@@ -457,11 +459,11 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidBuffer() -> SwiftWebGPUBuffer {
+    public func createInvalidBuffer() -> SwiftWebGPUBuffer {
         SwiftWebGPUBuffer.createInvalid(device: self)
     }
 
-    func createTexture(
+    public func createTexture(
         label: String,
         usageRaw: UInt8,
         dimensionRaw: UInt8,
@@ -488,11 +490,11 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidTexture() -> SwiftWebGPUTexture {
+    public func createInvalidTexture() -> SwiftWebGPUTexture {
         SwiftWebGPUTexture.createInvalid(device: self)
     }
 
-    func createSampler(
+    public func createSampler(
         label: String,
         addressModeURaw: UInt8,
         addressModeVRaw: UInt8,
@@ -522,11 +524,11 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidSampler() -> SwiftWebGPUSampler {
+    public func createInvalidSampler() -> SwiftWebGPUSampler {
         SwiftWebGPUSampler.createInvalid(device: self)
     }
 
-    func importExternalTexture(
+    public func importExternalTexture(
         label: String,
         ioSurface: IOSurfaceRef?,
         colorSpaceRaw: UInt8,
@@ -545,23 +547,23 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createQuerySet(label: String, typeRaw: UInt8, count: UInt32) -> SwiftWebGPUQuerySet {
+    public func createQuerySet(label: String, typeRaw: UInt8, count: UInt32) -> SwiftWebGPUQuerySet {
         SwiftWebGPUQuerySet.create(device: self, label: label, type: SwiftQueryType(rawValue: typeRaw) ?? .occlusion, count: count)
     }
 
-    func createInvalidQuerySet() -> SwiftWebGPUQuerySet {
+    public func createInvalidQuerySet() -> SwiftWebGPUQuerySet {
         SwiftWebGPUQuerySet.createInvalid(device: self)
     }
 
-    func createBindGroupLayout(label: String, entries: [SwiftWebGPUBindGroupLayoutEntryDesc]) -> SwiftWebGPUBindGroupLayout {
+    public func createBindGroupLayout(label: String, entries: [SwiftWebGPUBindGroupLayoutEntryDesc]) -> SwiftWebGPUBindGroupLayout {
         SwiftWebGPUBindGroupLayout.create(device: self, label: label, entries: entries)
     }
 
-    func createInvalidBindGroupLayout() -> SwiftWebGPUBindGroupLayout {
+    public func createInvalidBindGroupLayout() -> SwiftWebGPUBindGroupLayout {
         SwiftWebGPUBindGroupLayout.createInvalid(device: self)
     }
 
-    func createPipelineLayout(
+    public func createPipelineLayout(
         label: String,
         bindGroupLayouts: [SwiftWebGPUBindGroupLayout],
         isAutogenerated: Bool,
@@ -578,11 +580,11 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidPipelineLayout() -> SwiftWebGPUPipelineLayout {
+    public func createInvalidPipelineLayout() -> SwiftWebGPUPipelineLayout {
         SwiftWebGPUPipelineLayout.createInvalid(device: self)
     }
 
-    func createBindGroup(
+    public func createBindGroup(
         label: String,
         layout: SwiftWebGPUBindGroupLayout,
         entries: [SwiftWebGPUBindGroupEntryDesc]
@@ -590,19 +592,19 @@ internal final class SwiftWebGPUDevice: Sendable {
         SwiftWebGPUBindGroup.create(device: self, label: label, layout: layout, entries: entries)
     }
 
-    func createInvalidBindGroup() -> SwiftWebGPUBindGroup {
+    public func createInvalidBindGroup() -> SwiftWebGPUBindGroup {
         SwiftWebGPUBindGroup.createInvalid(device: self)
     }
 
-    func createShaderModule(label: String, code: String, hints: [SwiftWebGPUShaderCompilationHint]) -> SwiftWebGPUShaderModule {
+    public func createShaderModule(label: String, code: String, hints: [SwiftWebGPUShaderCompilationHint]) -> SwiftWebGPUShaderModule {
         SwiftWebGPUShaderModule.create(device: self, label: label, code: code, hints: hints)
     }
 
-    func createInvalidShaderModule() -> SwiftWebGPUShaderModule {
+    public func createInvalidShaderModule() -> SwiftWebGPUShaderModule {
         SwiftWebGPUShaderModule.createInvalid(device: self)
     }
 
-    func createComputePipeline(
+    public func createComputePipeline(
         label: String,
         layout: SwiftWebGPUPipelineLayout?,
         module: SwiftWebGPUShaderModule,
@@ -619,7 +621,7 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createComputePipelineAsync(
+    public func createComputePipelineAsync(
         label: String,
         layout: SwiftWebGPUPipelineLayout?,
         module: SwiftWebGPUShaderModule,
@@ -638,11 +640,11 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidComputePipeline() -> SwiftWebGPUComputePipeline {
+    public func createInvalidComputePipeline() -> SwiftWebGPUComputePipeline {
         SwiftWebGPUComputePipeline.createInvalid(device: self)
     }
 
-    func createRenderPipeline(
+    public func createRenderPipeline(
         label: String,
         layout: SwiftWebGPUPipelineLayout?,
         vertexModule: SwiftWebGPUShaderModule,
@@ -688,7 +690,7 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createRenderPipelineAsync(
+    public func createRenderPipelineAsync(
         label: String,
         layout: SwiftWebGPUPipelineLayout?,
         vertexModule: SwiftWebGPUShaderModule,
@@ -736,23 +738,23 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidRenderPipeline() -> SwiftWebGPURenderPipeline {
+    public func createInvalidRenderPipeline() -> SwiftWebGPURenderPipeline {
         SwiftWebGPURenderPipeline.createInvalid(device: self)
     }
 
-    func createCommandEncoder(label: String) -> SwiftWebGPUCommandEncoder {
+    public func createCommandEncoder(label: String) -> SwiftWebGPUCommandEncoder {
         SwiftWebGPUCommandEncoder.create(device: self, label: label)
     }
 
-    func createInvalidCommandEncoder() -> SwiftWebGPUCommandEncoder {
+    public func createInvalidCommandEncoder() -> SwiftWebGPUCommandEncoder {
         SwiftWebGPUCommandEncoder.createInvalid(device: self)
     }
 
-    func createInvalidCommandBuffer() -> SwiftWebGPUCommandBuffer {
+    public func createInvalidCommandBuffer() -> SwiftWebGPUCommandBuffer {
         SwiftWebGPUCommandBuffer.createInvalid(device: self)
     }
 
-    func createRenderBundleEncoder(
+    public func createRenderBundleEncoder(
         label: String,
         colorFormatRaws: [Int32],
         hasDepthStencilFormat: Bool,
@@ -775,18 +777,18 @@ internal final class SwiftWebGPUDevice: Sendable {
         )
     }
 
-    func createInvalidRenderBundleEncoder(_ error: String) -> SwiftWebGPURenderBundleEncoder {
+    public func createInvalidRenderBundleEncoder(_ error: String) -> SwiftWebGPURenderBundleEncoder {
         SwiftWebGPURenderBundleEncoder.createInvalid(device: self, error: error)
     }
 
-    func createXRBinding() -> SwiftWebGPUXRBinding {
+    public func createXRBinding() -> SwiftWebGPUXRBinding {
         SwiftWebGPUXRBinding(device: self)
     }
 }
 
 // MARK: - SwiftWebGPUQueue
 
-internal final class SwiftWebGPUQueue: Sendable {
+public final class SwiftWebGPUQueue: Sendable {
     struct QueueState: Sendable {
         weak var deviceRef: SwiftWebGPUDevice?
         var mtlCommandQueue: (any MTLCommandQueue)?
@@ -820,15 +822,15 @@ internal final class SwiftWebGPUQueue: Sendable {
         lock.withLock { $0.mtlCommandQueue = mtlCommandQueue }
     }
 
-    var isValid: Bool {
+    public var isValid: Bool {
         lock.withLock { $0.isValid && $0.mtlCommandQueue != nil }
     }
 
-    func device() -> SwiftWebGPUDevice? {
+    public func device() -> SwiftWebGPUDevice? {
         deviceRef
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         lock.withLock { state in
             state.label = label
             state.mtlCommandQueue?.label = label
@@ -992,7 +994,7 @@ internal final class SwiftWebGPUQueue: Sendable {
         mtlCommandBuffer.commit()
     }
 
-    func submit(commandBuffers: [SwiftWebGPUCommandBuffer]) {
+    public func submit(commandBuffers: [SwiftWebGPUCommandBuffer]) {
         guard let device = deviceRef, isValid else { return }
 
         var seen: Set<ObjectIdentifier> = []
@@ -1035,7 +1037,7 @@ internal final class SwiftWebGPUQueue: Sendable {
         }
     }
 
-    func onSubmittedWorkDone(_ completion: @escaping @Sendable (Bool) -> Void) {
+    public func onSubmittedWorkDone(_ completion: @escaping @Sendable (Bool) -> Void) {
         finalizePendingBlitEncoder()
         guard let instance = deviceRef?.instanceRef else {
             completion(false)
@@ -1207,7 +1209,91 @@ internal final class SwiftWebGPUQueue: Sendable {
         texture.markInitialized(mipLevel: mipLevel, baseSlice: originZ, sliceCount: depthOrArrayLayers)
     }
 
-    func copyExternalImageToTexture(
+    public func writeBuffer(_ buffer: SwiftWebGPUBuffer, bufferOffset: UInt64, data: Span<UInt8>) {
+        writeBuffer(buffer, bufferOffset: bufferOffset, byteCount: data.count) { mtlBuf, dstOff in
+            mtlBuf.copyFromSpan(data, offset: dstOff)
+        }
+    }
+
+    public func writeBuffer(_ buffer: SwiftWebGPUBuffer, bufferOffset: UInt64, data: [UInt8]) {
+        writeBuffer(buffer, bufferOffset: bufferOffset, data: data.span)
+    }
+
+    public func writeTexture(
+        texture: SwiftWebGPUTexture,
+        mipLevel: UInt32,
+        originX: UInt32,
+        originY: UInt32,
+        originZ: UInt32,
+        aspectRaw: UInt8,
+        data: Span<UInt8>,
+        dataOffset: UInt64,
+        hasBytesPerRow: Bool,
+        bytesPerRow: UInt32,
+        hasRowsPerImage: Bool,
+        rowsPerImage: UInt32,
+        width: UInt32,
+        height: UInt32,
+        depthOrArrayLayers: UInt32
+    ) {
+        writeTexture(
+            texture: texture,
+            mipLevel: mipLevel,
+            originX: originX,
+            originY: originY,
+            originZ: originZ,
+            aspectRaw: aspectRaw,
+            totalLength: data.count,
+            dataOffset: dataOffset,
+            hasBytesPerRow: hasBytesPerRow,
+            bytesPerRow: bytesPerRow,
+            hasRowsPerImage: hasRowsPerImage,
+            rowsPerImage: rowsPerImage,
+            width: width,
+            height: height,
+            depthOrArrayLayers: depthOrArrayLayers
+        ) { staging, dstOffset, srcOffset, count in
+            staging.copyFromSpan(data, offset: dstOffset, sourceOffset: srcOffset, byteCount: count)
+        }
+    }
+
+    public func writeTexture(
+        texture: SwiftWebGPUTexture,
+        mipLevel: UInt32,
+        originX: UInt32,
+        originY: UInt32,
+        originZ: UInt32,
+        aspectRaw: UInt8,
+        data: [UInt8],
+        dataOffset: UInt64,
+        hasBytesPerRow: Bool,
+        bytesPerRow: UInt32,
+        hasRowsPerImage: Bool,
+        rowsPerImage: UInt32,
+        width: UInt32,
+        height: UInt32,
+        depthOrArrayLayers: UInt32
+    ) {
+        writeTexture(
+            texture: texture,
+            mipLevel: mipLevel,
+            originX: originX,
+            originY: originY,
+            originZ: originZ,
+            aspectRaw: aspectRaw,
+            data: data.span,
+            dataOffset: dataOffset,
+            hasBytesPerRow: hasBytesPerRow,
+            bytesPerRow: bytesPerRow,
+            hasRowsPerImage: hasRowsPerImage,
+            rowsPerImage: rowsPerImage,
+            width: width,
+            height: height,
+            depthOrArrayLayers: depthOrArrayLayers
+        )
+    }
+
+    public func copyExternalImageToTexture(
         ioSurface: IOSurfaceRef?,
         pixelData: [UInt8]?,
         pixelDataBytesPerRow: UInt32,

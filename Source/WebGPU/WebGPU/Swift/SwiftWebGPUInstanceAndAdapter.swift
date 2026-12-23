@@ -21,6 +21,8 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Dispatch
 internal import Foundation
 internal import Metal
@@ -61,23 +63,23 @@ internal final class SwiftBufferMemoryTracker: Sendable {
 
 // MARK: - SwiftWebGPUInstance
 
-internal final class SwiftWebGPUInstance: Sendable {
-    typealias WorkItem = @Sendable () -> Void
-    typealias ScheduleWorkBlock = @Sendable (@escaping WorkItem) -> Void
+public final class SwiftWebGPUInstance: Sendable {
+    public typealias WorkItem = @Sendable () -> Void
+    public typealias ScheduleWorkBlock = @Sendable (@escaping WorkItem) -> Void
 
     private let scheduleWorkBlock: ScheduleWorkBlock?
     private let pendingGroup = DispatchGroup()
     private let inFlightLock = Mutex<[SendableMetalRef<any MTLCommandBuffer>]>([])
     let bufferMemoryTracker = SwiftBufferMemoryTracker()
     private let labelLock = Mutex<String>("")
-    let isValid: Bool
+    public let isValid: Bool
 
-    init(scheduleWork: (@Sendable (@escaping WorkItem) -> Void)?) {
+    public init(scheduleWork: (@Sendable (@escaping WorkItem) -> Void)?) {
         self.scheduleWorkBlock = scheduleWork
         self.isValid = true
     }
 
-    static func createInvalid() -> SwiftWebGPUInstance {
+    public static func createInvalid() -> SwiftWebGPUInstance {
         SwiftWebGPUInstance(invalid: true)
     }
 
@@ -86,11 +88,11 @@ internal final class SwiftWebGPUInstance: Sendable {
         self.isValid = !invalid
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         labelLock.withLock { $0 = label }
     }
 
-    func scheduleWork(_ item: @escaping WorkItem) {
+    public func scheduleWork(_ item: @escaping WorkItem) {
         if let scheduleWorkBlock {
             scheduleWorkBlock {
                 item()
@@ -122,11 +124,11 @@ internal final class SwiftWebGPUInstance: Sendable {
         }
     }
 
-    func dispatchEvents(timeoutSeconds: Double) -> UInt8 {
+    public func dispatchEvents(timeoutSeconds: Double) -> UInt8 {
         SwiftDispatchEventsResult.notNeeded.rawValue
     }
 
-    func destroy() {
+    public func destroy() {
         // Wait for all pending async compiles and in-flight GPU command buffers to finish scheduling their work.
         pendingGroup.wait()
         let buffers = inFlightLock.withLock { list -> [SendableMetalRef<any MTLCommandBuffer>] in
@@ -189,7 +191,7 @@ internal final class SwiftWebGPUInstance: Sendable {
     }
     #endif
 
-    func requestAdapter(
+    public func requestAdapter(
         hasPowerPreference: Bool,
         powerPreferenceRaw: UInt8,
         forceFallbackAdapter: Bool,
@@ -215,7 +217,7 @@ internal final class SwiftWebGPUInstance: Sendable {
         }
     }
 
-    func createPresentationContext() -> SwiftWebGPUPresentationContext {
+    public func createPresentationContext() -> SwiftWebGPUPresentationContext {
         SwiftWebGPUPresentationContext(instance: self)
     }
 
@@ -226,12 +228,12 @@ internal final class SwiftWebGPUInstance: Sendable {
 
 // MARK: - SwiftWebGPUAdapter
 
-internal final class SwiftWebGPUAdapter: Sendable {
+public final class SwiftWebGPUAdapter: Sendable {
     let mtlDevice: any MTLDevice
     private let instanceBox: Mutex<SwiftWeakBox<SwiftWebGPUInstance>>
     let capabilities: SwiftHardwareCapabilities
-    let isXRCompatible: Bool
-    let isValid: Bool
+    public let isXRCompatible: Bool
+    public let isValid: Bool
     private let labelLock = Mutex<String>("")
 
     var instanceRef: SwiftWebGPUInstance? { instanceBox.withLock { $0.value } }
@@ -244,19 +246,19 @@ internal final class SwiftWebGPUAdapter: Sendable {
         self.isValid = true
     }
 
-    func instance() -> SwiftWebGPUInstance? {
+    public func instance() -> SwiftWebGPUInstance? {
         instanceRef
     }
 
-    func featureRawValues() -> [UInt8] {
+    public func featureRawValues() -> [UInt8] {
         capabilities.features.map(\.rawValue)
     }
 
-    func limits() -> SwiftLimitsValues {
+    public func limits() -> SwiftLimitsValues {
         capabilities.limits
     }
 
-    func info() -> SwiftWebGPUAdapterInfo {
+    public func info() -> SwiftWebGPUAdapterInfo {
         let minSG: UInt32
         let maxSG: UInt32
         if capabilities.appleGPUFamily >= 7 {
@@ -275,11 +277,11 @@ internal final class SwiftWebGPUAdapter: Sendable {
         )
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         labelLock.withLock { $0 = label }
     }
 
-    func requestDevice(
+    public func requestDevice(
         label: String,
         requiredFeatureRaws: [UInt8],
         requiredLimits: SwiftLimitsValues?,

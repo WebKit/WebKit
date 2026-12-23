@@ -21,14 +21,16 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Foundation
-internal import IOSurface
+public import IOSurface
 internal import Metal
 internal import Synchronization
 
 // MARK: - SwiftWebGPUTexture
 
-internal final class SwiftWebGPUTexture {
+public final class SwiftWebGPUTexture {
     struct MutableState: Sendable {
         var mtlTexture: SendableMetalRef<any MTLTexture>?
         var destroyed: Bool = false
@@ -36,16 +38,16 @@ internal final class SwiftWebGPUTexture {
     }
 
     weak var deviceRef: SwiftWebGPUDevice?
-    let format: SwiftTextureFormat
-    let dimension: SwiftTextureDimension
-    let usage: SwiftTextureUsage
+    public let format: SwiftTextureFormat
+    public let dimension: SwiftTextureDimension
+    public let usage: SwiftTextureUsage
     let viewFormats: [SwiftTextureFormat]
-    let width: UInt32
-    let height: UInt32
-    let depthOrArrayLayers: UInt32
-    let mipLevelCount: UInt32
-    let sampleCount: UInt32
-    let isValid: Bool
+    public let width: UInt32
+    public let height: UInt32
+    public let depthOrArrayLayers: UInt32
+    public let mipLevelCount: UInt32
+    public let sampleCount: UInt32
+    public let isValid: Bool
     private let lock: Mutex<MutableState>
 
     init(
@@ -215,48 +217,48 @@ internal final class SwiftWebGPUTexture {
         lock.withLock { $0.initializedSlices.contains((UInt64(mipLevel) << 32) | UInt64(slice)) }
     }
 
-    func device() -> SwiftWebGPUDevice? {
+    public func device() -> SwiftWebGPUDevice? {
         deviceRef
     }
 
-    func dimensionRaw() -> UInt8 {
+    public func dimensionRaw() -> UInt8 {
         dimension.rawValue
     }
 
-    func hasFormat() -> Bool {
+    public func hasFormat() -> Bool {
         isValid
     }
 
-    func formatRaw() -> UInt8 {
+    public func formatRaw() -> UInt8 {
         format.rawValue
     }
 
-    func usageRaw() -> UInt8 {
+    public func usageRaw() -> UInt8 {
         usage.rawValue
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         lock.withLock { $0.mtlTexture?.value.label = label }
     }
 
-    func destroy() {
+    public func destroy() {
         lock.withLock { state in
             state.destroyed = true
             state.mtlTexture = nil
         }
     }
 
-    func undestroy() {
+    public func undestroy() {
         lock.withLock { state in
             state.destroyed = false
         }
     }
 
-    func createInvalidView() -> SwiftWebGPUTextureView {
+    public func createInvalidView() -> SwiftWebGPUTextureView {
         SwiftWebGPUTextureView.createInvalid(device: deviceRef, parentTexture: self)
     }
 
-    func createView(
+    public func createView(
         hasDescriptor: Bool,
         label: String,
         hasFormat: Bool,
@@ -376,7 +378,7 @@ internal final class SwiftWebGPUTexture {
 
 // MARK: - SwiftWebGPUTextureView
 
-internal final class SwiftWebGPUTextureView {
+public final class SwiftWebGPUTextureView {
     weak var deviceRef: SwiftWebGPUDevice?
     let parentTexture: SwiftWebGPUTexture
     private let mtlTextureLock: Mutex<SendableMetalRef<any MTLTexture>?>
@@ -388,7 +390,7 @@ internal final class SwiftWebGPUTextureView {
     let mipLevelCount: UInt32
     let baseArrayLayer: UInt32
     let arrayLayerCount: UInt32
-    let isValid: Bool
+    public let isValid: Bool
 
     init(
         device: SwiftWebGPUDevice?,
@@ -452,14 +454,14 @@ internal final class SwiftWebGPUTextureView {
         parentTexture.sampleCount
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mtlTextureLock.withLock { $0?.value.label = label }
     }
 }
 
 // MARK: - SwiftWebGPUExternalTexture
 
-internal final class SwiftWebGPUExternalTexture {
+public final class SwiftWebGPUExternalTexture {
     struct MutableState: Sendable {
         var ioSurface: SendableMetalRef<IOSurfaceRef>?
         var texture0: SendableMetalRef<any MTLTexture>?
@@ -473,7 +475,7 @@ internal final class SwiftWebGPUExternalTexture {
     let visibleWidth: UInt32
     let visibleHeight: UInt32
     let linearHDRHeadroom: Float
-    let isValid: Bool
+    public let isValid: Bool
     private let lock: Mutex<MutableState>
 
     init(
@@ -577,7 +579,7 @@ internal final class SwiftWebGPUExternalTexture {
         lock.withLock { $0.destroyed }
     }
 
-    func destroy() {
+    public func destroy() {
         lock.withLock { state in
             state.destroyed = true
             state.texture0 = nil
@@ -585,7 +587,7 @@ internal final class SwiftWebGPUExternalTexture {
         }
     }
 
-    func undestroy() {
+    public func undestroy() {
         guard let device = deviceRef else { return }
         lock.withLock { state in
             state.destroyed = false
@@ -597,7 +599,7 @@ internal final class SwiftWebGPUExternalTexture {
         }
     }
 
-    func updateExternalTexture(_ ioSurface: IOSurfaceRef?) {
+    public func updateExternalTexture(_ ioSurface: IOSurfaceRef?) {
         guard let device = deviceRef else { return }
         let (t0, t1) = Self.makeMetalTextures(device: device.mtlDevice, ioSurface: ioSurface)
         let surfaceRef = ioSurface.map(SendableMetalRef.init)
@@ -611,7 +613,7 @@ internal final class SwiftWebGPUExternalTexture {
         }
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         lock.withLock { $0.label = label }
     }
 }

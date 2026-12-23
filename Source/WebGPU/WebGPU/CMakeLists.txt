@@ -129,7 +129,6 @@ if (SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     target_sources(WebGPU PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUBindGroup.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUBuffer.swift
-        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUCAPI.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUDeviceAndQueue.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUEncodersAndPresentation.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUEnums.swift
@@ -141,7 +140,6 @@ if (SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     )
     target_link_options(WebGPU PRIVATE
         "LINKER:-unexported_symbol,_wgslSwift*"
-        "LINKER:-unexported_symbol,_wgpuSwift*"
         "LINKER:-unexported_symbol,_$s*4wgsl*"
     )
 

@@ -31,9 +31,6 @@
 #import "CommandBuffer.h"
 #import "HardwareCapabilities.h"
 #import "PresentationContext.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "WebGPUSwiftAdapter.h"
-#endif
 #import <cstring>
 #import <dlfcn.h>
 #import <wtf/BlockPtr.h>
@@ -324,11 +321,8 @@ namespace WebGPU {
 RefPtr<Instance> createInstance(InstanceDescriptor&& descriptor)
 {
 #if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = descriptor.useSwift.value_or(Metal::isWebGPUSwiftEnabled());
     if (descriptor.useSwift)
         Metal::setWebGPUSwiftEnabled(*descriptor.useSwift);
-    if (useSwift)
-        return SwiftAdapter::createInstance(WTF::move(descriptor));
 #endif
     return Metal::Instance::create(WTF::move(descriptor));
 }

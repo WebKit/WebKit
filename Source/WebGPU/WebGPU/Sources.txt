@@ -74,7 +74,6 @@ Sampler.mm
 ShaderModule.mm
 Texture.mm
 TextureView.mm
-WebGPUSwiftAdapter.mm
 XRBinding.mm
 XRProjectionLayer.mm
 XRSubImage.mm

@@ -21,6 +21,8 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Foundation
 internal import Metal
 internal import Synchronization
@@ -51,13 +53,13 @@ private final class SamplerCachePool: Sendable {
 
 private let swiftSamplerPool = SamplerCachePool()
 
-internal final class SwiftWebGPUSampler {
+public final class SwiftWebGPUSampler {
     weak var deviceRef: SwiftWebGPUDevice?
     let mtlSamplerState: (any MTLSamplerState)?
     let isComparison: Bool
     let isFiltering: Bool
     private let cacheKey: SamplerCacheKey?
-    let isValid: Bool
+    public let isValid: Bool
     private var labelStorage: String = ""
 
     private init(
@@ -196,14 +198,14 @@ internal final class SwiftWebGPUSampler {
         )
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         labelStorage = label
     }
 }
 
 // MARK: - SwiftWebGPUQuerySet
 
-internal final class SwiftWebGPUQuerySet {
+public final class SwiftWebGPUQuerySet {
     struct MutableState: Sendable {
         var destroyed: Bool = false
         var visibilityBuffer: SendableMetalRef<any MTLBuffer>?
@@ -214,8 +216,8 @@ internal final class SwiftWebGPUQuerySet {
 
     weak var deviceRef: SwiftWebGPUDevice?
     let queryType: SwiftQueryType?
-    let count: UInt32
-    let isValid: Bool
+    public let count: UInt32
+    public let isValid: Bool
     private let lock: Mutex<MutableState>
 
     private init(
@@ -336,22 +338,22 @@ internal final class SwiftWebGPUQuerySet {
         }
     }
 
-    func hasType() -> Bool {
+    public func hasType() -> Bool {
         queryType != nil
     }
 
-    func typeRaw() -> UInt8 {
+    public func typeRaw() -> UInt8 {
         queryType?.rawValue ?? 0
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         lock.withLock { state in
             state.label = label
             state.visibilityBuffer?.value.label = label
         }
     }
 
-    func destroy() {
+    public func destroy() {
         lock.withLock { state in
             state.destroyed = true
             state.visibilityBuffer = nil

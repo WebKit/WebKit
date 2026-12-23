@@ -21,13 +21,15 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Foundation
 internal import Metal
 internal import Synchronization
 
 // MARK: - SwiftWebGPUBuffer
 
-internal final class SwiftWebGPUBuffer: Sendable {
+public final class SwiftWebGPUBuffer: Sendable {
     enum InternalState: Sendable {
         case unmapped
         case mappingPending
@@ -51,8 +53,8 @@ internal final class SwiftWebGPUBuffer: Sendable {
 
     let memoryTracker: SwiftBufferMemoryTracker
     let usage: SwiftBufferUsage
-    let size: UInt64
-    let isValid: Bool
+    public let size: UInt64
+    public let isValid: Bool
     private let lock: Mutex<BufferMutableState>
 
     var deviceRef: SwiftWebGPUDevice? {
@@ -78,10 +80,12 @@ internal final class SwiftWebGPUBuffer: Sendable {
             mtlBuffer: mtlBuffer.map(SendableMetalRef.init),
             trackedAllocationSize: trackedAllocationSize
         )
+        // Metal's MTLDevice.makeBuffer(length:options:) allocates zero-initialized memory,
+        // matching C++ Buffer.mm without lazily clearing buffers after GPU shader writes.
+        initial.initialized = (mtlBuffer != nil)
         if initialState == .mappedAtCreation {
             initial.mappingBegin = 0
             initial.mappingEnd = size
-            initial.initialized = true
         }
         self.lock = Mutex(initial)
     }
@@ -187,7 +191,7 @@ internal final class SwiftWebGPUBuffer: Sendable {
         }
     }
 
-    func markInitialized() {
+    public func markInitialized() {
         lock.withLock { $0.initialized = true }
     }
 
@@ -204,23 +208,23 @@ internal final class SwiftWebGPUBuffer: Sendable {
         }
     }
 
-    func device() -> SwiftWebGPUDevice? {
+    public func device() -> SwiftWebGPUDevice? {
         deviceRef
     }
 
-    func usageRaw() -> UInt16 {
+    public func usageRaw() -> UInt16 {
         usage.rawValue
     }
 
-    func mapStateRaw() -> UInt8 {
+    public func mapStateRaw() -> UInt8 {
         mapStateEnum.rawValue
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         lock.withLock { $0.mtlBuffer?.value.label = label }
     }
 
-    func mapAsync(
+    public func mapAsync(
         modeRaw: UInt8,
         offset: UInt64,
         hasSize: Bool,
@@ -301,7 +305,7 @@ internal final class SwiftWebGPUBuffer: Sendable {
         }
     }
 
-    func validateAndRegisterMappedRange(offset: UInt64, hasSize: Bool, size reqSize: UInt64) -> (offset: UInt64, length: UInt64)? {
+    public func validateAndRegisterMappedRange(offset: UInt64, hasSize: Bool, size reqSize: UInt64) -> (offset: UInt64, length: UInt64)? {
         let resolvedSize: UInt64
         if hasSize {
             resolvedSize = reqSize
@@ -347,7 +351,43 @@ internal final class SwiftWebGPUBuffer: Sendable {
         return ref?.value
     }
 
-    func unmap() {
+    public func mappedBufferLength() -> UInt64 {
+        guard let mtl = metalBufferForMappedAccess() else { return 0 }
+        return UInt64(mtl.length)
+    }
+
+    public func readMappedBytes(offset: UInt64, length: UInt64) -> [UInt8]? {
+        guard let mtl = metalBufferForMappedAccess() else { return nil }
+        let (end, overflow) = offset.addingReportingOverflow(length)
+        guard !overflow, end <= UInt64(mtl.length) else { return nil }
+        let count = Int(length)
+        guard count > 0 else { return [] }
+        let start = Int(offset)
+        return mtl.withTypedContents(as: UInt8.self) { span in
+            var result = [UInt8](repeating: 0, count: count)
+            for i in 0..<count {
+                result[i] = span[start &+ i]
+            }
+            return result
+        }
+    }
+
+    public func writeMappedBytes(_ source: Span<UInt8>, offset: UInt64) -> Bool {
+        guard let mtl = metalBufferForMappedAccess() else { return false }
+        let (end, overflow) = offset.addingReportingOverflow(UInt64(source.count))
+        guard !overflow, end <= UInt64(mtl.length) else { return false }
+        if source.count > 0 {
+            mtl.copyFromSpan(source, offset: Int(offset))
+        }
+        markInitialized()
+        return true
+    }
+
+    public func writeMappedBytes(_ bytes: [UInt8], offset: UInt64) -> Bool {
+        writeMappedBytes(bytes.span, offset: offset)
+    }
+
+    public func unmap() {
         let pendingCB: (@Sendable (Bool) -> Void)? = lock.withLock { state in
             guard isValid, state.state != .destroyed else { return nil }
             let cb = state.pendingMapCallback
@@ -367,7 +407,7 @@ internal final class SwiftWebGPUBuffer: Sendable {
         }
     }
 
-    func destroy() {
+    public func destroy() {
         let (pendingCB, freedBytes): ((@Sendable (Bool) -> Void)?, UInt64) = lock.withLock { state in
             let cb = state.pendingMapCallback
             let bytes = state.trackedAllocationSize

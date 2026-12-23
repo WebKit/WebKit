@@ -30,9 +30,6 @@
 #import "HardwareCapabilities.h"
 #import "PresentationContextCoreAnimation.h"
 #import "WebGPUCppConversions.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "WebGPUSwiftAdapter.h"
-#endif
 #import <wtf/Borrow.h>
 
 NODELETE void wgpuInstanceAddRef(WGPUInstance instance)
@@ -83,13 +80,8 @@ WGPUSurface wgpuInstanceCreateSurface(WGPUInstance instance, const WGPUSurfaceDe
 {
     @autoreleasepool {
         if (auto* metalLayerSource = descriptor ? WebGPU::CAPI::findChainedStruct<WGPUSurfaceSourceMetalLayer>(descriptor->nextInChain) : nullptr) {
-            if (CAMetalLayer *layer = (__bridge CAMetalLayer *)metalLayerSource->layer) {
-#if ENABLE(WEBGPU_SWIFT)
-                if (WebGPU::Metal::isWebGPUSwiftEnabled())
-                    return WebGPU::CAPI::releaseToAPI(WebGPU::SwiftAdapter::createCoreAnimationPresentationContext(layer));
-#endif
+            if (CAMetalLayer *layer = (__bridge CAMetalLayer *)metalLayerSource->layer)
                 return WebGPU::CAPI::releaseToAPI(WebGPU::Metal::PresentationContextCoreAnimation::create(layer));
-            }
         }
         return WebGPU::CAPI::releaseToAPI(protect(WebGPU::CAPI::fromAPI(instance))->createPresentationContext({ }));
     }

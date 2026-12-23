@@ -21,21 +21,23 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Foundation
-internal import IOSurface
+public import IOSurface
 internal import Metal
 internal import QuartzCore
 
 // MARK: - SwiftWebGPUCommandBuffer
 
-internal final class SwiftWebGPUCommandBuffer {
+public final class SwiftWebGPUCommandBuffer {
     weak var deviceRef: SwiftWebGPUDevice?
     let mtlCommandBuffer: (any MTLCommandBuffer)?
     private var preCommitHandlers: [() -> Bool]
     private var postCommitHandlers: [@Sendable () -> Void]
     private(set) var lastErrorMessage: String?
     private(set) var isSubmitted: Bool = false
-    private(set) var isValid: Bool
+    public private(set) var isValid: Bool
 
     init(
         device: SwiftWebGPUDevice?,
@@ -95,14 +97,14 @@ internal final class SwiftWebGPUCommandBuffer {
         }
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mtlCommandBuffer?.label = label
     }
 }
 
 // MARK: - SwiftWebGPUCommandEncoder
 
-internal final class SwiftWebGPUCommandEncoder {
+public final class SwiftWebGPUCommandEncoder {
     enum State {
         case open
         case locked
@@ -118,7 +120,7 @@ internal final class SwiftWebGPUCommandEncoder {
     private var preCommitHandlers: [() -> Bool] = []
     private var postCommitHandlers: [@Sendable () -> Void] = []
     private var leasedImmediateSlabs: Set<UInt64> = []
-    private(set) var isValid: Bool
+    public private(set) var isValid: Bool
 
     init(device: SwiftWebGPUDevice, mtlCommandBuffer: (any MTLCommandBuffer)?, label: String, isValid: Bool) {
         self.deviceRef = device
@@ -200,11 +202,11 @@ internal final class SwiftWebGPUCommandEncoder {
         }
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mtlCommandBuffer?.label = label
     }
 
-    func makeInvalid(_ error: String) {
+    public func makeInvalid(_ error: String) {
         if lastError == nil {
             lastError = error
         }
@@ -212,7 +214,7 @@ internal final class SwiftWebGPUCommandEncoder {
         endBlitEncoderIfNeeded()
     }
 
-    func pushDebugGroup(_ label: String) {
+    public func pushDebugGroup(_ label: String) {
         guard isValid, state == .open else {
             makeInvalid("GPUCommandEncoder.pushDebugGroup: encoder not open")
             return
@@ -221,7 +223,7 @@ internal final class SwiftWebGPUCommandEncoder {
         mtlCommandBuffer?.pushDebugGroup(label)
     }
 
-    func popDebugGroup() {
+    public func popDebugGroup() {
         guard isValid, state == .open, debugGroupDepth > 0 else {
             makeInvalid("GPUCommandEncoder.popDebugGroup: unmatched popDebugGroup")
             return
@@ -230,7 +232,7 @@ internal final class SwiftWebGPUCommandEncoder {
         mtlCommandBuffer?.popDebugGroup()
     }
 
-    func insertDebugMarker(_ label: String) {
+    public func insertDebugMarker(_ label: String) {
         guard isValid, state == .open else {
             makeInvalid("GPUCommandEncoder.insertDebugMarker: encoder not open")
             return
@@ -238,7 +240,7 @@ internal final class SwiftWebGPUCommandEncoder {
         _ = label
     }
 
-    func copyBufferToBuffer(
+    public func copyBufferToBuffer(
         source: SwiftWebGPUBuffer,
         sourceOffset: UInt64,
         destination: SwiftWebGPUBuffer,
@@ -268,7 +270,7 @@ internal final class SwiftWebGPUCommandEncoder {
         blit.copy(from: srcMTL, sourceOffset: Int(sourceOffset), to: dstMTL, destinationOffset: Int(destinationOffset), size: Int(size))
     }
 
-    func copyBufferToTexture(
+    public func copyBufferToTexture(
         sourceBuffer: SwiftWebGPUBuffer,
         sourceOffset: UInt64,
         hasBytesPerRow: Bool,
@@ -345,7 +347,7 @@ internal final class SwiftWebGPUCommandEncoder {
         destinationTexture.markInitialized(mipLevel: mipLevel, baseSlice: originZ, sliceCount: depthOrArrayLayers)
     }
 
-    func copyTextureToBuffer(
+    public func copyTextureToBuffer(
         sourceTexture: SwiftWebGPUTexture,
         mipLevel: UInt32,
         originX: UInt32,
@@ -421,7 +423,7 @@ internal final class SwiftWebGPUCommandEncoder {
         }
     }
 
-    func copyTextureToTexture(
+    public func copyTextureToTexture(
         sourceTexture: SwiftWebGPUTexture,
         sourceMipLevel: UInt32,
         sourceOriginX: UInt32,
@@ -490,7 +492,7 @@ internal final class SwiftWebGPUCommandEncoder {
         destinationTexture.markInitialized(mipLevel: destinationMipLevel, baseSlice: destinationOriginZ, sliceCount: depthOrArrayLayers)
     }
 
-    func clearBuffer(_ buffer: SwiftWebGPUBuffer, offset: UInt64, hasSize: Bool, size reqSize: UInt64) {
+    public func clearBuffer(_ buffer: SwiftWebGPUBuffer, offset: UInt64, hasSize: Bool, size reqSize: UInt64) {
         guard let device = deviceRef, isValid, state == .open else {
             makeInvalid("GPUCommandEncoder.clearBuffer: encoder not open")
             return
@@ -512,7 +514,7 @@ internal final class SwiftWebGPUCommandEncoder {
         }
     }
 
-    func writeTimestamp(querySet: SwiftWebGPUQuerySet, queryIndex: UInt32) {
+    public func writeTimestamp(querySet: SwiftWebGPUQuerySet, queryIndex: UInt32) {
         guard let device = deviceRef, isValid, state == .open else {
             makeInvalid("GPUCommandEncoder.writeTimestamp: encoder not open")
             return
@@ -529,7 +531,7 @@ internal final class SwiftWebGPUCommandEncoder {
         }
     }
 
-    func resolveQuerySet(
+    public func resolveQuerySet(
         querySet: SwiftWebGPUQuerySet,
         firstQuery: UInt32,
         queryCount: UInt32,
@@ -583,7 +585,7 @@ internal final class SwiftWebGPUCommandEncoder {
         }
     }
 
-    func beginComputePass(
+    public func beginComputePass(
         label: String,
         timestampQuerySet: SwiftWebGPUQuerySet?,
         hasBeginningIndex: Bool,
@@ -627,12 +629,12 @@ internal final class SwiftWebGPUCommandEncoder {
         return SwiftWebGPUComputePassEncoder(device: device, parent: self, mtlEncoder: mtlEnc, isValid: true)
     }
 
-    func beginInvalidComputePass(_ error: String) -> SwiftWebGPUComputePassEncoder {
+    public func beginInvalidComputePass(_ error: String) -> SwiftWebGPUComputePassEncoder {
         makeInvalid(error)
         return SwiftWebGPUComputePassEncoder.createInvalid(device: deviceRef, parent: self)
     }
 
-    func beginRenderPass(
+    public func beginRenderPass(
         label: String,
         colorAttachments: [SwiftWebGPURenderPassColorAttachmentDesc],
         depthStencilAttachment: SwiftWebGPURenderPassDepthStencilAttachmentDesc?,
@@ -767,12 +769,12 @@ internal final class SwiftWebGPUCommandEncoder {
         )
     }
 
-    func beginInvalidRenderPass(_ error: String) -> SwiftWebGPURenderPassEncoder {
+    public func beginInvalidRenderPass(_ error: String) -> SwiftWebGPURenderPassEncoder {
         makeInvalid(error)
         return SwiftWebGPURenderPassEncoder.createInvalid(device: deviceRef, parent: self)
     }
 
-    func finish(label: String) -> SwiftWebGPUCommandBuffer {
+    public func finish(label: String) -> SwiftWebGPUCommandBuffer {
         guard let device = deviceRef else {
             return SwiftWebGPUCommandBuffer.createInvalid(device: nil, error: "Missing device")
         }
@@ -813,7 +815,7 @@ internal final class SwiftWebGPUCommandEncoder {
 
 // MARK: - SwiftWebGPUComputePassEncoder
 
-internal final class SwiftWebGPUComputePassEncoder {
+public final class SwiftWebGPUComputePassEncoder {
     weak var deviceRef: SwiftWebGPUDevice?
     weak var parentEncoder: SwiftWebGPUCommandEncoder?
     private var mtlEncoder: (any MTLComputeCommandEncoder)?
@@ -825,7 +827,7 @@ internal final class SwiftWebGPUComputePassEncoder {
     private var debugGroupDepth: Int = 0
     private var ended: Bool = false
     private var lastError: String?
-    private(set) var isValid: Bool
+    public private(set) var isValid: Bool
 
     init(device: SwiftWebGPUDevice?, parent: SwiftWebGPUCommandEncoder?, mtlEncoder: (any MTLComputeCommandEncoder)?, isValid: Bool) {
         self.deviceRef = device
@@ -843,7 +845,7 @@ internal final class SwiftWebGPUComputePassEncoder {
         isValid = false
     }
 
-    func setPipeline(_ pipeline: SwiftWebGPUComputePipeline) {
+    public func setPipeline(_ pipeline: SwiftWebGPUComputePipeline) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard pipeline.isValid, pipeline.deviceRef === device, let pso = pipeline.mtlPipelineState else {
             fail("GPUComputePassEncoder.setPipeline: invalid compute pipeline")
@@ -853,7 +855,7 @@ internal final class SwiftWebGPUComputePassEncoder {
         mtlEncoder?.setComputePipelineState(pso)
     }
 
-    func setBindGroup(index: UInt32, bindGroup: SwiftWebGPUBindGroup?, dynamicOffsets: [UInt32]) {
+    public func setBindGroup(index: UInt32, bindGroup: SwiftWebGPUBindGroup?, dynamicOffsets: [UInt32]) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard index < device.limitsValue.maxBindGroups else {
             fail("GPUComputePassEncoder.setBindGroup: index out of range")
@@ -876,7 +878,7 @@ internal final class SwiftWebGPUComputePassEncoder {
         }
     }
 
-    func setImmediates(rangeOffset: UInt32, bytes: [UInt8]) {
+    public func setImmediates(rangeOffset: UInt32, bytes: [UInt8]) {
         guard let device = deviceRef, isValid, !ended else { return }
         let byteCount = bytes.count
         guard (rangeOffset % 4) == 0, (byteCount % 4) == 0,
@@ -909,7 +911,7 @@ internal final class SwiftWebGPUComputePassEncoder {
         }
     }
 
-    func dispatch(x: UInt32, y: UInt32, z: UInt32) {
+    public func dispatch(x: UInt32, y: UInt32, z: UInt32) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard let pipeline, let enc = mtlEncoder else {
             fail("GPUComputePassEncoder.dispatch: no pipeline set")
@@ -928,7 +930,7 @@ internal final class SwiftWebGPUComputePassEncoder {
         )
     }
 
-    func dispatchIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
+    public func dispatchIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard let pipeline, let enc = mtlEncoder,
             indirectBuffer.isValid, indirectBuffer.deviceRef === device, !indirectBuffer.isDestroyed,
@@ -947,13 +949,13 @@ internal final class SwiftWebGPUComputePassEncoder {
         )
     }
 
-    func pushDebugGroup(_ label: String) {
+    public func pushDebugGroup(_ label: String) {
         guard isValid, !ended else { return }
         debugGroupDepth += 1
         mtlEncoder?.pushDebugGroup(label)
     }
 
-    func popDebugGroup() {
+    public func popDebugGroup() {
         guard isValid, !ended, debugGroupDepth > 0 else {
             fail("GPUComputePassEncoder.popDebugGroup: unmatched pop")
             return
@@ -962,16 +964,16 @@ internal final class SwiftWebGPUComputePassEncoder {
         mtlEncoder?.popDebugGroup()
     }
 
-    func insertDebugMarker(_ label: String) {
+    public func insertDebugMarker(_ label: String) {
         guard isValid, !ended else { return }
         mtlEncoder?.insertDebugSignpost(label)
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mtlEncoder?.label = label
     }
 
-    func end() {
+    public func end() {
         guard !ended else {
             deviceRef?.generateValidationError("GPUComputePassEncoder.end: already ended")
             return
@@ -988,7 +990,7 @@ internal final class SwiftWebGPUComputePassEncoder {
 
 // MARK: - SwiftWebGPURenderPassEncoder
 
-internal final class SwiftWebGPURenderPassEncoder {
+public final class SwiftWebGPURenderPassEncoder {
     weak var deviceRef: SwiftWebGPUDevice?
     weak var parentEncoder: SwiftWebGPUCommandEncoder?
     private var mtlEncoder: (any MTLRenderCommandEncoder)?
@@ -1010,7 +1012,7 @@ internal final class SwiftWebGPURenderPassEncoder {
     private var occlusionActive: Bool = false
     private var ended: Bool = false
     private var lastError: String?
-    private(set) var isValid: Bool
+    public private(set) var isValid: Bool
 
     init(
         device: SwiftWebGPUDevice?,
@@ -1057,12 +1059,12 @@ internal final class SwiftWebGPURenderPassEncoder {
         )
     }
 
-    func makeInvalid(_ error: String) {
+    public func makeInvalid(_ error: String) {
         if lastError == nil { lastError = error }
         isValid = false
     }
 
-    func setPipeline(_ pipeline: SwiftWebGPURenderPipeline) {
+    public func setPipeline(_ pipeline: SwiftWebGPURenderPipeline) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard pipeline.isValid, pipeline.deviceRef === device, let rps = pipeline.mtlPipelineState, let enc = mtlEncoder else {
             makeInvalid("GPURenderPassEncoder.setPipeline: invalid render pipeline")
@@ -1079,7 +1081,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         enc.setDepthBias(pipeline.depthBias, slopeScale: pipeline.depthBiasSlopeScale, clamp: pipeline.depthBiasClamp)
     }
 
-    func setIndexBuffer(_ buffer: SwiftWebGPUBuffer, formatRaw: UInt8, offset: UInt64, hasSize: Bool, size reqSize: UInt64) {
+    public func setIndexBuffer(_ buffer: SwiftWebGPUBuffer, formatRaw: UInt8, offset: UInt64, hasSize: Bool, size reqSize: UInt64) {
         guard let device = deviceRef, isValid, !ended else { return }
         let fmt = SwiftIndexFormat(rawValue: formatRaw) ?? .uint16
         let resolvedSize = hasSize ? reqSize : (offset <= buffer.size ? buffer.size - offset : 0)
@@ -1093,7 +1095,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         indexBuffer = (buffer, fmt, offset, resolvedSize)
     }
 
-    func setVertexBuffer(slot: UInt32, buffer: SwiftWebGPUBuffer?, offset: UInt64, hasSize: Bool, size reqSize: UInt64) {
+    public func setVertexBuffer(slot: UInt32, buffer: SwiftWebGPUBuffer?, offset: UInt64, hasSize: Bool, size reqSize: UInt64) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard slot < device.limitsValue.maxVertexBuffers else {
             makeInvalid("GPURenderPassEncoder.setVertexBuffer: slot out of range")
@@ -1116,7 +1118,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         mtlEncoder?.setVertexBuffer(mtlBuf, offset: Int(offset), index: metalSlot)
     }
 
-    func setBindGroup(index: UInt32, bindGroup: SwiftWebGPUBindGroup?, dynamicOffsets: [UInt32]) {
+    public func setBindGroup(index: UInt32, bindGroup: SwiftWebGPUBindGroup?, dynamicOffsets: [UInt32]) {
         setBindGroupNative(index: index, bindGroup: bindGroup, dynamicOffsets: dynamicOffsets)
     }
 
@@ -1143,7 +1145,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         }
     }
 
-    func setImmediatesBytes(rangeOffset: UInt32, bytes: [UInt8]) {
+    public func setImmediatesBytes(rangeOffset: UInt32, bytes: [UInt8]) {
         guard let device = deviceRef, isValid, !ended else { return }
         guard (rangeOffset % 4) == 0, (bytes.count % 4) == 0,
             UInt64(rangeOffset) + UInt64(bytes.count) <= UInt64(device.limitsValue.maxImmediateSize)
@@ -1157,7 +1159,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         immediateDirty = true
     }
 
-    func setViewport(x: Float, y: Float, width: Float, height: Float, minDepth: Float, maxDepth: Float) {
+    public func setViewport(x: Float, y: Float, width: Float, height: Float, minDepth: Float, maxDepth: Float) {
         guard isValid, !ended else { return }
         guard x.isFinite, y.isFinite, width.isFinite, height.isFinite, minDepth.isFinite, maxDepth.isFinite,
             x >= 0, y >= 0, width >= 0, height >= 0,
@@ -1179,7 +1181,7 @@ internal final class SwiftWebGPURenderPassEncoder {
             )
     }
 
-    func setScissorRect(x: UInt32, y: UInt32, width: UInt32, height: UInt32) {
+    public func setScissorRect(x: UInt32, y: UInt32, width: UInt32, height: UInt32) {
         guard isValid, !ended else { return }
         guard UInt64(x) + UInt64(width) <= UInt64(targetWidth),
             UInt64(y) + UInt64(height) <= UInt64(targetHeight)
@@ -1190,17 +1192,17 @@ internal final class SwiftWebGPURenderPassEncoder {
         mtlEncoder?.setScissorRect(MTLScissorRect(x: Int(x), y: Int(y), width: Int(width), height: Int(height)))
     }
 
-    func setBlendConstant(r: Double, g: Double, b: Double, a: Double) {
+    public func setBlendConstant(r: Double, g: Double, b: Double, a: Double) {
         guard isValid, !ended else { return }
         mtlEncoder?.setBlendColor(red: Float(r), green: Float(g), blue: Float(b), alpha: Float(a))
     }
 
-    func setStencilReference(_ reference: UInt32) {
+    public func setStencilReference(_ reference: UInt32) {
         guard isValid, !ended else { return }
         mtlEncoder?.setStencilReferenceValue(reference)
     }
 
-    func beginOcclusionQuery(_ queryIndex: UInt32) {
+    public func beginOcclusionQuery(_ queryIndex: UInt32) {
         guard isValid, !ended, !occlusionActive, let oqs = occlusionQuerySet, queryIndex < oqs.count else {
             makeInvalid("GPURenderPassEncoder.beginOcclusionQuery: invalid state or query index")
             return
@@ -1209,7 +1211,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         mtlEncoder?.setVisibilityResultMode(.boolean, offset: Int(queryIndex) * 8)
     }
 
-    func endOcclusionQuery() {
+    public func endOcclusionQuery() {
         guard isValid, !ended, occlusionActive else {
             makeInvalid("GPURenderPassEncoder.endOcclusionQuery: no active occlusion query")
             return
@@ -1233,7 +1235,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         enc.setFragmentBuffer(slot.buffer, offset: slot.offset, index: bindingSlot)
     }
 
-    func draw(vertexCount: UInt32, instanceCount: UInt32, firstVertex: UInt32, firstInstance: UInt32) {
+    public func draw(vertexCount: UInt32, instanceCount: UInt32, firstVertex: UInt32, firstInstance: UInt32) {
         guard isValid, !ended, let pipeline, let enc = mtlEncoder else {
             makeInvalid("GPURenderPassEncoder.draw: no pipeline set")
             return
@@ -1254,7 +1256,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         )
     }
 
-    func drawIndexed(indexCount: UInt32, instanceCount: UInt32, firstIndex: UInt32, baseVertex: Int32, firstInstance: UInt32) {
+    public func drawIndexed(indexCount: UInt32, instanceCount: UInt32, firstIndex: UInt32, baseVertex: Int32, firstInstance: UInt32) {
         guard isValid, !ended, let pipeline, let enc = mtlEncoder, let ib = indexBuffer, let mtlIdxBuf = ib.buffer.mtlBuffer else {
             makeInvalid("GPURenderPassEncoder.drawIndexed: missing pipeline or index buffer")
             return
@@ -1284,7 +1286,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         )
     }
 
-    func drawIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
+    public func drawIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
         guard let device = deviceRef, isValid, !ended, let pipeline, let enc = mtlEncoder,
             indirectBuffer.isValid, indirectBuffer.deviceRef === device, !indirectBuffer.isDestroyed,
             indirectBuffer.usage.contains(.indirect),
@@ -1298,7 +1300,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         enc.drawPrimitives(type: pipeline.primitiveType, indirectBuffer: mtlBuf, indirectBufferOffset: Int(indirectOffset))
     }
 
-    func drawIndexedIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
+    public func drawIndexedIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
         guard let device = deviceRef, isValid, !ended, let pipeline, let enc = mtlEncoder,
             let ib = indexBuffer, let mtlIdxBuf = ib.buffer.mtlBuffer,
             indirectBuffer.isValid, indirectBuffer.deviceRef === device, !indirectBuffer.isDestroyed,
@@ -1320,7 +1322,7 @@ internal final class SwiftWebGPURenderPassEncoder {
         )
     }
 
-    func executeBundles(_ bundles: [SwiftWebGPURenderBundle]) {
+    public func executeBundles(_ bundles: [SwiftWebGPURenderBundle]) {
         guard let device = deviceRef, isValid, !ended else { return }
         for bundle in bundles {
             guard bundle.isValid, bundle.deviceRef === device else {
@@ -1331,13 +1333,13 @@ internal final class SwiftWebGPURenderPassEncoder {
         }
     }
 
-    func pushDebugGroup(_ label: String) {
+    public func pushDebugGroup(_ label: String) {
         guard isValid, !ended else { return }
         debugGroupDepth += 1
         mtlEncoder?.pushDebugGroup(label)
     }
 
-    func popDebugGroup() {
+    public func popDebugGroup() {
         guard isValid, !ended, debugGroupDepth > 0 else {
             makeInvalid("GPURenderPassEncoder.popDebugGroup: unmatched pop")
             return
@@ -1346,16 +1348,16 @@ internal final class SwiftWebGPURenderPassEncoder {
         mtlEncoder?.popDebugGroup()
     }
 
-    func insertDebugMarker(_ label: String) {
+    public func insertDebugMarker(_ label: String) {
         guard isValid, !ended else { return }
         mtlEncoder?.insertDebugSignpost(label)
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mtlEncoder?.label = label
     }
 
-    func end() {
+    public func end() {
         guard !ended else {
             deviceRef?.generateValidationError("GPURenderPassEncoder.end: already ended")
             return
@@ -1387,7 +1389,7 @@ private enum SwiftRenderBundleCommand {
     case insertDebugMarker(String)
 }
 
-internal final class SwiftWebGPURenderBundle {
+public final class SwiftWebGPURenderBundle {
     weak var deviceRef: SwiftWebGPUDevice?
     private let commands: [SwiftRenderBundleCommand]
     let colorFormats: [SwiftTextureFormat?]
@@ -1395,7 +1397,7 @@ internal final class SwiftWebGPURenderBundle {
     let sampleCount: UInt32
     let depthReadOnly: Bool
     let stencilReadOnly: Bool
-    let isValid: Bool
+    public let isValid: Bool
     private var labelStorage: String = ""
 
     fileprivate init(
@@ -1456,12 +1458,12 @@ internal final class SwiftWebGPURenderBundle {
         }
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         labelStorage = label
     }
 }
 
-internal final class SwiftWebGPURenderBundleEncoder {
+public final class SwiftWebGPURenderBundleEncoder {
     weak var deviceRef: SwiftWebGPUDevice?
     private let colorFormats: [SwiftTextureFormat?]
     private let depthStencilFormat: SwiftTextureFormat?
@@ -1472,7 +1474,7 @@ internal final class SwiftWebGPURenderBundleEncoder {
     private var finished: Bool = false
     private var lastError: String?
     private var labelStorage: String = ""
-    private(set) var isValid: Bool
+    public private(set) var isValid: Bool
 
     init(
         device: SwiftWebGPUDevice?,
@@ -1535,46 +1537,46 @@ internal final class SwiftWebGPURenderBundleEncoder {
         )
     }
 
-    func makeInvalid(_ error: String) {
+    public func makeInvalid(_ error: String) {
         if lastError == nil { lastError = error }
         isValid = false
     }
 
-    func setLabel(_ label: String) { labelStorage = label }
-    func setPipeline(_ pipeline: SwiftWebGPURenderPipeline) { if isValid && !finished { commands.append(.setPipeline(pipeline)) } }
-    func setIndexBuffer(_ buffer: SwiftWebGPUBuffer, formatRaw: UInt8, offset: UInt64, hasSize: Bool, size: UInt64) {
+    public func setLabel(_ label: String) { labelStorage = label }
+    public func setPipeline(_ pipeline: SwiftWebGPURenderPipeline) { if isValid && !finished { commands.append(.setPipeline(pipeline)) } }
+    public func setIndexBuffer(_ buffer: SwiftWebGPUBuffer, formatRaw: UInt8, offset: UInt64, hasSize: Bool, size: UInt64) {
         if isValid && !finished { commands.append(.setIndexBuffer(buffer, formatRaw, offset, hasSize, size)) }
     }
-    func setVertexBuffer(slot: UInt32, buffer: SwiftWebGPUBuffer?, offset: UInt64, hasSize: Bool, size: UInt64) {
+    public func setVertexBuffer(slot: UInt32, buffer: SwiftWebGPUBuffer?, offset: UInt64, hasSize: Bool, size: UInt64) {
         if isValid && !finished { commands.append(.setVertexBuffer(slot, buffer, offset, hasSize, size)) }
     }
-    func setBindGroup(index: UInt32, bindGroup: SwiftWebGPUBindGroup?, dynamicOffsets: [UInt32]) {
+    public func setBindGroup(index: UInt32, bindGroup: SwiftWebGPUBindGroup?, dynamicOffsets: [UInt32]) {
         if isValid && !finished {
             commands.append(.setBindGroup(index, bindGroup, dynamicOffsets))
         }
     }
-    func setImmediates(rangeOffset: UInt32, bytes: [UInt8]) {
+    public func setImmediates(rangeOffset: UInt32, bytes: [UInt8]) {
         if isValid && !finished {
             commands.append(.setImmediates(rangeOffset, bytes))
         }
     }
-    func draw(vertexCount: UInt32, instanceCount: UInt32, firstVertex: UInt32, firstInstance: UInt32) {
+    public func draw(vertexCount: UInt32, instanceCount: UInt32, firstVertex: UInt32, firstInstance: UInt32) {
         if isValid && !finished { commands.append(.draw(vertexCount, instanceCount, firstVertex, firstInstance)) }
     }
-    func drawIndexed(indexCount: UInt32, instanceCount: UInt32, firstIndex: UInt32, baseVertex: Int32, firstInstance: UInt32) {
+    public func drawIndexed(indexCount: UInt32, instanceCount: UInt32, firstIndex: UInt32, baseVertex: Int32, firstInstance: UInt32) {
         if isValid && !finished { commands.append(.drawIndexed(indexCount, instanceCount, firstIndex, baseVertex, firstInstance)) }
     }
-    func drawIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
+    public func drawIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
         if isValid && !finished { commands.append(.drawIndirect(indirectBuffer, indirectOffset)) }
     }
-    func drawIndexedIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
+    public func drawIndexedIndirect(indirectBuffer: SwiftWebGPUBuffer, indirectOffset: UInt64) {
         if isValid && !finished { commands.append(.drawIndexedIndirect(indirectBuffer, indirectOffset)) }
     }
-    func pushDebugGroup(_ label: String) { if isValid && !finished { commands.append(.pushDebugGroup(label)) } }
-    func popDebugGroup() { if isValid && !finished { commands.append(.popDebugGroup) } }
-    func insertDebugMarker(_ label: String) { if isValid && !finished { commands.append(.insertDebugMarker(label)) } }
+    public func pushDebugGroup(_ label: String) { if isValid && !finished { commands.append(.pushDebugGroup(label)) } }
+    public func popDebugGroup() { if isValid && !finished { commands.append(.popDebugGroup) } }
+    public func insertDebugMarker(_ label: String) { if isValid && !finished { commands.append(.insertDebugMarker(label)) } }
 
-    func finish(label: String) -> SwiftWebGPURenderBundle {
+    public func finish(label: String) -> SwiftWebGPURenderBundle {
         finished = true
         guard isValid else {
             deviceRef?.generateValidationError(lastError ?? "GPURenderBundleEncoder.finish: invalid encoder")
@@ -1596,7 +1598,7 @@ internal final class SwiftWebGPURenderBundleEncoder {
 
 // MARK: - SwiftWebGPUPresentationContext
 
-internal final class SwiftWebGPUPresentationContext {
+public final class SwiftWebGPUPresentationContext {
     weak var instanceRef: SwiftWebGPUInstance?
     private weak var configuredDevice: SwiftWebGPUDevice?
     private var layer: CAMetalLayer?
@@ -1608,7 +1610,7 @@ internal final class SwiftWebGPUPresentationContext {
     private var configuredWidth: UInt32 = 0
     private var configuredHeight: UInt32 = 0
     private var labelStorage: String = ""
-    let isValid: Bool = true
+    public let isValid: Bool = true
 
     init(instance: SwiftWebGPUInstance) {
         self.instanceRef = instance
@@ -1619,20 +1621,20 @@ internal final class SwiftWebGPUPresentationContext {
         self.layer = layer
     }
 
-    func beginUpdatingIOSurfaces(capacity: Int) {
+    public func beginUpdatingIOSurfaces(capacity: Int) {
         ioSurfaces.removeAll(keepingCapacity: true)
         ioSurfaces.reserveCapacity(capacity)
     }
 
-    func appendIOSurface(_ surface: IOSurfaceRef) {
+    public func appendIOSurface(_ surface: IOSurfaceRef) {
         ioSurfaces.append(surface)
     }
 
-    func finishUpdatingIOSurfaces() {
+    public func finishUpdatingIOSurfaces() {
         rebuildIOSurfaceTextures()
     }
 
-    func waitForSubmittedWork(_ done: @escaping @Sendable () -> Void) {
+    public func waitForSubmittedWork(_ done: @escaping @Sendable () -> Void) {
         if let device = configuredDevice {
             device.defaultQueue.onSubmittedWorkDone { _ in done() }
         } else {
@@ -1640,7 +1642,7 @@ internal final class SwiftWebGPUPresentationContext {
         }
     }
 
-    func replaceIOSurface(at idx: UInt32, surface: IOSurfaceRef) {
+    public func replaceIOSurface(at idx: UInt32, surface: IOSurfaceRef) {
         guard Int(idx) < ioSurfaces.count else { return }
         ioSurfaces[Int(idx)] = surface
         rebuildIOSurfaceTexture(at: Int(idx))
@@ -1687,7 +1689,7 @@ internal final class SwiftWebGPUPresentationContext {
         }
     }
 
-    func configure(
+    public func configure(
         device: SwiftWebGPUDevice,
         formatRaw: UInt8,
         usageRaw: UInt8,
@@ -1722,13 +1724,13 @@ internal final class SwiftWebGPUPresentationContext {
         rebuildIOSurfaceTextures()
     }
 
-    func unconfigure() {
+    public func unconfigure() {
         configuredDevice = nil
         currentDrawable = nil
         renderBufferTextures.removeAll()
     }
 
-    func getCurrentTexture(frameIndex: UInt32) -> SwiftWebGPUTexture? {
+    public func getCurrentTexture(frameIndex: UInt32) -> SwiftWebGPUTexture? {
         guard let device = configuredDevice else { return nil }
         if let layer {
             guard let drawable = layer.nextDrawable() else { return nil }
@@ -1754,7 +1756,7 @@ internal final class SwiftWebGPUPresentationContext {
         return renderBufferTextures[idx]
     }
 
-    func present(frameIndex: UInt32) {
+    public func present(frameIndex: UInt32) {
         _ = frameIndex
         if let drawable = currentDrawable, let cb = configuredDevice?.defaultQueue.makeCommandBuffer() {
             currentDrawable = nil
@@ -1763,14 +1765,14 @@ internal final class SwiftWebGPUPresentationContext {
         }
     }
 
-    func renderBufferWasReplaced(frameIndex: UInt32) {
+    public func renderBufferWasReplaced(frameIndex: UInt32) {
         rebuildIOSurfaceTexture(at: Int(frameIndex))
     }
 
-    func lastFrameGPUCostSeconds() -> Double { 0 }
-    func lastFramePresentStallSeconds() -> Double { 0 }
+    public func lastFrameGPUCostSeconds() -> Double { 0 }
+    public func lastFramePresentStallSeconds() -> Double { 0 }
 
-    func copyRenderBuffer(bufferIndex: UInt32, destination: IOSurfaceRef) -> Bool {
+    public func copyRenderBuffer(bufferIndex: UInt32, destination: IOSurfaceRef) -> Bool {
         guard let device = configuredDevice, Int(bufferIndex) < renderBufferTextures.count,
             let srcTex = renderBufferTextures[Int(bufferIndex)].mtlTexture
         else {
@@ -1807,23 +1809,23 @@ internal final class SwiftWebGPUPresentationContext {
         return true
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         labelStorage = label
     }
 }
 
 // MARK: - XR Support
 
-internal final class SwiftWebGPUXRView {
-    let isValid: Bool = true
+public final class SwiftWebGPUXRView {
+    public let isValid: Bool = true
     private var labelStorage: String = ""
-    func setLabel(_ label: String) { labelStorage = label }
+    public func setLabel(_ label: String) { labelStorage = label }
 }
 
-internal final class SwiftWebGPUXRSubImage {
+public final class SwiftWebGPUXRSubImage {
     private let colorTex: SwiftWebGPUTexture?
     private let depthTex: SwiftWebGPUTexture?
-    let isValid: Bool
+    public let isValid: Bool
     private var labelStorage: String = ""
 
     init(colorTexture: SwiftWebGPUTexture?, depthTexture: SwiftWebGPUTexture?, isValid: Bool) {
@@ -1832,19 +1834,19 @@ internal final class SwiftWebGPUXRSubImage {
         self.isValid = isValid
     }
 
-    func colorTexture() -> SwiftWebGPUTexture? { colorTex }
-    func depthStencilTexture() -> SwiftWebGPUTexture? { depthTex }
-    func setLabel(_ label: String) { labelStorage = label }
+    public func colorTexture() -> SwiftWebGPUTexture? { colorTex }
+    public func depthStencilTexture() -> SwiftWebGPUTexture? { depthTex }
+    public func setLabel(_ label: String) { labelStorage = label }
 }
 
-internal final class SwiftWebGPUXRProjectionLayer {
+public final class SwiftWebGPUXRProjectionLayer {
     weak var deviceRef: SwiftWebGPUDevice?
     let colorFormat: SwiftTextureFormat
     let depthStencilFormat: SwiftTextureFormat?
     let usage: SwiftTextureUsage
     private var currentColor: SwiftWebGPUTexture?
     private var currentDepth: SwiftWebGPUTexture?
-    private(set) var isValid: Bool = true
+    public private(set) var isValid: Bool = true
     private var labelStorage: String = ""
 
     init(device: SwiftWebGPUDevice, colorFormat: SwiftTextureFormat, depthStencilFormat: SwiftTextureFormat?, usage: SwiftTextureUsage) {
@@ -1854,7 +1856,7 @@ internal final class SwiftWebGPUXRProjectionLayer {
         self.usage = usage
     }
 
-    func startFrame(colorSurface: IOSurfaceRef?, depthSurface: IOSurfaceRef?) {
+    public func startFrame(colorSurface: IOSurfaceRef?, depthSurface: IOSurfaceRef?) {
         guard let device = deviceRef else { return }
         if let colorSurface {
             let w = max(IOSurfaceGetWidth(colorSurface), 1)
@@ -1910,34 +1912,34 @@ internal final class SwiftWebGPUXRProjectionLayer {
         }
     }
 
-    func makeSubImage() -> SwiftWebGPUXRSubImage {
+    public func makeSubImage() -> SwiftWebGPUXRSubImage {
         SwiftWebGPUXRSubImage(colorTexture: currentColor, depthTexture: currentDepth, isValid: isValid && currentColor != nil)
     }
 
-    func endFrame() {
+    public func endFrame() {
         currentColor = nil
         currentDepth = nil
     }
 
-    func destroy() {
+    public func destroy() {
         isValid = false
         currentColor = nil
         currentDepth = nil
     }
 
-    func setLabel(_ label: String) { labelStorage = label }
+    public func setLabel(_ label: String) { labelStorage = label }
 }
 
-internal final class SwiftWebGPUXRBinding {
+public final class SwiftWebGPUXRBinding {
     weak var deviceRef: SwiftWebGPUDevice?
-    let isValid: Bool = true
+    public let isValid: Bool = true
     private var labelStorage: String = ""
 
     init(device: SwiftWebGPUDevice) {
         self.deviceRef = device
     }
 
-    func createProjectionLayer(
+    public func createProjectionLayer(
         colorFormatRaw: UInt8,
         hasDepthStencilFormat: Bool,
         depthStencilFormatRaw: UInt8,
@@ -1952,9 +1954,9 @@ internal final class SwiftWebGPUXRBinding {
         )
     }
 
-    func getViewSubImage(_ layer: SwiftWebGPUXRProjectionLayer) -> SwiftWebGPUXRSubImage {
+    public func getViewSubImage(_ layer: SwiftWebGPUXRProjectionLayer) -> SwiftWebGPUXRSubImage {
         layer.makeSubImage()
     }
 
-    func setLabel(_ label: String) { labelStorage = label }
+    public func setLabel(_ label: String) { labelStorage = label }
 }

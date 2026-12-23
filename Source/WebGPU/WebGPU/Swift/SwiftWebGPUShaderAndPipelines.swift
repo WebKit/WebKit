@@ -21,11 +21,15 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// swift-format-ignore-file: AllPublicDeclarationsHaveDocumentation
+
 internal import Dispatch
 internal import Foundation
 internal import Metal
 internal import Synchronization
+#if canImport(wgsl)
 internal import wgsl
+#endif
 
 // MARK: - SwiftWebGPUPipelineCache
 
@@ -73,22 +77,27 @@ final class SwiftWebGPUPipelineCache: Sendable {
 
 // MARK: - SwiftWebGPUShaderModule (Calls Swift WGSL Directly — Zero C++ or ObjC Bridge!)
 
-internal final class SwiftWebGPUShaderModule: Sendable {
+public final class SwiftWebGPUShaderModule: Sendable {
     private struct MutableFields: Sendable {
         weak var deviceRef: SwiftWebGPUDevice?
+        #if canImport(wgsl)
         let wgslModule: WGSLCompiledModule?
+        #endif
         var labelStorage: String
     }
 
     private let mutableLock: Mutex<MutableFields>
+    #if canImport(wgsl)
     let entryPoints: [WGSLStaticEntryPoint]
+    #endif
     let diagnostics: [SwiftWebGPUCompilationMessage]
     let defaultVertexEntryPoint: String?
     let defaultFragmentEntryPoint: String?
     let defaultComputeEntryPoint: String?
-    let isValid: Bool
+    public let isValid: Bool
 
     var deviceRef: SwiftWebGPUDevice? { mutableLock.withLock { $0.deviceRef } }
+    #if canImport(wgsl)
     var wgslModule: WGSLCompiledModule? { mutableLock.withLock { $0.wgslModule } }
 
     init(
@@ -115,6 +124,20 @@ internal final class SwiftWebGPUShaderModule: Sendable {
     static func createInvalid(device: SwiftWebGPUDevice) -> SwiftWebGPUShaderModule {
         SwiftWebGPUShaderModule(device: device, wgslModule: nil, entryPoints: [], diagnostics: [], label: "", isValid: false)
     }
+    #else
+    init(device: SwiftWebGPUDevice, diagnostics: [SwiftWebGPUCompilationMessage], label: String, isValid: Bool) {
+        self.mutableLock = Mutex(MutableFields(deviceRef: device, labelStorage: label))
+        self.diagnostics = diagnostics
+        self.defaultVertexEntryPoint = nil
+        self.defaultFragmentEntryPoint = nil
+        self.defaultComputeEntryPoint = nil
+        self.isValid = isValid
+    }
+
+    static func createInvalid(device: SwiftWebGPUDevice) -> SwiftWebGPUShaderModule {
+        SwiftWebGPUShaderModule(device: device, diagnostics: [], label: "", isValid: false)
+    }
+    #endif
 
     static func create(
         device: SwiftWebGPUDevice,
@@ -122,6 +145,7 @@ internal final class SwiftWebGPUShaderModule: Sendable {
         code: String,
         hints: [SwiftWebGPUShaderCompilationHint]
     ) -> SwiftWebGPUShaderModule {
+        #if canImport(wgsl)
         _ = hints
         if device.isLost() || device.isDestroyed {
             return createInvalid(device: device)
@@ -185,8 +209,13 @@ internal final class SwiftWebGPUShaderModule: Sendable {
                 isValid: false
             )
         }
+        #else
+        _ = (label, code, hints)
+        return createInvalid(device: device)
+        #endif
     }
 
+    #if canImport(wgsl)
     func resolveEntryPoint(_ requested: String?, stage: ShaderStage) -> String? {
         if let requested, !requested.isEmpty {
             return entryPoints.contains(where: { $0.originalName == requested && $0.stage == stage }) ? requested : nil
@@ -197,16 +226,17 @@ internal final class SwiftWebGPUShaderModule: Sendable {
         case .compute: return defaultComputeEntryPoint
         }
     }
+    #endif
 
-    func device() -> SwiftWebGPUDevice? {
+    public func device() -> SwiftWebGPUDevice? {
         deviceRef
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mutableLock.withLock { $0.labelStorage = label }
     }
 
-    func compilationInfo(_ completion: @escaping @Sendable ([SwiftWebGPUCompilationMessage]) -> Void) {
+    public func compilationInfo(_ completion: @escaping @Sendable ([SwiftWebGPUCompilationMessage]) -> Void) {
         let msgs = diagnostics
         if let instance = deviceRef?.instanceRef {
             instance.scheduleWork {
@@ -218,6 +248,7 @@ internal final class SwiftWebGPUShaderModule: Sendable {
     }
 }
 
+#if canImport(wgsl)
 private func buildWGSLConstants(
     _ constants: [SwiftWebGPUConstantEntryDesc],
     specConstants: [String: SpecializationConstantInfo]
@@ -258,10 +289,11 @@ private func buildWGSLConstants(
     }
     return (result, nil)
 }
+#endif
 
 // MARK: - SwiftWebGPUComputePipeline
 
-internal final class SwiftWebGPUComputePipeline: Sendable {
+public final class SwiftWebGPUComputePipeline: Sendable {
     private struct MutableFields: Sendable {
         weak var deviceRef: SwiftWebGPUDevice?
         let mtlPipelineState: (any MTLComputePipelineState)?
@@ -272,7 +304,7 @@ internal final class SwiftWebGPUComputePipeline: Sendable {
     let pipelineLayout: SwiftWebGPUPipelineLayout
     let threadsPerThreadgroup: MTLSize
     let immediateSize: UInt32
-    let isValid: Bool
+    public let isValid: Bool
 
     var deviceRef: SwiftWebGPUDevice? { mutableLock.withLock { $0.deviceRef } }
     var mtlPipelineState: (any MTLComputePipelineState)? { mutableLock.withLock { $0.mtlPipelineState } }
@@ -315,6 +347,7 @@ internal final class SwiftWebGPUComputePipeline: Sendable {
         entryPoint: String?,
         constants: [SwiftWebGPUConstantEntryDesc]
     ) -> (pipeline: SwiftWebGPUComputePipeline?, reason: SwiftPipelineErrorReason, error: String?) {
+        #if canImport(wgsl)
         if device.isLost() || device.isDestroyed {
             return (nil, .validation, "Device is lost")
         }
@@ -422,8 +455,15 @@ internal final class SwiftWebGPUComputePipeline: Sendable {
             if maxGroup >= 0 {
                 let emptyBGL = SwiftWebGPUBindGroupLayout.create(device: device, label: "", entries: [])
                 bgls = Array(repeating: emptyBGL, count: maxGroup + 1)
-                for g in defaultGroups where Int(g.group) < bgls.count {
-                    bgls[Int(g.group)] = SwiftWebGPUBindGroupLayout.createFromWGSLGroup(device: device, group: g)
+                for groupIdx in 0...maxGroup {
+                    let matching = defaultGroups.filter { Int($0.group) == groupIdx }
+                    if !matching.isEmpty {
+                        bgls[groupIdx] = SwiftWebGPUBindGroupLayout.createFromWGSLGroups(
+                            device: device,
+                            groupIndex: UInt32(groupIdx),
+                            groups: matching
+                        )
+                    }
                 }
             }
             effectiveLayout = SwiftWebGPUPipelineLayout(
@@ -447,6 +487,10 @@ internal final class SwiftWebGPUComputePipeline: Sendable {
             isValid: true
         )
         return (pipeline, .validation, nil)
+        #else
+        _ = (device, label, layout, module, entryPoint, constants)
+        return (nil, .validation, "WGSL unavailable")
+        #endif
     }
 
     static func createSync(
@@ -495,7 +539,7 @@ internal final class SwiftWebGPUComputePipeline: Sendable {
         }
     }
 
-    func getBindGroupLayout(index: UInt32) -> SwiftWebGPUBindGroupLayout {
+    public func getBindGroupLayout(index: UInt32) -> SwiftWebGPUBindGroupLayout {
         guard let device = deviceRef else {
             return SwiftWebGPUBindGroupLayout.createInvalid(device: nil)
         }
@@ -506,14 +550,14 @@ internal final class SwiftWebGPUComputePipeline: Sendable {
         return pipelineLayout.bindGroupLayouts[Int(index)]
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mutableLock.withLock { $0.labelStorage = label }
     }
 }
 
 // MARK: - SwiftWebGPURenderPipeline
 
-internal final class SwiftWebGPURenderPipeline: Sendable {
+public final class SwiftWebGPURenderPipeline: Sendable {
     private struct MutableFields: Sendable {
         weak var deviceRef: SwiftWebGPUDevice?
         let mtlPipelineState: (any MTLRenderPipelineState)?
@@ -536,7 +580,7 @@ internal final class SwiftWebGPURenderPipeline: Sendable {
     let depthWriteEnabled: Bool
     let stencilWriteEnabled: Bool
     let immediateSize: UInt32
-    let isValid: Bool
+    public let isValid: Bool
 
     var deviceRef: SwiftWebGPUDevice? { mutableLock.withLock { $0.deviceRef } }
     var mtlPipelineState: (any MTLRenderPipelineState)? { mutableLock.withLock { $0.mtlPipelineState } }
@@ -634,6 +678,7 @@ internal final class SwiftWebGPURenderPipeline: Sendable {
         fragmentConstants: [SwiftWebGPUConstantEntryDesc],
         colorTargets: [SwiftWebGPUColorTargetDesc]
     ) -> (pipeline: SwiftWebGPURenderPipeline?, reason: SwiftPipelineErrorReason, error: String?) {
+        #if canImport(wgsl)
         _ = (stripIndexFormat, sampleMask)
         if device.isLost() || device.isDestroyed {
             return (nil, .validation, "Device is lost")
@@ -932,8 +977,15 @@ internal final class SwiftWebGPURenderPipeline: Sendable {
             if maxGroup >= 0 {
                 let emptyBGL = SwiftWebGPUBindGroupLayout.create(device: device, label: "", entries: [])
                 bgls = Array(repeating: emptyBGL, count: maxGroup + 1)
-                for g in allGroups where Int(g.group) < bgls.count {
-                    bgls[Int(g.group)] = SwiftWebGPUBindGroupLayout.createFromWGSLGroup(device: device, group: g)
+                for groupIdx in 0...maxGroup {
+                    let matching = allGroups.filter { Int($0.group) == groupIdx }
+                    if !matching.isEmpty {
+                        bgls[groupIdx] = SwiftWebGPUBindGroupLayout.createFromWGSLGroups(
+                            device: device,
+                            groupIndex: UInt32(groupIdx),
+                            groups: matching
+                        )
+                    }
                 }
             }
             effectiveLayout = SwiftWebGPUPipelineLayout(
@@ -969,6 +1021,15 @@ internal final class SwiftWebGPURenderPipeline: Sendable {
             isValid: true
         )
         return (pipeline, .validation, nil)
+        #else
+        _ = (
+            device, label, layout, vertexModule, vertexEntryPoint, vertexConstants, vertexBuffers,
+            topology, stripIndexFormat, frontFace, cullMode, unclippedDepth, depthStencil,
+            sampleCount, sampleMask, alphaToCoverageEnabled, fragmentModule, fragmentEntryPoint,
+            fragmentConstants, colorTargets
+        )
+        return (nil, .validation, "WGSL unavailable")
+        #endif
     }
 
     static func createSync(
@@ -1087,7 +1148,7 @@ internal final class SwiftWebGPURenderPipeline: Sendable {
         }
     }
 
-    func getBindGroupLayout(index: UInt32) -> SwiftWebGPUBindGroupLayout {
+    public func getBindGroupLayout(index: UInt32) -> SwiftWebGPUBindGroupLayout {
         guard let device = deviceRef else {
             return SwiftWebGPUBindGroupLayout.createInvalid(device: nil)
         }
@@ -1098,7 +1159,7 @@ internal final class SwiftWebGPURenderPipeline: Sendable {
         return pipelineLayout.bindGroupLayouts[Int(index)]
     }
 
-    func setLabel(_ label: String) {
+    public func setLabel(_ label: String) {
         mutableLock.withLock { $0.labelStorage = label }
     }
 }
