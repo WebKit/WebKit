@@ -474,6 +474,16 @@ void SpatialPortalController::loadChildModelsIfReady()
     }
 }
 
+void SpatialPortalController::pushChildHidden(NodeIdentifier nodeID, HostedModel& hostedModel, bool hidden, bool force)
+{
+    if (!force && hostedModel.isHidden == hidden)
+        return;
+
+    hostedModel.isHidden = hidden;
+    if (RefPtr player = m_modelPlayer)
+        player->setModelHidden(nodeID, hidden);
+}
+
 void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
 {
     auto nodeID = model.nodeIdentifier();
@@ -494,14 +504,22 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
         return;
 
     auto it = m_hostedModels.find(nodeID);
-    if (it == m_hostedModels.end() || it->value.loadedModel == modelData)
+    if (it == m_hostedModels.end())
         return;
+
+    // A hidden model stays loaded, so it keeps animating, keeps its bounds in the portal's fit and is not reloaded when it is shown.
+    bool hidden = model.isHiddenInsidePortal();
+    if (it->value.loadedModel == modelData) {
+        pushChildHidden(nodeID, it->value, hidden, false);
+        return;
+    }
 
     RefPtr player = ensureModelPlayer();
     if (!player)
         return;
 
     it->value.loadedModel = modelData;
+    ++it->value.loadCount;
 
     scheduleAnchorUpdate();
     model.updateEntityTransformFromCSS();
@@ -511,6 +529,7 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
         auto transformState = placeholder->currentTransformState(nodeID);
         if (animationState && transformState) {
             player->reload(nodeID, *modelData, contentSize, *animationState, WTF::move(*transformState));
+            pushChildHidden(nodeID, it->value, hidden, true);
             return;
         }
     }
@@ -519,6 +538,25 @@ void SpatialPortalController::loadChildModelIfReady(HTMLModelElement& model)
     model.applyInitialAnimationState(*player);
 #endif
     player->load(nodeID, *modelData, contentSize, false);
+    pushChildHidden(nodeID, it->value, hidden, true);
+}
+
+bool SpatialPortalController::childIsHidden(NodeIdentifier nodeID) const
+{
+    auto it = m_hostedModels.find(nodeID);
+    return it != m_hostedModels.end() && it->value.isHidden;
+}
+
+unsigned SpatialPortalController::childLoadCount(NodeIdentifier nodeID) const
+{
+    auto it = m_hostedModels.find(nodeID);
+    return it != m_hostedModels.end() ? it->value.loadCount : 0;
+}
+
+std::optional<TransformationMatrix> SpatialPortalController::fittedPortalTransformForTesting() const
+{
+    RefPtr player = m_modelPlayer;
+    return player ? player->fittedPortalTransformForTesting() : std::nullopt;
 }
 
 bool SpatialPortalController::childIsLoaded(NodeIdentifier nodeID) const
@@ -1936,6 +1974,7 @@ void SpatialPortalController::unloadChildModel(NodeIdentifier nodeID)
         return;
 
     it->value.loadedModel = nullptr;
+    it->value.isHidden = false;
     it->value.anchorNode = std::nullopt;
     it->value.anchorPlacement = { };
 

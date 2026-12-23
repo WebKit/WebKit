@@ -870,6 +870,9 @@ extension WKBridgeReceiver {
     fileprivate var modelTransform: simd_float4x4 = matrix_identity_float4x4
     @nonobjc
     fileprivate var nodeTransforms: [NodeIdentifier: simd_float4x4] = [:]
+    // Kept across removeNode so that a state that arrives before or after a node's model is recreated still applies.
+    @nonobjc
+    fileprivate var hiddenNodes: Set<NodeIdentifier> = []
     @nonobjc
     fileprivate var meshNodes: [WKBridgeTypedResourceId: NodeIdentifier] = [:]
     @nonobjc
@@ -1128,6 +1131,27 @@ extension WKBridgeReceiver {
             }
         }
 
+        // A hidden node keeps its instances, so it stays loaded and keeps animating.
+        var skippedMeshInstances: Set<Int> = []
+        if !hiddenNodes.isEmpty {
+            var indexByInstance: [ObjectIdentifier: Int] = [:]
+            for (index, instance) in meshInstancePool.meshInstances.enumerated() {
+                if let instance {
+                    indexByInstance[ObjectIdentifier(instance)] = index
+                }
+            }
+            for (identifier, entries) in meshToMeshInstances {
+                guard let node = meshNodes[identifier], hiddenNodes.contains(node) else {
+                    continue
+                }
+                for entry in entries {
+                    if let index = indexByInstance[ObjectIdentifier(entry.instance)] {
+                        skippedMeshInstances.insert(index)
+                    }
+                }
+            }
+        }
+
         let portalQuads = portalQuadInstances(
             meshInstances: meshInstancePool.meshInstances,
             meshToMeshInstances: meshToMeshInstances,
@@ -1167,7 +1191,8 @@ extension WKBridgeReceiver {
                 coplanarGroups: orderCoplanarPortalQuads(portalQuads, portalContentRanks: portalContentRanks),
                 primarySelectedQuadIndex: primarySelectedQuadIndex,
                 depthSeedMeshInstances: depthSeedMeshInstances,
-                selectedPortalQuads: selectedQuadIndices
+                selectedPortalQuads: selectedQuadIndices,
+                skippedMeshInstances: skippedMeshInstances
             )
             lastRenderCommandBuffer = commandBuffer
         } catch {
@@ -1611,6 +1636,15 @@ extension WKBridgeReceiver {
     @objc(removeNode:)
     func removeNode(_ node: NodeIdentifier) {
         nodeTransforms.removeValue(forKey: node)
+    }
+
+    @objc(setHidden:forNode:)
+    func setHidden(_ hidden: Bool, forNode node: NodeIdentifier) {
+        if hidden {
+            hiddenNodes.insert(node)
+        } else {
+            hiddenNodes.remove(node)
+        }
     }
 
     func setFOV(_ fovY: Float) {
@@ -3557,6 +3591,10 @@ extension WKBridgeReceiver {
 
     @objc(removeNode:)
     func removeNode(_ node: NodeIdentifier) {
+    }
+
+    @objc(setHidden:forNode:)
+    func setHidden(_ hidden: Bool, forNode node: NodeIdentifier) {
     }
 
     @objc

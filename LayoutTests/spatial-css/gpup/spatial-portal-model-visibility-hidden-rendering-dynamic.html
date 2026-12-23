@@ -1,0 +1,17 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script src="resources/hidden-model-reftest.js"></script>
+<script>
+// Proves the hiding: one of two models is hidden after it was shown, so the result must differ from the page with both models visible.
+// Without the hiding, both models stay drawn and the result is identical to that page.
+buildPortal(modelMarkup("visible", leftOffset) + modelMarkup("hidden", rightOffset));
+snapshotOnceModelsRender(async () => {
+    setStyle("hidden", "visibility", "hidden");
+    await settle();
+});
+</script>
+</body>
+</html>

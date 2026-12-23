@@ -79,6 +79,7 @@
 #include "ModelPlayerProvider.h"
 #include "ModelPlayerTransformState.h"
 #include "MouseEvent.h"
+#include "NodeRenderStyle.h"
 #include "Page.h"
 #include "PlaceholderModelPlayer.h"
 #include "PlatformScreen.h"
@@ -510,6 +511,17 @@ RefPtr<const Element> HTMLModelElement::findPortalAncestor() const
 bool HTMLModelElement::isInsidePortal() const
 {
     return !!findPortalAncestor();
+}
+
+bool HTMLModelElement::styleHidesModelInsidePortal(const Style::ComputedStyle& style)
+{
+    return style.visibility() != Visibility::Visible;
+}
+
+bool HTMLModelElement::isHiddenInsidePortal() const
+{
+    CheckedPtr style = renderOrDisplayContentsStyle();
+    return style && styleHidesModelInsidePortal(*style);
 }
 
 void HTMLModelElement::displayInsidePortalMayHaveChanged()

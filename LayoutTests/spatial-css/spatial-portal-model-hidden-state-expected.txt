@@ -1,0 +1,14 @@
+
+PASS visibility: hidden on the only model hides it in place, and removing visibility: hidden shows it again without reloading it
+PASS visibility: collapse hides a model like visibility: hidden
+PASS visibility: hidden on one of several models hides only that model
+PASS Every model in a portal can be hidden with visibility: hidden, and they come back one by one
+PASS visibility: hidden on an ancestor of a model, below the portal, is inherited and hides the model
+PASS A model that is visibility: visible inside a hidden ancestor is shown, and inherits the hidden value again when its own value is removed
+PASS visibility: hidden on the portal itself is inherited by its model and hides it
+PASS A model that is hidden before it loads is loaded hidden, and shown without a reload
+PASS Unlike visibility: hidden, display: none loads the model again when it is removed
+PASS The hidden attribute unloads a nested model, and removing it loads the model again
+PASS With an author display: block rule the hidden attribute does not hide a nested model
+PASS A model[hidden] { display: none } rule after an author display: block rule hides a nested model with the hidden attribute
+

@@ -376,7 +376,8 @@ final class Renderer {
         coplanarGroups: [[Int]] = [],
         primarySelectedQuadIndex: Int? = nil,
         depthSeedMeshInstances: LowLevelMeshInstanceArray? = nil,
-        selectedPortalQuads: Set<Int> = []
+        selectedPortalQuads: Set<Int> = [],
+        skippedMeshInstances: Set<Int> = []
     ) throws {
         defer {
             commandBuffer.commit()
@@ -404,6 +405,9 @@ final class Renderer {
 
         commandBuffer.label = "Render Camera"
         var indices = Array(meshInstances.indices)
+        if !skippedMeshInstances.isEmpty {
+            indices.removeAll { skippedMeshInstances.contains($0) }
+        }
         indices = LowLevelRenderer.cullMeshInstances(
             meshInstances,
             indices: indices.span,
