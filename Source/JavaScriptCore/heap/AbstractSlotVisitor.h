@@ -194,6 +194,8 @@ public:
     virtual void addParallelConstraintTask(RefPtr<SharedTask<void(AbstractSlotVisitor&)>>) = 0;
     virtual void addParallelConstraintTask(RefPtr<SharedTask<void(SlotVisitor&)>>) = 0;
 
+    // Callers marking a cell in Heap::auxiliarySpace must also trace its live GC pointers;
+    // Heap::scanUnscannedAuxiliariesFoundOnStack uses the mark bit to skip already-traced buffers.
     virtual void markAuxiliary(const void* base) = 0;
 
     virtual void reportExtraMemoryVisited(size_t) = 0;

@@ -303,6 +303,7 @@ private:
     bool m_worldIsStopped { false };
 #endif
     uint64_t m_phaseVersion { 0 };
+    bool m_didScanAuxiliariesFoundOnStack { false };
     std::unique_ptr<MutatorScheduler> m_scheduler;
 
     // The collector thread and the queue of requests it serves.

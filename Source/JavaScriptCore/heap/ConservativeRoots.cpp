@@ -30,6 +30,7 @@
 #include "CodeBlock.h"
 #include "CodeBlockSetInlines.h"
 #include "Collector.h"
+#include "HeapCellInlines.h"
 #include "JITStubRoutineSet.h"
 #include "JSCast.h"
 #include "JSString.h"
@@ -74,14 +75,19 @@ inline void ConservativeRoots::genericAddPointer(char* pointer, HeapVersion mark
     pointer = removeArrayPtrTag(pointer);
     markHook.mark(pointer);
 
-    auto markFoundGCPointer = [&] (void* p, HeapCell::Kind cellKind) {
+    auto markFoundGCPointer = [&](void* p, HeapCell::Kind cellKind) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole) {
+        HeapCell* cell = std::bit_cast<HeapCell*>(p);
         if (isJSCellKind(cellKind))
             markHook.markKnownJSCell(static_cast<JSCell*>(p));
+        else if (cellKind == HeapCell::Auxiliary && cell->subspace() == &m_heap.auxiliarySpace) {
+            m_heap.noteAuxiliaryFoundOnStack(cell, markingVersion);
+            return;
+        }
 
         if (m_size == m_capacity)
             grow();
 
-        m_roots[m_size++] = std::bit_cast<HeapCell*>(p);
+        m_roots[m_size++] = cell;
     };
 
     const HashSet<MarkedBlock*>& set = m_heap.objectSpace().blocks().set();
@@ -116,7 +122,7 @@ inline void ConservativeRoots::genericAddPointer(char* pointer, HeapVersion mark
                 PreciseAllocation::fromCell(pointer),
                 [] (PreciseAllocation** ptr) -> PreciseAllocation* { return *ptr; });
             if (result) {
-                auto attemptLarge = [&] (PreciseAllocation* allocation) {
+                auto attemptLarge = [&](PreciseAllocation* allocation) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole) {
                     if (allocation->contains(pointer) && allocation->hasValidCell())
                         markFoundGCPointer(allocation->cell(), allocation->attributes().cellKind);
                 };
@@ -155,7 +161,7 @@ inline void ConservativeRoots::genericAddPointer(char* pointer, HeapVersion mark
 
     HeapCell::Kind cellKind = candidate->handle().cellKind();
 
-    auto tryPointer = [&] (void* pointer) {
+    auto tryPointer = [&](void* pointer) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole) {
         bool isLive = candidate->handle().isLiveCell(markingVersion, newlyAllocatedVersion, isMarking, pointer);
         if (isLive)
             markFoundGCPointer(pointer, cellKind);

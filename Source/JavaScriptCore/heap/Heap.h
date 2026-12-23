@@ -518,6 +518,7 @@ public:
     void addGCAwareJITStubRoutine(GCAwareJITStubRoutine*);
 
     void noteStringFoundOnStack(const JSString* string) { m_stringsFoundOnStack.add(string); }
+    void noteAuxiliaryFoundOnStack(HeapCell*, HeapVersion markingVersion) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
     
     void addReference(JSCell*, ArrayBuffer*);
     
@@ -736,6 +737,7 @@ private:
     
     void gatherStackRoots(ConservativeRoots&) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
     void gatherVMRoots(ConservativeRoots&) WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
+    void scanUnscannedAuxiliariesFoundOnStack(SlotVisitor&) WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
     void beginMarking() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
 #if ENABLE(WEBASSEMBLY)
     void beginMarkingWasmCallees() WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
@@ -918,6 +920,7 @@ private:
     // We don't need fast access.
     SegmentedVector<std::pair<const JSString*, RefPtr<StringImpl>>, 256, 10, SegmentedVectorGrowthPolicy::Doubling> m_possiblyAccessedStringsFromConcurrentThreadsOrGCOwnedDataScope;
     HashSet<const JSString*> m_stringsFoundOnStack;
+    HashSet<HeapCell*> m_unmarkedAuxiliariesFoundOnStack;
     
     RefPtr<GCActivityCallback> m_fullActivityCallback;
     RefPtr<GCActivityCallback> m_edenActivityCallback;
