@@ -241,7 +241,7 @@ IntSize RenderImage::imageSizeForError(CachedImage* newImage) const
         imageSize = protect(brokenImageAndImageScaleFactor.first)->size();
         imageSize.scale(1 / brokenImageAndImageScaleFactor.second);
     } else if (newImage->hasImage()) {
-        auto naturalDimensions = protect(newImage->image())->naturalDimensions(imageOrientation());
+        auto naturalDimensions = imageNaturalDimensions();
         if (naturalDimensions.width && naturalDimensions.height)
             imageSize = { *naturalDimensions.width, *naturalDimensions.height };
     }
@@ -335,9 +335,9 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     if (CheckedPtr cache = document().existingAXObjectCache())
         cache->deferRecomputeIsIgnoredIfNeeded(protect(element()));
 
-    if (RefPtr cachedImage = this->cachedImage(); cachedImage && cachedImage->currentFrameIsComplete()) {
+    if (RefPtr styleImage = m_styleImage; styleImage && styleImage->currentFrameIsComplete(this)) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, cachedImage);
+            protect(document())->didLoadImage(styleable->element, styleImage.get());
     }
 }
 
@@ -923,7 +923,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
             if (auto styleable = Styleable::fromRenderer(*this)) {
                 auto localVisibleRect = visibleRect;
                 localVisibleRect.moveBy(-paintOffset);
-                protect(document())->didPaintImage(styleable->element, protect(cachedImage()), localVisibleRect);
+                protect(document())->didPaintImage(styleable->element, styleImage.get(), localVisibleRect);
             }
         }
     }

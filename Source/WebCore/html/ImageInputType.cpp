@@ -35,6 +35,7 @@
 #include "ImageInputTypeSizing.h"
 #include "InputTypeNames.h"
 #include "MouseEvent.h"
+#include "NodeRenderStyle.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderImage.h"
@@ -167,6 +168,12 @@ bool ImageInputType::shouldRespectHeightAndWidthAttributes()
     return true;
 }
 
+static NaturalDimensions imageNaturalDimensions(const HTMLInputElement& element, const Image& image)
+{
+    Ref document = element.document();
+    return image.naturalDimensions(ImageRenditionOptions::forStyle(document, protect(element.renderStyle()), document->encodingParseURL(element.imageSourceURL())));
+}
+
 unsigned ImageInputType::height() const
 {
     ASSERT(element());
@@ -186,7 +193,7 @@ unsigned ImageInputType::height() const
     RefPtr imageLoader = element->imageLoader();
     if (imageLoader && imageLoader->image()) {
         if (RefPtr image = protect(imageLoader->image())->image())
-            return LayoutUnit(ImageInputTypeSizing { }.resolve(image->naturalDimensions()).size().height()).toUnsigned();
+            return LayoutUnit(ImageInputTypeSizing { }.resolve(imageNaturalDimensions(element, *image)).size().height()).toUnsigned();
     }
 
     return 0;
@@ -211,7 +218,7 @@ unsigned ImageInputType::width() const
     RefPtr imageLoader = element->imageLoader();
     if (imageLoader && imageLoader->image()) {
         if (RefPtr image = protect(imageLoader->image())->image())
-            return LayoutUnit(ImageInputTypeSizing { }.resolve(image->naturalDimensions()).size().width()).toUnsigned();
+            return LayoutUnit(ImageInputTypeSizing { }.resolve(imageNaturalDimensions(element, *image)).size().width()).toUnsigned();
     }
 
     return 0;

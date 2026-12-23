@@ -704,7 +704,7 @@ LayoutSize HTMLImageElement::densityCorrectedNaturalSize() const
     if (!image || !image->hasImage() || m_imageLoader->isAwaitingLazyLoad())
         return { };
 
-    auto naturalDimensions = image->naturalDimensions(ImageOrientation::Orientation::FromImage);
+    auto naturalDimensions = image->naturalDimensions(ImageRenditionOptions::forStyle(protect(document()), protect(renderStyle()), currentURL()));
     return LayoutSize(HTMLImageDensityCorrectedSizing { m_currentPixelDensity }.resolve(naturalDimensions).size());
 }
 
@@ -964,12 +964,7 @@ ImageRenditionOptions HTMLImageElement::renditionOptionsForSourceImage()
 {
     Ref document = this->document();
     CheckedPtr style = renderStyle() ? renderStyle() : computedStyle();
-    auto rendition = ImageRenditionOptions::forStyle(document, style.get());
-    if (style)
-        rendition.setImageURL(document, currentURL(), { }, style->linkParametersOutOfLine());
-    else
-        rendition.setImageURL(document, currentURL());
-    return rendition;
+    return ImageRenditionOptions::forStyle(document, style.get(), currentURL());
 }
 
 std::optional<DrawableImage> HTMLImageElement::drawableImageForSourceImage(const ImageSizingContext& sizing)
@@ -978,8 +973,9 @@ std::optional<DrawableImage> HTMLImageElement::drawableImageForSourceImage(const
     if (!image)
         return std::nullopt;
     auto orientation = sizing.appliesImageOrientation() ? orientationForSourceImage() : ImageOrientation::Orientation::FromImage;
-    auto concreteObjectSize = sizing.resolve(image->naturalDimensions(orientation));
-    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, renditionOptionsForSourceImage(), orientation } };
+    auto rendition = renditionOptionsForSourceImage();
+    auto concreteObjectSize = sizing.resolve(image->naturalDimensions(rendition, orientation));
+    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, WTF::move(rendition), orientation } };
 }
 
 ImageRequestState HTMLImageElement::currentRequestState() const

@@ -1915,7 +1915,7 @@ static ConcreteObjectSize imageElementSize(auto& element, FloatSize outputBitmap
 
     // Source rectangles are in image pixels, destination rectangles in CSS pixels.
     auto density = applyImageDevicePixelRatio == ApplyImageDevicePixelRatio::Yes ? element.currentPixelDensity() : 1;
-    return CanvasDrawImageSizing { outputBitmapSize, density }.resolve(image->naturalDimensions(element.orientationForSourceImage()));
+    return CanvasDrawImageSizing { outputBitmapSize, density }.resolve(image->naturalDimensions(element.renditionOptionsForSourceImage(), element.orientationForSourceImage()));
 }
 
 static ConcreteObjectSize size(HTMLImageElement& element, FloatSize outputBitmapSize, ApplyImageDevicePixelRatio applyImageDevicePixelRatio = ApplyImageDevicePixelRatio::No)
@@ -1981,7 +1981,7 @@ static inline ConcreteObjectSize size(CSSStyleImageValue& image, FloatSize outpu
     RefPtr sourceImage = cachedImage->hasImage() ? cachedImage->image() : nullptr;
     if (!sourceImage)
         return ConcreteObjectSize::zero();
-    return CanvasDrawImageSizing { outputBitmapSize }.resolve(sourceImage->naturalDimensions());
+    return CanvasDrawImageSizing { outputBitmapSize }.resolve(sourceImage->naturalDimensions(image.renditionOptionsForSourceImage()));
 }
 
 #if ENABLE(WEB_CODECS)
@@ -2940,7 +2940,7 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(H
     if (!drawableImage)
         return nullptr;
 
-    auto naturalDimensions = protect(drawableImage->image)->naturalDimensions();
+    auto naturalDimensions = protect(drawableImage->image)->naturalDimensions(drawableImage->descriptor.rendition);
     if (!naturalDimensions.width.value_or(0) || !naturalDimensions.height.value_or(0))
         return nullptr;
 
@@ -2963,7 +2963,7 @@ ExceptionOr<RefPtr<CanvasPattern>> CanvasRenderingContext2DBase::createPattern(S
     if (!drawableImage)
         return nullptr;
 
-    auto naturalDimensions = protect(drawableImage->image)->naturalDimensions();
+    auto naturalDimensions = protect(drawableImage->image)->naturalDimensions(drawableImage->descriptor.rendition);
     if (!naturalDimensions.width.value_or(0) || !naturalDimensions.height.value_or(0))
         return nullptr;
 

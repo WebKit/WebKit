@@ -6701,7 +6701,6 @@ imported/w3c/web-platform-tests/css/css-borders/border-radius-012.html [ ImageOn
 webkit.org/b/279222 imported/w3c/web-platform-tests/css/css-backgrounds/background-image-cors-no-reload.html [ Pass Failure ]
 
 webkit.org/b/206753 imported/w3c/web-platform-tests/css/css-backgrounds/background-position/background-position-right-in-body.html [ ImageOnlyFailure ]
-webkit.org/b/206753 imported/w3c/web-platform-tests/css/css-backgrounds/background-size/background-size-cover-svg-view.html [ ImageOnlyFailure ]
 
 imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-area-complex-color.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-area-corner-shape.html [ ImageOnlyFailure ]
@@ -8764,7 +8763,6 @@ webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/d
 webkit.org/b/329533 webgl/2.0.y/conformance2/offscreencanvas/methods-2-worker.html [ Failure ]
 webkit.org/b/329533 webgl/2.0.y/conformance2/offscreencanvas/methods-2.html [ Failure ]
 
-webkit.org/b/333147 imported/w3c/web-platform-tests/svg/linking/reftests/media-fragment-spatial-percent-viewbox-no-size.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/path/distance/path-length-css-zoom.tentative.svg [ ImageOnlyFailure ]
 [ x86_64 ] imported/w3c/web-platform-tests/svg/struct/reftests/image-symbol.svg [ Skip ] # Flaky
 

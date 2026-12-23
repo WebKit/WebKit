@@ -195,7 +195,7 @@ void ImageDocument::finishedParsing()
 
         updateStyleIfNeeded();
         RefPtr sourceImage = imageElement->sourceImage();
-        auto naturalDimensions = sourceImage ? sourceImage->naturalDimensions() : NaturalDimensions::none();
+        auto naturalDimensions = sourceImage ? sourceImage->naturalDimensions(imageElement->renditionOptionsForSourceImage()) : NaturalDimensions::none();
         auto size = flooredIntSize(FloatSize { naturalDimensions.width.value_or(0), naturalDimensions.height.value_or(0) });
         if (size.width()) {
             // Compute the title. We use the decoded filename of the resource, falling

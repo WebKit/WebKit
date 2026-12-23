@@ -128,8 +128,8 @@ private:
 
     RefPtr<WebCore::Image> resolvedImage() const;
     WebCore::ImageOrientation usedOrientation(WebCore::ImageOrientation) const;
-    ConcreteObjectSize concreteSizeToDrawAt(const WebCore::Image&, const RenderElement&, ConcreteObjectSize, WebCore::ImageOrientation) const;
-    NaturalDimensions tileNaturalDimensions(const WebCore::Image&) const;
+    ConcreteObjectSize concreteSizeToDrawAt(const WebCore::Image&, const RenderElement&, const ImageDrawDescriptor&) const;
+    NaturalDimensions tileNaturalDimensions(const WebCore::Image&, const ImageRenditionOptions&) const;
 
     // CachedResourceClient.
     void notifyFinished(CachedResource&, const NetworkLoadMetrics&, LoadWillContinueInAnotherProcess) override final;

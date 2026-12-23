@@ -237,10 +237,10 @@ Image* CachedImage::image() const
     return &Image::nullImage();
 }
 
-NaturalDimensions CachedImage::naturalDimensions(ImageOrientation orientation) const
+NaturalDimensions CachedImage::naturalDimensions(const ImageRenditionOptions& rendition, ImageOrientation orientation) const
 {
     if (RefPtr image = m_image)
-        return image->naturalDimensions(orientation);
+        return image->naturalDimensions(rendition, orientation);
     return NaturalDimensions::none();
 }
 

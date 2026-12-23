@@ -75,7 +75,7 @@ SVGImageElement& RenderSVGImage::imageElement() const
 
 FloatRect RenderSVGImage::calculateObjectBoundingBox() const
 {
-    return calculateSVGImageObjectBoundingBox(protect(imageElement()), protect(style()), protect(cachedImage()));
+    return calculateSVGImageObjectBoundingBox(protect(imageElement()), *this, protect(styleImage()));
 }
 
 void RenderSVGImage::layout()
@@ -199,7 +199,7 @@ void RenderSVGImage::paintForeground(PaintInfo& paintInfo, const LayoutPoint& pa
 
         auto localVisibleRect = visibleRect;
         localVisibleRect.moveBy(-paintOffset);
-        protect(document())->didPaintImage(protect(imageElement()).get(), protect(cachedImage()), localVisibleRect);
+        protect(document())->didPaintImage(protect(imageElement()).get(), styleImage.get(), localVisibleRect);
     }
 }
 
@@ -321,9 +321,9 @@ void RenderSVGImage::imageChanged(const Style::Image& image, const IntRect* rect
     if (CheckedPtr cache = document().existingAXObjectCache())
         cache->deferRecomputeIsIgnoredIfNeeded(protect(imageElement()).ptr());
 
-    if (RefPtr image = cachedImage(); image && image->currentFrameIsComplete()) {
+    if (RefPtr styleImage = m_styleImage; styleImage && styleImage->currentFrameIsComplete(this)) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, image);
+            protect(document())->didLoadImage(styleable->element, styleImage.get());
     }
 }
 

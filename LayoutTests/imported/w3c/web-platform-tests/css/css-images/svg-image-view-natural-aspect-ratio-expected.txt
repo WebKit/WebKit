@@ -1,0 +1,19 @@
+
+PASS svgView() with a viewBox
+PASS Percent-encoded svgView() with a viewBox
+PASS svgView() without a viewBox
+PASS Invalid svgView()
+PASS svgView() with an empty viewBox
+PASS svgView() before a fragment directive
+PASS view element with a viewBox
+PASS Percent-encoded ID of a view element
+PASS view element without a viewBox
+PASS Element that isn't a view
+PASS Spatial media fragment
+PASS View of an SVG without a viewBox
+PASS View of an SVG with a natural width and height
+PASS input element that isn't rendered
+PASS drawImage() of an img element
+PASS drawImage() of an SVG image element
+PASS Bounding box of an SVG image element without a height
+

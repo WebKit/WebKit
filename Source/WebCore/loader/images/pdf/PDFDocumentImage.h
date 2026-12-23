@@ -66,7 +66,7 @@ private:
     void destroyDecodedData(bool destroyAll = true) override;
 
     FloatSize size(ImageOrientation = ImageOrientation::Orientation::FromImage) const;
-    NaturalDimensions unorientedNaturalDimensions() const override;
+    NaturalDimensions unorientedNaturalDimensions(const ImageRenditionOptions&) const override;
 
     bool hasSomethingToDraw() const final { return !size().isEmpty(); }
 

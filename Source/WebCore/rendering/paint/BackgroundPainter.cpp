@@ -693,9 +693,9 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                 if (RefPtr element = m_renderer->element())
                     element->setHasEverPaintedImages(true);
 
-                if (RefPtr image = bgImage->cachedImage(); image && image->currentFrameIsComplete()) {
+                if (bgImage->currentFrameIsComplete(clientForBackgroundImage.ptr())) {
                     if (auto styleable = Styleable::fromRenderer(m_renderer))
-                        protect(document())->didPaintImage(styleable->element, image, geometry.destinationRect);
+                        protect(document())->didPaintImage(styleable->element, bgImage.get(), geometry.destinationRect);
                 }
             }
         }

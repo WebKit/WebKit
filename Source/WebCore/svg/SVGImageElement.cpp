@@ -101,12 +101,7 @@ ImageRenditionOptions SVGImageElement::renditionOptionsForSourceImage()
 {
     Ref document = this->document();
     CheckedPtr style = renderStyle() ? renderStyle() : computedStyle();
-    auto rendition = ImageRenditionOptions::forStyle(document, style.get());
-    if (style)
-        rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()), { }, style->linkParametersOutOfLine());
-    else
-        rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()));
-    return rendition;
+    return ImageRenditionOptions::forStyle(document, style.get(), document->encodingParseURL(imageSourceURL()));
 }
 
 std::optional<DrawableImage> SVGImageElement::drawableImageForSourceImage(const ImageSizingContext& sizing)
@@ -114,8 +109,9 @@ std::optional<DrawableImage> SVGImageElement::drawableImageForSourceImage(const 
     RefPtr image = sourceImage();
     if (!image)
         return std::nullopt;
-    auto concreteObjectSize = sizing.resolve(image->naturalDimensions());
-    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, renditionOptionsForSourceImage() } };
+    auto rendition = renditionOptionsForSourceImage();
+    auto concreteObjectSize = sizing.resolve(image->naturalDimensions(rendition));
+    return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, WTF::move(rendition) } };
 }
 
 bool SVGImageElement::renderingTaintsOrigin() const

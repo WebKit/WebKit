@@ -42,6 +42,8 @@ class SVGTransform;
 class SVGViewElement;
 class SVGViewSpec;
 
+enum class AllowsSpatialMediaFragments : bool { No, Yes };
+
 class SVGSVGElement final : public SVGGraphicsElement, public SVGFitToViewBox, public SVGZoomAndPan {
     WTF_MAKE_TZONE_ALLOCATED(SVGSVGElement);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSVGElement);
@@ -112,6 +114,7 @@ public:
 
     // https://drafts.csswg.org/css-images-3/#natural-dimensions
     NaturalDimensions naturalDimensions() const;
+    NaturalDimensions naturalDimensionsForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments);
 
     FloatSize currentViewportSizeExcludingZoom() const;
     void invalidateCachedViewportSizes() const
@@ -169,11 +172,19 @@ private:
 
     FloatSize computeCurrentViewportSizeExcludingZoom() const;
     FloatRect synthesizedViewBoxForSVGImage(float viewWidth, float viewHeight) const;
+    NaturalDimensions naturalDimensions(const FloatRect& viewBox) const;
 
+    struct SelectedView {
+        RefPtr<SVGViewElement> viewElement; // Null if the fragment doesn't name a <view>.
+    };
+    // Fills in the view that the fragment selects, or returns std::nullopt if it selects none.
+    std::optional<SelectedView> resolveViewForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments, SVGViewSpec&) const;
+    std::optional<FloatRect> viewBoxForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments);
     RefPtr<SVGViewElement> findViewAnchor(StringView fragmentIdentifier) const;
-    NODELETE SVGSVGElement* findRootAnchor(const SVGViewElement*) const;
     SVGSVGElement* findRootAnchor(StringView) const;
+    void setCurrentViewElement(SVGViewElement&);
     void copyViewAttributesTo(SVGViewSpec&) const;
+    void copyViewAttributesTo(SVGViewSpec&, const SVGViewElement&) const;
 
     const Ref<SMILTimeContainer> m_timeContainer;
     const RefPtr<SVGViewSpec> m_viewSpec;

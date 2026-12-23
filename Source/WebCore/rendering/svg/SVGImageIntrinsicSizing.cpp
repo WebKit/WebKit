@@ -40,57 +40,65 @@
 
 namespace WebCore {
 
-SVGImageIntrinsicSizing resolveSVGImageIntrinsicSizing(CachedImage& cachedImage, float usedZoom)
-{
-    using HasRatio = SVGImageIntrinsicSizing::HasRatio;
+struct SVGImageIntrinsicSizing {
+    FloatSize size;
+    std::optional<FloatSize> ratio;
+};
 
-    RefPtr image = cachedImage.image();
+// CSS Images Level 3 default sizing algorithm for <svg:image> sources.
+// https://www.w3.org/TR/css-images-3/#default-sizing-algorithm
+//
+// The ratio is only set for a real intrinsic aspect ratio, not for the 300x150 fallback: callers must not
+// resolve 'auto' dimensions against a fallback ratio, or they get the wrong size.
+static SVGImageIntrinsicSizing resolveSVGImageIntrinsicSizing(const Style::Image& styleImage, const RenderElement& renderer)
+{
+    RefPtr cachedImage = styleImage.cachedImage();
+    if (!cachedImage)
+        return { };
+
+    auto naturalDimensions = cachedImage->naturalDimensions(styleImage.renditionOptionsForRenderer(renderer));
+
+    RefPtr image = cachedImage->image();
 
     // Raster (non-SVG) sources: the intrinsic size *is* the ratio.
     if (!image || !image->isSVGImage()) {
-        auto naturalDimensions = cachedImage.naturalDimensions();
         auto size = naturalDimensions.width && naturalDimensions.height ? FloatSize { *naturalDimensions.width, *naturalDimensions.height } : FloatSize { };
-        size.scale(usedZoom);
-        return { size, size, size.isEmpty() ? HasRatio::No : HasRatio::Yes };
+        size.scale(renderer.style().usedZoom());
+        return { size, size.isEmpty() ? std::nullopt : std::make_optional(size) };
     }
-
-    auto naturalDimensions = image->naturalDimensions();
 
     auto concreteObjectSize = SVGImageElementSizing { }.resolve(naturalDimensions);
 
-    return {
-        concreteObjectSize.size(),
-        naturalDimensions.aspectRatio.value_or(FloatSize { }),
-        naturalDimensions.aspectRatio ? HasRatio::Yes : HasRatio::No
-    };
+    return { concreteObjectSize.size(), naturalDimensions.aspectRatio };
 }
 
-FloatRect calculateSVGImageObjectBoundingBox(const SVGImageElement& imageElement, const Style::ComputedStyle& style, CachedImage* cachedImage)
+FloatRect calculateSVGImageObjectBoundingBox(const SVGImageElement& imageElement, const RenderElement& renderer, const Style::Image* styleImage)
 {
     SVGImageIntrinsicSizing sizing;
-    if (RefPtr protectedCachedImage = cachedImage)
-        sizing = resolveSVGImageIntrinsicSizing(*protectedCachedImage, style.usedZoom());
+    if (styleImage)
+        sizing = resolveSVGImageIntrinsicSizing(*styleImage, renderer);
+
+    CheckedRef style = renderer.style();
 
     SVGLengthContext lengthContext(&imageElement);
 
-    auto& width = style.width();
-    auto& height = style.height();
-    auto usedZoom = style.usedZoomForLength();
-    bool hasRatio = sizing.hasRatio == SVGImageIntrinsicSizing::HasRatio::Yes;
+    auto& width = style->width();
+    auto& height = style->height();
+    auto usedZoom = style->usedZoomForLength();
 
     float concreteWidth;
     if (!width.isAuto())
         concreteWidth = lengthContext.valueForLength(width, usedZoom, SVGLengthMode::Width);
-    else if (!height.isAuto() && hasRatio)
-        concreteWidth = lengthContext.valueForLength(height, usedZoom, SVGLengthMode::Height) * sizing.ratio.width() / sizing.ratio.height();
+    else if (!height.isAuto() && sizing.ratio)
+        concreteWidth = lengthContext.valueForLength(height, usedZoom, SVGLengthMode::Height) * sizing.ratio->width() / sizing.ratio->height();
     else
         concreteWidth = sizing.size.width();
 
     float concreteHeight;
     if (!height.isAuto())
         concreteHeight = lengthContext.valueForLength(height, usedZoom, SVGLengthMode::Height);
-    else if (!width.isAuto() && hasRatio)
-        concreteHeight = lengthContext.valueForLength(width, usedZoom, SVGLengthMode::Width) * sizing.ratio.height() / sizing.ratio.width();
+    else if (!width.isAuto() && sizing.ratio)
+        concreteHeight = lengthContext.valueForLength(width, usedZoom, SVGLengthMode::Width) * sizing.ratio->height() / sizing.ratio->width();
     else
         concreteHeight = sizing.size.height();
 
@@ -102,7 +110,7 @@ static NaturalDimensions calculateSVGImageNaturalDimensions(const Style::Image& 
     if (styleImage.errorOccurred()) {
         if (RefPtr cachedImage = styleImage.cachedImage()) {
             if (RefPtr image = cachedImage->image())
-                return image->naturalDimensions(renderer.imageOrientation());
+                return image->naturalDimensions(styleImage.renditionOptionsForRenderer(renderer), renderer.imageOrientation());
         }
     }
     return styleImage.naturalDimensions(renderer, SVGImageElementSizing { });

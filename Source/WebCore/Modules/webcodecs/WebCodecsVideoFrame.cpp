@@ -135,7 +135,7 @@ ExceptionOr<Ref<WebCodecsVideoFrame>> WebCodecsVideoFrame::createFromImageElemen
     if (!drawableImage)
         return Exception { ExceptionCode::InvalidStateError, "Image has no data"_s };
     Ref sourceImage = drawableImage->image;
-    auto naturalDimensions = sourceImage->naturalDimensions(drawableImage->descriptor.orientation);
+    auto naturalDimensions = sourceImage->naturalDimensions(drawableImage->descriptor.rendition, drawableImage->descriptor.orientation);
 
     // 2. If image's media data has no natural dimensions (e.g., it's a vector graphic with no
     //    specified content size), then throw an InvalidStateError DOMException.

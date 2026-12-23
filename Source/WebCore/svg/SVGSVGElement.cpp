@@ -68,6 +68,7 @@
 #include "TreeScopeInlines.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/URLEscapeSequences.h>
 
 namespace WebCore {
 
@@ -838,6 +839,20 @@ float SVGSVGElement::intrinsicHeight() const
 
 NaturalDimensions SVGSVGElement::naturalDimensions() const
 {
+    return naturalDimensions(viewBox());
+}
+
+NaturalDimensions SVGSVGElement::naturalDimensionsForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments)
+{
+    // https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS
+    auto viewBox = viewBoxForFragment(fragmentIdentifier, allowsSpatialMediaFragments);
+    if (!viewBox && fragmentIdentifier.contains('%'))
+        viewBox = viewBoxForFragment(decodeURLEscapeSequences(fragmentIdentifier), allowsSpatialMediaFragments);
+    return viewBox ? naturalDimensions(*viewBox) : naturalDimensions();
+}
+
+NaturalDimensions SVGSVGElement::naturalDimensions(const FloatRect& viewBox) const
+{
     NaturalDimensions naturalDimensions;
 
     if (hasIntrinsicWidth())
@@ -849,7 +864,7 @@ NaturalDimensions SVGSVGElement::naturalDimensions() const
     // See https://github.com/w3c/csswg-drafts/issues/6286#issuecomment-866986544.
     if (naturalDimensions.width.value_or(0) > 0 && naturalDimensions.height.value_or(0) > 0)
         naturalDimensions.aspectRatio = FloatSize { *naturalDimensions.width, *naturalDimensions.height };
-    else if (auto viewBoxSize = viewBox().size(); !viewBoxSize.isEmpty())
+    else if (auto viewBoxSize = viewBox.size(); !viewBoxSize.isEmpty())
         naturalDimensions.aspectRatio = viewBoxSize;
 
     return naturalDimensions;
@@ -894,20 +909,11 @@ RefPtr<SVGViewElement> SVGSVGElement::findViewAnchor(StringView fragmentIdentifi
     return dynamicDowncast<SVGViewElement>(protect(document())->findAnchor(fragmentIdentifier));
 }
 
-SVGSVGElement* SVGSVGElement::findRootAnchor(const SVGViewElement* viewElement) const
-{
-    if (!viewElement)
-        return nullptr;
-
-    auto& document = viewElement->document();
-    return dynamicDowncast<SVGSVGElement>(document.documentElement());
-}
-
 SVGSVGElement* SVGSVGElement::findRootAnchor(StringView fragmentIdentifier) const
 {
-    if (RefPtr viewElement = findViewAnchor(fragmentIdentifier))
-        return findRootAnchor(viewElement.get());
-    return nullptr;
+    if (!findViewAnchor(fragmentIdentifier))
+        return nullptr;
+    return dynamicDowncast<SVGSVGElement>(document().documentElement());
 }
 
 void SVGSVGElement::invalidateCurrentView(RenderElement& renderer)
@@ -924,29 +930,16 @@ void SVGSVGElement::invalidateCurrentView(RenderElement& renderer)
     LegacyRenderSVGResource::markForLayoutAndParentResourceInvalidation(renderer);
 }
 
-bool SVGSVGElement::setViewForFragment(StringView fragmentIdentifier)
+auto SVGSVGElement::resolveViewForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments, SVGViewSpec& view) const -> std::optional<SelectedView>
 {
-    CheckedPtr renderer = downcast<RenderLayerModelObject>(this->renderer());
-
-    RefPtr view = m_viewSpec;
-    if (view)
-        view->reset();
-
-    bool hadUseCurrentView = m_useCurrentView;
-    m_useCurrentView = false;
+    // https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions
 
     if (fragmentIdentifier.startsWith("svgView("_s)) {
-        if (!view)
-            view = currentView(); // Create the SVGViewSpec.
         // Spec: Unspecified parameters of the svgView specification don't reset the values defined on the root 'svg' element.
-        copyViewAttributesTo(*view);
-        if (view->parseViewSpec(fragmentIdentifier))
-            m_useCurrentView = true;
-        else
-            view->reset();
-        if (renderer && (hadUseCurrentView || m_useCurrentView))
-            invalidateCurrentView(*renderer);
-        return m_useCurrentView;
+        copyViewAttributesTo(view);
+        if (!view.parseViewSpec(fragmentIdentifier))
+            return std::nullopt;
+        return SelectedView { };
     }
 
     // Spec: If the SVG fragment identifier addresses a "view" element within an SVG document (e.g., MyDrawing.svg#MyView)
@@ -954,46 +947,67 @@ bool SVGSVGElement::setViewForFragment(StringView fragmentIdentifier)
     // Any view specification attributes included on the given "view" element override the corresponding view specification
     // attributes on the root 'svg' element.
     if (RefPtr viewElement = findViewAnchor(fragmentIdentifier)) {
-        if (RefPtr rootElement = findRootAnchor(viewElement.get())) {
-            if (rootElement->m_currentViewElement) {
-                ASSERT(rootElement->m_currentViewElement->targetElement() == rootElement);
-
-                // If the viewElement has changed, remove the link from the SVGViewElement to the previously selected SVGSVGElement.
-                if (rootElement->m_currentViewElement != viewElement)
-                    protect(rootElement->m_currentViewElement)->resetTargetElement();
-            }
-
-            if (rootElement->m_currentViewElement != viewElement) {
-                rootElement->m_currentViewElement = viewElement;
-                protect(rootElement->m_currentViewElement)->setTargetElement(*rootElement);
-            }
-
-            rootElement->inheritViewAttributes(*viewElement);
-            if (CheckedPtr renderer = rootElement->renderer())
-                invalidateCurrentView(*renderer);
-            m_currentViewFragmentIdentifier = fragmentIdentifier.toString();
-            return true;
-        }
+        copyViewAttributesTo(view, *viewElement);
+        return SelectedView { WTF::move(viewElement) };
     }
 
-    // https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions
-    if (document().settings().svgSpatialMediaFragmentsEnabled()) {
+    if (allowsSpatialMediaFragments == AllowsSpatialMediaFragments::Yes) {
         if (auto fragmentViewBox = viewBoxForSpatialMediaFragment(fragmentIdentifier, naturalDimensions())) {
-            if (!view)
-                view = currentView(); // Create the SVGViewSpec.
-            view->setViewBox(*fragmentViewBox);
-            view->setPreserveAspectRatio(preserveAspectRatio());
-            view->setZoomAndPan(zoomAndPan());
-            m_useCurrentView = true;
-            if (renderer)
-                invalidateCurrentView(*renderer);
-            return true;
+            copyViewAttributesTo(view);
+            view.setViewBox(*fragmentViewBox);
+            return SelectedView { };
         }
     }
+
+    return std::nullopt;
+}
+
+std::optional<FloatRect> SVGSVGElement::viewBoxForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments allowsSpatialMediaFragments)
+{
+    Ref view = SVGViewSpec::create(*this);
+    if (!resolveViewForFragment(fragmentIdentifier, allowsSpatialMediaFragments, view) || !view->hasValidViewBox())
+        return std::nullopt;
+    return view->viewBox();
+}
+
+void SVGSVGElement::setCurrentViewElement(SVGViewElement& viewElement)
+{
+    if (m_currentViewElement == &viewElement)
+        return;
+
+    // Remove the link from the previous SVGViewElement to this element.
+    if (RefPtr previousViewElement = m_currentViewElement) {
+        ASSERT(previousViewElement->targetElement() == this);
+        previousViewElement->resetTargetElement();
+    }
+
+    m_currentViewElement = viewElement;
+    viewElement.setTargetElement(*this);
+}
+
+bool SVGSVGElement::setViewForFragment(StringView fragmentIdentifier)
+{
+    Ref view = currentView();
+    view->reset();
+
+    bool hadUseCurrentView = m_useCurrentView;
+    auto allowsSpatialMediaFragments = document().settings().svgSpatialMediaFragmentsEnabled() ? AllowsSpatialMediaFragments::Yes : AllowsSpatialMediaFragments::No;
+    auto selectedView = resolveViewForFragment(fragmentIdentifier, allowsSpatialMediaFragments, view);
+    m_useCurrentView = selectedView.has_value();
+
+    if (!selectedView)
+        view->reset();
+    else if (RefPtr viewElement = selectedView->viewElement) {
+        setCurrentViewElement(*viewElement);
+        m_currentViewFragmentIdentifier = fragmentIdentifier.toString();
+    }
+
+    if (CheckedPtr renderer = this->renderer(); renderer && (hadUseCurrentView || m_useCurrentView))
+        invalidateCurrentView(*renderer);
 
     // FIXME: We need to decide which <svg> to focus on, and zoom to it.
     // FIXME: We need to actually "highlight" the viewTarget(s).
-    return false;
+    return m_useCurrentView;
 }
 
 void SVGSVGElement::resetViewToDefault()
@@ -1038,21 +1052,24 @@ void SVGSVGElement::copyViewAttributesTo(SVGViewSpec& view) const
     view.setZoomAndPan(zoomAndPan());
 }
 
-void SVGSVGElement::inheritViewAttributes(const SVGViewElement& viewElement)
+void SVGSVGElement::copyViewAttributesTo(SVGViewSpec& view, const SVGViewElement& viewElement) const
 {
-    Ref view = currentView();
-    m_useCurrentView = true;
-
     copyViewAttributesTo(view);
 
     if (viewElement.hasValidViewBox())
-        view->setViewBox(viewElement.viewBox());
+        view.setViewBox(viewElement.viewBox());
 
     if (viewElement.hasAttribute(SVGNames::preserveAspectRatioAttr))
-        view->setPreserveAspectRatio(viewElement.preserveAspectRatio());
+        view.setPreserveAspectRatio(viewElement.preserveAspectRatio());
 
     if (viewElement.hasAttribute(SVGNames::zoomAndPanAttr))
-        view->setZoomAndPan(viewElement.zoomAndPan());
+        view.setZoomAndPan(viewElement.zoomAndPan());
+}
+
+void SVGSVGElement::inheritViewAttributes(const SVGViewElement& viewElement)
+{
+    m_useCurrentView = true;
+    copyViewAttributesTo(protect(currentView()), viewElement);
 }
 
 void SVGSVGElement::prepareForDocumentSuspension()
