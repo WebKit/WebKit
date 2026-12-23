@@ -1939,6 +1939,8 @@ void WebProcessPool::countWebPagesInAllProcessesForTesting(CompletionHandler<voi
 
     Ref aggregator = ResultAggregator::create(WTF::move(completionHandler));
     for (Ref process : borrow(m_processes)) {
+        if (process->isPrewarmed())
+            continue;
         process->sendWithAsyncReply(Messages::WebProcess::CountWebPagesForTesting(), [aggregator] (unsigned count) mutable {
             aggregator->addWebPageCount(count);
         });

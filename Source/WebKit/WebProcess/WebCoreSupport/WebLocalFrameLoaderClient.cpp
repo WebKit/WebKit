@@ -1949,6 +1949,11 @@ void WebLocalFrameLoaderClient::didRestoreFromBackForwardCache()
     if (!webPage)
         return;
 
+    if (m_frame->isMainFrame()) {
+        if (RefPtr view = m_localFrame->view(); view && view->size() != webPage->size())
+            view->resize(webPage->size());
+    }
+
     // Schedule a full editor state update in case the secure input state needs to be updated.
     webPage->scheduleFullEditorStateUpdate();
 
