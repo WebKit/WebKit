@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Content size suggestion of a grid item with an aspect ratio and a minimum height</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#content-size-suggestion">
+<link rel="match" href="grid-item-aspect-ratio-content-size-suggestion-001-ref.html">
+<meta name="assert" content="Checks that the content size suggestion of a grid item with a preferred aspect ratio is floored by its definite min-height converted through the ratio.">
+<style>
+.red {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  z-index: -1;
+}
+.grid {
+  display: grid;
+  width: 0;
+  grid-template-columns: auto;
+}
+.item {
+  grid-area: 1 / 1;
+  min-height: 100px;
+  aspect-ratio: 1 / 1;
+}
+.probe {
+  grid-area: 1 / 1;
+  height: 100px;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="red"></div>
+
+<div class="grid">
+  <div class="item"></div>
+  <div class="probe"></div>
+</div>

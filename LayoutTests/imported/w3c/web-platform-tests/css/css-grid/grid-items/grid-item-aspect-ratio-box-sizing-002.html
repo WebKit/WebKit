@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Height of a border-box grid item with an aspect ratio and a fixed width</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="match" href="grid-item-aspect-ratio-box-sizing-002-ref.html">
+<meta name="assert" content="Checks that a grid item with box-sizing: border-box and a preferred aspect ratio transfers its border-box width through the ratio to its border-box height.">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: 200px;
+}
+.item {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100px;
+  padding-block: 10px;
+  aspect-ratio: 1 / 1;
+  background-color: red;
+}
+.cover {
+  grid-area: 1 / 1;
+  width: 100px;
+  height: 100px;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="grid">
+  <div class="item"></div>
+  <div class="cover"></div>
+</div>

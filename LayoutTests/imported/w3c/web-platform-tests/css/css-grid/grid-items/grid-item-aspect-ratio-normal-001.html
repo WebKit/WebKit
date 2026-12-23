@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Column size of a default-aligned grid item with an aspect ratio</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#grid-item-sizing">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-size-transfers">
+<link rel="match" href="grid-item-aspect-ratio-normal-001-ref.html">
+<meta name="assert" content="Checks that a grid item with align-self: normal, automatic sizes and a preferred aspect ratio contributes the inline size derived from its content to its column, not the inline size transferred from its row.">
+<style>
+.red {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  z-index: -1;
+}
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 100px;
+}
+.item {
+  aspect-ratio: 1 / 1;
+}
+.probe {
+  width: 100px;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="red"></div>
+
+<div class="grid">
+  <div class="item"></div>
+  <div class="probe"></div>
+</div>
