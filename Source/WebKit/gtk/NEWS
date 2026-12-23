@@ -1,4 +1,24 @@
 ================
+WebKitGTK 2.54.6
+================
+
+What's new in WebKitGTK 2.54.6?
+
+  - Add an User-Agent quirk for Amazon Prime Video.
+  - Add lookup of hyphenation dictionaries in XDG data directories,
+    which makes hyphenation work in systems where those may be installed
+    outside of the default system-wide locations.
+  - Fix webkit_authentication_request_get_port() to return the default
+    port for URLs which do not specify it explicitly (i.e. 80 for HTTP
+    and 443 for HTTPS).
+  - Fix touch-drag not producing change events.
+  - Fix the JavaScriptCore build to ensure its reproducibility.
+  - Fix the build when options USE_GSTREAMER_GL or USE_GSTREAMER_MPEGTS
+    are disabled for the CMake invocation.
+  - Fix the build with newer libc++ versions.
+  - Fix several crashes and rendering issues.
+
+================
 WebKitGTK 2.54.5
 ================
 
