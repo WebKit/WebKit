@@ -1,0 +1,21 @@
+This test ensures that presentational list items don't count toward the row range of list items.
+
+PASS: current.description === "AXLabel: Cities (2)"
+PASS: current.rowIndexRange() === "{9223372036854775807, 0}"
+PASS: current.description === "AXLabel: Cork"
+PASS: current.rowIndexRange() === "{0, 3}"
+PASS: current.description === "AXLabel: Dublin"
+PASS: current.rowIndexRange() === "{1, 3}"
+PASS: current.description === "AXLabel: Countries (1)"
+PASS: current.rowIndexRange() === "{9223372036854775807, 0}"
+PASS: current.description === "AXLabel: Ireland"
+PASS: current.rowIndexRange() === "{2, 3}"
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Cities (2)
+Cork
+Dublin
+Countries (1)
+Ireland

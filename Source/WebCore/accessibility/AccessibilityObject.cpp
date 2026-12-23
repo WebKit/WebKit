@@ -4012,7 +4012,10 @@ bool AccessibilityObject::supportsSetSize() const
 
 bool AccessibilityObject::supportsPosInSet() const
 {
-    return hasAttribute(aria_posinsetAttr) || implicitSetPosition();
+    if (hasAttribute(aria_posinsetAttr))
+        return true;
+    auto position = implicitSetPosition();
+    return position && position->position;
 }
 
 int AccessibilityObject::setSize() const

@@ -939,10 +939,10 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::SupportsDragging, axObject.supportsDragging() });
             break;
         case AXProperty::SupportsPosInSet:
-            properties.append({ AXProperty::SupportsPosInSet, axObject.supportsPosInSet() });
+            properties.append({ AXProperty::SupportsPosInSet, axObject.hasAttribute(aria_posinsetAttr) });
             break;
         case AXProperty::SupportsSetSize:
-            properties.append({ AXProperty::SupportsSetSize, axObject.supportsSetSize() });
+            properties.append({ AXProperty::SupportsSetSize, axObject.hasAttribute(aria_setsizeAttr) });
             break;
         case AXProperty::TextInputMarkedTextMarkerRange: {
             AXIDAndCharacterRange value;
@@ -2637,13 +2637,13 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             setProperty(AXProperty::CurrentState, static_cast<int>(object.currentState()));
         }
 
-        if (object.supportsSetSize()) {
+        if (object.hasAttribute(aria_setsizeAttr)) {
             setProperty(AXProperty::SupportsSetSize, true);
             if (object.hasAttribute(aria_setsizeAttr))
                 setProperty(AXProperty::SetSize, object.setSize());
         }
 
-        if (object.supportsPosInSet()) {
+        if (object.hasAttribute(aria_posinsetAttr)) {
             setProperty(AXProperty::SupportsPosInSet, true);
             if (object.hasAttribute(aria_posinsetAttr))
                 setProperty(AXProperty::PosInSet, object.posInSet());
