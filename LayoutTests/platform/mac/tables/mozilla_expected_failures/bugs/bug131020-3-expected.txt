@@ -29,12 +29,12 @@ layer at (0,0) size 785x2756
         RenderBR {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,437) size 769x203 [bgcolor=#FFA500] [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 767x200
-          RenderTableRow {TR} at (0,0) size 767x20
+          RenderTableRow {TR} at (0,0) size 767x30
             RenderTableCell {TD} at (0,0) size 767x20 [border: (1px inset #000000)] [r=0 c=0 rs=1 cs=1]
               RenderText {#text} at (1,1) size 132x18
                 text run at (1,1) width 132: "80% of 200px tbody"
-          RenderTableRow {TR} at (0,20) size 767x20
-            RenderTableCell {TD} at (0,20) size 767x20 [border: (1px inset #000000)] [r=1 c=0 rs=1 cs=1]
+          RenderTableRow {TR} at (0,30) size 767x20
+            RenderTableCell {TD} at (0,30) size 767x20 [border: (1px inset #000000)] [r=1 c=0 rs=1 cs=1]
               RenderText {#text} at (1,1) size 132x18
                 text run at (1,1) width 132: "20% of 200px tbody"
       RenderBlock (anonymous) at (0,639) size 769x19

@@ -269,7 +269,10 @@ LayoutUnit RenderTableSection::calcRowLogicalHeight()
 
         if (m_grid[r].logicalHeight.isSpecified()) {
         // Our base size is the biggest logical height from our cells' styles (excluding row spanning cells).
-            m_rowPos[r + 1] = std::max(m_rowPos[r] + resolveLogicalHeightForRow(m_grid[r].logicalHeight, m_grid[r].rowRenderer->style().usedZoomForLength()), 0_lu);
+            CheckedRef rowStyle = m_grid[r].rowRenderer->style();
+            auto usedZoom = rowStyle->usedZoomForLength();
+            auto baseLogicalHeight = std::max(resolveLogicalHeightForRow(m_grid[r].logicalHeight, usedZoom), resolveLogicalHeightForRow(rowStyle->logicalHeight(), usedZoom));
+            m_rowPos[r + 1] = std::max(m_rowPos[r] + baseLogicalHeight, 0_lu);
         } else {
         // Non-specified lengths are ignored because the row already accounts for the cells intrinsic logical height.
             m_rowPos[r + 1] = std::max(m_rowPos[r], 0_lu);
