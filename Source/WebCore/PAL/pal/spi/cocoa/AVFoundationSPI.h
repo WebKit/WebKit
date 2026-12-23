@@ -104,6 +104,14 @@ typedef NSString * AVVideoRange NS_TYPED_ENUM;
 @property (nonatomic, getter=_suppressesAudioRendering, setter=_setSuppressesAudioRendering:) BOOL suppressesAudioRendering;
 @end
 
+@protocol AVLoggingIdentifier <NSObject>
+@property (readonly) NSString *name;
+@end
+
+@interface AVPlayer (AVPlayerLoggingIdentifier)
+@property (nonatomic, retain, null_unspecified) id <AVLoggingIdentifier> loggingIdentifier;
+@end
+
 @interface AVPlayerItemVideoOutput (AVPlayerItemVideoOutputEarliestTime)
 @property (nonatomic, readonly) CMTime earliestAvailablePixelBufferItemTime;
 - (void)requestNotificationOfMediaDataChangeAsSoonAsPossible;

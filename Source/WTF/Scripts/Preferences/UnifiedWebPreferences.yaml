@@ -7434,7 +7434,7 @@ VideoSoftwareDecodingInContentProcessEnabled:
 
 VideoToolboxDecodingInContentProcessEnabled:
   type: bool
-  status: unstable
+  status: testable
   category: media
   humanReadableName: "VideoToolbox software decoding in content process"
   humanReadableDescription: "Forward frames that VideoToolbox decodes in software in the GPU process to the content process that owns the player"

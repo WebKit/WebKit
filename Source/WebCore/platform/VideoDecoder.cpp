@@ -64,8 +64,17 @@ void VideoDecoder::setCreatorCallback(CreatorFunction&& function)
     s_customCreator = WTF::move(function);
 }
 
-bool VideoDecoder::isVPXSupported()
+static std::atomic<bool> s_creationForbidden { false };
+
+void VideoDecoder::forbidCreation()
 {
+    s_creationForbidden = true;
+}
+
+bool VideoDecoder::isLibVPXSupported()
+{
+    if (s_creationForbidden)
+        return false;
 #if USE(LIBWEBRTC) && PLATFORM(COCOA)
     return WebRTCProvider::webRTCAvailable();
 #elif USE(GSTREAMER)
@@ -151,8 +160,8 @@ static std::optional<LibWebRTCVPXVideoDecoder::Type> softwareDecoderType(const S
 Ref<VideoDecoder::CreatePromise> VideoDecoder::createSoftwareDecoder(const String& codecName, const Config& config, OutputCallback&& outputCallback)
 {
 #if USE(LIBWEBRTC)
-    ASSERT(isVPXSupported());
-    if (auto type = isVPXSupported() ? softwareDecoderType(codecName) : std::nullopt)
+    ASSERT(isLibVPXSupported());
+    if (auto type = isLibVPXSupported() ? softwareDecoderType(codecName) : std::nullopt)
         return CreatePromise::createAndResolve(LibWebRTCVPXVideoDecoder::create(*type, config, WTF::move(outputCallback)));
 #else
     UNUSED_PARAM(codecName);
@@ -163,7 +172,11 @@ Ref<VideoDecoder::CreatePromise> VideoDecoder::createSoftwareDecoder(const Strin
 }
 #endif // PLATFORM(COCOA)
 
-VideoDecoder::VideoDecoder() = default;
+VideoDecoder::VideoDecoder()
+{
+    RELEASE_ASSERT(!s_creationForbidden);
+}
+
 VideoDecoder::~VideoDecoder() = default;
 
 }

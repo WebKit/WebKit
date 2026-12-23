@@ -1,0 +1,45 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ VideoToolboxDecodingInContentProcessEnabled=true ] -->
+<html>
+<head>
+<title>VP9 profile 1 in MP4 decodes as an image with the correct colors</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+const clips = [
+    { description: "4:2:2 8-bit", file: "content/test-vp9-yuv422p-128x128.mp4" },
+    { description: "4:4:4 8-bit", file: "content/test-vp9-yuv444p-128x128.mp4" },
+];
+
+const quadrants = [
+    { name: "top-left", x: 0.25, y: 0.25, color: [255, 0, 0] },
+    { name: "top-right", x: 0.75, y: 0.25, color: [0, 0, 255] },
+    { name: "bottom-left", x: 0.25, y: 0.75, color: [0, 255, 0] },
+    { name: "bottom-right", x: 0.75, y: 0.75, color: [255, 255, 0] },
+];
+
+for (const { description, file } of clips) {
+    promise_test(async () => {
+        const image = new Image();
+        image.src = file;
+        await image.decode();
+
+        assert_equals(image.naturalWidth, 128, "naturalWidth");
+        assert_equals(image.naturalHeight, 128, "naturalHeight");
+
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+
+        for (const { name, x, y, color } of quadrants) {
+            const pixel = context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data;
+            assert_array_approx_equals(Array.from(pixel.slice(0, 3)), color, 20, name);
+        }
+    }, `VP9 profile 1 ${description} in MP4 decodes as an image with the correct colors`);
+}
+</script>
+</body>
+</html>

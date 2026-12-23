@@ -30,6 +30,7 @@
 
 #import "AVAssetMIMETypeCache.h"
 #import "AffineTransform.h"
+#import "CMUtilities.h"
 #import "CVUtilities.h"
 #import "FloatQuad.h"
 #import "FloatRect.h"
@@ -331,7 +332,7 @@ NODELETE ImageDecoderAVFObjCSample* toSample(Iterator iter)
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageDecoderAVFObjC);
 
-RefPtr<ImageDecoderAVFObjC> ImageDecoderAVFObjC::create(const FragmentedSharedBuffer& data, const String& mimeType, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption, ProcessIdentity resourceOwner)
+RefPtr<ImageDecoderAVFObjC> ImageDecoderAVFObjC::create(const FragmentedSharedBuffer& data, const String& mimeType, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption, ProcessIdentity resourceOwner, std::optional<uint64_t> videoDecoderRoutingIdentifier)
 {
     ASSERT(canDecodeType(mimeType));
 
@@ -342,16 +343,27 @@ RefPtr<ImageDecoderAVFObjC> ImageDecoderAVFObjC::create(const FragmentedSharedBu
     if (!canLoad_VideoToolbox_VTCreateCGImageFromCVPixelBuffer())
         return nullptr;
 
-    return adoptRef(*new ImageDecoderAVFObjC(data, mimeType, alphaOption, gammaAndColorProfileOption, WTF::move(resourceOwner)));
+    return adoptRef(*new ImageDecoderAVFObjC(data, mimeType, alphaOption, gammaAndColorProfileOption, WTF::move(resourceOwner), videoDecoderRoutingIdentifier));
 }
 
-ImageDecoderAVFObjC::ImageDecoderAVFObjC(const FragmentedSharedBuffer& data, const String& mimeType, AlphaOption, GammaAndColorProfileOption, ProcessIdentity resourceOwner)
+static Ref<WebCoreDecompressionSession> createDecompressionSession(std::optional<uint64_t> videoDecoderRoutingIdentifier)
+{
+    if (!videoDecoderRoutingIdentifier)
+        return WebCoreDecompressionSession::createRGB();
+    return WebCoreDecompressionSession::create(@{
+        (__bridge NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+        (__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey: @{ },
+        (__bridge NSString *)kCVBufferNonPropagatedAttachmentsKey: @{ (__bridge NSString *)videoDecoderRoutingIdentifierAttachmentKey(): @(*videoDecoderRoutingIdentifier) },
+    });
+}
+
+ImageDecoderAVFObjC::ImageDecoderAVFObjC(const FragmentedSharedBuffer& data, const String& mimeType, AlphaOption, GammaAndColorProfileOption, ProcessIdentity resourceOwner, std::optional<uint64_t> videoDecoderRoutingIdentifier)
     : ImageDecoder()
     , m_mimeType(mimeType)
     , m_uti(WebCore::UTIFromMIMEType(mimeType))
     , m_asset(adoptNS([PAL::allocAVURLAssetInstance() initWithURL:customSchemeURLSingleton() options:imageDecoderAssetOptionsSingleton()]))
     , m_loader(adoptNS([[WebCoreSharedBufferResourceLoaderDelegate alloc] initWithParent:this]))
-    , m_decompressionSession(WebCoreDecompressionSession::createRGB())
+    , m_decompressionSession(createDecompressionSession(videoDecoderRoutingIdentifier))
     , m_resourceOwner(WTF::move(resourceOwner))
 {
     m_decompressionSession->setResourceOwner(m_resourceOwner);

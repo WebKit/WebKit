@@ -1,0 +1,4 @@
+
+PASS VP9 profile 1 4:2:2 8-bit in HLS renders the correct colors from the first frame
+PASS VP9 profile 1 4:4:4 8-bit in HLS renders the correct colors from the first frame
+

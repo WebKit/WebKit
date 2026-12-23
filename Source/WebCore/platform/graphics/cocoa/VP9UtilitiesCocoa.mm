@@ -225,7 +225,7 @@ void setVPXDecodingAvailable()
 
 NODELETE static bool isVPXDecodingAvailable()
 {
-    return s_vpxDecodingAvailable || VideoDecoder::isVPXSupported();
+    return s_vpxDecodingAvailable || VideoDecoder::isLibVPXSupported();
 }
 
 bool isVP9DecoderAvailable()
