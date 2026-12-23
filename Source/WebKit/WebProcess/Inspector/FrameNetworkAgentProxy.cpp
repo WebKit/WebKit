@@ -292,17 +292,18 @@ void FrameNetworkAgentProxy::didReceiveResponse(ResourceLoaderIdentifier resourc
     auto resourceType = resourceData ? resourceData->type() : ResourceType::Other;
 
     // FIXME: <webkit.org/b/216125> 304 Not Modified responses for XHR/Fetch do not have all their information from the cache.
-    std::optional<ResourceResponse> responseFromPreviousLoad;
+    struct PreviousLoadResponseFields {
+        String mimeType;
+        int httpStatusCode;
+        String httpStatusText;
+    };
+    std::optional<PreviousLoadResponseFields> previousLoadResponseFields;
     if (response.httpStatusCode() == httpStatus304NotModified && (resourceType == ResourceType::XHR || resourceType == ResourceType::Fetch)) {
         RefPtr frame = protectedLoader->frame();
         RefPtr cachedResource = ResourceUtilities::cachedResource(frame.get(), response.url());
         if (!cachedResource || !cachedResource->encodedSize()) {
             if (auto* previousResourceData = m_resourcesData->dataForURL(response.url().string()); previousResourceData && previousResourceData->hasContent()) {
-                responseFromPreviousLoad = response;
-                responseFromPreviousLoad->setMimeType(String { previousResourceData->mimeType() });
-                responseFromPreviousLoad->setHTTPStatusCode(previousResourceData->httpStatusCode());
-                responseFromPreviousLoad->setHTTPStatusText(String { previousResourceData->httpStatusText() });
-                responseFromPreviousLoad->setSource(ResourceResponse::Source::DiskCache);
+                previousLoadResponseFields = PreviousLoadResponseFields { previousResourceData->mimeType(), previousResourceData->httpStatusCode(), previousResourceData->httpStatusText() };
 
                 // Copy the content first because making room for it can evict `previousResourceData`.
                 String content = previousResourceData->content();
@@ -324,16 +325,25 @@ void FrameNetworkAgentProxy::didReceiveResponse(ResourceLoaderIdentifier resourc
     // InspectorNetworkAgent::didReceiveResponse, report the unfiltered response the NetworkProcess
     // recorded for the inspector instead. It is recorded because enabling network instrumentation in
     // this process turned on setCaptureExtraNetworkLoadMetricsEnabled.
-    std::optional<ResourceResponse> realResponse;
-    if (platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(responseFromPreviousLoad ? *responseFromPreviousLoad : response)) {
+    std::optional<ResourceResponse> responseToSend;
+    if (platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(response)) {
         ASSERT(isMainRunLoop());
         if (auto networkResponse = platformStrategies()->loaderStrategy()->responseFromResourceLoadIdentifier(resourceID); !networkResponse.isNull())
-            realResponse = WTF::move(networkResponse);
+            responseToSend = WTF::move(networkResponse);
+    }
+
+    if (previousLoadResponseFields) {
+        if (!responseToSend)
+            responseToSend = response;
+        responseToSend->setMimeType(WTF::move(previousLoadResponseFields->mimeType));
+        responseToSend->setHTTPStatusCode(previousLoadResponseFields->httpStatusCode);
+        responseToSend->setHTTPStatusText(WTF::move(previousLoadResponseFields->httpStatusText));
+        responseToSend->setSource(ResourceResponse::Source::DiskCache);
     }
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::ResponseReceived(
-            qualifyResourceID(resourceID), *frameID, loaderId, realResponse ? *realResponse : (responseFromPreviousLoad ? *responseFromPreviousLoad : response), resourceType, timestamp, resourceLoadStartTime),
+            qualifyResourceID(resourceID), *frameID, loaderId, responseToSend ? *responseToSend : response, resourceType, timestamp, resourceLoadStartTime),
         page->identifier());
 }
 
