@@ -206,6 +206,15 @@ class MacPort(DarwinPort):
                 config_map[version_name.lower().replace(' ', '') + '+'] = version_names
         return config_map
 
+    def sharding_groups(self, suite=None):
+        groups = super(MacPort, self).sharding_groups(suite=suite)
+        if suite == 'api-tests':
+            return {
+                'mac-touch-support': lambda shard: 'MacTouchSupportTests' in (shard if isinstance(shard, str) else shard.name),
+                **groups,
+            }
+        return groups
+
     def environment_for_api_tests(self):
         result = super(MacPort, self).environment_for_api_tests()
         if self.get_option('guard_malloc'):

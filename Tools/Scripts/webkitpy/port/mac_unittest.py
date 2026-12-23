@@ -376,3 +376,11 @@ class MacTest(darwin_testcase.DarwinTest):
         # genuinely new crash and is still appended.
         merged = port._merge_crash_logs({}, {'com.apple.WebKit.WebContent-9999': 'other-pid-log'}, crashed_processes)
         self.assertEqual('other-pid-log', merged['com.apple.WebKit.WebContent-9999'])
+
+    def test_sharding_groups_api_tests(self):
+        super(MacTest, self).test_sharding_groups_api_tests()
+        port = self.make_port()
+        self.assertEqual(sorted(port.sharding_groups(suite='api-tests').keys()), ['mac-touch-support', 'media'])
+        self.assertEqual('mac-touch-support', port.group_for_shard('TestWebKitAPI.MacTouchSupportTests/DragLift', suite='api-tests'))
+        self.assertEqual('mac-touch-support', port.group_for_shard('TestWebKitAPI.MacTouchSupportTests/DragLift/holdingImageInsideSelectionLiftsTheSelection().0', suite='api-tests'))
+        self.assertEqual('mac-touch-support', port.group_for_shard('TestWebKitAPI.MacTouchSupportTests/Media', suite='api-tests'))
