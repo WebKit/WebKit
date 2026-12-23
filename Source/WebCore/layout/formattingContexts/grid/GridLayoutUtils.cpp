@@ -394,7 +394,7 @@ static bool isRatioDependentAxis(const PlacedGridItem& gridItem, LogicalBoxAxis 
     return ratioDeterminingAxis(gridItem, gridAreaSize) != axis;
 }
 
-bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& gridItem, WritingMode containerWritingMode)
+bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& gridItem, const ComputedSizes& blockAxisSizes, WritingMode containerWritingMode)
 {
     CheckedRef itemStyle = gridItem.style();
 
@@ -418,9 +418,9 @@ bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& grid
         return true;
 
     // The block size of an item may depend on the block size of its containing block.
-    if (sizeDependsOnContainingBlockSize(itemStyle->logicalHeight())
-        || sizeDependsOnContainingBlockSize(itemStyle->logicalMinHeight())
-        || sizeDependsOnContainingBlockSize(itemStyle->logicalMaxHeight()))
+    if (sizeDependsOnContainingBlockSize(blockAxisSizes.preferredSize)
+        || sizeDependsOnContainingBlockSize(blockAxisSizes.minimumSize)
+        || sizeDependsOnContainingBlockSize(blockAxisSizes.maximumSize))
         return true;
 
     return false;
