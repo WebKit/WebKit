@@ -1,0 +1,4 @@
+
+PASS Setting the declarations of a function body does not change another style sheet with the same text
+PASS Setting a declaration of a conditional function body does not change another style sheet with the same text
+

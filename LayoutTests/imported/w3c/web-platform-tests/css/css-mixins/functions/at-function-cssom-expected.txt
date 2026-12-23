@@ -10,7 +10,7 @@ PASS CSSFunctionDescriptors serialization
 PASS Unknown descriptors
 PASS !important invalidates declarations in function bodies
 PASS !important invalidates declarations in conditional function bodies
-FAIL Unknown descriptors (mutation) assert_equals: expected 3 but got 1
+PASS Unknown descriptors (mutation)
 PASS item()
 PASS Indexed property getter
 PASS @supports in body

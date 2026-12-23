@@ -1,0 +1,11 @@
+
+PASS setProperty() adds a local variable to a function body
+PASS setProperty() changes a local variable of a function body
+PASS removeProperty() removes a local variable of a function body
+PASS setProperty() with an empty value removes a local variable of a function body
+PASS setProperty() adds a local variable to a conditional function body
+PASS setProperty() changes a local variable of a conditional function body
+PASS removeProperty() removes a local variable of a conditional function body
+PASS setProperty() with an empty value removes a local variable of a conditional function body
+PASS The result of a function uses the local variables set from the CSSOM
+

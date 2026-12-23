@@ -1,0 +1,14 @@
+
+PASS setProperty() ignores result with the important priority in a function body
+PASS setProperty() with the important priority doesn't change result in a function body
+PASS setProperty() with an empty value and the important priority removes result in a function body
+PASS setProperty() ignores --y with the important priority in a function body
+PASS setProperty() with the important priority doesn't change --y in a function body
+PASS setProperty() with an empty value and the important priority removes --y in a function body
+PASS setProperty() ignores result with the important priority in a conditional function body
+PASS setProperty() with the important priority doesn't change result in a conditional function body
+PASS setProperty() with an empty value and the important priority removes result in a conditional function body
+PASS setProperty() ignores --y with the important priority in a conditional function body
+PASS setProperty() with the important priority doesn't change --y in a conditional function body
+PASS setProperty() with an empty value and the important priority removes --y in a conditional function body
+

@@ -106,6 +106,12 @@ CSSPropertyID PropertySetCSSDescriptors::resolvePropertyName(const String& prope
     return propertyID;
 }
 
+// https://drafts.csswg.org/css-mixins-1/#local-variables
+bool PropertySetCSSDescriptors::isLocalVariableName(const String& propertyName) const
+{
+    return styleDeclarationType() == StyleDeclarationType::Function && isCustomPropertyName(propertyName);
+}
+
 RefPtr<DeprecatedCSSOMValue> PropertySetCSSDescriptors::getPropertyCSSValue(const String& propertyName)
 {
     auto propertyID = resolvePropertyName(propertyName);
@@ -116,7 +122,7 @@ RefPtr<DeprecatedCSSOMValue> PropertySetCSSDescriptors::getPropertyCSSValue(cons
 
 String PropertySetCSSDescriptors::getPropertyValue(const String& propertyName)
 {
-    if (styleDeclarationType() == StyleDeclarationType::Function && isCustomPropertyName(propertyName))
+    if (isLocalVariableName(propertyName))
         return protect(propertySet())->getCustomPropertyValue(propertyName);
 
     auto propertyID = resolvePropertyName(propertyName);
@@ -127,6 +133,9 @@ String PropertySetCSSDescriptors::getPropertyValue(const String& propertyName)
 
 String PropertySetCSSDescriptors::getPropertyPriority(const String& propertyName)
 {
+    if (isLocalVariableName(propertyName))
+        return protect(propertySet())->customPropertyIsImportant(propertyName) ? "important"_s : emptyString();
+
     auto propertyID = resolvePropertyName(propertyName);
     if (!isExposed(propertyID))
         return emptyString();
@@ -150,18 +159,27 @@ ExceptionOr<void> PropertySetCSSDescriptors::setProperty(const String& propertyN
 {
     StyleAttributeMutationScope mutationScope { parentElement() };
 
+    bool isLocalVariable = isLocalVariableName(propertyName);
     auto propertyID = resolvePropertyName(propertyName);
-    if (!isExposed(propertyID))
-        return { };
-
-    if (!willMutate())
+    if (!isLocalVariable && !isExposed(propertyID))
         return { };
 
     bool important = equalLettersIgnoringASCIICase(priority, "important"_s);
     if (!important && !priority.isEmpty())
         return { };
 
-    bool changed = protect(propertySet())->setProperty(propertyID, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
+    // !important is invalid in function bodies, even from the CSSOM: https://github.com/w3c/csswg-drafts/issues/14212
+    if (important && !value.isEmpty() && styleDeclarationType() == StyleDeclarationType::Function)
+        return { };
+
+    if (!willMutate())
+        return { };
+
+    bool changed;
+    if (isLocalVariable)
+        changed = protect(propertySet())->setCustomProperty(propertyName, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
+    else
+        changed = protect(propertySet())->setProperty(propertyID, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
 
     didMutate(changed ? MutationType::PropertyChanged : MutationType::NoChanges);
 
@@ -178,15 +196,16 @@ ExceptionOr<String> PropertySetCSSDescriptors::removeProperty(const String& prop
 {
     StyleAttributeMutationScope mutationScope { parentElement() };
 
+    bool isLocalVariable = isLocalVariableName(propertyName);
     auto propertyID = resolvePropertyName(propertyName);
-    if (!isExposed(propertyID))
+    if (!isLocalVariable && !isExposed(propertyID))
         return String();
 
     if (!willMutate())
         return String();
 
     String result;
-    bool changed = protect(propertySet())->removeProperty(propertyID, &result);
+    bool changed = isLocalVariable ? protect(propertySet())->removeCustomProperty(propertyName, &result) : protect(propertySet())->removeProperty(propertyID, &result);
 
     didMutate(changed ? MutationType::PropertyChanged : MutationType::NoChanges);
 
@@ -253,11 +272,6 @@ RefPtr<DeprecatedCSSOMValue> PropertySetCSSDescriptors::wrapForDeprecatedCSSOM(C
 
 bool PropertySetCSSDescriptors::willMutate()
 {
-    if (styleDeclarationType() == StyleDeclarationType::Function) {
-        // FIXME: Use <declaration-rule-list> parsing.
-        return false;
-    }
-
     RefPtr strongParentRule = m_parentRule.get();
     ASSERT(strongParentRule);
     if (!strongParentRule)
