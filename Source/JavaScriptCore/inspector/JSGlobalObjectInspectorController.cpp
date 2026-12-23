@@ -44,6 +44,7 @@
 #include "JSGlobalObjectDebugger.h"
 #include "JSGlobalObjectDebuggerAgent.h"
 #include "JSGlobalObjectRuntimeAgent.h"
+#include "ScriptArguments.h"
 #include "ScriptCallStack.h"
 #include "ScriptCallStackFactory.h"
 #include "TopExceptionScope.h"
@@ -200,6 +201,14 @@ void JSGlobalObjectInspectorController::reportAPIException(JSGlobalObject* globa
             ConsoleClient::printConsoleMessage(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl(), protect(callFrame.sourceURL()), callFrame.lineNumber(), callFrame.columnNumber());
         } else
             ConsoleClient::printConsoleMessage(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl(), nullptr, 0, 0);
+    }
+
+    // Globals that opt in, such as web extension pages, report through their own console client instead of this agent.
+    if (CheckedPtr client = globalObject->consoleClient(); globalObject->reportsAPIExceptionsToConsoleClient() && client && client != consoleClient()) {
+        Vector<Strong<Unknown>> arguments;
+        arguments.append(Strong<Unknown> { vm, jsString(vm, StringView { errorMessage }) });
+        client->messageWithTypeAndLevel(MessageType::Log, MessageLevel::Error, globalObject, ScriptArguments::create(globalObject, WTF::move(arguments)));
+        return;
     }
 
     protect(m_consoleAgent)->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.releaseImpl(), WTF::move(callStack)));

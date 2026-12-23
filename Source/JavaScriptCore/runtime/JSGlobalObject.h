@@ -658,6 +658,7 @@ public:
     bool m_webAssemblyEnabled { true };
     bool m_needsSiteSpecificQuirks { false };
     bool m_canDoASCIIUCADUCETLocaleCompare { false };
+    bool m_reportsAPIExceptionsToConsoleClient { false };
     unsigned m_globalLexicalBindingEpoch { 1 };
     String m_evalDisabledErrorMessage;
     String m_webAssemblyDisabledErrorMessage;
@@ -1099,6 +1100,9 @@ public:
 
     NODELETE JS_EXPORT_PRIVATE void setConsoleClient(WeakPtr<ConsoleClient>&&);
     NODELETE JS_EXPORT_PRIVATE CheckedPtr<ConsoleClient> consoleClient() const;
+
+    bool reportsAPIExceptionsToConsoleClient() const { return m_reportsAPIExceptionsToConsoleClient; }
+    void setReportsAPIExceptionsToConsoleClient(bool reports) { m_reportsAPIExceptionsToConsoleClient = reports; }
 
     void setName(const String&);
     const String& name() const LIFETIME_BOUND { return m_name; }

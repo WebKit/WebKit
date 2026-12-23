@@ -124,7 +124,12 @@ JSValueRef callWithArguments(JSObjectRef callbackFunction, JSRetainPtr<JSGlobalC
         return nullptr;
 
     JSValueRef exception = nullptr;
-    JSValueRef result = JSObjectCallAsFunction(globalContext.get(), callbackFunction, nullptr, ArgumentCount, arguments.data(), &exception);
+    JSValueRef result = nullptr;
+    {
+        ScopedAPIExceptionConsoleReportingDisabler disabler(*globalObject);
+        result = JSObjectCallAsFunction(globalContext.get(), callbackFunction, nullptr, ArgumentCount, arguments.data(), &exception);
+    }
+
     if (exception) {
         JSC::JSLockHolder lock(globalObject->vm());
         auto exceptionValue = toJS(globalObject, exception);
@@ -190,7 +195,8 @@ RefPtr<WebExtensionCallbackHandler> toJSCallbackHandler(JSContextRef context, JS
 {
     ASSERT(context);
 
-    if (!callbackValue)
+    // JSValueToObject() throws for null and undefined, which JSC reports to the console even with no exception out parameter.
+    if (!callbackValue || !JSValueIsObject(context, callbackValue))
         return nullptr;
 
     JSObjectRef callbackFunction = JSValueToObject(context, callbackValue, nullptr);

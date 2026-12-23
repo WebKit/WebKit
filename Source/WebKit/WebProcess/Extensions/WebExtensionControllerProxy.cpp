@@ -218,6 +218,7 @@ void WebExtensionControllerProxy::globalObjectIsAvailableForFrame(WebPage& page,
         JSObjectSetProperty(context, globalObject, chromeString.get(), namespaceObject, kJSPropertyAttributeNone, nullptr);
 
     if (auto* domGlobalObject = dynamicDowncast<JSDOMGlobalObject>(toJS(context))) {
+        domGlobalObject->setReportsAPIExceptionsToConsoleClient(true);
         domGlobalObject->addScriptErrorCallback([extension = Ref { *extension }, contentWorldType](const String& message, const String& sourceURL, unsigned lineNumber, unsigned columnNumber) {
             extension->didEncounterScriptError(message, sourceURL, lineNumber, columnNumber, contentWorldType);
         });
@@ -252,6 +253,7 @@ void WebExtensionControllerProxy::serviceWorkerGlobalObjectIsAvailableForFrame(W
         JSObjectSetProperty(context, globalObject, chromeString.get(), namespaceObject, kJSPropertyAttributeNone, nullptr);
 
     if (auto* domGlobalObject = dynamicDowncast<JSDOMGlobalObject>(toJS(context))) {
+        domGlobalObject->setReportsAPIExceptionsToConsoleClient(true);
         domGlobalObject->addScriptErrorCallback([extension = Ref { *extension }](const String& message, const String& sourceURL, unsigned lineNumber, unsigned columnNumber) {
             extension->didEncounterScriptError(message, sourceURL, lineNumber, columnNumber, WebExtensionContentWorldType::Main);
         });

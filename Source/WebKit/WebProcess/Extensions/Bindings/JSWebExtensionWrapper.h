@@ -135,6 +135,27 @@ inline Ref<WebExtensionCallbackHandler> toJSErrorCallbackHandler(JSContextRef co
     return WebExtensionCallbackHandler::create(context, runtime);
 }
 
+// Stops JSC's API exception reporting from also logging to the console client while a call is made that reports on its own.
+class ScopedAPIExceptionConsoleReportingDisabler {
+    WTF_MAKE_NONCOPYABLE(ScopedAPIExceptionConsoleReportingDisabler);
+public:
+    explicit ScopedAPIExceptionConsoleReportingDisabler(JSC::JSGlobalObject& globalObject)
+        : m_globalObject(globalObject)
+        , m_previousValue(globalObject.reportsAPIExceptionsToConsoleClient())
+    {
+        globalObject.setReportsAPIExceptionsToConsoleClient(false);
+    }
+
+    ~ScopedAPIExceptionConsoleReportingDisabler()
+    {
+        m_globalObject.setReportsAPIExceptionsToConsoleClient(m_previousValue);
+    }
+
+private:
+    JSC::JSGlobalObject& m_globalObject;
+    bool m_previousValue;
+};
+
 template<size_t ArgumentCount>
 JSValueRef callObjectWithArguments(JSValueRef callbackFunction, JSContextRef context, std::array<JSValueRef, ArgumentCount>&& arguments, JSValueRef* exception = nullptr, bool reportException = true)
 {
@@ -159,7 +180,11 @@ JSValueRef callObjectWithArguments(JSValueRef callbackFunction, JSContextRef con
         JSGlobalContextSetIncludesNativeCallStackWhenReportingExceptions(globalContext, false);
 
     JSValueRef internalException = nullptr;
-    JSValueRef result = JSObjectCallAsFunction(context, callbackObject, nullptr, ArgumentCount, arguments.data(), &internalException);
+    JSValueRef result = nullptr;
+    {
+        ScopedAPIExceptionConsoleReportingDisabler disabler(*globalObject);
+        result = JSObjectCallAsFunction(context, callbackObject, nullptr, ArgumentCount, arguments.data(), &internalException);
+    }
 
     if (!reportException)
         JSGlobalContextSetIncludesNativeCallStackWhenReportingExceptions(globalContext, includesNativeCallStack);
