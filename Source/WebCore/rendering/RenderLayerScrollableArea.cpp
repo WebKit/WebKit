@@ -1106,6 +1106,13 @@ OverscrollBehavior RenderLayerScrollableArea::verticalOverscrollBehavior() const
     return isScrollableOverflow(style->overflowY()) ? style->overscrollBehaviorY() : OverscrollBehavior::Auto;
 }
 
+ScrollAxisLock RenderLayerScrollableArea::scrollAxisLock() const
+{
+    if (CheckedPtr renderer = m_layer->renderBox())
+        return protect(renderer->style())->scrollAxisLock();
+    return ScrollAxisLock::Auto;
+}
+
 Color RenderLayerScrollableArea::scrollbarThumbColorStyle() const
 {
     if (CheckedPtr renderer = m_layer->renderBox())

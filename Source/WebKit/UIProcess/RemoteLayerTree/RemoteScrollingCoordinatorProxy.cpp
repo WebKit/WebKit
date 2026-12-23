@@ -291,7 +291,7 @@ void RemoteScrollingCoordinatorProxy::handleWheelEvent(Ref<WebWheelEvent>&& whee
     m_scrollingTree->willProcessWheelEvent();
 
     auto filteredEvent = filteredWheelEvent(platformWheelEvent);
-    auto result = m_scrollingTree->handleWheelEvent(filteredEvent, processingSteps);
+    auto result = m_scrollingTree->handleWheelEvent(platformWheelEvent, filteredEvent, processingSteps);
     didReceiveWheelEvent(result.wasHandled);
 
     continueWheelEventHandling(WTF::move(wheelEvent), result);
@@ -475,6 +475,11 @@ OverscrollBehavior RemoteScrollingCoordinatorProxy::mainFrameHorizontalOverscrol
 OverscrollBehavior RemoteScrollingCoordinatorProxy::mainFrameVerticalOverscrollBehavior() const
 {
     return m_scrollingTree->mainFrameVerticalOverscrollBehavior();
+}
+
+ScrollAxisLock RemoteScrollingCoordinatorProxy::mainFrameScrollAxisLock() const
+{
+    return m_scrollingTree->mainFrameScrollAxisLock();
 }
 
 WebCore::FloatRect RemoteScrollingCoordinatorProxy::computeVisibleContentRect()
