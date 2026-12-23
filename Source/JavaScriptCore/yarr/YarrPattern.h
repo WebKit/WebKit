@@ -53,6 +53,13 @@ struct PatternDisjunction;
 // ^-anchored and not multiline); any other pattern has no filter. Safe to call on a compiler thread.
 std::optional<WTF::BitSet<256>> computeFirstCharacterBitmap(StringView, OptionSet<Flags>);
 
+struct PatternAlternative;
+
+// Superset of the Latin-1 characters that can begin a match of the alternative, or nullopt when
+// the alternative may match empty or no sound superset is known. Terms must be in parse order
+// (before YarrJIT term reordering).
+std::optional<WTF::BitSet<256>> computeFirstCharacterBitmap(PatternAlternative*);
+
 enum class CompileMode : uint8_t {
     Legacy,
     Unicode,

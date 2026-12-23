@@ -3772,6 +3772,12 @@ public:
         return !m_gaveUp;
     }
 
+    bool build(PatternAlternative* alternative)
+    {
+        bool consumes = addAlternative(alternative, 0);
+        return !m_gaveUp && consumes;
+    }
+
 private:
     void setBit(char32_t c)
     {
@@ -3944,6 +3950,15 @@ std::optional<WTF::BitSet<256>> computeFirstCharacterBitmap(StringView patternSt
     WTF::BitSet<256> bitmap;
     FirstCharacterBitmapBuilder builder(bitmap);
     if (!builder.build(pattern.m_body))
+        return std::nullopt;
+    return bitmap;
+}
+
+std::optional<WTF::BitSet<256>> computeFirstCharacterBitmap(PatternAlternative* alternative)
+{
+    WTF::BitSet<256> bitmap;
+    FirstCharacterBitmapBuilder builder(bitmap);
+    if (!builder.build(alternative))
         return std::nullopt;
     return bitmap;
 }
