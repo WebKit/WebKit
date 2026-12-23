@@ -1,0 +1,17 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script src="resources/hidden-model-reftest.js"></script>
+<script>
+// Guards the fit: hiding after load must leave the portal fitted as it was, so that the visible model stays where a statically hidden model leaves it.
+// It cannot detect a missing hiding on its own, since the reference is hidden by the same mechanism; the mismatch and single-model tests do that.
+buildPortal(modelMarkup("visible", leftOffset) + modelMarkup("hidden", rightOffset));
+snapshotOnceModelsRender(async () => {
+    setStyle("hidden", "visibility", "hidden");
+    await settle();
+});
+</script>
+</body>
+</html>

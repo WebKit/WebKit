@@ -1,0 +1,94 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<meta charset="utf-8">
+<title>A model hidden in a spatial portal keeps animating and keeps its bounds in the fit</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script src="../resources/spatial-portal-hidden-utils.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../../model-element/resources/model-element-test-utils.js"></script>
+<style>
+    .portal { spatial: portal; width: 300px; height: 150px; }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+// The far model's bounds are offset, so removing them from the fit changes the portal's scale and centre.
+const createPortalWithFarModel = async t => {
+    const portal = createPortal(t);
+    const near = appendModel(portal, "2x2x2-center.usdz");
+    const far = appendModel(portal, "2x2x2-at-100x50x200.usdz");
+    far.style.translate = "150cm 0 0";
+    await Promise.all([near.ready, far.ready]);
+    return { portal, near, far };
+};
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const model = appendModel(portal, "stopwatch-60s.usdz");
+    await model.ready;
+    await model.play();
+    await waitFor(() => model.currentTime > 0, "the animation to advance");
+
+    model.style.visibility = "hidden";
+    await waitForHidden(model, true);
+    const timeWhenHidden = model.currentTime;
+    await sleepForSeconds(0.6);
+    assert_false(model.paused, "the animation is still playing while the model is hidden");
+    assert_greater_than(model.currentTime, timeWhenHidden + 0.3, "the animation keeps advancing while the model is hidden");
+
+    const timeBeforeShow = model.currentTime;
+    model.style.visibility = "";
+    await waitForHidden(model, false);
+    assert_greater_than_equal(model.currentTime, timeBeforeShow, "showing the model does not restart the animation");
+}, "visibility: hidden keeps the animation of a nested model running, and showing it does not restart it");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const model = appendModel(portal, "stopwatch-60s.usdz");
+    await model.ready;
+    await model.play();
+    await waitFor(() => model.currentTime > 0.5, "the animation to advance");
+    const timeBefore = model.currentTime;
+
+    model.style.display = "none";
+    await waitForModelNotLoaded(model);
+    model.style.display = "";
+    await waitForModelState(model, "Loaded");
+    assert_less_than(model.currentTime, timeBefore, "display: none unloads the model, so its animation starts again");
+}, "Unlike visibility: hidden, display: none restarts the animation of a nested model");
+
+promise_test(async t => {
+    const { portal, far } = await createPortalWithFarModel(t);
+    const fitBefore = await waitForStableFit(portal);
+
+    far.style.visibility = "hidden";
+    await waitForHidden(far, true);
+    assert_true(sameTransform(fitBefore, await waitForStableFit(portal)), "hiding a model does not refit the portal, so the other model does not move");
+
+    far.style.visibility = "";
+    await waitForHidden(far, false);
+    assert_true(sameTransform(fitBefore, await waitForStableFit(portal)), "showing it again does not refit the portal either");
+}, "visibility: hidden keeps the bounds of a nested model in the portal's fit");
+
+promise_test(async t => {
+    const { portal, far } = await createPortalWithFarModel(t);
+    const fitBefore = await waitForStableFit(portal);
+
+    far.style.display = "none";
+    await waitForModelNotLoaded(far);
+    assert_false(sameTransform(fitBefore, await waitForStableFit(portal)), "display: none removes the model's bounds, so the portal is refit");
+
+    far.style.display = "";
+    await waitForModelState(far, "Loaded");
+    assert_true(sameTransform(fitBefore, await waitForStableFit(portal)), "showing the model adds its bounds back");
+}, "Unlike visibility: hidden, display: none removes the bounds of a nested model from the portal's fit");
+
+</script>
+</body>
+</html>

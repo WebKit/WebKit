@@ -501,6 +501,7 @@ void WebModelPlayer::loadHostedModel(WebCore::NodeIdentifier nodeID, WebCore::Mo
 #if ENABLE(SPATIAL_PORTAL)
     if (hosted->childTransform || hosted->anchorNode)
         pushPortalChildTransform(nodeID);
+    pushModelHidden(nodeID);
 #endif
 
     hosted->retainedData = modelSource.data()->createNSData();
@@ -1840,6 +1841,32 @@ WebCore::TransformationMatrix WebModelPlayer::hostedModelStageTransform(WebCore:
         transform = transform * childTransformInAnchorFrame(current->childTransform.value_or(WebCore::TransformationMatrix { }), transform);
     }
     return transform;
+}
+
+std::optional<WebCore::TransformationMatrix> WebModelPlayer::fittedPortalTransformForTesting() const
+{
+    RefPtr model = m_currentModel;
+    return model ? model->fittedPortalTransformForTesting() : std::nullopt;
+}
+
+void WebModelPlayer::setModelHidden(WebCore::NodeIdentifier nodeID, bool hidden)
+{
+    ensureHostedModel(nodeID).hidden = hidden;
+    if (!m_currentModel)
+        return;
+
+    pushModelHidden(nodeID);
+    startUpdateLoopIfNeeded();
+}
+
+void WebModelPlayer::pushModelHidden(WebCore::NodeIdentifier nodeID)
+{
+    RefPtr model = m_currentModel;
+    CheckedPtr hosted = hostedModel(nodeID);
+    if (!model || !hosted || !isSpatialPortal())
+        return;
+
+    model->setModelHidden(nodeID, hosted->hidden);
 }
 
 void WebModelPlayer::pushPortalChildTransform(WebCore::NodeIdentifier nodeID)

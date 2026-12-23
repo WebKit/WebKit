@@ -147,6 +147,8 @@ public:
 #if ENABLE(SPATIAL_PORTAL)
     virtual void setPortalTransform(const WebCore::UsedPortalTransform&) { }
     virtual void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) { }
+    virtual void setModelHidden(WebCore::NodeIdentifier, bool) { }
+    virtual std::optional<WebCore::TransformationMatrix> fittedPortalTransformForTesting() const { return std::nullopt; }
 #if PLATFORM(COCOA)
     virtual void setPortalChildQuads(Vector<PortalChildQuad>&&) { }
     virtual void setSelectedPortalChild(std::optional<WebCore::NodeIdentifier>) { }

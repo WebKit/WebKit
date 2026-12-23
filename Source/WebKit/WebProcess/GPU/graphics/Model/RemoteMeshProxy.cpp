@@ -708,6 +708,26 @@ void RemoteMeshProxy::setPortalTransform(const WebCore::UsedPortalTransform& por
 #endif
 }
 
+std::optional<WebCore::TransformationMatrix> RemoteMeshProxy::fittedPortalTransformForTesting() const
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    if (m_fittedPortalTransform)
+        return WebCore::TransformationMatrix { static_cast<simd_float4x4>(*m_fittedPortalTransform) };
+#endif
+    return std::nullopt;
+}
+
+void RemoteMeshProxy::setModelHidden(WebCore::NodeIdentifier nodeID, bool hidden)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    auto sendResult = send(Messages::RemoteMesh::SetModelHidden(nodeID, hidden));
+    UNUSED_VARIABLE(sendResult);
+#else
+    UNUSED_PARAM(nodeID);
+    UNUSED_PARAM(hidden);
+#endif
+}
+
 void RemoteMeshProxy::setPortalChildTransform(WebCore::NodeIdentifier nodeID, const WebModel::Float4x4& transform)
 {
 #if ENABLE(GPU_PROCESS_MODEL)

@@ -452,6 +452,11 @@ void RemoteMesh::updatePortalChildTransform(WebCore::NodeIdentifier nodeIdentifi
     m_backing->setPortalChildTransform(nodeIdentifier, transform);
 }
 
+void RemoteMesh::setModelHidden(WebCore::NodeIdentifier nodeIdentifier, bool hidden)
+{
+    m_backing->setModelHidden(nodeIdentifier, hidden);
+}
+
 void RemoteMesh::setPortalContentSources(Vector<WebModel::PortalContentSource>&& sources, CompletionHandler<void(bool)>&& completionHandler)
 {
     MESSAGE_CHECK_COMPLETION_BASE(sources.size() <= WebModel::maximumPortalContentSources, m_streamConnection, completionHandler(false));

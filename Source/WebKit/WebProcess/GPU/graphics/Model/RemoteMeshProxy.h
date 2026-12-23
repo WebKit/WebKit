@@ -137,6 +137,8 @@ private:
 #if ENABLE(SPATIAL_PORTAL) && PLATFORM(COCOA)
     void setPortalTransform(const WebCore::UsedPortalTransform&) final;
     void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) final;
+    void setModelHidden(WebCore::NodeIdentifier, bool hidden) final;
+    std::optional<WebCore::TransformationMatrix> fittedPortalTransformForTesting() const final;
     void setPortalChildQuads(Vector<PortalChildQuad>&&) final;
     void setSelectedPortalChild(std::optional<WebCore::NodeIdentifier>) final;
     void updateSelectionOcclusionMaskBuffers(unsigned, unsigned, CompletionHandler<void(Vector<MachSendRight>&&)>&&) final;

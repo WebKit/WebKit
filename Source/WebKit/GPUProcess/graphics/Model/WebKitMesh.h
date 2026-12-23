@@ -85,6 +85,7 @@ public:
     void updateMaterial(Vector<WebModel::UpdateMaterialDescriptor>&&);
     void setTransform(const simd_float4x4&);
     void setTransform(WebCore::NodeIdentifier, const simd_float4x4&);
+    void setHidden(WebCore::NodeIdentifier, bool hidden);
     void setFOV(float);
     void setEnvironmentMap(WebModel::UpdateTextureDescriptor&&);
     void setDefaultEnvironmentMap();

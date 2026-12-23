@@ -88,6 +88,11 @@ void MeshImpl::setPortalChildTransform(WebCore::NodeIdentifier nodeIdentifier, c
     m_backing->setTransform(nodeIdentifier, transform);
 }
 
+void MeshImpl::setModelHidden(WebCore::NodeIdentifier nodeIdentifier, bool hidden)
+{
+    m_backing->setHidden(nodeIdentifier, hidden);
+}
+
 bool MeshImpl::updatePortalContentTexture(const WebModel::TypedResourceId& identifier, IOSurfaceRef surface, bool isOpaque, uint64_t bufferIdentifier)
 {
     return m_backing->updatePortalContentTexture(identifier, surface, isOpaque, bufferIdentifier);

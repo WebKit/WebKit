@@ -1,0 +1,175 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ModelProcessEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<meta charset="utf-8">
+<title>Hiding a model nested in a spatial portal with visibility: hidden or the hidden attribute</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../resources/ui-helper.js"></script>
+<script src="resources/spatial-portal-utils.js"></script>
+<script src="resources/spatial-portal-hidden-utils.js"></script>
+<script src="../model-element/resources/model-utils.js"></script>
+<script src="../model-element/resources/model-element-test-utils.js"></script>
+<style>
+    .portal { spatial: portal; width: 300px; height: 150px; }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = setUp.models;
+    await checkHiddenInPlace(setUp, model, () => model.style.visibility = "hidden", () => model.style.visibility = "");
+}, "visibility: hidden on the only model hides it in place, and removing visibility: hidden shows it again without reloading it");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = setUp.models;
+    await checkHiddenInPlace(setUp, model, () => model.style.visibility = "collapse", () => model.style.visibility = "visible");
+}, "visibility: collapse hides a model like visibility: hidden");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz", "2x2x2-center.usdz", "cube.usdz"]);
+    const [first, second] = setUp.models;
+    await checkHiddenInPlace(setUp, second, () => second.style.visibility = "hidden", () => second.style.visibility = "");
+    await checkHiddenInPlace(setUp, first, () => first.style.visibility = "hidden", () => first.style.visibility = "");
+}, "visibility: hidden on one of several models hides only that model");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz", "2x2x2-center.usdz"]);
+    const [first, second] = setUp.models;
+    first.style.visibility = "hidden";
+    second.style.visibility = "hidden";
+    await Promise.all([waitForHidden(first, true), waitForHidden(second, true)]);
+    await assertStaysLoaded(setUp.models);
+
+    first.style.visibility = "";
+    await waitForHidden(first, false);
+    assert_true(internals.spatialPortalChildIsHidden(second), "the model that is still hidden stays hidden");
+
+    second.style.visibility = "";
+    await waitForHidden(second, false);
+    await assertStaysLoaded(setUp.models);
+}, "Every model in a portal can be hidden with visibility: hidden, and they come back one by one");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz", "2x2x2-center.usdz"]);
+    const [model] = setUp.models;
+    const wrapper = document.createElement("div");
+    t.add_cleanup(() => wrapper.remove());
+    setUp.portal.appendChild(wrapper);
+    wrapper.appendChild(model);
+    await waitForModelState(model, "Loaded");
+
+    await checkHiddenInPlace(setUp, model, () => wrapper.style.visibility = "hidden", () => wrapper.style.visibility = "");
+}, "visibility: hidden on an ancestor of a model, below the portal, is inherited and hides the model");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz", "2x2x2-center.usdz"]);
+    const [model] = setUp.models;
+    const wrapper = document.createElement("div");
+    t.add_cleanup(() => wrapper.remove());
+    setUp.portal.appendChild(wrapper);
+    wrapper.appendChild(model);
+    await waitForModelState(model, "Loaded");
+
+    wrapper.style.visibility = "hidden";
+    await waitForHidden(model, true);
+
+    model.style.visibility = "visible";
+    await waitForHidden(model, false);
+
+    model.style.visibility = "";
+    await waitForHidden(model, true);
+
+    wrapper.style.visibility = "";
+    await waitForHidden(model, false);
+    await assertStaysLoaded(setUp.models);
+}, "A model that is visibility: visible inside a hidden ancestor is shown, and inherits the hidden value again when its own value is removed");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = setUp.models;
+    await checkHiddenInPlace(setUp, model, () => setUp.portal.style.visibility = "hidden", () => setUp.portal.style.visibility = "");
+}, "visibility: hidden on the portal itself is inherited by its model and hides it");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const model = document.createElement("model");
+    model.style.visibility = "hidden";
+    portal.appendChild(model);
+    const source = document.createElement("source");
+    source.src = new URL("cube.usdz", modelResourcesURL).href;
+    model.appendChild(source);
+    await model.ready;
+
+    await waitForHidden(model, true);
+    assert_equals(internals.modelElementState(model), "Loaded", "a model that is hidden from the start is loaded");
+
+    model.style.visibility = "";
+    await waitForHidden(model, false);
+    assert_equals(internals.modelElementState(model), "Loaded", "and is not reloaded when it is shown");
+    assert_equals(internals.spatialPortalChildLoadCount(model), 1, "it was loaded into the player once");
+}, "A model that is hidden before it loads is loaded hidden, and shown without a reload");
+
+promise_test(async t => {
+    const setUp = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = setUp.models;
+    const loadsBefore = internals.spatialPortalChildLoadCount(model);
+
+    model.style.display = "none";
+    await waitForModelNotLoaded(model);
+    assert_false(internals.spatialPortalChildIsHidden(model), "display: none unloads the model instead of hiding it");
+
+    model.style.display = "";
+    await waitForModelState(model, "Loaded");
+    assert_greater_than(internals.spatialPortalChildLoadCount(model), loadsBefore, "the model is loaded into the player again");
+}, "Unlike visibility: hidden, display: none loads the model again when it is removed");
+
+// The hidden attribute reaches the portal as display: none through its presentational hint, so it unloads the model; it is not an in-place hide.
+promise_test(async t => {
+    const { models } = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = models;
+
+    model.hidden = true;
+    assert_equals(getComputedStyle(model).display, "none", "the hidden attribute maps to display: none");
+    await waitForModelNotLoaded(model);
+    assert_false(internals.spatialPortalChildIsHidden(model), "the model is unloaded, not hidden in place");
+
+    model.hidden = false;
+    await waitForModelState(model, "Loaded");
+}, "The hidden attribute unloads a nested model, and removing it loads the model again");
+
+promise_test(async t => {
+    addTestStyle(t, "model { display: block; }");
+    const { models } = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = models;
+
+    model.hidden = true;
+    assert_equals(getComputedStyle(model).display, "block", "an author display value wins over the hidden attribute");
+    await UIHelper.ensureStablePresentationUpdate();
+    await sleepForSeconds(0.3);
+    assert_equals(internals.modelElementState(model), "Loaded", "the model stays loaded");
+    assert_false(internals.spatialPortalChildIsHidden(model), "and is not hidden");
+}, "With an author display: block rule the hidden attribute does not hide a nested model");
+
+promise_test(async t => {
+    addTestStyle(t, "model { display: block; } model[hidden] { display: none; }");
+    const { models } = await createPortalWithModels(t, ["cube.usdz"]);
+    const [model] = models;
+
+    model.hidden = true;
+    assert_equals(getComputedStyle(model).display, "none", "model[hidden] { display: none } wins over model { display: block }");
+    await waitForModelNotLoaded(model);
+
+    model.hidden = false;
+    assert_equals(getComputedStyle(model).display, "block");
+    await waitForModelState(model, "Loaded");
+}, "A model[hidden] { display: none } rule after an author display: block rule hides a nested model with the hidden attribute");
+
+</script>
+</body>
+</html>

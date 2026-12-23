@@ -93,6 +93,8 @@ public:
     virtual void load(NodeIdentifier, Model&, LayoutSize, bool) = 0;
     virtual void unload(NodeIdentifier);
     virtual void reload(NodeIdentifier, Model&, LayoutSize, ModelPlayerAnimationState&, std::unique_ptr<ModelPlayerTransformState>&&);
+    virtual void setModelHidden(NodeIdentifier, bool hidden);
+    virtual std::optional<TransformationMatrix> fittedPortalTransformForTesting() const;
 
     // Graphics.
     virtual void configureGraphicsLayer(GraphicsLayer&, ModelPlayerGraphicsLayerConfiguration&&) = 0;

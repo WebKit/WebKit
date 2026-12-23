@@ -73,6 +73,7 @@ private:
     void setEntityTransform(const WebModel::Float4x4&) final;
 #if ENABLE(SPATIAL_PORTAL)
     void setPortalChildTransform(WebCore::NodeIdentifier, const WebModel::Float4x4&) final;
+    void setModelHidden(WebCore::NodeIdentifier, bool hidden) final;
     bool updatePortalContentTexture(const WebModel::TypedResourceId&, IOSurfaceRef, bool, uint64_t) final;
     void removePortalContentTexture(uint64_t) final;
     void clearPortalContentTextures() final;

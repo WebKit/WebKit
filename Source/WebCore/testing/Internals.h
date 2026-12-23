@@ -1848,6 +1848,9 @@ public:
     unsigned numberOfHostedPromotedChildrenInSpatialPortal(Element&);
     bool establishesSpatialPortal(Element&);
     RefPtr<Element> spatialPortalAnchorForModel(HTMLModelElement&);
+    bool spatialPortalChildIsHidden(HTMLModelElement&);
+    unsigned spatialPortalChildLoadCount(HTMLModelElement&);
+    std::optional<Vector<double>> spatialPortalFittedTransform(Element&);
     RefPtr<Element> spatialPortalAnchorForPromotedChild(Element&);
     std::optional<Vector<double>> spatialPortalResolvedTransform(Element&);
     String effectiveEnvironmentMap(Element&);

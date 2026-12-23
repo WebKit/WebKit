@@ -80,6 +80,15 @@ void ModelPlayer::visibilityStateDidChange()
 {
 }
 
+void ModelPlayer::setModelHidden(NodeIdentifier, bool)
+{
+}
+
+std::optional<TransformationMatrix> ModelPlayer::fittedPortalTransformForTesting() const
+{
+    return std::nullopt;
+}
+
 RefPtr<ImageBuffer> ModelPlayer::snapshotCurrentFrame(const FloatSize&, const ColorSpace&)
 {
     return nullptr;
