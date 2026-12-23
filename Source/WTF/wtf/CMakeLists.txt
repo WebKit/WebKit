@@ -116,6 +116,7 @@ set(WTF_PUBLIC_HEADERS
     FunctionDispatcher.h
     FunctionPtr.h
     FunctionTraits.h
+    GCMarkingScope.h
     GenerationalSet.h
     GenericTimeMixin.h
     GetPtr.h
@@ -569,6 +570,7 @@ set(WTF_SOURCES
     FilePrintStream.cpp
     FileSystem.cpp
     FunctionDispatcher.cpp
+    GCMarkingScope.cpp
     GlobalVersion.cpp
     HashTable.cpp
     HexNumber.cpp

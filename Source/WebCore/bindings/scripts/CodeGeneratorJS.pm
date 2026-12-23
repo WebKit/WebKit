@@ -5598,6 +5598,10 @@ sub GenerateImplementation
         push(@implContent, "    auto* thisObject = uncheckedDowncast<${className}>(cell);\n");
         push(@implContent, "    ASSERT_GC_OBJECT_INHERITS(thisObject, info());\n");
         push(@implContent, "    Base::visitChildren(thisObject, visitor);\n");
+        if ($interface->extendedAttributes->{JSCustomMarkFunction} || $interface->extendedAttributes->{GenerateAddOpaqueRoot} || $interface->extendedAttributes->{ReportExtraMemoryCost}) {
+            AddToImplIncludes("<wtf/GCMarkingScope.h>");
+            push(@implContent, "    GCMarkingScope gcMarkingScope;\n");
+        }
         push(@implContent, "    thisObject->visitAdditionalChildrenInGCThread(visitor);\n") if $interface->extendedAttributes->{JSCustomMarkFunction};
         if ($interface->extendedAttributes->{GenerateAddOpaqueRoot}) {
             AddToImplIncludes("<wtf/GetPtr.h>");
@@ -5637,6 +5641,7 @@ sub GenerateImplementation
             push(@implContent, "    auto* thisObject = uncheckedDowncast<${className}>(cell);\n");
             push(@implContent, "    ASSERT_GC_OBJECT_INHERITS(thisObject, info());\n");
             push(@implContent, "    Base::visitOutputConstraints(thisObject, visitor);\n");
+            push(@implContent, "    GCMarkingScope gcMarkingScope;\n");
             push(@implContent, "    thisObject->visitAdditionalChildrenInGCThread(visitor);\n");
             push(@implContent, "}\n\n");
             push(@implContent, "template void ${className}::visitOutputConstraints(JSCell*, AbstractSlotVisitor&);\n");

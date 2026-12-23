@@ -36,6 +36,7 @@
 #include <WebCore/JSDOMWrapper.h>
 #include <WebCore/ScriptWrappableInlines.h>
 #include <WebCore/WebCoreTypedArrayController.h>
+#include <wtf/GCMarkingScope.h>
 
 namespace WebCore {
 
@@ -168,6 +169,7 @@ template<typename DOMClass> inline JSC::JSObject* getCachedWrapper(DOMWrapperWor
 
 template<typename DOMClass, typename WrapperClass> inline void cacheWrapper(DOMWrapperWorld& world, DOMClass* domObject, WrapperClass* wrapper)
 {
+    assertIsNotInGCMarkingScope();
     JSC::WeakHandleOwner* owner = wrapperOwner(world, domObject);
     if (setInlineCachedWrapper(world, domObject, wrapper, owner))
         return;
@@ -176,6 +178,7 @@ template<typename DOMClass, typename WrapperClass> inline void cacheWrapper(DOMW
 
 template<typename DOMClass, typename WrapperClass> inline void uncacheWrapper(DOMWrapperWorld& world, DOMClass* domObject, WrapperClass* wrapper)
 {
+    assertIsNotInGCMarkingScope();
     if (clearInlineCachedWrapper(world, domObject, wrapper))
         return;
     weakRemove(world.wrappers(), wrapperKey(domObject), wrapper);
