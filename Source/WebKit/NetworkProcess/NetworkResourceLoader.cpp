@@ -455,7 +455,7 @@ void NetworkResourceLoader::startNetworkLoad(ResourceRequest&& request, FirstLoa
 #endif // ENABLE(BLOCKING_OF_LOCAL_FILE_LOADS_WITHOUT_SANDBOX_EXTENSION)
 
     if (load == FirstLoad::Yes) {
-        consumeSandboxExtensions();
+        consumeSandboxExtensionsIfNeeded();
 
         if (isSynchronous() || m_parameters.maximumBufferingTime > 0_s)
             m_bufferedData.empty();
@@ -468,10 +468,6 @@ void NetworkResourceLoader::startNetworkLoad(ResourceRequest&& request, FirstLoa
 
     NetworkLoadParameters parameters = m_parameters.networkLoadParameters();
     parameters.networkActivityTracker = m_networkActivityTracker;
-    // NetworkLoadChecker::check() normally turns cookies off, but it doesn't run when
-    // serviceWorkerDidNotHandle() restarts a load because its service worker didn't respond.
-    // FIXME: Restart those loads through NetworkLoadChecker::check() instead, so that their
-    // credentials are handled as for any other load.
     m_networkLoadChecker->applyCredentialsPolicy(request, parameters.storedCredentialsPolicy);
 
     parameters.siteIsolationEnabled = connectionToWebProcess().sharedPreferencesForWebProcess()->siteIsolationEnabled;
@@ -3159,6 +3155,15 @@ void NetworkResourceLoader::serviceWorkerDidNotHandle(ServiceWorkerFetchTask* fe
     if (RefPtr serviceWorkerFetchTask = m_serviceWorkerFetchTask) {
         auto newRequest = serviceWorkerFetchTask->takeRequest();
         m_serviceWorkerFetchTask = nullptr;
+
+        if (!m_wasStarted && !m_redirectCount) {
+            // The service worker fetch task was created before NetworkLoadChecker::check() ran, so this load
+            // has not been checked yet. Start it as a regular network load so that it goes through the same
+            // checks as any other load (including capturing the first request headers used for CORS redirects).
+            LOADER_RELEASE_LOG("serviceWorkerDidNotHandle: Starting network load for request not handled by the service worker");
+            startRequest(newRequest);
+            return;
+        }
 
         if (RefPtr networkLoad = m_networkLoad)
             networkLoad->updateRequestAfterRedirection(newRequest);
