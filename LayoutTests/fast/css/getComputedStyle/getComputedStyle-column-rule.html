@@ -29,7 +29,7 @@ shouldBe("computedStyle.getPropertyCSSValue('-webkit-column-rule').item(2).getRG
 shouldBe("computedStyle.getPropertyCSSValue('-webkit-column-rule').item(2).getRGBColorValue().blue.getFloatValue(CSSPrimitiveValue.CSS_NUMBER)", "0");
 
 e.style.webkitColumnRule="10px red";
-shouldBeEqualToString("computedStyle.getPropertyValue('-webkit-column-rule')", '10px none rgb(255, 0, 0)');
+shouldBeEqualToString("computedStyle.getPropertyValue('-webkit-column-rule')", '10px rgb(255, 0, 0)');
 shouldBeEqualToString("computedStyle.getPropertyCSSValue('-webkit-column-rule').toString()", '[object CSSValueList]');
 shouldBeEqualToString("computedStyle.getPropertyCSSValue('-webkit-column-rule').cssText", '10px none rgb(255, 0, 0)');
 shouldBe("computedStyle.getPropertyCSSValue('-webkit-column-rule').length", "3");
@@ -53,7 +53,7 @@ shouldBe("computedStyle.getPropertyCSSValue('-webkit-column-rule').item(2).getRG
 
 e.style.webkitColumnRule="10px dotted blue"
 e.style.webkitColumnRuleStyle="none";
-shouldBeEqualToString("computedStyle.getPropertyValue('-webkit-column-rule')", '10px none rgb(0, 0, 255)');
+shouldBeEqualToString("computedStyle.getPropertyValue('-webkit-column-rule')", '10px rgb(0, 0, 255)');
 shouldBeEqualToString("computedStyle.getPropertyCSSValue('-webkit-column-rule').toString()", '[object CSSValueList]');
 shouldBeEqualToString("computedStyle.getPropertyCSSValue('-webkit-column-rule').cssText", '10px none rgb(0, 0, 255)');
 shouldBe("computedStyle.getPropertyCSSValue('-webkit-column-rule').length", "3");

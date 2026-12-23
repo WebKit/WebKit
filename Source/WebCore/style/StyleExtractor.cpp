@@ -509,6 +509,7 @@ WTF::String Extractor::propertyValueSerialization(CSSPropertyID propertyID, cons
 
     auto canUseShorthandSerializerForPropertyValue = [&]() {
         switch (propertyID) {
+        case CSSPropertyID::ColumnRule:
         case CSSPropertyID::Gap:
         case CSSPropertyID::GridArea:
         case CSSPropertyID::GridColumn:
