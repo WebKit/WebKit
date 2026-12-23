@@ -40,7 +40,9 @@
 #include "StyleBuilderState.h"
 #include "StyleColor.h"
 #include "StyleColorResolver.h"
+#include "StyleComputedStyle.h"
 #include "StyleCustomProperty.h"
+#include <wtf/NeverDestroyed.h>
 
 namespace WebCore::Style {
 
@@ -75,16 +77,41 @@ const AtomString& ParamSpec::name() const
     );
 }
 
-LinkParameters linkParametersForResource(const LinkParameters& fromProperty, const Vector<CSS::ParamFunction>& fromURL)
+static bool hasColorToResolve(const LinkParameters& parameters)
 {
-    if (fromURL.isEmpty())
+    for (auto& parameter : parameters) {
+        if (std::holds_alternative<Color>(parameter->resolved))
+            return true;
+    }
+    return false;
+}
+
+static ParamFunction resolvingColor(const ParamFunction& parameter, const ComputedStyle& style)
+{
+    auto* color = std::get_if<Color>(&parameter->resolved);
+    if (!color)
+        return parameter;
+
+    auto serialization = WebCore::serializationForCSS(ColorResolver { style }.colorResolvingCurrentColor(*color));
+    CSSTokenizer tokenizer { StringView { serialization } };
+    return ParamFunction { LinkParameter { parameter->spec, parameter->value, Ref { CSSVariableData::create(tokenizer.tokenRange()) } } };
+}
+
+LinkParameters linkParametersForResource(const ComputedStyle* style, const Vector<CSS::ParamFunction>& fromURL)
+{
+    static NeverDestroyed<const LinkParameters> none { CSS::Keyword::None { } };
+    auto& fromProperty = style ? style->linkParametersOutOfLine() : none.get();
+
+    if (fromURL.isEmpty() && !hasColorToResolve(fromProperty))
         return fromProperty;
 
     auto countFromProperty = fromProperty.size();
 
     return LinkParameterList::createWithSizeFromGenerator(countFromProperty + fromURL.size(), [&](size_t i) -> ParamFunction {
-        if (i < countFromProperty)
-            return fromProperty[i];
+        if (i < countFromProperty) {
+            ASSERT(style);
+            return resolvingColor(fromProperty[i], *style);
+        }
 
         auto& parameter = fromURL[i - countFromProperty];
         return ParamFunction { LinkParameter { toStyleParamSpec(parameter->spec), DeclarationValue { parameter->value.value.copyRef() } } };
@@ -111,18 +138,13 @@ static LinkParameter::ResolvedValue resolveTypedValue(const ParamSpec& spec, con
         return LinkParameter::Invalid { };
 
     // A computed <color> can still reference the element, through currentcolor or a function
-    // containing it, so it is absolutized here.
-    WTF::String serialization;
+    // containing it, so it is kept as a Color and resolved when the resource is drawn.
     if (auto* typedValue = std::get_if<CustomProperty::Value>(&property->value())) {
         if (auto* color = std::get_if<Color>(typedValue))
-            serialization = WebCore::serializationForCSS(ColorResolver { state.style() }.colorResolvingCurrentColor(*color));
+            return Color { *color };
     }
 
-    if (serialization.isNull())
-        return Ref { CSSVariableData::create(CSSParserTokenRange { property->tokens().span() }) };
-
-    CSSTokenizer tokenizer { StringView { serialization } };
-    return Ref { CSSVariableData::create(tokenizer.tokenRange()) };
+    return Ref { CSSVariableData::create(CSSParserTokenRange { property->tokens().span() }) };
 }
 
 auto CSSValueConversion<LinkParameter>::operator()(BuilderState& state, const CSSValue& value) -> LinkParameter

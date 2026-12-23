@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/CSSLinkParameter.h>
+#include <WebCore/StyleColor.h>
 #include <WebCore/StyleCustomIdent.h>
 #include <WebCore/StyleDeclarationValue.h>
 #include <WebCore/StyleTypeSpecifier.h>
@@ -82,7 +83,7 @@ struct LinkParameter {
 
     // A typed value resolves against the element it is specified on, since the resource
     // cannot see that element's style.
-    using ResolvedValue = Variant<Unresolved, Invalid, Ref<CSSVariableData>>;
+    using ResolvedValue = Variant<Unresolved, Invalid, Ref<CSSVariableData>, Color>;
 
     ParamSpec spec;
     DeclarationValue value;
@@ -113,9 +114,10 @@ struct LinkParameters : ListOrNone<LinkParameterList> {
 };
 
 // Appends the param() modifiers from a resource's url() to the parameters set by the
-// link-parameters property on the element referencing it.
+// link-parameters property of the style drawing it, and resolves any <color> value against
+// that style, so the result only holds values the resource can use as they are.
 // https://drafts.csswg.org/css-link-params/#setting
-LinkParameters linkParametersForResource(const LinkParameters& fromProperty, const Vector<CSS::ParamFunction>& fromURL);
+LinkParameters linkParametersForResource(const ComputedStyle*, const Vector<CSS::ParamFunction>& fromURL);
 
 // MARK: - Conversion
 

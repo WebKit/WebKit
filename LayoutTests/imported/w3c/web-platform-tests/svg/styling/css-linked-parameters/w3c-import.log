@@ -81,8 +81,17 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-content-replaced-element-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-content-replaced-element-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-content-replaced-element.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-animation-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-animation.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-dynamic-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-inherited-dynamic-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-inherited-dynamic.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-siblings-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-siblings-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed-siblings.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-typed.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-untyped-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/css-linked-parameters/link-parameters-currentcolor-untyped-ref.html

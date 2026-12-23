@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: a typed currentcolor parameter value follows a change to the linking element's color</title>
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#param">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="A currentcolor value in a param() of type &lt;color&gt; resolves against the current color of the linking element, so changing that color updates the image.">
+<style>
+  body { margin: 0; }
+  #target { display: block; width: 100px; height: 100px; color: red; link-parameters: param(--bg <color>: currentcolor); }
+  #target.changed { color: #0a5c2e; }
+</style>
+<img id="target" src="resources/solid.svg">
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.getElementById("target").classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

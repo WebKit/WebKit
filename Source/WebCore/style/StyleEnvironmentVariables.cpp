@@ -145,7 +145,12 @@ void EnvironmentVariables::setLinkParameters(const LinkParameters& parameters)
         WTF::switchOn(parameter->resolved,
             [&](LinkParameter::Unresolved) { set(parameter->value.value.copyRef()); },
             [](LinkParameter::Invalid) { },
-            [&](const Ref<CSSVariableData>& resolved) { set(resolved.copyRef()); }
+            [&](const Ref<CSSVariableData>& resolved) { set(resolved.copyRef()); },
+            [](const Color&) {
+                // linkParametersForResource() resolves a <color> before the parameters reach the resource.
+                ASSERT_NOT_REACHED();
+                return;
+            }
         );
     }
 

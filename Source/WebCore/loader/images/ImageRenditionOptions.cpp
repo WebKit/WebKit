@@ -67,10 +67,7 @@ ImageRenditionOptions ImageRenditionOptions::forStyle(const Document& document, 
 {
     auto options = optionsWithDocumentAppearanceAndSettings(document);
     options.useDarkAppearance = resolveUseDarkAppearance(document, style);
-    if (style)
-        options.setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters, style->linkParametersOutOfLine());
-    else
-        options.setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters);
+    options.setImageURL(document.cssParserContext(), WTF::move(url), urlLinkParameters, style);
     return options;
 }
 
@@ -81,13 +78,13 @@ ImageRenditionOptions ImageRenditionOptions::forParserContext(const CSSParserCon
     return options;
 }
 
-void ImageRenditionOptions::setImageURL(const CSSParserContext& context, URL url, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty)
+void ImageRenditionOptions::setImageURL(const CSSParserContext& context, URL url, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::ComputedStyle* style)
 {
     auto fragmentDirective = url.consumeFragmentDirective();
     auto parameters = CSSPropertyParserHelpers::parseLinkParametersFromFragmentDirective(fragmentDirective, context);
     parameters.append(urlLinkParameters);
     fragmentURL = WTF::move(url);
-    linkParameters = Style::linkParametersForResource(linkParametersProperty, parameters);
+    linkParameters = Style::linkParametersForResource(style, parameters);
 }
 
 } // namespace WebCore
