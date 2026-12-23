@@ -204,7 +204,7 @@ std::optional<SharedPreferencesForWebProcess> RemoteLegacyCDMSessionProxy::share
     if (!m_factory)
         return std::nullopt;
 
-    return factory()->sharedPreferencesForWebProcess();
+    return protect(factory())->sharedPreferencesForWebProcess();
 }
 
 } // namespace WebKit

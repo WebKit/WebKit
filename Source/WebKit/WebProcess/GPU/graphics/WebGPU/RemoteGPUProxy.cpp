@@ -103,7 +103,7 @@ void RemoteGPUProxy::initializeIPC(Ref<IPC::StreamClientConnection>&& streamConn
         if (&gpuProcessConnection->connection() != &renderingBackendIPCConnection)
             return;
         gpuProcessConnection->createGPU(m_backing, m_renderingBackend->renderingBackendIdentifier(), WTF::move(serverHandle));
-        m_gpuProcessConnection = gpuProcessConnection.get();
+        m_gpuProcessConnection = gpuProcessConnection;
         lazyInitialize(m_gpuProcessIPCConnection, Ref { gpuProcessConnection->connection() });
         lazyInitialize(m_sharedResourceCache, gpuProcessConnection->sharedResourceCache());
         didCreateGPU = true;

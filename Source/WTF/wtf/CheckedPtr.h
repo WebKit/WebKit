@@ -176,6 +176,11 @@ public:
         return *this;
     }
 
+    template<typename U> CheckedPtr& operator=(U& ref) requires std::is_convertible_v<U*, T*>
+    {
+        return *this = &ref;
+    }
+
     CheckedPtr& operator=(const CheckedPtr& other)
     {
         CheckedPtr copy { other };

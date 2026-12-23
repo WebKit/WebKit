@@ -37,6 +37,13 @@
 namespace WTF {
 enum class EnableWeakPtrThreadingAssertions : bool { No, Yes };
 
+// Objects that can make a ThreadSafeWeakPtr should only be weakly referenced through ThreadSafeWeakPtr.
+template<typename T>
+concept CanMakeThreadSafeWeakPtr = T::canMakeThreadSafeWeakPtr;
+
+#define WTF_ASSERT_CAN_MAKE_SINGLE_THREAD_WEAK_REFERENCE(T) \
+    static_assert(!CanMakeThreadSafeWeakPtr<T>, "Use ThreadSafeWeakPtr for objects that can make a ThreadSafeWeakPtr.")
+
 /**
  * @brief A non-nullable variant of WeakPtr.
  *
@@ -57,6 +64,7 @@ public:
         , m_shouldEnableAssertions(shouldEnableAssertions == EnableWeakPtrThreadingAssertions::Yes)
 #endif
     {
+        WTF_ASSERT_CAN_MAKE_SINGLE_THREAD_WEAK_REFERENCE(T);
         UNUSED_PARAM(shouldEnableAssertions);
     }
 

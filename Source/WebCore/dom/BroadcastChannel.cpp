@@ -76,37 +76,30 @@ public:
         return adoptRef(*new MainThreadBridge(channel, name));
     }
 
-    void registerChannel();
-    void unregisterChannel();
-    void postMessage(Ref<SerializedScriptValue>&&);
-    NODELETE void detach() { m_broadcastChannel = nullptr; }
+    void registerChannel(BroadcastChannel&);
+    void unregisterChannel(BroadcastChannel&);
+    void postMessage(BroadcastChannel&, Ref<SerializedScriptValue>&&);
 
     String name() const { return m_name; }
 
 private:
     MainThreadBridge(BroadcastChannel&, const String& name);
 
-    void ensureOnMainThread(Function<void(Page*)>&&);
+    void ensureOnMainThread(BroadcastChannel&, Function<void(Page*)>&&);
 
-    WeakPtr<BroadcastChannel, WeakPtrImplWithEventTargetData> m_broadcastChannel;
     const String m_name;
     PartitionedSecurityOrigin m_origin WTF_GUARDED_BY_CAPABILITY(mainThread);
 };
 
 BroadcastChannel::MainThreadBridge::MainThreadBridge(BroadcastChannel& channel, const String& name)
-    : m_broadcastChannel(channel)
-    , m_name(name)
+    : m_name(name)
     , m_origin(partitionedSecurityOriginFromContext(*protect(channel.scriptExecutionContext())).isolatedCopy())
 {
 }
 
-void BroadcastChannel::MainThreadBridge::ensureOnMainThread(Function<void(Page*)>&& task)
+void BroadcastChannel::MainThreadBridge::ensureOnMainThread(BroadcastChannel& channel, Function<void(Page*)>&& task)
 {
-    ASSERT(m_broadcastChannel);
-    if (!m_broadcastChannel)
-        return;
-
-    RefPtr context = m_broadcastChannel->scriptExecutionContext();
+    RefPtr context = channel.scriptExecutionContext();
     if (!context)
         return;
     RELEASE_ASSERT(context->isContextThread());
@@ -125,9 +118,9 @@ void BroadcastChannel::MainThreadBridge::ensureOnMainThread(Function<void(Page*)
     });
 }
 
-void BroadcastChannel::MainThreadBridge::registerChannel()
+void BroadcastChannel::MainThreadBridge::registerChannel(BroadcastChannel& channel)
 {
-    ensureOnMainThread([this, protectedThis = Ref { *this }, contextIdentifier = m_broadcastChannel->scriptExecutionContext()->identifier()](auto* page) mutable {
+    ensureOnMainThread(channel, [this, protectedThis = Ref { *this }, contextIdentifier = protect(channel.scriptExecutionContext())->identifier()](auto* page) mutable {
         assertIsMainThread();
         if (page)
             protect(page->broadcastChannelRegistry())->registerChannel(m_origin, m_name, identifier());
@@ -135,9 +128,9 @@ void BroadcastChannel::MainThreadBridge::registerChannel()
     });
 }
 
-void BroadcastChannel::MainThreadBridge::unregisterChannel()
+void BroadcastChannel::MainThreadBridge::unregisterChannel(BroadcastChannel& channel)
 {
-    ensureOnMainThread([this, protectedThis = Ref { *this }](auto* page) {
+    ensureOnMainThread(channel, [this, protectedThis = Ref { *this }](auto* page) {
         assertIsMainThread();
         if (page)
             protect(page->broadcastChannelRegistry())->unregisterChannel(m_origin, m_name, identifier());
@@ -145,9 +138,9 @@ void BroadcastChannel::MainThreadBridge::unregisterChannel()
     });
 }
 
-void BroadcastChannel::MainThreadBridge::postMessage(Ref<SerializedScriptValue>&& message)
+void BroadcastChannel::MainThreadBridge::postMessage(BroadcastChannel& channel, Ref<SerializedScriptValue>&& message)
 {
-    ensureOnMainThread([this, protectedThis = Ref { *this }, message = WTF::move(message)](auto* page) mutable {
+    ensureOnMainThread(channel, [this, protectedThis = Ref { *this }, message = WTF::move(message)](auto* page) mutable {
         assertIsMainThread();
         if (!page)
             return;
@@ -168,13 +161,12 @@ BroadcastChannel::BroadcastChannel(ScriptExecutionContext& context, const String
         Locker locker { allBroadcastChannelsLock };
         allBroadcastChannels().add(mainThreadBridge->identifier(), *this);
     }
-    mainThreadBridge->registerChannel();
+    mainThreadBridge->registerChannel(*this);
 }
 
 BroadcastChannel::~BroadcastChannel()
 {
     close();
-    m_mainThreadBridge->detach();
     {
         Locker locker { allBroadcastChannelsLock };
         allBroadcastChannels().remove(m_mainThreadBridge->identifier());
@@ -205,7 +197,7 @@ ExceptionOr<void> BroadcastChannel::postMessage(JSC::JSGlobalObject& globalObjec
         return messageData.releaseException();
     ASSERT(ports.isEmpty());
 
-    m_mainThreadBridge->postMessage(messageData.releaseReturnValue());
+    m_mainThreadBridge->postMessage(*this, messageData.releaseReturnValue());
     return { };
 }
 
@@ -215,7 +207,7 @@ void BroadcastChannel::close()
         return;
 
     m_isClosed = true;
-    m_mainThreadBridge->unregisterChannel();
+    m_mainThreadBridge->unregisterChannel(*this);
 }
 
 void BroadcastChannel::dispatchMessageTo(BroadcastChannelIdentifier channelIdentifier, Ref<SerializedScriptValue>&& message, CompletionHandler<void()>&& completionHandler)

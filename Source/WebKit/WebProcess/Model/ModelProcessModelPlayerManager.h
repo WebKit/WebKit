@@ -74,7 +74,7 @@ public:
 private:
     ModelProcessModelPlayerManager();
 
-    HashMap<WebCore::ModelPlayerIdentifier, WeakPtr<ModelProcessModelPlayer>> m_players;
+    HashMap<WebCore::ModelPlayerIdentifier, ThreadSafeWeakPtr<ModelProcessModelPlayer>> m_players;
     ThreadSafeWeakPtr<ModelProcessConnection> m_modelProcessConnection;
 };
 

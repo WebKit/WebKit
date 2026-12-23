@@ -191,7 +191,7 @@ WebTransport::WebTransport(ScriptExecutionContext& context, JSDOMGlobalObject& g
 {
     m_datagrams->attachTo(*this);
     m_datagramSource->setTransport(*this);
-    context.enqueueTaskWhenSettled(m_session->initialize(context, url, options, additionalHeaders, WebCore::clientOrigin(context)), WebCore::TaskSource::Networking, [weakThis = WeakPtr { *this }] (auto&& info) mutable {
+    context.enqueueTaskWhenSettled(m_session->initialize(context, url, options, additionalHeaders, WebCore::clientOrigin(context)), WebCore::TaskSource::Networking, [weakThis = ThreadSafeWeakPtr { *this }](auto&& info) mutable {
         RefPtr strongThis = weakThis.get();
         if (!strongThis)
             return;

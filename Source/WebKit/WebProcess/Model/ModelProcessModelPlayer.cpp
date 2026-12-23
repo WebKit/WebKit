@@ -608,7 +608,7 @@ void ModelProcessModelPlayer::setCurrentTime(WebCore::NodeIdentifier nodeID, Sec
     MonotonicTime timestamp = MonotonicTime::now();
     animationState.clockTimestampOfLastCurrentTimeSet = timestamp;
 
-    sendWithAsyncReply(Messages::ModelProcessModelPlayerProxy::SetCurrentTime(nodeID, *animationState.pendingCurrentTime), [weakThis = WeakPtr { *this }, nodeID, timestamp, completionHandler = WTF::move(completionHandler)]() mutable {
+    sendWithAsyncReply(Messages::ModelProcessModelPlayerProxy::SetCurrentTime(nodeID, *animationState.pendingCurrentTime), [weakThis = ThreadSafeWeakPtr { *this }, nodeID, timestamp, completionHandler = WTF::move(completionHandler)] mutable {
         ASSERT(RunLoop::isMain());
         if (RefPtr protectedThis = weakThis.get()) {
             auto it = protectedThis->m_animationStates.find(nodeID);
@@ -1000,7 +1000,7 @@ void ModelProcessModelPlayer::updatePortalHostedLayerContents()
 
         it->value.needsUpdate = false;
         it->value.isRequestPending = true;
-        sendWithAsyncReply(Messages::ModelProcessModelPlayerProxy::UpdatePortalHostedLayerContents(child.nodeID, child.kind, backing->renderingBackendID, backing->bufferSetID, *externalReadToken), [weakThis = WeakPtr { *this }, nodeID = child.nodeID, kind = child.kind](bool didUpdate) {
+        sendWithAsyncReply(Messages::ModelProcessModelPlayerProxy::UpdatePortalHostedLayerContents(child.nodeID, child.kind, backing->renderingBackendID, backing->bufferSetID, *externalReadToken), [weakThis = ThreadSafeWeakPtr { *this }, nodeID = child.nodeID, kind = child.kind](bool didUpdate) {
             if (RefPtr protectedThis = weakThis)
                 protectedThis->didUpdatePortalHostedLayerContents(nodeID, kind, didUpdate);
         });

@@ -3261,7 +3261,7 @@ bool GraphicsLayerCA::ensureStructuralLayer(StructuralLayerPurpose purpose)
             // If m_layer doesn't have a parent, it means it's the root layer and
             // is likely hosted by something that is not expecting to be changed
             ASSERT(structuralLayer->superlayer());
-            protect(structuralLayer->superlayer())->replaceSublayer(*structuralLayer, *layer);
+            structuralLayer->superlayer()->replaceSublayer(*structuralLayer, *layer);
 
             moveAnimations(structuralLayer.get(), layer.get());
 
@@ -5326,7 +5326,7 @@ void GraphicsLayerCA::changeLayerTypeTo(PlatformCALayer::LayerType newLayerType)
         // Skip this step if we don't have a superlayer. This is probably a benign
         // case that happens while restructuring the layer tree, and also occurs with
         // WebKit2 page overlays, which can become tiled but are out-of-tree.
-        protect(oldLayer->superlayer())->replaceSublayer(*oldLayer, newLayer);
+        oldLayer->superlayer()->replaceSublayer(*oldLayer, newLayer);
     }
 
     addUncommittedChanges(ChildrenChanged

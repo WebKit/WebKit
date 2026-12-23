@@ -31,6 +31,8 @@
 namespace WebKit {
 
 class PlatformCALayerRemoteTiledBacking final : public PlatformCALayerRemote {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(PlatformCALayerRemoteTiledBacking);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlatformCALayerRemoteTiledBacking);
     friend class PlatformCALayerRemote;
 public:
     virtual ~PlatformCALayerRemoteTiledBacking();

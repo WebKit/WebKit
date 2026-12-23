@@ -418,7 +418,7 @@ void PlatformCALayerRemote::copyContentsFromLayer(PlatformCALayer* layer)
     m_properties.notePropertiesChanged(LayerChange::ClonedContentsChanged);
 }
 
-PlatformCALayer* PlatformCALayerRemote::superlayer() const
+RefPtr<PlatformCALayer> PlatformCALayerRemote::superlayer() const
 {
     return m_superlayer.get();
 }

@@ -84,6 +84,7 @@ public:
         , m_shouldEnableAssertions(shouldEnableAssertions == EnableWeakPtrThreadingAssertions::Yes)
 #endif
     {
+        WTF_ASSERT_CAN_MAKE_SINGLE_THREAD_WEAK_REFERENCE(T);
         UNUSED_PARAM(shouldEnableAssertions);
         ASSERT_WITH_SECURITY_IMPLICATION(!object || object == m_impl->template get<T>());
     }
@@ -95,6 +96,7 @@ public:
         , m_shouldEnableAssertions(shouldEnableAssertions == EnableWeakPtrThreadingAssertions::Yes)
 #endif
     {
+        WTF_ASSERT_CAN_MAKE_SINGLE_THREAD_WEAK_REFERENCE(T);
         UNUSED_PARAM(shouldEnableAssertions);
         ASSERT_WITH_SECURITY_IMPLICATION(&object == m_impl->template get<T>());
     }

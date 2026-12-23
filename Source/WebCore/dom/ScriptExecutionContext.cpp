@@ -192,8 +192,10 @@ inline void ScriptExecutionContext::checkConsistency() const
 
 void ScriptExecutionContext::checkConsistency() const
 {
-    for (auto& messagePort : m_messagePorts)
-        ASSERT(messagePort.scriptExecutionContext() == this);
+    if (isContextThread()) {
+        for (auto& messagePort : m_messagePorts)
+            ASSERT(messagePort.scriptExecutionContext() == this);
+    }
 
     for (auto& destructionObserver : m_destructionObservers)
         ASSERT(destructionObserver.scriptExecutionContext() == this);

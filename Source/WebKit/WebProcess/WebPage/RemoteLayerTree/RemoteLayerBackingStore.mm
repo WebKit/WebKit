@@ -100,6 +100,7 @@ RemoteLayerBackingStore::RemoteLayerBackingStore(PlatformCALayerRemote& layer)
         return;
     }
 
+    m_backingStoreCollection = *collection;
     collection->backingStoreWasCreated(*this);
     lazyInitialize(m_bufferSet, protect(collection->layerTreeContext())->ensureRemoteRenderingBackendProxy()->createImageBufferSet(*CheckedPtr { this }));
 }
@@ -109,7 +110,7 @@ RemoteLayerBackingStore::~RemoteLayerBackingStore()
     if (m_bufferSet)
         m_bufferSet->close();
 
-    if (RefPtr collection = backingStoreCollection())
+    if (RefPtr collection = m_backingStoreCollection)
         collection->backingStoreWillBeDestroyed(*this);
 }
 

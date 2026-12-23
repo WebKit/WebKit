@@ -33,6 +33,7 @@
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/PlatformCALayerDelegatedContents.h>
 #include <WebCore/PlatformLayer.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/MachSendRightAnnotated.h>
 #include <wtf/WeakPtr.h>
 
@@ -59,7 +60,9 @@ struct PlatformCALayerRemoteDelegatedContents {
     std::optional<WebCore::PlaceholderFrameIdentifier> frameIdentifier;
 };
 
-class PlatformCALayerRemote : public WebCore::PlatformCALayer, public CanMakeWeakPtr<PlatformCALayerRemote> {
+class PlatformCALayerRemote : public WebCore::PlatformCALayer, public CanMakeThreadSafeCheckedPtr<PlatformCALayerRemote> {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(PlatformCALayerRemote);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlatformCALayerRemote);
 public:
     static Ref<PlatformCALayerRemote> create(WebCore::PlatformCALayer::LayerType, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
     static Ref<PlatformCALayerRemote> create(PlatformLayer *, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
@@ -87,7 +90,7 @@ public:
 
     void copyContentsFromLayer(PlatformCALayer*) override;
 
-    WebCore::PlatformCALayer* superlayer() const override;
+    RefPtr<WebCore::PlatformCALayer> superlayer() const override;
     void removeFromSuperlayer() override;
     void setSublayers(const WebCore::PlatformCALayerList&) override;
     WebCore::PlatformCALayerList sublayersForLogging() const override { return m_children; }
@@ -325,7 +328,7 @@ private:
 
     LayerProperties m_properties;
     WebCore::PlatformCALayerList m_children;
-    WeakPtr<PlatformCALayerRemote> m_superlayer;
+    CheckedPtr<PlatformCALayerRemote> m_superlayer;
     HashMap<String, Ref<WebCore::PlatformCAAnimation>> m_animations;
 
     bool m_acceleratesDrawing { false };

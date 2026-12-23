@@ -49,7 +49,7 @@ public:
     void deref() const final { RefCounted::deref(); }
 
     RemoteLegacyCDMFactoryProxy* factory() const { return m_factory.get(); }
-    NODELETE std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const;
+    std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const;
 
 private:
     friend class RemoteLegacyCDMFactoryProxy;

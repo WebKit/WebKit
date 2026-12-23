@@ -88,7 +88,7 @@ RefPtr<MediaPlayer> RemoteLegacyCDMProxy::cdmMediaPlayer(const LegacyCDM*) const
 
 std::optional<SharedPreferencesForWebProcess> RemoteLegacyCDMProxy::sharedPreferencesForWebProcess() const
 {
-    auto* factory = m_factory.get();
+    RefPtr factory = m_factory;
     if (!factory)
         return std::nullopt;
 

@@ -86,7 +86,7 @@ public:
 
     NODELETE std::optional<MediaPlayerIdentifier> playerIdentifier() const;
     virtual void setPlayerIdentifier(std::optional<MediaPlayerIdentifier>);
-    NODELETE void setVideoPresentationInterface(WeakPtr<VideoPresentationInterfaceCocoa>);
+    NODELETE void setVideoPresentationInterface(VideoPresentationInterfaceCocoa&);
 
     bool isInWindowFullscreenActive() const;
     void enterInWindowFullscreen();
@@ -128,7 +128,7 @@ protected:
     void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
     void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
-    WeakPtr<VideoPresentationInterfaceCocoa> m_videoPresentationInterface;
+    ThreadSafeWeakPtr<VideoPresentationInterfaceCocoa> m_videoPresentationInterface;
 
 private:
     std::optional<MediaPlayerIdentifier> m_playerIdentifier;
