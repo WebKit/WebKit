@@ -29,12 +29,12 @@ from buildbot.process.results import SUCCESS, FAILURE, WARNINGS, SKIPPED, RETRY
 from buildbot.test.fake.fakebuild import FakeBuild
 from buildbot.test.reactor import TestReactorMixin
 from buildbot.test.steps import ExpectShell
-from buildbot.test.steps import TestBuildStepMixin as BuildStepMixin
-from twisted.internet import error, reactor
+from twisted.internet import defer, error, reactor
 from twisted.python import failure, log
 from twisted.trial import unittest
 
 from . import generate_s3_url
+from .step_test_support import BuildStepMixin
 from .steps import *
 
 CURRENT_HOSTNAME = socket.gethostname().strip()
@@ -182,6 +182,65 @@ class BuildStepMixinAdditions(BuildStepMixin, TestReactorMixin):
         deferred_result = super(BuildStepMixinAdditions, self).run_step()
         deferred_result.addCallback(check)
         return deferred_result
+
+
+class TestBuildStepMixinAdditions(BuildStepMixinAdditions, unittest.TestCase):
+    def setUp(self):
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def _setup_build_summary(self):
+        self.expect_outcome(result=SUCCESS)
+        self.setup_step(SetBuildSummary())
+        self.build.results = SUCCESS
+        self.setProperty('build_summary', 'Passed')
+
+    def test_expectations_before_run_step(self):
+        self._setup_build_summary()
+        self.successResultOf(self.get_nth_step(0).setBuildData('summary', b'Passed', 'test'))
+        self.expect_property('build_summary', 'Passed')
+        self.expect_no_property('force_build_success')
+        self.expect_log_file('stdio', 'Setting build summary as: Passed')
+        self.expect_hidden(False)
+        self.expect_build_data('summary', b'Passed', 'test')
+        return self.run_step()
+
+    def test_incorrect_property_expectation_fails(self):
+        self._setup_build_summary()
+        self.expect_property('build_summary', 'Incorrect')
+        mismatch = self.failureResultOf(self.run_step(), AssertionError)
+        self.assertIn('build_summary', mismatch.getErrorMessage())
+
+    def _assert_late_expectations_rejected(self):
+        self.assertRaises(AssertionError, self.expect_no_property, 'name')
+        self.assertRaises(AssertionError, self.expect_property, 'name', 'value')
+        self.assertRaises(AssertionError, self.expect_outcome, SUCCESS)
+        self.assertRaises(AssertionError, self.expect_log_file, 'stdio', '')
+        self.assertRaises(AssertionError, self.expect_hidden)
+        self.assertRaises(AssertionError, self.expect_build_data, 'summary', b'Passed', 'test')
+
+    def test_rejects_expectations_after_synchronous_step(self):
+        self._setup_build_summary()
+        self.successResultOf(self.run_step())
+        self._assert_late_expectations_rejected()
+
+    @defer.inlineCallbacks
+    def test_rejects_expectations_during_and_after_asynchronous_step(self):
+        self.setup_step(WaitForDuration(duration=0))
+        self.expect_outcome(result=SUCCESS)
+        result = self.run_step()
+        try:
+            self.assertNoResult(result)
+            self._assert_late_expectations_rejected()
+        except AssertionError:
+            # A late expectation can also fail when the step finishes. Preserve the original assertion.
+            result.addErrback(lambda _: None)
+            raise
+        finally:
+            yield result
+        self._assert_late_expectations_rejected()
 
 
 class TestInstallCMake(BuildStepMixinAdditions, unittest.TestCase):
@@ -333,10 +392,9 @@ class TestPrintSwiftVersion(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Current Swift tag: swift-6.3-DEVELOPMENT-SNAPSHOT (toolchain installed)')
-        rc = self.run_step()
         self.expect_property('current_swift_tag', 'swift-6.3-DEVELOPMENT-SNAPSHOT')
         self.expect_property('has_swift_toolchain', True)
-        return rc
+        return self.run_step()
 
     def test_no_swift_toolchain(self):
         self.configureStep()
@@ -388,9 +446,8 @@ class TestPrintSwiftVersion(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Current Swift tag is unknown (toolchain installed)')
-        rc = self.run_step()
         self.expect_property('has_swift_toolchain', True)
-        return rc
+        return self.run_step()
 
 
 class TestGetSwiftTagName(BuildStepMixinAdditions, unittest.TestCase):
@@ -417,9 +474,8 @@ class TestGetSwiftTagName(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Canonical Swift tag name: swift-6.3-DEVELOPMENT-SNAPSHOT')
-        rc = self.run_step()
         self.expect_property('canonical_swift_tag', 'swift-6.3-DEVELOPMENT-SNAPSHOT')
-        return rc
+        return self.run_step()
 
     def test_success_ios(self):
         self.setup_step(GetSwiftTagName())
@@ -434,9 +490,8 @@ class TestGetSwiftTagName(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Canonical Swift tag name: swift-6.3-ios-SNAPSHOT')
-        rc = self.run_step()
         self.expect_property('canonical_swift_tag', 'swift-6.3-ios-SNAPSHOT')
-        return rc
+        return self.run_step()
 
     def test_failure_empty_file(self):
         self.configureStep()
@@ -675,17 +730,15 @@ class TestInstallSwiftOrgToolchain(BuildStepMixinAdditions, unittest.TestCase):
     def test_installed(self):
         self.expect_command(stdout='Installed Swift toolchain swift-6.4.3-RELEASE\nSwift toolchain identifier: org.swift.643202611201a\nXcode toolchain: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain\n')
         self.expect_outcome(result=SUCCESS, state_string='Installed Swift toolchain swift-6.4.3-RELEASE')
-        rc = self.run_step()
         self.expect_property('swift_toolchain_identifier', 'org.swift.643202611201a')
         self.expect_property('xcode_toolchain', '/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain')
-        return rc
+        return self.run_step()
 
     def test_already_installed(self):
         self.expect_command(stdout='Using Swift toolchain swift-6.4.3-RELEASE\nSwift toolchain identifier: org.swift.643202611201a\nXcode toolchain: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain\n')
         self.expect_outcome(result=SUCCESS, state_string='Using Swift toolchain swift-6.4.3-RELEASE')
-        rc = self.run_step()
         self.expect_property('swift_toolchain_identifier', 'org.swift.643202611201a')
-        return rc
+        return self.run_step()
 
     def test_xcode_default(self):
         self.expect_command(stdout='Using Xcode default toolchain\n')

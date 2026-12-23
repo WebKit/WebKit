@@ -46,12 +46,12 @@ from buildbot.scheduler import Triggerable
 from buildbot.test.fake.fakebuild import FakeBuild
 from buildbot.test.reactor import TestReactorMixin
 from buildbot.test.steps import Expect, ExpectShell
-from buildbot.test.steps import TestBuildStepMixin as BuildStepMixin
 from buildbot.util import identifiers as buildbot_identifiers
 from twisted.internet import defer, error, reactor
 from twisted.python import failure, log
 from twisted.trial import unittest
 
+from Shared.step_test_support import BuildStepMixin
 from Shared.steps import *
 
 from . import relevance, send_email
