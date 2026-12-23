@@ -862,17 +862,18 @@ WebPaymentCoordinator* WebPage::paymentCoordinator()
 }
 #endif
 
-void WebPage::getContentsAsAttributedString(CompletionHandler<void(const WebCore::AttributedString&)>&& completionHandler)
+void WebPage::getContentsAsAttributedString(bool useTextKit1ListMarkerFormat, CompletionHandler<void(const WebCore::AttributedString&)>&& completionHandler)
 {
     RefPtr localFrame = corePage()->localMainFrame();
     if (!localFrame)
         return completionHandler(AttributedString { });
 
+    auto listMarkerFormat = useTextKit1ListMarkerFormat ? TextKit1ListMarkerFormat::Yes : TextKit1ListMarkerFormat::No;
     auto range = makeRangeSelectingNodeContents(*protect(localFrame->document()));
     if (!localFrame->tree().containsRemoteFrame())
-        return completionHandler(attributedString(range, IgnoreUserSelectNone::No));
+        return completionHandler(attributedString(range, IgnoreUserSelectNone::No, MarkRemoteFrameContentPositions::No, listMarkerFormat));
 
-    auto string = attributedString(range, IgnoreUserSelectNone::No, MarkRemoteFrameContentPositions::Yes);
+    auto string = attributedString(range, IgnoreUserSelectNone::No, MarkRemoteFrameContentPositions::Yes, listMarkerFormat);
     auto remoteFrameContent = attributedStringsForRemoteFrames(localFrame->frameID(), { localFrame->frameID() });
     completionHandler(AttributedString::fromNSAttributedString(attributedStringByReplacingRemoteFrameMarkers(string.nsAttributedString(), remoteFrameContent)));
 }

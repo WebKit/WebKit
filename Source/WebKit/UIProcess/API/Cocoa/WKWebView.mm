@@ -6413,8 +6413,13 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
 
 - (void)_getContentsAsAttributedStringWithCompletionHandler:(void (^)(NSAttributedString *, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *, NSError *))completionHandler
 {
+    [self _getContentsAsAttributedStringUsingTextKit1ListMarkerFormat:YES completionHandler:completionHandler];
+}
+
+- (void)_getContentsAsAttributedStringUsingTextKit1ListMarkerFormat:(BOOL)useTextKit1ListMarkerFormat completionHandler:(void (^)(NSAttributedString *, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *, NSError *))completionHandler
+{
     THROW_IF_SUSPENDED;
-    _page->getContentsAsAttributedString([handler = makeBlockPtr(completionHandler)](auto& attributedString) {
+    _page->getContentsAsAttributedString(useTextKit1ListMarkerFormat, [handler = makeBlockPtr(completionHandler)](auto& attributedString) {
         if (auto string = attributedString.nsAttributedString())
             handler(string.get(), attributedString.documentAttributesAsNSDictionary().get(), nil);
         else

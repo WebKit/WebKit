@@ -415,6 +415,14 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 
         webView.get().navigationDelegate = navigationDelegate.get();
 
+        bool useTextKit1ListMarkerFormat = true;
+        if (auto* listMarkerFormatOption = dynamic_objc_cast<NSNumber>(options[NSTextKit1ListMarkerFormatDocumentOption]))
+            useTextKit1ListMarkerFormat = listMarkerFormatOption.boolValue;
+ALLOW_NEW_API_WITHOUT_GUARDS_BEGIN
+        else if ([NSTextList respondsToSelector:@selector(includesTextListMarkers)])
+            useTextKit1ListMarkerFormat = NSTextList.includesTextListMarkers;
+ALLOW_NEW_API_WITHOUT_GUARDS_END
+
         if (auto* textZoomFactor = dynamic_objc_cast<NSNumber>(options[PAL::NSTextSizeMultiplierDocumentOption]))
             webView.get()._textZoomFactor = textZoomFactor.doubleValue;
         else
@@ -481,7 +489,7 @@ static NSMutableArray<NSURL *> *readOnlyAccessPathsSingleton()
 
             navigationDelegate = nil;
 
-            [webView _getContentsAsAttributedStringWithCompletionHandler:^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *documentAttributes, NSError *error) {
+            [webView _getContentsAsAttributedStringUsingTextKit1ListMarkerFormat:useTextKit1ListMarkerFormat completionHandler:^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *documentAttributes, NSError *error) {
                 if (error)
                     return cancel(WKErrorUnknown, error);
                 finish(attributedString, documentAttributes, nil);

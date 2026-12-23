@@ -2661,7 +2661,7 @@ private:
     void getContentsAsString(CompletionHandler<void(const String&)>&&);
     void getContentsOfAllFramesAsString(CompletionHandler<void(HashMap<WebCore::FrameIdentifier, String>&&)>&&);
 #if PLATFORM(COCOA)
-    void getContentsAsAttributedString(CompletionHandler<void(const WebCore::AttributedString&)>&&);
+    void getContentsAsAttributedString(bool useTextKit1ListMarkerFormat, CompletionHandler<void(const WebCore::AttributedString&)>&&);
     void getSelectionAsAttributedStringForTesting(CompletionHandler<void(const WebCore::AttributedString&)>&&);
 #endif
 #if ENABLE(MHTML)
