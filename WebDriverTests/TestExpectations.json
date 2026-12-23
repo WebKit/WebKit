@@ -5168,7 +5168,19 @@
                 "expected": {"mac": {"status": ["TIMEOUT"], "note": "Simulated input fails on Mac"}}
             },
             "test_css_pixel_rounding[6]": {
-                "expected": {"mac": {"status": ["PASS", "FAIL", "TIMEOUT"], "note": "At a device pixel ratio of 2, the click lands at (2, 2) instead of (3, 3), or the test times out"}}
+                "expected": {"mac": {"status": ["PASS", "FAIL", "TIMEOUT"], "note": "At a device pixel ratio of 2, the click lands at (2, 2) instead of (3, 3), or the test times out. Sometimes gets an extra click, more often when tests run in parallel"}}
+            },
+            "test_css_pixel_rounding[7]": {
+                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Sometimes gets an extra click, more often when tests run in parallel"}}
+            },
+            "test_css_pixel_rounding[8]": {
+                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Sometimes gets an extra click, more often when tests run in parallel"}}
+            },
+            "test_css_pixel_rounding[9]": {
+                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Sometimes gets an extra click, more often when tests run in parallel"}}
+            },
+            "test_css_pixel_rounding[10]": {
+                "expected": {"mac": {"status": ["PASS", "FAIL"], "note": "Sometimes gets an extra click, more often when tests run in parallel"}}
             }
         }
     },

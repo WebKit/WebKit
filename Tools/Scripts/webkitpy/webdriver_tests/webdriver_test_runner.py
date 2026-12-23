@@ -119,8 +119,14 @@ class WebDriverTestRunner(object):
             if not os.path.isfile(os.path.join(self._tests_dir, test)):
                 _log.warning('Test %s does not exist' % test)
 
-        env = self._display_driver._setup_environ_for_test()
-        self._runners = [runner_cls(self._port, driver, env, self._expectations) for runner_cls in self.RUNNER_CLASSES]
+        # run-webdriver-tests stops the display in teardown() only once this returns, so stop it when this fails, for
+        # example on an error in WebDriverTests/SerialTests.txt.
+        try:
+            env = self._display_driver._setup_environ_for_test()
+            self._runners = [runner_cls(self._port, driver, env, self._expectations) for runner_cls in self.RUNNER_CLASSES]
+        except BaseException:
+            self._display_driver.stop()
+            raise
 
     def teardown(self):
         self._display_driver.stop()
@@ -259,6 +265,8 @@ class WebDriverTestRunner(object):
             results['test'] = result.test
             results['status'] = result.status
             results['message'] = result.message
+            if result.duration is not None:
+                results['duration'] = round(result.duration, 2)
             results['subtests'] = []
             for name, status, message, backtrace in result.subtest_results:
                 subtest = {}

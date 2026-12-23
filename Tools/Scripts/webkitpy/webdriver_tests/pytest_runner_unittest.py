@@ -144,6 +144,7 @@ class PytestRunnerTimeoutTest(unittest.TestCase):
             with open(result_path) as f:
                 result = json.load(f)
         self.assertEqual(result['harness'][0], harness, 'Harness result %s. The output of the test run ended with:\n%s' % (result['harness'], self.end_of(output)))
+        self.harness = result['harness']
         self.restarts = result['restarts']
         self.output = output.decode('utf-8', 'replace')
         # The last result of each subtest: a subtest that passes and then fails in teardown has two.
@@ -155,6 +156,19 @@ class PytestRunnerTimeoutTest(unittest.TestCase):
                 block()
         '''), {'test_blocks': 'TIMEOUT'})
         # The stack of the test process shows where the test was stuck.
+        self.assertRegex(self.output, r'File ".*test_timeouts\.py", line \d+ in block')
+
+    def test_stacks_are_written_by_the_harness(self):
+        # In a worker of a parallel run, the test process shares its stderr with the other workers, so writing the stacks
+        # there would splice them into other lines.
+        self.assertEqual(self.run_tests('''
+            import os
+
+
+            def test_blocks():
+                os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
+                block()
+        '''), {'test_blocks': 'TIMEOUT'})
         self.assertRegex(self.output, r'File ".*test_timeouts\.py", line \d+ in block')
 
     def test_async_test_waits_forever(self):
@@ -479,3 +493,46 @@ class PytestRunnerTimeoutTest(unittest.TestCase):
             def test_fails(session):
                 assert False
         '''), {'test_sync': 'PASS', 'test_async': 'PASS', 'test_fails': 'FAIL'})
+
+    def test_needs_to_run_serially(self):
+        # Like a test that sends Fullscreen Window while other tests run. The test process waits, and is replaced.
+        self.assertEqual(self.run_tests('''
+            def test_before():
+                pass
+
+
+            def test_goes_fullscreen():
+                launches.report(('serial', 'Fullscreen Window'))
+                block()
+
+
+            def test_never_runs():
+                pass
+        ''', harness='SERIAL'), {'test_before': 'PASS'})
+        self.assertEqual(self.harness, ['SERIAL', 'Fullscreen Window'])
+        self.assertEqual(self.restarts, 1)
+
+    def test_needs_to_run_serially_and_the_restart_fails(self):
+        # Then the test file can't run again, and the next one mustn't get a driver that didn't restart.
+        self.run_tests('''
+            def test_goes_fullscreen():
+                launches.report(('serial', 'Fullscreen Window'))
+                block()
+        ''', harness='ERROR', restart_fails=True)
+        self.assertIn('Stopped before Fullscreen Window, and the restart failed', self.harness[1])
+
+    def test_output_and_logging(self):
+        # The test process sends them to the process that runs the tests, which writes them out.
+        self.run_tests('''
+            import logging
+            import sys
+
+
+            def test_prints_and_logs():
+                print('printed by the test')
+                sys.stderr.write('written to stderr by the test\\n')
+                logging.getLogger('webdriver-test').error('logged by the test')
+        ''')
+        self.assertIn('printed by the test', self.output)
+        self.assertIn('written to stderr by the test', self.output)
+        self.assertIn('logged by the test', self.output)

@@ -27,6 +27,8 @@ class WebDriverTestResult(object):
         self.test = test
         self.status = status
         self.message = message
+        # In seconds, from the start of the test file to its end, including any restarts.
+        self.duration = None
         self.subtest_results = []
 
     def add_subtest_results(self, subtest, status, message, backtrace):
