@@ -289,6 +289,8 @@ void NetworkResourceLoader::startRequest(const ResourceRequest& newRequest)
     ASSERT(!m_wasStarted);
     m_wasStarted = true;
 
+    logTopFrameNavigationActivityIfNecessary();
+
     m_networkLoadChecker->check(ResourceRequest { newRequest }, this, [weakThis = WeakPtr { *this }](auto&& result) {
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
@@ -2029,6 +2031,19 @@ std::optional<Seconds> NetworkResourceLoader::validateCacheEntryForMaxAgeCapVali
     return std::nullopt;
 }
 
+void NetworkResourceLoader::logTopFrameNavigationActivityIfNecessary()
+{
+    if (!isMainFrameLoad())
+        return;
+
+    CheckedPtr networkSession = protect(connectionToWebProcess())->networkSession();
+    if (!networkSession)
+        return;
+
+    if (RefPtr resourceLoadStatistics = networkSession->resourceLoadStatistics())
+        resourceLoadStatistics->logTopFrameNavigationActivity();
+}
+
 void NetworkResourceLoader::willSendRedirectedRequest(ResourceRequest&& request, ResourceRequest&& redirectRequest, ResourceResponse&& redirectResponse, CompletionHandler<void(WebCore::ResourceRequest&&)>&& completionHandler)
 {
     willSendRedirectedRequestInternal(WTF::move(request), WTF::move(redirectRequest), WTF::move(redirectResponse), IsFromServiceWorker::No, WTF::move(completionHandler));
@@ -2043,6 +2058,7 @@ void NetworkResourceLoader::willSendRedirectedRequestInternal(ResourceRequest&& 
 {
     LOADER_RELEASE_LOG("willSendRedirectedRequest:");
     ++m_redirectCount;
+    logTopFrameNavigationActivityIfNecessary();
     m_redirectResponse = redirectResponse;
     if (!m_firstResponseURL.isValid())
         m_firstResponseURL = redirectResponse.url();

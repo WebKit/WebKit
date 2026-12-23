@@ -1193,6 +1193,12 @@ WKRetainPtr<WKTypeRef> TestInvocation::didReceiveSynchronousMessageFromInjectedB
         return nullptr;
     }
 
+    if (WKStringIsEqualToUTF8CString(messageName, "SetStatisticsDataRecordsRemovalPostponement")) {
+        auto messageBodyDictionary = dictionaryValue(messageBody);
+        TestController::singleton().setStatisticsDataRecordsRemovalPostponement(doubleValue(messageBodyDictionary, "QuietPeriod"), doubleValue(messageBodyDictionary, "MaximumPostponement"));
+        return nullptr;
+    }
+
     if (WKStringIsEqualToUTF8CString(messageName, "SetStatisticsGrandfatheringTime")) {
         TestController::singleton().setStatisticsGrandfatheringTime(doubleValue(messageBody));
         return nullptr;

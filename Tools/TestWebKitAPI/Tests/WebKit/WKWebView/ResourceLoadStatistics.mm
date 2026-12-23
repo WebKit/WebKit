@@ -2837,6 +2837,7 @@ static bool siteHasLocalStorageAfterStatisticsProcessing(WKWebsiteDataStore *dat
     Util::run(&done);
 
     WKWebsiteDataStoreSetStatisticsMinimumTimeBetweenDataRecordsRemoval(dataStoreRef, 3600);
+    WKWebsiteDataStoreSetStatisticsDataRecordsRemovalPostponement(dataStoreRef, 0, 0);
 
     done = false;
     [dataStore _processStatisticsAndDataRecords:[&] {

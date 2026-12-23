@@ -1,0 +1,4 @@
+Checks that ITP's website data removal is postponed during a top frame navigation flow that starts with a cross-site redirect in a new window and continues with same-site navigations, like a single sign-on flow that an app opens in a new browser tab. Postponing removal doesn't exempt any site from it.
+Cookie present right after the removal pass: true
+Cookie removed after top frame navigations settle: true
+

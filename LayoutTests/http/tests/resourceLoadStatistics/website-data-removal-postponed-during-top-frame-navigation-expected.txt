@@ -1,0 +1,3 @@
+Cookie present right after the removal pass: true
+Cookie removed after top frame navigations settle: true
+

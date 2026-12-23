@@ -939,6 +939,19 @@ void WebResourceLoadStatisticsStore::logFrameNavigation(RegistrableDomain&& targ
     });
 }
 
+void WebResourceLoadStatisticsStore::logTopFrameNavigationActivity()
+{
+    ASSERT(RunLoop::isMain());
+
+    if (isEphemeral())
+        return;
+
+    postTask([](auto& store) {
+        if (RefPtr statisticsStore = store.m_statisticsStore)
+            statisticsStore->logTopFrameNavigationActivity();
+    });
+}
+
 void WebResourceLoadStatisticsStore::logUserInteraction(RegistrableDomain&& domain, CompletionHandler<void()>&& completionHandler)
 {
     RELEASE_ASSERT(RunLoop::isMain());
@@ -1420,6 +1433,23 @@ void WebResourceLoadStatisticsStore::setMinimumTimeBetweenDataRecordsRemoval(Sec
     postTask([seconds, completionHandler = WTF::move(completionHandler)](auto& store) mutable  {
         if (RefPtr statisticsStore = store.m_statisticsStore)
             statisticsStore->setMinimumTimeBetweenDataRecordsRemoval(seconds);
+
+        postTaskReply(WTF::move(completionHandler));
+    });
+}
+
+void WebResourceLoadStatisticsStore::setDataRecordsRemovalPostponement(Seconds quietPeriod, Seconds maximumPostponement, CompletionHandler<void()>&& completionHandler)
+{
+    ASSERT(RunLoop::isMain());
+
+    if (isEphemeral()) {
+        completionHandler();
+        return;
+    }
+
+    postTask([quietPeriod, maximumPostponement, completionHandler = WTF::move(completionHandler)](auto& store) mutable  {
+        if (RefPtr statisticsStore = store.m_statisticsStore)
+            statisticsStore->setDataRecordsRemovalPostponement(quietPeriod, maximumPostponement);
 
         postTaskReply(WTF::move(completionHandler));
     });

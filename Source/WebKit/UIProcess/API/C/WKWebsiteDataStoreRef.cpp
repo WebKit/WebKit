@@ -384,6 +384,11 @@ void WKWebsiteDataStoreSetStatisticsMinimumTimeBetweenDataRecordsRemoval(WKWebsi
     protect(WebKit::toImpl(dataStoreRef))->setMinimumTimeBetweenDataRecordsRemoval(Seconds { seconds }, []() { });
 }
 
+void WKWebsiteDataStoreSetStatisticsDataRecordsRemovalPostponement(WKWebsiteDataStoreRef dataStoreRef, double quietPeriodSeconds, double maximumPostponementSeconds)
+{
+    protect(WebKit::toImpl(dataStoreRef))->setDataRecordsRemovalPostponement(Seconds { quietPeriodSeconds }, Seconds { maximumPostponementSeconds }, [] { });
+}
+
 void WKWebsiteDataStoreSetStatisticsGrandfatheringTime(WKWebsiteDataStoreRef dataStoreRef, double seconds)
 {
     protect(WebKit::toImpl(dataStoreRef))->setGrandfatheringTime(Seconds { seconds }, []() { });

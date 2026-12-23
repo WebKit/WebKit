@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="resources/util.js"></script>
+</head>
+<body>
+<div>Checks that ITP's website data removal is postponed during a top frame navigation flow that starts with a cross-site
+redirect in a new window and continues with same-site navigations, like a single sign-on flow that an app opens in a new
+browser tab. Postponing removal doesn't exempt any site from it.</div>
+<pre id="output"></pre>
+<script>
+    const origin = "http://127.0.0.1:8000";
+    const output = document.getElementById("output");
+    const hasCookie = () => document.cookie.includes("tracker=value");
+    let popup;
+
+    function finish() {
+        popup.close();
+        document.cookie = "tracker=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        setEnableFeature(false, () => testRunner.notifyDone());
+    }
+
+    window.addEventListener("message", async event => {
+        if (event.data != "navigation-flow-in-progress")
+            return;
+
+        await testRunner.statisticsProcessStatisticsAndDataRecords();
+        output.textContent += "Cookie present right after the removal pass: " + hasCookie() + "\n";
+
+        while (hasCookie())
+            await new Promise(resolve => setTimeout(resolve, 100));
+        output.textContent += "Cookie removed after top frame navigations settle: true\n";
+        finish();
+    });
+
+    if (window.testRunner && window.internals) {
+        testRunner.dumpAsText();
+        testRunner.waitUntilDone();
+
+        setEnableFeature(true, () => {
+            testRunner.setStatisticsDataRecordsRemovalPostponement(2, 120);
+            testRunner.setStatisticsShouldClassifyResourcesBeforeDataRecordsRemoval(false);
+            testRunner.setStatisticsPrevalentResource(origin, true, () => {
+                testRunner.setStatisticsHasHadUserInteraction(origin, false, () => {
+                    document.cookie = "tracker=value; path=/";
+                    const flowURL = origin + "/resourceLoadStatistics/resources/same-site-navigation-hop.html?hop=0";
+                    popup = window.open("http://localhost:8000/resources/redirect.py?url=" + encodeURIComponent(flowURL));
+                });
+            });
+        });
+    }
+</script>
+</body>
+</html>

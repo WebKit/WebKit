@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="resources/util.js"></script>
+</head>
+<body>
+<div>Checks that continuous top frame navigation can't postpone ITP's website data removal forever. Once removal has
+been postponed for the maximum postponement, it runs even though navigations haven't settled.</div>
+<script>
+    const origin = "http://127.0.0.1:8000";
+
+    if (window.testRunner && window.internals) {
+        testRunner.dumpAsText();
+        testRunner.waitUntilDone();
+
+        setEnableFeature(true, () => {
+            testRunner.setStatisticsDataRecordsRemovalPostponement(2, 4);
+            testRunner.setStatisticsShouldClassifyResourcesBeforeDataRecordsRemoval(false);
+            testRunner.setStatisticsPrevalentResource(origin, true, () => {
+                testRunner.setStatisticsHasHadUserInteraction(origin, false, () => {
+                    document.cookie = "tracker=value; path=/";
+                    location.href = "http://localhost:8000/resourceLoadStatistics/resources/top-frame-navigation-hop.html?mode=continuous&hop=0";
+                });
+            });
+        });
+    }
+</script>
+</body>
+</html>
