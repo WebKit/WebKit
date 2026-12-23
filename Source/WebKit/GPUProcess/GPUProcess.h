@@ -258,6 +258,9 @@ private:
 #if PLATFORM(GTK) || PLATFORM(WPE)
     void stopRunLoop() override;
 #endif
+#if PLATFORM(COCOA) && ENABLE(VIDEO_TARGET)
+    void handleXPCEndpointMessage(id, const String& messageName) final;
+#endif
 
     void tryExitIfUnused();
     bool canExitUnderMemoryPressure() const;

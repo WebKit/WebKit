@@ -122,6 +122,9 @@ public:
     
 #if PLATFORM(COCOA)
     bool parentProcessHasEntitlement(ASCIILiteral entitlement);
+
+    // Called on the main thread. Takes id, not xpc_object_t, which is a different type in C++ and Objective-C++.
+    virtual void handleXPCEndpointMessage(id, const String& messageName) { }
 #endif
 
 #if ENABLE(CFPREFS_DIRECT_MODE)

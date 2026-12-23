@@ -56,6 +56,11 @@
 #import "WKProcessExtension.h"
 #endif
 
+#if ENABLE(VIDEO_TARGET)
+#import "VideoReceiverEndpointManager.h"
+#import "VideoReceiverEndpointMessage.h"
+#endif
+
 #if HAVE(SYSTEM_STATUS)
 #import "SystemStatusSPI.h"
 #import <pal/ios/SystemStatusSoftLink.h>
@@ -235,6 +240,30 @@ void GPUProcess::unregisterMemoryAttributionID(const String& attributionID, Comp
 #endif
 }
 #endif
+#endif
+
+#if ENABLE(VIDEO_TARGET)
+void GPUProcess::handleXPCEndpointMessage(id message, const String& messageName)
+{
+    if (messageName == VideoReceiverEndpointMessage::messageName()) {
+        auto endpointMessage = VideoReceiverEndpointMessage::decode(message);
+        if (!endpointMessage.processIdentifier())
+            return;
+
+        if (RefPtr connection = webProcessConnection(*endpointMessage.processIdentifier()))
+            connection->videoReceiverEndpointManager().handleVideoReceiverEndpointMessage(endpointMessage);
+        return;
+    }
+
+    if (messageName == VideoReceiverSwapEndpointsMessage::messageName()) {
+        auto endpointMessage = VideoReceiverSwapEndpointsMessage::decode(message);
+        if (!endpointMessage.processIdentifier())
+            return;
+
+        if (RefPtr connection = webProcessConnection(*endpointMessage.processIdentifier()))
+            connection->videoReceiverEndpointManager().handleVideoReceiverSwapEndpointsMessage(endpointMessage);
+    }
+}
 #endif
 
 void GPUProcess::postWillTakeSnapshotNotification(CompletionHandler<void()>&& completionHandler)
