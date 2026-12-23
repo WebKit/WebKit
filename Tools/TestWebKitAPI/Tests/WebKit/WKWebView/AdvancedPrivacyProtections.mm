@@ -325,6 +325,17 @@ TEST(AdvancedPrivacyProtections, ConsistentlyRemoveTrackingQueryParametersWhenPr
     EXPECT_WK_STREQ(@"https://bundle-file/simple.html?garply=20", [webView URL].absoluteString);
 }
 
+TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersCaseInsensitively)
+{
+    [TestProtocol registerWithScheme:@"https"];
+    QueryParameterRequestSwizzler swizzler { @[ @"foo", @"bar", @"Qux" ], @[ @"", @"", @"" ], @[ @"", @"", @"" ] };
+
+    RetainPtr webView = createWebViewLinkDecorationFiltering();
+    auto url = [NSURL URLWithString:@"https://bundle-file/simple.html?FOO=10&garply=20&bAr=30&qux=40&QUX=50"];
+    [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:url]];
+    EXPECT_WK_STREQ("https://bundle-file/simple.html?garply=20", [webView URL].absoluteString);
+}
+
 TEST(AdvancedPrivacyProtections, DoNotRemoveTrackingQueryParametersWhenResourceLoadStatisticsAreDisabled)
 {
     [TestProtocol registerWithScheme:@"https"];
@@ -735,6 +746,8 @@ TEST(AdvancedPrivacyProtections, TrackingQueryParametersWith8BitValues)
     testURL(@"https://bundle-file/simple.html?foo=255&level=high", @"https://bundle-file/simple.html?foo=255&level=high", @"https://bundle-file/simple.html");
     testURL(@"https://bundle-file/simple.html?foo=123&foo=045&foo=200&level=high", @"https://bundle-file/simple.html?foo=123&level=high", @"https://bundle-file/simple.html");
     testURL(@"https://bundle-file/simple.html?foo=abc&foo=045&foo=200&level=high", @"https://bundle-file/simple.html?foo=045&level=high", @"https://bundle-file/simple.html");
+    testURL(@"https://bundle-file/simple.html?foo=123&FOO=045&level=high", @"https://bundle-file/simple.html?foo=123&level=high", @"https://bundle-file/simple.html");
+    testURL(@"https://bundle-file/simple.html?FOO=123&foo=045&level=high", @"https://bundle-file/simple.html?FOO=123&level=high", @"https://bundle-file/simple.html");
 
     testURL(@"https://bundle-file/simple.html?foo=%2B12&level=high", @"https://bundle-file/simple.html?level=high", @"https://bundle-file/simple.html");
     testURL(@"https://bundle-file/simple.html?foo=%2b12&level=high", @"https://bundle-file/simple.html?level=high", @"https://bundle-file/simple.html");
@@ -1252,6 +1265,23 @@ TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
     EXPECT_EQ(2U, [results count]);
     EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:1]);
 }
+
+#if defined(HAS_WEB_PRIVACY_LINK_FILTERING_RULE_PATH)
+
+TEST(AdvancedPrivacyProtections, HideQueryParameterMatchingLinkComponentRuleCaseInsensitively)
+{
+    // Both parameters are allowed, so only the query rule can hide "TrackMe".
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"TrackMe", @"keep" ], @[ @"firstparty.com", @"firstparty.com" ] };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"query\", \"key\": \"trackme\", \"domain\": \"firstparty.com\" }]" };
+
+    auto results = documentURLsSeenByScripts(@"custom://firstparty.com/index.html?TrackMe=1&keep=2");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: custom://firstparty.com/index.html?TrackMe=1&keep=2", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/index.html?keep=2", [results objectAtIndex:1]);
+}
+
+#endif // defined(HAS_WEB_PRIVACY_LINK_FILTERING_RULE_PATH)
 
 // Returns what a first-party inline script and a third-party script see for document.domain and window.origin, in that order.
 static RetainPtr<NSArray<NSString *>> domainsAndOriginsSeenByScripts(NSString *requestURLString, bool enableDocumentURLMutation = true)

@@ -33,6 +33,7 @@
 #include <WebCore/TextManipulationControllerExclusionRule.h>
 #include <WebCore/UserActivity.h>
 #include <WebCore/VisibleSelection.h>
+#include <wtf/text/StringHash.h>
 
 #if PLATFORM(IOS_FAMILY) && ENABLE(UNIFIED_PDF)
 #include "PDFDisplayMode.h"
@@ -75,7 +76,8 @@ struct WebPage::Internals {
         HashSet<WebCore::RegistrableDomain> domains;
         Vector<String> paths;
     };
-    HashMap<String, LinkDecorationFilteringConditionals> linkDecorationFilteringData;
+    // Query parameter names are matched case-insensitively (ASCII only)
+    HashMap<String, LinkDecorationFilteringConditionals, ASCIICaseInsensitiveHash> linkDecorationFilteringData;
     HashMap<WebCore::RegistrableDomain, HashSet<String>> allowedQueryParametersForAdvancedPrivacyProtections;
     Vector<WebCore::DocumentURLMutationData> documentURLMutationData;
 #endif
