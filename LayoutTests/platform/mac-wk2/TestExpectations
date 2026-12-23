@@ -2817,7 +2817,6 @@ webkit.org/b/336822 [ x86_64 ] fast/webgpu/regression/repro_176812014.html [ Pas
 webkit.org/b/336927 [ arm64 ] http/tests/site-isolation/scrolling/positioned-node-in-iframe-after-cancelled-main-frame-navigation.html [ Pass Failure ]
 webkit.org/b/336971 http/tests/site-isolation/inspector/debugger/pause-holds-documents-created-during-pause.html [ Pass Failure Timeout Crash ]
 webkit.org/b/336990 http/tests/inspector/network/fetch-response-body-304.html [ Pass Failure ]
-webkit.org/b/336995 [ Debug x86_64 ] http/tests/site-isolation/post-message-forged-provisional-url-change.html [ Timeout ]
 webkit.org/b/336997 [ Debug ] imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability-av1.html [ Pass Failure ]
 webkit.org/b/337044 http/tests/site-isolation/fullscreen-exit-from-parent-exits-cross-site-iframe.html [ Pass Failure ]
 webkit.org/b/337070 [ GoldenGate Release ] editing/selection/click-in-margins-inside-editable-div.html [ Pass Failure ]
@@ -2831,3 +2830,5 @@ webkit.org/b/337136 http/tests/site-isolation/scrolling/wheel-scroll-listbox-in-
 webkit.org/b/337143 http/tests/site-isolation/move-cross-site-iframe-without-resizing.html [ Pass Failure ]
 webkit.org/b/337145 http/tests/site-isolation/edge-sampling-cross-site-iframe-top-locked.html [ Pass Failure ]
 webkit.org/b/337153 http/tests/site-isolation/inspector/dom/highlight-page-wide-parts-frame-target.html [ Pass Timeout ]
+webkit.org/b/337324 [ Debug ] http/tests/site-isolation/post-message-forged-frame-commit.html [ Pass Timeout ]
+webkit.org/b/337324 [ Debug ] http/tests/site-isolation/post-message-forged-provisional-url-change.html [ Pass Timeout ]
