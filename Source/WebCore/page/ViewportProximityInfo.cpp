@@ -156,6 +156,11 @@ std::optional<ViewportProximityInfo> viewportProximityInfoForRange(const SimpleR
     if (auto frameClip = ancestorFrameClipInRootView(document))
         visibleBounds.intersect(*frameClip);
 
+    if (rootView && !rootView->frame().isMainFrame()) {
+        if (auto visibleRectInLocalRoot = rootView->visibleRectFromParentFrameProcess())
+            visibleBounds.intersect(FloatRect { *visibleRectInLocalRoot });
+    }
+
     return viewportProximityInfo(visibleBounds, *viewport);
 }
 
