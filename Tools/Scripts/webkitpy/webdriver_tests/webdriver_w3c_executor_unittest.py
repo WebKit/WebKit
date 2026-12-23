@@ -24,6 +24,7 @@ import unittest
 from unittest import mock
 
 # Puts the WPT webdriver client on the path.
+from webkitpy.webdriver_tests import webdriver_w3c_executor
 from webkitpy.webdriver_tests.webdriver_w3c_executor import WebDriverW3CExecutor
 
 from webdriver.transport import HTTPWireProtocol  # noqa: E402
@@ -77,3 +78,98 @@ class ReportingLaunchesTest(unittest.TestCase):
         with WebDriverW3CExecutor._reporting_launches(self.reports.append):
             self.assertIsNot(HTTPWireProtocol.send, self.send)
         self.assertIs(HTTPWireProtocol.send, self.send)
+
+
+class TeardownTest(unittest.TestCase):
+
+    def setUp(self):
+        self.executor = WebDriverW3CExecutor.__new__(WebDriverW3CExecutor)
+        self.executor.protocol = None
+        self.executor._test_process = mock.Mock()
+        self.executor.browser = mock.Mock()
+        self.executor.browser.stop.return_value = True
+
+    def test_teardown_stops_test_process_and_browser(self):
+        test_process = self.executor._test_process
+        with mock.patch.object(webdriver_w3c_executor, '_log') as log:
+            self.executor.teardown()
+        log.error.assert_not_called()
+        test_process.stop.assert_called_once_with()
+        self.assertIsNone(self.executor._test_process)
+        self.executor.browser.stop.assert_called_once_with(force=True)
+
+    def test_teardown_stops_browser_when_test_process_stop_raises(self):
+        self.executor._test_process.stop.side_effect = RuntimeError('test process stop failure')
+        with self.assertRaisesRegex(RuntimeError, 'test process stop failure'):
+            self.executor.teardown()
+        self.executor.browser.stop.assert_called_once_with(force=True)
+        self.assertIsNone(self.executor._test_process)
+
+    def test_teardown_stops_browser_when_protocol_teardown_raises(self):
+        self.executor.protocol = mock.Mock()
+        self.executor.protocol.teardown.side_effect = RuntimeError('protocol teardown failure')
+        with self.assertRaisesRegex(RuntimeError, 'protocol teardown failure'):
+            self.executor.teardown()
+        self.executor.browser.stop.assert_called_once_with(force=True)
+
+    def test_teardown_logs_when_browser_stop_fails(self):
+        self.executor.browser.stop.return_value = False
+        self.executor.browser.pid = 4321
+        with self.assertLogs('webkitpy.webdriver_tests.webdriver_w3c_executor', level='ERROR') as logs:
+            self.executor.teardown()
+        self.assertTrue(any('4321' in line and 'still running' in line for line in logs.output), logs.output)
+
+    def test_teardown_forgets_port_and_reports_stopped_driver(self):
+        self.executor.driver_left_running = True
+        self.executor.teardown()
+        self.executor.browser.forget_port.assert_called_once_with()
+        self.assertIs(self.executor.driver_left_running, False)
+
+    def test_teardown_reports_driver_left_running(self):
+        self.executor.driver_left_running = False
+        self.executor.browser.stop.return_value = False
+        with self.assertLogs('webkitpy.webdriver_tests.webdriver_w3c_executor', level='ERROR'):
+            self.executor.teardown()
+        self.executor.browser.forget_port.assert_called_once_with()
+        self.assertIs(self.executor.driver_left_running, True)
+
+    def test_teardown_reports_driver_left_running_when_browser_stop_raises(self):
+        self.executor.driver_left_running = False
+        self.executor.browser.stop.side_effect = RuntimeError('browser stop failure')
+        with self.assertRaisesRegex(RuntimeError, 'browser stop failure'):
+            self.executor.teardown()
+        self.executor.browser.forget_port.assert_called_once_with()
+        self.assertIs(self.executor.driver_left_running, True)
+
+
+class RestartDriverTest(unittest.TestCase):
+
+    def setUp(self):
+        self.executor = WebDriverW3CExecutor.__new__(WebDriverW3CExecutor)
+        self.executor.browser = mock.Mock()
+        self.executor.browser.stop.return_value = True
+
+    def test_restart_driver_forgets_port_before_starting(self):
+        self.executor._restart_driver()
+        self.assertEqual(self.executor.browser.mock_calls, [mock.call.stop(force=True), mock.call.forget_port(), mock.call.start(None)])
+
+    def test_restart_driver_raises_when_driver_left_running(self):
+        self.executor.driver_left_running = False
+        self.executor.browser.stop.return_value = False
+        self.executor.browser.pid = 4321
+        with self.assertRaisesRegex(RuntimeError, 'still running'):
+            self.executor._restart_driver()
+        self.assertIs(self.executor.driver_left_running, True)
+        self.executor.browser.start.assert_not_called()
+
+
+class WebKitDriverBrowserTest(unittest.TestCase):
+
+    def test_forget_port_picks_a_new_port(self):
+        browser = webdriver_w3c_executor.WebKitDriverBrowser(mock.Mock(), webdriver_binary='WebKitWebDriver')
+        with mock.patch.object(webdriver_w3c_executor, 'get_free_port', side_effect=[5555, 6666]):
+            self.assertEqual(browser.port, 5555)
+            self.assertEqual(browser.port, 5555)
+            browser.forget_port()
+            self.assertEqual(browser.port, 6666)
+            self.assertIn('--port=6666', browser.make_command())
