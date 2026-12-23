@@ -1,5 +1,7 @@
 import os
 
+import pytest
+
 from tests.support.classic.asserts import assert_same_element, assert_success
 from . import execute_script
 
@@ -141,3 +143,62 @@ def test_node_list(session, inline):
     assert len(value) == 2
     for expected, actual in zip(ps, value):
         assert_same_element(session, expected, actual)
+
+
+# The page's changes to built-ins last until it goes away, and a later test can use the same window without navigating it.
+@pytest.fixture
+def navigate_away_after_test(session):
+    yield
+    session.url = "about:blank"
+
+
+def page_length_script(interface, length):
+    return """<script>Object.defineProperty({}.prototype, "length", {{ get() {{ return {}; }} }});</script>""".format(
+        interface, length)
+
+
+# https://w3c.github.io/webdriver/#dfn-clone-an-object gets the length of a collection with Get(). For DOM collections, that
+# runs a getter on their prototype, here one that the page replaced with a greater length, past which the items are null.
+@pytest.mark.usefixtures("navigate_away_after_test")
+@pytest.mark.parametrize("interface, page, expression", [
+    ("HTMLAllCollection", "<p>foo<p>bar", "document.all"),
+    ("HTMLCollection", "<p>foo<p>bar", "document.getElementsByTagName('p')"),
+    ("HTMLCollection", "<form><input><input></form>", "document.forms[0].elements"),
+    ("HTMLOptionsCollection", "<select><option><option></select>", "document.querySelector('select').options"),
+    ("NodeList", "<p>foo<p>bar", "document.querySelectorAll('p')"),
+], ids=["HTMLAllCollection", "HTMLCollection", "HTMLFormControlsCollection", "HTMLOptionsCollection", "NodeList"])
+def test_dom_collection_with_page_length(session, inline, interface, page, expression):
+    length = 10
+    session.url = inline(page + page_length_script(interface, length))
+    # Indexed properties, unlike the length, are the collection's own.
+    item_count = assert_success(execute_script(session, "let i = 0; while ({}[i]) ++i; return i;".format(expression)))
+    assert 0 < item_count < length
+
+    response = execute_script(session, "return {}".format(expression))
+    value = assert_success(response)
+    assert isinstance(value, list)
+    assert len(value) == length
+    for i in range(item_count):
+        expected = assert_success(execute_script(session, "return {}[{}]".format(expression, i)))
+        assert_same_element(session, expected, value[i])
+    assert value[item_count:] == [None] * (length - item_count)
+
+
+@pytest.mark.usefixtures("navigate_away_after_test")
+def test_file_list_with_page_length(session, tmpdir, inline):
+    files = [tmpdir.join("foo.txt"), tmpdir.join("bar.txt")]
+
+    session.url = inline("<input type=file multiple>" + page_length_script("FileList", 4))
+    upload = session.find.css("input", all=False)
+    for file in files:
+        file.write("morn morn")
+        upload.send_keys(str(file))
+
+    response = execute_script(session, "return document.querySelector('input').files")
+    value = assert_success(response)
+    assert isinstance(value, list)
+    assert len(value) == 4
+    for expected, actual in zip(files, value):
+        assert isinstance(actual, dict)
+        assert os.path.basename(str(expected)) == actual["name"]
+    assert value[len(files):] == [None, None]
