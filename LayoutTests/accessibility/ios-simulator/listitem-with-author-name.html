@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div role="list">
+    <div id="labelledby-item" role="listitem" aria-labelledby="label-updated label-primary"><span>Restaurant</span> <span>PRIMARY</span></div>
+    <div id="label-item" role="listitem" aria-label="Removed coffee shop"><span>Coffee shop</span></div>
+    <div id="plain-item" role="listitem">Bakery</div>
+    <div id="control-item" role="listitem" aria-label="Has a button"><button>Order</button></div>
+</div>
+<ul>
+    <li id="native-item" aria-label="Native named item">Tea</li>
+    <li>Juice</li>
+</ul>
+<div id="label-updated">Updated</div>
+<div id="label-primary">Primary</div>
+
+<script>
+var output = "This test ensures a list item with an author-provided name and only text content is one accessibility element with that name, and its text is not exposed separately.\n\n";
+
+if (window.accessibilityController) {
+    var labelledByItem = accessibilityController.accessibleElementById("labelledby-item");
+    output += expect("labelledByItem.isIgnored", "false");
+    output += expect("labelledByItem.description", "'AXLabel: Updated Primary'");
+    output += expect("labelledByItem.rowIndexRange()", "'{0, 4}'");
+
+    var labelItem = accessibilityController.accessibleElementById("label-item");
+    output += expect("labelItem.isIgnored", "false");
+    output += expect("labelItem.description", "'AXLabel: Removed coffee shop'");
+    output += expect("labelItem.rowIndexRange()", "'{1, 4}'");
+    output += expect("labelItem.childAtIndex(0).isIgnored", "true");
+
+    output += expect("accessibilityController.accessibleElementById('plain-item').isIgnored", "true");
+    output += expect("accessibilityController.accessibleElementById('plain-item').childAtIndex(0).isIgnored", "false");
+    output += expect("accessibilityController.accessibleElementById('control-item').isIgnored", "true");
+
+    var nativeItem = accessibilityController.accessibleElementById("native-item");
+    output += expect("nativeItem.isIgnored", "false");
+    output += expect("nativeItem.description", "'AXLabel: Native named item'");
+    output += expect("nativeItem.rowIndexRange()", "'{0, 2}'");
+    // The author's name replaces the item's text, so the text is not a separate element.
+    output += expect("nativeItem.stringValue", "'AXValue: '");
+    output += expect("nativeItem.childAtIndex(0).isIgnored", "true");
+    debug(output);
+}
+</script>
+</body>
+</html>
