@@ -32,11 +32,21 @@
 #include "GraphicsContext.h"
 #include "NativeImage.h"
 #include "PlatformDisplay.h"
+#include <wtf/HashSet.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SkiaSerializedImageBuffer);
+
+static Lock s_buffersWithContextImageLock;
+
+static HashSet<SkiaSerializedImageBuffer*>& buffersWithContextImage() WTF_REQUIRES_LOCK(s_buffersWithContextImageLock)
+{
+    static NeverDestroyed<HashSet<SkiaSerializedImageBuffer*>> buffers;
+    return buffers;
+}
 
 SkiaSerializedImageBuffer::SkiaSerializedImageBuffer(ImageBuffer& imageBuffer)
     : m_memoryCost(imageBuffer.memoryCost())
@@ -58,17 +68,31 @@ SkiaSerializedImageBuffer::SkiaSerializedImageBuffer(ImageBuffer& imageBuffer)
     m_colorSpace = imageBuffer.colorSpace();
     m_bufferFormat = { imageBuffer.pixelFormat() };
     m_fence = GLFence::create(PlatformDisplay::sharedDisplay().glDisplay());
+    m_imageContext = m_image ? m_image->grContext() : nullptr;
+    if (m_imageContext) {
+        Locker locker { s_buffersWithContextImageLock };
+        buffersWithContextImage().add(this);
+    }
 }
 
 SkiaSerializedImageBuffer::~SkiaSerializedImageBuffer()
 {
+    if (m_imageContext) {
+        Locker locker { s_buffersWithContextImageLock };
+        buffersWithContextImage().remove(this);
+    }
+
     // The snapshot holds the last reference to a texture of this thread's GrContext once the source
     // ImageBuffer is gone, so it has to be released here too: Skia's resource cache is not thread safe.
     if (!m_image)
         return;
 
     if (auto runLoop = m_runLoop.get(); runLoop && runLoop.get() != &RunLoop::currentSingleton()) {
-        runLoop->dispatch([image = WTF::move(m_image)] mutable {
+        runLoop->dispatch([image = WTF::move(m_image), fence = WTF::move(m_releaseFence)] mutable {
+            if (fence) {
+                PlatformDisplay::makeSkiaGLContextCurrentIfExists();
+                fence->serverWait();
+            }
             image = nullptr;
         });
     }
@@ -79,7 +103,11 @@ RefPtr<ImageBuffer> SkiaSerializedImageBuffer::sinkIntoImageBuffer()
     if (m_imageBuffer)
         return m_imageBuffer;
 
-    ASSERT(m_image);
+    // The thread that took the image waits for this lock before it releases the resources of its GrDirectContext.
+    Locker locker { m_imageLock };
+    m_didSinkImage = true;
+    if (!m_image)
+        return nullptr;
 
     if (!PlatformDisplay::sharedDisplay().skiaGLContext()->makeContextCurrent())
         return nullptr;
@@ -97,9 +125,30 @@ RefPtr<ImageBuffer> SkiaSerializedImageBuffer::sinkIntoImageBuffer()
     FloatRect source = destination;
     source.scale(m_resolutionScale);
     copiedImageBuffer->context().drawNativeImage(*m_image, destination, source, { CompositeOperator::Copy });
-    // Flush the context to ensure all operations are done before the source image buffer is destroyed.
     copiedImageBuffer->flushDrawingContext();
+    // The fence makes the thread that owns the source image wait for these operations before it releases the image.
+    m_releaseFence = GLFence::create(PlatformDisplay::sharedDisplay().glDisplay());
     return copiedImageBuffer;
+}
+
+void SkiaSerializedImageBuffer::detachFromContext(GrDirectContext& grContext)
+{
+    Locker locker { s_buffersWithContextImageLock };
+    buffersWithContextImage().removeIf([&](auto& buffer) {
+        if (buffer->m_imageContext != &grContext)
+            return false;
+        buffer->detachImageFromContext(grContext);
+        return true;
+    });
+}
+
+void SkiaSerializedImageBuffer::detachImageFromContext(GrDirectContext& grContext)
+{
+    Locker locker { m_imageLock };
+    m_fence = nullptr;
+    RefPtr image = std::exchange(m_image, nullptr);
+    if (image && !m_didSinkImage)
+        m_image = NativeImage::create(image->platformImage()->makeRasterImage(&grContext));
 }
 
 size_t SkiaSerializedImageBuffer::memoryCost() const

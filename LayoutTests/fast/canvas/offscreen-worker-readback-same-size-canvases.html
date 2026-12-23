@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<style>
+canvas { width: 80px; height: 80px; }
+</style>
+<body>
+<div id="placeholders"></div>
+<pre id="log"></pre>
+<script>
+// Reading back placeholders of several same-size canvases, drawn by a worker every frame, gives each canvas its own frame.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const count = 8;
+const size = 256;
+const duration = 3000;
+
+const workerSource = `
+    let contexts = [];
+    let frame = 0;
+    function draw() {
+        frame++;
+        contexts.forEach((context, index) => {
+            context.fillStyle = "rgb(" + (16 + 32 * index) + ", " + (frame % 256) + ", 200)";
+            context.fillRect(0, 0, ${size}, ${size});
+        });
+        setTimeout(draw, 16);
+    }
+    onmessage = (event) => {
+        contexts = event.data.canvases.map(canvas => canvas.getContext("2d"));
+        draw();
+    };`;
+
+const placeholders = [];
+for (let i = 0; i < count; ++i) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    placeholders.push(canvas);
+}
+document.getElementById("placeholders").append(...placeholders);
+const offscreens = placeholders.map(canvas => canvas.transferControlToOffscreen());
+const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+worker.postMessage({ canvases: offscreens }, offscreens);
+
+const reader = new OffscreenCanvas(count, 1).getContext("2d", { willReadFrequently: true });
+const correctReads = new Array(count).fill(0);
+let wrongRead = null;
+
+function readBack() {
+    reader.clearRect(0, 0, count, 1);
+    placeholders.forEach((canvas, index) => reader.drawImage(canvas, size / 2, size / 2, 1, 1, index, 0, 1, 1));
+    const pixels = reader.getImageData(0, 0, count, 1).data;
+    for (let i = 0; i < count; ++i) {
+        const [red, , blue, alpha] = pixels.subarray(i * 4, i * 4 + 4);
+        if (!alpha || Math.abs(blue - 200) > 8)
+            continue;
+        const shown = Math.round((red - 16) / 32);
+        if (shown == i)
+            correctReads[i]++;
+        else if (!wrongRead)
+            wrongRead = `canvas ${i} shows the frame of canvas ${shown}`;
+    }
+}
+
+const start = performance.now();
+function tick(now) {
+    readBack();
+    if (!wrongRead && now - start < duration) {
+        requestAnimationFrame(tick);
+        return;
+    }
+    worker.terminate();
+    if (wrongRead)
+        log.textContent = `FAIL: ${wrongRead}.`;
+    else if (correctReads.some(reads => !reads))
+        log.textContent = `FAIL: some canvases never read back their own frame: ${correctReads.join(", ")}.`;
+    else
+        log.textContent = "PASS: every placeholder reads back its own frame.";
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+requestAnimationFrame(tick);
+</script>
+</body>
