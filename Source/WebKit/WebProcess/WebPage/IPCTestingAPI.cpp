@@ -52,6 +52,7 @@
 #include <JavaScriptCore/JSClassRef.h>
 #include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/JSObject.h>
+#include <JavaScriptCore/JSObjectRefPrivate.h>
 #include <JavaScriptCore/JSStringRefCPP.h>
 #include <JavaScriptCore/JSValueRef.h>
 #include <JavaScriptCore/JavaScript.h>
@@ -3030,6 +3031,10 @@ JSValueRef JSIPC::messages(JSContextRef context, JSObjectRef thisObject, JSStrin
         return JSValueMakeUndefined(context);
     }
 
+    RefPtr cacheKey = createJSString("messages"_s);
+    if (auto cachedMessages = JSObjectGetPrivateProperty(context, thisObject, cacheKey.get()))
+        return cachedMessages;
+
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
     JSC::JSObject* messagesObject = JSC::constructEmptyObject(globalObject, globalObject->objectPrototype());
     RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
@@ -3077,7 +3082,9 @@ JSValueRef JSIPC::messages(JSContextRef context, JSObjectRef thisObject, JSStrin
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
     }
 
-    return toRef(vm, messagesObject);
+    auto messages = toRef(vm, messagesObject);
+    JSObjectSetPrivateProperty(context, thisObject, cacheKey.get(), messages);
+    return messages;
 }
 
 JSValueRef JSIPC::processTargets(JSContextRef context, JSObjectRef thisObject, JSStringRef, JSValueRef* exception)
