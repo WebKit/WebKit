@@ -1687,6 +1687,16 @@ class FlavorOptionsTest(unittest.TestCase):
         options = self.set_up_flavor_options('mac', ['--site-isolation-enabled-by-default'])
         self.assertEqual(options.additional_expectations, ['/checkout/LayoutTests/platform/mac-site-isolation/TestExpectations'])
         self.assertEqual(options.additional_platform_directory, ['/checkout/LayoutTests/platform/mac-site-isolation'])
+        # Site Isolation is the default, so these results belong in the default flavor.
+        self.assertIsNone(options.result_report_flavor)
+
+    def test_site_isolation_enabled_by_default_keeps_an_explicit_flavor(self):
+        options = self.set_up_flavor_options('mac', ['--site-isolation-enabled-by-default', '--result-report-flavor', 'other'])
+        self.assertEqual(options.result_report_flavor, 'other')
+
+    def test_site_isolation_and_site_isolation_enabled_by_default(self):
+        options = self.set_up_flavor_options('mac', ['--site-isolation', '--site-isolation-enabled-by-default'])
+        self.assertEqual(options.additional_platform_directory, ['/checkout/LayoutTests/platform/mac-site-isolation'])
         self.assertEqual(options.result_report_flavor, 'site-isolation')
 
     def test_ios_site_isolation(self):
@@ -1736,8 +1746,8 @@ class FlavorOptionsTest(unittest.TestCase):
         ])
 
     def test_flavor_cannot_be_overridden(self):
-        with self.assertRaisesRegex(RuntimeError, '--site-isolation-enabled-by-default implicitly sets the result flavor'):
-            self.set_up_flavor_options('mac', ['--site-isolation-enabled-by-default', '--result-report-flavor', 'other'])
+        with self.assertRaisesRegex(RuntimeError, '--site-isolation-disabled-by-default implicitly sets the result flavor'):
+            self.set_up_flavor_options('mac', ['--site-isolation-disabled-by-default', '--result-report-flavor', 'other'])
 
     def test_glib_default_backends_have_no_flavor(self):
         for port_name in ('gtk', 'wpe'):
