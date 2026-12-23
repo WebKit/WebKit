@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Test: text-wrap-style: pretty keeps lines that auto fills</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#valdef-text-wrap-style-pretty">
+<link rel="match" href="reference/text-wrap-pretty-full-lines-001-ref.html">
+<meta name="flags" content="may">
+<meta name="assert" content="Checks that text-wrap-style: pretty keeps the lines that text-wrap-style: auto fills completely, so it wraps the text into no more lines than auto.">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+.cover {
+  /* Take the cover out of flow, so it paints over the top 100px of the text that follows. */
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: green;
+}
+.text {
+  /* Fit 10 glyphs but not 11 on a line, so text-wrap-style: auto fills every line. */
+  width: 105px;
+  /* Make each glyph a 10px square and each line 10px tall, so 10 full lines fill the cover exactly. */
+  font: 10px/1 Ahem;
+  /* Hide the glyphs, so only the red background shows past the cover. */
+  color: transparent;
+  /* Paint red down the full height of the text but only across the 100px that 10 glyphs fill, so red shows only below the cover. */
+  background: linear-gradient(red, red) 0 0 / 100px 100% no-repeat;
+  text-wrap-style: pretty;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<!-- text-wrap-style: auto wraps the 100 glyphs into 10 lines of 10, which the green cover hides. If pretty shortens a line, the text needs an 11th line, which shows red below the cover. -->
+<div class="cover"></div>
+<div class="text">永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永永</div>
