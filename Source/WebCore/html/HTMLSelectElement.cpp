@@ -2836,10 +2836,14 @@ ExceptionOr<void> HTMLSelectElement::showPicker()
         return Exception { ExceptionCode::SecurityError, "Select showPicker() called from cross-origin iframe."_s };
 
     RefPtr window = frame->window();
-    if (!window || !window->consumeTransientActivation())
+    if (!window || !window->hasTransientActivation())
         return Exception { ExceptionCode::NotAllowedError, "Select showPicker() requires a user gesture."_s };
 
     protect(document())->updateStyleIfNeeded();
+    if (CheckedPtr renderer = this->renderer(); !renderer || renderer->isSkippedContent())
+        return Exception { ExceptionCode::NotSupportedError, "Select showPicker() requires the select to be rendered."_s };
+
+    window->consumeTransientActivation();
     showPickerInternal(); // showPickerInternal() may run JS and cause the renderer to get destroyed.
 
     return { };
