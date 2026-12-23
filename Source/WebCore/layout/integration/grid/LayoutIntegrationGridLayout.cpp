@@ -568,12 +568,13 @@ static Layout::LogicalGridItems constructLogicalGridItems(const Layout::ElementB
     });
 
     CheckedRef gridContainerStyle = gridBox.style();
+    auto gridContainerWritingMode = gridContainerStyle->writingMode();
     return gridItems.map([&](auto& gridItem) {
         CheckedRef gridItemStyle = gridItem->style();
         return Layout::LogicalGridItem {
             .layoutBox = gridItem,
-            .inlineAxisSizes = { gridItemStyle->width(), gridItemStyle->minWidth(), gridItemStyle->maxWidth(), gridItemStyle->marginLeft(), gridItemStyle->marginRight() },
-            .blockAxisSizes = { gridItemStyle->height(), gridItemStyle->minHeight(), gridItemStyle->maxHeight(), gridItemStyle->marginTop(), gridItemStyle->marginBottom() },
+            .inlineAxisSizes = { gridItemStyle->logicalWidth(gridContainerWritingMode), gridItemStyle->logicalMinWidth(gridContainerWritingMode), gridItemStyle->logicalMaxWidth(gridContainerWritingMode), gridItemStyle->marginStart(gridContainerWritingMode), gridItemStyle->marginEnd(gridContainerWritingMode) },
+            .blockAxisSizes = { gridItemStyle->logicalHeight(gridContainerWritingMode), gridItemStyle->logicalMinHeight(gridContainerWritingMode), gridItemStyle->logicalMaxHeight(gridContainerWritingMode), gridItemStyle->marginBefore(gridContainerWritingMode), gridItemStyle->marginAfter(gridContainerWritingMode) },
             .inlineAxisAlignment = gridItemStyle->justifySelf().resolve(gridContainerStyle.ptr()),
             .blockAxisAlignment = gridItemStyle->alignSelf().resolve(gridContainerStyle.ptr()),
             .writingMode = gridItemStyle->writingMode(),
