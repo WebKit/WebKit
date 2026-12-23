@@ -26,6 +26,7 @@
 #include "config.h"
 #include "CallLinkInfo.h"
 
+#include "BaselineJITCode.h"
 #include "BaselineJITRegisters.h"
 #include "CCallHelpers.h"
 #include "CallFrameShuffleData.h"
@@ -343,7 +344,7 @@ void CallLinkInfo::setStub(Ref<PolymorphicCallStubRoutine>&& newStub)
 
 #if ENABLE(JIT)
 
-void CallLinkInfo::emitFastPathImpl(CallLinkInfo* callLinkInfo, CCallHelpers& jit, bool isTailCall, NOESCAPE const ScopedLambda<void()>& prepareForTailCall)
+void CallLinkInfo::emitFastPathImpl(CallLinkInfo* callLinkInfo, CCallHelpers& jit, bool isTailCall, NOESCAPE const ScopedLambda<void()>& prepareForTailCall, DefaultCallSource defaultCallSource)
 {
     if (callLinkInfo)
         jit.move(CCallHelpers::TrustedImmPtr(callLinkInfo), BaselineJITRegisters::Call::callLinkInfoGPR);
@@ -366,7 +367,11 @@ void CallLinkInfo::emitFastPathImpl(CallLinkInfo* callLinkInfo, CCallHelpers& ji
         found.append(jit.branchTestPtr(CCallHelpers::NonZero, scratchGPR, CCallHelpers::TrustedImm32(polymorphicCalleeMask)));
     }
 
-    jit.move(CCallHelpers::TrustedImmPtr(LLInt::defaultCall().code().taggedPtr()), BaselineJITRegisters::Call::callTargetGPR);
+    // Baseline code keeps its BaselineJITData in jitDataRegister, so one load replaces the immediate.
+    if (defaultCallSource == DefaultCallSource::BaselineJITData)
+        jit.loadPtr(CCallHelpers::Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfDefaultCall()), BaselineJITRegisters::Call::callTargetGPR);
+    else
+        jit.move(CCallHelpers::TrustedImmPtr(LLInt::defaultCall().code().taggedPtr()), BaselineJITRegisters::Call::callTargetGPR);
 
     found.link(&jit);
     if (isTailCall) {
@@ -395,7 +400,7 @@ void CallLinkInfo::emitFastPath(CCallHelpers& jit, CompileTimeCallLinkInfo callL
     if (std::holds_alternative<OptimizingCallLinkInfo*>(callLinkInfo))
         return std::get<OptimizingCallLinkInfo*>(callLinkInfo)->emitFastPath(jit);
 
-    return CallLinkInfo::emitDataICFastPath(jit);
+    emitFastPathImpl(nullptr, jit, false, nullptr, defaultCallSourceFor(callLinkInfo));
 }
 
 void CallLinkInfo::emitTailCallFastPath(CCallHelpers& jit, CompileTimeCallLinkInfo callLinkInfo, NOESCAPE const ScopedLambda<void()>& prepareForTailCall)
@@ -403,7 +408,7 @@ void CallLinkInfo::emitTailCallFastPath(CCallHelpers& jit, CompileTimeCallLinkIn
     if (std::holds_alternative<OptimizingCallLinkInfo*>(callLinkInfo))
         return std::get<OptimizingCallLinkInfo*>(callLinkInfo)->emitTailCallFastPath(jit, prepareForTailCall);
 
-    return CallLinkInfo::emitTailCallDataICFastPath(jit, prepareForTailCall);
+    emitFastPathImpl(nullptr, jit, true, prepareForTailCall, defaultCallSourceFor(callLinkInfo));
 }
 
 void OptimizingCallLinkInfo::emitFastPath(CCallHelpers& jit)
