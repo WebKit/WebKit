@@ -149,6 +149,11 @@ auto SharedMemory::createHandle([[maybe_unused]] Protection protection) -> std::
         return std::nullopt;
     }
 
+    // The file descriptor passed to wrapMap() refers to a regular file, not to an
+    // ASharedMemory region. Calling ASharedMemory_setProt() on it fails, or aborts.
+    if (m_isWrappingMap)
+        return { Handle(WTF::move(duplicate), m_size) };
+
     int protectionMode;
     switch (protection) {
     case SharedMemory::Protection::ReadOnly:
