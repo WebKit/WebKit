@@ -302,6 +302,8 @@ void ColorInputType::endColorChooser()
 
 void ColorInputType::updateColorSwatch()
 {
+    protect(element())->invalidateRendererState();
+
     RefPtr colorSwatch = shadowColorSwatch();
     if (!colorSwatch)
         return;

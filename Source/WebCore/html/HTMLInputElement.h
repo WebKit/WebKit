@@ -70,7 +70,7 @@ public:
     static Ref<HTMLInputElement> create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLInputElement();
 
-    NODELETE WEBCORE_EXPORT bool alpha();
+    NODELETE WEBCORE_EXPORT bool alpha() const;
     bool checked() const { return m_isChecked; }
     WEBCORE_EXPORT void setChecked(bool, WasSetByJavaScript = WasSetByJavaScript::Yes);
     String colorSpace();

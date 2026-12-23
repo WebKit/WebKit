@@ -134,6 +134,7 @@
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderElement);
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(FormControlValues);
 
 struct SameSizeAsRenderElement : public RenderObject, private Layout::ElementBox {
     SingleThreadPackedWeakPtr<RenderObject> firstChild;
@@ -178,15 +179,12 @@ RenderObject::StyleImageClient& RenderElement::styleImageClient() const
     return *m_styleImageClientAndControlStates.pointer();
 }
 
-void RenderElement::setControlStates(EnumSet<ControlState> states)
+bool RenderElement::setControlStates(EnumSet<ControlState> states)
 {
     auto oldStates = controlStates();
     if (oldStates == states)
-        return;
+        return false;
     m_styleImageClientAndControlStates.setType(states.toRaw());
-
-    if (!parent() || !style().hasUsedAppearance())
-        return;
 
     auto changedStates = oldStates ^ states;
     if (!theme().supportsHover())
@@ -194,8 +192,37 @@ void RenderElement::setControlStates(EnumSet<ControlState> states)
     // The theme draws focus only with outline-style: auto.
     if (style().outlineStyle() != OutlineStyle::Auto)
         changedStates.remove(ControlState::Focused);
-    if (!changedStates.isEmpty())
-        repaint();
+    return !changedStates.isEmpty();
+}
+
+const FormControlValues::Switch* RenderElement::switchValues() const
+{
+    if (!hasRareData() || !rareData().formControlValues)
+        return nullptr;
+    return std::get_if<FormControlValues::Switch>(&rareData().formControlValues->values);
+}
+
+const FormControlValues::ColorWell* RenderElement::colorWellValues() const
+{
+    if (!hasRareData() || !rareData().formControlValues)
+        return nullptr;
+    return std::get_if<FormControlValues::ColorWell>(&rareData().formControlValues->values);
+}
+
+bool RenderElement::setSwitchValues(const FormControlValues::Switch& values)
+{
+    if (auto* current = switchValues(); current && *current == values)
+        return false;
+    ensureRareData().formControlValues = makeUnique<FormControlValues>(FormControlValues { values });
+    return true;
+}
+
+bool RenderElement::setColorWellValues(const FormControlValues::ColorWell& values)
+{
+    if (auto* current = colorWellValues(); current && *current == values)
+        return false;
+    ensureRareData().formControlValues = makeUnique<FormControlValues>(FormControlValues { values });
+    return true;
 }
 
 RenderElement::~RenderElement()

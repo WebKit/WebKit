@@ -51,6 +51,7 @@
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "NodeTraversal.h"
+#include "PlatformRenderTheme.h"
 #include "RenderFrame.h"
 #include "RenderImage.h"
 #include "RenderListBox.h"
@@ -67,6 +68,7 @@
 #include "RenderTextControl.h"
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
+#include "RenderTheme.h"
 #include "RenderWidget.h"
 #include "SliderThumbElement.h"
 #include "SpinButtonElement.h"
@@ -96,7 +98,10 @@ namespace WebCore {
 
 void RenderTreeUpdater::ElementState::update(const Element& element, RenderElement& renderer)
 {
-    updateControlStates(element, renderer);
+    bool controlNeedsRepaint = updateControlStates(element, renderer);
+    controlNeedsRepaint |= updateFormControlValues(element, renderer);
+    if (controlNeedsRepaint)
+        repaintControl(renderer);
 
     switchOnType(renderer,
         [&](RenderTableCell& tableCell) { updateTableCell(element, tableCell); },
@@ -183,25 +188,55 @@ static EnumSet<RenderElement::ControlState> controlStates(const Element& element
     return states;
 }
 
-void RenderTreeUpdater::ElementState::updateControlStates(const Element& element, RenderElement& renderer)
+void RenderTreeUpdater::ElementState::repaintControl(RenderElement& renderer)
 {
-    renderer.setControlStates(controlStates(element));
+    if (renderer.parent() && renderer.style().hasUsedAppearance())
+        renderer.repaint();
+}
+
+bool RenderTreeUpdater::ElementState::updateFormControlValues(const Element& element, RenderElement& renderer)
+{
+    RefPtr input = dynamicDowncast<HTMLInputElement>(element);
+    if (!input)
+        return false;
+    if (input->isSwitch()) {
+        auto& theme = RenderTheme::singleton();
+        return renderer.setSwitchValues({
+            .isVisuallyOn = input->isSwitchVisuallyOn(),
+            .isHeld = input->isSwitchHeld(),
+            .visuallyOnProgress = theme.switchAnimationVisuallyOnDuration() > 0_s ? input->switchAnimationVisuallyOnProgress() : 1,
+            .heldProgress = theme.switchAnimationHeldDuration() > 0_s ? input->switchAnimationHeldProgress() : 1,
+        });
+    }
+    if (input->isColorControl()) {
+        return renderer.setColorWellValues({
+            .color = input->valueAsColor(),
+            .hasAlpha = input->alpha(),
+        });
+    }
+    return false;
+}
+
+bool RenderTreeUpdater::ElementState::updateControlStates(const Element& element, RenderElement& renderer)
+{
+    bool needsRepaint = renderer.setControlStates(controlStates(element));
 
     // Some control states come from another element. Only the element whose state changed is
     // invalidated, so update the dependent renderer here instead of at every change site.
     if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
         // The slider thumb shows the focus of the input.
         if (RefPtr sliderThumb = input->sliderThumbElement()) {
-            if (CheckedPtr sliderThumbRenderer = sliderThumb->renderer())
-                sliderThumbRenderer->setControlStates(controlStates(*sliderThumb));
+            if (CheckedPtr sliderThumbRenderer = sliderThumb->renderer(); sliderThumbRenderer && sliderThumbRenderer->setControlStates(controlStates(*sliderThumb)))
+                repaintControl(*sliderThumbRenderer);
         }
-        return;
+        return needsRepaint;
     }
     // The input shows whether its datalist button is pressed.
     if (RefPtr input = dynamicDowncast<HTMLInputElement>(element.shadowHost()); input && input->dataListButtonElement() == &element) {
-        if (CheckedPtr inputRenderer = input->renderer())
-            inputRenderer->setControlStates(controlStates(*input));
+        if (CheckedPtr inputRenderer = input->renderer(); inputRenderer && inputRenderer->setControlStates(controlStates(*input)))
+            repaintControl(*inputRenderer);
     }
+    return needsRepaint;
 }
 
 void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& element, RenderElement& renderer)

@@ -266,6 +266,7 @@ void CheckboxSwitch::stopSwitchPointerTracking()
         frame->eventHandler().setCapturingMouseEventsElement(nullptr);
     m_hasSwitchVisuallyOnChanged = false;
     m_switchPointerTrackingLogicalLeftPositionStart = { };
+    protect(element())->invalidateRendererState();
 }
 
 bool CheckboxSwitch::isSwitchPointerTracking() const
@@ -343,6 +344,7 @@ void CheckboxSwitch::performSwitchAnimation(SwitchAnimationType type)
 
     setSwitchAnimationStartTime(type, MonotonicTime::now().secondsSinceEpoch() - startTimeOffset);
     m_switchAnimationTimer->startOneShot(updateInterval);
+    element->invalidateRendererState();
 }
 
 void CheckboxSwitch::performSwitchVisuallyOnAnimation(SwitchTrigger trigger)
@@ -363,11 +365,15 @@ void CheckboxSwitch::setIsSwitchHeld(bool isHeld)
 {
     m_isSwitchHeld = isHeld;
     performSwitchAnimation(SwitchAnimationType::Held);
+    if (RefPtr element = this->element())
+        element->invalidateRendererState();
 }
 
 void CheckboxSwitch::stopSwitchAnimation(SwitchAnimationType type)
 {
     setSwitchAnimationStartTime(type, 0_s);
+    if (RefPtr element = this->element())
+        element->invalidateRendererState();
 }
 
 float CheckboxSwitch::switchAnimationProgress(SwitchAnimationType type) const
@@ -465,7 +471,7 @@ void CheckboxSwitch::switchAnimationTimerFired()
             stopSwitchAnimation(SwitchAnimationType::Held);
     }
 
-    protect(element->renderer())->repaint();
+    element->invalidateRendererState();
 }
 
 } // namespace WebCore

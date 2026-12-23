@@ -246,9 +246,11 @@ NODELETE static const FloatRect switchTrackRect(const FloatRect& rect, float sca
     return isVertical ? logicalRect.transposedRect() : logicalRect;
 }
 
-NODELETE static HTMLInputElement& switchElement(const RenderObject& renderer)
+static FormControlValues::Switch switchValues(const RenderObject& renderer)
 {
-    return downcast<HTMLInputElement>(*renderer.node());
+    if (auto* element = dynamicDowncast<RenderElement>(renderer); element && element->switchValues())
+        return *element->switchValues();
+    return { };
 }
 
 static const FloatRoundedRect switchTrackRoundedRect(const FloatRect& trackRect, bool isVertical, float switchCornerRadiusFraction)
@@ -263,12 +265,12 @@ static Color switchTrackColor(const RenderObject& renderer)
 {
     CheckedRef style = renderer.style();
     auto styleColorOptions = renderer.styleColorOptions(StyleColorOptionsPurpose::Rendering) | StyleColorOptions::UseSystemAppearance;
-    Ref element = switchElement(renderer);
+    auto values = switchValues(renderer);
 
-    auto isOn = element->isSwitchVisuallyOn();
+    auto isOn = values.isVisuallyOn;
     auto isHighContrast = Theme::singleton().userPreferredContrast() == InterfaceContrastPreference::MoreContrast;
     auto isDark = styleColorOptions.contains(StyleColorOptions::UseDarkAppearance);
-    auto progress = easeInOut(element->switchAnimationVisuallyOnProgress());
+    auto progress = easeInOut(values.visuallyOnProgress);
 
     // FIXME: rdar://118163161 UIKit would expose _switchOffColor ideally.
 
@@ -352,9 +354,9 @@ static void setLogicalWidthForSwitchWithZoomAdjustments(Style::ComputedStyle& st
 
 static void paintSwitchTrackOnOffLabels(OptionSet<ControlStyle::State> states, const RenderObject& renderer, const PaintInfo& paintInfo, const float trackScale, const FloatRect& trackRect)
 {
-    Ref element = switchElement(renderer);
+    auto values = switchValues(renderer);
 
-    auto isOn = element->isSwitchVisuallyOn();
+    auto isOn = values.isVisuallyOn;
     auto isHighContrast = Theme::singleton().userPreferredContrast() == InterfaceContrastPreference::MoreContrast;
     auto isInlineFlipped = states.contains(ControlStyle::State::InlineFlippedWritingMode);
     auto isVertical = states.contains(ControlStyle::State::VerticalWritingMode);
@@ -478,7 +480,6 @@ static void adjustSwitchColorForPressedState(Color& color, OptionSet<StyleColorO
 
 static Color liquidGlassSwitchThumbColor(const RenderObject& renderer)
 {
-    Ref element = switchElement(renderer);
 
     const auto states = RenderTheme::singleton().extractControlStyleStatesForRenderer(renderer);
     const auto isEnabled = states.contains(ControlStyle::State::Enabled);
@@ -498,12 +499,12 @@ static Color liquidGlassSwitchThumbColor(const RenderObject& renderer)
 
 static void paintLiquidGlassSwitchTrackOnOffLabels(OptionSet<ControlStyle::State> states, const RenderObject& renderer, const PaintInfo& paintInfo, const FloatRect& trackRect)
 {
-    Ref element = switchElement(renderer);
+    auto values = switchValues(renderer);
 
     CheckedRef style = renderer.style();
     const auto zoomScale = style->usedZoom();
 
-    auto isOn = element->isSwitchVisuallyOn();
+    auto isOn = values.isVisuallyOn;
     auto isHighContrast = Theme::singleton().userPreferredContrast() == InterfaceContrastPreference::MoreContrast;
     auto isInlineFlipped = states.contains(ControlStyle::State::InlineFlippedWritingMode);
     auto isVertical = states.contains(ControlStyle::State::VerticalWritingMode);
@@ -584,17 +585,17 @@ static void paintLiquidGlassSwitchTrackOnOffLabels(OptionSet<ControlStyle::State
 
 static bool renderThemePaintLiquidGlassSwitchThumb(OptionSet<ControlStyle::State> states, const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect, float switchCornerRadiusFraction)
 {
-    Ref element = switchElement(renderer);
+    auto values = switchValues(renderer);
 
     // Values chosen for consistency with UIKit.
     static auto thumbMoveSpring = SpringSolver(1.0, 438.64908449286042, 31.415926535897931, 0.0);
 
-    auto isOn = element->isSwitchVisuallyOn();
+    auto isOn = values.isVisuallyOn;
     auto isInlineFlipped = states.contains(ControlStyle::State::InlineFlippedWritingMode);
     auto isVertical = states.contains(ControlStyle::State::VerticalWritingMode);
 
     // Multiply progress by duration as SpringSolver wants a number of seconds.
-    auto isOnProgress = std::clamp(float(thumbMoveSpring.solve(element->switchAnimationVisuallyOnProgress() * RenderTheme::singleton().switchAnimationVisuallyOnDuration().seconds())), 0.0f, 1.0f);
+    auto isOnProgress = std::clamp(float(thumbMoveSpring.solve(values.visuallyOnProgress * RenderTheme::singleton().switchAnimationVisuallyOnDuration().seconds())), 0.0f, 1.0f);
 
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
@@ -682,7 +683,6 @@ static bool renderThemePaintLiquidGlassSwitchThumb(OptionSet<ControlStyle::State
 
 static bool renderThemePaintLiquidGlassSwitchTrack(OptionSet<ControlStyle::State> states, const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect, float switchCornerRadiusFraction)
 {
-    Ref element = switchElement(renderer);
 
     auto isEnabled = states.contains(ControlStyle::State::Enabled);
     auto isVertical = states.contains(ControlStyle::State::VerticalWritingMode);
@@ -745,21 +745,21 @@ static bool renderThemePaintSwitchThumb(OptionSet<ControlStyle::State> states, c
         return renderThemePaintLiquidGlassSwitchThumb(states, renderer, paintInfo, rect, switchCornerRadiusFraction);
 #endif
 
-    Ref element = switchElement(renderer);
+    auto values = switchValues(renderer);
 
     // Values chosen for consistency with UIKit.
     static auto thumbMoveSpring = SpringSolver(1.0, 438.64908449286042, 31.415926535897931, 0.0);
     static auto thumbPressSpring = SpringSolver(1.0, 322.27279677026473, 31.2364069556928, 0.0);
 
-    auto isOn = element->isSwitchVisuallyOn();
-    auto isHeld = element->isSwitchHeld();
+    auto isOn = values.isVisuallyOn;
+    auto isHeld = values.isHeld;
     auto isFocused = states.contains(ControlStyle::State::Focused);
     auto isInlineFlipped = states.contains(ControlStyle::State::InlineFlippedWritingMode);
     auto isVertical = states.contains(ControlStyle::State::VerticalWritingMode);
 
     // Multiply progress by duration as SpringSolver wants a number of seconds.
-    auto isOnProgress = std::clamp(float(thumbMoveSpring.solve(element->switchAnimationVisuallyOnProgress() * RenderTheme::singleton().switchAnimationVisuallyOnDuration().seconds())), 0.0f, 1.0f);
-    auto isHeldProgress = std::clamp(float(thumbPressSpring.solve(element->switchAnimationHeldProgress() * RenderTheme::singleton().switchAnimationHeldDuration().seconds())), 0.0f, 1.0f);
+    auto isOnProgress = std::clamp(float(thumbMoveSpring.solve(values.visuallyOnProgress * RenderTheme::singleton().switchAnimationVisuallyOnDuration().seconds())), 0.0f, 1.0f);
+    auto isHeldProgress = std::clamp(float(thumbPressSpring.solve(values.heldProgress * RenderTheme::singleton().switchAnimationHeldDuration().seconds())), 0.0f, 1.0f);
 
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
@@ -807,10 +807,10 @@ static bool renderThemePaintSwitchTrack(OptionSet<ControlStyle::State> states, c
         return renderThemePaintLiquidGlassSwitchTrack(states, renderer, paintInfo, rect, switchCornerRadiusFraction);
 #endif
 
-    Ref element = switchElement(renderer);
+    auto values = switchValues(renderer);
 
     auto isEnabled = states.contains(ControlStyle::State::Enabled);
-    auto isHeld = element->isSwitchHeld();
+    auto isHeld = values.isHeld;
     auto isVertical = states.contains(ControlStyle::State::VerticalWritingMode);
 
     auto& context = paintInfo.context();
@@ -2284,6 +2284,17 @@ bool RenderThemeCocoa::paintColorWellForVectorBasedControls(const RenderElement&
 #endif
 }
 
+#if !PLATFORM(IOS_FAMILY)
+static CheckedPtr<const RenderElement> colorWellRenderer(const RenderElement& swatch)
+{
+    for (CheckedPtr<const RenderElement> ancestor = swatch.parent(); ancestor; ancestor = ancestor->parent()) {
+        if (ancestor->colorWellValues())
+            return ancestor;
+    }
+    return nullptr;
+}
+#endif
+
 bool RenderThemeCocoa::paintColorWellSwatchForVectorBasedControls(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if PLATFORM(IOS_FAMILY)
@@ -2305,15 +2316,16 @@ bool RenderThemeCocoa::paintColorWellSwatchForVectorBasedControls(const RenderEl
     const auto borderWidth = box.style().usedZoom() * 0.5f;
     Color borderOverlayColor = SRGBA<uint8_t> { 0, 0, 0, 26 }; // alpha 0.1f
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost())) {
-        if (input->alpha() && !input->valueAsColor().isOpaque()) {
+    if (CheckedPtr colorWell = colorWellRenderer(box)) {
+        auto& values = *colorWell->colorWellValues();
+        if (values.hasAlpha && !values.color.isOpaque()) {
             inputValueIsOpaque = false;
-            primarySwatchColor = input->valueAsColor();
+            primarySwatchColor = values.color;
             secondarySwatchColor = blendSourceOver(Color::black, primarySwatchColor);
             primarySwatchColor = blendSourceOver(Color::white, primarySwatchColor);
         }
 
-        if (input->isDisabledFormControl()) {
+        if (!isEnabled(*colorWell)) {
             primarySwatchColor = primarySwatchColor.colorWithAlphaMultipliedBy(0.5f);
             secondarySwatchColor = secondarySwatchColor.colorWithAlphaMultipliedBy(0.5f);
             borderOverlayColor = borderOverlayColor.colorWithAlphaMultipliedBy(0.5f);

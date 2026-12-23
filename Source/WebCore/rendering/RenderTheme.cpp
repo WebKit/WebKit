@@ -612,11 +612,11 @@ static void updateSliderTrackPartForRenderer(SliderTrackPart& sliderTrackPart, c
 
 static void updateSwitchPartForRenderer(SwitchPart& switchPart, const RenderElement& renderer)
 {
-    Ref input = downcast<HTMLInputElement>(*renderer.element());
-    ASSERT(input->isSwitch());
-
-    switchPart.setIsOn(input->isSwitchVisuallyOn());
-    switchPart.setProgress(input->switchAnimationVisuallyOnProgress());
+    auto* values = renderer.switchValues();
+    if (!values)
+        return;
+    switchPart.setIsOn(values->isVisuallyOn);
+    switchPart.setProgress(values->visuallyOnProgress);
 }
 
 RefPtr<ControlPart> RenderTheme::createControlPart(const RenderElement& renderer) const

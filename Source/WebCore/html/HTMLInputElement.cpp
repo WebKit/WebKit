@@ -1691,7 +1691,7 @@ void HTMLInputElement::didCompleteAutofill()
         page->chrome().client().didCompleteAutofill(*this);
 }
 
-bool HTMLInputElement::alpha()
+bool HTMLInputElement::alpha() const
 {
     return hasAttributeWithoutSynchronization(alphaAttr);
 }

@@ -54,6 +54,7 @@ class AffineTransform;
 enum class BoxAxis : uint8_t;
 class Color;
 class ControlPart;
+struct FormControlValues;
 class Cursor;
 class Document;
 class FloatQuad;
@@ -1353,6 +1354,9 @@ private:
 
         // From RenderBox
         RefPtr<ControlPart> controlPart;
+
+        // From RenderElement
+        std::unique_ptr<FormControlValues> formControlValues;
     };
 
     NODELETE WEBCORE_EXPORT const RenderObject::RenderObjectRareData& rareData() const;
