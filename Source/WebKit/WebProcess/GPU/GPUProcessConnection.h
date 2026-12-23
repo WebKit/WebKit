@@ -68,6 +68,7 @@ class DisplayListData;
 class RemoteAudioSourceProviderManager;
 class RemoteMediaPlayerManager;
 class RemoteSharedResourceCacheProxy;
+class RemoteVideoToolboxPluginDecoderProxy;
 class SampleBufferDisplayLayer;
 class SampleBufferDisplayLayerManager;
 class WebPage;
@@ -110,6 +111,10 @@ public:
 
 #if PLATFORM(COCOA) && ENABLE(WEB_AUDIO)
     RemoteAudioSourceProviderManager& audioSourceProviderManager() LIFETIME_BOUND;
+#endif
+
+#if PLATFORM(MAC)
+    void updateVideoToolboxPluginDecoderProxy();
 #endif
 
     void updateMediaConfiguration(bool forceUpdate);
@@ -196,6 +201,9 @@ private:
 #endif
 #if PLATFORM(COCOA) && ENABLE(WEB_AUDIO)
     const RefPtr<RemoteAudioSourceProviderManager> m_audioSourceProviderManager;
+#endif
+#if PLATFORM(MAC)
+    const RefPtr<RemoteVideoToolboxPluginDecoderProxy> m_videoToolboxPluginDecoderProxy;
 #endif
 
 #if PLATFORM(COCOA)

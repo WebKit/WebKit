@@ -7432,6 +7432,15 @@ VideoSoftwareDecodingInContentProcessEnabled:
   defaultValue: true
   sharedPreferenceForWebProcess: true
 
+VideoToolboxDecodingInContentProcessEnabled:
+  type: bool
+  status: unstable
+  category: media
+  humanReadableName: "VideoToolbox software decoding in content process"
+  humanReadableDescription: "Forward frames that VideoToolbox decodes in software in the GPU process to the content process that owns the player"
+  defaultValue: false
+  sharedPreferenceForWebProcess: true
+
 ViewGestureDebuggingEnabled:
   type: bool
   status: embedder

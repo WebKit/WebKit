@@ -71,6 +71,10 @@ WEBCORE_EXPORT std::expected<RetainPtr<CMSampleBufferRef>, ASCIILiteral> toCMSam
 // Convert CMSampleBufferRef to the equivalent MediaSamplesBlock. If TrackInfo
 // is set it will be used, otherwise it will be created from the CMSampleBufferRef's CMFormatDescriptionRef.
 WEBCORE_EXPORT UniqueRef<MediaSamplesBlock> samplesBlockFromCMSampleBuffer(CMSampleBufferRef, const TrackInfo* = nullptr);
+WEBCORE_EXPORT std::optional<OSType> pixelFormatTypeForDecodedVideo(const VideoInfo&);
+// Fills destination when given; it must match the decoded video's pixel format and size.
+WEBCORE_EXPORT std::expected<RetainPtr<CVPixelBufferRef>, ASCIILiteral> createPixelBufferFromDecodedVideo(const MediaSamplesBlock&, const VideoInfo&, CVPixelBufferRef destination = nullptr);
+WEBCORE_EXPORT CFStringRef videoDecoderRoutingIdentifierAttachmentKey();
 
 RetainPtr<CFArrayRef> compressedAlphaData(CMSampleBufferRef);
 bool hasSeparateAlphaStream(CMFormatDescriptionRef);

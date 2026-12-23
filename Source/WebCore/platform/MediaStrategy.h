@@ -48,6 +48,7 @@ class AudioIOCallback;
 class AudioVideoRenderer;
 class CDMFactory;
 class MIMEType;
+class MediaSamplesBlock;
 class NowPlayingManager;
 class VideoFrame;
 
@@ -70,6 +71,8 @@ public:
     virtual bool postNowPlayingRemoteControlCommandToGPUProcessForTesting(PlatformMediaSession::RemoteControlCommandType, const PlatformMediaSession::RemoteCommandArgument&);
 #if ENABLE(VIDEO)
     virtual void hostedVideoLayerBoundsInGPUProcessForTesting(HTMLMediaElementIdentifier, CompletionHandler<void(std::optional<FloatRect>)>&&);
+    // Completes with the 0xAARRGGBB colour at the centre of each quadrant of the decoded frame, or nothing if it didn't decode.
+    virtual void decodeWithVideoToolboxPluginInGPUProcessForTesting(MediaSamplesBlock&&, CompletionHandler<void(Vector<uint32_t>&&)>&&);
 #endif
     void resetMediaEngines();
     virtual bool hasThreadSafeMediaSourceSupport() const;

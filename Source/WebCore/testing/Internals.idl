@@ -1508,6 +1508,7 @@ enum LayerType {
     [Conditional=VIDEO] Promise<boolean> elementIsActiveNowPlayingSessionInGPUProcess(HTMLMediaElement element);
     [Conditional=VIDEO] Promise<boolean> elementIsRemoteCommandTargetInGPUProcess(HTMLMediaElement element);
     [Conditional=VIDEO] Promise<DOMRect> hostedVideoLayerBoundsInGPUProcess(HTMLMediaElement element);
+    [Conditional=VIDEO] Promise<sequence<unsigned long>> decodeVP9WithVideoToolboxPluginInGPUProcess(ArrayBuffer frame, octet colorPrimaries, octet transferCharacteristics, octet matrixCoefficients);
     [Conditional=VIDEO] attribute double nowPlayingUpdateInterval;
     [Conditional=VIDEO] readonly attribute unsigned long mediaSessionStatusUpdateCount;
     [Conditional=VIDEO] readonly attribute unsigned long activeMediaElementPageSearchCount;

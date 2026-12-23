@@ -4989,6 +4989,13 @@
 		1D0B66192624C11800F9712F /* WebMediaKeySystemClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebMediaKeySystemClient.cpp; sourceTree = "<group>"; };
 		1D0B661A2624C19600F9712F /* MediaKeySystemPermissionRequestManager.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = MediaKeySystemPermissionRequestManager.cpp; path = EncryptedMedia/MediaKeySystemPermissionRequestManager.cpp; sourceTree = "<group>"; };
 		1D0ECEAA23FC858400D172F6 /* RemoteMediaPlayerProxyCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteMediaPlayerProxyCocoa.mm; sourceTree = "<group>"; };
+		5C7E0B102F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteVideoToolboxPluginDecoder.cpp; sourceTree = "<group>"; };
+		5C7E0B122F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteVideoToolboxPluginDecoder.h; sourceTree = "<group>"; };
+		5C7E0B142F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderTesting.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteVideoToolboxPluginDecoderTesting.mm; sourceTree = "<group>"; };
+		5C7E0B152F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteVideoToolboxPluginDecoderIdentifier.h; sourceTree = "<group>"; };
+		5C7E0B162F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderProxy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteVideoToolboxPluginDecoderProxy.cpp; sourceTree = "<group>"; };
+		5C7E0B172F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderProxy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteVideoToolboxPluginDecoderProxy.h; sourceTree = "<group>"; };
+		5C7E0B182F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderProxy.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = RemoteVideoToolboxPluginDecoderProxy.messages.in; sourceTree = "<group>"; };
 		1D32F89823A8465A00B1EA6A /* RemoteMediaResource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteMediaResource.h; sourceTree = "<group>"; };
 		1D32F89923A8468000B1EA6A /* RemoteMediaResource.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteMediaResource.cpp; sourceTree = "<group>"; };
 		1D32F89B23A84BA600B1EA6A /* RemoteMediaResourceProxy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteMediaResourceProxy.h; sourceTree = "<group>"; };
@@ -10013,6 +10020,9 @@
 				41F898BC28EB195C0070549C /* RemoteVideoCodecFactory.h */,
 				7B5A3DA327A7DC6C006C6F97 /* RemoteVideoFrameProxy.cpp */,
 				7B5A3DA227A7DC1A006C6F97 /* RemoteVideoFrameProxy.h */,
+				5C7E0B162F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderProxy.cpp */,
+				5C7E0B172F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderProxy.h */,
+				5C7E0B182F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderProxy.messages.in */,
 				07E19F0823D533B90094FFB4 /* TextTrackPrivateRemote.cpp */,
 				07E19F0923D533BA0094FFB4 /* TextTrackPrivateRemote.h */,
 				1DFDD0E223F610F000E9B490 /* VideoLayerRemote.h */,
@@ -12098,6 +12108,10 @@
 			isa = PBXGroup;
 			children = (
 				1D0ECEAA23FC858400D172F6 /* RemoteMediaPlayerProxyCocoa.mm */,
+				5C7E0B102F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoder.cpp */,
+				5C7E0B122F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoder.h */,
+				5C7E0B152F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderIdentifier.h */,
+				5C7E0B142F1C3D4000A1B2C3 /* RemoteVideoToolboxPluginDecoderTesting.mm */,
 				51C5B7D62E8412A7005C9555 /* VideoReceiverEndpointManager.h */,
 				51C5B7D72E8412A7005C9555 /* VideoReceiverEndpointManager.mm */,
 			);
