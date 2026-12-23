@@ -41,6 +41,8 @@ public:
     virtual void markRuleBodyContainsImplicitlyNestedProperties() = 0;
     virtual void observeProperty(unsigned startOffset, unsigned endOffset, bool isImportant, bool isParsed) = 0;
     virtual void observeComment(unsigned startOffset, unsigned endOffset) = 0;
+    // The parser drops the rule starting at the offset after notifying the observer of it, like an @keyframes rule in a style rule.
+    virtual void discardRule(unsigned startOffset) = 0;
 };
 
 } // namespace WebCore
