@@ -51,9 +51,9 @@ namespace WebCore {
 OptionSet<Relation> relationsForRelAttribute(const AtomString& relValue)
 {
     // Update isSupportedRelToken() if more rel attributes values are supported.
-    static MainThreadNeverDestroyed<const AtomString> noReferrer("noreferrer"_s);
-    static MainThreadNeverDestroyed<const AtomString> noOpener("noopener"_s);
-    static MainThreadNeverDestroyed<const AtomString> opener("opener"_s);
+    static NeverDestroyed<const AtomString> noReferrer("noreferrer"_s);
+    static NeverDestroyed<const AtomString> noOpener("noopener"_s);
+    static NeverDestroyed<const AtomString> opener("opener"_s);
 
     OptionSet<Relation> relations;
     SpaceSplitString values(relValue, SpaceSplitString::ShouldFoldCase::Yes);

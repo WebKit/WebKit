@@ -286,19 +286,19 @@ String HTMLFormControlElement::resultForDialogSubmit() const
 
 static const AtomString& toggleAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("toggle"_s);
+    static NeverDestroyed<const AtomString> identifier("toggle"_s);
     return identifier;
 }
 
 static const AtomString& showAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("show"_s);
+    static NeverDestroyed<const AtomString> identifier("show"_s);
     return identifier;
 }
 
 static const AtomString& hideAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("hide"_s);
+    static NeverDestroyed<const AtomString> identifier("hide"_s);
     return identifier;
 }
 

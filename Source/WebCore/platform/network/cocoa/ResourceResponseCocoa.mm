@@ -149,7 +149,7 @@ static inline AtomString extractHTTPStatusText(CFHTTPMessageRef messageRef)
     if (auto httpStatusLine = adoptCF(CFHTTPMessageCopyResponseStatusLine(messageRef)))
         return extractReasonPhraseFromHTTPStatusLine(httpStatusLine.get());
 
-    static MainThreadNeverDestroyed<const AtomString> defaultStatusText("OK"_s);
+    static NeverDestroyed<const AtomString> defaultStatusText("OK"_s);
     return defaultStatusText;
 }
 

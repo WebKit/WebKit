@@ -226,8 +226,8 @@ ExceptionOr<void> HTMLCanvasElement::setWidth(unsigned value)
 
 const AtomString& HTMLCanvasElement::canvasContentForBindings() const
 {
-    static MainThreadNeverDestroyed<const AtomString> fallbackValue("fallback"_s);
-    static MainThreadNeverDestroyed<const AtomString> drawableValue("drawable"_s);
+    static NeverDestroyed<const AtomString> fallbackValue("fallback"_s);
+    static NeverDestroyed<const AtomString> drawableValue("drawable"_s);
     switch (canvasContent()) {
     case CanvasContent::Fallback:
         return fallbackValue;

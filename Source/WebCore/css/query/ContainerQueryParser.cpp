@@ -78,7 +78,7 @@ static std::optional<Feature> consumeStyleRangeFeature(CSSParserTokenRange& rang
 
         // A non-name operand (literal, calc(), var(), attr(), ...) still needs a valid custom-property
         // name for parsing/resolution; it is never looked up as a real property.
-        static MainThreadNeverDestroyed<const AtomString> operandName("--style-range-operand"_s);
+        static NeverDestroyed<const AtomString> operandName("--style-range-operand"_s);
         auto name = customPropertyName.isNull() ? operandName.get() : customPropertyName;
         auto value = CSSSubstitutionParser::parseDeclarationValue(name, operandRange, context);
         if (!value)

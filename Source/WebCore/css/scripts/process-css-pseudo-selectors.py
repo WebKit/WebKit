@@ -928,7 +928,7 @@ class UserAgentPartsGenerator():
             writer.write(f'const AtomString& {part_function_name}()')
             writer.write('{')
             with writer.indent():
-                writer.write(f'static MainThreadNeverDestroyed<const AtomString> {part_function_name}("{part_name}"_s);')
+                writer.write(f'static NeverDestroyed<const AtomString> {part_function_name}("{part_name}"_s);')
                 writer.write(f'return {part_function_name};')
             writer.write('}')
             if 'conditional' in part_data:

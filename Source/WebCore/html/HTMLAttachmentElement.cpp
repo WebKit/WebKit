@@ -97,7 +97,7 @@ constexpr float attachmentIconSize = 52;
 #define DEFINE_STATIC_ATOM_STRING(name, literal) \
     static const AtomString& name() \
     { \
-        static MainThreadNeverDestroyed<const AtomString> atom(literal); \
+        static NeverDestroyed<const AtomString> atom(literal); \
         return atom; \
     }
 

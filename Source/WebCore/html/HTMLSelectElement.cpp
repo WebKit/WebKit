@@ -110,13 +110,13 @@ using namespace HTMLNames;
 
 static const AtomString& buttonSlotName()
 {
-    static MainThreadNeverDestroyed<const AtomString> buttonSlot("buttonSlot"_s);
+    static NeverDestroyed<const AtomString> buttonSlot("buttonSlot"_s);
     return buttonSlot;
 }
 
 static const AtomString& listBoxSlotName()
 {
-    static MainThreadNeverDestroyed<const AtomString> listBoxSlot("listBoxSlot"_s);
+    static NeverDestroyed<const AtomString> listBoxSlot("listBoxSlot"_s);
     return listBoxSlot;
 }
 
@@ -338,8 +338,8 @@ void HTMLSelectElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
 
 const AtomString& HTMLSelectElement::formControlType() const
 {
-    static MainThreadNeverDestroyed<const AtomString> selectMultiple("select-multiple"_s);
-    static MainThreadNeverDestroyed<const AtomString> selectOne("select-one"_s);
+    static NeverDestroyed<const AtomString> selectMultiple("select-multiple"_s);
+    static NeverDestroyed<const AtomString> selectOne("select-one"_s);
     return m_multiple ? selectMultiple : selectOne;
 }
 

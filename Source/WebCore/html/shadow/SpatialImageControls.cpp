@@ -58,13 +58,13 @@ namespace WebCore::SpatialImageControls {
 
 static const AtomString& spatialImageControlsElementIdentifier()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("spatial-image-controls"_s);
+    static NeverDestroyed<const AtomString> identifier("spatial-image-controls"_s);
     return identifier;
 }
 
 static const AtomString& spatialImageControlsButtonIdentifier()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("spatial-image-controls-button"_s);
+    static NeverDestroyed<const AtomString> identifier("spatial-image-controls-button"_s);
     return identifier;
 }
 

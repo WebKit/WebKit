@@ -57,7 +57,7 @@ using namespace HTMLNames;
 
 static const AtomString& summarySlotName()
 {
-    static MainThreadNeverDestroyed<const AtomString> summarySlot("summarySlot"_s);
+    static NeverDestroyed<const AtomString> summarySlot("summarySlot"_s);
     return summarySlot;
 }
 

@@ -108,13 +108,13 @@ const AtomString& email()
 
 const AtomString& numeric()
 {
-    static MainThreadNeverDestroyed<const AtomString> mode("numeric"_s);
+    static NeverDestroyed<const AtomString> mode("numeric"_s);
     return mode;
 }
 
 const AtomString& decimal()
 {
-    static MainThreadNeverDestroyed<const AtomString> mode("decimal"_s);
+    static NeverDestroyed<const AtomString> mode("decimal"_s);
     return mode;
 }
 

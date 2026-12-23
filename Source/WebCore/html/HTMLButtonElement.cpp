@@ -158,37 +158,37 @@ RefPtr<Element> HTMLButtonElement::commandForElement() const
 
 static const AtomString& togglePopoverAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("toggle-popover"_s);
+    static NeverDestroyed<const AtomString> identifier("toggle-popover"_s);
     return identifier;
 }
 
 static const AtomString& showPopoverAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("show-popover"_s);
+    static NeverDestroyed<const AtomString> identifier("show-popover"_s);
     return identifier;
 }
 
 static const AtomString& hidePopoverAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("hide-popover"_s);
+    static NeverDestroyed<const AtomString> identifier("hide-popover"_s);
     return identifier;
 }
 
 static const AtomString& closeAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("close"_s);
+    static NeverDestroyed<const AtomString> identifier("close"_s);
     return identifier;
 }
 
 static const AtomString& requestCloseAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("request-close"_s);
+    static NeverDestroyed<const AtomString> identifier("request-close"_s);
     return identifier;
 }
 
 static const AtomString& showModalAtom()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("show-modal"_s);
+    static NeverDestroyed<const AtomString> identifier("show-modal"_s);
     return identifier;
 }
 

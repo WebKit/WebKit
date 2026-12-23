@@ -513,8 +513,8 @@ unsigned HTMLTextFormControlElement::computeSelectionEnd() const
 
 static const AtomString& directionString(TextFieldSelectionDirection direction)
 {
-    static MainThreadNeverDestroyed<const AtomString> forward("forward"_s);
-    static MainThreadNeverDestroyed<const AtomString> backward("backward"_s);
+    static NeverDestroyed<const AtomString> forward("forward"_s);
+    static NeverDestroyed<const AtomString> backward("backward"_s);
 
     switch (direction) {
     case SelectionHasNoDirection:

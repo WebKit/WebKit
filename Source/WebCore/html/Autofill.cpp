@@ -128,11 +128,11 @@ String nonAutofillCredentialTypeString(NonAutofillCredentialType credentialType)
 
 static inline bool isContactToken(const AtomString& token)
 {
-    static MainThreadNeverDestroyed<const AtomString> home("home"_s);
-    static MainThreadNeverDestroyed<const AtomString> work("work"_s);
-    static MainThreadNeverDestroyed<const AtomString> mobile("mobile"_s);
-    static MainThreadNeverDestroyed<const AtomString> fax("fax"_s);
-    static MainThreadNeverDestroyed<const AtomString> pager("pager"_s);
+    static NeverDestroyed<const AtomString> home("home"_s);
+    static NeverDestroyed<const AtomString> work("work"_s);
+    static NeverDestroyed<const AtomString> mobile("mobile"_s);
+    static NeverDestroyed<const AtomString> fax("fax"_s);
+    static NeverDestroyed<const AtomString> pager("pager"_s);
 
     return token == home || token == work || token == mobile || token == fax || token == pager;
 }

@@ -114,7 +114,7 @@ void SVGAnimateMotionElement::attributeChanged(const QualifiedName& name, const 
 // https://w3c.github.io/svgwg/specs/animations/#RotateAttribute
 Variant<SVGAnimateMotionElement::RotateMode, float> SVGAnimateMotionElement::rotate() const
 {
-    static MainThreadNeverDestroyed<const AtomString> autoReverse("auto-reverse"_s);
+    static NeverDestroyed<const AtomString> autoReverse("auto-reverse"_s);
     auto& rotate = getAttribute(SVGNames::rotateAttr);
     if (rotate == autoAtom())
         return RotateMode::Auto;

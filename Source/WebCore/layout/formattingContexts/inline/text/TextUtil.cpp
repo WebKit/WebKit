@@ -738,7 +738,7 @@ TextDirection TextUtil::directionForTextContent(StringView content)
 
 AtomString TextUtil::ellipsisText()
 {
-    static MainThreadNeverDestroyed<const AtomString> ellipsisStr(span(horizontalEllipsis));
+    static NeverDestroyed<const AtomString> ellipsisStr(span(horizontalEllipsis));
     return ellipsisStr;
 }
 

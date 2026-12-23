@@ -162,7 +162,7 @@ void HighlightRegistry::setHighlightVisibility(HighlightVisibility highlightVisi
 
 static const AtomString& annotationHighlightKey()
 {
-    static MainThreadNeverDestroyed<const AtomString> key { "annotationHighlightKey"_s };
+    static NeverDestroyed<const AtomString> key { "annotationHighlightKey"_s };
     return key.get();
 }
 

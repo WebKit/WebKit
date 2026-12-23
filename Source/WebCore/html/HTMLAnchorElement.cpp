@@ -330,7 +330,7 @@ bool HTMLAnchorElement::isSystemPreviewLink()
     if (!document().settings().systemPreviewEnabled())
         return false;
 
-    static MainThreadNeverDestroyed<const AtomString> systemPreviewRelValue("ar"_s);
+    static NeverDestroyed<const AtomString> systemPreviewRelValue("ar"_s);
 
     if (!protect(relList())->contains(systemPreviewRelValue))
         return false;

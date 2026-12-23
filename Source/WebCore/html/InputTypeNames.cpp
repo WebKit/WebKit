@@ -38,13 +38,13 @@ const AtomString& button()
 
 const AtomString& checkbox()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("checkbox"_s);
+    static NeverDestroyed<const AtomString> name("checkbox"_s);
     return name;
 }
 
 const AtomString& color()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("color"_s);
+    static NeverDestroyed<const AtomString> name("color"_s);
     return name;
 }
 
@@ -55,7 +55,7 @@ const AtomString& date()
 
 const AtomString& datetimelocal()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("datetime-local"_s);
+    static NeverDestroyed<const AtomString> name("datetime-local"_s);
     return name;
 }
 
@@ -66,19 +66,19 @@ const AtomString& email()
 
 const AtomString& file()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("file"_s);
+    static NeverDestroyed<const AtomString> name("file"_s);
     return name;
 }
 
 const AtomString& hidden()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("hidden"_s);
+    static NeverDestroyed<const AtomString> name("hidden"_s);
     return name;
 }
 
 const AtomString& image()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("image"_s);
+    static NeverDestroyed<const AtomString> name("image"_s);
     return name;
 }
 
@@ -94,19 +94,19 @@ const AtomString& number()
 
 const AtomString& password()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("password"_s);
+    static NeverDestroyed<const AtomString> name("password"_s);
     return name;
 }
 
 const AtomString& radio()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("radio"_s);
+    static NeverDestroyed<const AtomString> name("radio"_s);
     return name;
 }
 
 const AtomString& range()
 {
-    static MainThreadNeverDestroyed<const AtomString> name("range"_s);
+    static NeverDestroyed<const AtomString> name("range"_s);
     return name;
 }
 

@@ -52,28 +52,28 @@ static const AtomString& markStringFromShape(const TextEmphasisStyle::Shape& mar
 {
     switch (markShape.mark) {
     case TextEmphasisMark::Dot: {
-        static MainThreadNeverDestroyed<const AtomString> filledDotString(span(bullet));
-        static MainThreadNeverDestroyed<const AtomString> openDotString(span(whiteBullet));
+        static NeverDestroyed<const AtomString> filledDotString(span(bullet));
+        static NeverDestroyed<const AtomString> openDotString(span(whiteBullet));
         return markShape.fill == TextEmphasisFill::Filled ? filledDotString : openDotString;
     }
     case TextEmphasisMark::Circle: {
-        static MainThreadNeverDestroyed<const AtomString> filledCircleString(span(blackCircle));
-        static MainThreadNeverDestroyed<const AtomString> openCircleString(span(whiteCircle));
+        static NeverDestroyed<const AtomString> filledCircleString(span(blackCircle));
+        static NeverDestroyed<const AtomString> openCircleString(span(whiteCircle));
         return markShape.fill == TextEmphasisFill::Filled ? filledCircleString : openCircleString;
     }
     case TextEmphasisMark::DoubleCircle: {
-        static MainThreadNeverDestroyed<const AtomString> filledDoubleCircleString(span(fisheye));
-        static MainThreadNeverDestroyed<const AtomString> openDoubleCircleString(span(bullseye));
+        static NeverDestroyed<const AtomString> filledDoubleCircleString(span(fisheye));
+        static NeverDestroyed<const AtomString> openDoubleCircleString(span(bullseye));
         return markShape.fill == TextEmphasisFill::Filled ? filledDoubleCircleString : openDoubleCircleString;
     }
     case TextEmphasisMark::Triangle: {
-        static MainThreadNeverDestroyed<const AtomString> filledTriangleString(span(blackUpPointingTriangle));
-        static MainThreadNeverDestroyed<const AtomString> openTriangleString(span(whiteUpPointingTriangle));
+        static NeverDestroyed<const AtomString> filledTriangleString(span(blackUpPointingTriangle));
+        static NeverDestroyed<const AtomString> openTriangleString(span(whiteUpPointingTriangle));
         return markShape.fill == TextEmphasisFill::Filled ? filledTriangleString : openTriangleString;
     }
     case TextEmphasisMark::Sesame: {
-        static MainThreadNeverDestroyed<const AtomString> filledSesameString(span(sesameDot));
-        static MainThreadNeverDestroyed<const AtomString> openSesameString(span(whiteSesameDot));
+        static NeverDestroyed<const AtomString> filledSesameString(span(sesameDot));
+        static NeverDestroyed<const AtomString> openSesameString(span(whiteSesameDot));
         return markShape.fill == TextEmphasisFill::Filled ? filledSesameString : openSesameString;
     }
     }

@@ -4671,10 +4671,10 @@ bool EventHandler::internalKeyEvent(const PlatformKeyboardEvent& initialKeyEvent
 
 static FocusDirection focusDirectionForKey(const AtomString& keyIdentifier)
 {
-    static MainThreadNeverDestroyed<const AtomString> Down("Down"_s);
-    static MainThreadNeverDestroyed<const AtomString> Up("Up"_s);
-    static MainThreadNeverDestroyed<const AtomString> Left("Left"_s);
-    static MainThreadNeverDestroyed<const AtomString> Right("Right"_s);
+    static NeverDestroyed<const AtomString> Down("Down"_s);
+    static NeverDestroyed<const AtomString> Up("Up"_s);
+    static NeverDestroyed<const AtomString> Left("Left"_s);
+    static NeverDestroyed<const AtomString> Right("Right"_s);
 
     FocusDirection retVal = FocusDirection::None;
 

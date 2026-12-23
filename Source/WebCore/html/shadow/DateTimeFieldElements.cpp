@@ -39,7 +39,7 @@ namespace WebCore {
 
 static const AtomString& spinbuttonRole()
 {
-    static MainThreadNeverDestroyed<const AtomString> role("spinbutton"_s);
+    static NeverDestroyed<const AtomString> role("spinbutton"_s);
     return role;
 }
 

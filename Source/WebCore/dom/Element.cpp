@@ -6481,7 +6481,7 @@ String Element::resolveURLStringIfNeeded(const String& urlString, ResolveURLs re
     if (resolveURLs == ResolveURLs::No)
         return urlString;
 
-    static MainThreadNeverDestroyed<const AtomString> maskedURLStringForBindings(document().maskedURLStringForBindings());
+    static NeverDestroyed<const AtomString> maskedURLStringForBindings(document().maskedURLStringForBindings());
     URL completeURL = base.isNull() ? protect(document())->encodingParseURL(urlString) : URL(base, urlString.impl());
 
     switch (resolveURLs) {
@@ -7067,9 +7067,9 @@ const AtomString& Element::ariaAutoComplete() const
     const AtomString& value = getAttribute(aria_autocompleteAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> inlineValue("inline"_s);
-        static MainThreadNeverDestroyed<const AtomString> listValue("list"_s);
-        static MainThreadNeverDestroyed<const AtomString> bothValue("both"_s);
+        static NeverDestroyed<const AtomString> inlineValue("inline"_s);
+        static NeverDestroyed<const AtomString> listValue("list"_s);
+        static NeverDestroyed<const AtomString> bothValue("both"_s);
 
         if (value.isNull())
             return noneAtom();
@@ -7128,9 +7128,9 @@ const AtomString& Element::ariaCurrent() const
     const AtomString& value = getAttribute(aria_currentAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> pageValue("page"_s);
-        static MainThreadNeverDestroyed<const AtomString> stepValue("step"_s);
-        static MainThreadNeverDestroyed<const AtomString> locationValue("location"_s);
+        static NeverDestroyed<const AtomString> pageValue("page"_s);
+        static NeverDestroyed<const AtomString> stepValue("step"_s);
+        static NeverDestroyed<const AtomString> locationValue("location"_s);
 
         if (value.isNull())
             return falseAtom();
@@ -7193,11 +7193,11 @@ const AtomString& Element::ariaHasPopup() const
     const AtomString& value = getAttribute(aria_haspopupAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> menuValue("menu"_s);
-        static MainThreadNeverDestroyed<const AtomString> dialogValue("dialog"_s);
-        static MainThreadNeverDestroyed<const AtomString> listboxValue("listbox"_s);
-        static MainThreadNeverDestroyed<const AtomString> treeValue("tree"_s);
-        static MainThreadNeverDestroyed<const AtomString> gridValue("grid"_s);
+        static NeverDestroyed<const AtomString> menuValue("menu"_s);
+        static NeverDestroyed<const AtomString> dialogValue("dialog"_s);
+        static NeverDestroyed<const AtomString> listboxValue("listbox"_s);
+        static NeverDestroyed<const AtomString> treeValue("tree"_s);
+        static NeverDestroyed<const AtomString> gridValue("grid"_s);
 
         if (value.isNull())
             return nullAtom();
@@ -7243,8 +7243,8 @@ const AtomString& Element::ariaInvalid() const
     const AtomString& value = getAttribute(aria_invalidAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> grammarValue("grammar"_s);
-        static MainThreadNeverDestroyed<const AtomString> spellingValue("spelling"_s);
+        static NeverDestroyed<const AtomString> grammarValue("grammar"_s);
+        static NeverDestroyed<const AtomString> spellingValue("spelling"_s);
 
         if (value.isNull())
             return falseAtom();
@@ -7267,8 +7267,8 @@ const AtomString& Element::ariaLive() const
     const AtomString& value = getAttribute(aria_liveAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> politeValue("polite"_s);
-        static MainThreadNeverDestroyed<const AtomString> assertiveValue("assertive"_s);
+        static NeverDestroyed<const AtomString> politeValue("polite"_s);
+        static NeverDestroyed<const AtomString> assertiveValue("assertive"_s);
 
         if (value.isNull())
             return offAtom();
@@ -7340,8 +7340,8 @@ const AtomString& Element::ariaOrientation() const
     const AtomString& value = getAttribute(aria_orientationAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> horizontalValue("horizontal"_s);
-        static MainThreadNeverDestroyed<const AtomString> verticalValue("vertical"_s);
+        static NeverDestroyed<const AtomString> horizontalValue("horizontal"_s);
+        static NeverDestroyed<const AtomString> verticalValue("vertical"_s);
 
         if (value.isNull())
             return nullAtom();
@@ -7430,8 +7430,8 @@ const AtomString& Element::ariaSort() const
     const AtomString& value = getAttribute(aria_sortAttr);
 
     if (document().settings().enumeratedARIAAttributeReflectionEnabled()) {
-        static MainThreadNeverDestroyed<const AtomString> ascendingValue("ascending"_s);
-        static MainThreadNeverDestroyed<const AtomString> descendingValue("descending"_s);
+        static NeverDestroyed<const AtomString> ascendingValue("ascending"_s);
+        static NeverDestroyed<const AtomString> descendingValue("descending"_s);
 
         if (value.isNull())
             return noneAtom();

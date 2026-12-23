@@ -81,13 +81,13 @@ namespace WebCore::ImageOverlay {
 
 static const AtomString& imageOverlayElementIdentifier()
 {
-    static MainThreadNeverDestroyed<const AtomString> identifier("image-overlay"_s);
+    static NeverDestroyed<const AtomString> identifier("image-overlay"_s);
     return identifier;
 }
 
 static const AtomString& imageOverlayDataDetectorClass()
 {
-    static MainThreadNeverDestroyed<const AtomString> className("image-overlay-data-detector-result"_s);
+    static NeverDestroyed<const AtomString> className("image-overlay-data-detector-result"_s);
     return className;
 }
 
@@ -95,19 +95,19 @@ static const AtomString& imageOverlayDataDetectorClass()
 
 static const AtomString& imageOverlayLineClass()
 {
-    static MainThreadNeverDestroyed<const AtomString> className("image-overlay-line"_s);
+    static NeverDestroyed<const AtomString> className("image-overlay-line"_s);
     return className;
 }
 
 static const AtomString& imageOverlayTextClass()
 {
-    static MainThreadNeverDestroyed<const AtomString> className("image-overlay-text"_s);
+    static NeverDestroyed<const AtomString> className("image-overlay-text"_s);
     return className;
 }
 
 static const AtomString& imageOverlayBlockClass()
 {
-    static MainThreadNeverDestroyed<const AtomString> className("image-overlay-block"_s);
+    static NeverDestroyed<const AtomString> className("image-overlay-block"_s);
     return className;
 }
 

@@ -158,10 +158,10 @@ void HTMLTableCellElement::setRowSpan(unsigned number)
 const AtomString& HTMLTableCellElement::scope() const
 {
     // https://html.spec.whatwg.org/multipage/tables.html#attr-th-scope
-    static MainThreadNeverDestroyed<const AtomString> row("row"_s);
-    static MainThreadNeverDestroyed<const AtomString> col("col"_s);
-    static MainThreadNeverDestroyed<const AtomString> rowgroup("rowgroup"_s);
-    static MainThreadNeverDestroyed<const AtomString> colgroup("colgroup"_s);
+    static NeverDestroyed<const AtomString> row("row"_s);
+    static NeverDestroyed<const AtomString> col("col"_s);
+    static NeverDestroyed<const AtomString> rowgroup("rowgroup"_s);
+    static NeverDestroyed<const AtomString> colgroup("colgroup"_s);
 
     const AtomString& value = attributeWithoutSynchronization(HTMLNames::scopeAttr);
 

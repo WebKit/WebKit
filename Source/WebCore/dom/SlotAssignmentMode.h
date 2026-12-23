@@ -48,8 +48,8 @@ inline SlotAssignmentMode parseSlotAssignmentMode(StringView value)
 
 inline const AtomString& serializeSlotAssignmentMode(SlotAssignmentMode mode)
 {
-    static MainThreadNeverDestroyed<const AtomString> named(slotAssignmentModeNamedLiteral);
-    static MainThreadNeverDestroyed<const AtomString> manual(slotAssignmentModeManualLiteral);
+    static NeverDestroyed<const AtomString> named(slotAssignmentModeNamedLiteral);
+    static NeverDestroyed<const AtomString> manual(slotAssignmentModeManualLiteral);
     switch (mode) {
     case SlotAssignmentMode::Manual:
         return manual;

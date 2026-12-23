@@ -358,7 +358,7 @@ std::span<const AtomString> VideoPresentationModelVideoElement::documentObserved
 
 const AtomString& VideoPresentationModelVideoElement::eventNameAll()
 {
-    static MainThreadNeverDestroyed<const AtomString> sEventNameAll = "allEvents"_s;
+    static NeverDestroyed<const AtomString> sEventNameAll = "allEvents"_s;
     return sEventNameAll;
 }
 

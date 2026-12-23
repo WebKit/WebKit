@@ -53,7 +53,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(VideoTrack);
 
 const AtomString& VideoTrack::signKeyword()
 {
-    static MainThreadNeverDestroyed<const AtomString> sign("sign"_s);
+    static NeverDestroyed<const AtomString> sign("sign"_s);
     return sign;
 }
 

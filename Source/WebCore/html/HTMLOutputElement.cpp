@@ -63,7 +63,7 @@ Ref<HTMLOutputElement> HTMLOutputElement::create(Document& document)
 
 const AtomString& HTMLOutputElement::formControlType() const
 {
-    static MainThreadNeverDestroyed<const AtomString> output("output"_s);
+    static NeverDestroyed<const AtomString> output("output"_s);
     return output;
 }
 

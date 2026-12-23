@@ -52,8 +52,8 @@ inline std::optional<ShadowRootMode> parseShadowRootMode(StringView value)
 
 inline const AtomString& serializeShadowRootMode(ShadowRootMode mode)
 {
-    static MainThreadNeverDestroyed<const AtomString> open(shadowRootModeOpenLiteral);
-    static MainThreadNeverDestroyed<const AtomString> closed(shadowRootModeClosedLiteral);
+    static NeverDestroyed<const AtomString> open(shadowRootModeOpenLiteral);
+    static NeverDestroyed<const AtomString> closed(shadowRootModeClosedLiteral);
     switch (mode) {
     case ShadowRootMode::Open:
         return open;
