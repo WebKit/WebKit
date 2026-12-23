@@ -384,6 +384,7 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
         includeURLs = configuration.includeURLs,
         includeRects = configuration.includeRects,
         includeTagName = configuration.includeTagName,
+        preserveContainerIdentifiers = configuration.nodeIdentifierInclusion == _WKTextExtractionNodeIdentifierInclusionAllContainers,
         includeSelectOptions = configuration.includeSelectOptions,
         applyDiscretionaryWordLimit = configuration.maxWordsPerParagraphPolicy == _WKTextExtractionWordLimitPolicyDiscretionary,
         shortenURLs = configuration.shortenURLs,
@@ -490,6 +491,8 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
             optionFlags.add(IncludeSelectOptions);
         if (includeTagName)
             optionFlags.add(IncludeTagName);
+        if (preserveContainerIdentifiers)
+            optionFlags.add(PreserveContainerIdentifiers);
         RefPtr urlCache = strongSelf->_textExtractionURLCache;
         WebKit::TextExtractionOptions options {
             WTF::move(mainFrameIdentifier),

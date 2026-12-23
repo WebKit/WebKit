@@ -1,7 +1,7 @@
 root
 	label='Main content'
 		'Before subframes'
-		role=document
+		document
 			iframe title='Same origin iframe'
 				label=Heading 'Hello world'
 				form autocomplete=on
@@ -14,7 +14,7 @@ root
 						label=Heading 'Nested subframe'
 				link url=www.apple.com 'Link in subframe'
 				image label='Square icon' src=square20.jpg
-		role=document
+		document
 			iframe title='Cross origin iframe' origin=localhost:8000
 		button label=Submit 'After subframes'
 		link url=webkit.org 'Link in mainframe'

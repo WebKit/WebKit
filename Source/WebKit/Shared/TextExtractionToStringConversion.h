@@ -53,11 +53,12 @@ namespace WebKit {
 using TextExtractionVersion = unsigned;
 
 enum class TextExtractionOptionFlag : uint8_t {
-    IncludeURLs          = 1 << 0,
-    IncludeRects         = 1 << 1,
-    ShortenURLs          = 1 << 2,
-    IncludeSelectOptions = 1 << 3,
-    IncludeTagName       = 1 << 4,
+    IncludeURLs                  = 1 << 0,
+    IncludeRects                 = 1 << 1,
+    ShortenURLs                  = 1 << 2,
+    IncludeSelectOptions         = 1 << 3,
+    IncludeTagName               = 1 << 4,
+    PreserveContainerIdentifiers = 1 << 5,
 };
 
 enum class TextExtractionOutputFormat : uint8_t {

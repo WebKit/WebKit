@@ -1630,7 +1630,7 @@ struct TextExtractionTests {
 
         #expect(identifiedLines.contains { $0.contains("button") && $0.contains("'Save'") })
         #expect(identifiedLines.contains { $0.contains("link") && $0.contains("'Continue'") })
-        #expect(identifiedLines.contains { $0.contains("role=button") && $0.contains("'Update'") })
+        #expect(identifiedLines.contains { $0.contains("button uid=") && $0.contains("'Update'") })
         #expect(lines.contains { $0.contains("Paragraph below the target rect") } == false)
         #expect(lines.contains { $0.contains("Button below the target rect") } == false)
     }

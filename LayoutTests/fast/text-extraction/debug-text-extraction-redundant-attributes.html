@@ -85,6 +85,30 @@ img, svg {
     <div role="checkbox" aria-checked="mixed" tabindex="0">Partially selected</div>
 </div>
 
+<div aria-label="Wrappers around identified items">
+    <div onclick="void 0"><div onclick="void 0"><button>Nested</button></div></div>
+    <div onclick="void 0"><div><button>Behind plain wrapper</button></div></div>
+    <div onclick="void 0"><span>Wrapped text</span></div>
+</div>
+
+<div aria-label="Lists of list items">
+    <div role="list">
+        <div role="listitem"><a href="https://example.com/first">First tab</a></div>
+        <div role="listitem" onclick="void 0"><div role="link" tabindex="0" onclick="void 0">Second tab</div></div>
+        <div role="listitem" aria-label="Last tab">Third tab</div>
+    </div>
+    <ul><li onclick="void 0">Clickable item</li><li>Plain item</li></ul>
+</div>
+
+<div aria-label="Only identified child">
+    <nav><div onclick="void 0"><a href="https://example.com/home">Home</a><a href="https://example.com/about">About</a></div></nav>
+    <nav><div onclick="void 0"><div onclick="void 0"><a href="https://example.com/docs">Docs</a><a href="https://example.com/blog">Blog</a></div></div></nav>
+</div>
+
+<div aria-label="Padded labels">
+    <div role="button" tabindex="0" aria-label=" Clear "></div>
+</div>
+
 <script>
 addEventListener("load", async () => {
     if (!window.testRunner)

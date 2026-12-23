@@ -1791,7 +1791,7 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
             HTMLNames::aria_valuetextAttr.get(),
         };
         for (auto& attributeName : attributesToExtract) {
-            if (auto value = element->attributeWithoutSynchronization(attributeName); !value.isEmpty())
+            if (auto value = element->attributeWithoutSynchronization(attributeName).string().trim(isASCIIWhitespace); !value.isEmpty())
                 ariaAttributes.set(attributeName.toString(), WTF::move(value));
         }
         role = element->attributeWithoutSynchronization(HTMLNames::roleAttr);

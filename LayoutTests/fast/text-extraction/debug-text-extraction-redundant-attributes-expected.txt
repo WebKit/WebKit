@@ -10,12 +10,12 @@ root
         'Second item'
         image uid=… alt=Shield
         link uid=… 'Home'
-        role=list label='Custom list'
-            role=listitem 'Custom item'
+        list label='Custom list'
+            'Custom item'
     label='Interactive roles'
-        role=tablist label=Browsers
-            uid=… role=tab 'Chrome'
-            uid=… role=tab 'Firefox'
+        tablist label=Browsers
+            tab uid=… 'Chrome'
+            tab uid=… 'Firefox'
         uid=… clickable 'Learn more'
     label='Text between icons'
         uid=… clickable 'Search or enter address'
@@ -27,7 +27,7 @@ root
     label='Generated class names'
         'Section with generated class name'
     label='Wrappers around links'
-        role=menu label=Suggestions
+        menu label=Suggestions
             link uid=… role=menuitem 'cute cat photo'
             link uid=… role=menuitem 'cute cat photos real'
         uid=…
@@ -35,8 +35,28 @@ root
             'or'
             link uid=… 'Two'
     label='True attributes'
-        role=tablist label=Sections
-            role=tab selected 'Overview'
-            role=tab 'Details'
+        tablist label=Sections
+            tab selected 'Overview'
+            tab 'Details'
         button uid=… expanded 'Menu'
-        uid=… role=checkbox checked=mixed 'Partially selected'
+        checkbox uid=… checked=mixed 'Partially selected'
+    label='Wrappers around identified items'
+        button uid=… 'Nested'
+        button uid=… 'Behind plain wrapper'
+        uid=… 'Wrapped text'
+    label='Lists of list items'
+        list
+            link uid=… 'First tab'
+            link uid=… 'Second tab'
+            list-item label='Last tab' 'Third tab'
+        list-item uid=… 'Clickable item'
+        'Plain item'
+    label='Only identified child'
+        navigation uid=…
+            link uid=… 'Home'
+            link uid=… 'About'
+        navigation uid=…
+            link uid=… 'Docs'
+            link uid=… 'Blog'
+    label='Padded labels'
+        button uid=… label=Clear
