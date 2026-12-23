@@ -1004,6 +1004,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     css/CSSWideKeyword.h
     css/ComputedStyleDependencies.h
     css/DOMCSSPaintWorklet.h
+    css/DOMMatrix2DInit.h
+    css/DOMMatrixInit.h
     css/FontFeatureValues.h
     css/FontLoadTimingOverride.h
     css/ImmutableStyleProperties.h
@@ -1579,6 +1581,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     html/canvas/CanvasImageSource.h
     html/canvas/PlaceholderRenderingContextSource.h
     html/canvas/PredefinedColorSpace.h
+    html/canvas/UpdateElementGeometryOptions.h
     html/canvas/WebGLBuffer.h
     html/canvas/WebGLContextAttributes.h
     html/canvas/WebGLExtension.h

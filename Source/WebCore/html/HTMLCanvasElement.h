@@ -37,6 +37,8 @@
 #include <WebCore/GraphicsTypes.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/PlatformDynamicRangeLimit.h>
+#include <WebCore/TransformationMatrix.h>
+#include <WebCore/UpdateElementGeometryOptions.h>
 #include <memory>
 #include <wtf/Forward.h>
 
@@ -66,7 +68,6 @@ class WebCoreOpaqueRoot;
 struct CanvasRenderingContext2DSettings;
 struct ImageBitmapRenderingContextSettings;
 struct UncachedString;
-struct UpdateElementGeometryOptions;
 
 class HTMLCanvasElement final : public HTMLElement, public ActiveDOMObject, public CanvasBase {
     WTF_MAKE_TZONE_ALLOCATED(HTMLCanvasElement);
@@ -95,12 +96,17 @@ public:
     ExceptionOr<Ref<Element>> canvasDrawableElement(const CanvasElementImageSource&) const;
     FloatSize paintOffset() const;
     FloatSize paintScaleFactor() const;
+
     ExceptionOr<void> updateElementCanvasTransform(Element&, const std::optional<TransformationMatrix>& canvasTransform);
     ExceptionOr<void> updateElementGeometry(Ref<Element>&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
     ExceptionOr<void> clearElementGeometry(Ref<Element>&&);
 
-    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
+    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions& = { });
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
+
+    ExceptionOr<void> queueElementGeometryUpdate(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
+    ExceptionOr<void> queueElementGeometryClear(const CanvasElementImageSource&);
+
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
 
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData>& hitTestableDrawableElements() { return m_hitTestableDrawableElements; }
@@ -210,6 +216,15 @@ private:
 
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) final;
 
+    struct PendingUpdateElementGeometryOptions {
+        std::optional<TransformationMatrix> canvasTransform;
+        bool preserveHitTestOrder { false };
+    };
+
+    void appendPendingUpdateElementGeometry(Ref<Element>&&, std::optional<PendingUpdateElementGeometryOptions>&&);
+    ExceptionOr<void> performPendingUpdateElementGeometry(Ref<Element>&&, std::optional<PendingUpdateElementGeometryOptions>&&);
+    void dispatchElementGeometryUpdateEvent(Vector<Ref<Element>>&& updatedElements);
+
     bool m_ignoreDidUpdateSizeProperties { false };
 #if ENABLE(WEBGL)
     bool m_hasRelevantWebGLEventListener { false };
@@ -219,6 +234,7 @@ private:
     std::unique_ptr<CanvasRenderingContext> m_context;
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_changedDrawableElements;
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_hitTestableDrawableElements;
+    Vector<std::pair<Ref<Element>, std::optional<PendingUpdateElementGeometryOptions>>> m_pendingUpdateElementGeometryList;
     PlatformDynamicRangeLimit m_dynamicRangeLimit { PlatformDynamicRangeLimit::initialValue() };
     mutable RefPtr<NativeImage> m_copiedImage; // For CSSCanvasValue.
 };

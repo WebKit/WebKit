@@ -30,6 +30,7 @@
 
 #include "Blob.h"
 #include "BlobCallback.h"
+#include "CanvasElementGeometryUpdateEvent.h"
 #include "CanvasGradient.h"
 #include "CanvasPaintEvent.h"
 #include "CanvasPattern.h"
@@ -388,23 +389,29 @@ ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Ref<Element>&& elemen
     return { };
 }
 
+static ExceptionOr<std::optional<TransformationMatrix>> canvasTransformFromOptions(const UpdateElementGeometryOptions& options)
+{
+    if (!options.canvasTransform)
+        return std::optional<TransformationMatrix> { };
+
+    auto matrix = DOMMatrixReadOnly::fromMatrix(DOMMatrixInit { *options.canvasTransform });
+    if (matrix.hasException())
+        return matrix.releaseException();
+    return std::optional<TransformationMatrix> { matrix.returnValue()->transformationMatrix() };
+}
+
 ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(const CanvasElementImageSource& source, const UpdateElementGeometryOptions& options)
 {
     auto element = canvasDrawableElement(source);
     if (element.hasException())
         return element.releaseException();
 
-    std::optional<TransformationMatrix> canvasTransform;
-
-    if (options.canvasTransform) {
-        auto matrix = DOMMatrixReadOnly::fromMatrix(DOMMatrixInit { *options.canvasTransform });
-        if (matrix.hasException())
-            return matrix.releaseException();
-        canvasTransform = matrix.returnValue()->transformationMatrix();
-    }
+    auto canvasTransform = canvasTransformFromOptions(options);
+    if (canvasTransform.hasException())
+        return canvasTransform.releaseException();
 
     // FIXME: Update the element's canvasClip also from options.clip if it is not null.
-    return updateElementGeometry(element.releaseReturnValue(), canvasTransform, options.preserveHitTestOrder);
+    return updateElementGeometry(element.releaseReturnValue(), canvasTransform.releaseReturnValue(), options.preserveHitTestOrder);
 }
 
 ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(Ref<Element>&& element)
@@ -424,6 +431,78 @@ ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(const CanvasElementIma
     if (element.hasException())
         return element.releaseException();
     return clearElementGeometry(element.releaseReturnValue());
+}
+
+ExceptionOr<void> HTMLCanvasElement::queueElementGeometryUpdate(const CanvasElementImageSource& source, const UpdateElementGeometryOptions& options)
+{
+    auto element = canvasDrawableElement(source);
+    if (element.hasException())
+        return element.releaseException();
+
+    auto canvasTransform = canvasTransformFromOptions(options);
+    if (canvasTransform.hasException())
+        return canvasTransform.releaseException();
+
+    appendPendingUpdateElementGeometry(element.releaseReturnValue(), PendingUpdateElementGeometryOptions {
+        .canvasTransform = canvasTransform.releaseReturnValue(),
+        .preserveHitTestOrder = options.preserveHitTestOrder
+    });
+
+    return { };
+}
+
+ExceptionOr<void> HTMLCanvasElement::queueElementGeometryClear(const CanvasElementImageSource& source)
+{
+    auto element = canvasDrawableElement(source);
+    if (element.hasException())
+        return element.releaseException();
+
+    appendPendingUpdateElementGeometry(element.releaseReturnValue(), std::nullopt);
+    return { };
+}
+
+void HTMLCanvasElement::appendPendingUpdateElementGeometry(Ref<Element>&& element, std::optional<PendingUpdateElementGeometryOptions>&& options)
+{
+    m_pendingUpdateElementGeometryList.append({ WTF::move(element), WTF::move(options) });
+    if (m_pendingUpdateElementGeometryList.size() > 1)
+        return;
+
+    protect(document())->queueMicrotask([weakThis = WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> { *this }] {
+        RefPtr canvasElement = weakThis;
+        if (!canvasElement)
+            return;
+
+        Vector<Ref<Element>> updatedElements;
+
+        for (auto& [element, options] : std::exchange(canvasElement->m_pendingUpdateElementGeometryList, { })) {
+            auto result = canvasElement->performPendingUpdateElementGeometry(element.copyRef(), WTF::move(options));
+            if (result.hasException())
+                continue;
+            updatedElements.appendIfNotContains(WTF::move(element));
+        }
+
+        canvasElement->dispatchElementGeometryUpdateEvent(WTF::move(updatedElements));
+    });
+}
+
+ExceptionOr<void> HTMLCanvasElement::performPendingUpdateElementGeometry(Ref<Element>&& element, std::optional<PendingUpdateElementGeometryOptions>&& options)
+{
+    if (!element->isCanvasDrawableIntoCanvas(*this))
+        return Exception { ExceptionCode::InvalidStateError };
+
+    if (options)
+        return updateElementGeometry(WTF::move(element), options->canvasTransform, options->preserveHitTestOrder);
+
+    return clearElementGeometry(WTF::move(element));
+}
+
+void HTMLCanvasElement::dispatchElementGeometryUpdateEvent(Vector<Ref<Element>>&& updatedElements)
+{
+    if (updatedElements.isEmpty())
+        return;
+    CanvasElementGeometryUpdateEvent::Init init;
+    init.elements = WTF::move(updatedElements);
+    dispatchEvent(CanvasElementGeometryUpdateEvent::create(eventNames().elementgeometryupdateEvent, WTF::move(init), Event::IsTrusted::Yes));
 }
 
 ExceptionOr<Ref<DOMMatrix>> HTMLCanvasElement::getElementTransform(const Element& element)

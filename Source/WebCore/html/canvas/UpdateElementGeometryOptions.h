@@ -25,8 +25,8 @@
 
 #pragma once
 
-#include "DOMMatrix.h"
-#include "DOMRect.h"
+#include <WebCore/DOMMatrixInit.h>
+#include <WebCore/DOMRect.h>
 #include <wtf/Forward.h>
 
 namespace WebCore {

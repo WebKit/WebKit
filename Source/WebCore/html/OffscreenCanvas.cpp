@@ -141,6 +141,7 @@ Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecu
 {
     Ref offscreen = adoptRef(*new OffscreenCanvas(scriptExecutionContext, placeholder.size(), PlaceholderRenderingContextSource::create(placeholder)));
     Ref canvas = placeholder.canvas();
+    offscreen->m_placeholderCanvas = canvas.get();
     offscreen->m_inheritedLanguage = canvas->effectiveLang();
     offscreen->m_inheritedDirection = canvas->effectiveTextDirection();
     offscreen->suspendIfNeeded();
@@ -210,14 +211,22 @@ void OffscreenCanvas::didUpdateSizeProperties(bool sizeChanged)
     scheduleCommitToPlaceholderCanvas();
 }
 
-ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>)
+ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource& source, const UpdateElementGeometryOptions& options)
 {
-    return Exception { ExceptionCode::NotSupportedError };
+    RefPtr canvas = m_placeholderCanvas;
+    if (!canvas)
+        return Exception { ExceptionCode::InvalidStateError, "updateElementGeometry: OffscreenCanvas is not transferred from a canvas element."_s };
+
+    return canvas->queueElementGeometryUpdate(source, options);
 }
 
-ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImageSource&)
+ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImageSource& source)
 {
-    return Exception { ExceptionCode::NotSupportedError };
+    RefPtr canvas = m_placeholderCanvas;
+    if (!canvas)
+        return Exception { ExceptionCode::InvalidStateError, "clearElementGeometry: OffscreenCanvas is not transferred from a canvas element."_s };
+
+    return canvas->queueElementGeometryClear(source);
 }
 
 ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContext(JSC::JSGlobalObject& state, RenderingContextType contextType, JSC::JSValue options)

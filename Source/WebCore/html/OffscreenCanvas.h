@@ -38,6 +38,7 @@
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/ScriptWrappable.h>
+#include <WebCore/UpdateElementGeometryOptions.h>
 #include <WebCore/WritingMode.h>
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
@@ -68,8 +69,6 @@ class WebGLRenderingContext;
 class WebGLRenderingContextBase;
 
 template<typename> class ExceptionOr;
-
-struct UpdateElementGeometryOptions;
 
 using OffscreenRenderingContext = Variant<
 #if ENABLE(WEBGL)
@@ -145,7 +144,7 @@ public:
     void setHeight(unsigned);
     void setSizeForControllingContext(IntSize) final;
 
-    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
+    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions& = { });
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
 
     CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
@@ -202,6 +201,7 @@ private:
 
     std::unique_ptr<CanvasRenderingContext> m_context;
     RefPtr<PlaceholderRenderingContextSource> m_placeholderSource;
+    WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_placeholderCanvas;
     AtomString m_inheritedLanguage;
     TextDirection m_inheritedDirection { TextDirection::LTR };
     bool m_detached { false };
