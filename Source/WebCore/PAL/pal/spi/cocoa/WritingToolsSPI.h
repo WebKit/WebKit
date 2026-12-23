@@ -179,19 +179,7 @@ typedef NS_ENUM(NSInteger, WTTextSuggestionState) {
 
 - (void)proofreadingSessionWithUUID:(NSUUID *)sessionUUID updateState:(WTTextSuggestionState)state forSuggestionWithUUID:(NSUUID *)suggestionUUID;
 
-#if !PLATFORM(MAC) || HAVE(SUPPORTS_WRITING_TOOLS_ACTION)
-
 - (void)proofreadingSessionWithUUID:(NSUUID *)sessionUUID showDetailsForSuggestionWithUUID:(NSUUID *)suggestionUUID relativeToRect:(CGRect)rect inView:(id)sourceView;
-
-#else
-
-#if PLATFORM(IOS_FAMILY)
-- (void)proofreadingSessionWithUUID:(NSUUID *)sessionUUID showDetailsForSuggestionWithUUID:(NSUUID *)suggestionUUID relativeToRect:(CGRect)rect inView:(UIView *)sourceView;
-#else
-- (void)proofreadingSessionWithUUID:(NSUUID *)sessionUUID showDetailsForSuggestionWithUUID:(NSUUID *)suggestionUUID relativeToRect:(NSRect)rect inView:(NSView *)sourceView;
-#endif
-
-#endif
 
 - (void)textSystemWillBeginEditingDuringSessionWithUUID:(NSUUID *)sessionUUID;
 
@@ -213,9 +201,7 @@ typedef NS_ENUM(NSInteger, WTAction) {
     WTActionShowOriginal = 1,
     WTActionShowRewritten,
     WTActionCompositionRestart,
-#if !PLATFORM(MAC) || HAVE(NSRESPONDER_WRITING_TOOLS_SUPPORT)
     WTActionCompositionRefine,
-#endif
 };
 
 - (void)writingToolsSession:(WTSession *)session didReceiveAction:(WTAction)action;
@@ -230,21 +216,9 @@ typedef NS_ENUM(NSInteger, WTAction) {
 
 @optional
 
-#if !PLATFORM(MAC) || HAVE(SUPPORTS_WRITING_TOOLS_ACTION)
-
 - (BOOL)supportsWritingToolsAction:(WTAction)action;
 
-#else
-
-@property (nonatomic) BOOL wantsWritingToolsInlineEditing;
-
-#endif
-
-#if !PLATFORM(MAC) || HAVE(NSRESPONDER_WRITING_TOOLS_SUPPORT)
-
 @property (readonly, nonatomic) BOOL includesTextListMarkers;
-
-#endif
 
 @end
 
