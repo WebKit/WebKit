@@ -1170,7 +1170,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "TextRenderingMode"
+                        "type": "Style::TextRendering"
                     }
                 },
                 "parser": "<<values>>"
@@ -1672,7 +1672,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontSynthesisLonghandValue"
+                        "type": "Style::FontSynthesisWeight"
                     }
                 },
                 "parser": "<<values>>"
@@ -1706,7 +1706,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontSynthesisStyleLonghandValue"
+                        "type": "Style::FontSynthesisStyle"
                     }
                 },
                 "parser": "<<values>>"
@@ -1736,7 +1736,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontSynthesisLonghandValue"
+                        "type": "Style::FontSynthesisSmallCaps"
                     }
                 },
                 "parser": "<<values>>"
@@ -1770,7 +1770,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontOpticalSizing"
+                        "type": "Style::FontOpticalSizing"
                     }
                 },
                 "parser": "<<values>>"

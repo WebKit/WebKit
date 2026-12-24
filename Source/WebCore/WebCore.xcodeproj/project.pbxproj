@@ -5607,6 +5607,11 @@
 		BCB02ACA2E903C46008A0B68 /* StyleFontFeatureSettings.h in Headers */ = {isa = PBXBuildFile; fileRef = BCB02AB62E8F8216008A0B68 /* StyleFontFeatureSettings.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BCB02ACB2E903C50008A0B68 /* StyleFontVariationSettings.h in Headers */ = {isa = PBXBuildFile; fileRef = BCB02AB42E8F7E79008A0B68 /* StyleFontVariationSettings.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E20112FA0000100E3B0A1 /* StyleFontKerning.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20102FA0000100E3B0A1 /* StyleFontKerning.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E20292FA0000100E3B0A1 /* StyleTextRendering.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20282FA0000100E3B0A1 /* StyleTextRendering.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E20272FA0000100E3B0A1 /* StyleFontSynthesisSmallCaps.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20262FA0000100E3B0A1 /* StyleFontSynthesisSmallCaps.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E20252FA0000100E3B0A1 /* StyleFontSynthesisStyle.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20242FA0000100E3B0A1 /* StyleFontSynthesisStyle.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E20232FA0000100E3B0A1 /* StyleFontSynthesisWeight.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20222FA0000100E3B0A1 /* StyleFontSynthesisWeight.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E20212FA0000100E3B0A1 /* StyleFontOpticalSizing.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20202FA0000100E3B0A1 /* StyleFontOpticalSizing.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E20142FA0000100E3B0A1 /* StyleFontVariantCaps.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20132FA0000100E3B0A1 /* StyleFontVariantCaps.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E20172FA0000100E3B0A1 /* StyleFontVariantEmoji.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20162FA0000100E3B0A1 /* StyleFontVariantEmoji.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E20192FA0000100E3B0A1 /* StyleFontVariantPosition.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E20182FA0000100E3B0A1 /* StyleFontVariantPosition.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -20578,6 +20583,11 @@
 		BCB02AB72E8F8216008A0B68 /* StyleFontFeatureSettings.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleFontFeatureSettings.cpp; sourceTree = "<group>"; };
 		BCB02AC82E9035BA008A0B68 /* StyleFontOpentypeTag.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontOpentypeTag.h; sourceTree = "<group>"; };
 		7C5E20102FA0000100E3B0A1 /* StyleFontKerning.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontKerning.h; sourceTree = "<group>"; };
+		7C5E20282FA0000100E3B0A1 /* StyleTextRendering.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleTextRendering.h; sourceTree = "<group>"; };
+		7C5E20262FA0000100E3B0A1 /* StyleFontSynthesisSmallCaps.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontSynthesisSmallCaps.h; sourceTree = "<group>"; };
+		7C5E20242FA0000100E3B0A1 /* StyleFontSynthesisStyle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontSynthesisStyle.h; sourceTree = "<group>"; };
+		7C5E20222FA0000100E3B0A1 /* StyleFontSynthesisWeight.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontSynthesisWeight.h; sourceTree = "<group>"; };
+		7C5E20202FA0000100E3B0A1 /* StyleFontOpticalSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontOpticalSizing.h; sourceTree = "<group>"; };
 		7C5E20132FA0000100E3B0A1 /* StyleFontVariantCaps.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontVariantCaps.h; sourceTree = "<group>"; };
 		7C5E20162FA0000100E3B0A1 /* StyleFontVariantEmoji.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontVariantEmoji.h; sourceTree = "<group>"; };
 		7C5E20182FA0000100E3B0A1 /* StyleFontVariantPosition.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontVariantPosition.h; sourceTree = "<group>"; };
@@ -38953,6 +38963,7 @@
 				BC0A30A12F800002007B809D /* StyleFontMetricsOverride.cpp */,
 				BC0A309F2F800001007B809D /* StyleFontMetricsOverride.h */,
 				BCB02AC82E9035BA008A0B68 /* StyleFontOpentypeTag.h */,
+				7C5E20202FA0000100E3B0A1 /* StyleFontOpticalSizing.h */,
 				BC7826742E845D5400FB0C7E /* StyleFontPalette.cpp */,
 				BC7826732E845D5400FB0C7E /* StyleFontPalette.h */,
 				BC01033630473EF5000021F4 /* StyleFontPaletteInlines.h */,
@@ -38962,6 +38973,9 @@
 				BC0A309C2E876826007B809D /* StyleFontSizeAdjust.h */,
 				BC0A30982E875609007B809D /* StyleFontStyle.cpp */,
 				BC0A30972E875609007B809D /* StyleFontStyle.h */,
+				7C5E20262FA0000100E3B0A1 /* StyleFontSynthesisSmallCaps.h */,
+				7C5E20242FA0000100E3B0A1 /* StyleFontSynthesisStyle.h */,
+				7C5E20222FA0000100E3B0A1 /* StyleFontSynthesisWeight.h */,
 				BCB02ADB2E908363008A0B68 /* StyleFontVariantAlternates.cpp */,
 				BCB02ADA2E908363008A0B68 /* StyleFontVariantAlternates.h */,
 				7C5E20132FA0000100E3B0A1 /* StyleFontVariantCaps.h */,
@@ -40035,6 +40049,7 @@
 				BC4631A12EAA8A0F00EA911F /* StyleTextAutospace.h */,
 				BCD9EFEF2E198A6100D1C3DF /* StyleTextIndent.cpp */,
 				BCD9EFE52E18E56700D1C3DF /* StyleTextIndent.h */,
+				7C5E20282FA0000100E3B0A1 /* StyleTextRendering.h */,
 				BC46310E2EA30B5900EA911F /* StyleTextSpacingTrim.h */,
 				BC6120102EC8F27000904592 /* StyleTextTransform.cpp */,
 				BC61200F2EC8F27000904592 /* StyleTextTransform.h */,
@@ -50143,10 +50158,14 @@
 				BCB02ACA2E903C46008A0B68 /* StyleFontFeatureSettings.h in Headers */,
 				7C5E20112FA0000100E3B0A1 /* StyleFontKerning.h in Headers */,
 				BC0A30A02F800001007B809D /* StyleFontMetricsOverride.h in Headers */,
+				7C5E20212FA0000100E3B0A1 /* StyleFontOpticalSizing.h in Headers */,
 				BC7826762E845D6000FB0C7E /* StyleFontPalette.h in Headers */,
 				BC0A309E2E8771BD007B809D /* StyleFontSizeAdjust.h in Headers */,
 				E4D58EB917B4ED8900CBDCA8 /* StyleFontSizeFunctions.h in Headers */,
 				BC0A30992E875D14007B809D /* StyleFontStyle.h in Headers */,
+				7C5E20272FA0000100E3B0A1 /* StyleFontSynthesisSmallCaps.h in Headers */,
+				7C5E20252FA0000100E3B0A1 /* StyleFontSynthesisStyle.h in Headers */,
+				7C5E20232FA0000100E3B0A1 /* StyleFontSynthesisWeight.h in Headers */,
 				BCB02AE02E908995008A0B68 /* StyleFontVariantAlternates.h in Headers */,
 				7C5E20142FA0000100E3B0A1 /* StyleFontVariantCaps.h in Headers */,
 				BCB02AE12E90899C008A0B68 /* StyleFontVariantEastAsian.h in Headers */,
@@ -50401,6 +50420,7 @@
 				BCD9EFED2E18E5A000D1C3DF /* StyleTextEmphasisStyle.h in Headers */,
 				BCD9EFEB2E18E58600D1C3DF /* StyleTextIndent.h in Headers */,
 				17B4998B9CB9379F392A38E0 /* StyleTextOverflow.h in Headers */,
+				7C5E20292FA0000100E3B0A1 /* StyleTextRendering.h in Headers */,
 				BC3CC22E2DE8D2D50032971C /* StyleTextShadow.h in Headers */,
 				BC09298A2E29F25B002ACB2C /* StyleTextSizeAdjust.h in Headers */,
 				BC4631102EA310B600EA911F /* StyleTextSpacingTrim.h in Headers */,

@@ -47,6 +47,10 @@
 #include "StyleContainerType.h"
 #include "StyleDisplay.h"
 #include "StyleFontKerning.h"
+#include "StyleFontOpticalSizing.h"
+#include "StyleFontSynthesisSmallCaps.h"
+#include "StyleFontSynthesisStyle.h"
+#include "StyleFontSynthesisWeight.h"
 #include "StyleFontVariantCaps.h"
 #include "StyleFontVariantEmoji.h"
 #include "StyleFontVariantPosition.h"
@@ -64,6 +68,7 @@
 #include "StyleTextAlignLast.h"
 #include "StyleTextDecorationLine.h"
 #include "StyleTextEmphasisPosition.h"
+#include "StyleTextRendering.h"
 #include "StyleTextTransform.h"
 #include "StyleTextUnderlinePosition.h"
 #include "StyleTouchAction.h"
@@ -1634,7 +1639,7 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE TextRenderingMode
+#define TYPE Style::TextRendering
 #define FOR_EACH(CASE) CASE(Auto) CASE(OptimizeSpeed) CASE(OptimizeLegibility) CASE(GeometricPrecision)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
@@ -2266,7 +2271,7 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE FontOpticalSizing
+#define TYPE Style::FontOpticalSizing
 #define FOR_EACH(CASE) CASE(Auto) CASE(None)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
@@ -2303,13 +2308,19 @@ template<> constexpr FontTechnology fromCSSValueID(CSSValueID valueID)
     return FontTechnology::Invalid;
 }
 
-#define TYPE FontSynthesisLonghandValue
+#define TYPE Style::FontSynthesisWeight
 #define FOR_EACH(CASE) CASE(Auto) CASE(None)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE FontSynthesisStyleLonghandValue
+#define TYPE Style::FontSynthesisSmallCaps
+#define FOR_EACH(CASE) CASE(Auto) CASE(None)
+DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
+#undef TYPE
+#undef FOR_EACH
+
+#define TYPE Style::FontSynthesisStyle
 #define FOR_EACH(CASE) CASE(Auto) CASE(None) CASE(ObliqueOnly)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE

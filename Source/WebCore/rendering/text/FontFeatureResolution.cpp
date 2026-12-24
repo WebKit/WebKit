@@ -212,7 +212,7 @@ static void applyFontVariantFeatures(FontFeatureSettings& features, const FontCa
 
 static void applyTextRenderingAndLetterSpacingFeatures(FontFeatureSettings& features, const FontCascadeDescription& description)
 {
-    if (description.textRenderingMode() == TextRenderingMode::OptimizeSpeed) {
+    if (description.textRenderingMode() == Style::TextRendering::OptimizeSpeed) {
         features.insert({ fontFeatureTag("liga"), 0 });
         features.insert({ fontFeatureTag("clig"), 0 });
         features.insert({ fontFeatureTag("dlig"), 0 });

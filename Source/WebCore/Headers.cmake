@@ -3276,9 +3276,13 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     style/values/fonts/StyleFontFamilyName.h
     style/values/fonts/StyleFontFeatureSettings.h
     style/values/fonts/StyleFontKerning.h
+    style/values/fonts/StyleFontOpticalSizing.h
     style/values/fonts/StyleFontPalette.h
     style/values/fonts/StyleFontSizeAdjust.h
     style/values/fonts/StyleFontStyle.h
+    style/values/fonts/StyleFontSynthesisSmallCaps.h
+    style/values/fonts/StyleFontSynthesisStyle.h
+    style/values/fonts/StyleFontSynthesisWeight.h
     style/values/fonts/StyleFontVariantAlternates.h
     style/values/fonts/StyleFontVariantCaps.h
     style/values/fonts/StyleFontVariantEastAsian.h
@@ -3482,6 +3486,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     style/values/text/StyleTextAlignLast.h
     style/values/text/StyleTextAutospace.h
     style/values/text/StyleTextIndent.h
+    style/values/text/StyleTextRendering.h
     style/values/text/StyleTextSpacingTrim.h
     style/values/text/StyleTextTransform.h
     style/values/text/StyleWhiteSpaceTrim.h
