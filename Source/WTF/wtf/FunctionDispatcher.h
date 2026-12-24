@@ -49,6 +49,9 @@ protected:
 class WTF_CAPABILITY("is current") WTF_EXPORT_PRIVATE SerialFunctionDispatcher : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<SerialFunctionDispatcher>, public FunctionDispatcher {
 public:
     virtual bool isCurrent() const = 0;
+
+    // Redeclared because Swift otherwise finds FunctionDispatcher's, which it imports as mutating.
+    void dispatch(Function<void ()>&&) override = 0;
 };
 
 // A GuaranteedSerialFunctionDispatcher guarantees that a dispatched function will always be run.

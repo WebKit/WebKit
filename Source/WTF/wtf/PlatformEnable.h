@@ -1244,6 +1244,17 @@
 #define ENABLE_IPC_TESTING_SWIFT 1
 #endif
 
+// Off by default: the Swift shape detection receivers. Turn on to build and test them.
+#if !defined(ENABLE_SHAPE_DETECTION_SWIFT)
+#define ENABLE_SHAPE_DETECTION_SWIFT 0
+#endif
+
+// Any Swift IPC receiver, so WebKit's shared Swift IPC support is built.
+#if !defined(ENABLE_SWIFT_IPC) \
+    && (ENABLE(BACK_FORWARD_LIST_SWIFT) || (ENABLE(IPC_TESTING_API) && ENABLE(IPC_TESTING_SWIFT)) || ENABLE(SHAPE_DETECTION_SWIFT))
+#define ENABLE_SWIFT_IPC 1
+#endif
+
 // Non-Cocoa ports set this from CMake, based on the Swift compiler version.
 #if !defined(ENABLE_SWIFT_BASE_CLASS_ANNOTATIONS) \
     && ((PLATFORM(MAC) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000) \

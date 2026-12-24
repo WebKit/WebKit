@@ -32,12 +32,13 @@
 #include <wtf/Deque.h>
 #include <wtf/FunctionDispatcher.h>
 #include <wtf/Lock.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
 
 namespace IPC {
 
-class WTF_CAPABILITY("is current") StreamConnectionWorkQueue final : public SerialFunctionDispatcher {
+class WTF_CAPABILITY("is current") SWIFT_UNCHECKED_SENDABLE StreamConnectionWorkQueue final : public SerialFunctionDispatcher {
 public:
     static Ref<StreamConnectionWorkQueue> create(ASCIILiteral name)
     {
@@ -73,6 +74,18 @@ private:
     Deque<Function<void()>> m_functions WTF_GUARDED_BY_LOCK(m_lock);
     WTF::Function<void()> m_cleanupFunction WTF_GUARDED_BY_LOCK(m_lock);
     Vector<Ref<StreamServerConnection>> m_connections WTF_GUARDED_BY_LOCK(m_lock);
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refStreamConnectionWorkQueue, derefStreamConnectionWorkQueue);
 
+} // namespace IPC
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refStreamConnectionWorkQueue(IPC::StreamConnectionWorkQueue* WTF_NONNULL obj)
+{
+    obj->ref();
 }
+
+inline void derefStreamConnectionWorkQueue(IPC::StreamConnectionWorkQueue* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif
