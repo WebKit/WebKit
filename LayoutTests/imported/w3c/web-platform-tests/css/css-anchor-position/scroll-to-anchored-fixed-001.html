@@ -57,6 +57,7 @@
 
 <script>
 async function runTest() {
+  await document.fonts.ready;
   await waitForAtLeastOneFrame();
   document.getElementById('test').focus();
   await waitForAtLeastOneFrame();

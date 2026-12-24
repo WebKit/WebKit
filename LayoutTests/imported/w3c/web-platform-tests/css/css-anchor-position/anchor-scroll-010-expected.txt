@@ -1,0 +1,3 @@
+
+PASS Scrolling the scroller down shouldn't keep growing its scrollHeight
+

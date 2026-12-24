@@ -1,0 +1,3 @@
+
+FAIL Switching position fallbacks after scrolling updates the scroller's scrollHeight assert_equals: scroller1.scrollHeight updates on scroll end before the switch expected 430 but got 580
+

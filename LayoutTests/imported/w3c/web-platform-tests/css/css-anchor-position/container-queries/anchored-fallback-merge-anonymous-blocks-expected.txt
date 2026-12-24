@@ -1,0 +1,4 @@
+a
+
+PASS Merged inline-block is laid out after @container anchored(fallback)
+

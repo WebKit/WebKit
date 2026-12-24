@@ -1,0 +1,3 @@
+
+FAIL Changing the default anchor's display type keeps the remembered scroll offset assert_equals: scroller1.scrollHeight shouldn't change after changing the anchor's display type expected 620 but got 570
+

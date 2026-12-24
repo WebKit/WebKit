@@ -1,0 +1,4 @@
+
+FAIL Outer scope query should match fallback set in inner scope via ::part assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Inner scope query should match fallback set in outer scope for :host assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+

@@ -1,0 +1,4 @@
+
+FAIL Chained anchors assert_equals: expected Element node <div id="chained"></div> but got Element node <div id="scroller">
+    <div style="height:150px;"></div>...
+

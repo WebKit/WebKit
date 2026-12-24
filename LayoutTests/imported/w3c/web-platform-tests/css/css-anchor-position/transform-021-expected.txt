@@ -1,0 +1,4 @@
+
+FAIL Scrolled transformed scroller with anchor inside assert_equals: expected Element node <div id="positioned"></div> but got Element node <div id="scroller">
+    <div style="height:150px;"></div>...
+
