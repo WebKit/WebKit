@@ -59,6 +59,7 @@ WGPUInstance wgpuCreateInstance(const WGPUInstanceDescriptor*)
                 events->scheduleWork(WTF::move(work));
             },
             .webProcessResourceOwner = std::nullopt,
+            .useSwift = std::nullopt,
         });
         events->attach(instance);
         return WebGPU::CAPI::releaseToAPI(WTF::move(instance));

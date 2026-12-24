@@ -28,8 +28,15 @@
 
 #import "APIConversions.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "Texture.h"
 #import "XRProjectionLayer.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 
 #import <wtf/CheckedArithmetic.h>
 #import <wtf/StdLibExtras.h>
@@ -136,6 +143,14 @@ void XRSubImage::update(const XRProjectionLayer& projectionLayer)
 
     if (texture = this->depthTexture(); !texture || texture->texture() != depthTexture) {
         auto depthFormat = Texture::textureFormat(depthTexture.pixelFormat);
+#if ENABLE(WEBGPU_SWIFT)
+        if (isWebGPUSwiftEnabled() && depthTexture && depthFormat) {
+            if (*targetDepthStencilFormat != *depthFormat) {
+                depthTexture = WebGPU::xrSubImageResolveDepthTexture(depthTexture, *targetDepthStencilFormat, *depthFormat);
+                depthFormat = *targetDepthStencilFormat;
+            }
+        } else
+#endif
         if (*targetDepthStencilFormat != depthFormat) {
             depthFormat = *targetDepthStencilFormat;
             depthTexture = [depthTexture newTextureViewWithPixelFormat:Texture::pixelFormat(*depthFormat)];

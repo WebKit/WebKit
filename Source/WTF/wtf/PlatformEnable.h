@@ -733,6 +733,10 @@
 #define ENABLE_WEBGPU_BY_DEFAULT 1
 #endif
 
+#if !defined(ENABLE_WEBGPU_SWIFT)
+#define ENABLE_WEBGPU_SWIFT 0
+#endif
+
 #if !defined(ENABLE_WEBXR_ANCHORS)
 #define ENABLE_WEBXR_ANCHORS 0
 #endif
