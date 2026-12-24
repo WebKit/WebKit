@@ -267,6 +267,10 @@ public:
     WebCore::ProcessIdentifier processID() const { return m_processID; }
     void setProcessID(WebCore::ProcessIdentifier processID) { m_processID = processID; }
 
+    // The process that asked for the policy decision of the last redirect, whose load Web Inspector can continue.
+    std::optional<WebCore::ProcessIdentifier> redirectingProcessID() const { return m_redirectingProcessID; }
+    void setRedirectingProcessID(WebCore::ProcessIdentifier processID) { m_redirectingProcessID = processID; }
+
     NODELETE void setHasStorageForCurrentSite(bool);
     bool hasStorageForCurrentSite() const { return m_hasStorageForCurrentSite; }
 
@@ -302,6 +306,7 @@ private:
     WebCore::NavigationIdentifier m_navigationID;
     const uint64_t m_sequenceNumber { generateSequenceNumber() };
     WebCore::ProcessIdentifier m_processID;
+    std::optional<WebCore::ProcessIdentifier> m_redirectingProcessID;
     WebCore::ResourceRequest m_originalRequest;
     WebCore::ResourceRequest m_currentRequest;
     Vector<WTF::URL> m_redirectChain;

@@ -271,7 +271,10 @@ void InspectorNetworkAgent::willSendRequest(ResourceLoaderIdentifier identifier,
     std::optional<Inspector::Protocol::Page::ResourceType> typePayload;
     if (type != ResourceType::Other)
         typePayload = protocolResourceType;
-    auto& effectiveRedirectResponse = loader && type == ResourceType::Document && redirectResponse.isNull() ? loader->redirectResponseFromPreviousProcessForInspector() : redirectResponse;
+    ResourceResponse redirectResponseFromPreviousProcess;
+    if (loader && type == ResourceType::Document && redirectResponse.isNull())
+        redirectResponseFromPreviousProcess = loader->takeRedirectResponseFromPreviousProcessForInspector();
+    auto& effectiveRedirectResponse = redirectResponseFromPreviousProcess.isNull() ? redirectResponse : redirectResponseFromPreviousProcess;
     m_frontendDispatcher->requestWillBeSent(requestId, frameId, loaderId, url, buildObjectForResourceRequest(request, resourceLoader), sendTimestamp, walltime.secondsSinceEpoch().seconds(), WTF::move(initiatorObject), buildObjectForResourceResponse(effectiveRedirectResponse, nullptr), WTF::move(typePayload), targetId);
 }
 

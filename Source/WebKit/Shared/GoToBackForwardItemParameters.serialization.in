@@ -34,6 +34,7 @@
     std::optional<WebCore::AgentClusterAssignment> agentClusterAssignment;
     std::optional<WebCore::ResourceRequest> redirectedRequest;
     WebCore::ResourceResponse redirectResponseForInspector;
+    String continuedRequestIdForInspector;
 };
 
 enum class WebKit::FrameTraversalResult : uint8_t {

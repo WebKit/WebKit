@@ -36,6 +36,7 @@
 #include <WebCore/NetworkAgentInstrumentation.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
+#include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakRef.h>
@@ -130,6 +131,10 @@ private:
 
     // Loads whose request is hidden from the inspector. Their later hooks must not reach the UIProcess.
     HashSet<WebCore::ResourceLoaderIdentifier> m_hiddenRequestIdentifiers;
+
+    // Document loads continued from another process after a redirect keep the original requestId so
+    // console messages for error responses and failed loads link to the same Network request.
+    HashMap<WebCore::ResourceLoaderIdentifier, String> m_continuedRequestIdentifiers;
 
     bool m_enabled { false };
 };

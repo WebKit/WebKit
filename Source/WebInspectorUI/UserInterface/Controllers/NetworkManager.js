@@ -45,7 +45,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._aggregatedResourceTreeRequestGeneration = 0;
         this._networkEventsDuringPageTargetTransition = new Multimap;
         this._networkEventsForProvisionalPage = new Multimap;
-        this._requestIdentifiersOfDiscardedProvisionalPage = new Set;
+        this._networkEventsOfDiscardedProvisionalPage = new Multimap;
 
         this._sourceMapURLMap = new Map;
         this._downloadingSourceMaps = new Set;
@@ -303,7 +303,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         this._waitingForMainFrameResourceTreePayload = true;
         this._networkEventsDuringPageTargetTransition = this._networkEventsForProvisionalPage;
         this._networkEventsForProvisionalPage = new Multimap;
-        this._requestIdentifiersOfDiscardedProvisionalPage.clear();
+        this._networkEventsOfDiscardedProvisionalPage.clear();
 
         // Under Site Isolation, the new page target describes frames in other processes only as placeholders, so merge the
         // aggregated tree after the bootstrap.
@@ -698,10 +698,11 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
         var frame = this.frameForIdentifier(framePayload.id);
         if (!frame) {
-            // No request was seen for this load (about:blank, etc.), so describe the frame from the payload.
-            frame = this._createFrame(framePayload);
+            // A cross-process redirect can continue an existing document request under another frame id.
+            let existingDocumentResource = this._documentResourceForFramePayload(this._resourceRequestIdentifierMap, framePayload)?.resource ?? null;
+            frame = this._createFrame(framePayload, existingDocumentResource);
             this._dispatchFrameWasAddedEvent(frame);
-            frameWasLoadedInstantly = true;
+            frameWasLoadedInstantly = !existingDocumentResource;
         }
 
         if (framePayload.loaderId === frame.provisionalLoaderIdentifier) {
@@ -709,7 +710,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             frame.commitProvisionalLoad(framePayload.name, framePayload.securityOrigin);
         } else {
             let mainResource;
-            if (frame.mainResource.url !== framePayload.url || frame.loaderIdentifier !== framePayload.loaderId) {
+            if (removeURLFragment(frame.mainResource.url) !== removeURLFragment(framePayload.url) || frame.loaderIdentifier !== framePayload.loaderId) {
                 // Navigations like back/forward do not have provisional loads, so create a new main resource here.
                 mainResource = new WI.Resource(framePayload.url, {
                     mimeType: framePayload.mimeType,
@@ -819,8 +820,8 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         let resource = this._resourceRequestIdentifierMap.get(requestIdentifier);
         if (resource) {
             // This is an existing request which is being redirected, update the resource.
-            // The main frame has another identifier in each process, and a redirect can move its navigation to another process.
-            console.assert(resource.parentFrame?.id === frameIdentifier || resource.target?.identifier === targetId || (resource.parentFrame?.isMainFrame() && resource === resource.parentFrame.provisionalMainResource));
+            // A frame has another identifier in each process, and a redirect can move a document navigation to another process.
+            console.assert(resource.parentFrame?.id === frameIdentifier || resource.target?.identifier === targetId || (resource.type === WI.Resource.Type.Document && (resource === resource.parentFrame?.provisionalMainResource || resource === resource.parentFrame?.mainResource)));
             console.assert(resource.loaderIdentifier === loaderIdentifier);
             resource.updateForRedirectResponse(request, redirectResponse, elapsedTime, walltime);
             return;
@@ -1613,6 +1614,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         console.assert(mainFramePayload);
         console.assert(mainFramePayload.frame);
 
+        let resourcesBeforePageTargetTransition = this._resourceRequestIdentifierMap;
         this._resourceRequestIdentifierMap = new Map;
         this._lastFailedResource = null;
         this._frameIdentifierMap = new Map;
@@ -1620,7 +1622,7 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
         var oldMainFrame = this._mainFrame;
 
-        let mainResource = this._mainResourceFromNetworkEventsDuringPageTargetTransition(networkEvents, mainFramePayload.frame, oldMainFrame?.provisionalMainResource);
+        let mainResource = this._mainResourceFromNetworkEventsDuringPageTargetTransition(networkEvents, mainFramePayload.frame, oldMainFrame?.provisionalMainResource, resourcesBeforePageTargetTransition);
         this._mainFrame = this._addFrameTreeFromFrameResourceTreePayload(mainFramePayload, true, mainResource);
 
         if (this._mainFrame !== oldMainFrame)
@@ -1665,19 +1667,44 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     // Returns true if the event is deferred, or dropped, until the page target transitions.
     _deferNetworkEventIfNeeded(requestIdentifier, isFirst, callback, args)
     {
-        if (this._requestIdentifiersOfDiscardedProvisionalPage.has(requestIdentifier))
-            return true;
+        let discardedEvents = null;
+        if (this._networkEventsOfDiscardedProvisionalPage.has(requestIdentifier)) {
+            // A redirect can continue a discarded provisional page's load in another process under the same requestId.
+            if (!isFirst || args.type !== InspectorBackend.Enum.Page.ResourceType.Document || !args.redirectResponse)
+                return true;
+            discardedEvents = this._networkEventsOfDiscardedProvisionalPage.take(requestIdentifier);
+        }
 
         if (this._waitingForMainFrameResourceTreePayload) {
+            if (discardedEvents) {
+                for (let networkEvent of discardedEvents) {
+                    if (networkEvent.isFirst)
+                        this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, networkEvent.isFirst, networkEvent.callback, networkEvent.args);
+                }
+            }
             this._deferNetworkEventDuringPageTargetTransition(requestIdentifier, isFirst, callback, args);
             return true;
         }
 
-        if (!this._isNetworkEventForProvisionalPage(requestIdentifier, isFirst, args))
-            return false;
+        if (this._isNetworkEventForProvisionalPage(requestIdentifier, isFirst, args)) {
+            if (discardedEvents) {
+                for (let networkEvent of discardedEvents) {
+                    if (networkEvent.isFirst)
+                        this._networkEventsForProvisionalPage.add(requestIdentifier, networkEvent);
+                }
+            }
+            this._networkEventsForProvisionalPage.add(requestIdentifier, {isFirst, callback, args});
+            return true;
+        }
 
-        this._networkEventsForProvisionalPage.add(requestIdentifier, {isFirst, callback, args});
-        return true;
+        if (discardedEvents) {
+            for (let networkEvent of discardedEvents) {
+                if (networkEvent.isFirst)
+                    networkEvent.callback({requestIdentifier, ...networkEvent.args, frameIdentifier: args.frameIdentifier});
+            }
+        }
+
+        return false;
     }
 
     // Under Site Isolation, Network events come through the backend target, which doesn't hold them until the
@@ -1693,6 +1720,11 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (!isFirst || args.type !== InspectorBackend.Enum.Page.ResourceType.Document)
             return false;
 
+        // A redirect that moves an existing load to another process keeps its requestIdentifier and updates the
+        // existing resource in place rather than waiting for the provisional page to commit.
+        if (this._resourceRequestIdentifierMap.has(requestIdentifier))
+            return false;
+
         // A request for a known or attached frame isn't for the new main frame. Protocol frame identifiers include the
         // hosting process, so the new main frame is unknown here even when the new process keeps the main frame.
         if (this.frameForIdentifier(args.frameIdentifier) || this._parentFrameIdentifierForAttachedFrameMap.has(args.frameIdentifier))
@@ -1706,25 +1738,47 @@ WI.NetworkManager = class NetworkManager extends WI.Object
         if (!this._transitioningPageTarget)
             return;
 
-        // Only the request of the new main document is used.
+        // Only the request of the new main document is used. With Site Isolation, the network events of every process
+        // come from the backend target rather than from the provisional target, so that request can start before the
+        // page target changes.
         let isDocumentRequest = isFirst && args.type === InspectorBackend.Enum.Page.ResourceType.Document;
-        if (isDocumentRequest || this._networkEventsDuringPageTargetTransition.has(requestIdentifier))
+        if (isDocumentRequest || this._networkEventsDuringPageTargetTransition.has(requestIdentifier) || this._resourceRequestIdentifierMap.get(requestIdentifier)?.type === WI.Resource.Type.Document)
             this._networkEventsDuringPageTargetTransition.add(requestIdentifier, {isFirst, callback, args});
+    }
+
+    _documentResourceForFramePayload(resourceMap, framePayload)
+    {
+        let matchedResource = null;
+        let matchedRequestIdentifier = null;
+        for (let [requestIdentifier, resource] of resourceMap) {
+            if (resource.type !== WI.Resource.Type.Document || resource.loaderIdentifier !== framePayload.loaderId)
+                continue;
+            if (removeURLFragment(resource.url) !== removeURLFragment(framePayload.url))
+                continue;
+
+            // A process that takes over a load after its response reports a new request. Use the last one.
+            matchedResource = resource;
+            matchedRequestIdentifier = requestIdentifier;
+        }
+
+        return matchedResource ? {resource: matchedResource, requestIdentifier: matchedRequestIdentifier} : null;
     }
 
     // The new process sent the events of the navigation request before its target committed. Make the main
     // resource of the new main frame from them, so that it has the request, its redirects and its response.
-    _mainResourceFromNetworkEventsDuringPageTargetTransition(networkEvents, framePayload, previousResource)
+    _mainResourceFromNetworkEventsDuringPageTargetTransition(networkEvents, framePayload, previousResource, resourcesBeforePageTargetTransition)
     {
         for (let [requestIdentifier, events] of networkEvents.sets()) {
             let [firstRequest, ...redirectedRequests] = Array.from(events).filter((event) => event.isFirst).map((event) => event.args);
-
-            let {frameIdentifier, loaderIdentifier, request, type, redirectResponse, timestamp, walltime} = firstRequest;
-            if (frameIdentifier !== framePayload.id || loaderIdentifier !== framePayload.loaderId)
+            if (!firstRequest)
                 continue;
 
-            let lastRequest = redirectedRequests.lastValue?.request ?? request;
-            if (removeURLFragment(lastRequest.url) !== removeURLFragment(framePayload.url))
+            let {loaderIdentifier, request, type, redirectResponse, timestamp, walltime} = firstRequest;
+            let lastRequestEvent = redirectedRequests.lastValue ?? firstRequest;
+            if (lastRequestEvent.frameIdentifier !== framePayload.id || lastRequestEvent.loaderIdentifier !== framePayload.loaderId)
+                continue;
+
+            if (removeURLFragment(lastRequestEvent.request.url) !== removeURLFragment(framePayload.url))
                 continue;
 
             // A redirect made the navigation continue in the new process. The previous process sent the first requests.
@@ -1778,7 +1832,19 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             return resource;
         }
 
-        return null;
+        // With Site Isolation, a redirect that continues in a provisional page updates its existing resource through
+        // the backend target before the page target changes.
+        let existing = this._documentResourceForFramePayload(resourcesBeforePageTargetTransition, framePayload);
+        if (!existing)
+            return null;
+
+        this._resourceRequestIdentifierMap.set(existing.requestIdentifier, existing.resource);
+        for (let {isFirst, callback, args} of networkEvents.get(existing.requestIdentifier) ?? []) {
+            if (!isFirst)
+                callback({requestIdentifier: existing.requestIdentifier, ...args});
+        }
+
+        return existing.resource;
     }
 
     _createFrame(payload, mainResourceFromNetworkEvents)
@@ -2329,11 +2395,15 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     {
         let {target} = event.data;
         if (target.type === WI.TargetType.Page && target.isProvisional) {
-            // No main frame takes the held requests, and none is listed already, since protocol request identifiers
-            // include the process. Their process can still report them later if it hosts other frames of this page.
-            for (let requestIdentifier of this._networkEventsForProvisionalPage.keys())
-                this._requestIdentifiersOfDiscardedProvisionalPage.add(requestIdentifier);
-            this._networkEventsForProvisionalPage.clear();
+            if (!WI.targetManager.targets.some((otherTarget) => otherTarget !== target && otherTarget.type === WI.TargetType.Page && otherTarget.isProvisional)) {
+                // No main frame takes the held requests unless a redirect continues one in another process. Their process
+                // can still report late events for them if it hosts other frames of this page.
+                for (let [requestIdentifier, events] of this._networkEventsForProvisionalPage.sets()) {
+                    for (let networkEvent of events)
+                        this._networkEventsOfDiscardedProvisionalPage.add(requestIdentifier, networkEvent);
+                }
+                this._networkEventsForProvisionalPage.clear();
+            }
             return;
         }
 
