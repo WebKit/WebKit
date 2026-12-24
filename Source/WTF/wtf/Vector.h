@@ -1671,17 +1671,26 @@ bool Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::appendSlow
     static_assert(action == FailureAction::Crash || action == FailureAction::Report);
     ASSERT_WITH_SECURITY_IMPLICATION(size() == capacity());
 
-    auto ptr = const_cast<std::remove_cvref_t<U>*>(addressOfArgument(value));
-    ptr = expandCapacity<action>(size() + 1, ptr);
-    if constexpr (action == FailureAction::Report) {
-        if (!ptr) [[unlikely]]
-            return false;
+    // expandCapacity() only needs to relocate the argument if it is one of our elements.
+    if constexpr (std::is_same_v<std::remove_cvref_t<U>, T>) {
+        auto ptr = const_cast<T*>(addressOfArgument(value));
+        ptr = expandCapacity<action>(size() + 1, ptr);
+        if constexpr (action == FailureAction::Report) {
+            if (!ptr) [[unlikely]]
+                return false;
+        }
+        ASSERT(begin());
+        unsafeAppendWithoutCapacityCheck(std::forward<U>(*ptr));
+    } else {
+        bool success = expandCapacity<action>(size() + 1);
+        if constexpr (action == FailureAction::Report) {
+            if (!success) [[unlikely]]
+                return false;
+        }
+        UNUSED_PARAM(success);
+        ASSERT(begin());
+        unsafeAppendWithoutCapacityCheck(std::forward<U>(value));
     }
-    ASSERT(begin());
-
-    asanBufferSizeWillChangeTo(m_size + 1);
-    new (NotNull, end()) T(std::forward<U>(*ptr));
-    ++m_size;
     return true;
 }
 
@@ -1780,22 +1789,35 @@ template<typename U>
 inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::insert(size_t position, U&& value)
 {
     Base::crashIfBorrowed();
-    auto ptr = const_cast<std::remove_cvref_t<U>*>(addressOfArgument(value));
-    if (size() == capacity()) {
-        ptr = expandCapacity<FailureAction::Crash>(size() + 1, ptr);
-        ASSERT(begin());
-    }
 
-    asanBufferSizeWillChangeTo(m_size + 1);
-
-    T* spot = mutableSpan().subspan(position).data();
-    // If the argument is an element at or after the insertion point, it is about to be shifted.
+    // expandCapacity() only needs to relocate the argument if it is one of our elements.
     if constexpr (std::is_same_v<std::remove_cvref_t<U>, T>) {
+        auto ptr = const_cast<T*>(addressOfArgument(value));
+        if (size() == capacity()) {
+            ptr = expandCapacity<FailureAction::Crash>(size() + 1, ptr);
+            ASSERT(begin());
+        }
+
+        asanBufferSizeWillChangeTo(m_size + 1);
+
+        T* spot = mutableSpan().subspan(position).data();
+        // If the argument is an element at or after the insertion point, it is about to be shifted.
         if (ptr >= spot && ptr < end())
             ++ptr;
+        TypeOperations::moveOverlapping(spot, end(), spot + 1);
+        new (NotNull, spot) T(std::forward<U>(*ptr));
+    } else {
+        if (size() == capacity()) {
+            expandCapacity<FailureAction::Crash>(size() + 1);
+            ASSERT(begin());
+        }
+
+        asanBufferSizeWillChangeTo(m_size + 1);
+
+        T* spot = mutableSpan().subspan(position).data();
+        TypeOperations::moveOverlapping(spot, end(), spot + 1);
+        new (NotNull, spot) T(std::forward<U>(value));
     }
-    TypeOperations::moveOverlapping(spot, end(), spot + 1);
-    new (NotNull, spot) T(std::forward<U>(*ptr));
     ++m_size;
 }
 
