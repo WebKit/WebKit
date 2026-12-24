@@ -1,0 +1,20 @@
+Tests for the nested declarations rules of the style rules of the CSS.getMatchedStyleForNode command.
+
+
+== Running test suite: CSS.getMatchedStyleForNode.NestedDeclarationsRules
+-- Running test case: CSS.getMatchedStyleForNode.NestedDeclarationsRules.GroupRules
+"#group-rules" { color: red; }
+  @media (min-width: 0px) > { color: orange; }
+  @media (min-width: 0px) > @supports (color: green) > { color: yellow; }
+  @container (min-width: 0px) > { color: blue; } (not matching)
+  @supports (color: green) > @media (max-width: 0px) > { color: purple; } (not matching)
+  { color: green; }
+
+-- Running test case: CSS.getMatchedStyleForNode.NestedDeclarationsRules.NestedStyleRule
+"& > .child" { color: red; }
+  @media (min-width: 0px) > { color: green; }
+
+-- Running test case: CSS.getMatchedStyleForNode.NestedDeclarationsRules.Inherited
+"#inherited" { color: red; }
+  @media (min-width: 0px) > { color: green; }
+

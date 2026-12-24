@@ -1270,7 +1270,7 @@ Inspector::Protocol::CSS::StyleSheetOrigin InspectorCSSAgent::detectOrigin(CSSSt
     return Inspector::Protocol::CSS::StyleSheetOrigin::Author;
 }
 
-RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorCSSAgent::buildObjectForRule(const StyleRule* styleRule, Style::Resolver& styleResolver, Element& element)
+RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorCSSAgent::buildObjectForRule(const StyleRule* styleRule, Style::Resolver& styleResolver, Element& element, const HashSet<Ref<const StyleRule>>* matchedStyleRules)
 {
     ASSERT(element.isConnected());
 
@@ -1295,8 +1295,15 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorCSSAgent::buildObjectForRule(
     for (RefPtr host = element.shadowHost(); host; host = host->shadowHost())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*host)));
 
-    if (RefPtr cssomWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForStyleRuleInSheets(styleRule))
-        return buildObjectForRule(cssomWrapper.get());
+    if (RefPtr cssomWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForStyleRuleInSheets(styleRule)) {
+        auto rulePayload = buildObjectForRule(cssomWrapper.get());
+        if (rulePayload && matchedStyleRules) {
+            ASSERT(cssomWrapper->parentStyleSheet());
+            if (auto nestedDeclarationsRules = protect(bindStyleSheet(protect(cssomWrapper->parentStyleSheet())))->buildArrayForNonMatchingNestedDeclarationsRules(*cssomWrapper, *matchedStyleRules))
+                rulePayload->setNonMatchingNestedDeclarationsRules(nestedDeclarationsRules.releaseNonNull());
+        }
+        return rulePayload;
+    }
 
     RefPtr nestedDeclarationsWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForNestedDeclarationsRuleInSheets(styleRule);
     return buildObjectForRule(nestedDeclarationsWrapper.get());
@@ -1315,8 +1322,13 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>> InspectorCSSAgent::build
 {
     auto result = JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>::create();
 
+    // The nested declarations rules of a style rule that don't match are shown with it.
+    HashSet<Ref<const StyleRule>> matchedStyleRules;
+    for (auto& matchedRule : borrow(matchedRules))
+        matchedStyleRules.add(matchedRule.rule);
+
     for (auto& matchedRule : borrow(matchedRules)) {
-        RefPtr ruleObject = buildObjectForRule(protect(matchedRule.rule).ptr(), styleResolver, element);
+        RefPtr ruleObject = buildObjectForRule(protect(matchedRule.rule).ptr(), styleResolver, element, &matchedStyleRules);
         if (!ruleObject)
             continue;
 

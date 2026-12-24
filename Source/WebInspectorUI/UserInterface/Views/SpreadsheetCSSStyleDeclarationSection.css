@@ -181,6 +181,42 @@
     padding-left: var(--css-declaration-horizontal-padding);
 }
 
+/* The nested group rules of a style rule are blocks in it, like in the style sheet, with their declarations. */
+.spreadsheet-css-declaration > .nested-declarations {
+    --property-indentation: calc(var(--css-declaration-horizontal-padding) + 17px);
+    --nested-block-indentation: 13px;
+}
+
+.spreadsheet-css-declaration > .nested-declarations :is(.block-header, .block-footer) {
+    padding-inline-start: var(--property-indentation);
+    color: var(--text-color);
+}
+
+.spreadsheet-css-declaration > .nested-declarations .block-header > .open-brace,
+.spreadsheet-css-declaration > .nested-declarations .block-footer {
+    color: var(--text-color-tertiary);
+}
+
+.spreadsheet-css-declaration > .nested-declarations .block-contents {
+    padding-inline-start: var(--nested-block-indentation);
+}
+
+.spreadsheet-css-declaration > .nested-declarations .block-header > .spreadsheet-rule-header-field {
+    outline: none;
+}
+
+.spreadsheet-css-declaration > .nested-declarations .block-header > .spreadsheet-rule-header-field.editing {
+    display: inline-block;
+    box-shadow: hsla(0, 0%, 0%, 0.5) 0 1px 3px;
+    outline: none !important;
+}
+
+/* The declarations of a group rule whose condition isn't true don't apply. */
+.spreadsheet-css-declaration > .nested-declarations .block.not-matching > :is(.block-header, .block-footer),
+.spreadsheet-css-declaration > .nested-declarations .spreadsheet-style-declaration-editor.not-matching {
+    opacity: 0.5;
+}
+
 @media (prefers-color-scheme: dark) {
     .spreadsheet-css-declaration .selector.style-attribute {
         color: var(--text-color-secondary);
