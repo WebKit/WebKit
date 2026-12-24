@@ -124,12 +124,12 @@ inline void BuilderState::setFontDescriptionFamilies(FontFamilies&& families)
 
 inline void BuilderState::setFontDescriptionFeatureSettings(FontFeatureSettings&& featureSettings)
 {
-    if (m_style->fontDescription().featureSettings() == featureSettings.platform())
+    if (m_style->fontDescription().featureSettings() == featureSettings)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setFeatureSettings(featureSettings.takePlatform());
+    fontCascade.mutableFontDescription().setFeatureSettings(WTF::move(featureSettings));
     fontCascade.updateRequiresShaping();
 }
 
@@ -293,11 +293,11 @@ inline void BuilderState::setFontDescriptionVariantPosition(FontVariantPosition 
 
 inline void BuilderState::setFontDescriptionVariationSettings(FontVariationSettings&& variationSettings)
 {
-    if (m_style->fontDescription().variationSettings() == variationSettings.platform())
+    if (m_style->fontDescription().variationSettings() == variationSettings)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setVariationSettings(variationSettings.takePlatform());
+    m_style->mutableFontDescriptionWithoutUpdate().setVariationSettings(WTF::move(variationSettings));
 }
 
 inline void BuilderState::setFontDescriptionWeight(FontWeight weight)

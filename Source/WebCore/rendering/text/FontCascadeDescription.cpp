@@ -45,8 +45,8 @@ struct SameSizeAsFontCascadeDescription {
     void* array;
     Style::WebkitLocale locale;
     AtomString string;
-    Vector<void*> vector;
-    Vector<void*> vector2;
+    Style::FontFeatureSettings featureSettings;
+    Style::FontVariationSettings variationSettings;
     Style::FontVariantAlternates alternates;
     Style::FontPalette palette;
     Style::FontSizeAdjust sizeAdjust;
@@ -65,6 +65,8 @@ static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDesc
 FontCascadeDescription::FontCascadeDescription()
     : m_families(RefCountedFixedVector<FontFamily>::create(1))
     , m_computedLocale(CSS::Keyword::Auto { })
+    , m_featureSettings(CSS::Keyword::Normal { })
+    , m_variationSettings(CSS::Keyword::Normal { })
     , m_variantAlternates(CSS::Keyword::Normal { })
     , m_fontPalette(CSS::Keyword::Normal { })
     , m_sizeAdjust(CSS::Keyword::None { })
@@ -200,7 +202,7 @@ FontDescription resolveFontDescription(const FontCascadeDescription& description
     result.setWidthVariant(description.widthVariant());
     result.setUsedLocale(description.usedLocale());
     result.setFeatures(resolveFontFeatures(description));
-    result.setVariationSettings(FontVariationSettings { description.variationSettings() });
+    result.setVariationSettings(FontVariationSettings { description.variationSettings().platform() });
     result.setAllowsSyntheticBold(description.hasAutoFontSynthesisWeight());
     result.setAllowsSyntheticOblique(allowsSyntheticOblique(description));
     result.setResolvedOpticalSizing(resolveOpticalSizing(description));

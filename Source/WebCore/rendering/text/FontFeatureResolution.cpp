@@ -234,7 +234,7 @@ FontFeatureSettings resolveFontFeatures(const FontCascadeDescription& descriptio
     applyFontVariantFeatures(features, description);
     applyTextRenderingAndLetterSpacingFeatures(features, description);
 
-    for (auto feature : description.featureSettings())
+    for (auto feature : description.featureSettings().platform())
         features.insert(WTF::move(feature));
 
     return features;
