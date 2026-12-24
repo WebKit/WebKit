@@ -251,11 +251,11 @@ inline void BuilderState::setFontDescriptionTextRenderingMode(TextRendering text
 
 inline void BuilderState::setFontDescriptionTextSpacingTrim(TextSpacingTrim textSpacingTrim)
 {
-    if (m_style->fontDescription().textSpacingTrim() == textSpacingTrim.platform())
+    if (m_style->fontDescription().textSpacingTrim() == textSpacingTrim)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setTextSpacingTrim(textSpacingTrim.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setTextSpacingTrim(textSpacingTrim);
 }
 
 inline void BuilderState::setFontDescriptionVariantCaps(FontVariantCaps variantCaps)

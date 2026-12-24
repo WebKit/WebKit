@@ -74,9 +74,8 @@ ClusterFontRuns::ClusterFontRuns(const FontCascade& fontCascade, const TextRun& 
         std::optional<char32_t> precomposedCharacter;
         RefPtr font = fontCascade.fontForCombiningCharacterSequence(cluster, precomposedCharacter);
 
-        if (!textSpacingTrim.isSpaceAll() && font && !font->isSystemFontFallbackPlaceholder()) {
-            TextSpacing::CharactersData charactersData = { .currentCharacter = baseCharacter, .currentCharacterClass = TextSpacing::characterClass(baseCharacter) };
-            if (RefPtr halfWidthFont = TextSpacing::getHalfWidthFontIfNeeded(*font, textSpacingTrim, charactersData))
+        if (!textSpacingTrim.isSpaceAll() && font && !font->isSystemFontFallbackPlaceholder() && textSpacingTrim.shouldTrimSpacing(TextSpacing::characterClass(baseCharacter))) {
+            if (RefPtr halfWidthFont = font->halfWidthFont())
                 font = WTF::move(halfWidthFont);
         }
 

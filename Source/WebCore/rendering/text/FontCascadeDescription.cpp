@@ -57,7 +57,7 @@ struct SameSizeAsFontCascadeDescription {
     unsigned bitfields1;
     unsigned bitfields2 : 6;
     uint8_t variants[3];
-    TextSpacingTrim textSpacingTrim;
+    Style::TextSpacingTrim textSpacingTrim;
     TextAutospace textAutospace;
 };
 static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDescription), "FontCascadeDescription should stay small");
@@ -90,6 +90,7 @@ FontCascadeDescription::FontCascadeDescription()
     , m_variantLigatures(CSS::Keyword::Normal { })
     , m_variantNumeric(CSS::Keyword::Normal { })
     , m_variantEastAsian(CSS::Keyword::Normal { })
+    , m_textSpacingTrim(CSS::Keyword::SpaceAll { })
 {
 }
 

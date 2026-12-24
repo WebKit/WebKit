@@ -34,7 +34,6 @@
 #include <WebCore/ScrollTypes.h>
 #include <WebCore/StyleAppearance.h>
 #include <WebCore/TextFlags.h>
-#include <WebCore/TextSpacing.h>
 #include <WebCore/ThemeTypes.h>
 #include <WebCore/UnicodeBidi.h>
 #include <WebCore/WindRule.h>
