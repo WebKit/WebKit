@@ -60,29 +60,26 @@ bool InlineContent::hasContentfulInlineLevelBox() const
     return false;
 }
 
-IteratorRange<const InlineDisplay::Box*> InlineContent::boxesForRect(const LayoutRect& rect) const
+std::pair<size_t, size_t> InlineContent::linesForRect(const LayoutRect& rect) const
 {
-    if (m_displayContent.boxes.isEmpty())
-        return { nullptr, nullptr };
-
     auto& lines = m_displayContent.lines;
-    auto& boxes = m_displayContent.boxes;
+    auto allLines = std::pair<size_t, size_t> { 0, lines.size() - 1 };
 
     // FIXME: Do the flips.
     if (formattingContextRoot().writingMode().isBlockFlipped())
-        return { boxes.begin(), boxes.end() };
+        return allLines;
 
     if (lines.first().inkOverflow().maxY() > rect.y() && lines.last().inkOverflow().y() < rect.maxY())
-        return { boxes.begin(), boxes.end() };
+        return allLines;
 
     // The optimization below relies on line paint bounds not exeeding those of the neighboring lines
     if (m_hasMultilinePaintOverlap)
-        return { boxes.begin(), boxes.end() };
+        return allLines;
 
     auto height = lines.last().lineBoxBottom() - lines.first().lineBoxTop();
     auto averageLineHeight = height / lines.size();
     if (averageLineHeight <= 0)
-        return { boxes.begin(), boxes.end() };
+        return allLines;
 
     auto approximateLine = [&](LayoutUnit y) {
         y = std::max(y, 0_lu);
@@ -100,12 +97,41 @@ IteratorRange<const InlineDisplay::Box*> InlineContent::boxesForRect(const Layou
         if (lines[endLine + 1].inkOverflow().y() > rect.maxY())
             break;
     }
+    return { startLine, endLine };
+}
 
-    auto firstBox = lines[startLine].firstBoxIndex();
-    auto lastBox = lines[endLine].firstBoxIndex() + lines[endLine].boxCount();
+IteratorRange<const InlineDisplay::Box*> InlineContent::boxesOnLines(size_t firstLine, size_t lastLine) const
+{
+    auto& lines = m_displayContent.lines;
+    auto firstBox = lines[firstLine].firstBoxIndex();
+    auto lastBox = lines[lastLine].firstBoxIndex() + lines[lastLine].boxCount();
 
-    auto boxSpan = boxes.subspan(firstBox, lastBox - firstBox);
+    auto boxSpan = m_displayContent.boxes.subspan(firstBox, lastBox - firstBox);
     return { std::to_address(boxSpan.begin()), std::to_address(boxSpan.end()) };
+}
+
+IteratorRange<const InlineDisplay::Box*> InlineContent::boxesForRect(const LayoutRect& rect) const
+{
+    if (m_displayContent.boxes.isEmpty())
+        return { nullptr, nullptr };
+
+    auto [startLine, endLine] = linesForRect(rect);
+    return boxesOnLines(startLine, endLine);
+}
+
+IteratorRange<const InlineDisplay::Box*> InlineContent::boxesForInlineBoxInRect(const Layout::ElementBox& inlineBox, const LayoutRect& rect) const
+{
+    auto& inlineBoxIndexes = nonRootInlineBoxIndexesForLayoutBox(inlineBox);
+    if (inlineBoxIndexes.isEmpty())
+        return { nullptr, nullptr };
+
+    auto& boxes = m_displayContent.boxes;
+    auto [startLine, endLine] = linesForRect(rect);
+    startLine = std::max(startLine, boxes[inlineBoxIndexes.first()].lineIndex());
+    endLine = std::min(endLine, boxes[inlineBoxIndexes.last()].lineIndex());
+    if (startLine > endLine)
+        return { nullptr, nullptr };
+    return boxesOnLines(startLine, endLine);
 }
 
 const RenderBlockFlow& InlineContent::formattingContextRoot() const

@@ -78,6 +78,7 @@ public:
     bool contentFitsWithinMaximumLines() const { return m_contentFitsWithinMaximumLines; }
 
     IteratorRange<const InlineDisplay::Box*> boxesForRect(const LayoutRect&) const;
+    IteratorRange<const InlineDisplay::Box*> boxesForInlineBoxInRect(const Layout::ElementBox&, const LayoutRect&) const;
 
     const InlineDisplay::Line& lineForBox(const InlineDisplay::Box& box) const LIFETIME_BOUND { return displayContent().lines[box.lineIndex()]; }
     NODELETE size_t indexForBox(const InlineDisplay::Box&) const;
@@ -118,6 +119,8 @@ private:
     void setContentFitsWithinMaximumLines(bool contentFits) { m_contentFitsWithinMaximumLines = contentFits; }
 
     const Vector<size_t>& nonRootInlineBoxIndexesForLayoutBox(const Layout::Box&) const LIFETIME_BOUND;
+    std::pair<size_t, size_t> linesForRect(const LayoutRect&) const;
+    IteratorRange<const InlineDisplay::Box*> boxesOnLines(size_t firstLine, size_t lastLine) const;
 
     CheckedPtr<const RenderBlockFlow> m_formattingContextRoot;
 
