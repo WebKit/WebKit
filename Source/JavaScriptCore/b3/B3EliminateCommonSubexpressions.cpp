@@ -29,8 +29,8 @@
 #if ENABLE(B3_JIT)
 
 #include "B3BasicBlockInlines.h"
+#include "B3BlockInsertionSet.h"
 #include "B3BlockWorklist.h"
-#include "B3BreakCriticalEdges.h"
 #include "B3Dominators.h"
 #include "B3HeapRange.h"
 #include "B3InsertionSetInlines.h"
@@ -40,7 +40,6 @@
 #include "B3PhaseScope.h"
 #include "B3ProcedureInlines.h"
 #include "B3PureCSE.h"
-#include "B3SSACalculator.h"
 #include "B3UpsilonValue.h"
 #include "B3ValueInlines.h"
 #include "B3ValueKeyInlines.h"
@@ -58,6 +57,9 @@ namespace {
 
 namespace B3EliminateCommonSubexpressionsInternal {
 static constexpr bool verbose = false;
+// A procedure with a larger loop does not get memory Phis. The Phi stays
+// live across that loop, or across the code that drives it.
+static constexpr unsigned maxLoopBlocksForMemoryPhi = 64;
 }
 
 // FIXME: We could treat Patchpoints with a non-empty set of reads as a "memory value" and somehow
@@ -173,13 +175,9 @@ public:
     {
         dataLogIf(B3EliminateCommonSubexpressionsInternal::verbose, "B3 before CSE:\n", m_proc);
 
-        // Direct Upsilon insertion needs no critical edges.
-        breakCriticalEdges(m_proc);
-
         m_proc.resetValueOwners();
         m_dominators = &m_proc.dominators();
         m_impureBlockData = IndexMap<BasicBlock*, ImpureBlockData>(m_proc.size());
-        m_ssa = makeUnique<SSACalculator>(m_proc);
 
         // Summarize the impure effects of each block, and the impure values available at the end of
         // each block. This doesn't edit code yet.
@@ -233,7 +231,7 @@ public:
             performCSE(&loopBlocks);
         }
 
-        finalize();
+        installMemoryPhis();
 
         dataLogIf(B3EliminateCommonSubexpressionsInternal::verbose, "B3 after CSE:\n", m_proc);
 
@@ -256,75 +254,6 @@ private:
             }
             m_insertionSet.execute(m_block);
             m_impureBlockData[m_block] = m_data;
-        }
-    }
-
-    void finalize()
-    {
-        if (m_pendingResolutions.isEmpty()) {
-            ASSERT(m_sets.isEmpty());
-            return;
-        }
-
-        m_ssa->computePhis(
-            [&] (SSACalculator::Variable* var, BasicBlock*) -> Value* {
-                const auto& resolution = m_pendingResolutions[var->index()];
-                return m_proc.add<Value>(Phi, resolution.placeholder->type(), resolution.placeholder->origin());
-            });
-
-        for (BasicBlock* block : m_proc.blocksInPreOrder()) {
-            for (SSACalculator::Def* phiDef : m_ssa->phisForBlock(block))
-                m_insertionSet.insertValue(0, phiDef->value());
-
-            if (m_blocksWithSets.contains(block)) {
-                for (unsigned valueIndex = 0; valueIndex < block->size(); ++valueIndex) {
-                    Value* value = block->at(valueIndex);
-                    if (!m_matched.contains(value))
-                        continue;
-                    auto iter = m_sets.find(value);
-                    if (iter == m_sets.end())
-                        continue;
-                    for (Value* extra : iter->value)
-                        m_insertionSet.insertValue(valueIndex + 1, extra);
-                }
-            }
-
-            if (block->size()) {
-                unsigned upsilonIndex = block->size() - 1;
-                Origin upsilonOrigin = block->last()->origin();
-                for (BasicBlock* successor : block->successorBlocks()) {
-                    for (SSACalculator::Def* phiDef : m_ssa->phisForBlock(successor)) {
-                        SSACalculator::Variable* var = phiDef->variable();
-                        SSACalculator::Def* reaching = m_ssa->reachingDefAtTail(block, var);
-                        Value* upsilonChild;
-                        if (reaching)
-                            upsilonChild = reaching->value()->foldIdentity();
-                        else {
-                            // Predecessor reaches the Phi on a path with no def.
-                            upsilonChild = m_insertionSet.insertBottom(upsilonIndex, upsilonOrigin, m_pendingResolutions[var->index()].placeholder->type());
-                        }
-                        m_insertionSet.insert<UpsilonValue>(upsilonIndex, upsilonOrigin, upsilonChild, phiDef->value());
-                    }
-                }
-            }
-
-            m_insertionSet.execute(block);
-        }
-
-        for (auto& resolution : m_pendingResolutions) {
-            Value* reachingValue = nullptr;
-            for (SSACalculator::Def* phiDef : m_ssa->phisForBlock(resolution.useBlock)) {
-                if (phiDef->variable() == resolution.var) {
-                    reachingValue = phiDef->value();
-                    break;
-                }
-            }
-            if (!reachingValue) {
-                SSACalculator::Def* def = m_ssa->reachingDefAtHead(resolution.useBlock, resolution.var);
-                ASSERT(def);
-                reachingValue = def->value();
-            }
-            resolution.placeholder->replaceWithIdentity(reachingValue->foldIdentity());
         }
     }
 
@@ -658,10 +587,10 @@ private:
     {
         if (m_value->as<MemoryValue>()->hasFence())
             return false;
-        
+
         // We can eliminate a store if every forward path hits a store to the same location before
         // hitting any operation that observes the store. This search seems like it should be
-        // expensive, but in the overwhelming majority of cases it will almost immediately hit an 
+        // expensive, but in the overwhelming majority of cases it will almost immediately hit an
         // operation that interferes.
 
         dataLogLnIf(B3EliminateCommonSubexpressionsInternal::verbose, *m_value, ": looking forward for stores to ", *ptr, "...");
@@ -718,20 +647,35 @@ private:
         m_data.memoryValuesAtTail.add(m_value->as<MemoryValue>());
     }
 
+    bool memoryPhiFitsInLoop()
+    {
+        if (!m_procedureAllowsMemoryPhi) {
+            bool allows = true;
+            const NaturalLoops& loops = m_proc.naturalLoops();
+            for (unsigned i = 0; i < loops.numLoops(); ++i) {
+                if (loops.loop(i).size() > B3EliminateCommonSubexpressionsInternal::maxLoopBlocksForMemoryPhi)
+                    allows = false;
+            }
+            m_procedureAllowsMemoryPhi = allows;
+        }
+        return *m_procedureAllowsMemoryPhi;
+    }
+
     template<typename Replace>
     bool replaceMemoryValue(const MemoryMatches& matches, NOESCAPE const Replace& replace)
     {
         if (matches.isEmpty())
             return false;
+        if (matches.size() > 1 && !memoryPhiFitsInLoop())
+            return false;
 
         dataLogLnIf(B3EliminateCommonSubexpressionsInternal::verbose, "Eliminating ", *m_value, " due to ", pointerListDump(borrow(matches)));
-        
-        m_changed = true;
 
         if (matches.size() == 1) {
+            m_changed = true;
             MemoryValue* dominatingMatch = matches[0];
             RELEASE_ASSERT(m_dominators->dominates(dominatingMatch->owner, m_block));
-            
+
             dataLogLnIf(B3EliminateCommonSubexpressionsInternal::verbose, "    Eliminating using ", *dominatingMatch);
             Vector<Value*> extraValues;
             if (Value* value = replace(dominatingMatch, extraValues)) {
@@ -747,33 +691,99 @@ private:
             return true;
         }
 
-
-        // addBottom creates a fresh Const; InsertionSet::insertBottom would
-        // alias placeholders of the same type within one block.
-        SSACalculator::Variable* var = m_ssa->newVariable();
-        Value* placeholder = m_proc.addBottom(m_value->origin(), m_value->type());
-        m_insertionSet.insertValue(m_index, placeholder);
-        dataLogLnIf(B3EliminateCommonSubexpressionsInternal::verbose, "    Inserting placeholder for value: ", *placeholder);
-        m_value->replaceWithIdentity(placeholder);
-
-        for (MemoryValue* match : matches) {
-            m_blocksWithSets.add(match->owner);
-            auto& extras = m_sets.add(match, Vector<Value*>()).iterator->value;
-            m_matched.add(match);
-            Value* value = replace(match, extras);
-            if (!value) {
-                if (match->isStore())
-                    value = match->child(0);
-                else
-                    value = match;
-            }
-
-            m_ssa->newDef(var, match->owner, value);
+        struct PlannedEdge {
+            BasicBlock* predecessor { nullptr };
+            MemoryValue* match { nullptr };
+            bool needsPad { false };
+        };
+        Vector<PlannedEdge, 4> planned;
+        for (BasicBlock* predecessor : m_block->predecessors()) {
+            MemoryValue* match = matchReaching(predecessor, matches);
+            if (!match || !predecessor->size())
+                return false;
+            planned.append({ predecessor, match, predecessor->numSuccessors() > 1 });
         }
 
-        m_pendingResolutions.append({ placeholder, m_block, var });
-        ASSERT(var->index() == m_pendingResolutions.size() - 1);
+        Value* phi = m_proc.add<Value>(Phi, m_value->type(), m_value->origin());
+        m_insertionSet.insertValue(0, phi);
+        m_value->replaceWithIdentity(phi);
+        m_changed = true;
+
+        PendingMemoryPhi pending;
+        pending.phi = phi;
+        pending.use = m_block;
+        for (PlannedEdge& edge : planned) {
+            Vector<Value*> extras;
+            Value* value = replace(edge.match, extras);
+            if (!value) {
+                if (edge.match->isStore())
+                    value = edge.match->child(0);
+                else
+                    value = edge.match;
+            }
+            pending.edges.append({ edge.predecessor, value, WTF::move(extras), edge.needsPad });
+        }
+        m_pendingMemoryPhis.append(WTF::move(pending));
         return true;
+    }
+
+    MemoryValue* matchInBlock(BasicBlock* block, const MemoryMatches& matches) const
+    {
+        for (MemoryValue* match : matches) {
+            if (match->owner == block)
+                return match;
+        }
+        return nullptr;
+    }
+
+    MemoryValue* matchReaching(BasicBlock* predecessor, const MemoryMatches& matches) const
+    {
+        IndexSet<BasicBlock*> seen;
+        BasicBlock* cursor = predecessor;
+        HeapRange range = m_value->as<MemoryValue>()->range();
+        while (cursor && seen.add(cursor)) {
+            if (MemoryValue* match = matchInBlock(cursor, matches))
+                return match;
+            if (m_impureBlockData[cursor].writes.overlaps(range))
+                return nullptr;
+            if (cursor->numPredecessors() != 1)
+                return nullptr;
+            BasicBlock* previous = cursor->predecessor(0);
+            if (!previous || previous->numSuccessors() != 1)
+                return nullptr;
+            cursor = previous;
+        }
+        return nullptr;
+    }
+
+    void installMemoryPhis()
+    {
+        if (m_pendingMemoryPhis.isEmpty())
+            return;
+
+        BlockInsertionSet blockSet(m_proc);
+        for (PendingMemoryPhi& pending : m_pendingMemoryPhis) {
+            for (PendingEdge& edge : pending.edges) {
+                BasicBlock* home = edge.predecessor;
+                if (edge.needsPad) {
+                    BasicBlock* pad = blockSet.insertBefore(pending.use);
+                    pad->appendNew<Value>(m_proc, Jump, edge.predecessor->last()->origin());
+                    pad->setSuccessors(FrequentedBlock(pending.use));
+                    pad->addPredecessor(edge.predecessor);
+                    pending.use->replacePredecessor(edge.predecessor, pad);
+                    edge.predecessor->replaceSuccessor(pending.use, pad);
+                    home = pad;
+                }
+                InsertionSet insertionSet(m_proc);
+                unsigned at = home->size() - 1;
+                for (Value* extra : edge.extras)
+                    insertionSet.insertValue(at, extra);
+                insertionSet.insert<UpsilonValue>(at, home->last()->origin(), edge.value, pending.phi);
+                insertionSet.execute(home);
+            }
+        }
+        if (blockSet.execute())
+            m_proc.invalidateCFG();
     }
 
     template<typename Filter>
@@ -904,24 +914,22 @@ private:
     unsigned m_index { 0 };
     Value* m_value { nullptr };
 
-    // Match -> extra fixup values (e.g. BitAnd masks for packed Wasm types),
-    // flushed at match site during finalize().
-    HashMap<Value*, Vector<Value*>> m_sets;
-    IndexSet<Value*> m_matched;
-    // Blocks that own at least one m_sets key, so finalize() can skip whole blocks.
-    IndexSet<BasicBlock*> m_blocksWithSets;
-
     InsertionSet m_insertionSet;
 
-    std::unique_ptr<SSACalculator> m_ssa;
-
-    struct PendingResolution {
-        Value* placeholder;
-        BasicBlock* useBlock;
-        SSACalculator::Variable* var;
+    struct PendingEdge {
+        BasicBlock* predecessor { nullptr };
+        Value* value { nullptr };
+        Vector<Value*> extras;
+        bool needsPad { false };
     };
-    Vector<PendingResolution> m_pendingResolutions;
+    struct PendingMemoryPhi {
+        Value* phi { nullptr };
+        BasicBlock* use { nullptr };
+        Vector<PendingEdge, 4> edges;
+    };
+    Vector<PendingMemoryPhi> m_pendingMemoryPhis;
 
+    std::optional<bool> m_procedureAllowsMemoryPhi;
     bool m_changed { false };
 };
 
