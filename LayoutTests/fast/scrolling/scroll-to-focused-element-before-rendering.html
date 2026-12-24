@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<style>
+
+html, body { height: 100%; }
+.tall-box { height: 100%; }
+
+</style>
+<div class="tall-box"></div>
+<a id="target" href="#">target</a>
+<div class="tall-box"></div>
+<script>
+
+description('This tests that a rendering update scrolls to the focused element before the page is painted.');
+
+const target = document.getElementById('target');
+let intersectionEntry;
+
+window.onload = () => setTimeout(focusBeforeRenderingUpdate, 0);
+
+function focusBeforeRenderingUpdate()
+{
+    debug('Focus before the rendering update');
+    target.focus();
+    shouldBe('document.scrollingElement.scrollTop', '0');
+    requestAnimationFrame(() => {
+        shouldBeTrue('document.scrollingElement.scrollTop > 100');
+        target.blur();
+        window.scrollTo(0, 0);
+        requestAnimationFrame(focusDuringRenderingUpdate);
+    });
+}
+
+function focusDuringRenderingUpdate()
+{
+    debug('Focus during the rendering update');
+    shouldBe('document.scrollingElement.scrollTop', '0');
+    new IntersectionObserver((entries, observer) => {
+        observer.disconnect();
+        intersectionEntry = entries[0];
+        shouldBeTrue('intersectionEntry.isIntersecting');
+        window.scrollTo(0, 0);
+        finishJSTest();
+    }).observe(target);
+    target.focus();
+}
+
+jsTestIsAsync = true;
+
+</script>
+</body>
+</html>
