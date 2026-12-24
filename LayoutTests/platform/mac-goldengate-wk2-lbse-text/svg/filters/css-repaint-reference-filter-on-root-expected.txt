@@ -1,5 +1,5 @@
 (repaint rects
-  (rect 39 31 121 121)
+  (rect 49 41 100 111)
   (rect 49 313 100 200)
 )
 
