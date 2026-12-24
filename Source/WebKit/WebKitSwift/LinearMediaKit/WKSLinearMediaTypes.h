@@ -106,6 +106,8 @@ NS_SWIFT_UI_ACTOR
 
 @property (nonatomic) BOOL automaticallyDockOnFullScreenPresentation;
 
+@property (nonatomic) BOOL shouldAutomaticallyDock;
+
 @property (nonatomic) BOOL prefersAutoDimming;
 
 @end

@@ -1038,6 +1038,7 @@ public:
     PlaybackSessionManagerProxy* playbackSessionManager() LIFETIME_BOUND { return m_playbackSessionManager.get(); }
     NODELETE VideoPresentationManagerProxy* videoPresentationManager();
     void setMockVideoPresentationModeEnabled(bool);
+    void setVideoPresentationSupportsAutoDocking(bool);
 #endif
 
     WebScreenOrientationManagerProxy* screenOrientationManager() LIFETIME_BOUND { return m_screenOrientationManager.get(); }
@@ -4425,6 +4426,7 @@ private:
     RefPtr<PlaybackSessionManagerProxy> m_playbackSessionManager;
     RefPtr<VideoPresentationManagerProxy> m_videoPresentationManager;
     bool m_mockVideoPresentationModeEnabled { false };
+    bool m_videoPresentationSupportsAutoDocking { true };
 #endif
 
 #if ENABLE(MEDIA_USAGE)

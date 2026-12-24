@@ -1,0 +1,56 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true VideoFullscreenRequiresElementFullscreen=false ] -->
+<meta charset="utf-8">
+<title>&lt;model> immersive: video fullscreen auto-docking by default</title>
+<script src="../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
+<script src="../../resources/testdriver-vendor.js"></script>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../../media/media-file.js"></script>
+<script src="../resources/model-element-test-utils.js"></script>
+<body>
+<script>
+
+async function createVideo(t)
+{
+    internals.settings.setFullScreenEnabled(false);
+    internals.setMockVideoPresentationModeEnabled(true);
+
+    const video = document.createElement("video");
+    document.body.appendChild(video);
+    t.add_cleanup(() => video.remove());
+
+    const loaded = new Promise(resolve => video.addEventListener("loadedmetadata", resolve, { once: true }));
+    video.src = findMediaFile("video", "../../media/content/test");
+    await loaded;
+    return video;
+}
+
+async function enterAndExitVideoFullscreen(t, video)
+{
+    await test_driver.bless("fullscreen", () => video.webkitEnterFullscreen());
+    await t.step_wait(() => video.webkitDisplayingFullscreen && !internals.isChangingPresentationMode(video), "Waiting to enter video fullscreen");
+
+    const supportsAutoDocking = await UIHelper.lastVideoPresentationSupportsAutoDocking();
+
+    video.webkitExitFullscreen();
+    await t.step_wait(() => !video.webkitDisplayingFullscreen && !internals.isChangingPresentationMode(video), "Waiting to exit video fullscreen");
+
+    return supportsAutoDocking;
+}
+
+promise_test(async t => {
+    const video = await createVideo(t);
+    const [model, source] = createModelAndSource(t, "../resources/cube.usdz");
+
+    await test_driver.bless("immersive");
+    await model.requestImmersive();
+    assert_equals(document.immersiveElement, model, "Model should be immersive");
+
+    assert_true(await enterAndExitVideoFullscreen(t, video), "Video should auto-dock when the environment keeps the default");
+
+    await document.exitImmersive();
+}, "Video fullscreen auto-docks while an immersive environment with default settings is presented");
+
+</script>
+</body>

@@ -36,6 +36,8 @@
 @property (nonatomic, readonly) CGImageRef _immersiveImage;
 @property (nonatomic, readonly) NSNumber *_immersiveFocalLengthIn35mm;
 
+@property (nonatomic, setter=_setSupportsAutoDocking:) BOOL _supportsAutoDocking;
+
 @end
 
 #endif

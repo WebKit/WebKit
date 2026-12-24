@@ -1952,6 +1952,8 @@ void WebPageProxy::didAttachToRunningProcess()
     m_videoPresentationManager = VideoPresentationManagerProxy::create(*this, *protect(playbackSessionManager()));
     if (auto* videoPresentationManager = m_videoPresentationManager.get())
         videoPresentationManager->setMockVideoPresentationModeEnabled(m_mockVideoPresentationModeEnabled);
+    if (RefPtr videoPresentationManager = m_videoPresentationManager)
+        videoPresentationManager->setSupportsAutoDocking(m_videoPresentationSupportsAutoDocking);
 #endif
 
 #if ENABLE(APPLE_PAY)
@@ -16297,6 +16299,13 @@ void WebPageProxy::setMockVideoPresentationModeEnabled(bool enabled)
     m_mockVideoPresentationModeEnabled = enabled;
     if (auto* videoPresentationManager = m_videoPresentationManager.get())
         videoPresentationManager->setMockVideoPresentationModeEnabled(enabled);
+}
+
+void WebPageProxy::setVideoPresentationSupportsAutoDocking(bool supportsAutoDocking)
+{
+    m_videoPresentationSupportsAutoDocking = supportsAutoDocking;
+    if (RefPtr videoPresentationManager = m_videoPresentationManager)
+        videoPresentationManager->setSupportsAutoDocking(supportsAutoDocking);
 }
 
 #endif

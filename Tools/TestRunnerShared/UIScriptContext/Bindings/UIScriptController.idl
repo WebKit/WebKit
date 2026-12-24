@@ -343,6 +343,8 @@ interface UIScriptController {
     undefined resignFirstResponder();
     readonly attribute boolean isPresentingModally;
 
+    readonly attribute boolean lastVideoPresentationSupportsAutoDocking;
+
     undefined copyText(DOMString text);
     undefined paste();
     readonly attribute long long pasteboardChangeCount;
