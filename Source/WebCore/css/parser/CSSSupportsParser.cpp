@@ -251,9 +251,9 @@ CSSSupportsParser::SupportsResult CSSSupportsParser::consumeSupportsAtRuleFuncti
     auto function = CSSPropertyParserHelpers::consumeFunction(range);
     auto atKeywordToken = function.consumeIncludingWhitespace();
     if (atKeywordToken.type() != AtKeywordToken)
-        return Invalid;
+        return Unsupported;
     if (!function.atEnd())
-        return Invalid;
+        return Unsupported;
 
     // List all the at-rules here, so when adding a new at-rule, the compiler
     // will remind to add them to this list.
@@ -314,9 +314,9 @@ CSSSupportsParser::SupportsResult CSSSupportsParser::consumeSupportsNamedFeature
     auto namedFeature = CSSPropertyParserHelpers::consumeIdentRaw(functionArgs);
 
     if (!namedFeature)
-        return Invalid;
+        return Unsupported;
     if (!functionArgs.atEnd())
-        return Invalid;
+        return Unsupported;
 
     switch (*namedFeature) {
     // FIXME (webkit.org/b/321970): remaining issue before transformed anchor is fully supported.

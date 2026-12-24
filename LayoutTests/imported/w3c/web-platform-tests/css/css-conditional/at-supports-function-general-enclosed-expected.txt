@@ -1,0 +1,18 @@
+
+PASS @supports at-rule(@media @supports) is not a parse error
+PASS at-rule(@media @supports) evaluates to false
+PASS @supports at-rule(media) is not a parse error
+PASS at-rule(media) evaluates to false
+PASS @supports at-rule() is not a parse error
+PASS at-rule() evaluates to false
+PASS @supports at-rule(@media;) is not a parse error
+PASS at-rule(@media;) evaluates to false
+PASS @supports at-rule("@media") is not a parse error
+PASS at-rule("@media") evaluates to false
+PASS @supports named-feature() is not a parse error
+PASS named-feature() evaluates to false
+PASS @supports named-feature(foo bar) is not a parse error
+PASS named-feature(foo bar) evaluates to false
+PASS @supports named-feature(1px) is not a parse error
+PASS named-feature(1px) evaluates to false
+
