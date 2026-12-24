@@ -1600,6 +1600,8 @@ editing/smart-lists/ [ Skip ]
 # The caret-color legibility adjustment is only built where HAVE(REDESIGNED_TEXT_CURSOR) is enabled.
 editing/caret/caret-color-legibility-after-paste.html [ Skip ]
 webkit.org/b/186099 editing/caret/caret-in-empty-cell.html [ ImageOnlyFailure ]
+# WebKitTestRunner ignores the deviceScaleFactor test option on GTK and WPE.
+webkit.org/b/324479 editing/caret/centered-text-caret-device-pixel-alignment.html [ Skip ]
 
 webkit.org/b/178441 editing/deleting/delete-ligature-001.html [ Failure ]
 webkit.org/b/178441 editing/deleting/delete-ligature-002.html [ Failure ]
