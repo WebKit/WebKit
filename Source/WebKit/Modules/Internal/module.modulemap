@@ -435,6 +435,12 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module StreamConnectionWorkQueue {
+        requires cplusplus20
+        header "../../Platform/IPC/StreamConnectionWorkQueue.h"
+        export *
+    }
+
     module SwiftCoding {
         requires cplusplus20
         header "../../Platform/IPC/SwiftCoding.h"

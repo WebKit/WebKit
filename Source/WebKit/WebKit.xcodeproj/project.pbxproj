@@ -138,6 +138,7 @@
 		028D30772C616E8A004F4FC6 /* WebExtensionSidebar.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D30762C616E8A004F4FC6 /* WebExtensionSidebar.h */; };
 		065456AAA3377BFC19DBD81A /* SharedUnifiedSource3.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1DF9399E704E15A1BE3FA334 /* SharedUnifiedSource3.cpp */; };
 		0CEE1E2AF19AE8DDF1BEF092 /* GPUProcessUnifiedSource23.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 36BCB8AD45B6B253DB6EA128 /* GPUProcessUnifiedSource23.cpp */; };
+		0D29C44760072D0C984B5EAE /* StreamConnectionWorkQueueExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DB549489CEB9F7F8DABE391 /* StreamConnectionWorkQueueExecutor.swift */; };
 		0E69E4EF7810DADD17AA0E3C /* GPUProcessUnifiedSource13.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F10D8232269F872C8C452ECA /* GPUProcessUnifiedSource13.cpp */; };
 		118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 14ECC638F4E41DE099524146 /* GPUProcessUnifiedSource4.cpp */; };
 		1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 118BCC232F42CDC30D0C552B /* GPUProcessUnifiedSource14.cpp */; };
@@ -3513,6 +3514,7 @@
 		9256AAB72EFF690870F1EC5B /* GPUProcessUnifiedSource2-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource2-ARC.mm"; sourceTree = "<group>"; };
 		987625D9D1BF912E61FDF022 /* SharedUnifiedSource5.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource5.cpp; sourceTree = "<group>"; };
 		994B312B014F7E5182D5ED5D /* SharedUnifiedSource4-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource4-nonARC.mm"; sourceTree = "<group>"; };
+		9DB549489CEB9F7F8DABE391 /* StreamConnectionWorkQueueExecutor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamConnectionWorkQueueExecutor.swift; sourceTree = "<group>"; };
 		9F13B3AFDC01E30BE7CBFD89 /* SharedUnifiedSource1-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource1-nonARC.mm"; sourceTree = "<group>"; };
 		9F447C308BB9F2135C193C01 /* GPUProcessUnifiedSource2-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource2-nonARC.mm"; sourceTree = "<group>"; };
 		A2933A7DD04D04A3B61FFAD7 /* SharedUnifiedSource4.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource4.cpp; sourceTree = "<group>"; };
@@ -11421,6 +11423,7 @@
 				7B73123925CC8525003B2796 /* StreamConnectionEncoder.h */,
 				7B73123225CC8523003B2796 /* StreamConnectionWorkQueue.cpp */,
 				7B73123525CC8524003B2796 /* StreamConnectionWorkQueue.h */,
+				9DB549489CEB9F7F8DABE391 /* StreamConnectionWorkQueueExecutor.swift */,
 				F4299506270E234C0032298B /* StreamMessageReceiver.h */,
 				7B73123725CC8524003B2796 /* StreamServerConnection.cpp */,
 				7B73123825CC8524003B2796 /* StreamServerConnection.h */,
@@ -22800,6 +22803,7 @@
 				9E623C1C1F7EB8AF1A81EBB8 /* SharedUnifiedSource9.cpp in Sources */,
 				575B1BB923CE9C0B0020639A /* SimulatedInputDispatcher.cpp in Sources */,
 				0773A93B3023B0FB002C57FE /* SpatialShim.swift in Sources */,
+				0D29C44760072D0C984B5EAE /* StreamConnectionWorkQueueExecutor.swift in Sources */,
 				2DD137ABE8853C5C798C1C20 /* SwiftCoding.swift in Sources */,
 				5CAAA85029BFBE99003340AE /* TCCSoftLink.mm in Sources */,
 				E36A00E329CF7AC000AC4E8A /* TextTrackRepresentationCocoa.mm in Sources */,
