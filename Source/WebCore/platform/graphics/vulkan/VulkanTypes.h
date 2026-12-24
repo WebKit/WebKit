@@ -29,6 +29,8 @@
 #include "VulkanHandle.h"
 #include "VulkanStructure.h"
 #include <expected>
+#include <wtf/Lock.h>
+#include <wtf/text/CString.h>
 #include <wtf/text/UTF8CStringView.h>
 #include <wtf/text/WTFString.h>
 
@@ -73,35 +75,51 @@ struct PhysicalDevice : BorrowedHandle<VkPhysicalDevice> {
     Vector<QueueFamilyProperties> queueFamilies() const;
 };
 
+struct Queue : BorrowedHandle<VkQueue> {
+    using BorrowedHandle::BorrowedHandle;
+};
+
 struct DeviceCreateInfo : Structure<VkDeviceCreateInfo, VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO> {
     DeviceCreateInfo(const DeviceQueueCreateInfo&, std::span<const char* const> enabledExtensions = { });
 };
 
 struct Device : Handle<VkDevice> {
-    [[nodiscard]] static Result<Device> create(PhysicalDevice&, const DeviceCreateInfo&);
+    [[nodiscard]] static Result<Device> create(const PhysicalDevice&, const DeviceCreateInfo&);
     ~Device();
 
     Device(Device&& other) { swap(other); }
     Device& operator=(Device&& other) { swap(other); return *this; }
 
-    void swap(Device& other)
-    {
-        Base::swap(other);
-        std::swap(m_table, other.m_table);
-    }
+    // The queue lock stays with each device, so it is not swapped.
+    void swap(Device&);
 
     static void setSharedDevice(Device&&);
     [[nodiscard]] static Device* sharedDeviceIfExists();
     [[nodiscard]] static Device& sharedDevice();
 
+    const PhysicalDevice& physicalDevice() const LIFETIME_BOUND { return m_physicalDevice; }
+    const Vector<ASCIICString>& enabledExtensions() const LIFETIME_BOUND { return m_enabledExtensions; }
+
+    uint32_t queueFamilyIndex() const { return m_queueFamilyIndex; }
+    const Queue& queue() const LIFETIME_BOUND WTF_REQUIRES_LOCK(m_queueLock) { return m_queue; }
+
+    // Also hold it around vkDeviceWaitIdle(), which uses the queue too.
+    Lock& queueLock() const LIFETIME_BOUND WTF_RETURNS_LOCK(m_queueLock) { return m_queueLock; }
+
+    // The per-device dispatch table from volk, to call device functions without
+    // the global device prototypes (see VulkanVolk.h).
+    const VolkDeviceTable& dispatchTable() const LIFETIME_BOUND { return m_dispatchTable; }
+
 private:
-    using Base::Base;
+    Device(VkDevice, const PhysicalDevice&, const DeviceCreateInfo&);
 
-    explicit Device(VkDevice);
-
-    VolkDeviceTable m_table;
-
-    static Device s_sharedDevice;
+    VolkDeviceTable m_dispatchTable;
+    PhysicalDevice m_physicalDevice;
+    uint32_t m_queueFamilyIndex { 0 };
+    mutable Lock m_queueLock;
+    // The lock guards the use of the queue. The handle only changes when an unshared device is moved.
+    Queue m_queue;
+    Vector<ASCIICString> m_enabledExtensions;
 };
 
 struct Instance : Handle<VkInstance> {
@@ -141,8 +159,6 @@ private:
     using Base::Base;
 
     explicit Instance(VkInstance);
-
-    static Instance s_sharedInstance;
 
 #ifdef VK_EXT_debug_utils
     VkDebugUtilsMessengerEXT m_debugMessenger { nullptr };
