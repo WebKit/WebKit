@@ -25,13 +25,16 @@
 
 #pragma once
 
+#include <WebCore/Color.h>
 #include <WebCore/FontMetrics.h>
 #include <WebCore/FontPlatformData.h>
 #include <WebCore/Glyph.h>
 #include <WebCore/GlyphBufferMembers.h>
 #include <WebCore/RenderingResourceIdentifier.h>
+#include <span>
 #include <wtf/AbstractRefCounted.h>
 #include <wtf/BitVector.h>
+#include <wtf/HashMap.h>
 
 #if PLATFORM(COCOA)
 #include <pal/cf/OTSVGTable.h>
@@ -44,6 +47,11 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 #endif
 
 namespace WebCore {
+
+#if PLATFORM(COCOA)
+WEBCORE_EXPORT bool colrPaintUsesForegroundColor(std::span<const uint8_t>);
+WEBCORE_EXPORT std::optional<uint16_t> colrOpaquePaletteIndex(std::span<const uint8_t>);
+#endif
 
 class FloatPoint;
 class GlyphBuffer;
@@ -142,8 +150,14 @@ public:
     bool enableAntialiasing(FontSmoothingMode) const;
 #endif
 
-    // Returns nullopt if none of the glyphs are OT-SVG glyphs.
-    std::optional<BitVector> findOTSVGGlyphs(std::span<const GlyphBufferGlyph>) const;
+#if PLATFORM(COCOA)
+    bool hasCOLRv1Table() const;
+    bool imageBufferGlyphNeedsContextFillColor(Glyph) const;
+    std::optional<Color> colrStaticFallbackFillColor(Glyph) const;
+#endif
+
+    // Returns nullopt if none of the glyphs require rasterizing into a local ImageBuffer (e.g. OT-SVG or COLRv1 color glyphs).
+    std::optional<BitVector> findGlyphsRequiringImageBuffer(std::span<const GlyphBufferGlyph>) const;
 
     bool hasAnyComplexColorFormatGlyphs(std::span<const GlyphBufferGlyph>) const;
 
@@ -204,6 +218,9 @@ protected:
 
 #if PLATFORM(COCOA)
     const PAL::OTSVGTable& otSVGTable() const;
+    bool glyphIsCOLRv1ColorGlyph(Glyph) const;
+    bool colrGlyphUsesForegroundColor(Glyph) const;
+    void ensureCOLRGlyphs() const;
     bool glyphHasComplexColorFormat(Glyph) const;
     bool hasComplexColorFormatTables() const;
     ComplexColorFormatGlyphs& glyphsWithComplexColorFormat() const;
@@ -227,7 +244,12 @@ protected:
     mutable SupportsFeature m_supportsOpenTypeAlternateHalfWidths { SupportsFeature::Unknown };
 
     mutable std::optional<PAL::OTSVGTable> m_otSVGTable;
-    mutable std::optional<ComplexColorFormatGlyphs> m_glyphsWithComplexColorFormat; // SVG and sbix
+    mutable std::optional<bool> m_hasCOLRv1Table;
+    mutable bool m_didReadCOLRGlyphs { false };
+    mutable std::optional<BitVector> m_colrBaseGlyphs;
+    mutable std::optional<BitVector> m_colrGlyphsUsingForegroundColor;
+    mutable HashMap<Glyph, uint32_t> m_colrStaticFallbackColors;
+    mutable std::optional<ComplexColorFormatGlyphs> m_glyphsWithComplexColorFormat; // SVG, sbix, and COLRv1
 #endif
 
     FontMetrics m_fontMetrics;

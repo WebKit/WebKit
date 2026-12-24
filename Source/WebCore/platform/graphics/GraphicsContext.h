@@ -107,6 +107,16 @@ public:
     const Pattern* fillPattern() const { return fillBrush().pattern(); }
     void setFillBrush(const SourceBrush& brush) { m_state.setFillBrush(brush); didUpdateState(m_state); }
     void setFillColor(const Color& color) { m_state.setFillColor(color); didUpdateState(m_state); }
+    void leaveFillBrushUnapplied()
+    {
+        auto changes = m_state.changes();
+        if (!changes.contains(GraphicsContextState::Change::FillBrush))
+            return;
+        changes.remove(GraphicsContextState::Change::FillBrush);
+        m_state.didApplyChanges();
+        if (changes)
+            m_state.markChanged(changes);
+    }
     void setFillGradient(Ref<const Gradient>&& gradient, const AffineTransform& spaceTransform = { }) { m_state.setFillGradient(WTF::move(gradient), spaceTransform); didUpdateState(m_state); }
     void setFillPattern(Ref<const Pattern>&& pattern) { m_state.setFillPattern(WTF::move(pattern)); didUpdateState(m_state); }
 
