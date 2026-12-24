@@ -73,7 +73,7 @@ bool ColorResolver::visitedDependentShouldReturnUnvisitedLinkColor(OptionSet<Pai
     if (m_style->insideLink() != InsideLink::InsideVisited)
         return true;
 
-    if (paintBehavior.contains(PaintBehavior::DontShowVisitedLinks))
+    if (paintBehavior.contains(PaintBehavior::DontShowVisitedLinks) || VisitedLinkColorSuppressionScope::isActive())
         return true;
 
     if (m_style->isInSubtreeWithBlendMode())
