@@ -43,6 +43,8 @@
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
+class LocalFrame;
+class Node;
 struct Cookie;
 }
 
@@ -177,6 +179,11 @@ private:
     // Called from WebInspectorBackendClient
     void openLocalInspectorFrontend();
     void closeFrontendConnection();
+#if ENABLE(GPU_PROCESS)
+    // Clamping scales a large node down, so that its bitmap stays within the image buffer limits.
+    enum class ShouldClampSize : bool { No, Yes };
+    static void recordNodeToRemoteSnapshot(WebPage&, WebCore::LocalFrame& rootFrame, WebCore::Node&, RemoteSnapshotIdentifier, ShouldClampSize, CompletionHandler<void(std::expected<void, String>&&)>&&);
+#endif
 
     void bringToFront();
 

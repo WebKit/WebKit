@@ -1120,31 +1120,25 @@ void WebInspectorBackend::snapshotNode(std::optional<FrameIdentifier> frameID, i
     completionHandler(encodeDataURL(WTF::move(snapshot), "image/png"_s));
 }
 
+#if ENABLE(GPU_PROCESS)
 // Paints like WebCore::snapshotNode(), but records into the remote snapshot, so frames of other processes
 // inside the node are drawn too. Modeled on WebPage::takeRemoteSnapshotForTargetedElement().
-void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdentifier> frameID, int nodeId, RemoteSnapshotIdentifier snapshotIdentifier, CompletionHandler<void(std::expected<void, String>&&)>&& completionHandler)
+void WebInspectorBackend::recordNodeToRemoteSnapshot(WebPage& page, LocalFrame& rootFrame, Node& node, RemoteSnapshotIdentifier snapshotIdentifier, ShouldClampSize shouldClampSize, CompletionHandler<void(std::expected<void, String>&&)>&& completionHandler)
 {
-#if ENABLE(GPU_PROCESS)
-    RefPtr page = m_page;
-
     auto fail = [&](const String& errorString) {
         // The UI process waits for the snapshot in the GPU process, which has to hear that the root failed.
         WebProcess::singleton().failSnapshot(snapshotIdentifier);
         completionHandler(makeUnexpected(errorString));
     };
 
-    auto result = nodeForSnapshot(page.get(), frameID, nodeId);
-    if (!result) {
-        fail(result.error());
+    RefPtr corePage = page.corePage();
+    if (!corePage) {
+        fail("Missing page"_s);
         return;
     }
-
-    Ref corePage = *page->corePage();
     ASSERT(corePage->settings().remoteSnapshottingEnabled());
 
-    Ref rootFrame = result->rootFrame;
-    Ref node = result->node;
-    RefPtr frame = node->document().frame();
+    RefPtr frame = node.document().frame();
     RefPtr frameView = frame ? frame->view() : nullptr;
     if (!frameView) {
         fail("Could not capture snapshot"_s);
@@ -1154,7 +1148,7 @@ void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdenti
 
     // Painting updates layout again, which can destroy the renderer, so do not hold it past this block.
     IntRect paintingRect;
-    if (CheckedPtr renderer = node->renderer()) {
+    if (CheckedPtr renderer = node.renderer()) {
         LayoutRect elementRect;
         paintingRect = snappedIntRect(renderer->subtreePaintRootRect(elementRect, RenderObject::RespectTransforms::Yes));
     }
@@ -1164,7 +1158,16 @@ void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdenti
     }
 
     float scaleFactor = corePage->deviceScaleFactor() * (corePage->delegatesScaling() ? corePage->pageScaleFactor() : 1);
+    if (shouldClampSize == ShouldClampSize::Yes) {
+        FloatSize scale { scaleFactor, scaleFactor };
+        if (ImageBuffer::sizeNeedsClamping(FloatSize { paintingRect.size() }, scale))
+            scaleFactor = std::min(scale.width(), scale.height());
+    }
     auto bitmapSize = calculateImageBufferBackendSize(paintingRect.size(), scaleFactor);
+    if (bitmapSize.isEmpty()) {
+        fail("Could not capture snapshot"_s);
+        return;
+    }
 
     Ref callback = MainRunLoopSuccessCallbackAggregator::create(WebPage::failRemoteSnapshotIfRootFails(snapshotIdentifier, [completionHandler = WTF::move(completionHandler)](bool success) mutable {
         if (!success) {
@@ -1176,12 +1179,28 @@ void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdenti
 
     auto savedBackgroundColor = frameView->baseBackgroundColor();
     frameView->setBaseBackgroundColor(Color::transparentBlack);
-    page->recordRemoteSnapshot(snapshotIdentifier, rootFrame->frameID(), WebPage::RemoteSnapshotRole::Root, RenderingMode::DisplayList, IntRect { { }, bitmapSize }, { 1, 1 }, bitmapSize, WTF::move(callback), [&](GraphicsContext& context) {
+    page.recordRemoteSnapshot(snapshotIdentifier, rootFrame.frameID(), WebPage::RemoteSnapshotRole::Root, RenderingMode::DisplayList, IntRect { { }, bitmapSize }, { 1, 1 }, bitmapSize, WTF::move(callback), [&](GraphicsContext& context) {
         context.applyDeviceScaleFactor(scaleFactor);
         context.translate(-paintingRect.location());
-        frameView->paintContentsForSnapshot(context, paintingRect, node.ptr(), LocalFrameView::IncludeSelection, LocalFrameView::DocumentCoordinates);
+        frameView->paintContentsForSnapshot(context, paintingRect, &node, LocalFrameView::IncludeSelection, LocalFrameView::DocumentCoordinates);
     });
     frameView->setBaseBackgroundColor(savedBackgroundColor);
+}
+#endif
+
+void WebInspectorBackend::snapshotNodeToRemoteSnapshot(std::optional<FrameIdentifier> frameID, int nodeId, RemoteSnapshotIdentifier snapshotIdentifier, CompletionHandler<void(std::expected<void, String>&&)>&& completionHandler)
+{
+#if ENABLE(GPU_PROCESS)
+    RefPtr page = m_page;
+    auto result = nodeForSnapshot(page.get(), frameID, nodeId);
+    if (!result) {
+        // The UI process waits for the snapshot in the GPU process, which has to hear that the root failed.
+        WebProcess::singleton().failSnapshot(snapshotIdentifier);
+        completionHandler(makeUnexpected(result.error()));
+        return;
+    }
+
+    recordNodeToRemoteSnapshot(*page, result->rootFrame, result->node, snapshotIdentifier, ShouldClampSize::No, WTF::move(completionHandler));
 #else
     UNUSED_PARAM(frameID);
     UNUSED_PARAM(nodeId);

@@ -990,7 +990,11 @@ public:
     void sendMessageToInspectorFrontend(IPC::Connection&, const String& targetId, const String& message);
 #if PLATFORM(COCOA)
     void takeConsoleScreenshot(IPC::Connection&, WebCore::FrameIdentifier, String&& identifier, std::optional<WebCore::IntRect>&&);
+#if ENABLE(GPU_PROCESS)
+    void takeConsoleScreenshotOfNode(IPC::Connection&, WebCore::FrameIdentifier, String&& identifier, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier);
+#endif
     void discardConsoleScreenshot(IPC::Connection&, const String& identifier);
+    bool canTakeConsoleScreenshotForFrame(const WebProcessProxy&, WebCore::FrameIdentifier);
 #endif
     void frameDidPauseForDebugger(IPC::Connection&, WebCore::FrameIdentifier);
     void frameDidContinueForDebugger(IPC::Connection&, WebCore::FrameIdentifier);

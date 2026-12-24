@@ -33,6 +33,7 @@
 #include "CanvasRenderingContext2D.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "ComposedTreeAncestorIterator.h"
 #include "DefaultSizing.h"
 #include "Document.h"
 #include "DocumentPage.h"
@@ -381,8 +382,8 @@ void FrameConsoleClient::recordEnd(JSC::JSGlobalObject* lexicalGlobalObject, Ref
 }
 
 // Under Site Isolation this process cannot paint frames that other processes host. Then the client takes
-// the screenshot of the page instead, so that no WebContent process receives another site's pixels.
-static bool shouldTakeScreenshotInClient(const LocalFrame& frame)
+// the screenshot instead, so that no WebContent process receives another site's pixels.
+static bool canClientTakeScreenshot(const LocalFrame& frame)
 {
     RefPtr page = frame.page();
     auto* client = page ? page->inspectorController().inspectorBackendClient() : nullptr;
@@ -390,9 +391,15 @@ static bool shouldTakeScreenshotInClient(const LocalFrame& frame)
         return false;
 
     Ref settings = page->settings();
-    if (!settings->siteIsolationEnabled() || !settings->remoteSnapshottingEnabled())
+    return settings->siteIsolationEnabled() && settings->remoteSnapshottingEnabled();
+}
+
+static bool shouldTakeScreenshotInClient(const LocalFrame& frame)
+{
+    if (!canClientTakeScreenshot(frame))
         return false;
 
+    RefPtr page = frame.page();
     for (RefPtr pageFrame = &page->mainFrame(); pageFrame; pageFrame = pageFrame->tree().traverseNext()) {
         if (is<RemoteFrame>(*pageFrame))
             return true;
@@ -400,8 +407,42 @@ static bool shouldTakeScreenshotInClient(const LocalFrame& frame)
     return false;
 }
 
+// Whether frames of other processes are inside the node. The node can be in another page, such as a popup.
+static bool containsFramesInOtherProcesses(const Node& node)
+{
+    if (!node.isConnected())
+        return false;
+
+    RefPtr nodeFrame = node.document().frame();
+    if (!nodeFrame)
+        return false;
+
+    for (RefPtr frame = nodeFrame->tree().traverseNext(nodeFrame.get()); frame; frame = frame->tree().traverseNext(nodeFrame.get())) {
+        // The frames below a frame of another process are not in this process's documents. That frame is enough.
+        if (!is<RemoteFrame>(*frame) || !is<LocalFrame>(frame->tree().parent()))
+            continue;
+
+        // Find the frame's owner, or the owner of a frame that contains it, in the node's document.
+        RefPtr<Element> owner = frame->ownerElement();
+        while (owner && &owner->document() != &node.document())
+            owner = owner->document().ownerElement();
+        if (!owner)
+            continue;
+
+        if (is<Document>(node) || owner.get() == &node)
+            return true;
+
+        for (auto& ancestor : composedTreeAncestors(*owner)) {
+            if (&ancestor == &node)
+                return true;
+        }
+    }
+    return false;
+}
+
 // The message goes to the console without an image. The client sends the image to the frontend under the same identifier.
-static void takeScreenshotInClient(const LocalFrame& frame, Inspector::ConsoleMessage& message, const std::optional<IntRect>& rect)
+// The image is of the node if there is one, and otherwise of the rect or of the main frame's viewport.
+static void takeScreenshotInClient(const LocalFrame& frame, Inspector::ConsoleMessage& message, Node* node, const std::optional<IntRect>& rect)
 {
     RefPtr page = frame.page();
     auto* client = page ? page->inspectorController().inspectorBackendClient() : nullptr;
@@ -409,13 +450,12 @@ static void takeScreenshotInClient(const LocalFrame& frame, Inspector::ConsoleMe
         return;
 
     String identifier { Inspector::IdentifiersFactory::createIdentifier() };
-    message.setScreenshot(identifier, client->takeConsoleScreenshot(frame.frameID(), identifier, rect));
+    message.setScreenshot(identifier, node ? client->takeConsoleScreenshotOfNode(frame.frameID(), identifier, *node) : client->takeConsoleScreenshot(frame.frameID(), identifier, rect));
 }
 
 // A DOMRect is in the page's coordinates, that is the main frame's document coordinates, from any frame.
 // Without frames of other processes, the main frame is the frame's local root, which paints the snapshot.
-// Otherwise the client takes viewport and DOMRect screenshots.
-// FIXME: <https://webkit.org/b/332050> For a node that contains frames of other processes, those frames still stay blank.
+// Otherwise the client takes viewport and DOMRect screenshots, and screenshots of nodes that contain such frames.
 void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Ref<ScriptArguments>&& arguments)
 {
     JSC::VM& vm = lexicalGlobalObject->vm();
@@ -429,6 +469,7 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
         canTakeScreenshotInClient = shouldTakeScreenshotInClient(protect(m_frame));
     bool takesScreenshotInClient = false;
     std::optional<IntRect> clientScreenshotRect;
+    RefPtr<Node> clientScreenshotNode;
 
     if (arguments->argumentCount()) {
         auto possibleTarget = arguments->argumentAt(0);
@@ -475,7 +516,10 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
                     }
                 }
 
-                if (dataURL.isEmpty()) {
+                if (canClientTakeScreenshot(protect(m_frame)) && containsFramesInOtherProcesses(*node)) {
+                    takesScreenshotInClient = true;
+                    clientScreenshotNode = node;
+                } else if (dataURL.isEmpty()) {
                     if (!snapshot) {
                         if (RefPtr nodeFrame = node->document().frame()) {
                             Ref rootFrame = nodeFrame->rootFrame();
@@ -553,7 +597,7 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
         adjustedArguments.append({ vm, arguments->argumentAt(i) });
     auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL.releaseImpl(), ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp);
     if (takesScreenshotInClient)
-        takeScreenshotInClient(protect(m_frame), *message, clientScreenshotRect);
+        takeScreenshotInClient(protect(m_frame), *message, clientScreenshotNode.get(), clientScreenshotRect);
     addMessage(WTF::move(message));
 }
 

@@ -3799,22 +3799,45 @@ void WebPageProxy::sendMessageToInspectorFrontend(IPC::Connection& connection, c
 }
 
 #if PLATFORM(COCOA)
-void WebPageProxy::takeConsoleScreenshot(IPC::Connection& connection, WebCore::FrameIdentifier frameID, String&& identifier, std::optional<WebCore::IntRect>&& rect)
+// A request can arrive after the frame is removed or leaves the sender's process. The sender can send images
+// only to the targets of its own frames.
+bool WebPageProxy::canTakeConsoleScreenshotForFrame(const WebProcessProxy& process, WebCore::FrameIdentifier frameID)
 {
     if (m_isClosed || !protect(preferences())->siteIsolationEnabled() || !m_inspectorController->hasFrontends())
-        return;
+        return false;
 
-    // A request can arrive after the frame is removed or leaves the sender's process. The sender can send images
-    // only to the targets of its own frames.
     RefPtr frame = WebFrameProxy::webFrame(frameID);
-    if (!frame || frame->page() != this)
-        return;
+    return frame && frame->page() == this && &frame->process() == &process;
+}
+
+void WebPageProxy::takeConsoleScreenshot(IPC::Connection& connection, WebCore::FrameIdentifier frameID, String&& identifier, std::optional<WebCore::IntRect>&& rect)
+{
     Ref process = WebProcessProxy::fromConnection(connection);
-    if (&frame->process() != process.ptr())
+    if (!canTakeConsoleScreenshotForFrame(process, frameID))
         return;
 
     m_inspectorController->takeConsoleScreenshot(frameID, process->coreProcessIdentifier(), WTF::move(identifier), WTF::move(rect));
 }
+
+#if ENABLE(GPU_PROCESS)
+void WebPageProxy::takeConsoleScreenshotOfNode(IPC::Connection& connection, WebCore::FrameIdentifier frameID, String&& identifier, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier snapshotIdentifier)
+{
+    Ref process = WebProcessProxy::fromConnection(connection);
+    // Otherwise a compromised process could read a snapshot that another process made.
+    MESSAGE_CHECK_BASE(snapshotIdentifier.processIdentifier() == process->coreProcessIdentifier(), connection);
+
+    // The node can be in another page that the frame's script can reach, such as a popup.
+    RefPtr rootFrame = WebFrameProxy::webFrame(rootFrameID);
+    RefPtr rootPage = rootFrame ? rootFrame->page() : nullptr;
+    if (!canTakeConsoleScreenshotForFrame(process, frameID) || !rootPage || &rootPage->browsingContextGroup() != &browsingContextGroup() || &rootFrame->process() != process.ptr()) {
+        if (RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated())
+            gpuProcess->releaseSnapshot(snapshotIdentifier);
+        return;
+    }
+
+    m_inspectorController->takeConsoleScreenshotOfNode(frameID, process->coreProcessIdentifier(), WTF::move(identifier), rootFrameID, snapshotIdentifier);
+}
+#endif
 
 void WebPageProxy::discardConsoleScreenshot(IPC::Connection& connection, const String& identifier)
 {
