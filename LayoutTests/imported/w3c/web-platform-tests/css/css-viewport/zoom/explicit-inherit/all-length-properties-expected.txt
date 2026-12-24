@@ -140,7 +140,6 @@ PASS timeline-trigger-active-range-start: 10px; parent=10px; child=10px
 PASS top: 10px; parent=10px; child=10px
 PASS transform-origin: 10px; parent=10px 0px; child=10px 0px
 PASS translate: 10px; parent=10px; child=10px
-PASS vertical-align: 10px; parent=10px; child=10px
 PASS view-timeline-inset: 10px; parent=10px; child=10px
 PASS width: 10px; parent=10px; child=10px
 PASS word-spacing: 10px; parent=10px; child=10px

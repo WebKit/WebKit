@@ -35,6 +35,7 @@
 #include "RenderTheme.h"
 #include "Settings.h"
 #include "StyleComputedStyle+ConstructionInlines.h"
+#include "StyleComputedStyle+InitialInlines.h"
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleLineHeight.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
@@ -253,6 +254,11 @@ void ComputedStyle::copyPseudoElementBitsFrom(const ComputedStyle& other)
 {
     m_nonInheritedFlags.pseudoBits = other.m_nonInheritedFlags.pseudoBits;
     m_nonInheritedFlags.pseudoElementBoxGeneration = other.m_nonInheritedFlags.pseudoElementBoxGeneration;
+}
+
+bool ComputedStyle::hasNonInitialVerticalAlignment() const
+{
+    return baselineShift() != initialBaselineShift() || alignmentBaseline() != initialAlignmentBaseline();
 }
 
 bool ComputedStyle::operator==(const ComputedStyle& other) const

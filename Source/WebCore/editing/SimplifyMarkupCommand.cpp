@@ -48,15 +48,16 @@ static bool mayAffectLayout(const RenderElement& renderer)
 
     CheckedRef parent = *renderer.parent();
     CheckedRef parentStyle = parent->style();
+    CheckedRef style = renderer.style();
     auto parentIsInlineBox = parent->isInlineBox();
     auto hasHardLineBreakChildOnly = renderer.firstChild() && renderer.firstChild() == renderer.lastChild() && renderer.firstChild()->isBR();
     bool checkFonts = renderer.document().inNoQuirksMode();
     auto affectsGeometry = (parentIsInlineBox && mayAffectLayout(parent))
-        || (parentIsInlineBox && !WTF::holdsAlternative<CSS::Keyword::Baseline>(parentStyle->verticalAlign()))
-        || !WTF::holdsAlternative<CSS::Keyword::Baseline>(renderer.style().verticalAlign())
-        || !renderer.style().textEmphasisStyle().isNone()
-        || (checkFonts && (!parentStyle->fontCascade().metricsOfPrimaryFont().hasIdenticalAscentDescentAndLineGap(renderer.style().fontCascade().metricsOfPrimaryFont())
-        || parentStyle->textAutosizingAdjustedLineHeight() != renderer.style().textAutosizingAdjustedLineHeight()))
+        || (parentIsInlineBox && parentStyle->hasNonInitialVerticalAlignment())
+        || style->hasNonInitialVerticalAlignment()
+        || !style->textEmphasisStyle().isNone()
+        || (checkFonts && (!parentStyle->fontCascade().metricsOfPrimaryFont().hasIdenticalAscentDescentAndLineGap(style->fontCascade().metricsOfPrimaryFont())
+        || parentStyle->textAutosizingAdjustedLineHeight() != style->textAutosizingAdjustedLineHeight()))
         || hasHardLineBreakChildOnly;
 
     if (!affectsGeometry && checkFonts) {
@@ -64,7 +65,7 @@ static bool mayAffectLayout(const RenderElement& renderer)
         CheckedRef parentFirstLineStyle = parent->firstLineStyle();
         CheckedRef childStyle = renderer.firstLineStyle();
         affectsGeometry = !parentFirstLineStyle->fontCascade().metricsOfPrimaryFont().hasIdenticalAscentDescentAndLineGap(childStyle->fontCascade().metricsOfPrimaryFont())
-            || !WTF::holdsAlternative<CSS::Keyword::Baseline>(childStyle->verticalAlign())
+            || childStyle->hasNonInitialVerticalAlignment()
             || parentFirstLineStyle->textAutosizingAdjustedLineHeight() != childStyle->textAutosizingAdjustedLineHeight();
     }
     return affectsGeometry;

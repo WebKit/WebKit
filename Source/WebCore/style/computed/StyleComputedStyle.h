@@ -215,6 +215,9 @@ public:
 
     NODELETE bool isListItemType() const;
 
+    // Checks `baseline-shift` and `alignment-baseline`.
+    bool hasNonInitialVerticalAlignment() const;
+
     inline bool specifiesColumns() const;
 
     inline bool usesStandardScrollbarStyle() const;

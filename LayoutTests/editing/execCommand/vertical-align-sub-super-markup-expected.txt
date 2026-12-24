@@ -1,0 +1,141 @@
+Applying and removing subscript and superscript writes and removes vertical-align, which is a shorthand of baseline-source, alignment-baseline and baseline-shift.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+plain text, styleWithCSS true, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <span style="vertical-align: sub;">hello</span>
+plain text, styleWithCSS true, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+plain text, styleWithCSS false, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <sub>hello</sub>
+plain text, styleWithCSS false, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+vertical-align: sub, styleWithCSS true, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+vertical-align: sub, styleWithCSS true, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+vertical-align: sub, styleWithCSS false, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+vertical-align: sub, styleWithCSS false, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+vertical-align: super, styleWithCSS true, subscript:
+    before: subscript false, superscript true
+    after: subscript true, superscript false, <span style="vertical-align: sub;">hello</span>
+vertical-align: super, styleWithCSS true, superscript:
+    before: subscript false, superscript true
+    after: subscript false, superscript false, hello
+vertical-align: super, styleWithCSS false, subscript:
+    before: subscript false, superscript true
+    after: subscript true, superscript false, <sub>hello</sub>
+vertical-align: super, styleWithCSS false, superscript:
+    before: subscript false, superscript true
+    after: subscript false, superscript false, hello
+<sub>, styleWithCSS true, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+<sub>, styleWithCSS true, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+<sub>, styleWithCSS false, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+<sub>, styleWithCSS false, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+<sup>, styleWithCSS true, subscript:
+    before: subscript false, superscript true
+    after: subscript true, superscript false, <span style="vertical-align: sub;">hello</span>
+<sup>, styleWithCSS true, superscript:
+    before: subscript false, superscript true
+    after: subscript false, superscript false, hello
+<sup>, styleWithCSS false, subscript:
+    before: subscript false, superscript true
+    after: subscript true, superscript false, <sub>hello</sub>
+<sup>, styleWithCSS false, superscript:
+    before: subscript false, superscript true
+    after: subscript false, superscript false, hello
+alignment-baseline: middle, styleWithCSS true, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <span style="vertical-align: sub;">hello</span>
+alignment-baseline: middle, styleWithCSS true, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+alignment-baseline: middle, styleWithCSS false, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <sub>hello</sub>
+alignment-baseline: middle, styleWithCSS false, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+baseline-source: last, styleWithCSS true, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <span style="vertical-align: sub;">hello</span>
+baseline-source: last, styleWithCSS true, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+baseline-source: last, styleWithCSS false, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <sub>hello</sub>
+baseline-source: last, styleWithCSS false, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+vertical-align: 10px, styleWithCSS true, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <span style="vertical-align: sub;">hello</span>
+vertical-align: 10px, styleWithCSS true, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+vertical-align: 10px, styleWithCSS false, subscript:
+    before: subscript false, superscript false
+    after: subscript true, superscript false, <sub>hello</sub>
+vertical-align: 10px, styleWithCSS false, superscript:
+    before: subscript false, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+alignment-baseline: middle with baseline-shift: sub, styleWithCSS true, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+alignment-baseline: middle with baseline-shift: sub, styleWithCSS true, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+alignment-baseline: middle with baseline-shift: sub, styleWithCSS false, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+alignment-baseline: middle with baseline-shift: sub, styleWithCSS false, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+vertical-align: first sub, styleWithCSS true, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+vertical-align: first sub, styleWithCSS true, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+vertical-align: first sub, styleWithCSS false, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+vertical-align: first sub, styleWithCSS false, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+<sub> with alignment-baseline: central, styleWithCSS true, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+<sub> with alignment-baseline: central, styleWithCSS true, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <span style="vertical-align: super;">hello</span>
+<sub> with alignment-baseline: central, styleWithCSS false, subscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript false, hello
+<sub> with alignment-baseline: central, styleWithCSS false, superscript:
+    before: subscript true, superscript false
+    after: subscript false, superscript true, <sup>hello</sup>
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

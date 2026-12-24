@@ -99,6 +99,10 @@ public:
     bool propertyMatches(CSSPropertyID, const CSSValue*) const;
     bool propertyMatches(CSSPropertyID, CSSValueID) const;
 
+    // Whether the property is behind a setting that isn't enabled for the document of this extractor's element. Such a
+    // property can't be extracted, but can still be a longhand of a shorthand that is exposed.
+    bool isDisabledBySettings(CSSPropertyID) const;
+
     static bool updateStyleIfNeededForProperty(Element&, const std::optional<Style::PseudoElementIdentifier>&, CSSPropertyID);
 
     WEBCORE_EXPORT static WTF::String appleColorFilterSerializationForTesting(Element&);

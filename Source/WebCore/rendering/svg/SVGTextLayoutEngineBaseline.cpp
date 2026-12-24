@@ -28,6 +28,7 @@
 #include "RenderSVGInlineText.h"
 #include "SVGLengthContext.h"
 #include "SVGTextMetrics.h"
+#include "StyleBaselineShift.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 
@@ -41,16 +42,21 @@ SVGTextLayoutEngineBaseline::SVGTextLayoutEngineBaseline(const FontCascade& font
 float SVGTextLayoutEngineBaseline::calculateBaselineShift(const Style::ComputedStyle& style) const
 {
     return WTF::switchOn(style.baselineShift(),
-        [](const CSS::Keyword::Baseline&) -> float {
-            return 0;
-        },
         [&](const CSS::Keyword::Sub&) -> float {
             return -m_font.metricsOfPrimaryFont().height() / 2;
         },
         [&](const CSS::Keyword::Super&) -> float {
             return m_font.metricsOfPrimaryFont().height() / 2;
         },
-        [&](const Style::SVGBaselineShift::LengthPercentage& value) -> float {
+        [](const CSS::Keyword::Top&) -> float {
+            // Not applicable to SVG text.
+            return 0;
+        },
+        [](const CSS::Keyword::Bottom&) -> float {
+            // Not applicable to SVG text.
+            return 0;
+        },
+        [&](const Style::BaselineShift::LengthPercentage& value) -> float {
             return Style::evaluate<float>(value, m_font.size(), style.usedZoomForLength());
         }
     );
