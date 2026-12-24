@@ -5248,6 +5248,10 @@ void Document::processSpeculationRules()
 
     for (auto [node, rules] : speculationRules().prefetchRules()) {
         for (const auto& rule : rules) {
+            // Moderate and conservative list rules wait for interaction with a
+            // matching link; SpeculationRulesMatcher also matches rule URLs.
+            if (rule.eagerness != SpeculationRules::Eagerness::Immediate && rule.eagerness != SpeculationRules::Eagerness::Eager)
+                continue;
             for (const auto& url : rule.urls) {
                 auto& group = urlGroups.ensure(url, [] {
                     return PrefetchCandidate { };

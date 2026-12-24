@@ -1,0 +1,5 @@
+
+PASS Document rule with moderate eagerness prefetches after sustained hover
+PASS Document rule with moderate eagerness does not prefetch when the pointer leaves before the dwell time
+PASS List rule with moderate eagerness prefetches after hovering a matching link
+
