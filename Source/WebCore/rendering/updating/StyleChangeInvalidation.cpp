@@ -746,6 +746,10 @@ void StyleChangeInvalidation::invalidateLayersBeforeChange(const Style::Computed
         if (oldStyle.usedContentVisibility() != newStyle.usedContentVisibility()) {
             if (CheckedPtr layer = m_renderer->enclosingLayer())
                 layer->dirtyVisibleContentStatus();
+            for (CheckedRef child : childrenOfType<RenderLayerModelObject>(m_renderer.get())) {
+                if (CheckedPtr childLayer = child->layer())
+                    childLayer->dirtyVisibleContentStatus();
+            }
         }
     };
     dirtyVisibleContentStatus();
