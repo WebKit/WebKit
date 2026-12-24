@@ -35,23 +35,15 @@ PASS .target > * 7
 PASS .target > * 8
 PASS .target > * 9
 PASS .target > * 10
-FAIL .target > * 11 assert_equals:
-<span data-offset-y="65"></span>
-offsetTop expected 65 but got 35
+PASS .target > * 11
 PASS .target > * 12
-FAIL .target > * 13 assert_equals:
-<span data-offset-y="65"></span>
-offsetTop expected 65 but got 35
+PASS .target > * 13
 PASS .target > * 14
 PASS .target > * 15
 PASS .target > * 16
-FAIL .target > * 17 assert_equals:
-<span data-offset-y="90"></span>
-offsetTop expected 90 but got 60
+PASS .target > * 17
 PASS .target > * 18
-FAIL .target > * 19 assert_equals:
-<span data-offset-y="135"></span>
-offsetTop expected 135 but got 75
+PASS .target > * 19
 PASS .target > * 20
 PASS .target > * 21
 PASS .target > * 22

@@ -51,9 +51,7 @@ FAIL .target > * 17 assert_equals:
 <span data-offset-x="85"></span>
 offsetLeft expected 85 but got 58
 PASS .target > * 18
-FAIL .target > * 19 assert_equals:
-<span data-offset-x="130"></span>
-offsetLeft expected 130 but got 70
+PASS .target > * 19
 PASS .target > * 20
 PASS .target > * 21
 PASS .target > * 22

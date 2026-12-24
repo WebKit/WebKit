@@ -339,8 +339,13 @@ static bool honorsBaselineSource(const RenderBox& renderBox)
         return false;
     if (RefPtr element = renderBox.element(); element && element->isInUserAgentShadowTree())
         return false;
+#if ENABLE(MATHML)
+    // A MathML table's baseline is its math axis.
+    if (renderBox.isRenderMathMLTable())
+        return false;
+#endif
 
-    return is<RenderBlockFlow>(renderBox);
+    return isAnyOf<RenderBlockFlow, RenderFlexibleBox, RenderGrid, RenderTable>(renderBox);
 }
 
 static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, BaselineSource baselineSource)
