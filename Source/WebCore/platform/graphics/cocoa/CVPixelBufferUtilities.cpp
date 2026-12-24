@@ -29,6 +29,7 @@
 #if PLATFORM(COCOA)
 
 #include "CVUtilities.h"
+#include "ColorSpaceCG.h"
 #include "Logging.h"
 #include "ShareableCVPixelBuffer.h"
 #include <pal/spi/cg/ImageIOSPI.h>
