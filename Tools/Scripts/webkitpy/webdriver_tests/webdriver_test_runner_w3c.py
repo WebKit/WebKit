@@ -91,7 +91,9 @@ class WebDriverTestRunnerW3C(object):
         path, test = subtest.split('::', 1)
         return os.path.basename(path) + '::' + test
 
-    def run(self, tests=[]):
+    def run(self, tests=[], results=None):
+        # The results go to results(), unless another list is given.
+        results = self._results if results is None else results
         executor = None
         try:
             # Collect the tests while the server starts up.
@@ -127,7 +129,7 @@ class WebDriverTestRunnerW3C(object):
                 else:
                     _log.error("Test %s failed:" % test_name)
                     _log.error(harness_result[1])
-                self._results.append(result)
+                results.append(result)
             if restart_count:
                 _log.info('Restarted the driver %d times between test files, taking %.1f s in total, %.1f s on average' % (restart_count, restart_seconds, restart_seconds / restart_count))
         finally:
