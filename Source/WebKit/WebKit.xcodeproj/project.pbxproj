@@ -4779,8 +4779,8 @@
 		1C9F4C0129E51D940015819E /* RemoteFaceDetector.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = RemoteFaceDetector.messages.in; sourceTree = "<group>"; };
 		1C9F4C0229E51D9D0015819E /* RemoteTextDetector.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = RemoteTextDetector.messages.in; sourceTree = "<group>"; };
 		1C9F4C0B29E5202B0015819E /* ShapeDetectionIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShapeDetectionIdentifier.h; sourceTree = "<group>"; };
-		1C9F4C0C29E524190015819E /* ShapeDetectionObjectHeap.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ShapeDetectionObjectHeap.cpp; sourceTree = "<group>"; };
-		1C9F4C0D29E524190015819E /* ShapeDetectionObjectHeap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShapeDetectionObjectHeap.h; sourceTree = "<group>"; };
+		1C9F4C0C29E524190015819E /* ShapeDetectionFactory.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ShapeDetectionFactory.cpp; sourceTree = "<group>"; };
+		1C9F4C0D29E524190015819E /* ShapeDetectionFactory.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShapeDetectionFactory.h; sourceTree = "<group>"; };
 		1C9F4C2629E538410015819E /* RemoteBarcodeDetectorProxy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteBarcodeDetectorProxy.cpp; sourceTree = "<group>"; };
 		1C9F4C2729E538410015819E /* RemoteBarcodeDetectorProxy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteBarcodeDetectorProxy.h; sourceTree = "<group>"; };
 		1C9F4C2829E5384D0015819E /* RemoteFaceDetectorProxy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteFaceDetectorProxy.cpp; sourceTree = "<group>"; };
@@ -11804,8 +11804,8 @@
 				1C9F4BFE29E51D720015819E /* RemoteTextDetector.cpp */,
 				1C9F4BFF29E51D720015819E /* RemoteTextDetector.h */,
 				1C9F4C0229E51D9D0015819E /* RemoteTextDetector.messages.in */,
-				1C9F4C0C29E524190015819E /* ShapeDetectionObjectHeap.cpp */,
-				1C9F4C0D29E524190015819E /* ShapeDetectionObjectHeap.h */,
+				1C9F4C0C29E524190015819E /* ShapeDetectionFactory.cpp */,
+				1C9F4C0D29E524190015819E /* ShapeDetectionFactory.h */,
 			);
 			path = ShapeDetection;
 			sourceTree = "<group>";

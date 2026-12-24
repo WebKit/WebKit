@@ -27,53 +27,30 @@
 
 #if ENABLE(GPU_PROCESS)
 
-#include "ScopedActiveMessageReceiveQueue.h"
 #include "ShapeDetectionIdentifier.h"
-#include <functional>
-#include <wtf/HashMap.h>
-#include <wtf/Ref.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
-#include <wtf/TZoneMalloc.h>
+#include <wtf/CompletionHandler.h>
+#include <wtf/Vector.h>
 
 namespace WebCore::ShapeDetection {
-class BarcodeDetector;
-class FaceDetector;
-class TextDetector;
+enum class BarcodeFormat : uint8_t;
+struct BarcodeDetectorOptions;
+struct FaceDetectorOptions;
 }
 
 namespace WebKit {
-class RemoteBarcodeDetector;
-class RemoteFaceDetector;
-class RemoteTextDetector;
+class RemoteRenderingBackend;
 }
 
+// Creates and releases a RemoteRenderingBackend's shape detectors, which its stream connection holds as stream message receivers.
 namespace WebKit::ShapeDetection {
 
-class ObjectHeap final : public RefCountedAndCanMakeWeakPtr<ObjectHeap> {
-    WTF_MAKE_TZONE_ALLOCATED(ObjectHeap);
-public:
-    static Ref<ObjectHeap> create()
-    {
-        return adoptRef(*new ObjectHeap);
-    }
-
-    ~ObjectHeap();
-
-    void addObject(ShapeDetectionIdentifier, RemoteBarcodeDetector&);
-    void addObject(ShapeDetectionIdentifier, RemoteFaceDetector&);
-    void addObject(ShapeDetectionIdentifier, RemoteTextDetector&);
-
-    void removeObject(ShapeDetectionIdentifier);
-
-    void clear();
-
-private:
-    ObjectHeap();
-
-    HashMap<ShapeDetectionIdentifier, Ref<RemoteBarcodeDetector>> m_barcodeDetectors;
-    HashMap<ShapeDetectionIdentifier, Ref<RemoteFaceDetector>> m_faceDetectors;
-    HashMap<ShapeDetectionIdentifier, Ref<RemoteTextDetector>> m_textDetectors;
-};
+void createBarcodeDetector(RemoteRenderingBackend&, ShapeDetectionIdentifier, const WebCore::ShapeDetection::BarcodeDetectorOptions&);
+void createFaceDetector(RemoteRenderingBackend&, ShapeDetectionIdentifier, const WebCore::ShapeDetection::FaceDetectorOptions&);
+void createTextDetector(RemoteRenderingBackend&, ShapeDetectionIdentifier);
+void releaseBarcodeDetector(RemoteRenderingBackend&, ShapeDetectionIdentifier);
+void releaseFaceDetector(RemoteRenderingBackend&, ShapeDetectionIdentifier);
+void releaseTextDetector(RemoteRenderingBackend&, ShapeDetectionIdentifier);
+void supportedBarcodeFormats(CompletionHandler<void(Vector<WebCore::ShapeDetection::BarcodeFormat>&&)>&&);
 
 } // namespace WebKit::ShapeDetection
 

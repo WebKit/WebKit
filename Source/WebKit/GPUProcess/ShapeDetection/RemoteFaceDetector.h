@@ -48,10 +48,6 @@ namespace WebKit {
 class RemoteRenderingBackend;
 struct SharedPreferencesForWebProcess;
 
-namespace ShapeDetection {
-class ObjectHeap;
-}
-
 class RemoteFaceDetector : public IPC::StreamMessageReceiver {
 public:
     WTF_MAKE_TZONE_ALLOCATED(RemoteFaceDetector);

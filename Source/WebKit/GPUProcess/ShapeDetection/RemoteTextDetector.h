@@ -47,10 +47,6 @@ namespace WebKit {
 class RemoteRenderingBackend;
 struct SharedPreferencesForWebProcess;
 
-namespace ShapeDetection {
-class ObjectHeap;
-}
-
 class RemoteTextDetector : public IPC::StreamMessageReceiver {
 public:
     WTF_MAKE_TZONE_ALLOCATED(RemoteTextDetector);
