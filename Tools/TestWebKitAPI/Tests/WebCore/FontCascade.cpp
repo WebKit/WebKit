@@ -32,6 +32,7 @@
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/ShapedTextAndDisplayList.h>
 #include <WebCore/TextRun.h>
+#include <numeric>
 #include <wtf/unicode/CharacterNames.h>
 
 namespace TestWebKitAPI {
@@ -236,6 +237,10 @@ static void testPositions(const ShapedText& shapedText, const String& text)
     EXPECT_EQ(widthsBefore.size(), text.length() + 1);
     for (unsigned i = 0; i < widthsBefore.size(); ++i)
         EXPECT_NEAR(widthsBefore[i], shapedText.widthOfCharactersBefore(i), 0.01);
+
+    auto advances = shapedText.glyphAdvancesByCharacter();
+    EXPECT_EQ(advances.size(), text.length());
+    EXPECT_NEAR(std::accumulate(advances.begin(), advances.end(), 0.f), shapedText.width, 0.01);
 
     for (unsigned i = 0; i < text.length(); ++i) {
         auto width = shapedText.widthOfCharactersBefore(i + 1) - shapedText.widthOfCharactersBefore(i);

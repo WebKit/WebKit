@@ -226,4 +226,15 @@ std::pair<float, float> ShapedText::verticalGlyphBounds() const
     return { top, bottom };
 }
 
+Vector<float> ShapedText::glyphAdvancesByCharacter() const
+{
+    Vector<float> result(FillWith { }, textLength, 0.f);
+    auto ranges = characterRangesForGlyphs();
+    for (unsigned i = 0; i < ranges.size(); ++i) {
+        if (ranges[i].start < textLength)
+            result[ranges[i].start] += layoutAdvanceAt(i);
+    }
+    return result;
+}
+
 } // namespace WebCore

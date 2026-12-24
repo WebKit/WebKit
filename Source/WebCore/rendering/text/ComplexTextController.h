@@ -60,8 +60,6 @@ class ComplexTextController {
 public:
     ComplexTextController(const FontCascade&, const TextRun&, bool mayUseNaturalWritingDirection = false, bool forTextEmphasis = false);
 
-    static Vector<float> glyphAdvancesForTextRun(const FontCascade&, const TextRun&);
-
     class ComplexTextRun;
     WEBCORE_EXPORT ComplexTextController(const FontCascade&, const TextRun&, Vector<Ref<ComplexTextRun>>&);
 

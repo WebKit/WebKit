@@ -146,6 +146,7 @@ public:
     unsigned generation() const { return m_generation; }
 
     std::pair<float, float> verticalGlyphBounds(const TextRun&) const;
+    Vector<float> glyphAdvancesByCharacter(const TextRun&) const;
 
     WEBCORE_EXPORT ShapedText layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
 

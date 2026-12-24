@@ -46,7 +46,6 @@
 #include "CachedImage.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
-#include "ComplexTextController.h"
 #include "ComposedTreeIterator.h"
 #include "ContainerNodeInlines.h"
 #include "DocumentSVG.h"
@@ -142,7 +141,6 @@
 #include "TextRecognitionOptions.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "VisibleUnits.h"
-#include "WidthIterator.h"
 #include <algorithm>
 #include <ranges>
 #include <wtf/NeverDestroyed.h>
@@ -1710,34 +1708,12 @@ AXTextRuns AccessibilityRenderObject::textRuns()
             distanceFromBoundsInDirection = isHorizontal ? textRun.spacing().xPos + lineBox.contentLogicalLeft() + containingBlockOffset - elementRectOffset : -textRun.spacing().xPos + containingBlockOffset - elementRectOffset;
         }
 
-        // Populate GlyphBuffer with all of the glyphs for the text runs, enabling us to measure character widths.
-        auto& fontCascade = textBox->fontCascade();
-        GlyphBuffer glyphBuffer;
-        if (fontCascade.codePathForShaping(textRun) == FontCascade::CodePath::Complex) {
-            ComplexTextController complexTextController(fontCascade, textRun, true);
-            complexTextController.advance(text.length(), &glyphBuffer);
-        } else {
-            WidthIterator simpleIterator(fontCascade, textRun);
-            simpleIterator.advance(text.length(), glyphBuffer);
-        }
-
-        // Iterate over the glyphs and populate characterWidths. Sometimes multiple characters correspond to just
-        // a single glyph so we might need to insert extras zeros into characterWidths for those indexes that
-        // don't correspond to a glyph.
-        characterWidths.reserveCapacity(text.length());
-        unsigned characterIndex = 0;
-        for (unsigned glyphIndex = 0; glyphIndex < glyphBuffer.size() && characterIndex < text.length(); glyphIndex++) {
-            unsigned newCharacterIndex = glyphBuffer.uncheckedStringOffsetAt(glyphIndex);
-            float characterWidth = WebCore::width(glyphBuffer.advanceAt(glyphIndex));
-            while (characterIndex + 1 < newCharacterIndex && characterIndex < text.length()) {
-                characterWidths.append(0);
-                characterIndex++;
-            }
-
+        auto widths = textBox->fontCascade().glyphAdvancesByCharacter(textRun);
+        characterWidths.reserveCapacity(characterWidths.size() + widths.size());
+        for (auto characterWidth : widths) {
             // Round to integer widths, using the fractional part of accumulatedDistanceFromStart to avoid accumulating rounding errors.
             characterWidths.append(static_cast<uint16_t>(characterWidth + fmod(accumulatedDistanceFromStart, 1)));
             accumulatedDistanceFromStart += characterWidth;
-            characterIndex = newCharacterIndex;
         }
 
         if (!collapseTabs && !collapseNewlines) {
