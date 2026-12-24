@@ -49,6 +49,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SyncMessageDecodeFailureIsCancelled/ServerIsA
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SyncMessageDecodeFailureIsCancelled/ServerIsASendingOnConnectionQueue
 [ ios ] TestWebKitAPI.ExitFullscreenOnEnterPiP.InitialRectInSiteIsolatedIframe
+[ ios ] TestWebKitAPI.PasteMixedContent.CopyAndPasteWithCustomPasteboardDataOnly
 [ ios ] TestWebKitAPI.PermissionsAPI.GeolocationFrameInfoOriginIgnoresWebProcessForgery
 [ ios ] TestWebKitAPI.SOAuthorizationRedirect.InitiatorOriginIgnoresWebProcessSuppliedSourceFrameOrigin
 [ ios ] TestWebKitAPI.URLSchemeHandler.Leaks1
@@ -74,9 +75,16 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendLocalSyncMessageWithDataReply/ServerIsA
 [ mac ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendLocalSyncMessageWithDataReply/ServerIsASendingOnConnectionQueue
 [ mac ] TestWebKitAPI.AdvancedPrivacyProtections.DownloadStartedFromRequestInheritsPrivacyFlagsFromPage
+[ mac ] TestWebKitAPI.AdvancedPrivacyProtections.NavigationPreconnectUsesEnhancedPrivacy
+[ mac ] TestWebKitAPI.AdvancedPrivacyProtections.PreconnectToServerUsesEnhancedPrivacy
 [ mac ] TestWebKitAPI.CloseWebViewAfterEnterFullscreen.ElementFullscreen
 [ mac ] TestWebKitAPI.CloseWebViewAfterEnterFullscreen.VideoFullscreen
 [ mac ] TestWebKitAPI.ContentExtensionTest.InvalidJSON
+[ mac ] TestWebKitAPI.ContentRuleList.InterpretURLFilterCacheDoesNotConfuseSameStartDomains
+[ mac ] TestWebKitAPI.ContentRuleList.RequestMethods
+[ mac ] TestWebKitAPI.ContentRuleList.ResourceTypes
+[ mac ] TestWebKitAPI.ContentRuleList.ThirdParty
+[ mac ] TestWebKitAPI.ContentRuleList.TopFrameChildFrame
 [ mac ] TestWebKitAPI.DownloadProgress.BasicSubscriptionAndProgressUpdates
 [ mac ] TestWebKitAPI.DownloadProgress.CancelDownloadWhenProgressIsCanceled
 [ mac ] TestWebKitAPI.DownloadProgress.ExtraData
@@ -95,6 +103,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.EnhancedSecurityPolicies.RecentDisabledSiteIsKeptOnDatabaseOpen
 [ mac ] TestWebKitAPI.EnhancedSecurityPolicies.StaleDisabledSiteIsRemovedOnDatabaseOpen
 [ mac ] TestWebKitAPI.EnhancedSecurityPolicies.StaleEnabledSiteIsKeptOnDatabaseOpen
+[ mac ] TestWebKitAPI.FragmentDirectiveGeneration.IncludesSelectionAsURLTitle
 [ mac ] TestWebKitAPI.Fullscreen.Focus
 [ mac ] TestWebKitAPI.Fullscreen.VideoLifecycle
 [ mac ] TestWebKitAPI.Fullscreen.VideoLifecycleElementFullscreenDisabled
@@ -122,9 +131,14 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.PageVisibilityStateWithWindowChanges.WebKit2
 [ mac ] TestWebKitAPI.PictureInPicture.WKUIDelegate
 [ mac ] TestWebKitAPI.PointerLockTests
+[ mac ] TestWebKitAPI.Preconnect.EarlyHintsUsesEnhancedPrivacy
 [ mac ] TestWebKitAPI.Preconnect.HTTP
 [ mac ] TestWebKitAPI.Preconnect.HTTPS
+[ mac ] TestWebKitAPI.ProcessSwap.ContentBlockingAfterProcessSwap
+[ mac ] TestWebKitAPI.ProcessSwap.ContentExtensionBlocksMainLoadThenReloadWithoutExtensions
+[ mac ] TestWebKitAPI.ProcessSwap.NavigateCrossSiteBeforePageLoadEnd
 [ mac ] TestWebKitAPI.ProcessSwap.WebInspectorReconnectsPageRestoredFromBackForwardCache
+[ mac ] TestWebKitAPI.ProcessSwapWebInspectorTests/webInspectorDoesNotMessageClosedPreviousPage()
 [ mac ] TestWebKitAPI.ProcessSwapWebInspectorTests/webInspectorDoesNotMessageClosedPreviousPageWithSiteIsolation()
 [ mac ] TestWebKitAPI.ResourceLoadStatistics.ChildProcessesNotLaunched
 [ mac ] TestWebKitAPI.ResourceLoadStatistics.ScriptWrittenStorageRemovalDecidedByFirstWebViewInDataStore
@@ -153,7 +167,9 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.ServiceWorker.ServiceWorkerProcessSwapWithNoDelay
 [ mac ] TestWebKitAPI.ServiceWorker.ServiceWorkerWindowClientFocus
 [ mac ] TestWebKitAPI.ServiceWorkers.CheckRegistrationWithoutMainScript
+[ mac ] TestWebKitAPI.ServiceWorkers.ContentRuleList
 [ mac ] TestWebKitAPI.ServiceWorkers.CustomDataStorePathsVersusCompletionHandlers
+[ mac ] TestWebKitAPI.ServiceWorkers.ServerTrust
 [ mac ] TestWebKitAPI.ServiceWorkers.ServiceWorkerCacheReference
 [ mac ] TestWebKitAPI.ServiceWorkers.SuspendAndTerminateWorker
 [ mac ] TestWebKitAPI.ServiceWorkers.SuspendNetworkProcess
@@ -180,7 +196,12 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.SiteIsolationDragAndDropTests/dragMovingBetweenMainFrameAndCrossOriginIframeFiresDragleaveInFrameItLeaves(siteIsolationEnabled:)
 [ mac ] TestWebKitAPI.SiteIsolationElementsFindTests/elementsTabFindCountsHighlightsAndRevealsMatchesInCrossOriginIframe(siteIsolationEnabled:)
 [ mac ] TestWebKitAPI.SiteIsolationFullscreenTests/fullscreenFromCrossOriginIframeFiresFullscreenChangeBeforeResize()
+[ mac ] TestWebKitAPI.TimeBasedEviction.Basic
+[ mac ] TestWebKitAPI.TimeBasedEviction.CacheStorageReadUpdatesTimestamp
 [ mac ] TestWebKitAPI.TimeBasedEviction.DiskCacheAccessUpdatesTimestamp
+[ mac ] TestWebKitAPI.TimeBasedEviction.FileSystemAPIReadUpdatesTimestamp
+[ mac ] TestWebKitAPI.TimeBasedEviction.IndexedDBReadUpdatesTimestamp
+[ mac ] TestWebKitAPI.TimeBasedEviction.LocalStorageReadUpdatesTimestamp
 [ mac ] TestWebKitAPI.URLSchemeHandlerTests/navigatingToNewResourceWhileSchemeHandlerIsStillProcessingDoesNotFail(delays:execution:)
 [ mac ] TestWebKitAPI.UnifiedPDF.SelectAllTextInEmbedHostedPDF
 [ mac ] TestWebKitAPI.UnifiedPDF.SelectAllTextInObjectHostedPDF
@@ -188,21 +209,36 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WKHTTPCookieStore.CookiePolicy
 [ mac ] TestWebKitAPI.WKHTTPCookieStore.ObserveCookiesReceivedFromHTTP
 [ mac ] TestWebKitAPI.WKHTTPCookieStore.WebSocketSetCookiesThroughRedirectToThirdParty
+[ mac ] TestWebKitAPI.WKInspectorAttachment.ClosingWindowReleasesWebViewUsingAutoLayout
 [ mac ] TestWebKitAPI.WKInspectorDelegate.RequestDisablingSiteIsolation
 [ mac ] TestWebKitAPI.WKInspectorDelegate.RequestDisablingSiteIsolationWithoutDelegateSupport
 [ mac ] TestWebKitAPI.WKInspectorDelegate.RequestDisablingSiteIsolationWithoutSiteIsolation
 [ mac ] TestWebKitAPI.WKInspectorDelegate.SiteIsolationDisablingAvailabilityFollowsDelegateChanges
 [ mac ] TestWebKitAPI.WKNavigation.FrameNavigationWithPrivateTokenPermissionAndAllowOriginsAndWithServiceWorker
 [ mac ] TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTPFallbackAfterTerminateProcess
+[ mac ] TestWebKitAPI.WKNavigation.ReloadRelatedViewsInProcessDidTerminate
 [ mac ] TestWebKitAPI.WKUserContentController.AutofillScriptingMarksSiteAsIsolated
 [ mac ] TestWebKitAPI.WKUserContentController.WebKitSubmitEvent
+[ mac ] TestWebKitAPI.WKWebExtensionAPICookiesTests/getAllAfterNetworkProcessTermination()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/blockedLoadTest()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/dynamicRules()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/getDynamicRules()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/getMatchedRules()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/getSessionRules()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/highPriorityStaticRedirectFavoredOverLowPrioritySessionRedirect()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/higherPriorityNoOpRedirectSuppressesLowerPriorityRedirect()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/highestPriorityRedirectWinsRegardlessOfDeclarationOrder()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/lastDeclaredRedirectWinsAmongEqualPriority()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/lowerPriorityRedirectDoesNotComposeOntoWinner()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/modifyHeadersRule()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/ownRulesOnlyApplyToBackgroundPage()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/ownRulesOnlyApplyToOffscreenDocument()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/ownRulesOnlyApplyToPopupPage()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/ownRulesOnlyApplyToServiceWorker()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/redirectRule()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/redirectRuleWithEnhancedSecurity()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/setExtensionActionOptions()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/updatedEnabledRulesetsPersistWithDefaultEnabledRulesets()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/createPanel()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/inspectedWindowEval()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/inspectedWindowReloadIgnoringCache()
@@ -210,6 +246,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/messagePassingFromPanelToBackground()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/portMessagePassingFromPanelToBackground()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/portMessagePassingFromPanelToDevToolsBackground()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIMenusTests/actionMenusWithActiveTab()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIOffscreenTests/closeDocumentWithoutOneOpenFails()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIOffscreenTests/createAndHasDocument()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIOffscreenTests/offscreenCreateDocumentArgumentValidation()
@@ -231,6 +268,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WKWebExtensionAPIPermissionsTests/validMatchPatterns()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIWebNavigationTests/errorOccurredEventDuringLoad()
 [ mac ] TestWebKitAPI.WKWebExtensionAPIWebRequestTests/webRequestFiresForDeclarativeNetRequestBlockedLoad()
+[ mac ] TestWebKitAPI.WKWebExtensionAPIWebRequestTests/webRequestParentFrameIdForDeclarativeNetRequestBlockedSubframe()
 [ mac ] TestWebKitAPI.WKWebExtensionUnpartitionedStorageTests/aboutBlankChildOfHostPermittedFrameSeesItsCookies()
 [ mac ] TestWebKitAPI.WKWebExtensionUnpartitionedStorageTests/hostPermissionWithPathAppliesToWholeSite()
 [ mac ] TestWebKitAPI.WKWebExtensionUnpartitionedStorageTests/sameSiteCookiesAreSentToHostPermittedFrameWithSiteIsolation()
@@ -245,6 +283,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WKWebView.LocalStorageProcessSuspends
 [ mac ] TestWebKitAPI.WKWebView.PrivateBrowsingAffectsLocalStorage
 [ mac ] TestWebKitAPI.WKWebView.QualifiedServerTrustKVC
+[ mac ] TestWebKitAPI.WKWebsiteDataStore.DoNotLogNetworkConnectionsInEphemeralSessions
 [ mac ] TestWebKitAPI.WKWebsiteDataStore.FetchDiskCacheDataFromDifferentStores
 [ mac ] TestWebKitAPI.WKWebsiteDataStore.FetchPersistentWebStorage
 [ mac ] TestWebKitAPI.WKWebsiteDataStore.RemoveAndFetchData
@@ -256,11 +295,15 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WKWebsiteDataStoreTotalQuota.ClearPersistedDomain
 [ mac ] TestWebKitAPI.WebKit.AccessibilityIncreaseContrast
 [ mac ] TestWebKitAPI.WebKit.AccessibilityReduceMotion
+[ mac ] TestWebKitAPI.WebKit.AlternativeServicesDefaultDirectoryCreation
 [ mac ] TestWebKitAPI.WebKit.AutoLayoutIntegration
+[ mac ] TestWebKitAPI.WebKit.CookieCachePruning
 [ mac ] TestWebKitAPI.WebKit.DeleteEmptyOriginDirectoryWhenFetchData
 [ mac ] TestWebKitAPI.WebKit.DownloadNavigationResponseFromMemoryCache
 [ mac ] TestWebKitAPI.WebKit.FetchDataAfterEnablingGeneralStorageDirectory
 [ mac ] TestWebKitAPI.WebKit.LoadMoreThan4GB
+[ mac ] TestWebKitAPI.WebKit.MSEHasMediaStreamingActivity
+[ mac ] TestWebKitAPI.WebKit.ManagedMSEHasMediaStreamingActivity
 [ mac ] TestWebKitAPI.WebKit.ManagedMSEMediaStreamingActivityClearedOnProcessCrash
 [ mac ] TestWebKitAPI.WebKit.NavigationClientDefaultCrypto
 [ mac ] TestWebKitAPI.WebKit.PreferenceChanges
@@ -318,6 +361,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI.WebPushDTest.SubscribeWithBadIPCVersionRaisesExceptionTest
 [ mac ] TestWebKitAPI.WebPushDTest.TooManySilentPushesCausesUnsubscribe
 [ mac ] TestWebKitAPI.WebPushDTest.UnsubscribeTest
+[ mac ] TestWebKitAPI.WebPushDTest.UnsubscribesOnClearingAllWebsiteData
 [ mac ] TestWebKitAPI.WebPushDTest.WebPushDaemonRunsWithoutBuiltInNotifications
 [ mac ] TestWebKitAPI.WritingTools.CompositionBeforeUserSelectAllElementInEditableWebView
 [ mac ] TestWebKitAPI.WritingTools.CompositionWithSelectionStartingAtNonEditableElement
@@ -338,3 +382,39 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ mac ] TestWebKitAPI._WKDataTask.Blob
 [ mac ] TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ mac ] TestWebKitAPI._WKDownload.RedirectedLoadConvertedToDownload
+
+[ mac x86_64 ] TestWebKitAPI.ServiceWorker.RemovalOfSameRegistrableDomainButDifferentOrigin
+[ mac x86_64 ] TestWebKitAPI.UnifiedPDF.PasswordFormShouldDismissAfterNavigation
+[ mac x86_64 ] TestWebKitAPI.VisibilityState.PIPKeepsDocumentVisibleQuirk
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.AppAddsViewNextToWebViewWhileAttached
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.AppReplacesConstraintWhileAttached
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.AttachmentViewUsingAutoresizingDockedOnSides
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.CloseWhileAttachedToWebViewUsingAutoLayout
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.ViewInWebViewConstraintReleasedWhileAttached
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewAsDocumentView
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewAsWindowContentView
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewInBox
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewInSplitView
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewInStackView
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewInStackViewGravityArea
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewInTabView
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewMovedWhileAttached
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewMovedWhileAttachedAndConstrainedAfterDetaching
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewPlacedByFrameWithoutConstraints
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewRemovedWhileAttached
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewUsingAutoLayout
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewUsingAutoLayoutKeepsConstraintPriorities
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewUsingAutoLayoutKeepsSiblingOrder
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewUsingAutoresizing
+[ mac x86_64 ] TestWebKitAPI.WKInspectorAttachment.WebViewUsingContentLayoutGuide
+[ mac x86_64 ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/basics()
+[ mac x86_64 ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/networkNavigatedEvent()
+[ mac x86_64 ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/portMessagePassingToBackground()
+[ mac x86_64 ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/storageAccessLevel()
+[ mac x86_64 ] TestWebKitAPI.WebKit2.ToggleMicrophoneCaptureWhenRestarting
+[ mac x86_64 ] TestWebKitAPI.WebPushDBuiltInTest.TestPermissionsAfterNotificatonRequestPermission
+[ mac x86_64 ] TestWebKitAPI.WebPushDBuiltInTest.TestPermissionsAfterSubscribe
+[ mac x86_64 ] TestWebKitAPI.WebPushDTest.UnsubscribesOnClearingWebsiteDataForOrigin
+[ mac x86_64 ] TestWebKitAPI.WebPushDTest.UnsubscribesOnServiceWorkerUnregisterTest
+[ mac x86_64 ] TestWebKitAPI.WebViewInspectorAttachmentTests/viewRepresentable()
+[ mac x86_64 ] TestWebKitAPI.WebViewInspectorAttachmentTests/webView()
