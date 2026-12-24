@@ -678,6 +678,7 @@ const CallSiteIndex = ArgumentCountIncludingThis + HighWordOffset
 # String flags.
 const isRopeInPointer = constexpr JSString::isRopeInPointer
 const HashFlags8BitBuffer = constexpr StringImpl::s_hashFlag8BitBuffer
+const HashFlagsIsAtom = constexpr StringImpl::s_hashFlagStringKindIsAtom
 
 const RopeLengthOffset = JSRopeString::m_compactFibers + JSRopeString::CompactFibers::m_length
 

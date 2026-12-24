@@ -750,22 +750,43 @@ void JIT::compileOpStrictEq(const JSInstruction* currentInstruction)
         return;
     }
 
-    // Cells are slow only when they actually need value-based equality (Strings, HeapBigInts).
-    // For other cell pairs we can answer with a pointer compare directly.
-    or64(regT1, regT0, regT2);
-    Jump includesNonCell = branchIfNotCell(regT2);
+    auto mayBeCell = [&](VirtualRegister src) {
+        return !src.isConstant() || isKnownCell(src);
+    };
 
-    // Now both are cells. Cell comparison is complicated only when they are Strings / HeapBigInts.
-    // If either cell is something else, the pointer compare answers correctly. Check the first cell and if it's already a high
-    // type we can skip the second check entirely.
     JumpList comparePointers;
-    comparePointers.append(branch8(Above, Address(regT0, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
-    comparePointers.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
-    addSlowCase(jump());
+    JumpList compareAtoms;
+    if (mayBeCell(src1) && mayBeCell(src2)) {
+        // Cells are slow only when they need value-based equality that the inline atom check below
+        // cannot answer (HeapBigInts, ropes, non-atom Strings). Other cell pairs compare by pointer.
+        or64(regT1, regT0, regT2);
+        Jump includesNonCell = branchIfNotCell(regT2);
+
+        // Now both are cells. Cell comparison is complicated only when they are Strings / HeapBigInts.
+        // If either cell is something else, the pointer compare answers correctly. Check the first cell and if it's already a high
+        // type we can skip the second check entirely.
+        comparePointers.append(branch64(Equal, regT0, regT1));
+        comparePointers.append(branch8(Above, Address(regT0, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+        comparePointers.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+
+        // Two atom strings are equal only if they are the same StringImpl, even when they live in different JSString cells.
+        addSlowCase(branchIfNotString(regT0));
+        addSlowCase(branchIfNotString(regT1));
+        loadPtr(Address(regT0, JSString::offsetOfValue()), regT2);
+        addSlowCase(branchIfNotAtomStringImpl(regT0, regT2));
+        loadPtr(Address(regT1, JSString::offsetOfValue()), regT3);
+        addSlowCase(branchIfNotAtomStringImpl(regT1, regT3));
+        if constexpr (std::is_same_v<Op, OpStricteq>)
+            comparePtr(Equal, regT2, regT3, regT0);
+        else
+            comparePtr(NotEqual, regT2, regT3, regT0);
+        compareAtoms.append(jump());
+
+        includesNonCell.link(this);
+    }
 
     // Jump slow if either is a double. First test if it's an integer, which is fine, and then test
     // if it's a double.
-    includesNonCell.link(this);
     Jump leftOK = branchIfInt32(regT0);
     addSlowCase(branchIfNumber(regT0));
     leftOK.link(this);
@@ -777,6 +798,7 @@ void JIT::compileOpStrictEq(const JSInstruction* currentInstruction)
         compare64(Equal, regT1, regT0, regT0);
     else
         compare64(NotEqual, regT1, regT0, regT0);
+    compareAtoms.link(this);
     boxBoolean(regT0, regT0);
 
     emitPutVirtualRegister(dst, regT0);
@@ -885,36 +907,57 @@ void JIT::compileOpStrictEqJump(const JSInstruction* currentInstruction)
         return;
     }
 
+    auto mayBeCell = [&](VirtualRegister src) {
+        return !src.isConstant() || isKnownCell(src);
+    };
+
     JumpList taken;
     JumpList notTaken;
 
-    // Cells are slow only when they actually need value-based equality (Strings, HeapBigInts).
-    // For other cell pairs we can answer with a pointer compare directly.
-    or64(regT1, regT0, regT2);
-    Jump includesNonCell = branchIfNotCell(regT2);
+    if (mayBeCell(src1) && mayBeCell(src2)) {
+        // Cells are slow only when they need value-based equality that the inline atom check below
+        // cannot answer (HeapBigInts, ropes, non-atom Strings). Other cell pairs compare by pointer.
+        or64(regT1, regT0, regT2);
+        Jump includesNonCell = branchIfNotCell(regT2);
 
-    // Now both are cells. Identical pointers mean the same cell, which is strictly equal
-    // (cells never carry the NaN bit pattern that breaks pointer-based equality for doubles).
-    if constexpr (std::same_as<Op, OpJstricteq>)
-        taken.append(branch64(Equal, regT1, regT0));
-    else
-        notTaken.append(branch64(Equal, regT1, regT0));
+        // Now both are cells. Identical pointers mean the same cell, which is strictly equal
+        // (cells never carry the NaN bit pattern that breaks pointer-based equality for doubles).
+        if constexpr (std::same_as<Op, OpJstricteq>)
+            taken.append(branch64(Equal, regT1, regT0));
+        else
+            notTaken.append(branch64(Equal, regT1, regT0));
 
-    // Pointers differ. Cell comparison is complicated only when they are Strings / HeapBigInts.
-    // If either cell is something else, the pointer compare answers correctly.
-    if constexpr (std::same_as<Op, OpJstricteq>) {
-        notTaken.append(branch8(Above, Address(regT0, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
-        notTaken.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
-    } else {
-        taken.append(branch8(Above, Address(regT0, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
-        taken.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+        // Pointers differ. Cell comparison is complicated only when they are Strings / HeapBigInts.
+        // If either cell is something else, the pointer compare answers correctly.
+        if constexpr (std::same_as<Op, OpJstricteq>) {
+            notTaken.append(branch8(Above, Address(regT0, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+            notTaken.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+        } else {
+            taken.append(branch8(Above, Address(regT0, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+            taken.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
+        }
+
+        // Two atom strings are equal only if they are the same StringImpl, even when they live in different JSString cells.
+        addSlowCase(branchIfNotString(regT0));
+        addSlowCase(branchIfNotString(regT1));
+        loadPtr(Address(regT0, JSString::offsetOfValue()), regT2);
+        addSlowCase(branchIfNotAtomStringImpl(regT0, regT2));
+        loadPtr(Address(regT1, JSString::offsetOfValue()), regT3);
+        addSlowCase(branchIfNotAtomStringImpl(regT1, regT3));
+        if constexpr (std::same_as<Op, OpJstricteq>) {
+            taken.append(branchPtr(Equal, regT2, regT3));
+            notTaken.append(jump());
+        } else {
+            notTaken.append(branchPtr(Equal, regT2, regT3));
+            taken.append(jump());
+        }
+
+        includesNonCell.link(this);
     }
-    addSlowCase(jump());
 
     // Jump slow if either is a double. First test if it's an integer, which is fine, and then test
     // if it's a double. We must filter doubles before doing the bitwise identity check below,
     // since NaN === NaN must be false even when both sides have identical encoded bits.
-    includesNonCell.link(this);
     Jump leftOK = branchIfInt32(regT0);
     addSlowCase(branchIfNumber(regT0));
     leftOK.link(this);

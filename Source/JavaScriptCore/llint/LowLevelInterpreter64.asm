@@ -1072,14 +1072,19 @@ macro strictEqOp(opcodeName, opcodeStruct, createBoolean)
         loadConstantOrVariable(size, t2, t0)
 
         # At a high level we do
-        # If (left is Double || right is Double)
+        # if (either is a double)
         #     goto slowPath;
-        # result = (left == right);
+        # result = (left and right have identical bits);
         # if (result)
         #     goto done;
-        # if (left is non-cell || right is non-cell)
-        #     done (result is already false)
-        # if (left is empty || right is empty || either is String/HeapBigInt)
+        # if (either is not a cell)
+        #     goto done; // result is false
+        # Only Strings and HeapBigInts can be equal without being the same cell.
+        # if (either is some other cell type)
+        #     goto done; // result is false
+        # if (both are non-rope Strings with atom StringImpls)
+        #     result = (left StringImpl == right StringImpl);
+        # else
         #     goto slowPath;
         # done:
         # return result;
@@ -1098,7 +1103,7 @@ macro strictEqOp(opcodeName, opcodeStruct, createBoolean)
         bqaeq t3, t5, .slow
 
         cqeq t0, t1, t5
-        btqnz t5, t5, .done #is there a better way of checking t5 != 0 ?
+        btqnz t5, t5, .done
 
         # Pointer-equal failed. Doubles were filtered above, so any non-cell here is
         # Int32 / Null / Undefined / true / false, and a non-cell on either side means
@@ -1108,7 +1113,17 @@ macro strictEqOp(opcodeName, opcodeStruct, createBoolean)
         # Both are cells. Only String / HeapBigInt have value-based equality, so if either
         # cell is something else the pointer compare result (false) is correct.
         bba JSCell::m_type[t0], constexpr LastValueCompareCellType, .done
-        bbbeq JSCell::m_type[t1], constexpr LastValueCompareCellType, .slow
+        bba JSCell::m_type[t1], constexpr LastValueCompareCellType, .done
+        # Two atom strings are equal only if they are the same StringImpl, even in different JSString cells.
+        bbneq JSCell::m_type[t0], StringType, .slow
+        bbneq JSCell::m_type[t1], StringType, .slow
+        loadp JSString::m_fiber[t0], t2
+        loadp JSString::m_fiber[t1], t3
+        btpnz t2, isRopeInPointer, .slow
+        btpnz t3, isRopeInPointer, .slow
+        btqz StringImpl::m_state[t2], HashFlagsIsAtom, .slow
+        btqz StringImpl::m_state[t3], HashFlagsIsAtom, .slow
+        cpeq t2, t3, t5
 
     .done:
         createBoolean(t5)
@@ -1137,15 +1152,21 @@ macro strictEqualityJumpOp(opcodeName, opcodeStruct, jumpIfEqual, jumpIfNotEqual
         loadConstantOrVariable(size, t3, t1)
 
         # At a high level we do
-        # If (left is Double || right is Double)
+        # if (either is a double)
         #     goto slowPath;
-        # if (left == right)
-        #     goto jumpTarget;
-        # if (left is non-cell || right is non-cell)
-        #     goto otherJumpTarget (result is already not equal)
-        # if (left is empty || right is empty || either is String/HeapBigInt)
-        #     goto slowPath;
-        # goto otherJumpTarget
+        # if (left and right have identical bits)
+        #     goto equal;
+        # if (either is not a cell)
+        #     goto notEqual;
+        # Only Strings and HeapBigInts can be equal without being the same cell.
+        # if (either is some other cell type)
+        #     goto notEqual;
+        # if (both are non-rope Strings with atom StringImpls) {
+        #     if (left StringImpl == right StringImpl)
+        #         goto equal;
+        #     goto notEqual;
+        # }
+        # goto slowPath;
 
         # This fragment implements (left is Double || right is Double), with a single branch instead of the 4 that would be naively required if we used branchIfInt32/branchIfNumber
         # The trick is that if a JSValue is an Int32, then adding 1<<49 to it will make it overflow, leaving all high bits at 0
@@ -1170,7 +1191,17 @@ macro strictEqualityJumpOp(opcodeName, opcodeStruct, jumpIfEqual, jumpIfNotEqual
         # Both are cells. Only String / HeapBigInt have value-based equality, so if either
         # cell is something else the pointer compare result (false) is correct.
         bba JSCell::m_type[t0], constexpr LastValueCompareCellType, .notEqual
-        bbbeq JSCell::m_type[t1], constexpr LastValueCompareCellType, .slow
+        bba JSCell::m_type[t1], constexpr LastValueCompareCellType, .notEqual
+        # Two atom strings are equal only if they are the same StringImpl, even in different JSString cells.
+        bbneq JSCell::m_type[t0], StringType, .slow
+        bbneq JSCell::m_type[t1], StringType, .slow
+        loadp JSString::m_fiber[t0], t2
+        loadp JSString::m_fiber[t1], t3
+        btpnz t2, isRopeInPointer, .slow
+        btpnz t3, isRopeInPointer, .slow
+        btqz StringImpl::m_state[t2], HashFlagsIsAtom, .slow
+        btqz StringImpl::m_state[t3], HashFlagsIsAtom, .slow
+        bpeq t2, t3, .equal
 
     .notEqual:
         jumpIfNotEqual(jump, m_targetLabel, dispatch)
