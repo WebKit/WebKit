@@ -24,11 +24,12 @@ request.onsuccess = (event) => {
     }
 
     var secondOpenRequest = window.indexedDB.open("TestIndexedDB", db.version + 1);
+    secondOpenRequest.onblocked = (event) => {
+        window.webkit.messageHandlers.testHandler.postMessage("First Database Connection Opened");
+    }
     secondOpenRequest.onerror = (event) => {
         openErrorFired = true;
     }
-
-    window.webkit.messageHandlers.testHandler.postMessage("First Database Connection Opened");
 }
 request.onerror = (event) => {
     window.webkit.messageHandlers.testHandler.postMessage("First Database Connection Failed");
