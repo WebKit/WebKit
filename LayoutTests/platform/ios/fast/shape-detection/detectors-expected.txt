@@ -1,0 +1,7 @@
+
+
+FAIL BarcodeDetector detects a QR code assert_equals: expected 1 but got 0
+PASS BarcodeDetector supports QR codes
+PASS FaceDetector round trip with a blank image
+PASS TextDetector returns results
+

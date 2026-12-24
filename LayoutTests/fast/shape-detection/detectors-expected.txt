@@ -1,0 +1,7 @@
+
+
+PASS BarcodeDetector detects a QR code
+PASS BarcodeDetector supports QR codes
+PASS FaceDetector round trip with a blank image
+PASS TextDetector returns results
+

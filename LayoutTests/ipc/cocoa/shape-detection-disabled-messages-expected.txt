@@ -1,0 +1,7 @@
+This test passes if the GPU process's rendering backend rejects detector creation and supported-formats messages while shape detection is disabled.
+
+PASS: SupportedBarcodeDetectorBarcodeFormats rejected
+PASS: CreateBarcodeDetector rejected
+PASS: CreateFaceDetector rejected
+PASS: CreateTextDetector rejected
+

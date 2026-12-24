@@ -1719,6 +1719,9 @@ http/tests/storage/storage-map-leaking.html [ Skip ]
 fast/web-share [ Skip ]
 imported/w3c/web-platform-tests/web-share [ Skip ]
 
+# Shape detection is only implemented on Cocoa platforms.
+fast/shape-detection [ Skip ]
+
 # This test was created to test a mac-wk2 bugfix
 fast/animation/request-animation-frame-in-two-pages.html [ Skip ]
 

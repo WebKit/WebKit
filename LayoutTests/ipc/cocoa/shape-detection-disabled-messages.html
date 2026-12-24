@@ -1,0 +1,84 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ShapeDetection=false ] -->
+<p>This test passes if the GPU process's rendering backend rejects detector creation and supported-formats messages while shape detection is disabled.</p>
+<pre id="log"></pre>
+<script>
+window.testRunner?.dumpAsText();
+window.testRunner?.waitUntilDone();
+
+const log = s => document.getElementById("log").textContent += s + "\n";
+// Identifiers no earlier run in this process has used, since the GPU process keeps a backend's identifier after it goes.
+let nextID = Date.now() * 1000;
+const genID = () => nextID++;
+// What a cancelled async reply looks like through the raw API.
+const CANCELLED = "reply object null";
+const REJECTED = "rejected, backend alive";
+
+// The raw reply to an async message, bypassing coreipc.js's stream wrapper, which reads reply.buffer first and so
+// swallows a cancelled reply. Times out rather than waiting forever.
+function rawReply(ArgumentSerializer, CoreIPC, connection, interfaceName, functionName, destinationID, messageArguments, timeout = 10000) {
+    const definition = CoreIPC.messages[`${interfaceName}_${functionName}`];
+    const serializedArguments = ArgumentSerializer.serializeArguments(definition.arguments, messageArguments);
+    return new Promise(resolve => {
+        const timer = setTimeout(() => resolve("no reply"), timeout);
+        connection.connection.sendWithAsyncReply(destinationID, definition.name, serializedArguments, reply => {
+            clearTimeout(timer);
+            resolve("reply " + typeof reply + " " + JSON.stringify(reply));
+        });
+    });
+}
+
+// Each case on a rendering backend of its own, since an invalid message can stop its stream connection.
+async function runCase(CoreIPC, name, body) {
+    const connection = CoreIPC.newStreamConnection();
+    const backendID = genID();
+    CoreIPC.GPU.GPUConnectionToWebProcess.CreateRenderingBackend(0, { renderingBackendIdentifier: backendID, connectionHandle: connection });
+    const result = await body({ connection, backendID });
+    log((result == REJECTED ? "PASS: " : "FAIL: ") + name + (result == REJECTED ? "" : " gave " + result));
+    connection.connection.invalidate();
+}
+
+const caseNames = ["SupportedBarcodeDetectorBarcodeFormats rejected", "CreateBarcodeDetector rejected", "CreateFaceDetector rejected", "CreateTextDetector rejected"];
+
+async function run() {
+    const { CoreIPC, ArgumentSerializer } = await import('../coreipc.js');
+    const raw = (connection, interfaceName, functionName, destinationID, messageArguments) => rawReply(ArgumentSerializer, CoreIPC, connection, interfaceName, functionName, destinationID, messageArguments);
+    // A message after the rejected one on the same backend: its reply shows the connection is still open and processing.
+    const barrier = (connection, backendID) => raw(connection, "RemoteRenderingBackend", "GetImageBufferResourceLimitsForTesting", backendID, {});
+    const unknownImage = { renderingResourceIdentifier: 987654321 };
+
+    await runCase(CoreIPC, caseNames[0], async ({ connection, backendID }) => {
+        // A rejected message gets no reply, and replies arrive in order, so none may precede the barrier's.
+        let formatsReply = null;
+        raw(connection, "RemoteRenderingBackend", "SupportedBarcodeDetectorBarcodeFormats", backendID, {}).then(reply => { if (reply != "no reply") formatsReply = reply; });
+        const barrierReply = await barrier(connection, backendID);
+        if (barrierReply == "no reply")
+            return "barrier timed out";
+        return formatsReply ? "formats replied before barrier: " + formatsReply : REJECTED;
+    });
+    const detectors = [["CreateBarcodeDetector", "RemoteBarcodeDetector", { barcodeDetectorOptions: { formats: [0] } }], ["CreateFaceDetector", "RemoteFaceDetector", { faceDetectorOptions: { maxDetectedFaces: 1, fastMode: false } }], ["CreateTextDetector", "RemoteTextDetector", { }]];
+    for (const [create, detectorInterface, options] of detectors) {
+        await runCase(CoreIPC, `${create} rejected`, async ({ connection, backendID }) => {
+            const id = genID();
+            connection.newInterface("RemoteRenderingBackend", backendID)[create]({ identifier: id, ...options });
+            const detectReply = await raw(connection, detectorInterface, "Detect", id, unknownImage);
+            // A null reply can also mean the connection closed, so the barrier must still get its reply.
+            const barrierReply = await barrier(connection, backendID);
+            return detectReply == CANCELLED && barrierReply.startsWith("reply") ? REJECTED : `Detect ${detectReply}, barrier ${barrierReply}`;
+        });
+    }
+}
+
+window.onload = async () => {
+    if (!window.IPC) {
+        for (const caseName of caseNames)
+            log("PASS: " + caseName);
+        return window.testRunner?.notifyDone();
+    }
+    try {
+        await run();
+    } catch (e) {
+        log('FAIL: ' + e);
+    }
+    window.testRunner?.notifyDone();
+};
+</script>

@@ -1,0 +1,61 @@
+<!DOCTYPE html><!-- webkit-test-runner [ ShapeDetection=true ] -->
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<img id="qr-code" src="resources/qr-code.png">
+<script>
+function whiteCanvas(width, height)
+{
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, width, height);
+    return canvas;
+}
+
+promise_test(async () => {
+    const image = document.getElementById("qr-code");
+    await image.decode();
+    const barcodes = await new BarcodeDetector({ formats: ["qr_code"] }).detect(image);
+    assert_equals(barcodes.length, 1);
+    assert_equals(barcodes[0].rawValue, "WebKit shape detection");
+    assert_equals(barcodes[0].format, "qr_code");
+    assert_equals(barcodes[0].cornerPoints.length, 4);
+    // The code is 32px from the left and top of a 360x312 image, so a missing vertical flip would move the box down.
+    const box = barcodes[0].boundingBox;
+    assert_approx_equals(box.x, 32, 4, "box x");
+    assert_approx_equals(box.y, 32, 4, "box y");
+    assert_approx_equals(box.width, 200, 4, "box width");
+    assert_approx_equals(box.height, 200, 4, "box height");
+    assert_approx_equals(barcodes[0].cornerPoints[0].x, 32, 4, "top-left corner x");
+    assert_approx_equals(barcodes[0].cornerPoints[0].y, 32, 4, "top-left corner y");
+}, "BarcodeDetector detects a QR code");
+
+promise_test(async () => {
+    const formats = await BarcodeDetector.getSupportedFormats();
+    assert_true(formats.includes("qr_code"));
+}, "BarcodeDetector supports QR codes");
+
+promise_test(async () => {
+    const faces = await new FaceDetector({ maxDetectedFaces: 1 }).detect(whiteCanvas(200, 200));
+    assert_equals(faces.length, 0);
+}, "FaceDetector round trip with a blank image");
+
+// The GPU process's sandbox stops text recognition from loading its model (webkit.org/b/337467), so only the round trip is checked.
+promise_test(async () => {
+    const canvas = whiteCanvas(600, 200);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "black";
+    context.font = "bold 96px Helvetica";
+    context.fillText("WEBKIT", 40, 140);
+    const texts = await new TextDetector().detect(canvas);
+    assert_true(Array.isArray(texts));
+}, "TextDetector returns results");
+</script>
+</body>
+</html>
