@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="text">plain <s>struck</s> <del>deleted</del> <span style="text-decoration: line-through">line-through</span> <u>underlined</u> E=mc<sup>squared</sup> H<sub>two</sub>O <mark>marked</mark> end</p>
+
+<script>
+description("This test ensures that the attributed string of web text includes strikethrough, superscript, subscript and highlight attributes.");
+
+var attributesByText = { };
+function attributesFor(text) {
+    return attributesByText[text] || "";
+}
+
+if (window.accessibilityController) {
+    var attributedText = accessibilityController.accessibleElementById("text").attributedStringForElement();
+    for (const match of attributedText.matchAll(/([^{}]*)\{([^}]*)\}/g))
+        attributesByText[match[1].trim()] = match[2];
+
+    shouldBeTrue("attributesFor('struck').includes('UIAccessibilityTokenStrikethrough = 1')");
+    shouldBeTrue("attributesFor('deleted').includes('UIAccessibilityTokenStrikethrough = 1')");
+    shouldBeTrue("attributesFor('line-through').includes('UIAccessibilityTokenStrikethrough = 1')");
+    shouldBeFalse("attributesFor('plain').includes('UIAccessibilityTokenStrikethrough')");
+
+    shouldBeTrue("attributesFor('underlined').includes('UIAccessibilityTokenUnderline = 1')");
+    shouldBeFalse("attributesFor('underlined').includes('UIAccessibilityTokenStrikethrough')");
+
+    shouldBeTrue("/UIAccessibilityTokenSuperscript = \"?1\"?;/.test(attributesFor('squared'))");
+    shouldBeTrue("/UIAccessibilityTokenSuperscript = \"?-1\"?;/.test(attributesFor('two'))");
+    shouldBeFalse("attributesFor('E=mc').includes('UIAccessibilityTokenSuperscript')");
+
+    shouldBeTrue("attributesFor('marked').includes('AXHighlight = 1')");
+    shouldBeFalse("attributesFor('end').includes('AXHighlight')");
+
+    document.getElementById("text").style.display = "none";
+}
+</script>
+</body>
+</html>
