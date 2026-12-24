@@ -46,6 +46,8 @@ public:
 
     void flatten();
 
+    WEBCORE_EXPORT ShapedText subrange(unsigned startOffset, unsigned length) const;
+
     float totalWidth() const { return width + spaceToLeftOfGlyphsInRTL; }
 
     WEBCORE_EXPORT float widthOfCharactersBefore(unsigned offset) const;

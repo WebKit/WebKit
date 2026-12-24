@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Measures repainting Arabic text with a few highlighted words.</title>
+<script src="../resources/runner.js"></script>
+<script src="resources/highlighted-text-repaint.js"></script>
+<style>
+body {
+    margin: 0;
+}
+#doc {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    font: 8px/9px Times;
+}
+::highlight(words) {
+    color: red;
+}
+</style>
+</head>
+<body>
+<div id="doc"></div>
+<script>
+measureHighlightedTextRepaint({
+    description: "Measures repainting Arabic text with a few highlighted words.",
+    words: ["كان", "في", "قديم", "الزمان", "ملك", "من", "ملوك", "الهند", "والصين", "صاحب", "جند", "وأعوان", "وخدم", "كبير", "صغير"],
+    direction: "rtl",
+    wordsPerHighlight: 12,
+});
+</script>
+</body>
+</html>

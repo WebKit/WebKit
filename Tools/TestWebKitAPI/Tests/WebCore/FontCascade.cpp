@@ -337,6 +337,43 @@ TEST(FontCascadeTest, ShapedTextKeepsInvisibleCharactersOutOfOtherGlyphs)
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), shapedText.widthOfCharactersBefore(2), 0.01);
 }
 
+TEST(FontCascadeTest, ShapedTextSubrange)
+{
+    // "AV" kerns, so shaping each half on its own would put the V in a different place.
+    auto fontCascade = createFontCascadeWithFamily("Times"_s);
+    auto text = "xAVx"_str;
+    auto whole = fontCascade.layoutText(TextRun { text }, 0, 4);
+    auto firstHalf = fontCascade.layoutText(TextRun { text }, 0, 2);
+    auto secondHalf = fontCascade.layoutText(TextRun { text }, 2, 4);
+    EXPECT_LT(whole.width, fontCascade.width("xA"_s) + fontCascade.width("Vx"_s));
+
+    ASSERT_EQ(firstHalf.glyphBuffer.size(), 2u);
+    ASSERT_EQ(secondHalf.glyphBuffer.size(), 2u);
+    EXPECT_EQ(secondHalf.glyphBuffer.glyphAt(0), whole.glyphBuffer.glyphAt(2));
+    EXPECT_NEAR(width(secondHalf.glyphBuffer.initialAdvance()), whole.widthOfCharactersBefore(2), 0.01);
+}
+
+TEST(FontCascadeTest, ShapedTextSubrangeWithReorderedGlyphs)
+{
+    auto fontCascade = createFontCascadeWithFamily("Times"_s);
+    Ref font = fontCascade.primaryFont();
+
+    ShapedText shapedText;
+    shapedText.textLength = 4;
+    shapedText.width = 60;
+    shapedText.glyphBuffer.add(1, font, 10, 3);
+    shapedText.glyphBuffer.add(2, font, 20, 0);
+    shapedText.glyphBuffer.add(3, font, makeGlyphBufferAdvance(30, 0), 2, { 5, 6 });
+
+    auto subrange = shapedText.subrange(2, 2);
+    ASSERT_EQ(subrange.glyphBuffer.size(), 2u);
+    EXPECT_EQ(width(subrange.glyphBuffer.initialAdvance()), 0);
+    EXPECT_EQ(width(subrange.glyphBuffer.advanceAt(0)), 30);
+    EXPECT_EQ(width(subrange.glyphBuffer.advanceAt(1)), 30);
+    EXPECT_EQ(x(subrange.glyphBuffer.originAt(1)), 5);
+    EXPECT_EQ(y(subrange.glyphBuffer.originAt(1)), 6);
+}
+
 TEST(FontCascadeTest, ShapedTextDoesNotSplitCombiningSequences)
 {
     auto fontCascade = createFontCascadeWithFamily("Times"_s);

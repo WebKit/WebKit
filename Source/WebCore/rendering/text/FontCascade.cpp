@@ -193,15 +193,20 @@ void FontCascade::update(RefPtr<FontSelector>&& fontSelector) const
 
 ShapedText FontCascade::layoutText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
-    if (RefPtr fonts = this->fonts()) {
-        if (auto* cached = fonts->getOrCreateCachedShapedText(run, *this, from, to, forTextEmphasis))
-            return *cached;
+    bool isWholeRun = !from && to == run.length();
+
+    // Shaping for text emphasis deletes the glyphs of characters that don't get marks, so it can't use the cache.
+    if (forTextEmphasis == ForTextEmphasis::No) {
+        if (RefPtr fonts = this->fonts()) {
+            if (auto* cached = fonts->getOrCreateCachedShapedText(run, *this))
+                return isWholeRun ? *cached : cached->subrange(from, to - from);
+        }
     }
 
-    if (codePathForShaping(run, from, to) == CodePath::Complex)
-        return layoutComplexText(run, from, to, forTextEmphasis);
-
-    return layoutSimpleText(run, from, to, forTextEmphasis);
+    auto shapedText = codePathForShaping(run) == CodePath::Complex ? layoutComplexText(run, forTextEmphasis) : layoutSimpleText(run, forTextEmphasis);
+    if (isWholeRun)
+        return shapedText;
+    return shapedText.subrange(from, to - from);
 }
 
 float FontCascade::widthOfTextRange(const TextRun& run, unsigned from, unsigned to, float& outWidthBeforeRange, float& outWidthAfterRange) const
@@ -521,15 +526,10 @@ Markable<FontCascade::CodePath> FontCascade::forcedCodePath()
     return s_forcedCodePath;
 }
 
-FontCascade::CodePath FontCascade::codePathForShaping(const TextRun& run, std::optional<unsigned> from, std::optional<unsigned> to) const
+FontCascade::CodePath FontCascade::codePathForShaping(const TextRun& run) const
 {
     if (s_forcedCodePath)
         return *s_forcedCodePath;
-
-    // FIXME: Use the fast code path once it handles partial runs with kerning and ligatures. See http://webkit.org/b/100050
-    bool isPartialRun = from.value_or(0) || to.value_or(run.length()) != run.length();
-    if (isPartialRun && (enableKerning() || requiresShaping()))
-        return CodePath::Complex;
 
     return codePathForPrimaryFont(minimumCodePathForCharacters(run));
 }
@@ -894,7 +894,7 @@ float FontCascade::floatEmphasisMarkHeight(const AtomString& mark) const
     return { };
 }
 
-ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
+ShapedText FontCascade::layoutSimpleText(const TextRun& run, ForTextEmphasis forTextEmphasis) const
 {
     ShapedText result {
         .textLength = run.length(),
@@ -902,30 +902,14 @@ ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsi
     };
 
     WidthIterator it(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
-    // FIXME: Using separate glyph buffers for the prefix and the suffix is incorrect when kerning or
-    // ligatures are enabled.
-    GlyphBuffer localGlyphBuffer;
-    it.advance(from, localGlyphBuffer);
-    float beforeWidth = it.runWidthSoFar();
-    it.advance(to, result.glyphBuffer);
+    it.advance(run.length(), result.glyphBuffer);
 
     if (result.glyphBuffer.isEmpty())
         return result;
 
-    float afterWidth = it.runWidthSoFar();
-    result.width = afterWidth - beforeWidth;
-
-    float initialAdvance = 0;
-    if (run.rtl()) {
-        it.advance(run.length(), localGlyphBuffer);
-        it.finalize(localGlyphBuffer);
-        initialAdvance = it.runWidthSoFar() - afterWidth;
-        result.spaceToLeftOfGlyphsInRTL = initialAdvance;
-    } else {
-        it.finalize(localGlyphBuffer);
-        initialAdvance = beforeWidth;
-    }
-    result.glyphBuffer.expandInitialAdvance(initialAdvance);
+    result.width = it.runWidthSoFar();
+    it.finalize(result.glyphBuffer);
+    result.spaceToLeftOfGlyphsInRTL = it.runWidthSoFar() - result.width;
 
     // The glyph buffer is currently in logical order,
     // but we need to return the results in visual order.
@@ -935,7 +919,7 @@ ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsi
     return result;
 }
 
-ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
+ShapedText FontCascade::layoutComplexText(const TextRun& run, ForTextEmphasis forTextEmphasis) const
 {
     ShapedText result {
         .textLength = run.length(),
@@ -943,15 +927,12 @@ ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, uns
     };
 
     ComplexTextController controller(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
-    GlyphBuffer glyphBufferForStartingIndex;
-    controller.advance(from, &glyphBufferForStartingIndex);
-    float widthBeforeSegment = controller.runWidthSoFar();
-    controller.advance(to, &result.glyphBuffer, &result.layoutAdvancesIfDifferent);
+    controller.advance(run.length(), &result.glyphBuffer, &result.layoutAdvancesIfDifferent);
 
     if (result.glyphBuffer.isEmpty())
         return result;
 
-    result.width = controller.runWidthSoFar() - widthBeforeSegment;
+    result.width = controller.runWidthSoFar();
     if (std::ranges::equal(result.layoutAdvancesIfDifferent, result.glyphBuffer.advances(), { }, { }, [](auto advance) { return WebCore::width(advance); }))
         result.layoutAdvancesIfDifferent.clear();
 
@@ -959,19 +940,11 @@ ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, uns
         // Exploit the fact that the sum of the paint advances is equal to
         // the sum of the layout advances.
         FloatSize initialAdvance = controller.totalAdvance();
-        for (unsigned i = 0; i < glyphBufferForStartingIndex.size(); ++i)
-            initialAdvance -= WebCore::size(glyphBufferForStartingIndex.advanceAt(i));
         for (unsigned i = 0; i < result.glyphBuffer.size(); ++i)
             initialAdvance -= WebCore::size(result.glyphBuffer.advanceAt(i));
         // FIXME: Shouldn't we subtract the other initial advance?
         result.glyphBuffer.reverse(0, result.glyphBuffer.size());
         result.layoutAdvancesIfDifferent.reverse();
-        result.glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(initialAdvance));
-    } else {
-        FloatSize initialAdvance = WebCore::size(glyphBufferForStartingIndex.initialAdvance());
-        for (unsigned i = 0; i < glyphBufferForStartingIndex.size(); ++i)
-            initialAdvance += WebCore::size(glyphBufferForStartingIndex.advanceAt(i));
-        // FIXME: Shouldn't we add the other initial advance?
         result.glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(initialAdvance));
     }
 

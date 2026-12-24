@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Pseudo-Elements Test: selecting part of some text does not move its combining marks</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#highlight-text">
+<link rel="match" href="selection-combining-mark-position-ref.html">
+<meta name="assert" content="Highlighting text does not affect the positions of its glyphs.">
+<style>
+div {
+    font: 40px serif;
+    color: black;
+}
+
+/* Looks black, but is not equal to it, so that the selected text is painted separately. */
+::selection {
+    color: color(srgb 0 0 0.0005);
+    background-color: transparent;
+}
+</style>
+<p>Test passes if there are two lines of black text.</p>
+<div id="titlo">а&#x483;б&#x483;в&#x483;г&#x483;</div>
+<div id="thousands">д&#x488;д&#x488;д&#x488;д&#x488;</div>
+<script>
+getSelection().setBaseAndExtent(titlo.firstChild, 4, thousands.firstChild, 4);
+</script>

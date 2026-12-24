@@ -50,8 +50,6 @@ class TextStream;
 
 namespace WebCore {
 
-enum class ForTextEmphasis : bool;
-
 class FontPlatformData;
 class FontSelector;
 class GraphicsContext;
@@ -180,7 +178,7 @@ public:
     const ShapedTextCache& shapedTextCache() const LIFETIME_BOUND { return m_shapedTextCache; }
     void clearShapedTextCache();
 
-    const ShapedText* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, unsigned to, ForTextEmphasis);
+    const ShapedText* getOrCreateCachedShapedText(const TextRun&, const FontCascade&);
     ShapedTextAndDisplayList* getOrCreateCachedShapedTextAndDisplayList(const TextRun&, const FontCascade&);
 
     using CharacterAdvancesCache = TextMeasurementCache<

@@ -138,7 +138,7 @@ public:
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
 
     using CodePath = FontCascadeCodePath;
-    WEBCORE_EXPORT CodePath codePathForShaping(const TextRun&, std::optional<unsigned> from = std::nullopt, std::optional<unsigned> to = std::nullopt) const;
+    WEBCORE_EXPORT CodePath codePathForShaping(const TextRun&) const;
 
     static CodePath characterRangeCodePath(std::span<const Latin1Character>) { return CodePath::Simple; }
     WEBCORE_EXPORT static CodePath characterRangeCodePath(std::span<const char16_t>);
@@ -150,8 +150,7 @@ public:
     WEBCORE_EXPORT ShapedText layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
 
 private:
-
-    ShapedText layoutSimpleText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
+    ShapedText layoutSimpleText(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
     float width(CodePath, const TextRun&, GlyphOverflow* = nullptr) const;
     WEBCORE_EXPORT float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
@@ -162,7 +161,7 @@ private:
 
     const Font* fontForEmphasisMark(const AtomString&) const;
 
-    ShapedText layoutComplexText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
+    ShapedText layoutComplexText(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
 
     friend struct WidthIterator;
     friend class ComplexTextController;

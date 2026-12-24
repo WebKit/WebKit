@@ -924,11 +924,8 @@ void FontCascadeFonts::clearShapedTextCache()
     m_shapedTextCache.clear();
 }
 
-const ShapedText* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis)
+const ShapedText* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade)
 {
-    if (from || to != run.length() || forTextEmphasis == ForTextEmphasis::Yes)
-        return nullptr;
-
     auto* cached = getOrCreateCachedShapedTextAndDisplayList(run, fontCascade);
     return cached ? &cached->shapedText : nullptr;
 }
@@ -948,8 +945,8 @@ ShapedTextAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAndDispla
         return cacheEntry->get();
 
     auto result = fontCascade.codePathForShaping(run) == FontCascadeCodePath::Complex
-        ? fontCascade.layoutComplexText(run, 0, run.length(), ForTextEmphasis::No)
-        : fontCascade.layoutSimpleText(run, 0, run.length(), ForTextEmphasis::No);
+        ? fontCascade.layoutComplexText(run)
+        : fontCascade.layoutSimpleText(run);
     result.flatten();
 
     *cacheEntry = WTF::makeUnique<ShapedTextAndDisplayList>(WTF::move(result));

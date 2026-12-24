@@ -122,6 +122,28 @@ Vector<float> ShapedText::cumulativeCharacterWidths() const
     return result;
 }
 
+ShapedText ShapedText::subrange(unsigned startOffset, unsigned length) const
+{
+    auto endOffset = startOffset + length;
+
+    ShapedText result;
+    auto ranges = characterRangesForGlyphs();
+    auto skippedAdvance = size(glyphBuffer.initialAdvance());
+    for (unsigned i = 0; i < glyphBuffer.size(); ++i) {
+        if (ranges[i].start < startOffset || ranges[i].start >= endOffset) {
+            skippedAdvance += size(glyphBuffer.advanceAt(i));
+            continue;
+        }
+        if (result.glyphBuffer.isEmpty())
+            result.glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(skippedAdvance));
+        else
+            result.glyphBuffer.expandAdvance(result.glyphBuffer.size() - 1, makeGlyphBufferAdvance(skippedAdvance));
+        skippedAdvance = { };
+        result.glyphBuffer.add(glyphBuffer.glyphAt(i), protect(glyphBuffer.fontAt(i)), glyphBuffer.advanceAt(i), glyphBuffer.uncheckedStringOffsetAt(i), glyphBuffer.originAt(i));
+    }
+    return result;
+}
+
 unsigned ShapedText::offsetForPosition(StringView text, float x, bool includePartialGlyphs) const
 {
     ASSERT(text.length() == textLength);
