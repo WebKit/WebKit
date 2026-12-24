@@ -29,6 +29,7 @@
 #if USE(VULKAN)
 #include "Logging.h"
 #include "PlatformDisplay.h"
+#include <wtf/MainThread.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/StringPrintStream.h>
@@ -178,7 +179,10 @@ const char* resultString(VkResult result)
 
 void initializeIfNeeded()
 {
-    if (Instance::sharedInstanceIfExists())
+    // Finding the device uses the GL context of the display, which is not thread safe.
+    RELEASE_ASSERT(isMainThread());
+
+    if (Device::sharedDeviceIfExists())
         return;
 
     if (auto result = volkInitialize(); result != VK_SUCCESS) {
@@ -278,14 +282,25 @@ void initializeIfNeeded()
     Vector<const char*, 2> deviceExtensions = {
         VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
     };
-    auto device = Device::create(*deviceInfo, { queueCreateInfo, deviceExtensions.span() });
+
+    // DMA-BUF sharing is optional, so enable it only when the device supports it.
+    auto dmaBufSharingExtensions = deviceInfo->dmaBufSharingExtensions();
+    Vector<const char*> extensionsWithDMABufSharing(deviceExtensions.span());
+    extensionsWithDMABufSharing.appendVector(dmaBufSharingExtensions);
+
+    auto device = Device::create(*deviceInfo, { queueCreateInfo, extensionsWithDMABufSharing.span() });
+    if (!device && !dmaBufSharingExtensions.isEmpty()) {
+        RELEASE_LOG_ERROR(Vulkan, "Cannot instantiate device with DMA-BUF sharing: %s (%d)", Vulkan::resultString(device), device.error());
+        device = Device::create(*deviceInfo, { queueCreateInfo, deviceExtensions.span() });
+    }
     if (!device) {
         RELEASE_LOG_ERROR(Vulkan, "Cannot instantiate device: %s (%d)", Vulkan::resultString(device), device.error());
         return;
     }
 
-    RELEASE_LOG(Vulkan, "Instantiated device %p", device->ptr());
+    RELEASE_LOG(Vulkan, "Instantiated device %p, DMA-BUF sharing %s", device->ptr(), device->supportsDMABufSharing() ? "supported" : "not supported");
 
+    // The device is published last, because other threads use it to tell that Vulkan is ready.
     Instance::setSharedInstance(WTF::move(*instance));
     Device::setSharedDevice(WTF::move(*device));
 }
