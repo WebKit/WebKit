@@ -25,6 +25,7 @@ Adapter.mm
 BindGroup.mm
 BindGroupLayout.mm
 Buffer.mm
+BufferHeapAllocator.mm
 CAPI/CAPIAdapter.mm
 CAPI/CAPIBindGroup.mm
 CAPI/CAPIBindGroupLayout.mm
