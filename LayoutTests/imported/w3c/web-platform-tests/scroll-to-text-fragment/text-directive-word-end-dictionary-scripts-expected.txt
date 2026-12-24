@@ -1,0 +1,16 @@
+ไทยabc
+ไทยa xyz
+ລາວabc
+ລາວa xyz
+ខ្មែរabc
+ខ្មែរa xyz
+中文abc
+中文a xyz
+ไทย ab
+
+PASS Thai match that ends mid-word in the following Latin word is not a word-end match
+PASS Lao match that ends mid-word in the following Latin word is not a word-end match
+PASS Khmer match that ends mid-word in the following Latin word is not a word-end match
+PASS Chinese match that ends mid-word in the following Latin word is not a word-end match
+PASS Thai match that continues across a space to the end of a Latin word is a word-end match
+
