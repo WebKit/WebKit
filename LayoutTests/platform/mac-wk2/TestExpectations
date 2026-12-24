@@ -2833,3 +2833,4 @@ webkit.org/b/337387 http/tests/site-isolation/accessibility/client/iframe-scroll
 webkit.org/b/337389 [ Release ] compositing/layer-creation/overlap-animation.html [ Pass Failure ]
 webkit.org/b/337436 http/tests/resourceLoadStatistics/delete-raw-cookie-cross-site-domain-rejected.html [ Pass Failure ]
 webkit.org/b/337441 [ Debug ] ipc/decide-policy-for-navigation-action-web-archive-target-item.html [ Timeout ]
+webkit.org/b/337446 [ Debug ] http/tests/site-isolation/did-same-document-navigation-validation.html [ Pass Failure ]
