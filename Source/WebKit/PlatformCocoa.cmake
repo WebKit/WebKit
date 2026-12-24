@@ -522,7 +522,6 @@ list(APPEND WebCore_SERIALIZATION_IN_FILES
 
 list(APPEND WebKit_SOURCES
     NetworkProcess/cocoa/DeviceManagementSoftLink.mm
-    NetworkProcess/cocoa/NetworkSoftLink.mm
     NetworkProcess/cocoa/SecuritySoftLink.mm
 
     Shared/AdditionalFonts.mm
@@ -530,6 +529,7 @@ list(APPEND WebKit_SOURCES
     Shared/Cocoa/AnnotatedMachSendRight.mm
     Shared/Cocoa/BackgroundFetchStateCocoa.mm
     Shared/Cocoa/LaunchLogHook.mm
+    Shared/Cocoa/NetworkSoftLink.mm
     Shared/Cocoa/WKProcessExtension.mm
     Shared/Cocoa/WebKit2InitializeCocoa.mm
 

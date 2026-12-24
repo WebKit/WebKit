@@ -57,7 +57,6 @@
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/cf/StringConcatenateCF.h>
-#import <NetworkProcess/cocoa/NetworkSoftLink.h>
 
 #if ENABLE(GPU_PROCESS)
 #import "GPUProcessProxy.h"

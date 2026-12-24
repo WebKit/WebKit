@@ -36,7 +36,6 @@ NetworkProcess/Downloads/cocoa/WKDownloadProgress.mm @nonARC
 
 NetworkProcess/cocoa/DeviceManagementSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
 NetworkProcess/cocoa/LaunchServicesDatabaseObserver.mm @nonARC
-NetworkProcess/cocoa/NetworkSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
 NetworkProcess/cocoa/SecuritySoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
 NetworkProcess/cocoa/WebSocketTaskCocoa.mm @nonARC
 
@@ -54,6 +53,7 @@ Shared/Cocoa/AnnotatedMachSendRight.mm @nonARC
 Shared/Cocoa/BackgroundFetchStateCocoa.mm @nonARC
 Shared/Cocoa/LaunchLogHook.mm @nonARC
 Shared/Cocoa/LaunchServicesDatabaseManager.mm @nonARC
+Shared/Cocoa/NetworkSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
 Shared/Cocoa/WKProcessExtension.mm @nonARC
 Shared/Cocoa/XPCEndpoint.mm @nonARC
 Shared/Cocoa/XPCEndpointClient.mm @nonARC
