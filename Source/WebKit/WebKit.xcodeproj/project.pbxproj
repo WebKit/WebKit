@@ -1715,6 +1715,8 @@
 		5CD286571E7235C90094FDC8 /* WKContentRuleListStoreInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CD2864F1E722F440094FDC8 /* WKContentRuleListStoreInternal.h */; };
 		5CD286581E7235D10094FDC8 /* WKContentRuleListStorePrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CD286501E722F440094FDC8 /* WKContentRuleListStorePrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5CDEE4932DACEF3400D2400E /* WebBackForwardList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CDEE4922DACEF3400D2400E /* WebBackForwardList.swift */; };
+		F40000012026000000000001 /* RemoteWebGPUSwiftSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000022026000000000001 /* RemoteWebGPUSwiftSession.swift */; };
+		F40000012026000000000004 /* RemoteWebGPUSwiftDispatcher.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F40000022026000000000004 /* RemoteWebGPUSwiftDispatcher.cpp */; };
 		AA1E0C5A2F00000000000002 /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1E0C5A2F00000000000001 /* Logging.swift */; };
 		5CE3491228E2396900196304 /* WKFrameMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CE3491028E238E400196304 /* WKFrameMac.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5CE4B60029CE548D0038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
@@ -7096,6 +7098,10 @@
 		5CD748B523C8EB190092A999 /* WebURLSchemeHandlerIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebURLSchemeHandlerIdentifier.h; sourceTree = "<group>"; };
 		5CD748B523C8EB190092A9B5 /* NetworkResourceLoadIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NetworkResourceLoadIdentifier.h; sourceTree = "<group>"; };
 		5CDEE4922DACEF3400D2400E /* WebBackForwardList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebBackForwardList.swift; sourceTree = "<group>"; };
+		F40000022026000000000001 /* RemoteWebGPUSwiftSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteWebGPUSwiftSession.swift; sourceTree = "<group>"; };
+		F40000022026000000000002 /* RemoteWebGPUSwiftCallbackBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteWebGPUSwiftCallbackBridge.h; sourceTree = "<group>"; };
+		F40000022026000000000003 /* RemoteWebGPUSwiftDispatcher.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteWebGPUSwiftDispatcher.h; sourceTree = "<group>"; };
+		F40000022026000000000004 /* RemoteWebGPUSwiftDispatcher.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteWebGPUSwiftDispatcher.cpp; sourceTree = "<group>"; };
 		5CDFAD9C2ACFA9480040A8D8 /* RTCNetwork.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = RTCNetwork.serialization.in; sourceTree = "<group>"; };
 		5CE0C366229F2D3D003695F0 /* APIContextMenuElementInfo.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = APIContextMenuElementInfo.cpp; sourceTree = "<group>"; };
 		5CE0C367229F2D3E003695F0 /* APIContextMenuElementInfo.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = APIContextMenuElementInfo.h; sourceTree = "<group>"; };
@@ -11727,6 +11733,10 @@
 				1C98C03627446A09002CCB78 /* RemoteTextureView.cpp */,
 				1C98C02E27446A08002CCB78 /* RemoteTextureView.h */,
 				1C98C0882744BD99002CCB78 /* RemoteTextureView.messages.in */,
+				F40000022026000000000002 /* RemoteWebGPUSwiftCallbackBridge.h */,
+				F40000022026000000000004 /* RemoteWebGPUSwiftDispatcher.cpp */,
+				F40000022026000000000003 /* RemoteWebGPUSwiftDispatcher.h */,
+				F40000022026000000000001 /* RemoteWebGPUSwiftSession.swift */,
 				0D943BF12C65328C00D33BA5 /* RemoteXRBinding.cpp */,
 				0D943BF02C65328C00D33BA5 /* RemoteXRBinding.h */,
 				0D943BF22C65328C00D33BA5 /* RemoteXRBinding.messages.in */,
@@ -22754,6 +22764,8 @@
 				2DC18FB4218A6E9E0025A88D /* RemoteLayerTreeViews.mm in Sources */,
 				0701789E23BE9CFC005F0FAA /* RemoteMediaPlayerMIMETypeCache.cpp in Sources */,
 				1AF572302D690813008266F2 /* RemoteScrollingTreeCocoa.mm in Sources */,
+				F40000012026000000000004 /* RemoteWebGPUSwiftDispatcher.cpp in Sources */,
+				F40000012026000000000001 /* RemoteWebGPUSwiftSession.swift in Sources */,
 				0738ABBD304BD9CA00987FFB /* RunJavaScriptParameters.swift in Sources */,
 				0782B70C304680930011880F /* RunJavaScriptResult.swift in Sources */,
 				7BCF70DE2615D06E00E4FB70 /* ScopedRenderingResourcesRequestCocoa.mm in Sources */,

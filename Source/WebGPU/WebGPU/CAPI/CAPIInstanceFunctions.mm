@@ -27,6 +27,7 @@
 
 #import "CAPIConversions.h"
 #import "CAPIFutures.h"
+#import "HardwareCapabilities.h"
 #import "PresentationContextCoreAnimation.h"
 #import "WebGPUCppConversions.h"
 #import <wtf/Borrow.h>
@@ -54,14 +55,17 @@ WGPUInstance wgpuCreateInstance(const WGPUInstanceDescriptor*)
 {
     @autoreleasepool {
         Ref events = WebGPU::CAPI::EventManager::create();
-        Ref instance = WebGPU::Metal::Instance::create({
+        RefPtr instance = WebGPU::createInstance({
             .scheduleWork = [events](Function<void()>&& work) {
                 events->scheduleWork(WTF::move(work));
             },
             .webProcessResourceOwner = std::nullopt,
+            .useSwift = std::nullopt,
         });
-        events->attach(instance);
-        return WebGPU::CAPI::releaseToAPI(WTF::move(instance));
+        if (!instance)
+            return nullptr;
+        events->attach(*instance);
+        return WebGPU::CAPI::releaseToAPI(instance.releaseNonNull());
     }
 }
 

@@ -1009,6 +1009,7 @@ if (SWIFT_REQUIRED)
     endif ()
     if (APPLE)
         list(APPEND WebKit_SWIFT_INTEROP_SOURCES
+            GPUProcess/graphics/WebGPU/RemoteWebGPUSwiftDispatcher.cpp
             UIProcess/API/ios/WKWebViewIOS.mm
             UIProcess/API/mac/WKWebViewMac.mm
 
@@ -1573,6 +1574,12 @@ if (ENABLE_IPC_TESTING_SWIFT)
     list(APPEND WebKit_SOURCES
         ${WEBKIT_DIR}/Shared/IPCTesterReceiver.swift
         ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterReceiverMessageReceiver.swift
+    )
+endif ()
+
+if (ENABLE_WEBGPU_SWIFT)
+    list(APPEND WebKit_SOURCES
+        ${WEBKIT_DIR}/GPUProcess/graphics/WebGPU/RemoteWebGPUSwiftSession.swift
     )
 endif ()
 

@@ -40,6 +40,9 @@
 #include "RemoteMesh.h"
 #include "RemotePresentationContext.h"
 #include "RemoteRenderingBackend.h"
+#if ENABLE(WEBGPU_SWIFT)
+#include "RemoteWebGPUSwiftDispatcher.h"
+#endif
 #include "StreamServerConnection.h"
 #include "WebGPUDescriptorDeserializers.h"
 #include "WebGPUObjectHeap.h"
@@ -119,6 +122,14 @@ void RemoteGPU::workQueueInitialize()
     streamConnection->open(*this, workQueue);
     streamConnection->startReceivingMessages(*this, Messages::RemoteGPU::messageReceiverName(), m_identifier.toUInt64());
 
+#if ENABLE(WEBGPU_SWIFT)
+    if (m_sharedPreferencesForWebProcess.webGPUSwiftEnabled) {
+        m_swiftDispatcher = RemoteWebGPUSwiftDispatcher::create(*this, streamConnection.releaseNonNull());
+        send(Messages::RemoteGPUProxy::WasCreated(true));
+        return;
+    }
+#endif
+
 #if HAVE(WEBGPU_IMPLEMENTATION)
     // BEWARE: This is a retain cycle.
     // this owns m_backing, but m_backing contains a callback which has a stong reference to this.
@@ -126,9 +137,13 @@ void RemoteGPU::workQueueInitialize()
     // (because the callbacks handle resource cleanup, etc.).
     // The retain cycle is broken in workQueueUninitialize().
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
+    std::optional<bool> useSwift;
+#if ENABLE(WEBGPU_SWIFT)
+    useSwift = false;
+#endif
     auto backing = WebCore::createWebGPUIntegration([protectedThis = protect(*this)](Function<void()>&& workItem) {
         protectedThis->m_workQueue->dispatch(WTF::move(workItem));
-    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr);
+    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr, useSwift);
 #else
     RefPtr<WebCore::WebGPUIntegration> backing;
 #endif
@@ -144,6 +159,10 @@ void RemoteGPU::workQueueUninitialize()
     assertIsCurrent(workQueue());
     RefPtr streamConnection = m_streamConnection;
     streamConnection->stopReceivingMessages(Messages::RemoteGPU::messageReceiverName(), m_identifier.toUInt64());
+#if ENABLE(WEBGPU_SWIFT)
+    if (RefPtr swiftDispatcher = std::exchange(m_swiftDispatcher, nullptr))
+        swiftDispatcher->uninitialize();
+#endif
     streamConnection->invalidate();
     m_streamConnection = nullptr;
     // Once the instance is released, the devices' queues drop the work that would call their pending
@@ -173,6 +192,12 @@ void RemoteGPU::didReceiveInvalidMessage(IPC::StreamServerConnection&, IPC::Mess
 void RemoteGPU::requestAdapter(const WebGPU::RequestAdapterOptions& options, WebGPUAdapterIdentifier identifier, CompletionHandler<void(std::optional<RemoteGPURequestAdapterResponse>&&)>&& callback)
 {
     assertIsCurrent(workQueue());
+#if ENABLE(WEBGPU_SWIFT)
+    if (RefPtr swiftDispatcher = m_swiftDispatcher) {
+        swiftDispatcher->requestAdapter(options, identifier, WTF::move(callback));
+        return;
+    }
+#endif
     RefPtr backing = m_backing;
     ASSERT(backing);
 
@@ -195,6 +220,12 @@ void RemoteGPU::requestAdapter(const WebGPU::RequestAdapterOptions& options, Web
 void RemoteGPU::createPresentationContext(const WebGPU::PresentationContextDescriptor& descriptor, WebGPUPresentationContextIdentifier identifier)
 {
     assertIsCurrent(workQueue());
+#if ENABLE(WEBGPU_SWIFT)
+    if (RefPtr swiftDispatcher = m_swiftDispatcher) {
+        swiftDispatcher->createPresentationContext(descriptor, identifier);
+        return;
+    }
+#endif
     RefPtr backing = m_backing;
     ASSERT(backing);
 
@@ -216,6 +247,12 @@ RefPtr<GPUConnectionToWebProcess> RemoteGPU::gpuConnectionToWebProcess() const
 void RemoteGPU::createCompositorIntegration(WebGPUCompositorIntegrationIdentifier identifier)
 {
     assertIsCurrent(workQueue());
+#if ENABLE(WEBGPU_SWIFT)
+    if (RefPtr swiftDispatcher = m_swiftDispatcher) {
+        swiftDispatcher->createCompositorIntegration(identifier);
+        return;
+    }
+#endif
     RefPtr backing = m_backing;
     ASSERT(backing);
 
@@ -381,6 +418,12 @@ void RemoteGPU::isValid(WebGPUIdentifier identifier, CompletionHandler<void(bool
 {
     // FIXME: should not be used. Figure out if still needed.
     assertIsCurrent(workQueue());
+#if ENABLE(WEBGPU_SWIFT)
+    if (RefPtr swiftDispatcher = m_swiftDispatcher) {
+        swiftDispatcher->isValid(identifier, WTF::move(completionHandler));
+        return;
+    }
+#endif
     if (!m_backing) {
         completionHandler(false, false);
         return;

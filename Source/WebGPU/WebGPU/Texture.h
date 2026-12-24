@@ -40,7 +40,6 @@
 #import <wtf/Lock.h>
 #import <wtf/Ref.h>
 #import <wtf/Seconds.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakHashSet.h>
 #import <wtf/TypeCasts.h>
@@ -228,20 +227,9 @@ private:
     std::pair<id<MTLRasterizationRateMap>, id<MTLRasterizationRateMap>> m_leftRightRasterizationMaps;
 
     uint64_t m_sharedEventSignalValue { 0 };
-} SWIFT_SHARED_REFERENCE(refTexture, derefTexture) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 } // namespace WebGPU::Metal
-
-inline void refTexture(WebGPU::Metal::Texture* obj)
-{
-    obj->ref();
-}
-
-inline void derefTexture(WebGPU::Metal::Texture* obj)
-{
-    obj->deref();
-}
-
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebGPU::Metal::Texture)
     static bool isType(const WGPUTextureImpl&) { return true; }
     static bool isType(const WebGPU::Texture&) { return true; }

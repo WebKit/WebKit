@@ -189,10 +189,51 @@ struct Fragment {
 };
 
 struct WorkgroupSize {
-    const AST::Expression* width;
-    const AST::Expression* height;
-    const AST::Expression* depth;
+    struct Cpp {
+        const AST::Expression* width { nullptr };
+        const AST::Expression* height { nullptr };
+        const AST::Expression* depth { nullptr };
+    };
+    struct Swift {
+        uint32_t widthExprId { 0 };
+        uint32_t heightExprId { 0 };
+        uint32_t depthExprId { 0 };
+    };
+    union Storage {
+        Cpp cpp;
+        Swift swift;
+
+        constexpr Storage()
+            : cpp { }
+        { }
+        constexpr Storage(const AST::Expression* width, const AST::Expression* height, const AST::Expression* depth)
+            : cpp { width, height, depth }
+        { }
+        constexpr explicit Storage(Swift swift)
+            : swift(swift)
+        { }
+    } storage;
+
+    WorkgroupSize() = default;
+    WorkgroupSize(const AST::Expression* width, const AST::Expression* height, const AST::Expression* depth)
+        : storage(width, height, depth)
+    { }
+
+    static WorkgroupSize fromSwift(uint32_t widthExprId, uint32_t heightExprId, uint32_t depthExprId)
+    {
+        WorkgroupSize workgroupSize;
+        workgroupSize.storage = Storage(Swift { widthExprId, heightExprId, depthExprId });
+        return workgroupSize;
+    }
+
+    const AST::Expression* width() const { return storage.cpp.width; }
+    const AST::Expression* height() const { return storage.cpp.height; }
+    const AST::Expression* depth() const { return storage.cpp.depth; }
+    uint32_t swiftWidthExprId() const { return storage.swift.widthExprId; }
+    uint32_t swiftHeightExprId() const { return storage.swift.heightExprId; }
+    uint32_t swiftDepthExprId() const { return storage.swift.depthExprId; }
 };
+static_assert(sizeof(WorkgroupSize) == 3 * sizeof(void*));
 
 struct Compute {
     WorkgroupSize workgroupSize;
@@ -246,6 +287,17 @@ Variant<PrepareResult, Error> prepare(ShaderModule&, StringImpl* entryPointName,
 
 Variant<RefPtr<StringImpl>, Error> generate(ShaderModule&, PrepareResult&, HashMap<RefPtr<StringImpl>, ConstantValue>&, DeviceState&&);
 
+struct EvaluatedWorkgroupSize {
+    int64_t width;
+    int64_t height;
+    int64_t depth;
+};
+
 std::optional<ConstantValue> evaluate(const ShaderModule&, const AST::Expression&, const HashMap<RefPtr<StringImpl>, ConstantValue>&);
+std::optional<EvaluatedWorkgroupSize> evaluateWorkgroupSize(const ShaderModule&, const Reflection::WorkgroupSize&, const HashMap<RefPtr<StringImpl>, ConstantValue>&);
+
+bool isSwiftEnabled();
+void setSwiftEnabled(bool);
+void purgeCaches();
 
 } // namespace WGSL

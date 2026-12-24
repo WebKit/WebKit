@@ -320,6 +320,10 @@ namespace WebGPU {
 
 RefPtr<Instance> createInstance(InstanceDescriptor&& descriptor)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (descriptor.useSwift)
+        Metal::setWebGPUSwiftEnabled(*descriptor.useSwift);
+#endif
     return Metal::Instance::create(WTF::move(descriptor));
 }
 
