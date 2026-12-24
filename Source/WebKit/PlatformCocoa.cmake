@@ -931,6 +931,11 @@ if (USE_APPLE_INTERNAL_SDK)
         endif ()
     endforeach ()
 
+    if (EXISTS "${CMAKE_SOURCE_DIR}/../Internal/WebKit/WebKitAdditions/Additions/WKWebView+TextExtractionEnhancements.swift.in")
+        list(APPEND _additions_swift_sources WKWebView+TextExtractionEnhancements)
+        list(APPEND WebKit_SOURCES ${WebKit_DERIVED_SOURCES_DIR}/WKWebView+TextExtractionEnhancements.swift)
+    endif ()
+
     foreach (_additions_swift_source ${_additions_swift_sources})
         add_custom_command(
             OUTPUT ${WebKit_DERIVED_SOURCES_DIR}/${_additions_swift_source}.swift

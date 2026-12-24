@@ -1227,4 +1227,11 @@ WKPanoramaEnvironmentView.swift : $(PANORAMA_ENVIRONMENT_VIEW)
 	$(if $(PANORAMA_ENVIRONMENT_VIEW),cp -f $< $@,: > $@)
 
 all : WKPanoramaEnvironment.swift WKPanoramaEnvironmentView.swift
+
+TEXT_EXTRACTION_ENHANCEMENTS = $(call find-webkitadditions-file,WKWebView+TextExtractionEnhancements.swift.in)
+
+WKWebView+TextExtractionEnhancements.swift : $(TEXT_EXTRACTION_ENHANCEMENTS)
+	$(if $(TEXT_EXTRACTION_ENHANCEMENTS),cp -f $< $@,: > $@)
+
+all : WKWebView+TextExtractionEnhancements.swift
 endif

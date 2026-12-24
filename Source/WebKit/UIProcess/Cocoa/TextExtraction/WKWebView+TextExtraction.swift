@@ -235,13 +235,15 @@ extension WKWebView {
                 }
             }
             #endif
-            collector.collect(
-                IntelligenceElement(
-                    boundingBox: CGRect(origin: .zero, size: bounds.size),
-                    content: .webContent(webContent),
-                    subelements: elements
-                )
+            var webContentElement = IntelligenceElement(
+                boundingBox: CGRect(origin: .zero, size: bounds.size),
+                content: .webContent(webContent),
+                subelements: elements
             )
+            #if ENABLE_TEXT_EXTRACTION_ENHANCEMENTS
+            enhanceIntelligenceElement(&webContentElement, collector: collector)
+            #endif
+            collector.collect(webContentElement)
             #else
             for element in elements {
                 collector.collect(element)

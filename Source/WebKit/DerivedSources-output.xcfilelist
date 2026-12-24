@@ -642,6 +642,7 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKPanoramaEnvironment.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKPanoramaEnvironmentView.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKWebView+SystemTextExtraction.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKWebView+TextExtraction.swift
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKWebView+TextExtractionEnhancements.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WKWebView+WKBannerViewOverlay.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WebCoreLogClientDeclarations.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WebCoreLogDefinitions.h
