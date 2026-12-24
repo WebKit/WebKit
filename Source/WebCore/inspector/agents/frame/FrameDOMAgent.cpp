@@ -2181,11 +2181,10 @@ void FrameDOMAgent::setSearchingForNode(Inspector::Protocol::ErrorString& errorS
 
 bool FrameDOMAgent::ownsElementSelection() const
 {
-    // The main frame belongs to the page target.
-    // FIXME: <https://webkit.org/b/329358> A local subframe nested under another local root still has
-    // no agent that selects its elements; the page agent reaches it only in the main frame's process.
+    // Frames whose local root is the main frame belong to the page target. The page agent exists only in
+    // the main frame's process, so every frame under another local root selects its own elements.
     Ref frame = m_inspectedFrame;
-    return m_searchingForNode && frame->isRootFrame() && !frame->isMainFrame();
+    return m_searchingForNode && !frame->rootFrame().isMainFrame();
 }
 
 void FrameDOMAgent::highlightMousedOverNode()

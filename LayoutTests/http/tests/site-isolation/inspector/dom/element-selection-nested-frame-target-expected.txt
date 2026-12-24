@@ -1,0 +1,40 @@
+Tests that inspect mode highlights and selects a node in a same-site frame nested inside a cross-site iframe.
+
+
+
+== Running test suite: SiteIsolation.DOM.NestedFrameElementSelection
+-- Running test case: Setup
+PASS: Should find the cross-site root frame target.
+PASS: Should find the nested same-site frame target.
+PASS: The nested frame and its root should be distinct targets.
+PASS: Should find the local root frame target in the main frame's process.
+PASS: Should find the frame target nested in that local root.
+
+-- Running test case: HoverRootNode
+PASS: The root should draw #root-target.
+
+-- Running test case: HoverNestedNode
+PASS: The root should draw the nested #inner-target.
+
+-- Running test case: ClickNestedNode
+PASS: Exactly one target should inspect the clicked node.
+PASS: The nested frame's target should inspect the node.
+PASS: The inspected node should be #inner-target.
+PASS: The picker should consume the click before it reaches the nested frame's content.
+
+-- Running test case: ClickRootNode
+PASS: The root should draw #root-target again.
+PASS: Exactly one target should inspect the clicked node.
+PASS: The root's target should inspect the node.
+PASS: The inspected node should be #root-target.
+
+-- Running test case: MainProcessHoverNestedNode
+PASS: The local root should draw the nested #inner-target.
+PASS: The page should not also draw a highlight.
+
+-- Running test case: MainProcessClickNestedNode
+PASS: Exactly one target should inspect the clicked node.
+PASS: The nested frame's target should inspect the node.
+PASS: The inspected node should be #inner-target.
+PASS: The picker should consume the click before it reaches the nested frame's content.
+

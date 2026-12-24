@@ -1,0 +1,243 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-document-splicing-test-utilities.js"></script>
+<script>
+async function mouseMoveTo(x, y)
+{
+    await eventSender.asyncMouseMoveTo(x, y);
+    TestPage.dispatchEventToFrontend("MouseDone");
+}
+
+async function clickAt(x, y)
+{
+    await eventSender.asyncMouseMoveTo(x, y);
+    await eventSender.asyncMouseDown();
+    await eventSender.asyncMouseUp();
+    TestPage.dispatchEventToFrontend("MouseDone");
+}
+
+function uiInspectorHighlight()
+{
+    return new Promise((resolve) => {
+        testRunner.runUIScript(`(() => uiController.uiScriptComplete(JSON.stringify(uiController.contentsOfUserInterfaceItem("inspectorHighlight") ?? null)))()`, resolve);
+    });
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.DOM.NestedFrameElementSelection");
+
+    // #cross is a cross-site local root in its own process. It nests a same-site frame that shares that
+    // process without being a local root, so only that frame's own target can select its elements.
+    // #back nests a local root in the main frame's process, which nests such a frame in turn.
+
+    let pageTarget = WI.assumingMainTarget();
+    let rootTarget = null;
+    let nestedTarget = null;
+    let mainRootTarget = null;
+    let mainNestedTarget = null;
+    let drawsInUIProcess = false;
+    let rootOrigins = new Map;
+    let inspected = [];
+
+    function rectsExpression(hook) {
+        return `JSON.stringify(Array.from(internals.${hook}(), (rect) => [rect.x, rect.y, rect.width, rect.height].join()))`;
+    }
+
+    async function pollRects(evaluate, expectedCount) {
+        let rects = [];
+        for (let attempt = 0; attempt < 50; ++attempt) {
+            rects = JSON.parse(await evaluate());
+            if (rects.length === expectedCount)
+                break;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return rects.sort();
+    }
+
+    async function readUIInspectorHighlight() {
+        let {result: promise} = await pageTarget.RuntimeAgent.evaluate.invoke({expression: "uiInspectorHighlight()", objectGroup: "test"});
+        let {result} = await pageTarget.RuntimeAgent.awaitPromise.invoke({promiseObjectId: promise.objectId, returnByValue: true});
+        return JSON.parse(result.value);
+    }
+
+    // The UI process draws in page coordinates, so map them back by the root's offset in the page.
+    async function uiRects(target) {
+        let ui = await readUIInspectorHighlight();
+        let [x, y] = rootOrigins.get(target) ?? [0, 0];
+        let rects = [];
+        for (let frame of ui?.inspectorHighlight?.frames ?? []) {
+            for (let {bounds} of frame.nodes)
+                rects.push(...repeated([bounds.x - x, bounds.y - y, bounds.width, bounds.height].map(Math.round).join(), 4));
+        }
+        return JSON.stringify(rects);
+    }
+
+    function localRootRects(target, expectedCount) {
+        if (drawsInUIProcess)
+            return pollRects(() => uiRects(target), expectedCount);
+        return pollRects(() => evaluateInFrameTarget(target, rectsExpression("inspectorLocalRootHighlightRects")), expectedCount);
+    }
+
+    function pageRects(expectedCount) {
+        return pollRects(() => InspectorTest.evaluateInPage(rectsExpression("inspectorHighlightRects")), expectedCount);
+    }
+
+    function repeated(rect, count) {
+        return Array(count).fill(rect);
+    }
+
+    async function mouse(expression) {
+        await Promise.all([
+            InspectorTest.awaitEvent("MouseDone"),
+            InspectorTest.evaluateInPage(expression),
+        ]);
+    }
+
+    // After the first DOM.inspect, wait a little so a late duplicate fails this case instead of the next.
+    async function pollInspected() {
+        for (let attempt = 0; attempt < 50 && !inspected.length; ++attempt)
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return inspected.splice(0);
+    }
+
+    function countMouseDowns(target) {
+        return evaluateInFrameTarget(target, `window.mouseDownCount = 0; document.addEventListener("mousedown", () => ++window.mouseDownCount, true);`);
+    }
+
+    function enableInspectMode(target) {
+        return target.DOMAgent.setInspectModeEnabled.invoke({enabled: true, ...WI.DOMManager.buildHighlightConfigs()});
+    }
+
+    suite.addTestCase({
+        name: "Setup",
+        description: "Resolve the local roots and their nested same-site frames, and enable inspect mode on every target.",
+        async test() {
+            rootTarget = await frameTargetForURLContainingWhenReady("highlight-nested-root-frame.html?root=pick");
+            nestedTarget = await frameTargetForURLContainingWhenReady("hover-inner-frame.html?root=pick");
+            InspectorTest.expectNotNull(rootTarget, "Should find the cross-site root frame target.");
+            InspectorTest.expectNotNull(nestedTarget, "Should find the nested same-site frame target.");
+            InspectorTest.expectThat(rootTarget !== nestedTarget, "The nested frame and its root should be distinct targets.");
+
+            mainRootTarget = await frameTargetForURLContainingWhenReady("highlight-nested-root-frame.html?root=back-main");
+            mainNestedTarget = await frameTargetForURLContainingWhenReady("hover-inner-frame.html?root=back-main");
+            InspectorTest.expectNotNull(mainRootTarget, "Should find the local root frame target in the main frame's process.");
+            InspectorTest.expectNotNull(mainNestedTarget, "Should find the frame target nested in that local root.");
+
+            drawsInUIProcess = !!(await readUIInspectorHighlight());
+            rootOrigins.set(rootTarget, [0, 0]);
+            // #back is at 0, 160 in the page, and its nested local root at 20, 30 in #back.
+            rootOrigins.set(mainRootTarget, [20, 190]);
+
+            // Record DOM.inspect from frame targets without revealing the node in the page tree.
+            WI.domManager.inspectElementInFrameTarget = (target, nodeId) => {
+                let node = WI.domManager.nodeForIdInFrameTarget(nodeId, target);
+                inspected.push({target, id: node?.getAttribute("id") ?? null});
+            };
+
+            await countMouseDowns(nestedTarget);
+            await countMouseDowns(mainNestedTarget);
+
+            await enableInspectMode(pageTarget);
+            await enableInspectMode(rootTarget);
+            await enableInspectMode(nestedTarget);
+            await enableInspectMode(mainRootTarget);
+            await enableInspectMode(mainNestedTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "HoverRootNode",
+        description: "Control: hovering a node of the cross-site root should highlight it.",
+        async test() {
+            await mouse("mouseMoveTo(350, 20)");
+            InspectorTest.expectShallowEqual(await localRootRects(rootTarget, 4), repeated("300,10,100,20", 4), "The root should draw #root-target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "HoverNestedNode",
+        description: "Hovering a node of the same-site frame nested in the cross-site root should highlight it.",
+        async test() {
+            await mouse("mouseMoveTo(60, 60)");
+            InspectorTest.expectShallowEqual(await localRootRects(rootTarget, 4), repeated("20,30,240,60", 4), "The root should draw the nested #inner-target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ClickNestedNode",
+        description: "Clicking a node of the nested same-site frame should select it through its own target and not reach the page.",
+        async test() {
+            await mouse("clickAt(60, 60)");
+
+            let results = await pollInspected();
+            InspectorTest.expectEqual(results.length, 1, "Exactly one target should inspect the clicked node.");
+            InspectorTest.expectThat(results[0]?.target === nestedTarget, "The nested frame's target should inspect the node.");
+            InspectorTest.expectEqual(results[0]?.id, "inner-target", "The inspected node should be #inner-target.");
+
+            let mouseDownCount = await evaluateInFrameTarget(nestedTarget, "window.mouseDownCount");
+            InspectorTest.expectEqual(mouseDownCount, 0, "The picker should consume the click before it reaches the nested frame's content.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "ClickRootNode",
+        description: "Control: clicking a node of the cross-site root should select it through the root's target.",
+        async test() {
+            // Selecting the nested node turned off the nested target's inspect mode, so turn it back on.
+            await enableInspectMode(nestedTarget);
+
+            await mouse("mouseMoveTo(350, 20)");
+            InspectorTest.expectShallowEqual(await localRootRects(rootTarget, 4), repeated("300,10,100,20", 4), "The root should draw #root-target again.");
+            await mouse("clickAt(350, 20)");
+
+            let results = await pollInspected();
+            InspectorTest.expectEqual(results.length, 1, "Exactly one target should inspect the clicked node.");
+            InspectorTest.expectThat(results[0]?.target === rootTarget, "The root's target should inspect the node.");
+            InspectorTest.expectEqual(results[0]?.id, "root-target", "The inspected node should be #root-target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "MainProcessHoverNestedNode",
+        description: "In the main frame's process, hovering a node of a frame nested inside another local root should highlight it once.",
+        async test() {
+            await mouse("mouseMoveTo(100, 240)");
+            InspectorTest.expectShallowEqual(await localRootRects(mainRootTarget, 4), repeated("20,30,240,60", 4), "The local root should draw the nested #inner-target.");
+            InspectorTest.expectShallowEqual(await pageRects(0), [], "The page should not also draw a highlight.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "MainProcessClickNestedNode",
+        description: "In the main frame's process, clicking a node of a frame nested inside another local root should select it through its own target and not reach the page.",
+        async test() {
+            await mouse("clickAt(100, 240)");
+
+            let results = await pollInspected();
+            InspectorTest.expectEqual(results.length, 1, "Exactly one target should inspect the clicked node.");
+            InspectorTest.expectThat(results[0]?.target === mainNestedTarget, "The nested frame's target should inspect the node.");
+            InspectorTest.expectEqual(results[0]?.id, "inner-target", "The inspected node should be #inner-target.");
+
+            let mouseDownCount = await evaluateInFrameTarget(mainNestedTarget, "window.mouseDownCount");
+            InspectorTest.expectEqual(mouseDownCount, 0, "The picker should consume the click before it reaches the nested frame's content.");
+
+            for (let target of [pageTarget, rootTarget, nestedTarget, mainRootTarget, mainNestedTarget])
+                await target.DOMAgent.setInspectModeEnabled.invoke({enabled: false});
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<style>
+body { margin: 0; }
+iframe { position: absolute; width: 400px; height: 150px; border: 0; }
+</style>
+<body onload="runTest()">
+<p>Tests that inspect mode highlights and selects a node in a same-site frame nested inside a cross-site iframe.</p>
+<iframe id="cross" src="http://localhost:8000/site-isolation/inspector/dom/resources/highlight-nested-root-frame.html?root=pick" style="left: 0; top: 0"></iframe>
+<iframe id="back" src="http://localhost:8000/site-isolation/inspector/dom/resources/highlight-nested-root-frame.html?root=back&nest=main" style="left: 0; top: 160px"></iframe>
+</body>
