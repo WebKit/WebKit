@@ -97,7 +97,6 @@
 #import <WebCore/DragImage.h>
 #import <WebCore/EditingHTMLConverter.h>
 #import <WebCore/Editor.h>
-#import <WebCore/EditorDeleteAction.h>
 #import <WebCore/Element.h>
 #import <WebCore/EventHandler.h>
 #import <WebCore/FloatRect.h>

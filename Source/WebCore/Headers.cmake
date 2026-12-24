@@ -1386,7 +1386,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     editing/EditingInlines.h
     editing/EditingStyle.h
     editing/Editor.h
-    editing/EditorDeleteAction.h
     editing/EditorInsertAction.h
     editing/EditorInternalCommand.h
     editing/FindOptions.h
