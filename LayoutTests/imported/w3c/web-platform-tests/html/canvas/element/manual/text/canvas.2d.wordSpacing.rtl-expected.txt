@@ -1,0 +1,6 @@
+
+PASS wordSpacing applies to a space between words (ltr)
+PASS wordSpacing applies to a space at the end (ltr)
+PASS wordSpacing applies to a space between words (rtl)
+PASS wordSpacing applies to a space at the end (rtl)
+

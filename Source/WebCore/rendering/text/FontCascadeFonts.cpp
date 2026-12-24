@@ -944,9 +944,7 @@ ShapedTextAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAndDispla
     if (*cacheEntry)
         return cacheEntry->get();
 
-    auto result = fontCascade.codePathForShaping(run) == FontCascadeCodePath::Complex
-        ? fontCascade.layoutComplexText(run)
-        : fontCascade.layoutSimpleText(run);
+    auto result = fontCascade.layoutTextWithoutCache(run);
     result.flatten();
 
     *cacheEntry = WTF::makeUnique<ShapedTextAndDisplayList>(WTF::move(result));

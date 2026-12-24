@@ -3060,8 +3060,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     rendering/svg/legacy/LegacyRenderSVGModelObject.h
 
-    rendering/text/ClusterFontRuns.h
-    rendering/text/ComplexTextController.h
+    rendering/text/ComplexTextBuilder.h
     rendering/text/ControlCharacterDisplay.h
     rendering/text/FontCascade.h
     rendering/text/FontCascadeCache.h

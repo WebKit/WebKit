@@ -151,6 +151,7 @@ public:
     WEBCORE_EXPORT ShapedText layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
 
 private:
+    ShapedText layoutTextWithoutCache(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
     ShapedText layoutSimpleText(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
     float width(CodePath, const TextRun&, GlyphOverflow* = nullptr) const;
@@ -162,10 +163,7 @@ private:
 
     const Font* fontForEmphasisMark(const AtomString&) const;
 
-    ShapedText layoutComplexText(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
-
     friend struct WidthIterator;
-    friend class ComplexTextController;
     friend class FontCascadeFonts;
 
 public:

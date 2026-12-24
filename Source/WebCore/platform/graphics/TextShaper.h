@@ -31,6 +31,7 @@
 #include <WebCore/TextFlags.h>
 #include <WebCore/WritingMode.h>
 #include <wtf/ForbidHeapAllocation.h>
+#include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -47,6 +48,7 @@ struct PrecomposedCluster {
 };
 
 struct ShapedGlyphRun {
+    RefPtr<const Font> font;
     Vector<Glyph, 64> glyphs;
     Vector<FloatSize, 64> advances;
     Vector<FloatPoint, 64> origins;
