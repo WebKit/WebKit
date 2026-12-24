@@ -293,7 +293,7 @@ JSArray* JSModuleLoader::dependencyKeysIfEvaluated(JSGlobalObject* globalObject,
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    Identifier ident = Identifier::fromString(vm, key);
+    Identifier ident = Identifier::fromString(vm, key.impl());
 
     auto iter = m_moduleMap.find({ ident.impl(), ScriptFetchParameters::Type::JavaScript });
 
@@ -530,10 +530,10 @@ Identifier JSModuleLoader::resolve(JSGlobalObject* globalObject, const Identifie
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    JSValue nameValue = name.isSymbol() || name.isNull() ? jsUndefined() : jsString(vm, name.string().impl());
+    JSValue nameValue = name.isSymbol() || name.isNull() ? jsUndefined() : jsString(vm, name.impl());
     RETURN_IF_EXCEPTION(scope, { });
 
-    JSValue referrerValue = referrer.isSymbol() || referrer.isNull() ? jsUndefined() : jsString(vm, referrer.string().impl());
+    JSValue referrerValue = referrer.isSymbol() || referrer.isNull() ? jsUndefined() : jsString(vm, referrer.impl());
     RETURN_IF_EXCEPTION(scope, { });
 
     RELEASE_AND_RETURN(scope, resolve(globalObject, nameValue, referrerValue, WTF::move(scriptFetcher), useImportMap));

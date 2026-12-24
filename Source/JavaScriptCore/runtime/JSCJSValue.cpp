@@ -380,13 +380,13 @@ RefPtr<StringImpl> JSValue::toWTFStringSlowCase(JSGlobalObject* globalObject) co
     if (isDouble())
         return vm.numericStrings.add(asDouble());
     if (isTrue())
-        return Identifiers::trueAtom().string().impl();
+        return Identifiers::trueAtom().impl();
     if (isFalse())
-        return Identifiers::falseAtom().string().impl();
+        return Identifiers::falseAtom().impl();
     if (isNull())
-        return Identifiers::nullKeywordAtom().string().impl();
+        return Identifiers::nullKeywordAtom().impl();
     if (isUndefined())
-        return Identifiers::undefinedAtom().string().impl();
+        return Identifiers::undefinedAtom().impl();
     JSString* string = toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     RELEASE_AND_RETURN(scope, RefPtr<StringImpl> { string->value(globalObject) });

@@ -39,8 +39,8 @@ namespace JSC::DFG {
 LazyJSValue LazyJSValue::knownStringImpl(Graph& graph, char16_t character)
 {
     if (character <= maxSingleCharacterString)
-        return knownStringImpl(WTF::AtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).impl());
-    return knownStringImpl(graph.m_localStrings.add(AtomString { span(character) }).iterator->impl());
+        return knownStringImpl(WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).impl());
+    return knownStringImpl(graph.m_localStrings.add(AtomStringImpl::add(span(character))).iterator->get());
 }
 
 LazyJSValue LazyJSValue::newString(Graph& graph, const String& string)
@@ -52,7 +52,7 @@ LazyJSValue LazyJSValue::newString(Graph& graph, const String& string)
         if (character <= maxSingleCharacterString)
             return LazyJSValue(graph.freeze(graph.m_vm.smallStrings.singleCharacterString(static_cast<unsigned char>(character))));
     }
-    return knownStringImpl(graph.m_localStrings.add(AtomString { string }).iterator->impl());
+    return knownStringImpl(graph.m_localStrings.add(AtomStringImpl::add(string.impl())).iterator->get());
 }
 
 JSValue LazyJSValue::getValue(VM& vm) const

@@ -598,11 +598,11 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
             if (constructorName.isEmpty())
                 emitThrowTypeError("Cannot call a constructor without |new|"_s);
             else {
-                auto errorMessageStr = tryMakeString("Cannot call a constructor "_s, constructorName, " without |new|"_s);
+                RefPtr errorMessageStr = tryMakeString("Cannot call a constructor "_s, constructorName, " without |new|"_s).releaseImpl();
                 if (!errorMessageStr)
                     emitThrowTypeError("Cannot call a constructor without |new|"_s);
                 else
-                    emitThrowTypeError(errorMessageStr);
+                    emitThrowTypeError(errorMessageStr.get());
             }
             return;
         }
@@ -614,11 +614,11 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
             if (constructorName.isEmpty())
                 emitThrowTypeError("Cannot call a class constructor without |new|"_s);
             else {
-                auto errorMessageStr = tryMakeString("Cannot call a class constructor "_s, constructorName, " without |new|"_s);
+                RefPtr errorMessageStr = tryMakeString("Cannot call a class constructor "_s, constructorName, " without |new|"_s).releaseImpl();
                 if (!errorMessageStr)
                     emitThrowTypeError("Cannot call a class constructor without |new|"_s);
                 else
-                    emitThrowTypeError(errorMessageStr);
+                    emitThrowTypeError(errorMessageStr.get());
             }
             return;
         }
@@ -4192,11 +4192,11 @@ RegisterID* BytecodeGenerator::emitReturn(RegisterID* src)
                 if (className.isEmpty())
                     emitThrowTypeError("Cannot return a non-object type in the constructor of a derived class."_s);
                 else {
-                    auto errorMessageStr = tryMakeString("Cannot return a non-object type in the constructor of a derived class "_s, className, "."_s);
+                    RefPtr errorMessageStr = tryMakeString("Cannot return a non-object type in the constructor of a derived class "_s, className, "."_s).releaseImpl();
                     if (!errorMessageStr) [[unlikely]]
                         emitThrowTypeError("Cannot return a non-object type in the constructor of a derived class."_s);
                     else
-                        emitThrowTypeError(errorMessageStr);
+                        emitThrowTypeError(errorMessageStr.get());
                 }
 
                 emitLabel(isUndefinedLabel.get());
@@ -4965,7 +4965,7 @@ void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, U
     OpThrowStaticError::emit(this, addConstantValue(addStringConstant(message)), errorType);
 }
 
-void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, const String& message)
+void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, StringImpl* message)
 {
     emitThrowStaticError(errorType, Identifier::fromString(m_vm, message).impl());
 }
@@ -4985,7 +4985,7 @@ void BytecodeGenerator::emitThrowTypeError(UniquedStringImpl* message)
     emitThrowStaticError(ErrorTypeWithExtension::TypeError, message);
 }
 
-void BytecodeGenerator::emitThrowTypeError(const String& message)
+void BytecodeGenerator::emitThrowTypeError(StringImpl* message)
 {
     emitThrowStaticError(ErrorTypeWithExtension::TypeError, message);
 }
@@ -5896,11 +5896,11 @@ void BytecodeGenerator::emitRequireObjectCoercibleForDestructuring(RegisterID* v
     OpJnundefinedOrNull::emit(this, value, target->bind(m_writer));
 
     if (propertyName) {
-        auto errorMessageStr = tryMakeString("Cannot destructure property '"_s, StringView { propertyName }, "' from null or undefined value"_s);
+        RefPtr errorMessageStr = tryMakeString("Cannot destructure property '"_s, StringView { propertyName }, "' from null or undefined value"_s).releaseImpl();
         if (!errorMessageStr) [[unlikely]]
             emitThrowTypeError("Cannot destructure null or undefined value"_s);
         else
-            emitThrowTypeError(errorMessageStr);
+            emitThrowTypeError(errorMessageStr.get());
     } else
         emitThrowTypeError("Cannot destructure null or undefined value"_s);
 

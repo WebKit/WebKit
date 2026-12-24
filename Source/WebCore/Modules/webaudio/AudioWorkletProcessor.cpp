@@ -110,7 +110,7 @@ static JSObject* constructFrozenKeyValueObject(VM& vm, JSGlobalObject& globalObj
         unsigned jsArraySize = pair.value->containsConstantValue() ? 1 : pair.value->size();
         auto* array = constructJSFloat32Array(vm, globalObject, jsArraySize, pair.value->span());
         RETURN_IF_EXCEPTION(scope, nullptr);
-        object->putInline(&globalObject, Identifier::fromString(vm, pair.key), array, slot);
+        object->putInline(&globalObject, Identifier::fromString(vm, pair.key.impl()), array, slot);
         RETURN_IF_EXCEPTION(scope, nullptr);
     }
     JSC::objectConstructorFreeze(&globalObject, object);
@@ -214,7 +214,7 @@ static bool copyDataFromParameterMapToJSObject(VM& vm, JSGlobalObject& globalObj
         return false;
 
     for (auto& pair : borrow(paramValuesMap)) {
-        auto* jsTypedArray = dynamicDowncast<JSFloat32Array>(jsObject->get(&globalObject, Identifier::fromString(vm, pair.key)));
+        auto* jsTypedArray = dynamicDowncast<JSFloat32Array>(jsObject->get(&globalObject, Identifier::fromString(vm, pair.key.impl())));
         RETURN_IF_EXCEPTION(scope, false);
         if (!jsTypedArray)
             return false;

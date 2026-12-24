@@ -36,19 +36,19 @@ namespace JSC  {
 inline Identifier::Identifier(std::span<const Latin1Character> string)
     : m_string(add(string))
 {
-    ASSERT(m_string.impl()->isAtom());
+    ASSERT(m_string->isAtom());
 }
 
 inline Identifier::Identifier(std::span<const char16_t> string)
     : m_string(add(string))
 {
-    ASSERT(m_string.impl()->isAtom());
+    ASSERT(m_string->isAtom());
 }
 
 ALWAYS_INLINE Identifier::Identifier(ASCIILiteral literal)
     : m_string(add(literal))
 {
-    ASSERT(m_string.impl()->isAtom());
+    ASSERT(m_string->isAtom());
 }
 
 inline Identifier::Identifier(AtomStringImpl* string)
@@ -60,31 +60,16 @@ inline Identifier::Identifier(AtomStringImpl* string)
 #endif
 }
 
-inline Identifier::Identifier(const AtomString& string)
-    : m_string(string)
-{
-#ifndef NDEBUG
-    if (!string.isNull())
-        ASSERT_WITH_MESSAGE(!string.length() || string.impl()->isSymbol() || AtomStringImpl::isInAtomStringTable(string.impl()), "The atom string is not in the atom string table!");
-#endif
-}
-
-inline Identifier::Identifier(const String& string)
-    : m_string(add(string.impl()))
-{
-    ASSERT(m_string.impl()->isAtom());
-}
-
 inline Identifier::Identifier(StringImpl* rep)
     : m_string(add(rep))
 {
-    ASSERT(m_string.impl()->isAtom());
+    ASSERT(m_string->isAtom());
 }
 
 inline Ref<AtomStringImpl> Identifier::add(ASCIILiteral literal)
 {
     if (literal.length() == 1)
-        return *WTF::AtomStrings::singleCharacterAtom(literal.codeUnitAt(0)).impl();
+        return *WTF::StaticAtomStrings::singleCharacterAtom(literal.codeUnitAt(0)).impl();
     return AtomStringImpl::add(literal);
 }
 
@@ -94,7 +79,7 @@ Ref<AtomStringImpl> Identifier::add(std::span<const T> string)
     if (string.size() == 1) {
         T c = string.front();
         if (canUseSingleCharacterString(c))
-            return *WTF::AtomStrings::singleCharacterAtom(static_cast<Latin1Character>(c)).impl();
+            return *WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(c)).impl();
     }
     if (string.empty())
         return *static_cast<AtomStringImpl*>(StringImpl::empty());
@@ -156,9 +141,9 @@ inline Identifier Identifier::fromString(VM&, std::span<const char16_t> s)
     return Identifier(s);
 }
 
-inline Identifier Identifier::fromString(VM&, const String& string)
+inline Identifier Identifier::fromString(VM&, StringImpl* string)
 {
-    return Identifier(string.impl());
+    return Identifier(string);
 }
 
 inline Identifier Identifier::fromString(VM&, AtomStringImpl* atomStringImpl)
@@ -171,11 +156,6 @@ inline Identifier Identifier::fromString(VM&, Ref<AtomStringImpl>&& atomStringIm
     return Identifier(WTF::move(atomStringImpl));
 }
 
-inline Identifier Identifier::fromString(VM&, const AtomString& atomString)
-{
-    return Identifier(atomString);
-}
-
 inline Identifier Identifier::fromString(VM&, SymbolImpl* symbolImpl)
 {
     return Identifier(static_cast<StringImpl*>(symbolImpl));
@@ -185,14 +165,14 @@ inline JSValue identifierToJSValue(VM& vm, const Identifier& identifier)
 {
     if (identifier.isSymbol())
         return Symbol::create(vm, static_cast<SymbolImpl&>(*identifier.impl()));
-    return jsString(vm, identifier.string().impl());
+    return jsString(vm, identifier.impl());
 }
 
 inline JSValue identifierToSafePublicJSValue(VM& vm, const Identifier& identifier) 
 {
     if (identifier.isSymbol() && !identifier.isPrivateName())
         return Symbol::create(vm, static_cast<SymbolImpl&>(*identifier.impl()));
-    return jsString(vm, identifier.string().impl());
+    return jsString(vm, identifier.impl());
 }
 
 } // namespace JSC

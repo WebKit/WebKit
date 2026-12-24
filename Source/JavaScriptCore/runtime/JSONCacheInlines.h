@@ -35,6 +35,7 @@
 #include <wtf/MathExtras.h>
 #include <wtf/SIMDHelpers.h>
 #include <wtf/UnalignedAccess.h>
+#include <wtf/text/AtomStrings.h>
 
 namespace JSC {
 
@@ -114,7 +115,7 @@ template<typename CharacterType>
 ALWAYS_INLINE Ref<AtomStringImpl> JSONCache::makeIdentifier(VM& vm, std::span<const CharacterType> characters)
 {
     if (characters.empty())
-        return *emptyAtom().impl();
+        return *WTF::StaticAtomStrings::emptyAtom().impl();
 
     auto firstCharacter = characters.front();
     if (characters.size() == 1) {
@@ -143,7 +144,7 @@ template<typename CharacterType>
 ALWAYS_INLINE AtomStringImpl* JSONCache::existingIdentifier(VM& vm, std::span<const CharacterType> characters)
 {
     if (characters.empty())
-        return emptyAtom().impl();
+        return WTF::StaticAtomStrings::emptyAtom().impl();
 
     auto firstCharacter = characters.front();
     if (characters.size() == 1) {

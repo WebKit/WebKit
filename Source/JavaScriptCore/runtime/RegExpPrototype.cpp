@@ -844,7 +844,7 @@ static NEVER_INLINE JSArray* tryAddToRegExpSplitCache(JSGlobalObject* globalObje
 
                 DeferGC defer(vm);
                 string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
-                    return jsString(vm, identifier.string().impl());
+                    return jsString(vm, identifier.impl());
                 });
             }
         } else {
@@ -1411,7 +1411,7 @@ static inline RefPtr<StringImpl> getSubstitution(JSGlobalObject* globalObject, S
                 size_t groupNameEndIndex = find(replacement, '>', groupNameStartIndex);
                 if (groupNameEndIndex != notFound) {
                     RefPtr<StringImpl> groupName = substring(replacement, groupNameStartIndex, groupNameEndIndex - groupNameStartIndex);
-                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, String { groupName.get() }));
+                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, groupName.get()));
                     RETURN_IF_EXCEPTION(scope, nullptr);
                     if (!capture.isUndefined()) {
                         RefPtr<StringImpl> captureString = capture.toWTFString(globalObject);

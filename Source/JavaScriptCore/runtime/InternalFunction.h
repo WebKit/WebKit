@@ -55,7 +55,7 @@ public:
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
     JS_EXPORT_PRIVATE static Structure* createSubclassStructure(JSGlobalObject*, JSObject* newTarget, Structure*);
-    JS_EXPORT_PRIVATE static InternalFunction* createFunctionThatMasqueradesAsUndefined(VM&, JSGlobalObject*, unsigned length, const String& name, NativeFunction);
+    JS_EXPORT_PRIVATE static InternalFunction* createFunctionThatMasqueradesAsUndefined(VM&, JSGlobalObject*, unsigned length, StringImpl* name, NativeFunction);
 
     TaggedNativeFunction nativeFunctionFor(CodeSpecializationKind kind)
     {
@@ -94,7 +94,8 @@ protected:
     JS_EXPORT_PRIVATE InternalFunction(VM&, Structure*, NativeFunction functionForCall, NativeFunction functionForConstruct = nullptr);
 
     enum class PropertyAdditionMode { WithStructureTransition, WithoutStructureTransition };
-    JS_EXPORT_PRIVATE void finishCreation(VM&, unsigned length, const String& name, PropertyAdditionMode = PropertyAdditionMode::WithStructureTransition);
+    JS_EXPORT_PRIVATE void finishCreation(VM&, unsigned length, StringImpl* name, PropertyAdditionMode = PropertyAdditionMode::WithStructureTransition);
+    void finishCreation(VM& vm, unsigned length, ASCIILiteral name, PropertyAdditionMode nameAdditionMode = PropertyAdditionMode::WithStructureTransition) { finishCreation(vm, length, StringImpl::createOrNull(name).get(), nameAdditionMode); }
     DECLARE_DEFAULT_FINISH_CREATION;
 
     NODELETE JS_EXPORT_PRIVATE static CallData getConstructData(JSCell*);

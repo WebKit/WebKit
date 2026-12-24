@@ -51,6 +51,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/UUID.h>
 #include <wtf/text/AtomStringImpl.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/SymbolRegistry.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -783,11 +784,11 @@ public:
             SymbolImpl* symbol;
             VM& vm = decoder.vm();
             if (m_isRegistered) {
-                String str(buffer);
+                Ref key = StringImpl::create(buffer);
                 if (m_isPrivate)
-                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::privateSymbolForKey(*str.impl()).leakRef());
+                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::privateSymbolForKey(key.get()).leakRef());
                 else
-                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::symbolForKey(*str.impl()).leakRef());
+                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::symbolForKey(key.get()).leakRef());
             } else if (m_isWellKnownSymbol)
                 symbol = BuiltinNames::singleton().lookUpWellKnownSymbol(buffer);
             else
@@ -805,7 +806,7 @@ public:
         if (!m_length) {
             if (m_isSymbol)
                 return &SymbolImpl::createNullSymbol().leakRef();
-            return RefPtr { emptyAtom().impl() }.leakRef();
+            return RefPtr { WTF::StaticAtomStrings::emptyAtom().impl() }.leakRef();
         }
 
         return m_is8Bit ? create(span8()) : create(span16());

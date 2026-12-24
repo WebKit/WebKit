@@ -57,11 +57,11 @@ void MapPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* clearFunc = JSFunction::create(vm, globalObject, 0, Identifiers::clearAtom().string(), mapProtoFuncClear, ImplementationVisibility::Public);
+    JSFunction* clearFunc = JSFunction::create(vm, globalObject, 0, Identifiers::clearAtom().impl(), mapProtoFuncClear, ImplementationVisibility::Public);
     putDirectWithoutTransition(vm, Identifiers::clearAtom(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::clearPrivateName(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* deleteFunc = JSFunction::create(vm, globalObject, 1, Identifiers::deleteAtom().string(), mapProtoFuncDelete, ImplementationVisibility::Public, JSMapDeleteIntrinsic);
+    JSFunction* deleteFunc = JSFunction::create(vm, globalObject, 1, Identifiers::deleteAtom().impl(), mapProtoFuncDelete, ImplementationVisibility::Public, JSMapDeleteIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::deleteAtom(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::deletePrivateName(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
@@ -73,19 +73,19 @@ void MapPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     putDirectWithoutTransition(vm, Identifiers::forEachAtom(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::forEachPrivateName(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* getFunc = JSFunction::create(vm, globalObject, 1, Identifiers::getAtom().string(), mapProtoFuncGet, ImplementationVisibility::Public, JSMapGetIntrinsic);
+    JSFunction* getFunc = JSFunction::create(vm, globalObject, 1, Identifiers::getAtom().impl(), mapProtoFuncGet, ImplementationVisibility::Public, JSMapGetIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::getAtom(), getFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::getPrivateName(), getFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* hasFunc = JSFunction::create(vm, globalObject, 1, Identifiers::hasAtom().string(), mapProtoFuncHas, ImplementationVisibility::Public, JSMapHasIntrinsic);
+    JSFunction* hasFunc = JSFunction::create(vm, globalObject, 1, Identifiers::hasAtom().impl(), mapProtoFuncHas, ImplementationVisibility::Public, JSMapHasIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::hasAtom(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::hasPrivateName(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* keysFunc = JSFunction::create(vm, globalObject, 0, Identifiers::keysAtom().string(), mapProtoFuncKeys, ImplementationVisibility::Public, JSMapKeysIntrinsic);
+    JSFunction* keysFunc = JSFunction::create(vm, globalObject, 0, Identifiers::keysAtom().impl(), mapProtoFuncKeys, ImplementationVisibility::Public, JSMapKeysIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::keysAtom(), keysFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::keysPrivateName(), keysFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* setFunc = JSFunction::create(vm, globalObject, 2, Identifiers::setAtom().string(), mapProtoFuncSet, ImplementationVisibility::Public, JSMapSetIntrinsic);
+    JSFunction* setFunc = JSFunction::create(vm, globalObject, 2, Identifiers::setAtom().impl(), mapProtoFuncSet, ImplementationVisibility::Public, JSMapSetIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::setAtom(), setFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::setPrivateName(), setFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
@@ -97,7 +97,7 @@ void MapPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::sizeAtom(), sizeAccessor, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
     putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::sizePrivateName(), sizeAccessor, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
 
-    JSFunction* valuesFunc = JSFunction::create(vm, globalObject, 0, Identifiers::valuesAtom().string(), mapProtoFuncValues, ImplementationVisibility::Public, JSMapValuesIntrinsic);
+    JSFunction* valuesFunc = JSFunction::create(vm, globalObject, 0, Identifiers::valuesAtom().impl(), mapProtoFuncValues, ImplementationVisibility::Public, JSMapValuesIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::valuesAtom(), valuesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::valuesPrivateName(), valuesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 

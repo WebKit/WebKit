@@ -103,7 +103,7 @@ static JSValue getElementsArrayAttribute(JSGlobalObject& lexicalGlobalObject, co
     }
 
     std::optional<Vector<Ref<Element>>> elements = protect(thisObject.wrapped())->getElementsArrayAttributeForBindings(attributeName);
-    auto propertyName = PropertyName(Identifier::fromString(vm, attributeName.toString()));
+    auto propertyName = PropertyName(Identifier::fromString(vm, attributeName.toString().impl()));
     JSValue cachedValue = cachedObject->getDirect(vm, propertyName);
     if (!cachedValue.isEmpty()) {
         auto cachedElements = convert<IDLNullable<IDLFrozenArray<IDLInterface<Element>>>>(lexicalGlobalObject, cachedValue);

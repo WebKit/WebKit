@@ -1018,14 +1018,14 @@ public:
     {
     }
 
-    void reportWarning(const String& message) const final
+    void reportWarning(RefPtr<StringImpl>&& message) const final
     {
-        protect(m_globalObject->scriptExecutionContext())->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, message);
+        protect(m_globalObject->scriptExecutionContext())->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, String { WTF::move(message) });
     }
 
-    void reportError(const String& message) const final
+    void reportError(RefPtr<StringImpl>&& message) const final
     {
-        protect(m_globalObject->scriptExecutionContext())->addConsoleMessage(MessageSource::JS, MessageLevel::Error, message);
+        protect(m_globalObject->scriptExecutionContext())->addConsoleMessage(MessageSource::JS, MessageLevel::Error, String { WTF::move(message) });
     }
 
 private:

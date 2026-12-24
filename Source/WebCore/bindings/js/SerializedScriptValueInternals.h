@@ -114,7 +114,7 @@ struct SerializedScriptValueInternals {
     std::unique_ptr<WasmMemoryHandleArray> wasmMemoryHandlesArray { };
 #endif
     Vector<URLKeepingBlobAlive> blobHandles { };
-    Vector<AtomString> sharedStrings { };
+    Vector<RefPtr<AtomStringImpl>> sharedStrings { };
     uint64_t memoryCost { 0 };
 
     WEBCORE_EXPORT SerializedScriptValueInternals clone() const;

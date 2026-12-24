@@ -261,6 +261,9 @@ struct StaticAtomString {
     {
     }
 
+    // Static atoms are never destroyed, so this needs no reference. Null for nullAtomData.
+    AtomStringImpl* impl() const { SUPPRESS_MEMORY_UNSAFE_CAST return reinterpret_cast<AtomStringImpl*>(m_pointer); }
+
     StringImpl::StaticStringImpl* m_pointer;
 };
 static_assert(sizeof(AtomString) == sizeof(StaticAtomString), "AtomString and StaticAtomString must be the same size!");

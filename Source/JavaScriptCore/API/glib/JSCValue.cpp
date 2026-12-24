@@ -1115,12 +1115,12 @@ static void jscValueObjectDefinePropertyAccessor(JSCValue* value, const char* pr
             closure = adoptGRef(g_cclosure_new_swap(getter, userData, reinterpret_cast<GClosureNotify>(reinterpret_cast<GCallback>(destroyNotify))));
         else
             closure = adoptGRef(g_cclosure_new(getter, userData, reinterpret_cast<GClosureNotify>(reinterpret_cast<GCallback>(destroyNotify))));
-        auto function = JSC::JSCCallbackFunction::create(vm, globalObject, "get"_s, functionType, nullptr, WTF::move(closure), propertyType, Vector<GType> { });
+        auto function = JSC::JSCCallbackFunction::create(vm, globalObject, "get"_si.get(), functionType, nullptr, WTF::move(closure), propertyType, Vector<GType> { });
         descriptor.setGetter(function);
     }
     if (setter) {
         GRefPtr<GClosure> closure = adoptGRef(g_cclosure_new(setter, userData, getter ? nullptr : reinterpret_cast<GClosureNotify>(reinterpret_cast<GCallback>(destroyNotify))));
-        auto function = JSC::JSCCallbackFunction::create(vm, globalObject, "set"_s, functionType, nullptr, WTF::move(closure), G_TYPE_NONE, Vector<GType> { propertyType });
+        auto function = JSC::JSCCallbackFunction::create(vm, globalObject, "set"_si.get(), functionType, nullptr, WTF::move(closure), G_TYPE_NONE, Vector<GType> { propertyType });
         descriptor.setSetter(function);
     }
     object->methodTable()->defineOwnProperty(object, globalObject, name->identifier(vm.ptr()), descriptor, true);
@@ -1182,7 +1182,7 @@ static GRefPtr<JSCValue> jscValueFunctionCreate(JSCContext* context, const char*
     JSC::JSGlobalObject* globalObject = toJS(jscContextGetJSContext(context));
     Ref vm = globalObject->vm();
     JSC::JSLockHolder locker(vm);
-    auto* functionObject = toRef(JSC::JSCCallbackFunction::create(vm, globalObject, name ? String::fromUTF8(name) : "anonymous"_s,
+    auto* functionObject = toRef(JSC::JSCCallbackFunction::create(vm, globalObject, (name ? String::fromUTF8(name) : "anonymous"_s).impl(),
         JSC::JSCCallbackFunction::Type::Function, nullptr, WTF::move(closure), returnType, WTF::move(parameters)));
     return jscContextGetOrCreateValue(context, functionObject);
 }

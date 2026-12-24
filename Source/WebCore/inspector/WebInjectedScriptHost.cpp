@@ -210,7 +210,7 @@ static JSObject* objectForEventTargetListeners(VM& vm, JSGlobalObject* exec, Eve
         if (listenersForEventIndex) {
             if (!listeners)
                 listeners = JSC::constructEmptyObject(exec);
-            listeners->putDirect(vm, Identifier::fromString(vm, eventType), listenersForEvent);
+            listeners->putDirect(vm, Identifier::fromString(vm, eventType.impl()), listenersForEvent);
         }
     }
 

@@ -2809,7 +2809,7 @@ JSValueRef JSIPC::serializedTypeInfo(JSContextRef context, JSObjectRef thisObjec
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
         }
 
-        object->putDirect(vm, JSC::Identifier::fromString(vm, String(type.name)), membersArray);
+        object->putDirect(vm, JSC::Identifier::fromString(vm, String(type.name).impl()), membersArray);
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
     }
 
@@ -2869,7 +2869,7 @@ JSValueRef JSIPC::serializedEnumInfo(JSContextRef context, JSObjectRef thisObjec
         enumObject->putDirect(vm, JSC::Identifiers::sizeAtom(), JSC::jsNumber(enumeration.size));
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-        object->putDirect(vm, JSC::Identifier::fromString(vm, String(enumeration.name)), enumObject);
+        object->putDirect(vm, JSC::Identifier::fromString(vm, String(enumeration.name).impl()), enumObject);
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
     }
 

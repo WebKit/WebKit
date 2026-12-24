@@ -589,7 +589,7 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serializeMapping(JSC::JSObject& 
         RefPtr serializedValue = serializeNested(NestingLevels::Entry, propertyValue, childObjectDepth, maxDomDepth);
         RETURN_IF_EXCEPTION(scope, nullptr);
         auto entry = JSON::Array::create();
-        entry->pushString(key.string().impl());
+        entry->pushString(key.string());
         entry->pushObject(serializedValue.releaseNonNull());
         entries->pushArray(WTF::move(entry));
     }
@@ -1171,7 +1171,7 @@ public:
         : m_state(state)
         , m_globalObject(state.globalObject())
         , m_vm(state.globalObject().vm())
-        , m_sessionNodePropertyName(JSC::Identifier::fromString(m_vm, sessionNodePropertyName))
+        , m_sessionNodePropertyName(JSC::Identifier::fromString(m_vm, sessionNodePropertyName.impl()))
     {
     }
 
@@ -1271,7 +1271,7 @@ public:
         : m_state(state)
         , m_globalObject(state.globalObject())
         , m_vm(state.globalObject().vm())
-        , m_sessionNodePropertyName(JSC::Identifier::fromString(m_vm, sessionNodePropertyName))
+        , m_sessionNodePropertyName(JSC::Identifier::fromString(m_vm, sessionNodePropertyName.impl()))
         , m_callerDocument(state.document())
     {
     }

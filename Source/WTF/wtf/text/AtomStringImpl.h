@@ -63,6 +63,10 @@ public:
 #if USE(CF)
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> add(CFStringRef);
 #endif
+#ifdef __OBJC__
+    // Null NSString results in a null RefPtr.
+    static RefPtr<AtomStringImpl> add(NSString *string) { return add((__bridge CFStringRef)string); }
+#endif
 
 #if ASSERT_ENABLED
     WTF_EXPORT_PRIVATE static bool isInAtomStringTable(StringImpl*);
