@@ -36,6 +36,7 @@
 #include "RegExpGlobalDataInlines.h"
 #include "RegExpObject.h"
 #include <wtf/Range.h>
+#include <wtf/SIMDHelpers.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringSearch.h>
 
@@ -701,6 +702,114 @@ static ALWAYS_INLINE JSString* jsSpliceSubstrings(JSGlobalObject* globalObject, 
         return nullptr; \
     } while (false)
 
+// Reports every non-overlapping occurrence of a pattern of two or more characters in one SIMD pass, so an
+// occurrence costs no new search. Returns notFound when done or when onMatch returns false, otherwise the index
+// from which a general searcher has to continue because false candidates are too dense for this scan.
+template<typename OnMatch>
+static ALWAYS_INLINE size_t forEachLatin1Occurrence(std::span<const Latin1Character> input, std::span<const Latin1Character> pattern, const OnMatch& onMatch)
+{
+    size_t patternLength = pattern.size();
+    ASSERT(patternLength >= 2);
+    if (input.size() < patternLength)
+        return notFound;
+    size_t maxIndex = input.size() - patternLength;
+    const auto* subject = std::bit_cast<const uint8_t*>(input.data());
+    const auto* needle = std::bit_cast<const uint8_t*>(pattern.data());
+    uint8_t first = needle[0];
+    uint8_t last = needle[patternLength - 1];
+
+    constexpr size_t stride = SIMD::stride<uint8_t>;
+    constexpr unsigned bitsPerLane = SIMD::bitsPerLaneInMask<uint8_t>;
+    auto firstVector = SIMD::splat(first);
+    auto lastVector = SIMD::splat(last);
+    auto candidatesAt = [&](size_t index) ALWAYS_INLINE_LAMBDA {
+        return SIMD::bitAnd2(SIMD::equal(SIMD::load(subject + index), firstVector), SIMD::equal(SIMD::load(subject + index + patternLength - 1), lastVector));
+    };
+    auto middleMatches = [&](size_t index) ALWAYS_INLINE_LAMBDA {
+        for (size_t j = 1; j < patternLength - 1; ++j) {
+            if (subject[index + j] != needle[j])
+                return false;
+        }
+        return true;
+    };
+
+    // Verifying a false candidate costs up to patternLength comparisons. Once more of them follow the last occurrence
+    // than one AdaptiveStringSearcher search accepts, hand it the rest so it can switch to Boyer-Moore-Horspool.
+    unsigned failuresSinceLastOccurrence = 0;
+    // Candidates below this index overlap an occurrence already reported.
+    size_t nextIndex = 0;
+    size_t resumeIndex = notFound;
+    enum class Visit : uint8_t { Continue, Stop, Bailout };
+    auto visit = [&](size_t blockStart, auto candidates) ALWAYS_INLINE_LAMBDA {
+        uint64_t mask = SIMD::laneMask(candidates);
+        while (mask) {
+            size_t offset = std::countr_zero(mask) / bitsPerLane;
+            size_t clearedBits = (offset + 1) * bitsPerLane;
+            mask = clearedBits >= 64 ? 0 : mask & (~0ULL << clearedBits);
+            size_t position = blockStart + offset;
+            if (position < nextIndex)
+                continue;
+            if (middleMatches(position)) {
+                if (!onMatch(position))
+                    return Visit::Stop;
+                nextIndex = position + patternLength;
+                failuresSinceLastOccurrence = 0;
+                continue;
+            }
+            if (++failuresSinceLastOccurrence > WTF::AdaptiveStringSearcherBase::initialSearchFailureThreshold) {
+                resumeIndex = position + 1;
+                return Visit::Bailout;
+            }
+        }
+        return Visit::Continue;
+    };
+
+    size_t i = 0;
+    while (i + 4 * stride <= maxIndex + 1) {
+        auto candidates0 = candidatesAt(i);
+        auto candidates1 = candidatesAt(i + stride);
+        auto candidates2 = candidatesAt(i + 2 * stride);
+        auto candidates3 = candidatesAt(i + 3 * stride);
+        if (!SIMD::isNonZero(SIMD::bitOr(candidates0, candidates1, candidates2, candidates3))) {
+            i += 4 * stride;
+            continue;
+        }
+        for (auto [blockStart, candidates] : { std::pair { i, candidates0 }, std::pair { i + stride, candidates1 }, std::pair { i + 2 * stride, candidates2 }, std::pair { i + 3 * stride, candidates3 } }) {
+            switch (visit(blockStart, candidates)) {
+            case Visit::Continue:
+                break;
+            case Visit::Stop:
+                return notFound;
+            case Visit::Bailout:
+                return resumeIndex;
+            }
+        }
+        i = std::max(i + 4 * stride, nextIndex);
+    }
+    while (i + stride <= maxIndex + 1) {
+        switch (visit(i, candidatesAt(i))) {
+        case Visit::Continue:
+            break;
+        case Visit::Stop:
+            return notFound;
+        case Visit::Bailout:
+            return resumeIndex;
+        }
+        i = std::max(i + stride, nextIndex);
+    }
+    i = std::max(i, nextIndex);
+    while (i <= maxIndex) {
+        if (subject[i] == first && subject[i + patternLength - 1] == last && middleMatches(i)) {
+            if (!onMatch(i))
+                return notFound;
+            i += patternLength;
+            continue;
+        }
+        ++i;
+    }
+    return notFound;
+}
+
 // Records the last match the generic global loop would: the empty match at the end for \s*, and the
 // trailing (or else the leading) run for \s+, which leaves the RegExp statics untouched when nothing matches.
 static NEVER_INLINE JSString* removeLeadingOrTrailingSpaces(VM& vm, JSGlobalObject* globalObject, JSString* string, StringView source, RegExp* regExp)
@@ -760,23 +869,35 @@ static ALWAYS_INLINE JSString* removeAllUsingRegExpSearch(VM& vm, JSGlobalObject
             return lastFound;
         }
 
-        AdaptiveStringSearcher<typename decltype(pattern)::value_type, typename decltype(input)::value_type> search(vm.adaptiveStringSearcherTables(), pattern);
-        size_t found = search.search(input, startIndex);
-        if (found == notFound)
-            return notFound;
-
         size_t lastFound = notFound;
-        do {
+        auto appendRangeBefore = [&](size_t found) ALWAYS_INLINE_LAMBDA -> bool {
             if (startIndex < found) {
                 if (!sourceRanges.tryConstructAndAppend(startIndex, found)) [[unlikely]] {
                     throwOutOfMemoryError(globalObject, scope);
-                    return notFound;
+                    return false;
                 }
             }
             startIndex = found + pattern.size();
             lastFound = found;
-            found = search.search(input, startIndex);
-        } while (found != notFound);
+            return true;
+        };
+
+        size_t searchIndex = 0;
+        if constexpr (std::is_same_v<typename decltype(input)::value_type, Latin1Character> && std::is_same_v<typename decltype(pattern)::value_type, Latin1Character>) {
+            searchIndex = forEachLatin1Occurrence(input, pattern, appendRangeBefore);
+            RETURN_IF_EXCEPTION(scope, notFound);
+        }
+
+        if (searchIndex != notFound) {
+            AdaptiveStringSearcher<typename decltype(pattern)::value_type, typename decltype(input)::value_type> search(vm.adaptiveStringSearcherTables(), pattern);
+            for (size_t found = search.search(input, static_cast<int>(searchIndex)); found != notFound; found = search.search(input, startIndex)) {
+                if (!appendRangeBefore(found)) [[unlikely]]
+                    return notFound;
+            }
+        }
+
+        if (lastFound == notFound)
+            return notFound;
 
         if (startIndex < sourceLen) {
             if (!sourceRanges.tryConstructAndAppend(startIndex, sourceLen)) [[unlikely]] {

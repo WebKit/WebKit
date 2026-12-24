@@ -62,6 +62,10 @@ public:
     // to compensate for the algorithmic overhead compared to simple brute force.
     static constexpr int bmMinPatternLength = 7;
 
+    // The initial search switches to Boyer-Moore-Horspool once more than this many
+    // candidates matching the first and last pattern characters fail in one search.
+    static constexpr unsigned initialSearchFailureThreshold = 16;
+
     static constexpr bool exceedsOneByte(Latin1Character) { return false; }
     static constexpr bool exceedsOneByte(char16_t c) { return c > 0xff; }
 
@@ -320,7 +324,6 @@ int AdaptiveStringSearcher<PatternChar, SubjectChar>::initialSearch(AdaptiveStri
     int simdLimit = maxIndex - stride + 1;
     int unrolledLimit = maxIndex - 4 * stride + 1;
     unsigned failureCount = 0;
-    constexpr unsigned failureThreshold = 16;
     while (i <= simdLimit) {
         // Candidates are rare, so skip four blocks at a time with a single reduction, and leave
         // locating the candidate to the one-block step below.
@@ -363,7 +366,7 @@ int AdaptiveStringSearcher<PatternChar, SubjectChar>::initialSearch(AdaptiveStri
 
         i = pos + 1;
 
-        if (++failureCount > failureThreshold) {
+        if (++failureCount > initialSearchFailureThreshold) {
             search.populateBoyerMooreHorspoolTable();
             search.m_strategy = &boyerMooreHorspoolSearch;
             return boyerMooreHorspoolSearch(search, subject, i);
