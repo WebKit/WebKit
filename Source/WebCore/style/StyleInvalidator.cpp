@@ -104,6 +104,19 @@ Invalidator::Invalidator(const Vector<Ref<StyleSheetContents>>& sheets, const MQ
     m_ruleInformation = collectRuleInformation();
 }
 
+Invalidator::Invalidator(const Vector<Ref<const StyleRule>>& rules, const MQ::MediaQueryEvaluator& mediaQueryEvaluator)
+    : m_ownedRuleSet(RuleSet::create())
+    , m_ruleSets({ { m_ownedRuleSet } })
+{
+    RuleSetBuilder ruleSetBuilder(*m_ownedRuleSet, mediaQueryEvaluator, nullptr, RuleSetBuilder::ShrinkToFit::Disable);
+    for (auto& rule : rules) {
+        ASSERT(rule->type() == StyleRuleType::Style);
+        ruleSetBuilder.addStyleRule(rule);
+    }
+
+    m_ruleInformation = collectRuleInformation();
+}
+
 Invalidator::Invalidator(const InvalidationRuleSetVector& ruleSets)
     : m_ruleSets(ruleSets)
     , m_ruleInformation(collectRuleInformation())
