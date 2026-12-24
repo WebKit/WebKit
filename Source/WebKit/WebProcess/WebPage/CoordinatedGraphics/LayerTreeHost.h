@@ -27,6 +27,7 @@
 #pragma once
 
 #if USE(COORDINATED_GRAPHICS)
+#include "AsyncReplyID.h"
 #include "CallbackID.h"
 #include "FrameRenderer.h"
 #include "ThreadedCompositor.h"
@@ -74,7 +75,8 @@ public:
     ~LayerTreeHost();
 
     void willRenderFrame();
-    void didRenderFrame();
+    void didRenderFrame(std::optional<uint64_t> renderingUpdateID);
+    void dispatchPresentationCallbacks(uint64_t renderingUpdateID);
     void didCompositeRenderingUpdate(uint64_t renderingUpdateID);
 
 #if ENABLE(DAMAGE_TESTING)
@@ -86,6 +88,7 @@ private:
     WebCore::FloatRect visibleContentsRect() const;
 
     void requestCompositionForRenderingUpdate();
+    void takePresentationCallbacksForLastRenderingUpdate();
     void pipelinedRenderingUpdateTimerFired();
 
     // CoordinatedPlatformLayer::Client
@@ -164,6 +167,12 @@ private:
     HashMap<uint64_t, Ref<WebCore::CoordinatedImageBackingStore>> m_imageBackingStores;
     uint64_t m_renderingUpdateID { 0 };
     Vector<uint64_t, 2> m_pendingRenderingUpdates;
+    struct PresentationCallbacks {
+        uint64_t renderingUpdateID;
+        Vector<IPC::AsyncReplyID> callbackIDs;
+    };
+    Vector<PresentationCallbacks> m_presentationCallbacks;
+    uint64_t m_presentedRenderingUpdateID { 0 };
     std::optional<uint64_t> m_forcedRepaintRenderingUpdateID;
     RunLoop::Timer m_pipelinedRenderingUpdateTimer;
 

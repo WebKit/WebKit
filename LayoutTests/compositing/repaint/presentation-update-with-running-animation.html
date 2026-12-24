@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>The snapshot must show the last change while an accelerated animation keeps producing frames</title>
+    <script src="../../resources/ui-helper.js"></script>
+    <style>
+        @keyframes slide {
+            from { transform: translateX(0); }
+            to { transform: translateX(200px); }
+        }
+        #animated {
+            position: absolute;
+            top: 300px;
+            width: 100px;
+            height: 100px;
+            background-color: white;
+            animation: slide 1s linear infinite alternate;
+        }
+        #box {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            overflow: hidden;
+            transform: translateZ(0);
+        }
+        #box > div {
+            position: absolute;
+            inset: 0;
+            box-shadow: inset 0 0 40px black;
+        }
+        #box > #cover {
+            box-shadow: none;
+            background-color: red;
+        }
+    </style>
+    <script>
+        if (window.testRunner) {
+            testRunner.waitUntilDone();
+            if (testRunner.dontForceRepaint)
+                testRunner.dontForceRepaint();
+        }
+
+        window.addEventListener('load', async () => {
+            // Slow painting makes animation frames go out before the update with the change.
+            const box = document.getElementById('box');
+            const cover = document.getElementById('cover');
+            for (let i = 0; i < 200; ++i)
+                box.insertBefore(document.createElement('div'), cover);
+
+            await document.getElementById('animated').getAnimations()[0].ready;
+            for (let i = 0; i < 5; ++i)
+                await UIHelper.renderingUpdate();
+
+            cover.style.backgroundColor = 'green';
+            await UIHelper.renderingUpdate();
+            if (window.testRunner)
+                testRunner.notifyDone();
+        });
+    </script>
+</head>
+<body>
+    <div id="animated"></div>
+    <div id="box"><div id="cover"></div></div>
+</body>
+</html>

@@ -950,8 +950,8 @@ bool AcceleratedBackingStore::swapBuffers()
 #if USE(GTK4)
 bool AcceleratedBackingStore::snapshot(GtkSnapshot* gtkSnapshot)
 {
-    bool hasPendingFrame = m_pendingBuffer && !m_fenceMonitor.hasFileDescriptor();
-    bool didSwapBuffers = hasPendingFrame && swapBuffers();
+    bool isPendingFrameReady = m_pendingBuffer && !m_fenceMonitor.hasFileDescriptor();
+    bool didSwapBuffers = isPendingFrameReady && swapBuffers();
 
     if (m_committedBuffer) {
         m_committedBuffer->snapshot(gtkSnapshot);
@@ -959,13 +959,13 @@ bool AcceleratedBackingStore::snapshot(GtkSnapshot* gtkSnapshot)
             frameDone();
     }
 
-    return hasPendingFrame;
+    return isPendingFrameReady;
 }
 #else
 bool AcceleratedBackingStore::paint(cairo_t* cr, const IntRect& clipRect)
 {
-    bool hasPendingFrame = m_pendingBuffer && !m_fenceMonitor.hasFileDescriptor();
-    bool didSwapBuffers = hasPendingFrame && swapBuffers();
+    bool isPendingFrameReady = m_pendingBuffer && !m_fenceMonitor.hasFileDescriptor();
+    bool didSwapBuffers = isPendingFrameReady && swapBuffers();
 
     if (m_committedBuffer) {
         m_committedBuffer->paint(cr, clipRect);
@@ -973,7 +973,7 @@ bool AcceleratedBackingStore::paint(cairo_t* cr, const IntRect& clipRect)
             frameDone();
     }
 
-    return hasPendingFrame;
+    return isPendingFrameReady;
 }
 #endif
 

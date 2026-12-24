@@ -193,6 +193,8 @@ void DrawingAreaCoordinatedGraphics::adoptLayersFromDrawingArea(DrawingArea& old
     // to the layers, stay alive. The scrolling thread uses the client of the layers in
     // applyLayerPositionsInternal() with the tree lock held, so hold it while the client is invalidated.
     auto& oldCoordinatedDrawingArea = downcast<DrawingAreaCoordinatedGraphics>(oldDrawingArea);
+    dispatchPresentationCallbacks(oldCoordinatedDrawingArea.takePendingPresentationCallbacks());
+
     Ref webPage = m_webPage;
     RefPtr<ScrollingTree> scrollingTree;
     if (RefPtr scrollingCoordinator = dynamicDowncast<AsyncScrollingCoordinator>(webPage->scrollingCoordinator()))
@@ -305,17 +307,21 @@ void DrawingAreaCoordinatedGraphics::dispatchAfterEnsuringDrawing(IPC::AsyncRepl
 
     if (!m_renderer || !m_renderer->ensureDrawing()) {
         // We can't ensure drawing, so process pending callbacks.
-        dispatchPendingCallbacksAfterEnsuringDrawing();
+        dispatchPresentationCallbacks(takePendingPresentationCallbacks());
     }
 }
 
-void DrawingAreaCoordinatedGraphics::dispatchPendingCallbacksAfterEnsuringDrawing()
+Vector<IPC::AsyncReplyID> DrawingAreaCoordinatedGraphics::takePendingPresentationCallbacks()
 {
-    if (m_pendingAfterDrawCallbackIDs.isEmpty())
+    return std::exchange(m_pendingAfterDrawCallbackIDs, { });
+}
+
+void DrawingAreaCoordinatedGraphics::dispatchPresentationCallbacks(Vector<IPC::AsyncReplyID>&& callbackIDs)
+{
+    if (callbackIDs.isEmpty())
         return;
 
-    send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(m_pendingAfterDrawCallbackIDs));
-    m_pendingAfterDrawCallbackIDs.clear();
+    send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(WTF::move(callbackIDs)));
 }
 
 #if PLATFORM(GTK)

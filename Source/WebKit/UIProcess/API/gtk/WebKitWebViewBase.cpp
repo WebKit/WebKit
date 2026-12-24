@@ -3628,7 +3628,12 @@ void webkitWebViewBaseSetShouldNotifyFocusEvents(WebKitWebViewBase* webViewBase,
 
 void webkitWebViewBaseCallAfterNextPresentationUpdate(WebKitWebViewBase* webViewBase, CompletionHandler<void()>&& callback)
 {
-    webViewBase->priv->nextPresentationUpdateCallbacks.insert(0, WTF::move(callback));
+    // The web process sends the frame before the request to run the callback.
+    auto* priv = webViewBase->priv;
+    if (!priv->acceleratedBackingStore || !priv->acceleratedBackingStore->hasPendingFrame())
+        return callback();
+
+    priv->nextPresentationUpdateCallbacks.insert(0, WTF::move(callback));
 }
 
 #if USE(GTK4)

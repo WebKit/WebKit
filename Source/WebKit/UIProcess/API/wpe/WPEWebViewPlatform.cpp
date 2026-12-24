@@ -812,6 +812,10 @@ void ViewPlatform::dispatchPendingNextPresentationUpdateCallbacks()
 
 void ViewPlatform::callAfterNextPresentationUpdate(CompletionHandler<void()>&& callback)
 {
+    // The web process sends the frame before the request to run the callback.
+    if (!m_backingStore || !m_backingStore->hasPendingFrame())
+        return callback();
+
     m_nextPresentationUpdateCallbacks.insert(0, WTF::move(callback));
     if (!m_bufferRenderedID) {
         m_bufferRenderedID = g_signal_connect_after(m_wpeView.get(), "buffer-rendered", G_CALLBACK(+[](WPEView* view, WPEBuffer*, gpointer userData) {

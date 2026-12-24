@@ -76,6 +76,7 @@ bool NonCompositedFrameRenderer::initialize()
 
 NonCompositedFrameRenderer::~NonCompositedFrameRenderer()
 {
+    dispatchPresentationCallbacks();
     if (m_forcedRepaintAsyncCallback)
         m_forcedRepaintAsyncCallback();
     if (m_context)
@@ -187,6 +188,8 @@ void NonCompositedFrameRenderer::updateRendering()
 
     if (m_frameDamage && m_frameDamage->isEmpty() && !m_forcedRepaintAsyncCallback) {
         webPage->didUpdateRendering({ });
+        if (RefPtr drawingArea = webPage->drawingArea())
+            drawingArea->dispatchPresentationCallbacks(drawingArea->takePendingPresentationCallbacks());
         WTFEndSignpost(this, NonCompositedRenderingUpdate);
         return;
     }
@@ -272,7 +275,7 @@ void NonCompositedFrameRenderer::updateRendering()
 
     if (drawingArea) {
         drawingArea->didCompleteRenderingUpdateDisplay();
-        drawingArea->dispatchPendingCallbacksAfterEnsuringDrawing();
+        m_presentationCallbackIDs = drawingArea->takePendingPresentationCallbacks();
     }
 
     WTFEndSignpost(this, NonCompositedRenderingUpdate);
@@ -288,8 +291,16 @@ void NonCompositedFrameRenderer::finishRenderingUpdate()
     m_isWaitingForFrameComplete = true;
     m_surface->sendFrame();
 
+    dispatchPresentationCallbacks();
+
     if (m_forcedRepaintAsyncCallback)
         m_forcedRepaintAsyncCallback();
+}
+
+void NonCompositedFrameRenderer::dispatchPresentationCallbacks()
+{
+    if (RefPtr drawingArea = m_webPage->drawingArea())
+        drawingArea->dispatchPresentationCallbacks(std::exchange(m_presentationCallbackIDs, { }));
 }
 
 void NonCompositedFrameRenderer::frameComplete()
@@ -319,7 +330,7 @@ void NonCompositedFrameRenderer::updateRenderingWithForcedRepaint()
 
 bool NonCompositedFrameRenderer::ensureDrawing()
 {
-    if (m_layerTreeStateIsFrozen || m_isSuspended || m_webPage->size().isEmpty())
+    if (m_isSuspended || m_webPage->size().isEmpty())
         return false;
 
     setNeedsDisplay();

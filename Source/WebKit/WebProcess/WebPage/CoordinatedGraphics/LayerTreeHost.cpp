@@ -129,6 +129,8 @@ LayerTreeHost::~LayerTreeHost()
     // to invalidate pending layers in the compositor thread.
     m_compositor->invalidate();
     m_sceneState->invalidate();
+
+    dispatchPresentationCallbacks(m_renderingUpdateID);
 }
 
 uint64_t LayerTreeHost::surfaceID() const
@@ -239,9 +241,6 @@ void LayerTreeHost::updateRendering()
         applyTransientZoomToLayers(m_transientZoomScale, m_transientZoomOrigin);
 #endif
 
-    if (RefPtr drawingArea = page->drawingArea())
-        drawingArea->dispatchPendingCallbacksAfterEnsuringDrawing();
-
     bool sceneNeedsComposition = m_sceneState->flush(m_renderingUpdateID);
     m_tileManager->didFinishRenderingUpdate();
     if (m_compositionRequired || m_pendingResize || m_forceFrameSync || sceneNeedsComposition)
@@ -331,8 +330,16 @@ void LayerTreeHost::updateRenderingWithForcedRepaint()
 
 bool LayerTreeHost::ensureDrawing()
 {
-    if (m_layerTreeStateIsFrozen || m_isSuspended || m_webPage->size().isEmpty())
+    if (m_isSuspended)
         return false;
+
+    if (m_webPage->size().isEmpty()) {
+        if (m_pendingRenderingUpdates.isEmpty() || m_pendingRenderingUpdates.last() <= m_presentedRenderingUpdateID)
+            return false;
+
+        takePresentationCallbacksForLastRenderingUpdate();
+        return true;
+    }
 
     m_forceFrameSync = true;
     scheduleRenderingUpdate();
@@ -488,21 +495,50 @@ void LayerTreeHost::willRenderFrame()
         drawingArea->willStartRenderingUpdateDisplay();
 }
 
-void LayerTreeHost::didRenderFrame()
+void LayerTreeHost::didRenderFrame(std::optional<uint64_t> renderingUpdateID)
 {
     Ref webPage = m_webPage;
     if (RefPtr drawingArea = webPage->drawingArea())
         drawingArea->didCompleteRenderingUpdateDisplay();
+    if (renderingUpdateID)
+        dispatchPresentationCallbacks(*renderingUpdateID);
     if (auto fps = m_compositor->fps()) {
         if (RefPtr document = webPage->corePage()->localTopDocument())
             document->addConsoleMessage(MessageSource::Rendering, MessageLevel::Info, makeString("FPS: "_s, *fps));
     }
 }
 
+void LayerTreeHost::takePresentationCallbacksForLastRenderingUpdate()
+{
+    RefPtr drawingArea = m_webPage->drawingArea();
+    if (!drawingArea)
+        return;
+
+    if (auto callbackIDs = drawingArea->takePendingPresentationCallbacks(); !callbackIDs.isEmpty())
+        m_presentationCallbacks.append({ m_pendingRenderingUpdates.last(), WTF::move(callbackIDs) });
+}
+
+void LayerTreeHost::dispatchPresentationCallbacks(uint64_t renderingUpdateID)
+{
+    m_presentedRenderingUpdateID = renderingUpdateID;
+
+    RefPtr drawingArea = m_webPage->drawingArea();
+    if (!drawingArea)
+        return;
+
+    m_presentationCallbacks.removeAllMatching([&](auto& callbacks) {
+        if (callbacks.renderingUpdateID > renderingUpdateID)
+            return false;
+        drawingArea->dispatchPresentationCallbacks(WTF::move(callbacks.callbackIDs));
+        return true;
+    });
+}
+
 void LayerTreeHost::requestCompositionForRenderingUpdate()
 {
     ASSERT(canUpdateRendering());
     m_pendingRenderingUpdates.append(m_renderingUpdateID);
+    takePresentationCallbacksForLastRenderingUpdate();
     m_compositor->requestCompositionForRenderingUpdate(m_renderingUpdateID);
     WTFEmitSignpost(this, RequestCompositionForRenderingUpdate, "renderingUpdateID %" PRIu64, m_renderingUpdateID);
 }

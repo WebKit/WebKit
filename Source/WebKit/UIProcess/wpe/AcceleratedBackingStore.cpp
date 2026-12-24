@@ -203,6 +203,7 @@ void AcceleratedBackingStore::frame(RendererBufferIdentifier bufferID, Rects&& d
         return;
     }
 
+    m_hasPendingFrame = true;
     m_pendingBuffer = buffer;
     m_pendingDamageRects = WTF::move(damageRects);
     if (wpe_display_use_explicit_sync(wpe_view_get_display(m_wpeView.get()))) {
@@ -300,6 +301,7 @@ void AcceleratedBackingStore::renderPendingBuffer()
 
 void AcceleratedBackingStore::frameDone()
 {
+    m_hasPendingFrame = false;
     if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess.get())
         legacyMainFrameProcess->send(Messages::AcceleratedSurface::FrameDone(), m_surfaceID);
 }
@@ -321,6 +323,7 @@ void AcceleratedBackingStore::bufferReleased(WPEBuffer* buffer)
 
 void AcceleratedBackingStore::bufferDiscarded(WPEBuffer* buffer)
 {
+    m_hasPendingFrame = false;
     if (auto id = m_bufferIDs.getOptional(buffer)) {
         if (RefPtr legacyMainFrameProcess = m_legacyMainFrameProcess)
             legacyMainFrameProcess->send(Messages::AcceleratedSurface::DiscardBuffer(*id), m_surfaceID);
