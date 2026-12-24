@@ -26,7 +26,10 @@
 #pragma once
 
 #include <WebCore/GlyphBuffer.h>
+#include <WebCore/WritingMode.h>
+#include <wtf/Forward.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/Vector.h>
 
 namespace WebCore {
 
@@ -34,7 +37,30 @@ struct ShapedText {
     WTF_MAKE_TZONE_ALLOCATED(ShapedText);
 public:
     float width { 0.f };
-    GlyphBuffer glyphBuffer;
+    GlyphBuffer glyphBuffer { };
+
+    unsigned textLength { 0 };
+    TextDirection direction { TextDirection::LTR };
+    float spaceToLeftOfGlyphsInRTL { 0 };
+    Vector<float> layoutAdvancesIfDifferent { };
+
+    void flatten();
+
+    float totalWidth() const { return width + spaceToLeftOfGlyphsInRTL; }
+
+    WEBCORE_EXPORT float widthOfCharactersBefore(unsigned offset) const;
+    WEBCORE_EXPORT Vector<float> cumulativeCharacterWidths() const;
+    WEBCORE_EXPORT unsigned offsetForPosition(StringView text, float x, bool includePartialGlyphs) const;
+    WEBCORE_EXPORT std::pair<float, float> verticalGlyphBounds() const;
+
+private:
+    float layoutAdvanceAt(unsigned index) const;
+
+    struct CharacterRange {
+        unsigned start { 0 };
+        unsigned end { 0 };
+    };
+    Vector<CharacterRange, 64> characterRangesForGlyphs() const;
 };
 
 } // namespace WebCore

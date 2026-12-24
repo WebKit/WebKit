@@ -798,4 +798,29 @@ TEST_F(ComplexTextControllerTest, TotalWidthWithJustification)
         , controller.totalAdvance().width(), 0.0001);
 }
 
+TEST_F(ComplexTextControllerTest, MissingSoftHyphenHasItsOwnGlyph)
+{
+    FontCascadeDescription description;
+    description.setOneFamily("Times"_s);
+    description.setUsedSize(80);
+    FontCascade font(WTF::move(description));
+    font.update();
+
+    std::array<char16_t, 3> characters { 'a', softHyphen, 'b' };
+    for (bool ltr : { true, false }) {
+        TextRun textRun { StringView(characters), { .direction = ltr ? TextDirection::LTR : TextDirection::RTL } };
+        Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+        runs.append(ComplexTextController::ComplexTextRun::create(font.primaryFont(), std::span { characters }, 0, 0, characters.size(), ltr));
+        ComplexTextController controller(font, textRun, runs);
+
+        GlyphBuffer glyphBuffer;
+        controller.advance(characters.size(), &glyphBuffer);
+        ASSERT_EQ(glyphBuffer.size(), 3u);
+        EXPECT_GT(width(glyphBuffer.advanceAt(0)), 0);
+        EXPECT_EQ(width(glyphBuffer.advanceAt(1)), 0);
+        EXPECT_EQ(glyphBuffer.uncheckedStringOffsetAt(1), 1);
+        EXPECT_GT(width(glyphBuffer.advanceAt(2)), 0);
+    }
+}
+
 }

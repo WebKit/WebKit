@@ -57,7 +57,6 @@ public:
     WidthIterator(const FontCascade&, const TextRun&, bool accountForGlyphBounds = false, bool forTextEmphasis = false);
 
     void advance(unsigned to, GlyphBuffer&);
-    bool advanceOneCharacter(float& width, GlyphBuffer&);
     NODELETE void finalize(GlyphBuffer&);
 
     void expandGlyphOverflow(GlyphOverflow&) const;
@@ -88,6 +87,7 @@ private:
     void applyExtraSpacingAfterShaping(GlyphBuffer&, unsigned characterStartIndex, unsigned glyphBufferStartIndex, unsigned characterDestinationIndex, float startingRunWidth);
     TextSpacing::CharacterClass applyTextAutospaceIfNeededAndGetCharacterClass(GlyphBuffer&, const TextAutospace&, unsigned characterIndex, GlyphIndexRange, TextSpacing::CharacterClass previousCharacterClass);
     void applyCSSVisibilityRules(GlyphBuffer&, unsigned glyphBufferStartIndex);
+    void removeLigaturePlaceholders(GlyphBuffer&, unsigned glyphBufferStartIndex) const;
 
     struct AdditionalWidth {
         float left;

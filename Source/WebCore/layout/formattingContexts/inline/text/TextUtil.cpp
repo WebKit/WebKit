@@ -28,7 +28,7 @@
 #include "TextUtil.h"
 
 #include "BreakablePositions.h"
-#include "ComplexTextController.h"
+#include "FontCascade.h"
 #include "FontCascadeFonts.h"
 #include "FontCascadeInlines.h"
 #include "FontInlines.h"
@@ -45,7 +45,6 @@
 #include "TextRun.h"
 #include "TextSpacing.h"
 #include "UnicodeHelpers.h"
-#include "WidthIterator.h"
 #include <numeric>
 #include <wtf/text/CharacterProperties.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -263,7 +262,7 @@ TextUtil::EnclosingAscentDescent TextUtil::enclosingGlyphBoundsForText(StringVie
         return { };
 
     if (shouldUseSimpleGlyphOverflowCodePath == ShouldUseSimpleGlyphOverflowCodePath::No) {
-        auto overflow = ComplexTextController::enclosingGlyphBoundsForTextRun(style.fontCascade(), TextRun { textContent });
+        auto overflow = style.fontCascade().verticalGlyphBounds(TextRun { textContent });
         return { overflow.first, overflow.second };
     }
 

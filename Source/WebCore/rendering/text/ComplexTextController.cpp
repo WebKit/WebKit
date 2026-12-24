@@ -71,42 +71,6 @@ ComplexTextController::ComplexTextController(const FontCascade& fontCascade, con
     finishConstruction();
 }
 
-ComplexTextController::ComplexTextController(const TextRun& run, const FontCascade& fontCascade)
-    : m_fontCascade(fontCascade)
-    , m_run(run)
-    , m_end(run.length())
-    , m_expansion(run, TextExpansion::Order::Visual)
-{
-}
-
-std::pair<float, float> ComplexTextController::enclosingGlyphBoundsForTextRun(const FontCascade& fontCascade, const TextRun& textRun)
-{
-    auto textController = ComplexTextController { textRun, fontCascade };
-    textController.collectComplexTextRuns();
-
-    GlyphBoundsAccumulator enclosingBounds;
-
-    for (size_t runIndex = 0; runIndex < textController.m_complexTextRuns.size(); ++runIndex) {
-        Ref complexTextRun = *textController.m_complexTextRuns[runIndex];
-        Ref font = complexTextRun->font();
-        auto glyphs = complexTextRun->glyphs();
-        ASSERT(glyphs.size() == complexTextRun->glyphCount());
-        auto origins = complexTextRun->glyphOrigins();
-
-        auto glyphBounds = font->boundsForGlyphs(glyphs);
-        for (size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex) {
-            auto bounds = glyphBounds[glyphIndex];
-            // Same as in adjustGlyphsAndAdvances(): glyph origins have y pointing up.
-            if (!origins.empty())
-                bounds.move(0, -origins[glyphIndex].y());
-            enclosingBounds.includeVertically(bounds);
-        }
-    }
-    if (enclosingBounds.isEmpty())
-        return { };
-    return { enclosingBounds.minY(), enclosingBounds.maxY() };
-}
-
 Vector<float> ComplexTextController::glyphAdvancesForTextRun(const FontCascade& fontCascade, const TextRun& textRun)
 {
     ASSERT(textRun.rtl());
@@ -149,99 +113,6 @@ void ComplexTextController::finishConstruction()
             return glyphCountThisTime;
         });
     }
-}
-
-unsigned ComplexTextController::offsetForPosition(float h, bool includePartialGlyphs)
-{
-    if (h >= m_totalAdvance.width())
-        return m_run.ltr() ? m_end : 0;
-
-    if (h < 0)
-        return m_run.ltr() ? 0 : m_end;
-
-    float x = h;
-
-    size_t runCount = m_complexTextRuns.size();
-    unsigned offsetIntoAdjustedGlyphs = 0;
-
-    for (size_t r = 0; r < runCount; ++r) {
-        Ref complexTextRun = *m_complexTextRuns[r];
-        for (unsigned j = 0; j < complexTextRun->glyphCount(); ++j) {
-            unsigned index = offsetIntoAdjustedGlyphs + j;
-            float adjustedAdvance = m_adjustedBaseAdvances[index].width();
-            bool hit = m_run.ltr() ? x < adjustedAdvance : (x <= adjustedAdvance && adjustedAdvance);
-            if (hit) {
-                unsigned hitGlyphStart = complexTextRun->indexAt(j);
-                unsigned hitGlyphEnd;
-                if (m_run.ltr())
-                    hitGlyphEnd = std::max(hitGlyphStart, j + 1 < complexTextRun->glyphCount() ? complexTextRun->indexAt(j + 1) : complexTextRun->indexEnd());
-                else
-                    hitGlyphEnd = std::max(hitGlyphStart, j > 0 ? complexTextRun->indexAt(j - 1) : complexTextRun->indexEnd());
-
-                // FIXME: Instead of dividing the glyph's advance equally between the characters, this
-                // could use the glyph's "ligature carets". This is available in CoreText via CTFontGetLigatureCaretPositions().
-                unsigned hitIndex;
-                if (m_run.ltr())
-                    hitIndex = hitGlyphStart + (hitGlyphEnd - hitGlyphStart) * (x / adjustedAdvance);
-                else {
-                    if (hitGlyphStart == hitGlyphEnd)
-                        hitIndex = hitGlyphStart;
-                    else if (x)
-                        hitIndex = hitGlyphEnd - (hitGlyphEnd - hitGlyphStart) * (x / adjustedAdvance);
-                    else
-                        hitIndex = hitGlyphEnd - 1;
-                }
-
-                unsigned stringLength = complexTextRun->stringLength();
-                CachedTextBreakIterator cursorPositionIterator(complexTextRun->characters(), { }, TextBreakIterator::CaretMode { }, nullptr);
-                unsigned clusterStart;
-                if (cursorPositionIterator.isBoundary(hitIndex))
-                    clusterStart = hitIndex;
-                else
-                    clusterStart = cursorPositionIterator.preceding(hitIndex).value_or(0);
-
-                if (!includePartialGlyphs)
-                    return complexTextRun->stringLocation() + clusterStart;
-
-                unsigned clusterEnd = cursorPositionIterator.following(hitIndex).value_or(stringLength);
-
-                float clusterWidth;
-                // FIXME: The search stops at the boundaries of complexTextRun. In theory, it should go on into neighboring ComplexTextRuns
-                // derived from the same CTLine. In practice, we do not expect there to be more than one CTRun in a CTLine, as no
-                // reordering and no font fallback should occur within a CTLine.
-                if (clusterEnd - clusterStart > 1) {
-                    clusterWidth = adjustedAdvance;
-                    if (j) {
-                        unsigned firstGlyphBeforeCluster = j - 1;
-                        while (complexTextRun->indexAt(firstGlyphBeforeCluster) >= clusterStart && complexTextRun->indexAt(firstGlyphBeforeCluster) < clusterEnd) {
-                            float width = m_adjustedBaseAdvances[offsetIntoAdjustedGlyphs + firstGlyphBeforeCluster].width();
-                            clusterWidth += width;
-                            x += width;
-                            if (!firstGlyphBeforeCluster)
-                                break;
-                            firstGlyphBeforeCluster--;
-                        }
-                    }
-                    unsigned firstGlyphAfterCluster = j + 1;
-                    while (firstGlyphAfterCluster < complexTextRun->glyphCount() && complexTextRun->indexAt(firstGlyphAfterCluster) >= clusterStart && complexTextRun->indexAt(firstGlyphAfterCluster) < clusterEnd) {
-                        clusterWidth += m_adjustedBaseAdvances[offsetIntoAdjustedGlyphs + firstGlyphAfterCluster].width();
-                        firstGlyphAfterCluster++;
-                    }
-                } else {
-                    clusterWidth = adjustedAdvance / (hitGlyphEnd - hitGlyphStart);
-                    x -=  clusterWidth * (m_run.ltr() ? hitIndex - hitGlyphStart : hitGlyphEnd - hitIndex - 1);
-                }
-                if (x <= clusterWidth / 2)
-                    return complexTextRun->stringLocation() + (m_run.ltr() ? clusterStart : clusterEnd);
-                return complexTextRun->stringLocation() + (m_run.ltr() ? clusterEnd : clusterStart);
-            }
-            x -= adjustedAdvance;
-        }
-        offsetIntoAdjustedGlyphs += complexTextRun->glyphCount();
-    }
-
-    ASSERT_NOT_REACHED();
-    return 0;
 }
 
 void ComplexTextController::advanceByCombiningCharacterSequence(const CachedTextBreakIterator& graphemeClusterIterator, unsigned& currentIndex, char32_t& baseCharacter)
@@ -444,7 +315,7 @@ unsigned ComplexTextController::incrementCurrentRun(unsigned& leftmostGlyph)
     return indexOfCurrentRun(leftmostGlyph);
 }
 
-float ComplexTextController::runWidthSoFarFraction(unsigned glyphStartOffset, unsigned glyphEndOffset, unsigned oldCharacterInCurrentGlyph, GlyphIterationStyle iterationStyle) const
+float ComplexTextController::runWidthSoFarFraction(unsigned glyphStartOffset, unsigned glyphEndOffset, unsigned oldCharacterInCurrentGlyph) const
 {
     // FIXME: Instead of dividing the glyph's advance equally between the characters, this
     // could use the glyph's "ligature carets". This is available in CoreText via CTFontGetLigatureCaretPositions().
@@ -454,16 +325,10 @@ float ComplexTextController::runWidthSoFarFraction(unsigned glyphStartOffset, un
         return 1;
     }
 
-    if (iterationStyle == GlyphIterationStyle::ByWholeGlyphs) {
-        if (!oldCharacterInCurrentGlyph)
-            return 1;
-        return 0;
-    }
-
     return static_cast<float>(m_characterInCurrentGlyph - oldCharacterInCurrentGlyph) / (glyphEndOffset - glyphStartOffset);
 }
 
-void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, GlyphIterationStyle iterationStyle)
+void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, Vector<float>* layoutAdvances)
 {
     if (offset > m_end)
         offset = m_end;
@@ -532,11 +397,13 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, G
                 }
                 setHeight(paintAdvance, -height(paintAdvance)); // Increasing y points down
                 glyphBuffer->add(m_adjustedGlyphs[glyphIndexIntoComplexTextController], protect(complexTextRun->font()), paintAdvance, glyphStartOffset + complexTextRun->stringLocation(), FloatPoint(textAutoSpaceSpacing, 0));
+                if (layoutAdvances)
+                    layoutAdvances->append(adjustedBaseAdvance.width());
             }
 
             unsigned oldCharacterInCurrentGlyph = m_characterInCurrentGlyph;
             m_characterInCurrentGlyph = std::min(m_currentCharacter - complexTextRun->stringLocation(), glyphEndOffset) - glyphStartOffset;
-            m_runWidthSoFar += adjustedBaseAdvance.width() * runWidthSoFarFraction(glyphStartOffset, glyphEndOffset, oldCharacterInCurrentGlyph, iterationStyle);
+            m_runWidthSoFar += adjustedBaseAdvance.width() * runWidthSoFarFraction(glyphStartOffset, glyphEndOffset, oldCharacterInCurrentGlyph);
 
             if (glyphEndOffset + complexTextRun->stringLocation() > m_currentCharacter)
                 return;
@@ -776,8 +643,13 @@ ComplexTextController::ComplexTextRun::ComplexTextRun(const Font& font, std::spa
     m_shapedRun.stringEnd = indexEnd;
     m_shapedRun.isLTR = ltr;
 
+    auto& glyphs = m_shapedRun.glyphs;
+    auto& advances = m_shapedRun.advances;
     auto& stringIndices = m_shapedRun.stringIndices;
+    glyphs.reserveInitialCapacity(indexEnd - indexBegin);
+    advances.reserveInitialCapacity(indexEnd - indexBegin);
     stringIndices.reserveInitialCapacity(indexEnd - indexBegin);
+    FloatSize missingGlyphAdvance { protect(font)->widthForGlyph(0), 0 };
     unsigned r = indexBegin;
     while (r < indexEnd) {
         auto currentIndex = r;
@@ -785,18 +657,18 @@ ComplexTextController::ComplexTextRun::ComplexTextRun(const Font& font, std::spa
         U16_NEXT(m_characters, r, stringLength(), character);
         // https://drafts.csswg.org/css-text-3/#white-space-processing
         // "Unsupported Default_ignorable characters must be ignored for text rendering."
-        if (!isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character))
-            stringIndices.append(currentIndex);
+        // They still need a glyph, so that they aren't treated as part of the previous character's glyph.
+        bool isIgnored = isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character);
+        glyphs.append(isIgnored ? deletedGlyph : 0);
+        advances.append(isIgnored ? FloatSize { } : missingGlyphAdvance);
+        stringIndices.append(currentIndex);
     }
     m_glyphCount = stringIndices.size();
     if (!ltr) {
-        for (unsigned r = 0, end = m_glyphCount - 1; r < m_glyphCount / 2; ++r, --end)
-            std::swap(stringIndices[r], stringIndices[end]);
+        glyphs.reverse();
+        advances.reverse();
+        stringIndices.reverse();
     }
-
-    // Synthesize a run of missing glyphs.
-    m_shapedRun.glyphs.fill(0, m_glyphCount);
-    m_shapedRun.advances.fill(FloatSize(protect(font)->widthForGlyph(0), 0), m_glyphCount);
 }
 
 void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper& shaper, std::span<const char16_t> characters, unsigned stringLocation, const Font* font, std::span<const PrecomposedCluster> precomposedClusters)

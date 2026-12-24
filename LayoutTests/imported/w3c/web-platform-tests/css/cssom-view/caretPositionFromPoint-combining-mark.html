@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSSOM View: caretPositionFromPoint() next to a combining mark</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-document-caretpositionfrompoint">
+<meta name="assert" content="The caret position closest to a point is before or after a letter and its combining mark, whichever side the point is closest to.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+div {
+    font: 40px serif;
+    white-space: pre;
+}
+</style>
+</head>
+<body>
+<div id="target" style="width: max-content"></div>
+<div><span id="reference"></span></div>
+<script>
+const target = document.getElementById("target");
+const reference = document.getElementById("reference");
+
+function offsetAt(x)
+{
+    const bounds = target.getBoundingClientRect();
+    return document.caretPositionFromPoint(bounds.left + x, bounds.top + bounds.height / 2).offset;
+}
+
+for (const [name, mark] of [
+    ["U+0301 COMBINING ACUTE ACCENT", "\u0301"],
+    ["U+0483 COMBINING CYRILLIC TITLO", "\u0483"],
+    ["U+0487 COMBINING CYRILLIC POKRYTIE", "\u0487"],
+    ["U+0488 COMBINING CYRILLIC HUNDRED THOUSANDS SIGN", "\u0488"],
+    ["U+A66F COMBINING CYRILLIC VZMET", "\uA66F"],
+]) {
+    test(() => {
+        const letterWithMark = "\u0434" + mark;
+        target.textContent = letterWithMark + "\u0434";
+        reference.textContent = letterWithMark;
+        const width = reference.getBoundingClientRect().width;
+
+        assert_equals(offsetAt(width * 0.25), 0, "Left half of the letter");
+        assert_equals(offsetAt(width * 0.75), letterWithMark.length, "Right half of the letter");
+    }, name);
+}
+</script>
+</body>
+</html>

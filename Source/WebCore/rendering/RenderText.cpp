@@ -64,7 +64,6 @@
 #include "TextTransform.h"
 #include "TextUtil.h"
 #include "VisiblePosition.h"
-#include "WidthIterator.h"
 #include <wtf/BitSet.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SortedArrayMap.h>

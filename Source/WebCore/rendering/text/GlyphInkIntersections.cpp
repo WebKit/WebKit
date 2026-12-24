@@ -250,6 +250,7 @@ Vector<FloatSegment> GlyphInkIntersections::segments(const FontCascade& font, co
     auto glyphBuffer = font.layoutText(run, 0, run.length()).glyphBuffer;
     if (!glyphBuffer.size())
         return result;
+    glyphBuffer.flatten();
 
     FloatPoint origin = textOrigin + WebCore::size(glyphBuffer.initialAdvance());
     for (auto& glyph : GlyphInkIterator::Range { run, glyphBuffer, origin }) {

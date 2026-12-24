@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Position lookups in Arabic text</title>
+<script src="../resources/runner.js"></script>
+<script src="resources/text-position-lookup.js"></script>
+</head>
+<body>
+<script>
+measureTextPositionLookups({
+    description: "Measures getting carets from points, caret rects and range rects in Arabic text.",
+    words: ["كان", "في", "قديم", "الزمان", "ملك", "من", "ملوك", "الهند", "والصين", "صاحب", "جند", "وأعوان", "وخدم", "كبير", "صغير"],
+    direction: "rtl",
+    width: "700px",
+});
+</script>
+</body>
+</html>

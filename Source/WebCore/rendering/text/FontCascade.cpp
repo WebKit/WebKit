@@ -210,35 +210,11 @@ float FontCascade::widthOfTextRange(const TextRun& run, unsigned from, unsigned 
     if (!run.length())
         return 0;
 
-    float offsetBeforeRange = 0;
-    float offsetAfterRange = 0;
-    float totalWidth = 0;
-
-    if (codePathForShaping(run) == CodePath::Complex) {
-        ComplexTextController complexIterator(*this, run);
-        complexIterator.advance(from, nullptr, GlyphIterationStyle::IncludePartialGlyphs);
-        offsetBeforeRange = complexIterator.runWidthSoFar();
-        complexIterator.advance(to, nullptr, GlyphIterationStyle::IncludePartialGlyphs);
-        offsetAfterRange = complexIterator.runWidthSoFar();
-        complexIterator.advance(run.length(), nullptr, GlyphIterationStyle::IncludePartialGlyphs);
-        totalWidth = complexIterator.runWidthSoFar();
-    } else {
-        WidthIterator simpleIterator(*this, run);
-        GlyphBuffer glyphBuffer;
-        simpleIterator.advance(from, glyphBuffer);
-        offsetBeforeRange = simpleIterator.runWidthSoFar();
-        simpleIterator.advance(to, glyphBuffer);
-        offsetAfterRange = simpleIterator.runWidthSoFar();
-        simpleIterator.advance(run.length(), glyphBuffer);
-        totalWidth = simpleIterator.runWidthSoFar();
-        simpleIterator.finalize(glyphBuffer);
-        // FIXME: Finalizing the WidthIterator can affect the total width.
-        // We might need to adjust the various widths we've measured to account for that.
-    }
-
-    outWidthBeforeRange = offsetBeforeRange;
-    outWidthAfterRange = totalWidth - offsetAfterRange;
-    return offsetAfterRange - offsetBeforeRange;
+    auto shapedText = layoutText(run, 0, run.length());
+    auto widthBeforeEnd = shapedText.widthOfCharactersBefore(to);
+    outWidthBeforeRange = shapedText.widthOfCharactersBefore(from);
+    outWidthAfterRange = shapedText.totalWidth() - widthBeforeEnd;
+    return widthBeforeEnd - outWidthBeforeRange;
 }
 
 float FontCascade::width(StringView text) const
@@ -491,21 +467,14 @@ Vector<LayoutRect> FontCascade::characterSelectionRectsForText(const TextRun& ru
     unsigned to = toOrEndOfRun.value_or(run.length());
     ASSERT(from <= to);
 
-    bool rtl = run.rtl();
-
-    // FIXME: We could further optimize this by using the simple text codepath when applicable.
-    ComplexTextController controller(*this, run);
-    controller.advance(from);
+    auto shapedText = layoutText(run, 0, run.length());
+    auto widthsBefore = shapedText.cumulativeCharacterWidths();
 
     return Vector<LayoutRect>(to - from, [&](size_t i) {
-        auto current = from + i + 1;
         auto characterRect = selectionRect;
-        auto beforeWidth = controller.runWidthSoFar();
-
-        controller.advance(current);
-        auto afterWidth = controller.runWidthSoFar();
-
-        characterRect.move(rtl ? controller.totalAdvance().width() - afterWidth : beforeWidth, 0);
+        auto beforeWidth = widthsBefore[from + i];
+        auto afterWidth = widthsBefore[from + i + 1];
+        characterRect.move(run.rtl() ? shapedText.totalWidth() - afterWidth : beforeWidth, 0);
         characterRect.setWidth(LayoutUnit::fromFloatCeil(afterWidth - beforeWidth));
         return characterRect;
     });
@@ -518,18 +487,16 @@ void FontCascade::adjustSelectionRectForText(bool canUseSimplifiedTextMeasuring,
     if (canUseSimplifiedTextMeasuring && canTakeFixedPitchFastContentMeasuring() && minimumCodePathForCharacters(run) != CodePath::Complex)
         return adjustSelectionRectForSimpleTextWithFixedPitch(run, selectionRect, from, destination);
 
-    if (codePathForShaping(run, from, destination) == CodePath::Complex)
-        return adjustSelectionRectForComplexText(run, selectionRect, from, destination);
-
-    return adjustSelectionRectForSimpleText(run, selectionRect, from, destination);
+    auto shapedText = layoutText(run, 0, run.length());
+    auto beforeWidth = shapedText.widthOfCharactersBefore(from);
+    auto afterWidth = shapedText.widthOfCharactersBefore(destination);
+    selectionRect.move(run.rtl() ? shapedText.totalWidth() - afterWidth : beforeWidth, 0);
+    selectionRect.setWidth(LayoutUnit::fromFloatCeil(afterWidth - beforeWidth));
 }
 
 int FontCascade::offsetForPosition(const TextRun& run, float x, bool includePartialGlyphs) const
 {
-    if (codePathForShaping(run, x) == CodePath::Complex)
-        return offsetForPositionForComplexText(run, x, includePartialGlyphs);
-
-    return offsetForPositionForSimpleText(run, x, includePartialGlyphs);
+    return layoutText(run, 0, run.length()).offsetForPosition(run.text(), x, includePartialGlyphs);
 }
 
 bool FontCascade::primaryFontCanApplyTransforms() const
@@ -927,7 +894,10 @@ float FontCascade::floatEmphasisMarkHeight(const AtomString& mark) const
 
 ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
-    ShapedText result;
+    ShapedText result {
+        .textLength = run.length(),
+        .direction = run.direction(),
+    };
 
     WidthIterator it(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
     // FIXME: Using separate glyph buffers for the prefix and the suffix is incorrect when kerning or
@@ -948,6 +918,7 @@ ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsi
         it.advance(run.length(), localGlyphBuffer);
         it.finalize(localGlyphBuffer);
         initialAdvance = it.runWidthSoFar() - afterWidth;
+        result.spaceToLeftOfGlyphsInRTL = initialAdvance;
     } else {
         it.finalize(localGlyphBuffer);
         initialAdvance = beforeWidth;
@@ -964,18 +935,23 @@ ShapedText FontCascade::layoutSimpleText(const TextRun& run, unsigned from, unsi
 
 ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
-    ShapedText result;
+    ShapedText result {
+        .textLength = run.length(),
+        .direction = run.direction(),
+    };
 
     ComplexTextController controller(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
     GlyphBuffer glyphBufferForStartingIndex;
     controller.advance(from, &glyphBufferForStartingIndex);
     float widthBeforeSegment = controller.runWidthSoFar();
-    controller.advance(to, &result.glyphBuffer);
+    controller.advance(to, &result.glyphBuffer, &result.layoutAdvancesIfDifferent);
 
     if (result.glyphBuffer.isEmpty())
         return result;
 
     result.width = controller.runWidthSoFar() - widthBeforeSegment;
+    if (std::ranges::equal(result.layoutAdvancesIfDifferent, result.glyphBuffer.advances(), { }, { }, [](auto advance) { return WebCore::width(advance); }))
+        result.layoutAdvancesIfDifferent.clear();
 
     if (run.rtl()) {
         // Exploit the fact that the sum of the paint advances is equal to
@@ -987,6 +963,7 @@ ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, uns
             initialAdvance -= WebCore::size(result.glyphBuffer.advanceAt(i));
         // FIXME: Shouldn't we subtract the other initial advance?
         result.glyphBuffer.reverse(0, result.glyphBuffer.size());
+        result.layoutAdvancesIfDifferent.reverse();
         result.glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(initialAdvance));
     } else {
         FloatSize initialAdvance = WebCore::size(glyphBufferForStartingIndex.initialAdvance());
@@ -999,40 +976,9 @@ ShapedText FontCascade::layoutComplexText(const TextRun& run, unsigned from, uns
     return result;
 }
 
-void FontCascade::adjustSelectionRectForSimpleText(const TextRun& run, LayoutRect& selectionRect, unsigned from, unsigned to) const
+std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run) const
 {
-    GlyphBuffer glyphBuffer;
-    WidthIterator it(*this, run);
-    it.advance(from, glyphBuffer);
-    float beforeWidth = it.runWidthSoFar();
-    it.advance(to, glyphBuffer);
-    float afterWidth = it.runWidthSoFar();
-
-    if (run.rtl()) {
-        it.advance(run.length(), glyphBuffer);
-        it.finalize(glyphBuffer);
-        float totalWidth = it.runWidthSoFar();
-        selectionRect.move(totalWidth - afterWidth, 0);
-    } else {
-        it.finalize(glyphBuffer);
-        selectionRect.move(beforeWidth, 0);
-    }
-    selectionRect.setWidth(LayoutUnit::fromFloatCeil(afterWidth - beforeWidth));
-}
-
-void FontCascade::adjustSelectionRectForComplexText(const TextRun& run, LayoutRect& selectionRect, unsigned from, unsigned to) const
-{
-    ComplexTextController controller(*this, run);
-    controller.advance(from);
-    float beforeWidth = controller.runWidthSoFar();
-    controller.advance(to);
-    float afterWidth = controller.runWidthSoFar();
-
-    if (run.rtl())
-        selectionRect.move(controller.totalAdvance().width() - afterWidth, 0);
-    else
-        selectionRect.move(beforeWidth, 0);
-    selectionRect.setWidth(LayoutUnit::fromFloatCeil(afterWidth - beforeWidth));
+    return layoutText(run, 0, run.length()).verticalGlyphBounds();
 }
 
 void FontCascade::adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun& run, LayoutRect& selectionRect, unsigned from, unsigned to) const
@@ -1046,56 +992,6 @@ void FontCascade::adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun& 
     } else
         selectionRect.move(beforeWidth, 0);
     selectionRect.setWidth(LayoutUnit::fromFloatCeil(afterWidth - beforeWidth));
-}
-
-int FontCascade::offsetForPositionForSimpleText(const TextRun& run, float x, bool includePartialGlyphs) const
-{
-    float delta = x;
-
-    WidthIterator it(*this, run);
-    GlyphBuffer localGlyphBuffer;
-    unsigned offset;
-    if (run.rtl()) {
-        delta -= width(CodePath::Simple, run);
-        while (1) {
-            offset = it.currentCharacterIndex();
-            float w;
-            if (!it.advanceOneCharacter(w, localGlyphBuffer))
-                break;
-            delta += w;
-            if (includePartialGlyphs) {
-                if (delta - w / 2 >= 0)
-                    break;
-            } else {
-                if (delta >= 0)
-                    break;
-            }
-        }
-    } else {
-        while (1) {
-            offset = it.currentCharacterIndex();
-            float w;
-            if (!it.advanceOneCharacter(w, localGlyphBuffer))
-                break;
-            delta -= w;
-            if (includePartialGlyphs) {
-                if (delta + w / 2 <= 0)
-                    break;
-            } else {
-                if (delta <= 0)
-                    break;
-            }
-        }
-    }
-
-    it.finalize(localGlyphBuffer);
-    return offset;
-}
-
-int FontCascade::offsetForPositionForComplexText(const TextRun& run, float x, bool includePartialGlyphs) const
-{
-    ComplexTextController controller(*this, run);
-    return controller.offsetForPosition(x, includePartialGlyphs);
 }
 
 TextStream& operator<<(TextStream& ts, const FontCascade& fontCascade)

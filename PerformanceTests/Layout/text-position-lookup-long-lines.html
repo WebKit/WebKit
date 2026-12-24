@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Position lookups in long lines of Latin text</title>
+<script src="../resources/runner.js"></script>
+<script src="resources/text-position-lookup.js"></script>
+</head>
+<body>
+<script>
+measureTextPositionLookups({
+    description: "Measures getting carets from points, caret rects and range rects in lines that are too long for the shaped text cache.",
+    words: ["lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit", "sed", "eiusmod", "tempor", "incididunt", "labore", "magna", "aliqua"],
+    width: "2000px",
+});
+</script>
+</body>
+</html>

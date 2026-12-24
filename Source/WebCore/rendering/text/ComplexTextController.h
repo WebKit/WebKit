@@ -52,8 +52,6 @@ namespace WebCore {
 class FontCascade;
 class Font;
 
-enum class GlyphIterationStyle : bool { IncludePartialGlyphs, ByWholeGlyphs };
-
 // See https://trac.webkit.org/wiki/ComplexTextController for more information about ComplexTextController.
 class ComplexTextController {
     // Holds a reference to a FontCascade that must outlive it. Should only be allocated on the stack
@@ -62,17 +60,13 @@ class ComplexTextController {
 public:
     ComplexTextController(const FontCascade&, const TextRun&, bool mayUseNaturalWritingDirection = false, bool forTextEmphasis = false);
 
-    static std::pair<float, float> enclosingGlyphBoundsForTextRun(const FontCascade&, const TextRun&);
     static Vector<float> glyphAdvancesForTextRun(const FontCascade&, const TextRun&);
 
     class ComplexTextRun;
     WEBCORE_EXPORT ComplexTextController(const FontCascade&, const TextRun&, Vector<Ref<ComplexTextRun>>&);
 
     // Advance and emit glyphs up to the specified character.
-    WEBCORE_EXPORT void advance(unsigned to, GlyphBuffer* = nullptr, GlyphIterationStyle = GlyphIterationStyle::IncludePartialGlyphs);
-
-    // Compute the character offset for a given x coordinate.
-    unsigned offsetForPosition(float x, bool includePartialGlyphs);
+    WEBCORE_EXPORT void advance(unsigned to, GlyphBuffer* = nullptr, Vector<float>* layoutAdvances = nullptr);
 
     // Returns the width of everything we've consumed so far.
     float runWidthSoFar() const { return m_runWidthSoFar; }
@@ -123,7 +117,7 @@ public:
 
     private:
         ComplexTextRun(const Font&, std::span<const char16_t> characters, unsigned stringLocation);
-        ComplexTextRun(const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr);
+        WEBCORE_EXPORT ComplexTextRun(const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr);
         WEBCORE_EXPORT ComplexTextRun(const Vector<FloatSize>& advances, const Vector<FloatPoint>& origins, const Vector<Glyph>& glyphs, const Vector<unsigned>& stringIndices, FloatSize initialAdvance, const Font&, std::span<const char16_t> characters, unsigned stringLocation, unsigned indexBegin, unsigned indexEnd, bool ltr);
 
         ShapedGlyphRun m_shapedRun;
@@ -136,8 +130,6 @@ public:
         float m_textAutospaceSize { 0 };
     };
 private:
-    ComplexTextController(const TextRun&, const FontCascade&);
-
     void finishConstruction();
     
     static unsigned stringBegin(const ComplexTextRun& run) { return run.stringLocation() + run.indexBegin(); }
@@ -152,7 +144,7 @@ private:
     NODELETE unsigned indexOfCurrentRun(unsigned& leftmostGlyph);
     NODELETE unsigned incrementCurrentRun(unsigned& leftmostGlyph);
 
-    NODELETE float runWidthSoFarFraction(unsigned glyphStartOffset, unsigned glyphEndOffset, unsigned oldCharacterInCurrentGlyph, GlyphIterationStyle) const;
+    NODELETE float runWidthSoFarFraction(unsigned glyphStartOffset, unsigned glyphEndOffset, unsigned oldCharacterInCurrentGlyph) const;
 
     FloatPoint glyphOrigin(unsigned index) const { return index < m_glyphOrigins.size() ? m_glyphOrigins[index] : FloatPoint(); }
 

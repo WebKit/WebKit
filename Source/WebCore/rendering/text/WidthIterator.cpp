@@ -249,7 +249,8 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
         };
 
         if (isDefaultIgnorable && TextRenderingPolicies::skipsDefaultIgnorableCharacters()) {
-            textIterator.advance(advanceLength);
+            commitIgnorable(character, advanceInternalState, primaryFont);
+            advanceToNextCharacter();
             continue;
         }
         auto glyphData = m_fontCascade.glyphDataForCharacter(character, false, FontVariant::Normal);
@@ -362,7 +363,7 @@ void WidthIterator::applyAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphIndexRan
             if (leadingGlyphIndex)
                 glyphBuffer.expandAdvance(leadingGlyphIndex - 1, leftAdditionalWidth);
             else
-                glyphBuffer.expandInitialAdvance(leftAdditionalWidth);
+                glyphBuffer.expandAdvanceToLogicalRight(0, leftAdditionalWidth);
         } else {
             // Left additional width in RTL means the next (trailing) glyph's right side gets expanded.
             auto trailingGlyphIndex = glyphIndexRange.trailingGlyphIndex;
@@ -558,6 +559,21 @@ void WidthIterator::applyCSSVisibilityRules(GlyphBuffer& glyphBuffer, unsigned g
     }
 }
 
+void WidthIterator::removeLigaturePlaceholders(GlyphBuffer& glyphBuffer, unsigned glyphBufferStartIndex) const
+{
+    if (m_forTextEmphasis)
+        return;
+
+    for (unsigned i = glyphBuffer.size(); i > glyphBufferStartIndex; --i) {
+        unsigned index = i - 1;
+        if (glyphBuffer.glyphAt(index) != deletedGlyph || width(glyphBuffer.advanceAt(index)))
+            continue;
+        auto stringOffset = glyphBuffer.checkedStringOffsetAt(index, m_run.length());
+        if (stringOffset && controlCharacterDisplay(m_run[*stringOffset]) == ControlCharacterDisplay::Normal)
+            glyphBuffer.remove(index, 1);
+    }
+}
+
 void WidthIterator::finalize(GlyphBuffer& buffer)
 {
     ASSERT(rtl() || !m_leftoverJustificationWidth);
@@ -604,18 +620,7 @@ void WidthIterator::advance(unsigned offset, GlyphBuffer& glyphBuffer)
         applyExtraSpacingAfterShaping(glyphBuffer, characterStartIndex, glyphBufferStartIndex, offset, startingRunWidth);
 
     applyCSSVisibilityRules(glyphBuffer, glyphBufferStartIndex);
-}
-
-// FIXME: It's pretty much never right to advance just one character.
-bool WidthIterator::advanceOneCharacter(float& width, GlyphBuffer& glyphBuffer)
-{
-    unsigned oldSize = glyphBuffer.size();
-    advance(m_currentCharacterIndex + 1, glyphBuffer);
-    float w = 0;
-    for (unsigned i = oldSize; i < glyphBuffer.size(); ++i)
-        w += WebCore::width(glyphBuffer.advanceAt(i));
-    width = w;
-    return glyphBuffer.size() > oldSize;
+    removeLigaturePlaceholders(glyphBuffer, glyphBufferStartIndex);
 }
 
 } // namespace WebCore
