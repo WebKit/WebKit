@@ -271,7 +271,7 @@ static bool shouldUseMarginBoxAsBaseline(const RenderBox& renderBox)
     return false;
 }
 
-static std::optional<LayoutUnit> baselineForBox(const RenderBox&);
+static std::optional<LayoutUnit> baselineForBox(const RenderBox&, BaselineSource);
 
 static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockContainer)
 {
@@ -309,7 +309,8 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
         }
 
         if (isAnyOf<RenderFlexibleBox, RenderGrid, RenderBlockFlow, RenderTextControlInnerContainer>(*inflowBox)) {
-            if (auto baseline = baselineForBox(*inflowBox)) {
+            // baseline-source only selects which baseline set the inline-level box itself exports, so block-level children keep contributing their legacy baselines.
+            if (auto baseline = baselineForBox(*inflowBox, BaselineSource::Auto)) {
                 auto baselineValue = inflowBox->logicalTop() + *baseline;
                 return baselineValue;
             }
@@ -325,7 +326,24 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
     return { };
 }
 
-static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
+static bool honorsBaselineSource(const RenderBox& renderBox)
+{
+    // "Applies to: inline-level boxes that establish an independent formatting context"
+    // https://drafts.csswg.org/css-inline-3/#baseline-source
+    CheckedRef layoutBox = renderBox.layoutBox();
+    if (!layoutBox->isAtomicInlineBox() || layoutBox->isRubyAnnotationBox())
+        return false;
+
+    // Form controls and themed widgets keep the baselines baselineForBox() gives them.
+    if ((renderBox.isFormControlElementRenderer() && !renderBox.isFieldset()) || renderBox.style().hasUsedAppearance())
+        return false;
+    if (RefPtr element = renderBox.element(); element && element->isInUserAgentShadowTree())
+        return false;
+
+    return is<RenderBlockFlow>(renderBox);
+}
+
+static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, BaselineSource baselineSource)
 {
     auto writingMode = renderBox.containingBlock()->writingMode();
     if (renderBox.shouldApplyLayoutContainment())
@@ -377,6 +395,16 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         return rendererAttachment->theme().attachmentBaseline(*rendererAttachment) - marginBefore;
     }
 #endif
+
+    if (baselineSource != BaselineSource::Auto && honorsBaselineSource(renderBox)) {
+        auto baseline = baselineSource == BaselineSource::First ? renderBox.firstLineBaseline() : renderBox.lastLineBaseline();
+        // "if the position of a scroll container's first/last baseline is outside its border edge,
+        // that baseline's position is clamped to the border edge."
+        // https://drafts.csswg.org/css-align-3/#baseline-export
+        if (baseline && (renderBox.isScrollContainerX() || renderBox.isScrollContainerY()))
+            baseline = std::clamp(*baseline, LayoutUnit { }, renderBox.logicalHeight());
+        return baseline;
+    }
 
     if (CheckedPtr button = dynamicDowncast<RenderButton>(renderBox)) {
         // The empty line of an empty <input type=button> doesn't give it a baseline.
@@ -563,7 +591,7 @@ static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::Bo
     auto rootWritingMode = renderBox.containingBlock()->writingMode();
     auto marginBefore = renderBox.writingMode().isHorizontal() ? renderBox.marginTop() : renderBox.marginRight();
 
-    if (auto baseline = baselineForBox(renderBox)) {
+    if (auto baseline = baselineForBox(renderBox, renderBox.style().baselineSource())) {
         *baseline = rootWritingMode.isLineInverted() ? renderBox.logicalHeight() - *baseline : *baseline;
         boxGeometry.setBaseline(marginBefore + *baseline);
         return;
