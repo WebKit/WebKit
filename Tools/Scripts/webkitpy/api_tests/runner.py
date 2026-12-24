@@ -96,6 +96,7 @@ def report_result(worker, test, status, output, elapsed=None):
             Runner.instance.results[test] = status, output, elapsed
     else:
         Runner.instance.results[test] = status, output, elapsed
+    Runner.instance.observed_statuses.setdefault(test, []).append(status)
 
     failed = status in (Runner.STATUS_FAILED, Runner.STATUS_CRASHED, Runner.STATUS_TIMEOUT)
     if failed:
@@ -143,6 +144,7 @@ class Runner(object):
         self.log_limit = log_limit
         self._has_logged_for_test = True  # Suppress an empty line between "Running tests" and the first test's output.
         self.results = {}
+        self.observed_statuses = {}
         self.expectations = expectations
         self.exit_after_n_failures = None
         self._failure_count = 0
@@ -183,6 +185,10 @@ class Runner(object):
     @staticmethod
     def _chunk_shards(shards, chunk_size):
         return [(name, shard_tests[index:index + chunk_size]) for name, shard_tests in iteritems(shards) for index in range(0, len(shard_tests), chunk_size)]
+
+    @staticmethod
+    def parallel_safety_tests(port):
+        return [test for argument in port.get_option('test_parallel_safety') or [] for test in argument.split()]
 
     @staticmethod
     def _parallel_safety_background_chunks(background_tests, checked_tests):
@@ -295,9 +301,7 @@ class Runner(object):
             Runner.instance = None
 
     def _run_parallel_safety(self, tests, parallel_tests, workers, setupkwargs):
-        supplied_tests = []
-        for test_arg in self.port.get_option('test_parallel_safety'):
-            supplied_tests.extend(test_arg.split())
+        supplied_tests = Runner.parallel_safety_tests(self.port)
 
         available_tests = set(tests)
         checked_tests = [test for test in supplied_tests if test in available_tests]

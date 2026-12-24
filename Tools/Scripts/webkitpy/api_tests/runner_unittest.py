@@ -277,6 +277,21 @@ class ReportResultEarlyExitTest(unittest.TestCase):
         self.assertEqual(self.fake._failure_count, 0)
 
 
+class ReportResultTest(unittest.TestCase):
+    def setUp(self):
+        self._saved_instance = Runner.instance
+        Runner.instance = Runner(MagicMock(), MagicMock())
+
+    def tearDown(self):
+        Runner.instance = self._saved_instance
+
+    def test_keeps_the_worst_result_and_every_status(self):
+        for status in [Runner.STATUS_FAILED, Runner.STATUS_TIMEOUT, Runner.STATUS_PASSED]:
+            report_result('worker', 'TestWebKitAPI.Suite.Test', status, output='', elapsed=0.1)
+        self.assertEqual(Runner.STATUS_TIMEOUT, Runner.instance.results['TestWebKitAPI.Suite.Test'][0])
+        self.assertEqual([Runner.STATUS_FAILED, Runner.STATUS_TIMEOUT, Runner.STATUS_PASSED], Runner.instance.observed_statuses['TestWebKitAPI.Suite.Test'])
+
+
 class ProgramStatusTest(unittest.TestCase):
     def _runner(self, test_parallel_safety=False):
         port = MagicMock()
