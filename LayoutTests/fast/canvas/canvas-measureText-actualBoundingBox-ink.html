@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>measureText() actualBoundingBoxLeft/Right describe the ink of all glyphs</title>
+<link rel="author" title="Vitor Roriz" href="https://github.com/vitorroriz">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-textmetrics-actualboundingboxleft">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+@font-face {
+    font-family: LatoTest;
+    src: url("../../imported/w3c/web-platform-tests/fonts/Lato-Medium.ttf");
+}
+</style>
+<script>
+function contextWithFont(direction) {
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = "50px LatoTest";
+    context.direction = direction;
+    context.textAlign = "left";
+    context.textBaseline = "alphabetic";
+    return context;
+}
+
+promise_setup(async () => {
+    await document.fonts.load("50px LatoTest");
+});
+
+promise_test(async () => {
+    const context = contextWithFont("ltr");
+    for (const text of [".", "i"]) {
+        const metrics = context.measureText(text);
+        assert_less_than(metrics.actualBoundingBoxLeft, -1, `'${text}' actualBoundingBoxLeft`);
+        assert_less_than(metrics.actualBoundingBoxRight, metrics.width - 1, `'${text}' actualBoundingBoxRight`);
+        assert_greater_than(metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight, 0, `'${text}' ink width`);
+    }
+}, "Ink inside the advance gives a negative actualBoundingBoxLeft and an actualBoundingBoxRight below the width");
+
+promise_test(async () => {
+    const ltr = contextWithFont("ltr").measureText(".i");
+    const rtl = contextWithFont("rtl").measureText("i.");
+    assert_approx_equals(rtl.width, ltr.width, 0.5, "width");
+    assert_approx_equals(rtl.actualBoundingBoxLeft, ltr.actualBoundingBoxLeft, 0.5, "actualBoundingBoxLeft");
+    assert_approx_equals(rtl.actualBoundingBoxRight, ltr.actualBoundingBoxRight, 0.5, "actualBoundingBoxRight");
+}, "Right-to-left text uses the glyph that is visually first for the left edge");
+
+promise_test(async () => {
+    const ltr = contextWithFont("ltr").measureText("Ti");
+    const rtl = contextWithFont("rtl").measureText("Ti");
+    assert_approx_equals(rtl.actualBoundingBoxLeft, ltr.actualBoundingBoxLeft, 0.5, "actualBoundingBoxLeft");
+    assert_approx_equals(rtl.actualBoundingBoxRight, ltr.actualBoundingBoxRight, 0.5, "actualBoundingBoxRight");
+}, "Left-to-right text in a right-to-left canvas keeps its visual order");
+
+promise_test(async () => {
+    const context = contextWithFont("ltr");
+    const space = context.measureText(" ");
+    const dot = context.measureText(".");
+    for (const text of [" .", " .̀"]) {
+        const metrics = context.measureText(text);
+        assert_less_than(metrics.actualBoundingBoxLeft, -space.width, `'${escape(text)}' actualBoundingBoxLeft`);
+    }
+    const trailing = context.measureText(". ");
+    assert_approx_equals(trailing.actualBoundingBoxRight, dot.actualBoundingBoxRight, 0.5, "a trailing space has no ink");
+    assert_approx_equals(space.actualBoundingBoxLeft, 0, 0.001, "whitespace only: actualBoundingBoxLeft");
+    assert_approx_equals(space.actualBoundingBoxRight, 0, 0.001, "whitespace only: actualBoundingBoxRight");
+}, "Glyphs with no ink do not extend the box");
+</script>

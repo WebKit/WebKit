@@ -36,6 +36,7 @@ namespace WebCore {
 class GlyphBoundsAccumulator {
 public:
     bool isEmpty() const { return m_minY > m_maxY; }
+    bool hasHorizontalBounds() const { return m_minX <= m_maxX; }
 
     float minX() const { return m_minX; }
     float maxX() const { return m_maxX; }
@@ -60,12 +61,19 @@ public:
         m_maxY = std::max(m_maxY, bounds.maxY());
     }
 
-    void expandOverflow(GlyphOverflow& overflow, const FontMetrics& primaryFontMetrics, float left, float right) const
+    void expandOverflow(GlyphOverflow& overflow, const FontMetrics& primaryFontMetrics, float totalAdvance) const
     {
-        overflow.top = std::max<double>(overflow.top, -m_minY - (overflow.computeBounds ? 0 : primaryFontMetrics.ascent()));
-        overflow.bottom = std::max<double>(overflow.bottom, m_maxY - (overflow.computeBounds ? 0 : primaryFontMetrics.descent()));
-        overflow.left = std::max<double>(0, left);
-        overflow.right = std::max<double>(0, right);
+        overflow.top = std::max<double>(overflow.top, -m_minY - (overflow.computeBounds != GlyphOverflow::Bounds::OverflowOnly ? 0 : primaryFontMetrics.ascent()));
+        overflow.bottom = std::max<double>(overflow.bottom, m_maxY - (overflow.computeBounds != GlyphOverflow::Bounds::OverflowOnly ? 0 : primaryFontMetrics.descent()));
+        if (overflow.computeBounds != GlyphOverflow::Bounds::VerticalAndHorizontal)
+            return;
+        if (!hasHorizontalBounds()) {
+            overflow.left = 0;
+            overflow.right = -totalAdvance;
+            return;
+        }
+        overflow.left = -m_minX;
+        overflow.right = m_maxX - totalAdvance;
     }
 
 private:

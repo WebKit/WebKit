@@ -425,7 +425,7 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, V
 
 void ComplexTextController::expandGlyphOverflow(GlyphOverflow& overflow) const
 {
-    m_glyphBounds.expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), -m_glyphBounds.minX(), m_glyphBounds.maxX() - m_totalAdvance.width());
+    m_glyphBounds.expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), m_totalAdvance.width());
 }
 
 void ComplexTextController::adjustGlyphsAndAdvances()
@@ -453,7 +453,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
 
         float spaceWidth = font->spaceWidth();
         auto charactersSpan = complexTextRun->characters();
-        FloatPoint glyphOrigin;
+        FloatPoint glyphOrigin { m_totalAdvance.width(), 0 };
         unsigned previousCharacterIndex = m_run.ltr() ? std::numeric_limits<unsigned>::min() : std::numeric_limits<unsigned>::max();
         bool isMonotonic = true;
         // The compensation a cluster's base records for the origins of the marks that follow it; zero until a
@@ -617,11 +617,12 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             auto& glyphBounds = boundsForGlyphs[glyphIndex];
             // Shaping places combining marks through their glyph origins, which advance() applies when painting.
             // Glyph origins have y pointing up and glyph bounds have y pointing down.
-            // FIXME: Apply the origin's x as well, so marks moved sideways get the right horizontal bounds.
             if (!origins.empty())
-                glyphBounds.move(0, -origins[glyphIndex].y());
+                glyphBounds.move(origins[glyphIndex].x() + originCompensation, -origins[glyphIndex].y());
             glyphBounds.move(glyphOrigin.x(), glyphOrigin.y());
-            m_glyphBounds.include(glyphBounds);
+            m_glyphBounds.includeVertically(glyphBounds);
+            if (!glyphBounds.isEmpty())
+                m_glyphBounds.includeHorizontally(glyphBounds);
             glyphOrigin.move(advance);
 
             previousCharacterIndex = characterIndex;

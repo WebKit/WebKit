@@ -112,7 +112,7 @@ static inline WidthAndGlyphOverflow nonWhitespaceContentWidth(const auto& inline
 
     // We don't need glyph overflow until after display boxes are created, but walking the content again is a major performance hit. See InlineDisplayContentBuilder::appendTextDisplayBox's addGlyphOverflow.
     GlyphOverflow glyphOverflow;
-    glyphOverflow.computeBounds = true;
+    glyphOverflow.computeBounds = GlyphOverflow::Bounds::Vertical;
     auto width = TextUtil::width(inlineTextBox, fontCascade, startPosition, endPosition, { }, TextUtil::UseTrailingWhitespaceMeasuringOptimization::Yes, { }, &glyphOverflow);
 
     auto& fontMetrics = fontCascade.metricsOfPrimaryFont();
@@ -1101,7 +1101,7 @@ void InlineItemsBuilder::computeInlineTextItemWidthsAndTextSpacing(InlineItemLis
                 if (mayHaveGlyphOverflow()) {
                     // We don't need glyph overflow until after display boxes are created, but walking the content again is a major performance hit. See InlineDisplayContentBuilder::appendTextDisplayBox's addGlyphOverflow.
                     GlyphOverflow glyphOverflow;
-                    glyphOverflow.computeBounds = true;
+                    glyphOverflow.computeBounds = GlyphOverflow::Bounds::Vertical;
                     width = TextUtil::width(*inlineTextItem, fontCascade, start, start + inlineTextItem->length(), { }, TextUtil::UseTrailingWhitespaceMeasuringOptimization::Yes, spacingState, &glyphOverflow);
                     inlineTextItem->setGlyphOverflow(std::clamp(glyphOverflow.top, 0_lu, 31_lu), std::clamp(glyphOverflow.bottom, 0_lu, 7_lu));
                 } else

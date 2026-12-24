@@ -114,6 +114,7 @@
 #include "WebCodecsVideoFrame.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <numbers>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -3821,6 +3822,32 @@ static std::pair<float, float> emHeightAscentAndDescent(const FontCascade& font)
     return { emHeightAscent, emHeight - emHeightAscent };
 }
 
+static void measureInkOfVisuallyOrderedSubruns(const CanvasRenderingContext2DBase::FontProxy& fontProxy, const TextRun& textRun, float width, GlyphOverflow& glyphOverflow)
+{
+    auto subruns = textRun.visuallyOrderedSubruns();
+    if (subruns.size() == 1 && subruns[0].direction() == textRun.direction())
+        return;
+
+    float inkMinX = std::numeric_limits<float>::max();
+    float inkMaxX = std::numeric_limits<float>::lowest();
+    float subrunPosition = 0;
+    for (auto& subrun : borrow(subruns)) {
+        GlyphOverflow subrunOverflow;
+        subrunOverflow.computeBounds = GlyphOverflow::Bounds::VerticalAndHorizontal;
+        float subrunWidth = fontProxy.width(subrun, &subrunOverflow);
+        float subrunInkMinX = -subrunOverflow.left;
+        float subrunInkMaxX = subrunWidth + subrunOverflow.right;
+        if (subrunInkMaxX - subrunInkMinX > LayoutUnit::epsilon()) {
+            inkMinX = std::min(inkMinX, subrunPosition + subrunInkMinX);
+            inkMaxX = std::max(inkMaxX, subrunPosition + subrunInkMaxX);
+        }
+        subrunPosition += subrunWidth;
+    }
+    bool hasInk = inkMinX <= inkMaxX;
+    glyphOverflow.left = hasInk ? -inkMinX : 0;
+    glyphOverflow.right = hasInk ? inkMaxX - width : -width;
+}
+
 Ref<TextMetrics> CanvasRenderingContext2DBase::measureTextInternal(const TextRun& textRun)
 {
     Ref<TextMetrics> metrics = TextMetrics::create();
@@ -3830,9 +3857,12 @@ Ref<TextMetrics> CanvasRenderingContext2DBase::measureTextInternal(const TextRun
         return metrics;
 
     GlyphOverflow glyphOverflow;
-    glyphOverflow.computeBounds = true;
+    glyphOverflow.computeBounds = GlyphOverflow::Bounds::VerticalAndHorizontal;
     float fontWidth = fontProxy->width(textRun, &glyphOverflow);
     metrics->setWidth(fontWidth);
+
+    if (textRun.mayNeedVisualReordering())
+        measureInkOfVisuallyOrderedSubruns(*fontProxy, textRun, fontWidth, glyphOverflow);
 
     FloatPoint offset = textOffset(fontWidth, textRun.direction());
     auto [emHeightAscent, emHeightDescent] = emHeightAscentAndDescent(fontProxy->fontCascade());

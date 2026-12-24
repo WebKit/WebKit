@@ -45,7 +45,7 @@ WidthIterator::WidthIterator(const FontCascade& fontCascade, const TextRun& run,
     : m_fontCascade(fontCascade)
     , m_run(run)
     , m_expansion(run, TextExpansion::Order::Logical)
-    , m_glyphBounds(accountForGlyphBounds ? std::make_optional(MeasuredGlyphBounds { }) : std::nullopt)
+    , m_glyphBounds(accountForGlyphBounds ? std::make_optional(GlyphBoundsAccumulator { }) : std::nullopt)
     , m_direction(m_run.direction())
     , m_enableKerning(fontCascade.enableKerning())
     , m_requiresShaping(fontCascade.requiresShaping())
@@ -201,21 +201,37 @@ static RefPtr<Font> applyTextSpacingTrimIfNeeded(GlyphData& glyphData, char32_t 
     return nullptr;
 }
 
-void WidthIterator::includeGlyphInBounds(Glyph glyph, const Font& font, unsigned characterIndex, float glyphWidth)
+void WidthIterator::includeGlyphInBounds(Glyph glyph, const Font& font)
 {
     if (!m_glyphBounds)
         return;
-    auto bounds = font.boundsForGlyph(glyph);
-    if (!characterIndex)
-        m_glyphBounds->firstGlyphLeftOverflow = -bounds.x();
-    m_glyphBounds->lastGlyphRightOverflow = bounds.maxX() - glyphWidth;
-    m_glyphBounds->bounds.includeVertically(bounds);
+    m_glyphBounds->includeVertically(font.boundsForGlyph(glyph));
 }
 
-void WidthIterator::expandGlyphOverflow(GlyphOverflow& overflow) const
+void WidthIterator::expandGlyphOverflow(GlyphOverflow& overflow, const GlyphBuffer& glyphBuffer) const
 {
     ASSERT(m_glyphBounds);
-    m_glyphBounds->bounds.expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), m_glyphBounds->firstGlyphLeftOverflow, m_glyphBounds->lastGlyphRightOverflow);
+    if (overflow.computeBounds != GlyphOverflow::Bounds::VerticalAndHorizontal) {
+        m_glyphBounds->expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), m_runWidthSoFar);
+        return;
+    }
+    auto inkBounds = *m_glyphBounds;
+    auto glyphCount = glyphBuffer.size();
+    float penPosition = width(glyphBuffer.initialAdvance());
+    for (size_t visualIndex = 0; visualIndex < glyphCount; ++visualIndex) {
+        auto glyphIndex = rtl() ? glyphCount - visualIndex - 1 : visualIndex;
+        auto glyph = glyphBuffer.glyphAt(glyphIndex);
+        if (glyph != deletedGlyph) {
+            Ref font = glyphBuffer.fontAt(glyphIndex);
+            auto glyphBounds = font->boundsForGlyph(glyph);
+            if (!glyphBounds.isEmpty()) {
+                glyphBounds.move(penPosition + x(glyphBuffer.originAt(glyphIndex)), 0);
+                inkBounds.includeHorizontally(glyphBounds);
+            }
+        }
+        penPosition += width(glyphBuffer.advanceAt(glyphIndex));
+    }
+    inkBounds.expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), m_runWidthSoFar);
 }
 
 template <typename TextIterator>
@@ -290,7 +306,7 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
         if (TextRenderingPolicies::treatAsSpace(characterToWrite))
             advanceInternalState.charactersTreatedAsSpace.constructAndAppend(advanceInternalState.currentCharacterIndex, characterToWrite == space, characterToWrite == tabCharacter ? width : currentRangeFont->spaceWidth());
 
-        includeGlyphInBounds(glyph, currentRangeFont, advanceInternalState.currentCharacterIndex, width);
+        includeGlyphInBounds(glyph, currentRangeFont);
 
         if (m_forTextEmphasis && !FontCascade::canReceiveTextEmphasis(characterToWrite))
             glyph = deletedGlyph;

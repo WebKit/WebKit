@@ -67,7 +67,8 @@ struct GlyphOverflow {
     LayoutUnit right;
     LayoutUnit top;
     LayoutUnit bottom;
-    bool computeBounds { false };
+    enum class Bounds : uint8_t { OverflowOnly, Vertical, VerticalAndHorizontal };
+    Bounds computeBounds { Bounds::OverflowOnly };
 };
 
 struct GlyphGeometryCacheEntry : CanMakeCheckedPtr<GlyphGeometryCacheEntry> {

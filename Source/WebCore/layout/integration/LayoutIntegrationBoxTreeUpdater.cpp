@@ -131,7 +131,7 @@ static std::unique_ptr<Layout::InlineTextBox::CombinedText> computeCombinedText(
     };
 
     GlyphOverflow glyphOverflow;
-    glyphOverflow.computeBounds = true;
+    glyphOverflow.computeBounds = GlyphOverflow::Bounds::Vertical;
     auto measure = [&](const FontCascade& font) {
         glyphOverflow.left = glyphOverflow.top = glyphOverflow.right = glyphOverflow.bottom = 0;
         if (content.length() == 1 && content[0] == space)

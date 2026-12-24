@@ -233,7 +233,7 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
     auto minimumCodePath = minimumCodePathForCharacters(run);
     if (minimumCodePath != CodePath::Complex) {
         // The simple path can optimize the case where glyph overflow is not observable.
-        if (minimumCodePath != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && !glyphOverflow->computeBounds))
+        if (minimumCodePath != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && glyphOverflow->computeBounds == GlyphOverflow::Bounds::OverflowOnly))
             glyphOverflow = nullptr;
     }
 
@@ -273,7 +273,7 @@ float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverfl
     it.advance(run.length(), glyphBuffer);
     it.finalize(glyphBuffer);
     if (glyphOverflow)
-        it.expandGlyphOverflow(*glyphOverflow);
+        it.expandGlyphOverflow(*glyphOverflow, glyphBuffer);
     return it.runWidthSoFar();
 }
 

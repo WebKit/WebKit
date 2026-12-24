@@ -64,9 +64,7 @@ Vector<TextRun> TextRun::visuallyOrderedSubruns() const
     if (!length())
         return { };
 
-    // An override forces every character into the run's direction, and Latin-1 text has no right-to-left
-    // characters (nor the bidi control characters), so neither case has anything to reorder.
-    if (directionalOverride() || (is8Bit() && ltr()))
+    if (!mayNeedVisualReordering())
         return { *this };
 
     UBiDi* ubidi = ubidi_open();

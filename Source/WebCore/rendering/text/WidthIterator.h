@@ -59,7 +59,7 @@ public:
     void advance(unsigned to, GlyphBuffer&);
     NODELETE void finalize(GlyphBuffer&);
 
-    void expandGlyphOverflow(GlyphOverflow&) const;
+    void expandGlyphOverflow(GlyphOverflow&, const GlyphBuffer&) const;
 
     const TextRun& run() const LIFETIME_BOUND { return m_run; }
     float runWidthSoFar() const { return m_runWidthSoFar; }
@@ -95,12 +95,7 @@ private:
         float leftExpansion;
         float rightExpansion;
     };
-    struct MeasuredGlyphBounds {
-        GlyphBoundsAccumulator bounds;
-        float firstGlyphLeftOverflow { 0 };
-        float lastGlyphRightOverflow { 0 };
-    };
-    void includeGlyphInBounds(Glyph, const Font&, unsigned characterIndex, float glyphWidth);
+    void includeGlyphInBounds(Glyph, const Font&);
     AdditionalWidth calculateAdditionalWidth(GlyphBuffer&, GlyphBufferStringOffset currentCharacterIndex, unsigned leadingGlyphIndex, unsigned trailingGlyphIndex, float position);
     NODELETE void applyAdditionalWidth(GlyphBuffer&, GlyphIndexRange, float leftAdditionalWidth, float rightAdditionalWidth, float leftExpansionAdditionalWidth, float rightExpansionAdditionalWidth);
 
@@ -117,7 +112,7 @@ private:
     float m_leftoverJustificationWidth { 0 };
     float m_runWidthSoFar { 0 };
     TextExpansion m_expansion;
-    std::optional<MeasuredGlyphBounds> m_glyphBounds;
+    std::optional<GlyphBoundsAccumulator> m_glyphBounds;
     TextDirection m_direction { TextDirection::LTR };
     bool m_containsTabs { false };
     bool m_enableKerning { false };

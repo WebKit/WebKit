@@ -108,6 +108,9 @@ public:
 
     // Splits the run at its bidi level boundaries and returns the pieces in visual (left to right) order, each in its resolved direction.
     Vector<TextRun> visuallyOrderedSubruns() const;
+    // An override forces every character into the run's direction, and Latin-1 text has no right-to-left
+    // characters (nor the bidi control characters), so neither case has anything to reorder.
+    bool mayNeedVisualReordering() const { return !directionalOverride() && !(is8Bit() && ltr()); }
 
     TextRun subRun(unsigned startOffset, unsigned length) const
     {
