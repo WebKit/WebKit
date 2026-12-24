@@ -1,0 +1,5 @@
+
+PASS A container that is not sticky positioned matches negated stuck edge queries
+PASS A container stuck to the top edge does not match negated top
+PASS A sticky container that is not stuck matches negated top but not negated none
+
