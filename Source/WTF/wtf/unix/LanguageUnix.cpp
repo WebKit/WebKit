@@ -33,11 +33,12 @@ namespace WTF {
 static String platformLanguage()
 {
     auto localeDefault = String::fromLatin1(setlocale(LC_CTYPE, nullptr));
-    if (localeDefault.isEmpty() || equalIgnoringASCIICase(localeDefault, "C"_s) || equalIgnoringASCIICase(localeDefault, "POSIX"_s))
+    auto normalizedDefault = makeStringByReplacingAll(localeDefault, '_', '-');
+    auto language = normalizedDefault.left(normalizedDefault.find('.'));
+    if (language.isEmpty() || equalIgnoringASCIICase(language, "C"_s) || equalIgnoringASCIICase(language, "POSIX"_s))
         return "en-US"_s;
 
-    auto normalizedDefault = makeStringByReplacingAll(localeDefault, '_', '-');
-    return normalizedDefault.left(normalizedDefault.find('.'));
+    return language;
 }
 
 Vector<String> platformUserPreferredLanguages(ShouldMinimizeLanguages)
