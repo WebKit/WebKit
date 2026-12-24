@@ -36,6 +36,44 @@ namespace JSC {
 
 const ClassInfo ErrorInstance::s_info = { "Error"_s, &JSNonFinalObject::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(ErrorInstance) };
 
+static size_t stackTraceExtraMemorySize(const Vector<StackFrame>* stackTrace)
+{
+    if (!stackTrace)
+        return 0;
+    return sizeof(Vector<StackFrame>) + stackTrace->capacity() * sizeof(StackFrame);
+}
+
+size_t ErrorInstance::estimatedSize(JSCell* cell, VM& vm)
+{
+    ErrorInstance* thisObject = uncheckedDowncast<ErrorInstance>(cell);
+    size_t extraMemory = 0;
+    {
+        Locker locker { thisObject->cellLock() };
+        extraMemory += stackTraceExtraMemorySize(thisObject->m_stackTrace.get());
+        extraMemory += stackTraceExtraMemorySize(thisObject->m_capturedStackTrace.get());
+    }
+    return Base::estimatedSize(cell, vm) + extraMemory;
+}
+
+template<typename Visitor>
+void ErrorInstance::visitChildrenImpl(JSCell* cell, Visitor& visitor)
+{
+    ErrorInstance* thisObject = uncheckedDowncast<ErrorInstance>(cell);
+    ASSERT_GC_OBJECT_INHERITS(thisObject, info());
+    Base::visitChildren(thisObject, visitor);
+
+    size_t extraMemory = 0;
+    {
+        Locker locker { thisObject->cellLock() };
+        extraMemory += stackTraceExtraMemorySize(thisObject->m_stackTrace.get());
+        extraMemory += stackTraceExtraMemorySize(thisObject->m_capturedStackTrace.get());
+    }
+    if (extraMemory)
+        visitor.reportExtraMemoryVisited(extraMemory);
+}
+
+DEFINE_VISIT_CHILDREN_WITH_MODIFIER(JS_EXPORT_PRIVATE, ErrorInstance);
+
 static JSC_DECLARE_CUSTOM_GETTER(errorInstanceMaterializingStackGetter);
 
 JSC_DEFINE_CUSTOM_GETTER(errorInstanceMaterializingStackGetter, (JSGlobalObject* globalObject, EncodedJSValue thisValue, PropertyName))
@@ -131,11 +169,13 @@ void ErrorInstance::finishCreation(VM& vm, StringImpl* message, JSValue cause, S
     m_runtimeTypeForCause = type;
 
     std::unique_ptr<Vector<StackFrame>> stackTrace = getStackTrace(vm, this, useCurrentFrame, nullptr, nullptr, subclassCaller);
+    size_t extraMemory = stackTraceExtraMemorySize(stackTrace.get());
     {
         Locker locker { cellLock() };
         m_stackTrace = WTF::move(stackTrace);
     }
-    vm.writeBarrier(this);
+    if (extraMemory)
+        vm.heap.reportExtraMemoryAllocated(this, extraMemory);
 
     RefPtr<StringImpl> messageWithSource = message;
     if (m_stackTrace && !m_stackTrace->isEmpty() && hasSourceAppender()) {
@@ -162,11 +202,13 @@ void ErrorInstance::finishCreation(VM& vm, StringImpl* message, JSValue cause, J
     ASSERT(inherits(info()));
 
     std::unique_ptr<Vector<StackFrame>> stackTrace = getStackTrace(vm, this, /* useCurrentFrame */ true, owner, callLinkInfo);
+    size_t extraMemory = stackTraceExtraMemorySize(stackTrace.get());
     {
         Locker locker { cellLock() };
         m_stackTrace = WTF::move(stackTrace);
     }
-    vm.writeBarrier(this);
+    if (extraMemory)
+        vm.heap.reportExtraMemoryAllocated(this, extraMemory);
     if (message)
         putDirect(vm, Identifiers::messageAtom(), jsString(vm, message), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
@@ -195,11 +237,13 @@ void ErrorInstance::finishCreationForEmbedderError(VM& vm)
     ASSERT(inherits(info()));
 
     std::unique_ptr<Vector<StackFrame>> stackTrace = getStackTrace(vm, this, /* useCurrentFrame */ true);
+    size_t extraMemory = stackTraceExtraMemorySize(stackTrace.get());
     {
         Locker locker { cellLock() };
         m_stackTrace = WTF::move(stackTrace);
     }
-    vm.writeBarrier(this);
+    if (extraMemory)
+        vm.heap.reportExtraMemoryAllocated(this, extraMemory);
 
     // Deliberately add no own "message" / "cause" properties; the embedder exposes those itself.
 }
@@ -209,9 +253,10 @@ void ErrorInstance::setErrorInfoForEmbedderError(LineColumn lineColumn, RefPtr<S
     ASSERT(!m_errorInfoMaterialized);
     ASSERT(!m_capturedStackTrace);
 
+    std::unique_ptr<Vector<StackFrame>> stackTrace;
     {
         Locker locker { cellLock() };
-        m_stackTrace = nullptr;
+        stackTrace = WTF::move(m_stackTrace);
     }
     m_lineColumn = lineColumn;
     m_sourceURL = WTF::move(sourceURL);
@@ -339,7 +384,11 @@ void ErrorInstance::computeErrorInfo(VM& vm)
         if (!m_stackPropertyProvidedByCapturedStackTrace)
             m_stackString = Interpreter::stackTraceAsString(vm, *m_stackTrace.get()).releaseImpl();
         m_hasErrorInfo = true;
-        m_stackTrace = nullptr;
+        std::unique_ptr<Vector<StackFrame>> stackTrace;
+        {
+            Locker locker { cellLock() };
+            stackTrace = WTF::move(m_stackTrace);
+        }
     }
 }
 
@@ -383,14 +432,16 @@ bool ErrorInstance::trySaveCapturedStackTraceForLazyMaterialization(VM& vm, Vect
     if (needsPlaceholder && (isValidOffset(getDirectOffset(vm, Identifiers::stackAtom())) || !isStructureExtensible()))
         return false;
     auto capturedStackTrace = makeUnique<Vector<StackFrame>>(WTF::move(stackTrace));
+    size_t extraMemory = stackTraceExtraMemorySize(capturedStackTrace.get());
     {
         Locker locker { cellLock() };
         m_capturedStackTrace = WTF::move(capturedStackTrace);
     }
     m_stackString = nullptr;
+    if (extraMemory)
+        vm.heap.reportExtraMemoryAllocated(this, extraMemory);
     if (needsPlaceholder)
         putDirectCustomAccessor(vm, Identifiers::stackAtom(), CustomGetterSetter::create(vm, errorInstanceMaterializingStackGetter, nullptr), PropertyAttribute::DontEnum | PropertyAttribute::CustomValue);
-    vm.writeBarrier(this);
     return true;
 }
 
