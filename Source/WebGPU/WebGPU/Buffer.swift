@@ -22,14 +22,18 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 
 private import CxxStdlib
+internal import Foundation
+internal import Metal
 import WebGPU_Internal.Adapter
 import WebGPU_Internal.BindGroup
 import WebGPU_Internal.BindGroupLayout
 import WebGPU_Internal.Buffer
 import WebGPU_Internal.ComputePipeline
+import WebGPU_Internal.Device
 import WebGPU_Internal.ExternalTexture
 import WebGPU_Internal.PipelineLayout
 import WebGPU_Internal.PresentationContext
+import WebGPU_Internal.Queue
 import WebGPU_Internal.RenderBundle
 import WebGPU_Internal.RenderBundleEncoder
 import WebGPU_Internal.RenderPipeline
@@ -40,9 +44,197 @@ import WebGPU_Internal.XRProjectionLayer
 import WebGPU_Internal.XRSubImage
 import WebGPU_Internal.XRView
 import WebGPU_Private.CxxBridgingPublic
+internal import WebGPU_Private.WebGPUCpp
 import wtf
 
+@_expose(Cxx)
+func bufferValidateMappedRangeBounds(_ buffer: WebGPU.Metal.Buffer, offset: UInt, rangeSize: UInt) -> Bool {
+    buffer.validateMappedRangeBoundsSwift(offset: offset, rangeSize: rangeSize)
+}
+
+@_expose(Cxx)
+func bufferErrorValidatingMapAsync(
+    _ buffer: WebGPU.Metal.Buffer,
+    modeRaw: UInt8,
+    offset: UInt,
+    rangeSize: UInt
+) -> NSString? {
+    buffer.errorValidatingMapAsyncSwift(modeRaw: modeRaw, offset: offset, rangeSize: rangeSize)
+}
+
+@_expose(Cxx)
+func bufferSetLabel(_ buffer: WebGPU.Metal.Buffer, label: NSString?) {
+    buffer.setLabelSwift(label)
+}
+
+@_expose(Cxx)
+func bufferMapState(_ buffer: WebGPU.Metal.Buffer) -> WebGPU.BufferMapState {
+    buffer.mapStateSwift()
+}
+
+@_expose(Cxx)
+func bufferNeedsIndexValidation(
+    _ buffer: WebGPU.Metal.Buffer,
+    maxUnsignedIndex: UInt32,
+    maxUshortIndex: UInt16
+) -> Bool {
+    buffer.needsIndexValidationSwift(maxUnsignedIndex: maxUnsignedIndex, maxUshortIndex: maxUshortIndex)
+}
+
+@_expose(Cxx)
+func bufferSnapshotRangeBeforeClear(
+    _ buffer: WebGPU.Metal.Buffer,
+    queue: WebGPU.Metal.Queue,
+    offset: UInt,
+    size: UInt
+) -> (any MTLBuffer)? {
+    buffer.snapshotRangeBeforeClearSwift(queue: queue, offset: offset, size: size)
+}
+
+@_expose(Cxx)
+func bufferVerifyIndexData(
+    _ mtlBuffer: (any MTLBuffer)?,
+    firstIndex: UInt32,
+    indexCount: UInt32,
+    vertexCount: UInt32,
+    primitiveRestart: UInt32,
+    isUInt16: Bool
+) -> Bool {
+    guard let mtlBuffer else {
+        return false
+    }
+    let elementStride = isUInt16 ? MemoryLayout<UInt16>.stride : MemoryLayout<UInt32>.stride
+    let elementCount = UInt64(mtlBuffer.length / elementStride)
+    let endIndex = UInt64(firstIndex) + UInt64(indexCount)
+    guard endIndex <= elementCount else {
+        return false
+    }
+    if indexCount == 0 {
+        return true
+    }
+    guard mtlBuffer.storageMode != .private && mtlBuffer.storageMode != .memoryless else {
+        return false
+    }
+    guard isUInt16 else {
+        return mtlBuffer.withTypedContents(as: UInt32.self) { indices in
+            guard Int(endIndex) <= indices.count else { return false }
+            let bound = vertexCount &+ primitiveRestart
+            for i in Int(firstIndex)..<Int(endIndex) {
+                let vertexIndex = primitiveRestart &+ indices[i]
+                if vertexIndex >= bound {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+    return mtlBuffer.withTypedContents(as: UInt16.self) { indices in
+        guard Int(endIndex) <= indices.count else { return false }
+        let bound = UInt32(vertexCount) &+ primitiveRestart
+        for i in Int(firstIndex)..<Int(endIndex) {
+            let vertexIndex = UInt16(truncatingIfNeeded: primitiveRestart) &+ indices[i]
+            if UInt32(vertexIndex) >= bound {
+                return false
+            }
+        }
+        return true
+    }
+}
+
 extension WebGPU.Metal.Buffer {
+    func validateMappedRangeBoundsSwift(offset: UInt, rangeSize: UInt) -> Bool {
+        if m_state == .Destroyed {
+            return false
+        }
+        if m_state != .Mapped && m_state != .MappedAtCreation {
+            return false
+        }
+        if (offset % 8) != 0 || (rangeSize % 4) != 0 {
+            return false
+        }
+        if offset < m_mappingRange.beginOffset {
+            return false
+        }
+        let (endOffset, overflow) = offset.addingReportingOverflow(rangeSize)
+        if overflow || endOffset > m_mappingRange.endOffset {
+            return false
+        }
+        return true
+    }
+
+    func errorValidatingMapAsyncSwift(modeRaw: UInt8, offset: UInt, rangeSize: UInt) -> NSString? {
+        if !isValid() {
+            return "GPUBuffer.mapAsync: Buffer is not valid"
+        }
+        if (offset % 8) != 0 {
+            return "GPUBuffer.mapAsync: Offset is not divisible by 8"
+        }
+        if (rangeSize % 4) != 0 {
+            return "GPUBuffer.mapAsync: range size is not divisible by 4"
+        }
+        let (end, overflow) = UInt64(offset).addingReportingOverflow(UInt64(rangeSize))
+        if overflow || end > currentSize() {
+            return "GPUBuffer.mapAsync: offset and rangeSize overflowed"
+        }
+        if m_state != .Unmapped {
+            return "GPUBuffer.mapAsync: state != Unmapped"
+        }
+        let mapModeRead = WebGPU.MapMode.Read.rawValue
+        let mapModeWrite = WebGPU.MapMode.Write.rawValue
+        if modeRaw != mapModeRead && modeRaw != mapModeWrite {
+            return "GPUBuffer.mapAsync: readWriteModeFlags != Read && readWriteModeFlags != Write"
+        }
+        let usageRaw = m_usage.toRaw()
+        if (modeRaw & mapModeRead) != 0 && (usageRaw & WebGPU.BufferUsage.MapRead.rawValue) == 0 {
+            return "GPUBuffer.mapAsync: (mode & Read) && !(usage & Read)"
+        }
+        if (modeRaw & mapModeWrite) != 0 && (usageRaw & WebGPU.BufferUsage.MapWrite.rawValue) == 0 {
+            return "GPUBuffer.mapAsync: (mode & Write) && !(usage & Write)"
+        }
+        return nil
+    }
+
+    func setLabelSwift(_ label: NSString?) {
+        m_buffer?.label = label as Swift.String?
+    }
+
+    func mapStateSwift() -> WebGPU.BufferMapState {
+        switch m_state {
+        case .Mapped, .MappedAtCreation:
+            return .Mapped
+        case .MappingPending:
+            return .Pending
+        case .Unmapped, .Destroyed:
+            return .Unmapped
+        @unknown default:
+            return .Unmapped
+        }
+    }
+
+    func needsIndexValidationSwift(maxUnsignedIndex: UInt32, maxUshortIndex: UInt16) -> Bool {
+        if m_drawIndexedCache.isEmpty() {
+            return true
+        }
+        return maxUnsignedIndex >= m_minValidatedVertexCount || UInt32(maxUshortIndex) >= m_minValidatedVertexCount
+    }
+
+    func snapshotRangeBeforeClearSwift(queue: WebGPU.Metal.Queue, offset: UInt, size: UInt) -> (any MTLBuffer)? {
+        guard let mtlBuffer = m_buffer else { return nil }
+        let bufLen = UInt(mtlBuffer.length)
+        if offset >= bufLen {
+            return nil
+        }
+        let clampedSize = min(size, bufLen - offset)
+        if clampedSize == 0 {
+            return nil
+        }
+        guard let snapshot = m_device.ptr().safeCreateBuffer(clampedSize, .private, false, .defaultCache, .default) else {
+            return nil
+        }
+        queue.copyBuffer(mtlBuffer, UInt64(offset), snapshot, 0, UInt64(clampedSize))
+        return snapshot
+    }
+
     func copy(from source: Span<UInt8>, offset: Int) {
         // FIXME (rdar://161274084): Swift doesn't have a lifetime-safe way to return a borrowed value from a refcounted object yet.
         let bufferContents = unsafe MutableSpan(_unsafeCxxSpan: getBufferContents())
@@ -59,7 +251,7 @@ func bufferCopyFrom(_ buffer: WebGPU.Metal.Buffer, from data: WebGPU.SpanConstUI
 
 // The caller resolves a missing size to the rest of the buffer, so `rangeSize` is always a size.
 @_expose(Cxx)
-func bufferGetMappedRange(_ buffer: WebGPU.Metal.Buffer, offset: Int, rangeSize: Int) -> WebGPU.SpanUInt8 {
+func bufferGetMappedRange(_ buffer: WebGPU.Metal.Buffer, offset: UInt, rangeSize: UInt) -> WebGPU.SpanUInt8 {
     unsafe buffer.getMappedRangeSpan(offset: offset, rangeSize: rangeSize)
 }
 
@@ -74,8 +266,12 @@ extension WebGPU.SpanUInt8 {
 }
 
 extension WebGPU.Metal.Buffer {
-    func getMappedRangeSpan(offset: Int, rangeSize: Int) -> WebGPU.SpanUInt8 {
+    func getMappedRangeSpan(offset: UInt, rangeSize: UInt) -> WebGPU.SpanUInt8 {
         if !isValid() {
+            return .empty
+        }
+
+        guard let offset = Int(exactly: offset), let rangeSize = Int(exactly: rangeSize) else {
             return .empty
         }
 
