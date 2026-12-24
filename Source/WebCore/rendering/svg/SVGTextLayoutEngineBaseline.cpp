@@ -179,9 +179,9 @@ float SVGTextLayoutEngineBaseline::calculateGlyphAdvanceAndOrientation(bool isVe
     // Spec: If if the 'glyph-orientation-vertical' results in an orientation angle that is not a multiple of
     // 180 degrees, then the current text position is incremented according to the horizontal metrics of the glyph.
 
-    const FontMetrics& fontMetrics = m_font.metricsOfPrimaryFont();
-    float ascent = fontMetrics.ascent();
-    float descent = fontMetrics.descent();
+    CheckedRef fontMetrics = m_font.metricsOfPrimaryFont();
+    float ascent = fontMetrics->ascent();
+    float descent = fontMetrics->descent();
 
     // Vertical orientation handling.
     if (isVerticalText) {

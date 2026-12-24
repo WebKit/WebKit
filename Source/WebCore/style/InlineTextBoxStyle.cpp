@@ -119,12 +119,12 @@ static float computedUnderlineOffset(const Style::ComputedStyle& styleToUse, con
     // Strictly speaking this can occur whenever the line contains ideographs
     // even if it is horizontal, but detecting this has performance implications. For now we only work with
     // vertical text, since we already determined the baseline type to be ideographic in that case.
-    auto& fontMetrics = styleToUse.metricsOfPrimaryFont();
+    CheckedRef fontMetrics = styleToUse.metricsOfPrimaryFont();
     auto ascent = [&]() -> float {
         if (hasRenderer)
-            return fontMetrics.ascent();
+            return fontMetrics->ascent();
         // This is temporary until after subpixel layout in enabled -used only for ink overflow.
-        return fontMetrics.intAscent();
+        return fontMetrics->intAscent();
     };
     auto underlineOffset = 0.f;
     auto textUnderlineOffset = context.offsetOverride.value_or(styleToUse.textUnderlineOffset());
@@ -143,7 +143,7 @@ static float computedUnderlineOffset(const Style::ComputedStyle& styleToUse, con
             underlineOffset = std::max<float>(desiredOffset, ascent());
         }
     } else if (textUnderlinePosition.isFromFont())
-        underlineOffset = ascent() + fontMetrics.underlinePosition().value_or(0) + textUnderlineOffset.resolve(styleToUse);
+        underlineOffset = ascent() + fontMetrics->underlinePosition().value_or(0) + textUnderlineOffset.resolve(styleToUse);
     else
         underlineOffset = ascent() + textUnderlineOffset.resolve(styleToUse, defaultGap(styleToUse));
     return underlineOffset;
@@ -298,16 +298,16 @@ float textBoxEdgeAdjustmentForUnderline(const Style::ComputedStyle& style)
     if (!textEdge)
         return 0.f;
 
-    auto& fontMetrics = style.metricsOfPrimaryFont();
+    CheckedRef fontMetrics = style.metricsOfPrimaryFont();
     switch (textEdge->over) {
     case TextEdgeOver::Text:
         return 0.f;
     case TextEdgeOver::Cap:
-        return fontMetrics.ascent() - fontMetrics.capHeight().value_or(0.f);
+        return fontMetrics->ascent() - fontMetrics->capHeight().value_or(0.f);
     case TextEdgeOver::Ex:
-        return fontMetrics.ascent() - fontMetrics.xHeight().value_or(0.f);
+        return fontMetrics->ascent() - fontMetrics->xHeight().value_or(0.f);
     case TextEdgeOver::Ideographic:
-        return fontMetrics.ascent(FontBaseline::Ideographic);
+        return fontMetrics->ascent(FontBaseline::Ideographic);
     case TextEdgeOver::IdeographicInk:
         ASSERT_NOT_IMPLEMENTED_YET();
         return 0.f;

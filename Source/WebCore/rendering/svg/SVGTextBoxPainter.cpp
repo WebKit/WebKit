@@ -71,12 +71,12 @@ FloatRect selectionRectForTextFragment(const RenderSVGInlineText& renderer, Text
     ASSERT(scalingFactor);
 
     auto& scaledFont = renderer.scaledFont();
-    const FontMetrics& scaledFontMetrics = scaledFont.metricsOfPrimaryFont();
+    CheckedRef scaledFontMetrics = scaledFont.metricsOfPrimaryFont();
     FloatPoint textOrigin(fragment.x, fragment.y);
     if (scalingFactor != 1)
         textOrigin.scale(scalingFactor);
 
-    textOrigin.move(0, -scaledFontMetrics.ascent());
+    textOrigin.move(0, -scaledFontMetrics->ascent());
 
     LayoutRect selectionRect { textOrigin, LayoutSize(0, LayoutUnit(fragment.height * scalingFactor)) };
     TextRun run = constructTextRun(renderer.text(), direction, style, fragment);
@@ -459,7 +459,7 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
 
     FloatPoint decorationOrigin(fragment.x, fragment.y);
     float width = fragment.width;
-    const FontMetrics& scaledFontMetrics = scaledFont.metricsOfPrimaryFont();
+    CheckedRef scaledFontMetrics = scaledFont.metricsOfPrimaryFont();
 
     GraphicsContextStateSaver stateSaver(context);
     if (scalingFactor != 1) {
@@ -468,7 +468,7 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
         context.scale(1 / scalingFactor);
     }
 
-    decorationOrigin.move(0, -scaledFontMetrics.ascent() + positionOffsetForDecoration(decoration, scaledFontMetrics, thickness));
+    decorationOrigin.move(0, -scaledFontMetrics->ascent() + positionOffsetForDecoration(decoration, scaledFontMetrics, thickness));
 
     Path path;
     path.addRect(FloatRect(decorationOrigin, FloatSize(width, thickness)));

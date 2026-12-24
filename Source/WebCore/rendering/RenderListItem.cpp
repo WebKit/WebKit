@@ -502,9 +502,9 @@ void RenderListItem::updateMarkerContent()
     // letter-spacing leave it be. TextBoxPainter draws it at a size the font metrics give it rather than at the counter
     // style character's, so the room after it is measured from that same size (see Layout::TextUtil::width).
     textRenderer->setText(textContent.textWithoutSuffix().toString());
-    auto& fontMetrics = markerStyle->metricsOfPrimaryFont();
-    auto glyphWidth = LayoutUnit { std::floor(Layout::InlineTextBox::listBulletSize(fontMetrics.intAscent())) + 2 };
-    setListMarkerInlineMargins(protect(marker->mutableStyle()), writingMode(), -1_lu, fontMetrics.intAscent() - glyphWidth + 1);
+    CheckedRef fontMetrics = markerStyle->metricsOfPrimaryFont();
+    auto glyphWidth = LayoutUnit { std::floor(Layout::InlineTextBox::listBulletSize(fontMetrics->intAscent())) + 2 };
+    setListMarkerInlineMargins(protect(marker->mutableStyle()), writingMode(), -1_lu, fontMetrics->intAscent() - glyphWidth + 1);
 }
 
 void RenderListItem::updateValueAndMarkerContent()
@@ -588,14 +588,14 @@ static std::pair<float, float> layoutBoundsForMarkerText(const Style::ComputedSt
 {
     // FIXME: This should be part of InlineBoxBuilder (webkit.org/b/294342)
     // This is essentially what we do in LineBoxBuilder::enclosingAscentDescentWithFallbackFonts.
-    auto ascentAndDescent = [&](auto& fontMetrics) {
+    auto ascentAndDescent = [&](const FontMetrics& fontMetrics) {
         auto ascent = fontMetrics.ascent();
         auto descent = fontMetrics.descent();
         auto halfLeading = (fontMetrics.lineSpacing() - (ascent + descent)) / 2.f;
         return std::pair<float, float> { ascent + halfLeading, descent + halfLeading };
     };
-    auto& metricsOfPrimaryFont = style.metricsOfPrimaryFont();
-    auto primaryFontHeight = metricsOfPrimaryFont.height();
+    CheckedRef metricsOfPrimaryFont = style.metricsOfPrimaryFont();
+    auto primaryFontHeight = metricsOfPrimaryFont->height();
 
     if (style.textAutosizingAdjustedLineHeight().isNormal()) {
         auto maxAscentAndDescent = ascentAndDescent(metricsOfPrimaryFont);

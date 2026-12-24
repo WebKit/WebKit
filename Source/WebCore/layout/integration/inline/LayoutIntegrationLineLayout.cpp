@@ -1161,9 +1161,9 @@ static float baselineForEmptyContent(const RenderBlockFlow& rootRenderer)
     CheckedRef rootLayoutBox = rootRenderer.layoutBox();
 
     CheckedRef rootStyle = rootRenderer.style();
-    auto& fontMetrics = rootStyle->metricsOfPrimaryFont();
-    auto ascent = fontMetrics.ascent();
-    auto descent = fontMetrics.descent();
+    CheckedRef fontMetrics = rootStyle->metricsOfPrimaryFont();
+    auto ascent = fontMetrics->ascent();
+    auto descent = fontMetrics->descent();
     auto baseline = ascent + (protect(rootLayoutBox->firstLineStyle())->usedLineHeight() - (ascent + descent)) / 2;
     return rootRenderer.borderAndPaddingBefore() + baseline;
 }

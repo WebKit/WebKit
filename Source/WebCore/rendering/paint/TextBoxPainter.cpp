@@ -727,8 +727,8 @@ bool TextBoxPainter::hasSynthesizedGlyph() const
 void TextBoxPainter::paintSynthesizedGlyph()
 {
     // Drawn from the font metrics rather than from the character the counter style produced, matching the width TextUtil::width reserved for it.
-    auto& fontMetrics = m_style->metricsOfPrimaryFont();
-    auto ascent = fontMetrics.ascent();
+    CheckedRef fontMetrics = m_style->metricsOfPrimaryFont();
+    auto ascent = fontMetrics->ascent();
     auto bulletWidth = Layout::InlineTextBox::listBulletSize(ascent);
 
     auto& context = m_paintInfo.context();
@@ -741,7 +741,7 @@ void TextBoxPainter::paintSynthesizedGlyph()
     if (auto contentGlyph = m_renderer->layoutBox().contentGlyph()) {
         auto fontSize = m_style->fontCascade().size();
         auto size = fontSize / 4;
-        FloatPoint center { Layout::InlineTextBox::contentGlyphAdvanceRatio * fontSize / 2, fontMetrics.ascent(FontBaseline::Central) };
+        FloatPoint center { Layout::InlineTextBox::contentGlyphAdvanceRatio * fontSize / 2, fontMetrics->ascent(FontBaseline::Central) };
         center.moveBy(m_paintRect.location());
 
         bool shouldFlip = (*contentGlyph == SynthesizedGlyph::PickerDown) == textBox().writingMode().isLineInverted();

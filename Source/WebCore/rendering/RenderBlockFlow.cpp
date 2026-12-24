@@ -3093,15 +3093,15 @@ auto RenderBlockFlow::computeLogicalLocationForFloat(RenderBox& childBox, Layout
 void RenderBlockFlow::adjustInitialLetterPosition(RenderBox& childBox, LayoutUnit& logicalTopOffset, LayoutUnit& marginBeforeOffset)
 {
     CheckedRef style = firstLineStyle();
-    const FontMetrics& fontMetrics = style->metricsOfPrimaryFont();
-    if (!fontMetrics.capHeight())
+    CheckedRef fontMetrics = style->metricsOfPrimaryFont();
+    if (!fontMetrics->capHeight())
         return;
 
     LayoutUnit heightOfLine = lineHeight();
     LayoutUnit beforeMarginBorderPadding = childBox.borderAndPaddingBefore() + childBox.marginBefore(childBox.writingMode());
     
     // Make an adjustment to align with the cap height of a theoretical block line.
-    LayoutUnit adjustment = fontMetrics.intAscent() + (heightOfLine - fontMetrics.intHeight()) / 2 - fontMetrics.intCapHeight() - beforeMarginBorderPadding;
+    LayoutUnit adjustment = fontMetrics->intAscent() + (heightOfLine - fontMetrics->intHeight()) / 2 - fontMetrics->intCapHeight() - beforeMarginBorderPadding;
     logicalTopOffset += adjustment;
 
     // For sunken and raised caps, we have to make some adjustments. Test if we're sunken or raised (dropHeightDelta will be
@@ -3561,9 +3561,9 @@ void RenderBlockFlow::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOpt
 
 static float lineHeightForEmptyContent(auto& style)
 {
-    auto& fontMetrics = style.metricsOfPrimaryFont();
-    auto ascent = fontMetrics.ascent();
-    auto fontHeight = fontMetrics.height();
+    CheckedRef fontMetrics = style.metricsOfPrimaryFont();
+    auto ascent = fontMetrics->ascent();
+    auto fontHeight = fontMetrics->height();
     return ascent + (style.usedLineHeight() - fontHeight) / 2.f;
 }
 

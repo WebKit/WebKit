@@ -120,15 +120,15 @@ std::optional<LayoutUnit> InlineQuirks::initialLetterAlignmentOffset(const Box& 
     if (!floatBox.style().lineBoxContain().contains(Style::WebkitLineBoxContainValue::InitialLetter))
         return { };
     auto& fontCascade = lineBoxStyle.fontCascade();
-    auto& primaryFontMetrics = fontCascade.metricsOfPrimaryFont();
+    CheckedRef primaryFontMetrics = fontCascade.metricsOfPrimaryFont();
     auto lineHeight = [&]() -> InlineLayoutUnit {
         if (lineBoxStyle.textAutosizingAdjustedLineHeight().isNormal())
-            return primaryFontMetrics.ascent(FontBaseline::Alphabetic) + primaryFontMetrics.descent(FontBaseline::Alphabetic);
+            return primaryFontMetrics->ascent(FontBaseline::Alphabetic) + primaryFontMetrics->descent(FontBaseline::Alphabetic);
         return lineBoxStyle.usedLineHeight();
     };
     auto& floatBoxGeometry = formattingContext().geometryForBox(floatBox);
-    auto fontHeight = primaryFontMetrics.ascent() + primaryFontMetrics.descent();
-    return LayoutUnit { primaryFontMetrics.ascent(FontBaseline::Alphabetic) + (lineHeight() - fontHeight) / 2 - primaryFontMetrics.capHeight().value_or(0.f) - floatBoxGeometry.marginBorderAndPaddingBefore() };
+    auto fontHeight = primaryFontMetrics->ascent() + primaryFontMetrics->descent();
+    return LayoutUnit { primaryFontMetrics->ascent(FontBaseline::Alphabetic) + (lineHeight() - fontHeight) / 2 - primaryFontMetrics->capHeight().value_or(0.f) - floatBoxGeometry.marginBorderAndPaddingBefore() };
 }
 
 std::optional<InlineRect> InlineQuirks::adjustedRectForLineGridLineAlign(const InlineRect& rect) const

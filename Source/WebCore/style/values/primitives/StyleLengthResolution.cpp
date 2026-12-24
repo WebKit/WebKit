@@ -75,9 +75,9 @@ NODELETE static double resolveEm(const FontCascade& fontCascadeForUnit)
 static double resolveEx(const FontCascade& fontCascadeForUnit)
 {
     auto& fontDescription = fontCascadeForUnit.fontDescription();
-    auto& fontMetrics = fontCascadeForUnit.metricsOfPrimaryFont();
-    if (fontMetrics.xHeight())
-        return unzoomFontMetric(fontMetrics.xHeight().value(), fontDescription);
+    CheckedRef fontMetrics = fontCascadeForUnit.metricsOfPrimaryFont();
+    if (fontMetrics->xHeight())
+        return unzoomFontMetric(fontMetrics->xHeight().value(), fontDescription);
 
     return fontDescription.computedSize() / 2.0;
 }
@@ -88,10 +88,10 @@ static double resolveEx(const FontCascade& fontCascadeForUnit)
 static double resolveCap(const FontCascade& fontCascadeForUnit)
 {
     auto& fontDescription = fontCascadeForUnit.fontDescription();
-    auto& fontMetrics = fontCascadeForUnit.metricsOfPrimaryFont();
-    if (fontMetrics.capHeight())
-        return unzoomFontMetric(fontMetrics.capHeight().value(), fontDescription);
-    return unzoomFontMetric(fontMetrics.intAscent(), fontDescription);
+    CheckedRef fontMetrics = fontCascadeForUnit.metricsOfPrimaryFont();
+    if (fontMetrics->capHeight())
+        return unzoomFontMetric(fontMetrics->capHeight().value(), fontDescription);
+    return unzoomFontMetric(fontMetrics->intAscent(), fontDescription);
 }
 
 // Resolve the "ch" and "rch" units.

@@ -305,19 +305,19 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
                         textVisualRect.setLocation(buttonTextRenderer->localToContainerPoint(textVisualRect.location(), control.ptr()));
                         textVisualRect.moveBy(roundPointToDevicePixels(paintOffset, control->documentState().deviceScaleFactor));
 
-                        auto metrics = textBox->style()->fontCascade().metricsOfPrimaryFont();
+                        CheckedRef metrics = textBox->style()->fontCascade().metricsOfPrimaryFont();
 
                         if (!isHorizontalWritingMode) {
                             if (isBlockFlipped)
-                                return textVisualRect.x() - metrics.ascent();
+                                return textVisualRect.x() - metrics->ascent();
 
-                            return textVisualRect.x() + metrics.descent();
+                            return textVisualRect.x() + metrics->descent();
                         }
 
                         if (isBlockFlipped)
-                            return textVisualRect.y() - metrics.descent();
+                            return textVisualRect.y() - metrics->descent();
 
-                        return textVisualRect.y() + metrics.ascent();
+                        return textVisualRect.y() + metrics->ascent();
                     }
                 }
             }

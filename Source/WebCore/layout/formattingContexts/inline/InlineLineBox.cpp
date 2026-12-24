@@ -62,14 +62,14 @@ InlineRect LineBox::logicalRectForTextRun(const LineRun& run) const
     auto* ancestorInlineBox = &parentInlineBox(run);
     ASSERT(ancestorInlineBox->isInlineBox());
     auto runlogicalTop = ancestorInlineBox->logicalTop() - ancestorInlineBox->inlineBoxContentOffsetForTextBoxTrim();
-    auto& metricsOfPrimaryFont = ancestorInlineBox->primarymetricsOfPrimaryFont();
-    auto logicalHeight = metricsOfPrimaryFont.ascent() + metricsOfPrimaryFont.descent();
+    CheckedRef metricsOfPrimaryFont = ancestorInlineBox->primarymetricsOfPrimaryFont();
+    auto logicalHeight = metricsOfPrimaryFont->ascent() + metricsOfPrimaryFont->descent();
     CheckedRef textStyle = isFirstFormattedLine() ? run.layoutBox().firstLineStyle() : run.layoutBox().style();
     auto& fontCascade = textStyle->fontCascade();
-    if (auto& textMetrics = fontCascade.metricsOfPrimaryFont(); &textMetrics != &metricsOfPrimaryFont) {
+    if (CheckedRef textMetrics = fontCascade.metricsOfPrimaryFont(); textMetrics.ptr() != metricsOfPrimaryFont.ptr()) {
         // Text with a font of its own (in a display: contents element) sits on the baseline of its parent inline box.
-        runlogicalTop += metricsOfPrimaryFont.ascent(m_baselineType) - textMetrics.ascent(m_baselineType);
-        logicalHeight = textMetrics.ascent() + textMetrics.descent();
+        runlogicalTop += metricsOfPrimaryFont->ascent(m_baselineType) - textMetrics->ascent(m_baselineType);
+        logicalHeight = textMetrics->ascent() + textMetrics->descent();
     }
 
     while (ancestorInlineBox != &m_rootInlineBox && !ancestorInlineBox->hasLineBoxRelativeAlignment()) {

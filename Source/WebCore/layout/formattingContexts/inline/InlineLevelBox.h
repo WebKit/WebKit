@@ -165,7 +165,7 @@ private:
     Type m_type { Type::InlineBox };
 
     struct Style {
-        const FontMetrics& primaryFontMetrics;
+        CheckedRef<const FontMetrics> primaryFontMetrics;
         const WebCore::Style::LineHeight& lineHeight;
         TextBoxTrim textBoxTrim;
         WebCore::Style::TextBoxEdge textBoxEdge;

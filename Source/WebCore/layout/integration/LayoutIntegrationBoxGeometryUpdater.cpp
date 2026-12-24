@@ -221,9 +221,9 @@ static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer)
 static LayoutUnit fontMetricsBasedBaseline(const RenderBox& renderBox)
 {
     CheckedRef firstLineStyle = renderBox.firstLineStyle();
-    auto& fontMetrics = firstLineStyle->metricsOfPrimaryFont();
-    auto fontHeight = LayoutUnit { fontMetrics.ascent() } + LayoutUnit { fontMetrics.descent() };
-    return LayoutUnit { fontMetrics.ascent() + (renderBox.lineHeight() - fontHeight) / 2 };
+    CheckedRef fontMetrics = firstLineStyle->metricsOfPrimaryFont();
+    auto fontHeight = LayoutUnit { fontMetrics->ascent() } + LayoutUnit { fontMetrics->descent() };
+    return LayoutUnit { fontMetrics->ascent() + (renderBox.lineHeight() - fontHeight) / 2 };
 }
 
 static bool usesLegacyScrollContainerBaseline(const RenderBlockFlow& blockFlow)

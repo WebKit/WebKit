@@ -290,10 +290,10 @@ InlineLevelBox::AscentAndDescent LineBoxBuilder::enclosingAscentDescentWithFallb
     // the font's line gap metric may also be incorporated into A and D by adding half to each side as half-leading.
     auto shouldUseLineGapToAdjustAscentDescent = (inlineBox.isRootInlineBox() || isLineFitEdgeLeading(inlineBox)) && !rootBox().isRubyAnnotationBox();
     for (Ref font : fallbackFontsForContent) {
-        auto& fontMetrics = font->fontMetrics();
+        CheckedRef fontMetrics = font->fontMetrics();
         auto [ascent, descent] = textBoxAdjustedInlineBoxHeight(inlineBox, fontMetrics, fontBaseline);
         if (shouldUseLineGapToAdjustAscentDescent) {
-            auto halfLeading = (fontMetrics.lineSpacing() - (ascent + descent)) / 2;
+            auto halfLeading = (fontMetrics->lineSpacing() - (ascent + descent)) / 2;
             ascent += halfLeading;
             descent += halfLeading;
         }
@@ -308,7 +308,7 @@ void LineBoxBuilder::setLayoutBoundsForInlineBox(InlineLevelBox& inlineBox, Font
     ASSERT(inlineBox.isInlineBox());
 
     auto layoutBounds = [&]() -> InlineLevelBox::AscentAndDescent {
-        auto [ascent, descent] = layoutBoundsWithEdgeAdjustmentForInlineBox(inlineBox, inlineBox.primarymetricsOfPrimaryFont(), fontBaseline);
+        auto [ascent, descent] = layoutBoundsWithEdgeAdjustmentForInlineBox(inlineBox, protect(inlineBox.primarymetricsOfPrimaryFont()), fontBaseline);
 
         // FIXME: Annotation root should not have any impact here with the proper annotation box handling (dedicated IFC line for annotations and line-height is 1).
         if (rootBox().isRubyAnnotationBox())
@@ -370,7 +370,7 @@ void LineBoxBuilder::setVerticalPropertiesForInlineLevelBox(const LineBox& lineB
             if (inlineLevelBox.isRootInlineBox())
                 return primaryFontMetricsForInlineBox(inlineLevelBox, fontBaseline);
 
-            auto& fontMetrics = inlineLevelBox.primarymetricsOfPrimaryFont();
+            CheckedRef fontMetrics = inlineLevelBox.primarymetricsOfPrimaryFont();
             auto [ascent, descent] = textBoxAdjustedInlineBoxHeight(inlineLevelBox, fontMetrics, fontBaseline);
             return { ascent, descent };
         }();
@@ -624,8 +624,8 @@ void LineBoxBuilder::adjustInlineBoxHeightsForLineBoxContainIfApplicable(LineBox
     if (lineBoxContain.contains(Style::WebkitLineBoxContainValue::InitialLetter)) {
         // Initial letter contain is based on the font metrics cap geometry and we hug descent.
         auto& rootInlineBox = lineBox.rootInlineBox();
-        auto& fontMetrics = rootInlineBox.primarymetricsOfPrimaryFont();
-        auto initialLetterAscent = fontMetrics.capHeight().value_or(0.f);
+        CheckedRef fontMetrics = rootInlineBox.primarymetricsOfPrimaryFont();
+        auto initialLetterAscent = fontMetrics->capHeight().value_or(0.f);
         auto initialLetterDescent = InlineLayoutUnit { };
 
         for (auto run : lineLayoutResult().runs) {
@@ -788,14 +788,14 @@ InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutU
     if (!shouldTrimBlockStartOfLineBox && !shouldTrimBlockEndOfLineBox)
         return lineBoxLogicalHeight;
 
-    auto& primaryFontMetrics = rootInlineBox.primarymetricsOfPrimaryFont();
+    CheckedRef primaryFontMetrics = rootInlineBox.primarymetricsOfPrimaryFont();
     if (shouldTrimBlockEndOfLineBox) {
         auto textBoxEdgeUnderForRootInlineBox = [&] -> InlineLayoutUnit {
             switch (textBoxEdge.under) {
             case TextEdgeUnder::Text:
                 return 0.f;
             case TextEdgeUnder::Alphabetic:
-                return primaryFontMetrics.descent(FontBaseline::Alphabetic);
+                return primaryFontMetrics->descent(FontBaseline::Alphabetic);
             case TextEdgeUnder::Ideographic:
             case TextEdgeUnder::IdeographicInk:
                 ASSERT_NOT_IMPLEMENTED_YET();
@@ -812,9 +812,9 @@ InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutU
             case TextEdgeOver::Text:
                 return 0.f;
             case TextEdgeOver::Cap:
-                return primaryFontMetrics.ascent(FontBaseline::Alphabetic) - primaryFontMetrics.capHeight().value_or(0.f);
+                return primaryFontMetrics->ascent(FontBaseline::Alphabetic) - primaryFontMetrics->capHeight().value_or(0.f);
             case TextEdgeOver::Ex:
-                return primaryFontMetrics.ascent(FontBaseline::Alphabetic) - primaryFontMetrics.xHeight().value_or(0.f);
+                return primaryFontMetrics->ascent(FontBaseline::Alphabetic) - primaryFontMetrics->xHeight().value_or(0.f);
             case TextEdgeOver::Ideographic:
             case TextEdgeOver::IdeographicInk:
                 ASSERT_NOT_IMPLEMENTED_YET();
