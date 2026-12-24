@@ -439,8 +439,19 @@ LayoutUnit RenderTableCell::minLogicalWidthForColumnSizing()
 
 LayoutUnit RenderTableCell::maxLogicalWidthForColumnSizing()
 {
-    if (!isOrthogonal())
-        return RenderBlockFlow::maxContentLogicalWidthContribution();
+    if (!isOrthogonal()) {
+        auto [minContentLogicalWidthContribution, maxContentLogicalWidthContribution] = intrinsicLogicalWidthContributionsIgnoringMinMax();
+        auto& styleLogicalWidth = style().logicalWidth();
+        if (CheckedPtr firstColumn = styleLogicalWidth.isAuto() ? protect(table())->colElement(col()) : nullptr) {
+            auto columnLogicalWidth = logicalWidthFromColumns(firstColumn.get(), styleLogicalWidth);
+            if (auto fixedColumnLogicalWidth = columnLogicalWidth.tryFixed(); fixedColumnLogicalWidth && fixedColumnLogicalWidth->isPositive()) {
+                auto columnContentLogicalWidth = adjustContentBoxLogicalWidthForBoxSizing(columnLogicalWidth, LayoutUnit { fixedColumnLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
+                maxContentLogicalWidthContribution = std::max(minContentLogicalWidthContribution, columnContentLogicalWidth + intrinsicScrollbarLogicalWidthIncludingGutter() + borderAndPaddingLogicalWidth());
+            }
+        }
+        constrainIntrinsicLogicalWidthContributionsByMinMax(minContentLogicalWidthContribution, maxContentLogicalWidthContribution);
+        return maxContentLogicalWidthContribution;
+    }
 
     auto computingPreferredSize = SetForScope<bool> { m_isComputingPreferredSize, true };
     setNeedsLayout(MarkingBehavior::OnlyThis);

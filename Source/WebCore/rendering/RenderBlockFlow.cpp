@@ -388,8 +388,8 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlockFlow::computeIntrinsicLogicalWidths
     };
     resetMinimumWidthForMarqueeIfApplicable();
 
-    if (auto* cell = dynamicDowncast<RenderTableCell>(*this)) {
-        auto [tableCellWidth, usedZoom] = cell->styleOrColLogicalWidth();
+    if (isRenderTableCell()) {
+        auto& tableCellWidth = style().logicalWidth();
         if (auto fixedTableCellWidth = tableCellWidth.tryFixed(); fixedTableCellWidth && fixedTableCellWidth->isPositive())
             maxLogicalWidth = std::max(minLogicalWidth, adjustContentBoxLogicalWidthForBoxSizing(tableCellWidth, LayoutUnit { fixedTableCellWidth->resolveZoom(usedZoom) }, 0_lu));
     }
