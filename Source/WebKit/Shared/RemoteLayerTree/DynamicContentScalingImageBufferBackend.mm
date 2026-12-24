@@ -29,8 +29,9 @@
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
 
 #import "Logging.h"
-#import <CoreRE/RECGCommandsContext.h>
+#import <WebCore/DynamicContentScalingCommandsContext.h>
 #import <WebCore/DynamicContentScalingDisplayList.h>
+#import <WebCore/DynamicContentScalingResourceCache.h>
 #import <WebCore/GraphicsContextCG.h>
 #import <WebCore/PixelBuffer.h>
 #import <WebCore/SharedMemory.h>
@@ -62,7 +63,7 @@ static CFDictionaryRef makeContextOptions(const WebCore::ColorSpace& colorSpace)
 class GraphicsContextDynamicContentScaling : public WebCore::GraphicsContextCG {
 public:
     GraphicsContextDynamicContentScaling(const WebCore::IntSize& backendSize, const WebCore::ColorSpace& colorSpace, WebCore::RenderingMode renderingMode)
-        : GraphicsContextCG(adoptCF(RECGCommandsContextCreate(backendSize, makeContextOptions(colorSpace))).autorelease(), GraphicsContextCG::Unknown, renderingMode)
+        : GraphicsContextCG(createDynamicContentScalingCommandsContext(backendSize, makeContextOptions(colorSpace)).autorelease(), GraphicsContextCG::Unknown, renderingMode)
     {
     }
 
@@ -87,7 +88,7 @@ DynamicContentScalingImageBufferBackend::DynamicContentScalingImageBufferBackend
     // FIXME: We should make callers always specify a cache and have an assertion here instead
     // of making a temporary one. RemoteLayerBackingStore currently does not.
     if (!m_resourceCache)
-        lazyInitialize(m_resourceCache, bridge_id_cast(adoptCF(RECGCommandsCacheCreate(nullptr))));
+        lazyInitialize(m_resourceCache, DynamicContentScalingResourceCache::create());
 }
 
 DynamicContentScalingImageBufferBackend::~DynamicContentScalingImageBufferBackend() = default;
@@ -114,7 +115,7 @@ std::optional<DynamicContentScalingDisplayList> DynamicContentScalingImageBuffer
         };
     }
 
-    auto data = adoptCF(RECGCommandsContextCopyEncodedDataWithOptions(m_context->platformContext(), bridge_cast(options.get())));
+    auto data = copyDynamicContentScalingCommandsEncodedData(m_context->platformContext(), bridge_cast(options.get()));
     ASSERT(data);
 
     Vector<MachSendRight> sendRights;

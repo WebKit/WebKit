@@ -2747,6 +2747,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     platform/graphics/opentype/OpenTypeVerticalData.h
 
+    platform/graphics/re/DynamicContentScalingCommandsContext.h
     platform/graphics/re/DynamicContentScalingResourceCache.h
     platform/graphics/re/DynamicContentScalingTypes.h
 

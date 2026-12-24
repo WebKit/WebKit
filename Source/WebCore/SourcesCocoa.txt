@@ -583,6 +583,7 @@ platform/graphics/mac/controls/TextFieldMac.mm @nonARC
 platform/graphics/mac/controls/ToggleButtonMac.mm @nonARC
 platform/graphics/mac/controls/WebControlView.mm @nonARC
 platform/graphics/opentype/OpenTypeCG.cpp
+platform/graphics/re/DynamicContentScalingCommandsContext.mm @nonARC
 platform/graphics/re/DynamicContentScalingResourceCache.mm @nonARC
 platform/image-decoders/avif/AVIFImageDecoder.cpp
 platform/image-decoders/avif/AVIFImageReader.cpp
