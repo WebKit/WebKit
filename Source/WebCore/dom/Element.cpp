@@ -5536,30 +5536,21 @@ void Element::requestFullscreen(FullscreenOptions&& options, RefPtr<DeferredProm
             });
         });
 #endif
-        // Set the desired keyboard lock mode while entering fullscreen.
-        protect(document())->fullscreen().setKeyboardLockMode(options.keyboardLock);
-    }
-    else {
+    } else {
         if (options.keyboardLock != FullscreenOptions::KeyboardLock::None) {
             promise->reject(ExceptionCode::NotSupportedError, "options.keyboardLock is unavailable."_s);
             return;
         }
     }
 
-    protect(protect(document())->fullscreen())->requestFullscreen(*this, DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement, [weakDocument = WeakPtr { document() }, promise = WTF::move(promise)](auto result) {
-        if (result.hasException()) {
-            // A rejected request never starts a session, so its keyboard lock mode must not outlive it.
-            if (RefPtr document = weakDocument.get())
-                protect(document->fullscreen())->setKeyboardLockMode(FullscreenOptions::KeyboardLock::None);
-
-            if (promise)
-                promise->reject(result.releaseException());
+    // The lock mode only takes effect once the request is accepted and the session starts.
+    protect(protect(document())->fullscreen())->requestFullscreen(*this, DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement, [promise = WTF::move(promise)](auto result) {
+        if (!promise)
             return;
-        }
-
-        if (promise)
-            promise->resolve();
-    });
+        if (result.hasException())
+            return promise->reject(result.releaseException());
+        return promise->resolve();
+    }, HTMLMediaElementEnums::VideoFullscreenModeStandard, options.keyboardLock);
 }
 
 void Element::setFullscreenFlag(bool flag)

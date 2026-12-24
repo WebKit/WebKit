@@ -153,7 +153,7 @@ static ASCIILiteral fullscreenElementReadyCheck(DocumentFullscreen::FullscreenCh
 // MARK: - requestFullscreen() steps.
 // https://fullscreen.spec.whatwg.org/#dom-element-requestfullscreen
 
-void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, FullscreenCheckType checkType, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler, HTMLMediaElementEnums::VideoFullscreenMode mode)
+void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, FullscreenCheckType checkType, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler, HTMLMediaElementEnums::VideoFullscreenMode mode, FullscreenOptions::KeyboardLock keyboardLock)
 {
     Ref element = WTF::move(elementMoveIn);
     auto identifier = LOGIDENTIFIER;
@@ -262,7 +262,7 @@ void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, Fullscr
             page->chrome().client().endRequestFullscreen();
     });
 
-    protect(document())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, element = WTF::move(element), scope = CompletionHandlerScope(WTF::move(completionHandler)), endRequestFullscreenToMove = WTF::move(endRequestFullscreen), hasKeyboardAccess, checkType, handleError, identifier, mode] mutable {
+    protect(document())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, element = WTF::move(element), scope = CompletionHandlerScope(WTF::move(completionHandler)), endRequestFullscreenToMove = WTF::move(endRequestFullscreen), hasKeyboardAccess, keyboardLock, checkType, handleError, identifier, mode] mutable {
         auto endRequestFullscreen = WTF::move(endRequestFullscreenToMove);
         auto completionHandler = scope.release();
         RefPtr protectedThis = weakThis.get();
@@ -321,7 +321,14 @@ void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, Fullscr
 
         INFO_LOG_WITH_THIS(protectedThis, identifier, "task - success");
 
-        page->chrome().client().enterFullScreenForElement(element, mode, WTF::move(completionHandler), [weakThis = WTF::move(weakThis)](bool success) {
+        // The mode travels with this request and is committed only once the session is accepted, so a rejected
+        // or superseded request cannot affect the live session's lock.
+        auto willEnterFullscreen = [weakThis, keyboardLock, completionHandler = WTF::move(completionHandler)](ExceptionOr<void> result) mutable {
+            if (RefPtr protectedThis = weakThis; protectedThis && !result.hasException())
+                protectedThis->m_keyboardLockMode = keyboardLock;
+            completionHandler(WTF::move(result));
+        };
+        page->chrome().client().enterFullScreenForElement(element, mode, WTF::move(willEnterFullscreen), [weakThis = WTF::move(weakThis)](bool success) {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || !success)
                 return true;

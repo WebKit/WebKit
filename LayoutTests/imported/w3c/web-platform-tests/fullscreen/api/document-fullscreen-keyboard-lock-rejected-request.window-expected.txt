@@ -1,0 +1,4 @@
+
+PASS A request rejected synchronously should not change the keyboard lock of the active session
+PASS A request rejected by the queued task should not change the keyboard lock of the active session
+
