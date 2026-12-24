@@ -426,6 +426,9 @@ public:
                     || a.nonInheritedData().boxData->alignmentBaseline != b.nonInheritedData().boxData->alignmentBaseline)
                     return true;
 
+                if (a.nonInheritedData().boxData->baselineSource != b.nonInheritedData().boxData->baselineSource)
+                    return true;
+
                 if (a.nonInheritedData().boxData->hasAutoUsedZIndex != b.nonInheritedData().boxData->hasAutoUsedZIndex)
                     return true;
             }
