@@ -28,10 +28,17 @@
 
 #import "APIConversions.h"
 #import "BindGroup.h"
+#import "HardwareCapabilities.h"
 #import "RenderBundleEncoder.h"
 #import "TextureOrTextureView.h"
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 
 @implementation ResourceUsageAndRenderStage {
     Vector<WebGPU::Metal::BindGroupEntryUsageData> _additionalResources;
@@ -117,11 +124,23 @@ bool RenderBundle::isValid() const
 
 void RenderBundle::setLabel(String&& label)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::renderBundleSetLabel(this, label.createNSString().get());
+        return;
+    }
+#endif
     m_renderBundlesResources.firstObject.indirectCommandBuffer.label = label.createNSString().get();
 }
 
 void RenderBundle::replayCommands(RenderPassEncoder& renderPassEncoder, float minDepth, float maxDepth) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::renderBundleReplayCommands(const_cast<RenderBundle*>(this), &renderPassEncoder, minDepth, maxDepth);
+        return;
+    }
+#endif
     if (RefPtr renderBundleEncoder = m_renderBundleEncoder)
         renderBundleEncoder->replayCommands(renderPassEncoder, minDepth, maxDepth);
 }
@@ -153,6 +172,32 @@ uint64_t RenderBundle::drawCount() const
 
 bool RenderBundle::validateRenderPass(bool depthReadOnly, bool stencilReadOnly, const Vector<TextureOrTextureView>& colorAttachmentViews, const std::optional<TextureOrTextureView>& depthStencilView) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        CxxBridging::RenderPassColorAttachmentVector colorAttachments;
+        colorAttachments.reserveInitialCapacity(colorAttachmentViews.size());
+        for (const auto& view : borrow(colorAttachmentViews)) {
+            if (view)
+                colorAttachments.append({ .present = true, .formatRawValue = static_cast<uint8_t>(view.format()), .sampleCount = view.sampleCount() });
+            else
+                colorAttachments.constructAndAppend();
+        }
+        bool hasDepth = depthStencilView.has_value();
+        bool depthValid = hasDepth && static_cast<bool>(*depthStencilView);
+        WebGPU::TextureFormat depthFormat = depthValid ? depthStencilView->format() : WebGPU::TextureFormat::Depth24plus;
+        uint32_t depthSamples = depthValid ? depthStencilView->sampleCount() : 0;
+        return WebGPU::renderBundleValidateRenderPass(
+            const_cast<RenderBundle*>(this),
+            depthReadOnly,
+            stencilReadOnly,
+            colorAttachments,
+            hasDepth,
+            depthValid,
+            depthFormat,
+            depthSamples
+        );
+    }
+#endif
     if (depthReadOnly && !m_depthReadOnly)
         return false;
 
@@ -227,6 +272,12 @@ bool RenderBundle::rebindSamplersIfNeeded() const
 
 void RenderBundle::releaseDestroyedResources()
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::renderBundleReleaseDestroyedResources(this);
+        return;
+    }
+#endif
     if (!replaceDestroyedResourcesWithPlaceholders(m_resources))
         return;
 

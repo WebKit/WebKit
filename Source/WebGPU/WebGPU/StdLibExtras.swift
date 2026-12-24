@@ -24,6 +24,7 @@
 // FIXME (rdar://164119356): Move StdLibExtras.swift from WebGPU to WTF
 
 private import CxxStdlib
+internal import Metal
 import WebGPU_Internal.Texture
 import WebGPU_Private.WebGPU
 import wtf
@@ -70,5 +71,52 @@ extension Comparable {
     /// - Returns: A value guaranteed to be in the range `[limits.lowerBound, limits.upperBound]`
     func clamped(to limits: ClosedRange<Self>) -> Self {
         min(max(self, limits.lowerBound), limits.upperBound)
+    }
+}
+
+extension MTLBuffer {
+    /// Single audited boundary for bounds-checked typed access to Metal buffer contents.
+    func withMutableTypedContents<T: BitwiseCopyable, R>(as _: T.Type, _ body: (inout MutableSpan<T>) -> R) -> R {
+        let count = length / MemoryLayout<T>.stride
+        // Safety: T is BitwiseCopyable and count is bounded by the buffer's byte length divided by stride.
+        let basePtr = unsafe contents().assumingMemoryBound(to: T.self)
+        // Safety: The MutableSpan does not escape `body`, and `self` keeps the MTLBuffer backing storage alive.
+        var span = unsafe MutableSpan(_unsafeElements: UnsafeMutableBufferPointer(start: basePtr, count: count))
+        return body(&span)
+    }
+
+    /// Bounds-checked read access to Metal buffer contents as a typed `Span`.
+    func withTypedContents<T: BitwiseCopyable, R>(as type: T.Type, _ body: (Span<T>) -> R) -> R {
+        withMutableTypedContents(as: type) { body($0.span) }
+    }
+
+    /// Bounds-checked single-element write into Metal buffer contents.
+    func writeElement<T: BitwiseCopyable>(_ value: T, at index: Int) {
+        withMutableTypedContents(as: T.self) { span in
+            guard index >= 0 && index < span.count else { return }
+            span[index] = value
+        }
+    }
+}
+
+extension MTLComputeCommandEncoder {
+    /// Safe typed wrapper around `MTLComputeCommandEncoder.setBytes(_:length:index:)`.
+    func setBytes<T: BitwiseCopyable>(of value: T, index: Int) {
+        var copy = value
+        #if compiler(>=6.4)
+        withUnsafeBytes(of: &copy) { rawBuffer in
+            if let baseAddress = rawBuffer.baseAddress {
+                // Safety: `copy` is BitwiseCopyable and `setBytes` synchronously copies `rawBuffer.count` bytes.
+                unsafe setBytes(baseAddress, length: rawBuffer.count, index: index)
+            }
+        }
+        #else
+        unsafe withUnsafeBytes(of: &copy) { rawBuffer in
+            if let baseAddress = rawBuffer.baseAddress {
+                // Safety: `copy` is BitwiseCopyable and `setBytes` synchronously copies `rawBuffer.count` bytes.
+                unsafe setBytes(baseAddress, length: rawBuffer.count, index: index)
+            }
+        }
+        #endif
     }
 }

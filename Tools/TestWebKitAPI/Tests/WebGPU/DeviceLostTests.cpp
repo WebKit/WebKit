@@ -96,6 +96,7 @@ public:
                 scheduledWork->append(WTF::move(work));
             },
             .webProcessResourceOwner = std::nullopt,
+            .useSwift = std::nullopt,
         });
         ASSERT_TRUE(m_instance);
 

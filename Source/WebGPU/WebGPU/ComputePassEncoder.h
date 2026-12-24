@@ -138,7 +138,7 @@ private:
     bool m_canDeferEncoding { false };
     bool m_isDeferringEncoding { false };
     bool m_hasEncodedToMetalEncoder { false };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refComputePassEncoder, derefComputePassEncoder);
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refComputePassEncoder, derefComputePassEncoder) SWIFT_PRIVATE_FILEID("WebGPU/ComputePassEncoder.swift");
 
 
 } // namespace WebGPU::Metal

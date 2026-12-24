@@ -38,6 +38,7 @@
 #import <wtf/FastMalloc.h>
 #import <wtf/HashTraits.h>
 #import <wtf/Ref.h>
+#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakPtr.h>
@@ -110,6 +111,12 @@ public:
     const BindGroupLayout* bindGroupLayout() const { return m_bindGroupLayout.get(); }
 
     NODELETE const BufferAndType* dynamicBuffer(uint32_t) const;
+    std::optional<BufferAndType> dynamicBufferCopy(uint32_t index) const
+    {
+        if (auto* buffer = dynamicBuffer(index))
+            return *buffer;
+        return std::nullopt;
+    }
     NODELETE uint32_t dynamicOffset(uint32_t bindingIndex, const Vector<uint32_t>*) const;
     bool rebindSamplersIfNeeded() const;
     bool updateExternalTextures(WebGPU::ExternalTexture&) final;
@@ -148,6 +155,18 @@ private:
     ShaderStageArray<ExternalTextureIndices> m_externalTextureIndices;
     uint32_t m_uniqueIdentifier { 0 };
     mutable size_t m_renderBundleConsumerCount { 0 };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refBindGroup, derefBindGroup) SWIFT_PRIVATE_FILEID("WebGPU/BindGroup.swift");
 
 } // namespace WebGPU::Metal
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refBindGroup(WebGPU::Metal::BindGroup* obj)
+{
+    obj->ref();
+}
+
+inline void derefBindGroup(WebGPU::Metal::BindGroup* obj)
+{
+    obj->deref();
+}
+#endif
