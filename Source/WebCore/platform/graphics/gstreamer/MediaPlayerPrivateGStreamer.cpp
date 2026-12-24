@@ -1929,15 +1929,13 @@ MediaTime MediaPlayerPrivateGStreamer::playbackPosition() const
 
     // We can't trust sinks position when pipeline is flushed (e.g. after MSE samples removal).
     GstClockTime gstreamerPosition = isPipelineWaitingPreroll() ? GST_CLOCK_TIME_NONE : gstreamerPositionFromSinks();
-    GST_TRACE_OBJECT(pipeline(), "Position %" GST_TIME_FORMAT ", canFallBackToLastFinishedSeekPosition: %s", GST_TIME_ARGS(gstreamerPosition), boolForPrinting(m_canFallBackToLastFinishedSeekPosition));
+    GST_TRACE_OBJECT(pipeline(), "Position %" GST_TIME_FORMAT, GST_TIME_ARGS(gstreamerPosition));
 
     // Cached position is marked as non valid here but we might fail to get a new one so initializing to this as "educated guess".
     MediaTime playbackPosition = m_cachedPosition;
 
     if (GST_CLOCK_TIME_IS_VALID(gstreamerPosition))
         playbackPosition = MediaTime(gstreamerPosition, GST_SECOND);
-    else if (m_canFallBackToLastFinishedSeekPosition)
-        playbackPosition = m_seekTarget.time;
 
     // Avoid exceeding the reported duration even by minuscule amounts.
     // The multiplatform layer could degrade us to HaveMetadata if we let that happen (e.g. in MSE monitorSourceBuffers()).
@@ -2417,8 +2415,6 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
     const GstStructure* structure = gst_message_get_structure(message);
     GstState requestedState, currentState;
 
-    m_canFallBackToLastFinishedSeekPosition = false;
-
     if (structure) {
         auto messageTypeName = gstStructureGetName(structure);
 
@@ -2527,14 +2523,23 @@ void MediaPlayerPrivateGStreamer::handleMessage(GstMessage* message)
         didEnd();
         break;
     }
-    case GST_MESSAGE_ASYNC_DONE:
+    case GST_MESSAGE_ASYNC_DONE: {
         if (!messageSourceIsPlaybin || m_isDelayingLoad)
             break;
+
+        // A valid ASYNC_DONE can arrive while PLAYING is still pending.
+        GstState current, pending;
+        GstStateChangeReturn change = gst_element_get_state(m_pipeline.get(), &current, &pending, 0);
+        if (isPipelineWaitingPreroll(current, pending, change) && pending == GST_STATE_PAUSED) {
+            GST_DEBUG_OBJECT(pipeline(), "Ignoring async-done posted before the last flush, a new preroll is ongoing");
+            break;
+        }
 
         // The MediaPlayerPrivateGStreamer superclass now processes what it needs by calling updateStates() in handleMessage() for
         // GST_MESSAGE_STATE_CHANGED. However, subclasses still need to override asyncStateChangeDone() to do their own stuff.
         didPreroll();
         break;
+    }
     case GST_MESSAGE_STATE_CHANGED: {
         GstState newState;
         gst_message_parse_state_changed(message, &currentState, &newState, nullptr);
@@ -3213,9 +3218,7 @@ void MediaPlayerPrivateGStreamer::finishSeek()
     }
     m_timeOfOverlappingSeek = MediaTime::invalidTime();
 
-    // The pipeline can still have a pending state. In this case a position query will fail.
-    // Right now we can use m_seekTarget as a fallback.
-    m_canFallBackToLastFinishedSeekPosition = true;
+    m_cachedPosition = m_seekTarget.time;
     if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt))
         seekPromise->resolve(m_seekTarget.time);
 

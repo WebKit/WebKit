@@ -683,7 +683,6 @@ webkit.org/b/315030 media/media-source/media-source-webm-seek-singlekeyframe.htm
 # buffered ranges are truncated to microseconds with GStreamer.
 media/media-source/media-source-remove-rounding.html [ Failure ]
 
-webkit.org/b/329406 media/media-source/media-source-seek-unbuffered-readystate.html [ Failure Timeout Pass ]
 webkit.org/b/329406 imported/w3c/web-platform-tests/media-source/mediasource-seek-unbuffered-readystate.html [ Failure Timeout Pass ]
 
 # MSE in worker requires a thread-safe MediaSource implementation, which the GStreamer ports lack.
