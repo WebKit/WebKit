@@ -25,7 +25,7 @@
 
 #pragma once
 
-typedef struct OpaqueJSContext* JSGlobalContextRef;
+#include <JavaScriptCore/JSObjectRef.h>
 
 namespace WTF {
 class URL;
@@ -35,6 +35,7 @@ namespace WTR {
 
 void sendTestRenderedEvent(JSGlobalContextRef);
 bool hasTestWaitAttribute(JSGlobalContextRef);
+bool callWhenFontsAreReady(JSGlobalContextRef, JSObjectCallAsFunctionCallback);
 bool isWebPlatformTestURL(const WTF::URL&);
 
 }
