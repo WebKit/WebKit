@@ -43,10 +43,7 @@ public:
     WEBCORE_EXPORT static ShapedText buildFromGlyphRuns(const FontCascade&, const TextRun&, std::span<const ShapedGlyphRun>, ForTextEmphasis = ForTextEmphasis::No, GlyphOverflow* = nullptr);
 
 private:
-    using ShapedGlyphRuns = Vector<ShapedGlyphRun, 1, CrashOnOverflow, 4>;
     static ShapedGlyphRuns shape(const FontCascade&, const TextRun&, WritingDirection);
-
-    class ShapingClient;
 };
 
 } // namespace WebCore
