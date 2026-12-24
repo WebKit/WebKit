@@ -252,7 +252,7 @@ void RenderTreeBuilder::FirstLetter::updateAfterDescendants(RenderBlock& block)
                 return true;
             // Length can change due to a locale change.
             // FIXME: This should probably be using `fontDescription().usedLocale()`, as that is what is used for shaping.
-            return firstLetterLength(textNode->data(), remainingText->style().fontDescription().computedLocale()) != remainingText->start();
+            return firstLetterLength(textNode->data(), remainingText->style().fontDescription().computedLocale().platform()) != remainingText->start();
         };
         if (isFirstLetterStale()) {
             ASSERT(remainingText.get());
@@ -369,7 +369,7 @@ void RenderTreeBuilder::FirstLetter::createRenderers(RenderText& currentTextChil
 
     if (!oldText.isEmpty()) {
         // FIXME: This should probably be using `fontDescription().usedLocale()`, as that is what is used for shaping.
-        unsigned length = firstLetterLength(oldText, currentTextChild.style().fontDescription().computedLocale());
+        unsigned length = firstLetterLength(oldText, currentTextChild.style().fontDescription().computedLocale().platform());
 
         RefPtr textNode = currentTextChild.textNode();
         WeakPtr beforeChild = currentTextChild.nextSibling();

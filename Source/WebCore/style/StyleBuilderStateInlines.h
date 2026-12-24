@@ -221,11 +221,11 @@ inline void BuilderState::setFontDescriptionOpticalSizing(FontOpticalSizing opti
 
 inline void BuilderState::setFontDescriptionLocale(WebkitLocale&& locale)
 {
-    if (m_style->fontDescription().computedLocale() == locale.platform())
+    if (m_style->fontDescription().computedLocale() == locale)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setComputedLocale(locale.takePlatform());
+    m_style->mutableFontDescriptionWithoutUpdate().setComputedLocale(WTF::move(locale));
 }
 
 inline void BuilderState::setFontDescriptionTextAutospace(TextAutospace textAutospace)
