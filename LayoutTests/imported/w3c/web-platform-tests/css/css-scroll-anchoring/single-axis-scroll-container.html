@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<title>CSS Scroll Anchoring: single-axis scroll containers</title>
+<link rel="help" href="https://drafts.csswg.org/css-scroll-anchoring/#anchor-node-selection">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#overflow-control">
+<meta name="assert" content="A scroll container that scrolls only in its inline axis doesn't anchor in its block axis, even after script tries to scroll that axis, and doesn't keep the nearest scroll container in its block axis from anchoring to its content or from suppressing that adjustment. One that scrolls only in its block axis anchors like any other scroll container.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.outer {
+  overflow: auto;
+  width: 300px;
+  height: 300px;
+}
+.inner {
+  width: 200px;
+  height: 600px;
+}
+.vertical {
+  writing-mode: vertical-lr;
+}
+.vertical .inner {
+  width: 600px;
+  height: 200px;
+}
+.inline-only {
+  overflow-x: auto;
+  overflow-y: clip;
+}
+.vertical .inline-only {
+  overflow-x: clip;
+  overflow-y: auto;
+}
+.block-only {
+  overflow-x: clip;
+  overflow-y: auto;
+}
+.vertical .block-only {
+  overflow-x: auto;
+  overflow-y: clip;
+}
+.anchor {
+  inline-size: 100px;
+  block-size: 100px;
+}
+.wide {
+  inline-size: 1000px;
+  block-size: 1000px;
+}
+</style>
+
+<div class="outer" id="outer1">
+  <div class="inner inline-only" id="inner1">
+    <div id="changer1"></div>
+    <div class="anchor"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<div class="outer" id="outer2">
+  <div class="inner block-only" id="inner2">
+    <div id="changer2"></div>
+    <div class="anchor"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<div class="outer vertical" id="outer3">
+  <div class="inner inline-only" id="inner3">
+    <div id="changer3"></div>
+    <div class="anchor"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<div class="outer vertical" id="outer4">
+  <div class="inner block-only" id="inner4">
+    <div id="changer4"></div>
+    <div class="anchor"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<div class="outer" id="outer5">
+  <div class="inner inline-only" id="inner5">
+    <div id="changer5"></div>
+    <div class="anchor"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<div class="outer vertical" id="outer6">
+  <div class="inner inline-only" id="inner6">
+    <div id="changer6"></div>
+    <div class="anchor"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<div class="outer" id="outer7">
+  <div class="inner inline-only" id="inner7">
+    <div id="changer7"></div>
+    <div class="anchor" id="anchor7"></div>
+    <div class="wide"></div>
+  </div>
+  <div class="wide"></div>
+</div>
+
+<script>
+const byId = id => document.getElementById(id);
+
+test(() => {
+  byId("outer1").scrollTop = 50;
+  byId("inner1").scrollLeft = 30;
+  byId("changer1").style.height = "100px";
+  assert_equals(byId("outer1").scrollTop, 150, "outer scroll container");
+  assert_equals(byId("inner1").scrollTop, 0, "inline-axis-only scroll container, block axis");
+  assert_equals(byId("inner1").scrollLeft, 30, "inline-axis-only scroll container, inline axis");
+}, "The outer scroll container anchors to content inside an inline-axis-only scroll container");
+
+test(() => {
+  byId("inner2").scrollTop = 50;
+  byId("changer2").style.height = "100px";
+  assert_equals(byId("inner2").scrollTop, 150, "block-axis-only scroll container");
+  assert_equals(byId("outer2").scrollTop, 0, "outer scroll container");
+}, "A block-axis-only scroll container anchors in its block axis");
+
+test(() => {
+  byId("outer3").scrollLeft = 50;
+  byId("inner3").scrollTop = 30;
+  byId("changer3").style.width = "100px";
+  assert_equals(byId("outer3").scrollLeft, 150, "outer scroll container");
+  assert_equals(byId("inner3").scrollLeft, 0, "inline-axis-only scroll container, block axis");
+  assert_equals(byId("inner3").scrollTop, 30, "inline-axis-only scroll container, inline axis");
+}, "The outer scroll container anchors to content inside an inline-axis-only scroll container in a vertical writing mode");
+
+test(() => {
+  byId("inner4").scrollLeft = 50;
+  byId("changer4").style.width = "100px";
+  assert_equals(byId("inner4").scrollLeft, 150, "block-axis-only scroll container");
+  assert_equals(byId("outer4").scrollLeft, 0, "outer scroll container");
+}, "A block-axis-only scroll container anchors in its block axis in a vertical writing mode");
+
+test(() => {
+  byId("outer5").scrollTop = 50;
+  byId("inner5").scrollTop = 20;
+  byId("changer5").style.height = "100px";
+  assert_equals(byId("inner5").scrollTop, 0, "inline-axis-only scroll container, block axis");
+  assert_equals(byId("outer5").scrollTop, 150, "outer scroll container");
+}, "An inline-axis-only scroll container doesn't anchor in its block axis after script tries to scroll it");
+
+test(() => {
+  byId("outer6").scrollLeft = 50;
+  byId("inner6").scrollLeft = 20;
+  byId("changer6").style.width = "100px";
+  assert_equals(byId("inner6").scrollLeft, 0, "inline-axis-only scroll container, block axis");
+  assert_equals(byId("outer6").scrollLeft, 150, "outer scroll container");
+}, "An inline-axis-only scroll container doesn't anchor in its block axis after script tries to scroll it in a vertical writing mode");
+
+test(() => {
+  byId("outer7").scrollTop = 50;
+  byId("changer7").style.height = "100px";
+  byId("anchor7").style.position = "relative";
+  assert_equals(byId("outer7").scrollTop, 50, "outer scroll container");
+}, "A suppression trigger on an anchor inside an inline-axis-only scroll container suppresses the outer scroll container's adjustment");
+</script>
