@@ -10783,8 +10783,19 @@ void WebPageProxy::updateSandboxFlags(IPC::Connection& connection, WebCore::Fram
 
 void WebPageProxy::updateOpener(IPC::Connection& connection, WebCore::FrameIdentifier frameID, std::optional<WebCore::FrameIdentifier> newOpener)
 {
-    if (RefPtr frame = WebFrameProxy::webFrame(frameID))
-        frame->updateOpener(newOpener);
+    RefPtr frame = WebFrameProxy::webFrame(frameID);
+    if (!frame || !frame->page())
+        return;
+    MESSAGE_CHECK_BASE(frame->page() == this, connection);
+
+    // The sender depends on how the opener is being updated:
+    // 1. window.open() with a target frame name: the process hosting the new opener.
+    // 2. window.opener = null: the target frame's process.
+    RefPtr frameThatUpdatedOpener = newOpener ? WebFrameProxy::webFrame(newOpener) : frame.get();
+    if (!frameThatUpdatedOpener || !frameThatUpdatedOpener->process().hasConnection(connection))
+        return;
+
+    frame->updateOpener(newOpener);
     forEachWebContentProcess([&](auto& webProcess, auto pageID) {
         if (webProcess.hasConnection(connection))
             return;

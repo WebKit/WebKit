@@ -1,0 +1,78 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/ipc-validation-helpers.js"></script>
+<body>
+<script>
+
+function openerArgument(frameID)
+{
+    if (frameID === null)
+        return [{ type: "bool", value: 0 }];
+    return [{ type: "bool", value: 1 }, frameIDArgument(frameID)];
+}
+
+async function setFrameName(frame, name)
+{
+    const sent = waitForMessage(frame.contentWindow, (data) => data == "sent");
+    frame.contentWindow.postMessage({ setName: name }, "*");
+    await sent;
+}
+
+async function openerIsParentInFrame(frame)
+{
+    const reply = waitForMessage(frame.contentWindow, (data) => data?.openerIsParent !== undefined);
+    frame.contentWindow.postMessage({ query: "opener" }, "*");
+    return (await reply).openerIsParent;
+}
+
+promise_test(async (t) => {
+    const sender = await addMessageSenderFrame(t);
+    await setFrameName(sender, "sender");
+    assert_false(await openerIsParentInFrame(sender));
+    // Without a URL, this makes this frame the opener of the existing frame without navigating it.
+    window.open("", "sender");
+    assert_true(await openerIsParentInFrame(sender));
+}, "updateOpener accepts an opener from the opener's process (allowed)");
+
+promise_test(async (t) => {
+    const sender = await addMessageSenderFrame(t);
+    await setFrameName(sender, "sender");
+    window.open("", "sender");
+    assert_true(await openerIsParentInFrame(sender));
+    assert_true(sender.contentWindow.opener === window);
+    const disowned = waitForMessage(sender.contentWindow, (data) => data == "disowned");
+    sender.contentWindow.postMessage({ disownOpener: true }, "*");
+    await disowned;
+    assert_true(sender.contentWindow.opener === null);
+}, "updateOpener accepts clearing the opener from the frame's process (allowed)");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const sender = await addMessageSenderFrame(t);
+    // The sender hosts the frame, so only the check of the opener stops this.
+    await sendMessageFromFrame(sender, "WebPageProxy_UpdateOpener", [frameIDArgument(sender.frameID), ...openerArgument(IPC.frameID[0])]);
+    assert_true(sender.contentWindow.opener === null);
+}, "updateOpener ignores an opener from a process that does not host it (disallowed)");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    const sameSiteFrame = await addSameSiteFrame(t);
+    sameSiteFrame.contentWindow.name = "same-site";
+    window.open("", "same-site");
+    assert_true(sameSiteFrame.contentWindow.opener === window);
+    const sender = await addMessageSenderFrame(t);
+    await sendMessageFromFrame(sender, "WebPageProxy_UpdateOpener", [frameIDArgument(sameSiteFrame.contentWindow.IPC.frameID[0]), ...openerArgument(null)]);
+    assert_true(sameSiteFrame.contentWindow.opener === window);
+}, "updateOpener ignores clearing the opener from a process that does not host the frame (disallowed)");
+
+promise_test(async (t) => {
+    if (!window.IPC)
+        return;
+    // This process hosts the opener, so only the page check stops this.
+    assert_true(await isFrameOfAnotherPageRejected(t, "WebPageProxy_UpdateOpener", openerArgument(IPC.frameID[0])));
+}, "updateOpener rejects a frame of another page (disallowed)");
+</script>

@@ -1,0 +1,7 @@
+
+PASS updateOpener accepts an opener from the opener's process (allowed)
+PASS updateOpener accepts clearing the opener from the frame's process (allowed)
+PASS updateOpener ignores an opener from a process that does not host it (disallowed)
+PASS updateOpener ignores clearing the opener from a process that does not host the frame (disallowed)
+PASS updateOpener rejects a frame of another page (disallowed)
+

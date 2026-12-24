@@ -22,6 +22,17 @@ addEventListener("message", (event) => {
         return;
     }
 
+    if (event.data.query == "opener") {
+        parent.postMessage({ openerIsParent: window.opener === parent }, "*");
+        return;
+    }
+
+    if (event.data.disownOpener) {
+        window.opener = null;
+        parent.postMessage("disowned", "*");
+        return;
+    }
+
     const destinationID = event.data.destinationID !== undefined ? event.data.destinationID : IPC.pageID;
     IPC.sendMessage("UI", destinationID, IPC.messages[event.data.name].name, event.data.args);
     parent.postMessage("sent", "*");
