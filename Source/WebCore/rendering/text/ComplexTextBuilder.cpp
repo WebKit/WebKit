@@ -214,9 +214,7 @@ ShapedText ComplexTextBuilder::buildFromGlyphRuns(const FontCascade& fontCascade
     FloatSize lastAdvance;
     FloatSize lastOffset;
     auto setLastPaintAdvance = [&](FloatSize nextOffset) {
-        auto paintAdvance = lastAdvance + nextOffset - lastOffset;
-        // Shaped positions are y-up, and the glyph buffer's are y-down.
-        glyphBuffer.advanceAt(glyphBuffer.size() - 1) = makeGlyphBufferAdvance(paintAdvance.width(), -paintAdvance.height());
+        glyphBuffer.advanceAt(glyphBuffer.size() - 1) = makeGlyphBufferAdvance(lastAdvance + nextOffset - lastOffset);
     };
 
     size_t totalGlyphCount = 0;
@@ -337,7 +335,7 @@ ShapedText ComplexTextBuilder::buildFromGlyphRuns(const FontCascade& fontCascade
 
             auto offset = i ? shapedOrigin : initialAdvance;
             if (glyphBuffer.isEmpty())
-                glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(offset.width(), -offset.height()));
+                glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(offset));
             else
                 setLastPaintAdvance(offset);
             glyphBuffer.add(glyph, font, makeGlyphBufferAdvance(), characterIndex, FloatPoint(autospace, 0));
@@ -349,7 +347,7 @@ ShapedText ComplexTextBuilder::buildFromGlyphRuns(const FontCascade& fontCascade
             if (glyphOverflow) {
                 // FIXME: Apply the origin's x as well, so marks moved sideways get the right horizontal bounds.
                 auto bounds = boundsForGlyphs[i];
-                bounds.move(boundsOrigin.x(), boundsOrigin.y() - shapedOrigin.height());
+                bounds.move(boundsOrigin.x(), boundsOrigin.y() + shapedOrigin.height());
                 glyphBounds.include(bounds);
                 boundsOrigin.move(advance);
             }

@@ -243,7 +243,7 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std
             const float cLogicalScale = cWindowsFontScaleFactor;
             float advance = advances[k] / cLogicalScale;
             float offsetX = offsets[k].du / cLogicalScale;
-            float offsetY = offsets[k].dv / cLogicalScale;
+            float offsetY = -offsets[k].dv / cLogicalScale;
 
             run.advances.append({ advance, 0 });
             run.origins.append({ offsetX, offsetY });

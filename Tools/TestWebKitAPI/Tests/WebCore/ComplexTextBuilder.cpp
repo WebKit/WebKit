@@ -71,9 +71,9 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceWithLeftRunInRTL)
     auto spaceWidth = font.primaryFont().spaceWidth();
 
     Vector<FloatSize> advances = { FloatSize(), FloatSize(21.640625, 0.0), FloatSize(42.3046875, 0.0), FloatSize(55.8984375, 0.0), FloatSize(22.34375, 0.0) };
-    Vector<FloatPoint> origins = { FloatPoint(-15.15625, 18.046875), FloatPoint(), FloatPoint(), FloatPoint(), FloatPoint() };
+    Vector<FloatPoint> origins = { FloatPoint(-15.15625, -18.046875), FloatPoint(), FloatPoint(), FloatPoint(), FloatPoint() };
 
-    FloatSize initialAdvance = FloatSize(-15.15625, 18.046875);
+    FloatSize initialAdvance = FloatSize(-15.15625, -18.046875);
 
     std::array<char16_t, 6> characters { 0x644, 0x637, 0x641, 0x627, 0x64b, 0x20 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
@@ -112,9 +112,9 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceInRTL)
     font.update();
 
     Vector<FloatSize> advances = { FloatSize(), FloatSize(21.640625, 0.0), FloatSize(42.3046875, 0.0), FloatSize(55.8984375, 0.0), FloatSize(22.34375, 0.0) };
-    Vector<FloatPoint> origins = { FloatPoint(-15.15625, 18.046875), FloatPoint(), FloatPoint(), FloatPoint(), FloatPoint() };
+    Vector<FloatPoint> origins = { FloatPoint(-15.15625, -18.046875), FloatPoint(), FloatPoint(), FloatPoint(), FloatPoint() };
 
-    FloatSize initialAdvance = FloatSize(-15.15625, 18.046875);
+    FloatSize initialAdvance = FloatSize(-15.15625, -18.046875);
 
     std::array<char16_t, 5> characters { 0x644, 0x637, 0x641, 0x627, 0x64b };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
@@ -132,14 +132,14 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceInRTL)
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), advances[4].width(), 0.0001);
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(5), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 5U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(4)), advances[4].width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), advances[3].width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), advances[2].width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), advances[1].width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), -initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), -initialAdvance.height(), 0.0001);
 }
 
 TEST_F(ComplexTextBuilderTest, InitialAdvanceWithLeftRunInLTR)
@@ -152,7 +152,7 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceWithLeftRunInLTR)
     auto spaceWidth = font.primaryFont().spaceWidth();
 
     Vector<FloatSize> advances = { FloatSize(76.347656, 0.000000), FloatSize(0.000000, 0.000000) };
-    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(-23.281250, -8.398438) };
+    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(-23.281250, 8.398438) };
 
     FloatSize initialAdvance = FloatSize(28.144531, 0);
 
@@ -188,7 +188,7 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceInLTR)
     font.update();
 
     Vector<FloatSize> advances = { FloatSize(76.347656, 0.000000), FloatSize(0.000000, 0.000000) };
-    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(-23.281250, -8.398438) };
+    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(-23.281250, 8.398438) };
 
     FloatSize initialAdvance = FloatSize(28.144531, 0);
 
@@ -205,7 +205,7 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceInLTR)
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), advances[0].width() + initialAdvance.width(), 0.0001);
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(2), 76.347656 + initialAdvance.width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 2U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 53.066406, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 23.281250, 0.0001);
@@ -219,11 +219,11 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceInRTLNoOrigins)
     FontCascade font(WTF::move(description));
     font.update();
 
-    FloatSize initialAdvance = FloatSize(4.33996383363472, 12.368896925859);
+    FloatSize initialAdvance = FloatSize(4.33996383363472, -12.368896925859);
 
     std::array<char16_t, 4> characters { 0x633, 0x20, 0x627, 0x650 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(-4.33996383363472, -12.368896925859), FloatSize(14.0397830018083, 0) }, { }, { 884, 240 }, { 3, 2 }, initialAdvance, TextDirection::RTL);
+    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(-4.33996383363472, 12.368896925859), FloatSize(14.0397830018083, 0) }, { }, { 884, 240 }, { 3, 2 }, initialAdvance, TextDirection::RTL);
     auto run2 = makeGlyphRun(font.primaryFont(), { FloatSize(12.0, 0) }, { }, { 3 }, { 1 }, FloatSize(), TextDirection::RTL);
     auto run3 = makeGlyphRun(font.primaryFont(), { FloatSize(43.8119349005425, 0) }, { }, { 276 }, { 0 }, FloatSize(), TextDirection::RTL);
     Vector<ShapedGlyphRun> runs;
@@ -241,7 +241,7 @@ TEST_F(ComplexTextBuilderTest, InitialAdvanceInRTLNoOrigins)
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(3), totalWidth, 0.0001);
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(4), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), 43.8119349005425, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), 12.0, 0.0001);
@@ -264,7 +264,7 @@ TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceCompensatesFollowingMarkIn
 
     // 'a', then a [space, combining mark] cluster whose whole 100pt advance Core Text put on the space.
     Vector<FloatSize> advances = { FloatSize(40, 0), FloatSize(100, 0), FloatSize() };
-    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(), FloatPoint(-100, -20) };
+    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(), FloatPoint(-100, 20) };
 
     std::array<char16_t, 3> characters { 'a', 0x20, 0x336 };
     TextRun textRun { StringView(characters) };
@@ -284,8 +284,8 @@ TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceCompensatesFollowingMarkIn
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 0, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), spaceWidth, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), 0, 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(1)), -origins[2].y(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), origins[2].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(1)), origins[2].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), -origins[2].y(), 0.0001);
 }
 
 // The other half of the same claim: Core Text emits glyphs in visual order, so in an RTL run a cluster's marks
@@ -303,10 +303,10 @@ TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
     // [alef, mark] then [space, mark], in visual order: the space's mark, the space, the alef's mark, the alef.
     // Core Text widened the space to 100pt to hold its mark, so a compensation here would be (100 - spaceWidth).
     Vector<FloatSize> advances = { FloatSize(), FloatSize(100, 0), FloatSize(), FloatSize(60, 0) };
-    Vector<FloatPoint> origins = { FloatPoint(-100, -30), FloatPoint(), FloatPoint(-60, -20), FloatPoint() };
+    Vector<FloatPoint> origins = { FloatPoint(-100, 30), FloatPoint(), FloatPoint(-60, 20), FloatPoint() };
 
     // As in the other RTL tests, a leading zero-advance glyph's origin is also reported as the initial advance.
-    FloatSize initialAdvance = FloatSize(-100, -30);
+    FloatSize initialAdvance = FloatSize(-100, 30);
 
     std::array<char16_t, 4> characters { 0x627, 0x336, 0x20, 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
@@ -319,7 +319,7 @@ TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
     auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), advances[3].width(), 0.0001);
     // The alef's mark keeps the offset Core Text gave it. Compensating it would make this -origins[2].x() - (100 -
     // spaceWidth) and slide the mark off the alef.
@@ -328,9 +328,9 @@ TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
     // The space's own mark precedes the space, so the substitution never moved the pen it is positioned against.
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), -origins[0].x(), 0.0001);
     EXPECT_NEAR(height(glyphBuffer.advanceAt(3)), 0, 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), origins[2].y(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(1)), -origins[2].y(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), origins[0].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), -origins[2].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(1)), origins[2].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), -origins[0].y(), 0.0001);
 }
 
 // Every adjustment buildFromGlyphRuns() makes to a cluster base's advance moves the pen the cluster's marks
@@ -347,7 +347,7 @@ static constexpr float fontSize = 80;
 static ShapedGlyphRun makeMarkOnBaseRun(const Font& font)
 {
     Vector<FloatSize> advances = { FloatSize(leadingGlyphAdvance, 0), FloatSize(clusterAdvance, 0), FloatSize() };
-    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(), FloatPoint(-clusterAdvance, -20) };
+    Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(), FloatPoint(-clusterAdvance, 20) };
     return makeGlyphRun(font, advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), TextDirection::LTR);
 }
 
@@ -543,9 +543,9 @@ TEST_F(ComplexTextBuilderTest, TabWidthDoesNotSlideAFollowingMark)
 static ShapedGlyphRun makeMarkOnBaseRunRTL(const Font& font)
 {
     Vector<FloatSize> advances = { FloatSize(), FloatSize(clusterAdvance, 0), FloatSize(), FloatSize(leadingGlyphAdvance, 0) };
-    Vector<FloatPoint> origins = { FloatPoint(-clusterAdvance, -30), FloatPoint(), FloatPoint(-leadingGlyphAdvance, -20), FloatPoint() };
+    Vector<FloatPoint> origins = { FloatPoint(-clusterAdvance, 30), FloatPoint(), FloatPoint(-leadingGlyphAdvance, 20), FloatPoint() };
     // As in the other RTL tests, a leading zero-advance glyph's origin is also reported as the initial advance.
-    FloatSize initialAdvance = FloatSize(-clusterAdvance, -30);
+    FloatSize initialAdvance = FloatSize(-clusterAdvance, 30);
     return makeGlyphRun(font, advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, TextDirection::RTL);
 }
 
@@ -707,8 +707,8 @@ TEST_F(ComplexTextBuilderTest, VerticalAdvances)
 
     std::array<char16_t, 4> characters { 'a', 'b', 'c', 'd' };
     TextRun textRun { StringView(characters) };
-    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(0, 1), FloatSize(0, 2) }, { FloatPoint(0, 4), FloatPoint(0, 8) }, { 16, 17 }, { 0, 1 }, FloatSize(0, 16), TextDirection::LTR);
-    auto run2 = makeGlyphRun(font.primaryFont(), { FloatSize(0, 32), FloatSize(0, 64) }, { FloatPoint(0, 128), FloatPoint(0, 256) }, { 18, 19 }, { 2, 3 }, FloatSize(0, 512), TextDirection::LTR);
+    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(0, -1), FloatSize(0, -2) }, { FloatPoint(0, -4), FloatPoint(0, -8) }, { 16, 17 }, { 0, 1 }, FloatSize(0, -16), TextDirection::LTR);
+    auto run2 = makeGlyphRun(font.primaryFont(), { FloatSize(0, -32), FloatSize(0, -64) }, { FloatPoint(0, -128), FloatPoint(0, -256) }, { 18, 19 }, { 2, 3 }, FloatSize(0, -512), TextDirection::LTR);
     Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run1));
     runs.append(WTF::move(run2));
@@ -732,6 +732,33 @@ TEST_F(ComplexTextBuilderTest, VerticalAdvances)
     EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), 128 - 32 - 256, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), 0, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.advanceAt(3)), 256 - 64, 0.0001);
+}
+
+TEST_F(ComplexTextBuilderTest, VerticalAdvanceMovesGlyphBounds)
+{
+    FontCascadeDescription description;
+    description.setOneFamily("Times"_s);
+    description.setUsedSize(48);
+    FontCascade font(WTF::move(description));
+    font.update();
+    Ref primaryFont = font.primaryFont();
+
+    std::array<char16_t, 2> characters { 'a', 'a' };
+    TextRun textRun { StringView(characters) };
+    auto glyph = font.glyphDataForCharacter('a', false).glyph;
+    auto overflowWithVerticalAdvance = [&](float verticalAdvance) {
+        Vector<ShapedGlyphRun> runs;
+        runs.append(makeGlyphRun(primaryFont, { FloatSize(20, verticalAdvance), FloatSize(20, 0) }, { }, { glyph, glyph }, { 0, 1 }, { }, TextDirection::LTR));
+        GlyphOverflow overflow;
+        overflow.computeBounds = true;
+        ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span(), ForTextEmphasis::No, &overflow);
+        return overflow;
+    };
+
+    auto flat = overflowWithVerticalAdvance(0);
+    auto descending = overflowWithVerticalAdvance(30);
+    EXPECT_EQ(descending.top, flat.top);
+    EXPECT_EQ(descending.bottom, flat.bottom + 30);
 }
 
 TEST_F(ComplexTextBuilderTest, GlyphBoundsAcrossRuns)
