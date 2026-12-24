@@ -44,6 +44,7 @@ public:
     Allocator allocatorForNonInline(size_t, AllocatorForMode);
 
     void* allocate(VM&, size_t, GCDeferralContext*, AllocationFailureMode);
+    JS_EXPORT_PRIVATE void* tryAllocateZeroedLarge(VM&, size_t, GCDeferralContext*);
     void* reallocatePreciseAllocationNonVirtual(VM&, HeapCell*, size_t, GCDeferralContext*, AllocationFailureMode);
     
     static constexpr ptrdiff_t offsetOfAllocatorForSizeStep() { return OBJECT_OFFSETOF(CompleteSubspace, m_allocatorForSizeStep); }
@@ -58,6 +59,7 @@ private:
     // These slow paths are concerned with large allocations and allocator creation.
     JS_EXPORT_PRIVATE void* allocateSlow(VM&, size_t, GCDeferralContext*, AllocationFailureMode);
     void* tryAllocateSlow(VM&, size_t, GCDeferralContext*);
+    void* tryAllocatePrecise(VM&, size_t, GCDeferralContext*, bool zeroed);
     
     std::array<Allocator, MarkedSpace::numSizeClasses> m_allocatorForSizeStep;
     Vector<std::unique_ptr<BlockDirectory>> m_directories;

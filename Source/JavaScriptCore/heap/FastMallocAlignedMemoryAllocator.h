@@ -44,6 +44,7 @@ public:
     void dump(PrintStream&) const final;
 
     void* tryAllocateMemory(size_t) final;
+    void* tryAllocateZeroedMemory(size_t) final;
     void freeMemory(void*) final;
     void* tryReallocateMemory(void*, size_t) final;
 

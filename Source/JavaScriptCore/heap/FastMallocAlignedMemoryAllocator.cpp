@@ -157,6 +157,15 @@ void* FastMallocAlignedMemoryAllocator::tryAllocateMemory(size_t size)
 #endif
 }
 
+void* FastMallocAlignedMemoryAllocator::tryAllocateZeroedMemory(size_t size)
+{
+#if ENABLE(MALLOC_HEAP_BREAKDOWN)
+    return m_heap.calloc(1, size);
+#else
+    return FastCompactMalloc::tryZeroedMalloc(size);
+#endif
+}
+
 void FastMallocAlignedMemoryAllocator::freeMemory(void* pointer)
 {
 #if ENABLE(MALLOC_HEAP_BREAKDOWN)

@@ -35,6 +35,14 @@ AlignedMemoryAllocator::AlignedMemoryAllocator() = default;
 
 AlignedMemoryAllocator::~AlignedMemoryAllocator() = default;
 
+void* AlignedMemoryAllocator::tryAllocateZeroedMemory(size_t size)
+{
+    void* result = tryAllocateMemory(size);
+    if (result)
+        WTF::zeroSpan(unsafeMakeSpan(static_cast<uint8_t*>(result), size));
+    return result;
+}
+
 void AlignedMemoryAllocator::addDirectoryWithEmptyBlocks(BlockDirectory* directory)
 {
     ASSERT(directory->subspace()->alignedMemoryAllocator() == this);

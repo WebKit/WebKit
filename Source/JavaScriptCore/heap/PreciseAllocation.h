@@ -46,7 +46,7 @@ public:
     friend class LLIntOffsetsExtractor;
     friend class MarkedSpace;
 
-    static PreciseAllocation* tryCreate(Heap&, size_t, Subspace*, unsigned indexInSpace);
+    static PreciseAllocation* tryCreate(Heap&, size_t, Subspace*, unsigned indexInSpace, bool zeroed = false);
     static PreciseAllocation* tryCreateForLowerTierPrecise(Heap&, size_t, Subspace*, uint8_t lowerTierPreciseIndex);
 
     PreciseAllocation* reuseForLowerTierPrecise();

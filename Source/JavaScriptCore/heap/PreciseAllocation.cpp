@@ -77,7 +77,7 @@ NODELETE static inline bool isCacheAlignedForPreciseAllocation(void* memory)
     return dataCacheLineSize() - cacheLineOffsetForCellStart >= PreciseAllocation::cacheLineAdjustment;
 }
 
-PreciseAllocation* PreciseAllocation::tryCreate(JSC::Heap& heap, size_t size, Subspace* subspace, unsigned indexInSpace)
+PreciseAllocation* PreciseAllocation::tryCreate(JSC::Heap& heap, size_t size, Subspace* subspace, unsigned indexInSpace, bool zeroed)
 {
     if constexpr (validateDFGDoesGC)
         heap.vm().verifyCanGC();
@@ -86,7 +86,9 @@ PreciseAllocation* PreciseAllocation::tryCreate(JSC::Heap& heap, size_t size, Su
     static_assert(halfAlignment == 8, "We assume that memory returned by malloc has alignment >= 8.");
     
     // We must use tryAllocateMemory instead of tryAllocateAlignedMemory since we want to use "realloc" feature.
-    void* space = subspace->alignedMemoryAllocator()->tryAllocateMemory(adjustedAlignmentAllocationSize);
+    void* space = zeroed
+        ? subspace->alignedMemoryAllocator()->tryAllocateZeroedMemory(adjustedAlignmentAllocationSize)
+        : subspace->alignedMemoryAllocator()->tryAllocateMemory(adjustedAlignmentAllocationSize);
     if (!space)
         return nullptr;
 
@@ -105,7 +107,7 @@ PreciseAllocation* PreciseAllocation::tryCreate(JSC::Heap& heap, size_t size, Su
         ASSERT(isAlignedForPreciseAllocation(space));
     }
 
-    if (scribbleFreeCells()) [[unlikely]]
+    if (!zeroed && scribbleFreeCells()) [[unlikely]]
         scribble(space, size);
     return new (NotNull, space) PreciseAllocation(heap, size, subspace, indexInSpace, adjustment);
 }

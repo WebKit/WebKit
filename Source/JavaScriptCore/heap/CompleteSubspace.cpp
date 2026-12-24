@@ -127,7 +127,23 @@ void* CompleteSubspace::tryAllocateSlow(VM& vm, size_t size, GCDeferralContext* 
         dataLog("Requested allocation size: ", size, "\n");
         RELEASE_ASSERT_NOT_REACHED();
     }
-    
+
+    return tryAllocatePrecise(vm, size, deferralContext, /* zeroed */ false);
+}
+
+void* CompleteSubspace::tryAllocateZeroedLarge(VM& vm, size_t size, GCDeferralContext* deferralContext)
+{
+    if constexpr (validateDFGDoesGC)
+        vm.verifyCanGC();
+
+    ASSERT(size > MarkedSpace::largeCutoff);
+    sanitizeStackForVM(vm);
+
+    return tryAllocatePrecise(vm, size, deferralContext, /* zeroed */ true);
+}
+
+void* CompleteSubspace::tryAllocatePrecise(VM& vm, size_t size, GCDeferralContext* deferralContext, bool zeroed)
+{
     vm.heap.collectIfNecessaryOrDefer(deferralContext);
     if (Options::maxHeapSizeAsRAMSizeMultiple()) [[unlikely]] {
         if (vm.heap.capacity() > static_cast<uint64_t>(Options::maxHeapSizeAsRAMSizeMultiple()) * static_cast<uint64_t>(WTF::ramSize()))
@@ -135,10 +151,10 @@ void* CompleteSubspace::tryAllocateSlow(VM& vm, size_t size, GCDeferralContext* 
     }
 
     size = WTF::roundUpToMultipleOf<MarkedSpace::sizeStep>(size);
-    PreciseAllocation* allocation = PreciseAllocation::tryCreate(vm.heap, size, this, m_space.m_preciseAllocations.size());
+    PreciseAllocation* allocation = PreciseAllocation::tryCreate(vm.heap, size, this, m_space.m_preciseAllocations.size(), zeroed);
     if (!allocation)
         return nullptr;
-    
+
     m_preciseAllocations.append(allocation);
     m_space.registerPreciseAllocation(allocation, /* isNewAllocation */ true);
     return allocation->cell();
