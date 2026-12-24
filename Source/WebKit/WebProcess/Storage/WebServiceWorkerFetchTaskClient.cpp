@@ -63,7 +63,6 @@ void WebServiceWorkerFetchTaskClient::didReceiveRedirection(const WebCore::Resou
     if (!connection)
         return;
 
-    m_didSendResponse = true;
     cleanup();
     connection->send(Messages::ServiceWorkerFetchTask::DidReceiveRedirectResponse { response }, m_fetchIdentifier);
 }
@@ -76,7 +75,6 @@ void WebServiceWorkerFetchTaskClient::didReceiveResponse(ResourceResponse&& resp
     if (!connection)
         return;
 
-    m_didSendResponse = true;
     if (m_needsContinueDidReceiveResponseMessage)
         m_waitingForContinueDidReceiveResponseMessage = true;
 
@@ -333,6 +331,12 @@ void WebServiceWorkerFetchTaskClient::cleanup()
     SWContextManager::singleton().removeFetch(m_serviceWorkerIdentifier, m_serverConnectionIdentifier, m_fetchIdentifier, m_needsContinueDidReceiveResponseMessage);
 }
 
+void WebServiceWorkerFetchTaskClient::setFetchEventDispatched()
+{
+    Locker lock(m_connectionLock);
+    m_wasFetchEventDispatched = true;
+}
+
 void WebServiceWorkerFetchTaskClient::contextIsStopping()
 {
     Locker lock(m_connectionLock);
@@ -341,7 +345,7 @@ void WebServiceWorkerFetchTaskClient::contextIsStopping()
     if (!connection)
         return;
 
-    if (!m_didSendResponse) {
+    if (!m_wasFetchEventDispatched) {
         didNotHandleInternal();
         return;
     }

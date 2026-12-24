@@ -131,6 +131,7 @@ private:
     void preloadResponseIsReady();
 
     void workerClosed();
+    bool cannotFallBackToNetworkOnWorkerFailure() const;
 
     void loadFromCache(NetworkStorageManager&, WebCore::ClientOrigin&&, WebCore::RetrieveRecordsOptions&&, String&&);
     void respondWithCacheResponse(std::optional<WebCore::DOMCacheEngine::Record>&&);
@@ -155,6 +156,7 @@ private:
     RefPtr<ServiceWorkerNavigationPreloader> m_preloader;
     const bool m_shouldRaceNetworkAndFetchHandler { false };
     bool m_wasHandled { false };
+    bool m_didSendFetchToServiceWorker { false };
     bool m_isDone { false };
     bool m_shouldSoftUpdate { false };
     bool m_isLoadingFromPreloader { false };

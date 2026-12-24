@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="resources/routines.js"></script>
+</head>
+<body>
+<script>
+const scope = "resources/empty.html?stop-service-worker-while-handling-unsafe-request";
+let activeWorker;
+let frame;
+
+promise_test(async (test) => {
+    assert_true(!!window.internals, "Test requires internals");
+
+    if (window.testRunner) {
+        testRunner.setUseSeparateServiceWorkerProcess(true);
+        await fetch("").then(() => { }, () => { });
+    }
+
+    const registration = await navigator.serviceWorker.register("resources/stop-service-worker-while-handling-unsafe-request-worker.js", { scope });
+    activeWorker = registration.active || registration.installing;
+    await waitForState(activeWorker, "activated");
+
+    frame = await withIframe(scope);
+    assert_equals(frame.contentWindow.navigator.serviceWorker.controller.scriptURL, activeWorker.scriptURL);
+}, "Setup worker");
+
+function countURL(token)
+{
+    return new URL("resources/count-requests.py?token=" + token, location.href).href;
+}
+
+async function getCount(token)
+{
+    const response = await fetch(countURL(token) + "&action=count", { cache: "no-store" });
+    return parseInt(await response.text());
+}
+
+async function waitForCount(token, expectedCount)
+{
+    for (let cptr = 0; cptr < 100; ++cptr) {
+        if (await getCount(token) === expectedCount)
+            return;
+        await waitFor(50);
+    }
+    assert_unreached("Timed out waiting for count " + expectedCount);
+}
+
+async function startFetchAndStopServiceWorker(method, stopServiceWorker)
+{
+    const requestToken = token();
+    const init = { method, cache: "no-store" };
+    if (method === "POST")
+        init.body = "test";
+
+    const fetchPromise = frame.contentWindow.fetch(countURL(requestToken), init);
+    // Wait for the service worker to have sent the request to the network.
+    await waitForCount(requestToken, 1);
+
+    await stopServiceWorker();
+
+    const result = await fetchPromise.then(response => response.text(), () => "rejected");
+    return { result, count: await getCount(requestToken) };
+}
+
+promise_test(async (test) => {
+    const { result, count } = await startFetchAndStopServiceWorker("POST", () => internals.terminateServiceWorker(activeWorker));
+    assert_equals(result, "rejected", "fetch should fail");
+    assert_equals(count, 1, "POST request should not be replayed");
+}, "POST request should not go to the network once the service worker handling it is terminated");
+
+promise_test(async (test) => {
+    const { result, count } = await startFetchAndStopServiceWorker("GET", () => internals.terminateServiceWorker(activeWorker));
+    assert_equals(result, "2", "fetch should fall back to the network");
+    assert_equals(count, 2);
+}, "GET request should go to the network once the service worker handling it is terminated");
+
+promise_test(async (test) => {
+    if (!window.testRunner)
+        return;
+
+    const { result, count } = await startFetchAndStopServiceWorker("POST", () => testRunner.terminateServiceWorkers());
+    assert_equals(result, "rejected", "fetch should fail");
+    assert_equals(count, 1, "POST request should not be replayed");
+}, "POST request should not go to the network once the service worker process handling it is terminated");
+
+promise_test(async (test) => {
+    frame.remove();
+    const registration = await navigator.serviceWorker.getRegistration(scope);
+    await registration.unregister();
+}, "Cleanup");
+</script>
+</body>
+</html>

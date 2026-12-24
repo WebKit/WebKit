@@ -1,0 +1,7 @@
+
+PASS Setup worker
+PASS POST request should not go to the network once the service worker handling it is terminated
+PASS GET request should go to the network once the service worker handling it is terminated
+PASS POST request should not go to the network once the service worker process handling it is terminated
+PASS Cleanup
+
