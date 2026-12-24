@@ -246,7 +246,7 @@ String SVGFontFaceElement::fontFamily() const
     return protect(protect(fontFaceRule())->properties())->getPropertyValue(CSSPropertyID::FontFamily);
 }
 
-bool SVGFontFaceElement::supportsVariantCaps(FontVariantCaps variantCaps) const
+bool SVGFontFaceElement::supportsVariantCaps(Style::FontVariantCaps variantCaps) const
 {
     bool listsNormal = false;
     bool listsSmallCaps = false;
@@ -258,7 +258,7 @@ bool SVGFontFaceElement::supportsVariantCaps(FontVariantCaps variantCaps) const
             listsSmallCaps = true;
     });
 
-    if (variantCaps == FontVariantCaps::Small)
+    if (variantCaps == Style::FontVariantCaps::Small)
         return listsSmallCaps;
     return listsNormal || !listsSmallCaps;
 }

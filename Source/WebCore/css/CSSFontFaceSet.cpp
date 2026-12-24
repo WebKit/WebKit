@@ -435,7 +435,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
 
     HashSet<Ref<CSSFontFace>> resultConstituents;
     auto request = computeFontSelectionRequest(*font);
-    auto variantCaps = font->variantCaps == CSSValueID::SmallCaps ? FontVariantCaps::Small : FontVariantCaps::Normal;
+    auto variantCaps = font->variantCaps == CSSValueID::SmallCaps ? Style::FontVariantCaps::Small : Style::FontVariantCaps::Normal;
     for (auto codePoint : codePointsFromString(string)) {
         bool found = false;
         for (auto& family : borrow(familyOrder)) {
@@ -481,7 +481,7 @@ ExceptionOr<bool> CSSFontFaceSet::check(ScriptExecutionContext& context, const S
     return true;
 }
 
-CSSSegmentedFontFace* CSSFontFaceSet::fontFace(FontSelectionRequest request, FontVariantCaps variantCaps, const AtomString& family)
+CSSSegmentedFontFace* CSSFontFaceSet::fontFace(FontSelectionRequest request, Style::FontVariantCaps variantCaps, const AtomString& family)
 {
     auto iterator = m_facesLookupTable.find(family);
     if (iterator == m_facesLookupTable.end())

@@ -923,7 +923,7 @@ void CSSFontFace::updateStyleIfNeeded()
     });
 }
 
-bool CSSFontFace::supportsSVGVariantCaps(FontVariantCaps variantCaps) const
+bool CSSFontFace::supportsSVGVariantCaps(Style::FontVariantCaps variantCaps) const
 {
     return std::ranges::all_of(m_sources, [&](auto& source) {
         RefPtr element = source->svgFontFaceElement();

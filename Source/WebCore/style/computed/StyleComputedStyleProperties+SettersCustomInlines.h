@@ -215,7 +215,7 @@ inline void ComputedStyleProperties::setFontPalette(FontPalette value)
     setFontDescription(WTF::move(description));
 }
 
-inline void ComputedStyleProperties::setFontKerning(Kerning value)
+inline void ComputedStyleProperties::setFontKerning(FontKerning value)
 {
     auto description = fontDescription();
     description.setKerning(value);

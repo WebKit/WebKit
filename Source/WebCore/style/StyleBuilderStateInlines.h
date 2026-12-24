@@ -199,7 +199,7 @@ inline void BuilderState::setFontDescriptionFontSynthesisWeight(FontSynthesisLon
     m_style->mutableFontDescriptionWithoutUpdate().setFontSynthesisWeight(fontSynthesisWeight);
 }
 
-inline void BuilderState::setFontDescriptionKerning(Kerning kerning)
+inline void BuilderState::setFontDescriptionKerning(FontKerning kerning)
 {
     if (m_style->fontDescription().kerning() == kerning)
         return;

@@ -222,9 +222,9 @@ private:
     bool computeEnableKerning() const
     {
         auto kerning = m_fontDescription.kerning();
-        if (kerning == Kerning::Normal)
+        if (kerning == Style::FontKerning::Normal)
             return true;
-        if (kerning == Kerning::NoShift)
+        if (kerning == Style::FontKerning::NoShift)
             return false;
         return advancedTextRenderingMode();
     }

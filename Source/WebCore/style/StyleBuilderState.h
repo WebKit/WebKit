@@ -76,6 +76,10 @@ struct TextSpacingTrim;
 struct WebkitLocale;
 struct Zoom;
 
+enum class FontKerning : uint8_t;
+enum class FontVariantCaps : uint8_t;
+enum class FontVariantEmoji : uint8_t;
+enum class FontVariantPosition : uint8_t;
 enum class PositionTryFallbackTactic : uint8_t;
 
 enum class ApplyValueType : uint8_t { Value, Initial, Inherit };
@@ -243,7 +247,7 @@ public:
     void setFontDescriptionFontSynthesisSmallCaps(FontSynthesisLonghandValue);
     void setFontDescriptionFontSynthesisStyle(FontSynthesisStyleLonghandValue);
     void setFontDescriptionFontSynthesisWeight(FontSynthesisLonghandValue);
-    void setFontDescriptionKerning(Kerning);
+    void setFontDescriptionKerning(FontKerning);
     void setFontDescriptionOpticalSizing(FontOpticalSizing);
     void setFontDescriptionLocale(WebkitLocale&&);
     void setFontDescriptionTextAutospace(TextAutospace);

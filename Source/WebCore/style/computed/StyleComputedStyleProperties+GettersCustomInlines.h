@@ -189,7 +189,7 @@ inline FontWidth ComputedStyleProperties::fontWidth() const
     return fontDescription().width();
 }
 
-inline Kerning ComputedStyleProperties::fontKerning() const
+inline FontKerning ComputedStyleProperties::fontKerning() const
 {
     return fontDescription().kerning();
 }

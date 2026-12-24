@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/ExpansionBehavior.h>
 #include <WebCore/LayoutUnits.h>
 #include <wtf/text/AtomString.h>
 

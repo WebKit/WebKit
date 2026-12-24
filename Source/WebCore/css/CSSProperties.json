@@ -1279,7 +1279,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "Kerning"
+                        "type": "Style::FontKerning"
                     }
                 },
                 "parser": "<<values>>"
@@ -1418,7 +1418,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontVariantPosition"
+                        "type": "Style::FontVariantPosition"
                     }
                 },
                 "parser": {
@@ -1459,7 +1459,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontVariantCaps"
+                        "type": "Style::FontVariantCaps"
                     }
                 },
                 "parser": {
@@ -1620,7 +1620,7 @@
                         "container": "opaque",
                         "path": ["m_inheritedData", "fontData", "fontCascade"],
                         "kind": "enum",
-                        "type": "FontVariantEmoji"
+                        "type": "Style::FontVariantEmoji"
                     }
                 },
                 "parser": {
