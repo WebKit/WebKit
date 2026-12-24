@@ -1529,6 +1529,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
             _previewWindowController = nil;
         }
 
+        [self _removePlaceholderSnapshotView];
+
         if (self._manager) {
             OBJC_ALWAYS_LOG(OBJC_LOGIDENTIFIER);
             completionHandler();
