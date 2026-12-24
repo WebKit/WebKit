@@ -72,13 +72,13 @@ static LayoutBoxExtent computeSlices(const LayoutSize& size, const WidthValues& 
 }
 
 template<typename SliceValues>
-static LayoutBoxExtent computeSlices(const LayoutSize& size, const SliceValues& slices, Style::Resolution<> resolution)
+static LayoutBoxExtent computeSlices(const LayoutSize& size, const SliceValues& slices)
 {
     return {
-        LayoutUnit { std::min(size.height(),  Style::evaluate<LayoutUnit>(slices.values.top(),    size.height())) * resolution.value },
-        LayoutUnit { std::min(size.width(),   Style::evaluate<LayoutUnit>(slices.values.right(),  size.width()))  * resolution.value },
-        LayoutUnit { std::min(size.height(),  Style::evaluate<LayoutUnit>(slices.values.bottom(), size.height())) * resolution.value },
-        LayoutUnit { std::min(size.width(),   Style::evaluate<LayoutUnit>(slices.values.left(),   size.width()))  * resolution.value },
+        std::min(size.height(),  Style::evaluate<LayoutUnit>(slices.values.top(),    size.height())),
+        std::min(size.width(),   Style::evaluate<LayoutUnit>(slices.values.right(),  size.width())),
+        std::min(size.height(),  Style::evaluate<LayoutUnit>(slices.values.bottom(), size.height())),
+        std::min(size.width(),   Style::evaluate<LayoutUnit>(slices.values.left(),   size.width())),
     };
 }
 
@@ -209,13 +209,14 @@ static void paintNinePieceImage(const T& ninePieceImage, GraphicsContext& graphi
     auto& style = usedStyle.computedStyle();
     auto zoom = style.usedZoomForLength();
 
-    auto sourceSlices      = computeSlices(source, ninePieceImage.slice(), styleImage->imageResolution());
+    auto sourceSlices      = computeSlices(source, ninePieceImage.slice());
     auto destinationSlices = computeSlices(destination.size(), ninePieceImage.width(), usedStyle.borderWidths(), sourceSlices, zoom);
 
     scaleSlicesIfNeeded(destination.size(), destinationSlices, deviceScaleFactor);
 
     auto destinationRects  = computeNineRects(destination, destinationSlices, deviceScaleFactor);
-    auto sourceRects       = computeNineRects(FloatRect(FloatPoint(), source), sourceSlices, deviceScaleFactor);
+    // The source rects are in CSS pixels, but need to be snapped to the image's pixels.
+    auto sourceRects       = computeNineRects(FloatRect(FloatPoint(), source), sourceSlices, deviceScaleFactor * narrowPrecisionToFloat(styleImage->naturalResolution().value));
 
     auto tileScales = computeTileScales(destinationRects, sourceRects, ninePieceImage.repeat().horizontalRule(), ninePieceImage.repeat().verticalRule());
 

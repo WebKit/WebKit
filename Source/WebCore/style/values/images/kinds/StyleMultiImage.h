@@ -90,7 +90,7 @@ private:
     RefPtr<NativeImage> nativeImage(const RenderElement&, const ImageDrawDescriptor&, float resolutionScale) const final;
     bool currentFrameIsComplete(const RenderElement*) const final;
     std::optional<IntPoint> hotSpot() const final;
-    Resolution<> imageResolution() const final;
+    Resolution<> naturalResolution() const final;
     bool knownToBeOpaque(const RenderElement&) const final;
     bool canDraw(const RenderElement&) const final;
     bool containsCurrentColor() const final;
@@ -113,6 +113,7 @@ private:
     static constexpr bool wrapsImageUnchanged = true;
 
     RefPtr<Image> m_selectedImage;
+    Resolution<> m_selectedResolution { 1 };
     bool m_isPending { true };
 };
 

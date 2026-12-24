@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The pixel density of an img isn't applied to the image its content property replaces it with</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/images.html#current-pixel-density">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function createImageURL(width, height) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").fillRect(0, 0, width, height);
+    return canvas.toDataURL();
+}
+
+const source = createImageURL(40, 40);
+const replacement = createImageURL(100, 50);
+
+async function createImage(t, content) {
+    const preload = new Image;
+    preload.src = replacement;
+    await preload.decode();
+
+    const image = new Image;
+    image.style.content = content;
+    document.body.append(image);
+    t.add_cleanup(() => image.remove());
+    image.getBoundingClientRect();
+    image.srcset = `${source} 2x`;
+    await image.decode();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return image;
+}
+
+promise_test(async t => {
+    const image = await createImage(t, "");
+    assert_equals(image.getBoundingClientRect().width, 20);
+}, "Without content");
+
+promise_test(async t => {
+    const image = await createImage(t, `url("${replacement}")`);
+    assert_equals(image.getBoundingClientRect().width, 100);
+    assert_equals(image.naturalWidth, 20);
+}, "url()");
+
+promise_test(async t => {
+    const image = await createImage(t, `image-set("${replacement}" 2x)`);
+    assert_equals(image.getBoundingClientRect().width, 50);
+}, "image-set()");
+</script>

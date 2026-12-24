@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>An image-set() resolution doesn't scale an SVG mask in the same document</title>
+<style>
+    div { width: 100px; height: 100px; background: green; mask-border-slice: 0 fill; mask-border-width: 0; }
+</style>
+<svg width="0" height="0" style="position: absolute">
+    <mask id="mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <rect width="50" height="50" fill="white"/>
+    </mask>
+</svg>
+<div style="mask-border-source: url(#mask)"></div>
+<div style="mask-border-source: image-set(url(#mask) 1x)"></div>
+<div style="mask-border-source: image-set(url(#mask) 2x)"></div>

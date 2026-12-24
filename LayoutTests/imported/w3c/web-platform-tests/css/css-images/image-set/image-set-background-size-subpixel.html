@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>background-size with an image-set() image that is narrower than 1px</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#image-set-notation">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-size">
+<link rel="match" href="image-set-background-size-subpixel-ref.html">
+<meta name="assert" content="A 1x4 image at 2x has a natural size of 0.5px by 2px, and keeps that aspect ratio when background-size scales it. At 100000x it is too small to be visible, but it still has a natural size.">
+<style>
+    div { width: 100px; height: 200px; background: image-set('../support/green-1x4.png' 2x) no-repeat; background-size: contain; }
+    .tiny { height: 100px; background: image-set('../support/green-1x4.png' 100000x) no-repeat; }
+</style>
+<div></div>
+<div class="tiny"></div>

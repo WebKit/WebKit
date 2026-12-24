@@ -1915,7 +1915,7 @@ static ConcreteObjectSize imageElementSize(auto& element, FloatSize outputBitmap
 
     // Source rectangles are in image pixels, destination rectangles in CSS pixels.
     auto density = applyImageDevicePixelRatio == ApplyImageDevicePixelRatio::Yes ? element.currentPixelDensity() : 1;
-    return CanvasDrawImageSizing { outputBitmapSize, density }.resolve(image->naturalDimensions(element.renditionOptionsForSourceImage(), element.orientationForSourceImage()));
+    return CanvasDrawImageSizing { outputBitmapSize }.resolve(image->naturalDimensions(element.renditionOptionsForSourceImage(), element.orientationForSourceImage()).densityCorrected(density));
 }
 
 static ConcreteObjectSize size(HTMLImageElement& element, FloatSize outputBitmapSize, ApplyImageDevicePixelRatio applyImageDevicePixelRatio = ApplyImageDevicePixelRatio::No)

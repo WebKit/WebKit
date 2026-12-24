@@ -34,24 +34,18 @@ namespace WebCore {
 //   Specified size:      none
 //   Default object size: the size of the output bitmap
 //   Algorithm:           the default sizing algorithm
-//
-// The density applies to the destination rectangle, which is in CSS pixels, and not to the
-// source rectangle, which is in image pixels.
 class CanvasDrawImageSizing final : public ImageSizingContext {
 public:
-    explicit CanvasDrawImageSizing(FloatSize outputBitmapSize, float density = 1)
+    explicit CanvasDrawImageSizing(FloatSize outputBitmapSize)
         : m_outputBitmapSize(outputBitmapSize)
-        , m_density(density)
     {
     }
 
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }
     FloatSize defaultObjectSize() const final { return m_outputBitmapSize; }
-    float density() const final { return m_density; }
 
     FloatSize m_outputBitmapSize;
-    float m_density { 1 };
 };
 
 } // namespace WebCore

@@ -34,22 +34,10 @@ namespace WebCore {
 //   Specified size:      none
 //   Default object size: none -- an image with no natural dimensions is rejected first
 //   Algorithm:           the default sizing algorithm
-//
-// The density applies to the default display size, which is the image's natural size in CSS
-// pixels, and not to the coded size, which is the size of the resource in image pixels.
 class VideoFrameImageSizing final : public ImageSizingContext {
-public:
-    explicit VideoFrameImageSizing(float density = 1)
-        : m_density(density)
-    {
-    }
-
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }
     FloatSize defaultObjectSize() const final { return ObjectSizeNegotiation::defaultObjectSize; }
-    float density() const final { return m_density; }
-
-    float m_density { 1 };
 };
 
 } // namespace WebCore

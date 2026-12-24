@@ -747,15 +747,16 @@ LayoutSize RenderBoxModelObject::calculateImageIntrinsicDimensions(const Style::
     auto reported = image.naturalDimensions(*this, sizing);
 
     LayoutSize resolvedSize(reported.width.value_or(0), reported.height.value_or(0));
-    LayoutSize minimumSize(resolvedSize.width() > 0 ? 1 : 0, resolvedSize.height() > 0 ? 1 : 0);
+    // Zooming out doesn't make an image smaller than 1px, but its natural size can be.
+    LayoutSize minimumSize(std::min(resolvedSize.width(), 1_lu), std::min(resolvedSize.height(), 1_lu));
     if (scaleByUsedZoom == ScaleByUsedZoom::Yes)
         resolvedSize.scale(style().usedZoom());
     resolvedSize.clampToMinimumSize(minimumSize);
 
     NaturalDimensions naturalDimensions;
-    if (resolvedSize.width() > 0)
+    if (reported.width > 0)
         naturalDimensions.width = resolvedSize.width().toFloat();
-    if (resolvedSize.height() > 0)
+    if (reported.height > 0)
         naturalDimensions.height = resolvedSize.height().toFloat();
     naturalDimensions.aspectRatio = reported.aspectRatio;
 

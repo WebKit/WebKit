@@ -72,7 +72,7 @@ std::optional<WebCore::Cursor> Cursor::selectImageCursor(const RenderObject* ren
         if (styleImage->errorOccurred() || !styleImage->canDraw(*renderElement))
             continue;
 
-        auto concreteCursorSize = styleImage->negotiate(*renderElement, CursorSizing { narrowPrecisionToFloat(styleImage->imageResolution().value) });
+        auto concreteCursorSize = styleImage->negotiate(*renderElement, CursorSizing { });
         auto cursorSize = concreteCursorSize.size();
         if (cursorSize.isEmpty())
             continue;

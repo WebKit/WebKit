@@ -30,17 +30,12 @@ namespace WebCore {
 
 ConcreteObjectSize ImageSizingContext::resolve(NaturalDimensions naturalDimensions) const
 {
-    return ObjectSizeNegotiation::defaultSizingAlgorithm(naturalDimensions.densityCorrected(density()), specifiedSize(), defaultObjectSize());
+    return ObjectSizeNegotiation::defaultSizingAlgorithm(naturalDimensions, specifiedSize(), defaultObjectSize());
 }
 
 bool ImageSizingContext::appliesImageOrientation() const
 {
     return true;
-}
-
-float ImageSizingContext::density() const
-{
-    return 1;
 }
 
 } // namespace WebCore

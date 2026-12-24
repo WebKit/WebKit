@@ -362,6 +362,12 @@ void ImageLoader::didUpdateCachedImage(RelevantMutation relevantMutation, RefPtr
 
     Ref document = element().document();
 
+    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
+    auto pixelDensity = imageElement ? imageElement->currentPixelDensity() : 1;
+    bool pixelDensityChanged = std::exchange(m_pixelDensity, pixelDensity) != pixelDensity;
+    if (pixelDensityChanged)
+        m_styleImage = nullptr;
+
     RefPtr oldImage = m_image;
     if (newImage != oldImage || relevantMutation == RelevantMutation::Yes) {
         LOG_WITH_STREAM(LazyLoading, stream << " switching from old image " << oldImage.get() << " to image " << newImage.get() << " " << (newImage ? newImage->url() : URL()));
@@ -386,7 +392,7 @@ void ImageLoader::didUpdateCachedImage(RelevantMutation relevantMutation, RefPtr
 
         m_image = newImage;
         if (newImage != oldImage) {
-            if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+            if (imageElement)
                 imageElement->clearImageAnimationTimeline();
         }
         m_hasPendingBeforeLoadEvent = !document->isImageDocument() && newImage;
@@ -412,7 +418,8 @@ void ImageLoader::didUpdateCachedImage(RelevantMutation relevantMutation, RefPtr
             oldImage->removeClient(*this);
             updateRenderer();
         }
-    }
+    } else if (pixelDensityChanged)
+        updateRenderer();
 
     withImageRenderer([](auto& renderer) {
         renderer.resetImageAnimation();
@@ -558,7 +565,7 @@ RefPtr<Style::Image> ImageLoader::styleImage()
     }
     if (!m_styleImage || m_styleImage->cachedImage() != image) {
         auto authoredURL = protect(element().document())->encodingParseURL(protect(element())->imageSourceURL());
-        m_styleImage = Style::CachedImage::create(*image, WTF::move(authoredURL), { Style::SVGReferencingMode::AnimatedImageDocument });
+        m_styleImage = Style::CachedImage::create(*image, WTF::move(authoredURL), { Style::SVGReferencingMode::AnimatedImageDocument }, m_pixelDensity);
     }
     return m_styleImage;
 }

@@ -34,6 +34,7 @@
 #include "CSSVariableData.h"
 #include "CachedImage.h"
 #include "CachedResourceLoader.h"
+#include "NinePieceGeometry.h"
 #include "RenderElement.h"
 #include "RenderView.h"
 #include "StyleCachedImage.h"
@@ -62,7 +63,7 @@ MultiImage::~MultiImage()
 
 bool MultiImage::equals(const MultiImage& other) const
 {
-    return !m_isPending && !other.m_isPending && arePointingToEqualData(m_selectedImage, other.m_selectedImage);
+    return !m_isPending && !other.m_isPending && m_selectedResolution == other.m_selectedResolution && arePointingToEqualData(m_selectedImage, other.m_selectedImage);
 }
 
 void MultiImage::load(CachedResourceLoader& loader, const ResourceLoaderOptions& options)
@@ -76,15 +77,10 @@ void MultiImage::load(CachedResourceLoader& loader, const ResourceLoaderOptions&
 
     ASSERT(is<CachedImage>(bestFitImage.image) || is<GeneratedImage>(bestFitImage.image));
 
-    if (is<GeneratedImage>(bestFitImage.image)) {
-        m_selectedImage = bestFitImage.image;
+    m_selectedImage = bestFitImage.image;
+    m_selectedResolution = bestFitImage.resolution;
+    if (is<GeneratedImage>(bestFitImage.image) || protect(m_selectedImage)->isPending())
         protect(m_selectedImage)->load(loader, options);
-    } else if (RefPtr styleCachedImage = dynamicDowncast<CachedImage>(bestFitImage.image)) {
-        m_selectedImage = CachedImage::copyOverridingResolution(*styleCachedImage, bestFitImage.resolution);
-
-        if (protect(m_selectedImage)->isPending())
-            protect(m_selectedImage)->load(loader, options);
-    }
 
     if (RefPtr selectedImage = m_selectedImage; selectedImage && !clients().isEmpty())
         selectedImage->addClient(*this);
@@ -126,7 +122,7 @@ NaturalDimensions MultiImage::naturalDimensions(const RenderElement& renderer, c
 {
     if (!m_selectedImage)
         return NaturalDimensions::none();
-    return protect(m_selectedImage)->naturalDimensions(renderer, context);
+    return protect(m_selectedImage)->naturalDimensions(renderer, context).densityCorrected(narrowPrecisionToFloat(naturalResolution().value));
 }
 
 ImageRenditionOptions MultiImage::renditionOptionsForRenderer(const RenderElement& renderer) const
@@ -196,7 +192,20 @@ ImageDrawResult MultiImage::drawNinePiece(GraphicsContext& context, const Render
 {
     if (!m_selectedImage)
         return ImageDrawResult::DidNothing;
-    return protect(m_selectedImage)->drawNinePiece(context, renderer, descriptor, geometry);
+
+    auto resolution = narrowPrecisionToFloat(naturalResolution().value);
+    if (resolution == 1)
+        return protect(m_selectedImage)->drawNinePiece(context, renderer, descriptor, geometry);
+
+    // The selected image's source rectangles are in image pixels.
+    auto imageGeometry = geometry;
+    for (auto piece : allImagePieces) {
+        imageGeometry.sourceRects[piece].scale(resolution);
+        imageGeometry.tileScales[piece].scale(1 / resolution);
+    }
+    auto concreteObjectSize = descriptor.concreteObjectSize;
+    auto imageConcreteObjectSize = ConcreteObjectSize::fixed(concreteObjectSize.size() * resolution, concreteObjectSize.zoom());
+    return protect(m_selectedImage)->drawNinePiece(context, renderer, ImageDrawDescriptor { descriptor, imageConcreteObjectSize }, imageGeometry);
 }
 
 bool MultiImage::currentFrameIsComplete(const RenderElement* renderer) const
@@ -204,11 +213,13 @@ bool MultiImage::currentFrameIsComplete(const RenderElement* renderer) const
     return m_selectedImage && protect(m_selectedImage)->currentFrameIsComplete(renderer);
 }
 
-Resolution<> MultiImage::imageResolution() const
+Resolution<> MultiImage::naturalResolution() const
 {
-    if (!m_selectedImage)
+    // "If the image reference is for a raster image, it also specifies the image's natural resolution".
+    // https://drafts.csswg.org/css-images-4/#image-set-notation
+    if (!cachedImage() || protect(m_selectedImage)->drawsSVGImage())
         return 1;
-    return protect(m_selectedImage)->imageResolution();
+    return m_selectedResolution;
 }
 
 bool MultiImage::knownToBeOpaque(const RenderElement& renderer) const

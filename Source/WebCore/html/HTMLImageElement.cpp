@@ -31,6 +31,7 @@
 #include "ChromeClient.h"
 #include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
+#include "DefaultSizing.h"
 #include "DrawableImage.h"
 #include "Editor.h"
 #include "ElementChildIteratorInlines.h"
@@ -41,7 +42,6 @@
 #include "HTMLAttachmentElement.h"
 #include "HTMLDocument.h"
 #include "HTMLFormElement.h"
-#include "HTMLImageDensityCorrectedSizing.h"
 #include "HTMLImageLoader.h"
 #include "HTMLMapElement.h"
 #include "HTMLParserIdioms.h"
@@ -273,7 +273,6 @@ void HTMLImageElement::setBestFitURLAndDPRFromImageCandidate(const ImageCandidat
     m_currentSrc = { };
     if (candidate.density >= 0)
         m_currentPixelDensity = candidate.density;
-    invalidateRendererState();
 }
 
 static String extractMIMETypeFromTypeAttributeForLookup(const String& typeAttribute)
@@ -705,7 +704,7 @@ LayoutSize HTMLImageElement::densityCorrectedNaturalSize() const
         return { };
 
     auto naturalDimensions = image->naturalDimensions(ImageRenditionOptions::forStyle(protect(document()), protect(renderStyle()), currentURL()));
-    return LayoutSize(HTMLImageDensityCorrectedSizing { m_currentPixelDensity }.resolve(naturalDimensions).size());
+    return LayoutSize(DefaultSizing { }.resolve(naturalDimensions.densityCorrected(m_currentPixelDensity)).size());
 }
 
 unsigned HTMLImageElement::width()
