@@ -78,11 +78,11 @@ public:
     friend bool operator==(const SourceCode&, const SourceCode&) = default;
 };
 
-inline SourceCode makeSource(const String& source, const SourceOrigin& sourceOrigin, SourceTaintedness sourceTaintedOrigin, String filename = String(), const TextPosition& startPosition = TextPosition(), SourceProviderSourceType sourceType = SourceProviderSourceType::Program)
+inline SourceCode makeSource(RefPtr<StringImpl>&& source, const SourceOrigin& sourceOrigin, SourceTaintedness sourceTaintedOrigin, RefPtr<StringImpl>&& filename = nullptr, const TextPosition& startPosition = TextPosition(), SourceProviderSourceType sourceType = SourceProviderSourceType::Program)
 {
     // The provider is the only place an inline <script>'s start is recorded; SourceCode reads it
     // back from there so the two cannot disagree.
-    return SourceCode(StringSourceProvider::create(source, sourceOrigin, WTF::move(filename), sourceTaintedOrigin, startPosition, sourceType));
+    return SourceCode(StringSourceProvider::create(WTF::move(source), sourceOrigin, WTF::move(filename), sourceTaintedOrigin, startPosition, sourceType));
 }
 
 inline SourceCode SourceCode::subExpression(unsigned openBrace, unsigned closeBrace) const

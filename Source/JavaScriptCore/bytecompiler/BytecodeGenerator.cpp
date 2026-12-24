@@ -1823,8 +1823,8 @@ bool BytecodeGenerator::tryEmitTypeofIsUndefinedForStringComparison(RegisterID* 
         || !m_codeBlock->constantRegister(src2->virtualRegister()).get().isString())
         return false;
 
-    String value { asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue()->get() };
-    if (value != "u"_s)
+    auto value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
+    if (!equal(value->get(), "u"_s))
         return false;
 
     rewind();
@@ -1906,8 +1906,8 @@ RegisterID* BytecodeGenerator::emitBinaryOp(OpcodeID opcodeID, RegisterID* dst, 
                 return false;
             if (!m_codeBlock->constantRegister(src->virtualRegister()).get().isString())
                 return false;
-            String value { asString(m_codeBlock->constantRegister(src->virtualRegister()).get())->tryGetValue()->get() };
-            return value.isEmpty();
+            auto value = asString(m_codeBlock->constantRegister(src->virtualRegister()).get())->tryGetValue();
+            return isEmpty(value->get());
         };
 
         auto emitEmptyStringAdd = [&](RegisterID* src) {
@@ -1993,8 +1993,8 @@ bool BytecodeGenerator::emitEqualityOpImpl(RegisterID* dst, RegisterID* src1, Re
             && src1->isTemporary()
             && src2->virtualRegister().isConstant()
             && m_codeBlock->constantRegister(src2->virtualRegister()).get().isString()) {
-            String value { asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue()->get() };
-            if (value == "undefined"_s) {
+            auto value = asString(m_codeBlock->constantRegister(src2->virtualRegister()).get())->tryGetValue();
+            if (equal(value->get(), "undefined"_s)) {
                 rewind();
                 OpTypeofIsUndefined::emit(this, dst, op.m_value);
                 return true;
@@ -5671,11 +5671,11 @@ RegisterID* BytecodeGenerator::emitGetTemplateObject(RegisterID* dst, TaggedTemp
     for (; templateString; templateString = templateString->next()) {
         auto* string = templateString->value();
         ASSERT(string->raw());
-        rawStrings.append(String(string->raw()));
+        rawStrings.append(string->raw());
         if (!string->cooked())
             cookedStrings.append(std::nullopt);
         else
-            cookedStrings.append(String(string->cooked()));
+            cookedStrings.append(RefPtr<StringImpl> { string->cooked() });
     }
     RegisterID* constant = addTemplateObjectConstant(TemplateObjectDescriptor::create(WTF::move(rawStrings), WTF::move(cookedStrings)), taggedTemplate->endOffset());
     if (!dst)

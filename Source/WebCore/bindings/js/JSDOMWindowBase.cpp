@@ -106,7 +106,7 @@ const GlobalObjectMethodTable* JSDOMWindowBase::globalObjectMethodTable()
         currentScriptExecutionOwner,
         scriptExecutionStatus,
         reportViolationForUnsafeEval,
-        [] -> String { return defaultLanguage(); },
+        [] -> RefPtr<StringImpl> { return defaultLanguage(); },
 #if ENABLE(WEBASSEMBLY)
         compileStreaming,
         instantiateStreaming,
@@ -269,7 +269,7 @@ JSC::ScriptExecutionStatus JSDOMWindowBase::scriptExecutionStatus(JSC::JSGlobalO
     return uncheckedDowncast<JSDocument>(owner)->wrapped().jscScriptExecutionStatus();
 }
 
-void JSDOMWindowBase::reportViolationForUnsafeEval(JSGlobalObject* object, const String& source)
+void JSDOMWindowBase::reportViolationForUnsafeEval(JSGlobalObject* object, StringImpl* source)
 {
     auto* thisObject = uncheckedDowncast<JSDOMWindowBase>(object);
     CheckedPtr<ContentSecurityPolicy> contentSecurityPolicy;

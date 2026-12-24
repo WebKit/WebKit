@@ -179,14 +179,14 @@ static JSPromise* rejectPromise(ThrowScope& scope, JSGlobalObject* globalObject)
     return promise->rejectWithCaughtException(vm, scope);
 }
 
-JSPromise* loadAndEvaluateModule(JSGlobalObject* globalObject, const String& moduleName, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher)
+JSPromise* loadAndEvaluateModule(JSGlobalObject* globalObject, StringImpl* moduleName, RefPtr<ScriptFetchParameters> parameters, RefPtr<ScriptFetcher> scriptFetcher)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
     JSLockHolder lock(vm);
     RELEASE_ASSERT(!vm.isCollectorBusyOnCurrentThread());
 
-    Identifier resolved = globalObject->moduleLoader()->resolve(globalObject, Identifier::fromString(vm, moduleName), { }, scriptFetcher, /* useImportMap */ false);
+    Identifier resolved = globalObject->moduleLoader()->resolve(globalObject, Identifier::fromString(vm, AtomStringImpl::add(moduleName).releaseNonNull()), { }, scriptFetcher, /* useImportMap */ false);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     RELEASE_AND_RETURN(scope, globalObject->moduleLoader()->loadModule(globalObject, resolved, WTF::move(parameters), WTF::move(scriptFetcher), { ModuleLoadFlag::Evaluate }));
@@ -289,7 +289,7 @@ JSPromise* importModule(JSGlobalObject* globalObject, const Identifier& moduleNa
     return globalObject->moduleLoader()->requestImportModule(globalObject, moduleName, referrer, WTF::move(parameters), WTF::move(scriptFetcher), deferred);
 }
 
-HashMap<RefPtr<UniquedStringImpl>, String> retrieveImportAttributesFromDynamicImportOptions(JSGlobalObject* globalObject, JSValue options, const Vector<RefPtr<UniquedStringImpl>>& supportedImportAttributes)
+HashMap<RefPtr<UniquedStringImpl>, RefPtr<StringImpl>> retrieveImportAttributesFromDynamicImportOptions(JSGlobalObject* globalObject, JSValue options, const Vector<RefPtr<UniquedStringImpl>>& supportedImportAttributes)
 {
     // https://tc39.es/proposal-import-attributes/#sec-evaluate-import-call
 
@@ -321,7 +321,7 @@ HashMap<RefPtr<UniquedStringImpl>, String> retrieveImportAttributesFromDynamicIm
     attributesObject->methodTable()->getOwnPropertyNames(attributesObject, globalObject, properties, DontEnumPropertiesMode::Exclude);
     RETURN_IF_EXCEPTION(scope, { });
 
-    HashMap<RefPtr<UniquedStringImpl>, String> result;
+    HashMap<RefPtr<UniquedStringImpl>, RefPtr<StringImpl>> result;
     for (auto& key : properties) {
         JSValue value = attributesObject->get(globalObject, key);
         RETURN_IF_EXCEPTION(scope, { });
@@ -331,7 +331,7 @@ HashMap<RefPtr<UniquedStringImpl>, String> retrieveImportAttributesFromDynamicIm
             return { };
         }
 
-        String valueString = value.toWTFString(globalObject);
+        RefPtr<StringImpl> valueString = value.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
         result.add(key.impl(), WTF::move(valueString));
@@ -347,7 +347,7 @@ HashMap<RefPtr<UniquedStringImpl>, String> retrieveImportAttributesFromDynamicIm
     return result;
 }
 
-std::optional<ScriptFetchParameters::Type> retrieveTypeImportAttribute(JSGlobalObject* globalObject, const HashMap<RefPtr<UniquedStringImpl>, String>& attributes)
+std::optional<ScriptFetchParameters::Type> retrieveTypeImportAttribute(JSGlobalObject* globalObject, const HashMap<RefPtr<UniquedStringImpl>, RefPtr<StringImpl>>& attributes)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -359,7 +359,7 @@ std::optional<ScriptFetchParameters::Type> retrieveTypeImportAttribute(JSGlobalO
     if (iterator == attributes.end())
         return { };
 
-    String value = iterator->value;
+    RefPtr<StringImpl> value = iterator->value;
     auto result = ScriptFetchParameters::parseType(value);
 
     if (result == ScriptFetchParameters::Type::Text && !Options::useImportText())

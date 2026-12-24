@@ -36,7 +36,7 @@ public:
         return adoptRef(*new ModuleFetchParameters(type, integrity, isTopLevelModule));
     }
 
-    const String& integrity() const LIFETIME_BOUND override { return m_integrity; }
+    StringImpl* integrity() const LIFETIME_BOUND override { return m_integrity.impl(); }
     bool isTopLevelModule() const override { return m_isTopLevelModule; }
 
 private:

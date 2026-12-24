@@ -824,7 +824,7 @@ void WebAssemblyModuleRecord::initializeExports(JSGlobalObject* globalObject)
         } else {
             auto wasmCallee = calleeGroup->wasmCalleeFromFunctionIndexSpace(startFunctionIndexSpace);
             ASSERT(wasmCallee);
-            WebAssemblyFunction* function = WebAssemblyFunction::create(vm, globalObject, globalObject->webAssemblyFunctionStructure(), rtt->argumentCount(), "start"_s, m_instance.get(), *wasmCallee, calleeGroup->entrypointFromFunctionIndexSpace(startFunctionIndexSpace), WTF::move(rtt));
+            WebAssemblyFunction* function = WebAssemblyFunction::create(vm, globalObject, globalObject->webAssemblyFunctionStructure(), rtt->argumentCount(), "start"_si.get(), m_instance.get(), *wasmCallee, calleeGroup->entrypointFromFunctionIndexSpace(startFunctionIndexSpace), WTF::move(rtt));
             m_startFunction.set(vm, this, function);
         }
     }

@@ -827,19 +827,24 @@ private:
 class CachedUniquedStringImpl : public CachedUniquedStringImplBase<UniquedStringImpl> { };
 class CachedStringImpl : public CachedUniquedStringImplBase<StringImpl> { };
 
-class CachedString : public VariableLengthObject<String> {
+class CachedString : public VariableLengthObject<RefPtr<StringImpl>> {
 public:
-    void encode(Encoder& encoder, const String& string)
+    void encode(Encoder& encoder, StringImpl* string)
     {
-        m_impl.encode(encoder, static_cast<UniquedStringImpl*>(string.impl()));
+        m_impl.encode(encoder, static_cast<UniquedStringImpl*>(string));
     }
 
-    String decode(Decoder& decoder) const
+    void encode(Encoder& encoder, const RefPtr<StringImpl>& string)
     {
-        return String(static_cast<RefPtr<StringImpl>>(m_impl.decode(decoder)));
+        encode(encoder, string.get());
     }
 
-    void decode(Decoder& decoder, String& dst) const
+    RefPtr<StringImpl> decode(Decoder& decoder) const
+    {
+        return static_cast<RefPtr<StringImpl>>(m_impl.decode(decoder));
+    }
+
+    void decode(Decoder& decoder, RefPtr<StringImpl>& dst) const
     {
         dst = decode(decoder);
     }
@@ -852,16 +857,16 @@ class CachedIdentifier : public VariableLengthObject<Identifier> {
 public:
     void encode(Encoder& encoder, const Identifier& identifier)
     {
-        m_string.encode(encoder, identifier.string());
+        m_string.encode(encoder, identifier.impl());
     }
 
     Identifier decode(Decoder& decoder) const
     {
-        String str = m_string.decode(decoder);
-        if (str.isNull())
+        RefPtr<StringImpl> str = m_string.decode(decoder);
+        if (!str)
             return Identifier();
 
-        return Identifier::fromUid(decoder.vm(), (UniquedStringImpl*)str.impl());
+        return Identifier::fromUid(decoder.vm(), (UniquedStringImpl*)str.get());
     }
 
     void decode(Decoder& decoder, Identifier& ident) const
@@ -1335,14 +1340,14 @@ class CachedRegExp : public CachedObject<RegExp> {
 public:
     void encode(Encoder& encoder, const RegExp& regExp)
     {
-        m_patternString.encode(encoder, String { regExp.m_patternString.get() });
+        m_patternString.encode(encoder, regExp.m_patternString.get());
         m_flags = regExp.m_flags;
     }
 
     RegExp* decode(Decoder& decoder) const
     {
-        String pattern { m_patternString.decode(decoder) };
-        RegExp* regExp = RegExp::create(decoder.vm(), pattern.impl(), m_flags);
+        RefPtr<StringImpl> pattern = m_patternString.decode(decoder);
+        RegExp* regExp = RegExp::create(decoder.vm(), pattern.get(), m_flags);
         regExp->setIsComingFromLiteral();
         return regExp;
     }
@@ -1579,12 +1584,12 @@ class CachedSourceOrigin : public CachedObject<SourceOrigin> {
 public:
     void encode(Encoder& encoder, const SourceOrigin& sourceOrigin)
     {
-        m_string.encode(encoder, sourceOrigin.url().string());
+        m_string.encode(encoder, protect(sourceOrigin.url().string()));
     }
 
     SourceOrigin decode(Decoder& decoder) const
     {
-        return SourceOrigin { URL({ }, m_string.decode(decoder).impl()) };
+        return SourceOrigin { URL({ }, m_string.decode(decoder).get()) };
     }
 
 private:
@@ -1615,10 +1620,10 @@ public:
     void encode(Encoder& encoder, const SourceProvider& sourceProvider)
     {
         m_sourceOrigin.encode(encoder, sourceProvider.sourceOrigin());
-        m_sourceURL.encode(encoder, sourceProvider.sourceURL());
-        m_preRedirectURL.encode(encoder, sourceProvider.preRedirectURL());
-        m_sourceURLDirective.encode(encoder, sourceProvider.sourceURLDirective());
-        m_sourceMappingURLDirective.encode(encoder, sourceProvider.sourceMappingURLDirective());
+        m_sourceURL.encode(encoder, protect(sourceProvider.sourceURL()));
+        m_preRedirectURL.encode(encoder, protect(sourceProvider.preRedirectURL()));
+        m_sourceURLDirective.encode(encoder, protect(sourceProvider.sourceURLDirective()));
+        m_sourceMappingURLDirective.encode(encoder, protect(sourceProvider.sourceMappingURLDirective()));
         m_startPosition.encode(encoder, sourceProvider.startPosition());
         m_sourceTaintedOrigin = sourceProvider.sourceTaintedOrigin(SourceTaintKind::ScriptTrackingPrivacy);
     }
@@ -1647,17 +1652,17 @@ public:
     void encode(Encoder& encoder, const StringSourceProvider& sourceProvider)
     {
         Base::encode(encoder, sourceProvider);
-        m_source.encode(encoder, sourceProvider.source().toString());
+        m_source.encode(encoder, sourceProvider.source().toString().impl());
     }
 
     StringSourceProvider* decode(Decoder& decoder, SourceProviderSourceType sourceType) const
     {
-        String decodedSource = m_source.decode(decoder);
+        RefPtr<StringImpl> decodedSource = m_source.decode(decoder);
         SourceOrigin decodedSourceOrigin = m_sourceOrigin.decode(decoder);
-        String decodedSourceURL = m_sourceURL.decode(decoder);
+        RefPtr<StringImpl> decodedSourceURL = m_sourceURL.decode(decoder);
         TextPosition decodedStartPosition = m_startPosition.decode(decoder);
 
-        Ref<StringSourceProvider> sourceProvider = StringSourceProvider::create(decodedSource, decodedSourceOrigin, decodedSourceURL, m_sourceTaintedOrigin, decodedStartPosition, sourceType);
+        Ref<StringSourceProvider> sourceProvider = StringSourceProvider::create(WTF::move(decodedSource), decodedSourceOrigin, WTF::move(decodedSourceURL), m_sourceTaintedOrigin, decodedStartPosition, sourceType);
         Base::decode(decoder, sourceProvider.get());
         return &sourceProvider.leakRef();
     }
@@ -1681,11 +1686,11 @@ public:
     {
         Vector<uint8_t> decodedData;
         SourceOrigin decodedSourceOrigin = m_sourceOrigin.decode(decoder);
-        String decodedSourceURL = m_sourceURL.decode(decoder);
+        RefPtr<StringImpl> decodedSourceURL = m_sourceURL.decode(decoder);
 
         m_data.decode(decoder, decodedData);
 
-        Ref<WebAssemblySourceProvider> sourceProvider = WebAssemblySourceProvider::create(WTF::move(decodedData), decodedSourceOrigin, decodedSourceURL);
+        Ref<WebAssemblySourceProvider> sourceProvider = WebAssemblySourceProvider::create(WTF::move(decodedData), decodedSourceOrigin, WTF::move(decodedSourceURL));
         Base::decode(decoder, sourceProvider.get());
 
         return &sourceProvider.leakRef();
@@ -2519,7 +2524,7 @@ protected:
     {
         if (m_cacheVersion != computeJSCBytecodeCacheVersion())
             return false;
-        if (!equal(m_bootSessionUUID.decode(decoder).impl(), bootSessionUUIDString().get()))
+        if (!equal(m_bootSessionUUID.decode(decoder).get(), bootSessionUUIDString().get()))
             return false;
         return true;
     }

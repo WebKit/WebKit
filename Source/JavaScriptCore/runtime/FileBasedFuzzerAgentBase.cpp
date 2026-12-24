@@ -38,11 +38,11 @@ FileBasedFuzzerAgentBase::FileBasedFuzzerAgentBase(VM&)
 {
 }
 
-String FileBasedFuzzerAgentBase::createLookupKey(const String& sourceFilename, OpcodeID opcodeId, int startLocation, int endLocation)
+RefPtr<StringImpl> FileBasedFuzzerAgentBase::createLookupKey(StringImpl* sourceFilename, OpcodeID opcodeId, int startLocation, int endLocation)
 {
     return makeString(sourceFilename, '|',
         opcodeNames[opcodeAliasForLookupKey(opcodeId)],
-        '|', startLocation, '|', endLocation);
+        '|', startLocation, '|', endLocation).releaseImpl();
 }
 
 OpcodeID FileBasedFuzzerAgentBase::opcodeAliasForLookupKey(const OpcodeID& opcodeId)
@@ -63,16 +63,19 @@ SpeculatedType FileBasedFuzzerAgentBase::getPrediction(CodeBlock* codeBlock, con
     Locker locker { m_lock };
 
     ScriptExecutable* ownerExecutable = codeBlock->ownerExecutable();
-    const auto& sourceURL = ownerExecutable->sourceURL();
-    if (sourceURL.isEmpty())
+    RefPtr<StringImpl> sourceURL = ownerExecutable->sourceURL();
+    if (isEmpty(sourceURL))
         return original;
 
     PredictionTarget predictionTarget;
     BytecodeIndex bytecodeIndex = codeOrigin.bytecodeIndex();
     predictionTarget.info = codeBlock->expressionInfoForBytecodeIndex(bytecodeIndex);
 
-    Vector<String> urlParts = sourceURL.split('/');
-    predictionTarget.sourceFilename = urlParts.isEmpty() ? sourceURL : urlParts.last();
+    Vector<RefPtr<StringImpl>> urlParts = split(sourceURL, '/');
+    if (urlParts.isEmpty())
+        predictionTarget.sourceFilename = WTF::move(sourceURL);
+    else
+        predictionTarget.sourceFilename = urlParts.takeLast();
 
     const auto& instructions = codeBlock->instructions();
     const auto* anInstruction = instructions.at(bytecodeIndex).ptr();

@@ -141,8 +141,8 @@ TemporalPlainYearMonth* TemporalPlainYearMonth::from(JSGlobalObject* globalObjec
         // Step 4: result = ? ParseISODateTime(item, « TemporalYearMonthString »).
         auto dateTime = ISO8601::parseISODateTime(string, ISO8601::TemporalProduction::YearMonth);
         if (!dateTime) [[unlikely]] {
-            String message = tryMakeString("Temporal.PlainYearMonth.from: invalid year-month string "_s, string);
-            throwRangeError(globalObject, scope, (message.isNull() ? "Temporal.PlainYearMonth.from: invalid year-month string"_s : message).impl());
+            RefPtr<StringImpl> message = tryMakeString("Temporal.PlainYearMonth.from: invalid year-month string "_s, string).releaseImpl();
+            throwRangeError(globalObject, scope, (message ? message : "Temporal.PlainYearMonth.from: invalid year-month string"_si).get());
             return { };
         }
         auto [plainDateOpt, plainTimeOptional, timeZoneOptional, calendarOptional, matched, isShortForm] = WTF::move(*dateTime);

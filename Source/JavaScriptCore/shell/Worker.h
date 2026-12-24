@@ -50,12 +50,12 @@ public:
 };
 
 struct InlineSource {
-    String text;
+    RefPtr<StringImpl> text;
 };
 
 struct ScriptPath {
     // Relative to WorkerScript::callerURL.
-    String path;
+    RefPtr<StringImpl> path;
 };
 
 struct WorkerScript {

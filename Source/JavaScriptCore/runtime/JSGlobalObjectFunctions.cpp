@@ -523,7 +523,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEval, (JSGlobalObject* globalObject, CallFram
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     JSValue x = callFrame->argument(0);
-    String programSource;
+    RefPtr<StringImpl> programSource;
     bool isTrusted = false;
     if (x.isString()) [[likely]] {
         programSource = x.toWTFString(globalObject);
@@ -537,18 +537,18 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEval, (JSGlobalObject* globalObject, CallFram
         } else {
             auto code = globalObject->globalObjectMethodTable()->codeForEval(globalObject, x);
             RETURN_IF_EXCEPTION(scope, { });
-            if (!code.isNull()) {
-                programSource = code;
+            if (code) {
+                programSource = WTF::move(code);
                 isTrusted = true;
             }
         }
     }
 
-    if (programSource.isNull())
+    if (!programSource)
         return JSValue::encode(x);
 
     if (globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::None && !isTrusted) {
-        bool canCompileStrings = globalObject->globalObjectMethodTable()->canCompileStrings(globalObject, CompilationType::IndirectEval, programSource, *vm.emptyList);
+        bool canCompileStrings = globalObject->globalObjectMethodTable()->canCompileStrings(globalObject, CompilationType::IndirectEval, programSource.get(), *vm.emptyList);
         RETURN_IF_EXCEPTION(scope, { });
         if (!canCompileStrings) {
             throwException(globalObject, scope, createEvalError(globalObject, "Refused to evaluate a string as JavaScript because this document requires a 'Trusted Type' assignment."_s));
@@ -557,24 +557,24 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEval, (JSGlobalObject* globalObject, CallFram
     }
 
     if (!globalObject->evalEnabled() && globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::EnforcedWithEvalEnabled) {
-        globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, programSource);
-        throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage().impl()));
+        globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, programSource.get());
+        throwException(globalObject, scope, createEvalError(globalObject, protect(globalObject->evalDisabledErrorMessage()).get()));
         return JSValue::encode(jsUndefined());
     }
 
     if (SourceProfiler::isActive()) [[unlikely]] {
         SourceOrigin sourceOrigin = callFrame->callerSourceOrigin(vm);
         SourceTaintedness sourceTaintedOrigin = computeNewSourceTaintednessFromStack(vm, callFrame);
-        auto source = makeSource(programSource, sourceOrigin, sourceTaintedOrigin);
+        auto source = makeSource(RefPtr { programSource }, sourceOrigin, sourceTaintedOrigin);
         SourceProfiler::profile(SourceProfiler::Type::Eval, globalObject, source);
     }
 
     JSValue parsedValue;
-    if (programSource.is8Bit()) {
-        LiteralParser<Latin1Character, JSONReviverMode::Disabled> preparser(globalObject, programSource.span8(), SloppyJSON, nullptr);
+    if (programSource->is8Bit()) {
+        LiteralParser<Latin1Character, JSONReviverMode::Disabled> preparser(globalObject, programSource->span8(), SloppyJSON, nullptr);
         parsedValue = preparser.tryEval();
     } else {
-        LiteralParser<char16_t, JSONReviverMode::Disabled> preparser(globalObject, programSource.span16(), SloppyJSON, nullptr);
+        LiteralParser<char16_t, JSONReviverMode::Disabled> preparser(globalObject, programSource->span16(), SloppyJSON, nullptr);
         parsedValue = preparser.tryEval();
     }
     RETURN_IF_EXCEPTION(scope, { });
@@ -584,7 +584,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEval, (JSGlobalObject* globalObject, CallFram
     SourceOrigin sourceOrigin = callFrame->callerSourceOrigin(vm);
     SourceTaintedness sourceTaintedOrigin = computeNewSourceTaintednessFromStack(vm, callFrame);
     LexicallyScopedFeatures lexicallyScopedFeatures = globalObject->globalScopeExtension() ? TaintedByWithScopeLexicallyScopedFeature : NoLexicallyScopedFeatures;
-    EvalExecutable* eval = IndirectEvalExecutable::tryCreate(globalObject, makeSource(programSource, sourceOrigin, sourceTaintedOrigin), lexicallyScopedFeatures, DerivedContextType::None, false, EvalContextType::None);
+    EvalExecutable* eval = IndirectEvalExecutable::tryCreate(globalObject, makeSource(WTF::move(programSource), sourceOrigin, sourceTaintedOrigin), lexicallyScopedFeatures, DerivedContextType::None, false, EvalContextType::None);
     EXCEPTION_ASSERT(!!scope.exception() == !eval);
     if (!eval)
         return encodedJSValue();
@@ -868,7 +868,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncBuiltinLog, (JSGlobalObject* globalObject, Ca
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncBuiltinDescribe, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
-    return JSValue::encode(jsString(globalObject->vm(), String { toString(callFrame->argument(0)) }.releaseImpl()));
+    return JSValue::encode(jsString(globalObject->vm(), toString(callFrame->argument(0))));
 }
 
 JSC_DEFINE_HOST_FUNCTION(globalFuncImportModule, (JSGlobalObject* globalObject, CallFrame* callFrame))

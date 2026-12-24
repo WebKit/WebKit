@@ -84,7 +84,7 @@ public:
 
 private:
     WebAssemblyCachedScriptSourceProvider(CachedScript* cachedScript, const JSC::SourceOrigin& sourceOrigin, String&& sourceURL)
-        : BaseWebAssemblySourceProvider(sourceOrigin, WTF::move(sourceURL))
+        : BaseWebAssemblySourceProvider(sourceOrigin, sourceURL.releaseImpl())
         , m_cachedScript(cachedScript)
     {
         protect(m_cachedScript)->addClient(*this);

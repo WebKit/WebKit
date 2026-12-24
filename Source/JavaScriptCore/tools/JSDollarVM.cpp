@@ -219,7 +219,7 @@ public:
             if (frameIndex++ != requestedFrameIndex)
                 return IterationStatus::Continue;
 
-            addProperty(vm, "name"_s, jsString(vm, visitor->functionName().impl()));
+            addProperty(vm, "name"_s, jsString(vm, visitor->functionName()));
 
             if (visitor->callee().isCell())
                 addProperty(vm, "callee"_s, visitor->callee().asCell());
@@ -838,7 +838,7 @@ public:
 
     static bool getOwnPropertySlot(JSObject* thisObject, JSGlobalObject* globalObject, PropertyName propertyName, PropertySlot& slot)
     {
-        if (String(propertyName.uid()) == "thinAirCustomGetter"_s) {
+        if (equal(propertyName.uid(), "thinAirCustomGetter"_s)) {
             slot.setCacheableCustom(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::CustomAccessor, testStaticAccessorGetter);
             return true;
         }
@@ -2047,15 +2047,15 @@ public:
         return &vm.destructibleObjectSpace();
     }
 
-    WasmStreamingCompiler(VM& vm, Structure* structure, Wasm::CompilerMode compilerMode, JSGlobalObject* globalObject, JSPromise* promise, JSObject* importObject, std::optional<WebAssemblyCompileOptions>&& compileOptions, const SourceCode& source, String wasmSourceURL = { })
+    WasmStreamingCompiler(VM& vm, Structure* structure, Wasm::CompilerMode compilerMode, JSGlobalObject* globalObject, JSPromise* promise, JSObject* importObject, std::optional<WebAssemblyCompileOptions>&& compileOptions, const SourceCode& source, RefPtr<StringImpl>&& wasmSourceURL = nullptr)
         : Base(vm, structure)
         , m_promise(promise, WriteBarrierEarlyInit)
-        , m_streamingCompiler(Wasm::StreamingCompiler::create(vm, compilerMode, globalObject, promise, importObject, WTF::move(compileOptions), source, wasmSourceURL.releaseImpl()))
+        , m_streamingCompiler(Wasm::StreamingCompiler::create(vm, compilerMode, globalObject, promise, importObject, WTF::move(compileOptions), source, WTF::move(wasmSourceURL)))
     {
         DollarVMAssertScope assertScope;
     }
 
-    static WasmStreamingCompiler* create(VM& vm, JSGlobalObject* globalObject, Wasm::CompilerMode compilerMode, JSObject* importObject, const SourceCode& source, String wasmSourceURL = { })
+    static WasmStreamingCompiler* create(VM& vm, JSGlobalObject* globalObject, Wasm::CompilerMode compilerMode, JSObject* importObject, const SourceCode& source, RefPtr<StringImpl>&& wasmSourceURL = nullptr)
     {
         DollarVMAssertScope assertScope;
         JSPromise* promise = JSPromise::create(vm, globalObject->promiseStructure());
@@ -2320,7 +2320,7 @@ static EncodedJSValue doPrint(JSGlobalObject* globalObject, CallFrame* callFrame
             dataLog(arg);
             continue;
         }
-        String argStr = callFrame->uncheckedArgument(i).toWTFString(globalObject);
+        RefPtr<StringImpl> argStr = callFrame->uncheckedArgument(i).toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
         dataLog(argStr);
     }
@@ -3151,7 +3151,7 @@ JSC_DEFINE_HOST_FUNCTION(functionVMTaintedState, (JSGlobalObject* globalObject, 
     VM& vm = globalObject->vm();
 
     auto sourceTaintedOrigin = sourceTaintedOriginFromStack(vm, callFrame).first;
-    return JSValue::encode(jsString(vm, sourceTaintedOriginToString(sourceTaintedOrigin).impl()));
+    return JSValue::encode(jsString(vm, sourceTaintedOriginToString(sourceTaintedOrigin)));
 }
 
 // Make the globalObject have a bad time. Does nothing if the object is not a JSGlobalObject.
@@ -3459,7 +3459,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateWasmStreamingCompilerForCompile, (JSGloba
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     auto [taintedness, url] = sourceTaintedOriginFromStack(vm, callFrame);
-    auto source = makeSource("[wasm code]"_s, SourceOrigin(url), taintedness);
+    auto source = makeSource("[wasm code]"_si, SourceOrigin(url), taintedness);
 
     auto callback = dynamicDowncast<JSFunction>(callFrame->argument(0));
     if (!callback)
@@ -3484,7 +3484,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateWasmStreamingCompilerForInstantiate, (JSG
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     auto [taintedness, url] = sourceTaintedOriginFromStack(vm, callFrame);
-    auto source = makeSource("[wasm code]"_s, SourceOrigin(url), taintedness);
+    auto source = makeSource("[wasm code]"_si, SourceOrigin(url), taintedness);
 
     auto callback = dynamicDowncast<JSFunction>(callFrame->argument(0));
     if (!callback)
@@ -3518,7 +3518,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateWasmStreamingCompilerForInstantiateWithUR
     JSValue urlArgument = callFrame->argument(0);
     if (!urlArgument.isString())
         return throwVMTypeError(globalObject, scope, "First argument must be a URL string"_s);
-    String wasmSourceURL = urlArgument.toWTFString(globalObject);
+    RefPtr<StringImpl> wasmSourceURL = urlArgument.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     auto callback = dynamicDowncast<JSFunction>(callFrame->argument(1));
@@ -3531,7 +3531,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateWasmStreamingCompilerForInstantiateWithUR
         return throwVMTypeError(globalObject, scope);
 
     auto [taintedness, url] = sourceTaintedOriginFromStack(vm, callFrame);
-    auto source = makeSource("[wasm code]"_s, SourceOrigin(url), taintedness);
+    auto source = makeSource("[wasm code]"_si, SourceOrigin(url), taintedness);
 
     auto compiler = WasmStreamingCompiler::create(vm, globalObject, Wasm::CompilerMode::FullCompile, importObject, source, WTF::move(wasmSourceURL));
     auto args = WTF::toArray<EncodedJSValue>({
@@ -3597,7 +3597,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateEmptyFunctionWithName, (JSGlobalObject* g
     const String name = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    RELEASE_AND_RETURN(scope, JSValue::encode(JSFunction::create(vm, globalObject, 1, name, functionCreateEmptyFunctionWithName, ImplementationVisibility::Public)));
+    RELEASE_AND_RETURN(scope, JSValue::encode(JSFunction::create(vm, globalObject, 1, name.impl(), functionCreateEmptyFunctionWithName, ImplementationVisibility::Public)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionSetImpureGetterDelegate, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -3636,7 +3636,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateBuiltin, (JSGlobalObject* globalObject, C
 
     ImplementationVisibility visibility = ImplementationVisibility::Public;
     if (callFrame->argumentCount() >= 2 && callFrame->argument(1).isString()) {
-        String visibilityString { asString(callFrame->argument(1))->value(globalObject)->get() };
+        RefPtr<StringImpl> visibilityString { asString(callFrame->argument(1))->value(globalObject)->get() };
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
         if (visibilityString == "private"_s)
             visibility = ImplementationVisibility::Private;
@@ -3812,15 +3812,15 @@ JSC_DEFINE_HOST_FUNCTION(functionFindTypeForExpression, (JSGlobalObject* globalO
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto substring = asString(callFrame->argument(1))->value(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    String sourceCodeText = executable->source().view().toString();
-    size_t index = sourceCodeText.find(substring);
+    StringView sourceCodeText = executable->source().view();
+    size_t index = sourceCodeText.find(StringView(substring->get()));
     unsigned startOffset = executable->source().startOffset();
     if (index == notFound || index > std::numeric_limits<unsigned>::max() - startOffset)
         return JSValue::encode(jsNull());
     unsigned offset = static_cast<unsigned>(index) + startOffset;
 
-    String jsonString = vm.typeProfiler()->typeInformationForExpressionAtOffset(TypeProfilerSearchDescriptorNormal, offset, executable->sourceID(), vm);
-    JSValue result = JSONParse(globalObject, jsonString);
+    auto jsonString = vm.typeProfiler()->typeInformationForExpressionAtOffset(TypeProfilerSearchDescriptorNormal, offset, executable->sourceID(), vm);
+    JSValue result = JSONParse(globalObject, StringView(jsonString));
     RETURN_IF_EXCEPTION(scope, { });
     return JSValue::encode(result);
 }
@@ -3837,8 +3837,8 @@ JSC_DEFINE_HOST_FUNCTION(functionReturnTypeFor, (JSGlobalObject* globalObject, C
     FunctionExecutable* executable = (dynamicDowncast<JSFunction>(functionValue.asCell()->getObject()))->jsExecutable();
 
     unsigned offset = executable->functionStart();
-    String jsonString = vm.typeProfiler()->typeInformationForExpressionAtOffset(TypeProfilerSearchDescriptorFunctionReturn, offset, executable->sourceID(), vm);
-    return JSValue::encode(JSONParse(globalObject, jsonString));
+    auto jsonString = vm.typeProfiler()->typeInformationForExpressionAtOffset(TypeProfilerSearchDescriptorFunctionReturn, offset, executable->sourceID(), vm);
+    return JSValue::encode(JSONParse(globalObject, StringView(jsonString)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionFlattenDictionaryObject, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -3872,9 +3872,9 @@ JSC_DEFINE_HOST_FUNCTION(functionHasBasicBlockExecuted, (JSGlobalObject* globalO
 
     RELEASE_ASSERT(callFrame->argument(1).isString());
     auto substring = asString(callFrame->argument(1))->value(globalObject);
-    String sourceCodeText = executable->source().view().toString();
-    RELEASE_ASSERT(sourceCodeText.contains(substring));
-    int offset = sourceCodeText.find(substring) + executable->source().startOffset();
+    StringView sourceCodeText = executable->source().view();
+    RELEASE_ASSERT(sourceCodeText.contains(StringView(substring->get())));
+    int offset = sourceCodeText.find(StringView(substring->get())) + executable->source().startOffset();
     
     bool hasExecuted = vm.controlFlowProfiler()->hasBasicBlockAtTextOffsetBeenExecuted(offset, executable->sourceID(), vm);
     return JSValue::encode(jsBoolean(hasExecuted));
@@ -3892,9 +3892,9 @@ JSC_DEFINE_HOST_FUNCTION(functionBasicBlockExecutionCount, (JSGlobalObject* glob
 
     RELEASE_ASSERT(callFrame->argument(1).isString());
     auto substring = asString(callFrame->argument(1))->value(globalObject);
-    String sourceCodeText = executable->source().view().toString();
-    RELEASE_ASSERT(sourceCodeText.contains(substring));
-    int offset = sourceCodeText.find(substring) + executable->source().startOffset();
+    StringView sourceCodeText = executable->source().view();
+    RELEASE_ASSERT(sourceCodeText.contains(StringView(substring->get())));
+    int offset = sourceCodeText.find(StringView(substring->get())) + executable->source().startOffset();
     
     size_t executionCount = vm.controlFlowProfiler()->basicBlockExecutionCountAtTextOffset(offset, executable->sourceID(), vm);
     return JSValue::encode(JSValue(executionCount));
@@ -4366,10 +4366,10 @@ JSC_DEFINE_HOST_FUNCTION(functionMake16BitStringIfPossible, (JSGlobalObject* glo
     DollarVMAssertScope assertScope;
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
-    String string = callFrame->argument(0).toWTFString(globalObject);
+    RefPtr<StringImpl> string = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    string.convertTo16Bit();
-    return JSValue::encode(jsString(vm, string.releaseImpl()));
+    convertTo16Bit(string);
+    return JSValue::encode(jsString(vm, WTF::move(string)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionGetStructureTransitionList, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -4398,7 +4398,7 @@ JSC_DEFINE_HOST_FUNCTION(functionGetStructureTransitionList, (JSGlobalObject* gl
         result->push(globalObject, JSValue(structure->maxOffset()));
         RETURN_IF_EXCEPTION(scope, { });
         if (structure->transitionPropertyName())
-            result->push(globalObject, jsString(vm, String(*structure->transitionPropertyName()).releaseImpl()));
+            result->push(globalObject, jsString(vm, protect(structure->transitionPropertyName())));
         else
             result->push(globalObject, jsNull());
         RETURN_IF_EXCEPTION(scope, { });
@@ -4479,9 +4479,9 @@ JSC_DEFINE_HOST_FUNCTION(functionSetUserPreferredLanguages, (JSGlobalObject* glo
     Vector<RefPtr<StringImpl>> languages;
     unsigned length = array->length();
     for (unsigned i = 0; i < length; i++) {
-        String language = array->get(globalObject, i).toWTFString(globalObject);
+        RefPtr<StringImpl> language = array->get(globalObject, i).toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
-        languages.append(language.releaseImpl());
+        languages.append(WTF::move(language));
     }
 
     overrideUserPreferredLanguages(languages);
@@ -4518,10 +4518,10 @@ JSC_DEFINE_HOST_FUNCTION(functionSetHostTimeZone, (JSGlobalObject* globalObject,
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String tz { callFrame->argument(0).toWTFString(globalObject) };
+    RefPtr<StringImpl> tz = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    return JSValue::encode(jsBoolean(WTF::setHostTimeZoneForTesting(tz.impl())));
+    return JSValue::encode(jsBoolean(WTF::setHostTimeZoneForTesting(tz.get())));
 }
 
 // Returns true if Debug ASSERTs are enabled.
@@ -4730,7 +4730,7 @@ JSC_DEFINE_HOST_FUNCTION(functionEvaluateWithScopeExtension, (JSGlobalObject* gl
     if (!scriptValue.isString())
         return throwVMTypeError(globalObject, scope, "Expected first argument to be a string"_s);
 
-    String program { asString(scriptValue)->value(globalObject)->get() };
+    RefPtr<StringImpl> program { asString(scriptValue)->value(globalObject)->get() };
     RETURN_IF_EXCEPTION(scope, { });
 
     SourceCode source = makeSource(WTF::move(program), callFrame->callerSourceOrigin(vm), SourceTaintedOrigin::Untainted);
@@ -4820,7 +4820,7 @@ JSC_DEFINE_HOST_FUNCTION(functionSetCrashLogMessage, (JSGlobalObject* globalObje
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String message = callFrame->argument(0).toWTFString(globalObject);
+    RefPtr<StringImpl> message = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     WTF::setCrashLogMessage(makeUTF8CString(message));
@@ -5194,14 +5194,14 @@ void JSDollarVM::addFunction(VM& vm, JSGlobalObject* globalObject, ASCIILiteral 
 {
     DollarVMAssertScope assertScope;
     Identifier identifier = Identifier::fromString(vm, name);
-    putDirect(vm, identifier, JSFunction::create(vm, globalObject, arguments, identifier.string(), function, ImplementationVisibility::Public), jsDollarVMPropertyAttributes);
+    putDirect(vm, identifier, JSFunction::create(vm, globalObject, arguments, identifier.impl(), function, ImplementationVisibility::Public), jsDollarVMPropertyAttributes);
 }
 
 void JSDollarVM::addConstructibleFunction(VM& vm, JSGlobalObject* globalObject, ASCIILiteral name, NativeFunction function, unsigned arguments)
 {
     DollarVMAssertScope assertScope;
     Identifier identifier = Identifier::fromString(vm, name);
-    putDirect(vm, identifier, JSFunction::create(vm, globalObject, arguments, identifier.string(), function, ImplementationVisibility::Public, NoIntrinsic, function), jsDollarVMPropertyAttributes);
+    putDirect(vm, identifier, JSFunction::create(vm, globalObject, arguments, identifier.impl(), function, ImplementationVisibility::Public, NoIntrinsic, function), jsDollarVMPropertyAttributes);
 }
 
 void JSDollarVM::getOwnPropertyNames(JSObject* object, JSGlobalObject* globalObject, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode)

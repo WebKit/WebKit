@@ -43,12 +43,12 @@ LazyJSValue LazyJSValue::knownStringImpl(Graph& graph, char16_t character)
     return knownStringImpl(graph.m_localStrings.add(AtomString { span(character) }).iterator->impl());
 }
 
-LazyJSValue LazyJSValue::newString(Graph& graph, const String& string)
+LazyJSValue LazyJSValue::newString(Graph& graph, StringImpl* string)
 {
-    if (string.isEmpty())
+    if (isEmpty(string))
         return LazyJSValue(graph.freeze(graph.m_vm.smallStrings.emptyString()));
-    if (string.length() == 1) {
-        char16_t character = string[0];
+    if (string->length() == 1) {
+        char16_t character = (*string)[0];
         if (character <= maxSingleCharacterString)
             return LazyJSValue(graph.freeze(graph.m_vm.smallStrings.singleCharacterString(static_cast<unsigned char>(character))));
     }

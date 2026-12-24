@@ -202,7 +202,7 @@ bool getLineColumnAndSource(VM& vm, Vector<StackFrame>* stackTrace, LineColumn& 
         StackFrame& frame = stackTrace->at(i);
         if (frame.hasLineAndColumnInfo()) {
             lineColumn = frame.computeLineAndColumn();
-            sourceURL = frame.sourceURLStripped(vm).releaseImpl();
+            sourceURL = frame.sourceURLStripped(vm);
             return true;
         }
     }
@@ -224,7 +224,7 @@ bool addErrorInfo(VM& vm, Vector<StackFrame>* stackTrace, JSObject* obj)
         if (!isEmpty(sourceURL))
             obj->putDirect(vm, Identifiers::sourceURLAtom(), jsString(vm, WTF::move(sourceURL)));
 
-        obj->putDirect(vm, Identifiers::stackAtom(), jsString(vm, Interpreter::stackTraceAsString(vm, *stackTrace).releaseImpl()), static_cast<unsigned>(PropertyAttribute::DontEnum));
+        obj->putDirect(vm, Identifiers::stackAtom(), jsString(vm, Interpreter::stackTraceAsString(vm, *stackTrace)), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
         return true;
     }
@@ -242,7 +242,7 @@ void addErrorInfo(JSGlobalObject* globalObject, JSObject* obj, bool useCurrentFr
 
 JSObject* addErrorInfo(VM& vm, JSObject* error, int line, const SourceCode& source)
 {
-    RefPtr<StringImpl> sourceURL = source.provider()->sourceURL().impl();
+    RefPtr<StringImpl> sourceURL = source.provider()->sourceURL();
     
     // The putDirect() calls below should really be put() so that they trigger materialization of
     // the line/sourceURL properties. Otherwise, what we set here will just be overwritten later.

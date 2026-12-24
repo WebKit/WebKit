@@ -60,7 +60,7 @@ const GlobalObjectMethodTable* JSWorkletGlobalScopeBase::globalObjectMethodTable
         &currentScriptExecutionOwner,
         &scriptExecutionStatus,
         &reportViolationForUnsafeEval,
-        [] -> String { return defaultLanguage(); },
+        [] -> RefPtr<StringImpl> { return defaultLanguage(); },
 #if ENABLE(WEBASSEMBLY)
         &compileStreaming,
         &instantiateStreaming,
@@ -117,7 +117,7 @@ JSC::ScriptExecutionStatus JSWorkletGlobalScopeBase::scriptExecutionStatus(JSC::
     return uncheckedDowncast<JSWorkletGlobalScopeBase>(globalObject)->wrapped().jscScriptExecutionStatus();
 }
 
-void JSWorkletGlobalScopeBase::reportViolationForUnsafeEval(JSC::JSGlobalObject* globalObject, const String& source)
+void JSWorkletGlobalScopeBase::reportViolationForUnsafeEval(JSC::JSGlobalObject* globalObject, StringImpl* source)
 {
     return JSGlobalObject::reportViolationForUnsafeEval(globalObject, source);
 }

@@ -391,7 +391,7 @@ static void getListFromNSArray(JSC::JSGlobalObject* lexicalGlobalObject, NSArray
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
     UNUSED_PARAM(scope);
 
-    JSC::JSValue returnValue = JSExecState::profiledEvaluate(globalObject, JSC::ProfilingReason::Other, makeSource(String(script), { }, JSC::SourceTaintedOrigin::Untainted), JSC::JSValue());
+    JSC::JSValue returnValue = JSExecState::profiledEvaluate(globalObject, JSC::ProfilingReason::Other, makeSource(String(script).releaseImpl(), { }, JSC::SourceTaintedOrigin::Untainted), JSC::JSValue());
 
     RetainPtr<id> resultObj = [WebScriptObject _convertValueToObjcValue:returnValue originRootObject:protect([self _originRootObject]) rootObject:protect([self _rootObject])];
 

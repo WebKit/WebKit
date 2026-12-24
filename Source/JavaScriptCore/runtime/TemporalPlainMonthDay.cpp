@@ -122,8 +122,8 @@ TemporalPlainMonthDay* TemporalPlainMonthDay::from(JSGlobalObject* globalObject,
         // Step 4: ParseISODateTime(item, « TemporalMonthDayString »).
         auto dateTime = ISO8601::parseISODateTime(string, ISO8601::TemporalProduction::MonthDay);
         if (!dateTime) [[unlikely]] {
-            String message = tryMakeString("Temporal.PlainMonthDay.from: invalid date string "_s, string);
-            throwRangeError(globalObject, scope, (message.isNull() ? "Temporal.PlainMonthDay.from: invalid date string"_s : message).impl());
+            RefPtr<StringImpl> message = tryMakeString("Temporal.PlainMonthDay.from: invalid date string "_s, string).releaseImpl();
+            throwRangeError(globalObject, scope, (message ? message : "Temporal.PlainMonthDay.from: invalid date string"_si).get());
             return { };
         }
         auto [plainDateOpt, plainTimeOptional, timeZoneOptional, calendarOptional, matched, isShortForm] = WTF::move(*dateTime);
@@ -176,8 +176,8 @@ TemporalPlainMonthDay* TemporalPlainMonthDay::from(JSGlobalObject* globalObject,
             return result;
         }
 
-        String message = tryMakeString("Temporal.PlainMonthDay.from: invalid date string "_s, string);
-        throwRangeError(globalObject, scope, (message.isNull() ? "Temporal.PlainMonthDay.from: invalid date string"_s : message).impl());
+        RefPtr<StringImpl> message = tryMakeString("Temporal.PlainMonthDay.from: invalid date string "_s, string).releaseImpl();
+        throwRangeError(globalObject, scope, (message ? message : "Temporal.PlainMonthDay.from: invalid date string"_si).get());
         return { };
     }
 

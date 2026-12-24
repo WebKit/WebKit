@@ -162,7 +162,7 @@ PerfLog& PerfLog::singleton()
 PerfLog::PerfLog()
 {
     {
-        m_file = FileSystem::createDumpFile(makeString("jit-"_s, ProfilerSupport::getCurrentThreadID(), "-"_s, WTF::getCurrentProcessID()), ".dump"_s, String { Options::jitDumpDirectory() });
+        m_file = FileSystem::createDumpFile(makeString("jit-"_s, ProfilerSupport::getCurrentThreadID(), "-"_s, WTF::getCurrentProcessID()), ".dump"_s, StringImpl::create(unsafeSpan(Options::jitDumpDirectory())));
         RELEASE_ASSERT(m_file);
 
         if (Options::useIRDump())
@@ -225,7 +225,7 @@ void PerfLog::log(const UTF8CString& name, MacroAssemblerCodeRef<LinkBufferPtrTa
         if (irDebugInfo) {
             auto baseName = makeString("irdump-"_s, String::fromUTF8(irDebugInfo->functionName.span()), "-"_s, WTF::getCurrentProcessID(), "-"_s, timestamp);
 
-            String filePath;
+            RefPtr<StringImpl> filePath;
             FileSystem::FileHandle handle;
             auto& irDumpDir = logger.m_irDumpDirectory;
             if (irDumpDir.isNull()) {
@@ -233,8 +233,8 @@ void PerfLog::log(const UTF8CString& name, MacroAssemblerCodeRef<LinkBufferPtrTa
                 filePath = WTF::move(result.first);
                 handle = WTF::move(result.second);
             } else {
-                filePath = makeString(irDumpDir, FileSystem::pathSeparator, baseName, ".txt"_s);
-                handle = FileSystem::openFile(filePath.impl(), FileSystem::FileOpenMode::Truncate);
+                filePath = makeString(irDumpDir, FileSystem::pathSeparator, baseName, ".txt"_s).releaseImpl();
+                handle = FileSystem::openFile(filePath.get(), FileSystem::FileOpenMode::Truncate);
             }
 
             if (handle) {
@@ -248,7 +248,7 @@ void PerfLog::log(const UTF8CString& name, MacroAssemblerCodeRef<LinkBufferPtrTa
                     handle.write(asByteSpan(line.span()));
                 }
                 handle.flush();
-                irFilePath = FileSystem::fileSystemRepresentation(filePath.impl());
+                irFilePath = FileSystem::fileSystemRepresentation(filePath.get());
 
                 // Convert code entries to (codeOffset, 1-based lineNumber) pairs.
                 for (auto& codeEntry : irDebugInfo->codeEntries)

@@ -295,9 +295,9 @@ struct ModuleInformation final : public ThreadSafeRefCounted<ModuleInformation> 
         uint32_t maxStackHeight { 0 };
     };
     Vector<ConstantExpression> constantExpressions;
-    String sourceURL;
+    RefPtr<StringImpl> sourceURL;
     uint64_t requestIdentifier { 0 };
-    String sourceMappingURL;
+    RefPtr<StringImpl> sourceMappingURL;
 #if ENABLE(WEBASSEMBLY_DEBUGGER)
     std::unique_ptr<Wasm::ModuleDebugInfo> debugInfo;
 #endif

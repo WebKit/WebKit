@@ -519,9 +519,9 @@ RefPtr<StringImpl> JSObject::calculatedClassName(JSObject* object)
         if (slot.isValue()) {
             if (JSObject* ctorObject = dynamicDowncast<JSObject>(slot.getValue(globalObject, Identifiers::constructorAtom()))) {
                 if (JSFunction* constructorFunction = dynamicDowncast<JSFunction>(ctorObject))
-                    constructorFunctionName = constructorFunction->calculatedDisplayName(vm).impl();
+                    constructorFunctionName = constructorFunction->calculatedDisplayName(vm);
                 else if (InternalFunction* constructorFunction = dynamicDowncast<InternalFunction>(ctorObject))
-                    constructorFunctionName = constructorFunction->calculatedDisplayName(vm).releaseImpl();
+                    constructorFunctionName = constructorFunction->calculatedDisplayName(vm);
             }
         }
     }
@@ -543,9 +543,9 @@ RefPtr<StringImpl> JSObject::calculatedClassName(JSObject* object)
                     if (slot.isValue()) {
                         if (JSObject* ctorObject = dynamicDowncast<JSObject>(slot.getValue(globalObject, Identifiers::constructorAtom()))) {
                             if (JSFunction* constructorFunction = dynamicDowncast<JSFunction>(ctorObject))
-                                constructorFunctionName = constructorFunction->calculatedDisplayName(vm).impl();
+                                constructorFunctionName = constructorFunction->calculatedDisplayName(vm);
                             else if (InternalFunction* constructorFunction = dynamicDowncast<InternalFunction>(ctorObject))
-                                constructorFunctionName = constructorFunction->calculatedDisplayName(vm).releaseImpl();
+                                constructorFunctionName = constructorFunction->calculatedDisplayName(vm);
                         }
                     }
                 }
@@ -3827,14 +3827,14 @@ bool JSObject::putDirectIndexSlowOrBeyondVectorLength(JSGlobalObject* globalObje
 
 bool JSObject::putDirectNativeIntrinsicGetter(VM& vm, JSGlobalObject* globalObject, Identifier name, NativeFunction nativeFunction, Intrinsic intrinsic, unsigned attributes)
 {
-    JSFunction* function = JSFunction::create(vm, globalObject, 0, makeString("get "_s, name.string()), nativeFunction, ImplementationVisibility::Public, intrinsic);
+    JSFunction* function = JSFunction::create(vm, globalObject, 0, makeString("get "_s, StringView(name.string())).impl(), nativeFunction, ImplementationVisibility::Public, intrinsic);
     GetterSetter* accessor = GetterSetter::create(vm, globalObject, function, nullptr);
     return putDirectNonIndexAccessor(vm, name, accessor, attributes);
 }
 
 void JSObject::putDirectNativeIntrinsicGetterWithoutTransition(VM& vm, JSGlobalObject* globalObject, Identifier name, NativeFunction nativeFunction, Intrinsic intrinsic, unsigned attributes)
 {
-    JSFunction* function = JSFunction::create(vm, globalObject, 0, makeString("get "_s, name.string()), nativeFunction, ImplementationVisibility::Public, intrinsic);
+    JSFunction* function = JSFunction::create(vm, globalObject, 0, makeString("get "_s, StringView(name.string())).impl(), nativeFunction, ImplementationVisibility::Public, intrinsic);
     GetterSetter* accessor = GetterSetter::create(vm, globalObject, function, nullptr);
     putDirectNonIndexAccessorWithoutTransition(vm, name, accessor, attributes);
 }

@@ -88,31 +88,31 @@ void JSAPIGlobalObject::reportUncaughtExceptionAtEventLoop(JSGlobalObject* globa
     [context notifyException:toRef(globalObject->vm(), exception->value())];
 }
 
-static std::expected<URL, String> computeValidImportSpecifier(const URL& base, const String& specifier)
+static std::expected<URL, RefPtr<StringImpl>> computeValidImportSpecifier(const URL& base, StringImpl* specifier)
 {
-    URL absoluteURL(specifier.impl());
+    URL absoluteURL(specifier);
     if (absoluteURL.isValid())
         return absoluteURL;
 
-    if (!specifier.startsWith('/') && !specifier.startsWith("./"_s) && !specifier.startsWith("../"_s))
-        return makeUnexpected(makeString("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, protect(base.string())));
+    if (!startsWith(specifier, '/') && !startsWith(specifier, "./"_s) && !startsWith(specifier, "../"_s))
+        return makeUnexpected(makeString("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, protect(base.string())).releaseImpl());
 
-    if (specifier.startsWith('/')) {
-        absoluteURL = URL(URL("file://"_s), specifier.impl());
+    if (startsWith(specifier, '/')) {
+        absoluteURL = URL(URL("file://"_s), specifier);
         if (absoluteURL.isValid())
             return absoluteURL;
     }
 
     if (base == URL())
-        return makeUnexpected("Could not determine the base URL for loading."_s);
+        return makeUnexpected("Could not determine the base URL for loading."_si);
 
     if (!base.isValid())
-        return makeUnexpected(makeString("Referrering script's url is not valid: "_s, protect(base.string())));
+        return makeUnexpected(makeString("Referrering script's url is not valid: "_s, protect(base.string())).releaseImpl());
 
-    absoluteURL = URL(base, specifier.impl());
+    absoluteURL = URL(base, specifier);
     if (absoluteURL.isValid())
         return absoluteURL;
-    return makeUnexpected(makeString("Could not form valid URL from identifier and base. Tried:"_s, protect(absoluteURL.string())));
+    return makeUnexpected(makeString("Could not form valid URL from identifier and base. Tried:"_s, protect(absoluteURL.string())).releaseImpl());
 }
 
 Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSModuleLoader*, JSValue key, JSValue referrer, RefPtr<ScriptFetcher>, bool)
@@ -121,7 +121,7 @@ Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, 
     auto scope = DECLARE_THROW_SCOPE(vm);
     ASSERT_UNUSED(globalObject, globalObject == globalObject);
     ASSERT(key.isString() || key.isSymbol());
-    String name =  key.toWTFString(globalObject);
+    RefPtr<StringImpl> name =  key.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     URL base;
@@ -133,11 +133,11 @@ Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, 
         base = URL { { }, value->get() };
     }
 
-    auto result = computeValidImportSpecifier(base, name);
+    auto result = computeValidImportSpecifier(base, name.get());
     if (result)
         return Identifier::fromString(vm, String { result.value().string() });
 
-    throwVMError(globalObject, scope, createError(globalObject, result.error().impl()));
+    throwVMError(globalObject, scope, createError(globalObject, result.error().get()));
     return { };
 }
 
@@ -161,7 +161,7 @@ JSPromise* JSAPIGlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObj
     return result;
 }
 
-JSPromise* JSAPIGlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JSModuleLoader*, JSValue key, const String&, RefPtr<ScriptFetchParameters>, RefPtr<ScriptFetcher>)
+JSPromise* JSAPIGlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JSModuleLoader*, JSValue key, StringImpl*, RefPtr<ScriptFetchParameters>, RefPtr<ScriptFetcher>)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -186,24 +186,24 @@ JSPromise* JSAPIGlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JS
         JSContext *context = [JSContext contextWithJSGlobalContextRef:toGlobalRef(globalObject)];
         id script = valueToObject(context, toRef(globalObject, callFrame->argument(0)));
 
-        auto rejectPromise = [&] (String message) {
-            promise->reject(vm, createTypeError(globalObject, message.impl()));
+        auto rejectPromise = [&](RefPtr<StringImpl> message) {
+            promise->reject(vm, createTypeError(globalObject, message.get()));
             return encodedJSUndefined();
         };
 
         if (![script isKindOfClass:[JSScript class]]) [[unlikely]]
-            return rejectPromise("First argument of resolution callback is not a JSScript"_s);
+            return rejectPromise("First argument of resolution callback is not a JSScript"_si);
 
         RetainPtr jsScript = static_cast<JSScript *>(script);
 
         JSSourceCode* source = [jsScript.get() jsSourceCode];
         if ([jsScript.get() type] != kJSScriptTypeModule) [[unlikely]]
-            return rejectPromise("The JSScript that was provided did not have expected type of kJSScriptTypeModule."_s);
+            return rejectPromise("The JSScript that was provided did not have expected type of kJSScriptTypeModule."_si);
 
         NSURL *sourceURL = [jsScript.get() sourceURL];
         String oldModuleKey { [sourceURL absoluteString] };
         if (Identifier::fromString(vm, oldModuleKey) != moduleKey) [[unlikely]]
-            return rejectPromise(makeString("The same JSScript was provided for two different identifiers, previously: "_s, oldModuleKey, " and now: "_s, moduleKey.string()));
+            return rejectPromise(makeString("The same JSScript was provided for two different identifiers, previously: "_s, oldModuleKey, " and now: "_s, moduleKey.string()).releaseImpl());
 
         promise->resolve(globalObject, vm, source);
         return encodedJSUndefined();
@@ -250,9 +250,9 @@ JSValue JSAPIGlobalObject::moduleLoaderEvaluate(JSGlobalObject* globalObject, JS
     NSURL *url = nil;
 
     if ([moduleLoaderDelegate respondsToSelector:@selector(willEvaluateModule:)] || [moduleLoaderDelegate respondsToSelector:@selector(didEvaluateModule:)]) {
-        String moduleKey = key.toWTFString(globalObject);
+        RefPtr<StringImpl> moduleKey = key.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        url = [NSURL URLWithString:moduleKey.createNSString().get()];
+        url = [NSURL URLWithString:createNSString(moduleKey).get()];
     }
 
     if ([moduleLoaderDelegate respondsToSelector:@selector(willEvaluateModule:)])

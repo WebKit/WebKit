@@ -236,7 +236,7 @@ void WorkerOrWorkletScriptController::disableEval(const String& errorMessage)
     initScriptIfNeeded();
     JSLockHolder lock { vm() };
 
-    m_globalScopeWrapper->setEvalEnabled(false, errorMessage);
+    m_globalScopeWrapper->setEvalEnabled(false, errorMessage.impl());
 }
 
 void WorkerOrWorkletScriptController::disableWebAssembly(const String& errorMessage)
@@ -244,7 +244,7 @@ void WorkerOrWorkletScriptController::disableWebAssembly(const String& errorMess
     initScriptIfNeeded();
     JSLockHolder lock { vm() };
 
-    m_globalScopeWrapper->setWebAssemblyEnabled(false, errorMessage);
+    m_globalScopeWrapper->setWebAssemblyEnabled(false, errorMessage.impl());
 }
 
 void WorkerOrWorkletScriptController::setTrustedTypesEnforcement(JSC::TrustedTypesEnforcement enforcement)
@@ -408,7 +408,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
         scope.assertNoExceptionExceptTermination();
         RETURN_IF_EXCEPTION(scope, false);
 
-        auto& fulfillHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, String(), [protector](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
+        auto& fulfillHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, nullptr, [protector](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
             VM& vm = globalObject->vm();
             JSLockHolder lock { vm };
             auto scope = DECLARE_THROW_SCOPE(vm);
@@ -418,7 +418,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
             return JSValue::encode(jsUndefined());
         });
 
-        auto& rejectHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, String(), [protector](JSGlobalObject* globalObject, CallFrame* callFrame) {
+        auto& rejectHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, nullptr, [protector](JSGlobalObject* globalObject, CallFrame* callFrame) {
             VM& vm = globalObject->vm();
             JSLockHolder lock { vm };
             JSValue errorValue = callFrame->argument(0);
@@ -551,7 +551,7 @@ void WorkerOrWorkletScriptController::linkAndEvaluateModule(WorkerScriptFetcher&
     if (promise) {
         constexpr bool fromModule = true;
 
-        JSC::JSValue onRejected = JSC::JSNativeStdFunction::create(vm, &globalObject, 1, { }, [](JSGlobalObject* globalObject, CallFrame* callFrame) -> EncodedJSValue {
+        JSC::JSValue onRejected = JSC::JSNativeStdFunction::create(vm, &globalObject, 1, nullptr, [](JSGlobalObject* globalObject, CallFrame* callFrame) -> EncodedJSValue {
             reportException(globalObject, callFrame->argument(0), nullptr, fromModule);
             return encodedJSUndefined();
         });
@@ -594,7 +594,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
         completion->complete(WTF::move(exception));
     });
 
-    auto& fulfillHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, String(), [task, scriptFetcher](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
+    auto& fulfillHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, nullptr, [task, scriptFetcher](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
         // task->run(std::nullopt);
         VM& vm = globalObject->vm();
         JSLockHolder lock { vm };
@@ -634,7 +634,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
             report(globalObject, returnedException->value());
             task->run(std::nullopt);
         } else {
-            JSC::JSValue onRejected = JSC::JSNativeStdFunction::create(vm, globalObject, 1, { }, [report](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
+            JSC::JSValue onRejected = JSC::JSNativeStdFunction::create(vm, globalObject, 1, nullptr, [report](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
                 report(globalObject, callFrame->argument(0));
                 return encodedJSUndefined();
             }, promise);
@@ -651,7 +651,7 @@ void WorkerOrWorkletScriptController::loadAndEvaluateModule(const URL& moduleURL
         return JSValue::encode(jsUndefined());
     });
 
-    auto& rejectHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, String(), [task](JSGlobalObject* globalObject, CallFrame* callFrame) {
+    auto& rejectHandler = *JSNativeStdFunction::create(vm, &globalObject, 1, nullptr, [task](JSGlobalObject* globalObject, CallFrame* callFrame) {
         VM& vm = globalObject->vm();
         JSLockHolder lock { vm };
         JSValue errorValue = callFrame->argument(0);

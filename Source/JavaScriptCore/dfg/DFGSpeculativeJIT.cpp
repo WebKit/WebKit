@@ -704,8 +704,8 @@ void SpeculativeJIT::runSlowPathGenerators(PCToCodeOriginMapBuilder& pcToCodeOri
     auto markSlowPathIfNeeded = [&] (Node* node) {
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpDFGJITSizeStatistics()) [[unlikely]] {
-            String id = makeString("DFG_slow_"_s, m_graph.opName(node->op()));
-            sizeMarker = vm().jitSizeStatistics->markStart(id.impl(), *this);
+            RefPtr<StringImpl> id = makeString("DFG_slow_"_s, m_graph.opName(node->op())).releaseImpl();
+            sizeMarker = vm().jitSizeStatistics->markStart(WTF::move(id), *this);
         }
         return sizeMarker;
     };
@@ -2225,8 +2225,8 @@ void SpeculativeJIT::compileCurrentBlock()
 
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpDFGJITSizeStatistics()) [[unlikely]] {
-            String id = makeString("DFG_fast_"_s, m_graph.opName(m_currentNode->op()));
-            sizeMarker = vm().jitSizeStatistics->markStart(id.impl(), *this);
+            RefPtr<StringImpl> id = makeString("DFG_fast_"_s, m_graph.opName(m_currentNode->op())).releaseImpl();
+            sizeMarker = vm().jitSizeStatistics->markStart(WTF::move(id), *this);
         }
 
         compile(m_currentNode);
@@ -7280,14 +7280,14 @@ void SpeculativeJIT::compileStringEquality(
     auto tryGetAtomConstant = [](Edge edge) -> RefPtr<AtomStringImpl> {
         if (!edge)
             return nullptr;
-        String constStr = edge->tryGetString();
-        if (constStr.isNull())
+        RefPtr<StringImpl> constStr = edge->tryGetString();
+        if (!constStr)
             return nullptr;
-        if (constStr.impl()->isAtom())
-            return uncheckedDowncast<AtomStringImpl>(constStr.impl());
-        if (constStr.length() > Graph::maxFoldedIdentifierLength)
+        if (constStr->isAtom())
+            return uncheckedDowncast<AtomStringImpl>(constStr.get());
+        if (constStr->length() > Graph::maxFoldedIdentifierLength)
             return nullptr;
-        return AtomStringImpl::add(constStr.impl());
+        return AtomStringImpl::add(constStr.get());
     };
     RefPtr leftAtomImpl = tryGetAtomConstant(leftEdge);
     RefPtr rightAtomImpl = tryGetAtomConstant(rightEdge);
@@ -8099,9 +8099,9 @@ bool SpeculativeJIT::canBeRope(Edge edge)
 
 std::optional<unsigned> SpeculativeJIT::tryGetConstantStringLength(Edge edge)
 {
-    String string = edge->tryGetString(StringImpl::MaxLength);
+    RefPtr<StringImpl> string = edge->tryGetString(StringImpl::MaxLength);
     if (!!string)
-        return string.length();
+        return string->length();
     if (JSValue value = m_state.forNode(edge).m_value) {
         if (value.isCell() && value.asCell()->type() == StringType)
             return asString(value)->length();
@@ -10132,9 +10132,9 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         };
 
         RefPtr<AtomStringImpl> constantSearchAtom;
-        if (String searchStr = searchElementEdge->tryGetString(); !searchStr.isNull()) {
-            if (searchStr.impl()->isAtom() || searchStr.length() <= Graph::maxFoldedIdentifierLength) {
-                constantSearchAtom = AtomStringImpl::add(searchStr.impl());
+        if (RefPtr searchStr = searchElementEdge->tryGetString()) {
+            if (searchStr->isAtom() || searchStr->length() <= Graph::maxFoldedIdentifierLength) {
+                constantSearchAtom = AtomStringImpl::add(searchStr.get());
                 m_graph.identifiers().ensure(constantSearchAtom.get());
             }
         }
@@ -14221,13 +14221,13 @@ void SpeculativeJIT::compileStringReplaceString(Node* node)
 {
     if (node->child3().useKind() == StringUse) {
         const BoyerMooreHorspoolTable<uint8_t>* tablePointer = nullptr;
-        String searchString = node->child2()->tryGetString();
+        RefPtr<StringImpl> searchString = node->child2()->tryGetString();
         if (!!searchString)
-            tablePointer = m_graph.tryAddStringSearchTable8(searchString.impl());
+            tablePointer = m_graph.tryAddStringSearchTable8(searchString.get());
 
-        String replacementString = node->child3()->tryGetString();
+        RefPtr<StringImpl> replacementString = node->child3()->tryGetString();
         if (!!replacementString) {
-            if (!replacementString.length()) {
+            if (!replacementString->length()) {
                 SpeculateCellOperand string(this, node->child1());
                 SpeculateCellOperand search(this, node->child2());
                 GPRReg stringGPR = string.gpr();
@@ -14245,7 +14245,7 @@ void SpeculativeJIT::compileStringReplaceString(Node* node)
                 return;
             }
 
-            if (replacementString.find('$') == notFound) {
+            if (replacementString->find('$') == notFound) {
                 SpeculateCellOperand string(this, node->child1());
                 SpeculateCellOperand search(this, node->child2());
                 SpeculateCellOperand replace(this, node->child3());
@@ -18371,9 +18371,9 @@ void SpeculativeJIT::compileStringLocaleCompare(Node* node)
 void SpeculativeJIT::compileStringIndexOf(Node* node)
 {
     std::optional<char16_t> character;
-    String searchString = node->child2()->tryGetString();
-    if (!!searchString && searchString.length() == 1)
-        character = searchString.codeUnitAt(0);
+    RefPtr<StringImpl> searchString = node->child2()->tryGetString();
+    if (!!searchString && searchString->length() == 1)
+        character = (*searchString)[0];
 
     if (node->child3()) {
         SpeculateCellOperand base(this, node->child1());
@@ -18522,9 +18522,9 @@ void SpeculativeJIT::compileStringSearch(Node* node)
 void SpeculativeJIT::compileStringLastIndexOf(Node* node)
 {
     std::optional<char16_t> character;
-    String searchString = node->child2()->tryGetString();
-    if (!!searchString && searchString.length() == 1)
-        character = searchString.codeUnitAt(0);
+    RefPtr<StringImpl> searchString = node->child2()->tryGetString();
+    if (!!searchString && searchString->length() == 1)
+        character = (*searchString)[0];
 
     if (node->child3()) {
         SpeculateCellOperand base(this, node->child1());
@@ -18684,9 +18684,9 @@ void SpeculativeJIT::compileStringStartsOrEndsWith(Node* node)
     bool isStartsWith = node->op() == StringStartsWith;
 
     if (!node->child3()) {
-        String search = node->child2()->tryGetString();
-        if (!search.isNull() && search.length() >= 1 && search.length() <= maxConstantSearchLength && search.is8Bit()) {
-            compileStringStartsOrEndsWithConstant(node, isStartsWith, search.span8());
+        RefPtr<StringImpl> search = node->child2()->tryGetString();
+        if (search && search->length() >= 1 && search->length() <= maxConstantSearchLength && search->is8Bit()) {
+            compileStringStartsOrEndsWithConstant(node, isStartsWith, search->span8());
             return;
         }
     }

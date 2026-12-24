@@ -63,7 +63,7 @@ FunctionConstructor::FunctionConstructor(VM& vm, Structure* structure)
 
 void FunctionConstructor::finishCreation(VM& vm, FunctionPrototype* functionPrototype)
 {
-    Base::finishCreation(vm, 1, Identifiers::FunctionAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 1, Identifiers::FunctionAtom().impl(), PropertyAdditionMode::WithoutStructureTransition);
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), functionPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
@@ -83,24 +83,24 @@ ASCIILiteral functionConstructorPrefix(FunctionConstructionMode functionConstruc
     return ASCIILiteral { };
 }
 
-static String stringifyFunction(JSGlobalObject* globalObject, const ArgList& args, const Identifier& functionName, FunctionConstructionMode functionConstructionMode, ThrowScope& scope, std::optional<int>& functionConstructorParametersEndPosition)
+static RefPtr<StringImpl> stringifyFunction(JSGlobalObject* globalObject, const ArgList& args, const Identifier& functionName, FunctionConstructionMode functionConstructionMode, ThrowScope& scope, std::optional<int>& functionConstructorParametersEndPosition)
 {
     ASCIILiteral prefix = functionConstructorPrefix(functionConstructionMode);
 
     // How we stringify functions is sometimes important for web compatibility.
     // See https://bugs.webkit.org/show_bug.cgi?id=24350.
-    String program;
+    RefPtr<StringImpl> program;
     functionConstructorParametersEndPosition = std::nullopt;
     if (args.isEmpty())
-        program = makeString(prefix, functionName.string(), "(\n) {\n\n}"_s);
+        program = makeString(prefix, functionName.string(), "(\n) {\n\n}"_s).releaseImpl();
     else if (args.size() == 1) {
         JSValue arg0 = args.at(0);
         if (arg0.isString()) [[likely]]
-            program = tryMakeString(prefix, functionName.string(), "(\n) {\n"_s, asString(arg0), "\n}"_s);
+            program = tryMakeString(prefix, functionName.string(), "(\n) {\n"_s, asString(arg0), "\n}"_s).releaseImpl();
         else {
             auto body = arg0.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
-            program = tryMakeString(prefix, functionName.string(), "(\n) {\n"_s, body, "\n}"_s);
+            program = tryMakeString(prefix, functionName.string(), "(\n) {\n"_s, body, "\n}"_s).releaseImpl();
         }
 
         if (!program) [[unlikely]] {
@@ -114,14 +114,14 @@ static String stringifyFunction(JSGlobalObject* globalObject, const ArgList& arg
         size_t arg0Length = 0;
         if (arg0.isString() && arg1.isString()) [[likely]] {
             arg0Length = asString(arg0)->length();
-            program = tryMakeString(prefix, functionName.string(), "("_s, asString(arg0), "\n) {\n"_s, asString(arg1), "\n}"_s);
+            program = tryMakeString(prefix, functionName.string(), "("_s, asString(arg0), "\n) {\n"_s, asString(arg1), "\n}"_s).releaseImpl();
         } else {
-            String arg = arg0.toWTFString(globalObject);
+            RefPtr<StringImpl> arg = arg0.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
-            String body = arg1.toWTFString(globalObject);
+            RefPtr<StringImpl> body = arg1.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
-            arg0Length = arg.length();
-            program = tryMakeString(prefix, functionName.string(), "("_s, arg, "\n) {\n"_s, body, "\n}"_s);
+            arg0Length = length(arg);
+            program = tryMakeString(prefix, functionName.string(), "("_s, arg, "\n) {\n"_s, body, "\n}"_s).releaseImpl();
         }
 
         if (!program) [[unlikely]] {
@@ -161,20 +161,20 @@ static String stringifyFunction(JSGlobalObject* globalObject, const ArgList& arg
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        program = WTF::move(builder).toString();
+        program = builder.releaseStringImpl();
     }
 
     return program;
 }
 
 // ECMA 15.3.2 The Function Constructor
-JSObject* constructFunction(JSGlobalObject* globalObject, const ArgList& args, const Identifier& functionName, const SourceOrigin& sourceOrigin, const String& sourceURL, SourceTaintedness taintedOrigin, const TextPosition& position, FunctionConstructionMode functionConstructionMode, JSValue newTarget)
+JSObject* constructFunction(JSGlobalObject* globalObject, const ArgList& args, const Identifier& functionName, const SourceOrigin& sourceOrigin, StringImpl* sourceURL, SourceTaintedness taintedOrigin, const TextPosition& position, FunctionConstructionMode functionConstructionMode, JSValue newTarget)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
     std::optional<int> functionConstructorParametersEndPosition;
     auto code = stringifyFunction(globalObject, args, functionName, functionConstructionMode, scope, functionConstructorParametersEndPosition);
-    EXCEPTION_ASSERT(!!scope.exception() == code.isNull());
+    EXCEPTION_ASSERT(!!scope.exception() == !code);
 
     if (globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::None) [[unlikely]] {
         bool isTrusted = true;
@@ -189,7 +189,7 @@ JSObject* constructFunction(JSGlobalObject* globalObject, const ArgList& args, c
         }
 
         if (!isTrusted) {
-            bool canCompileStrings = globalObject->globalObjectMethodTable()->canCompileStrings(globalObject, CompilationType::Function, code, args);
+            bool canCompileStrings = globalObject->globalObjectMethodTable()->canCompileStrings(globalObject, CompilationType::Function, code.get(), args);
             RETURN_IF_EXCEPTION(scope, { });
             if (!canCompileStrings) {
                 throwException(globalObject, scope, createEvalError(globalObject, "Refused to evaluate a string as JavaScript because this document requires a 'Trusted Type' assignment."_s));
@@ -201,19 +201,19 @@ JSObject* constructFunction(JSGlobalObject* globalObject, const ArgList& args, c
     if (!globalObject->evalEnabled()) [[unlikely]] {
         if (globalObject->trustedTypesEnforcement() != TrustedTypesEnforcement::EnforcedWithEvalEnabled) {
             TRY_CLEAR_EXCEPTION(scope, nullptr);
-            globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, !code.isNull() ? WTF::move(code) : nullString());
-            throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage().impl()));
+            globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, code.get());
+            throwException(globalObject, scope, createEvalError(globalObject, protect(globalObject->evalDisabledErrorMessage()).get()));
             return nullptr;
         }
     }
-    if (code.isNull()) [[unlikely]]
+    if (!code) [[unlikely]]
         return nullptr;
 
     LexicallyScopedFeatures lexicallyScopedFeatures = globalObject->globalScopeExtension() ? TaintedByWithScopeLexicallyScopedFeature : NoLexicallyScopedFeatures;
     RELEASE_AND_RETURN(scope, constructFunctionSkippingEvalEnabledCheck(globalObject, WTF::move(code), lexicallyScopedFeatures, functionName, sourceOrigin, sourceURL, taintedOrigin, position, -1, functionConstructorParametersEndPosition, functionConstructionMode, newTarget));
 }
 
-JSObject* constructFunctionSkippingEvalEnabledCheck(JSGlobalObject* globalObject, String&& program, LexicallyScopedFeatures lexicallyScopedFeatures, const Identifier& functionName, const SourceOrigin& sourceOrigin, const String& sourceURL, SourceTaintedness taintedOrigin, const TextPosition& position, int overrideLineNumber, std::optional<int> functionConstructorParametersEndPosition, FunctionConstructionMode functionConstructionMode, JSValue newTarget)
+JSObject* constructFunctionSkippingEvalEnabledCheck(JSGlobalObject* globalObject, RefPtr<StringImpl>&& program, LexicallyScopedFeatures lexicallyScopedFeatures, const Identifier& functionName, const SourceOrigin& sourceOrigin, StringImpl* sourceURL, SourceTaintedness taintedOrigin, const TextPosition& position, int overrideLineNumber, std::optional<int> functionConstructorParametersEndPosition, FunctionConstructionMode functionConstructionMode, JSValue newTarget)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -272,7 +272,7 @@ JSObject* constructFunctionSkippingEvalEnabledCheck(JSGlobalObject* globalObject
 JSObject* constructFunction(JSGlobalObject* globalObject, CallFrame* callFrame, const ArgList& args, FunctionConstructionMode functionConstructionMode, JSValue newTarget)
 {
     VM& vm = globalObject->vm();
-    return constructFunction(globalObject, args, Identifiers::anonymousAtom(), callFrame->callerSourceOrigin(vm), String(), computeNewSourceTaintednessFromStack(vm, callFrame), TextPosition(), functionConstructionMode, newTarget);
+    return constructFunction(globalObject, args, Identifiers::anonymousAtom(), callFrame->callerSourceOrigin(vm), nullptr, computeNewSourceTaintednessFromStack(vm, callFrame), TextPosition(), functionConstructionMode, newTarget);
 }
 
 } // namespace JSC

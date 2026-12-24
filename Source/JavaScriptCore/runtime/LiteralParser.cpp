@@ -802,7 +802,7 @@ ALWAYS_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lex(Literal
         switch (tokenType) {
         case TokString: {
             if (character == '\'' && m_mode == StrictJSON) [[unlikely]] {
-                m_lexErrorMessage = "Single quotes (\') are not allowed in JSON"_s;
+                m_lexErrorMessage = "Single quotes (\') are not allowed in JSON"_si;
                 if constexpr (reviverMode == JSONReviverMode::Enabled)
                     m_currentTokenEnd = m_ptr;
                 return TokError;
@@ -879,7 +879,7 @@ ALWAYS_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lex(Literal
             return tokenType;
         }
     }
-    m_lexErrorMessage = makeString("Unrecognized token '"_s, span(*m_ptr), '\'');
+    m_lexErrorMessage = makeString("Unrecognized token '"_s, span(*m_ptr), '\'').releaseImpl();
     if constexpr (reviverMode == JSONReviverMode::Enabled)
         m_currentTokenEnd = m_ptr;
     return TokError;
@@ -1194,7 +1194,7 @@ TokenType LiteralParser<CharType, reviverMode>::Lexer::lexStringSlow(LiteralPars
         return lexStringWithEscapes<SafeStringCharacterSet::Sloppy>(token, runStart, terminator);
     case SloppyJSON:
         // The eval pre-parser leaves every string it cannot take directly from the source to the full parser.
-        m_lexErrorMessage = "Unterminated string"_s;
+        m_lexErrorMessage = "Unterminated string"_si;
         return TokError;
     }
     RELEASE_ASSERT_NOT_REACHED();
@@ -1333,16 +1333,16 @@ NEVER_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lexStringErr
 {
     m_ptr = ptr;
     if (ptr >= m_end || *ptr != '\\' || m_end - ptr < 2) {
-        m_lexErrorMessage = "Unterminated string"_s;
+        m_lexErrorMessage = "Unterminated string"_si;
         return TokError;
     }
     const CharType* escaped = ptr + 1;
     if (*escaped != 'u')
-        m_lexErrorMessage = makeString("Invalid escape character "_s, span(*escaped));
+        m_lexErrorMessage = makeString("Invalid escape character "_s, span(*escaped)).releaseImpl();
     else if (m_end - escaped < 5)
-        m_lexErrorMessage = "\\u must be followed by 4 hex digits"_s;
+        m_lexErrorMessage = "\\u must be followed by 4 hex digits"_si;
     else
-        m_lexErrorMessage = makeString("\"\\"_s, std::span { escaped, 5 }, "\" is not a valid unicode escape"_s);
+        m_lexErrorMessage = makeString("\"\\"_s, std::span { escaped, 5 }, "\" is not a valid unicode escape"_s).releaseImpl();
     return TokError;
 }
 
@@ -1377,7 +1377,7 @@ TokenType LiteralParser<CharType, reviverMode>::Lexer::lexNumber(LiteralParserTo
     if (m_ptr < m_end && isASCIIDigit(*m_ptr)) [[likely]]
         m_ptr = scanJSONIntegerDigits(m_ptr, m_end, accumulated);
     else {
-        m_lexErrorMessage = "Invalid number"_s;
+        m_lexErrorMessage = "Invalid number"_si;
         return TokError;
     }
 
@@ -1435,7 +1435,7 @@ NEVER_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lexNumberErr
         ++m_ptr;
         // [0-9]+
         if (m_ptr >= m_end || !isASCIIDigit(*m_ptr)) {
-            m_lexErrorMessage = "Invalid digits after decimal point"_s;
+            m_lexErrorMessage = "Invalid digits after decimal point"_si;
             return TokError;
         }
 
@@ -1454,7 +1454,7 @@ NEVER_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lexNumberErr
 
         // [0-9]+
         if (m_ptr >= m_end || !isASCIIDigit(*m_ptr)) {
-            m_lexErrorMessage = "Exponent symbols should be followed by an optional '+' or '-' and then by at least one number"_s;
+            m_lexErrorMessage = "Exponent symbols should be followed by an optional '+' or '-' and then by at least one number"_si;
             return TokError;
         }
 
@@ -1464,7 +1464,7 @@ NEVER_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lexNumberErr
     }
 
     ASSERT_NOT_REACHED();
-    m_lexErrorMessage = "Invalid number"_s;
+    m_lexErrorMessage = "Invalid number"_si;
     return TokError;
 }
 
@@ -1473,13 +1473,13 @@ void LiteralParser<CharType, reviverMode>::setErrorMessageForToken(TokenType tok
 {
     switch (tokenType) {
     case TokRBrace:
-        m_parseErrorMessage = "Expected '}'"_s;
+        m_parseErrorMessage = "Expected '}'"_si;
         break;
     case TokRBracket:
-        m_parseErrorMessage = "Expected ']'"_s;
+        m_parseErrorMessage = "Expected ']'"_si;
         break;
     case TokColon:
-        m_parseErrorMessage = "Expected ':' before value in object property definition"_s;
+        m_parseErrorMessage = "Expected ':' before value in object property definition"_si;
         break;
     default: {
         RELEASE_ASSERT_NOT_REACHED();
@@ -1516,61 +1516,61 @@ ALWAYS_INLINE JSValue LiteralParser<CharType, reviverMode>::parsePrimitiveValue(
         m_lexer.nextAfterValue();
         return jsBoolean(false);
     case TokRBracket:
-        m_parseErrorMessage = "Unexpected token ']'"_s;
+        m_parseErrorMessage = "Unexpected token ']'"_si;
         return { };
     case TokRBrace:
-        m_parseErrorMessage = "Unexpected token '}'"_s;
+        m_parseErrorMessage = "Unexpected token '}'"_si;
         return { };
     case TokIdentifier: {
         auto token = m_lexer.currentToken();
 
-        auto tryMakeErrorString = [&] (unsigned length) -> String {
+        auto tryMakeErrorString = [&](unsigned length) -> RefPtr<StringImpl> {
             bool addEllipsis = length != token->stringOrIdentifierLength;
-            return tryMakeString("Unexpected identifier \""_s, std::span { token->identifierStart, length }, addEllipsis ? "..."_s : ""_s, '"');
+            return tryMakeString("Unexpected identifier \""_s, std::span { token->identifierStart, length }, addEllipsis ? "..."_s : ""_s, '"').releaseImpl();
         };
 
         constexpr unsigned maxLength = 200;
 
-        String errorString = tryMakeErrorString(std::min(token->stringOrIdentifierLength, maxLength));
+        RefPtr<StringImpl> errorString = tryMakeErrorString(std::min(token->stringOrIdentifierLength, maxLength));
         if (!errorString) {
             constexpr unsigned shortLength = 10;
             if (token->stringOrIdentifierLength > shortLength)
                 errorString = tryMakeErrorString(shortLength);
             if (!errorString)
-                errorString = "Unexpected identifier"_s;
+                errorString = "Unexpected identifier"_si;
         }
 
-        m_parseErrorMessage = errorString;
+        m_parseErrorMessage = WTF::move(errorString);
         return { };
     }
     case TokColon:
-        m_parseErrorMessage = "Unexpected token ':'"_s;
+        m_parseErrorMessage = "Unexpected token ':'"_si;
         return { };
     case TokLParen:
-        m_parseErrorMessage = "Unexpected token '('"_s;
+        m_parseErrorMessage = "Unexpected token '('"_si;
         return { };
     case TokRParen:
-        m_parseErrorMessage = "Unexpected token ')'"_s;
+        m_parseErrorMessage = "Unexpected token ')'"_si;
         return { };
     case TokComma:
-        m_parseErrorMessage = "Unexpected token ','"_s;
+        m_parseErrorMessage = "Unexpected token ','"_si;
         return { };
     case TokDot:
-        m_parseErrorMessage = "Unexpected token '.'"_s;
+        m_parseErrorMessage = "Unexpected token '.'"_si;
         return { };
     case TokAssign:
-        m_parseErrorMessage = "Unexpected token '='"_s;
+        m_parseErrorMessage = "Unexpected token '='"_si;
         return { };
     case TokSemi:
-        m_parseErrorMessage = "Unexpected token ';'"_s;
+        m_parseErrorMessage = "Unexpected token ';'"_si;
         return { };
     case TokEnd:
-        m_parseErrorMessage = "Unexpected EOF"_s;
+        m_parseErrorMessage = "Unexpected EOF"_si;
         return { };
     case TokError:
     default:
         // Error
-        m_parseErrorMessage = "Could not parse value expression"_s;
+        m_parseErrorMessage = "Could not parse value expression"_si;
         return { };
     }
 }
@@ -1608,7 +1608,7 @@ JSValue LiteralParser<CharType, reviverMode>::evalRecursivelyEntry(VM& vm)
             result = parsePrimitiveValue(vm);
 
         if (m_lexer.currentToken()->type != TokRParen) [[unlikely]] {
-            m_parseErrorMessage = "Unexpected content at end of JSON literal"_s;
+            m_parseErrorMessage = "Unexpected content at end of JSON literal"_si;
             return { };
         }
         m_lexer.next();
@@ -1616,7 +1616,7 @@ JSValue LiteralParser<CharType, reviverMode>::evalRecursivelyEntry(VM& vm)
     }
 
     if (type == TokLBrace) [[unlikely]] {
-        m_parseErrorMessage = "Unexpected token '{'"_s;
+        m_parseErrorMessage = "Unexpected token '{'"_si;
         return { };
     }
 
@@ -1886,7 +1886,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                         EnsureStillAliveScope newStructureScope(newStructureID.decode());
                         m_lexer.setPtr(cursor);
                         value = parseValue(/* lookUpCachedStrings */ false);
-                        EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
+                        EXCEPTION_ASSERT((!!scope.exception() || !!m_parseErrorMessage) == !value);
                         if (!value) [[unlikely]]
                             return { };
                         putWithTransition(structureID, newStructureID, offset, value);
@@ -1932,7 +1932,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                     isPropertyKey |= type == TokIdentifier;
                 if (!isPropertyKey) [[unlikely]] {
                     if (afterComma) {
-                        m_parseErrorMessage = "Property name must be a string literal"_s;
+                        m_parseErrorMessage = "Property name must be a string literal"_si;
                         return { };
                     }
                     return finishObject(type);
@@ -2016,7 +2016,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
             }
 
             JSValue value = parseValue(/* lookUpCachedStrings */ true);
-            EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
+            EXCEPTION_ASSERT((!!scope.exception() || !!m_parseErrorMessage) == !value);
             if (!value) [[unlikely]]
                 return { };
 
@@ -2041,7 +2041,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                 auto& ident = std::get<Identifier>(property);
                 if (parserMode != StrictJSON && ident == Identifiers::underscoreProtoAtom()) [[unlikely]] {
                     if (!m_visitedUnderscoreProto.add(object).isNewEntry) [[unlikely]] {
-                        m_parseErrorMessage = "Attempted to redefine __proto__ property"_s;
+                        m_parseErrorMessage = "Attempted to redefine __proto__ property"_si;
                         return { };
                     }
                     PutPropertySlot slot(object, m_nullOrCodeBlock && m_nullOrCodeBlock->ownerExecutable()->isInStrictContext());
@@ -2090,7 +2090,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
             value = parsePrimitiveValue(vm);
         if (!isArray)
             return value;
-        EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
+        EXCEPTION_ASSERT((!!scope.exception() || !!m_parseErrorMessage) == !value);
         if (!value) [[unlikely]] {
             m_elementStack.shrink(stackBase);
             return { };
@@ -2106,7 +2106,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
         if (type == TokComma) {
             type = m_lexer.nextValueStart();
             if (type == TokRBracket) [[unlikely]] {
-                m_parseErrorMessage = "Unexpected comma at the end of array expression"_s;
+                m_parseErrorMessage = "Unexpected comma at the end of array expression"_si;
                 m_elementStack.shrink(stackBase);
                 return { };
             }
@@ -2166,7 +2166,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
             TokenType lastToken = m_lexer.currentToken()->type;
             if (m_lexer.next() == TokRBracket) {
                 if (lastToken == TokComma) [[unlikely]] {
-                    m_parseErrorMessage = "Unexpected comma at the end of array expression"_s;
+                    m_parseErrorMessage = "Unexpected comma at the end of array expression"_si;
                     return { };
                 }
                 if constexpr (reviverMode == JSONReviverMode::Enabled) {
@@ -2262,7 +2262,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
                     if (m_mode != StrictJSON && ident == Identifiers::underscoreProtoAtom()) [[unlikely]] {
                         ASSERT(!sourceRanges);
                         if (!m_visitedUnderscoreProto.add(object).isNewEntry) [[unlikely]] {
-                            m_parseErrorMessage = "Attempted to redefine __proto__ property"_s;
+                            m_parseErrorMessage = "Attempted to redefine __proto__ property"_si;
                             return { };
                         }
                         PutPropertySlot slot(object, m_nullOrCodeBlock && m_nullOrCodeBlock->ownerExecutable()->isInStrictContext());
@@ -2293,7 +2293,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
 
                     nextType = m_lexer.next();
                     if (nextType != TokString && (m_mode == StrictJSON || nextType != TokIdentifier)) [[unlikely]] {
-                        m_parseErrorMessage = "Property name must be a string literal"_s;
+                        m_parseErrorMessage = "Property name must be a string literal"_si;
                         return { };
                     }
                 }
@@ -2335,7 +2335,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
         case DoParseObjectStartExpression: {
             TokenType type = m_lexer.next();
             if (type != TokString && (m_mode == StrictJSON || type != TokIdentifier)) [[unlikely]] {
-                m_parseErrorMessage = "Property name must be a string literal"_s;
+                m_parseErrorMessage = "Property name must be a string literal"_si;
                 return { };
             }
             m_identifierStack.append(makeIdentifier(vm, m_lexer.currentToken()));
@@ -2357,7 +2357,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
             if (m_mode != StrictJSON && ident == Identifiers::underscoreProtoAtom()) [[unlikely]] {
                 ASSERT(!sourceRanges);
                 if (!m_visitedUnderscoreProto.add(object).isNewEntry) [[unlikely]] {
-                    m_parseErrorMessage = "Attempted to redefine __proto__ property"_s;
+                    m_parseErrorMessage = "Attempted to redefine __proto__ property"_si;
                     return { };
                 }
                 PutPropertySlot slot(object, m_nullOrCodeBlock && m_nullOrCodeBlock->ownerExecutable()->isInStrictContext());
@@ -2441,50 +2441,50 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
                 goto startParseExpression;
             }
             case TokRBracket:
-                m_parseErrorMessage = "Unexpected token ']'"_s;
+                m_parseErrorMessage = "Unexpected token ']'"_si;
                 return { };
             case TokLBrace:
-                m_parseErrorMessage = "Unexpected token '{'"_s;
+                m_parseErrorMessage = "Unexpected token '{'"_si;
                 return { };
             case TokRBrace:
-                m_parseErrorMessage = "Unexpected token '}'"_s;
+                m_parseErrorMessage = "Unexpected token '}'"_si;
                 return { };
             case TokIdentifier:
-                m_parseErrorMessage = "Unexpected identifier"_s;
+                m_parseErrorMessage = "Unexpected identifier"_si;
                 return { };
             case TokColon:
-                m_parseErrorMessage = "Unexpected token ':'"_s;
+                m_parseErrorMessage = "Unexpected token ':'"_si;
                 return { };
             case TokRParen:
-                m_parseErrorMessage = "Unexpected token ')'"_s;
+                m_parseErrorMessage = "Unexpected token ')'"_si;
                 return { };
             case TokComma:
-                m_parseErrorMessage = "Unexpected token ','"_s;
+                m_parseErrorMessage = "Unexpected token ','"_si;
                 return { };
             case TokTrue:
-                m_parseErrorMessage = "Unexpected token 'true'"_s;
+                m_parseErrorMessage = "Unexpected token 'true'"_si;
                 return { };
             case TokFalse:
-                m_parseErrorMessage = "Unexpected token 'false'"_s;
+                m_parseErrorMessage = "Unexpected token 'false'"_si;
                 return { };
             case TokNull:
-                m_parseErrorMessage = "Unexpected token 'null'"_s;
+                m_parseErrorMessage = "Unexpected token 'null'"_si;
                 return { };
             case TokEnd:
-                m_parseErrorMessage = "Unexpected EOF"_s;
+                m_parseErrorMessage = "Unexpected EOF"_si;
                 return { };
             case TokDot:
-                m_parseErrorMessage = "Unexpected token '.'"_s;
+                m_parseErrorMessage = "Unexpected token '.'"_si;
                 return { };
             case TokAssign:
-                m_parseErrorMessage = "Unexpected token '='"_s;
+                m_parseErrorMessage = "Unexpected token '='"_si;
                 return { };
             case TokSemi:
-                m_parseErrorMessage = "Unexpected token ';'"_s;
+                m_parseErrorMessage = "Unexpected token ';'"_si;
                 return { };
             case TokError:
             default:
-                m_parseErrorMessage = "Could not parse statement"_s;
+                m_parseErrorMessage = "Could not parse statement"_si;
                 return { };
             }
             break;
@@ -2496,7 +2496,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
                 return { };
             if (m_lexer.next() == TokEnd)
                 return lastValue;
-            m_parseErrorMessage = "Unexpected content at end of JSON literal"_s;
+            m_parseErrorMessage = "Unexpected content at end of JSON literal"_si;
             return { };
         }
         default:

@@ -147,7 +147,7 @@ using Inspector::Protocol::AutomationHelpers::getEnumConstantValue;
 // document's CSP.
 static JSC::JSValue evaluateScript(JSC::JSGlobalObject& globalObject, const String& source, NakedPtr<JSC::Exception>& exception)
 {
-    return JSC::profiledEvaluate(&globalObject, JSC::ProfilingReason::API, JSC::makeSource(source, JSC::SourceOrigin { }, JSC::SourceTaintedOrigin::Untainted), JSC::JSValue(), exception);
+    return JSC::profiledEvaluate(&globalObject, JSC::ProfilingReason::API, JSC::makeSource(source.impl(), JSC::SourceOrigin { }, JSC::SourceTaintedOrigin::Untainted), JSC::JSValue(), exception);
 }
 
 static JSC::JSValue callFunction(JSC::JSGlobalObject& globalObject, JSC::JSValue function, JSC::JSValue thisValue, const JSC::ArgList& arguments, NakedPtr<JSC::Exception>& exception)
@@ -192,7 +192,7 @@ static void whenSettled(JSC::JSGlobalObject& globalObject, JSC::JSPromise& promi
 {
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = globalObject.vm();
     auto createReaction = [&](Function<void(JSC::JSGlobalObject&, JSC::JSValue)>&& reaction) {
-        return JSC::JSNativeStdFunction::create(vm, &globalObject, 1, emptyString(), [reaction = WTF::move(reaction)](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) {
+        return JSC::JSNativeStdFunction::create(vm, &globalObject, 1, protect(StringImpl::empty()).get(), [reaction = WTF::move(reaction)](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) {
             reaction(*callFrame->jsCallee()->realm(), callFrame->argument(0));
             return JSC::JSValue::encode(JSC::jsUndefined());
         }, capturedValue);
@@ -930,7 +930,7 @@ Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startScriptEvaluat
 // The function that Execute Async Script passes to the script, which resolves the command's promise.
 static JSC::JSNativeStdFunction* createResolveFunction(JSC::JSGlobalObject& globalObject, JSC::JSPromise& promise)
 {
-    return JSC::JSNativeStdFunction::create(globalObject.vm(), &globalObject, 1, emptyString(), [promise = &promise](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) {
+    return JSC::JSNativeStdFunction::create(globalObject.vm(), &globalObject, 1, protect(StringImpl::empty()).get(), [promise = &promise](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) {
         auto* globalObject = callFrame->jsCallee()->realm();
         auto scope = DECLARE_THROW_SCOPE(globalObject->vm());
         promise->resolve(globalObject, globalObject->vm(), callFrame->argument(0));
@@ -2083,7 +2083,7 @@ JSC::JSValue WebAutomationSessionProxy::createBidiChannel(JSC::JSGlobalObject& g
     if (!realm || toJS(frame->jsContext()) != &globalObject)
         return JSC::jsUndefined();
 
-    return JSC::JSNativeStdFunction::create(globalObject.vm(), &globalObject, 1, emptyString(), [sessionIdentifier = m_sessionIdentifier, frameID, realm = *realm, channel, rootOwnership, serializationOptions = WTF::move(serializationOptions)](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) -> JSC::EncodedJSValue {
+    return JSC::JSNativeStdFunction::create(globalObject.vm(), &globalObject, 1, protect(StringImpl::empty()).get(), [sessionIdentifier = m_sessionIdentifier, frameID, realm = *realm, channel, rootOwnership, serializationOptions = WTF::move(serializationOptions)](JSC::JSGlobalObject*, JSC::CallFrame* callFrame) -> JSC::EncodedJSValue {
         auto* globalObject = callFrame->jsCallee()->realm();
         auto scope = DECLARE_THROW_SCOPE(globalObject->vm());
         RefPtr proxy = WebProcess::singleton().automationSessionProxy();

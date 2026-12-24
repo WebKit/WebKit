@@ -394,7 +394,7 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* source
         return;
 
     if (errorLine != -1) {
-        auto sourceURL = sourceProvider->sourceURL();
+        String sourceURL { sourceProvider->sourceURL() };
         auto data = sourceProvider->source().toString();
         auto firstLine = sourceProvider->startPosition().m_line.oneBasedInt();
         dispatchFunctionToObservers([&] (Observer& observer) {
@@ -447,26 +447,26 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, JSWebAssemblyModule* m
 
     auto baseURL = sourceURLBase(globalObject);
     auto url = info->sourceURL;
-    if (url.isEmpty()) {
+    if (isEmpty(url)) {
         static std::atomic<uint64_t> nextWasmURLIdentifier { 0 };
         auto identifier = ++nextWasmURLIdentifier;
         URL resolvedURL(baseURL, makeString(identifier, ".wasm"_s).releaseImpl());
         if (resolvedURL.isValid())
             url = resolvedURL.string();
         else
-            url = makeString("webassembly:///"_s, identifier, ".wasm"_s);
+            url = makeString("webassembly:///"_s, identifier, ".wasm"_s).releaseImpl();
     }
 
-    Ref sourceProvider = StringSourceProvider::create(emptyString(), SourceOrigin { baseURL }, WTF::move(url), SourceTaintedOrigin::Untainted, TextPosition(), SourceProviderSourceType::WebAssembly);
+    Ref sourceProvider = StringSourceProvider::create(StringImpl::empty(), SourceOrigin { baseURL }, WTF::move(url), SourceTaintedOrigin::Untainted, TextPosition(), SourceProviderSourceType::WebAssembly);
     SourceID sourceID = sourceProvider->asID();
     if (!m_reportedSourceIDs.add(sourceID).isNewEntry)
         return;
 
     Debugger::Script script;
-    script.url = sourceProvider->sourceURL();
-    script.displayName = info->nameSection().moduleName;
+    script.url = String { sourceProvider->sourceURL() };
+    script.displayName = String { info->nameSection().moduleName.get() };
     script.requestIdentifier = info->requestIdentifier;
-    script.sourceMappingURL = info->sourceMappingURL;
+    script.sourceMappingURL = String { info->sourceMappingURL.get() };
     script.sourceProvider = WTF::move(sourceProvider);
     script.isContentScript = isContentScript(globalObject);
 

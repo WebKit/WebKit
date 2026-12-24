@@ -255,30 +255,30 @@ JSGlobalObject* CallFrame::globalObjectOfClosestCodeBlock(VM& vm, CallFrame* cal
     return nullptr;
 }
 
-String CallFrame::friendlyFunctionName()
+RefPtr<StringImpl> CallFrame::friendlyFunctionName()
 {
     if (this->isNativeCalleeFrame())
-        return emptyString();
+        return StringImpl::empty();
 
     CodeBlock* codeBlock = this->codeBlock();
     if (!codeBlock)
-        return emptyString();
+        return StringImpl::empty();
 
     switch (codeBlock->codeType()) {
     case EvalCode:
-        return "eval code"_s;
+        return "eval code"_si;
     case ModuleCode:
-        return "module code"_s;
+        return "module code"_si;
     case GlobalCode:
-        return "global code"_s;
+        return "global code"_si;
     case FunctionCode:
         if (jsCallee())
             return getCalculatedDisplayName(codeBlock->vm(), jsCallee());
-        return emptyString();
+        return StringImpl::empty();
     }
 
     ASSERT_NOT_REACHED();
-    return emptyString();
+    return StringImpl::empty();
 }
 
 void CallFrame::dump(PrintStream& out) const
@@ -317,11 +317,11 @@ void CallFrame::dump(PrintStream& out) const
 
         out.print(")");
 
-        String source = codeBlock->ownerExecutable()->sourceURL();
-        if (!source.isEmpty()) {
+        RefPtr<StringImpl> source = codeBlock->ownerExecutable()->sourceURL();
+        if (!isEmpty(source)) {
             out.print(" at ");
 
-            URL url = URL(source.impl());
+            URL url = URL(source.get());
             if (url.hasPath())
                 out.print(url.lastPathComponent());
             else

@@ -135,8 +135,8 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
             } else {
                 auto code = globalObject->globalObjectMethodTable()->codeForEval(globalObject, program);
                 RETURN_IF_EXCEPTION(scope, { });
-                if (!code.isNull()) {
-                    programString = jsString(vm, code.impl());
+                if (code) {
+                    programString = jsString(vm, WTF::move(code));
                     isTrusted = true;
                 }
             }
@@ -162,7 +162,7 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
         auto programSource = programString->value(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
         globalObject->globalObjectMethodTable()->reportViolationForUnsafeEval(globalObject, programSource->get());
-        throwException(globalObject, scope, createEvalError(globalObject, globalObject->evalDisabledErrorMessage().impl()));
+        throwException(globalObject, scope, createEvalError(globalObject, protect(globalObject->evalDisabledErrorMessage()).get()));
         return { };
     }
 
@@ -177,20 +177,20 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
         // content StringImpl to be deref'd if when the JSString is swept.
         DeferGC deferGC(vm);
 
-        String programSource = programStr->get();
+        RefPtr<StringImpl> programSource = programStr->get();
         if (SourceProfiler::isActive()) [[unlikely]] {
             SourceTaintedness sourceTaintedOrigin = computeNewSourceTaintednessFromStack(vm, callFrame);
-            auto source = makeSource(programSource, callerBaselineCodeBlock->source().provider()->sourceOrigin(), sourceTaintedOrigin);
+            auto source = makeSource(RefPtr { programSource }, callerBaselineCodeBlock->source().provider()->sourceOrigin(), sourceTaintedOrigin);
             SourceProfiler::profile(SourceProfiler::Type::Eval, globalObject, source);
         }
 
         if (!(lexicallyScopedFeatures & StrictModeLexicallyScopedFeature)) {
             JSValue parsedValue;
-            if (programSource.is8Bit()) {
-                LiteralParser<Latin1Character, JSONReviverMode::Disabled> preparser(globalObject, programSource.span8(), SloppyJSON, callerBaselineCodeBlock);
+            if (programSource->is8Bit()) {
+                LiteralParser<Latin1Character, JSONReviverMode::Disabled> preparser(globalObject, programSource->span8(), SloppyJSON, callerBaselineCodeBlock);
                 parsedValue = preparser.tryEval();
             } else {
-                LiteralParser<char16_t, JSONReviverMode::Disabled> preparser(globalObject, programSource.span16(), SloppyJSON, callerBaselineCodeBlock);
+                LiteralParser<char16_t, JSONReviverMode::Disabled> preparser(globalObject, programSource->span16(), SloppyJSON, callerBaselineCodeBlock);
                 parsedValue = preparser.tryEval();
 
             }
@@ -221,7 +221,7 @@ JSValue eval(CallFrame* callFrame, JSValue thisValue, JSScope* callerScopeChain,
         else
             evalContextType = EvalContextType::None;
 
-        eval = DirectEvalExecutable::create(globalObject, makeSource(programSource, callerBaselineCodeBlock->source().provider()->sourceOrigin(), sourceTaintedOrigin), lexicallyScopedFeatures, derivedContextType, callerUnlinkedCodeBlock->needsClassFieldInitializer(), callerUnlinkedCodeBlock->privateBrandRequirement(), isArrowFunctionContext, callerBaselineCodeBlock->ownerExecutable()->isInsideOrdinaryFunction(), evalContextType, &variablesUnderTDZ, &privateNameEnvironment);
+        eval = DirectEvalExecutable::create(globalObject, makeSource(WTF::move(programSource), callerBaselineCodeBlock->source().provider()->sourceOrigin(), sourceTaintedOrigin), lexicallyScopedFeatures, derivedContextType, callerUnlinkedCodeBlock->needsClassFieldInitializer(), callerUnlinkedCodeBlock->privateBrandRequirement(), isArrowFunctionContext, callerBaselineCodeBlock->ownerExecutable()->isInsideOrdinaryFunction(), evalContextType, &variablesUnderTDZ, &privateNameEnvironment);
         EXCEPTION_ASSERT(!!scope.exception() == !eval);
         if (!eval) [[unlikely]]
             return { };
@@ -789,7 +789,7 @@ void Interpreter::getStackTrace(JSCell* owner, Vector<StackFrame>& results, size
     }
 }
 
-String Interpreter::stackTraceAsString(VM& vm, const Vector<StackFrame>& stackTrace)
+RefPtr<StringImpl> Interpreter::stackTraceAsString(VM& vm, const Vector<StackFrame>& stackTrace)
 {
     StringBuilder builder;
     for (unsigned i = 0; i < stackTrace.size(); i++) {
@@ -797,7 +797,7 @@ String Interpreter::stackTraceAsString(VM& vm, const Vector<StackFrame>& stackTr
         if (i != stackTrace.size() - 1)
             builder.append('\n');
     }
-    return WTF::move(builder).toString();
+    return builder.releaseStringImpl();
 }
 
 ALWAYS_INLINE static HandlerInfo* findExceptionHandler(StackVisitor& visitor, CodeBlock* codeBlock, RequiredHandler requiredHandler)

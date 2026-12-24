@@ -214,7 +214,7 @@ NODELETE static ALWAYS_INLINE bool isPrivateFieldName(UniquedStringImpl* uid)
 }
 
 template <typename LexerType>
-std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<LexerType>::parseInner(const Identifier& calleeName, ParsingContext parsingContext, std::optional<int> functionConstructorParametersEndPosition, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* classElementDefinitions, const PrivateNameEnvironment* parentScopePrivateNames)
+std::expected<typename Parser<LexerType>::ParseInnerResult, RefPtr<StringImpl>> Parser<LexerType>::parseInner(const Identifier& calleeName, ParsingContext parsingContext, std::optional<int> functionConstructorParametersEndPosition, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* classElementDefinitions, const PrivateNameEnvironment* parentScopePrivateNames)
 {
     ASTBuilder context(const_cast<VM&>(m_vm), m_parserArena, const_cast<SourceCode*>(m_source));
     SourceParseMode parseMode = sourceParseMode();
@@ -288,10 +288,10 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<Lexer
 
     bool validEnding = consume(EOFTOK);
     if (!sourceElements || !validEnding)
-        return makeUnexpected(hasError() ? m_errorMessage : "Parser error"_s);
+        return makeUnexpected(hasError() ? m_errorMessage : "Parser error"_si);
 
     if (!m_lexer->isReparsingFunction() && m_seenPrivateNameUse) {
-        String errorMessage;
+        RefPtr<StringImpl> errorMessage;
         scope->forEachUsedVariable([&] (UniquedStringImpl* impl) {
             if (!isPrivateFieldName(impl))
                 return IterationStatus::Continue;
@@ -299,11 +299,11 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<Lexer
                 return IterationStatus::Continue;
             if (scope->lexicalVariables().contains(impl))
                 return IterationStatus::Continue;
-            errorMessage = makeString("Cannot reference undeclared private names: \""_s, StringView(impl), '"');
+            errorMessage = makeString("Cannot reference undeclared private names: \""_s, StringView(impl), '"').releaseImpl();
             return IterationStatus::Done;
         });
-        if (!errorMessage.isNull())
-            return makeUnexpected(errorMessage);
+        if (errorMessage)
+            return makeUnexpected(WTF::move(errorMessage));
     }
 
     UniquedStringImplPtrSet usedPrivateNames;
@@ -5462,7 +5462,7 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parsePrimaryExpre
         TreeExpression re = context.createRegExp(location, pattern, flags, start, skipSyntaxCheck);
         if (!re) [[unlikely]] {
             Yarr::ErrorCode errorCode = Yarr::checkSyntax(StringView { pattern }, StringView { flags });
-            regexFail(String::fromLatin1(Yarr::errorMessage(errorCode)));
+            regexFail(StringImpl::fromLatin1(Yarr::errorMessage(errorCode)));
         }
         return re;
     }

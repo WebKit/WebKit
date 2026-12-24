@@ -115,10 +115,10 @@ extern "C" {
     JSC_DECLARE_HOST_FUNCTION(pinballHandlerRejectFunction);
 }
 
-static JSFunctionWithFields* createHandler(VM& vm, JSGlobalObject* globalObject, PinballCompletion* pinballCompletion, NativeFunction function, const String name)
+static JSFunctionWithFields* createHandler(VM& vm, JSGlobalObject* globalObject, PinballCompletion* pinballCompletion, NativeFunction function, ASCIILiteral name)
 {
     constexpr unsigned length = 1;
-    NativeExecutable* executable = vm.getHostFunction(function, ImplementationVisibility::Private, NoIntrinsic, callHostFunctionAsConstructor, nullptr, length, name);
+    NativeExecutable* executable = vm.getHostFunction(function, ImplementationVisibility::Private, NoIntrinsic, callHostFunctionAsConstructor, nullptr, length, StringImpl::createOrNull(name).get());
     JSFunctionWithFields* handler = JSFunctionWithFields::create(vm, globalObject, executable);
     handler->setField(vm, JSFunctionWithFields::Field::PromiseHandlerPinballCompletion, pinballCompletion);
     return handler;

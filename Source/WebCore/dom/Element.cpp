@@ -2551,7 +2551,7 @@ void Element::setUserInfo(JSC::JSGlobalObject& globalObject, JSC::JSValue userIn
 {
     auto throwScope = DECLARE_THROW_SCOPE(globalObject.vm());
 
-    auto serializedData = JSONStringify(&globalObject, userInfo, 0);
+    String serializedData = JSONStringify(&globalObject, userInfo, 0);
     if (throwScope.exception())
         return;
 

@@ -102,14 +102,14 @@ bool ModuleInformation::isInstructionStart(uint32_t moduleOffset) const
 RefPtr<StringImpl> ModuleInformation::declaredName() const
 {
     if (debugInfo->cachedDeclaredName)
-        return debugInfo->cachedDeclaredName->impl();
+        return *debugInfo->cachedDeclaredName;
 
     StringBuilder result;
 
-    if (!this->sourceURL.isEmpty()) {
+    if (!isEmpty(this->sourceURL)) {
         // LLDB normalizes "//" -> "/" in library names (FileSpec treats them as paths),
         // so we strip the URL scheme and store only "host/path" to avoid mangling.
-        URL url { this->sourceURL.impl() };
+        URL url { RefPtr { this->sourceURL } };
         if (url.isValid() && !url.host().isEmpty())
             result.append(makeString(url.host(), url.path()));
         else
@@ -117,15 +117,15 @@ RefPtr<StringImpl> ModuleInformation::declaredName() const
     }
 
     const auto& rawName = nameSection().moduleName;
-    if (!rawName.isEmpty()) {
+    if (!isEmpty(rawName)) {
         if (!result.isEmpty())
             result.append(':');
         result.append(rawName);
     }
 
-    debugInfo->cachedDeclaredName = result.toString();
+    debugInfo->cachedDeclaredName = result.releaseStringImpl();
     dataLogLnIf(Options::verboseWasmDebugger(), "[ModuleDebugInfo][declaredName] ", *debugInfo->cachedDeclaredName);
-    return debugInfo->cachedDeclaredName->impl();
+    return *debugInfo->cachedDeclaredName;
 }
 #endif
 

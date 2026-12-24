@@ -230,7 +230,7 @@ JSStringRef JSGlobalContextCopyName(JSGlobalContextRef ctx)
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    RefPtr<StringImpl> name = globalObject->name().impl();
+    RefPtr<StringImpl> name = globalObject->name();
     if (!name)
         return nullptr;
 
@@ -248,7 +248,7 @@ void JSGlobalContextSetName(JSGlobalContextRef ctx, JSStringRef name)
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    globalObject->setName(name ? name->string() : nullptr);
+    globalObject->setName(name ? protect(name->string()) : nullptr);
 }
 
 bool JSGlobalContextIsInspectable(JSGlobalContextRef ctx)
@@ -310,7 +310,7 @@ void JSGlobalContextSetEvalEnabled(JSGlobalContextRef ctx, bool enabled, JSStrin
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    globalObject->setEvalEnabled(enabled, message ? message->string() : nullptr);
+    globalObject->setEvalEnabled(enabled, message ? protect(message->string()) : nullptr);
 }
 
 class BacktraceFunctor {

@@ -824,8 +824,8 @@ void WebProcess::initializeWebProcess(WebProcessCreationParameters&& parameters,
 
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR) && CPU(ARM64)
     if (JSC::Options::enableWasmDebugger()) [[unlikely]] {
-        JSC::Wasm::DebugServer::singleton().startRWI([](const String& response) {
-            return WebKit::WebProcess::singleton().send(Messages::WebProcessProxy::SendWasmDebuggerResponse(response), 0);
+        JSC::Wasm::DebugServer::singleton().startRWI([](StringImpl* response) {
+            return WebKit::WebProcess::singleton().send(Messages::WebProcessProxy::SendWasmDebuggerResponse(String { response }), 0);
         });
         send(Messages::WebProcessProxy::WasmDebugServerReady(), 0);
     }

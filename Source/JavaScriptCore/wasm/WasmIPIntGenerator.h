@@ -46,7 +46,7 @@ enum class ExceptionProposalMode : uint8_t {
 };
 
 JS_EXPORT_PRIVATE void parseForDebugInfo(std::span<const uint8_t>, const RTT&, const ModuleInformation&, FunctionCodeIndex, FunctionDebugInfo&);
-std::expected<void, String> parseAndInitializeIPIntCallee(IPIntCallee&, const ModuleInformation&, ExceptionProposalMode);
+std::expected<void, RefPtr<StringImpl>> parseAndInitializeIPIntCallee(IPIntCallee&, const ModuleInformation&, ExceptionProposalMode);
 
 } // namespace JSC::Wasm
 

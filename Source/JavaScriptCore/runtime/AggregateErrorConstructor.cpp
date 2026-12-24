@@ -63,7 +63,7 @@ ErrorInstance* constructAggregateError(JSGlobalObject* globalObject, VM& vm, Str
 {
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String messageString = message.isUndefined() ? String() : message.toWTFString(globalObject);
+    RefPtr<StringImpl> messageString = message.isUndefined() ? nullptr : message.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     JSValue cause;
@@ -83,7 +83,7 @@ ErrorInstance* constructAggregateError(JSGlobalObject* globalObject, VM& vm, Str
 
     auto* array = constructArray(globalObject, static_cast<ArrayAllocationProfile*>(nullptr), errorsList);
     RETURN_IF_EXCEPTION(scope, nullptr);
-    return createAggregateError(vm, structure, array, messageString, cause, appender, type, useCurrentFrame);
+    return createAggregateError(vm, structure, array, messageString.get(), cause, appender, type, useCurrentFrame);
 }
 
 }

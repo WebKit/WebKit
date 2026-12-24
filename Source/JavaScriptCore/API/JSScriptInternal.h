@@ -38,18 +38,18 @@ class JSSourceCode;
 };
 
 namespace WTF {
-class String;
+class StringImpl;
 };
 
 @interface JSScript(Internal)
 
 - (instancetype)init;
 - (unsigned)hash;
-- (const WTF::String&)source;
+- (WTF::StringImpl*)source;
 - (RefPtr<JSC::CachedBytecode>)cachedBytecode;
 - (JSC::JSSourceCode*)jsSourceCode;
 - (JSC::SourceCode)sourceCode;
-- (BOOL)writeCache:(String&)error;
+- (BOOL)writeCache:(RefPtr<WTF::StringImpl>&)error;
 
 @end
 

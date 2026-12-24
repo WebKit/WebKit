@@ -59,13 +59,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(Breakpoint);
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(DebugState);
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(StopData);
 
-String stringToHex(StringView str)
+RefPtr<StringImpl> stringToHex(StringView str)
 {
     StringBuilder result;
     auto utf8 = makeUTF8CString(str);
     for (auto c : utf8.span())
         result.append(hex(byteCast<uint8_t>(c), 2, Lowercase));
-    return result.toString();
+    return result.releaseStringImpl();
 }
 
 void logWasmLocalValue(size_t index, const JSC::IPInt::IPIntLocal& local, const Wasm::Type& localType)
@@ -158,7 +158,7 @@ static const uint8_t* savedWasmToJSPC(CallFrame* wasmToJSFrame)
     return WTF::unalignedLoad<const uint8_t*>(reinterpret_cast<const uint8_t*>(wasmToJSFrame) + Wasm::WasmToJSIPIntReturnPCSlot);
 }
 
-static String hostFunctionNameOf(CallFrame* frame)
+static RefPtr<StringImpl> hostFunctionNameOf(CallFrame* frame)
 {
     auto* callee = frame->jsCallee();
     if (callee && callee->inherits<JSFunction>()) {
@@ -166,7 +166,7 @@ static String hostFunctionNameOf(CallFrame* frame)
         if (function->isHostFunction())
             return uncheckedDowncast<NativeExecutable>(function->executable())->name();
     }
-    return "<no code block>"_str;
+    return "<no code block>"_si;
 }
 
 // Null for a JS frame including a host function, which is an ordinary cell callee -- or an IC.

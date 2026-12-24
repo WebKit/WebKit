@@ -131,7 +131,7 @@ static constexpr uint8_t wasmMultiFunctionModuleBytes[] = {
 };
 
 // Helper to convert bytes to JavaScript array string
-static String wasmBytesToJSArray(std::span<const uint8_t> bytes)
+static RefPtr<StringImpl> wasmBytesToJSArray(std::span<const uint8_t> bytes)
 {
     StringBuilder result;
     for (size_t i = 0; i < bytes.size(); ++i) {
@@ -139,14 +139,14 @@ static String wasmBytesToJSArray(std::span<const uint8_t> bytes)
             result.append(',');
         result.append(String::number(bytes[i]));
     }
-    return result.toString();
+    return result.releaseStringImpl();
 }
 
 // Multi-VM test script: creates 5 VMs (main + 4 workers) all running WASM in infinite loops
 // Each VM runs a different function from the same module.
-String multiVMSameModuleDifferentFunction()
+StringImpl* multiVMSameModuleDifferentFunction()
 {
-    static NeverDestroyed<String> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
             // WASM module with 5 different functions
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
@@ -180,16 +180,16 @@ String multiVMSameModuleDifferentFunction()
             // Main thread also runs func1 in loop until $.shouldExit() returns true
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s));
+        )script"_s).releaseImpl());
 
-    return cachedScript;
+    return cachedScript->get();
 }
 
 // Multi-VM test script: creates 5 VMs (main + 4 workers) all running WASM in infinite loops
 // All VMs run the same function (func1) from the same module.
-String multiVMSameModuleSameFunction()
+StringImpl* multiVMSameModuleSameFunction()
 {
-    static NeverDestroyed<String> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
             // WASM module with 5 functions, but all VMs will run func1
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
@@ -222,16 +222,16 @@ String multiVMSameModuleSameFunction()
             // Main thread also runs func1 in loop until $.shouldExit() returns true
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s));
+        )script"_s).releaseImpl());
 
-    return cachedScript;
+    return cachedScript->get();
 }
 
 // Multi-VM test script: creates 5 VMs (main + 4 workers) all running WASM in infinite loops
 // Each worker holds two live instances of its module, so a module lookup can be ambiguous.
-String multiVMMultipleInstancesPerModule()
+StringImpl* multiVMMultipleInstancesPerModule()
 {
-    static NeverDestroyed<String> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
             R"script(]);
@@ -264,16 +264,16 @@ String multiVMMultipleInstancesPerModule()
             // Main thread also runs func1 in loop until $.shouldExit() returns true
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s));
+        )script"_s).releaseImpl());
 
-    return cachedScript;
+    return cachedScript->get();
 }
 
 // The main VM runs func1 in a loop. The worker creates an instance, passes it to $.holdDestructionOf() and
 // returns, so its ~VM() blocks while the instance is still alive.
-String multiVMWorkerDestroyedWithInstance()
+StringImpl* multiVMWorkerDestroyedWithInstance()
 {
-    static NeverDestroyed<String> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
             const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
             R"script(])), { });
@@ -287,9 +287,9 @@ String multiVMWorkerDestroyedWithInstance()
 
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s));
+        )script"_s).releaseImpl());
 
-    return cachedScript;
+    return cachedScript->get();
 }
 
 // ========== Test Script Registry ==========

@@ -600,7 +600,7 @@ private:
         if (!m_graphDump) {
             StringPrintStream out;
             m_graph.dump(out);
-            m_graphDump = out.tryToString().value_or("<out of memory while dumping graph>"_s);
+            m_graphDump = out.tryToString().value_or("<out of memory while dumping graph>"_si);
         }
 
         switch (node->op()) {
@@ -671,7 +671,7 @@ private:
 
             unsigned highChildIndex = node->index();
 
-            String graphDump = m_graphDump;
+            RefPtr<StringImpl> graphDump = m_graphDump;
 
             PatchpointValue* patchpoint = m_out.patchpoint(Void);
             patchpoint->effects = Effects::none();
@@ -8718,9 +8718,9 @@ IGNORE_CLANG_WARNINGS_END
             m_out.jump(checkSearchRopeString);
 
             RefPtr<AtomStringImpl> constantSearchAtom;
-            if (String searchStr = searchElementEdge->tryGetString(); !searchStr.isNull()) {
-                if (searchStr.impl()->isAtom() || searchStr.length() <= Graph::maxFoldedIdentifierLength) {
-                    constantSearchAtom = AtomStringImpl::add(searchStr.impl());
+            if (RefPtr searchStr = searchElementEdge->tryGetString()) {
+                if (searchStr->isAtom() || searchStr->length() <= Graph::maxFoldedIdentifierLength) {
+                    constantSearchAtom = AtomStringImpl::add(searchStr.get());
                     m_graph.identifiers().ensure(constantSearchAtom.get());
                 }
             }
@@ -12699,9 +12699,9 @@ IGNORE_CLANG_WARNINGS_END
     void compileStringIndexOf()
     {
         std::optional<char16_t> character;
-        String searchString = m_node->child2()->tryGetString();
-        if (!!searchString && searchString.length() == 1)
-            character = searchString.codeUnitAt(0);
+        RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
+        if (!!searchString && searchString->length() == 1)
+            character = (*searchString)[0];
 
         LValue base = lowString(m_node->child1());
         LValue search = lowString(m_node->child2());
@@ -12763,9 +12763,9 @@ IGNORE_CLANG_WARNINGS_END
     void compileStringLastIndexOf()
     {
         std::optional<char16_t> character;
-        String searchString = m_node->child2()->tryGetString();
-        if (!!searchString && searchString.length() == 1)
-            character = searchString.codeUnitAt(0);
+        RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
+        if (!!searchString && searchString->length() == 1)
+            character = (*searchString)[0];
 
         LValue base = lowString(m_node->child1());
         LValue search = lowString(m_node->child2());
@@ -12904,9 +12904,9 @@ IGNORE_CLANG_WARNINGS_END
         bool isStartsWith = m_node->op() == StringStartsWith;
 
         if (!m_node->child3()) {
-            String search = m_node->child2()->tryGetString();
-            if (!search.isNull() && search.length() >= 1 && search.length() <= maxConstantSearchLength && search.is8Bit()) {
-                compileStringStartsOrEndsWithConstant(isStartsWith, search.span8());
+            RefPtr<StringImpl> search = m_node->child2()->tryGetString();
+            if (search && search->length() >= 1 && search->length() <= maxConstantSearchLength && search->is8Bit()) {
+                compileStringStartsOrEndsWithConstant(isStartsWith, search->span8());
                 return;
             }
         }
@@ -18056,8 +18056,8 @@ IGNORE_CLANG_WARNINGS_END
                     }
                 }
             }
-        } else if (String constStr = m_node->child2()->tryGetString(Graph::maxFoldedIdentifierLength); !constStr.isNull()) {
-            RefPtr<AtomStringImpl> atom = AtomStringImpl::add(constStr.impl());
+        } else if (RefPtr constStr = m_node->child2()->tryGetString(Graph::maxFoldedIdentifierLength)) {
+            RefPtr<AtomStringImpl> atom = AtomStringImpl::add(constStr.get());
             constantUid = atom.get();
             m_graph.identifiers().ensure(constantUid);
         }
@@ -21182,13 +21182,13 @@ IGNORE_CLANG_WARNINGS_END
 
         if (m_node->child3().useKind() == StringUse) {
             const BoyerMooreHorspoolTable<uint8_t>* tablePointer = nullptr;
-            String searchString = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
             if (!!searchString)
-                tablePointer = m_graph.tryAddStringSearchTable8(searchString.impl());
+                tablePointer = m_graph.tryAddStringSearchTable8(searchString.get());
 
-            String replacement = m_node->child3()->tryGetString();
+            RefPtr<StringImpl> replacement = m_node->child3()->tryGetString();
             if (!!replacement) {
-                if (!replacement.length()) {
+                if (!replacement->length()) {
                     LValue string = lowString(m_node->child1());
                     LValue search = lowString(m_node->child2());
                     if (tablePointer)
@@ -21198,7 +21198,7 @@ IGNORE_CLANG_WARNINGS_END
                     return;
                 }
 
-                if (replacement.find('$') == notFound) {
+                if (replacement->find('$') == notFound) {
                     LValue string = lowString(m_node->child1());
                     LValue search = lowString(m_node->child2());
                     LValue replace = lowString(m_node->child3());
@@ -23695,27 +23695,27 @@ IGNORE_CLANG_WARNINGS_END
 
     LValue stringsEqual(LValue leftJSString, LValue rightJSString, Edge leftJSStringEdge = Edge(), Edge rightJSStringEdge = Edge())
     {
-        String leftConst = leftJSStringEdge ? leftJSStringEdge->tryGetString() : String();
-        String rightConst = rightJSStringEdge ? rightJSStringEdge->tryGetString() : String();
+        RefPtr<StringImpl> leftConst = leftJSStringEdge ? leftJSStringEdge->tryGetString() : nullptr;
+        RefPtr<StringImpl> rightConst = rightJSStringEdge ? rightJSStringEdge->tryGetString() : nullptr;
 
-        auto isShortConstant = [](const String& string) {
-            return !string.isNull() && string.length() <= maxInlineConstantStringCompareLength;
+        auto isShortConstant = [](StringImpl* string) {
+            return string && string->length() <= maxInlineConstantStringCompareLength;
         };
-        if (isShortConstant(rightConst) && leftConst.isNull())
-            return stringEqualsShortConstant(leftJSString, leftJSStringEdge, rightJSString, rightConst);
-        if (isShortConstant(leftConst) && rightConst.isNull())
-            return stringEqualsShortConstant(rightJSString, rightJSStringEdge, leftJSString, leftConst);
+        if (isShortConstant(rightConst.get()) && !leftConst)
+            return stringEqualsShortConstant(leftJSString, leftJSStringEdge, rightJSString, rightConst.get());
+        if (isShortConstant(leftConst.get()) && !rightConst)
+            return stringEqualsShortConstant(rightJSString, rightJSStringEdge, leftJSString, leftConst.get());
 
-        auto tryGetAtomConstant = [](const String& constStr) -> RefPtr<AtomStringImpl> {
-            if (constStr.isNull())
+        auto tryGetAtomConstant = [](StringImpl* constStr) -> RefPtr<AtomStringImpl> {
+            if (!constStr)
                 return nullptr;
-            if (constStr.impl()->isAtom())
-                return uncheckedDowncast<AtomStringImpl>(constStr.impl());
-            if (constStr.length() > Graph::maxFoldedIdentifierLength)
+            if (constStr->isAtom())
+                return uncheckedDowncast<AtomStringImpl>(constStr);
+            if (constStr->length() > Graph::maxFoldedIdentifierLength)
                 return nullptr;
-            return AtomStringImpl::add(constStr.impl());
+            return AtomStringImpl::add(constStr);
         };
-        RefPtr leftAtomImpl = tryGetAtomConstant(leftConst);
+        RefPtr leftAtomImpl = tryGetAtomConstant(leftConst.get());
         RefPtr rightAtomImpl = tryGetAtomConstant(rightConst);
         bool leftAtom = !!leftAtomImpl;
         bool rightAtom = !!rightAtomImpl;
@@ -23923,12 +23923,12 @@ IGNORE_CLANG_WARNINGS_END
 
     // Substring ropes are decoded inline rather than calling out, so that a chain like
     // `id === "while" || id === "break"` on a sliced identifier stays free of calls.
-    LValue stringEqualsShortConstant(LValue jsString, Edge edge, LValue constantJSString, const String& constant)
+    LValue stringEqualsShortConstant(LValue jsString, Edge edge, LValue constantJSString, StringImpl* constant)
     {
-        unsigned length = constant.length();
+        unsigned length = constant->length();
         ASSERT(length <= maxInlineConstantStringCompareLength);
         // A constant outside Latin-1 can only equal 16-bit data, so the 16-bit path is not rare for it.
-        bool fitsIn8Bit = constant.containsOnlyLatin1();
+        bool fitsIn8Bit = constant->containsOnlyLatin1();
         auto to16BitCase = fitsIn8Bit ? rarely : unsure;
         auto to8BitCase = fitsIn8Bit ? usually : unsure;
 
@@ -24036,7 +24036,7 @@ IGNORE_CLANG_WARNINGS_END
         std::array<Latin1Character, maxInlineConstantStringCompareLength> characters8 { };
         std::array<char16_t, maxInlineConstantStringCompareLength> characters16 { };
         for (unsigned i = 0; i < length; ++i) {
-            characters16[i] = constant[i];
+            characters16[i] = (*constant)[i];
             characters8[i] = static_cast<Latin1Character>(characters16[i]);
         }
 
@@ -27310,9 +27310,9 @@ IGNORE_CLANG_WARNINGS_END
 
     std::optional<unsigned> tryGetConstantStringLength(Edge edge)
     {
-        String string = edge->tryGetString(StringImpl::MaxLength);
+        RefPtr<StringImpl> string = edge->tryGetString(StringImpl::MaxLength);
         if (!!string)
-            return string.length();
+            return string->length();
         if (JSString* jsString = edge->dynamicCastConstant<JSString*>())
             return jsString->length();
         return std::nullopt;
@@ -29032,7 +29032,7 @@ IGNORE_CLANG_WARNINGS_END
     // These are used for validating AI state.
     HashMap<Node*, NodeSet> m_liveInToNode;
     HashMap<Node*, AbstractValue> m_aiCheckedNodes;
-    String m_graphDump;
+    RefPtr<StringImpl> m_graphDump;
 
     LType m_operationResultTuples[LType::numberOfPrimitiveTypes];
 };

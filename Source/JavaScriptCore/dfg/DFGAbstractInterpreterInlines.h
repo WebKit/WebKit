@@ -422,12 +422,12 @@ bool AbstractInterpreter<AbstractStateType>::handleConstantDivOp(Node* node)
 }
 
 template<typename AbstractStateType>
-String AbstractInterpreter<AbstractStateType>::tryGetConstantString(Node* childNode, JSValue value)
+RefPtr<StringImpl> AbstractInterpreter<AbstractStateType>::tryGetConstantString(Node* childNode, JSValue value)
 {
     if (value) {
         if (value.isString())
-            return String { asString(value)->tryGetValueImpl() };
-        return String();
+            return asString(value)->tryGetValueImpl();
+        return nullptr;
     }
     return childNode->tryGetString(StringImpl::MaxLength);
 }
@@ -1610,8 +1610,8 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         std::optional<uint32_t> hash;
         if (JSValue key = forNode(node->child1()).value())
             hash = concurrentJSMapHash(key);
-        else if (String string = node->child1()->tryGetString(maxConcurrentJSMapHashStringLength); !string.isNull())
-            hash = string.impl()->hash();
+        else if (RefPtr string = node->child1()->tryGetString(maxConcurrentJSMapHashStringLength))
+            hash = string->hash();
         if (hash) {
             // Although C++ code uses uint32_t for the hash, the closest type in DFG IR is Int32
             // and that's what MapHash returns. So, we have to cast to int32_t to avoid large
@@ -2321,20 +2321,20 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
 
         if ((leftConst && leftConst.isString()) || node->child1()->hasLazyJSValue()) {
             if ((rightConst && rightConst.isString()) || node->child2()->hasLazyJSValue()) {
-                String a = tryGetConstantString(node->child1().node(), leftConst);
-                String b = tryGetConstantString(node->child2().node(), rightConst);
-                if (!a.isNull() && !b.isNull()) {
+                RefPtr<StringImpl> a = tryGetConstantString(node->child1().node(), leftConst);
+                RefPtr<StringImpl> b = tryGetConstantString(node->child2().node(), rightConst);
+                if (a && b) {
                     bool result;
                     if (node->op() == CompareEq)
-                        result = WTF::equal(a.impl(), b.impl());
+                        result = WTF::equal(a.get(), b.get());
                     else if (node->op() == CompareLess)
-                        result = codePointCompare(a.impl(), b.impl()) < 0;
+                        result = codePointCompare(a.get(), b.get()) < 0;
                     else if (node->op() == CompareLessEq)
-                        result = codePointCompare(a.impl(), b.impl()) <= 0;
+                        result = codePointCompare(a.get(), b.get()) <= 0;
                     else if (node->op() == CompareGreater)
-                        result = codePointCompare(a.impl(), b.impl()) > 0;
+                        result = codePointCompare(a.get(), b.get()) > 0;
                     else if (node->op() == CompareGreaterEq)
-                        result = codePointCompare(a.impl(), b.impl()) >= 0;
+                        result = codePointCompare(a.get(), b.get()) >= 0;
                     else
                         RELEASE_ASSERT_NOT_REACHED();
                     setConstant(node, jsBoolean(result));
@@ -2528,10 +2528,10 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                 break;
             }
         } else if (leftNode->hasLazyJSValue() || rightNode->hasLazyJSValue()) {
-            String a = tryGetConstantString(leftNode, left);
-            String b = tryGetConstantString(rightNode, right);
-            if (!a.isNull() && !b.isNull()) {
-                setConstant(node, jsBoolean(WTF::equal(a.impl(), b.impl())));
+            RefPtr<StringImpl> a = tryGetConstantString(leftNode, left);
+            RefPtr<StringImpl> b = tryGetConstantString(rightNode, right);
+            if (a && b) {
+                setConstant(node, jsBoolean(WTF::equal(a.get(), b.get())));
                 break;
             }
         }

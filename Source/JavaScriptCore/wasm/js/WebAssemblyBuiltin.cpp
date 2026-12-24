@@ -118,7 +118,7 @@ void WebAssemblyBuiltinSet::finalizeCreation()
         m_builtinsByName.add(builtinName, &builtin);
 
         // Create a simulated wasm name section entry for the builtin
-        m_nameSection->functionNames[i] = makeString(m_qualifiedName, '.', builtinName);
+        m_nameSection->functionNames[i] = makeString(m_qualifiedName, '.', builtinName).releaseImpl();
         builtin.m_wasmName = &m_nameSection->functionNames[i];
         builtin.m_nameSection = m_nameSection.ptr();
         // Effectively leaked, which is okay because builtins live forever
