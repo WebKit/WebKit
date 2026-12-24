@@ -1349,12 +1349,7 @@ webkit.org/b/325851 accessibility/element-reflection-ariaowns.html [ Pass Failur
 # Failures related with ENABLE_CSS_COMPOSITING=ON
 webkit.org/b/169916 css3/blending/blend-mode-clip-accelerated-blending-canvas.html [ Failure ]
 
-compositing/repaint/needs-no-display-volatile.html [ ImageOnlyFailure Pass ]
-
 compositing/repaint/copy-forward-dirty-region-purged-backbuffer.html [ ImageOnlyFailure Pass ]
-compositing/repaint/copy-forward-clear-rect.html [ ImageOnlyFailure Pass ]
-compositing/repaint/copy-forward-dirty-region-purged.html [ ImageOnlyFailure Pass ]
-compositing/repaint/not-self-painting-layer-stops-compositing.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/315259 [ Release ] compositing/debug-borders-dynamic.html [ Pass ImageOnlyFailure ]
 
@@ -1548,8 +1543,6 @@ imported/w3c/web-platform-tests/css/css-multicol/multicol-scroll-content.html [ 
 
 webkit.org/b/318778 [ Release ] fast/body-propagation/background-color/009.html [ ImageOnlyFailure Pass ]
 
-webkit.org/b/319325 fast/body-propagation/background-color/010.html [ ImageOnlyFailure Pass ]
-
 webkit.org/b/322946 imported/w3c/web-platform-tests/css/css-anchor-position/transform-011.html [ Failure Pass ]
 webkit.org/b/322946 imported/w3c/web-platform-tests/css/css-anchor-position/transform-012.html [ Failure Pass ]
 
@@ -1620,8 +1613,6 @@ editing/input/compositionend-after-clicking-outside-editable.html [ Failure ]
 editing/input/compositionend-data-after-aborting-composition.html [ Failure ]
 
 webkit.org/b/179261 editing/selection/drag-to-contenteditable-iframe.html [ Timeout ]
-
-webkit.org/b/312533 editing/selection/first-letter-selection-painting.html [ ImageOnlyFailure Pass ]
 
 # Requires support for testing text replacement
 webkit.org/b/144690 editing/spelling/text-replacement-after-typing-to-word.html [ Skip ]
@@ -2522,10 +2513,6 @@ webkit.org/b/296730 fast/repaint/no-animation-outside-viewport-subframe.html [ F
 webkit.org/b/298636 fast/repaint/fixed-move-after-keyboard-scroll.html [ Skip ] # Timeout
 
 webkit.org/b/304402 fast/repaint/translate-animation-repaint.html [ Failure ]
-
-webkit.org/b/308098 fast/repaint/hdpi-box-border-on-transition-paint.html [ ImageOnlyFailure Pass ]
-
-webkit.org/b/337064 css3/filters/filter-repaint-software-filter-composited-descendant.html [ ImageOnlyFailure Pass ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Repaint-related bugs
@@ -4766,8 +4753,6 @@ http/tests/performance/performance-resource-timing-redirection-cross-origin-medi
 
 webkit.org/b/304180 media/modern-media-controls/tracks-support/on-off-text-track.html [ Failure ]
 
-webkit.org/b/304615 [ Release ] fast/repaint/missing-out-of-flow-repaint-on-destroy.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/304619 http/wpt/service-workers/service-worker-preload-when-not-activated.https.html [ Failure Pass Timeout ]
 # Crash: webkit.org/b/333728
 webkit.org/b/304619 http/wpt/service-workers/service-worker-different-process.https.html [ Crash Failure Pass Timeout ]
@@ -4853,8 +4838,6 @@ webkit.org/b/308480 http/wpt/service-workers/navigation-preload-without-worker-c
 
 webkit.org/b/308538 resize-observer/resize-observer-keeps-js-wrapper-of-target-alive.html [ Pass Failure ]
 
-webkit.org/b/308633 fast/scrolling/scroll-corner-update-on-direction-change.html [ ImageOnlyFailure Pass ]
-
 webkit.org/b/309259 [ Release ] webrtc/canvas-to-peer-connection-vp8-2d.html [ Pass Failure Crash Timeout ]
 
 webkit.org/b/309469 imported/w3c/web-platform-tests/svg/shapes/reftests/pathlength-002.svg [ ImageOnlyFailure ]
@@ -4888,7 +4871,6 @@ webkit.org/b/310543 fast/css/caret-color-inherit.html [ ImageOnlyFailure ]
 webkit.org/b/310543 fast/css/caret-color-span-inside-editable-parent.html [ ImageOnlyFailure ]
 webkit.org/b/310543 fast/css/caret-color-with-inherited-color-property.html [ ImageOnlyFailure ]
 webkit.org/b/310543 fast/css/caret-color-with-initial-color-property.html [ ImageOnlyFailure ]
-webkit.org/b/310543 fast/repaint/body-innerhtml-quirks-mode.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/310742 imported/w3c/web-platform-tests/IndexedDB/blob-valid-before-commit.any.html [ Pass Failure ]
 imported/w3c/web-platform-tests/editing/other/fire-selection-change-on-deleting-empty-element.html [ Pass ]
@@ -5009,10 +4991,6 @@ webkit.org/b/317010 [ x86_64 ] imported/w3c/web-platform-tests/largest-contentfu
 webkit.org/b/317010 [ x86_64 ] imported/w3c/web-platform-tests/largest-contentful-paint/web-font-styled-text-resize-swap-subnode.html [ Skip ]
 webkit.org/b/317010 [ x86_64 ] imported/w3c/web-platform-tests/largest-contentful-paint/web-font-styled-text-resize-swap.html [ Skip ]
 
-webkit.org/b/317119 fast/repaint/align-content-center-in-composited-layer.html [ Pass ImageOnlyFailure ]
-webkit.org/b/317119 fast/repaint/layer-repaint-with-layout-delta-1.html [ Pass ImageOnlyFailure ]
-webkit.org/b/317119 fast/repaint/layer-repaint-with-layout-delta-2.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/318872 fullscreen/full-screen-request-removed.html [ Pass Crash Timeout ]
 webkit.org/b/318872 fullscreen/full-screen-restrictions.html [ Pass Crash ]
 webkit.org/b/318872 fullscreen/full-screen-disables-viewport-clipping.html [ Pass Crash ImageOnlyFailure ]
@@ -5039,7 +5017,6 @@ webkit.org/b/319008 imported/w3c/web-platform-tests/fetch/local-network-access/w
 webkit.org/b/319051 imported/w3c/web-platform-tests/uievents/mouse/mouse_boundary_events_after_removing_last_over_element.html [ Failure Pass ]
 webkit.org/b/319053 [ Debug ] media/video-playback-restriction-play-before-load.html [ Failure Pass ]
 webkit.org/b/319310 [ Debug ] fast/repaint/iframe-avoid-redundant-repaint.html [ Failure Pass ]
-webkit.org/b/319311 [ Debug ] fast/repaint/missing-out-of-flow-repaint-on-destroy.html [ Pass ImageOnlyFailure ]
 webkit.org/b/319312 [ Debug ] workers/bomb.html [ Skip ]
 
 

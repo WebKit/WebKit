@@ -239,9 +239,6 @@ void LayerTreeHost::updateRendering()
         applyTransientZoomToLayers(m_transientZoomScale, m_transientZoomOrigin);
 #endif
 
-    if (RefPtr drawingArea = page->drawingArea())
-        drawingArea->dispatchPendingCallbacksAfterEnsuringDrawing();
-
     bool sceneNeedsComposition = m_sceneState->flush(m_renderingUpdateID);
     m_tileManager->didFinishRenderingUpdate();
     if (m_compositionRequired || m_pendingResize || m_forceFrameSync || sceneNeedsComposition)
@@ -503,7 +500,11 @@ void LayerTreeHost::requestCompositionForRenderingUpdate()
 {
     ASSERT(canUpdateRendering());
     m_pendingRenderingUpdates.append(m_renderingUpdateID);
-    m_compositor->requestCompositionForRenderingUpdate(m_renderingUpdateID);
+
+    Vector<IPC::AsyncReplyID> presentationCallbackIDs;
+    if (RefPtr drawingArea = protect(m_webPage)->drawingArea())
+        presentationCallbackIDs = drawingArea->takePendingCallbacksAfterEnsuringDrawing();
+    m_compositor->requestCompositionForRenderingUpdate(m_renderingUpdateID, WTF::move(presentationCallbackIDs));
     WTFEmitSignpost(this, RequestCompositionForRenderingUpdate, "renderingUpdateID %" PRIu64, m_renderingUpdateID);
 }
 

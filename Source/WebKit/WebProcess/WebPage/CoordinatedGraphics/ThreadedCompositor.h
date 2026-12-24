@@ -26,6 +26,8 @@
 #pragma once
 
 #if USE(COORDINATED_GRAPHICS)
+#include "AsyncReplyID.h"
+#include "DrawingAreaInfo.h"
 #include <WebCore/CoordinatedCompositionReason.h>
 #include <WebCore/Damage.h>
 #include <WebCore/DisplayUpdate.h>
@@ -84,7 +86,7 @@ public:
     void pendingTilesDidChange();
     void preRenderedTilesDidChange();
 
-    void requestCompositionForRenderingUpdate(uint64_t);
+    void requestCompositionForRenderingUpdate(uint64_t, Vector<IPC::AsyncReplyID>&& presentationCallbackIDs);
     void requestComposition(WebCore::CompositionReason);
     RunLoop* runLoop();
 
@@ -124,6 +126,9 @@ private:
     TargetContents paintToCurrentGLContext(const OptionSet<WebCore::CompositionReason>&);
     void frameComplete();
 
+    void dispatchPresentationCallbacks(const Vector<IPC::AsyncReplyID>&);
+    void dispatchPendingPresentationCallbacks();
+
     void didCompositeRunLoopObserverFired();
 
     void initializeFPSCounter();
@@ -137,6 +142,7 @@ private:
     bool damageUsedForCompositing() const;
 
     const Ref<WorkQueue> m_workQueue;
+    const DrawingAreaIdentifier m_drawingAreaIdentifier;
     CheckedPtr<LayerTreeHost> m_layerTreeHost;
     RefPtr<AcceleratedSurface> m_surface;
     RefPtr<CoordinatedSceneState> m_sceneState;
@@ -157,13 +163,18 @@ private:
     };
     static ASCIILiteral stateToString(State);
 
+    struct PendingRenderingUpdate {
+        uint64_t id { 0 };
+        Vector<IPC::AsyncReplyID> presentationCallbackIDs;
+    };
+
     struct {
         mutable Lock lock;
         State state WTF_GUARDED_BY_LOCK(lock) { State::Idle };
         bool isRenderTimerActive WTF_GUARDED_BY_LOCK(lock) { false };
         bool isWaitingForTiles WTF_GUARDED_BY_LOCK(lock) { false };
         OptionSet<WebCore::CompositionReason> reasons WTF_GUARDED_BY_LOCK(lock);
-        Vector<uint64_t, 2> renderingUpdates WTF_GUARDED_BY_LOCK(lock);
+        Vector<PendingRenderingUpdate, 2> renderingUpdates WTF_GUARDED_BY_LOCK(lock);
     } m_state;
 
     RunLoop::Timer m_renderTimer;

@@ -564,9 +564,6 @@ fullscreen/full-screen-enter-while-exiting-multiple-elements.html [ Pass Timeout
 # FIXME: split the expectations once we have a separate baseline.
 fast/events/touch/touch-inside-iframe-scrolled.html [ Pass Timeout ]
 
-# testRunner.dontForceRepaint makes these tests flaky with WPE Platform API.
-compositing/repaint/copy-forward-dirty-region.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/304405 http/tests/scroll-to-text-fragment/clear-on-new-fragment-navigation.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/102463 fast/forms/validation-message-appearance.html [ Failure Pass ]
