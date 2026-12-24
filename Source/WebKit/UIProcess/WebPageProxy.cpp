@@ -2689,8 +2689,11 @@ void WebPageProxy::loadRequestWithNavigationShared(Ref<WebProcessProxy>&& proces
     if (auto& action = navigation.lastNavigationAction()) {
         loadParameters.hadUserGesture = action->userGestureTokenIdentifier.has_value();
         loadParameters.requester = action->requester;
-        if (m_inspectorController->hasFrontends() && shouldTreatAsContinuingLoad != ShouldTreatAsContinuingLoad::No && !existingNetworkResourceLoadIdentifierToResume)
-            loadParameters.redirectResponseForInspector = action->redirectResponse;
+    }
+    if (shouldTreatAsContinuingLoad != ShouldTreatAsContinuingLoad::No && !existingNetworkResourceLoadIdentifierToResume) {
+        auto redirectHandoffForInspector = m_inspectorController->prepareRedirectHandoffForNavigation(navigation, process);
+        loadParameters.redirectResponseForInspector = WTF::move(redirectHandoffForInspector.redirectResponse);
+        loadParameters.continuedRequestIdForInspector = WTF::move(redirectHandoffForInspector.continuedRequestId);
     }
     if (shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision || shouldTreatAsContinuingLoad == ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted) {
         loadParameters.originalRequest = navigation.originalRequest();
@@ -7299,8 +7302,14 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             // Do this before dropping the provisional frame, which can clear the initiating process's navigations.
             if (loadContinuingInNonInitiatingProcess)
                 navigation->setProcessID(processNavigatingTo->coreProcessIdentifier());
-            if (!provisionalFrameForNavigation)
+            if (!provisionalFrameForNavigation) {
+                // The provisional frame's process asked for this decision, but the load continues in the frame's process. Say so
+                // before destroying the provisional frame, so that it does not report the load as failed.
+                if (RefPtr provisionalFrame = frame->provisionalFrame(); loadContinuingInNonInitiatingProcess && provisionalFrame && provisionalFrame->navigationID() == navigation->navigationID()
+                    && provisionalFrame->process().coreProcessIdentifier() == processInitiatingNavigation->coreProcessIdentifier())
+                    receivedPolicyDecision(processInitiatingNavigation, PolicyAction::LoadWillContinueInAnotherProcess, navigation.ptr(), std::nullopt, navigationAction.copyRef(), WillContinueLoadInNewProcess::Yes, std::nullopt, std::exchange(message, std::nullopt), std::exchange(completionHandler, { }));
                 frame->takeProvisionalFrame();
+            }
             // This navigation supersedes any pending cross-site main frame load in a provisional page. Cancel it now so that
             // the frame's provisional load process is its own process again and its DidStartProvisionalLoadForFrame isn't ignored.
             if (RefPtr provisionalPage = m_provisionalPage; preferences->siteIsolationEnabled() && frame->isMainFrame() && provisionalPage && !provisionalPage->hasActiveLoadForNavigation(navigation)) {
@@ -7415,6 +7424,9 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             loadParameters.isHandledByAboutSchemeHandler = m_aboutSchemeHandler->canHandleURL(loadParameters.request.url());
             if (auto& action = navigation->lastNavigationAction())
                 loadParameters.requester = action->requester;
+            auto redirectHandoffForInspector = m_inspectorController->prepareRedirectHandoffForNavigation(navigation, processNavigatingTo);
+            loadParameters.redirectResponseForInspector = WTF::move(redirectHandoffForInspector.redirectResponse);
+            loadParameters.continuedRequestIdForInspector = WTF::move(redirectHandoffForInspector.continuedRequestId);
             if (navigation->currentRequestIsRedirect())
                 loadParameters.originalRequest = navigation->originalRequest();
             loadParameters.unpartitionedStorageSite = navigation->unpartitionedStorageSite();
@@ -7424,6 +7436,10 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
 
             processNavigatingTo->send(Messages::WebPage::LoadRequest(WTF::move(loadParameters)), webPageIDInProcess(processNavigatingTo));
         }
+
+        // The initiating process was answered above, when its provisional frame was dropped.
+        if (!completionHandler)
+            return;
 
         RefPtr item = navigation->reloadItem() ? navigation->reloadItem() : navigation->targetItem();
         std::optional<SandboxExtension::Handle> optionalHandle;
@@ -8122,6 +8138,11 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         //     Set documentState's about base URL to initiatorBaseURLSnapshot.
         auto shouldTreatAsContinuingLoad = isProcessSwappingOnNavigationResponse || navigation.currentRequestIsRedirect() ? WebCore::ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted : WebCore::ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision;
 
+        // As in loadRequestWithNavigationShared, a redirected load stays one request in Web Inspector.
+        WebPageInspectorController::RedirectHandoff redirectHandoffForInspector;
+        if (!existingNetworkResourceLoadIdentifierToResume)
+            redirectHandoffForInspector = m_inspectorController->prepareRedirectHandoffForNavigation(navigation, newProcess);
+
         // When a child frame's Back/Forward navigation triggers a process swap (Site Isolation),
         // send GoToBackForwardItem so the new process performs a proper history navigation using
         // the FrameState stored on the Navigation object.
@@ -8140,11 +8161,12 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
                 agentClusterAssignment = navigation.agentClusterAssignment(),
                 lastNavigationWasAppInitiated = m_lastNavigationWasAppInitiated,
                 publicSuffix = WTF::move(publicSuffix),
+                redirectHandoffForInspector = WTF::move(redirectHandoffForInspector),
                 newProcess = newProcess.copyRef(),
                 preventProcessShutdownScope = newProcess->shutdownPreventingScope()
             ] (std::optional<PageIdentifier> pageID) mutable {
                 if (pageID)
-                    newProcess->sendWithAsyncReply(Messages::WebPage::GoToBackForwardItem({ navigationID, frameState.releaseNonNull(), FrameLoadType::IndexedBackForward, shouldTreatAsContinuingLoad, std::nullopt, lastNavigationWasAppInitiated, ShouldRestoreFromBackForwardCache::Unspecified, existingNetworkResourceLoadIdentifierToResume, WTF::move(publicSuffix), { }, agentClusterAssignment, WTF::move(redirectedRequest) }), [](FrameTraversalResult) { }, *pageID);
+                    newProcess->sendWithAsyncReply(Messages::WebPage::GoToBackForwardItem({ navigationID, frameState.releaseNonNull(), FrameLoadType::IndexedBackForward, shouldTreatAsContinuingLoad, std::nullopt, lastNavigationWasAppInitiated, ShouldRestoreFromBackForwardCache::Unspecified, existingNetworkResourceLoadIdentifierToResume, WTF::move(publicSuffix), { }, agentClusterAssignment, WTF::move(redirectedRequest), WTF::move(redirectHandoffForInspector.redirectResponse), WTF::move(redirectHandoffForInspector.continuedRequestId) }), [](FrameTraversalResult) { }, *pageID);
             });
             return;
         }
@@ -8178,6 +8200,8 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         loadParameters.unpartitionedStorageSite = navigation.unpartitionedStorageSite();
         loadParameters.agentClusterAssignment = navigation.agentClusterAssignment();
         loadParameters.existingNetworkResourceLoadIdentifierToResume = existingNetworkResourceLoadIdentifierToResume;
+        loadParameters.redirectResponseForInspector = WTF::move(redirectHandoffForInspector.redirectResponse);
+        loadParameters.continuedRequestIdForInspector = WTF::move(redirectHandoffForInspector.continuedRequestId);
         loadParameters.contentExtensionsDisabledByReload = frame.isMainFrame() && !navigation.userContentExtensionsEnabled();
 
         if (isPendingInitialHistoryItem && frame.parentFrame())
@@ -13334,6 +13358,8 @@ void WebPageProxy::decidePolicyForNavigationAction(Ref<WebProcessProxy>&& proces
 
     navigation->setCurrentRequest(ResourceRequest(request));
     navigation->setLastNavigationAction(navigationActionData, RefPtr { hitTestJSHandle });
+    if (!navigationActionData.redirectResponse.isNull())
+        navigation->setRedirectingProcessID(process->coreProcessIdentifier());
     if (!navigationActionData.redirectResponse.isNull() && !SecurityOrigin::create(navigationActionData.redirectResponse.url())->isSameOriginAs(SecurityOrigin::create(request.url())))
         navigation->setHasCrossOriginRedirect();
     if (!navigation->originatingFrameInfo())

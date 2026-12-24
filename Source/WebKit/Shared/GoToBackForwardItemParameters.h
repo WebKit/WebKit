@@ -56,6 +56,7 @@ struct GoToBackForwardItemParameters {
     std::optional<WebCore::AgentClusterAssignment> agentClusterAssignment;
     std::optional<WebCore::ResourceRequest> redirectedRequest;
     WebCore::ResourceResponse redirectResponseForInspector { };
+    String continuedRequestIdForInspector { };
 };
 
 } // namespace WebKit

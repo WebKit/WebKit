@@ -2926,6 +2926,7 @@ void WebPage::loadRequest(LoadParameters&& loadParameters)
 
     m_pendingNavigationID = loadParameters.navigationID;
     m_pendingRedirectResponseForInspector = WTF::move(loadParameters.redirectResponseForInspector);
+    m_pendingContinuedRequestIdForInspector = WTF::move(loadParameters.continuedRequestIdForInspector);
     m_internals->pendingWebsitePolicies = WTF::move(loadParameters.websitePolicies);
     m_internals->pendingContentExtensionsDisabledByReload = loadParameters.contentExtensionsDisabledByReload;
     m_pendingUnpartitionedStorageSite = WTF::move(loadParameters.unpartitionedStorageSite);
@@ -2988,6 +2989,7 @@ void WebPage::loadRequest(LoadParameters&& loadParameters)
 
     localFrame->loader().load(WTF::move(frameLoadRequest), WTF::move(loadParameters.requester));
     m_pendingRedirectResponseForInspector = { };
+    m_pendingContinuedRequestIdForInspector = { };
     m_pendingUnpartitionedStorageSite = std::nullopt;
 
     ASSERT(!m_pendingNavigationID);
@@ -3224,11 +3226,13 @@ void WebPage::goToBackForwardItem(GoToBackForwardItemParameters&& parameters, Co
 
     m_pendingNavigationID = parameters.navigationID;
     m_pendingRedirectResponseForInspector = WTF::move(parameters.redirectResponseForInspector);
+    m_pendingContinuedRequestIdForInspector = WTF::move(parameters.continuedRequestIdForInspector);
     m_internals->pendingWebsitePolicies = WTF::move(parameters.websitePolicies);
     m_pendingAgentClusterAssignment = parameters.agentClusterAssignment;
     auto pendingAgentClusterAssignmentScope = makeScopeExit([this] {
         m_pendingAgentClusterAssignment = std::nullopt;
         m_pendingRedirectResponseForInspector = { };
+        m_pendingContinuedRequestIdForInspector = { };
     });
 
     Ref targetFrame = m_mainFrame;
@@ -9587,6 +9591,7 @@ Ref<DocumentLoader> WebPage::createDocumentLoader(LocalFrame& frame, ResourceReq
             documentLoader->setNavigationID(*m_pendingNavigationID);
             m_pendingNavigationID = std::nullopt;
             documentLoader->setRedirectResponseFromPreviousProcessForInspector(std::exchange(m_pendingRedirectResponseForInspector, { }));
+            documentLoader->setContinuedRequestIdFromPreviousProcessForInspector(std::exchange(m_pendingContinuedRequestIdForInspector, { }));
         }
 
         if (frame.isMainFrame() && std::exchange(m_internals->pendingContentExtensionsDisabledByReload, false)) {

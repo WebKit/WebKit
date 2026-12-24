@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebPageInspectorController.h"
 
+#include "APINavigation.h"
 #include "APIUIClient.h"
 #include "BrowsingContextGroup.h"
 #include "DebuggerPauseCoordinator.h"
@@ -359,8 +360,10 @@ void WebPageInspectorController::willDestroyProvisionalPage(const ProvisionalPag
     removeTarget(FrameInspectorTarget::toTargetID(mainFrameID, mainFrameProcessID));
 
     // Only a discarded provisional page gets here. On commit, didCommitProvisionalPage carries its registration over.
-    if (m_networkAgent)
+    if (m_networkAgent) {
         m_networkAgent->unregisterProvisionalPage(provisionalPage);
+        m_networkAgent->didDiscardProvisionalLoad(provisionalPage.navigationID(), mainFrameProcessID);
+    }
     if (m_pageAgent)
         m_pageAgent->unregisterProvisionalPage(provisionalPage);
 }
@@ -613,8 +616,13 @@ void WebPageInspectorController::willDestroyFrame(const WebFrameProxy& frame)
 
     // A WebFrameProxy persists across process swaps, so its destruction is when its removal is reported. A frame that
     // went into the back/forward cache has already left the attached tree and is not reported.
-    if (m_networkAgent)
+    if (m_networkAgent) {
         m_networkAgent->unregisterFrame(frame.frameID(), IsProvisionalFrame::No);
+        // Only a removed subframe ends a load that was handed on. A provisional page can have its own main frame,
+        // which is destroyed when a redirect takes the navigation back to the committed page.
+        if (!frame.isMainFrame())
+            m_networkAgent->willDestroyFrame(frame.frameID());
+    }
     if (m_pageAgent)
         m_pageAgent->frameDestroyed(frame.frameID());
 
@@ -662,8 +670,10 @@ void WebPageInspectorController::willDestroyProvisionalFrame(const ProvisionalFr
 
     // Only a discarded provisional frame gets here. On commit, didCommitProvisionalFrame carries its registration over.
     auto frameID = protect(provisionalFrame.frame())->frameID();
-    if (m_networkAgent)
+    if (m_networkAgent) {
         m_networkAgent->unregisterFrame(frameID, IsProvisionalFrame::Yes);
+        m_networkAgent->didDiscardProvisionalLoad(provisionalFrame.navigationID(), protect(provisionalFrame.process())->coreProcessIdentifier());
+    }
     if (m_pageAgent)
         m_pageAgent->provisionalFrameDiscarded(frameID, protect(provisionalFrame.process())->coreProcessIdentifier());
 }
@@ -1106,6 +1116,18 @@ void WebPageInspectorController::pageTargetEmulatedMediaChanged(const String& me
         return;
 
     m_pageAgent->pageTargetEmulatedMediaChanged(media, relayingProcess);
+}
+
+WebPageInspectorController::RedirectHandoff WebPageInspectorController::prepareRedirectHandoffForNavigation(const API::Navigation& navigation, const WebProcessProxy& targetProcess)
+{
+    auto& action = navigation.lastNavigationAction();
+    if (!hasFrontends() || !action || action->redirectResponse.isNull())
+        return { };
+
+    String continuedRequestId;
+    if (m_networkAgent)
+        continuedRequestId = m_networkAgent->prepareRequestIdHandoffForRedirect(navigation.navigationID(), navigation.redirectingProcessID(), targetProcess.coreProcessIdentifier());
+    return { action->redirectResponse, WTF::move(continuedRequestId) };
 }
 
 void WebPageInspectorController::setEnabledBrowserAgent(InspectorBrowserAgent* agent)

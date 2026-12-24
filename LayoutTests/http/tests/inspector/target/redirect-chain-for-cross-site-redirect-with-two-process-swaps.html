@@ -17,7 +17,8 @@ function test()
         description: "Check that the main resource has the redirects of a navigation when two of them each move it to another process.",
         async test() {
             // The first redirect moves the navigation to the process of the suspended page of the other site.
-            // That process has committed a load, so the second redirect moves the navigation again.
+            // That process has committed a load, so the second redirect moves the navigation again. With Site
+            // Isolation, it moves back to the process of the committed main frame, which needs no provisional target.
             await navigateToURL(otherSiteURL);
             await navigateToURL(initialURL);
 
@@ -27,7 +28,7 @@ function test()
 
             let {initialResource, initialRequestURL, provisionalTargetCount, mainResource} = await recordNavigation(() => navigateToURL(redirectURL, finalURL));
 
-            InspectorTest.expectEqual(provisionalTargetCount, 2, "Should continue the navigation in two provisional targets.");
+            InspectorTest.expectEqual(provisionalTargetCount, WI.isSiteIsolationEnabled() ? 1 : 2, "Should continue the navigation in a provisional target for each process that has not committed the main frame.");
             InspectorTest.expectEqual(initialRequestURL, redirectURL, "Should send the initial request from the page target.");
             InspectorTest.expectFalse(initialResource.failed, "Should not report that the request failed when it continues in another process.");
             InspectorTest.expectEqual(mainResource.requestIdentifier, initialResource.requestIdentifier, "Should keep the request identifier in the other processes.");

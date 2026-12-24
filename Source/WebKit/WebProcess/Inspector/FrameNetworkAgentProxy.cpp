@@ -127,6 +127,7 @@ CommandResult<void> FrameNetworkAgentProxy::disable()
         return { };
 
     m_enabled = false;
+    m_continuedRequestIdentifiers.clear();
 
     Ref agents = m_instrumentingAgents.get();
     agents->setEnabledNetworkProxy(nullptr);
@@ -211,9 +212,19 @@ void FrameNetworkAgentProxy::willSendRequest(ResourceLoaderIdentifier resourceID
     auto timestamp = MonotonicTime::now().secondsSinceEpoch().value();
     auto walltime = WallTime::now().secondsSinceEpoch().value();
     String documentURL = protectedLoader->url().string();
+    // Like InspectorNetworkAgent::willSendRequest, the first request of a document load that a redirect moved
+    // from another process has the redirect response and continued requestId of that process.
+    ResourceResponse redirectResponseFromPreviousProcess;
+    if (resourceType == ResourceType::Document && redirectResponse.isNull()) {
+        redirectResponseFromPreviousProcess = protectedLoader->takeRedirectResponseFromPreviousProcessForInspector();
+        auto continuedRequestId = protectedLoader->takeContinuedRequestIdFromPreviousProcessForInspector();
+        if (!redirectResponseFromPreviousProcess.isNull() && !continuedRequestId.isEmpty())
+            m_continuedRequestIdentifiers.add(resourceID, WTF::move(continuedRequestId));
+    }
+    auto& effectiveRedirectResponse = redirectResponseFromPreviousProcess.isNull() ? redirectResponse : redirectResponseFromPreviousProcess;
     std::optional<ResourceResponse> optionalRedirectResponse;
-    if (!redirectResponse.isNull())
-        optionalRedirectResponse = redirectResponse;
+    if (!effectiveRedirectResponse.isNull())
+        optionalRedirectResponse = effectiveRedirectResponse;
 
     // Copy the initiator here, while the script that triggered this load is still on the stack.
     RefPtr frame = protectedLoader->frame();
@@ -364,6 +375,8 @@ void FrameNetworkAgentProxy::didReceiveData(ResourceLoaderIdentifier resourceID,
 
 void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceID, DocumentLoader* loader, const NetworkLoadMetrics& networkLoadMetrics, ResourceLoader*)
 {
+    m_continuedRequestIdentifiers.remove(resourceID);
+
     if (m_hiddenRequestIdentifiers.remove(resourceID))
         return;
 
@@ -435,14 +448,19 @@ void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceI
         page->identifier());
 }
 
-void FrameNetworkAgentProxy::didFailLoading(ResourceLoaderIdentifier resourceID, DocumentLoader* loader, const ResourceError& error, LoadWillContinueInAnotherProcess)
+void FrameNetworkAgentProxy::didFailLoading(ResourceLoaderIdentifier resourceID, DocumentLoader* loader, const ResourceError& error, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
 {
     protect(m_page)->networkInterceptionSink().removeInspectorPause(resourceID);
+    m_continuedRequestIdentifiers.remove(resourceID);
 
     if (m_hiddenRequestIdentifiers.remove(resourceID))
         return;
 
     m_resourcesData->loadingFailed(resourceID);
+
+    // Like InspectorNetworkAgent::didFailLoading, the load does not fail: the other process reports the rest of it.
+    if (loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::Yes)
+        return;
 
     if (!loader || !loader->frame() || !loader->frame()->document())
         return;
@@ -525,9 +543,11 @@ void FrameNetworkAgentProxy::mainFrameNavigated(DocumentLoader& loader)
         m_resourcesData->clear(loaderIdForLoader(protect(m_page), &loader));
 }
 
-// Must match the requestId that ProxyingNetworkAgent mints from qualifyResourceID() for this load's events.
+// Must match the requestId that ProxyingNetworkAgent reports for this load's events.
 String FrameNetworkAgentProxy::requestIdentifier(ResourceLoaderIdentifier resourceID) const
 {
+    if (auto requestId = m_continuedRequestIdentifiers.get(resourceID); !requestId.isEmpty())
+        return requestId;
     return IdentifierRegistry::protocolRequestId(Process::identifier(), resourceID);
 }
 

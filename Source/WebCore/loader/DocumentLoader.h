@@ -544,8 +544,11 @@ public:
     std::optional<NavigationIdentifier> navigationID() const { return m_navigationID.asOptional(); }
     NODELETE WEBCORE_EXPORT void setNavigationID(NavigationIdentifier);
     std::optional<NavigationIdentifier> takeNavigationID() { return std::exchange(m_navigationID, { }).asOptional(); }
-    const ResourceResponse& redirectResponseFromPreviousProcessForInspector() const { return m_redirectResponseFromPreviousProcessForInspector; }
+    // Only the first request of the load has these, so Web Inspector takes them.
+    ResourceResponse takeRedirectResponseFromPreviousProcessForInspector() { return std::exchange(m_redirectResponseFromPreviousProcessForInspector, { }); }
     void setRedirectResponseFromPreviousProcessForInspector(ResourceResponse&& response) { m_redirectResponseFromPreviousProcessForInspector = WTF::move(response); }
+    String takeContinuedRequestIdFromPreviousProcessForInspector() { return std::exchange(m_continuedRequestIdFromPreviousProcessForInspector, { }); }
+    void setContinuedRequestIdFromPreviousProcessForInspector(String&& requestId) { m_continuedRequestIdFromPreviousProcessForInspector = WTF::move(requestId); }
 
     IsInitialAboutBlank isInitialAboutBlank() const { return m_isInitialAboutBlank; }
 
@@ -711,6 +714,7 @@ private:
 
     Markable<NavigationIdentifier> m_navigationID;
     ResourceResponse m_redirectResponseFromPreviousProcessForInspector;
+    String m_continuedRequestIdFromPreviousProcessForInspector;
 
     // We retain all the received responses so we can play back the
     // WebResourceLoadDelegate messages if the item is loaded from the
