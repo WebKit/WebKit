@@ -5465,6 +5465,7 @@ header: <WebCore/WritingToolsTypes.h>
 
 header: <WebCore/WritingToolsTypes.h>
 enum class WebCore::WritingTools::IsForProofreadingReview : bool;
+enum class WebCore::WritingTools::IsFromExternalResult : bool;
 
 using WebCore::WritingTools::SessionID = WTF::UUID;
 
@@ -5474,6 +5475,7 @@ header: <WebCore/WritingToolsTypes.h>
     WebCore::WritingTools::SessionType type;
     WebCore::WritingTools::SessionCompositionType compositionType;
     WebCore::WritingTools::IsForProofreadingReview isForProofreadingReview;
+    WebCore::WritingTools::IsFromExternalResult isFromExternalResult;
 };
 
 using WebCore::WritingTools::ContextID = WTF::UUID;
