@@ -3313,11 +3313,11 @@ rendering/text/FontFeatureResolution.cpp
 rendering/text/FontSelector.cpp
 rendering/text/GlyphInkIntersections.cpp
 rendering/text/GlyphPainter.cpp
+rendering/text/SimpleTextBuilder.cpp
 rendering/text/SmallCapsSynthesis.cpp
 rendering/text/StringTruncator.cpp
 rendering/text/TextExpansion.cpp
 rendering/text/TextRun.cpp
-rendering/text/WidthIterator.cpp
 rendering/updating/RenderTreeBuilder.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeBuilderBlock.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeBuilderBlockFlow.cpp

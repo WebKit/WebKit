@@ -30,7 +30,6 @@
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>
-#include <WebCore/WidthIterator.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 
@@ -61,10 +60,7 @@ TEST(MonospaceFontsTest, EnsureMonospaceFontInvariants)
                     StringView content(span(ch));
                     if (fontCascade.codePathForShaping(TextRun(content)) == FontCascade::CodePath::Complex)
                         continue;
-                    if (!WidthIterator::characterCanUseSimplifiedTextMeasuring(character))
-                        continue;
-                    auto glyphData = fontCascade.glyphDataForCharacter(character, false);
-                    if (!glyphData.isValid() || glyphData.font != &fontCascade.primaryFont())
+                    if (!fontCascade.canUseSimplifiedTextMeasuring(character, FontVariant::Auto, fontCascade.primaryFont()))
                         continue;
                     constexpr bool whitespaceIsCollapsed = false;
                     fontCascade.fonts()->glyphGeometryCache().clear();

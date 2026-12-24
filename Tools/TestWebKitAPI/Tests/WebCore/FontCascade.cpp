@@ -429,7 +429,7 @@ TEST(FontCascadeTest, CachedWidthsDependOnRunSpacing)
 #if PLATFORM(COCOA)
 // Synthetic bold smears ink at paint time and must not change how wide text measures. The simplified
 // measuring fast path reads Font::widthForGlyph() directly, while the general simple path goes through
-// WidthIterator, so the two only agree as long as neither folds the synthetic bold offset into advances.
+// SimpleTextBuilder, so the two only agree as long as neither folds the synthetic bold offset into advances.
 // RenderText::computeCanUseSimplifiedTextMeasuring() and TextUtil::canUseSimplifiedTextMeasuring() rely
 // on that to let synthetically bolded text take the fast path at all; if the offset is ever added back
 // to advances, those guards have to come back and this is what should fail first. rdar://187588326

@@ -3076,7 +3076,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/text/TextExpansion.h
     rendering/text/TextMeasurementCache.h
     rendering/text/TextRun.h
-    rendering/text/WidthIterator.h
 
     storage/Storage.h
     storage/StorageArea.h
