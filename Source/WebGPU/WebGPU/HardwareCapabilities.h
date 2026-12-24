@@ -60,5 +60,7 @@ NODELETE Limits defaultLimits();
 NODELETE bool anyLimitIsBetterThan(const Limits& target, const Limits& reference);
 bool includesUnsupportedFeatures(const Vector<WebGPU::FeatureName>& target, const Vector<WebGPU::FeatureName>& reference);
 bool isShaderValidationEnabled(id<MTLDevice>);
+bool isWebGPUSwiftEnabled();
+void setWebGPUSwiftEnabled(bool);
 
 } // namespace WebGPU::Metal

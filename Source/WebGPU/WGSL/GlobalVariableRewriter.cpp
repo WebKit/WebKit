@@ -1517,7 +1517,7 @@ std::optional<Error> RewriteGlobalVariables::visitEntryPoint(const CallGraph::En
             auto* workgroupSize = dynamicDowncast<AST::WorkgroupSizeAttribute>(attribute);
             if (!workgroupSize)
                 continue;
-            m_entryPointInformation->typedEntryPoint = Reflection::Compute { &workgroupSize->x(), workgroupSize->maybeY(), workgroupSize->maybeZ() };
+            m_entryPointInformation->typedEntryPoint = Reflection::Compute { Reflection::WorkgroupSize(&workgroupSize->x(), workgroupSize->maybeY(), workgroupSize->maybeZ()) };
             break;
         }
         break;

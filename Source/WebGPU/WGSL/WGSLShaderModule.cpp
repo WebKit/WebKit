@@ -38,6 +38,42 @@ namespace WGSL {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ShaderModule);
 
+static AST::Function& sharedSwiftPlaceholderFunction()
+{
+    static LazyNeverDestroyed<AST::Builder> s_builder;
+    static AST::Function* s_dummyFunction = nullptr;
+    static std::once_flag s_once;
+    std::call_once(s_once, [] {
+        s_builder.construct();
+        auto& dummyBody = s_builder.get().construct<AST::CompoundStatement>(SourceSpan::empty(), AST::Attribute::List { }, AST::Statement::List { });
+        s_dummyFunction = &s_builder.get().construct<AST::Function>(
+            SourceSpan::empty(),
+            AST::Identifier::make("__swift_placeholder"_s),
+            AST::Parameter::List { },
+            nullptr,
+            dummyBody,
+            AST::Attribute::List { },
+            AST::Attribute::List { }
+        );
+    });
+    return *s_dummyFunction;
+}
+
+void ShaderModule::attachSwiftModule(void* swiftModule, Vector<SwiftEntryPointStaticMetadata>&& entryPoints)
+{
+    m_swiftModule = SwiftModuleHandle(swiftModule);
+    m_swiftEntryPointMetadata = WTF::move(entryPoints);
+
+    CallGraph callGraph;
+    if (!m_swiftEntryPointMetadata.isEmpty()) {
+        auto& dummyFunction = sharedSwiftPlaceholderFunction();
+        callGraph.m_entrypoints.reserveInitialCapacity(m_swiftEntryPointMetadata.size());
+        for (const auto& ep : borrow(m_swiftEntryPointMetadata))
+            callGraph.m_entrypoints.append(CallGraph::EntryPoint { dummyFunction, ep.stage, ep.originalName.impl() });
+    }
+    m_callGraph = WTF::move(callGraph);
+}
+
 Result<ConstantValue> ShaderModule::ensureOverrideValue(const AST::Expression& expression, const HashMap<RefPtr<StringImpl>, ConstantValue>& overrideValues) const
 {
     auto maybeValue = evaluate(*this, expression, overrideValues);
@@ -93,6 +129,10 @@ std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepar
 
 bool ShaderModule::containsOverride(StringImpl* key) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (m_swiftModule)
+        return SwiftBridge::containsOverride(m_swiftModule.get(), key);
+#endif
     for (auto* variable : borrow(m_overrides)) {
         RefPtr<StringImpl> name = variable->id().has_value() ? String::number(*variable->id()).releaseImpl() : RefPtr<StringImpl> { variable->originalName().id() };
         if (equal(name, key))
@@ -176,6 +216,10 @@ std::optional<Error> ShaderModule::validateBufferViewBounds(const BufferViewChec
 
 size_t ShaderModule::memoryFootprint() const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (m_swiftModule)
+        return sizeof(ShaderModule) + SwiftBridge::memoryFootprint(m_swiftModule.get());
+#endif
     size_t total = sizeof(ShaderModule);
     total += m_astBuilder.memoryFootprint();
     total += m_types.memoryFootprint();

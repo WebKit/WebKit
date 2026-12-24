@@ -34,12 +34,17 @@ class ShaderModule;
 class CompilationScope {
 public:
     CompilationScope(ShaderModule&);
+    CompilationScope(ShaderModule&, void* swiftPrepareResult);
     CompilationScope(CompilationScope&&);
     ~CompilationScope();
 
+    void* swiftPrepareResult() const { return m_swiftPrepareResult; }
+
 private:
     bool m_invalidated { false };
+    bool m_isSwiftBacked { false };
     ShaderModule& m_shaderModule;
+    void* m_swiftPrepareResult { nullptr };
     AST::Builder::State m_builderState;
     size_t m_replacementsSize;
     size_t m_overrideValidationsSize;
