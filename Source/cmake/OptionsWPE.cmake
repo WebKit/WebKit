@@ -124,6 +124,7 @@ WEBKIT_OPTION_DEFINE(USE_LIBHYPHEN "Whether to enable the default automatic hyph
 WEBKIT_OPTION_DEFINE(USE_LIBSECRET "Whether to enable the persistent credential storage using libsecret." PUBLIC OFF)
 WEBKIT_OPTION_DEFINE(USE_SKIA_OPENTYPE_SVG "Whether to use the Skia built-in support for OpenType SVG fonts." PUBLIC ON)
 WEBKIT_OPTION_DEFINE(USE_VULKAN "Whether to build support to use Vulkan." PUBLIC ${ENABLE_EXPERIMENTAL_FEATURES})
+WEBKIT_OPTION_DEFINE(USE_VOLK "Whether to use volk as the Vulkan meta-loader." PUBLIC ON)
 
 # Private options specific to the WPE port.
 WEBKIT_OPTION_DEFINE(ENABLE_FUTURE_GLIB_API "Whether to build public API changes intended for a future API version." PRIVATE OFF)
@@ -191,6 +192,7 @@ WEBKIT_OPTION_DEPEND(ENABLE_WPE_PLATFORM_DRM USE_GBM)
 WEBKIT_OPTION_DEPEND(USE_GBM USE_LIBDRM)
 WEBKIT_OPTION_DEPEND(USE_EXTERNAL_HOLEPUNCH ENABLE_VIDEO)
 WEBKIT_OPTION_DEPEND(ENABLE_WEBXR ENABLE_GAMEPAD)
+WEBKIT_OPTION_DEPEND(USE_VOLK USE_VULKAN)
 
 include(GStreamerDependencies)
 
@@ -281,9 +283,16 @@ if (USE_LIBSECRET)
 endif ()
 
 if (USE_VULKAN)
-    find_package(volk CONFIG)
-    if (NOT TARGET volk::volk OR NOT TARGET volk::volk_headers)
-        message(FATAL_ERROR "Volk is required for USE_VULKAN")
+    if (USE_VOLK)
+        find_package(volk CONFIG)
+        if (NOT TARGET volk::volk OR NOT TARGET volk::volk_headers)
+            message(FATAL_ERROR "Volk is required for USE_VULKAN when USE_VOLK is ON")
+        endif ()
+    else ()
+        find_package(Vulkan)
+        if (NOT Vulkan_FOUND)
+            message(FATAL_ERROR "Vulkan is required for USE_VULKAN when USE_VOLK is OFF")
+        endif ()
     endif ()
 endif ()
 
