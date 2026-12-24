@@ -1123,6 +1123,10 @@ accessibility/mixed-contenteditable-double-br-visible-character-range-hang.html 
 accessibility/visible-character-range-bidi-line-start-hang.html [ Skip ]
 accessibility/visible-character-range-ruby-line-start-hang.html [ Skip ]
 
+# These test Cocoa-only CVPixelBuffer initialization (createCVPixelBufferFromImage() and ImageTransferSessionVT).
+fast/webcodecs/image-decoder-rotated-transparent-uninitialized-memory.html [ Skip ]
+fast/webcodecs/video-frame-from-transparent-image-is-initialized.html [ Skip ]
+
 # Missing AccessibilityUIElement::brailleLabel and AccessibilityUIElement::brailleRoleDescription implementations.
 accessibility/aria-braillelabel.html [ Failure ]
 accessibility/aria-brailleroledescription.html [ Failure ]

@@ -35,7 +35,9 @@
 #import <CoreMedia/CMSampleBuffer.h>
 #import <pal/avfoundation/MediaTimeAVFoundation.h>
 #import <pal/cocoa/SPIConstants.h>
+#import <wtf/CheckedArithmetic.h>
 #import <wtf/Scope.h>
+#import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if !PLATFORM(MACCATALYST)
@@ -246,12 +248,25 @@ RetainPtr<CVPixelBufferRef> ImageTransferSessionVT::createPixelBuffer(CGImageRef
             CVPixelBufferUnlockBaseAddress(rgbBuffer, 0);
         });
 
+        auto bytesPerRow = CVPixelBufferGetBytesPerRow(rgbBuffer);
+        CheckedSize bufferSize = CheckedSize { CVPixelBufferGetHeight(rgbBuffer) } * bytesPerRow;
+        if (bufferSize.hasOverflowed())
+            return nullptr;
+
+        auto* data = static_cast<uint8_t*>(CVPixelBufferGetBaseAddress(rgbBuffer));
+        if (!data) {
+            RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CVPixelBufferGetBaseAddress returned nullptr");
+            return nullptr;
+        }
+
         CGBitmapInfo info = shouldPreserveAlpha == ShouldPreserveAlpha::Yes ? kCGImageAlphaPremultipliedFirst : kCGImageAlphaNoneSkipFirst;
-        RetainPtr context = adoptCF(CGBitmapContextCreate(CVPixelBufferGetBaseAddress(rgbBuffer), imageSize.width(), imageSize.height(), 8, CVPixelBufferGetBytesPerRow(rgbBuffer), sRGBColorSpaceSingleton(), info));
+        RetainPtr context = adoptCF(CGBitmapContextCreate(data, imageSize.width(), imageSize.height(), 8, bytesPerRow, sRGBColorSpaceSingleton(), info));
         if (!context) {
             RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CGBitmapContextCreate failed");
             return nullptr;
         }
+
+        zeroSpan(unsafeMakeSpan(data, bufferSize.value()));
 
         if (shouldPreserveAlpha == ShouldPreserveAlpha::Yes)
             CGContextSetBlendMode(context, kCGBlendModeCopy);

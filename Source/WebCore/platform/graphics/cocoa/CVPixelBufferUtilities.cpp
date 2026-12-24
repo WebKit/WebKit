@@ -137,8 +137,7 @@ static RetainPtr<CVPixelBufferRef> createCVPixelBufferFromImage(PlatformImagePtr
         if (!context)
             return nullptr;
 
-        if (imageWidth < bufferWidth || imageHeight < bufferHeight)
-            zeroSpan(unsafeMakeSpan(destinationBaseAddress, destinationSize.value()));
+        zeroSpan(unsafeMakeSpan(destinationBaseAddress, destinationSize.value()));
 
         CGContextDrawImage(context, CGRectMake(0, 0, static_cast<CGFloat>(imageWidth), static_cast<CGFloat>(imageHeight)), platformImage);
     }
