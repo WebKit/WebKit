@@ -374,7 +374,6 @@ public:
     void ignoreSpelling(const std::optional<SimpleRange>& = std::nullopt);
     void learnSpelling(const std::optional<SimpleRange>& = std::nullopt);
     int spellCheckerDocumentTag();
-    WEBCORE_EXPORT bool isSelectionUngrammatical();
     String misspelledSelectionString() const;
     String misspelledWordAtCaretOrRange(Node* clickedNode) const;
     Vector<String> guessesForMisspelledWord(const String&) const;
@@ -437,7 +436,6 @@ public:
 #if PLATFORM(COCOA)
     WEBCORE_EXPORT void setWritingSuggestion(const String&, const CharacterRange& selection);
 #endif
-    WEBCORE_EXPORT void setOffset(uint64_t);
     WEBCORE_EXPORT void confirmComposition();
     WEBCORE_EXPORT void confirmComposition(const String&); // if no existing composition, replaces selection
     void confirmOrCancelCompositionAndNotifyClient();
