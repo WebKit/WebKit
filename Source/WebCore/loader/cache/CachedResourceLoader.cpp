@@ -1614,7 +1614,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
             resource->setIsHashReportingNeeded();
     }
 
-    if (RefPtr subresourceLoader = resource->loader(); forPreload == ForPreload::No && subresourceLoader && resource->ignoreForRequestCount()) {
+    if (RefPtr subresourceLoader = resource->loader(); forPreload == ForPreload::No && subresourceLoader && resource->ignoreForRequestCount() && resource->type() != CachedResource::Type::MainResourcePrefetch) {
         subresourceLoader->clearRequestCountTracker();
         resource->setIgnoreForRequestCount(false);
         subresourceLoader->resetRequestCountTracker(*this, *resource);
@@ -1635,7 +1635,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
                 return makeUnexpected(ResourceError { String(), 0, url, String(), ResourceError::Type::AccessControl });
             return makeUnexpected(resourceError);
         }
-    } else if (policy == Use && !ignoreForRequestCount && resource->isLoading() && resource->loader()) {
+    } else if (policy == Use && !ignoreForRequestCount && !resource->ignoreForRequestCount() && resource->isLoading() && resource->loader()) {
         ++m_requestCount;
         resource->whenLoaded([weakThis = WeakPtr { *this }] {
             RefPtr protectedThis = weakThis;
