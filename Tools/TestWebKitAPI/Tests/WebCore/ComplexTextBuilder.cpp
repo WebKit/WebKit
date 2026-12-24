@@ -26,19 +26,33 @@
 #include "config.h"
 
 #include <JavaScriptCore/InitializeThreading.h>
-#include <WebCore/ComplexTextController.h>
+#include <WebCore/ComplexTextBuilder.h>
 #include <WebCore/Font.h>
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/FontSelector.h>
 #include <WebCore/TextRun.h>
+#include <WebCore/TextSpacing.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 
-using namespace WebCore;
-
 namespace TestWebKitAPI {
 
-class ComplexTextControllerTest : public testing::Test {
+using namespace WebCore;
+
+static ShapedGlyphRun makeGlyphRun(const Font& font, const Vector<FloatSize>& advances, const Vector<FloatPoint>& origins, const Vector<Glyph>& glyphs, const Vector<unsigned>& stringIndices, FloatSize initialAdvance, TextDirection direction)
+{
+    ShapedGlyphRun run;
+    run.font = &font;
+    run.glyphs = glyphs.span();
+    run.advances = advances.span();
+    run.origins = origins.span();
+    run.stringIndices = stringIndices.span();
+    run.initialAdvance = initialAdvance;
+    run.isLTR = direction == TextDirection::LTR;
+    return run;
+}
+
+class ComplexTextBuilderTest : public testing::Test {
 public:
     virtual void SetUp()
     {
@@ -47,7 +61,7 @@ public:
     }
 };
 
-TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInRTL)
+TEST_F(ComplexTextBuilderTest, InitialAdvanceWithLeftRunInRTL)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -62,38 +76,34 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInRTL)
     FloatSize initialAdvance = FloatSize(-15.15625, 18.046875);
 
     std::array<char16_t, 6> characters { 0x644, 0x637, 0x641, 0x627, 0x64b, 0x20 };
-    TextRun textRun { StringView(characters) };
-    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(21.875, 0) }, { FloatPoint() }, { 5 }, { 5 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 5, 6, false);
-    auto run2 = ComplexTextController::ComplexTextRun::create(advances, origins, { 193, 377, 447, 431, 458 }, { 4, 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 5, false);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
+    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(21.875, 0) }, { FloatPoint() }, { 5 }, { 5 }, FloatSize(), TextDirection::RTL);
+    auto run2 = makeGlyphRun(font.primaryFont(), advances, origins, { 193, 377, 447, 431, 458 }, { 4, 3, 2, 1, 0 }, initialAdvance, TextDirection::RTL);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run1));
     runs.append(WTF::move(run2));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     float totalWidth = 0;
     for (size_t i = 1; i < advances.size(); ++i)
         totalWidth += advances[i].width();
-    EXPECT_NEAR(controller.totalAdvance().width(), spaceWidth + totalWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), advances[4].width(), 0.0001);
-    controller.advance(6, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), spaceWidth + totalWidth, 0.0001);
+    EXPECT_NEAR(shapedText.width, spaceWidth + totalWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), advances[4].width(), 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(6), spaceWidth + totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 6U);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), width(advances[4]), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), width(advances[3]), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), width(advances[2]), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), width(advances[1]), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(4)), -width(initialAdvance), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(5)), spaceWidth + width(initialAdvance), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(5)), width(advances[4]), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(4)), width(advances[3]), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), width(advances[2]), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), width(advances[1]), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), -width(initialAdvance), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), spaceWidth + width(initialAdvance), 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, InitialAdvanceInRTL)
+TEST_F(ComplexTextBuilderTest, InitialAdvanceInRTL)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -107,36 +117,32 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInRTL)
     FloatSize initialAdvance = FloatSize(-15.15625, 18.046875);
 
     std::array<char16_t, 5> characters { 0x644, 0x637, 0x641, 0x627, 0x64b };
-    TextRun textRun { StringView(characters) };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 193, 377, 447, 431, 458 }, { 4, 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 5, false);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
+    auto run = makeGlyphRun(font.primaryFont(), advances, origins, { 193, 377, 447, 431, 458 }, { 4, 3, 2, 1, 0 }, initialAdvance, TextDirection::RTL);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     float totalWidth = 0;
     for (size_t i = 1; i < advances.size(); ++i)
         totalWidth += advances[i].width();
-    EXPECT_NEAR(controller.totalAdvance().width(), totalWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), advances[4].width(), 0.0001);
-    controller.advance(5, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), totalWidth, 0.0001);
+    EXPECT_NEAR(shapedText.width, totalWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), advances[4].width(), 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(5), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 5U);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), advances[4].width(), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), advances[3].width(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(4)), advances[4].width(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), advances[3].width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), advances[2].width(), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), advances[1].width(), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(4)), -initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(4)), initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), advances[1].width(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), -initialAdvance.width(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), initialAdvance.height(), 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInLTR)
+TEST_F(ComplexTextBuilderTest, InitialAdvanceWithLeftRunInLTR)
 {
     FontCascadeDescription description;
     description.setOneFamily("LucidaGrande"_s);
@@ -152,24 +158,19 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInLTR)
 
     std::array<char16_t, 3> characters { 0x20, 0x61, 0x20e3 };
     TextRun textRun { StringView(characters) };
-    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(spaceWidth, 0) }, { FloatPoint() }, { 5 }, { 0 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 1, true);
-    auto run2 = ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 1471 }, { 1, 2 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 1, 3, true);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(spaceWidth, 0) }, { FloatPoint() }, { 5 }, { 0 }, FloatSize(), TextDirection::LTR);
+    auto run2 = makeGlyphRun(font.primaryFont(), advances, origins, { 68, 1471 }, { 1, 2 }, initialAdvance, TextDirection::LTR);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run1));
     runs.append(WTF::move(run2));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), spaceWidth + 76.347656 + initialAdvance.width(), 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), spaceWidth, 0.0001);
-    controller.advance(2, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), spaceWidth + advances[0].width() + initialAdvance.width(), 0.0001);
-    controller.advance(3, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), spaceWidth + 76.347656 + initialAdvance.width(), 0.0001);
+    EXPECT_NEAR(shapedText.width, spaceWidth + 76.347656 + initialAdvance.width(), 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), spaceWidth, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(2), spaceWidth + advances[0].width() + initialAdvance.width(), 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(3), spaceWidth + 76.347656 + initialAdvance.width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 3U);
@@ -178,7 +179,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInLTR)
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), 23.281250, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, InitialAdvanceInLTR)
+TEST_F(ComplexTextBuilderTest, InitialAdvanceInLTR)
 {
     FontCascadeDescription description;
     description.setOneFamily("LucidaGrande"_s);
@@ -193,20 +194,16 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInLTR)
 
     std::array<char16_t, 2> characters { 0x61, 0x20e3 };
     TextRun textRun { StringView(characters) };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 1471 }, { 0, 1 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 2, true);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run = makeGlyphRun(font.primaryFont(), advances, origins, { 68, 1471 }, { 0, 1 }, initialAdvance, TextDirection::LTR);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), 76.347656 + initialAdvance.width(), 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), advances[0].width() + initialAdvance.width(), 0.0001);
-    controller.advance(2, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 76.347656 + initialAdvance.width(), 0.0001);
+    EXPECT_NEAR(shapedText.width, 76.347656 + initialAdvance.width(), 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), advances[0].width() + initialAdvance.width(), 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(2), 76.347656 + initialAdvance.width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 2U);
@@ -214,7 +211,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInLTR)
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 23.281250, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, InitialAdvanceInRTLNoOrigins)
+TEST_F(ComplexTextBuilderTest, InitialAdvanceInRTLNoOrigins)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -225,44 +222,38 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInRTLNoOrigins)
     FloatSize initialAdvance = FloatSize(4.33996383363472, 12.368896925859);
 
     std::array<char16_t, 4> characters { 0x633, 0x20, 0x627, 0x650 };
-    TextRun textRun { StringView(characters) };
-    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(-4.33996383363472, -12.368896925859), FloatSize(14.0397830018083, 0) }, { }, { 884, 240 }, { 3, 2 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 2, 4, false);
-    auto run2 = ComplexTextController::ComplexTextRun::create({ FloatSize(12.0, 0) }, { }, { 3 }, { 1 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 1, 2, false);
-    auto run3 = ComplexTextController::ComplexTextRun::create({ FloatSize(43.8119349005425, 0) }, { }, { 276 }, { 0 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 1, false);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
+    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(-4.33996383363472, -12.368896925859), FloatSize(14.0397830018083, 0) }, { }, { 884, 240 }, { 3, 2 }, initialAdvance, TextDirection::RTL);
+    auto run2 = makeGlyphRun(font.primaryFont(), { FloatSize(12.0, 0) }, { }, { 3 }, { 1 }, FloatSize(), TextDirection::RTL);
+    auto run3 = makeGlyphRun(font.primaryFont(), { FloatSize(43.8119349005425, 0) }, { }, { 276 }, { 0 }, FloatSize(), TextDirection::RTL);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run1));
     runs.append(WTF::move(run2));
     runs.append(WTF::move(run3));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     float totalWidth = 14.0397830018083 + 12.0 + 43.8119349005425;
-    EXPECT_NEAR(controller.totalAdvance().width(), totalWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 43.8119349005425, 0.0001);
-    controller.advance(2, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 43.8119349005425 + 12.0, 0.0001);
-    controller.advance(3, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), totalWidth, 0.0001);
-    controller.advance(4, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), totalWidth, 0.0001);
+    EXPECT_NEAR(shapedText.width, totalWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), 43.8119349005425, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(2), 43.8119349005425 + 12.0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(3), totalWidth, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(4), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 4U);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 43.8119349005425, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 12.0, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), 14.0397830018083, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), -4.33996383363472, 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(3)), 12.368896925859, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), 43.8119349005425, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), 12.0, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 14.0397830018083, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), -4.33996383363472, 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), 12.368896925859, 0.0001);
 }
 
 // Core Text fits a wide combining mark by widening its base's advance and giving the mark a negative origin, so
 // substituting the font's space width for a space base moves the pen the following mark is positioned against. In
 // an LTR run that mark has to be compensated by the same amount, or it slides left onto the preceding glyph.
-TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceCompensatesFollowingMarkInLTR)
+TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceCompensatesFollowingMarkInLTR)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -277,15 +268,14 @@ TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceCompensatesFollowingMar
 
     std::array<char16_t, 3> characters { 'a', 0x20, 0x336 };
     TextRun textRun { StringView(characters) };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 3, true);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run = makeGlyphRun(font.primaryFont(), advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), TextDirection::LTR);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     // Only the space's layout advance is substituted; the mark stays zero width.
-    EXPECT_NEAR(controller.totalAdvance().width(), advances[0].width() + spaceWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, advances[0].width() + spaceWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), advances[0].width(), 0.0001);
@@ -301,7 +291,7 @@ TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceCompensatesFollowingMar
 // The other half of the same claim: Core Text emits glyphs in visual order, so in an RTL run a cluster's marks
 // precede their base and the glyph before a mark is the neighboring cluster's, not its own base. Compensating
 // there would shift a mark by an amount owed to a space it is not attached to.
-TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
+TEST_F(ComplexTextBuilderTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -320,31 +310,30 @@ TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
 
     std::array<char16_t, 4> characters { 0x627, 0x336, 0x20, 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 4, false);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run = makeGlyphRun(font.primaryFont(), advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, TextDirection::RTL);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), spaceWidth + advances[3].width(), 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(4, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, spaceWidth + advances[3].width(), 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), advances[3].width(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), advances[3].width(), 0.0001);
     // The alef's mark keeps the offset Core Text gave it. Compensating it would make this -origins[2].x() - (100 -
     // spaceWidth) and slide the mark off the alef.
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), -origins[2].x(), 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), spaceWidth + origins[2].x(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), -origins[2].x(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), spaceWidth + origins[2].x(), 0.0001);
     // The space's own mark precedes the space, so the substitution never moved the pen it is positioned against.
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), -origins[0].x(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), 0, 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(1)), origins[2].y(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), -origins[2].y(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.advanceAt(3)), origins[0].y(), 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), -origins[0].x(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(3)), 0, 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(2)), origins[2].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(1)), -origins[2].y(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), origins[0].y(), 0.0001);
 }
 
-// Every adjustment adjustGlyphsAndAdvances() makes to a cluster base's advance moves the pen the cluster's marks
+// Every adjustment buildFromGlyphRuns() makes to a cluster base's advance moves the pen the cluster's marks
 // are positioned against, so each of them owes the same compensation the space-width substitution above does. The
 // tests below run one adjustment at a time through this geometry: an 'a', then a [base, wide mark] cluster whose
 // whole 100pt advance Core Text put on the base, with the mark pulled back over the base by a -100pt origin. That
@@ -355,16 +344,16 @@ static constexpr float leadingGlyphAdvance = 40;
 static constexpr float clusterAdvance = 100;
 static constexpr float fontSize = 80;
 
-static Ref<ComplexTextController::ComplexTextRun> makeMarkOnBaseRun(const Font& font, std::span<const char16_t> characters)
+static ShapedGlyphRun makeMarkOnBaseRun(const Font& font)
 {
     Vector<FloatSize> advances = { FloatSize(leadingGlyphAdvance, 0), FloatSize(clusterAdvance, 0), FloatSize() };
     Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(), FloatPoint(-clusterAdvance, -20) };
-    return ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), font, characters, 0, 0, 3, true);
+    return makeGlyphRun(font, advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), TextDirection::LTR);
 }
 
 // Letter-spacing is applied between typographic character units, so it must not be inserted between a base and
 // its combining mark.
-TEST_F(ComplexTextControllerTest, LetterSpacingDoesNotSlideAFollowingMark)
+TEST_F(ComplexTextBuilderTest, LetterSpacingDoesNotSlideAFollowingMark)
 {
     constexpr float letterSpacing = 10;
 
@@ -379,14 +368,13 @@ TEST_F(ComplexTextControllerTest, LetterSpacingDoesNotSlideAFollowingMark)
     // adjustment made to the base's advance.
     std::array<char16_t, 3> characters { 'a', 'b', 0x336 };
     TextRun textRun { StringView(characters) };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRun(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRun(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     // Letter-spacing follows each of the two pen-advancing glyphs, and not the zero-width mark.
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + clusterAdvance + 2 * letterSpacing, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + clusterAdvance + 2 * letterSpacing, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance + letterSpacing, 0.0001);
     // Uncompensated, these would be letterSpacing and clusterAdvance, painting the mark out of its cluster.
@@ -396,7 +384,7 @@ TEST_F(ComplexTextControllerTest, LetterSpacingDoesNotSlideAFollowingMark)
 
 // Word-spacing belongs after the space's cluster rather than between the space and its mark. This is also the one
 // adjustment that stacks with the space-width substitution.
-TEST_F(ComplexTextControllerTest, WordSpacingDoesNotSlideAFollowingMark)
+TEST_F(ComplexTextBuilderTest, WordSpacingDoesNotSlideAFollowingMark)
 {
     constexpr float wordSpacing = 12;
 
@@ -410,13 +398,12 @@ TEST_F(ComplexTextControllerTest, WordSpacingDoesNotSlideAFollowingMark)
 
     std::array<char16_t, 3> characters { 'a', 0x20, 0x336 };
     TextRun textRun { StringView(characters) };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRun(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRun(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + spaceWidth + wordSpacing, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + spaceWidth + wordSpacing, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 0, 0.0001);
@@ -425,7 +412,7 @@ TEST_F(ComplexTextControllerTest, WordSpacingDoesNotSlideAFollowingMark)
 
 // Justification expansion is distributed at expansion opportunities — here, after the space — and a cluster's mark
 // is not one of them.
-TEST_F(ComplexTextControllerTest, ExpansionDoesNotSlideAFollowingMark)
+TEST_F(ComplexTextBuilderTest, ExpansionDoesNotSlideAFollowingMark)
 {
     constexpr float expansion = 20;
 
@@ -438,14 +425,13 @@ TEST_F(ComplexTextControllerTest, ExpansionDoesNotSlideAFollowingMark)
 
     std::array<char16_t, 3> characters { 'a', 0x20, 0x336 };
     TextRun textRun { StringView(characters), { .spacing = { .expansion = expansion } } };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRun(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRun(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     // The space is the run's only expansion opportunity, so it takes the whole expansion.
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + spaceWidth + expansion, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + spaceWidth + expansion, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 0, 0.0001);
@@ -455,7 +441,7 @@ TEST_F(ComplexTextControllerTest, ExpansionDoesNotSlideAFollowingMark)
 #if ENABLE(TEXT_JUSTIFICATION_AROUND_IDEOGRAPHS)
 // An expansion opportunity to a glyph's left widens the advance already emitted for the glyph before it. When that
 // earlier glyph is the cluster base, its marks owe the same compensation as for an opportunity on the base's right.
-TEST_F(ComplexTextControllerTest, LeftExpansionDoesNotSlideAFollowingMark)
+TEST_F(ComplexTextBuilderTest, LeftExpansionDoesNotSlideAFollowingMark)
 {
     constexpr float expansion = 20;
 
@@ -471,13 +457,12 @@ TEST_F(ComplexTextControllerTest, LeftExpansionDoesNotSlideAFollowingMark)
     // only ones.
     std::array<char16_t, 3> characters { 'a', 'b', 0x302A };
     TextRun textRun { StringView(characters), { .spacing = { .expansion = expansion } } };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRun(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRun(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + clusterAdvance + expansion, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + clusterAdvance + expansion, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
     // Uncompensated, the mark would be painted its left opportunity's worth further right than its base.
@@ -490,7 +475,7 @@ TEST_F(ComplexTextControllerTest, LeftExpansionDoesNotSlideAFollowingMark)
 // Synthetic bold smears ink at paint time and does not reach the advances, so a synthetically bolded run
 // measures exactly as the same run at a real bold weight would. Nothing widens the base, and the mark owes
 // it no compensation.
-TEST_F(ComplexTextControllerTest, SyntheticBoldDoesNotSlideAFollowingMark)
+TEST_F(ComplexTextBuilderTest, SyntheticBoldDoesNotSlideAFollowingMark)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -499,7 +484,7 @@ TEST_F(ComplexTextControllerTest, SyntheticBoldDoesNotSlideAFollowingMark)
     font.update();
 
     // The font the cascade resolved, flagged the way the font cache flags a bold weight in a family that has no
-    // bold face. adjustGlyphsAndAdvances() takes the synthetic bold offset from the run's font, not the cascade's.
+    // bold face. buildFromGlyphRuns() takes the synthetic bold offset from the run's font, not the cascade's.
     FontPlatformData syntheticBoldPlatformData(RetainPtr { font.primaryFont().platformData().ctFont() }, fontSize, true);
     auto syntheticBoldFont = Font::create(syntheticBoldPlatformData);
     auto syntheticBoldOffset = syntheticBoldFont->syntheticBoldOffset();
@@ -508,13 +493,12 @@ TEST_F(ComplexTextControllerTest, SyntheticBoldDoesNotSlideAFollowingMark)
 
     std::array<char16_t, 3> characters { 'a', 'b', 0x336 };
     TextRun textRun { StringView(characters) };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRun(syntheticBoldFont, std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRun(syntheticBoldFont));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + clusterAdvance, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + clusterAdvance, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 0, 0.0001);
@@ -522,7 +506,7 @@ TEST_F(ComplexTextControllerTest, SyntheticBoldDoesNotSlideAFollowingMark)
 }
 #endif
 
-TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAFollowingMark)
+TEST_F(ComplexTextBuilderTest, TabWidthDoesNotSlideAFollowingMark)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -533,9 +517,9 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAFollowingMark)
     std::array<char16_t, 3> characters { 'a', '\t', 0x336 };
     TextRun textRun { StringView(characters) };
     textRun.spacing().tabSize = TabSize(8);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRun(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRun(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     // The tab starts where the leading glyph ended, so that is the position the next tab stop is measured from.
     auto tabWidth = font.tabWidth(font.primaryFont(), *textRun.spacing().tabSize, leadingGlyphAdvance);
@@ -543,9 +527,8 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAFollowingMark)
     // Otherwise the substitution would be a no-op and the test could not tell compensated from uncompensated.
     EXPECT_NE(tabWidth, clusterAdvance);
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + tabWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(3, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + tabWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 3U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
     // Uncompensated, these would be tabWidth - clusterAdvance and clusterAdvance.
@@ -557,19 +540,18 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAFollowingMark)
 // its base, and the arrays below run second cluster's mark, second cluster's base, first cluster's mark, first
 // cluster's base. Two clusters, because a lone cluster's mark is emitted before its base is ever adjusted, so the
 // test could not tell a suppressed compensation from an absent one.
-static Ref<ComplexTextController::ComplexTextRun> makeMarkOnBaseRunRTL(const Font& font, std::span<const char16_t> characters)
+static ShapedGlyphRun makeMarkOnBaseRunRTL(const Font& font)
 {
     Vector<FloatSize> advances = { FloatSize(), FloatSize(clusterAdvance, 0), FloatSize(), FloatSize(leadingGlyphAdvance, 0) };
     Vector<FloatPoint> origins = { FloatPoint(-clusterAdvance, -30), FloatPoint(), FloatPoint(-leadingGlyphAdvance, -20), FloatPoint() };
     // As in the other RTL tests, a leading zero-advance glyph's origin is also reported as the initial advance.
     FloatSize initialAdvance = FloatSize(-clusterAdvance, -30);
-    return ComplexTextController::ComplexTextRun::create(advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, font, characters, 0, 0, 4, false);
+    return makeGlyphRun(font, advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, TextDirection::RTL);
 }
 
 // Each test below applies one adjustment to the second cluster's base and checks that both marks keep the origins
-// Core Text gave them. The glyph buffer is filled in reverse of the array order: first cluster's base, its mark,
-// second cluster's base, its mark.
-TEST_F(ComplexTextControllerTest, LetterSpacingDoesNotSlideAMarkInRTL)
+// Core Text gave them.
+TEST_F(ComplexTextBuilderTest, LetterSpacingDoesNotSlideAMarkInRTL)
 {
     constexpr float letterSpacing = 10;
 
@@ -582,24 +564,23 @@ TEST_F(ComplexTextControllerTest, LetterSpacingDoesNotSlideAMarkInRTL)
 
     std::array<char16_t, 4> characters { 0x627, 0x336, 0x628, 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRunRTL(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRunRTL(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     // Letter-spacing follows each of the two pen-advancing glyphs, and neither of the zero-width marks.
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + clusterAdvance + 2 * letterSpacing, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(4, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + clusterAdvance + 2 * letterSpacing, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), -clusterAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance + letterSpacing, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), leadingGlyphAdvance + letterSpacing, 0.0001);
     // Compensated, this would be leadingGlyphAdvance + letterSpacing, sliding the mark off its base.
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), clusterAdvance + letterSpacing - leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), clusterAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), clusterAdvance + letterSpacing - leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), clusterAdvance, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, WordSpacingDoesNotSlideAMarkInRTL)
+TEST_F(ComplexTextBuilderTest, WordSpacingDoesNotSlideAMarkInRTL)
 {
     constexpr float wordSpacing = 12;
 
@@ -615,22 +596,21 @@ TEST_F(ComplexTextControllerTest, WordSpacingDoesNotSlideAMarkInRTL)
 
     std::array<char16_t, 4> characters { 0x627, 0x336, 0x20, 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRunRTL(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRunRTL(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + spaceWidth + wordSpacing, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(4, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + spaceWidth + wordSpacing, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 4U);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), spaceWidth + wordSpacing - leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), spaceWidth + wordSpacing - leadingGlyphAdvance, 0.0001);
     // The space's own mark precedes it, so nothing that widened the space moved the pen the mark sits against.
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), clusterAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), clusterAdvance, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAMarkInRTL)
+TEST_F(ComplexTextBuilderTest, TabWidthDoesNotSlideAMarkInRTL)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -641,9 +621,9 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAMarkInRTL)
     std::array<char16_t, 4> characters { 0x627, 0x336, '\t', 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
     textRun.spacing().tabSize = TabSize(8);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRunRTL(font.primaryFont(), std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRunRTL(font.primaryFont()));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     // The tab is the first glyph with an advance, so the next tab stop is measured from zero.
     auto tabWidth = font.tabWidth(font.primaryFont(), *textRun.spacing().tabSize, 0);
@@ -651,18 +631,17 @@ TEST_F(ComplexTextControllerTest, TabWidthDoesNotSlideAMarkInRTL)
     // Otherwise the substitution would be a no-op and the test could not tell compensated from uncompensated.
     EXPECT_NE(tabWidth, clusterAdvance);
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + tabWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(4, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + tabWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 4U);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), tabWidth - leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), clusterAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), tabWidth - leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), clusterAdvance, 0.0001);
 }
 
 #if USE(CORE_TEXT)
-TEST_F(ComplexTextControllerTest, SyntheticBoldDoesNotSlideAMarkInRTL)
+TEST_F(ComplexTextBuilderTest, SyntheticBoldDoesNotSlideAMarkInRTL)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -678,22 +657,21 @@ TEST_F(ComplexTextControllerTest, SyntheticBoldDoesNotSlideAMarkInRTL)
 
     std::array<char16_t, 4> characters { 0x627, 0x336, 0x628, 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-    runs.append(makeMarkOnBaseRunRTL(syntheticBoldFont, std::span { characters }));
-    ComplexTextController controller(font, textRun, runs);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(makeMarkOnBaseRunRTL(syntheticBoldFont));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), leadingGlyphAdvance + clusterAdvance, 0.0001);
-    GlyphBuffer glyphBuffer;
-    controller.advance(4, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, leadingGlyphAdvance + clusterAdvance, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
     EXPECT_EQ(glyphBuffer.size(), 4U);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), clusterAdvance - leadingGlyphAdvance, 0.0001);
-    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), clusterAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(3)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), clusterAdvance - leadingGlyphAdvance, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), clusterAdvance, 0.0001);
 }
 #endif
 
-TEST_F(ComplexTextControllerTest, LeftExpansion)
+TEST_F(ComplexTextBuilderTest, LeftExpansion)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -703,26 +681,23 @@ TEST_F(ComplexTextControllerTest, LeftExpansion)
 
     std::array<char16_t, 1> characters { 'a' };
     TextRun textRun { StringView(characters), { .spacing = { .expansion = 100, .expansionBehavior = ExpansionBehavior::forceLeftOnly() } } };
-    auto run = ComplexTextController::ComplexTextRun::create({ FloatSize(24, 0) }, { }, { 16 }, { 0 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 1, true);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run = makeGlyphRun(font.primaryFont(), { FloatSize(24, 0) }, { }, { 16 }, { 0 }, FloatSize(), TextDirection::LTR);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
     float totalWidth = 100 + 24;
-    EXPECT_NEAR(controller.totalAdvance().width(), totalWidth, 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), totalWidth, 0.0001);
+    EXPECT_NEAR(shapedText.width, totalWidth, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), 100, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 1U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 24, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, VerticalAdvances)
+TEST_F(ComplexTextBuilderTest, VerticalAdvances)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -732,26 +707,20 @@ TEST_F(ComplexTextControllerTest, VerticalAdvances)
 
     std::array<char16_t, 4> characters { 'a', 'b', 'c', 'd' };
     TextRun textRun { StringView(characters) };
-    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(0, 1), FloatSize(0, 2) }, { FloatPoint(0, 4), FloatPoint(0, 8) }, { 16, 17 }, { 0, 1 }, FloatSize(0, 16), font.primaryFont(), std::span { characters }, 0, 0, 2, true);
-    auto run2 = ComplexTextController::ComplexTextRun::create({ FloatSize(0, 32), FloatSize(0, 64) }, { FloatPoint(0, 128), FloatPoint(0, 256) }, { 18, 19 }, { 2, 3 }, FloatSize(0, 512), font.primaryFont(), std::span { characters }, 0, 2, 4, true);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run1 = makeGlyphRun(font.primaryFont(), { FloatSize(0, 1), FloatSize(0, 2) }, { FloatPoint(0, 4), FloatPoint(0, 8) }, { 16, 17 }, { 0, 1 }, FloatSize(0, 16), TextDirection::LTR);
+    auto run2 = makeGlyphRun(font.primaryFont(), { FloatSize(0, 32), FloatSize(0, 64) }, { FloatPoint(0, 128), FloatPoint(0, 256) }, { 18, 19 }, { 2, 3 }, FloatSize(0, 512), TextDirection::LTR);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run1));
     runs.append(WTF::move(run2));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), 0, 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(0, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(1, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(2, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(3, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(4, &glyphBuffer);
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
+    EXPECT_NEAR(shapedText.width, 0, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(2), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(3), 0, 0.0001);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(4), 0, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), 0, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -16, 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 4U);
@@ -765,7 +734,70 @@ TEST_F(ComplexTextControllerTest, VerticalAdvances)
     EXPECT_NEAR(height(glyphBuffer.advanceAt(3)), 256 - 64, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, TotalWidthWithJustification)
+TEST_F(ComplexTextBuilderTest, GlyphBoundsAcrossRuns)
+{
+    FontCascadeDescription description;
+    description.setOneFamily("Times"_s);
+    description.setUsedSize(48);
+    FontCascade font(WTF::move(description));
+    font.update();
+    Ref primaryFont = font.primaryFont();
+
+    std::array<char16_t, 2> characters { 'a', 'W' };
+    TextRun textRun { StringView(characters) };
+    auto a = font.glyphDataForCharacter('a', false).glyph;
+    auto w = font.glyphDataForCharacter('W', false).glyph;
+    auto overflowFor = [&](Vector<ShapedGlyphRun>&& runs) {
+        GlyphOverflow overflow;
+        overflow.computeBounds = true;
+        ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span(), ForTextEmphasis::No, &overflow);
+        return overflow;
+    };
+
+    // The W's ink extends past its advance, so it decides the right overflow.
+    Vector<ShapedGlyphRun> oneRun;
+    oneRun.append(makeGlyphRun(primaryFont, { FloatSize(20, 0), FloatSize(1, 0) }, { }, { a, w }, { 0, 1 }, { }, TextDirection::LTR));
+    Vector<ShapedGlyphRun> twoRuns;
+    twoRuns.append(makeGlyphRun(primaryFont, { FloatSize(20, 0) }, { }, { a }, { 0 }, { }, TextDirection::LTR));
+    twoRuns.append(makeGlyphRun(primaryFont, { FloatSize(1, 0) }, { }, { w }, { 1 }, { }, TextDirection::LTR));
+
+    auto expected = overflowFor(WTF::move(oneRun));
+    auto actual = overflowFor(WTF::move(twoRuns));
+    EXPECT_GT(expected.right, 0);
+    EXPECT_EQ(actual.right, expected.right);
+    EXPECT_EQ(actual.left, expected.left);
+}
+
+TEST_F(ComplexTextBuilderTest, TextAutospaceBelongsToTheSecondCharacter)
+{
+    FontCascadeDescription description;
+    description.setOneFamily("Times"_s);
+    description.setUsedSize(80);
+    description.setTextAutospace(TextAutospace { TextAutospace::Type::Normal });
+    FontCascade font(WTF::move(description));
+    font.update();
+
+    std::array<char16_t, 3> characters { 0x6c34, 'e', 0x301 };
+    TextRun textRun { StringView(characters) };
+    auto run = makeGlyphRun(font.primaryFont(), { FloatSize(80, 0), FloatSize(30, 0), FloatSize() }, { FloatPoint(), FloatPoint(), FloatPoint(-20, 0) }, { 5, 6, 7 }, { 0, 1, 2 }, FloatSize(), TextDirection::LTR);
+    Vector<ShapedGlyphRun> runs;
+    runs.append(WTF::move(run));
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
+
+    auto autospace = shapedText.width - 110;
+    EXPECT_GT(autospace, 0);
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(1), 80, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_EQ(glyphBuffer.size(), 3U);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 80, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 10 + autospace, 0.0001);
+    EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), 20, 0.0001);
+    EXPECT_NEAR(x(glyphBuffer.originAt(0)), 0, 0.0001);
+    EXPECT_NEAR(x(glyphBuffer.originAt(1)), autospace, 0.0001);
+    EXPECT_NEAR(x(glyphBuffer.originAt(2)), 0, 0.0001);
+}
+
+TEST_F(ComplexTextBuilderTest, TotalWidthWithJustification)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -780,25 +812,24 @@ TEST_F(ComplexTextControllerTest, TotalWidthWithJustification)
 
     std::array<char16_t, 5> characters { 0x644, ' ', 0x644, ' ', 0x644 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL, .spacing = { .expansion = 14 } } };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 5, 6, 7, 8, 9 }, { 4, 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 5, false);
-    Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
+    auto run = makeGlyphRun(font.primaryFont(), advances, origins, { 5, 6, 7, 8, 9 }, { 4, 3, 2, 1, 0 }, initialAdvance, TextDirection::RTL);
+    Vector<ShapedGlyphRun> runs;
     runs.append(WTF::move(run));
-    ComplexTextController controller(font, textRun, runs);
+    auto shapedText = ComplexTextBuilder::buildFromGlyphRuns(font, textRun, runs.span());
 
-    EXPECT_NEAR(controller.totalAdvance().width(), 1 + 20 + 7 + 4 + 20 + 7 + 16, 0.0001);
-    GlyphBuffer glyphBuffer;
-    EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
-    controller.advance(5, &glyphBuffer);
+    EXPECT_NEAR(shapedText.width, 1 + 20 + 7 + 4 + 20 + 7 + 16, 0.0001);
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    EXPECT_NEAR(shapedText.widthOfCharactersBefore(0), 0, 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 5U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0))
         + width(glyphBuffer.advanceAt(1))
         + width(glyphBuffer.advanceAt(2))
         + width(glyphBuffer.advanceAt(3))
         + width(glyphBuffer.advanceAt(4))
-        , controller.totalAdvance().width(), 0.0001);
+        , shapedText.width, 0.0001);
 }
 
-TEST_F(ComplexTextControllerTest, MissingSoftHyphenHasItsOwnGlyph)
+TEST_F(ComplexTextBuilderTest, IgnoredCharacterHasItsOwnGlyphWhenNoFontHasItsCluster)
 {
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
@@ -806,20 +837,16 @@ TEST_F(ComplexTextControllerTest, MissingSoftHyphenHasItsOwnGlyph)
     FontCascade font(WTF::move(description));
     font.update();
 
-    std::array<char16_t, 3> characters { 'a', softHyphen, 'b' };
-    for (bool ltr : { true, false }) {
-        TextRun textRun { StringView(characters), { .direction = ltr ? TextDirection::LTR : TextDirection::RTL } };
-        Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
-        runs.append(ComplexTextController::ComplexTextRun::create(font.primaryFont(), std::span { characters }, 0, 0, characters.size(), ltr));
-        ComplexTextController controller(font, textRun, runs);
+    // U+FFFE is a noncharacter, so no font has it. The variation selector is in the same cluster.
+    std::array<char16_t, 3> characters { 0x627, 0xFFFE, 0xFE0F };
+    for (auto direction : { TextDirection::LTR, TextDirection::RTL }) {
+        TextRun textRun { StringView(characters), { .direction = direction } };
+        ASSERT_EQ(font.codePathForShaping(textRun), FontCascade::CodePath::Complex);
 
-        GlyphBuffer glyphBuffer;
-        controller.advance(characters.size(), &glyphBuffer);
-        ASSERT_EQ(glyphBuffer.size(), 3u);
-        EXPECT_GT(width(glyphBuffer.advanceAt(0)), 0);
-        EXPECT_EQ(width(glyphBuffer.advanceAt(1)), 0);
-        EXPECT_EQ(glyphBuffer.uncheckedStringOffsetAt(1), 1);
-        EXPECT_GT(width(glyphBuffer.advanceAt(2)), 0);
+        auto shapedText = font.layoutText(textRun, 0, textRun.length());
+        ASSERT_EQ(shapedText.glyphBuffer.size(), 3u);
+        EXPECT_GT(shapedText.widthOfCharactersBefore(2), shapedText.widthOfCharactersBefore(1));
+        EXPECT_EQ(shapedText.widthOfCharactersBefore(3), shapedText.widthOfCharactersBefore(2));
     }
 }
 

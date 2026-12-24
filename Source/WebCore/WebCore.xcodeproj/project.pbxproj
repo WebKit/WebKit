@@ -3232,7 +3232,7 @@
 		7C5266981F1B0302000F068B /* StringAdaptors.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5266961F1B02FC000F068B /* StringAdaptors.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C57BFE71EDE2F6100534A48 /* JSDOMAbstractOperations.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C57BFE61EDE2F5B00534A48 /* JSDOMAbstractOperations.h */; };
 		7C5E100B2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */; };
-		7C5E100E2F9A4D1100E3B0A1 /* ClusterFontRuns.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E100E2F9A4D1100E3B0A1 /* ClusterFontRuns.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */; };
 		7C5E10032F9A4D1100E3B0A1 /* TextExpansion.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10062F9A4D1100E3B0A1 /* GlyphPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10082F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10072F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -5888,7 +5888,7 @@
 		C2E1F43F1D6254E10094625C /* BreakablePositions.h in Headers */ = {isa = PBXBuildFile; fileRef = BCEA4816097D93020094C9E4 /* BreakablePositions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C2E38EFE1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h in Headers */ = {isa = PBXBuildFile; fileRef = C2E38EFC1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h */; };
 		C2E38F021E84573500CA3ADF /* CSSFontStyleRangeValue.h in Headers */ = {isa = PBXBuildFile; fileRef = C2E38F001E84573500CA3ADF /* CSSFontStyleRangeValue.h */; };
-		C2F4E78C1E45C3EF006D7105 /* ComplexTextController.h in Headers */ = {isa = PBXBuildFile; fileRef = C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		C2F4E78C1E45C3EF006D7105 /* ComplexTextBuilder.h in Headers */ = {isa = PBXBuildFile; fileRef = C2F4E7891E45AEDF006D7105 /* ComplexTextBuilder.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C32C3C13E0BCFF77A48A8248 /* Volume3-RTL.svg in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 8D4BE1481A86E83B4B84198A /* Volume3-RTL.svg */; platformFilters = (macos, ); };
 		C330A22313EC196B0000B45B /* ColorChooser.h in Headers */ = {isa = PBXBuildFile; fileRef = C330A22113EC196B0000B45B /* ColorChooser.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C33EE5C514FB49610002095A /* BaseClickableWithKeyInputType.h in Headers */ = {isa = PBXBuildFile; fileRef = C33EE5C314FB49610002095A /* BaseClickableWithKeyInputType.h */; };
@@ -21253,8 +21253,8 @@
 		C2E38EFC1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSFontStyleWithAngleValue.h; sourceTree = "<group>"; };
 		C2E38EFF1E84573500CA3ADF /* CSSFontStyleRangeValue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CSSFontStyleRangeValue.cpp; sourceTree = "<group>"; };
 		C2E38F001E84573500CA3ADF /* CSSFontStyleRangeValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSFontStyleRangeValue.h; sourceTree = "<group>"; };
-		C2F4E7881E45AEDF006D7105 /* ComplexTextController.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ComplexTextController.cpp; sourceTree = "<group>"; };
-		C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ComplexTextController.h; sourceTree = "<group>"; };
+		C2F4E7881E45AEDF006D7105 /* ComplexTextBuilder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ComplexTextBuilder.cpp; sourceTree = "<group>"; };
+		C2F4E7891E45AEDF006D7105 /* ComplexTextBuilder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ComplexTextBuilder.h; sourceTree = "<group>"; };
 		C330A22113EC196B0000B45B /* ColorChooser.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ColorChooser.h; sourceTree = "<group>"; };
 		C330BEA189D73D0667F53763 /* UnifiedSource4-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource4-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		C33EE5C214FB49610002095A /* BaseClickableWithKeyInputType.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BaseClickableWithKeyInputType.cpp; sourceTree = "<group>"; };
@@ -44768,8 +44768,8 @@
 			children = (
 				7C5E100C2F9A4D1100E3B0A1 /* ClusterFontRuns.cpp */,
 				7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */,
-				C2F4E7881E45AEDF006D7105 /* ComplexTextController.cpp */,
-				C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */,
+				C2F4E7881E45AEDF006D7105 /* ComplexTextBuilder.cpp */,
+				C2F4E7891E45AEDF006D7105 /* ComplexTextBuilder.h */,
 				7C5E10A52F9A4D1100E3B0A1 /* ControlCharacterDisplay.h */,
 				B2C3DA4F0D006CD600EF6F26 /* FontCascade.cpp */,
 				B2C3DA500D006CD600EF6F26 /* FontCascade.h */,
@@ -45529,7 +45529,7 @@
 				0F60F32B1DFBB10700416D6C /* CommonVM.h in Headers */,
 				7C93F34A1AA6BA5E00A98BAB /* CompiledContentExtension.h in Headers */,
 				2E301BE82745947200C0564F /* CompiledSelector.h in Headers */,
-				C2F4E78C1E45C3EF006D7105 /* ComplexTextController.h in Headers */,
+				C2F4E78C1E45C3EF006D7105 /* ComplexTextBuilder.h in Headers */,
 				E4BA50901BCFBD9500E34EF7 /* ComposedTreeAncestorIterator.h in Headers */,
 				E44FA1851BCA6B5A0091B6EF /* ComposedTreeIterator.h in Headers */,
 				93309DDD099E64920056E581 /* CompositeEditCommand.h in Headers */,

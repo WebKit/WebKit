@@ -299,8 +299,7 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> characters, b
         offset = run->endIndex;
     }
 
-    size_t runCount = runList.size();
-    if (!runCount)
+    if (runList.isEmpty())
         return;
 
     const auto& fontPlatformData = font.platformData();
@@ -344,9 +343,7 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> characters, b
         hb_buffer_set_script(buffer.get(), findScriptForVerticalGlyphSubstitution(face.get()));
 
     bool isRTL = m_parameters.direction == TextDirection::RTL;
-    for (unsigned i = 0; i < runCount; ++i) {
-        auto& run = runList[isRTL ? runCount - i - 1 : i];
-
+    for (auto& run : runList) {
         if (fontPlatformData.orientation() != FontOrientation::Vertical)
             hb_buffer_set_script(buffer.get(), hb_icu_script_to_script(run.script));
         if (!m_parameters.mayUseNaturalWritingDirection || m_parameters.directionalOverride)

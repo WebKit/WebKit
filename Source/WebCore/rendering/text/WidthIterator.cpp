@@ -230,7 +230,7 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
     char32_t character = 0;
     float width = 0;
     unsigned clusterLength = 0;
-    // We are iterating in string order, not glyph order. Compare this to ComplexTextController::adjustGlyphsAndAdvances()
+    // We are iterating in string order, not glyph order. Compare this to ComplexTextBuilder::buildFromGlyphRuns()
     while (textIterator.consume(character, clusterLength)) {
         // FIXME: Should we replace unpaired surrogates with the object replacement character?
         // Should we do this before or after shaping? What does a shaper do with an unpaired surrogate?

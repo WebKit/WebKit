@@ -323,7 +323,6 @@ rendering/svg/SVGTextLayoutAlgorithm.cpp
 rendering/svg/SVGTextQuery.cpp
 rendering/svg/legacy/LegacyRenderSVGPath.cpp
 rendering/svg/legacy/LegacyRenderSVGResourceContainer.cpp
-rendering/text/ComplexTextController.cpp
 rendering/text/FontCascadeFonts.cpp
 rendering/text/WidthIterator.cpp
 rendering/updating/RenderTreeBuilder.cpp

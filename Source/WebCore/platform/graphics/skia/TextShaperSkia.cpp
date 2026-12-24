@@ -139,37 +139,6 @@ static std::optional<HBRun> findNextRun(std::span<const char16_t> characters, un
     return std::optional<HBRun>({ startIndex, textIterator.currentIndex(), currentScript.value() });
 }
 
-struct LTR {
-    size_t offset { 0 };
-};
-
-struct RTL {
-    size_t offset { 0 };
-    Vector<HBRun, 1> runList;
-};
-
-template <typename IterationData>
-static void forEachHBRun(const std::span<const char16_t>& characters, NOESCAPE const Function<void(const HBRun&)>& callback)
-{
-    IterationData data;
-
-    while (data.offset < characters.size()) {
-        auto run = findNextRun(characters, data.offset);
-        if (!run)
-            break;
-        data.offset = run->endIndex;
-        if constexpr (std::is_same_v<IterationData, LTR>)
-            callback(*run);
-        else
-            data.runList.append(run.value());
-    }
-
-    if constexpr (std::is_same_v<IterationData, RTL>) {
-        for (auto reverseIterator = data.runList.rbegin(); reverseIterator != data.runList.rend(); ++reverseIterator)
-            callback(*reverseIterator);
-    }
-}
-
 static hb_script_t findScriptForVerticalGlyphSubstitution(hb_face_t* face)
 {
     static const unsigned maxCount = 32;
@@ -236,32 +205,34 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> characters, b
     // This is exactly what hb_language_from_string() expects, so we can pass directly.
     auto language = hb_language_from_string(makeUTF8CString(m_fontDescription.usedLocale().string()).legacyCStringPointer(), -1);
 
-    auto shapeFunction = [&](const HBRun& run) {
+    unsigned offset = 0;
+    while (offset < characters.size()) {
+        auto run = findNextRun(characters, offset);
+        if (!run)
+            break;
+        offset = run->endIndex;
+
         hb_buffer_set_cluster_level(buffer.get(), HB_BUFFER_CLUSTER_LEVEL_CHARACTERS);
         hb_buffer_set_language(buffer.get(), language);
 
         if (verticalGlyphSubstitutionScript != HB_SCRIPT_INVALID)
             hb_buffer_set_script(buffer.get(), verticalGlyphSubstitutionScript);
         else
-            hb_buffer_set_script(buffer.get(), hb_icu_script_to_script(run.script));
+            hb_buffer_set_script(buffer.get(), hb_icu_script_to_script(run->script));
 
         if (!m_parameters.mayUseNaturalWritingDirection || m_parameters.directionalOverride)
             hb_buffer_set_direction(buffer.get(), m_parameters.direction == TextDirection::RTL ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
         else
-            hb_buffer_set_direction(buffer.get(), hb_script_get_horizontal_direction(hb_icu_script_to_script(run.script)));
+            hb_buffer_set_direction(buffer.get(), hb_script_get_horizontal_direction(hb_icu_script_to_script(run->script)));
 
-        hb_buffer_add_utf16(buffer.get(), reinterpret_cast<const uint16_t*>(characters.data()), characters.size(), run.startIndex, run.endIndex - run.startIndex);
+        hb_buffer_add_utf16(buffer.get(), reinterpret_cast<const uint16_t*>(characters.data()), characters.size(), run->startIndex, run->endIndex - run->startIndex);
 
         hb_shape(hbFont, buffer.get(), featuresData, featuresSize);
         auto& shapedRun = client.createRun();
-        fillShapedGlyphRun(shapedRun, buffer.get(), font, run.startIndex, run.endIndex);
+        fillShapedGlyphRun(shapedRun, buffer.get(), font, run->startIndex, run->endIndex);
         client.didShapeRun(shapedRun, nullptr);
         hb_buffer_reset(buffer.get());
-    };
-    if (m_parameters.direction == TextDirection::LTR)
-        forEachHBRun<LTR>(characters, WTF::move(shapeFunction));
-    else
-        forEachHBRun<RTL>(characters, WTF::move(shapeFunction));
+    }
 }
 
 } // namespace WebCore
