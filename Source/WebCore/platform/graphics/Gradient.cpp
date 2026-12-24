@@ -46,8 +46,8 @@ Gradient::Gradient(Data&& data, ColorInterpolationMethod colorInterpolationMetho
     : m_data { WTF::move(data) }
     , m_colorInterpolationMethod { colorInterpolationMethod }
     , m_spreadMethod { spreadMethod }
-    , m_stops { WTF::move(stops) }
     , m_isTransient { isTransient }
+    , m_stops { WTF::move(stops) }
 {
 }
 
