@@ -1,0 +1,6 @@
+
+PASS document.write() of a script element from script must not drain microtasks
+PASS document.write() of a custom element from script must not drain microtasks
+PASS document.close() from script must not drain microtasks when parsing finishes
+PASS Microtasks skipped while script was running are performed once it exits
+

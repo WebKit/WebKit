@@ -71,6 +71,13 @@ void MicrotaskQueue::performMicrotaskCheckpoint(JSC::VM& vm)
     if (m_performingMicrotaskCheckpoint)
         return;
 
+    // Parser and DOM operations such as document.close() can reach here via script. Draining microtasks
+    // in such cases, while the JS execution context stack isn't empty, would cause microtasks to run in
+    // the middle of other scripts, which can cause undesirable scenarios like re-entering a module when
+    // it's still being evaluated. Therefore, we must then delay microtask draining until a later point.
+    if (JSExecState::currentState())
+        return;
+
     SetForScope change(m_performingMicrotaskCheckpoint, true);
     JSC::JSLockHolder locker(vm);
     auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
