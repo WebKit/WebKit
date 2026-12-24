@@ -157,7 +157,6 @@ public:
 
     MemoryMode memory0Mode() const { return memory(0)->memory().mode(); }
 
-    // FIXME: should we add a field for cached memory size? bounds checking size here is mappedCapacity
     struct WasmMemoryBaseAndSize {
         void* base;
         size_t size;
