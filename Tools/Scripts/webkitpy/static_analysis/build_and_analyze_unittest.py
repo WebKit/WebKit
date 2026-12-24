@@ -22,6 +22,7 @@
 
 import importlib.machinery
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -104,3 +105,21 @@ class BuildAndAnalyzeTest(unittest.TestCase):
     def test_default_does_not_pass_continue_building_after_errors(self):
         returncode, make_command, archive_commands = self.run_main([], make_returncode=0)
         self.assertNotIn('IDEBuildingContinueBuildingAfterErrors', ' '.join(make_command))
+
+    def test_concurrent_analyzer_jobs_passes_xcodebuild_jobs(self):
+        returncode, make_command, archive_commands = self.run_main(['--concurrent-analyzer-jobs', '4'], make_returncode=0)
+        args = [argument for argument in make_command if argument.startswith('ARGS=')]
+        self.assertEqual(len(args), 1)
+        self.assertIn('-jobs 4', args[0])
+
+    def test_default_does_not_pass_xcodebuild_jobs(self):
+        returncode, make_command, archive_commands = self.run_main([], make_returncode=0)
+        self.assertNotIn('-jobs', ' '.join(make_command).split())
+
+    def test_concurrent_analyzer_jobs_rejects_zero(self):
+        stderr = io.StringIO()
+        with mock.patch.object(sys, 'argv', ['build-and-analyze', '--output-dir', self.OUTPUT_DIR, '--concurrent-analyzer-jobs', '0']), \
+                mock.patch('sys.stderr', stderr):
+            with self.assertRaises(SystemExit):
+                self.build_and_analyze.parse_args()
+        self.assertIn('--concurrent-analyzer-jobs must be at least 1.', stderr.getvalue())

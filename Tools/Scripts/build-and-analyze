@@ -162,6 +162,8 @@ def main(args):
     xcodebuild_options = ["{}='{}'".format(key, xcodebuild_args[key]) for key in xcodebuild_args]
     if args.continue_building_after_errors:
         xcodebuild_options.append('-IDEBuildingContinueBuildingAfterErrors=YES')
+    if args.concurrent_analyzer_jobs:
+        xcodebuild_options.append('-jobs {}'.format(args.concurrent_analyzer_jobs))
     if len(xcodebuild_options):
         make_command.extend(['ARGS={}'.format(' '.join(xcodebuild_options))])
 
@@ -255,6 +257,8 @@ def parse_args():
     parser.add_argument('--continue-building-after-errors', dest='continue_building_after_errors',
                         action='store_true', default=False,
                         help='Pass -IDEBuildingContinueBuildingAfterErrors=YES to xcodebuild so a target that fails to compile does not stop analysis of the others.')
+    parser.add_argument('--concurrent-analyzer-jobs', dest='concurrent_analyzer_jobs', type=int, default=None,
+                        help='Pass -jobs to xcodebuild to cap how many analyze and build tasks run at once (default: one per CPU core).')
     parser.add_argument('--configuration', default='debug', choices=['debug', 'release'], dest='configuration', help='Set the build configuration (default: debug).')
     compile_cache_group = parser.add_mutually_exclusive_group()
     compile_cache_group.add_argument('--enable-compile-cache', dest='enable_compile_cache',
@@ -274,6 +278,9 @@ def parse_args():
 
     if args.enable_webkit_checkers and args.only_smart_pointers:
         parser.error('Can\'t use --enable-webkit-checkers and --only-smart-pointers together.')
+
+    if args.concurrent_analyzer_jobs is not None and args.concurrent_analyzer_jobs < 1:
+        parser.error('--concurrent-analyzer-jobs must be at least 1.')
 
     if args.only_smart_pointers:
         args.analyzer_budget_max_nodes = '10000000'
