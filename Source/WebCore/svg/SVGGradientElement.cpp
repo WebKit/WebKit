@@ -32,11 +32,15 @@
 #include "LegacyRenderSVGResourceLinearGradient.h"
 #include "LegacyRenderSVGResourceRadialGradient.h"
 #include "NodeName.h"
+#include "RenderElementStyleInlines.h"
 #include "RenderSVGResourceGradient.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGStopElement.h"
 #include "Settings.h"
 #include "StyleResolver.h"
+#include "StyleTransformResolver.h"
+#include "TransformOperationData.h"
+#include "TransformationMatrix.h"
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -129,12 +133,24 @@ void SVGGradientElement::collectCommonGradientAttributes(GradientAttributes& att
         attributes.setGradientUnits(gradientUnits());
 
     if (!attributes.hasGradientTransform()) {
-        if (auto transform = gradientTransform().concatenate())
+        if (auto transform = usedGradientTransform())
             attributes.setGradientTransform(*transform);
     }
 
     if (!attributes.hasStops())
         attributes.setStops(buildStops());
+}
+
+// gradientTransform is a presentation attribute for the transform property.
+// https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+std::optional<AffineTransform> SVGGradientElement::usedGradientTransform() const
+{
+    if (CheckedPtr renderer = this->renderer()) {
+        CheckedRef style = renderer->style();
+        if (Style::TransformResolver::affectsTransform(style))
+            return Style::TransformResolver::computeTransform(style, TransformOperationData(renderer->transformReferenceBoxRect(style), renderer.get())).toAffineTransform();
+    }
+    return gradientTransform().concatenate();
 }
 
 }

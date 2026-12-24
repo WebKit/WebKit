@@ -32,6 +32,7 @@
 #include "LegacyRenderSVGResourcePattern.h"
 #include "NodeName.h"
 #include "PatternAttributes.h"
+#include "RenderElementStyleInlines.h"
 #include "RenderSVGResourcePattern.h"
 #include "SVGElementInlines.h"
 #include "SVGElementTypeHelpers.h"
@@ -42,6 +43,9 @@
 #include "SVGRenderSupport.h"
 #include "SVGStringList.h"
 #include "Settings.h"
+#include "StyleTransformResolver.h"
+#include "TransformOperationData.h"
+#include "TransformationMatrix.h"
 #include <wtf/HashSet.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -216,12 +220,24 @@ void SVGPatternElement::collectOwnPatternAttributes(PatternAttributes& attribute
         attributes.setPatternContentUnits(patternContentUnits());
 
     if (!attributes.hasPatternTransform()) {
-        if (auto transform = patternTransform().concatenate())
+        if (auto transform = usedPatternTransform())
             attributes.setPatternTransform(*transform);
     }
 
     if (!attributes.hasPatternContentElement() && childElementCount())
         attributes.setPatternContentElement(this);
+}
+
+// patternTransform is a presentation attribute for the transform property.
+// https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes
+std::optional<AffineTransform> SVGPatternElement::usedPatternTransform() const
+{
+    if (CheckedPtr renderer = this->renderer()) {
+        CheckedRef style = renderer->style();
+        if (Style::TransformResolver::affectsTransform(style))
+            return Style::TransformResolver::computeTransform(style, TransformOperationData(renderer->transformReferenceBoxRect(style), renderer.get())).toAffineTransform();
+    }
+    return patternTransform().concatenate();
 }
 
 AffineTransform SVGPatternElement::localCoordinateSpaceTransform(CTMScope) const

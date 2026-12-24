@@ -48,6 +48,26 @@ bool TransformResolver::hasTransformRelatedProperty(const ComputedStyle& style)
     return style.hasTransformRelatedProperty();
 }
 
+bool TransformResolver::affectsTransform(const ComputedStyle& style)
+{
+    return style.affectsTransform();
+}
+
+bool TransformResolver::transformRelatedPropertyChanged(const ComputedStyle& oldStyle, const ComputedStyle& newStyle)
+{
+    return oldStyle.transform() != newStyle.transform()
+        || oldStyle.translate() != newStyle.translate()
+        || oldStyle.rotate() != newStyle.rotate()
+        || oldStyle.scale() != newStyle.scale()
+        || oldStyle.transformOrigin() != newStyle.transformOrigin()
+        || oldStyle.transformBox() != newStyle.transformBox()
+        || oldStyle.offsetPath() != newStyle.offsetPath()
+        || oldStyle.offsetDistance() != newStyle.offsetDistance()
+        || oldStyle.offsetPosition() != newStyle.offsetPosition()
+        || oldStyle.offsetAnchor() != newStyle.offsetAnchor()
+        || oldStyle.offsetRotate() != newStyle.offsetRotate();
+}
+
 bool TransformResolver::affectedByTransformOrigin(const ComputedStyle& style)
 {
     return style.rotate().affectedByTransformOrigin()
