@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<body>
+<style id="test-style"></style>
+<script>
+description("A negated :empty inside :has() should not invalidate unrelated DOM when an empty child is inserted or removed, and :empty state transitions should still be applied.");
+
+const testStyle = document.getElementById("test-style");
+const container = document.createElement("div");
+container.id = "unrelated";
+container.textContent = "keep this nonempty";
+for (let i = 0; i < 100; ++i)
+    container.append(document.createElement("span"));
+document.body.append(container);
+
+const child = document.createElement("div");
+const textChild = document.createElement("div");
+textChild.textContent = "x";
+
+function setRule(selector) {
+    testStyle.textContent = `${selector} { color: green; }`;
+    document.body.offsetHeight;
+}
+
+function clearRules() {
+    testStyle.textContent = "";
+    document.body.offsetHeight;
+}
+
+function traversalCount(change) {
+    document.body.offsetHeight;
+    internals.resetStyleInvalidationTraversalCount();
+    change();
+    document.body.offsetHeight;
+    return internals.styleInvalidationTraversalCount;
+}
+
+if (!window.internals)
+    testFailed("This test needs internals.styleInvalidationTraversalCount, which WebKitTestRunner provides.");
+else {
+    const selectors = [
+        ":is(:where(.outer):has(#target:not(:empty)) .inner)",
+        ":is(.outer:has(#target:not(:empty)) .inner)",
+        ":where(.outer:has(#target:not(:empty)) .inner)",
+        ":has(#target:not(:empty)) .inner",
+    ];
+    for (const selector of selectors) {
+        debug(selector);
+        setRule(selector);
+        shouldBe("testStyle.sheet.cssRules.length", "1");
+        shouldBe("traversalCount(() => container.append(child))", "0");
+        shouldBe("traversalCount(() => child.remove())", "0");
+        shouldBe("traversalCount(() => container.append(textChild))", "0");
+        shouldBe("traversalCount(() => textChild.remove())", "0");
+    }
+
+    debug("control: :not(:empty) removed");
+    setRule(":is(:where(.outer):has(#target) .inner)");
+    shouldBe("testStyle.sheet.cssRules.length", "1");
+    shouldBe("traversalCount(() => container.append(child))", "0");
+    shouldBe("traversalCount(() => child.remove())", "0");
+    clearRules();
+}
+
+const outer = document.createElement("div");
+outer.className = "outer";
+outer.innerHTML = '<div id="target"></div><span class="inner">sample</span>';
+document.body.append(outer);
+const target = outer.querySelector("#target");
+const inner = outer.querySelector(".inner");
+const innerColor = () => getComputedStyle(inner).color;
+
+debug("empty state transitions");
+setRule(":is(:where(.outer):has(#target:not(:empty)) .inner)");
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+
+const comment = document.createComment("comment");
+target.append(comment);
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+comment.remove();
+
+const text = document.createTextNode("");
+target.append(text);
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+text.data = "x";
+shouldBeEqualToString("innerColor()", "rgb(0, 128, 0)");
+text.deleteData(0, 1);
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+
+target.append(document.createElement("b"));
+shouldBeEqualToString("innerColor()", "rgb(0, 128, 0)");
+target.replaceChildren();
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+
+debug("nested :is() inside :has()");
+setRule(":is(:where(.outer):has(:is(#target:not(:empty))) .inner)");
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+target.textContent = "x";
+shouldBeEqualToString("innerColor()", "rgb(0, 128, 0)");
+target.replaceChildren();
+shouldBeEqualToString("innerColor()", "rgb(0, 0, 0)");
+
+const siblingOuter = document.createElement("div");
+siblingOuter.className = "outer";
+siblingOuter.innerHTML = '<div class="a"></div><div class="b"></div><span class="inner">sample</span>';
+document.body.append(siblingOuter);
+const a = siblingOuter.querySelector(".a");
+const siblingInner = siblingOuter.querySelector(".inner");
+const siblingColor = () => getComputedStyle(siblingInner).color;
+
+debug("sibling combinator with :not(:empty)");
+setRule(":is(:where(.outer):has(.a:not(:empty) + .b) .inner)");
+shouldBeEqualToString("siblingColor()", "rgb(0, 0, 0)");
+a.textContent = "x";
+shouldBeEqualToString("siblingColor()", "rgb(0, 128, 0)");
+a.textContent = "";
+shouldBeEqualToString("siblingColor()", "rgb(0, 0, 0)");
+
+clearRules();
+container.remove();
+outer.remove();
+siblingOuter.remove();
+</script>

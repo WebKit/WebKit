@@ -1,0 +1,53 @@
+A negated :empty inside :has() should not invalidate unrelated DOM when an empty child is inserted or removed, and :empty state transitions should still be applied.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+:is(:where(.outer):has(#target:not(:empty)) .inner)
+PASS testStyle.sheet.cssRules.length is 1
+PASS traversalCount(() => container.append(child)) is 0
+PASS traversalCount(() => child.remove()) is 0
+PASS traversalCount(() => container.append(textChild)) is 0
+PASS traversalCount(() => textChild.remove()) is 0
+:is(.outer:has(#target:not(:empty)) .inner)
+PASS testStyle.sheet.cssRules.length is 1
+PASS traversalCount(() => container.append(child)) is 0
+PASS traversalCount(() => child.remove()) is 0
+PASS traversalCount(() => container.append(textChild)) is 0
+PASS traversalCount(() => textChild.remove()) is 0
+:where(.outer:has(#target:not(:empty)) .inner)
+PASS testStyle.sheet.cssRules.length is 1
+PASS traversalCount(() => container.append(child)) is 0
+PASS traversalCount(() => child.remove()) is 0
+PASS traversalCount(() => container.append(textChild)) is 0
+PASS traversalCount(() => textChild.remove()) is 0
+:has(#target:not(:empty)) .inner
+PASS testStyle.sheet.cssRules.length is 1
+PASS traversalCount(() => container.append(child)) is 0
+PASS traversalCount(() => child.remove()) is 0
+PASS traversalCount(() => container.append(textChild)) is 0
+PASS traversalCount(() => textChild.remove()) is 0
+control: :not(:empty) removed
+PASS testStyle.sheet.cssRules.length is 1
+PASS traversalCount(() => container.append(child)) is 0
+PASS traversalCount(() => child.remove()) is 0
+empty state transitions
+PASS innerColor() is "rgb(0, 0, 0)"
+PASS innerColor() is "rgb(0, 0, 0)"
+PASS innerColor() is "rgb(0, 0, 0)"
+PASS innerColor() is "rgb(0, 128, 0)"
+PASS innerColor() is "rgb(0, 0, 0)"
+PASS innerColor() is "rgb(0, 128, 0)"
+PASS innerColor() is "rgb(0, 0, 0)"
+nested :is() inside :has()
+PASS innerColor() is "rgb(0, 0, 0)"
+PASS innerColor() is "rgb(0, 128, 0)"
+PASS innerColor() is "rgb(0, 0, 0)"
+sibling combinator with :not(:empty)
+PASS siblingColor() is "rgb(0, 0, 0)"
+PASS siblingColor() is "rgb(0, 128, 0)"
+PASS siblingColor() is "rgb(0, 0, 0)"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
