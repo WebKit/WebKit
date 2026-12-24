@@ -1,0 +1,20 @@
+
+PASS em, font-size: dynamic change invalidates style() query
+PASS em, font-size: style() query evaluates correctly after forced restyle
+PASS em through var(), font-size: dynamic change invalidates style() query
+PASS em through var(), font-size: style() query evaluates correctly after forced restyle
+PASS em, font-size changes on container's parent: dynamic change invalidates style() query
+PASS em, font-size changes on container's parent: style() query evaluates correctly after forced restyle
+PASS em, font-size changes through inline style: dynamic change invalidates style() query
+PASS em, font-size changes through inline style: style() query evaluates correctly after forced restyle
+PASS lh, line-height: dynamic change invalidates style() query
+PASS lh, line-height: style() query evaluates correctly after forced restyle
+PASS ch, font-family: dynamic change invalidates style() query
+PASS ch, font-family: style() query evaluates correctly after forced restyle
+PASS cqi, writing-mode: dynamic change invalidates style() query
+PASS cqi, writing-mode: style() query evaluates correctly after forced restyle
+PASS cqb, writing-mode: dynamic change invalidates style() query
+PASS cqb, writing-mode: style() query evaluates correctly after forced restyle
+PASS control: em, no middle element: dynamic change invalidates style() query
+PASS control: em, no middle element: style() query evaluates correctly after forced restyle
+
