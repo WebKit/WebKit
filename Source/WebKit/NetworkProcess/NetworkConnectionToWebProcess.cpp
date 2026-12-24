@@ -519,8 +519,8 @@ void NetworkConnectionToWebProcess::didClose(IPC::Connection& connection)
     bool removedSWContextConnection = swContextConnection && swContextConnection->stop(WebCore::SWServer::ShouldCreateReplacementConnection::No);
     unregisterSWConnection();
     if (removedSWContextConnection) {
-        if (RefPtr server = swContextConnection->server(); server && server->needsContextConnectionForRegistrableDomain(swContextConnection->registrableDomain()))
-            server->createContextConnection(swContextConnection->site(), swContextConnection->serviceWorkerPageIdentifier(), swContextConnection->crossOriginEmbedderPolicyValue());
+        if (RefPtr server = swContextConnection->server())
+            server->createReplacementContextConnectionIfNeeded(swContextConnection->site(), swContextConnection->serviceWorkerPageIdentifier(), swContextConnection->crossOriginEmbedderPolicyValue());
     }
 
     // Unregister SharedWorker clients before tearing down m_sharedWorkerContextConnection so

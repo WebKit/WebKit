@@ -1262,17 +1262,17 @@ void SWServer::addRoutes(ServiceWorkerRegistrationIdentifier identifier, Vector<
 void SWServer::installContextData(const ServiceWorkerContextData& data)
 {
     ASSERT_WITH_MESSAGE(!data.loadedFromDisk, "Workers we just read from disk should only be launched as needed");
+    ASSERT(data.jobDataIdentifier);
 
-    if (data.jobDataIdentifier) {
-        // Abort if the job that scheduled this has been cancelled.
-        CheckedPtr jobQueue = m_jobQueues.get(data.registration.key);
-        if (!jobQueue || !jobQueue->isCurrentlyProcessingJob(*data.jobDataIdentifier))
-            return;
-    }
+    // Abort if the job that scheduled this has been cancelled.
+    CheckedPtr jobQueue = m_jobQueues.get(data.registration.key);
+    if (!jobQueue || !jobQueue->isCurrentlyProcessingJob(*data.jobDataIdentifier))
+        return;
 
     RefPtr registration = m_scopeToRegistrationMap.get(data.registration.key);
     if (!registration) {
         RELEASE_LOG_ERROR(ServiceWorker, "Cannot install service worker since registration no longer exists");
+        jobQueue->rejectInstall(*data.jobDataIdentifier, "Service worker registration no longer exists"_s);
         return;
     }
 
@@ -1281,6 +1281,7 @@ void SWServer::installContextData(const ServiceWorkerContextData& data)
     RefPtr connection = worker->contextConnection();
     ASSERT(connection);
 
+    jobQueue->willInstallWorker(data.serviceWorkerIdentifier);
     registration->setPreInstallationWorker(worker.ptr());
     worker->setState(SWServerWorker::State::Running);
     auto userAgent = worker->userAgent();
@@ -1417,8 +1418,10 @@ void SWServer::workerContextTerminated(SWServerWorker& worker)
 
     worker.setState(SWServerWorker::State::NotRunning);
 
-    if (CheckedPtr jobQueue = m_jobQueues.get(worker.registrationKey()))
+    if (CheckedPtr jobQueue = m_jobQueues.get(worker.registrationKey())) {
         jobQueue->cancelJobsFromServiceWorker(worker.identifier());
+        jobQueue->workerContextTerminated(worker);
+    }
 }
 
 void SWServer::fireInstallEvent(SWServerWorker& worker)
@@ -1908,10 +1911,39 @@ void SWServer::removeContextConnection(SWServerToContextConnection& connection, 
         if (worker->topRegistrableDomain() == site.domain() && contextConnectionCrossOriginEmbedderPolicyValue(worker->crossOriginEmbedderPolicy().value) == coep)
             terminatedWorkers.append(worker);
     }
-    for (auto& worker : borrow(terminatedWorkers))
+    for (auto& worker : borrow(terminatedWorkers)) {
+        CheckedPtr jobQueue = m_jobQueues.get(worker->registrationKey());
+        if (auto contextData = jobQueue ? jobQueue->takeContextDataForRestart(worker) : std::nullopt) {
+            m_pendingContextDatas.ensure(ContextConnectionKey { site.domain(), coep }, [] {
+                return Vector<ServiceWorkerContextData> { };
+            }).iterator->value.append(WTF::move(*contextData));
+        }
         workerContextTerminated(worker);
-    if (shouldCreateReplacementConnection == ShouldCreateReplacementConnection::Yes && needsContextConnectionForRegistrableDomain(site.domain()))
+    }
+    if (shouldCreateReplacementConnection == ShouldCreateReplacementConnection::Yes)
+        createReplacementContextConnectionIfNeeded(site, serviceWorkerPageIdentifier, coep);
+}
+
+void SWServer::createReplacementContextConnectionIfNeeded(const Site& site, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue coep)
+{
+    ContextConnectionKey key { site.domain(), coep };
+    auto isConnectionWaitingForInstall = [&] {
+        auto iterator = m_pendingContextDatas.find(key);
+        return iterator != m_pendingContextDatas.end() && std::ranges::any_of(iterator->value, [&](auto& data) {
+            return m_connections.contains(data.jobDataIdentifier->connectionIdentifier);
+        });
+    };
+
+    if (needsContextConnectionForRegistrableDomain(site.domain()) || isConnectionWaitingForInstall()) {
         createContextConnection(site, serviceWorkerPageIdentifier, coep);
+        return;
+    }
+
+    auto pendingContextDatas = m_pendingContextDatas.take(key);
+    for (auto& data : borrow(pendingContextDatas)) {
+        if (CheckedPtr jobQueue = m_jobQueues.get(data.registration.key))
+            jobQueue->rejectInstall(*data.jobDataIdentifier, "Service worker process is not available"_s);
+    }
 }
 
 void SWServer::terminateIdleServiceWorkers(SWServerToContextConnection& connection)
@@ -1981,8 +2013,7 @@ void SWServer::createContextConnection(const Site& site, std::optional<ScriptExe
         if (protectedThis->m_contextConnections.contains(key))
             return;
 
-        if (protectedThis->needsContextConnectionForRegistrableDomain(site.domain()))
-            protectedThis->createContextConnection(site, serviceWorkerPageIdentifier, workerCrossOriginEmbedderPolicy);
+        protectedThis->createReplacementContextConnectionIfNeeded(site, serviceWorkerPageIdentifier, workerCrossOriginEmbedderPolicy);
     });
 }
 

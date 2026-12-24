@@ -32,6 +32,7 @@
 #include "SWServerRegistration.h"
 #include "SWServerWorker.h"
 #include "SecurityOrigin.h"
+#include "ServiceWorkerContextData.h"
 #include "ServiceWorkerRegistrationData.h"
 #include "ServiceWorkerUpdateViaCache.h"
 #include "WorkerFetchResult.h"
@@ -177,17 +178,84 @@ void SWServerJobQueue::scriptContextFailedToStart(const ServiceWorkerJobDataIden
 
     ASSERT(registration->preInstallationWorker());
     protect(registration->preInstallationWorker())->terminate();
-    registration->setPreInstallationWorker(nullptr);
+    rejectInstall(jobDataIdentifier, message);
+}
+
+void SWServerJobQueue::rejectInstall(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, const String& message)
+{
+    if (!isCurrentlyProcessingJob(jobDataIdentifier))
+        return;
 
     // Invoke Reject Job Promise with job and TypeError.
+    Ref server = m_server;
     server->rejectJob(firstJob().data(), { ExceptionCode::TypeError, message });
 
-    // If newestWorker is null, invoke Clear Registration algorithm passing registration as its argument.
-    if (!registration->getNewestWorker())
-        registration->clear(); // Will destroy the registation.
+    if (RefPtr registration = server->getRegistration(m_registrationKey)) {
+        registration->setPreInstallationWorker(nullptr);
+
+        // If newestWorker is null, invoke Clear Registration algorithm passing registration as its argument.
+        if (!registration->getNewestWorker())
+            registration->clear(); // Will destroy the registration.
+    }
 
     // Invoke Finish Job with job and abort these steps.
     finishCurrentJob();
+}
+
+void SWServerJobQueue::willInstallWorker(ServiceWorkerIdentifier identifier)
+{
+    protect(firstJob())->setWorkerIdentifier(identifier);
+}
+
+bool SWServerJobQueue::isInstallingWorker(const SWServerWorker& worker) const
+{
+    return !m_jobQueue.isEmpty() && firstJob().workerIdentifier() == worker.identifier();
+}
+
+std::optional<ServiceWorkerContextData> SWServerJobQueue::takeContextDataForRestart(SWServerWorker& worker)
+{
+    if (!isInstallingWorker(worker) || !worker.isRunning())
+        return std::nullopt;
+
+    Ref job = firstJob();
+    RefPtr registration = worker.registration();
+    if (job->didRestartWorker() || !registration || registration->preInstallationWorker() != &worker)
+        return std::nullopt;
+
+    job->setDidRestartWorker();
+    job->setWorkerIdentifier(std::nullopt);
+    registration->setPreInstallationWorker(nullptr);
+
+    auto contextData = worker.contextData();
+    contextData.jobDataIdentifier = job->data().identifier();
+    contextData.serviceWorkerIdentifier = ServiceWorkerIdentifier::generate();
+    contextData.scriptResourceMap.clear();
+    return contextData;
+}
+
+void SWServerJobQueue::workerContextTerminated(SWServerWorker& worker)
+{
+    bool isWorkerOfCurrentJob = isInstallingWorker(worker);
+    RefPtr registration = worker.registration();
+    if (isWorkerOfCurrentJob && worker.state() == ServiceWorkerState::Parsed) {
+        constexpr auto message = "Service worker was terminated before it started"_s;
+        if (registration && registration->preInstallationWorker() == &worker)
+            rejectInstall(firstJob().data().identifier(), message);
+        else
+            rejectCurrentJob(ExceptionData { ExceptionCode::TypeError, message });
+        return;
+    }
+
+    // didResolveRegistrationPromise() finishes the job once the client has its registration.
+    if (isWorkerOfCurrentJob && firstJob().isResolvingRegistrationPromise()) {
+        protect(firstJob())->setWorkerIdentifier(std::nullopt);
+        return;
+    }
+
+    if (isWorkerOfCurrentJob)
+        finishCurrentJob();
+    if (registration && registration->installingWorker() == &worker)
+        installFailed(*registration, worker);
 }
 
 void SWServerJobQueue::scriptContextStarted(const ServiceWorkerJobDataIdentifier& jobDataIdentifier, ServiceWorkerIdentifier identifier)
@@ -220,7 +288,9 @@ void SWServerJobQueue::install(SWServerRegistration& registration, ServiceWorker
     registration.updateWorkerState(*worker, ServiceWorkerState::Installing);
 
     // Invoke Resolve Job Promise with job and registration.
-    server->resolveRegistrationJob(firstJob().data(), registration.data(), ShouldNotifyWhenResolved::Yes);
+    Ref job = firstJob();
+    job->setIsResolvingRegistrationPromise(true);
+    server->resolveRegistrationJob(job->data(), registration.data(), ShouldNotifyWhenResolved::Yes);
 
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=215122. We do not need to wait for the registration promise to resolve to continue the install steps.
 }
@@ -228,13 +298,16 @@ void SWServerJobQueue::install(SWServerRegistration& registration, ServiceWorker
 // https://w3c.github.io/ServiceWorker/#install (after resolving promise).
 void SWServerJobQueue::didResolveRegistrationPromise()
 {
+    if (m_jobQueue.isEmpty() || !firstJob().isResolvingRegistrationPromise())
+        return;
+
+    protect(firstJob())->setIsResolvingRegistrationPromise(false);
+
     Ref server = m_server.get();
     RefPtr registration = server->getRegistration(m_registrationKey);
-    ASSERT(registration);
-    ASSERT(registration->installingWorker());
-
     if (!registration || !registration->installingWorker()) {
         RELEASE_LOG_ERROR(ServiceWorker, "%p - SWServerJobQueue::didResolveRegistrationPromise with null registration (%d) or null worker", this, !!registration);
+        finishCurrentJob();
         return;
     }
 
@@ -245,9 +318,15 @@ void SWServerJobQueue::didResolveRegistrationPromise()
     // all the service workers whose containing service worker registration is registration.
     registration->fireUpdateFoundEvent();
 
+    Ref installingWorker = *registration->installingWorker();
+    if (!isInstallingWorker(installingWorker)) {
+        finishCurrentJob();
+        installFailed(*registration, installingWorker);
+        return;
+    }
+
     // Queue a task to fire the InstallEvent.
-    ASSERT(registration->installingWorker());
-    server->fireInstallEvent(*protect(registration->installingWorker()));
+    server->fireInstallEvent(installingWorker);
 }
 
 // https://w3c.github.io/ServiceWorker/#install
@@ -261,18 +340,8 @@ void SWServerJobQueue::didFinishInstall(const ServiceWorkerJobDataIdentifier& jo
     ASSERT(registration->installingWorker() == &worker);
 
     if (!wasSuccessful) {
-        worker.terminate();
-        // Run the Update Registration State algorithm passing registration, "installing" and null as the arguments.
-        registration->updateRegistrationState(ServiceWorkerRegistrationState::Installing, nullptr);
-        // Run the Update Worker State algorithm passing registration's installing worker and redundant as the arguments.
-        registration->updateWorkerState(worker, ServiceWorkerState::Redundant);
-
-        // If newestWorker is null, invoke Clear Registration algorithm passing registration as its argument.
-        if (!registration->getNewestWorker())
-            registration->clear(); // Will destroy the registration.
-
-        // Invoke Finish Job with job and abort these steps.
         finishCurrentJob();
+        installFailed(*registration, worker);
         return;
     }
 
@@ -289,6 +358,21 @@ void SWServerJobQueue::didFinishInstall(const ServiceWorkerJobDataIdentifier& jo
 
     // FIXME: Wait for all the tasks queued by Update Worker State invoked in this algorithm have executed.
     registration->tryActivate();
+}
+
+void SWServerJobQueue::installFailed(SWServerRegistration& registration, SWServerWorker& worker)
+{
+    worker.terminate();
+
+    // Run the Update Registration State algorithm passing registration, "installing" and null as the arguments.
+    registration.updateRegistrationState(ServiceWorkerRegistrationState::Installing, nullptr);
+    // Run the Update Worker State algorithm passing registration's installing worker and redundant as the arguments.
+    registration.updateWorkerState(worker, ServiceWorkerState::Redundant);
+
+    // If newestWorker is null, invoke Clear Registration algorithm passing registration as its argument.
+    bool isAnotherJobRunning = !m_jobQueue.isEmpty() && !m_jobTimer.isActive();
+    if (!registration.getNewestWorker() && !isAnotherJobRunning)
+        registration.clear(); // Will destroy the registration.
 }
 
 // https://w3c.github.io/ServiceWorker/#run-job
@@ -454,6 +538,14 @@ void SWServerJobQueue::removeAllJobsMatching(NOESCAPE const Function<bool(const 
             m_jobTimer.stop();
     } else if (didRemoveFirstJob && !m_jobQueue.isEmpty())
         runNextJob();
+
+    if (!didRemoveFirstJob)
+        return;
+
+    RefPtr registration = protect(server())->getRegistration(m_registrationKey);
+    RefPtr installingWorker = registration ? registration->installingWorker() : nullptr;
+    if (installingWorker && installingWorker->isNotRunning())
+        installFailed(*registration, *installingWorker);
 }
 
 void SWServerJobQueue::cancelJobsFromConnection(SWServerConnectionIdentifier connectionIdentifier)

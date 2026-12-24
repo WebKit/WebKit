@@ -2031,7 +2031,6 @@ webkit.org/b/221311 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscr
 # This failure is related with (incomplete?) webgl support for OffscreenCanvas.
 webgl/1.0.x/conformance/offscreencanvas/offscreencanvas-transfer-image-bitmap.html [ Timeout ]
 
-webkit.org/b/318780 http/wpt/service-workers/offscreencanvas-in-separate-service-worker-process-cpu-fallback.https.html [ Failure Pass ]
 webkit.org/b/318780 [ Release ] http/wpt/service-workers/offscreencanvas-in-separate-service-worker-process.https.html [ Failure Pass ]
 http/wpt/service-workers/mac [ Skip ]
 
@@ -2231,7 +2230,6 @@ webkit.org/b/282428 imported/w3c/web-platform-tests/fetch/api/crashtests/ [ Skip
 
 webkit.org/b/201981 http/wpt/service-workers/server-trust-evaluation.https.html [ Failure ]
 webkit.org/b/201981 imported/w3c/web-platform-tests/service-workers/service-worker/fetch-canvas-tainting-image-cache.https.html [ Pass Failure Timeout ]
-webkit.org/b/304406 http/wpt/service-workers/service-worker-process-crashing-between-installed-and-activating.html [ Pass Failure ]
 http/wpt/service-workers/media-range-request.html [ DumpJSConsoleLogInStdErr ]
 
 webkit.org/b/305747 http/wpt/service-workers/online.https.html [ Failure Pass ]
@@ -2242,7 +2240,6 @@ webkit.org/b/296469 imported/w3c/web-platform-tests/service-workers/service-work
 webkit.org/b/217267 http/tests/workers/service/postmessage-after-sw-process-crash.https.html [ Timeout Pass ]
 webkit.org/b/305350 http/tests/workers/service/registerServiceWorkerClient-after-network-process-crash.html [ Timeout Pass Failure ]
 webkit.org/b/324746 http/tests/workers/service/indexeddb-file-broadcast-after-release.html [ Pass Timeout ]
-webkit.org/b/331268 http/tests/workers/service/fetch-timeout-after-cancel.html [ Pass Timeout ]
 
 webkit.org/b/221239 [ Debug ] imported/w3c/web-platform-tests/fetch/api/redirect/redirect-empty-location.any.html [ Skip ]
 webkit.org/b/221239 [ Debug ] imported/w3c/web-platform-tests/fetch/api/redirect/redirect-empty-location.any.worker.html [ Skip ]
@@ -4373,9 +4370,7 @@ webkit.org/b/304180 media/modern-media-controls/tracks-support/on-off-text-track
 
 webkit.org/b/304615 [ Release ] fast/repaint/missing-out-of-flow-repaint-on-destroy.html [ Pass ImageOnlyFailure ]
 
-webkit.org/b/304619 http/wpt/service-workers/service-worker-preload-when-not-activated.https.html [ Failure Pass Timeout ]
-# Crash: webkit.org/b/333728
-webkit.org/b/304619 http/wpt/service-workers/service-worker-different-process.https.html [ Crash Failure Pass Timeout ]
+webkit.org/b/333728 http/wpt/service-workers/service-worker-different-process.https.html [ Crash Pass ]
 
 webkit.org/b/305171 fast/inline/text-box-trim-with-underline3.html [ ImageOnlyFailure ]
 
@@ -4402,8 +4397,6 @@ webkit.org/b/306265 imported/w3c/web-platform-tests/html/semantics/embedded-cont
 
 webkit.org/b/306340 [ Release ] fast/css/vertical-align-rem-on-root.html [ Pass Timeout ]
 webkit.org/b/306341 fast/scrolling/rtl-scrollbars-sticky-document-2.html [ Pass ImageOnlyFailure ]
-webkit.org/b/306342 http/wpt/service-workers/fetch-service-worker-navigation-preload.https.html [ Pass Failure Timeout ]
-webkit.org/b/306342 http/wpt/service-workers/service-worker-crashing-while-fetching.https.html [ Pass Failure Timeout ]
 webkit.org/b/306345 [ Release ] imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/track/track-element/track-remove-by-setting-innerHTML.html [ Pass Failure ]
 
 webkit.org/b/306384 fast/css-generated-content/initial-letter-first-line-wrapping.html [ ImageOnlyFailure ]
@@ -4416,7 +4409,6 @@ webkit.org/b/245034 imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-t
 webkit.org/b/306463 imported/w3c/web-platform-tests/import-maps/bare-specifiers.sub.html [ Failure Pass ]
 webkit.org/b/306463 imported/w3c/web-platform-tests/import-maps/data-url-specifiers.sub.html [ Failure Pass ]
 
-webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-cache.https.html [ Pass Failure ]
 webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-changing-request.https.html [ Pass Failure ]
 webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-download-through-direct-preload.https.html [ Pass Timeout ]
 
@@ -4425,7 +4417,6 @@ webkit.org/b/116277 [ Release ] media/video-buffered.html [ Pass Timeout ]
 webkit.org/b/306472 fast/repaint/selection-gap-absolute-child.html [ Pass Failure ]
 webkit.org/b/306474 imported/w3c/web-platform-tests/fetch/range/sw-416.https.window.html [ Pass Failure ]
 
-webkit.org/b/307290 http/wpt/service-workers/service-worker-iframe-preload.https.html [ Pass Failure ]
 
 webkit.org/b/307292 imported/w3c/web-platform-tests/resource-timing/buffered-flag.any.html [ Pass Failure ]
 webkit.org/b/307292 imported/w3c/web-platform-tests/resource-timing/buffered-flag.any.worker.html [ Pass Failure ]
@@ -4441,7 +4432,6 @@ webkit.org/b/307657 [ Release ] imported/w3c/web-platform-tests/resource-timing/
 webkit.org/b/308971 fast/canvas/canvas-strokePath-round-lineCap.html [ Pass ImageOnlyFailure ]
 webkit.org/b/308972 fast/repaint/search-field-cancel.html [ Pass ImageOnlyFailure Failure ]
 
-webkit.org/b/308480 http/wpt/service-workers/navigation-preload-without-worker-connection.https.html [ Failure Pass ]
 
 webkit.org/b/308538 resize-observer/resize-observer-keeps-js-wrapper-of-target-alive.html [ Pass Failure ]
 
@@ -4584,7 +4574,7 @@ webkit.org/b/317607 http/tests/media/track/track-removal-clears-pending-list.htm
 
 webkit.org/b/319954 imported/w3c/web-platform-tests/css/css-text/white-space/white-space-trim-inline-block.html [ Pass ImageOnlyFailure ]
 
-webkit.org/b/317966 http/tests/web-locks/web-lock-in-serviceworker.html [ Crash Failure Pass ]
+webkit.org/b/317966 http/tests/web-locks/web-lock-in-serviceworker.html [ Crash Pass ]
 webkit.org/b/317968 [ x86_64 ] imported/w3c/web-platform-tests/navigation-timing/nav2-test-redirect-server.html [ Pass Failure ]
 webkit.org/b/321706 imported/w3c/web-platform-tests/web-locks/acquire.https.any.sharedworker.html [ Failure Pass ]
 
@@ -4659,7 +4649,6 @@ webkit.org/b/322816 imported/w3c/web-platform-tests/resource-timing/initiator-ty
 webkit.org/b/323002 [ Debug ] fast/events/tabindex-focus-blur-all.html [ Crash Pass ]
 webkit.org/b/314218 imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/track/track-element/track-cues-enter-seeking.html [ Failure Pass ]
 
-webkit.org/b/323308 http/tests/web-locks/web-lock-in-third-party-serviceworker.html [ Failure Pass ]
 webkit.org/b/323309 ipc/getpixelbuffer-layerbacking-heap-disclosure.html [ Pass Timeout ]
 
 # These now pass on the GLib ports; the generic expectations in LayoutTests/TestExpectations still apply elsewhere.
@@ -4815,7 +4804,6 @@ webkit.org/b/328833 media/media-source/media-source-seek-to-zero-then-play.html 
 
 webkit.org/b/327181 [ Debug ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/event-order/after-load-hash-twice.html [ Crash Pass ]
 webkit.org/b/327181 [ Debug ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/read-media/cross-origin-video.html [ Crash Pass ]
-webkit.org/b/328889 http/tests/workers/service/permissions-query-cross-scheme-same-domain.html [ Pass Timeout ]
 
 webkit.org/b/323785 fast/dom/move-embedded-during-update.html [ Failure Pass ]
 webkit.org/b/324823 webrtc/video-disabled-black.html [ Failure Pass ]
@@ -4843,7 +4831,6 @@ imported/w3c/web-platform-tests/css/css-inline/text-box-trim/text-box-trim-start
 imported/w3c/web-platform-tests/css/css-inline/text-box-trim/text-box-trim-start-001.html?class=vrl,ideographic-ink [ Skip ]
 
 webkit.org/b/329572 fast/history/site-isolation/history-back-initial-vs-final-url.html [ Pass Timeout ]
-webkit.org/b/329573 http/tests/webgl/webgl-in-service-worker-separate-process.html [ Pass Timeout ]
 webkit.org/b/310413 [ Release ] compositing/backing/animate-into-view.html [ Failure Pass ]
 
 # macOS-specific
