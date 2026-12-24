@@ -1,0 +1,29 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ UnifyDamagedRegions=false ] -->
+<html lang="en">
+  <head>
+    <link rel="stylesheet" href="./common.css">
+    <style>
+      html {
+          scrollbar-gutter: stable both-edges;
+          background-color: red;
+      }
+    </style>
+  </head>
+  <body>
+    <script src="./common.js"></script>
+    <script>
+      setupTestCase({disableConsoleLog: true});
+
+      processAnimationFrameSequence({skipFirstFrameToEnsureInitialPaintingDone: true}, [
+          () => {
+              assertGt(window.innerWidth, document.documentElement.clientWidth, "no scrollbar gutter");
+              document.documentElement.style.backgroundColor = "green";
+          },
+          () => {
+              var damage = latestFrameDamage();
+              assertContains(damage.bounds, [0, 0, window.innerWidth, window.innerHeight]);
+          },
+      ], 0);
+    </script>
+  </body>
+</html>

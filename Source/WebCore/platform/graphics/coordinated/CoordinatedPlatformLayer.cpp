@@ -440,6 +440,7 @@ void CoordinatedPlatformLayer::setBackgroundColor(const Color& backgroundColor)
 
     m_backgroundColor = backgroundColor;
     addPendingChange(Change::BackgroundColor);
+    damageWholeLayer();
 }
 
 void CoordinatedPlatformLayer::setOpacity(float opacity)

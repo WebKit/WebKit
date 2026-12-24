@@ -33,6 +33,7 @@
 #include "CanvasRenderingContext.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
+#include "ColorBlending.h"
 #include "ContainerNodeInlines.h"
 #include "DocumentFullscreen.h"
 #include "FixedContainerEdges.h"
@@ -601,6 +602,9 @@ RenderLayerCompositor::~RenderLayerCompositor()
     GraphicsLayer::unparentAndClear(m_layerForBottomOverhangArea);
     GraphicsLayer::unparentAndClear(m_layerForHeader);
     GraphicsLayer::unparentAndClear(m_layerForFooter);
+#else
+    GraphicsLayer::unparentAndClear(m_layerForLeftScrollbarGutter);
+    GraphicsLayer::unparentAndClear(m_layerForRightScrollbarGutter);
 #endif
 
     ASSERT(m_rootLayerAttachment == RootLayerUnattached);
@@ -5433,6 +5437,9 @@ void RenderLayerCompositor::updateRootBackgroundColorOrTransparency()
     // keeps its initial state.
     if (!m_renderView->shouldPaintBaseBackground())
         return;
+#if !HAVE(RUBBER_BANDING)
+    updateScrollbarGutterLayersBackgroundColor();
+#endif
     rootBackgroundColorOrTransparencyChanged();
 }
 
@@ -5501,6 +5508,51 @@ void RenderLayerCompositor::updateSizeAndPositionForTopOverhangColorExtensionLay
     auto rootLayerPosition = frameView->positionForRootContentLayer();
     layer->setPosition({ rootLayerPosition.x(), rootLayerPosition.y() - layerSize.height() });
 }
+#else
+void RenderLayerCompositor::updateScrollbarGutterLayersBackgroundColor()
+{
+    if (!m_layerForLeftScrollbarGutter && !m_layerForRightScrollbarGutter)
+        return;
+
+    Color backgroundColor = protect(m_renderView->frameView())->baseBackgroundColor();
+    if (CheckedPtr rootBackgroundRenderer = m_renderView->rendererForRootBackground())
+        backgroundColor = blendSourceOver(backgroundColor, protect(rootBackgroundRenderer->style())->visitedDependentUsedBackgroundColorApplyingColorFilter());
+
+    if (RefPtr layer = m_layerForLeftScrollbarGutter)
+        layer->setBackgroundColor(backgroundColor);
+    if (RefPtr layer = m_layerForRightScrollbarGutter)
+        layer->setBackgroundColor(backgroundColor);
+}
+
+void RenderLayerCompositor::updateScrollbarGutterLayers()
+{
+    auto updateLayer = [&](RefPtr<GraphicsLayer>& layerForGutter, const IntRect& rect) {
+        if (rect.isEmpty()) {
+            GraphicsLayer::unparentAndClear(layerForGutter);
+            return;
+        }
+
+        if (!layerForGutter) {
+            layerForGutter = GraphicsLayer::create(graphicsLayerFactory(), *this);
+            Ref newLayer = *layerForGutter;
+            newLayer->setName(MAKE_STATIC_STRING_IMPL("scrollbar gutter"));
+            newLayer->setAnchorPoint({ });
+            RefPtr { m_overflowControlsHostLayer }->addChildBelow(newLayer.copyRef(), RefPtr { layerForClipping() }.get());
+        }
+
+        Ref layer = *layerForGutter;
+        layer->setPosition(rect.location());
+        layer->setSize(rect.size());
+    };
+
+    LocalFrameView::ScrollbarGutterRects gutterRects;
+    if (m_overflowControlsHostLayer && m_renderView->shouldPaintBaseBackground())
+        gutterRects = protect(m_renderView->frameView())->emptyScrollbarGutterRects();
+
+    updateLayer(m_layerForLeftScrollbarGutter, gutterRects.left);
+    updateLayer(m_layerForRightScrollbarGutter, gutterRects.right);
+    updateScrollbarGutterLayersBackgroundColor();
+}
 #endif // HAVE(RUBBER_BANDING)
 
 void RenderLayerCompositor::updateOverflowControlsLayers()
@@ -5538,6 +5590,8 @@ void RenderLayerCompositor::updateOverflowControlsLayers()
         }
     } else
         GraphicsLayer::unparentAndClear(m_contentShadowLayer);
+#else
+    updateScrollbarGutterLayers();
 #endif
 
     if (requiresHorizontalScrollbarLayer()) {
@@ -5701,6 +5755,9 @@ void RenderLayerCompositor::destroyRootLayer()
 
 #if HAVE(RUBBER_BANDING)
     GraphicsLayer::unparentAndClear(m_layerForOverhangAreas);
+#else
+    GraphicsLayer::unparentAndClear(m_layerForLeftScrollbarGutter);
+    GraphicsLayer::unparentAndClear(m_layerForRightScrollbarGutter);
 #endif
 
     Ref frameView = m_renderView->frameView();

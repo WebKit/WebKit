@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+html {
+    scrollbar-gutter: stable both-edges;
+    background-color: red;
+}
+</style>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+window.addEventListener("load", () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.style.backgroundColor = "green";
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }));
+});
+</script>
+</head>
+<body>
+</body>
+</html>
