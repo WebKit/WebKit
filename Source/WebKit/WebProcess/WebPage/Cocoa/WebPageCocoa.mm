@@ -177,6 +177,7 @@
 #import <wtf/MemoryPressureHandler.h>
 #import <wtf/MonotonicTime.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/URLEscapeSequences.h>
 #import <wtf/cf/VectorCF.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -1335,6 +1336,14 @@ void WebPage::insertMultiRepresentationHEIC(std::span<const uint8_t> data, const
 #endif
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
+static StringView percentDecodedIfNeeded(StringView value, String& storage)
+{
+    if (!value.contains('%'))
+        return value;
+    storage = decodeURLEscapeSequences(value);
+    return storage;
+}
+
 static bool isLowEntropyQueryParameter(StringView key, StringView value, StringView rawParameter)
 {
     if (value.length() != 3 || !value.containsOnly<isASCIIDigit>())
@@ -1414,6 +1423,9 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
 
     bool allowLowEntropyException = !(hasOptedInToLinkDecorationFiltering || needsConsistentQueryParameterFiltering);
     HashSet<String> keysWithLowEntropyException;
+    // Decoded on first use
+    String decodedPathStorage;
+    std::optional<StringView> decodedPath;
     const Vector removedParameters = WTF::removeQueryParameters(sanitizedURL, [&](StringImpl* key, StringImpl* value, StringView rawParameter) {
         Borrow linkDecorationFilteringData { m_internals->linkDecorationFilteringData };
         auto it = linkDecorationFilteringData->find(key);
@@ -1426,8 +1438,10 @@ std::pair<URL, DidFilterLinkDecoration> WebPage::applyLinkDecorationFilteringWit
         const auto& conditionals = it->value;
         bool isEmptyOrFoundDomain = conditionals.domains.isEmpty() || conditionals.domains.contains(RegistrableDomain { url });
         bool isEmptyOrFoundPath = conditionals.paths.isEmpty() || std::ranges::any_of(conditionals.paths,
-            [&url](auto& path) {
-                return url.path().contains(path);
+            [&](auto& path) {
+                if (!decodedPath)
+                    decodedPath = percentDecodedIfNeeded(url.path(), decodedPathStorage);
+                return decodedPath->contains(path);
             });
 
         return isEmptyOrFoundDomain && isEmptyOrFoundPath;
@@ -1511,8 +1525,8 @@ static StringView linkComponentPathSegment(StringView path, unsigned index)
     return { };
 }
 
-// The domain is the registrable domain of the URL.
-static bool urlMatchesDocumentURLMutationConstraints(const DocumentURLMutationURLConstraints& constraints, const URL& url, const RegistrableDomain& domain)
+// The domain is the registrable domain of the URL, and the decoded path is its percent-decoded path.
+static bool urlMatchesDocumentURLMutationConstraints(const DocumentURLMutationURLConstraints& constraints, const URL& url, const RegistrableDomain& domain, StringView decodedPath)
 {
     if (constraints.domain && *constraints.domain != domain)
         return false;
@@ -1527,19 +1541,19 @@ static bool urlMatchesDocumentURLMutationConstraints(const DocumentURLMutationUR
                 return true;
         }
     }
-    return !constraints.path.isEmpty() && url.path().contains(StringView { constraints.path });
+    return !constraints.path.isEmpty() && decodedPath.contains(StringView { constraints.path });
 }
 
-static bool linkComponentRuleAppliesToURL(const DocumentURLMutationData& rule, const URL& url, const RegistrableDomain& domain, const URL& sourceURL, const RegistrableDomain& sourceDomain)
+static bool linkComponentRuleAppliesToURL(const DocumentURLMutationData& rule, const URL& url, const RegistrableDomain& domain, StringView decodedPath, const URL& sourceURL, const RegistrableDomain& sourceDomain, StringView decodedSourcePath)
 {
-    if (!urlMatchesDocumentURLMutationConstraints(rule.documentURL, url, domain))
+    if (!urlMatchesDocumentURLMutationConstraints(rule.documentURL, url, domain, decodedPath))
         return false;
 
     if (rule.sourceURL.isEmpty())
         return true;
 
     // A rule with source constraints only applies when the navigation source is known.
-    return !sourceDomain.isEmpty() && urlMatchesDocumentURLMutationConstraints(rule.sourceURL, sourceURL, sourceDomain);
+    return !sourceDomain.isEmpty() && urlMatchesDocumentURLMutationConstraints(rule.sourceURL, sourceURL, sourceDomain, decodedSourcePath);
 }
 
 #endif // ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
@@ -1562,6 +1576,10 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
     auto domain = RegistrableDomain { url };
     // Computed once, rather than for each rule.
     RegistrableDomain navigationSourceDomain { navigationSourceURL };
+    String decodedPathStorage;
+    String decodedNavigationSourcePathStorage;
+    auto decodedPath = percentDecodedIfNeeded(url.path(), decodedPathStorage);
+    auto decodedNavigationSourcePath = percentDecodedIfNeeded(navigationSourceURL.path(), decodedNavigationSourcePathStorage);
 
     // Rules are evaluated against the original URL, so that hiding one component can't affect the matching of another.
     bool shouldHidePath = false;
@@ -1569,15 +1587,19 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
     bool shouldHideFragment = false;
     if (!domain.isEmpty()) {
         for (const auto& rule : linkComponentRules) {
-            if (!linkComponentRuleAppliesToURL(rule, url, domain, navigationSourceURL, navigationSourceDomain))
+            if (!linkComponentRuleAppliesToURL(rule, url, domain, decodedPath, navigationSourceURL, navigationSourceDomain, decodedNavigationSourcePath))
                 continue;
 
             switch (rule.component) {
             case LinkComponent::Query:
                 break;
             case LinkComponent::Path:
-                if (auto segment = linkComponentPathSegment(url.path(), rule.index); !segment.isEmpty() && matchesLinkComponentPattern(rule.pattern, segment))
-                    shouldHidePath = true;
+                if (auto segment = linkComponentPathSegment(url.path(), rule.index); !segment.isEmpty()) {
+                    // The segment is split from the encoded path, so that "%2F" can't shift which segment a rule targets.
+                    String decodedSegmentStorage;
+                    if (matchesLinkComponentPattern(rule.pattern, percentDecodedIfNeeded(segment, decodedSegmentStorage)))
+                        shouldHidePath = true;
+                }
                 break;
             case LinkComponent::Subdomain:
                 if (auto label = linkComponentSubdomainLabel(linkComponentSubdomains(url.host(), domain), rule.index); !label.isEmpty() && matchesLinkComponentPattern(rule.pattern, label))
@@ -1607,7 +1629,7 @@ URL WebPage::adjustedLinkComponentsParametersForAdvancedPrivacyProtections(const
             return linkComponentRules->containsIf([&](const auto& rule) {
                 return rule.component == LinkComponent::Query
                     && rule.queryParameter == key
-                    && linkComponentRuleAppliesToURL(rule, url, domain, navigationSourceURL, navigationSourceDomain)
+                    && linkComponentRuleAppliesToURL(rule, url, domain, decodedPath, navigationSourceURL, navigationSourceDomain, decodedNavigationSourcePath)
                     && matchesLinkComponentPattern(rule.pattern, value);
             });
         });

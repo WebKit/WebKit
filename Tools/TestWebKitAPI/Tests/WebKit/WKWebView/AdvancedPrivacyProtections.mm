@@ -413,6 +413,18 @@ TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersByDomainAndPath)
     [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:url]];
     EXPECT_WK_STREQ("https://a.com/bundle-file/abc/simple.html?garply=20", [webView URL].absoluteString);
 }
+
+TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersByPercentEncodedPath)
+{
+    [TestProtocol registerWithScheme:@"https"];
+    QueryParameterRequestSwizzler swizzler { @[ @"foo", @"bar", @"baz" ], @[ @"", @"", @"" ], @[ @"/abc/", @"", @"" ] };
+
+    // "/%61%62%63/" is "/abc/" with every letter percent-encoded.
+    auto webView = createWebViewWithAdvancedPrivacyProtections();
+    auto url = [NSURL URLWithString:@"https://bundle-file/%61%62%63/simple.html?foo=10&garply=20&bar=30&baz=40"];
+    [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:url]];
+    EXPECT_WK_STREQ("https://bundle-file/%61%62%63/simple.html?garply=20", [webView URL].absoluteString);
+}
 #endif
 
 TEST(AdvancedPrivacyProtections, RemoveTrackingQueryParametersWhenCopyingURL)
@@ -1119,6 +1131,34 @@ TEST(AdvancedPrivacyProtections, HidePathMatchingLinkComponentRule)
 
     EXPECT_EQ(2U, [results count]);
     EXPECT_WK_STREQ("firstparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, HidePathMatchingLinkComponentRuleWithPercentEncodedPathConstraint)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    // "/%73tatus/" is "/status/" with the "s" percent-encoded.
+    auto results = documentURLsSeenByScripts(@"custom://firstparty.com/%73tatus/index.html/AbCdEfGhIjKlMnOpQrS/20");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: custom://firstparty.com/%73tatus/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, wwwee232  )
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    DocumentURLMutationDataScope dataScope { @"[{ \"component\": \"path\", \"key\": \"path[3]\", \"domain\": \"firstparty.com\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    // "AbCdEfGhIjKlMnOpQr%53" is "AbCdEfGhIjKlMnOpQrS" with the final "S" percent-encoded.
+    auto results = documentURLsSeenByScripts(@"custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQr%53/20");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQr%53/20", [results objectAtIndex:0]);
     EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/", [results objectAtIndex:1]);
 }
 
