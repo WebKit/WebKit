@@ -120,14 +120,11 @@ test(() => {
 
 test(() => {
     reset();
-    for (const value of ["top", "bottom", "sub", "super", "10%"]) {
+    for (const value of ["top", "center", "bottom", "sub", "super", "10%"]) {
         target.style.baselineShift = value;
         assert_equals(target.style.baselineShift, value);
     }
-    target.style.baselineShift = "bottom";
-    target.style.baselineShift = "center";
-    assert_equals(target.style.baselineShift, "bottom", "center is not supported");
-}, "baseline-shift accepts top and bottom");
+}, "baseline-shift accepts top, center, and bottom");
 
 test(() => {
     reset();

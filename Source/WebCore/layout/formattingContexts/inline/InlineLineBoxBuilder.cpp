@@ -829,9 +829,10 @@ InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutU
             // When trimming makes the line box move up, bottom aligned boxes has to follow the root inline box.
             // All other boxes can keep their vertical positions relative to the line box top.
             for (auto& inlineLevelBox : lineBox.nonRootInlineLevelBoxes()) {
-                if (!inlineLevelBox.baselineShift().isBottom())
-                    continue;
-                inlineLevelBox.setLogicalTop(inlineLevelBox.logicalTop() - needToTrimThisMuch);
+                if (inlineLevelBox.baselineShift().isBottom())
+                    inlineLevelBox.setLogicalTop(inlineLevelBox.logicalTop() - needToTrimThisMuch);
+                else if (inlineLevelBox.baselineShift().isCenter())
+                    inlineLevelBox.setLogicalTop(inlineLevelBox.logicalTop() - needToTrimThisMuch / 2);
             }
             rootInlineBox.setLogicalTop(rootInlineBox.logicalTop() - needToTrimThisMuch);
         };

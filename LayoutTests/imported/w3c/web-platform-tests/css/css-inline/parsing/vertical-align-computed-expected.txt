@@ -20,6 +20,6 @@ PASS Property vertical-align value 'calc(10px - 0.5em)'
 PASS Property vertical-align value 'sub'
 PASS Property vertical-align value 'super'
 PASS Property vertical-align value 'top'
-FAIL Property vertical-align value 'center' assert_true: 'center' is a supported value for vertical-align. expected true got false
+PASS Property vertical-align value 'center'
 PASS Property vertical-align value 'bottom'
 

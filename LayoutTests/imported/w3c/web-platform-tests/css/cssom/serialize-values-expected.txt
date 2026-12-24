@@ -199,7 +199,7 @@ PASS background-repeat: inherit
 PASS baseline-shift: sub
 PASS baseline-shift: super
 PASS baseline-shift: top
-FAIL baseline-shift: center assert_equals: baseline-shift raw inline style declaration expected "center" but got ""
+PASS baseline-shift: center
 PASS baseline-shift: bottom
 PASS baseline-shift: 5%
 PASS baseline-shift: .5%
