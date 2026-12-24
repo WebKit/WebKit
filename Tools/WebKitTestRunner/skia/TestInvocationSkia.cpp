@@ -45,7 +45,7 @@ static std::string computeSHA1HashStringForPixmap(const SkPixmap& pixmap)
 {
     size_t pixelsWidth = pixmap.width();
     size_t pixelsHeight = pixmap.height();
-    size_t bytesPerRow = pixmap.info().minRowBytes();
+    size_t bytesPerRow = pixmap.rowBytes();
 
     SHA1 sha1;
     const auto* bitmapData = reinterpret_cast<const uint8_t*>(pixmap.addr());
@@ -85,7 +85,7 @@ void TestInvocation::dumpPixelsAndCompareWithExpected(SnapshotResultType snapsho
         return;
 
     if (repaintRects) {
-        auto canvas = SkCanvas::MakeRasterDirect(image->imageInfo(), pixmap.writable_addr(), image->imageInfo().minRowBytes());
+        auto canvas = SkCanvas::MakeRasterDirect(image->imageInfo(), pixmap.writable_addr(), pixmap.rowBytes());
         canvas->saveLayer(SkRect::MakeWH(image->width(), image->height()), nullptr);
         canvas->drawColor(SkColor4f { 0, 0, 0, 0.66 });
 

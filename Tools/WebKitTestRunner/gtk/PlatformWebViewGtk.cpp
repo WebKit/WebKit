@@ -29,6 +29,7 @@
 #include "PlatformWebView.h"
 
 #include <WebKit/GtkVersioning.h>
+#include <WebKit/WKPage.h>
 #include <WebKit/WKPageConfigurationRef.h>
 #include <WebKit/WKView.h>
 #include <WebKit/WKViewPrivate.h>
@@ -218,8 +219,9 @@ void PlatformWebView::makeWebViewFirstResponder()
 {
 }
 
-void PlatformWebView::changeWindowScaleIfNeeded(float)
+void PlatformWebView::changeWindowScaleIfNeeded(float newScale)
 {
+    WKPageSetCustomBackingScaleFactor(page(), newScale);
 }
 
 PlatformImage PlatformWebView::windowSnapshotImage()

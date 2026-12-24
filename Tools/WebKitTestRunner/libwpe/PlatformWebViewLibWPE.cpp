@@ -27,6 +27,7 @@
 #include "PlatformWebView.h"
 
 #include "TestController.h"
+#include <WebKit/WKPage.h>
 #include <cstdio>
 #include <wtf/RunLoop.h>
 #include <wtf/text/WTFString.h>
@@ -146,8 +147,15 @@ PlatformImage PlatformWebView::windowSnapshotImage()
     return m_window->snapshot();
 }
 
-void PlatformWebView::changeWindowScaleIfNeeded(float)
+void PlatformWebView::changeWindowScaleIfNeeded(float newScale)
 {
+#if ENABLE(WPE_PLATFORM)
+    // Not supported with the legacy API.
+    if (!TestController::singleton().useWPELegacyAPI())
+        WKPageSetCustomBackingScaleFactor(page(), newScale);
+#else
+    UNUSED_PARAM(newScale);
+#endif
 }
 
 void PlatformWebView::setNavigationGesturesEnabled(bool)

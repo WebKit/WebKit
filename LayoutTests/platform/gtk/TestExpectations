@@ -352,6 +352,10 @@ webkit.org/b/219614 inspector/css/getComputedPrimaryFontForNode.html [ Failure ]
 
 webkit.org/b/131347 svg/custom/hidpi-masking-clipping.svg [ ImageOnlyFailure ]
 
+# Small antialiasing differences at a device scale factor of 2.
+webkit.org/b/131347 fast/borders/hidpi-double-border-with-border-radius-always-produce-solid-line.html [ ImageOnlyFailure ]
+webkit.org/b/213293 fast/images/hidpi-image-position-on-device-pixels-with-border-radius.html [ ImageOnlyFailure ]
+
 webkit.org/b/131934 fast/dom/Window/mozilla-focus-blur.html [ Failure ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
