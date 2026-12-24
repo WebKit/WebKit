@@ -1303,6 +1303,11 @@ static ALWAYS_INLINE JSValue getByVal(VM& vm, JSGlobalObject* globalObject, Code
         }
     }
 
+    if (subscript.isSymbol()) {
+        auto propertyName = asSymbol(subscript)->privateName();
+        RELEASE_AND_RETURN(scope, baseValue.get(globalObject, propertyName.data));
+    }
+
     baseValue.requireObjectCoercible(globalObject);
     RETURN_IF_EXCEPTION(scope, JSValue());
     auto property = subscript.toPropertyKey(globalObject);
