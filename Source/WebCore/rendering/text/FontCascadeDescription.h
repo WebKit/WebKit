@@ -27,6 +27,7 @@
 #include <WebCore/CSSValueKeywords.h>
 #include <WebCore/FontCascadeEnums.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/StyleFontFeatureSettings.h>
 #include <WebCore/StyleFontKerning.h>
 #include <WebCore/StyleFontOpticalSizing.h>
 #include <WebCore/StyleFontPalette.h>
@@ -41,6 +42,7 @@
 #include <WebCore/StyleFontVariantLigatures.h>
 #include <WebCore/StyleFontVariantNumeric.h>
 #include <WebCore/StyleFontVariantPosition.h>
+#include <WebCore/StyleFontVariationSettings.h>
 #include <WebCore/StyleTextAutospace.h>
 #include <WebCore/StyleTextRendering.h>
 #include <WebCore/StyleTextSpacingTrim.h>
@@ -105,8 +107,8 @@ public:
     Style::FontOpticalSizing opticalSizing() const { return static_cast<Style::FontOpticalSizing>(m_opticalSizing); }
     Style::TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
     Style::TextAutospace textAutospace() const { return m_textAutospace; }
-    const FontFeatureSettings& featureSettings() const LIFETIME_BOUND { return m_featureSettings; }
-    const FontVariationSettings& variationSettings() const LIFETIME_BOUND { return m_variationSettings; }
+    const Style::FontFeatureSettings& featureSettings() const LIFETIME_BOUND { return m_featureSettings; }
+    const Style::FontVariationSettings& variationSettings() const LIFETIME_BOUND { return m_variationSettings; }
     const Style::FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
     Style::FontSizeAdjust fontSizeAdjust() const { return m_sizeAdjust; }
     AllowUserInstalledFonts shouldAllowUserInstalledFonts() const { return static_cast<AllowUserInstalledFonts>(m_shouldAllowUserInstalledFonts); }
@@ -125,7 +127,7 @@ public:
     bool hasAutoFontSynthesisStyle() const { return fontSynthesisStyle() == Style::FontSynthesisStyle::Auto; }
     bool hasAutoFontSynthesisSmallCaps() const { return fontSynthesisSmallCaps() == Style::FontSynthesisSmallCaps::Auto; }
     bool shouldDisableLigaturesForSpacing() const { return m_shouldDisableLigaturesForSpacing; }
-    bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isEmpty() || variantCaps() != Style::FontVariantCaps::Normal || !hasNormalVariantsExceptCaps(); }
+    bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isNormal() || variantCaps() != Style::FontVariantCaps::Normal || !hasNormalVariantsExceptCaps(); }
     Style::FontKerning kerning() const { return static_cast<Style::FontKerning>(m_kerning); }
     unsigned keywordSize() const { return m_keywordSize; }
     CSSValueID keywordSizeAsIdentifier() const
@@ -166,8 +168,8 @@ public:
     void setOpticalSizing(Style::FontOpticalSizing sizing) { m_opticalSizing = std::to_underlying(sizing); }
     void setTextSpacingTrim(Style::TextSpacingTrim v) { m_textSpacingTrim = v; }
     void setTextAutospace(Style::TextAutospace v) { m_textAutospace = v; }
-    void setFeatureSettings(FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
-    void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
+    void setFeatureSettings(Style::FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
+    void setVariationSettings(Style::FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
     void setFontPalette(Style::FontPalette&& palette) { m_fontPalette = WTF::move(palette); }
     void setFontSizeAdjust(Style::FontSizeAdjust adjustment) { m_sizeAdjust = adjustment; }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts policy) { m_shouldAllowUserInstalledFonts = std::to_underlying(policy); }
@@ -226,8 +228,8 @@ private:
     Ref<RefCountedFixedVector<FontFamily>> m_families;
     Style::WebkitLocale m_computedLocale;
     AtomString m_usedLocale;
-    FontFeatureSettings m_featureSettings;
-    FontVariationSettings m_variationSettings;
+    Style::FontFeatureSettings m_featureSettings;
+    Style::FontVariationSettings m_variationSettings;
     Style::FontVariantAlternates m_variantAlternates;
     Style::FontPalette m_fontPalette;
     Style::FontSizeAdjust m_sizeAdjust;

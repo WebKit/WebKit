@@ -3306,9 +3306,9 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
             && fontStyle
             && description.fontSizeAdjust().isNone()
             && description.kerning() == FontKerning::Auto
-            && description.featureSettings().isEmpty()
+            && description.featureSettings().isNormal()
             && description.opticalSizing() == FontOpticalSizing::Auto
-            && description.variationSettings().isEmpty();
+            && description.variationSettings().isNormal();
     };
 
     auto computedFont = CSSFontValue::create();
