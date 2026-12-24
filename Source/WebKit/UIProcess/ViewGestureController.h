@@ -193,7 +193,7 @@ public:
     void willCommitPostSwipeTransitionLayerTree(bool);
     void setRenderTreeSize(uint64_t);
     bool isShowingSwipeSnapshotImage() const { return m_isShowingSwipeSnapshotImage; }
-#elif PLATFORM(GTK)
+#elif PLATFORM(GTK) || PLATFORM(WPE)
     void setMagnification(double, WebCore::FloatPoint);
     void endMagnification();
 #endif
@@ -446,6 +446,10 @@ private:
     WebCore::FloatRect m_visibleContentRect;
     bool m_visibleContentRectIsValid { false };
     bool m_frameHandlesMagnificationGesture { false };
+#endif
+
+#if !PLATFORM(COCOA)
+    bool m_isWaitingForMagnificationGeometry { false };
 #endif
 
 #if PLATFORM(MAC)

@@ -118,6 +118,7 @@ Shared/wpe/WebKeyboardEventWPE.cpp
 UIProcess/DefaultUndoController.cpp
 UIProcess/LegacySessionStateCodingNone.cpp
 UIProcess/UserMediaPermissionCheckProxy.cpp
+UIProcess/ViewGestureController.cpp
 UIProcess/ViewSnapshotStore.cpp
 UIProcess/WebGrammarDetail.cpp
 UIProcess/WebMemoryPressureHandler.cpp @no-unify
@@ -315,6 +316,7 @@ UIProcess/wpe/AcceleratedBackingStore.cpp
 UIProcess/wpe/DisplayVBlankMonitorWPE.cpp
 UIProcess/wpe/ScreenManagerWPE.cpp
 UIProcess/wpe/SystemSettingsManagerProxyWPE.cpp
+UIProcess/wpe/ViewGestureControllerWPE.cpp
 UIProcess/wpe/WPEUtilities.cpp
 UIProcess/wpe/WebPageProxyWPE.cpp
 UIProcess/wpe/WebPasteboardProxyWPE.cpp
@@ -367,6 +369,7 @@ WebProcess/WebCoreSupport/soup/WebFrameNetworkingContext.cpp
 WebProcess/WebCoreSupport/wpe/WebDragClientWPE.cpp
 WebProcess/WebCoreSupport/wpe/WebEditorClientWPE.cpp
 
+WebProcess/WebPage/ViewGestureGeometryCollector.cpp @cost:5
 WebProcess/WebPage/WebDisplayRefreshMonitor.cpp
 
 WebProcess/WebPage/CoordinatedGraphics/AcceleratedSurface.cpp

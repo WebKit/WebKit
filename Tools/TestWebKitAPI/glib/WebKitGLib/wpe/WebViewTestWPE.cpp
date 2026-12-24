@@ -187,6 +187,15 @@ void WebViewTest::clickMouseButton(int x, int y, MouseButton button, OptionSet<M
 }
 
 #if ENABLE(WPE_PLATFORM)
+void WebViewTest::touchEvent(WPEEventType type, unsigned sequenceID, double x, double y, unsigned time)
+{
+    g_assert_nonnull(m_display.get());
+    auto* view = webkit_web_view_get_wpe_view(m_webView.get());
+    auto* event = wpe_event_touch_new(type, view, WPE_INPUT_SOURCE_TOUCHSCREEN, time, static_cast<WPEModifiers>(0), sequenceID, x, y);
+    wpe_view_event(view, event);
+    wpe_event_unref(event);
+}
+
 void WebViewTest::tapTouchscreen(int x, int y)
 {
     g_assert_nonnull(m_display.get());

@@ -149,3 +149,26 @@ gboolean wpe_gesture_controller_is_drag_begin(WPEGestureController* controller)
     auto* controllerInterface = WPE_GESTURE_CONTROLLER_GET_IFACE(controller);
     return controllerInterface->is_drag_begin(controller);
 }
+
+/**
+ * wpe_gesture_controller_get_gesture_scale:
+ * @controller: a #WPEGestureController
+ * @scale: (out): location to store the scale
+ *
+ * Get the scale of currently detected gesture such as "zoom" gesture,
+ * relative to the beginning of the gesture. If it doesn't have a scale,
+ * %FALSE is returned.
+ *
+ * Returns: %TRUE if scale is returned in @scale,
+ *    or %FALSE if currently detected gesture doesn't have a scale
+ *
+ * Since: 2.56
+ */
+gboolean wpe_gesture_controller_get_gesture_scale(WPEGestureController* controller, double* scale)
+{
+    g_return_val_if_fail(controller, FALSE);
+    g_return_val_if_fail(scale, FALSE);
+
+    auto* controllerInterface = WPE_GESTURE_CONTROLLER_GET_IFACE(controller);
+    return controllerInterface->get_gesture_scale ? controllerInterface->get_gesture_scale(controller, scale) : FALSE;
+}

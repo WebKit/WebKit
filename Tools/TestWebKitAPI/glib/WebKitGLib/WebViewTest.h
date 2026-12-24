@@ -86,6 +86,7 @@ public:
     void keyStroke(unsigned keyVal, OptionSet<Modifiers> = OptionSet<Modifiers>());
 #if ENABLE(WPE_PLATFORM)
     void tapTouchscreen(int x, int y);
+    void touchEvent(WPEEventType, unsigned sequenceID, double x, double y, unsigned time = 0);
 #endif
 
     void showInWindow(int width = 0, int height = 0);

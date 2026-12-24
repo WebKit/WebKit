@@ -127,6 +127,9 @@ void ViewGestureController::disconnectFromProcess()
 
     m_webPageIDInMainFrameProcess = std::nullopt;
     m_isConnectedToProcess = false;
+#if !PLATFORM(COCOA)
+    m_isWaitingForMagnificationGeometry = false;
+#endif
 }
 
 void ViewGestureController::connectToProcess()
@@ -808,6 +811,11 @@ FloatPoint ViewGestureController::scaledMagnificationOrigin(FloatPoint origin, d
 
 void ViewGestureController::didCollectGeometryForMagnificationGesture(FloatRect visibleContentRect, bool frameHandlesMagnificationGesture)
 {
+#if !PLATFORM(COCOA)
+    if (!std::exchange(m_isWaitingForMagnificationGeometry, false))
+        return;
+#endif
+
     willBeginGesture(ViewGestureType::Magnification);
     m_visibleContentRect = visibleContentRect;
     m_visibleContentRectIsValid = true;
@@ -898,6 +906,47 @@ double ViewGestureController::magnification() const
 #endif // !PLATFORM(IOS_FAMILY)
 
 #if !PLATFORM(COCOA)
+
+void ViewGestureController::setMagnification(double scale, FloatPoint origin)
+{
+    ASSERT(m_activeGestureType == ViewGestureType::None || m_activeGestureType == ViewGestureType::Magnification);
+
+    if (m_activeGestureType == ViewGestureType::None) {
+        // The gesture becomes active in the DidCollectGeometry callback.
+        if (!std::exchange(m_isWaitingForMagnificationGeometry, true)) {
+            prepareMagnificationGesture(origin);
+            m_magnificationOrigin = origin;
+        }
+        return;
+    }
+
+    // We're still waiting for the DidCollectGeometry callback.
+    if (!m_visibleContentRectIsValid)
+        return;
+
+    willBeginGesture(ViewGestureType::Magnification);
+
+    RefPtr webPageProxy = m_webPageProxy;
+    if (!webPageProxy)
+        return;
+
+    auto minMagnification = webPageProxy->minPageZoomFactor();
+    auto maxMagnification = webPageProxy->maxPageZoomFactor();
+
+    double absoluteScale = scale * m_initialMagnification;
+    m_magnification = clampTo<double>(absoluteScale, minMagnification, maxMagnification);
+
+    m_magnificationOrigin = origin;
+
+    applyMagnification();
+}
+
+void ViewGestureController::endMagnification()
+{
+    // If the gesture ended before the DidCollectGeometry callback, the callback must not begin it.
+    m_isWaitingForMagnificationGeometry = false;
+    endMagnificationGesture();
+}
 
 std::optional<bool> ViewGestureController::platformEventShouldCancelSwipe(PlatformScrollEvent, FloatSize)
 {

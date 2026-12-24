@@ -192,6 +192,13 @@ static unsigned maximumPendingRenderingUpdates()
 
 bool LayerTreeHost::canUpdateRendering() const
 {
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // The scroll position isn't part of a rendering update, so a previous one that is still to be composited would
+    // show its transient zoom at the scroll position of the committed zoom.
+    if (m_isTransientZoomCommitPending)
+        return m_pendingRenderingUpdates.isEmpty();
+#endif
+
     return m_pendingRenderingUpdates.size() < maximumPendingRenderingUpdates();
 }
 
@@ -210,6 +217,10 @@ void LayerTreeHost::updateRendering()
 
     m_renderingUpdateID++;
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    bool isCommittingTransientZoom = std::exchange(m_isTransientZoomCommitPending, false);
+#endif
+
     m_tileManager->didStartRenderingUpdate(m_renderingUpdateID);
 
     Ref page = m_webPage;
@@ -221,8 +232,9 @@ void LayerTreeHost::updateRendering()
         m_overlayCompositingLayer->flushCompositingState(visibleContentsRect());
 
     OptionSet<FinalizeRenderingUpdateFlags> flags;
-#if PLATFORM(GTK)
-    if (!m_transientZoom)
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // A new transient zoom might have begun before the previous one was committed. It's relative to the new scroll position.
+    if (!m_transientZoom || isCommittingTransientZoom)
         flags.add(FinalizeRenderingUpdateFlags::ApplyScrollingTreeLayerPositions);
 #else
     flags.add(FinalizeRenderingUpdateFlags::ApplyScrollingTreeLayerPositions);
@@ -232,7 +244,7 @@ void LayerTreeHost::updateRendering()
     if (m_pendingResize)
         m_sceneState->setViewportSize(page->size(), page->deviceScaleFactor());
 
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
     // If we have an active transient zoom, we want the zoom to win over any changes
     // that WebCore makes to the relevant layers, so re-apply our changes after flushing.
     if (m_transientZoom)
@@ -537,7 +549,7 @@ void LayerTreeHost::didCompositeRenderingUpdate(uint64_t renderingUpdateID)
     WTFEndSignpost(this, DidComposite);
 }
 
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
 FloatPoint LayerTreeHost::constrainTransientZoomOrigin(double scale, FloatPoint origin) const
 {
     Ref webPage = m_webPage;
@@ -571,7 +583,11 @@ CoordinatedPlatformLayer* LayerTreeHost::layerForTransientZoom() const
     if (!frameView)
         return nullptr;
 
-    RenderLayerBacking* renderViewBacking = frameView->renderView()->layer()->backing();
+    auto* renderView = frameView->renderView();
+    if (!renderView)
+        return nullptr;
+
+    RenderLayerBacking* renderViewBacking = renderView->layer()->backing();
     if (!renderViewBacking)
         return nullptr;
 
@@ -584,9 +600,12 @@ CoordinatedPlatformLayer* LayerTreeHost::layerForTransientZoom() const
 
 void LayerTreeHost::applyTransientZoomToLayers(double scale, FloatPoint origin)
 {
+    auto* zoomLayer = layerForTransientZoom();
+    if (!zoomLayer)
+        return;
+
     // FIXME: Scrollbars should stay in-place and change height while zooming.
     FloatPoint constrainedOrigin = constrainTransientZoomOrigin(scale, origin);
-    auto* zoomLayer = layerForTransientZoom();
 
     TransformationMatrix transform;
     transform.translate(constrainedOrigin.x(), constrainedOrigin.y());
@@ -614,23 +633,26 @@ void LayerTreeHost::adjustTransientZoom(double scale, FloatPoint origin, FloatPo
 
 void LayerTreeHost::commitTransientZoom(double scale, FloatPoint origin, FloatPoint unscrolledOrigin)
 {
-    if (m_transientZoomScale == scale) {
+    if (auto* zoomLayer = layerForTransientZoom(); zoomLayer && m_transientZoomScale == scale) {
         // If the page scale is already the target scale, setPageScaleFactor() will short-circuit
         // and not apply the transform, so we can't depend on it to do so.
         TransformationMatrix finalTransform;
         finalTransform.scale(scale);
 
-        auto* zoomLayer = layerForTransientZoom();
         Locker locker { zoomLayer->lock() };
         zoomLayer->setTransform(finalTransform);
     }
 
+    m_isTransientZoomCommitPending = true;
     m_transientZoom = false;
     m_transientZoomScale = 1;
     m_transientZoomOrigin = FloatPoint();
 
     Ref webPage = m_webPage;
     webPage->scalePage(scale / webPage->viewScaleFactor(), roundedIntPoint(-unscrolledOrigin));
+
+    // An already scheduled rendering update does nothing if it has to wait for the previous one now.
+    scheduleRenderingUpdate();
 }
 #endif
 
