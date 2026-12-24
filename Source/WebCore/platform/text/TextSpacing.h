@@ -27,11 +27,8 @@
 #include <unicode/umachine.h>
 #include <wtf/Forward.h>
 #include <wtf/text/CharacterProperties.h>
-#include <wtf/text/TextStream.h>
 
 namespace WebCore {
-
-class Font;
 
 namespace TextSpacing {
 
@@ -57,60 +54,5 @@ struct SpacingState {
 bool isIdeograph(char32_t character);
 
 } // namespace TextSpacing
-
-class TextAutospace {
-public:
-    enum class Type: uint8_t {
-        Auto = 1 << 0,
-        IdeographAlpha = 1 << 1,
-        IdeographNumeric = 1 << 2,
-        Normal = 1 << 3,
-        Insert = 1 << 4
-    };
-
-    using Options = OptionSet<Type>;
-
-    constexpr TextAutospace() = default;
-    constexpr TextAutospace(Options options)
-        : m_options(options)
-    {
-    }
-
-    constexpr bool isAuto() const { return m_options.contains(Type::Auto); }
-    constexpr bool isNoAutospace() const { return m_options.isEmpty(); }
-    constexpr bool isNormal() const { return m_options.contains(Type::Normal); }
-    constexpr bool hasIdeographAlpha() const { return m_options.containsAny({ Type::IdeographAlpha, Type::Normal }); }
-    constexpr bool hasIdeographNumeric() const { return m_options.containsAny({ Type::IdeographNumeric, Type::Normal }); }
-    constexpr bool hasInsert() const { return m_options.contains(Type::Insert); }
-    constexpr Options options() { return m_options; }
-
-    bool operator==(const TextAutospace&) const = default;
-
-    bool shouldApplySpacing(TextSpacing::CharacterClass firstCharacterClass, TextSpacing::CharacterClass secondCharacterClass) const;
-    bool shouldApplySpacing(char32_t firstCharacter, char32_t secondCharacter) const;
-    NODELETE static float textAutospaceSize(const Font&);
-
-private:
-    Options m_options { };
-};
-
-inline WTF::TextStream& operator<<(WTF::TextStream& ts, const TextAutospace& value)
-{
-    // FIXME: add remaining values;
-    if (value.isAuto())
-        return ts << "auto"_s;
-    if (value.isNoAutospace())
-        return ts << "no-autospace"_s;
-    if (value.isNormal())
-        return ts << "normal"_s;
-    if (value.hasIdeographAlpha())
-        ts << "ideograph-alpha"_s;
-    if (value.hasIdeographNumeric())
-        ts << "ideograph-numeric"_s;
-    if (value.hasInsert())
-        ts << "insert"_s;
-    return ts;
-}
-
 
 } // namespace WebCore

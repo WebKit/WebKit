@@ -418,7 +418,7 @@ TEST(FontCascadeTest, CachedWidthsDependOnRunSpacing)
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
     description.setUsedSize(20);
-    description.setTextAutospace(TextAutospace { TextAutospace::Type::Normal });
+    description.setTextAutospace(CSS::Keyword::Normal { });
     FontCascade fontCascade(WTF::move(description));
     fontCascade.update();
 

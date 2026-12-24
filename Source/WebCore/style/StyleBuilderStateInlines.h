@@ -230,11 +230,11 @@ inline void BuilderState::setFontDescriptionLocale(WebkitLocale&& locale)
 
 inline void BuilderState::setFontDescriptionTextAutospace(TextAutospace textAutospace)
 {
-    if (m_style->fontDescription().textAutospace() == toPlatform(textAutospace))
+    if (m_style->fontDescription().textAutospace() == textAutospace)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setTextAutospace(toPlatform(textAutospace));
+    m_style->mutableFontDescriptionWithoutUpdate().setTextAutospace(textAutospace);
 }
 
 inline void BuilderState::setFontDescriptionTextRenderingMode(TextRendering textRenderingMode)

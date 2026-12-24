@@ -26,6 +26,11 @@
 
 #include <WebCore/StyleValueTypes.h>
 #include <WebCore/TextSpacing.h>
+#include <wtf/OptionSet.h>
+
+namespace WebCore {
+class Font;
+}
 
 namespace WebCore::Style {
 
@@ -33,21 +38,30 @@ namespace WebCore::Style {
 // FIXME: Current spec is `normal | auto | no-autospace | [ [ ideograph-alpha || ideograph-numeric || punctuation ] || [ insert | replace ] ]`
 // https://drafts.csswg.org/css-text-4/#propdef-text-autospace
 struct TextAutospace {
-    constexpr TextAutospace(CSS::Keyword::Normal) : m_value { WebCore::TextAutospace::Type::Normal } { }
-    constexpr TextAutospace(CSS::Keyword::Auto) : m_value { WebCore::TextAutospace::Type::Auto } { }
-    constexpr TextAutospace(CSS::Keyword::NoAutospace) : m_value { } { }
-    constexpr TextAutospace(CSS::Keyword::IdeographAlpha) : m_value { WebCore::TextAutospace::Type::IdeographAlpha } { }
-    constexpr TextAutospace(CSS::Keyword::IdeographNumeric) : m_value { WebCore::TextAutospace::Type::IdeographNumeric } { }
-    constexpr TextAutospace(CSS::Keyword::IdeographAlpha, CSS::Keyword::IdeographNumeric) : m_value { { WebCore::TextAutospace::Type::IdeographAlpha, WebCore::TextAutospace::Type::IdeographNumeric } } { }
+    enum class Type : uint8_t {
+        Auto = 1 << 0,
+        IdeographAlpha = 1 << 1,
+        IdeographNumeric = 1 << 2,
+        Normal = 1 << 3,
+        Insert = 1 << 4,
+    };
+    using Options = OptionSet<Type>;
 
-    constexpr TextAutospace(WebCore::TextAutospace value) : m_value { value } { }
+    constexpr TextAutospace(CSS::Keyword::Normal) : m_options { Type::Normal } { }
+    constexpr TextAutospace(CSS::Keyword::Auto) : m_options { Type::Auto } { }
+    constexpr TextAutospace(CSS::Keyword::NoAutospace) : m_options { } { }
+    constexpr TextAutospace(CSS::Keyword::IdeographAlpha) : m_options { Type::IdeographAlpha } { }
+    constexpr TextAutospace(CSS::Keyword::IdeographNumeric) : m_options { Type::IdeographNumeric } { }
+    constexpr TextAutospace(CSS::Keyword::IdeographAlpha, CSS::Keyword::IdeographNumeric) : m_options { Type::IdeographAlpha, Type::IdeographNumeric } { }
 
-    constexpr bool isNormal() const { return m_value.isNormal(); }
-    constexpr bool isAuto() const { return m_value.isAuto(); }
-    constexpr bool isNoAutospace() const { return m_value.isNoAutospace(); }
-    constexpr bool hasIdeographAlpha() const { return m_value.hasIdeographAlpha(); }
-    constexpr bool hasIdeographNumeric() const { return m_value.hasIdeographNumeric(); }
-    constexpr bool hasInsert() const { return m_value.hasInsert(); }
+    constexpr TextAutospace(Options options) : m_options { options } { }
+
+    constexpr bool isNormal() const { return m_options.contains(Type::Normal); }
+    constexpr bool isAuto() const { return m_options.contains(Type::Auto); }
+    constexpr bool isNoAutospace() const { return m_options.isEmpty(); }
+    constexpr bool hasIdeographAlpha() const { return m_options.containsAny({ Type::IdeographAlpha, Type::Normal }); }
+    constexpr bool hasIdeographNumeric() const { return m_options.containsAny({ Type::IdeographNumeric, Type::Normal }); }
+    constexpr bool hasInsert() const { return m_options.contains(Type::Insert); }
 
     template<typename... F> constexpr decltype(auto) switchOn(NOESCAPE F&&... f) const
     {
@@ -83,29 +97,19 @@ struct TextAutospace {
         });
     }
 
-    bool shouldApplySpacing(WebCore::TextSpacing::CharacterClass firstCharacterClass, WebCore::TextSpacing::CharacterClass secondCharacterClass) const { return m_value.shouldApplySpacing(firstCharacterClass, secondCharacterClass); }
-    bool shouldApplySpacing(char32_t firstCharacter, char32_t secondCharacter) const { return m_value.shouldApplySpacing(firstCharacter, secondCharacter); }
+    NODELETE bool shouldApplySpacing(TextSpacing::CharacterClass, TextSpacing::CharacterClass) const;
+    bool shouldApplySpacing(char32_t firstCharacter, char32_t secondCharacter) const;
+    NODELETE static float textAutospaceSize(const Font&);
 
     constexpr bool operator==(const TextAutospace&) const = default;
 
 private:
-    friend struct ToPlatform<TextAutospace>;
-
-    WebCore::TextAutospace m_value;
+    Options m_options;
 };
 
 // MARK: - Conversion
 
 template<> struct CSSValueConversion<TextAutospace> { NODELETE TextAutospace operator()(BuilderState&, const CSSValue&); };
-
-// MARK: - Platform
-
-template<> struct ToPlatform<TextAutospace> {
-    constexpr auto operator()(const TextAutospace& value) -> WebCore::TextAutospace
-    {
-        return value.m_value;
-    }
-};
 
 } // namespace WebCore::Style
 
