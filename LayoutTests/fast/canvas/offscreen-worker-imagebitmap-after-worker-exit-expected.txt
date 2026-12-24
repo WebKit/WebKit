@@ -1,0 +1,3 @@
+PASS: bitmap of a worker that was terminated has the worker's pixels.
+PASS: bitmap of a worker that closed itself has the worker's pixels.
+

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<body>
+<pre id="log"></pre>
+<script>
+// An ImageBitmap that a worker transferred keeps the pixels the worker drew, also when the page receives it after the worker has ended.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const size = 256;
+const expectedPixel = "0, 128, 0, 255";
+
+const workerSource = `
+    function drawBitmap() {
+        const canvas = new OffscreenCanvas(${size}, ${size});
+        const context = canvas.getContext("2d");
+        context.fillStyle = "rgb(0, 128, 0)";
+        context.fillRect(0, 0, ${size}, ${size});
+        return canvas.transferToImageBitmap();
+    }
+    onmessage = (event) => {
+        const bitmap = drawBitmap();
+        event.data.port.postMessage(bitmap, [bitmap]);
+        if (event.data.closeItself)
+            close();
+        else
+            postMessage("sent");
+    };`;
+const workerURL = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+
+const reader = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+
+function describe(bitmap) {
+    if (!(bitmap instanceof ImageBitmap))
+        return `not an ImageBitmap (${bitmap})`;
+    reader.clearRect(0, 0, 1, 1);
+    reader.drawImage(bitmap, size / 2, size / 2, 1, 1, 0, 0, 1, 1);
+    return `${bitmap.width}x${bitmap.height}, pixel ${Array.from(reader.getImageData(0, 0, 1, 1).data).join(", ")}`;
+}
+
+function report(name, bitmap) {
+    const description = describe(bitmap);
+    const passed = description == `${size}x${size}, pixel ${expectedPixel}`;
+    log.textContent += `${passed ? "PASS" : "FAIL"}: bitmap of a worker that ${name}${passed ? " has the worker's pixels" : `: ${description}`}.\n`;
+}
+
+function wait(milliseconds) {
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+// The worker posts the bitmap to a port that the page only starts to listen to once the worker's thread is gone.
+async function receiveAfterWorkerExit(closeItself) {
+    const worker = new Worker(workerURL);
+    const channel = new MessageChannel;
+    const sent = new Promise(resolve => worker.onmessage = resolve);
+    worker.postMessage({ port: channel.port2, closeItself }, [channel.port2]);
+    if (!closeItself) {
+        await sent;
+        worker.terminate();
+    }
+    await wait(300);
+    const received = new Promise(resolve => channel.port1.onmessage = resolve);
+    return (await received).data;
+}
+
+(async () => {
+    report("was terminated", await receiveAfterWorkerExit(false));
+    report("closed itself", await receiveAfterWorkerExit(true));
+    if (window.testRunner)
+        testRunner.notifyDone();
+})();
+</script>
+</body>

@@ -29,6 +29,7 @@
 #if USE(SKIA)
 #include "FontRenderOptions.h"
 #include "GLContext.h"
+#include "SkiaSerializedImageBuffer.h"
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkColorSpace.h>
@@ -287,11 +288,14 @@ public:
         RefPtr display = glContext->display();
         bool didRelease = display && display->runIfNotTerminated([&](EGLDisplay) {
             glContext->makeContextCurrent();
+            SkiaSerializedImageBuffer::detachFromContext(*grContext);
             grContext->releaseResourcesAndAbandonContext();
             grContext = nullptr;
         });
-        if (!didRelease)
+        if (!didRelease) {
             grContext->abandonContext();
+            SkiaSerializedImageBuffer::detachFromContext(*grContext);
+        }
     }
 
     GLContext* skiaGLContext() const

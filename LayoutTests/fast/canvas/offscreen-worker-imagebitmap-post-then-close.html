@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<body>
+<pre id="log"></pre>
+<script>
+// A worker transfers an ImageBitmap to the page and closes itself right after. The page must still get the pixels the worker drew.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const rounds = 200;
+const size = 256;
+const expectedPixel = "0, 128, 0, 255";
+
+const workerSource = `
+    onmessage = () => {
+        const canvas = new OffscreenCanvas(${size}, ${size});
+        const context = canvas.getContext("2d");
+        context.fillStyle = "rgb(0, 128, 0)";
+        context.fillRect(0, 0, ${size}, ${size});
+        const bitmap = canvas.transferToImageBitmap();
+        postMessage(bitmap, [bitmap]);
+        close();
+    };`;
+const workerURL = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+
+const reader = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+
+function describe(bitmap) {
+    if (!(bitmap instanceof ImageBitmap))
+        return `not an ImageBitmap (${bitmap})`;
+    reader.clearRect(0, 0, 1, 1);
+    reader.drawImage(bitmap, size / 2, size / 2, 1, 1, 0, 0, 1, 1);
+    return `${bitmap.width}x${bitmap.height}, pixel ${Array.from(reader.getImageData(0, 0, 1, 1).data).join(", ")}`;
+}
+
+(async () => {
+    let failures = 0;
+    let firstFailure;
+    for (let i = 0; i < rounds; ++i) {
+        const worker = new Worker(workerURL);
+        const received = new Promise(resolve => worker.onmessage = resolve);
+        worker.postMessage("draw");
+        const description = describe((await received).data);
+        if (description == `${size}x${size}, pixel ${expectedPixel}`)
+            continue;
+        failures++;
+        firstFailure ??= `round ${i}: ${description}`;
+    }
+    log.textContent = failures
+        ? `FAIL: ${failures} of ${rounds} bitmaps do not have the worker's pixels; first, ${firstFailure}.`
+        : "PASS: every bitmap of a worker that closed itself has the worker's pixels.";
+    if (window.testRunner)
+        testRunner.notifyDone();
+})();
+</script>
+</body>

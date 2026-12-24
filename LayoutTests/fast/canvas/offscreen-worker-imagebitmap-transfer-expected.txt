@@ -1,0 +1,3 @@
+PASS: bitmap sent with Worker.postMessage has the worker's pixels.
+PASS: bitmap sent with MessagePort.postMessage has the worker's pixels.
+
