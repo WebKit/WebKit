@@ -19339,7 +19339,6 @@
 		BC01033230472EBC000021F4 /* FontPaletteMix.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontPaletteMix.cpp; sourceTree = "<group>"; };
 		BC0103333047317D000021F4 /* StyleFontPaletteMix.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontPaletteMix.h; sourceTree = "<group>"; };
 		BC0103343047320E000021F4 /* StyleFontPaletteMix.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleFontPaletteMix.cpp; sourceTree = "<group>"; };
-		BC01033630473EF5000021F4 /* StyleFontPaletteInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleFontPaletteInlines.h; sourceTree = "<group>"; };
 		BC024A9A270A765100FD4C3F /* WebXRInputSource+Gamepad.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = "WebXRInputSource+Gamepad.idl"; sourceTree = "<group>"; };
 		BC024A9C270A789D00FD4C3F /* WebXRSession+AR.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = "WebXRSession+AR.idl"; sourceTree = "<group>"; };
 		BC02A63B0E09A9CF004B6D2B /* CSSFunctionValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSFunctionValue.h; sourceTree = "<group>"; };
@@ -38966,7 +38965,6 @@
 				7C5E20202FA0000100E3B0A1 /* StyleFontOpticalSizing.h */,
 				BC7826742E845D5400FB0C7E /* StyleFontPalette.cpp */,
 				BC7826732E845D5400FB0C7E /* StyleFontPalette.h */,
-				BC01033630473EF5000021F4 /* StyleFontPaletteInlines.h */,
 				BC0103343047320E000021F4 /* StyleFontPaletteMix.cpp */,
 				BC0103333047317D000021F4 /* StyleFontPaletteMix.h */,
 				BC0A309D2E876826007B809D /* StyleFontSizeAdjust.cpp */,

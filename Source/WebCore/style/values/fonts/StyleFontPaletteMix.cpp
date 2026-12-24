@@ -26,35 +26,9 @@
 #include "config.h"
 #include "StyleFontPaletteMix.h"
 
-#include "FontPaletteMix.h"
-#include "StyleFontPaletteInlines.h"
 #include "StylePrimitiveNumericTypes+Serialization.h"
 
 namespace WebCore::Style {
-
-// MARK: - Conversion
-
-static FontPaletteMixParameters::Component fromPlatform(const WebCore::FontPaletteMixFunction::Component& component)
-{
-    return {
-        .palette = FontPalette { component.palette },
-        .percentage = component.percentage ? std::optional { FontPaletteMixParameters::Component::Percentage { *component.percentage } } : std::nullopt,
-    };
-}
-
-FontPaletteMixFunction fromPlatform(const WebCore::FontPaletteMixFunction& mix)
-{
-    return FontPaletteMixFunction {
-        FontPaletteMixFunctionValue {
-            .parameters = FontPaletteMixParameters {
-                .colorInterpolationMethod = { mix.colorInterpolationMethod },
-                .components = FontPaletteMixParameters::Components::map(mix.components, [](auto& component) {
-                    return fromPlatform(component);
-                })
-            }
-        }
-    };
-}
 
 // MARK: Serialization
 

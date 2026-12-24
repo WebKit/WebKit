@@ -211,7 +211,7 @@ inline void ComputedStyleProperties::setFontStyle(FontStyle style)
 inline void ComputedStyleProperties::setFontPalette(FontPalette value)
 {
     auto description = fontDescription();
-    description.setFontPalette(value.platform());
+    description.setFontPalette(WTF::move(value));
     setFontDescription(WTF::move(description));
 }
 
