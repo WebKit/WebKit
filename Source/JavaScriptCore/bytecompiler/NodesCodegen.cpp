@@ -1519,15 +1519,15 @@ RefPtr<RegisterID> FunctionCallResolveNode::emitBytecode(BytecodeGenerator& gene
         expectedFunction = NoExpectedFunction;
     } else {
         generator.emitExpressionInfo(newDivot, divotStart(), newDivot);
-        generator.move(
-            callArguments.thisRegister(),
-            generator.emitResolveScope(callArguments.thisRegister(), var));
-        generator.emitGetFromScope(func.get(), callArguments.thisRegister(), var, ThrowIfNotFound);
+        RefPtr<RegisterID> scope = generator.emitResolveScope(callArguments.thisRegister(), var);
+        generator.emitGetFromScope(func.get(), scope.get(), var, ThrowIfNotFound);
         generator.emitTDZCheckIfNecessary(var, func.get(), nullptr);
         if (var.isResolved() || !generator.mayBeInsideWithScope())
             generator.emitLoad(callArguments.thisRegister(), jsUndefined());
-        else
+        else {
+            ASSERT(scope == callArguments.thisRegister());
             generator.emitToThis(callArguments.thisRegister(), ECMAMode::strict());
+        }
     }
 
     RefPtr<RegisterID> returnValue = generator.finalDestination(dst, func.get());
