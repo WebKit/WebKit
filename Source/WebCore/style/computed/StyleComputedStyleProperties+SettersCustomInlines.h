@@ -146,7 +146,7 @@ inline void ComputedStyleProperties::setFontSize(float size)
 inline void ComputedStyleProperties::setFontSizeAdjust(FontSizeAdjust sizeAdjust)
 {
     auto description = fontDescription();
-    description.setFontSizeAdjust(sizeAdjust.platform());
+    description.setFontSizeAdjust(sizeAdjust);
     setFontDescription(WTF::move(description));
 }
 

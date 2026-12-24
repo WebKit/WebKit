@@ -144,11 +144,11 @@ inline void BuilderState::setFontDescriptionFontPalette(FontPalette&& fontPalett
 
 inline void BuilderState::setFontDescriptionFontSizeAdjust(FontSizeAdjust fontSizeAdjust)
 {
-    if (m_style->fontDescription().fontSizeAdjust() == fontSizeAdjust.platform())
+    if (m_style->fontDescription().fontSizeAdjust() == fontSizeAdjust)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setFontSizeAdjust(fontSizeAdjust.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setFontSizeAdjust(fontSizeAdjust);
 }
 
 inline void BuilderState::setFontDescriptionFontSmoothing(FontSmoothingMode fontSmoothing)

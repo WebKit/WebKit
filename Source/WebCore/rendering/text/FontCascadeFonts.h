@@ -313,9 +313,9 @@ inline const Font& FontCascadeFonts::primaryFont(const FontCascadeDescription& d
         if (!m_cachedPrimaryFont)
             m_cachedPrimaryFont = realizeFallbackRangesAt(description, fontSelector, 0).rangeAt(0).font(ExternalResourceDownloadPolicy::Forbid);
 
-        auto fontSizeAdjust = m_fontDescription.fontSizeAdjust();
+        auto fontSizeAdjust = description.fontSizeAdjust();
         fontSizeAdjust.resolveFromFontIfNeeded(m_fontDescription.usedSize(), m_cachedPrimaryFont->fontMetrics());
-        m_fontDescription.setFontSizeAdjust(fontSizeAdjust);
+        m_fontDescription.setFontSizeAdjust(Style::toPlatform(fontSizeAdjust));
     }
     ASSERT(m_cachedPrimaryFont);
     return *m_cachedPrimaryFont;

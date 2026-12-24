@@ -36,28 +36,45 @@ namespace WebCore::Style {
 struct FontSizeAdjust {
     using Number = Style::Number<CSS::Nonnegative>;
     using Metric = WebCore::FontSizeAdjust::Metric;
-    using ValueType = WebCore::FontSizeAdjust::ValueType;
 
-    FontSizeAdjust(CSS::Keyword::None) : m_platform { Metric::ExHeight } { }
-    FontSizeAdjust(Metric metric, CSS::Keyword::FromFont) : m_platform { metric, ValueType::FromFont, std::nullopt } { }
-    FontSizeAdjust(Metric metric, Number metricValue) : m_platform { metric, ValueType::Number, metricValue.value } { }
+    FontSizeAdjust(CSS::Keyword::None)
+    {
+    }
 
-    FontSizeAdjust(WebCore::FontSizeAdjust platform) : m_platform { platform } { }
+    FontSizeAdjust(Metric metric, CSS::Keyword::FromFont)
+        : m_metric { metric }
+        , m_isFromFont { true }
+    {
+    }
 
-    bool isNone() const { return m_platform.isNone(); }
-    bool isFromFont() const { return m_platform.isFromFont(); }
+    FontSizeAdjust(Metric metric, Number metricValue)
+        : m_metric { metric }
+        , m_value { static_cast<float>(metricValue.value) }
+    {
+    }
 
-    Metric metric() const { return m_platform.metric; }
-    std::optional<float> metricValue() const { return m_platform.value; }
+    bool isNone() const { return !m_value && !m_isFromFont; }
+    bool isFromFont() const { return m_isFromFont; }
+
+    Metric metric() const { return m_metric; }
+    std::optional<float> metricValue() const { return m_value; }
     std::optional<float> resolvedMetricValue(const Style::ComputedStyle&) const;
 
-    WebCore::FontSizeAdjust platform() const { return m_platform; }
+    bool shouldResolveFromFont() const { return m_isFromFont && !m_value; }
+    WEBCORE_EXPORT void resolveFromFontIfNeeded(float computedSize, const FontMetrics&);
 
     bool operator==(const FontSizeAdjust&) const = default;
 
 private:
-    WebCore::FontSizeAdjust m_platform;
+    Metric m_metric { Metric::ExHeight };
+    bool m_isFromFont { false };
+    Markable<float> m_value;
 };
+
+inline void add(Hasher& hasher, const FontSizeAdjust& fontSizeAdjust)
+{
+    add(hasher, fontSizeAdjust.metric(), fontSizeAdjust.isFromFont(), fontSizeAdjust.metricValue());
+}
 
 // MARK: - Conversion
 
@@ -69,6 +86,10 @@ template<> struct CSSValueCreation<FontSizeAdjust> { auto operator()(CSSValuePoo
 
 // NOTE: `FontSizeAdjust` is special-cased to allow resolution of `from-font`.
 template<> struct Serialize<FontSizeAdjust> { void operator()(StringBuilder&, const CSS::SerializationContext&, const Style::ComputedStyle&, const FontSizeAdjust&); };
+
+// MARK: - Platform
+
+template<> struct ToPlatform<FontSizeAdjust> { WebCore::FontSizeAdjust operator()(const FontSizeAdjust& value) { return { value.metric(), value.metricValue() }; } };
 
 // MARK: - Blending
 
