@@ -2835,3 +2835,4 @@ webkit.org/b/337389 [ Release ] compositing/layer-creation/overlap-animation.htm
 webkit.org/b/337436 http/tests/resourceLoadStatistics/delete-raw-cookie-cross-site-domain-rejected.html [ Pass Failure ]
 webkit.org/b/337441 [ Debug ] ipc/decide-policy-for-navigation-action-web-archive-target-item.html [ Timeout ]
 webkit.org/b/337446 [ Debug ] http/tests/site-isolation/did-same-document-navigation-validation.html [ Pass Failure ]
+webkit.org/b/337511 [ Debug arm64 ] imported/w3c/web-platform-tests/storage-access-api/storage-access-permission.sub.https.window.html [ Pass Failure ]
