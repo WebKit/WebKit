@@ -1,0 +1,6 @@
+
+
+
+PASS zoom: 0.7
+PASS zoom: 1.3
+

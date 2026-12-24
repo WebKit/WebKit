@@ -104,6 +104,8 @@ void RenderVideo::intrinsicSizeChanged()
 
 bool RenderVideo::updateIntrinsicSize()
 {
+    bool naturalDimensionsChanged = updateZoomedNaturalDimensions();
+
     LayoutSize size = calculateIntrinsicSize();
     // Never set the element size to zero when in a media document.
     if (size.isEmpty() && documentState().isMediaDocument())
@@ -113,7 +115,7 @@ bool RenderVideo::updateIntrinsicSize()
     if (protect(videoElement())->readyState() >= HTMLMediaElementEnums::HAVE_METADATA)
         incrementVisuallyNonEmptyPixelCountIfNeeded(roundedIntSize(size));
 
-    if (size == intrinsicSize())
+    if (!naturalDimensionsChanged && (isSizedByNaturalDimensions() || size == intrinsicSize()))
         return false;
 
     setIntrinsicSize(size);
@@ -209,9 +211,14 @@ LayoutSize RenderVideo::posterAwareIntrinsicSize() const
 
 NaturalDimensions RenderVideo::zoomedNaturalDimensions() const
 {
-    if (protect(videoElement())->shouldDisplayPosterImage())
+    if (isSizedByNaturalDimensions() || protect(videoElement())->shouldDisplayPosterImage())
         return RenderImage::zoomedNaturalDimensions();
     return NaturalDimensions::fixed(FloatSize { intrinsicSize() });
+}
+
+bool RenderVideo::shouldBeSizedByNaturalDimensions() const
+{
+    return protect(videoElement())->shouldDisplayPosterImage() && RenderMedia::shouldBeSizedByNaturalDimensions();
 }
 
 IntRect RenderVideo::videoBox() const

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>An img is sized by the aspect ratio of the SVG view its own URL selects</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#natural-dimensions">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS">
+<meta name="assert" content="The size is right in the first layout, and stays right after images showing other views of the same SVG have painted.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  img { display: block; width: 100px }
+</style>
+<div id="container"></div>
+<script>
+const painted = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+function testViews(fragments, expectedHeights, description) {
+  promise_test(async t => {
+    t.add_cleanup(() => container.replaceChildren());
+    const images = fragments.map(fragment => {
+      const image = new Image;
+      image.src = "support/square-viewbox-with-views.svg" + fragment;
+      return image;
+    });
+    container.append(...images);
+    await Promise.all(images.map(image => image.decode()));
+    assert_array_equals(images.map(image => image.offsetHeight), expectedHeights, "first layout");
+
+    await painted();
+    for (const image of images)
+      image.style.width = "200px";
+    assert_array_equals(images.map(image => image.offsetHeight), expectedHeights.map(height => height * 2), "after painting");
+  }, description);
+}
+
+testViews(["#svgView(viewBox(0,0,100,50))"], [50], "svgView()");
+testViews(["#wide"], [50], "view element");
+testViews(["#svgView(viewBox(0,0,100,50))", "#svgView(viewBox(0,0,50,100))", "#wide", ""], [50, 200, 50, 100], "Different views of one SVG");
+</script>

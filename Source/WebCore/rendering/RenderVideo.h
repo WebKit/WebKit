@@ -76,6 +76,7 @@ private:
     void mediaElement() const = delete;
 
     NaturalDimensions zoomedNaturalDimensions() const final;
+    bool shouldBeSizedByNaturalDimensions() const final;
 
     void intrinsicSizeChanged() final;
     LayoutSize calculateIntrinsicSizeInternal();

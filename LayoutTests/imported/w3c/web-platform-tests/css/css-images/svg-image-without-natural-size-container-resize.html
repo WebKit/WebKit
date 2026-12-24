@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<title>An SVG image without a natural width or height resizes with its container</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#default-sizing">
+<link rel="help" href="https://drafts.csswg.org/css2/#inline-replaced-width">
+<meta name="assert" content="An img whose SVG has a viewBox but no width or height, or a percentage width and height, takes the same size after its container is resized as in a fresh layout at the new size, while an SVG with a natural width and height keeps it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .container { width: 300px; height: 100px }
+  .wide { width: 500px; height: 160px }
+  .flex { display: flex }
+  .grid { display: grid }
+  .grid-columns { display: grid; grid-template-columns: auto 1fr }
+  .float > div { float: left; height: 100% }
+  .float img { height: 50% }
+  .grid-columns img { height: 100% }
+  img { display: block }
+</style>
+<div id="cases"></div>
+<script>
+const images = {
+  "viewBox only": "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><rect width="100" height="50" fill="green"/></svg>'),
+  "percentage width and height": "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="50%" height="50%"><rect width="100%" height="100%" fill="green"/></svg>'),
+  "width and height": "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="green"/></svg>'),
+};
+const containers = {
+  "block": '<img>',
+  "flex": '<img>',
+  "grid": '<img>',
+  "float": '<div><img></div>',
+  "grid-columns": '<img><span>x</span>',
+};
+const cases = document.getElementById("cases");
+const pairs = [];
+for (const [imageName, url] of Object.entries(images)) {
+  for (const [containerName, content] of Object.entries(containers)) {
+    const make = wide => {
+      const container = document.createElement("div");
+      container.className = "container " + containerName + (wide ? " wide" : "");
+      container.innerHTML = content;
+      container.querySelector("img").src = url;
+      cases.appendChild(container);
+      return container;
+    };
+    pairs.push({ name: containerName + ", " + imageName, resized: make(false), fresh: make(true) });
+  }
+}
+
+setup({ explicit_done: true });
+window.addEventListener("load", () => {
+  for (const pair of pairs)
+    pair.resized.getBoundingClientRect();
+  for (const pair of pairs)
+    pair.resized.classList.add("wide");
+  for (const pair of pairs) {
+    test(() => {
+      const resized = pair.resized.querySelector("img").getBoundingClientRect();
+      const fresh = pair.fresh.querySelector("img").getBoundingClientRect();
+      assert_equals(resized.width, fresh.width, "width");
+      assert_equals(resized.height, fresh.height, "height");
+    }, pair.name);
+  }
+  cases.remove();
+  done();
+});
+</script>

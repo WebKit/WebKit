@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<title>An img resizes whenever its image's natural dimensions change</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#natural-dimensions">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
+<meta name="assert" content="An SVG that is 300px wide with a 2:1 viewBox, and one with only the viewBox, both resolve to the default object size, but an img of the first is 300px wide and an img of the second fills its container.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { width: 500px }
+  img { display: block }
+</style>
+<div id="container"><img id="image"></div>
+<script>
+const svg = attributes => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><rect width="100%" height="100%" fill="green"/></svg>`);
+const widthAndViewBox = svg('width="300" viewBox="0 0 2 1"');
+const viewBoxOnly = svg('viewBox="0 0 2 1"');
+
+async function load(url) {
+  const loaded = new Promise(resolve => image.addEventListener("load", resolve, { once: true }));
+  image.src = url;
+  await loaded;
+  return [image.offsetWidth, image.offsetHeight];
+}
+
+promise_test(async () => {
+  assert_array_equals(await load(widthAndViewBox), [300, 150], "width and viewBox");
+  assert_array_equals(await load(viewBoxOnly), [500, 250], "viewBox only");
+}, "From a natural width to none");
+
+promise_test(async () => {
+  assert_array_equals(await load(viewBoxOnly), [500, 250], "viewBox only");
+  assert_array_equals(await load(widthAndViewBox), [300, 150], "width and viewBox");
+}, "From no natural width to one");
+
+promise_test(async () => {
+  image.removeAttribute("src");
+  image.offsetWidth;
+  assert_array_equals(await load(svg("")), [300, 150]);
+}, "From no image to one without natural dimensions");
+
+promise_test(async () => {
+  const size = [100, 100];
+  assert_array_equals(await load(svg('width="100" height="100"')), size, "before");
+  image.removeAttribute("src");
+  // An img without a src or alt represents nothing, so it is a replaced element whose natural dimensions are 0.
+  assert_array_equals([image.offsetWidth, image.offsetHeight], [0, 0], "without src");
+  assert_array_equals(await load(svg('width="100" height="100" viewBox="0 0 1 1"')), size, "after");
+}, "From an image to none, and to another of the same size");
+
+for (const [url, description] of [[widthAndViewBox, "an image"], ["data:image/png,broken", "a broken image"]]) {
+  promise_test(async t => {
+    const withoutSrc = new Image;
+    const removed = new Image;
+    container.append(withoutSrc, removed);
+    t.add_cleanup(() => { withoutSrc.remove(); removed.remove(); });
+    withoutSrc.alt = removed.alt = "alt";
+    const settled = new Promise(resolve => removed.onload = removed.onerror = resolve);
+    removed.src = url;
+    await settled;
+    removed.offsetWidth;
+    removed.removeAttribute("src");
+    assert_array_equals([removed.offsetWidth, removed.offsetHeight], [withoutSrc.offsetWidth, withoutSrc.offsetHeight]);
+  }, `From ${description} to alt text`);
+}
+</script>

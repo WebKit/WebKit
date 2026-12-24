@@ -1,0 +1,9 @@
+
+
+PASS From a natural width to none
+PASS From no natural width to one
+PASS From no image to one without natural dimensions
+PASS From an image to none, and to another of the same size
+PASS From an image to alt text
+PASS From a broken image to alt text
+

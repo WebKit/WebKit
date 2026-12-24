@@ -28,6 +28,7 @@
 #include "BackgroundPainter.h"
 #include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
+#include "DefaultSizing.h"
 #include "DocumentMarkerController.h"
 #include "ElementRuleCollector.h"
 #include "FloatRoundedRect.h"
@@ -310,8 +311,6 @@ static FloatSize computeIntrinsicSizeForRenderer(const RenderReplaced& replacedR
         }();
 
         intrinsicSize.scale(replacedRenderer.style().usedZoom());
-        if (auto* renderImage = dynamicDowncast<RenderImage>(replacedRenderer))
-            intrinsicSize = intrinsicSize / renderImage->currentPixelDensity();
         if (!replacedRenderer.isHorizontalWritingMode())
             intrinsicSize = intrinsicSize.transposedSize();
         return intrinsicSize;
@@ -350,7 +349,13 @@ void RenderReplaced::computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(Fl
         intrinsicSize = FloatSize { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
         intrinsicRatio = RenderReplaced::preferredAspectRatioAsSize();
     } else {
-        intrinsicSize = computeIntrinsicSizeForRenderer(*this);
+        bool isSizedByNaturalDimensions = this->isSizedByNaturalDimensions();
+        if (isSizedByNaturalDimensions) {
+            auto naturalDimensions = zoomedNaturalDimensions();
+            auto naturalSize = FloatSize { naturalDimensions.width.value_or(0), naturalDimensions.height.value_or(0) };
+            intrinsicSize = isHorizontalWritingMode() ? naturalSize : naturalSize.transposedSize();
+        } else
+            intrinsicSize = computeIntrinsicSizeForRenderer(*this);
         intrinsicRatio = preferredAspectRatioAsSize();
 
         auto sizeToCache = isHorizontalWritingMode() ? intrinsicSize : intrinsicSize.transposedSize();
@@ -360,7 +365,7 @@ void RenderReplaced::computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(Fl
             if (!sizeToCache.height())
                 sizeToCache.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
             m_intrinsicSize = LayoutSize(sizeToCache);
-        } else if (!intrinsicRatio.isEmpty() && !intrinsicSize.isZero())
+        } else if (!isSizedByNaturalDimensions && !intrinsicRatio.isEmpty() && !intrinsicSize.isZero())
             m_intrinsicSize = LayoutSize(sizeToCache);
 
         // Apply object-view-box: use view box dimensions as the element's effective natural size.
@@ -546,7 +551,6 @@ std::optional<double> RenderReplaced::preferredAspectRatio() const
 
 FloatSize RenderReplaced::preferredAspectRatioAsSize() const
 {
-    auto intrinsicSize = FloatSize { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
     auto preferredAspectRatio = FloatSize { };
 
     if (style().aspectRatio().hasRatio()) {
@@ -554,11 +558,19 @@ FloatSize RenderReplaced::preferredAspectRatioAsSize() const
         if (style().aspectRatio().isRatio() || isVideoWithDefaultObjectSize(this))
             return preferredAspectRatio;
     }
+    if (isSizedByNaturalDimensions() && !shouldApplySizeOrInlineSizeContainment()) {
+        auto naturalDimensions = zoomedNaturalDimensions();
+        if (!naturalDimensions.hasUsableAspectRatio())
+            return preferredAspectRatio;
+        return isHorizontalWritingMode() ? *naturalDimensions.aspectRatio : naturalDimensions.aspectRatio->transposedSize();
+    }
+
     // Figure out if we need to compute an intrinsic ratio.
     if (!RenderBox::hasIntrinsicAspectRatio() && !isRenderOrLegacyRenderSVGRoot())
         return preferredAspectRatio;
 
     // After supporting contain-intrinsic-size, the intrinsicSize of size containment is not always empty.
+    auto intrinsicSize = FloatSize { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
     if (intrinsicSize.isEmpty() || shouldApplySizeContainment())
         return preferredAspectRatio;
 
@@ -604,9 +616,9 @@ NODELETE static inline LayoutUnit resolveWidthForRatio(LayoutUnit borderAndPaddi
     return LayoutUnit(logicalHeight * aspectRatio);
 }
 
-NODELETE static inline bool hasIntrinsicSize(const RenderReplaced* svgRoot, bool hasIntrinsicWidth, bool hasIntrinsicHeight)
+NODELETE static inline bool hasIntrinsicSize(bool canHaveOnlyOneNaturalSize, bool hasIntrinsicWidth, bool hasIntrinsicHeight)
 {
-    return (hasIntrinsicWidth && hasIntrinsicHeight) || ((hasIntrinsicWidth || hasIntrinsicHeight) && svgRoot);
+    return (hasIntrinsicWidth && hasIntrinsicHeight) || ((hasIntrinsicWidth || hasIntrinsicHeight) && canHaveOnlyOneNaturalSize);
 }
 
 NODELETE static bool behavesAsAutoSize(const Style::PreferredSize& size, const Style::PreferredSize& otherAxisSize)
@@ -638,7 +650,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
             // For flex or grid items where the logical height has been overriden then we should use that size to compute the replaced width as long as the flex or
             // grid item has an intrinsic size. It is possible (indeed, common) for an SVG graphic to have an intrinsic aspect ratio but not to have an intrinsic
             // width or height. There are also elements with intrinsic sizes but without intrinsic ratio (like an iframe).
-            if (auto overridingLogicalHeight = (!intrinsicRatio.isEmpty() && (isFlexItem() || isGridItem()) && hasIntrinsicSize(embeddedSVGRoot(), hasIntrinsicWidth, hasIntrinsicHeight) ? this->overridingBorderBoxLogicalHeight() : std::nullopt))
+            if (auto overridingLogicalHeight = (!intrinsicRatio.isEmpty() && (isFlexItem() || isGridItem()) && hasIntrinsicSize(isSizedByNaturalDimensions() || embeddedSVGRoot(), hasIntrinsicWidth, hasIntrinsicHeight) ? this->overridingBorderBoxLogicalHeight() : std::nullopt))
                 return computeReplacedLogicalWidthRespectingMinMaxWidth(contentBoxLogicalHeight(*overridingLogicalHeight) * intrinsicRatio.aspectRatioDouble(), isComputingIntrinsicSize);
 
             // If 'height' and 'width' both have computed values of 'auto' and the element also has an intrinsic width, then that intrinsic width is the used value of 'width'.
@@ -741,7 +753,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeight(std::optional<LayoutUnit
     bool hasIntrinsicHeight = constrainedSize.height() > 0 || (!constrainedSize.height() && shouldRespectZeroIntrinsicHeight()) || shouldApplySizeContainment();
 
     // See computeReplacedLogicalHeight() for a similar check for heights.
-    if (auto overridinglogicalWidth = (!intrinsicRatio.isEmpty() && (isFlexItem() || isGridItem()) && hasIntrinsicSize(embeddedSVGRoot(), hasIntrinsicWidth, hasIntrinsicHeight) ? overridingBorderBoxLogicalWidth() : std::nullopt))
+    if (auto overridinglogicalWidth = (!intrinsicRatio.isEmpty() && (isFlexItem() || isGridItem()) && hasIntrinsicSize(isSizedByNaturalDimensions() || embeddedSVGRoot(), hasIntrinsicWidth, hasIntrinsicHeight) ? overridingBorderBoxLogicalWidth() : std::nullopt))
         return computeReplacedLogicalHeightRespectingMinMaxHeight(contentBoxLogicalWidth(*overridinglogicalWidth) * intrinsicRatio.transposedSize().aspectRatioDouble());
 
     // If 'height' and 'width' both have computed values of 'auto' and the element also has an intrinsic height, then that intrinsic height is the used value of 'height'.
@@ -1027,17 +1039,33 @@ bool RenderReplaced::isContentLikelyVisibleInViewport()
 bool RenderReplaced::shouldInvalidateContentWidths() const
 {
     // If the height is a percentage and the width is auto, then the containingBlocks's height changing can cause this node to change it's preferred width because it maintains aspect ratio.
-    return (hasRelativeLogicalHeight() || (isGridItem() && hasStretchedLogicalHeight())) && style().logicalWidth().isAuto();
+    if ((hasRelativeLogicalHeight() || (isGridItem() && hasStretchedLogicalHeight())) && style().logicalWidth().isAuto())
+        return true;
+    if (!isSizedByNaturalDimensions())
+        return false;
+    auto naturalDimensions = zoomedNaturalDimensions();
+    return !naturalDimensions.width || !naturalDimensions.height;
 }
 
 LayoutSize RenderReplaced::intrinsicSize() const
 {
+    auto size = [&] -> LayoutSize {
+        if (!isSizedByNaturalDimensions())
+            return m_intrinsicSize;
+        auto naturalDimensions = zoomedNaturalDimensions();
+        auto defaultObjectSize = ObjectSizeNegotiation::defaultObjectSize * style().usedZoom();
+        // FIXME: With only a natural aspect ratio, the min-content width should be zero and the max-content width the stretch fit.
+        // https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes
+        if (!naturalDimensions.width && !naturalDimensions.height && naturalDimensions.hasUsableAspectRatio())
+            naturalDimensions.width = defaultObjectSize.width();
+        return LayoutSize { DefaultSizing { defaultObjectSize }.resolve(naturalDimensions).size() };
+    }();
+
     if (!view().frameView().layoutContext().isInRenderTreeLayout()) {
         // 'contain' removes the natural aspect ratio / width / height only for the purposes of sizing and layout of the box.
-        return m_intrinsicSize;
+        return size;
     }
 
-    auto size = m_intrinsicSize;
     auto zoomValue = style().usedZoom();
     if (isHorizontalWritingMode() ? shouldApplySizeOrInlineSizeContainment() : shouldApplySizeContainment())
         size.setWidth(explicitIntrinsicInnerWidth().value_or(0_lu) * zoomValue);

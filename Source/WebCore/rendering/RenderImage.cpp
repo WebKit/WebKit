@@ -71,7 +71,6 @@
 #include "RenderView.h"
 #include "ReplacedElementIntrinsicSizing.h"
 #include "SVGElementTypeHelpers.h"
-#include "SVGImage.h"
 #include "SelectionGeometry.h"
 #include "Settings.h"
 #include "ShareableBitmap.h"
@@ -325,6 +324,8 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     // Set image dimensions, taking into account the size of the alt text.
     if (imageErrorOccurred()) {
         if (element() && !altText().isEmpty() && document().hasPendingStyleRecalc()) {
+            if (updateZoomedNaturalDimensions() && containingBlock())
+                setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
             m_needsToSetSizeForAltText = true;
             protect(element())->invalidateStyle();
             return;
@@ -341,21 +342,34 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     }
 }
 
-void RenderImage::updateIntrinsicSizeIfNeeded(const LayoutSize& newSize)
-{
-    if (imageErrorOccurred() || !cachedImage())
-        return;
-    setIntrinsicSize(newSize);
-}
-
 IntSize RenderImage::imageContainerSize() const
 {
     return flooredIntSize(replacedContentRect().size());
 }
 
+NaturalDimensions RenderImage::zoomedImageNaturalDimensions() const
+{
+    // https://html.spec.whatwg.org/multipage/images.html#density-corrected-intrinsic-width-and-height
+    auto density = m_currentPixelDensity;
+    if (RefPtr styleImage = m_styleImage)
+        density *= narrowPrecisionToFloat(styleImage->imageResolution().value);
+    return imageNaturalDimensions().densityCorrected(density).zoomed(style().usedZoom());
+}
+
+bool RenderImage::updateZoomedNaturalDimensions()
+{
+    auto naturalDimensions = shouldBeSizedByNaturalDimensions() ? std::optional { zoomedImageNaturalDimensions() } : std::nullopt;
+    return std::exchange(m_zoomedNaturalDimensions, naturalDimensions) != naturalDimensions;
+}
+
 NaturalDimensions RenderImage::zoomedNaturalDimensions() const
 {
-    return imageNaturalDimensions().zoomed(style().usedZoom());
+    return m_zoomedNaturalDimensions ? *m_zoomedNaturalDimensions : zoomedImageNaturalDimensions();
+}
+
+bool RenderImage::shouldBeSizedByNaturalDimensions() const
+{
+    return cachedImage() && !imageErrorOccurred() && protect(m_styleImage)->canDraw(*this);
 }
 
 std::optional<FloatSize> RenderImage::usedImageSize() const
@@ -385,7 +399,14 @@ void RenderImage::setImage(RefPtr<Style::Image>&& image)
             protect(page())->spatialSceneSelector().forgetImage(*imageElement);
     }
 #endif
+    bool removesImage = m_styleImage && !image;
     setLoadedImage(m_styleImage, WTF::move(image));
+
+    bool sizeChanged = updateZoomedNaturalDimensions();
+    if (removesImage && !isRenderMedia() && setImageSizeForAltText() != ImageSizeChangeNone)
+        sizeChanged = true;
+    if (sizeChanged && containingBlock())
+        setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
 }
 
 NaturalDimensions RenderImage::imageNaturalDimensions() const
@@ -399,16 +420,6 @@ NaturalDimensions RenderImage::imageNaturalDimensions() const
     if (!styleImage)
         return NaturalDimensions::none();
     return styleImage->naturalDimensions(*this, ReplacedElementIntrinsicSizing { });
-}
-
-LayoutSize RenderImage::imageIntrinsicSize(float multiplier) const
-{
-    if (!hasDecodedImage())
-        return { };
-
-    auto size = ReplacedElementIntrinsicSizing { m_currentPixelDensity }.resolve(imageNaturalDimensions()).size();
-    size.scale(multiplier);
-    return LayoutSize(size / narrowPrecisionToFloat(protect(m_styleImage)->imageResolution().value));
 }
 
 ConcreteObjectSize RenderImage::concreteObjectSizeForPainting() const
@@ -610,10 +621,10 @@ Ref<NativePromise<Ref<ShareableBitmap>, void>> RenderImage::createShareableBitma
 
 void RenderImage::repaintOrMarkForLayout(ImageSizeChangeType imageSizeChange, const IntRect* rect)
 {
-    LayoutSize newIntrinsicSize = imageIntrinsicSize(style().usedZoom());
     LayoutSize oldIntrinsicSize = intrinsicSize();
-
-    updateIntrinsicSizeIfNeeded(newIntrinsicSize);
+    bool naturalDimensionsChanged = updateZoomedNaturalDimensions();
+    if (cachedImage() && !imageErrorOccurred() && !protect(m_styleImage)->canDraw(*this))
+        setIntrinsicSize({ });
 
     // In the case of generated image content using :before/:after/content, we might not be
     // in the render tree yet. In that case, we just need to update our intrinsic size.
@@ -622,7 +633,7 @@ void RenderImage::repaintOrMarkForLayout(ImageSizeChangeType imageSizeChange, co
     if (!containingBlock())
         return;
 
-    bool imageSourceHasChangedSize = oldIntrinsicSize != newIntrinsicSize || imageSizeChange != ImageSizeChangeNone;
+    bool imageSourceHasChangedSize = naturalDimensionsChanged || oldIntrinsicSize != intrinsicSize() || imageSizeChange != ImageSizeChangeNone;
 
     if (imageSourceHasChangedSize && setNeedsLayoutIfNeededAfterIntrinsicSizeChange())
         return;
@@ -681,6 +692,8 @@ void RenderImage::setCurrentPixelDensity(float density)
     m_currentPixelDensity = density;
     if (parent())
         intrinsicSizeChanged();
+    else
+        updateZoomedNaturalDimensions();
 }
 
 bool RenderImage::isShowingMissingOrImageError() const
@@ -1175,6 +1188,8 @@ void RenderImage::layout()
         return;
     }
 
+    ASSERT(isSizedByNaturalDimensions() == shouldBeSizedByNaturalDimensions());
+
     StackStats::LayoutCheckPoint layoutCheckPoint;
 
     LayoutSize oldSize = contentBoxRect().size();
@@ -1226,34 +1241,7 @@ FloatSize RenderImage::preferredAspectRatioAsSize() const
         return { 1.0, 1.0 };
     }
 
-    if (CheckedPtr svgRoot = embeddedSVGRoot()) {
-        auto ratio = svgRoot->preferredAspectRatioAsSize();
-        if (!isHorizontalWritingMode() && !ratio.isEmpty())
-            ratio = ratio.transposedSize();
-
-        if (style().aspectRatio().isRatio() || (style().aspectRatio().isAutoAndRatio() && ratio.isEmpty()))
-            ratio = FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
-
-        return ratio;
-    }
-
     return RenderReplaced::preferredAspectRatioAsSize();
-}
-
-bool RenderImage::shouldInvalidateContentWidths() const
-{
-    if (RenderReplaced::shouldInvalidateContentWidths())
-        return true;
-    return embeddedSVGRoot();
-}
-
-RenderReplaced* RenderImage::embeddedSVGRoot() const
-{
-    if (RefPtr cachedImage = this->cachedImage()) {
-        if (RefPtr image = dynamicDowncast<SVGImage>(cachedImage->image()))
-            return image->defaultInstanceEmbeddedSVGRoot();
-    }
-    return nullptr;
 }
 
 } // namespace WebCore

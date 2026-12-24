@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>zoom does not change an image's natural aspect ratio</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-viewport/#zoom-property">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#natural-aspect-ratio">
+<meta name="assert" content="A zoomed img with only a specified width gets its height from the image's natural aspect ratio, as an element with that aspect-ratio does.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  img, .ratio { display: block; width: 2000px }
+  .ratio { aspect-ratio: 133 / 106 }
+</style>
+<div style="zoom: 0.7">
+  <img id="img07" src="/images/blue.png">
+  <div id="ratio07" class="ratio"></div>
+</div>
+<div style="zoom: 1.3">
+  <img id="img13" src="/images/blue.png">
+  <div id="ratio13" class="ratio"></div>
+</div>
+<script>
+// /images/blue.png is 133x106.
+setup({ explicit_done: true });
+window.addEventListener("load", () => {
+  for (const zoom of ["07", "13"]) {
+    test(() => {
+      const image = document.getElementById("img" + zoom).getBoundingClientRect();
+      const reference = document.getElementById("ratio" + zoom).getBoundingClientRect();
+      assert_approx_equals(image.width, reference.width, 0.02, "width");
+      assert_approx_equals(image.height, reference.height, 0.02, "height");
+    }, "zoom: " + zoom[0] + "." + zoom[1]);
+  }
+  done();
+});
+</script>

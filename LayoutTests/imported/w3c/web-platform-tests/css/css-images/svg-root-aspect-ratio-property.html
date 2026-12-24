@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>CSS properties on an SVG's root element don't change its natural aspect ratio</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#natural-aspect-ratio">
+<meta name="assert" content="The natural aspect ratio of an SVG without a natural height comes from its viewBox, whatever aspect-ratio its root element has.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="log"></div>
+<script>
+const url = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" viewBox="0 0 2 1" style="aspect-ratio: 1"/>');
+for (const [tag, attribute] of [["img", "src"], ["object", "data"]]) {
+  promise_test(async t => {
+    const element = document.createElement(tag);
+    const loaded = new Promise(resolve => element.addEventListener("load", resolve, { once: true }));
+    element[attribute] = url;
+    document.body.append(element);
+    t.add_cleanup(() => element.remove());
+    await loaded;
+    assert_equals(element.offsetWidth, 100, "width");
+    assert_equals(element.offsetHeight, 50, "height");
+  }, tag);
+}
+
+for (const style of ["contain: size", "writing-mode: vertical-rl"]) {
+  promise_test(async t => {
+    const image = new Image;
+    image.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="100" viewBox="0 0 2 1" style="${style}"/>`);
+    document.body.append(image);
+    t.add_cleanup(() => image.remove());
+    await image.decode();
+    assert_array_equals([image.offsetWidth, image.offsetHeight], [100, 50]);
+  }, `img, with ${style} on the root element`);
+}
+</script>

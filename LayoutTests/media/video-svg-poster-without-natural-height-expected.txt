@@ -1,0 +1,5 @@
+
+
+PASS Natural width and aspect ratio
+PASS Poster removed
+

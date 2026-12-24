@@ -1,0 +1,10 @@
+
+PASS min-content, width="100" viewBox="0 0 2 1"
+PASS max-content, width="100" viewBox="0 0 2 1"
+PASS min-content, height="50" viewBox="0 0 2 1"
+PASS max-content, height="50" viewBox="0 0 2 1"
+PASS min-content, width="100"
+PASS max-content, width="100"
+PASS min-content, height="50"
+PASS max-content, height="50"
+

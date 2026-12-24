@@ -34,12 +34,6 @@ namespace WebCore {
 //   Specified size:      none
 //   Default object size: the CSS default object size
 //   Algorithm:           the default sizing algorithm
-class ReplacedElementIntrinsicSizing final : public DefaultSizing {
-public:
-    explicit ReplacedElementIntrinsicSizing(float density = 1)
-        : DefaultSizing(std::nullopt, density)
-    {
-    }
-};
+class ReplacedElementIntrinsicSizing final : public DefaultSizing { };
 
 } // namespace WebCore

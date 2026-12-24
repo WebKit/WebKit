@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>The min-content and max-content sizes of an SVG image missing a natural width or height</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#default-sizing">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container"></div>
+<script>
+const cases = [
+  ['width="100" viewBox="0 0 2 1"', [100, 50]],
+  ['height="50" viewBox="0 0 2 1"', [100, 50]],
+  ['width="100"', [100, 150]],
+  ['height="50"', [300, 50]],
+];
+for (const [attributes, expected] of cases) {
+  for (const size of ["min-content", "max-content"]) {
+    promise_test(async t => {
+      const image = new Image;
+      image.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}/>`);
+      image.style.cssText = `width: ${size}; height: ${size}`;
+      container.append(image);
+      t.add_cleanup(() => image.remove());
+      await image.decode();
+      assert_array_equals([image.offsetWidth, image.offsetHeight], expected);
+    }, `${size}, ${attributes}`);
+  }
+}
+</script>

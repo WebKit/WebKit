@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>A video sized by an SVG poster with a natural width but no natural height</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<video id="video"></video>
+<script>
+const svg = attributes => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}/>`);
+
+// Loading a poster fires no event.
+async function showPoster(poster, width, height) {
+  video.poster = poster;
+  while (video.offsetWidth != width || video.offsetHeight != height)
+    await new Promise(requestAnimationFrame);
+}
+
+// This hit an assertion in RenderVideo::updatePlayer().
+promise_test(async () => {
+  await showPoster(svg('width="100" viewBox="0 0 2 1"'), 100, 50);
+}, "Natural width and aspect ratio");
+
+promise_test(async () => {
+  await showPoster(svg('width="100" viewBox="0 0 2 1"'), 100, 50);
+  video.removeAttribute("poster");
+  assert_array_equals([video.offsetWidth, video.offsetHeight], [300, 150]);
+}, "Poster removed");
+</script>

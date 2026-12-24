@@ -122,6 +122,7 @@ protected:
     template<typename T> LayoutUnit computeReplacedLogicalHeightRespectingMinMaxHeight(T logicalHeight) const { return computeReplacedLogicalHeightRespectingMinMaxHeight(LayoutUnit(logicalHeight)); }
 
     virtual NaturalDimensions zoomedNaturalDimensions() const = 0;
+    virtual bool isSizedByNaturalDimensions() const { return false; }
 
 private:
     std::optional<LayoutSize> zoomedNaturalSize() const;

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>object-fit: none places an image at its density-corrected natural size</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#valdef-object-fit-none">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/images.html#density-corrected-intrinsic-width-and-height">
+<link rel="match" href="object-fit-none-density-corrected-ref.html">
+<meta name="assert" content="An img whose srcset candidate has a 2x density has half the image's natural width and height, which object-fit: none and object-position place it at.">
+<style>
+  body { margin: 0 }
+  img { display: block; width: 100px; height: 100px; object-fit: none; margin-bottom: 10px }
+</style>
+<img srcset="/images/green-100x100.png 2x">
+<img srcset="support/green-100x100-sized.svg 2x">
+<img srcset="support/green-100x100-sized.svg 2x" style="object-position: 0 100%">
+<img src="/images/green-100x100.png" style="content: image-set(url('/images/green-100x100.png') 2x)">
