@@ -39,6 +39,7 @@
 #include "FontCache.h"
 #include "GlyphBuffer.h"
 #include "GlyphPage.h"
+#include "SharedBuffer.h"
 
 #include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
@@ -451,6 +452,219 @@ const Font& Font::uprightOrientationFont() const
         derivedFontData.uprightOrientationFont = create(m_platformData, origin(), IsInterstitial::No, Visibility::Visible, IsOrientationFallback::Yes, attributes().isSmallCapsFace);
     ASSERT(derivedFontData.uprightOrientationFont != this);
     return *derivedFontData.uprightOrientationFont;
+}
+
+namespace {
+
+// Reads the parts of a GSUB table that say whether a lookup can take a given glyph as input. Every read is
+// bounds checked, and a malformed table reads as "no lookup takes the glyph".
+class GSUBGlyphInputReader {
+public:
+    GSUBGlyphInputReader(std::span<const uint8_t> table, Glyph glyph)
+        : m_table(table)
+        , m_glyph(glyph)
+    {
+    }
+
+    Vector<uint32_t> featuresTakingGlyph()
+    {
+        Vector<uint32_t> result;
+        auto featureList = u16(6);
+        auto lookupList = u16(8);
+        if (!featureList || !*featureList || !lookupList || !*lookupList)
+            return result;
+        auto lookupCount = u16(*lookupList);
+        if (!lookupCount)
+            return result;
+        m_lookupResults.fill(LookupResult::Unknown, *lookupCount);
+
+        auto featureCount = u16(*featureList);
+        if (!featureCount)
+            return result;
+        for (unsigned i = 0; i < *featureCount; ++i) {
+            size_t record = *featureList + 2 + 6 * i;
+            auto tag = u32(record);
+            auto featureOffset = u16(record + 4);
+            if (!tag || !featureOffset)
+                return result;
+            if (result.contains(*tag))
+                continue;
+            size_t feature = *featureList + *featureOffset;
+            auto lookupIndexCount = u16(feature + 2);
+            if (!lookupIndexCount)
+                continue;
+            for (unsigned j = 0; j < *lookupIndexCount; ++j) {
+                auto lookupIndex = u16(feature + 4 + 2 * j);
+                if (!lookupIndex || *lookupIndex >= *lookupCount)
+                    break;
+                if (lookupTakesGlyph(*lookupList, *lookupIndex)) {
+                    result.append(*tag);
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+private:
+    enum class LookupResult : uint8_t { Unknown, No, Yes };
+
+    std::optional<uint16_t> u16(size_t offset) const
+    {
+        if (offset > m_table.size() || m_table.size() - offset < 2)
+            return std::nullopt;
+        return static_cast<uint16_t>((m_table[offset] << 8) | m_table[offset + 1]);
+    }
+
+    std::optional<uint32_t> u32(size_t offset) const
+    {
+        auto high = u16(offset);
+        auto low = u16(offset + 2);
+        if (!high || !low)
+            return std::nullopt;
+        return (static_cast<uint32_t>(*high) << 16) | *low;
+    }
+
+    bool coverageContainsGlyph(size_t coverage) const
+    {
+        auto format = u16(coverage);
+        auto count = u16(coverage + 2);
+        if (!format || !count)
+            return false;
+        if (*format == 1) {
+            for (unsigned i = 0; i < *count; ++i) {
+                auto glyph = u16(coverage + 4 + 2 * i);
+                if (!glyph || *glyph > m_glyph)
+                    return false;
+                if (*glyph == m_glyph)
+                    return true;
+            }
+            return false;
+        }
+        if (*format == 2) {
+            for (unsigned i = 0; i < *count; ++i) {
+                auto start = u16(coverage + 4 + 6 * i);
+                auto end = u16(coverage + 6 + 6 * i);
+                if (!start || !end || *start > m_glyph)
+                    return false;
+                if (m_glyph <= *end)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    // A ligature can take the glyph as its first component, which the coverage table lists, or as a later one.
+    bool ligatureSubstitutionTakesGlyph(size_t subtable) const
+    {
+        if (auto coverage = u16(subtable + 2); coverage && coverageContainsGlyph(subtable + *coverage))
+            return true;
+        auto ligatureSetCount = u16(subtable + 4);
+        if (!ligatureSetCount)
+            return false;
+        for (unsigned i = 0; i < *ligatureSetCount; ++i) {
+            auto ligatureSetOffset = u16(subtable + 6 + 2 * i);
+            if (!ligatureSetOffset)
+                return false;
+            size_t ligatureSet = subtable + *ligatureSetOffset;
+            auto ligatureCount = u16(ligatureSet);
+            if (!ligatureCount)
+                continue;
+            for (unsigned j = 0; j < *ligatureCount; ++j) {
+                auto ligatureOffset = u16(ligatureSet + 2 + 2 * j);
+                if (!ligatureOffset)
+                    return false;
+                size_t ligature = ligatureSet + *ligatureOffset;
+                auto componentCount = u16(ligature + 2);
+                if (!componentCount)
+                    return false;
+                for (unsigned k = 1; k < *componentCount; ++k) {
+                    auto component = u16(ligature + 4 + 2 * (k - 1));
+                    if (!component)
+                        return false;
+                    if (*component == m_glyph)
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool subtableTakesGlyph(uint16_t lookupType, size_t subtable) const
+    {
+        switch (lookupType) {
+        case 1: // Single
+        case 2: // Multiple
+        case 3: // Alternate
+        case 8: { // Reverse chaining single
+            auto coverage = u16(subtable + 2);
+            return coverage && coverageContainsGlyph(subtable + *coverage);
+        }
+        case 4:
+            return ligatureSubstitutionTakesGlyph(subtable);
+        default:
+            // Contextual lookups (5, 6) only apply other lookups, which are read on their own.
+            return false;
+        }
+    }
+
+    bool lookupTakesGlyph(size_t lookupList, uint16_t lookupIndex)
+    {
+        auto& cached = m_lookupResults[lookupIndex];
+        if (cached != LookupResult::Unknown)
+            return cached == LookupResult::Yes;
+        cached = LookupResult::No;
+
+        auto lookupOffset = u16(lookupList + 2 + 2 * lookupIndex);
+        if (!lookupOffset)
+            return false;
+        size_t lookup = lookupList + *lookupOffset;
+        auto lookupType = u16(lookup);
+        auto subtableCount = u16(lookup + 4);
+        if (!lookupType || !subtableCount)
+            return false;
+        for (unsigned i = 0; i < *subtableCount; ++i) {
+            auto subtableOffset = u16(lookup + 6 + 2 * i);
+            if (!subtableOffset)
+                return false;
+            size_t subtable = lookup + *subtableOffset;
+            auto type = *lookupType;
+            // Extension lookups wrap the real lookup type and subtable.
+            if (type == 7) {
+                auto extensionType = u16(subtable + 2);
+                auto extensionOffset = u32(subtable + 4);
+                if (!extensionType || !extensionOffset)
+                    return false;
+                type = *extensionType;
+                subtable += *extensionOffset;
+            }
+            if (subtableTakesGlyph(type, subtable)) {
+                cached = LookupResult::Yes;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::span<const uint8_t> m_table;
+    Glyph m_glyph;
+    Vector<LookupResult> m_lookupResults;
+};
+
+} // namespace
+
+const Vector<uint32_t>& Font::gsubFeaturesReplacingSpaceGlyph() const
+{
+    if (!m_gsubFeaturesReplacingSpaceGlyph) {
+        static constexpr uint32_t gsubTag = 'G' << 24 | 'S' << 16 | 'U' << 8 | 'B';
+        Vector<uint32_t> features;
+        if (m_spaceGlyph) {
+            if (RefPtr table = platformData().openTypeTable(gsubTag))
+                features = GSUBGlyphInputReader(table->span(), m_spaceGlyph).featuresTakingGlyph();
+        }
+        m_gsubFeaturesReplacingSpaceGlyph = WTF::move(features);
+    }
+    return *m_gsubFeaturesReplacingSpaceGlyph;
 }
 
 const Font& Font::invisibleFont() const

@@ -63,7 +63,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInRTL)
 
     std::array<char16_t, 6> characters { 0x644, 0x637, 0x641, 0x627, 0x64b, 0x20 };
     TextRun textRun { StringView(characters) };
-    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(21.875, 0) }, { FloatPoint() }, { 5 }, { 5 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 5, 6, false);
+    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(21.875, 0) }, { FloatPoint() }, { font.primaryFont().spaceGlyph() }, { 5 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 5, 6, false);
     auto run2 = ComplexTextController::ComplexTextRun::create(advances, origins, { 193, 377, 447, 431, 458 }, { 4, 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 5, false);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(WTF::move(run1));
@@ -152,7 +152,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceWithLeftRunInLTR)
 
     std::array<char16_t, 3> characters { 0x20, 0x61, 0x20e3 };
     TextRun textRun { StringView(characters) };
-    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(spaceWidth, 0) }, { FloatPoint() }, { 5 }, { 0 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 1, true);
+    auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(spaceWidth, 0) }, { FloatPoint() }, { font.primaryFont().spaceGlyph() }, { 0 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 1, true);
     auto run2 = ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 1471 }, { 1, 2 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 1, 3, true);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(WTF::move(run1));
@@ -227,7 +227,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInRTLNoOrigins)
     std::array<char16_t, 4> characters { 0x633, 0x20, 0x627, 0x650 };
     TextRun textRun { StringView(characters) };
     auto run1 = ComplexTextController::ComplexTextRun::create({ FloatSize(-4.33996383363472, -12.368896925859), FloatSize(14.0397830018083, 0) }, { }, { 884, 240 }, { 3, 2 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 2, 4, false);
-    auto run2 = ComplexTextController::ComplexTextRun::create({ FloatSize(12.0, 0) }, { }, { 3 }, { 1 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 1, 2, false);
+    auto run2 = ComplexTextController::ComplexTextRun::create({ FloatSize(12.0, 0) }, { }, { font.primaryFont().spaceGlyph() }, { 1 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 1, 2, false);
     auto run3 = ComplexTextController::ComplexTextRun::create({ FloatSize(43.8119349005425, 0) }, { }, { 276 }, { 0 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 1, false);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(WTF::move(run1));
@@ -277,7 +277,7 @@ TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceCompensatesFollowingMar
 
     std::array<char16_t, 3> characters { 'a', 0x20, 0x336 };
     TextRun textRun { StringView(characters) };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 3, true);
+    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 68, font.primaryFont().spaceGlyph(), 500 }, { 0, 1, 2 }, FloatSize(), font.primaryFont(), std::span { characters }, 0, 0, 3, true);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(WTF::move(run));
     ComplexTextController controller(font, textRun, runs);
@@ -320,7 +320,7 @@ TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
 
     std::array<char16_t, 4> characters { 0x627, 0x336, 0x20, 0x336 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL } };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 4, false);
+    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 500, font.primaryFont().spaceGlyph(), 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 4, false);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(WTF::move(run));
     ComplexTextController controller(font, textRun, runs);
@@ -359,7 +359,7 @@ static Ref<ComplexTextController::ComplexTextRun> makeMarkOnBaseRun(const Font& 
 {
     Vector<FloatSize> advances = { FloatSize(leadingGlyphAdvance, 0), FloatSize(clusterAdvance, 0), FloatSize() };
     Vector<FloatPoint> origins = { FloatPoint(), FloatPoint(), FloatPoint(-clusterAdvance, -20) };
-    return ComplexTextController::ComplexTextRun::create(advances, origins, { 68, 3, 500 }, { 0, 1, 2 }, FloatSize(), font, characters, 0, 0, 3, true);
+    return ComplexTextController::ComplexTextRun::create(advances, origins, { 68, font.spaceGlyph(), 500 }, { 0, 1, 2 }, FloatSize(), font, characters, 0, 0, 3, true);
 }
 
 // Letter-spacing is applied between typographic character units, so it must not be inserted between a base and
@@ -563,7 +563,7 @@ static Ref<ComplexTextController::ComplexTextRun> makeMarkOnBaseRunRTL(const Fon
     Vector<FloatPoint> origins = { FloatPoint(-clusterAdvance, -30), FloatPoint(), FloatPoint(-leadingGlyphAdvance, -20), FloatPoint() };
     // As in the other RTL tests, a leading zero-advance glyph's origin is also reported as the initial advance.
     FloatSize initialAdvance = FloatSize(-clusterAdvance, -30);
-    return ComplexTextController::ComplexTextRun::create(advances, origins, { 500, 3, 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, font, characters, 0, 0, 4, false);
+    return ComplexTextController::ComplexTextRun::create(advances, origins, { 500, font.spaceGlyph(), 500, 227 }, { 3, 2, 1, 0 }, initialAdvance, font, characters, 0, 0, 4, false);
 }
 
 // Each test below applies one adjustment to the second cluster's base and checks that both marks keep the origins
@@ -780,7 +780,7 @@ TEST_F(ComplexTextControllerTest, TotalWidthWithJustification)
 
     std::array<char16_t, 5> characters { 0x644, ' ', 0x644, ' ', 0x644 };
     TextRun textRun { StringView(characters), { .direction = TextDirection::RTL, .spacing = { .expansion = 14 } } };
-    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 5, 6, 7, 8, 9 }, { 4, 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 5, false);
+    auto run = ComplexTextController::ComplexTextRun::create(advances, origins, { 5, font.primaryFont().spaceGlyph(), 7, font.primaryFont().spaceGlyph(), 9 }, { 4, 3, 2, 1, 0 }, initialAdvance, font.primaryFont(), std::span { characters }, 0, 0, 5, false);
     Vector<Ref<ComplexTextController::ComplexTextRun>> runs;
     runs.append(WTF::move(run));
     ComplexTextController controller(font, textRun, runs);

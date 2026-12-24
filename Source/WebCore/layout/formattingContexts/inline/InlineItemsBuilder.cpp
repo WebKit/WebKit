@@ -1484,7 +1484,11 @@ void InlineItemsBuilder::populateBreakingPositionCache(const InlineItemList& inl
 std::pair<bool, bool> InlineItemsBuilder::shouldDeferTextMeasurement(const InlineTextBox& inlineTextBox) const
 {
     auto shouldDefer = contentRequiresVisualReordering() || m_hasTextAutospace;
-    return { shouldDefer || !canCacheWidthOnInlineTextItem(inlineTextBox, false), shouldDefer || !canCacheWidthOnInlineTextItem(inlineTextBox, true) };
+    // A space whose width depends on the word before it is measured in context, see TextUtil::width().
+    auto& fontCascade = inlineTextBox.style().fontCascade();
+    Ref primaryFont = fontCascade.primaryFont();
+    auto spaceWidthDependsOnContext = fontCascade.shapingCanReplaceSpaceGlyph(primaryFont);
+    return { shouldDefer || !canCacheWidthOnInlineTextItem(inlineTextBox, false), shouldDefer || spaceWidthDependsOnContext || !canCacheWidthOnInlineTextItem(inlineTextBox, true) };
 }
 
 }
