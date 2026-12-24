@@ -2816,6 +2816,9 @@ webkit.org/b/308025 [ arm64 ] webgl/2.0.y/conformance2/query/occlusion-query-sci
 # WebRTC-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
 
+# Tests the Cocoa-only RealtimeOutgoingVideoSourceCocoa pixel format guard for GPU process video frames.
+webrtc/video-outgoing-unsupported-pixel-format.html [ Skip ]
+
 webkit.org/b/325855 webrtc/captureCanvas-webrtc.html [ Pass Timeout ]
 
 # Failing since migration to libwebrtc: issue with constraints passed to getUserMedia lead to lack of track event, and timeout

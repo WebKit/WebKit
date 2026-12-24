@@ -48,6 +48,14 @@ ALLOW_UNUSED_PARAMETERS_END
 
 namespace WebCore {
 
+// FIXME: We should use a pixel conformer for other pixel formats and kCVPixelFormatType_32BGRA.
+static bool isPixelFormatSupportedByLibWebRTC(uint32_t pixelFormat)
+{
+    return pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        || pixelFormat == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        || pixelFormat == kCVPixelFormatType_32BGRA;
+}
+
 Ref<RealtimeOutgoingVideoSource> RealtimeOutgoingVideoSource::create(Ref<MediaStreamTrackPrivate>&& videoSource)
 {
     return RealtimeOutgoingVideoSourceCocoa::create(WTF::move(videoSource));
@@ -99,6 +107,8 @@ void RealtimeOutgoingVideoSourceCocoa::videoFrameAvailable(VideoFrame& videoFram
     bool isApplyingRotation = m_isApplyingRotation && m_currentRotation != webrtc::kVideoRotation_0;
     if (!isApplyingRotation) {
         if (videoFrame.isRemoteProxy()) {
+            if (!isPixelFormatSupportedByLibWebRTC(videoFrame.pixelFormat()))
+                return;
             Ref remoteVideoFrame { videoFrame };
             auto size = videoFrame.presentationSize();
             sendFrame(webrtc::toWebRTCVideoFrameBuffer(&remoteVideoFrame.leakRef(),
@@ -116,11 +126,8 @@ void RealtimeOutgoingVideoSourceCocoa::videoFrameAvailable(VideoFrame& videoFram
         }
     }
 
-    auto pixelFormat = videoFrame.pixelFormat();
-    if (pixelFormat != kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange && pixelFormat != kCVPixelFormatType_420YpCbCr8BiPlanarFullRange && pixelFormat != kCVPixelFormatType_32BGRA) {
-        // FIXME: We should use a pixel conformer for other pixel formats and kCVPixelFormatType_32BGRA.
+    if (!isPixelFormatSupportedByLibWebRTC(videoFrame.pixelFormat()))
         return;
-    }
 
     RefPtr<VideoFrame> rotatedVideoFrame;
     if (isApplyingRotation) {
