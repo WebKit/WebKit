@@ -148,7 +148,7 @@ void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, st
 
     ResourceLoaderOptions prefetchOptions(
         SendCallbackPolicy::SendCallbacks,
-        ContentSniffingPolicy::DoNotSniffContent,
+        ContentSniffingPolicy::SniffContent,
         DataBufferingPolicy::BufferData,
         StoredCredentialsPolicy::Use,
         ClientCredentialPolicy::MayAskClientForCredentials,
