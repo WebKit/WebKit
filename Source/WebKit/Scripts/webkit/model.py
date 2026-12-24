@@ -37,6 +37,7 @@ ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE = "AllowedWhenWaiting
 SYNCHRONOUS_ATTRIBUTE = 'Synchronous'
 STREAM_ATTRIBUTE = "Stream"
 SWIFT_TYPES_ATTRIBUTE = 'SwiftTypes'
+SWIFT_FORWARDER_OWNS_TARGET_ATTRIBUTE = 'SwiftForwarderOwnsTarget'
 CXX_TYPES_ATTRIBUTE = 'CxxTypes'
 NOT_USING_IPC_CONNECTION_ATTRIBUTE = 'NotUsingIPCConnection'
 WANTS_DISPATCH_MESSAGE_ATTRIBUTE = 'WantsDispatchMessage'
@@ -47,7 +48,7 @@ WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE = 'WantsAsyncDispatchMessage'
 _SWIFT_TYPES_RESERVED_PARAMETER_NAMES = frozenset(['connection', 'decoder', 'replyEncoder', 'reply', 'target'])
 
 class MessageReceiver(object):
-    def __init__(self, name, superclass, attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, condition, namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types=False):
+    def __init__(self, name, superclass, attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, condition, namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types=False, swift_forwarder_owns_target=False):
         self.name = name
         self.superclass = superclass
         self.attributes = frozenset(attributes or [])
@@ -66,6 +67,8 @@ class MessageReceiver(object):
         self.swift_receiver_build_enabled_by = swift_receiver_build_enabled_by
         self.receiver_name = receiver_name
         self.swift_types = swift_types
+        # The forwarder owns the Swift target, so a target must not keep its forwarder, or both leak.
+        self.swift_forwarder_owns_target = swift_forwarder_owns_target
 
     def iterparameters(self):
         return itertools.chain((parameter for message in self.messages for parameter in message.parameters),
@@ -90,8 +93,10 @@ class MessageReceiver(object):
     def enforce_swift_types_constraints(self):
         if self.swift_types and not self.is_swift_receiver():
             raise Exception("ERROR: Receiver %s has 'SwiftTypes' but is not a Swift receiver: it also needs 'SwiftReceiver' or 'SwiftReceiverBuildEnabledBy='" % self.name)
-        if self.swift_types and self.has_attribute(STREAM_ATTRIBUTE):
-            raise Exception("ERROR: Receiver %s has 'SwiftTypes', which stream receivers do not support" % self.name)
+        if self.swift_forwarder_owns_target and not self.is_swift_receiver():
+            raise Exception("ERROR: Receiver %s has '%s' but is not a Swift receiver" % (self.name, SWIFT_FORWARDER_OWNS_TARGET_ATTRIBUTE))
+        if self.swift_forwarder_owns_target and not self.has_attribute(STREAM_ATTRIBUTE):
+            raise Exception("ERROR: Receiver %s has '%s', which only stream receivers support" % (self.name, SWIFT_FORWARDER_OWNS_TARGET_ATTRIBUTE))
         for message in self.messages:
             self._enforce_swift_types_constraints_for_message(message)
 
@@ -109,8 +114,9 @@ class MessageReceiver(object):
         def unsupported(what):
             return Exception("ERROR: Message %s takes Swift types, which is not supported %s" % (description, what))
 
-        if self.has_attribute(STREAM_ATTRIBUTE):
-            raise unsupported('on a stream receiver')
+        if self.has_attribute(STREAM_ATTRIBUTE) and message.has_attribute(SYNCHRONOUS_ATTRIBUTE):
+            # A stream's synchronous reply goes back through the stream buffer, which SwiftReplyEncoder does not write.
+            raise Exception("ERROR: Message %s is synchronous, which stream receivers taking Swift types do not support" % description)
         for attribute in (NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE):
             if self.has_attribute(attribute):
                 raise unsupported("on a receiver with '%s'" % attribute)

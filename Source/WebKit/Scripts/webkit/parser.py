@@ -55,6 +55,7 @@ def parse(file):
     swift_receiver = False
     swift_receiver_build_enabled_by = None
     swift_types = False
+    swift_forwarder_owns_target = False
     destination = None
     messages = []
     conditions = []
@@ -102,6 +103,9 @@ def parse(file):
                 continue
             elif attribute == 'SwiftTypes':
                 swift_types = True
+                continue
+            elif attribute == 'SwiftForwarderOwnsTarget':
+                swift_forwarder_owns_target = True
                 continue
             raise Exception("ERROR: Unknown extended attribute: '%s'" % attribute)
     if receiver_enabled_by and receiver_enabled_by_exception:
@@ -206,7 +210,7 @@ def parse(file):
     if receiver_dispatched_to and receiver_dispatched_to_exception:
         raise Exception("ERROR: 'ExceptionForDispatchedTo' cannot be used together with 'DispatchedTo=%s'" % receiver_dispatched_to)
 
-    receiver = model.MessageReceiver(destination, superclass, receiver_attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, combine_condition(master_condition), namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types)
+    receiver = model.MessageReceiver(destination, superclass, receiver_attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, combine_condition(master_condition), namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types, swift_forwarder_owns_target)
     receiver.enforce_swift_types_constraints()
     return receiver
 

@@ -97,6 +97,10 @@ static constexpr Detail::MessageDescription modelProcessMessageDescriptions[] {
     Detail::MessageDescription { "TestWithStreamBuffer_SendStreamBuffer", MessageName::TestWithStreamBuffer_SendStreamBuffer, ReceiverName::TestWithStreamBuffer, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStreamServerConnectionHandle_SendStreamServerConnection", MessageName::TestWithStreamServerConnectionHandle_SendStreamServerConnection, ReceiverName::TestWithStreamServerConnectionHandle, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStreamSwiftEnabledBy_SendString", MessageName::TestWithStreamSwiftEnabledBy_SendString, ReceiverName::TestWithStreamSwiftEnabledBy, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStreamSwiftTypesWeak_ComputeReply", MessageName::TestWithStreamSwiftTypesWeak_ComputeReply, ReceiverName::TestWithStreamSwiftTypesWeak, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStreamSwiftTypesWeak_SendValue", MessageName::TestWithStreamSwiftTypesWeak_SendValue, ReceiverName::TestWithStreamSwiftTypesWeak, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStreamSwiftTypes_DetectReply", MessageName::TestWithStreamSwiftTypes_DetectReply, ReceiverName::TestWithStreamSwiftTypes, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStreamSwiftTypes_SendValue", MessageName::TestWithStreamSwiftTypes_SendValue, ReceiverName::TestWithStreamSwiftTypes, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStreamSwift_SendString", MessageName::TestWithStreamSwift_SendString, ReceiverName::TestWithStreamSwift, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStream_CallWithIdentifierReply", MessageName::TestWithStream_CallWithIdentifierReply, ReceiverName::TestWithStream, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
 #if PLATFORM(COCOA)
@@ -205,6 +209,8 @@ static constexpr Detail::MessageDescription modelProcessMessageDescriptions[] {
     Detail::MessageDescription { "TestWithLegacyReceiver_OpaqueTypeSecurityAssertion", MessageName::TestWithLegacyReceiver_OpaqueTypeSecurityAssertion, ReceiverName::TestWithLegacyReceiver, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithLegacyReceiver_RunJavaScriptAlert", MessageName::TestWithLegacyReceiver_RunJavaScriptAlert, ReceiverName::TestWithLegacyReceiver, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithSemaphore_ReceiveSemaphore", MessageName::TestWithSemaphore_ReceiveSemaphore, ReceiverName::TestWithSemaphore, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStreamSwiftTypesWeak_Compute", MessageName::TestWithStreamSwiftTypesWeak_Compute, ReceiverName::TestWithStreamSwiftTypesWeak, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStreamSwiftTypes_Detect", MessageName::TestWithStreamSwiftTypes_Detect, ReceiverName::TestWithStreamSwiftTypes, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStream_CallWithIdentifier", MessageName::TestWithStream_CallWithIdentifier, ReceiverName::TestWithStream, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStream_SendStringAsync", MessageName::TestWithStream_SendStringAsync, ReceiverName::TestWithStream, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
 #if ENABLE(TEST_FEATURE)

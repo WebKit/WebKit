@@ -410,11 +410,25 @@ class SwiftTypesTest(unittest.TestCase):
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message cannot have both 'SwiftTypes' and 'CxxTypes'"):
             parse_swift_receiver(['Message(uint32_t value) SwiftTypes CxxTypes'])
 
-    def test_error_swift_types_on_stream_receiver(self):
-        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'SwiftTypes', which stream receivers do not support"):
-            parse_swift_receiver(['Message(uint32_t value)'], receiver_attributes='Stream')
-        with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message takes Swift types, which is not supported on a stream receiver"):
-            parse_swift_receiver(['Message(uint32_t value) SwiftTypes'], extended_attributes=['SwiftReceiver'], receiver_attributes='Stream')
+    def test_stream_receiver_swift_types(self):
+        receiver = parse_swift_receiver(['Message(uint32_t value) -> (uint32_t reply)', 'CxxTyped(uint32_t value) -> (uint32_t reply) Synchronous CxxTypes'], extended_attributes=['SwiftReceiver', 'SwiftTypes', 'SwiftForwarderOwnsTarget'], receiver_attributes='Stream')
+        self.assertTrue(receiver.takes_swift_types(receiver.messages[0]))
+        self.assertFalse(receiver.takes_swift_types(receiver.messages[1]))
+        self.assertTrue(receiver.swift_forwarder_owns_target)
+
+    def test_error_synchronous_swift_types_on_stream_receiver(self):
+        with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message is synchronous, which stream receivers taking Swift types do not support"):
+            parse_swift_receiver(['Message(uint32_t value) -> (uint32_t reply) Synchronous'], receiver_attributes='Stream')
+        with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message is synchronous, which stream receivers taking Swift types do not support"):
+            parse_swift_receiver(['Message(uint32_t value) -> (uint32_t reply) Synchronous SwiftTypes'], extended_attributes=['SwiftReceiver'], receiver_attributes='Stream')
+
+    def test_error_forwarder_owns_target_without_swift_receiver(self):
+        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'SwiftForwarderOwnsTarget' but is not a Swift receiver"):
+            parse_swift_receiver(['Message(uint32_t value)'], extended_attributes=['SwiftForwarderOwnsTarget'], receiver_attributes='Stream')
+
+    def test_error_forwarder_owns_target_without_stream(self):
+        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'SwiftForwarderOwnsTarget', which only stream receivers support"):
+            parse_swift_receiver(['Message(uint32_t value)'], extended_attributes=['SwiftReceiver', 'SwiftForwarderOwnsTarget'])
 
     def test_error_unmappable_parameter(self):
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message takes Swift types, but cannot take parameter 'url': 'URL' has no Swift form"):

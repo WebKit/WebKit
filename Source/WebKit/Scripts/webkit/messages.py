@@ -145,6 +145,15 @@ def get_receiver_enumerators(receivers):
     return sorted((r.name for r in receivers), key=lambda n: (receiver_enumerator_order_key(n), n))
 
 
+# The Swift class the C++ forwarder holds, which holds the target strongly if the forwarder owns it, otherwise weakly.
+def swift_holder_class(receiver):
+    return receiver.name + ('TargetHolder' if receiver.swift_forwarder_owns_target else 'WeakRef')
+
+
+def swift_forwarder_factory(receiver):
+    return 'createFromHolder' if receiver.swift_forwarder_owns_target else 'createFromWeak'
+
+
 def messages_header_filename(receiver):
     return '%sMessages.h' % receiver.name
 
@@ -1023,10 +1032,10 @@ def forward_declarations_and_headers(receiver):
     def append_extra_swift_forward_declarations(result):
         swift_extra_types_by_namespace = collections.defaultdict(set)
         class_name = receiver.name
-        weak_ref_class = class_name + 'WeakRef'
+        holder_class = swift_holder_class(receiver)
         forwarder_class = receiver.name + 'MessageForwarder'
         handler_namespace_name = 'WebKit'  # hard coded for now
-        swift_extra_types_by_namespace[handler_namespace_name].add(('class', weak_ref_class))
+        swift_extra_types_by_namespace[handler_namespace_name].add(('class', holder_class))
         swift_extra_types_by_namespace[handler_namespace_name].add(('class', class_name))
         swift_extra_types_by_namespace[handler_namespace_name].add(('class', forwarder_class))
         result += '\n'.join([forward_declarations_for_namespace(namespace, types) for (namespace, types) in sorted(swift_extra_types_by_namespace.items())])
@@ -1115,7 +1124,7 @@ def generate_messages_header(receiver):
 
     def append_message_forwarder_class_for_swift(result):
         class_name = receiver.name
-        weak_ref_class = class_name + 'WeakRef'
+        holder_class = swift_holder_class(receiver)
         handler_namespace = 'WebKit'  # hard-coded for now
         forwarder_class = receiver.name + 'MessageForwarder'
         ref_forwarder_class = 'Ref' + forwarder_class
@@ -1132,7 +1141,7 @@ def generate_messages_header(receiver):
         else:
             result.append('class ' + forwarder_class + ': public RefCounted<' + forwarder_class + '>, public IPC::MessageReceiver {\n')
         result.append('public:\n')
-        result.append('    static Ref<' + forwarder_class + '> createFromWeak(' + handler_namespace + '::' + weak_ref_class + '* WTF_NONNULL handler)\n')
+        result.append('    static Ref<' + forwarder_class + '> ' + swift_forwarder_factory(receiver) + '(' + handler_namespace + '::' + holder_class + '* WTF_NONNULL handler)\n')
         result.append('    {\n')
         result.append('        return adoptRef(*new ' + forwarder_class + '(handler));\n')
         result.append('    }\n')
@@ -1150,9 +1159,9 @@ def generate_messages_header(receiver):
             result.append('    void ref() const final { RefCounted::ref(); }\n')
             result.append('    void deref() const final { RefCounted::deref(); }\n')
         result.append('private:\n')
-        result.append('    ' + forwarder_class + '(' + handler_namespace + '::' + weak_ref_class + '* WTF_NONNULL);\n')
+        result.append('    ' + forwarder_class + '(' + handler_namespace + '::' + holder_class + '* WTF_NONNULL);\n')
         result.append('    std::unique_ptr<' + handler_namespace + '::' + class_name + '> getMessageTarget();\n')
-        result.append('    std::unique_ptr<' + handler_namespace + '::' + weak_ref_class + '> m_handler;\n')
+        result.append('    std::unique_ptr<' + handler_namespace + '::' + holder_class + '> m_handler;\n')
         result.append('} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);\n\n')
         result.append('}\n')
         result.append('\n')
@@ -1304,10 +1313,10 @@ def swift_type_aliases(receiver):
 
 
 # The generated trampoline that catches a failed message check on behalf of a throwing Swift handler.
-# It lives on <Receiver>WeakRef because Swift does not export extension members to C++ and a
+# It lives on the holder class because Swift does not export extension members to C++ and a
 # generator cannot add members to the hand-written receiver class.
 def swift_trampoline_function(receiver, message):
-    return '%sWeakRef::dispatch%s' % (receiver.name, message.name)
+    return '%s::dispatch%s' % (swift_holder_class(receiver), message.name)
 
 
 # The object the generated C++ dispatches through, and the function it calls on it.
@@ -2309,7 +2318,7 @@ def generate_target_and_enabled_by_statements(receiver, messages):
     def append_swift_statements(result):
         result.append('    auto target = getMessageTarget();\n')
         if receiver.has_attribute(STREAM_ATTRIBUTE):
-            # Stream receivers hold the target weakly and dispatch off the main thread, so a null
+            # Stream receivers may hold the target weakly and dispatch off the main thread, so a null
             # target is a benign teardown race that must not crash the process. Mark the message
             # invalid, which tears the stream connection down cleanly.
             result.append('    if (!target) {\n')
@@ -2466,20 +2475,20 @@ def generate_message_handler(receiver):
 
     def append_swift_message_forwarder_methods(result):
         class_name = receiver.name
-        weak_ref_class = class_name + 'WeakRef'
+        holder_class = swift_holder_class(receiver)
         forwarder_class = receiver.name + 'MessageForwarder'
 
         result.append('\n')
         # Workaround for rdar://163107752
-        result.append('static std::unique_ptr<%s> make%sWeakRefUniquePtr(%s* WTF_NONNULL handler)\n' % (weak_ref_class, class_name, weak_ref_class))
+        result.append('static std::unique_ptr<%s> make%sUniquePtr(%s* WTF_NONNULL handler)\n' % (holder_class, holder_class, holder_class))
         result.append('{\n')
-        result.append('    auto newRef = _impl::_impl_%s::makeRetained(handler);\n' % (weak_ref_class))
-        result.append('    return WTF::makeUniqueWithoutFastMallocCheck<%s>(newRef);\n' % (weak_ref_class))
+        result.append('    auto newRef = _impl::_impl_%s::makeRetained(handler);\n' % (holder_class))
+        result.append('    return WTF::makeUniqueWithoutFastMallocCheck<%s>(newRef);\n' % (holder_class))
         result.append('}\n')
         result.append('\n')
 
-        result.append('%s::%s(%s* WTF_NONNULL target)\n' % (forwarder_class, forwarder_class, weak_ref_class))
-        result.append('    : m_handler(make%sWeakRefUniquePtr(target))\n' % (class_name))
+        result.append('%s::%s(%s* WTF_NONNULL target)\n' % (forwarder_class, forwarder_class, holder_class))
+        result.append('    : m_handler(make%sUniquePtr(target))\n' % (holder_class))
         result.append('{\n')
         result.append('}\n')
         result.append('\n')
@@ -2593,17 +2602,27 @@ def generate_swift_message_handler(receiver):
     class_name = receiver.name
     message_forwarder_class = class_name + 'MessageForwarder'
     ref_message_forwarder_class = 'Ref' + message_forwarder_class
-    weak_ref_class = class_name + 'WeakRef'
+    holder_class = swift_holder_class(receiver)
+    is_stream = receiver.has_attribute(STREAM_ATTRIBUTE)
+    owns_target = receiver.swift_forwarder_owns_target
 
     if receiver.condition:
         result.append('#if %s\n' % convert_enable_macros_to_swift_syntax(receiver.condition))
     if receiver.swift_receiver_build_enabled_by:
         result.append('#if ENABLE_%s\n' % (receiver.swift_receiver_build_enabled_by))
 
-    result.append('// Safety: target is only written in init, assumeIsolated asserts the main thread, and weak loads are atomic in the Swift runtime\n')
+    if owns_target:
+        result.append('// Safety: target is an immutable reference to an actor\n')
+    elif is_stream:
+        result.append('// Safety: target is only written in init, and weak loads are atomic in the Swift runtime\n')
+    else:
+        result.append('// Safety: target is only written in init, assumeIsolated asserts the main thread, and weak loads are atomic in the Swift runtime\n')
     result.append('@_expose(Cxx)\n')
-    result.append('final class %s: @unchecked Sendable {\n' % (weak_ref_class))
-    result.append('    private weak var target: %s?\n' % (class_name))
+    result.append('final class %s: @unchecked Sendable {\n' % (holder_class))
+    if owns_target:
+        result.append('    private let target: %s\n' % (class_name))
+    else:
+        result.append('    private weak var target: %s?\n' % (class_name))
     result.append('    init(target: %s) {\n' % (class_name))
     result.append('        self.target = target\n')
     result.append('    }\n')
@@ -2621,10 +2640,10 @@ def generate_swift_message_handler(receiver):
         if not generates_swift_trampoline(receiver, message):
             continue
 
-        connection_type = 'IPC.StreamServerConnection' if receiver.has_attribute(STREAM_ATTRIBUTE) else 'IPC.Connection'
+        connection_type = 'IPC.StreamServerConnection' if is_stream else 'IPC.Connection'
         # A message that takes Swift types is decoded here, from a decoder C++ lends for the duration of
-        # this call, and its reply is encoded by the Invocation. Returning false tells C++ that the
-        # arguments were malformed.
+        # this call, and its reply is encoded once the handler returns. Returning false tells C++ that
+        # the arguments were malformed.
         takes_swift_types = receiver.takes_swift_types(message)
         has_reply = message.reply_parameters is not None
         # `sending` rather than marking these types Sendable: C++ hands each value to dispatch and
@@ -2645,26 +2664,33 @@ def generate_swift_message_handler(receiver):
         elif has_reply:
             parameters.append('completionHandler: sending CompletionHandlers.%s.%sCompletionHandler' % (receiver.name, message.name))
 
-        # Any handler may be async: .messages.in cannot say, and even a Synchronous reply may be sent
-        # after dispatch returns, since handleMessageSynchronous moves the reply encoder into the
-        # completion handler. Handlers are isolated to the main actor, so dispatch enters it with
-        # assumeIsolated, which also asserts that IPC really did dispatch us on the main thread, and
-        # runs the handler in a Task which starts inline, so it stays in order with C++-handled
-        # messages, and which inherits that isolation, so it stays on the main thread. The work
-        # lives in an async method rather than the Task's closure: a typed `catch` inside the closure
-        # widens to `any Error`, and spelling the type makes the closure throwing, which
-        # -Werror NoUseUnstructuredThrowingTask rejects.
-        # FIXME(rdar://189495426): store arguments in an Invocation class to work around Windows tail
-        # call problem.
-        invocation_class = '%sInvocation' % message.name
-        if takes_swift_types:
-            stored = ['target: %s' % class_name, 'connection: %s' % connection_type]
-            stored += ['%s: %s' % (name, swift_type) for name, swift_type, _ in decoded_parameters]
-            if has_reply:
-                stored.append('replyEncoder: IPC.SwiftReplyEncoder')
-        else:
-            stored = ['target: %s' % class_name] + [p.replace(': sending ', ': ') for p in parameters]
-        stored_names = [p.split(':')[0] for p in stored]
+        # Shared by Invocation and stream run methods, which differ only in whether they await the handler.
+        def append_handler_call(result, base, is_async):
+            result.append('%sdo {\n' % base)
+            assignment = 'let reply = ' if message.reply_parameters else ''
+            call = ['%stry %smayThrowInvalidMessage(' % (assignment, 'await ' if is_async else '')]
+            call.append('    target.%s(' % handler_function_name(message))
+            call.append(',\n'.join(['        %s' % argument for argument in arguments]))
+            call.append('    )')
+            call.append(')')
+            for line in call:
+                result.append('\n'.join(['%s    %s' % (base, part) for part in line.split('\n')]))
+                result.append('\n')
+            reply_statements = []
+            cancel_statements = []
+            if takes_swift_types and has_reply:
+                reply_statements = swift_reply_encoding_statements(message, 'reply', 'replyEncoder') + ['replyEncoder.send()']
+                cancel_statements = ['replyEncoder.cancel()']
+            elif has_reply:
+                reply_statements = [swift_reply_completion_call(receiver, message, 'reply')]
+                cancel_statements = ['CompletionHandlers.%s.completeWithDefaultReply(completionHandler)' % receiver.name]
+            for statement in reply_statements:
+                result.append('%s    %s\n' % (base, statement))
+            result.append('%s} catch {\n' % base)
+            result.append('%s    markMessageInvalid(error, on: connection)\n' % base)
+            for statement in cancel_statements:
+                result.append('%s    %s\n' % (base, statement))
+            result.append('%s}\n' % base)
 
         result.append('\n')
         result.append('    @used\n')
@@ -2680,6 +2706,55 @@ def generate_swift_message_handler(receiver):
             result.append('        } catch {\n')
             result.append('            return false\n')
             result.append('        }\n')
+
+        # The handler call's inputs, which an Invocation stores and a stream run method takes.
+        if takes_swift_types:
+            stored = ['target: %s' % class_name, 'connection: %s' % connection_type]
+            stored += ['%s: %s' % (name, swift_type) for name, swift_type, _ in decoded_parameters]
+            if has_reply:
+                stored.append('replyEncoder: IPC.SwiftReplyEncoder')
+        else:
+            stored = ['target: %s' % class_name] + [p.replace(': sending ', ': ') for p in parameters]
+        stored_names = [p.split(':')[0] for p in stored]
+
+        if is_stream:
+            # Stream handlers run synchronously on the work queue, the target actor's executor, so they cannot await or defer a reply.
+            # A typed `catch` in assumeIsolated's closure widens to `any Error`, so the do/catch lives in a method taking an isolated actor.
+            run_method = 'run%s' % message.name
+            if not owns_target:
+                # Never taken, as C++ holds the target during dispatch; only for SwiftTypes does a dropped reply encoder send the default reply.
+                result.append('        guard let target else {\n')
+                result.append('            return%s\n' % (' true' if takes_swift_types else ''))
+                result.append('        }\n')
+            result.append('        target.assumeIsolated { target in\n')
+            result.append('            Self.%s(\n' % run_method)
+            result.append(',\n'.join(['                target'] + ['                %s: %s' % (name, name) for name in stored_names[1:]]))
+            result.append('\n            )\n')
+            result.append('        }\n')
+            if takes_swift_types:
+                result.append('        return true\n')
+            result.append('    }\n')
+            result.append('\n')
+            result.append('    private static func %s(\n' % run_method)
+            result.append(',\n'.join(['        _ target: isolated %s' % class_name] + ['        %s' % parameter for parameter in stored[1:]]))
+            result.append('\n    ) {\n')
+            append_handler_call(result, '        ', is_async=False)
+            result.append('    }\n')
+            continue
+
+        # Any handler may be async: .messages.in cannot say, and even a Synchronous reply may be sent
+        # after dispatch returns, since handleMessageSynchronous moves the reply encoder into the
+        # completion handler. Handlers are isolated to the main actor, so dispatch enters it with
+        # assumeIsolated, which also asserts that IPC really did dispatch us on the main thread, and
+        # runs the handler in a Task which starts inline, so it stays in order with C++-handled
+        # messages, and which inherits that isolation, so it stays on the main thread. The work
+        # lives in an async method rather than the Task's closure: a typed `catch` inside the closure
+        # widens to `any Error`, and spelling the type makes the closure throwing, which
+        # -Werror NoUseUnstructuredThrowingTask rejects.
+        # FIXME(rdar://189495426): store arguments in an Invocation class to work around Windows tail
+        # call problem.
+        invocation_class = '%sInvocation' % message.name
+
         result.append('        MainActor.assumeIsolated {\n')
         result.append('            guard let target else {\n')
         result.append('                return\n')
@@ -2709,32 +2784,7 @@ def generate_swift_message_handler(receiver):
         result.append('\n')
         result.append('        @MainActor\n')
         result.append('        func run() async {\n')
-        base = '            '
-        result.append('%sdo {\n' % base)
-        assignment = 'let reply = ' if message.reply_parameters else ''
-        call = ['%stry await mayThrowInvalidMessage(' % assignment]
-        call.append('    target.%s(' % handler_function_name(message))
-        call.append(',\n'.join(['        %s' % argument for argument in arguments]))
-        call.append('    )')
-        call.append(')')
-        for line in call:
-            result.append('\n'.join(['%s    %s' % (base, part) for part in line.split('\n')]))
-            result.append('\n')
-        reply_statements = []
-        cancel_statements = []
-        if takes_swift_types and has_reply:
-            reply_statements = swift_reply_encoding_statements(message, 'reply', 'replyEncoder') + ['replyEncoder.send()']
-            cancel_statements = ['replyEncoder.cancel()']
-        elif has_reply:
-            reply_statements = [swift_reply_completion_call(receiver, message, 'reply')]
-            cancel_statements = ['CompletionHandlers.%s.completeWithDefaultReply(completionHandler)' % receiver.name]
-        for statement in reply_statements:
-            result.append('%s    %s\n' % (base, statement))
-        result.append('%s} catch {\n' % base)
-        result.append('%s    markMessageInvalid(error, on: connection)\n' % base)
-        for statement in cancel_statements:
-            result.append('%s    %s\n' % (base, statement))
-        result.append('%s}\n' % base)
+        append_handler_call(result, '            ', is_async=True)
         result.append('        }\n')
         result.append('    }\n')
 
@@ -2742,13 +2792,14 @@ def generate_swift_message_handler(receiver):
     result.append('\n')
     result.append('extension WebKit.%s {\n' % (message_forwarder_class))
     result.append('    static func create(target: %s) -> %s {\n' % (class_name, ref_message_forwarder_class))
-    result.append('        let weakRefContainer = %s(target: target)\n' % (weak_ref_class))
+    holder_variable = 'holder' if owns_target else 'weakRefContainer'
+    result.append('        let %s = %s(target: target)\n' % (holder_variable, holder_class))
     result.append('        // Safety: we\'re creating a pointer which will immediately be stored in a\n')
     result.append('        // proper ref-counted reference on the C++ side before this call returns.\n')
     result.append('        // Workaround for rdar://163107752.\n')
-    result.append('        return unsafe WebKit.%s.createFromWeak(\n' % (message_forwarder_class))
+    result.append('        return unsafe WebKit.%s.%s(\n' % (message_forwarder_class, swift_forwarder_factory(receiver)))
     result.append('            OpaquePointer(\n')
-    result.append('                Unmanaged.passRetained(weakRefContainer).toOpaque()\n')
+    result.append('                Unmanaged.passRetained(%s).toOpaque()\n' % (holder_variable))
     result.append('            )\n')
     result.append('        )\n')
     result.append('    }\n')
