@@ -2547,3 +2547,5 @@ webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-repeated-inclu
 imported/w3c/web-platform-tests/fullscreen/api/document-fullscreen-keyboard-lock-multiple-elements.window.html [ Skip ]
 
 webkit.org/b/337308 [ Debug ] imported/w3c/web-platform-tests/css/css-break/firefox-bug-2021187-crash.html [ Skip ]
+
+[ GoldenGate+ ] editing/spelling/grammar-text-effect-indicators-released.html [ Pass ]

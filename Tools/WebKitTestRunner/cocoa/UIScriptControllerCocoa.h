@@ -93,6 +93,7 @@ private:
 #endif
 
     void setSpellCheckerResults(JSValueRef) final;
+    unsigned textAnimationIndicatorCount() const final;
 
     void requestTextExtraction(JSValueRef callback, TextExtractionTestOptions*) final;
     void requestDebugText(JSValueRef callback, TextExtractionTestOptions*) final;

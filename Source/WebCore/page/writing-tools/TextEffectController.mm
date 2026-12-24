@@ -28,6 +28,7 @@
 
 #if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
 
+#import "BoundaryPointInlines.h"
 #import "Chrome.h"
 #import "ChromeClient.h"
 #import "Document.h"
@@ -79,6 +80,23 @@ void TextEffectController::removeAllTextEffects()
     }
 
     m_activeEffects.clear();
+}
+
+void TextEffectController::textEffectDidFinish(const WTF::UUID& uuid)
+{
+    m_activeEffects.removeFirstMatching([&](auto& effect) {
+        return effect.uuid == uuid;
+    });
+}
+
+void TextEffectController::documentDetached(const Document& document)
+{
+    m_activeEffects.removeAllMatching([&](auto& effect) {
+        if (&effect.range.start.document() != &document)
+            return false;
+        m_page->chrome().client().removeTextEffectForID(effect.uuid);
+        return true;
+    });
 }
 
 void TextEffectController::updateUnderlyingTextVisibilityForTextEffectID(const WTF::UUID& uuid, bool visible, CompletionHandler<void()>&& completionHandler)

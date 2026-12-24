@@ -1820,6 +1820,11 @@ void WebPage::createTextIndicatorForTextEffectID(const WTF::UUID& uuid, Completi
 {
     protect(corePage())->textEffectController().createTextIndicatorForTextEffectID(uuid, WTF::move(completionHandler));
 }
+
+void WebPage::textEffectDidFinish(const WTF::UUID& uuid)
+{
+    protect(corePage())->textEffectController().textEffectDidFinish(uuid);
+}
 #endif // ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
 
 void WebPage::proofreadingSessionSuggestionTextRectsInRootViewCoordinates(const WebCore::CharacterRange& enclosingRangeRelativeToSessionRange, CompletionHandler<void(Vector<FloatRect>&&)>&& completionHandler) const
