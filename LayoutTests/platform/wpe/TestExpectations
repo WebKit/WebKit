@@ -555,7 +555,6 @@ webkit.org/b/235885 webrtc/multi-video.html [ Failure Pass ]
 webkit.org/b/257624 fast/mediastream/MediaStream-video-element-enter-background.html [ Failure Pass ]
 webkit.org/b/257624 [ Release ] imported/w3c/web-platform-tests/media-source/mediasource-redundant-seek.html [ Failure Pass ]
 webkit.org/b/312138 imported/w3c/web-platform-tests/media-source/mediasource-append-buffer.html [ Failure Pass Timeout ]
-webkit.org/b/337059 imported/w3c/web-platform-tests/media-source/mediasource-endofstream.html [ Pass Timeout ]
 webkit.org/b/337060 imported/w3c/web-platform-tests/media-source/mediasource-remove.html [ Pass Timeout ]
 
 # Sometimes times out, it's easier to reproduce with WPE Platform API.
@@ -1237,3 +1236,8 @@ webkit.org/b/306384 imported/w3c/web-platform-tests/css/filter-effects/root-elem
 
 webkit.org/b/337411 fast/forms/datalist/update-range-with-datalist.html [ ImageOnlyFailure Pass ]
 webkit.org/b/326554 [ Release x86_64 ] webgl/webgl2-default-framebuffer-read-buffer-none.html [ Failure Pass ]
+
+webkit.org/b/234352 imported/w3c/web-platform-tests/media-source/mediasource-video-is-visible.html [ ImageOnlyFailure ]
+
+webkit.org/b/337495 [ arm64 ] imported/w3c/web-platform-tests/largest-contentful-paint/contracted-image.html [ Failure Pass ]
+webkit.org/b/337495 [ arm64 ] imported/w3c/web-platform-tests/largest-contentful-paint/expanded-image.html [ Failure Pass ]

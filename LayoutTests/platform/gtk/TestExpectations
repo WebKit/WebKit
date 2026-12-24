@@ -1346,3 +1346,5 @@ webkit.org/b/337062 imported/w3c/web-platform-tests/css/css-anchor-position/anch
 webkit.org/b/337065 fast/repaint/border-shape-change-inner-repaint.html [ ImageOnlyFailure Pass ]
 webkit.org/b/306384 fast/sub-pixel/file-upload-control-at-fractional-offset.html [ ImageOnlyFailure ]
 webkit.org/b/287572 imported/w3c/web-platform-tests/css/css-scrollbars/textarea-scrollbar-width-none.html [ ImageOnlyFailure ]
+
+webkit.org/b/337494 fast/parser/entities-in-xhtml.xhtml [ Pass Timeout ]

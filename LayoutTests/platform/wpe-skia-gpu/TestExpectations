@@ -58,6 +58,7 @@ imported/w3c/web-platform-tests/css/css-text-decor/text-shadow/basic-negcoord.ht
 imported/w3c/web-platform-tests/css/css-text-decor/text-shadow/basic-opacity.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-transforms/transform-percent-008.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-view-transitions/table-caption.html [ Pass ]
+imported/w3c/web-platform-tests/css/filter-effects/root-element-with-opacity-filter-001.html [ Pass ]
 imported/w3c/web-platform-tests/css/motion/offset-path-shape-circle-001.html [ Pass ]
 imported/w3c/web-platform-tests/css/motion/offset-path-shape-circle-008.html [ Pass ]
 imported/w3c/web-platform-tests/css/selectors/focus-within-004.html [ Pass ]
@@ -77,6 +78,7 @@ imported/w3c/web-platform-tests/html/semantics/forms/the-select-element/customiz
 imported/w3c/web-platform-tests/mathml/relations/css-styling/color-003.html [ Pass ]
 imported/w3c/web-platform-tests/mathml/relations/css-styling/color-004.tentative.html [ Pass ]
 imported/w3c/web-platform-tests/mathml/relations/css-styling/mozilla-393760-2.xml [ Pass ]
+imported/w3c/web-platform-tests/media-source/mediasource-video-is-visible.html [ Pass ]
 imported/w3c/web-platform-tests/svg/coordinate-systems/viewBox-fractional-valid.html [ Pass ]
 imported/w3c/web-platform-tests/svg/geometry/reftests/percentage-attribute.svg [ Pass ]
 imported/w3c/web-platform-tests/svg/geometry/reftests/percentage.svg [ Pass ]
@@ -104,7 +106,6 @@ webkit.org/b/334441 fast/borders/border-painting-correctness-dotted.html [ Image
 
 # Edges and corners of axis-aligned rectangles land on different pixels:
 # missing corner pixels, a one-pixel row or column, or soft edges at fractional offsets.
-webkit.org/b/334442 fast/table/row-background-image.html [ ImageOnlyFailure ]
 webkit.org/b/334442 fast/text/non-integral-initial-letter-simple.html [ ImageOnlyFailure ]
 webkit.org/b/334442 imported/w3c/web-platform-tests/css/CSS2/normal-flow/max-width-107.xht [ ImageOnlyFailure ]
 webkit.org/b/334442 imported/w3c/web-platform-tests/css/CSS2/tables/table-anonymous-objects-214.html [ ImageOnlyFailure ]
@@ -198,3 +199,7 @@ webkit.org/b/334447 imported/w3c/web-platform-tests/html/semantics/embedded-cont
 webkit.org/b/334447 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-iframe-element/sandbox_002.htm [ Failure Pass ]
 webkit.org/b/334447 imported/w3c/web-platform-tests/html/semantics/popovers/popover-remove-attribute-during-focusing-steps.html [ Failure Pass ]
 webkit.org/b/334447 media/video-source-error.html [ Failure Pass ]
+
+# Small antialiasing differences at a device scale factor of 2.
+webkit.org/b/131347 fast/borders/hidpi-double-border-with-border-radius-always-produce-solid-line.html [ ImageOnlyFailure ]
+webkit.org/b/213293 fast/images/hidpi-image-position-on-device-pixels-with-border-radius.html [ ImageOnlyFailure ]
