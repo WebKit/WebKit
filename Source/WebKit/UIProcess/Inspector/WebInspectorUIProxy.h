@@ -240,7 +240,7 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 
     // Inspector::FrontendChannel
-    void sendMessageToFrontend(const String& message) override;
+    void sendMessageToFrontend(StringImpl* message) override;
     ConnectionType connectionType() const override { return ConnectionType::Local; }
 
     RefPtr<WebPageProxy> platformCreateFrontendPage();

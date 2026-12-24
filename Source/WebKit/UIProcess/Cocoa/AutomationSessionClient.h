@@ -54,12 +54,12 @@ private:
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
     bool canLoadWebExtension() const override;
     bool canUnloadWebExtension() const override;
-    void loadWebExtensionWithOptions(WebKit::WebAutomationSession&, API::AutomationSessionWebExtensionResourceOptions, const String& resource, CompletionHandler<void(const String&)>&&) override;
-    void unloadWebExtension(WebKit::WebAutomationSession&, const String& identifier, CompletionHandler<void(bool)>&&) override;
-    RefPtr<WebExtensionContext> webExtensionContextForIdentifier(WebKit::WebAutomationSession&, const String& identifier) override;
+    void loadWebExtensionWithOptions(WebKit::WebAutomationSession&, API::AutomationSessionWebExtensionResourceOptions, StringImpl* resource, CompletionHandler<void(const String&)>&&) override;
+    void unloadWebExtension(WebKit::WebAutomationSession&, StringImpl* identifier, CompletionHandler<void(bool)>&&) override;
+    RefPtr<WebExtensionContext> webExtensionContextForIdentifier(WebKit::WebAutomationSession&, StringImpl* identifier) override;
 #endif
 
-    void performApplicationCommand(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, const String& commandName, const String& arguments, CompletionHandler<void(const String&)>&&) override;
+    void performApplicationCommand(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, StringImpl* commandName, StringImpl* arguments, CompletionHandler<void(const String&)>&&) override;
 
     bool shouldEnableInspectorTesting(WebKit::WebAutomationSession&) override;
 
@@ -69,7 +69,7 @@ private:
     std::optional<String> messageOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy&) override;
     std::optional<String> defaultTextOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy&) override;
     std::optional<String> userInputOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy&) override;
-    void setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession&, WebPageProxy&, const String&) override;
+    void setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession&, WebPageProxy&, StringImpl*) override;
     std::optional<API::AutomationSessionClient::JavaScriptDialogType> typeOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy&) override;
     API::AutomationSessionClient::BrowsingContextPresentation currentPresentationOfPage(WebAutomationSession&, WebPageProxy&) override;
 

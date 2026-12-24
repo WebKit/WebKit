@@ -498,6 +498,18 @@ std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageNa
         return Vector<ArgumentDescription> {
             { "url"_s, "String"_s },
         };
+    case MessageName::TestWithStringImpl_TestStringImpl:
+        return Vector<ArgumentDescription> {
+            { "string"_s, "RefPtr<StringImpl>"_s },
+        };
+    case MessageName::TestWithStringImpl_TestStringImplWithReply:
+        return Vector<ArgumentDescription> {
+            { "string"_s, "RefPtr<StringImpl>"_s },
+        };
+    case MessageName::TestWithStringImpl_TestStringImplWithReplyReply:
+        return Vector<ArgumentDescription> {
+            { "reply"_s, "RefPtr<StringImpl>"_s },
+        };
     case MessageName::TestWithSuperclass_LoadURL:
         return Vector<ArgumentDescription> {
             { "url"_s, "String"_s },
@@ -868,6 +880,10 @@ std::optional<Vector<ArgumentDescription>> messageReplyArgumentDescriptions(Mess
     case MessageName::TestWithStreamSwift_SendStringSync:
         return Vector<ArgumentDescription> {
             { "returnValue"_s, "int64_t"_s },
+        };
+    case MessageName::TestWithStringImpl_TestStringImplWithReply:
+        return Vector<ArgumentDescription> {
+            { "reply"_s, "RefPtr<StringImpl>"_s },
         };
 #if ENABLE(TEST_FEATURE)
     case MessageName::TestWithSuperclass_TestAsyncMessage:

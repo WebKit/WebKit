@@ -72,14 +72,14 @@ Inspector::Protocol::ErrorStringOr<void> PageNetworkAgent::enable()
     return InspectorNetworkAgent::enable();
 }
 
-Inspector::Protocol::Network::LoaderId PageNetworkAgent::loaderIdentifier(DocumentLoader* loader)
+String PageNetworkAgent::loaderIdentifier(DocumentLoader* loader)
 {
     if (loader)
         return protect(m_inspectedPage->inspectorController().identifierRegistry())->loaderId(loader);
     return { };
 }
 
-Inspector::Protocol::Network::FrameId PageNetworkAgent::frameIdentifier(DocumentLoader* loader)
+String PageNetworkAgent::frameIdentifier(DocumentLoader* loader)
 {
     if (loader)
         return protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(loader->frame()));
@@ -126,7 +126,7 @@ bool PageNetworkAgent::setEmulatedConditionsInternal(std::optional<uint64_t> ban
 
 #endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
 
-ScriptExecutionContext* PageNetworkAgent::scriptExecutionContext(Inspector::Protocol::ErrorString& errorString, const Inspector::Protocol::Network::FrameId& frameId)
+ScriptExecutionContext* PageNetworkAgent::scriptExecutionContext(Inspector::Protocol::ErrorString& errorString, StringImpl* frameId)
 {
     RefPtr frame = protect(m_inspectedPage->inspectorController().identifierRegistry())->assertFrame(errorString, frameId);
     if (!frame)

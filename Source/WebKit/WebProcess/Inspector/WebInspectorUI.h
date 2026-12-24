@@ -102,7 +102,7 @@ public:
 
     void updateFindString(const String&);
 
-    void sendMessageToFrontend(const String& message);
+    void sendMessageToFrontend(RefPtr<StringImpl>&& message);
     void evaluateInFrontendForTesting(const String& expression);
 
 #if ENABLE(INSPECTOR_TELEMETRY)

@@ -229,7 +229,7 @@ void RemoteInspector::sendAutomaticInspectionCandidateMessage(TargetID targetID)
     Ref { *m_relayConnection }->sendMessage(WIRAutomaticInspectionCandidateMessage, details);
 }
 
-void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, const String& message)
+void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, StringImpl* message)
 {
     Locker locker { m_mutex };
 
@@ -241,7 +241,7 @@ void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, const Strin
     if (!targetConnection)
         return;
 
-    RetainPtr messageData = [message.createNSString() dataUsingEncoding:NSUTF8StringEncoding];
+    RetainPtr messageData = [createNSString(message) dataUsingEncoding:NSUTF8StringEncoding];
     NSUInteger messageLength = [messageData length];
     const NSUInteger maxChunkSize = 2 * 1024 * 1024; // 2 Mebibytes
 
@@ -551,8 +551,8 @@ RetainPtr<NSDictionary> RemoteInspector::listingForAutomationTarget(const Remote
     [listing setObject:WIRTypeAutomation forKey:WIRTypeKey];
     [listing setObject:@(target.isPaired()) forKey:WIRAutomationTargetIsPairedKey];
     if (m_clientCapabilities) {
-        [listing setObject:m_clientCapabilities->browserName.createNSString().get() forKey:WIRAutomationTargetNameKey];
-        [listing setObject:m_clientCapabilities->browserVersion.createNSString().get() forKey:WIRAutomationTargetVersionKey];
+        [listing setObject:createNSString(m_clientCapabilities->browserName).get() forKey:WIRAutomationTargetNameKey];
+        [listing setObject:createNSString(m_clientCapabilities->browserVersion).get() forKey:WIRAutomationTargetVersionKey];
     }
 
     if (RefPtr connectionToTarget = m_targetConnectionMap.get(target.targetIdentifier()))
@@ -877,7 +877,7 @@ void RemoteInspector::receivedAutomationSessionRequestMessage(NSDictionary *user
     if (!m_clientCapabilities || !m_clientCapabilities->remoteAutomationAllowed)
         return;
 
-    m_client->requestAutomationSession(suggestedSessionIdentifier, sessionCapabilities);
+    m_client->requestAutomationSession(StringImpl::create(suggestedSessionIdentifier).get(), sessionCapabilities);
 }
 
 void RemoteInspector::receivedPingSuccessMessage()

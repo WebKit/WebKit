@@ -104,7 +104,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::disable()
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::start(std::optional<int>&& maxCallStackDepth, const String& objectGroup)
+Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::start(std::optional<int>&& maxCallStackDepth, StringImpl* objectGroup)
 {
     m_trackingFromFrontend = true;
 
@@ -152,7 +152,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::setInstruments(
 
         auto instrument = Inspector::Protocol::Helpers::parseEnumValueFromString<Inspector::Protocol::Timeline::Instrument>(instrumentString);
         if (!instrument)
-            return makeUnexpected(makeString("Unknown instrument: "_s, instrumentString));
+            return makeUnexpected(makeString("Unknown instrument: "_s, instrumentString).releaseImpl());
 
         newInstruments.append(*instrument);
     }
@@ -777,7 +777,7 @@ bool InspectorTimelineAgent::shouldNestUnder(TimelineRecordType type, TimelineRe
 void InspectorTimelineAgent::addRecordToTimeline(Ref<JSON::Object>&& recordMoveIn, TimelineRecordType type)
 {
     Ref record = WTF::move(recordMoveIn);
-    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(toProtocol(type)).impl());
+    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(toProtocol(type)));
 
     Borrow recordStack { m_recordStack };
     const auto* previousEntry = recordStack->isEmpty() ? nullptr : &recordStack->last();

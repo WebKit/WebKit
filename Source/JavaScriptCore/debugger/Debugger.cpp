@@ -210,7 +210,7 @@ void Debugger::attach(JSGlobalObject* globalObject)
         });
     }
     for (auto& sourceProvider : sourceProviders)
-        sourceParsed(globalObject, sourceProvider.get(), -1, nullString());
+        sourceParsed(globalObject, sourceProvider.get(), -1, nullptr);
 #if ENABLE(WEBASSEMBLY)
     for (auto* module : wasmModules)
         sourceParsed(globalObject, module);
@@ -363,7 +363,7 @@ bool Debugger::canDispatchFunctionToObservers() const
     return !m_observers.isEmpty();
 }
 
-void Debugger::dispatchFunctionToObservers(Function<void(Observer&)> func)
+void Debugger::dispatchFunctionToObservers(NOESCAPE const Function<void(Observer&)>& func)
 {
     if (!canDispatchFunctionToObservers())
         return;
@@ -378,12 +378,12 @@ void Debugger::setProfilingClient(ProfilingClient* client)
     m_profilingClient = client;
 }
 
-bool Debugger::isWebKitInjectedScript(const String& sourceURL)
+bool Debugger::isWebKitInjectedScript(StringView sourceURL)
 {
     return sourceURL.startsWith("__InjectedScript_"_s) && sourceURL.endsWith(".js"_s);
 }
 
-void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* sourceProvider, int errorLine, const String& errorMessage)
+void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* sourceProvider, int errorLine, StringImpl* errorMessage)
 {
     // Preemptively check whether we can dispatch so that we don't do any unnecessary allocations.
     if (!canDispatchFunctionToObservers())
@@ -394,11 +394,11 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* source
         return;
 
     if (errorLine != -1) {
-        auto sourceURL = sourceProvider->sourceURL();
-        auto data = sourceProvider->source().toString();
+        RefPtr sourceURL = sourceProvider->sourceURL().impl();
+        RefPtr data = sourceProvider->source().toString().releaseImpl();
         auto firstLine = sourceProvider->startPosition().m_line.oneBasedInt();
         dispatchFunctionToObservers([&] (Observer& observer) {
-            observer.failedToParseSource(sourceURL, data, firstLine, errorLine, errorMessage);
+            observer.failedToParseSource(sourceURL.get(), data.get(), firstLine, errorLine, errorMessage);
         });
         return;
     }
@@ -406,20 +406,20 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* source
     // FIXME: <https://webkit.org/b/162773> Web Inspector: Simplify Debugger::Script to use SourceProvider
     Debugger::Script script;
     script.sourceProvider = sourceProvider;
-    script.url = sourceProvider->sourceURL();
-    script.source = sourceProvider->source().toString();
+    script.url = sourceProvider->sourceURL().impl();
+    script.source = sourceProvider->source().toString().releaseImpl();
     script.startLine = sourceProvider->startPosition().m_line.zeroBasedInt();
     script.startColumn = sourceProvider->startPosition().m_column.zeroBasedInt();
     script.isContentScript = isContentScript(globalObject);
-    script.sourceURL = sourceProvider->sourceURLDirective();
-    script.isInternalScript = isInternalScript(globalObject) || isWebKitInjectedScript(script.sourceURL);
-    script.sourceMappingURL = sourceProvider->sourceMappingURLDirective();
+    script.sourceURL = sourceProvider->sourceURLDirective().impl();
+    script.isInternalScript = isInternalScript(globalObject) || isWebKitInjectedScript(script.sourceURL.get());
+    script.sourceMappingURL = sourceProvider->sourceMappingURLDirective().impl();
 
-    int sourceLength = script.source.length();
+    int sourceLength = length(script.source);
     int lineCount = 1;
     int lastLineStart = 0;
     for (int i = 0; i < sourceLength; ++i) {
-        if (script.source[i] == '\n') {
+        if (codeUnitAt(script.source, i) == '\n') {
             lineCount += 1;
             lastLineStart = i + 1;
         }
@@ -463,10 +463,10 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, JSWebAssemblyModule* m
         return;
 
     Debugger::Script script;
-    script.url = sourceProvider->sourceURL();
-    script.displayName = info->nameSection().moduleName;
+    script.url = sourceProvider->sourceURL().impl();
+    script.displayName = info->nameSection().moduleName.impl();
     script.requestIdentifier = info->requestIdentifier;
-    script.sourceMappingURL = info->sourceMappingURL;
+    script.sourceMappingURL = info->sourceMappingURL.impl();
     script.sourceProvider = WTF::move(sourceProvider);
     script.isContentScript = isContentScript(globalObject);
 
@@ -819,7 +819,7 @@ void Debugger::evaluateBreakpointActions(Breakpoint& breakpoint, JSGlobalObject*
         switch (action.type) {
         case Breakpoint::Action::Type::Log:
             dispatchFunctionToObservers([&] (Observer& observer) {
-                observer.breakpointActionLog(debuggerCallFrame.globalObject(vm), action.data.get());
+                observer.breakpointActionLog(debuggerCallFrame.globalObject(vm), protect(action.data));
             });
             break;
 

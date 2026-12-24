@@ -47,12 +47,12 @@ WorkerNetworkAgent::WorkerNetworkAgent(WorkerAgentContext& context)
 
 WorkerNetworkAgent::~WorkerNetworkAgent() = default;
 
-Inspector::Protocol::Network::LoaderId WorkerNetworkAgent::loaderIdentifier(DocumentLoader*)
+String WorkerNetworkAgent::loaderIdentifier(DocumentLoader*)
 {
     return { };
 }
 
-Inspector::Protocol::Network::FrameId WorkerNetworkAgent::frameIdentifier(DocumentLoader*)
+String WorkerNetworkAgent::frameIdentifier(DocumentLoader*)
 {
     return { };
 }
@@ -78,7 +78,7 @@ bool WorkerNetworkAgent::setEmulatedConditionsInternal(std::optional<uint64_t> /
 
 #endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
 
-ScriptExecutionContext* WorkerNetworkAgent::scriptExecutionContext(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&)
+ScriptExecutionContext* WorkerNetworkAgent::scriptExecutionContext(Inspector::Protocol::ErrorString&, StringImpl*)
 {
     return m_globalScope.ptr();
 }

@@ -46,14 +46,14 @@ public:
     void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
 private:
-    Inspector::Protocol::Network::LoaderId loaderIdentifier(DocumentLoader*);
-    Inspector::Protocol::Network::FrameId frameIdentifier(DocumentLoader*);
+    String loaderIdentifier(DocumentLoader*);
+    String frameIdentifier(DocumentLoader*);
     Vector<Ref<WebSocket>> activeWebSockets() WTF_REQUIRES_LOCK(WebSocket::allActiveWebSocketsLock());
     void setResourceCachingDisabledInternal(bool);
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     bool setEmulatedConditionsInternal(std::optional<uint64_t> bandwidthBytesPerSecond, Seconds latency);
 #endif
-    NODELETE ScriptExecutionContext* scriptExecutionContext(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&);
+    NODELETE ScriptExecutionContext* scriptExecutionContext(Inspector::Protocol::ErrorString&, StringImpl*);
     void addConsoleMessage(std::unique_ptr<Inspector::ConsoleMessage>&&);
     bool shouldForceBufferingNetworkResourceData() const { return true; }
 

@@ -151,6 +151,6 @@ class CppFrontendDispatcherImplementationGenerator(CppGenerator):
             lines.append('    protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));')
 
         lines.append('')
-        lines.append('    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());')
+        lines.append('    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());')
         lines.append('}')
         return self.wrap_with_guard_for_condition(event.condition, "\n".join(lines))

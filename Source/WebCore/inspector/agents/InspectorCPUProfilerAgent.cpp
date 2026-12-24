@@ -98,7 +98,7 @@ static Ref<Inspector::Protocol::CPUProfiler::ThreadInfo> buildThreadInfo(const T
     ASSERT(thread.cpu <= 100);
 
     auto threadInfo = Inspector::Protocol::CPUProfiler::ThreadInfo::create()
-        .setName(thread.name)
+        .setName(thread.name.impl())
         .setUsage(thread.cpu)
         .release();
 
@@ -108,7 +108,7 @@ static Ref<Inspector::Protocol::CPUProfiler::ThreadInfo> buildThreadInfo(const T
         threadInfo->setType(Inspector::Protocol::CPUProfiler::ThreadInfo::Type::WebKit);
 
     if (!thread.identifier.isEmpty())
-        threadInfo->setTargetId(thread.identifier);
+        threadInfo->setTargetId(thread.identifier.impl());
 
     return threadInfo;
 }

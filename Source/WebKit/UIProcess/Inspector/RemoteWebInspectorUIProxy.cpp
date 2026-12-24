@@ -113,7 +113,7 @@ void RemoteWebInspectorUIProxy::showResources()
         protect(page->legacyMainFrameProcess())->send(Messages::RemoteWebInspectorUI::ShowResources { }, page->webPageIDInMainFrameProcess());
 }
 
-void RemoteWebInspectorUIProxy::sendMessageToFrontend(const String& message)
+void RemoteWebInspectorUIProxy::sendMessageToFrontend(StringImpl* message)
 {
     if (RefPtr page = m_inspectorPage.get())
         protect(page->legacyMainFrameProcess())->send(Messages::RemoteWebInspectorUI::SendMessageToFrontend(message), page->webPageIDInMainFrameProcess());

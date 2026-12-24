@@ -284,12 +284,23 @@ builtin_types = frozenset([
 ])
 
 
+# Argument types that a message borrows from its sender without a ref: the constructor takes the raw pointer
+# type, and the message holds it as the member type, which encodes the same way. The receiver still decodes
+# the argument type.
+borrowed_argument_types = {
+    'RefPtr<StringImpl>': ('StringImpl*', 'StringView', '<wtf/text/StringView.h>'),
+}
+
+
 def function_parameter_type(type, kind, for_reply=False):
     type = unwrap_if_untrusted(type)
 
     # Don't use references for built-in types.
     if type in builtin_types:
         return type
+
+    if type in borrowed_argument_types and not for_reply:
+        return borrowed_argument_types[type][0]
 
     if kind.startswith('enum:'):
         return type
@@ -326,7 +337,10 @@ def constructor_parameter(type, name):
     return '%s %s' % (type, constructor_parameter_name(type, name))
 
 
-def member_type(type):
+def member_type(argument_type, type):
+    argument_type = unwrap_if_untrusted(argument_type)
+    if argument_type in borrowed_argument_types:
+        return borrowed_argument_types[argument_type][1]
     return type[:-2] if type.endswith('&&') else type
 
 
@@ -424,7 +438,7 @@ def message_to_struct_declaration(receiver, message):
         result.append('    ')
         if requires_suppress_forward_decl[i]:
             result.append('SUPPRESS_FORWARD_DECL_MEMBER ')
-        result.append('%s m_%s;\n' % (member_type(parameter[0]), parameter[1]))
+        result.append('%s m_%s;\n' % (member_type(message.parameters[i].type, parameter[0]), parameter[1]))
     result.append('};\n')
     return surround_in_condition(''.join(result), message.condition)
 
@@ -966,6 +980,7 @@ def forward_declarations_and_headers(receiver):
         'MachSendRight',
         'MediaType',
         'String',
+        'StringImpl',
     ])
 
     no_forward_declaration_types = types_that_cannot_be_forward_declared()
@@ -979,6 +994,9 @@ def forward_declarations_and_headers(receiver):
         if unwrapped_type:
             headers.update(headers_for_type(type))
             type = unwrapped_type
+
+        if type in borrowed_argument_types:
+            headers.add(borrowed_argument_types[type][2])
 
         if type.startswith('std::optional<') and type.endswith('>'):
             type = type[14: len(type) - 1]
@@ -1617,6 +1635,7 @@ def headers_for_type(type, for_implementation_file=False):
         'PlatformXR::VisibilityState': ['<WebCore/PlatformXR.h>'],
         'Seconds': ['<wtf/Seconds.h>'],
         'String': ['<wtf/text/WTFString.h>'],
+        'StringImpl': ['<wtf/text/StringImpl.h>'],
         'std::monostate': [],
         'URL': ['<wtf/URLHash.h>'],
         'WTF::GenericPromise::Result': ['<wtf/NativePromise.h>'],

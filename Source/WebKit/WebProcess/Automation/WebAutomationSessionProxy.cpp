@@ -818,7 +818,7 @@ String WebAutomationSessionProxy::locateNodesForBidiResult(WebAutomationScriptSt
 {
     auto errorResult = [](const WebAutomationScriptError& error) {
         auto result = JSON::Object::create();
-        result->setString("error"_s, getEnumConstantValue(error.type).releaseImpl());
+        result->setString("error"_s, getEnumConstantValue(error.type));
         result->setString("message"_s, error.message.impl());
         return result->toJSONString();
     };
@@ -897,7 +897,7 @@ String WebAutomationSessionProxy::locateNodesForBidiResult(WebAutomationScriptSt
 }
 #endif
 
-void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> optionalFrameID, const String& function, const Vector<String>& arguments, bool expectsImplicitCallbackArgument, bool forceUserGesture, std::optional<double> callbackTimeout, CompletionHandler<void(String&&, String&&)>&& completionHandler)
+void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> optionalFrameID, RefPtr<StringImpl>&& function, const Vector<String>& arguments, bool expectsImplicitCallbackArgument, bool forceUserGesture, std::optional<double> callbackTimeout, CompletionHandler<void(String&&, String&&)>&& completionHandler)
 {
     auto target = scriptTarget(pageID, optionalFrameID, ErrorMessage::WindowNotFound);
     if (!target)
@@ -913,7 +913,7 @@ void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifi
 
     auto isProcessingUserGesture = forceUserGesture ? std::optional { WebCore::IsProcessingUserGesture::Yes } : std::nullopt;
     WebCore::UserGestureIndicator gestureIndicator { isProcessingUserGesture, target->document.ptr() };
-    runClassicScript(*state, evaluation, function, arguments, expectsImplicitCallbackArgument);
+    runClassicScript(*state, evaluation, String { WTF::move(function) }, arguments, expectsImplicitCallbackArgument);
 }
 
 Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startScriptEvaluation(WebAutomationScriptEvaluationKind kind, WebCore::FrameIdentifier frameID, WebCore::Document& document, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&& completionHandler)
@@ -1063,7 +1063,7 @@ void WebAutomationSessionProxy::registerBidiHandleOwner(WebCore::FrameIdentifier
 }
 
 // https://w3c.github.io/webdriver-bidi/#command-script-evaluate
-void WebAutomationSessionProxy::evaluateBidiScript(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> optionalFrameID, const String& expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership resultOwnership, bool userActivation, std::optional<double> callbackTimeout, BidiScriptCompletionHandler&& completionHandler)
+void WebAutomationSessionProxy::evaluateBidiScript(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> optionalFrameID, RefPtr<StringImpl>&& expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership resultOwnership, bool userActivation, std::optional<double> callbackTimeout, BidiScriptCompletionHandler&& completionHandler)
 {
     auto target = scriptTarget(pageID, optionalFrameID, ErrorMessage::FrameNotFound);
     if (!target)
@@ -1091,7 +1091,7 @@ void WebAutomationSessionProxy::evaluateBidiScript(WebCore::PageIdentifier pageI
 
     NakedPtr<JSC::Exception> exception;
     auto result = runWithUserActivation(target->document, userActivation, [&] {
-        return evaluateScript(globalObject, expression, exception);
+        return evaluateScript(globalObject, String { WTF::move(expression) }, exception);
     });
     if (exception)
         return didSettleBidiScript(globalObject, evaluation, exception->value(), true);
@@ -1201,7 +1201,7 @@ void WebAutomationSessionProxy::releaseBidiHandles(WebCore::PageIdentifier pageI
 }
 
 // https://w3c.github.io/webdriver-bidi/#command-script-callFunction
-void WebAutomationSessionProxy::evaluateBidiCallFunction(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> optionalFrameID, std::optional<RealmIdentifier> expectedRealmIdentifier, const String& functionDeclaration, const Vector<String>& arguments, std::optional<String> thisValue, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double> callbackTimeout, BidiScriptCompletionHandler&& completionHandler)
+void WebAutomationSessionProxy::evaluateBidiCallFunction(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> optionalFrameID, std::optional<RealmIdentifier> expectedRealmIdentifier, RefPtr<StringImpl>&& functionDeclaration, const Vector<String>& arguments, std::optional<String> thisValue, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double> callbackTimeout, BidiScriptCompletionHandler&& completionHandler)
 {
     auto target = scriptTarget(pageID, optionalFrameID, ErrorMessage::FrameNotFound);
     if (!target)
@@ -1255,7 +1255,7 @@ void WebAutomationSessionProxy::evaluateBidiCallFunction(WebCore::PageIdentifier
         thisObject = *value;
     }
 
-    auto [prefix, body] = splitLeadingLineComments(functionDeclaration);
+    auto [prefix, body] = splitLeadingLineComments(String { WTF::move(functionDeclaration) });
     NakedPtr<JSC::Exception> exception;
     auto functionValue = evaluateScript(globalObject, makeString(prefix, '(', body, "\n)"_s), exception);
     if (exception)
@@ -1350,8 +1350,9 @@ void WebAutomationSessionProxy::resolveChildFrameWithOrdinal(WebCore::PageIdenti
     completionHandler(std::nullopt, childFrame->frameID());
 }
 
-void WebAutomationSessionProxy::resolveChildFrameWithNodeHandle(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<WebCore::FrameIdentifier>)>&& completionHandler)
+void WebAutomationSessionProxy::resolveChildFrameWithNodeHandle(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandleMoveIn, CompletionHandler<void(std::optional<String>, std::optional<WebCore::FrameIdentifier>)>&& completionHandler)
 {
+    const String nodeHandle { WTF::move(nodeHandleMoveIn) };
     String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
     String frameNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::FrameNotFound);
 
@@ -1401,7 +1402,7 @@ void WebAutomationSessionProxy::resolveChildFrameWithNodeHandle(WebCore::PageIde
     completionHandler(std::nullopt, frameFromElement->frameID());
 }
 
-void WebAutomationSessionProxy::resolveChildFrameWithName(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& name, CompletionHandler<void(std::optional<String>, std::optional<WebCore::FrameIdentifier>)>&& completionHandler)
+void WebAutomationSessionProxy::resolveChildFrameWithName(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& name, CompletionHandler<void(std::optional<String>, std::optional<WebCore::FrameIdentifier>)>&& completionHandler)
 {
     String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
     String frameNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::FrameNotFound);
@@ -1424,7 +1425,7 @@ void WebAutomationSessionProxy::resolveChildFrameWithName(WebCore::PageIdentifie
         return;
     }
 
-    RefPtr coreChildFrame = coreFrame->tree().scopedChildByUniqueName(AtomString { name });
+    RefPtr coreChildFrame = coreFrame->tree().scopedChildByUniqueName(AtomString { String { WTF::move(name) } });
     if (!coreChildFrame) {
         completionHandler(frameNotFoundErrorType, std::nullopt);
         return;
@@ -1464,7 +1465,7 @@ void WebAutomationSessionProxy::resolveParentFrame(WebCore::PageIdentifier pageI
     completionHandler(std::nullopt, parentFrame->frameID());
 }
 
-void WebAutomationSessionProxy::focusFrame(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, CompletionHandler<void(Inspector::CommandResult<void>)>&& callback)
+void WebAutomationSessionProxy::focusFrame(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, CompletionHandler<void(std::expected<void, String>)>&& callback)
 {
     RefPtr<WebCore::Frame> coreFrame;
     if (frameID) {
@@ -1531,8 +1532,9 @@ static WebCore::FloatPoint convertPointFromFrameClientToMainFrameView(WebCore::L
     return frameView->convertToRootViewAcrossIsolatedFrames(clientPoint);
 }
 
-void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, bool scrollIntoViewIfNeeded, CoordinateSystem coordinateSystem, bool isSharedReference, CompletionHandler<void(std::optional<String>, WebCore::FloatRect, std::optional<WebCore::IntPoint>, bool)>&& completionHandler)
+void WebAutomationSessionProxy::computeElementLayout(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandleMoveIn, bool scrollIntoViewIfNeeded, CoordinateSystem coordinateSystem, bool isSharedReference, CompletionHandler<void(std::optional<String>, WebCore::FloatRect, std::optional<WebCore::IntPoint>, bool)>&& completionHandler)
 {
+    const String nodeHandle { WTF::move(nodeHandleMoveIn) };
     RefPtr page = WebProcess::singleton().webPage(pageID);
     if (!page) {
         String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
@@ -1703,10 +1705,10 @@ void WebAutomationSessionProxy::frameViewportInLayoutViewport(WebCore::PageIdent
     completionHandler(std::nullopt, WebCore::FloatRect { origin, frameView->visibleContentRect().size() });
 }
 
-void WebAutomationSessionProxy::getComputedRole(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<String>)>&& completionHandler)
+void WebAutomationSessionProxy::getComputedRole(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<String>)>&& completionHandler)
 {
     String errorType;
-    RefPtr axObject = getAccessibilityObjectForNode(pageID, frameID, nodeHandle, errorType);
+    RefPtr axObject = getAccessibilityObjectForNode(pageID, frameID, String { WTF::move(nodeHandle) }, errorType);
 
     if (!errorType.isNull()) {
         completionHandler(errorType, std::nullopt);
@@ -1716,10 +1718,10 @@ void WebAutomationSessionProxy::getComputedRole(WebCore::PageIdentifier pageID, 
     completionHandler(std::nullopt, axObject->computedRoleString());
 }
 
-void WebAutomationSessionProxy::getComputedLabel(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<String>)>&& completionHandler)
+void WebAutomationSessionProxy::getComputedLabel(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<String>)>&& completionHandler)
 {
     String errorType;
-    RefPtr axObject = getAccessibilityObjectForNode(pageID, frameID, nodeHandle, errorType);
+    RefPtr axObject = getAccessibilityObjectForNode(pageID, frameID, String { WTF::move(nodeHandle) }, errorType);
 
     if (!errorType.isNull()) {
         completionHandler(errorType, std::nullopt);
@@ -1767,8 +1769,9 @@ void WebAutomationSessionProxy::nodeHandleForActiveFileChooser(WebCore::PageIden
 }
 #endif
 
-void WebAutomationSessionProxy::selectOptionElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, CompletionHandler<void(std::optional<String>)>&& completionHandler)
+void WebAutomationSessionProxy::selectOptionElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandleMoveIn, CompletionHandler<void(std::optional<String>)>&& completionHandler)
 {
+    const String nodeHandle { WTF::move(nodeHandleMoveIn) };
     RefPtr page = WebProcess::singleton().webPage(pageID);
     if (!page) {
         String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
@@ -1946,9 +1949,9 @@ static WebCore::IntRect snapshotElementRectForScreenshot(WebPage& page, WebCore:
     return { };
 }
 
-void WebAutomationSessionProxy::takeScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, bool scrollIntoViewIfNeeded, bool clipToViewport, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&, String&&)>&& completionHandler)
+void WebAutomationSessionProxy::takeScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandle, bool scrollIntoViewIfNeeded, bool clipToViewport, CompletionHandler<void(std::optional<WebCore::ShareableBitmapHandle>&&, String&&)>&& completionHandler)
 {
-    documentRectForScreenshot(pageID, frameID, nodeHandle, scrollIntoViewIfNeeded, clipToViewport, [pageID, completionHandler = WTF::move(completionHandler)](std::optional<String> errorString, WebCore::IntRect&& snapshotRect) mutable {
+    documentRectForScreenshot(pageID, frameID, WTF::move(nodeHandle), scrollIntoViewIfNeeded, clipToViewport, [pageID, completionHandler = WTF::move(completionHandler)](std::optional<String> errorString, WebCore::IntRect&& snapshotRect) mutable {
         if (errorString)
             return completionHandler(std::nullopt, WTF::move(*errorString));
 
@@ -1962,9 +1965,9 @@ void WebAutomationSessionProxy::takeScreenshot(WebCore::PageIdentifier pageID, s
     });
 }
 
-void WebAutomationSessionProxy::snapshotRectForScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, bool scrollIntoViewIfNeeded, bool clipToViewport, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&)>&& completionHandler)
+void WebAutomationSessionProxy::snapshotRectForScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandle, bool scrollIntoViewIfNeeded, bool clipToViewport, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&)>&& completionHandler)
 {
-    documentRectForScreenshot(pageID, frameID, nodeHandle, scrollIntoViewIfNeeded, clipToViewport, [pageID, completionHandler = WTF::move(completionHandler)](std::optional<String> errorString, WebCore::IntRect&& rect) mutable {
+    documentRectForScreenshot(pageID, frameID, WTF::move(nodeHandle), scrollIntoViewIfNeeded, clipToViewport, [pageID, completionHandler = WTF::move(completionHandler)](std::optional<String> errorString, WebCore::IntRect&& rect) mutable {
         if (errorString)
             return completionHandler(WTF::move(errorString), { });
 
@@ -1978,8 +1981,9 @@ void WebAutomationSessionProxy::snapshotRectForScreenshot(WebCore::PageIdentifie
     });
 }
 
-void WebAutomationSessionProxy::documentRectForScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& nodeHandle, bool scrollIntoViewIfNeeded, bool clipToViewport, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&)>&& completionHandler)
+void WebAutomationSessionProxy::documentRectForScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandleMoveIn, bool scrollIntoViewIfNeeded, bool clipToViewport, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&)>&& completionHandler)
 {
+    const String nodeHandle { WTF::move(nodeHandleMoveIn) };
     RefPtr page = WebProcess::singleton().webPage(pageID);
     if (!page) {
         String windowNotFoundErrorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
@@ -2049,7 +2053,7 @@ void WebAutomationSessionProxy::getCookiesForFrame(WebCore::PageIdentifier pageI
     completionHandler(std::nullopt, foundCookies);
 }
 
-void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, const String& cookieName, CompletionHandler<void(std::optional<String>)>&& completionHandler)
+void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& cookieName, CompletionHandler<void(std::optional<String>)>&& completionHandler)
 {
     RefPtr page = WebProcess::singleton().webPage(pageID);
     if (!page) {
@@ -2067,7 +2071,7 @@ void WebAutomationSessionProxy::deleteCookie(WebCore::PageIdentifier pageID, std
         return;
     }
 
-    protect(page->corePage()->cookieJar())->deleteCookie(*document, document->cookieURL(), cookieName, [completionHandler = WTF::move(completionHandler)] () mutable {
+    protect(page->corePage()->cookieJar())->deleteCookie(*document, document->cookieURL(), String { WTF::move(cookieName) }, [completionHandler = WTF::move(completionHandler)] mutable {
         completionHandler(std::nullopt);
     });
 }

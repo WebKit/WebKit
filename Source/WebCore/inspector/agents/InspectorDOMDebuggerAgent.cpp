@@ -185,7 +185,7 @@ void InspectorDOMDebuggerAgent::mainFrameNavigated()
         m_pauseOnAllAnimationFramesBreakpoint->resetHitCount();
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setEventBreakpoint(Inspector::Protocol::DOMDebugger::EventBreakpointType breakpointType, const String& eventName, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, RefPtr<JSON::Object>&& options)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setEventBreakpoint(Inspector::Protocol::DOMDebugger::EventBreakpointType breakpointType, StringImpl* eventName, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, RefPtr<JSON::Object>&& options)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -193,7 +193,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setEventBrea
     if (!breakpoint)
         return makeUnexpected(errorString);
 
-    if (!eventName.isEmpty()) {
+    if (!isEmpty(eventName)) {
         if (breakpointType == Inspector::Protocol::DOMDebugger::EventBreakpointType::Listener) {
             EventBreakpoint eventBreakpoint;
             eventBreakpoint.eventName = eventName;
@@ -247,11 +247,11 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setEventBrea
     return makeUnexpected("Not supported"_s);
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::removeEventBreakpoint(Inspector::Protocol::DOMDebugger::EventBreakpointType breakpointType, const String& eventName, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::removeEventBreakpoint(Inspector::Protocol::DOMDebugger::EventBreakpointType breakpointType, StringImpl* eventName, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex)
 {
     Inspector::Protocol::ErrorString errorString;
 
-    if (!eventName.isEmpty()) {
+    if (!isEmpty(eventName)) {
         if (breakpointType == Inspector::Protocol::DOMDebugger::EventBreakpointType::Listener) {
             EventBreakpoint eventBreakpoint;
             eventBreakpoint.eventName = eventName;
@@ -504,7 +504,7 @@ void InspectorDOMDebuggerAgent::willSendRequestOfType(Inspector::InspectorDebugg
     willSendRequest(debuggerAgent, request);
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setURLBreakpoint(const String& url, std::optional<bool>&& isRegex, RefPtr<JSON::Object>&& options)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setURLBreakpoint(StringImpl* url, std::optional<bool>&& isRegex, RefPtr<JSON::Object>&& options)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -512,7 +512,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setURLBreakp
     if (!breakpoint)
         return makeUnexpected(errorString);
 
-    if (url.isEmpty()) {
+    if (isEmpty(url)) {
         if (m_pauseOnAllURLsBreakpoint)
             return makeUnexpected("Breakpoint for all URLs already exists"_s);
         m_pauseOnAllURLsBreakpoint = WTF::move(breakpoint);
@@ -521,16 +521,16 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::setURLBreakp
 
     bool isRegexBreakpoint = isRegex && *isRegex;
     auto searchType = isRegexBreakpoint ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ContainsString;
-    auto searcher = ContentSearchUtilities::createSearcherForString(url.impl(), searchType, ContentSearchUtilities::SearchCaseSensitive::No);
+    auto searcher = ContentSearchUtilities::createSearcherForString(url, searchType, ContentSearchUtilities::SearchCaseSensitive::No);
     if (!m_urlBreakpoints.appendIfNotContains(URLBreakpoint { url, isRegexBreakpoint, breakpoint.releaseNonNull(), WTF::move(searcher) }))
         return makeUnexpected("Breakpoint for given url and given isRegex already exists"_s);
 
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::removeURLBreakpoint(const String& url, std::optional<bool>&& isRegex)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMDebuggerAgent::removeURLBreakpoint(StringImpl* url, std::optional<bool>&& isRegex)
 {
-    if (url.isEmpty()) {
+    if (isEmpty(url)) {
         if (!m_pauseOnAllURLsBreakpoint)
             return makeUnexpected("Breakpoint for all URLs missing"_s);
         m_pauseOnAllURLsBreakpoint = nullptr;

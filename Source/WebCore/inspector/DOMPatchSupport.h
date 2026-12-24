@@ -47,7 +47,7 @@ class DOMPatchSupport final {
 public:
     DOMPatchSupport(DOMEditor&, Document&);
 
-    void patchDocument(const String& markup);
+    void patchDocument(StringImpl* markup);
     ExceptionOr<Node*> patchNode(Node&, const String& markup);
 
 private:

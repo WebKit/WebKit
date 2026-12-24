@@ -41,7 +41,7 @@ _PRIMITIVE_TO_CPP_NAME_MAP = {
     'boolean': 'bool',
     'integer': 'int',
     'number': 'double',
-    'string': 'String',
+    'string': 'RefPtr<StringImpl>',
     'object': 'JSON::Object',
     'array': 'JSON::Array',
     'any': 'JSON::Value'
@@ -86,16 +86,16 @@ class CppGenerator(Generator):
 
         raise ValueError("unknown type")
 
-    # JSON::ObjectBase::setString() takes a RefPtr<StringImpl>: pass a String argument's impl.
+    # JSON::ObjectBase::setString() takes a RefPtr<StringImpl>: move a string argument in.
     @staticmethod
     def cpp_setter_argument(setter, expression):
         if setter != 'setString':
             return expression
         if expression.startswith(('WTF::move(', 'std::get<')) or 'getEnumConstantValue(' in expression:
-            return '%s.releaseImpl()' % expression
+            return expression
         if expression.startswith('*'):
-            return '%s->impl()' % expression[1:]
-        return '%s.impl()' % expression
+            return 'WTF::move(%s)' % expression
+        return 'WTF::move(%s)' % expression
 
     @staticmethod
     def cpp_setter_method_for_type(_type):
@@ -161,7 +161,7 @@ class CppGenerator(Generator):
             return 'Ref<JSON::Value>&&'
 
         if _type.qualified_name() == 'string':
-            return 'const %s&' % CppGenerator.cpp_name_for_primitive_type(_type)
+            return '%s&&' % CppGenerator.cpp_name_for_primitive_type(_type)
 
         if isinstance(_type, EnumType):
             if _type.is_anonymous:
@@ -201,7 +201,7 @@ class CppGenerator(Generator):
             return 'Ref<JSON::Value>&&'
 
         if _type.qualified_name() == 'string':
-            return 'const %s&' % CppGenerator.cpp_name_for_primitive_type(_type)
+            return 'StringImpl*'
 
         if isinstance(_type, EnumType):
             cpp_name = 'Protocol::%s::%s' % (_type.type_domain().domain_name, _type.raw_name())
@@ -289,7 +289,7 @@ class CppGenerator(Generator):
             return 'Ref<JSON::Value>&&'
 
         if _type.qualified_name() == 'string':
-            return 'const %s&' % CppGenerator.cpp_name_for_primitive_type(_type)
+            return '%s&&' % CppGenerator.cpp_name_for_primitive_type(_type)
 
         if isinstance(_type, EnumType):
             cpp_name = 'Protocol::%s::%s' % (_type.type_domain().domain_name, _type.raw_name())
@@ -344,7 +344,7 @@ class CppGenerator(Generator):
             if is_nullable or use_nullable_value:
                 cpp_name = CppGenerator.cpp_name_for_primitive_type(_type)
             else:
-                return 'const %s&' % CppGenerator.cpp_name_for_primitive_type(_type)
+                return '%s&&' % CppGenerator.cpp_name_for_primitive_type(_type)
         elif isinstance(_type, EnumType):
             cpp_name = 'Protocol::%s::%s' % (_type.type_domain().domain_name, _type.raw_name())
         elif isinstance(_type, PrimitiveType):

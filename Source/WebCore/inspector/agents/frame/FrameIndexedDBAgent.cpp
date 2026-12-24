@@ -45,7 +45,7 @@ FrameIndexedDBAgent::FrameIndexedDBAgent(FrameAgentContext& context)
 
 FrameIndexedDBAgent::~FrameIndexedDBAgent() = default;
 
-Inspector::Protocol::ErrorStringOr<Ref<LocalFrame>> FrameIndexedDBAgent::frameForSecurityOrigin(const String& securityOrigin)
+Inspector::Protocol::ErrorStringOr<Ref<LocalFrame>> FrameIndexedDBAgent::frameForSecurityOrigin(StringView securityOrigin)
 {
     Ref frame = m_inspectedFrame.get();
     RefPtr document = frame->document();

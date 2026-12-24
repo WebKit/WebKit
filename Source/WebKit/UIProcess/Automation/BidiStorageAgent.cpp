@@ -120,14 +120,14 @@ Ref<ProtocolCookie> BidiStorageAgent::serializeCookie(const WebCore::Cookie& coo
     // so the original bytes are not available here.
     auto value = BytesValue::create()
         .setType(BytesValueType::String)
-        .setValue(cookie.value)
+        .setValue(cookie.value.impl())
         .release();
 
     auto result = ProtocolCookie::create()
-        .setName(cookie.name)
+        .setName(cookie.name.impl())
         .setValue(WTF::move(value))
-        .setDomain(domainForCookie(cookie))
-        .setPath(cookie.path)
+        .setDomain(domainForCookie(cookie).releaseImpl())
+        .setPath(cookie.path.impl())
         .setSize(static_cast<int>(std::min<uint64_t>(sizeForCookie(cookie), std::numeric_limits<int>::max())))
         .setHttpOnly(cookie.httpOnly)
         .setSecure(cookie.secure)
@@ -311,14 +311,14 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
             // https://w3c.github.io/webdriver-bidi/#get-a-navigable. The context may be a child frame in another
             // web process with site isolation; the frame's page, and so its data store, is known in the UI process.
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(context.isEmpty(), FrameNotFound);
-            auto handles = session->extractBrowsingContextHandles(context);
+            auto handles = session->extractBrowsingContextHandles(context.impl());
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!handles, FrameNotFound);
             // extractBrowsingContextHandles() has already checked that a child frame exists and belongs to the page.
-            RefPtr page = session->webPageProxyForHandle(handles->first);
+            RefPtr page = session->webPageProxyForHandle(handles->first.impl());
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, FrameNotFound);
 
             // The navigable's storage partition is its user context's cookie store, which WebKit does not partition by origin.
-            partitionKey->setUserContext(browserAgent.userContextForPage(*page));
+            partitionKey->setUserContext(browserAgent.userContextForPage(*page).releaseImpl());
             return BidiStoragePartition { protect(page->websiteDataStore()), WTF::move(partitionKey), { } };
         }
     }
@@ -339,7 +339,7 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
         }
     }
 
-    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.impl()), NoSuchUserContext);
     RefPtr dataStore = browserAgent.dataStoreForUserContext(userContext);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!dataStore, NoSuchStoragePartition);
 
@@ -352,7 +352,7 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
         partitionKey->setSourceOrigin(sourceOriginURL.protocolHostAndPort());
     }
 
-    partitionKey->setUserContext(userContext);
+    partitionKey->setUserContext(userContext.impl());
     return BidiStoragePartition { dataStore.releaseNonNull(), WTF::move(partitionKey), WTF::move(sourceOriginHost) };
 }
 

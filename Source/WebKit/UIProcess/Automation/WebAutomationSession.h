@@ -151,7 +151,7 @@ public:
 
 using AutomationCompletionHandler = WTF::CompletionHandler<void(std::optional<AutomationCommandError>)>;
 
-using PageAndFrameHandle = std::pair<Inspector::Protocol::Automation::BrowsingContextHandle, Inspector::Protocol::Automation::FrameHandle>;
+using PageAndFrameHandle = std::pair<String, String>;
 
 class WebAutomationSession final : public API::ObjectImpl<API::Object::Type::AutomationSession>
     , public IPC::MessageReceiver
@@ -225,10 +225,10 @@ public:
     void bidiSubscriptionsDidChange();
     // browsingContext.navigate: loads `url` in the page, or in `frameHandle`'s frame when it is not empty, and resolves with the
     // requested URL and the navigation id. Unlike the classic command, a navigation that fails or whose context closes is an error.
-    void navigateBrowsingContextForBidi(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const String& url, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<String, String>&&);
+    void navigateBrowsingContextForBidi(const String&, const String&, const String& url, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
     // browsingContext.reload: reloads the page, or `frameHandle`'s frame when it is not empty, with the same completion as navigate.
     enum class IgnoreCache : bool { No, Yes };
-    void reloadBrowsingContextForBidi(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, IgnoreCache, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<String, String>&&);
+    void reloadBrowsingContextForBidi(const String&, const String&, IgnoreCache, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
     void navigationStartedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void navigationCommittedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     // The load event of a document that script reopened with document.open(), after its frame's load had ended.
@@ -294,7 +294,7 @@ public:
 #if ENABLE(WEBDRIVER_WHEEL_INTERACTIONS)
     void simulateWheelInteraction(WebPageProxy&, const WebCore::IntPoint& locationInView, const WebCore::IntSize& delta, AutomationCompletionHandler&&) override;
 #endif
-    void viewportInViewCenterPointOfElement(WebPageProxy&, std::optional<WebCore::FrameIdentifier>, const Inspector::Protocol::Automation::NodeHandle&, NodeHandleKind, Function<void(std::optional<WebCore::IntPoint>, std::optional<AutomationCommandError>)>&&) override;
+    void viewportInViewCenterPointOfElement(WebPageProxy&, std::optional<WebCore::FrameIdentifier>, const String&, NodeHandleKind, Function<void(std::optional<WebCore::IntPoint>, std::optional<AutomationCommandError>)>&&) override;
 
 #endif // ENABLE(WEBDRIVER_ACTIONS_API)
 
@@ -304,97 +304,97 @@ public:
 
     // Platform: Generic
     void getBrowsingContexts(Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::BrowsingContext>>>&&) override;
-    void getBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, Inspector::CommandCallback<Ref<Inspector::Protocol::Automation::BrowsingContext>>&&) override;
-    void createBrowsingContext(std::optional<Inspector::Protocol::Automation::BrowsingContextPresentation>&&, Inspector::CommandCallbackOf<String, Inspector::Protocol::Automation::BrowsingContextPresentation>&&) override;
-    void closeBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, Inspector::CommandCallback<void>&&) override;
+    void getBrowsingContext(StringImpl*, Inspector::CommandCallback<Ref<Inspector::Protocol::Automation::BrowsingContext>>&&) override;
+    void createBrowsingContext(std::optional<Inspector::Protocol::Automation::BrowsingContextPresentation>&&, Inspector::CommandCallbackOf<RefPtr<StringImpl>, Inspector::Protocol::Automation::BrowsingContextPresentation>&&) override;
+    void closeBrowsingContext(StringImpl*, Inspector::CommandCallback<void>&&) override;
     Inspector::CommandResult<void> deleteSession() override;
-    void resolveBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::CommandCallback<void>&&) override;
-    void switchToBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::CommandCallback<void>&&) override;
-    void setWindowFrameOfBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, RefPtr<JSON::Object>&& origin, RefPtr<JSON::Object>&& size, Inspector::CommandCallback<void>&&) override;
-    void setPageZoomFactorOfBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, double zoomFactor, Inspector::CommandCallback<void>&&) override;
-    void maximizeWindowOfBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, Inspector::CommandCallback<void>&&) override;
-    void hideWindowOfBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, Inspector::CommandCallback<void>&&) override;
-    void navigateBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, const String& url, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
-    void goBackInBrowsingContext(const String&, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
-    void goForwardInBrowsingContext(const String&, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
-    void traverseHistoryInBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, int delta, Inspector::CommandCallback<void>&&);
-    void reloadBrowsingContext(const String&, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
-    void waitForNavigationToComplete(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
-    void evaluateJavaScriptFunction(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const String& function, Ref<JSON::Array>&& arguments, std::optional<bool>&& expectsImplicitCallbackArgument, std::optional<bool>&& forceUserGesture, std::optional<double>&& callbackTimeout, Inspector::CommandCallback<String>&&) override;
-    void locateNodesForBidi(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const String& locator, std::optional<Vector<String>>&& startNodeIdentifiers, std::optional<uint64_t> maxNodeCount, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, std::optional<WebCore::FrameIdentifier> containerFrameID, Inspector::CommandCallback<String>&&);
+    void resolveBrowsingContext(StringImpl*, StringImpl*, Inspector::CommandCallback<void>&&) override;
+    void switchToBrowsingContext(StringImpl*, StringImpl*, Inspector::CommandCallback<void>&&) override;
+    void setWindowFrameOfBrowsingContext(StringImpl*, RefPtr<JSON::Object>&& origin, RefPtr<JSON::Object>&& size, Inspector::CommandCallback<void>&&) override;
+    void setPageZoomFactorOfBrowsingContext(StringImpl*, double zoomFactor, Inspector::CommandCallback<void>&&) override;
+    void maximizeWindowOfBrowsingContext(StringImpl*, Inspector::CommandCallback<void>&&) override;
+    void hideWindowOfBrowsingContext(StringImpl*, Inspector::CommandCallback<void>&&) override;
+    void navigateBrowsingContext(StringImpl*, StringImpl* url, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
+    void goBackInBrowsingContext(StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
+    void goForwardInBrowsingContext(StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
+    void traverseHistoryInBrowsingContext(const String&, int delta, Inspector::CommandCallback<void>&&);
+    void reloadBrowsingContext(StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
+    void waitForNavigationToComplete(StringImpl*, StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
+    void evaluateJavaScriptFunction(StringImpl*, StringImpl*, StringImpl* function, Ref<JSON::Array>&& arguments, std::optional<bool>&& expectsImplicitCallbackArgument, std::optional<bool>&& forceUserGesture, std::optional<double>&& callbackTimeout, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void locateNodesForBidi(const String&, const String&, const String& locator, std::optional<Vector<String>>&& startNodeIdentifiers, std::optional<uint64_t> maxNodeCount, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, std::optional<WebCore::FrameIdentifier> containerFrameID, Inspector::CommandCallback<String>&&);
 #if ENABLE(WEBDRIVER_BIDI)
-    void evaluateBidiScript(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const String& expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
-    void releaseBidiHandles(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, std::optional<RealmIdentifier> expectedRealmIdentifier, Vector<String>&&, Inspector::CommandCallback<void>&&);
-    void getBidiRealmInfo(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, CompletionHandler<void(std::optional<RealmIdentifier>&&)>&&);
-    void evaluateBidiCallFunction(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, std::optional<RealmIdentifier>, const String& functionDeclaration, Ref<JSON::Array>&& arguments, RefPtr<JSON::Object>&& thisValue, HashSet<String>&& channelNames, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
+    void evaluateBidiScript(const String&, const String&, StringImpl* expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
+    void releaseBidiHandles(const String&, const String&, std::optional<RealmIdentifier> expectedRealmIdentifier, Vector<String>&&, Inspector::CommandCallback<void>&&);
+    void getBidiRealmInfo(const String&, const String&, CompletionHandler<void(std::optional<RealmIdentifier>&&)>&&);
+    void evaluateBidiCallFunction(const String&, const String&, std::optional<RealmIdentifier>, StringImpl* functionDeclaration, Ref<JSON::Array>&& arguments, RefPtr<JSON::Object>&& thisValue, HashSet<String>&& channelNames, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
 #endif
-    void performMouseInteraction(const Inspector::Protocol::Automation::BrowsingContextHandle&, Ref<JSON::Object>&& requestedPosition, Inspector::Protocol::Automation::MouseButton, Inspector::Protocol::Automation::MouseInteraction, Ref<JSON::Array>&& keyModifiers, Inspector::CommandCallback<Ref<Inspector::Protocol::Automation::Point>>&&) override;
-    void performKeyboardInteractions(const Inspector::Protocol::Automation::BrowsingContextHandle&, Ref<JSON::Array>&& interactions, Inspector::CommandCallback<void>&&) override;
-    void performInteractionSequence(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Ref<JSON::Array>&& sources, Ref<JSON::Array>&& steps, Inspector::CommandCallback<void>&&) override;
-    void cancelInteractionSequence(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::CommandCallback<void>&&) override;
-    void takeScreenshot(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const Inspector::Protocol::Automation::NodeHandle&, std::optional<bool>&& scrollIntoViewIfNeeded, std::optional<bool>&& clipToViewport, Inspector::CommandCallback<String>&&) override;
+    void performMouseInteraction(StringImpl*, Ref<JSON::Object>&& requestedPosition, Inspector::Protocol::Automation::MouseButton, Inspector::Protocol::Automation::MouseInteraction, Ref<JSON::Array>&& keyModifiers, Inspector::CommandCallback<Ref<Inspector::Protocol::Automation::Point>>&&) override;
+    void performKeyboardInteractions(StringImpl*, Ref<JSON::Array>&& interactions, Inspector::CommandCallback<void>&&) override;
+    void performInteractionSequence(StringImpl*, StringImpl*, Ref<JSON::Array>&& sources, Ref<JSON::Array>&& steps, Inspector::CommandCallback<void>&&) override;
+    void cancelInteractionSequence(StringImpl*, StringImpl*, Inspector::CommandCallback<void>&&) override;
+    void takeScreenshot(StringImpl*, StringImpl*, StringImpl*, std::optional<bool>&& scrollIntoViewIfNeeded, std::optional<bool>&& clipToViewport, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
 #if ENABLE(WEBDRIVER_BIDI)
-    void captureBidiScreenshot(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, const String& mimeType, std::optional<double>&& quality, Inspector::CommandCallback<String>&&);
+    void captureBidiScreenshot(const String&, const String&, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, const String& mimeType, std::optional<double>&& quality, Inspector::CommandCallback<RefPtr<StringImpl>>&&);
 #endif
-    void resolveChildFrameHandle(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, std::optional<int>&& ordinal, const String& name, const Inspector::Protocol::Automation::NodeHandle&, Inspector::CommandCallback<String>&&) override;
-    void resolveParentFrameHandle(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::CommandCallback<String>&&) override;
-    void computeElementLayout(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const Inspector::Protocol::Automation::NodeHandle&, std::optional<bool>&& scrollIntoViewIfNeeded, Inspector::Protocol::Automation::CoordinateSystem, Inspector::CommandCallbackOf<Ref<Inspector::Protocol::Automation::Rect>, RefPtr<Inspector::Protocol::Automation::Point>, bool>&&) override;
-    void getComputedRole(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const Inspector::Protocol::Automation::NodeHandle&, Inspector::CommandCallback<String>&&) override;
-    void getComputedLabel(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const Inspector::Protocol::Automation::NodeHandle&, Inspector::CommandCallback<String>&&) override;
-    void consumeUserActivation(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::CommandCallback<bool>&&) override;
-    void selectOptionElement(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const Inspector::Protocol::Automation::NodeHandle&, Inspector::CommandCallback<void>&&) override;
-    Inspector::CommandResult<bool> isShowingJavaScriptDialog(const Inspector::Protocol::Automation::BrowsingContextHandle&) override;
-    Inspector::CommandResult<Inspector::Protocol::Automation::JavaScriptDialogType> typeOfCurrentJavaScriptDialog(const Inspector::Protocol::Automation::BrowsingContextHandle&) override;
-    Inspector::CommandResult<void> dismissCurrentJavaScriptDialog(const Inspector::Protocol::Automation::BrowsingContextHandle&) override;
-    Inspector::CommandResult<void> acceptCurrentJavaScriptDialog(const Inspector::Protocol::Automation::BrowsingContextHandle&) override;
-    Inspector::CommandResult<String> messageOfCurrentJavaScriptDialog(const Inspector::Protocol::Automation::BrowsingContextHandle&) override;
-    Inspector::CommandResult<void> setUserInputForCurrentJavaScriptPrompt(const Inspector::Protocol::Automation::BrowsingContextHandle&, const String& text) override;
-    Inspector::CommandResult<void> setFilesToSelectForFileUpload(const Inspector::Protocol::Automation::BrowsingContextHandle&, Ref<JSON::Array>&& filenames, RefPtr<JSON::Array>&& fileContents) override;
-    void setFilesForInputFileUpload(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, const Inspector::Protocol::Automation::NodeHandle&, Ref<JSON::Array>&& filenames, Inspector::CommandCallback<void>&&) override;
-    void getAllCookies(const Inspector::Protocol::Automation::BrowsingContextHandle&, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::Cookie>>>&&) override;
-    void deleteSingleCookie(const Inspector::Protocol::Automation::BrowsingContextHandle&, const String& cookieName, Inspector::CommandCallback<void>&&) override;
-    void addSingleCookie(const Inspector::Protocol::Automation::BrowsingContextHandle&, Ref<JSON::Object>&& cookie, Inspector::CommandCallback<void>&&) override;
-    void deleteAllCookies(const Inspector::Protocol::Automation::BrowsingContextHandle&, Inspector::CommandCallback<void>&&) override;
+    void resolveChildFrameHandle(StringImpl*, StringImpl*, std::optional<int>&& ordinal, StringImpl* name, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void resolveParentFrameHandle(StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void computeElementLayout(StringImpl*, StringImpl*, StringImpl*, std::optional<bool>&& scrollIntoViewIfNeeded, Inspector::Protocol::Automation::CoordinateSystem, Inspector::CommandCallbackOf<Ref<Inspector::Protocol::Automation::Rect>, RefPtr<Inspector::Protocol::Automation::Point>, bool>&&) override;
+    void getComputedRole(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void getComputedLabel(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void consumeUserActivation(StringImpl*, StringImpl*, Inspector::CommandCallback<bool>&&) override;
+    void selectOptionElement(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<void>&&) override;
+    Inspector::CommandResult<bool> isShowingJavaScriptDialog(StringImpl*) override;
+    Inspector::CommandResult<Inspector::Protocol::Automation::JavaScriptDialogType> typeOfCurrentJavaScriptDialog(StringImpl*) override;
+    Inspector::CommandResult<void> dismissCurrentJavaScriptDialog(StringImpl*) override;
+    Inspector::CommandResult<void> acceptCurrentJavaScriptDialog(StringImpl*) override;
+    Inspector::CommandResult<RefPtr<StringImpl>> messageOfCurrentJavaScriptDialog(StringImpl*) override;
+    Inspector::CommandResult<void> setUserInputForCurrentJavaScriptPrompt(StringImpl*, StringImpl* text) override;
+    Inspector::CommandResult<void> setFilesToSelectForFileUpload(StringImpl*, Ref<JSON::Array>&& filenames, RefPtr<JSON::Array>&& fileContents) override;
+    void setFilesForInputFileUpload(StringImpl*, StringImpl*, StringImpl*, Ref<JSON::Array>&& filenames, Inspector::CommandCallback<void>&&) override;
+    void getAllCookies(StringImpl*, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::Cookie>>>&&) override;
+    void deleteSingleCookie(StringImpl*, StringImpl* cookieName, Inspector::CommandCallback<void>&&) override;
+    void addSingleCookie(StringImpl*, Ref<JSON::Object>&& cookie, Inspector::CommandCallback<void>&&) override;
+    void deleteAllCookies(StringImpl*, Inspector::CommandCallback<void>&&) override;
     Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::SessionPermissionData>>> getSessionPermissions() override;
     Inspector::CommandResult<void> setSessionPermissions(Ref<JSON::Array>&&) override;
 
-    Inspector::CommandResult<String /* authenticatorId */> addVirtualAuthenticator(const String& browsingContextHandle, Ref<JSON::Object>&& authenticator) override;
-    Inspector::CommandResult<void> removeVirtualAuthenticator(const String& browsingContextHandle, const String& authenticatorId) override;
-    Inspector::CommandResult<void> addVirtualAuthenticatorCredential(const String& browsingContextHandle, const String& authenticatorId, Ref<JSON::Object>&& credential) override;
-    Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::VirtualAuthenticatorCredential>> /* credentials */> getVirtualAuthenticatorCredentials(const String& browsingContextHandle, const String& authenticatorId) override;
-    Inspector::CommandResult<void> removeVirtualAuthenticatorCredential(const String& browsingContextHandle, const String& authenticatorId, const String& credentialId) override;
-    Inspector::CommandResult<void> removeAllVirtualAuthenticatorCredentials(const String& browsingContextHandle, const String& authenticatorId) override;
-    Inspector::CommandResult<void> setVirtualAuthenticatorUserVerified(const String& browsingContextHandle, const String& authenticatorId, bool isUserVerified) override;
-    Inspector::CommandResult<void> generateTestReport(const String& browsingContextHandle, const String& message, const String& group) override;
+    Inspector::CommandResult<RefPtr<StringImpl> /* authenticatorId */> addVirtualAuthenticator(StringImpl* browsingContextHandle, Ref<JSON::Object>&& authenticator) override;
+    Inspector::CommandResult<void> removeVirtualAuthenticator(StringImpl* browsingContextHandle, StringImpl* authenticatorId) override;
+    Inspector::CommandResult<void> addVirtualAuthenticatorCredential(StringImpl* browsingContextHandle, StringImpl* authenticatorId, Ref<JSON::Object>&& credential) override;
+    Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::VirtualAuthenticatorCredential>> /* credentials */> getVirtualAuthenticatorCredentials(StringImpl* browsingContextHandle, StringImpl* authenticatorId) override;
+    Inspector::CommandResult<void> removeVirtualAuthenticatorCredential(StringImpl* browsingContextHandle, StringImpl* authenticatorId, StringImpl* credentialId) override;
+    Inspector::CommandResult<void> removeAllVirtualAuthenticatorCredentials(StringImpl* browsingContextHandle, StringImpl* authenticatorId) override;
+    Inspector::CommandResult<void> setVirtualAuthenticatorUserVerified(StringImpl* browsingContextHandle, StringImpl* authenticatorId, bool isUserVerified) override;
+    Inspector::CommandResult<void> generateTestReport(StringImpl* browsingContextHandle, StringImpl* message, StringImpl* group) override;
 
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
-    void loadWebExtension(const Inspector::Protocol::Automation::WebExtensionResourceOptions, const String& resource, Inspector::CommandCallback<String>&&) override;
-    void unloadWebExtension(const String& identifier, Inspector::CommandCallback<void>&&) override;
-    void getWebExtensionPages(const String& identifier, Inspector::CommandCallbackOf<String, Ref<JSON::ArrayOf<Inspector::Protocol::Automation::WebExtensionPage>>>&&) override;
+    void loadWebExtension(const Inspector::Protocol::Automation::WebExtensionResourceOptions, StringImpl* resource, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void unloadWebExtension(StringImpl* identifier, Inspector::CommandCallback<void>&&) override;
+    void getWebExtensionPages(StringImpl* identifier, Inspector::CommandCallbackOf<RefPtr<StringImpl>, Ref<JSON::ArrayOf<Inspector::Protocol::Automation::WebExtensionPage>>>&&) override;
 
     bool canLoadWebExtension() const;
     bool canUnloadWebExtension() const;
-    void loadWebExtensionWithOptions(API::AutomationSessionWebExtensionResourceOptions, const String& resource, CompletionHandler<void(const String&)>&&);
-    void unloadWebExtensionWithIdentifier(const String& identifier, CompletionHandler<void(bool)>&&);
+    void loadWebExtensionWithOptions(API::AutomationSessionWebExtensionResourceOptions, StringImpl* resource, CompletionHandler<void(const String&)>&&);
+    void unloadWebExtensionWithIdentifier(StringImpl* identifier, CompletionHandler<void(bool)>&&);
 #endif
-    void setStorageAccessPermissionState(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&, Inspector::Protocol::Automation::PermissionState, Inspector::CommandCallback<void>&&) override;
-    void setStorageAccessPolicy(const Inspector::Protocol::Automation::BrowsingContextHandle&, bool blocked, Inspector::CommandCallback<void>&&) override;
+    void setStorageAccessPermissionState(StringImpl*, StringImpl*, Inspector::Protocol::Automation::PermissionState, Inspector::CommandCallback<void>&&) override;
+    void setStorageAccessPolicy(StringImpl*, bool blocked, Inspector::CommandCallback<void>&&) override;
 
 #if ENABLE(WEBDRIVER_BIDI)
-    Inspector::CommandResult<void> processBidiMessage(const String&) override;
+    Inspector::CommandResult<void> processBidiMessage(StringImpl*) override;
     Inspector::CommandResult<void> emitActiveBidiScriptRealmCreatedEvents() override;
     void sendBidiMessage(const String&);
     WebDriverBidiProcessor& bidiProcessor() const LIFETIME_BOUND { return m_bidiProcessor; }
 #endif
 
 #if ENABLE(REMOTE_INSPECTOR)
-    Inspector::CommandResult<void> sendInspectorMessage(const Inspector::Protocol::Automation::BrowsingContextHandle&, const String& message) override;
+    Inspector::CommandResult<void> sendInspectorMessage(StringImpl*, StringImpl* message) override;
 #endif
 
-    void performApplicationCommand(const Inspector::Protocol::Automation::BrowsingContextHandle&, const String& commandName, const String& arguments, Inspector::CommandCallback<String>&&) override;
+    void performApplicationCommand(StringImpl*, StringImpl* commandName, StringImpl* arguments, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
 
 #if PLATFORM(MAC)
-    void inspectBrowsingContext(const Inspector::Protocol::Automation::BrowsingContextHandle&, std::optional<bool>&& enableAutoCapturing, Inspector::CommandCallback<void>&&) override;
+    void inspectBrowsingContext(StringImpl*, std::optional<bool>&& enableAutoCapturing, Inspector::CommandCallback<void>&&) override;
 #endif
 
     // Event Simulation Support.
@@ -423,8 +423,8 @@ public:
     void transferKnownNodeReferences(WebCore::FrameIdentifier oldFrameID, WebCore::FrameIdentifier newFrameID);
 
     Vector<Ref<WebPageProxy>> pagesControlledByAutomation() const;
-    RefPtr<WebPageProxy> webPageProxyForHandle(const String&);
-    std::optional<WebCore::FrameIdentifier> webFrameIDForHandle(const String&, bool& frameNotFound);
+    RefPtr<WebPageProxy> webPageProxyForHandle(StringImpl*);
+    std::optional<WebCore::FrameIdentifier> webFrameIDForHandle(StringImpl*, bool& frameNotFound);
     static bool isInFrameTreeOfItsPage(const WebFrameProxy&);
     String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
 #if ENABLE(WEBDRIVER_BIDI)
@@ -439,7 +439,7 @@ public:
     String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
     String handleForWebPageProxy(const WebPageProxy&);
 
-    std::expected<PageAndFrameHandle, AutomationCommandError> extractBrowsingContextHandles(const String&);
+    std::expected<PageAndFrameHandle, AutomationCommandError> extractBrowsingContextHandles(StringImpl*);
 
     // https://w3c.github.io/webdriver-bidi/#client-window
     // Each top-level browsing context is reported as its own client window, with an opaque handle minted per page,
@@ -458,7 +458,7 @@ public:
 #if ENABLE(WEBDRIVER_BIDI)
     // For the 'contexts' parameter of BiDi commands, which only take top-level browsing contexts.
     std::expected<Vector<Ref<WebPageProxy>>, AutomationCommandError> pagesForTopLevelBrowsingContexts(const JSON::Array& contexts);
-    bool isValidUserContext(const String& userContextID) const;
+    bool isValidUserContext(StringImpl* userContextID) const;
     std::expected<String, AutomationCommandError> nodeHandleForSharedReference(const JSON::Object& sharedReference) const;
     void setFilesForBidi(const String& pageHandle, const String& frameHandle, const String& nodeHandle, Vector<String>&& paths, AutomationCompletionHandler&&);
 #endif
@@ -686,12 +686,12 @@ private:
 
     // Shared by navigate and reload once the load has been started: records the command's pending navigation and
     // completes `callback` with `requestedURL` and the navigation id when the classic wait for the frame finishes.
-    void awaitNavigationForBidi(WebPageProxy&, WebFrameProxy&, Ref<BidiPendingNavigation>&&, RefPtr<API::Navigation>&& awaitedNavigation, SameDocumentNavigation, const String& requestedURL, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<String, String>&&);
-    RefPtr<WebFrameProxy> frameForBidiHandles(const Inspector::Protocol::Automation::BrowsingContextHandle&, const Inspector::Protocol::Automation::FrameHandle&);
+    void awaitNavigationForBidi(WebPageProxy&, WebFrameProxy&, Ref<BidiPendingNavigation>&&, RefPtr<API::Navigation>&& awaitedNavigation, SameDocumentNavigation, const String& requestedURL, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
+    RefPtr<WebFrameProxy> frameForBidiHandles(const String&, const String&);
 #endif
 
     HashMap<WebPageProxyIdentifier, String> m_webPageHandleMap;
-    HashMap<String, WebPageProxyIdentifier> m_handleWebPageMap;
+    HashMap<RefPtr<StringImpl>, WebPageProxyIdentifier> m_handleWebPageMap;
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
     HashSet<WebPageProxyIdentifier> m_webExtensionPageIdentifiers;
 #endif
@@ -701,7 +701,7 @@ private:
     HashMap<String, WebPageProxyIdentifier> m_clientWindowHandleWebPageMap;
 
     HashMap<WebCore::FrameIdentifier, String> m_webFrameHandleMap;
-    HashMap<String, WebCore::FrameIdentifier> m_handleWebFrameMap;
+    HashMap<RefPtr<StringImpl>, WebCore::FrameIdentifier> m_handleWebFrameMap;
 
     // The authoritative record of every node reference this session has issued, per
     // navigable. It lives here rather than in the web process because a
@@ -732,7 +732,7 @@ private:
 #endif
 
     uint64_t m_nextEvaluateJavaScriptCallbackID { 1 };
-    HashMap<uint64_t, Inspector::CommandCallback<String>> m_evaluateJavaScriptFunctionCallbacks;
+    HashMap<uint64_t, Inspector::CommandCallback<RefPtr<StringImpl>>> m_evaluateJavaScriptFunctionCallbacks;
 #if ENABLE(WEBDRIVER_BIDI)
     HashMap<uint64_t, Inspector::CommandCallbackOf<String, RealmIdentifier>> m_bidiScriptResultCallbacks;
     HashMap<String, HashSet<String>> m_bidiChannelNamesByContext;
@@ -785,7 +785,7 @@ private:
     // Each connected page owns its own InspectorPassthroughChannel so the
     // outgoing event can name its source browsing context.
 #if ENABLE(REMOTE_INSPECTOR)
-    void sendInspectorMessageToClient(const String& browsingContextHandle, const String& message);
+    void sendInspectorMessageToClient(StringImpl* browsingContextHandle, StringImpl* message);
     void disconnectInspectorPassthroughChannel(WebPageProxyIdentifier);
     void disconnectAllInspectorPassthroughChannels();
 

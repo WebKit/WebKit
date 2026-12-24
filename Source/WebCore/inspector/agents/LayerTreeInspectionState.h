@@ -56,8 +56,8 @@ public:
     ~LayerTreeInspectionState();
 
     Ref<JSON::ArrayOf<Inspector::Protocol::LayerTree::Layer>> layersForRenderer(RenderElement&, NOESCAPE const NodeIdProvider&);
-    Inspector::CommandResult<Ref<Inspector::Protocol::LayerTree::CompositingReasons>> reasonsForCompositingLayer(const Inspector::Protocol::LayerTree::LayerId&);
-    Inspector::CommandResult<String> requestContent(const Inspector::Protocol::LayerTree::LayerId&);
+    Inspector::CommandResult<Ref<Inspector::Protocol::LayerTree::CompositingReasons>> reasonsForCompositingLayer(StringImpl*);
+    Inspector::CommandResult<String> requestContent(StringImpl*);
 
     void renderLayerDestroyed(const RenderLayer&);
     void pseudoElementDestroyed(PseudoElement&);
@@ -78,11 +78,11 @@ private:
 
     const LayerTreeInspectionScope m_scope;
 
-    HashMap<const RenderLayer*, Inspector::Protocol::LayerTree::LayerId> m_documentLayerToIdMap;
-    HashMap<Inspector::Protocol::LayerTree::LayerId, InlineWeakPtr<const RenderLayer>> m_idToLayer;
+    HashMap<const RenderLayer*, String> m_documentLayerToIdMap;
+    HashMap<RefPtr<StringImpl>, InlineWeakPtr<const RenderLayer>> m_idToLayer;
 
-    WeakHashMap<PseudoElement, Inspector::Protocol::LayerTree::PseudoElementId, WeakPtrImplWithEventTargetData> m_pseudoElementToIdMap;
-    HashMap<Inspector::Protocol::LayerTree::PseudoElementId, WeakPtr<PseudoElement, WeakPtrImplWithEventTargetData>> m_idToPseudoElement;
+    WeakHashMap<PseudoElement, String, WeakPtrImplWithEventTargetData> m_pseudoElementToIdMap;
+    HashMap<String, WeakPtr<PseudoElement, WeakPtrImplWithEventTargetData>> m_idToPseudoElement;
 };
 
 } // namespace WebCore

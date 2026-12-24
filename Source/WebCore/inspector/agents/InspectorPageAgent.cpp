@@ -163,11 +163,11 @@ void InspectorPageAgent::disableInternal(DisableReason reason)
 
     std::ignore = setShowPaintRects(false);
     std::ignore = setShowRulers(false);
-    std::ignore = overrideUserAgent(nullString());
+    std::ignore = overrideUserAgent(nullString().impl());
     // Under Site Isolation a frontend teardown can be this process going away in a process swap while
     // the override is still live in the page's other processes, so clear it here only. An explicit
     // Page.disable clears it everywhere.
-    setEmulatedMediaInternal(emptyString(), reason == DisableReason::Command ? InspectorBackendClient::EmulatedMediaRelay::Yes : InspectorBackendClient::EmulatedMediaRelay::No);
+    setEmulatedMediaInternal(emptyString().impl(), reason == DisableReason::Command ? InspectorBackendClient::EmulatedMediaRelay::Yes : InspectorBackendClient::EmulatedMediaRelay::No);
     overridePrefersColorScheme(std::nullopt);
 
     auto& inspectedPageSettings = m_inspectedPage->settings();
@@ -219,7 +219,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::reload(std::optiona
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::overrideUserAgent(const String& value)
+Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::overrideUserAgent(StringImpl* value)
 {
     m_userAgentOverride = value;
 
@@ -412,10 +412,10 @@ NODELETE static Inspector::Protocol::Page::CookieSameSitePolicy cookieSameSitePo
 static Ref<Inspector::Protocol::Page::Cookie> buildObjectForCookie(const Cookie& cookie)
 {
     Ref protocolCookie = Inspector::Protocol::Page::Cookie::create()
-        .setName(cookie.name)
-        .setValue(cookie.value)
-        .setDomain(cookie.domain)
-        .setPath(cookie.path)
+        .setName(cookie.name.impl())
+        .setValue(cookie.value.impl())
+        .setDomain(cookie.domain.impl())
+        .setPath(cookie.path.impl())
         .setExpires(cookie.expires.value_or(0))
         .setSession(cookie.session)
         .setHttpOnly(cookie.httpOnly)
@@ -423,7 +423,7 @@ static Ref<Inspector::Protocol::Page::Cookie> buildObjectForCookie(const Cookie&
         .setSameSite(cookieSameSitePolicyJSON(cookie.sameSite))
         .release();
     if (!cookie.partitionKey.isEmpty())
-        protocolCookie->setPartitionKey(cookie.partitionKey);
+        protocolCookie->setPartitionKey(cookie.partitionKey.impl());
 
     return protocolCookie;
 }
@@ -564,9 +564,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setCookie(Ref<JSON:
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::deleteCookie(const String& cookieName, const String& url)
+Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::deleteCookie(StringImpl* cookieName, StringImpl* url)
 {
-    URL parsedURL({ }, url.impl());
+    URL parsedURL({ }, url);
     for (RefPtr frame = &m_inspectedPage->mainFrame(); frame; frame = frame->tree().traverseNext()) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
@@ -595,14 +595,14 @@ void InspectorPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callback
     callback->sendSuccess(buildObjectForFrameTree(localMainFrame.get()));
 }
 
-void InspectorPageAgent::getResourceContent(const Inspector::Protocol::Network::FrameId& frameId, const String& url, Ref<GetResourceContentCallback>&& callbackMoveIn)
+void InspectorPageAgent::getResourceContent(StringImpl* frameId, StringImpl* url, Ref<GetResourceContentCallback>&& callbackMoveIn)
 {
     const Ref callback = WTF::move(callbackMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr frame = assertFrame(errorString, frameId);
     if (!frame) {
-        callback->sendFailure(errorString);
+        callback->sendFailure(WTF::move(errorString));
         return;
     }
 
@@ -614,19 +614,19 @@ void InspectorPageAgent::getResourceContent(const Inspector::Protocol::Network::
     // success with that empty content (the frontend tolerates empty content on this path).
     // Only the return mechanism changed (sync tuple -> async callback) for the Page.json
     // "async" flip required by ProxyingPageAgent's cross-process implementation.
-    ResourceUtilities::resourceContent(errorString, frame.get(), URL({ }, url.impl()), &content, &base64Encoded);
+    ResourceUtilities::resourceContent(errorString, frame.get(), URL({ }, url), &content, &base64Encoded);
 
-    callback->sendSuccess(content, base64Encoded);
+    callback->sendSuccess(content.impl(), base64Encoded);
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setBootstrapScript(const String& source)
+Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setBootstrapScript(StringImpl* source)
 {
     m_bootstrapScript = source;
 
     return { };
 }
 
-void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::FrameId& frameId, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Inspector::Protocol::Network::RequestId& requestId, Ref<SearchInResourceCallback>&& callbackMoveIn)
+void InspectorPageAgent::searchInResource(StringImpl* frameId, StringImpl* url, StringImpl* query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, StringImpl* requestId, Ref<SearchInResourceCallback>&& callbackMoveIn)
 {
     const Ref callback = WTF::move(callbackMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -636,7 +636,7 @@ void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::Fr
             RefPtr<JSON::ArrayOf<Inspector::Protocol::GenericTypes::SearchMatch>> result;
             networkAgent->searchInRequest(errorString, requestId, query, caseSensitive && *caseSensitive, isRegex && *isRegex, result);
             if (!result) {
-                callback->sendFailure(errorString);
+                callback->sendFailure(WTF::move(errorString));
                 return;
             }
             callback->sendSuccess(result.releaseNonNull());
@@ -646,17 +646,17 @@ void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::Fr
 
     RefPtr frame = assertFrame(errorString, frameId);
     if (!frame) {
-        callback->sendFailure(errorString);
+        callback->sendFailure(WTF::move(errorString));
         return;
     }
 
     RefPtr loader = ResourceUtilities::assertDocumentLoader(errorString, frame.get());
     if (!loader) {
-        callback->sendFailure(errorString);
+        callback->sendFailure(WTF::move(errorString));
         return;
     }
 
-    URL parsedURL({ }, url.impl());
+    URL parsedURL({ }, url);
 
     String content;
     bool success = false;
@@ -677,26 +677,26 @@ void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::Fr
         return;
     }
 
-    callback->sendSuccess(ContentSearchUtilities::searchInTextByLines(content.impl(), query.impl(), caseSensitive && *caseSensitive, isRegex && *isRegex));
+    callback->sendSuccess(ContentSearchUtilities::searchInTextByLines(content.impl(), query, caseSensitive && *caseSensitive, isRegex && *isRegex));
 }
 
-static Ref<Inspector::Protocol::Page::SearchResult> buildObjectForSearchResult(const Inspector::Protocol::Network::FrameId& frameId, const String& url, int matchesCount)
+static Ref<Inspector::Protocol::Page::SearchResult> buildObjectForSearchResult(const String& frameId, const String& url, int matchesCount)
 {
     return Inspector::Protocol::Page::SearchResult::create()
-        .setUrl(url)
-        .setFrameId(frameId)
+        .setUrl(url.impl())
+        .setFrameId(frameId.impl())
         .setMatchesCount(matchesCount)
         .release();
 }
 
-void InspectorPageAgent::searchInResources(const String& text, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&& callbackMoveIn)
+void InspectorPageAgent::searchInResources(StringImpl* text, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&& callbackMoveIn)
 {
     const Ref callback = WTF::move(callbackMoveIn);
     auto result = JSON::ArrayOf<Inspector::Protocol::Page::SearchResult>::create();
 
     auto searchType = (isRegex && *isRegex) ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ContainsString;
     auto searchCaseSensitive = (caseSensitive && *caseSensitive) ? ContentSearchUtilities::SearchCaseSensitive::Yes : ContentSearchUtilities::SearchCaseSensitive::No;
-    auto regex = ContentSearchUtilities::createRegularExpressionForString(text.impl(), searchType, searchCaseSensitive);
+    auto regex = ContentSearchUtilities::createRegularExpressionForString(text, searchType, searchCaseSensitive);
 
     // FIXME: rework this frame tree traversal as it won't work with Site Isolation enabled.
     HashSet<String> searchedURLs;
@@ -744,12 +744,12 @@ void InspectorPageAgent::domContentEventFired(LocalFrame& frame)
 {
     if (frame.isMainFrame())
         m_isFirstLayoutAfterOnLoad = true;
-    m_frontendDispatcher->domContentEventFired(timestamp(), frameId(&frame));
+    m_frontendDispatcher->domContentEventFired(timestamp(), frameId(&frame).releaseImpl());
 }
 
 void InspectorPageAgent::loadEventFired(LocalFrame& frame)
 {
-    m_frontendDispatcher->loadEventFired(timestamp(), frameId(&frame));
+    m_frontendDispatcher->loadEventFired(timestamp(), frameId(&frame).releaseImpl());
 }
 
 void InspectorPageAgent::frameNavigated(LocalFrame& frame)
@@ -763,7 +763,7 @@ void InspectorPageAgent::frameAttached(LocalFrame& frame)
         return;
 
     RefPtr parentFrame = frame.tree().parent();
-    m_frontendDispatcher->frameAttached(frameId(&frame), parentFrame ? frameId(parentFrame.get()) : String());
+    m_frontendDispatcher->frameAttached(frameId(&frame).releaseImpl(), (parentFrame ? frameId(parentFrame.get()) : String()).releaseImpl());
 }
 
 void InspectorPageAgent::frameDetached(LocalFrame& frame)
@@ -771,7 +771,7 @@ void InspectorPageAgent::frameDetached(LocalFrame& frame)
     auto identifier = protect(m_inspectedPage->inspectorController().identifierRegistry())->takeFrame(frame);
     if (identifier.isNull())
         return;
-    m_frontendDispatcher->frameDetached(identifier);
+    m_frontendDispatcher->frameDetached(identifier.impl());
 }
 
 void InspectorPageAgent::navigatedWithinDocument(LocalFrame& frame)
@@ -779,10 +779,10 @@ void InspectorPageAgent::navigatedWithinDocument(LocalFrame& frame)
     RefPtr document = frame.document();
     if (!document)
         return;
-    m_frontendDispatcher->navigatedWithinDocument(frameId(&frame), document->url().string(), document->baseURL().string());
+    m_frontendDispatcher->navigatedWithinDocument(frameId(&frame).releaseImpl(), document->url().string(), document->baseURL().string());
 }
 
-Frame* InspectorPageAgent::frameForId(const Inspector::Protocol::Network::FrameId& frameId)
+Frame* InspectorPageAgent::frameForId(StringImpl* frameId)
 {
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->frameForId(frameId);
 }
@@ -797,7 +797,7 @@ String InspectorPageAgent::loaderId(DocumentLoader* loader)
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->loaderId(loader);
 }
 
-RefPtr<LocalFrame> InspectorPageAgent::assertFrame(Inspector::Protocol::ErrorString& errorString, const Inspector::Protocol::Network::FrameId& frameId)
+RefPtr<LocalFrame> InspectorPageAgent::assertFrame(Inspector::Protocol::ErrorString& errorString, StringImpl* frameId)
 {
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->assertFrame(errorString, frameId);
 }
@@ -923,19 +923,19 @@ Ref<Inspector::Protocol::Page::Frame> InspectorPageAgent::buildObjectForFrame(Lo
     RefPtr documentLoader = frame->loader().documentLoader();
     RefPtr document = frame->document();
     auto frameObject = Inspector::Protocol::Page::Frame::create()
-        .setId(frameId(frame))
-        .setLoaderId(loaderId(documentLoader))
+        .setId(frameId(frame).releaseImpl())
+        .setLoaderId(loaderId(documentLoader).releaseImpl())
         .setUrl(document->url().string())
-        .setMimeType(documentLoader->responseMIMEType())
-        .setSecurityOrigin(protect(document->securityOrigin())->toRawString())
+        .setMimeType(documentLoader->responseMIMEType().impl())
+        .setSecurityOrigin(protect(document->securityOrigin())->toRawString().releaseImpl())
         .release();
     if (frame->tree().parent())
-        frameObject->setParentId(frameId(protect(dynamicDowncast<LocalFrame>(frame->tree().parent()))));
+        frameObject->setParentId(frameId(protect(dynamicDowncast<LocalFrame>(frame->tree().parent()))).releaseImpl());
     if (frame->ownerElement()) {
         String name = frame->ownerElement()->getNameAttribute();
         if (name.isEmpty())
             name = frame->ownerElement()->attributeWithoutSynchronization(HTMLNames::idAttr);
-        frameObject->setName(name);
+        frameObject->setName(name.impl());
     }
 
     return frameObject;
@@ -949,19 +949,19 @@ Ref<Inspector::Protocol::Page::FrameResourceTree> InspectorPageAgent::buildObjec
     if (auto* remoteFrame = dynamicDowncast<RemoteFrame>(frame)) {
         Ref origin = remoteFrame->frameDocumentSecurityOriginOrOpaque();
         auto frameObject = Inspector::Protocol::Page::Frame::create()
-            .setId(Inspector::IdentifierRegistry::protocolFrameId(remoteFrame->frameID(), remoteFrame->hostingProcessIdentifier()))
-            .setLoaderId(emptyString())
-            .setUrl(origin->toRawString())
+            .setId(Inspector::IdentifierRegistry::protocolFrameId(remoteFrame->frameID(), remoteFrame->hostingProcessIdentifier()).releaseImpl())
+            .setLoaderId(emptyString().impl())
+            .setUrl(origin->toRawString().releaseImpl())
             .setMimeType("text/html"_s)
-            .setSecurityOrigin(origin->toRawString())
+            .setSecurityOrigin(origin->toRawString().releaseImpl())
             .release();
         if (RefPtr parent = dynamicDowncast<LocalFrame>(frame->tree().parent()))
-            frameObject->setParentId(frameId(parent));
+            frameObject->setParentId(frameId(parent).releaseImpl());
         if (RefPtr ownerElement = remoteFrame->ownerElement()) {
             String name = ownerElement->getNameAttribute();
             if (name.isEmpty())
                 name = ownerElement->attributeWithoutSynchronization(HTMLNames::idAttr);
-            frameObject->setName(name);
+            frameObject->setName(name.impl());
         }
         return Inspector::Protocol::Page::FrameResourceTree::create()
             .setFrame(WTF::move(frameObject))
@@ -975,11 +975,11 @@ Ref<Inspector::Protocol::Page::FrameResourceTree> InspectorPageAgent::buildObjec
         // changes, degrade to a resource-less stub rather than dereferencing null.
         return Inspector::Protocol::Page::FrameResourceTree::create()
             .setFrame(Inspector::Protocol::Page::Frame::create()
-                .setId(frameId(frame))
-                .setLoaderId(emptyString())
-                .setUrl(emptyString())
+                .setId(frameId(frame).releaseImpl())
+                .setLoaderId(emptyString().impl())
+                .setUrl(emptyString().impl())
                 .setMimeType("text/html"_s)
-                .setSecurityOrigin(emptyString())
+                .setSecurityOrigin(emptyString().impl())
                 .release())
             .setResources(JSON::ArrayOf<Inspector::Protocol::Page::FrameResource>::create())
             .release();
@@ -1002,25 +1002,25 @@ Ref<Inspector::Protocol::Page::FrameResourceTree> InspectorPageAgent::buildObjec
     return result;
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setEmulatedMedia(const String& media)
+Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setEmulatedMedia(StringImpl* media)
 {
     setEmulatedMediaInternal(media, InspectorBackendClient::EmulatedMediaRelay::Yes);
     return { };
 }
 
-void InspectorPageAgent::setEmulatedMediaInternal(const String& media, InspectorBackendClient::EmulatedMediaRelay relay)
+void InspectorPageAgent::setEmulatedMediaInternal(StringImpl* media, InspectorBackendClient::EmulatedMediaRelay relay)
 {
     // Under Site Isolation the client owns the override so that every process hosting a frame of this
     // page reads the same copy; this agent keeps none and only forwards. A same-value call (including
     // the clear from disable() when nothing is set) is not sent to other processes.
     if (m_client->ownsEmulatedMedia()) {
         auto currentMedia = m_client->emulatedMedia();
-        if (media.isEmpty() ? currentMedia.isEmpty() : media == currentMedia)
+        if (isEmpty(media) ? currentMedia.isEmpty() : equal(media, currentMedia.impl()))
             return;
 
         m_client->setEmulatedMedia(media, relay);
     } else {
-        if (media == m_emulatedMedia)
+        if (equal(media, m_emulatedMedia.impl()))
             return;
 
         m_emulatedMedia = AtomString(media);
@@ -1056,11 +1056,11 @@ void InspectorPageAgent::applyEmulatedMedia(AtomString& media)
         media = m_emulatedMedia;
 }
 
-void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, const String& targetId, Ref<SnapshotNodeCallback>&& callbackMoveIn)
+void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* targetId, Ref<SnapshotNodeCallback>&& callbackMoveIn)
 {
     const Ref callback = WTF::move(callbackMoveIn);
     // Only the web-page target can reach the DOM agents of other targets.
-    if (!targetId.isEmpty()) {
+    if (!isEmpty(targetId)) {
         callback->sendFailure("targetId is not supported by this target"_s);
         return;
     }
@@ -1071,7 +1071,7 @@ void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, c
     ASSERT(domAgent);
     RefPtr node = domAgent->assertNode(errorString, nodeId);
     if (!node) {
-        callback->sendFailure(errorString);
+        callback->sendFailure(WTF::move(errorString));
         return;
     }
 
@@ -1086,7 +1086,7 @@ void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, c
         callback->sendFailure("Could not capture snapshot"_s);
         return;
     }
-    callback->sendSuccess(encodeDataURL(WTF::move(snapshot), "image/png"_s));
+    callback->sendSuccess(encodeDataURL(WTF::move(snapshot), "image/png"_s).releaseImpl());
 }
 
 auto InspectorPageAgent::snapshotParameters(std::optional<double>&& scale, std::optional<Inspector::Protocol::GenericTypes::ImageFormat>&& format, std::optional<int>&& quality) -> Inspector::Protocol::ErrorStringOr<SnapshotParameters>
@@ -1128,7 +1128,7 @@ void InspectorPageAgent::snapshotRect(int x, int y, int width, int height, Inspe
     const Ref callback = WTF::move(callbackMoveIn);
     auto parameters = snapshotParameters(WTF::move(scale), WTF::move(format), WTF::move(quality));
     if (!parameters) {
-        callback->sendFailure(parameters.error());
+        callback->sendFailure(WTF::move(parameters.error()));
         return;
     }
 
@@ -1148,7 +1148,7 @@ void InspectorPageAgent::snapshotRect(int x, int y, int width, int height, Inspe
         callback->sendFailure("Could not capture snapshot"_s);
         return;
     }
-    callback->sendSuccess(encodeDataURL(WTF::move(snapshot), parameters->mimeType, parameters->quality));
+    callback->sendSuccess(encodeDataURL(WTF::move(snapshot), parameters->mimeType, parameters->quality).releaseImpl());
 }
 
 #if ENABLE(WEB_ARCHIVE) && USE(CF)

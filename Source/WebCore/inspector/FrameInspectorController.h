@@ -91,7 +91,7 @@ public:
     WEBCORE_EXPORT void connectFrontend(Inspector::FrontendChannel&, bool isAutomaticInspection = false, bool immediatelyPause = false);
     WEBCORE_EXPORT void disconnectFrontend(Inspector::FrontendChannel&);
     bool hasRemoteFrontend() const;
-    WEBCORE_EXPORT void dispatchMessageFromFrontend(const String& message);
+    WEBCORE_EXPORT void dispatchMessageFromFrontend(StringView message);
     bool hasFrontends() const;
 
     WEBCORE_EXPORT void siteIsolationFirstEnabled();

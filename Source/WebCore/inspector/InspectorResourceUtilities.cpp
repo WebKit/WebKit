@@ -298,18 +298,18 @@ Vector<Inspector::FrameResource> buildResourceDataForFrame(LocalFrame& frame)
 Ref<Inspector::Protocol::Page::FrameResource> buildResourceObject(const Inspector::FrameResource& resource)
 {
     auto resourceObject = Inspector::Protocol::Page::FrameResource::create()
-        .setUrl(resource.url)
+        .setUrl(resource.url.impl())
         .setType(resourceTypeToProtocol(resource.type))
-        .setMimeType(resource.mimeType)
+        .setMimeType(resource.mimeType.impl())
         .release();
     if (resource.canceled)
         resourceObject->setCanceled(true);
     else if (resource.failed)
         resourceObject->setFailed(true);
     if (!resource.sourceMapURL.isEmpty())
-        resourceObject->setSourceMapURL(resource.sourceMapURL);
+        resourceObject->setSourceMapURL(resource.sourceMapURL.impl());
     if (!resource.targetId.isEmpty())
-        resourceObject->setTargetId(resource.targetId);
+        resourceObject->setTargetId(resource.targetId.impl());
     return resourceObject;
 }
 
@@ -422,7 +422,7 @@ Inspector::Protocol::Page::ResourceType cachedResourceTypeToProtocol(const Cache
     return resourceTypeToProtocol(inspectorResourceType(cachedResource));
 }
 
-LocalFrame* findFrameWithSecurityOrigin(Page& page, const String& originRawString)
+LocalFrame* findFrameWithSecurityOrigin(Page& page, StringView originRawString)
 {
     // FIXME: this frame tree traversal needs to be redesigned for Site Isolation.
     for (SUPPRESS_UNCOUNTED_LOCAL auto* frame = &page.mainFrame(); frame; frame = frame->tree().traverseNext()) {
@@ -591,7 +591,7 @@ Ref<Inspector::Protocol::Network::Metrics> buildObjectForMetrics(const NetworkLo
     auto metrics = Inspector::Protocol::Network::Metrics::create().release();
 
     if (!networkLoadMetrics.protocol.isNull())
-        metrics->setProtocol(networkLoadMetrics.protocol);
+        metrics->setProtocol(networkLoadMetrics.protocol.impl());
 
     // The additional metrics are only captured while an inspector is attached
     // (InspectorInstrumentation::firstFrontendCreated enables it in the NetworkProcess).
@@ -599,9 +599,9 @@ Ref<Inspector::Protocol::Network::Metrics> buildObjectForMetrics(const NetworkLo
         if (additionalMetrics->priority != NetworkLoadPriority::Unknown)
             metrics->setPriority(toProtocol(additionalMetrics->priority));
         if (!additionalMetrics->remoteAddress.isNull())
-            metrics->setRemoteAddress(additionalMetrics->remoteAddress);
+            metrics->setRemoteAddress(additionalMetrics->remoteAddress.impl());
         if (!additionalMetrics->connectionIdentifier.isNull())
-            metrics->setConnectionIdentifier(additionalMetrics->connectionIdentifier);
+            metrics->setConnectionIdentifier(additionalMetrics->connectionIdentifier.impl());
         if (!additionalMetrics->requestHeaders.isEmpty())
             metrics->setRequestHeaders(buildObjectForHeaders(additionalMetrics->requestHeaders));
         if (additionalMetrics->requestHeaderBytesSent != std::numeric_limits<uint64_t>::max())
@@ -622,9 +622,9 @@ Ref<Inspector::Protocol::Network::Metrics> buildObjectForMetrics(const NetworkLo
 
     if (RefPtr additionalMetrics = networkLoadMetrics.additionalNetworkLoadMetricsForWebInspector) {
         if (!additionalMetrics->tlsProtocol.isEmpty())
-            connectionPayload->setProtocol(additionalMetrics->tlsProtocol);
+            connectionPayload->setProtocol(additionalMetrics->tlsProtocol.impl());
         if (!additionalMetrics->tlsCipher.isEmpty())
-            connectionPayload->setCipher(additionalMetrics->tlsCipher);
+            connectionPayload->setCipher(additionalMetrics->tlsCipher.impl());
     }
 
     metrics->setSecurityConnection(WTF::move(connectionPayload));
@@ -665,7 +665,7 @@ Ref<Inspector::Protocol::Security::Security> buildObjectForSecurity(const Certif
         auto certificatePayload = Inspector::Protocol::Security::Certificate::create()
             .release();
 
-        certificatePayload->setSubject(certificateSummaryInfo.value().subject);
+        certificatePayload->setSubject(certificateSummaryInfo.value().subject.impl());
 
         if (auto validFrom = certificateSummaryInfo.value().validFrom)
             certificatePayload->setValidFrom(validFrom.seconds());
@@ -673,13 +673,13 @@ Ref<Inspector::Protocol::Security::Security> buildObjectForSecurity(const Certif
         if (auto validUntil = certificateSummaryInfo.value().validUntil)
             certificatePayload->setValidUntil(validUntil.seconds());
 
-        auto dnsNamesPayload = JSON::ArrayOf<String>::create();
+        auto dnsNamesPayload = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (auto& dnsName : borrow(certificateSummaryInfo.value().dnsNames))
             dnsNamesPayload->addItem(dnsName.impl());
         if (dnsNamesPayload->length())
             certificatePayload->setDnsNames(WTF::move(dnsNamesPayload));
 
-        auto ipAddressesPayload = JSON::ArrayOf<String>::create();
+        auto ipAddressesPayload = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (auto& ipAddress : borrow(certificateSummaryInfo.value().ipAddresses))
             ipAddressesPayload->addItem(ipAddress.impl());
         if (ipAddressesPayload->length())
@@ -783,9 +783,9 @@ static Ref<Inspector::Protocol::Console::StackTrace> buildStackTraceObject(const
         auto callFrames = JSON::ArrayOf<Inspector::Protocol::Console::CallFrame>::create();
         for (auto& frame : borrow(level.callFrames)) {
             callFrames->addItem(Inspector::Protocol::Console::CallFrame::create()
-                .setFunctionName(frame.functionName)
-                .setUrl(frame.sourceURL)
-                .setScriptId(String::number(frame.sourceID))
+                .setFunctionName(frame.functionName.impl())
+                .setUrl(frame.sourceURL.impl())
+                .setScriptId(String::number(frame.sourceID).releaseImpl())
                 .setLineNumber(frame.lineNumber)
                 .setColumnNumber(frame.columnNumber)
                 .release());
@@ -819,7 +819,7 @@ Ref<Inspector::Protocol::Network::Initiator> buildInitiatorObject(const Initiato
             initiatorObject->setStackTrace(buildStackTraceObject(data.stackTrace));
         break;
     case InitiatorType::Parser:
-        initiatorObject->setUrl(data.parserURL);
+        initiatorObject->setUrl(data.parserURL.impl());
         if (data.parserLineNumber)
             initiatorObject->setLineNumber(*data.parserLineNumber);
         break;
@@ -856,18 +856,18 @@ Ref<Inspector::Protocol::Network::Request> buildObjectForResourceRequest(const R
 {
     auto requestObject = Inspector::Protocol::Network::Request::create()
         .setUrl(request.url().string())
-        .setMethod(request.httpMethod())
+        .setMethod(request.httpMethod().impl())
         .setHeaders(buildObjectForHeaders(request.httpHeaderFields()))
         .release();
 
     if (!requestExtras.postData.isNull())
-        requestObject->setPostData(requestExtras.postData);
+        requestObject->setPostData(requestExtras.postData.impl());
 
     if (requestExtras.referrerPolicy)
         requestObject->setReferrerPolicy(referrerPolicyToProtocol(*requestExtras.referrerPolicy));
 
     if (!requestExtras.integrity.isEmpty())
-        requestObject->setIntegrity(requestExtras.integrity);
+        requestObject->setIntegrity(requestExtras.integrity.impl());
 
     return requestObject;
 }

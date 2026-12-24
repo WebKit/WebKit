@@ -2137,9 +2137,9 @@ void WebFrame::disconnectInspector()
     ensureInspectorTarget()->disconnect();
 }
 
-void WebFrame::sendMessageToInspectorTarget(const String& message)
+void WebFrame::sendMessageToInspectorTarget(RefPtr<StringImpl>&& message)
 {
-    ensureInspectorTarget()->sendMessageToTargetBackend(message);
+    ensureInspectorTarget()->sendMessageToTargetBackend(message.get());
 }
 
 #if ENABLE(PDF_PLUGIN)

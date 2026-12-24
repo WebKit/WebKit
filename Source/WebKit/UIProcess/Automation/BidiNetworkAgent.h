@@ -103,7 +103,7 @@ private:
     // Where a request's events go: the browsing context that made the request, if any, and the browsing
     // contexts whose subscriptions the events match.
     struct EventTarget {
-        Inspector::Nullable<String> context;
+        Inspector::Nullable<RefPtr<StringImpl>> context;
         HashSet<String> subscriptionScope;
         String userContext;
     };

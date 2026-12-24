@@ -71,7 +71,7 @@ void RemoteInspector::didClose(RemoteInspectorSocketEndpoint&, ConnectionID)
     });
 }
 
-void RemoteInspector::sendWebInspectorEvent(const String& event)
+void RemoteInspector::sendWebInspectorEvent(StringImpl* event)
 {
     if (!m_clientConnection)
         return;
@@ -163,7 +163,7 @@ void RemoteInspector::pushListingsNow()
     jsonEvent->setString("message"_s, targetListJSON->toJSONString().releaseImpl());
     jsonEvent->setInteger("connectionID"_s, m_clientConnection.value());
     jsonEvent->setBoolean("remoteAutomationAllowed"_s, m_clientCapabilities && m_clientCapabilities->remoteAutomationAllowed);
-    sendWebInspectorEvent(jsonEvent->toJSONString());
+    sendWebInspectorEvent(jsonEvent->toJSONString().impl());
 }
 
 void RemoteInspector::pushListingsSoon()
@@ -190,7 +190,7 @@ void RemoteInspector::sendAutomaticInspectionCandidateMessage(TargetID)
     // FIXME: Implement automatic inspection.
 }
 
-void RemoteInspector::requestAutomationSession(String&& sessionID, const Client::SessionCapabilities& capabilities)
+void RemoteInspector::requestAutomationSession(RefPtr<StringImpl>&& sessionID, const Client::SessionCapabilities& capabilities)
 {
     if (!m_client)
         return;
@@ -200,16 +200,16 @@ void RemoteInspector::requestAutomationSession(String&& sessionID, const Client:
         return;
     }
 
-    if (sessionID.isNull()) {
+    if (!sessionID) {
         LOG_ERROR("Client error: SESSION ID cannot be null");
         return;
     }
 
-    m_client->requestAutomationSession(WTF::move(sessionID), capabilities);
+    m_client->requestAutomationSession(sessionID.get(), capabilities);
     updateClientCapabilities();
 }
 
-void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, const String& message)
+void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, StringImpl* message)
 {
     if (!m_clientConnection)
         return;
@@ -218,8 +218,8 @@ void RemoteInspector::sendMessageToRemote(TargetID targetIdentifier, const Strin
     sendMessageEvent->setInteger("targetID"_s, targetIdentifier);
     sendMessageEvent->setString("event"_s, "SendMessageToFrontend"_s);
     sendMessageEvent->setInteger("connectionID"_s, m_clientConnection.value());
-    sendMessageEvent->setString("message"_s, message.impl());
-    sendWebInspectorEvent(sendMessageEvent->toJSONString());
+    sendMessageEvent->setString("message"_s, message);
+    sendWebInspectorEvent(sendMessageEvent->toJSONString().impl());
 }
 
 void RemoteInspector::setup(TargetID targetIdentifier)
@@ -251,29 +251,31 @@ void RemoteInspector::setup(TargetID targetIdentifier)
 void RemoteInspector::sendMessageToTarget(TargetID targetIdentifier, const char* message)
 {
     if (auto connectionToTarget = m_targetConnectionMap.get(targetIdentifier))
-        connectionToTarget->sendMessageToTarget(String::fromUTF8(message));
+        connectionToTarget->sendMessageToTarget(String::fromUTF8(message).releaseImpl());
 }
 
-String RemoteInspector::backendCommands() const
+RefPtr<StringImpl> RemoteInspector::backendCommands() const
 {
-    if (m_backendCommandsPath.isEmpty())
-        return { };
+    if (isEmpty(m_backendCommandsPath))
+        return nullptr;
 
-    auto contents = FileSystem::readEntireFile(m_backendCommandsPath.impl());
+    auto contents = FileSystem::readEntireFile(m_backendCommandsPath.get());
 
-    return contents ? String { byteCast<Latin1Character>(contents->span()) } : emptyString();
+    if (!contents)
+        return StringImpl::empty();
+    return StringImpl::create(byteCast<Latin1Character>(contents->span()));
 }
 
 // RemoteInspectorConnectionClient handlers
 
-HashMap<String, RemoteInspectorConnectionClient::CallHandler>& RemoteInspector::dispatchMap()
+HashMap<RefPtr<StringImpl>, RemoteInspectorConnectionClient::CallHandler>& RemoteInspector::dispatchMap()
 {
-    static NeverDestroyed<HashMap<String, CallHandler>> methods = HashMap<String, CallHandler>({
-        { "SetupInspectorClient"_s, static_cast<CallHandler>(&RemoteInspector::setupInspectorClient) },
-        { "Setup"_s, static_cast<CallHandler>(&RemoteInspector::setupTarget) },
-        { "FrontendDidClose"_s, static_cast<CallHandler>(&RemoteInspector::frontendDidClose) },
-        { "SendMessageToBackend"_s, static_cast<CallHandler>(&RemoteInspector::sendMessageToBackend) },
-        { "StartAutomationSession"_s, static_cast<CallHandler>(&RemoteInspector::startAutomationSession) },
+    static NeverDestroyed<HashMap<RefPtr<StringImpl>, CallHandler>> methods = HashMap<RefPtr<StringImpl>, CallHandler>({
+        { "SetupInspectorClient"_si, static_cast<CallHandler>(&RemoteInspector::setupInspectorClient) },
+        { "Setup"_si, static_cast<CallHandler>(&RemoteInspector::setupTarget) },
+        { "FrontendDidClose"_si, static_cast<CallHandler>(&RemoteInspector::frontendDidClose) },
+        { "SendMessageToBackend"_si, static_cast<CallHandler>(&RemoteInspector::sendMessageToBackend) },
+        { "StartAutomationSession"_si, static_cast<CallHandler>(&RemoteInspector::startAutomationSession) },
     });
 
     return methods;
@@ -285,8 +287,8 @@ void RemoteInspector::setupInspectorClient(const Event&)
 
     auto backendCommandsEvent = JSON::Object::create();
     backendCommandsEvent->setString("event"_s, "BackendCommands"_s);
-    backendCommandsEvent->setString("message"_s, backendCommands().releaseImpl());
-    sendWebInspectorEvent(backendCommandsEvent->toJSONString());
+    backendCommandsEvent->setString("message"_s, backendCommands());
+    sendWebInspectorEvent(backendCommandsEvent->toJSONString().impl());
 
     m_readyToPushListings = true;
 
@@ -341,7 +343,7 @@ void RemoteInspector::sendMessageToBackend(const Event& event)
             return;
     }
 
-    connectionToTarget->sendMessageToTarget(String { event.message.value() });
+    connectionToTarget->sendMessageToTarget(RefPtr { event.message.value() });
 }
 
 void RemoteInspector::startAutomationSession(const Event& event)
@@ -354,7 +356,7 @@ void RemoteInspector::startAutomationSession(const Event& event)
     if (!event.message)
         return;
 
-    auto parsedMessageValue = JSON::Value::parseJSON(*event.message);
+    auto parsedMessageValue = JSON::Value::parseJSON(event.message->get());
     if (!parsedMessageValue)
         return;
 
@@ -362,7 +364,7 @@ void RemoteInspector::startAutomationSession(const Event& event)
     if (!parsedMessageObject)
         return;
 
-    String sessionID = parsedMessageObject->getString("sessionID"_s);
+    RefPtr sessionID = parsedMessageObject->getString("sessionID"_s);
     if (!sessionID)
         return;
 
@@ -379,10 +381,10 @@ void RemoteInspector::startAutomationSession(const Event& event)
     auto capability = clientCapabilities();
 
     auto message = JSON::Object::create();
-    message->setString("browserName"_s, (capability ? capability->browserName : emptyString()).impl());
-    message->setString("browserVersion"_s, (capability ? capability->browserVersion : emptyString()).impl());
+    message->setString("browserName"_s, capability ? capability->browserName.get() : StringImpl::empty());
+    message->setString("browserVersion"_s, capability ? capability->browserVersion.get() : StringImpl::empty());
     sendEvent->setString("message"_s, message->toJSONString().releaseImpl());
-    sendWebInspectorEvent(sendEvent->toJSONString());
+    sendWebInspectorEvent(sendEvent->toJSONString().impl());
 
     m_readyToPushListings = true;
 

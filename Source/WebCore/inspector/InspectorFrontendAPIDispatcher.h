@@ -73,7 +73,7 @@ public:
     WEBCORE_EXPORT void dispatchCommandWithResultAsync(const String& command, Vector<Ref<JSON::Value>>&& arguments = { }, EvaluationResultHandler&& handler = { });
 
     // Used to forward messages from the backend connection to the frontend.
-    WEBCORE_EXPORT void dispatchMessageAsync(const String& message);
+    WEBCORE_EXPORT void dispatchMessageAsync(StringImpl* message);
 
     WEBCORE_EXPORT void evaluateExpressionForTesting(const String&);
     

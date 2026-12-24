@@ -93,7 +93,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> Pag
 
     Inspector::Protocol::ErrorString errorString;
     auto protocolStyleable = domAgent->pushStyleablePathToFrontend(errorString, styleable);
-    if (!errorString.isEmpty())
+    if (!isEmpty(errorString))
         return makeUnexpected(errorString);
 
     return protocolStyleable;

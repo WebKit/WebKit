@@ -987,7 +987,7 @@ public:
     void hideInspectorIndication();
 #endif
 
-    void sendMessageToInspectorFrontend(IPC::Connection&, const String& targetId, const String& message);
+    void sendMessageToInspectorFrontend(IPC::Connection&, const String& targetId, RefPtr<StringImpl>&& message);
 #if PLATFORM(COCOA)
     void takeConsoleScreenshot(IPC::Connection&, WebCore::FrameIdentifier, String&& identifier, std::optional<WebCore::IntRect>&&);
     void discardConsoleScreenshot(IPC::Connection&, const String& identifier);
@@ -3094,7 +3094,7 @@ public:
 
     void queryPermission(const WebCore::ClientOrigin&, const WebCore::PermissionDescriptor&, CompletionHandler<void(std::optional<WebCore::PermissionState>)>&&);
 
-    void generateTestReport(const String& message, const String& group);
+    void generateTestReport(StringImpl* message, StringImpl* group);
 
     void didDestroyFrame(IPC::Connection&, WebCore::FrameIdentifier);
     void frameWasRemoved(WebCore::FrameIdentifier, WebFrameProxy*, IPC::Connection* sender);

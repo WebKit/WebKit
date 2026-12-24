@@ -229,9 +229,9 @@ public:
 private:
     bool remoteAutomationAllowed() const override { return true; }
 
-    String browserName() const override;
-    String browserVersion() const override;
-    void requestAutomationSession(const String& sessionIdentifier, const Inspector::RemoteInspector::Client::SessionCapabilities&) override;
+    RefPtr<StringImpl> browserName() const override;
+    RefPtr<StringImpl> browserVersion() const override;
+    void requestAutomationSession(StringImpl* sessionIdentifier, const Inspector::RemoteInspector::Client::SessionCapabilities&) override;
     void closeAutomationSession() override
     {
         webkitWebContextWillCloseAutomationSession(m_webContext);
@@ -302,23 +302,23 @@ WEBKIT_DEFINE_FINAL_TYPE(WebKitWebContext, webkit_web_context, G_TYPE_OBJECT, GO
 std::unique_ptr<WebKitNotificationProvider> s_serviceWorkerNotificationProvider;
 
 #if ENABLE(REMOTE_INSPECTOR)
-String WebKitAutomationClient::browserName() const
+RefPtr<StringImpl> WebKitAutomationClient::browserName() const
 {
     if (!m_webContext->priv->automationSession)
-        return { };
+        return nullptr;
 
-    return webkitAutomationSessionGetBrowserName(m_webContext->priv->automationSession.get());
+    return webkitAutomationSessionGetBrowserName(m_webContext->priv->automationSession.get()).releaseImpl();
 }
 
-String WebKitAutomationClient::browserVersion() const
+RefPtr<StringImpl> WebKitAutomationClient::browserVersion() const
 {
     if (!m_webContext->priv->automationSession)
-        return { };
+        return nullptr;
 
-    return webkitAutomationSessionGetBrowserVersion(m_webContext->priv->automationSession.get());
+    return webkitAutomationSessionGetBrowserVersion(m_webContext->priv->automationSession.get()).releaseImpl();
 }
 
-void WebKitAutomationClient::requestAutomationSession(const String& sessionIdentifier, const Inspector::RemoteInspector::Client::SessionCapabilities& capabilities)
+void WebKitAutomationClient::requestAutomationSession(StringImpl* sessionIdentifier, const Inspector::RemoteInspector::Client::SessionCapabilities& capabilities)
 {
     if (m_webContext->priv->automationSession)
         g_critical("WebKitWebContext already has an active automation session.");

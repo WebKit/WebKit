@@ -75,7 +75,7 @@ DOMPatchSupport::DOMPatchSupport(DOMEditor& domEditor, Document& document)
 {
 }
 
-void DOMPatchSupport::patchDocument(const String& markup)
+void DOMPatchSupport::patchDocument(StringImpl* markup)
 {
     RefPtr<Document> newDocument;
     if (m_document->isHTMLDocument())
@@ -91,7 +91,7 @@ void DOMPatchSupport::patchDocument(const String& markup)
         parser = HTMLDocumentParser::create(*htmlDocument);
     else
         parser = XMLDocumentParser::create(*newDocument, XMLDocumentParser::IsInFrameView::No);
-    parser->insert(markup); // Use insert() so that the parser will not yield.
+    parser->insert(String { markup }); // Use insert() so that the parser will not yield.
     parser->finish();
     parser->detach();
 
@@ -108,7 +108,7 @@ void DOMPatchSupport::patchDocument(const String& markup)
     if (innerPatchNode(*oldInfo, *newInfo).hasException()) {
         Ref document { m_document.get() };
         // Fall back to rewrite.
-        document->write(nullptr, markup);
+        document->write(nullptr, String { markup });
         document->close();
     }
 }
@@ -117,7 +117,7 @@ ExceptionOr<Node*> DOMPatchSupport::patchNode(Node& node, const String& markup)
 {
     // Don't parse <html> as a fragment.
     if (node.isDocumentNode() || (node.parentNode() && node.parentNode()->isDocumentNode())) {
-        patchDocument(markup);
+        patchDocument(markup.impl());
         return nullptr;
     }
 

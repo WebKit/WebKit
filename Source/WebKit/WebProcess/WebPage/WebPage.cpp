@@ -5150,9 +5150,9 @@ void WebPage::disconnectInspector()
     ensureInspectorTarget()->disconnect();
 }
 
-void WebPage::sendMessageToTargetBackend(const String& message)
+void WebPage::sendMessageToTargetBackend(RefPtr<StringImpl>&& message)
 {
-    ensureInspectorTarget()->sendMessageToTargetBackend(message);
+    ensureInspectorTarget()->sendMessageToTargetBackend(message.get());
 }
 
 void WebPage::setInspectorShowRulers(bool showRulers)
@@ -11408,10 +11408,10 @@ bool WebPage::handlesPageScaleGesture()
 #endif
 }
 
-void WebPage::generateTestReport(String&& message, String&& group)
+void WebPage::generateTestReport(RefPtr<StringImpl>&& message, RefPtr<StringImpl>&& group)
 {
     if (RefPtr localTopDocument = this->localTopDocument())
-        protect(localTopDocument->reportingScope())->generateTestReport(WTF::move(message), WTF::move(group));
+        protect(localTopDocument->reportingScope())->generateTestReport(String { WTF::move(message) }, String { WTF::move(group) });
 }
 
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)

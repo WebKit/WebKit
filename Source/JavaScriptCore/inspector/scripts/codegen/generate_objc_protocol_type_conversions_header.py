@@ -151,7 +151,7 @@ class ObjCProtocolTypeConversionsHeaderGenerator(ObjCGenerator):
 
     def _generate_enum_objc_to_protocol_string(self, objc_enum_name, enum_values):
         lines = []
-        lines.append('inline String toProtocolString(%s value)' % objc_enum_name)
+        lines.append('inline ASCIILiteral toProtocolString(%s value)' % objc_enum_name)
         lines.append('{')
         lines.append('    switch(value) {')
         for enum_value in enum_values:
@@ -164,7 +164,7 @@ class ObjCProtocolTypeConversionsHeaderGenerator(ObjCGenerator):
     def _generate_enum_from_protocol_string(self, objc_enum_name, enum_values):
         lines = []
         lines.append('template<>')
-        lines.append('inline std::optional<%s> fromProtocolString(const String& value)' % objc_enum_name)
+        lines.append('inline std::optional<%s> fromProtocolString(StringView value)' % objc_enum_name)
         lines.append('{')
         lines.append('    static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, %s>>({' % objc_enum_name)
         for enum_value in sorted(enum_values):

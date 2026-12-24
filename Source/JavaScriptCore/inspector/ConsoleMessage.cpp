@@ -261,8 +261,8 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
     if (m_timestamp)
         messageObject->setTimestamp(m_timestamp.secondsSinceEpoch().value());
 
-    if (!m_screenshotId.isNull())
-        messageObject->setScreenshotId(m_screenshotId);
+    if (m_screenshotId)
+        messageObject->setScreenshotId(m_screenshotId.get());
 
     if ((m_arguments && m_arguments->argumentCount()) || m_jsonLogValues.size()) {
         InjectedScript injectedScript = injectedScriptManager.injectedScriptFor(globalObject());
@@ -366,7 +366,7 @@ bool ConsoleMessage::isEqual(ConsoleMessage* msg) const
         return false;
 
     // Messages whose images arrive separately have no text to compare them by.
-    if (m_screenshotId != msg->m_screenshotId)
+    if (!equal(m_screenshotId.get(), msg->m_screenshotId.get()))
         return false;
 
     if (m_arguments) {

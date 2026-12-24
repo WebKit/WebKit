@@ -84,17 +84,17 @@ bool FrontendRouter::hasRemoteFrontend() const
     return false;
 }
 
-void FrontendRouter::sendEvent(const String& message) const
+void FrontendRouter::sendEvent(RefPtr<StringImpl>&& message) const
 {
     for (auto* connection : m_connections)
-        connection->sendMessageToFrontend(message);
+        connection->sendMessageToFrontend(message.get());
 }
 
-void FrontendRouter::sendResponse(const String& message) const
+void FrontendRouter::sendResponse(RefPtr<StringImpl>&& message) const
 {
     // FIXME: send responses to the appropriate frontend.
     for (auto* connection : m_connections)
-        connection->sendMessageToFrontend(message);
+        connection->sendMessageToFrontend(message.get());
 }
 
 } // namespace Inspector

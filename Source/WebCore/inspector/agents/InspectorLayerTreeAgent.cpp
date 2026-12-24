@@ -136,14 +136,17 @@ Inspector::Protocol::DOM::NodeId InspectorLayerTreeAgent::idForNode(Node* node)
     return nodeId;
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::LayerTree::CompositingReasons>> InspectorLayerTreeAgent::reasonsForCompositingLayer(const Inspector::Protocol::LayerTree::LayerId& layerId)
+Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::LayerTree::CompositingReasons>> InspectorLayerTreeAgent::reasonsForCompositingLayer(StringImpl* layerId)
 {
     return m_state.reasonsForCompositingLayer(layerId);
 }
 
-Inspector::CommandResult<String> InspectorLayerTreeAgent::requestContent(const Inspector::Protocol::LayerTree::LayerId& layerId)
+Inspector::CommandResult<RefPtr<StringImpl>> InspectorLayerTreeAgent::requestContent(StringImpl* layerId)
 {
-    return m_state.requestContent(layerId);
+    auto content = m_state.requestContent(layerId);
+    if (!content)
+        return makeUnexpected(WTF::move(content.error()));
+    return content->releaseImpl();
 }
 
 } // namespace WebCore

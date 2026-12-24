@@ -151,7 +151,7 @@ private:
 class AlternateCommandDomainBackendDispatcher : public AlternateBackendDispatcher {
 public:
     virtual ~AlternateCommandDomainBackendDispatcher() { }
-    virtual void command(long protocol_requestId, const String& enumRequired, const String& opt_enumOptional, const String& parameterRequired, const String& opt_parameterOptional) = 0;
+    virtual void command(long protocol_requestId, StringImpl* enumRequired, StringImpl* opt_enumOptional, StringImpl* parameterRequired, StringImpl* opt_parameterOptional) = 0;
 };
 
 } // namespace Inspector
@@ -208,7 +208,7 @@ class AlternateCommandDomainBackendDispatcher;
 
 class CommandDomainBackendDispatcherHandler {
 public:
-    virtual Inspector::CommandResultOf<Protocol::TypeDomain::Enum /* enumRequired */, std::optional<Protocol::TypeDomain::Enum> /* opt_enumOptional */, String /* returnRequired */, String /* opt_returnOptional */> command(Protocol::TypeDomain::Enum enumRequired, std::optional<Protocol::TypeDomain::Enum>&& opt_enumOptional, const String& parameterRequired, const String& opt_parameterOptional) = 0;
+    virtual Inspector::CommandResultOf<Protocol::TypeDomain::Enum /* enumRequired */, std::optional<Protocol::TypeDomain::Enum> /* opt_enumOptional */, RefPtr<StringImpl> /* returnRequired */, RefPtr<StringImpl> /* opt_returnOptional */> command(Protocol::TypeDomain::Enum enumRequired, std::optional<Protocol::TypeDomain::Enum>&& opt_enumOptional, StringImpl* parameterRequired, StringImpl* opt_parameterOptional) = 0;
 protected:
     virtual ~CommandDomainBackendDispatcherHandler();
 };
@@ -216,7 +216,7 @@ protected:
 class CommandDomainBackendDispatcher final : public SupplementalBackendDispatcher {
 public:
     static Ref<CommandDomainBackendDispatcher> create(BackendDispatcher&, CommandDomainBackendDispatcherHandler*);
-    void dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message) final;
+    void dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_message) final;
 private:
     void command(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters);
 #if ENABLE(INSPECTOR_ALTERNATE_DISPATCHERS)
@@ -287,22 +287,22 @@ CommandDomainBackendDispatcher::CommandDomainBackendDispatcher(BackendDispatcher
     : SupplementalBackendDispatcher(backendDispatcher)
     , m_agent(agent)
 {
-    m_backendDispatcher->registerDispatcherForDomain("CommandDomain"_s, this);
+    m_backendDispatcher->registerDispatcherForDomain("CommandDomain"_si, this);
 }
 
-void CommandDomainBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
+void CommandDomainBackendDispatcher::dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<CommandDomainBackendDispatcher> protect(*this);
     const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
-    if (protocol_method == "command"_s) {
+    if (equal(protocol_method, "command"_s)) {
         command(protocol_requestId, WTF::move(protocol_parameters));
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'CommandDomain."_s, protocol_method, "' was not found"_s));
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'CommandDomain."_s, protocol_method, "' was not found"_s).releaseImpl());
 }
 
 void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
@@ -313,45 +313,45 @@ void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSO
     auto in_parameterRequired = m_backendDispatcher->getString(protocol_parameters.get(), "parameterRequired"_s, true);
     auto in_opt_parameterOptional = m_backendDispatcher->getString(protocol_parameters.get(), "parameterOptional"_s, false);
     if (m_backendDispatcher->hasProtocolErrors()) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, "Some arguments of method 'CommandDomain.command' can't be processed"_s);
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, "Some arguments of method 'CommandDomain.command' can't be processed"_si);
         return;
     }
 
 #if ENABLE(INSPECTOR_ALTERNATE_DISPATCHERS)
     if (m_alternateDispatcher) {
-        m_alternateDispatcher->command(protocol_requestId, in_enumRequired_json, in_opt_enumOptional_json, in_parameterRequired, in_opt_parameterOptional);
+        m_alternateDispatcher->command(protocol_requestId, in_enumRequired_json.get(), in_opt_enumOptional_json.get(), in_parameterRequired.get(), in_opt_parameterOptional.get());
         return;
     }
 #endif // ENABLE(INSPECTOR_ALTERNATE_DISPATCHERS)
 
     auto in_enumRequired = Protocol::TestHelpers::parseEnumValueFromString<Protocol::TypeDomain::Enum>(in_enumRequired_json);
     if (!in_enumRequired) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown enumRequired: "_s, in_enumRequired_json));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown enumRequired: "_s, in_enumRequired_json).releaseImpl());
         return;
     }
 
     auto in_opt_enumOptional = Protocol::TestHelpers::parseEnumValueFromString<Protocol::TypeDomain::Enum>(in_opt_enumOptional_json);
-    if (!in_opt_enumOptional_json.isEmpty() && !in_opt_enumOptional) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown enumOptional: "_s, in_opt_enumOptional_json));
+    if (!isEmpty(in_opt_enumOptional_json) && !in_opt_enumOptional) {
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown enumOptional: "_s, in_opt_enumOptional_json).releaseImpl());
         return;
     }
 
-    auto result = m_agent->command(*in_enumRequired, WTF::move(in_opt_enumOptional), in_parameterRequired, in_opt_parameterOptional);
+    auto result = m_agent->command(*in_enumRequired, WTF::move(in_opt_enumOptional), in_parameterRequired.get(), in_opt_parameterOptional.get());
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
     auto [out_enumRequired, out_opt_enumOptional, out_returnRequired, out_opt_returnOptional] = WTF::move(result.value());
 
     auto protocol_jsonMessage = JSON::Object::create();
-    protocol_jsonMessage->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(out_enumRequired).releaseImpl());
+    protocol_jsonMessage->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(out_enumRequired));
     if (!!out_opt_enumOptional)
-        protocol_jsonMessage->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_enumOptional).releaseImpl());
-    protocol_jsonMessage->setString("returnRequired"_s, out_returnRequired.impl());
+        protocol_jsonMessage->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*out_opt_enumOptional));
+    protocol_jsonMessage->setString("returnRequired"_s, WTF::move(out_returnRequired));
     if (!!out_opt_returnOptional)
-        protocol_jsonMessage->setString("returnOptional"_s, out_opt_returnOptional.impl());
+        protocol_jsonMessage->setString("returnOptional"_s, WTF::move(out_opt_returnOptional));
     m_backendDispatcher->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
 }
 
@@ -421,7 +421,7 @@ public:
             SharedOptional = 5,
             Green = 6,
         }; // enum class ParameterOptional
-    void event(Protocol::TypeDomain::Enum enumRequired, std::optional<Protocol::TypeDomain::Enum>&& opt_enumOptional, const String& parameterRequired, const String& opt_parameterOptional);
+    void event(Protocol::TypeDomain::Enum enumRequired, std::optional<Protocol::TypeDomain::Enum>&& opt_enumOptional, RefPtr<StringImpl>&& parameterRequired, RefPtr<StringImpl>&& opt_parameterOptional);
 private:
     const CheckedRef<FrontendRouter> m_frontendRouter;
 };
@@ -470,20 +470,20 @@ EventDomainFrontendDispatcher::EventDomainFrontendDispatcher(FrontendRouter& fro
 
 EventDomainFrontendDispatcher::~EventDomainFrontendDispatcher() = default;
 
-void EventDomainFrontendDispatcher::event(Protocol::TypeDomain::Enum enumRequired, std::optional<Protocol::TypeDomain::Enum>&& opt_enumOptional, const String& parameterRequired, const String& opt_parameterOptional)
+void EventDomainFrontendDispatcher::event(Protocol::TypeDomain::Enum enumRequired, std::optional<Protocol::TypeDomain::Enum>&& opt_enumOptional, RefPtr<StringImpl>&& parameterRequired, RefPtr<StringImpl>&& opt_parameterOptional)
 {
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "EventDomain.event"_s);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(enumRequired).releaseImpl());
+    protocol_paramsObject->setString("enumRequired"_s, Protocol::TestHelpers::getEnumConstantValue(enumRequired));
     if (!!opt_enumOptional)
-        protocol_paramsObject->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*opt_enumOptional).releaseImpl());
-    protocol_paramsObject->setString("parameterRequired"_s, parameterRequired.impl());
+        protocol_paramsObject->setString("enumOptional"_s, Protocol::TestHelpers::getEnumConstantValue(*opt_enumOptional));
+    protocol_paramsObject->setString("parameterRequired"_s, WTF::move(parameterRequired));
     if (!!opt_parameterOptional)
-        protocol_paramsObject->setString("parameterOptional"_s, opt_parameterOptional.impl());
+        protocol_paramsObject->setString("parameterOptional"_s, WTF::move(opt_parameterOptional));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 
 } // namespace Inspector
@@ -546,9 +546,9 @@ enum class Enum;
 
 namespace TestHelpers {
 
-String getEnumConstantValue(int code);
+ASCIILiteral getEnumConstantValue(int code);
 
-template<typename T> String getEnumConstantValue(T enumValue)
+template<typename T> ASCIILiteral getEnumConstantValue(T enumValue)
 {
     return getEnumConstantValue(static_cast<int>(enumValue));
 }
@@ -570,11 +570,11 @@ enum class Enum {
 namespace TestHelpers {
 
 template<typename ProtocolEnumType>
-std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);
+std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);
 
 // Enums in the 'TypeDomain' Domain
 template<>
-std::optional<Protocol::TypeDomain::Enum> parseEnumValueFromString<Protocol::TypeDomain::Enum>(const String&);
+std::optional<Protocol::TypeDomain::Enum> parseEnumValueFromString<Protocol::TypeDomain::Enum>(StringView);
 
 } // namespace TestHelpers
 
@@ -648,13 +648,13 @@ static const auto enum_constant_values = WTF::toArray<ASCIILiteral>({
     "blue"_s,
 });
 
-String getEnumConstantValue(int code) {
+ASCIILiteral getEnumConstantValue(int code) {
     return enum_constant_values[code];
 }
 
 // Enums in the 'TypeDomain' Domain
 
-template<> std::optional<Protocol::TypeDomain::Enum> parseEnumValueFromString<Protocol::TypeDomain::Enum>(const String& protocolString)
+template<> std::optional<Protocol::TypeDomain::Enum> parseEnumValueFromString<Protocol::TypeDomain::Enum>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::TypeDomain::Enum::Shared,
@@ -718,7 +718,7 @@ class ObjCInspectorCommandDomainBackendDispatcher final : public AlternateComman
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ObjCInspectorCommandDomainBackendDispatcher);
 public:
     ObjCInspectorCommandDomainBackendDispatcher(id<TestProtocolCommandDomainDomainHandler> handler) { m_delegate = handler; }
-    void command(long protocol_requestId, const String& enumRequired, const String& opt_enumOptional, const String& parameterRequired, const String& opt_parameterOptional) final;
+    void command(long protocol_requestId, StringImpl* enumRequired, StringImpl* opt_enumOptional, StringImpl* parameterRequired, StringImpl* opt_parameterOptional) final;
 private:
     RetainPtr<id<TestProtocolCommandDomainDomainHandler>> m_delegate;
 };
@@ -766,32 +766,32 @@ private:
 
 namespace Inspector {
 
-void ObjCInspectorCommandDomainBackendDispatcher::command(long protocol_requestId, const String& in_enumRequired, const String& in_opt_enumOptional, const String& in_parameterRequired, const String& in_opt_parameterOptional)
+void ObjCInspectorCommandDomainBackendDispatcher::command(long protocol_requestId, StringImpl* in_enumRequired, StringImpl* in_opt_enumOptional, StringImpl* in_parameterRequired, StringImpl* in_opt_parameterOptional)
 {
     if (![m_delegate respondsToSelector:@selector(commandWithErrorCallback:successCallback:enumRequired:enumOptional:parameterRequired:parameterOptional:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'CommandDomain.command' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'CommandDomain.command' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^(TestProtocolTypeDomainEnum out_enumRequired, TestProtocolTypeDomainEnum *out_opt_enumOptional, TestProtocolCommandDomain(anonymous) out_returnRequired, TestProtocolCommandDomain(anonymous) *out_opt_returnOptional) {
         auto protocol_jsonMessage = JSON::Object::create();
-        protocol_jsonMessage->setString("enumRequired"_s, toProtocolString(out_enumRequired).releaseImpl());
+        protocol_jsonMessage->setString("enumRequired"_s, toProtocolString(out_enumRequired));
         if (!!out_opt_enumOptional)
-            protocol_jsonMessage->setString("enumOptional"_s, toProtocolString(*out_opt_enumOptional).releaseImpl());
-        protocol_jsonMessage->setString("returnRequired"_s, toProtocolString(out_returnRequired).releaseImpl());
+            protocol_jsonMessage->setString("enumOptional"_s, toProtocolString(*out_opt_enumOptional));
+        protocol_jsonMessage->setString("returnRequired"_s, toProtocolString(out_returnRequired));
         if (!!out_opt_returnOptional)
-            protocol_jsonMessage->setString("returnOptional"_s, toProtocolString(*out_opt_returnOptional).releaseImpl());
+            protocol_jsonMessage->setString("returnOptional"_s, toProtocolString(*out_opt_returnOptional));
         backendDispatcher()->sendResponse(protocol_requestId, WTF::move(protocol_jsonMessage), false);
     };
 
     std::optional<TestProtocolTypeDomainEnum> o_in_enumRequired = fromProtocolString<TestProtocolTypeDomainEnum>(in_enumRequired);
     if (!o_in_enumRequired) {
-        backendDispatcher()->reportProtocolError(BackendDispatcher::InvalidParams, "Parameter 'enumRequired' of method 'CommandDomain.command' cannot be processed"_s);
+        backendDispatcher()->reportProtocolError(BackendDispatcher::InvalidParams, "Parameter 'enumRequired' of method 'CommandDomain.command' cannot be processed"_si);
         return;
     }
     std::optional<TestProtocolTypeDomainEnum> o_in_opt_enumOptional;
@@ -799,7 +799,7 @@ void ObjCInspectorCommandDomainBackendDispatcher::command(long protocol_requestI
         o_in_opt_enumOptional = fromProtocolString<TestProtocolTypeDomainEnum>(in_opt_enumOptional);
     std::optional<TestProtocolCommandDomain(anonymous)> o_in_parameterRequired = fromProtocolString<TestProtocolCommandDomain(anonymous)>(in_parameterRequired);
     if (!o_in_parameterRequired) {
-        backendDispatcher()->reportProtocolError(BackendDispatcher::InvalidParams, "Parameter 'parameterRequired' of method 'CommandDomain.command' cannot be processed"_s);
+        backendDispatcher()->reportProtocolError(BackendDispatcher::InvalidParams, "Parameter 'parameterRequired' of method 'CommandDomain.command' cannot be processed"_si);
         return;
     }
     std::optional<TestProtocolCommandDomain(anonymous)> o_in_opt_parameterOptional;
@@ -999,14 +999,14 @@ using namespace Inspector;
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "EventDomain.event"_s);
     auto protocol_paramsObject = JSON::Object::create();
-    protocol_paramsObject->setString("enumRequired"_s, toProtocolString(enumRequired).releaseImpl());
+    protocol_paramsObject->setString("enumRequired"_s, toProtocolString(enumRequired));
     if (enumOptional)
-        protocol_paramsObject->setString("enumOptional"_s, toProtocolString((*enumOptional)).releaseImpl());
-    protocol_paramsObject->setString("parameterRequired"_s, toProtocolString(parameterRequired).releaseImpl());
+        protocol_paramsObject->setString("enumOptional"_s, toProtocolString((*enumOptional)));
+    protocol_paramsObject->setString("parameterRequired"_s, toProtocolString(parameterRequired));
     if (parameterOptional)
-        protocol_paramsObject->setString("parameterOptional"_s, toProtocolString((*parameterOptional)).releaseImpl());
+        protocol_paramsObject->setString("parameterOptional"_s, toProtocolString((*parameterOptional)));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
-    router.sendEvent(protocol_jsonMessage->toJSONString());
+    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 
 @end
@@ -1153,9 +1153,16 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
 
-inline String toProtocolString(TestProtocolTypeDomainEnum value)
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
+
+inline ASCIILiteral toProtocolString(TestProtocolTypeDomainEnum value)
 {
     switch(value) {
     case TestProtocolTypeDomainEnumShared:
@@ -1168,7 +1175,7 @@ inline String toProtocolString(TestProtocolTypeDomainEnum value)
 }
 
 template<>
-inline std::optional<TestProtocolTypeDomainEnum> fromProtocolString(const String& value)
+inline std::optional<TestProtocolTypeDomainEnum> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolTypeDomainEnum>>({
         { "1"_s, TestProtocolTypeDomainEnum1 },

@@ -250,11 +250,11 @@ static Ref<Protocol::ScriptProfiler::StackTrace> buildStackTrace(VM& vm, Samplin
     auto frames = JSON::ArrayOf<Protocol::ScriptProfiler::StackFrame>::create();
     for (SamplingProfiler::StackFrame& stackFrame : stackTrace.frames) {
         auto frameObject = Protocol::ScriptProfiler::StackFrame::create()
-            .setSourceID(String::number(std::get<1>(stackFrame.sourceProviderAndID())))
-            .setName(stackFrame.displayName(vm))
+            .setSourceID(String::number(std::get<1>(stackFrame.sourceProviderAndID())).releaseImpl())
+            .setName(stackFrame.displayName(vm).releaseImpl())
             .setLine(stackFrame.functionStartLine())
             .setColumn(stackFrame.functionStartColumn())
-            .setUrl(stackFrame.url())
+            .setUrl(stackFrame.url().releaseImpl())
             .release();
 
         if (stackFrame.hasExpressionInfo()) {

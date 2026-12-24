@@ -58,10 +58,10 @@ void ServiceWorkerAgent::willDestroyFrontendAndBackend(Inspector::DisconnectReas
 Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::ServiceWorker::Configuration>> ServiceWorkerAgent::getInitializationInfo()
 {
     return Inspector::Protocol::ServiceWorker::Configuration::create()
-        .setTargetId(protect(m_serviceWorkerGlobalScope)->inspectorIdentifier())
-        .setSecurityOrigin(protect(m_serviceWorkerGlobalScope->securityOrigin())->toRawString())
+        .setTargetId(protect(m_serviceWorkerGlobalScope)->inspectorIdentifier().impl())
+        .setSecurityOrigin(protect(m_serviceWorkerGlobalScope->securityOrigin())->toRawString().releaseImpl())
         .setUrl(m_serviceWorkerGlobalScope->contextData().scriptURL.string())
-        .setContent(m_serviceWorkerGlobalScope->contextData().script.toString())
+        .setContent(m_serviceWorkerGlobalScope->contextData().script.toString().releaseImpl())
         .release();
 }
 

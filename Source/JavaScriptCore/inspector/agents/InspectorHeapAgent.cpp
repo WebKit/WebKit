@@ -339,7 +339,7 @@ Protocol::ErrorStringOr<std::tuple<double, Protocol::Heap::HeapSnapshotData>> In
     if (newSnapshotBuilder && sharesBuilds)
         m_lastSharedSnapshotBuildIdentifier = shareSnapshotBuild(vm, WTF::move(newSnapshotBuilder), buildTime);
 
-    return { { timestamp, snapshotData } };
+    return { { timestamp, snapshotData.releaseImpl() } };
 }
 
 Protocol::ErrorStringOr<void> InspectorHeapAgent::startTracking()
@@ -354,7 +354,7 @@ Protocol::ErrorStringOr<void> InspectorHeapAgent::startTracking()
     m_tracking = true;
 
     auto [timestamp, snapshotData] = WTF::move(result.value());
-    m_frontendDispatcher->trackingStart(timestamp, snapshotData);
+    m_frontendDispatcher->trackingStart(timestamp, WTF::move(snapshotData));
 
     return { };
 }
@@ -371,7 +371,7 @@ Protocol::ErrorStringOr<void> InspectorHeapAgent::stopTracking()
         return makeUnexpected(WTF::move(result.error()));
 
     auto [timestamp, snapshotData] = WTF::move(result.value());
-    m_frontendDispatcher->trackingComplete(timestamp, snapshotData);
+    m_frontendDispatcher->trackingComplete(timestamp, WTF::move(snapshotData));
 
     return { };
 }
@@ -405,7 +405,7 @@ std::optional<HeapSnapshotNode> InspectorHeapAgent::nodeForHeapObjectIdentifier(
     return optionalNode;
 }
 
-Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDetails>, RefPtr<Protocol::Runtime::ObjectPreview>>> InspectorHeapAgent::getPreview(int heapObjectId)
+Protocol::ErrorStringOr<std::tuple<RefPtr<StringImpl>, RefPtr<Protocol::Debugger::FunctionDetails>, RefPtr<Protocol::Runtime::ObjectPreview>>> InspectorHeapAgent::getPreview(int heapObjectId)
 {
     Protocol::ErrorString errorString;
 
@@ -422,7 +422,7 @@ Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDe
     // String preview.
     JSCell* cell = optionalNode->cell;
     if (cell->isString())
-        return { { String { asString(cell)->tryGetValue()->get() }, nullptr, nullptr } };
+        return { { RefPtr { asString(cell)->tryGetValue()->get() }, nullptr, nullptr } };
 
     // BigInt preview.
     if (cell->isHeapBigInt())
@@ -451,14 +451,14 @@ Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDe
         injectedScript.functionDetails(errorString, cell, functionDetails);
         if (!functionDetails)
             return makeUnexpected(errorString);
-        return { { nullString(), functionDetails, nullptr } };
+        return { { nullptr, functionDetails, nullptr } };
     }
 
     // Object preview.
-    return { { nullString(), nullptr, injectedScript.previewValue(cell) } };
+    return { { nullptr, nullptr, injectedScript.previewValue(cell) } };
 }
 
-Protocol::ErrorStringOr<Ref<Protocol::Runtime::RemoteObject>> InspectorHeapAgent::getRemoteObject(int heapObjectId, const String& objectGroup)
+Protocol::ErrorStringOr<Ref<Protocol::Runtime::RemoteObject>> InspectorHeapAgent::getRemoteObject(int heapObjectId, StringImpl* objectGroup)
 {
     Protocol::ErrorString errorString;
 
@@ -488,7 +488,7 @@ Protocol::ErrorStringOr<Ref<Protocol::Runtime::RemoteObject>> InspectorHeapAgent
     if (injectedScript.hasNoValue())
         return makeUnexpected("Unable to get object details - InjectedScript"_s);
 
-    auto object = injectedScript.wrapObject(cell, objectGroup.impl(), true);
+    auto object = injectedScript.wrapObject(cell, objectGroup, true);
     if (!object)
         return makeUnexpected("Internal error: unable to cast Object"_s);
 

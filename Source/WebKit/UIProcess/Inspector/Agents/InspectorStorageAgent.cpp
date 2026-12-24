@@ -82,10 +82,10 @@ static WebCore::Cookie::SameSitePolicy fromProtocol(const String& sameSite)
 static Ref<Cookie> buildObjectForCookie(const WebCore::Cookie& cookie)
 {
     auto result = Cookie::create()
-        .setName(cookie.name)
-        .setValue(cookie.value)
-        .setDomain(cookie.domain)
-        .setPath(cookie.path)
+        .setName(cookie.name.impl())
+        .setValue(cookie.value.impl())
+        .setDomain(cookie.domain.impl())
+        .setPath(cookie.path.impl())
         .setExpires(cookie.expires.value_or(0))
         .setSession(cookie.session)
         .setHttpOnly(cookie.httpOnly)
@@ -94,7 +94,7 @@ static Ref<Cookie> buildObjectForCookie(const WebCore::Cookie& cookie)
         .release();
 
     if (!cookie.partitionKey.isEmpty())
-        result->setPartitionKey(cookie.partitionKey);
+        result->setPartitionKey(cookie.partitionKey.impl());
 
     return result;
 }
@@ -158,7 +158,7 @@ Inspector::Protocol::ErrorStringOr<Ref<PartitionKey>> InspectorStorageAgent::mak
 
     URL pageURL { protect(m_inspectedPage)->currentURL().releaseImpl() };
     if (pageURL.isValid())
-        partitionKey->setSourceOrigin(WebCore::SecurityOriginData::fromURL(pageURL).toString());
+        partitionKey->setSourceOrigin(WebCore::SecurityOriginData::fromURL(pageURL).toString().releaseImpl());
 
     return partitionKey;
 }
@@ -225,7 +225,7 @@ void InspectorStorageAgent::getCookies(RefPtr<JSON::Object>&& filter, RefPtr<JSO
     Ref callback = WTF::move(callbackMoveIn);
     auto partitionKey = makePartitionKey(partition);
     if (!partitionKey) {
-        callback->sendFailure(partitionKey.error());
+        callback->sendFailure(WTF::move(partitionKey.error()));
         return;
     }
 
@@ -246,13 +246,13 @@ void InspectorStorageAgent::setCookie(Ref<JSON::Object>&& cookieMoveIn, RefPtr<J
     Ref callback = WTF::move(callbackMoveIn);
     auto partitionKey = makePartitionKey(partition);
     if (!partitionKey) {
-        callback->sendFailure(partitionKey.error());
+        callback->sendFailure(WTF::move(partitionKey.error()));
         return;
     }
 
     auto cookieStore = cookieStoreForPartition(partition);
     if (!cookieStore) {
-        callback->sendFailure(cookieStore.error());
+        callback->sendFailure(WTF::move(cookieStore.error()));
         return;
     }
 
@@ -289,7 +289,7 @@ void InspectorStorageAgent::setCookie(Ref<JSON::Object>&& cookieMoveIn, RefPtr<J
 
     auto resolvedPartitionKey = PartitionKey::create().release();
     if (!webCoreCookie.partitionKey.isEmpty())
-        resolvedPartitionKey->setSourceOrigin(webCoreCookie.partitionKey);
+        resolvedPartitionKey->setSourceOrigin(webCoreCookie.partitionKey.impl());
 
     Vector<WebCore::Cookie> cookiesToSet;
     cookiesToSet.append(WTF::move(webCoreCookie));
@@ -324,13 +324,13 @@ void InspectorStorageAgent::deleteCookies(RefPtr<JSON::Object>&& filter, RefPtr<
 
     auto partitionKey = makePartitionKey(partition);
     if (!partitionKey) {
-        callback->sendFailure(partitionKey.error());
+        callback->sendFailure(WTF::move(partitionKey.error()));
         return;
     }
 
     auto cookieStore = cookieStoreForPartition(partition);
     if (!cookieStore) {
-        callback->sendFailure(cookieStore.error());
+        callback->sendFailure(WTF::move(cookieStore.error()));
         return;
     }
 

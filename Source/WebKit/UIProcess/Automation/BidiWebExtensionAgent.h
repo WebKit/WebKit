@@ -51,12 +51,12 @@ public:
 
     // Inspector::BidiWebExtensionBackendDispatcherHandler methods.
     void install(Ref<JSON::Object>&& extensionData, Inspector::CommandCallback<Inspector::Protocol::BidiWebExtension::Extension>&&) override;
-    void uninstall(const Inspector::Protocol::BidiWebExtension::Extension&, Inspector::CommandCallback<void>&&) override;
+    void uninstall(StringImpl*, Inspector::CommandCallback<void>&&) override;
 
 private:
     WeakPtr<WebAutomationSession> m_session;
     const Ref<Inspector::BidiWebExtensionBackendDispatcher> m_webExtensionDomainDispatcher;
-    HashSet<String> m_installedExtensionIDs;
+    HashSet<RefPtr<StringImpl>> m_installedExtensionIDs;
 };
 
 } // namespace WebKit

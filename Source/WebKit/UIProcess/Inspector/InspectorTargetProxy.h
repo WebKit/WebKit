@@ -37,7 +37,7 @@ public:
     virtual ~InspectorTargetProxy() = default;
 
     Inspector::InspectorTargetType type() const final { return m_type; }
-    String identifier() const final { return m_identifier; }
+    RefPtr<StringImpl> identifier() const final { return m_identifier.impl(); }
 
     virtual void didCommitProvisionalTarget() = 0;
 
