@@ -2704,6 +2704,12 @@ void WebProcess::updateProcessPreferences(const WebPreferencesStore& store)
     // Replacing them could drop flags that the UI process considers enabled, and the UI process would then
     // send messages that this process rejects.
     WebKit::updateSharedPreferencesForWebProcess(m_sharedPreferencesForWebProcess, store, isLockdownModeEnabled());
+
+#if ENABLE(GPU_PROCESS) && PLATFORM(MAC)
+    assertIsMainRunLoop();
+    if (RefPtr gpuProcessConnection = m_gpuProcessConnection)
+        gpuProcessConnection->updateVideoToolboxPluginDecoderProxy();
+#endif
 }
 
 void WebProcess::updateRemoteWorkerPreferences(const WebPreferencesStore& store)

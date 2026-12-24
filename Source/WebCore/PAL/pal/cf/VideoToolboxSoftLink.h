@@ -33,6 +33,7 @@
 
 #include <VideoToolbox/VTCompressionSession.h>
 
+#include <pal/spi/cf/VideoToolboxDecoderSPI.h>
 #include <pal/spi/cf/VideoToolboxSPI.h>
 #include <wtf/SoftLinking.h>
 
@@ -158,6 +159,21 @@ SOFT_LINK_FUNCTION_FOR_HEADER(PAL, VideoToolbox, VTGetDefaultColorAttributesWith
 #define VTGetDefaultColorAttributesWithHints softLink_VideoToolbox_VTGetDefaultColorAttributesWithHints
 
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTRestrictVideoDecoders, OSStatus, (VTVideoDecoderRestrictions restrictionFlags, const CMVideoCodecType* allowedCodecTypeList, CMItemCount allowedCodecTypeCount), (restrictionFlags, allowedCodecTypeList, allowedCodecTypeCount));
+
+#if PLATFORM(MAC)
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTRegisterVideoDecoder, OSStatus, (CMVideoCodecType codecType, VTVideoDecoderFunction_CreateInstance createInstance), (codecType, createInstance));
+#define VTRegisterVideoDecoder softLink_VideoToolbox_VTRegisterVideoDecoder
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTVideoDecoderGetClassID, CMBaseClassID, (void), ());
+#define VTVideoDecoderGetClassID softLink_VideoToolbox_VTVideoDecoderGetClassID
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTDecoderSessionEmitDecodedFrame, OSStatus, (VTVideoDecoderSession session, VTVideoDecoderFrame frame, OSStatus status, VTDecodeInfoFlags infoFlags, CVImageBufferRef imageBuffer), (session, frame, status, infoFlags, imageBuffer));
+#define VTDecoderSessionEmitDecodedFrame softLink_VideoToolbox_VTDecoderSessionEmitDecodedFrame
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTDecoderSessionGetDestinationPixelBufferAttributes, CFDictionaryRef, (VTVideoDecoderSession session), (session));
+#define VTDecoderSessionGetDestinationPixelBufferAttributes softLink_VideoToolbox_VTDecoderSessionGetDestinationPixelBufferAttributes
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTDecoderSessionSetPixelBufferAttributes, OSStatus, (VTVideoDecoderSession session, CFDictionaryRef attributes), (session, attributes));
+#define VTDecoderSessionSetPixelBufferAttributes softLink_VideoToolbox_VTDecoderSessionSetPixelBufferAttributes
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(PAL, VideoToolbox, VTDecoderSessionCreatePixelBuffer, OSStatus, (VTVideoDecoderSession session, VTVideoDecoderFrame frame, CF_RETURNS_RETAINED CVPixelBufferRef* pixelBufferOut), (session, frame, pixelBufferOut));
+#define VTDecoderSessionCreatePixelBuffer softLink_VideoToolbox_VTDecoderSessionCreatePixelBuffer
+#endif
 
 #endif // USE(AVFOUNDATION)
 
