@@ -1261,6 +1261,27 @@ class CheckOutSource(git.Git):
         defer.returnValue(rc)
 
     @defer.inlineCallbacks
+    def _fullClone(self, shallowClone=False):
+        # Fresh clones come from the canonical repository, which may not have the base branch of a
+        # pull request in another project (e.g. swift-adoption-experiments in WebKit-experiments).
+        # Clone the default branch instead, then fetch the base branch from the project.
+        project = self.getProperty('project', '') or CANONICAL_GITHUB_PROJECT
+        if project == CANONICAL_GITHUB_PROJECT or self.branch == 'HEAD':
+            rc = yield super()._fullClone(shallowClone)
+            defer.returnValue(rc)
+
+        branch, self.branch = self.branch, 'HEAD'
+        try:
+            rc = yield super()._fullClone(shallowClone)
+        finally:
+            self.branch = branch
+        if rc != SUCCESS:
+            defer.returnValue(rc)
+
+        rc = yield self._fetch(None, shallowClone)
+        defer.returnValue(rc)
+
+    @defer.inlineCallbacks
     def run(self):
         self.branch = self.getProperty('github.base.ref') or self.branch
         self.env = GitHub.credentials_env(self)

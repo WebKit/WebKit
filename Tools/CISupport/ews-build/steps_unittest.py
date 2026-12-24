@@ -14743,6 +14743,211 @@ class TestCheckOutSource(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Cleaned and updated working directory')
         return self.run_step()
 
+    def test_success_experiments_fresh_clone(self):
+        self.setup_step(CheckOutSource())
+        self.setProperty('project', 'WebKit/WebKit-experiments')
+        self.setProperty('github.base.ref', 'swift-adoption-experiments')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', '--version'],
+            )
+            .log('stdio', stdout='git version 2.32.3 (Apple Git-135)\n').exit(0),
+            Expect(
+                'stat', dict(
+                    file='wkdir/.buildbot-patched',
+                    logEnviron=False,
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clean', '-f', '-f', '-d', '-x'],
+            ).exit(0),
+            Expect(
+                'listdir', dict(
+                    dir='wkdir',
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clone', 'https://github.com/WebKit/WebKit.git', '.', '--progress'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'fetch', '-f', '--progress', 'https://github.com/WebKit/WebKit-experiments.git', 'swift-adoption-experiments'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'checkout', '-f', 'FETCH_HEAD'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'checkout', '-B', 'swift-adoption-experiments'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'rev-parse', 'HEAD'],
+            )
+            .log('stdio', stdout='3b84731a5f6a0a38b6f48a16ab927e5dbcb5c770\n').exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'remote', 'set-url', '--push', 'origin', 'PUSH_DISABLED_BY_ADMIN'],
+            ).exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Cleaned and updated working directory')
+        return self.run_step()
+
+    def test_success_canonical_fresh_clone_with_base_branch(self):
+        self.setup_step(CheckOutSource())
+        self.setProperty('project', 'WebKit/WebKit')
+        self.setProperty('github.base.ref', 'main')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', '--version'],
+            )
+            .log('stdio', stdout='git version 2.32.3 (Apple Git-135)\n').exit(0),
+            Expect(
+                'stat', dict(
+                    file='wkdir/.buildbot-patched',
+                    logEnviron=False,
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clean', '-f', '-f', '-d', '-x'],
+            ).exit(0),
+            Expect(
+                'listdir', dict(
+                    dir='wkdir',
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clone', '--branch', 'main', 'https://github.com/WebKit/WebKit.git', '.', '--progress'],
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'rev-parse', 'HEAD'],
+            )
+            .log('stdio', stdout='3b84731a5f6a0a38b6f48a16ab927e5dbcb5c770\n').exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'remote', 'set-url', '--push', 'origin', 'PUSH_DISABLED_BY_ADMIN'],
+            ).exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Cleaned and updated working directory')
+        return self.run_step()
+
+    def test_failure_experiments_fresh_clone(self):
+        self.setup_step(CheckOutSource())
+        self.setProperty('project', 'WebKit/WebKit-experiments')
+        self.setProperty('github.base.ref', 'swift-adoption-experiments')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', '--version'],
+            )
+            .log('stdio', stdout='git version 2.32.3 (Apple Git-135)\n').exit(0),
+            Expect(
+                'stat', dict(
+                    file='wkdir/.buildbot-patched',
+                    logEnviron=False,
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clean', '-f', '-f', '-d', '-x'],
+            ).exit(0),
+            Expect(
+                'listdir', dict(
+                    dir='wkdir',
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clone', 'https://github.com/WebKit/WebKit.git', '.', '--progress'],
+            ).exit(128),
+            Expect(
+                'rmdir', dict(
+                    dir='wkdir',
+                    logEnviron=False,
+                    timeout=7200,
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clone', 'https://github.com/WebKit/WebKit.git', '.', '--progress'],
+            ).exit(128),
+            Expect(
+                'rmdir', dict(
+                    dir='wkdir',
+                    logEnviron=False,
+                    timeout=7200,
+                ),
+            ).exit(0),
+            ExpectShell(
+                workdir='wkdir',
+                timeout=7200,
+                log_environ=False,
+                env=self.ENV,
+                command=['git', 'clone', 'https://github.com/WebKit/WebKit.git', '.', '--progress'],
+            ).exit(128),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Failed to updated working directory')
+        return self.run_step()
+
     @skipTest("This should be expectedFailure, except https://github.com/twisted/twisted/issues/10969")
     def test_failure(self):
         self.setup_step(CheckOutSource())
