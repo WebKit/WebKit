@@ -27,6 +27,7 @@
 
 #include <atomic>
 #include <wtf/Forward.h>
+#include <wtf/GCMarkingScope.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashTraits.h>
 #include <wtf/RawPtrTraits.h>
@@ -372,8 +373,10 @@ public:
     {
         if constexpr (AtomicLike<StorageType>)
             m_checkedPtrCount.fetch_add(1, std::memory_order_relaxed);
-        else
+        else {
+            assertIsNotInGCMarkingScope();
             ++m_checkedPtrCount;
+        }
     }
     NODELETE SUPPRESS_NODELETE SWIFT_UNSAFE ALWAYS_INLINE void decrementCheckedPtrCount() const
     {
@@ -386,6 +389,7 @@ public:
             if (!m_checkedPtrCount.fetch_sub(1, std::memory_order_acq_rel)) [[unlikely]]
                 crashDueToCheckedPtrToDeadObject();
         } else {
+            assertIsNotInGCMarkingScope();
             if (!m_checkedPtrCount.valueWithoutThreadCheck()) [[unlikely]]
                 crashDueToCheckedPtrToDeadObject();
             --m_checkedPtrCount;

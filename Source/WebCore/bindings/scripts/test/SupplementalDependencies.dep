@@ -69,6 +69,7 @@ TestSupplemental.idl:
 JSTestInterfaceLeadingUnderscore.h: 
 JSTestIterable.h: 
 JSTestJSBuiltinConstructor.h: 
+JSTestJSCustomMarkFunction.h: 
 JSTestLegacyFactoryFunction.h: 
 JSTestLegacyNoInterfaceObject.h: 
 JSTestLegacyOverrideBuiltIns.h: 

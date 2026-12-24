@@ -23,6 +23,7 @@
 #include <wtf/Assertions.h>
 #include <wtf/Compiler.h>
 #include <wtf/FastMalloc.h>
+#include <wtf/GCMarkingScope.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/SwiftBridging.h>
 #include <wtf/ThreadAssertions.h>
@@ -98,6 +99,8 @@ public:
 #if !ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
         if constexpr (isThreadSafe == RefCountIsThreadSafe::Yes)
             return;
+
+        assertIsNotInGCMarkingScope();
 
         if (refCount == 1) {
             // Likely an ownership transfer across threads that may be safe.

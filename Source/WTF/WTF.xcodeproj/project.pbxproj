@@ -156,6 +156,8 @@
 		46B4C53C2D4F2D0A00BAA3FE /* NSStringExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = 46B4C53B2D4F2D0A00BAA3FE /* NSStringExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46BD41CA2EC723B2002ED70B /* XPCObjectPtr.h in Headers */ = {isa = PBXBuildFile; fileRef = 46BD41C92EC723B2002ED70B /* XPCObjectPtr.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46BEB6EB22FFE24900269868 /* RefTrackerMixin.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46BEB6E922FFDDD500269868 /* RefTrackerMixin.cpp */; };
+		46C0DE032FA0000100A1B2C3 /* GCMarkingScope.h in Headers */ = {isa = PBXBuildFile; fileRef = 46C0DE012FA0000100A1B2C3 /* GCMarkingScope.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		46C0DE042FA0000100A1B2C3 /* GCMarkingScope.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46C0DE022FA0000100A1B2C3 /* GCMarkingScope.cpp */; };
 		46CA183A2D83C17A00B68573 /* FileHandlePOSIX.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 46CA18392D83C17A00B68573 /* FileHandlePOSIX.cpp */; };
 		46CE0CB62D8BD18500B8A1DD /* FileLockMode.h in Headers */ = {isa = PBXBuildFile; fileRef = 46CE0CB52D8BD18500B8A1DD /* FileLockMode.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		46CEA3FA2CC2D39B00FE325C /* SpanCocoa.mm in Sources */ = {isa = PBXBuildFile; fileRef = 46CEA3F92CC2D39B00FE325C /* SpanCocoa.mm */; };
@@ -1452,6 +1454,8 @@
 		46BD41C92EC723B2002ED70B /* XPCObjectPtr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XPCObjectPtr.h; sourceTree = "<group>"; };
 		46BEB6E922FFDDD500269868 /* RefTrackerMixin.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RefTrackerMixin.cpp; sourceTree = "<group>"; };
 		46BEB6E922FFDDD50026DEAD /* RefTrackerMixin.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = RefTrackerMixin.h; sourceTree = "<group>"; };
+		46C0DE012FA0000100A1B2C3 /* GCMarkingScope.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCMarkingScope.h; sourceTree = "<group>"; };
+		46C0DE022FA0000100A1B2C3 /* GCMarkingScope.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GCMarkingScope.cpp; sourceTree = "<group>"; };
 		46CA18392D83C17A00B68573 /* FileHandlePOSIX.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FileHandlePOSIX.cpp; sourceTree = "<group>"; };
 		46CE0CB52D8BD18500B8A1DD /* FileLockMode.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FileLockMode.h; sourceTree = "<group>"; };
 		46CEA3F92CC2D39B00FE325C /* SpanCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = SpanCocoa.mm; sourceTree = "<group>"; };
@@ -2599,6 +2603,8 @@
 				1A1D8B9B173186CE00141DA4 /* FunctionDispatcher.h */,
 				FEC26BF2289DBBD300639A59 /* FunctionPtr.h */,
 				53F1D98620477B9800EBC6BF /* FunctionTraits.h */,
+				46C0DE022FA0000100A1B2C3 /* GCMarkingScope.cpp */,
+				46C0DE012FA0000100A1B2C3 /* GCMarkingScope.h */,
 				A400B8FA2F3AB62E009E21AF /* GenerationalSet.h */,
 				E3831F922703101A00EF5EB3 /* GenericTimeMixin.h */,
 				A8A472A8151A825A004123FF /* GetPtr.h */,
@@ -3758,6 +3764,7 @@
 				DD3DC8AA27A4BF8E007E5B61 /* FunctionDispatcher.h in Headers */,
 				FEC26BF3289DBBD300639A59 /* FunctionPtr.h in Headers */,
 				DD3DC94E27A4BF8E007E5B61 /* FunctionTraits.h in Headers */,
+				46C0DE032FA0000100A1B2C3 /* GCMarkingScope.h in Headers */,
 				DD5697C72DC0511900050321 /* generate-platform-args in Headers */,
 				4A5C7E422FE1A00100C0FFEE /* generate-swift-availability-macros in Headers */,
 				07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */,
@@ -4724,6 +4731,7 @@
 				A331D96721F24ABD009F02AA /* FileSystemPOSIX.cpp in Sources */,
 				A8A473B5151A825B004123FF /* fixed-dtoa.cc in Sources */,
 				1A1D8B9E1731879800141DA4 /* FunctionDispatcher.cpp in Sources */,
+				46C0DE042FA0000100A1B2C3 /* GCMarkingScope.cpp in Sources */,
 				0F30BA901E78708E002CA847 /* GlobalVersion.cpp in Sources */,
 				A8A473D8151A825B004123FF /* HashTable.cpp in Sources */,
 				93B5B44E2213D616004B7AA7 /* HexNumber.cpp in Sources */,
