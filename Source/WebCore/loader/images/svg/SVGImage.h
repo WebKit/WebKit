@@ -53,6 +53,7 @@ public:
     NODELETE bool isSVGImage() const final { return true; }
 
     Page* defaultInstancePage() const;
+    RenderReplaced* defaultInstanceEmbeddedSVGRoot() const;
     LocalFrameView* defaultInstanceFrameView() const;
 
     RefPtr<SVGSVGElement> rootElement(const ImageDrawDescriptor&);
@@ -87,7 +88,6 @@ private:
     bool usesConcreteObjectSizeAsViewport() const final { return true; }
 
     RefPtr<SVGSVGElement> defaultInstanceRootElement() const;
-    RenderReplaced* defaultInstanceEmbeddedSVGRoot() const;
 
     RefPtr<SVGImageInstance> instanceForDraw(const ImageDrawDescriptor&);
     void didCreateInstance(SVGImageInstance&);
