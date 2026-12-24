@@ -543,6 +543,12 @@ void HTMLModelElement::updateEntityTransformFromCSS()
 
     using TransformOption = Style::TransformResolver::Option;
     auto transform = Style::TransformResolver::computeTransform(*style, TransformOperationData(FloatRect { }), { TransformOption::Translate, TransformOption::Rotate, TransformOption::Scale });
+    if (RefPtr portalElement = controller->portalElement()) {
+        if (CheckedPtr portalStyle = portalElement->computedStyle()) {
+            if (float portalZoom = portalStyle->usedZoomForLength().value; portalZoom != 1.f && portalZoom > 0.f && std::isfinite(portalZoom))
+                transform.unzoom(portalZoom);
+        }
+    }
 
     controller->childTransformDidChange(*this, transform);
 }

@@ -695,7 +695,7 @@ void SpatialPortalController::updatePortalTransform(const RenderBox& box)
     auto referenceSize = FloatSize { box.borderBoxSize() };
     auto zoom = style->usedZoomForLength();
 
-    UsedPortalTransform used { .fitsContent = portalTransform.hasAuto() };
+    UsedPortalTransform used { .fitsContent = portalTransform.hasAuto(), .zoom = zoom.value };
     portalTransform.applyBeforeAuto(used.transformBeforeAuto, referenceSize, zoom);
     portalTransform.applyAfterAuto(used.transformAfterAuto, referenceSize, zoom);
 
@@ -1283,7 +1283,7 @@ TransformationMatrix SpatialPortalController::hostedContentProjection() const
     TransformationMatrix projection;
     projection.translate(center.x(), center.y());
 #if !HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
-    projection.applyPerspective(hostedContentViewerDistance());
+    projection.applyPerspective(hostedContentViewerDistance() * portalBox->style().usedZoomForLength().value);
 #endif
     applyHostedContentOrbit(projection);
     projection.translate(-center.x(), -center.y());
@@ -1373,7 +1373,7 @@ std::optional<TransformationMatrix> SpatialPortalController::anchoredPromotedChi
     TransformationMatrix projection;
     projection.translate(center.x(), center.y());
 #if !HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
-    projection.applyPerspective(hostedContentViewerDistance());
+    projection.applyPerspective(hostedContentViewerDistance() * portalBox->style().usedZoomForLength().value);
 #endif
     projection.translate(-center.x(), -center.y());
     projection.translate(portalBox->borderLeft().toFloat(), portalBox->borderTop().toFloat());

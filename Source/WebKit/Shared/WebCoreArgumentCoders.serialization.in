@@ -7532,6 +7532,7 @@ header: <WebCore/ModelPlayer.h>
 header: <WebCore/PortalTransform.h>
 [CustomHeader] struct WebCore::UsedPortalTransform {
     bool fitsContent;
+    float zoom;
     WebCore::TransformationMatrix transformBeforeAuto;
     WebCore::TransformationMatrix transformAfterAuto;
 };
