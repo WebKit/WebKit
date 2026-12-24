@@ -3295,8 +3295,8 @@ inline void ExtractorCustom::extractFlexFlowShorthandSerialization(ExtractorStat
 inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& state)
 {
     auto& description = state.style->fontDescription();
-    auto fontWidth = fontWidthKeyword(description.width());
-    auto fontStyle = fontStyleKeyword(description.fontStyleSlope(), description.fontStyleAxis());
+    auto fontWidth = fontWidthKeyword(description.width().platform());
+    auto fontStyle = fontStyleKeyword(description.fontStyle().platformSlope(), description.fontStyle().platformAxis());
 
     auto propertiesResetByShorthandAreExpressible = [&] {
         // When we add font-language-override, also add code to check for non-expressible values for it here.
@@ -3324,7 +3324,7 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
 
     if (description.variantCaps() == FontVariantCaps::Small)
         computedFont->variant = CSSKeywordValue::create(CSSValueID::SmallCaps);
-    if (float weight = description.weight(); weight != 400)
+    if (float weight = description.weight().platform(); weight != 400)
         computedFont->weight = CSSPrimitiveValue::create(weight);
     if (*fontWidth != CSSValueID::Normal)
         computedFont->width = CSSKeywordValue::create(*fontWidth);

@@ -153,7 +153,7 @@ inline FontSizeAdjust ComputedStyleProperties::fontSizeAdjust() const
 
 inline FontStyle ComputedStyleProperties::fontStyle() const
 {
-    return { fontDescription().fontStyleSlope(), fontDescription().fontStyleAxis() };
+    return fontDescription().fontStyle();
 }
 
 #if ENABLE(VARIATION_FONTS)

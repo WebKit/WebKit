@@ -494,10 +494,10 @@ String CanvasRenderingContext2DBase::State::fontString() const
     StringBuilder serializedFont;
     const auto& font = fontProxy->fontDescription();
 
-    auto italic = font.fontStyleSlope() ? "italic "_s : ""_s;
+    auto italic = font.fontStyle().platformSlope() ? "italic "_s : ""_s;
     auto smallCaps = font.variantCaps() == Style::FontVariantCaps::Small ? "small-caps "_s : ""_s;
     serializedFont.append(italic, smallCaps);
-    auto weight = static_cast<int>(font.weight());
+    auto weight = static_cast<int>(font.weight().platform());
     if (weight == boldWeightValue())
         serializedFont.append("bold "_s);
     else if (weight != normalWeightValue())
@@ -714,7 +714,7 @@ CanvasFontStretch CanvasRenderingContext2DBase::State::canvasFontStretch() const
     Ref font = this->font;
     if (!font->realized())
         return CanvasFontStretch::Normal;
-    return toCanvasFontStretch(font->fontDescription().width());
+    return toCanvasFontStretch(font->fontDescription().width().platform());
 }
 
 CanvasFontVariantCaps CanvasRenderingContext2DBase::State::canvasFontVariantCaps() const

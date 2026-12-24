@@ -118,7 +118,7 @@ NODELETE HTMLSelectElement& RenderListBox::selectElement() const
 static FontCascade bolder(Document& document, const FontCascade& font)
 {
     auto description = font.fontDescription();
-    description.setWeight(description.bolderWeight());
+    description.setWeight(description.weight().bolder());
     FontCascade result(WTF::move(description), font);
     result.update(protect(document.fontSelector()).ptr());
     return result;

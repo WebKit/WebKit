@@ -98,8 +98,10 @@ static FontCascadeDescription descriptionForPlatformData(const FontPlatformData&
     FontCascadeDescription description;
     description.setComputedSize(platformData.size());
     description.setUsedSize(platformData.size());
-    description.setIsItalic(platformData.hasItalicTrait());
-    description.setWeight(platformData.hasBoldTrait() ? boldWeightValue() : normalWeightValue());
+    if (platformData.hasItalicTrait())
+        description.setFontStyle(CSS::Keyword::Italic { });
+    if (platformData.hasBoldTrait())
+        description.setWeight(CSS::Keyword::Bold { });
     return description;
 }
 

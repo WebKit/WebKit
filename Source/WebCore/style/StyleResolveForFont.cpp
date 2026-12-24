@@ -54,7 +54,9 @@
 #include "StyleComputedStyle.h"
 #include "StyleFontFamily.h"
 #include "StyleFontSizeFunctions.h"
+#include "StyleFontStyle.h"
 #include "StyleFontWeight.h"
+#include "StyleFontWidth.h"
 #include "StyleKeyword+Mappings.h"
 #include "StyleLengthResolution.h"
 #include "StylePrimitiveNumericTypes+Conversions.h"
@@ -89,28 +91,28 @@ FontSelectionValue fontWeightFromCSSValueDeprecated(const CSSValue& value)
     }
 }
 
-static FontSelectionValue fontWeightFromUnresolvedFontWeight(const CSSPropertyParserHelpers::UnresolvedFontWeight& unresolvedWeight, const FontCascadeDescription& fontDescription)
+static FontWeight fontWeightFromUnresolvedFontWeight(const CSSPropertyParserHelpers::UnresolvedFontWeight& unresolvedWeight, const FontCascadeDescription& fontDescription)
 {
     return WTF::switchOn(unresolvedWeight,
-        [&](CSSValueID ident) {
+        [&](CSSValueID ident) -> FontWeight {
             switch (ident) {
             case CSSValueID::Normal:
-                return normalWeightValue();
+                return CSS::Keyword::Normal { };
             case CSSValueID::Bold:
-                return boldWeightValue();
+                return CSS::Keyword::Bold { };
             case CSSValueID::Bolder:
-                return FontCascadeDescription::bolderWeight(fontDescription.weight());
+                return fontDescription.weight().bolder();
             case CSSValueID::Lighter:
-                return FontCascadeDescription::lighterWeight(fontDescription.weight());
+                return fontDescription.weight().lighter();
             default:
                 ASSERT_NOT_REACHED();
-                return normalWeightValue();
+                return CSS::Keyword::Normal { };
             }
         },
-        [&](const CSSPropertyParserHelpers::UnresolvedFontWeightNumber& weight) {
+        [&](const CSSPropertyParserHelpers::UnresolvedFontWeightNumber& weight) -> FontWeight {
             // FIXME: Figure out correct behavior when conversion data is required.
             if (requiresConversionData(weight))
-                return normalWeightValue();
+                return CSS::Keyword::Normal { };
             return FontSelectionValue::clampFloat(Style::toStyleNoConversionDataRequired(weight).value);
         }
     );
@@ -133,7 +135,7 @@ FontSelectionValue fontWidthFromCSSValueDeprecated(const CSSValue& value)
     return normalWidthValue();
 }
 
-static FontSelectionValue fontWidthFromUnresolvedFontWidth(const CSSPropertyParserHelpers::UnresolvedFontWidth& unresolvedWidth)
+static FontWidth fontWidthFromUnresolvedFontWidth(const CSSPropertyParserHelpers::UnresolvedFontWidth& unresolvedWidth)
 {
     return WTF::switchOn(unresolvedWidth,
         [&](CSSValueID ident) {
@@ -169,51 +171,34 @@ std::optional<FontSelectionValue> fontStyleFromCSSValueDeprecated(const CSSValue
     return italicValue();
 }
 
-struct ResolvedFontStyle {
-    std::optional<FontSelectionValue> slope;
-    FontStyleAxis axis;
-};
-
-static ResolvedFontStyle fontStyleFromUnresolvedFontStyle(const CSSPropertyParserHelpers::UnresolvedFontStyle& unresolvedStyle)
+static FontStyle fontStyleFromUnresolvedFontStyle(const CSSPropertyParserHelpers::UnresolvedFontStyle& unresolvedStyle)
 {
     // Font style applied in the same way as BuilderConverter::convertFontStyleFromValue
     return WTF::switchOn(unresolvedStyle,
-        [](CSSValueID ident) -> ResolvedFontStyle {
+        [](CSSValueID ident) -> FontStyle {
             switch (ident) {
             case CSSValueID::Normal:
-                return {
-                    .slope = std::nullopt,
-                    .axis = FontStyleAxis::normal
-                };
+                return CSS::Keyword::Normal { };
 
             case CSSValueID::Italic:
-                return {
-                    .slope = italicValue(),
-                    .axis = FontStyleAxis::ital
-                };
+                return CSS::Keyword::Italic { };
 
             case CSSValueID::Oblique:
-                return {
-                    .slope = FontSelectionValue(0.0f),
-                    .axis = FontStyleAxis::slnt
-                };
+                return { FontSelectionValue(0.0f), FontStyleAxis::slnt };
 
             default:
                 break;
             }
 
             ASSERT_NOT_REACHED();
-            return { .slope = std::nullopt, .axis = FontStyleAxis::normal };
+            return CSS::Keyword::Normal { };
         },
-        [](const CSSPropertyParserHelpers::UnresolvedFontStyleObliqueAngle& angle) -> ResolvedFontStyle {
+        [](const CSSPropertyParserHelpers::UnresolvedFontStyleObliqueAngle& angle) -> FontStyle {
             // FIXME: Figure out correct behavior when conversion data is required.
             if (requiresConversionData(angle))
-                return { .slope = std::nullopt, .axis = FontStyleAxis::normal };
+                return CSS::Keyword::Normal { };
 
-            return {
-                .slope = FontSelectionValue::clampFloat(Style::toStyleNoConversionDataRequired(angle).value),
-                .axis = FontStyleAxis::slnt
-            };
+            return { FontSelectionValue::clampFloat(Style::toStyleNoConversionDataRequired(angle).value), FontStyleAxis::slnt };
         }
     );
 }
@@ -410,9 +395,7 @@ std::optional<FontCascade> resolveForUnresolvedFont(const CSSPropertyParserHelpe
         }
     }
 
-    auto resolvedFontStyle = fontStyleFromUnresolvedFontStyle(unresolvedFont.style);
-    fontDescription.setFontStyleSlope(resolvedFontStyle.slope);
-    fontDescription.setFontStyleAxis(resolvedFontStyle.axis);
+    fontDescription.setFontStyle(fontStyleFromUnresolvedFontStyle(unresolvedFont.style));
 
     auto resolvedFontVariantCaps = fontVariantCapsFromUnresolvedFontVariantCaps(unresolvedFont.variantCaps);
     fontDescription.setVariantCaps(resolvedFontVariantCaps);

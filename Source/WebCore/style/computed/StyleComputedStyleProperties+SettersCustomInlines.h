@@ -189,22 +189,21 @@ inline void ComputedStyleProperties::setFontVariationSettings(FontVariationSetti
 inline void ComputedStyleProperties::setFontWeight(FontWeight value)
 {
     auto description = fontDescription();
-    description.setWeight(value.platform());
+    description.setWeight(value);
     setFontDescription(WTF::move(description));
 }
 
 inline void ComputedStyleProperties::setFontWidth(FontWidth value)
 {
     auto description = fontDescription();
-    description.setWidth(value.platform());
+    description.setWidth(value);
     setFontDescription(WTF::move(description));
 }
 
 inline void ComputedStyleProperties::setFontStyle(FontStyle style)
 {
     auto description = fontDescription();
-    description.setFontStyleSlope(style.platformSlope());
-    description.setFontStyleAxis(style.platformAxis());
+    description.setFontStyle(style);
     setFontDescription(WTF::move(description));
 }
 

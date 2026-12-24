@@ -3224,7 +3224,7 @@ bool AccessibilityRenderObject::hasBoldFont() const
     if (!m_renderer)
         return false;
 
-    return isFontWeightBold(m_renderer->style().fontDescription().weight());
+    return m_renderer->style().fontDescription().weight().isConsideredBold();
 }
 
 bool AccessibilityRenderObject::hasItalicFont() const

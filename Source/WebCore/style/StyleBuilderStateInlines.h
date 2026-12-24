@@ -159,14 +159,11 @@ inline void BuilderState::setFontDescriptionFontSmoothing(FontSmoothingMode font
 
 inline void BuilderState::setFontDescriptionFontStyle(FontStyle fontStyle)
 {
-    auto& description = m_style->fontDescription();
-    if (description.fontStyleSlope() == fontStyle.platformSlope() && description.fontStyleAxis() == fontStyle.platformAxis())
+    if (m_style->fontDescription().fontStyle() == fontStyle)
         return;
 
     m_fontDirty = true;
-    auto& mutableDescription = m_style->mutableFontDescriptionWithoutUpdate();
-    mutableDescription.setFontStyleSlope(fontStyle.platformSlope());
-    mutableDescription.setFontStyleAxis(fontStyle.platformAxis());
+    m_style->mutableFontDescriptionWithoutUpdate().setFontStyle(fontStyle);
 }
 
 inline void BuilderState::setFontDescriptionFontSynthesisSmallCaps(FontSynthesisSmallCaps fontSynthesisSmallCaps)
@@ -299,20 +296,20 @@ inline void BuilderState::setFontDescriptionVariationSettings(FontVariationSetti
 
 inline void BuilderState::setFontDescriptionWeight(FontWeight weight)
 {
-    if (m_style->fontDescription().weight() == weight.platform())
+    if (m_style->fontDescription().weight() == weight)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setWeight(weight.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setWeight(weight);
 }
 
 inline void BuilderState::setFontDescriptionWidth(FontWidth width)
 {
-    if (m_style->fontDescription().width() == width.platform())
+    if (m_style->fontDescription().width() == width)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setWidth(width.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setWidth(width);
 }
 
 inline void BuilderState::setFontDescriptionVariantAlternates(FontVariantAlternates&& variantAlternates)

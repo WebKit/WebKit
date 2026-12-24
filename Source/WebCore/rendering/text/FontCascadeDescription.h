@@ -33,6 +33,7 @@
 #include <WebCore/StyleFontOpticalSizing.h>
 #include <WebCore/StyleFontPalette.h>
 #include <WebCore/StyleFontSizeAdjust.h>
+#include <WebCore/StyleFontStyle.h>
 #include <WebCore/StyleFontSynthesisSmallCaps.h>
 #include <WebCore/StyleFontSynthesisStyle.h>
 #include <WebCore/StyleFontSynthesisWeight.h>
@@ -44,6 +45,8 @@
 #include <WebCore/StyleFontVariantNumeric.h>
 #include <WebCore/StyleFontVariantPosition.h>
 #include <WebCore/StyleFontVariationSettings.h>
+#include <WebCore/StyleFontWeight.h>
+#include <WebCore/StyleFontWidth.h>
 #include <WebCore/StyleTextAutospace.h>
 #include <WebCore/StyleTextRendering.h>
 #include <WebCore/StyleTextSpacingTrim.h>
@@ -74,15 +77,10 @@ public:
     float unzoomedUsedSize() const { return usedSize() / m_usedZoomFactor; }
     float computedSize() const { return m_computedSize; }
     bool isAbsoluteSize() const { return m_isAbsoluteSize; }
-    const FontSelectionRequest& fontSelectionRequest() const LIFETIME_BOUND { return m_fontSelectionRequest; }
-    FontSelectionValue weight() const { return m_fontSelectionRequest.weight; }
-    FontSelectionValue width() const { return m_fontSelectionRequest.width; }
-    std::optional<FontSelectionValue> fontStyleSlope() const { return m_fontSelectionRequest.slope; }
-    FontStyleAxis fontStyleAxis() const { return m_fontSelectionRequest.slopeAxis; }
-    FontSelectionValue lighterWeight() const { return lighterWeight(weight()); }
-    FontSelectionValue bolderWeight() const { return bolderWeight(weight()); }
-    NODELETE static FontSelectionValue lighterWeight(FontSelectionValue);
-    NODELETE static FontSelectionValue bolderWeight(FontSelectionValue);
+    Style::FontWeight weight() const { return m_weight; }
+    Style::FontWidth width() const { return m_width; }
+    Style::FontStyle fontStyle() const { return m_fontStyle; }
+    NODELETE FontSelectionRequest fontSelectionRequest() const;
 
     // only use fixed default size when there is only one font family, and that family is "monospace"
     bool useFixedDefaultSize() const { return familyCount() == 1 && firstFamily().name == monospaceFamily; }
@@ -141,11 +139,9 @@ public:
     void setUsedSize(float size, float zoom = 1.0f) { m_usedSize = clampToFloat(size); m_usedZoomFactor = zoom; }
     void setComputedSize(float size) { m_computedSize = clampToFloat(size); }
     void setIsAbsoluteSize(bool s) { m_isAbsoluteSize = s; }
-    void setWeight(FontSelectionValue weight) { m_fontSelectionRequest.weight = weight; }
-    void setWidth(FontSelectionValue width) { m_fontSelectionRequest.width = width; }
-    void setFontStyleSlope(std::optional<FontSelectionValue> slope) { m_fontSelectionRequest.slope = slope; }
-    void setFontStyleAxis(FontStyleAxis axis) { m_fontSelectionRequest.slopeAxis = axis; updatePenalizeObliqueFontSelection(); }
-    void setIsItalic(bool isItalic) { setFontStyleSlope(isItalic ? std::optional<FontSelectionValue> { italicValue() } : std::optional<FontSelectionValue> { }); }
+    void setWeight(Style::FontWeight weight) { m_weight = weight; }
+    void setWidth(Style::FontWidth width) { m_width = width; }
+    void setFontStyle(Style::FontStyle fontStyle) { m_fontStyle = fontStyle; }
     void setComputedLocale(Style::WebkitLocale&&);
     void setOrientation(FontOrientation orientation) { m_orientation = std::to_underlying(orientation); }
     void setNonCJKGlyphOrientation(NonCJKGlyphOrientation orientation) { m_nonCJKGlyphOrientation = std::to_underlying(orientation); }
@@ -168,7 +164,7 @@ public:
     void setVariantNumeric(Style::FontVariantNumeric variant) { m_variantNumeric = variant; }
     void setVariantEastAsian(Style::FontVariantEastAsian variant) { m_variantEastAsian = variant; }
     void setFontSynthesisWeight(Style::FontSynthesisWeight value) { m_fontSynthesisWeight = std::to_underlying(value); }
-    void setFontSynthesisStyle(Style::FontSynthesisStyle value) { m_fontSynthesisStyle = std::to_underlying(value); updatePenalizeObliqueFontSelection(); }
+    void setFontSynthesisStyle(Style::FontSynthesisStyle value) { m_fontSynthesisStyle = std::to_underlying(value); }
     void setFontSynthesisSmallCaps(Style::FontSynthesisSmallCaps value) { m_fontSynthesisCaps = std::to_underlying(value); }
     void setShouldDisableLigaturesForSpacing(bool shouldDisableLigaturesForSpacing) { m_shouldDisableLigaturesForSpacing = shouldDisableLigaturesForSpacing; }
     void setKerning(Style::FontKerning kerning) { m_kerning = static_cast<unsigned>(kerning); }
@@ -205,11 +201,6 @@ public:
     NODELETE WEBCORE_EXPORT void resolveFontSizeAdjustFromFontIfNeeded(const Font&);
 
 private:
-    void updatePenalizeObliqueFontSelection()
-    {
-        m_fontSelectionRequest.penalizeObliqueFontSelection = fontSynthesisStyle() == Style::FontSynthesisStyle::ObliqueOnly && m_fontSelectionRequest.slopeAxis == FontStyleAxis::ital;
-    }
-
     Style::FontFamilies m_families;
     Style::WebkitLocale m_computedLocale;
     AtomString m_usedLocale;
@@ -218,7 +209,9 @@ private:
     Style::FontVariantAlternates m_variantAlternates;
     Style::FontPalette m_fontPalette;
     Style::FontSizeAdjust m_sizeAdjust;
-    FontSelectionRequest m_fontSelectionRequest;
+    Style::FontWeight m_weight;
+    Style::FontWidth m_width;
+    Style::FontStyle m_fontStyle;
     float m_usedSize { 0 }; // Size adjusted for the minimum font size and the zoom factor.
     float m_usedZoomFactor { 1.0 };
 
@@ -265,7 +258,9 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_variantAlternates == other.m_variantAlternates
         && m_fontPalette == other.m_fontPalette
         && m_sizeAdjust == other.m_sizeAdjust
-        && m_fontSelectionRequest == other.m_fontSelectionRequest
+        && m_weight == other.m_weight
+        && m_width == other.m_width
+        && m_fontStyle == other.m_fontStyle
         && m_usedSize == other.m_usedSize
         && m_variantPosition == other.m_variantPosition
         && m_variantCaps == other.m_variantCaps

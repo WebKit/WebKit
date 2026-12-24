@@ -58,6 +58,10 @@ struct FontWeight {
     // NOTE: This is not if the value would compute to the keyword `bold`, but rather a more general whether the weight is large enough to be considered "bold" (see `WebCore::boldThreshold()`).
     bool isConsideredBold() const { return WebCore::isFontWeightBold(m_platform); }
 
+    // https://drafts.csswg.org/css-fonts-4/#relative-weights
+    NODELETE FontWeight bolder() const;
+    NODELETE FontWeight lighter() const;
+
     bool operator==(const FontWeight&) const = default;
 
 private:

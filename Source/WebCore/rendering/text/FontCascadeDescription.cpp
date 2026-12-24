@@ -50,7 +50,9 @@ struct SameSizeAsFontCascadeDescription {
     Style::FontVariantAlternates alternates;
     Style::FontPalette palette;
     Style::FontSizeAdjust sizeAdjust;
-    FontSelectionRequest fontSelectionRequest;
+    Style::FontWeight weight;
+    Style::FontWidth width;
+    Style::FontStyle fontStyle;
     float size;
     float zoom;
     float size2;
@@ -70,7 +72,9 @@ FontCascadeDescription::FontCascadeDescription()
     , m_variantAlternates(CSS::Keyword::Normal { })
     , m_fontPalette(CSS::Keyword::Normal { })
     , m_sizeAdjust(CSS::Keyword::None { })
-    , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
+    , m_weight(CSS::Keyword::Normal { })
+    , m_width(CSS::Keyword::Normal { })
+    , m_fontStyle(CSS::Keyword::Normal { })
     , m_variantPosition(std::to_underlying(Style::FontVariantPosition::Normal))
     , m_variantCaps(std::to_underlying(Style::FontVariantCaps::Normal))
     , m_shouldDisableLigaturesForSpacing(false)
@@ -97,26 +101,15 @@ FontCascadeDescription::FontCascadeDescription()
 {
 }
 
-FontSelectionValue FontCascadeDescription::lighterWeight(FontSelectionValue weight)
+FontSelectionRequest FontCascadeDescription::fontSelectionRequest() const
 {
-    if (weight < FontSelectionValue(100))
-        return weight;
-    if (weight < FontSelectionValue(550))
-        return FontSelectionValue(100);
-    if (weight < FontSelectionValue(750))
-        return FontSelectionValue(400);
-    return FontSelectionValue(700);
-}
-
-FontSelectionValue FontCascadeDescription::bolderWeight(FontSelectionValue weight)
-{
-    if (weight < FontSelectionValue(350))
-        return FontSelectionValue(400);
-    if (weight < FontSelectionValue(550))
-        return FontSelectionValue(700);
-    if (weight < FontSelectionValue(900))
-        return FontSelectionValue(900);
-    return weight;
+    return {
+        .weight = m_weight.platform(),
+        .width = m_width.platform(),
+        .slope = m_fontStyle.platformSlope(),
+        .slopeAxis = m_fontStyle.platformAxis(),
+        .penalizeObliqueFontSelection = fontSynthesisStyle() == Style::FontSynthesisStyle::ObliqueOnly && m_fontStyle.platformAxis() == FontStyleAxis::ital,
+    };
 }
 
 bool FontCascadeDescription::hasNormalVariantsExceptCaps() const
@@ -186,7 +179,7 @@ static bool allowsSyntheticOblique(const FontCascadeDescription& description)
     case Style::FontSynthesisStyle::Auto:
         return true;
     case Style::FontSynthesisStyle::ObliqueOnly:
-        return description.fontStyleAxis() != FontStyleAxis::ital;
+        return description.fontStyle().platformAxis() != FontStyleAxis::ital;
     }
     ASSERT_NOT_REACHED();
     return true;

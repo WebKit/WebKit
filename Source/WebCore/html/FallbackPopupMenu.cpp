@@ -84,8 +84,8 @@ static void applyFontCascade(HTMLElement& element, const FontCascade& font)
 {
     auto& fontDescription = font.fontDescription();
     element.setInlineStyleProperty(CSSPropertyID::FontSize, font.size(), CSSUnitType::Px);
-    element.setInlineStyleProperty(CSSPropertyID::FontWeight, static_cast<double>(fontDescription.weight()), CSSUnitType::Number);
-    if (fontDescription.fontStyleSlope())
+    element.setInlineStyleProperty(CSSPropertyID::FontWeight, static_cast<double>(fontDescription.weight().platform()), CSSUnitType::Number);
+    if (fontDescription.fontStyle().platformSlope())
         element.setInlineStyleProperty(CSSPropertyID::FontStyle, CSSValueID::Italic);
 
     StringBuilder families;
