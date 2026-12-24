@@ -39,14 +39,14 @@ namespace WebCore {
 struct FontDescriptionKeyRareData : public RefCounted<FontDescriptionKeyRareData> {
     WTF_MAKE_TZONE_ALLOCATED(FontDescriptionKeyRareData);
 public:
-    static Ref<FontDescriptionKeyRareData> create(FontFeatureSettings&& featureSettings, FontVariationSettings&& variationSettings, FontVariantAlternates&& variantAlternates, FontPalette&& fontPalette, FontSizeAdjust&& fontSizeAdjust)
+    static Ref<FontDescriptionKeyRareData> create(FontFeatureSettings&& features, FontVariationSettings&& variationSettings, FontPalette&& fontPalette, FontSizeAdjust&& fontSizeAdjust)
     {
-        return adoptRef(*new FontDescriptionKeyRareData(WTF::move(featureSettings), WTF::move(variationSettings), WTF::move(variantAlternates), WTF::move(fontPalette), WTF::move(fontSizeAdjust)));
+        return adoptRef(*new FontDescriptionKeyRareData(WTF::move(features), WTF::move(variationSettings), WTF::move(fontPalette), WTF::move(fontSizeAdjust)));
     }
 
-    const FontFeatureSettings& featureSettings() const LIFETIME_BOUND
+    const FontFeatureSettings& features() const LIFETIME_BOUND
     {
-        return m_featureSettings;
+        return m_features;
     }
 
     const FontVariationSettings& variationSettings() const LIFETIME_BOUND
@@ -59,11 +59,6 @@ public:
         return m_fontPalette;
     }
 
-    const FontVariantAlternates& variantAlternates() const LIFETIME_BOUND
-    {
-        return m_variantAlternates;
-    }
-
     const FontSizeAdjust& fontSizeAdjust() const LIFETIME_BOUND
     {
         return m_fontSizeAdjust;
@@ -71,33 +66,30 @@ public:
 
     bool operator==(const FontDescriptionKeyRareData& other) const
     {
-        return m_featureSettings == other.m_featureSettings
+        return m_features == other.m_features
             && m_variationSettings == other.m_variationSettings
-            && m_variantAlternates == other.m_variantAlternates
             && m_fontPalette == other.m_fontPalette
             && m_fontSizeAdjust == other.m_fontSizeAdjust;
     }
 
 private:
-    FontDescriptionKeyRareData(FontFeatureSettings&& featureSettings, FontVariationSettings&& variationSettings, FontVariantAlternates&& variantAlternates, FontPalette&& fontPalette, FontSizeAdjust&& fontSizeAdjust)
-        : m_featureSettings(WTF::move(featureSettings))
+    FontDescriptionKeyRareData(FontFeatureSettings&& features, FontVariationSettings&& variationSettings, FontPalette&& fontPalette, FontSizeAdjust&& fontSizeAdjust)
+        : m_features(WTF::move(features))
         , m_variationSettings(WTF::move(variationSettings))
-        , m_variantAlternates(WTF::move(variantAlternates))
         , m_fontPalette(WTF::move(fontPalette))
         , m_fontSizeAdjust(WTF::move(fontSizeAdjust))
     {
     }
 
-    FontFeatureSettings m_featureSettings;
+    FontFeatureSettings m_features;
     FontVariationSettings m_variationSettings;
-    FontVariantAlternates m_variantAlternates;
     FontPalette m_fontPalette;
     FontSizeAdjust m_fontSizeAdjust;
 };
 
 inline void add(Hasher& hasher, const FontDescriptionKeyRareData& key)
 {
-    add(hasher, key.featureSettings(), key.variationSettings(), key.variantAlternates(), key.fontPalette(), key.fontSizeAdjust());
+    add(hasher, key.features(), key.variationSettings(), key.fontPalette(), key.fontSizeAdjust());
 }
 
 // This key contains the FontDescription fields other than family that matter when fetching FontDatas (platform fonts).
@@ -110,13 +102,12 @@ struct FontDescriptionKey {
         , m_flags(makeFlagsKey(description))
         , m_locale(description.usedLocale())
     {
-        auto featureSettings = description.featureSettings();
+        auto features = description.features();
         auto variationSettings = description.variationSettings();
-        auto variantAlternates = description.variantAlternates();
         auto fontPalette = description.fontPalette();
         auto fontSizeAdjust = description.fontSizeAdjust();
-        if (!featureSettings.isEmpty() || !variationSettings.isEmpty() || !variantAlternates.isNormal() || !fontPalette.isNormal() || !fontSizeAdjust.isNone())
-            lazyInitialize(m_rareData, FontDescriptionKeyRareData::create(WTF::move(featureSettings), WTF::move(variationSettings), WTF::move(variantAlternates), WTF::move(fontPalette), WTF::move(fontSizeAdjust)));
+        if (!features.isEmpty() || !variationSettings.isEmpty() || !fontPalette.isNormal() || !fontSizeAdjust.isNone())
+            lazyInitialize(m_rareData, FontDescriptionKeyRareData::create(WTF::move(features), WTF::move(variationSettings), WTF::move(fontPalette), WTF::move(fontSizeAdjust)));
     }
 
     explicit FontDescriptionKey(WTF::HashTableDeletedValueType)
@@ -139,10 +130,10 @@ struct FontDescriptionKey {
     friend void add(Hasher&, const FontDescriptionKey&);
 
 private:
-    static std::array<unsigned, 2> makeFlagsKey(const FontDescription& description)
+    static unsigned makeFlagsKey(const FontDescription& description)
     {
-        unsigned first = static_cast<unsigned>(description.script()) << 13
-            | static_cast<unsigned>(description.shouldDisableLigaturesForSpacing()) << 12
+        return static_cast<unsigned>(description.script()) << 14
+            | static_cast<unsigned>(description.variantEmoji()) << 12
             | static_cast<unsigned>(description.shouldAllowUserInstalledFonts()) << 11
             | static_cast<unsigned>(description.opticalSizing()) << 10
             | static_cast<unsigned>(description.textRenderingMode()) << 8
@@ -152,29 +143,12 @@ private:
             | static_cast<unsigned>(description.widthVariant()) << 2
             | static_cast<unsigned>(description.nonCJKGlyphOrientation()) << 1
             | static_cast<unsigned>(description.orientation()) << 0;
-        unsigned second = static_cast<unsigned>(description.variantEmoji()) << 27
-            | static_cast<unsigned>(description.variantEastAsianRuby()) << 26
-            | static_cast<unsigned>(description.variantEastAsianWidth()) << 24
-            | static_cast<unsigned>(description.variantEastAsianVariant()) << 21
-            // variantAlternates is in the Rare object, it can't be a bitfield.
-            | static_cast<unsigned>(description.variantNumericSlashedZero()) << 20
-            | static_cast<unsigned>(description.variantNumericOrdinal()) << 19
-            | static_cast<unsigned>(description.variantNumericFraction()) << 17
-            | static_cast<unsigned>(description.variantNumericSpacing()) << 15
-            | static_cast<unsigned>(description.variantNumericFigure()) << 13
-            | static_cast<unsigned>(description.variantCaps()) << 10
-            | static_cast<unsigned>(description.variantPosition()) << 8
-            | static_cast<unsigned>(description.variantContextualAlternates()) << 6
-            | static_cast<unsigned>(description.variantHistoricalLigatures()) << 4
-            | static_cast<unsigned>(description.variantDiscretionaryLigatures()) << 2
-            | static_cast<unsigned>(description.variantCommonLigatures());
-        return { { first, second } };
     }
 
     bool m_isDeletedValue { false };
     float m_size { 0 };
     FontSelectionRequest m_fontSelectionRequest;
-    std::array<unsigned, 2> m_flags { { 0, 0 } };
+    unsigned m_flags { 0 };
     AtomString m_locale;
     RefPtr<FontDescriptionKeyRareData> m_rareData;
 };

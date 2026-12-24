@@ -2457,7 +2457,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/FontDescription.h
     platform/graphics/FontDescriptionKey.h
     platform/graphics/FontFamilySpecificationNull.h
-    platform/graphics/FontFeatureResolution.h
     platform/graphics/FontGenericFamilies.h
     platform/graphics/FontMetrics.h
     platform/graphics/FontMetricsOverrides.h

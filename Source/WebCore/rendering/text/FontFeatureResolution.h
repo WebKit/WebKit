@@ -29,10 +29,11 @@
 
 namespace WebCore {
 
-class FontDescription;
+class FontCascadeDescription;
 
 // https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence
-// Applies the features from steps 10, 11 and 13 on top of those in the map.
-void applyFontFeatures(FeaturesMap&, const FontDescription&);
+// Resolves the features set by CSS properties (steps 10, 11 and 13). Platform code applies these after the
+// @font-face features in FontCreationContext, so these take precedence.
+FontFeatureSettings resolveFontFeatures(const FontCascadeDescription&);
 
 } // namespace WebCore

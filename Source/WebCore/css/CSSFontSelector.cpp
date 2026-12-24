@@ -368,9 +368,8 @@ FontPaletteValues CSSFontSelector::lookupFontPaletteValues(const AtomString& fam
     return FontPaletteValues { WTF::move(customPalettes) };
 }
 
-FontFeatureSettings CSSFontSelector::lookupAlternatesFeatures(const AtomString& familyName, const FontDescription& fontDescription) const
+FontFeatureSettings CSSFontSelector::lookupAlternatesFeatures(const AtomString& familyName, const FontVariantAlternates& alternates) const
 {
-    auto& alternates = fontDescription.variantAlternates();
     if (alternates.isNormal())
         return { };
 
@@ -433,7 +432,7 @@ static const MathFontList& mathFontList()
     return list;
 }
 
-FontRanges CSSFontSelector::fontRangesForFamily(const FontDescription& fontDescription, const FontFamily& fontFamily)
+FontRanges CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& fontDescription, const FontFamily& fontFamily)
 {
     // If this ASSERT() fires, it usually means you forgot a document.updateStyleIfNeeded() somewhere.
     ASSERT(!m_buildIsUnderway);
@@ -445,7 +444,7 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontDescription& fontDescr
 
     AtomString familyForLookup = familyName;
     auto isGenericFontFamily = IsGenericFontFamily::No;
-    const FontDescription* fontDescriptionForLookup = &fontDescription;
+    const FontCascadeDescription* fontDescriptionForLookup = &fontDescription;
     auto resolveAndAssignGenericFamily = [&] {
         if (!fontFamily.isGeneric())
             return;
@@ -456,7 +455,7 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontDescription& fontDescr
     };
 
     auto fontPaletteValues = lookupFontPaletteValues(familyName, fontDescription);
-    auto alternatesFeatures = lookupAlternatesFeatures(familyName, fontDescription);
+    auto alternatesFeatures = lookupAlternatesFeatures(familyName, fontDescription.variantAlternates());
 
     // Handle the generic math font family a bit differently.
     if (fontFamily.isGeneric() && familyName == mathFamily.get()) {

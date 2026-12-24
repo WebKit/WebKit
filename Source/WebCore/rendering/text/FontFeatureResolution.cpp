@@ -26,215 +26,215 @@
 #include "config.h"
 #include "FontFeatureResolution.h"
 
-#include "FontDescription.h"
+#include "FontCascadeDescription.h"
 
 namespace WebCore {
 
-static void applyFontVariantFeatures(FeaturesMap& features, const FontVariantSettings& variantSettings)
+static void applyFontVariantFeatures(FontFeatureSettings& features, const FontCascadeDescription& description)
 {
-    switch (variantSettings.commonLigatures) {
+    switch (description.variantCommonLigatures()) {
     case FontVariantLigatures::Normal:
         break;
     case FontVariantLigatures::Yes:
-        features.set(fontFeatureTag("liga"), 1);
-        features.set(fontFeatureTag("clig"), 1);
+        features.insert({ fontFeatureTag("liga"), 1 });
+        features.insert({ fontFeatureTag("clig"), 1 });
         break;
     case FontVariantLigatures::No:
-        features.set(fontFeatureTag("liga"), 0);
-        features.set(fontFeatureTag("clig"), 0);
+        features.insert({ fontFeatureTag("liga"), 0 });
+        features.insert({ fontFeatureTag("clig"), 0 });
         break;
     }
 
-    switch (variantSettings.discretionaryLigatures) {
+    switch (description.variantDiscretionaryLigatures()) {
     case FontVariantLigatures::Normal:
         break;
     case FontVariantLigatures::Yes:
-        features.set(fontFeatureTag("dlig"), 1);
+        features.insert({ fontFeatureTag("dlig"), 1 });
         break;
     case FontVariantLigatures::No:
-        features.set(fontFeatureTag("dlig"), 0);
+        features.insert({ fontFeatureTag("dlig"), 0 });
         break;
     }
 
-    switch (variantSettings.historicalLigatures) {
+    switch (description.variantHistoricalLigatures()) {
     case FontVariantLigatures::Normal:
         break;
     case FontVariantLigatures::Yes:
-        features.set(fontFeatureTag("hlig"), 1);
+        features.insert({ fontFeatureTag("hlig"), 1 });
         break;
     case FontVariantLigatures::No:
-        features.set(fontFeatureTag("hlig"), 0);
+        features.insert({ fontFeatureTag("hlig"), 0 });
         break;
     }
 
-    switch (variantSettings.contextualAlternates) {
+    switch (description.variantContextualAlternates()) {
     case FontVariantLigatures::Normal:
         break;
     case FontVariantLigatures::Yes:
-        features.set(fontFeatureTag("calt"), 1);
+        features.insert({ fontFeatureTag("calt"), 1 });
         break;
     case FontVariantLigatures::No:
-        features.set(fontFeatureTag("calt"), 0);
+        features.insert({ fontFeatureTag("calt"), 0 });
         break;
     }
 
-    switch (variantSettings.position) {
+    switch (description.variantPosition()) {
     case FontVariantPosition::Normal:
         break;
     case FontVariantPosition::Subscript:
-        features.set(fontFeatureTag("subs"), 1);
+        features.insert({ fontFeatureTag("subs"), 1 });
         break;
     case FontVariantPosition::Superscript:
-        features.set(fontFeatureTag("sups"), 1);
+        features.insert({ fontFeatureTag("sups"), 1 });
         break;
     }
 
-    switch (variantSettings.caps) {
+    switch (description.variantCaps()) {
     case FontVariantCaps::Normal:
         break;
     case FontVariantCaps::AllSmall:
-        features.set(fontFeatureTag("c2sc"), 1);
+        features.insert({ fontFeatureTag("c2sc"), 1 });
         [[fallthrough]];
     case FontVariantCaps::Small:
-        features.set(fontFeatureTag("smcp"), 1);
+        features.insert({ fontFeatureTag("smcp"), 1 });
         break;
     case FontVariantCaps::AllPetite:
-        features.set(fontFeatureTag("c2pc"), 1);
+        features.insert({ fontFeatureTag("c2pc"), 1 });
         [[fallthrough]];
     case FontVariantCaps::Petite:
-        features.set(fontFeatureTag("pcap"), 1);
+        features.insert({ fontFeatureTag("pcap"), 1 });
         break;
     case FontVariantCaps::Unicase:
-        features.set(fontFeatureTag("unic"), 1);
+        features.insert({ fontFeatureTag("unic"), 1 });
         break;
     case FontVariantCaps::Titling:
-        features.set(fontFeatureTag("titl"), 1);
+        features.insert({ fontFeatureTag("titl"), 1 });
         break;
     }
 
-    switch (variantSettings.numericFigure) {
+    switch (description.variantNumericFigure()) {
     case FontVariantNumericFigure::Normal:
         break;
     case FontVariantNumericFigure::LiningNumbers:
-        features.set(fontFeatureTag("lnum"), 1);
+        features.insert({ fontFeatureTag("lnum"), 1 });
         break;
     case FontVariantNumericFigure::OldStyleNumbers:
-        features.set(fontFeatureTag("onum"), 1);
+        features.insert({ fontFeatureTag("onum"), 1 });
         break;
     }
 
-    switch (variantSettings.numericSpacing) {
+    switch (description.variantNumericSpacing()) {
     case FontVariantNumericSpacing::Normal:
         break;
     case FontVariantNumericSpacing::ProportionalNumbers:
-        features.set(fontFeatureTag("pnum"), 1);
+        features.insert({ fontFeatureTag("pnum"), 1 });
         break;
     case FontVariantNumericSpacing::TabularNumbers:
-        features.set(fontFeatureTag("tnum"), 1);
+        features.insert({ fontFeatureTag("tnum"), 1 });
         break;
     }
 
-    switch (variantSettings.numericFraction) {
+    switch (description.variantNumericFraction()) {
     case FontVariantNumericFraction::Normal:
         break;
     case FontVariantNumericFraction::DiagonalFractions:
-        features.set(fontFeatureTag("frac"), 1);
+        features.insert({ fontFeatureTag("frac"), 1 });
         break;
     case FontVariantNumericFraction::StackedFractions:
-        features.set(fontFeatureTag("afrc"), 1);
+        features.insert({ fontFeatureTag("afrc"), 1 });
         break;
     }
 
-    switch (variantSettings.numericOrdinal) {
+    switch (description.variantNumericOrdinal()) {
     case FontVariantNumericOrdinal::Normal:
         break;
     case FontVariantNumericOrdinal::Yes:
-        features.set(fontFeatureTag("ordn"), 1);
+        features.insert({ fontFeatureTag("ordn"), 1 });
         break;
     }
 
-    switch (variantSettings.numericSlashedZero) {
+    switch (description.variantNumericSlashedZero()) {
     case FontVariantNumericSlashedZero::Normal:
         break;
     case FontVariantNumericSlashedZero::Yes:
-        features.set(fontFeatureTag("zero"), 1);
+        features.insert({ fontFeatureTag("zero"), 1 });
         break;
     }
 
     // The other values of font-variant-alternates are names, which depend on the font family. CSSFontSelector looks them up.
-    if (!variantSettings.alternates.isNormal() && variantSettings.alternates.values().historicalForms)
-        features.set(fontFeatureTag("hist"), 1);
+    if (!description.variantAlternates().isNormal() && description.variantAlternates().values().historicalForms)
+        features.insert({ fontFeatureTag("hist"), 1 });
 
-    switch (variantSettings.eastAsianVariant) {
+    switch (description.variantEastAsianVariant()) {
     case FontVariantEastAsianVariant::Normal:
         break;
     case FontVariantEastAsianVariant::Jis78:
-        features.set(fontFeatureTag("jp78"), 1);
+        features.insert({ fontFeatureTag("jp78"), 1 });
         break;
     case FontVariantEastAsianVariant::Jis83:
-        features.set(fontFeatureTag("jp83"), 1);
+        features.insert({ fontFeatureTag("jp83"), 1 });
         break;
     case FontVariantEastAsianVariant::Jis90:
-        features.set(fontFeatureTag("jp90"), 1);
+        features.insert({ fontFeatureTag("jp90"), 1 });
         break;
     case FontVariantEastAsianVariant::Jis04:
-        features.set(fontFeatureTag("jp04"), 1);
+        features.insert({ fontFeatureTag("jp04"), 1 });
         break;
     case FontVariantEastAsianVariant::Simplified:
-        features.set(fontFeatureTag("smpl"), 1);
+        features.insert({ fontFeatureTag("smpl"), 1 });
         break;
     case FontVariantEastAsianVariant::Traditional:
-        features.set(fontFeatureTag("trad"), 1);
+        features.insert({ fontFeatureTag("trad"), 1 });
         break;
     }
 
-    switch (variantSettings.eastAsianWidth) {
+    switch (description.variantEastAsianWidth()) {
     case FontVariantEastAsianWidth::Normal:
         break;
     case FontVariantEastAsianWidth::Full:
-        features.set(fontFeatureTag("fwid"), 1);
+        features.insert({ fontFeatureTag("fwid"), 1 });
         break;
     case FontVariantEastAsianWidth::Proportional:
-        features.set(fontFeatureTag("pwid"), 1);
+        features.insert({ fontFeatureTag("pwid"), 1 });
         break;
     }
 
-    switch (variantSettings.eastAsianRuby) {
+    switch (description.variantEastAsianRuby()) {
     case FontVariantEastAsianRuby::Normal:
         break;
     case FontVariantEastAsianRuby::Yes:
-        features.set(fontFeatureTag("ruby"), 1);
+        features.insert({ fontFeatureTag("ruby"), 1 });
         break;
     }
 }
 
-static void applyTextRenderingAndLetterSpacingFeatures(FeaturesMap& features, const FontDescription& description)
+static void applyTextRenderingAndLetterSpacingFeatures(FontFeatureSettings& features, const FontCascadeDescription& description)
 {
 #if ENABLE(TEXT_RENDERING_AND_LETTER_SPACING_FONT_FEATURES)
     if (description.textRenderingMode() == TextRenderingMode::OptimizeSpeed) {
 #if ENABLE(TEXT_RENDERING_OVERRIDES_FONT_VARIANT_LIGATURES)
-        features.set(fontFeatureTag("liga"), 0);
-        features.set(fontFeatureTag("clig"), 0);
-        features.set(fontFeatureTag("dlig"), 0);
-        features.set(fontFeatureTag("hlig"), 0);
-        features.set(fontFeatureTag("calt"), 0);
+        features.insert({ fontFeatureTag("liga"), 0 });
+        features.insert({ fontFeatureTag("clig"), 0 });
+        features.insert({ fontFeatureTag("dlig"), 0 });
+        features.insert({ fontFeatureTag("hlig"), 0 });
+        features.insert({ fontFeatureTag("calt"), 0 });
 #else
         if (description.variantCommonLigatures() == FontVariantLigatures::Normal) {
-            features.set(fontFeatureTag("liga"), 0);
-            features.set(fontFeatureTag("clig"), 0);
+            features.insert({ fontFeatureTag("liga"), 0 });
+            features.insert({ fontFeatureTag("clig"), 0 });
         }
         if (description.variantContextualAlternates() == FontVariantLigatures::Normal)
-            features.set(fontFeatureTag("calt"), 0);
+            features.insert({ fontFeatureTag("calt"), 0 });
 #endif
     }
 
     if (description.shouldDisableLigaturesForSpacing()) {
-        features.set(fontFeatureTag("liga"), 0);
-        features.set(fontFeatureTag("clig"), 0);
-        features.set(fontFeatureTag("dlig"), 0);
-        features.set(fontFeatureTag("hlig"), 0);
+        features.insert({ fontFeatureTag("liga"), 0 });
+        features.insert({ fontFeatureTag("clig"), 0 });
+        features.insert({ fontFeatureTag("dlig"), 0 });
+        features.insert({ fontFeatureTag("hlig"), 0 });
 #if ENABLE(LETTER_SPACING_DISABLES_CONTEXTUAL_ALTERNATES)
-        features.set(fontFeatureTag("calt"), 0);
+        features.insert({ fontFeatureTag("calt"), 0 });
 #endif
     }
 #else
@@ -243,13 +243,16 @@ static void applyTextRenderingAndLetterSpacingFeatures(FeaturesMap& features, co
 #endif
 }
 
-void applyFontFeatures(FeaturesMap& features, const FontDescription& description)
+FontFeatureSettings resolveFontFeatures(const FontCascadeDescription& description)
 {
-    applyFontVariantFeatures(features, description.variantSettings());
+    FontFeatureSettings features;
+    applyFontVariantFeatures(features, description);
     applyTextRenderingAndLetterSpacingFeatures(features, description);
 
-    for (auto& feature : description.featureSettings())
-        features.set(feature.tag(), feature.value());
+    for (auto feature : description.featureSettings())
+        features.insert(WTF::move(feature));
+
+    return features;
 }
 
 } // namespace WebCore

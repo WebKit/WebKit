@@ -29,7 +29,6 @@
 #include "CairoUtilities.h"
 #include "Font.h"
 #include "FontDescription.h"
-#include "FontFeatureResolution.h"
 #include "FontTaggedSettings.h"
 #include "HbUniquePtr.h"
 #include "SurrogatePairAwareTextIterator.h"
@@ -169,28 +168,28 @@ static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const F
 
 static Vector<hb_feature_t, 4> fontFeatures(const FontDescription& description, bool enableKerning, const FontPlatformData& fontPlatformData)
 {
-    FeaturesMap featuresToBeApplied;
+    FontFeatureSettings featuresToBeApplied;
 
     auto* fcPattern = fontPlatformData.fcPattern();
     FcChar8* fcFontFeature;
     for (int i = 0; FcPatternGetString(fcPattern, FC_FONT_FEATURES, i, &fcFontFeature) == FcResultMatch; ++i) {
         auto fcFontFeatureSpan = unsafeSpanIncludingNullTerminator(reinterpret_cast<char*>(fcFontFeature)).subspan<0, 5>();
-        featuresToBeApplied.set(fontFeatureTag(fcFontFeatureSpan), 1);
+        featuresToBeApplied.insert({ fontFeatureTag(fcFontFeatureSpan), 1 });
     }
 
-    featuresToBeApplied.set(fontFeatureTag("kern"), enableKerning ? 1 : 0);
+    featuresToBeApplied.insert({ fontFeatureTag("kern"), enableKerning ? 1 : 0 });
 
     if (fontPlatformData.orientation() == FontOrientation::Vertical) {
-        featuresToBeApplied.set(fontFeatureTag("vert"), 1);
-        featuresToBeApplied.set(fontFeatureTag("vrt2"), 1);
+        featuresToBeApplied.insert({ fontFeatureTag("vert"), 1 });
+        featuresToBeApplied.insert({ fontFeatureTag("vrt2"), 1 });
     }
 
-    applyFontFeatures(featuresToBeApplied, description);
+    featuresToBeApplied.insert(description.features());
 
     Vector<hb_feature_t, 4> features(ReserveCapacityTag { }, featuresToBeApplied.size());
-    for (auto& iter : featuresToBeApplied) {
-        auto& tag = iter.key;
-        features.append({ HB_TAG(tag[0], tag[1], tag[2], tag[3]), static_cast<uint32_t>(iter.value), 0, static_cast<unsigned>(-1) });
+    for (auto& feature : featuresToBeApplied) {
+        auto tag = feature.tag();
+        features.append({ HB_TAG(tag[0], tag[1], tag[2], tag[3]), static_cast<uint32_t>(feature.value()), 0, static_cast<unsigned>(-1) });
     }
 
     return features;

@@ -156,8 +156,6 @@ void FontTaggedSettings<T>::insert(const FontTaggedSettings& other)
         insert(FontTaggedSetting<T> { setting });
 }
 
-using FeaturesMap = HashMap<FontTag, int, FourCharacterTagHash, FourCharacterTagHashTraits>;
-
 using FontFeature = FontTaggedSetting<int>;
 using FontFeatureSettings = FontTaggedSettings<int>;
 using FontVariationSettings = FontTaggedSettings<float>;

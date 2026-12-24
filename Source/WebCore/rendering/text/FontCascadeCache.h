@@ -50,13 +50,16 @@ struct FontCascadeCacheKey {
     bool hasComplexFontSelector { true };
     Kerning kerning { Kerning::Auto };
     TextSpacingTrim textSpacingTrim { TextSpacingTrim::TrimType::SpaceAll };
+    FontVariantCaps variantCaps { FontVariantCaps::Normal };
+    FontVariantAlternates variantAlternates { FontVariantAlternates::Normal() };
+    bool hasFontVariantOrFeatureSettings { false };
 
     friend bool operator==(const FontCascadeCacheKey&, const FontCascadeCacheKey&) = default;
 };
 
 inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
 {
-    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textSpacingTrim);
+    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textSpacingTrim, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
 }
 
 FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, FontSelector*);

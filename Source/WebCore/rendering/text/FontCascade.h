@@ -214,11 +214,7 @@ private:
 
     bool computeRequiresShaping() const
     {
-        if (!m_fontDescription.variantSettings().isAllNormal())
-            return true;
-        if (m_fontDescription.featureSettings().size())
-            return true;
-        return advancedTextRenderingMode();
+        return m_fontDescription.hasFontVariantOrFeatureSettings() || advancedTextRenderingMode();
     }
 
     struct Spacing {

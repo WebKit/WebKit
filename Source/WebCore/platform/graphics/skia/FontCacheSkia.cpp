@@ -29,7 +29,6 @@
 #include "Font.h"
 #include "FontCustomPlatformData.h"
 #include "FontDescription.h"
-#include "FontFeatureResolution.h"
 #include <wtf/Assertions.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/CharacterProperties.h>
@@ -245,37 +244,37 @@ static AtomString getFamilyNameStringFromFamily(const AtomString& family)
 
 Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescription, const FontCreationContext& fontCreationContext)
 {
-    FeaturesMap featuresToBeApplied;
+    FontFeatureSettings featuresToBeApplied;
 
     // FIXME: optical sizing.
 
-    if (fontCreationContext.features()) {
-        for (auto& feature : *fontCreationContext.features())
-            featuresToBeApplied.set(feature.tag(), feature.value());
-    }
+    if (auto* contextFeatures = fontCreationContext.features())
+        featuresToBeApplied.insert(*contextFeatures);
 
     switch (fontDescription.widthVariant()) {
     case FontWidthVariant::RegularWidth:
         break;
     case FontWidthVariant::HalfWidth:
-        featuresToBeApplied.set(fontFeatureTag("hwid"), 1);
+        featuresToBeApplied.insert({ fontFeatureTag("hwid"), 1 });
         break;
     case FontWidthVariant::ThirdWidth:
-        featuresToBeApplied.set(fontFeatureTag("twid"), 1);
+        featuresToBeApplied.insert({ fontFeatureTag("twid"), 1 });
         break;
     case FontWidthVariant::QuarterWidth:
-        featuresToBeApplied.set(fontFeatureTag("qwid"), 1);
+        featuresToBeApplied.insert({ fontFeatureTag("qwid"), 1 });
         break;
     }
 
-    applyFontFeatures(featuresToBeApplied, fontDescription);
+    featuresToBeApplied.insert(fontDescription.features());
 
     if (featuresToBeApplied.isEmpty())
         return { };
 
     Vector<hb_feature_t> features(ReserveCapacityTag { }, featuresToBeApplied.size());
-    for (const auto& iter : featuresToBeApplied)
-        features.append({ HB_TAG(iter.key[0], iter.key[1], iter.key[2], iter.key[3]), static_cast<uint32_t>(iter.value), 0, static_cast<unsigned>(-1) });
+    for (auto& feature : featuresToBeApplied) {
+        auto tag = feature.tag();
+        features.append({ HB_TAG(tag[0], tag[1], tag[2], tag[3]), static_cast<uint32_t>(feature.value()), 0, static_cast<unsigned>(-1) });
+    }
     return features;
 }
 

@@ -34,8 +34,7 @@
 namespace WebCore {
 
 FontDescription::FontDescription()
-    : m_variantAlternates(FontVariantAlternates::Normal())
-    , m_fontPalette(FontPalette::Keyword::Normal)
+    : m_fontPalette(FontPalette::Keyword::Normal)
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_orientation(std::to_underlying(FontOrientation::Horizontal))
     , m_nonCJKGlyphOrientation(std::to_underlying(NonCJKGlyphOrientation::Mixed))
@@ -45,24 +44,9 @@ FontDescription::FontDescription()
     , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
     , m_fontSynthesisStyle(std::to_underlying(FontSynthesisStyleLonghandValue::Auto))
     , m_fontSynthesisCaps(std::to_underlying(FontSynthesisLonghandValue::Auto))
-    , m_variantCommonLigatures(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantDiscretionaryLigatures(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantHistoricalLigatures(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantContextualAlternates(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantPosition(std::to_underlying(FontVariantPosition::Normal))
-    , m_variantCaps(std::to_underlying(FontVariantCaps::Normal))
-    , m_variantNumericFigure(std::to_underlying(FontVariantNumericFigure::Normal))
-    , m_variantNumericSpacing(std::to_underlying(FontVariantNumericSpacing::Normal))
-    , m_variantNumericFraction(std::to_underlying(FontVariantNumericFraction::Normal))
-    , m_variantNumericOrdinal(std::to_underlying(FontVariantNumericOrdinal::Normal))
-    , m_variantNumericSlashedZero(std::to_underlying(FontVariantNumericSlashedZero::Normal))
-    , m_variantEastAsianVariant(std::to_underlying(FontVariantEastAsianVariant::Normal))
-    , m_variantEastAsianWidth(std::to_underlying(FontVariantEastAsianWidth::Normal))
-    , m_variantEastAsianRuby(std::to_underlying(FontVariantEastAsianRuby::Normal))
     , m_variantEmoji(std::to_underlying(FontVariantEmoji::Normal))
     , m_opticalSizing(std::to_underlying(FontOpticalSizing::Auto))
     , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
-    , m_shouldDisableLigaturesForSpacing(false)
 {
 }
 
@@ -82,82 +66,6 @@ float FontDescription::adjustedSizeForFontFace(float fontFaceSizeAdjust) const
 {
     // It is not worth modifying the used size with @font-face size-adjust if we are to re-adjust it later with font-size-adjust. This is because font-size-adjust will overrule this change, since size-adjust also modifies the font's metric values and thus, keeps the aspect-value unchanged.
     return fontSizeAdjust().value ? usedSize() : fontFaceSizeAdjust * usedSize();
-}
-
-FontVariantEastAsianValues FontDescription::variantEastAsian() const
-{
-    return {
-        variantEastAsianVariant(),
-        variantEastAsianWidth(),
-        variantEastAsianRuby(),
-    };
-}
-
-FontVariantNumericValues FontDescription::variantNumeric() const
-{
-    return {
-        variantNumericFigure(),
-        variantNumericSpacing(),
-        variantNumericFraction(),
-        variantNumericOrdinal(),
-        variantNumericSlashedZero(),
-    };
-}
-
-FontVariantLigaturesValues FontDescription::variantLigatures() const
-{
-    return {
-        variantCommonLigatures(),
-        variantDiscretionaryLigatures(),
-        variantHistoricalLigatures(),
-        variantContextualAlternates(),
-    };
-}
-
-FontVariantSettings FontDescription::variantSettings() const
-{
-    return {
-        variantCommonLigatures(),
-        variantDiscretionaryLigatures(),
-        variantHistoricalLigatures(),
-        variantContextualAlternates(),
-        variantPosition(),
-        variantCaps(),
-        variantNumericFigure(),
-        variantNumericSpacing(),
-        variantNumericFraction(),
-        variantNumericOrdinal(),
-        variantNumericSlashedZero(),
-        variantAlternates(),
-        variantEastAsianVariant(),
-        variantEastAsianWidth(),
-        variantEastAsianRuby(),
-        variantEmoji()
-    };
-}
-
-void FontDescription::setVariantEastAsian(FontVariantEastAsianValues values)
-{
-    setVariantEastAsianVariant(values.variant);
-    setVariantEastAsianWidth(values.width);
-    setVariantEastAsianRuby(values.ruby);
-}
-
-void FontDescription::setVariantNumeric(FontVariantNumericValues values)
-{
-    setVariantNumericFigure(values.figure);
-    setVariantNumericSpacing(values.spacing);
-    setVariantNumericFraction(values.fraction);
-    setVariantNumericOrdinal(values.ordinal);
-    setVariantNumericSlashedZero(values.slashedZero);
-}
-
-void FontDescription::setVariantLigatures(FontVariantLigaturesValues values)
-{
-    setVariantCommonLigatures(values.common);
-    setVariantDiscretionaryLigatures(values.discretionary);
-    setVariantHistoricalLigatures(values.historical);
-    setVariantContextualAlternates(values.contextual);
 }
 
 // Resolves which axis a font's slope is applied to when realizing variations. The slnt variation

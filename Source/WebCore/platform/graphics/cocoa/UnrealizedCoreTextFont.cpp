@@ -29,7 +29,6 @@
 #include "FontCacheCoreText.h"
 #include "FontCreationContext.h"
 #include "FontDescription.h"
-#include "FontFeatureResolution.h"
 #include "FontInterrogation.h"
 #include "FontMetricsNormalization.h"
 #include "FontPalette.h"
@@ -216,7 +215,7 @@ void UnrealizedCoreTextFont::addAttributesForFontPalettes(CFMutableDictionaryRef
     );
 }
 
-static void applyFeatures(CFMutableDictionaryRef attributes, const FeaturesMap& featuresToBeApplied)
+static void applyFeatures(CFMutableDictionaryRef attributes, const FontFeatureSettings& featuresToBeApplied)
 {
     if (featuresToBeApplied.isEmpty())
         return;
@@ -227,10 +226,8 @@ static void applyFeatures(CFMutableDictionaryRef attributes, const FeaturesMap& 
     else
         featureArray = adoptCF(CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks));
 
-    for (auto& p : featuresToBeApplied) {
-        auto feature = FontFeature(p.key, p.value);
+    for (auto& feature : featuresToBeApplied)
         appendOpenTypeFeature(featureArray.get(), feature);
-    }
 
     CFDictionarySetValue(attributes, kCTFontFeatureSettingsAttribute, featureArray.get());
 }
@@ -261,8 +258,9 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
     auto fontStyleAxis = variationStyleAxis(fontDescription, fontCreationContext.fontFaceCapabilities());
     const auto& variations = fontDescription.variationSettings();
 
-    // This algorithm is described at https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence
-    FeaturesMap featuresToBeApplied;
+    FontFeatureSettings featuresToBeApplied;
+
+    // The order of the variations is described at https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence
     VariationsMap variationsToBeApplied;
 
     // The system font is somewhat magical. Don't mess with its variations.
@@ -279,14 +277,12 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
 
     // FIXME: Implement the font-variation-settings descriptor inside @font-face
 
-    if (fontCreationContext.features()) {
-        for (auto& feature : *fontCreationContext.features())
-            featuresToBeApplied.set(feature.tag(), feature.value());
-    }
+    if (auto* features = fontCreationContext.features())
+        featuresToBeApplied.insert(*features);
 
     addAttributesForOpticalSizing(attributes, variationsToBeApplied, opticalSizingType, size);
 
-    applyFontFeatures(featuresToBeApplied, fontDescription);
+    featuresToBeApplied.insert(fontDescription.features());
 
     for (auto& newVariation : variations)
         variationsToBeApplied.set(newVariation.tag(), newVariation.value());

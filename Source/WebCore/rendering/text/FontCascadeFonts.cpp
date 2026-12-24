@@ -32,6 +32,7 @@
 
 #include "FontCache.h"
 #include "FontCascade.h"
+#include "FontFeatureResolution.h"
 #include "GlyphPage.h"
 #include "ShapedTextAndDisplayList.h"
 #include <unicode/uchar.h>
@@ -238,6 +239,7 @@ const FontRanges& FontCascadeFonts::realizeFallbackRangesAt(const FontCascadeDes
         return m_realizedFallbackRanges[index];
 
     ASSERT(index == m_realizedFallbackRanges.size());
+    ASSERT(description.features() == resolveFontFeatures(description));
     ASSERT(FontCache::forCurrentThread().generation() == m_generation);
 
     // Build the result in a local to avoid half-initialized entries in m_realizedFallbackRanges.

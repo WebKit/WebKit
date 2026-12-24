@@ -63,7 +63,7 @@ public:
     NODELETE unsigned version() const final { return m_version; }
     unsigned uniqueId() const final { return m_uniqueId; }
 
-    FontRanges fontRangesForFamily(const FontDescription&, const FontFamily&) final;
+    FontRanges fontRangesForFamily(const FontCascadeDescription&, const FontFamily&) final;
     size_t fallbackFontCount() final;
     RefPtr<Font> fallbackFontAt(const FontDescription&, size_t) final;
 
@@ -107,7 +107,7 @@ private:
     std::optional<AtomString> resolveGenericFamily(const FontDescription&, const AtomString& family);
 
     FontPaletteValues lookupFontPaletteValues(const AtomString& familyName, const FontDescription&) const;
-    FontFeatureSettings lookupAlternatesFeatures(const AtomString& familyName, const FontDescription&) const;
+    FontFeatureSettings lookupAlternatesFeatures(const AtomString& familyName, const FontVariantAlternates&) const;
 
     // CSSFontFaceClient
     void fontLoaded(CSSFontFace&) final;
