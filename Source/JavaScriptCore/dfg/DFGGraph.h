@@ -1455,6 +1455,8 @@ public:
     JSValue tryGetConstantSetter(Node* getterSetter);
 
     ObjectPropertyConditionSet tryEnsureAbsence(JSGlobalObject*, const StructureSet&, CacheableIdentifier);
+    // Whether a named load on any number receiver yields undefined, kept true by watched conditions.
+    bool isPropertyAbsentFromNumbers(JSGlobalObject*, CacheableIdentifier);
 
     static constexpr IndexingType originalArrayShapesForSpread[] = {
         CopyOnWriteArrayWithContiguous, ArrayWithContiguous,

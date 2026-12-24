@@ -7275,8 +7275,20 @@ void SpeculativeJIT::compileGetById(Node* node, AccessType accessType)
         GPRFlushedCallResult result(this);
         GPRReg resultGPR = result.gpr();
 
+        Jump numberDone;
+        if (accessType == AccessType::GetById
+            && (m_state.forNode(node->child1()).m_type & SpecBytecodeNumber)
+            && m_graph.isPropertyAbsentFromNumbers(m_graph.globalObjectFor(node->origin.semantic), node->cacheableIdentifier())) {
+            Jump notNumber = branchIfNotNumber(baseGPR);
+            moveTrustedValue(jsUndefined(), resultGPR);
+            numberDone = jump();
+            notNumber.link(this);
+        }
+
         constexpr bool needsBaseCellCheck = true;
         cachedGetById(node, node->origin.semantic, baseGPR, resultGPR, node->cacheableIdentifier(), needsBaseCellCheck, accessType, cacheType);
+        if (numberDone.isSet())
+            numberDone.link(this);
         jsValueResult(resultGPR, node, DataFormatJS);
         break;
     }

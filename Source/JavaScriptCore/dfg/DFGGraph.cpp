@@ -1591,6 +1591,17 @@ ObjectPropertyConditionSet Graph::tryEnsureAbsence(JSGlobalObject* globalObject,
     return result;
 }
 
+bool Graph::isPropertyAbsentFromNumbers(JSGlobalObject* globalObject, CacheableIdentifier identifier)
+{
+    // A number has no own properties, so a load on one misses exactly when it misses on a fresh Number wrapper.
+    if (parseIndex(*identifier.uid()))
+        return false;
+    Structure* numberObjectStructure = globalObject->numberObjectStructureConcurrently();
+    if (!numberObjectStructure)
+        return false;
+    return watchConditions(tryEnsureAbsence(globalObject, StructureSet(numberObjectStructure), identifier));
+}
+
 static RegExp* constantRegExpFor(Graph& graph, Node* node, JSGlobalObject*& globalObject)
 {
     if (RegExpObject* regExpObject = node->dynamicCastConstant<RegExpObject*>()) {
