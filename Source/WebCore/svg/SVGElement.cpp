@@ -897,7 +897,7 @@ bool SVGElement::rendererIsNeeded(const Style::ComputedStyle& style)
     // Spec: SVG allows inclusion of elements from foreign namespaces anywhere
     // with the SVG content. In general, the SVG user agent will include the unknown
     // elements in the DOM but will otherwise ignore unknown elements.
-    if (!parentOrShadowHostElement() || is<SVGElement>(*parentOrShadowHostElement()))
+    if (is<SVGElement>(parentOrShadowHostElement()))
         return StyledElement::rendererIsNeeded(style);
 
     return false;

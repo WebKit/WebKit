@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<body onload="runTest()">
+<p>This test passes if it does not crash.</p>
+<iframe id="frame" src="resources/text-document-element-float.xml"></iframe>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+function runTest()
+{
+    const frame = document.getElementById("frame");
+    frame.contentDocument.documentElement.getBoundingClientRect();
+    frame.remove();
+}
+</script>
+</body>
