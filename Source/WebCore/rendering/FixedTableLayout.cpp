@@ -102,7 +102,7 @@ float FixedTableLayout::calcWidthArray()
         auto colStyleLogicalWidth = col->style().logicalWidth();
         auto colUsedZoom = col->style().usedZoomForLength();
         float effectiveColWidth = 0;
-        if (auto fixedColStyleLogicalWidth = colStyleLogicalWidth.tryFixed(); fixedColStyleLogicalWidth && fixedColStyleLogicalWidth->isPositive())
+        if (auto fixedColStyleLogicalWidth = colStyleLogicalWidth.tryFixed())
             effectiveColWidth = fixedColStyleLogicalWidth->resolveZoom(colUsedZoom);
         else if (colStyleLogicalWidth.isCalculated())
             colStyleLogicalWidth = CSS::Keyword::Auto { };
@@ -125,10 +125,10 @@ float FixedTableLayout::calcWidthArray()
                 }
                 spanInCurrentEffectiveColumn = m_table->spanOfEffCol(currentEffectiveColumn);
             }
-            if (auto fixedColStyleLogicalWidth = colStyleLogicalWidth.tryFixed(); fixedColStyleLogicalWidth && fixedColStyleLogicalWidth->isPositive()) {
+            if (colStyleLogicalWidth.isFixed()) {
                 m_width[currentEffectiveColumn] = Style::PreferredSize::Fixed { effectiveColWidth * spanInCurrentEffectiveColumn };
                 usedWidth += effectiveColWidth * spanInCurrentEffectiveColumn;
-            } else if (auto percentageColStyleLogicalWidth = colStyleLogicalWidth.tryPercentage(); percentageColStyleLogicalWidth && percentageColStyleLogicalWidth->value > 0) {
+            } else if (auto percentageColStyleLogicalWidth = colStyleLogicalWidth.tryPercentage()) {
                 m_width[currentEffectiveColumn] = Style::PreferredSize::Percentage { percentageColStyleLogicalWidth->value * spanInCurrentEffectiveColumn };
                 usedWidth += effectiveColWidth * spanInCurrentEffectiveColumn;
             }
@@ -275,10 +275,12 @@ void FixedTableLayout::layout()
         if (totalWidth != tableLogicalWidth) {
             // Fixed widths only scale up
             if (totalFixedWidth && totalWidth < tableLogicalWidth) {
+                float excessWidth = tableLogicalWidth - totalWidth;
+                float fixedWidthBeforeDistribution = totalFixedWidth;
                 totalFixedWidth = 0;
                 for (unsigned i = 0; i < nEffCols; i++) {
                     if (m_width[i].isFixed()) {
-                        calcWidth[i] = calcWidth[i] * tableLogicalWidth / totalWidth;
+                        calcWidth[i] += excessWidth * calcWidth[i] / fixedWidthBeforeDistribution;
                         totalFixedWidth += calcWidth[i];
                     }
                 }
