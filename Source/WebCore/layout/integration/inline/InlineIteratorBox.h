@@ -181,7 +181,7 @@ public:
 
     bool operator==(const Box& box) const { return !atEnd() && m_box.m_inlineContent == box.m_inlineContent && m_box.m_boxIndex == box.m_boxIndex; }
 
-    bool atEnd() const { return !m_box.m_inlineContent || m_box.m_boxIndex == m_endIndex; }
+    bool atEnd() const { return !m_box.m_inlineContent || m_box.m_boxIndex >= m_endIndex; }
 
 protected:
     template<typename, typename, BoxFilter> friend class BasicBoxIterator;
