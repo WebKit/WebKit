@@ -3303,6 +3303,7 @@ rendering/svg/legacy/LegacyRenderSVGViewportContainer.cpp
 rendering/svg/legacy/SVGResources.cpp @header:RenderStyleGetters
 rendering/svg/legacy/SVGResourcesCache.cpp @header:RenderStyleGetters
 rendering/svg/legacy/SVGResourcesCycleSolver.cpp
+rendering/text/ClusterFontRuns.cpp
 rendering/text/ComplexTextController.cpp
 rendering/text/FontCascade.cpp
 rendering/text/FontCascadeCache.cpp

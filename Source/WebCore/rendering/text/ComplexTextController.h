@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <WebCore/ClusterFontRuns.h>
 #include <WebCore/FloatPoint.h>
 #include <WebCore/GlyphBoundsAccumulator.h>
 #include <WebCore/GlyphBuffer.h>
@@ -31,6 +32,7 @@
 #include <WebCore/TextRun.h>
 #include <WebCore/TextShaper.h>
 #include <WebCore/TextSpacing.h>
+#include <optional>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashSet.h>
 #include <wtf/Platform.h>
@@ -42,10 +44,6 @@
 #include <wtf/text/WTFString.h>
 
 typedef unsigned short CGGlyph;
-
-namespace WTF {
-class CachedTextBreakIterator;
-}
 
 namespace WebCore {
 
@@ -62,6 +60,7 @@ public:
 
     class ComplexTextRun;
     WEBCORE_EXPORT ComplexTextController(const FontCascade&, const TextRun&, Vector<Ref<ComplexTextRun>>&);
+    WEBCORE_EXPORT ~ComplexTextController();
 
     // Advance and emit glyphs up to the specified character.
     WEBCORE_EXPORT void advance(unsigned to, GlyphBuffer* = nullptr, Vector<float>* layoutAdvances = nullptr);
@@ -135,8 +134,7 @@ private:
 
     void collectComplexTextRuns();
 
-    void collectComplexTextRunsForCharacters(const TextShaper&, std::span<const char16_t>, unsigned stringLocation, const Font*, Vector<PrecomposedCluster>&);
-    void collectComplexTextRunsForCharacters(const TextShaper&, std::span<const char16_t>, unsigned stringLocation, const Font*, std::span<const PrecomposedCluster> = { });
+    void collectComplexTextRunsForCharacters(const TextShaper&, std::span<const char16_t>, unsigned stringLocation, const Font*, std::span<const PrecomposedCluster>);
     void adjustGlyphsAndAdvances();
 
     NODELETE unsigned indexOfCurrentRun(unsigned& leftmostGlyph);
@@ -146,14 +144,12 @@ private:
 
     FloatPoint glyphOrigin(unsigned index) const { return index < m_glyphOrigins.size() ? m_glyphOrigins[index] : FloatPoint(); }
 
-    void advanceByCombiningCharacterSequence(const WTF::CachedTextBreakIterator& graphemeClusterIterator, unsigned& location, char32_t& baseCharacter);
-
     Vector<FloatSize, 256> m_adjustedBaseAdvances;
     Vector<FloatPoint, 256> m_glyphOrigins;
     Vector<CGGlyph, 256> m_adjustedGlyphs;
     Vector<float, 256> m_textAutoSpaceSpacings;
 
-    Vector<char16_t, 256> m_smallCapsBuffer;
+    std::optional<ClusterFontRuns> m_fontRuns;
 
     // There is a 3-level hierarchy here. At the top, we are interested in m_run.string(). We partition that string
     // into Lines, each of which is a sequence of characters which should use the same Font. Core Text then partitions
@@ -168,8 +164,6 @@ private:
     // the average (3.5) plus one standard deviation (7.5) of nonzero sizes used on Arabic Wikipedia.
     Vector<unsigned, 16> m_runIndices;
     Vector<unsigned, 16> m_glyphCountFromStartToIndex;
-
-    Vector<String> m_stringsFor8BitRuns;
 
     const FontCascade& m_fontCascade;
     const TextRun m_run;
