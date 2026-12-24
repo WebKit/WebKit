@@ -1429,9 +1429,9 @@ public:
     virtual void copyTextureToTexture(const TexelCopyTextureInfo& source, const TexelCopyTextureInfo& destination, const Extent3D& copySize) = 0;
     // A std::nullopt size is the rest of the buffer after the offset.
     virtual void clearBuffer(Buffer&, uint64_t offset = 0, std::optional<uint64_t> size = std::nullopt) = 0;
-    virtual void pushDebugGroup(String&& groupLabel) = 0;
+    virtual void pushDebugGroup(RefPtr<StringImpl>&& groupLabel) = 0;
     virtual void popDebugGroup() = 0;
-    virtual void insertDebugMarker(String&& markerLabel) = 0;
+    virtual void insertDebugMarker(RefPtr<StringImpl>&& markerLabel) = 0;
     virtual void writeTimestamp(QuerySet&, uint32_t queryIndex) = 0;
     virtual void resolveQuerySet(const QuerySet&, uint32_t firstQuery, uint32_t queryCount, Buffer& destination, uint64_t destinationOffset) = 0;
     virtual RefPtr<CommandBuffer> finish(const CommandBufferDescriptor&) = 0;
@@ -1439,12 +1439,12 @@ public:
     // Begins an invalid pass, as for a descriptor that the caller could not convert. Beginning one
     // generates no error. The error is in the validation error that finishing this encoder
     // generates.
-    virtual RefPtr<RenderPassEncoder> beginInvalidRenderPass(String&& error) = 0;
-    virtual RefPtr<ComputePassEncoder> beginInvalidComputePass(String&& error) = 0;
+    virtual RefPtr<RenderPassEncoder> beginInvalidRenderPass(RefPtr<StringImpl>&& error) = 0;
+    virtual RefPtr<ComputePassEncoder> beginInvalidComputePass(RefPtr<StringImpl>&& error) = 0;
     // Makes the encoder invalid, as a failed validation of a command does, for a command that the
     // caller could not convert. The error is the one of the validation error that finishing the
     // encoder generates.
-    virtual void makeInvalid(String&& error) = 0;
+    virtual void makeInvalid(RefPtr<StringImpl>&& error) = 0;
 
     virtual void setLabel(String&&) = 0;
     virtual bool isValid() const = 0;
@@ -1465,9 +1465,9 @@ public:
     // count against the layout.
     virtual void setBindGroup(uint32_t index, const BindGroup*, std::optional<std::span<const uint32_t>> dynamicOffsets) = 0;
     virtual void setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data) = 0;
-    virtual void pushDebugGroup(String&& groupLabel) = 0;
+    virtual void pushDebugGroup(RefPtr<StringImpl>&& groupLabel) = 0;
     virtual void popDebugGroup() = 0;
-    virtual void insertDebugMarker(String&& markerLabel) = 0;
+    virtual void insertDebugMarker(RefPtr<StringImpl>&& markerLabel) = 0;
     virtual void setLabel(String&&) = 0;
     virtual bool isValid() const = 0;
 
@@ -1754,14 +1754,14 @@ public:
     // count against the layout.
     virtual void setBindGroup(uint32_t index, const BindGroup*, std::optional<std::span<const uint32_t>> dynamicOffsets) = 0;
     virtual void setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data) = 0;
-    virtual void pushDebugGroup(String&& groupLabel) = 0;
+    virtual void pushDebugGroup(RefPtr<StringImpl>&& groupLabel) = 0;
     virtual void popDebugGroup() = 0;
-    virtual void insertDebugMarker(String&& markerLabel) = 0;
+    virtual void insertDebugMarker(RefPtr<StringImpl>&& markerLabel) = 0;
     virtual RefPtr<RenderBundle> finish(const RenderBundleDescriptor&) = 0;
     // Makes the encoder invalid, as a failed validation of a command does, for a command that the
     // caller could not convert. The error is the one of the validation error that finishing the
     // encoder generates.
-    virtual void makeInvalid(String&& error) = 0;
+    virtual void makeInvalid(RefPtr<StringImpl>&& error) = 0;
     virtual void setLabel(String&&) = 0;
     virtual bool isValid() const = 0;
 
@@ -1785,9 +1785,9 @@ public:
     // count against the layout.
     virtual void setBindGroup(uint32_t index, const BindGroup*, std::optional<std::span<const uint32_t>> dynamicOffsets) = 0;
     virtual void setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data) = 0;
-    virtual void pushDebugGroup(String&& groupLabel) = 0;
+    virtual void pushDebugGroup(RefPtr<StringImpl>&& groupLabel) = 0;
     virtual void popDebugGroup() = 0;
-    virtual void insertDebugMarker(String&& markerLabel) = 0;
+    virtual void insertDebugMarker(RefPtr<StringImpl>&& markerLabel) = 0;
     virtual void setViewport(float x, float y, float width, float height, float minDepth, float maxDepth) = 0;
     virtual void setScissorRect(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
     virtual void setBlendConstant(const Color&) = 0;
@@ -1800,7 +1800,7 @@ public:
     // Makes the pass invalid, as a failed validation of a command does, for a command that the
     // caller could not convert. The error is the one of the validation error that finishing the
     // command encoder generates.
-    virtual void makeInvalid(String&& error) = 0;
+    virtual void makeInvalid(RefPtr<StringImpl>&& error) = 0;
     virtual void setLabel(String&&) = 0;
     virtual bool isValid() const = 0;
 
