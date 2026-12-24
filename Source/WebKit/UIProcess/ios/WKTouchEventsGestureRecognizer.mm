@@ -308,7 +308,8 @@ static CGFloat rollAngleOrDefault(UITouch *touch, bool shouldReadRollAngle)
     if (_lastTouchEvent.touchPoints.size() != touchCount)
         _lastTouchEvent.touchPoints.resize(touchCount);
 
-    _lastTouchEvent.timestamp = touches.anyObject.timestamp;
+    // A stationary touch keeps the timestamp of its last change, so use the event's.
+    _lastTouchEvent.timestamp = event.timestamp;
 
     _lastTouchEvent.coalescedEvents = { };
     _lastTouchEvent.predictedEvents = { };

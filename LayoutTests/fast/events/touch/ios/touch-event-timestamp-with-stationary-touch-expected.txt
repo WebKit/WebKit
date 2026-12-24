@@ -1,0 +1,3 @@
+
+PASS Touch and pointer event timeStamps advance while another touch is stationary.
+

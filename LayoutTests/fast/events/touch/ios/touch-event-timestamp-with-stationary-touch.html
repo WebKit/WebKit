@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body {
+    touch-action: none;
+}
+</style>
+</head>
+<body>
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+<script src="../../../../pointerevents/utils.js"></script>
+<script>
+
+'use strict';
+
+target_test((target, test) => {
+    const timeStamps = new Map;
+    const record = (key, timeStamp) => timeStamps.set(key, [...(timeStamps.get(key) ?? []), timeStamp]);
+    target.addEventListener("touchmove", event => {
+        for (const touch of event.changedTouches)
+            record(`touchmove ${touch.identifier}`, event.timeStamp);
+    });
+    target.addEventListener("pointermove", event => record(`pointermove ${event.pointerId}`, event.timeStamp));
+
+    const one = ui.finger();
+    const two = ui.finger();
+    ui.sequence([
+        [one.begin({ x: 50, y: 100 }), two.begin({ x: 50, y: 300 })],
+        one.move({ x: 60, y: 100 }), one.move({ x: 70, y: 100 }), one.move({ x: 80, y: 100 }),
+        two.move({ x: 60, y: 300 }), two.move({ x: 70, y: 300 }), two.move({ x: 80, y: 300 }),
+        two.end(),
+        one.end(),
+    ]).then(test.step_func_done(() => {
+        assert_equals(timeStamps.size, 4, "touchmove and pointermove for each finger");
+        for (const [key, values] of timeStamps) {
+            for (let i = 1; i < values.length; ++i)
+                assert_greater_than_equal(values[i], values[i - 1], `${key} timeStamp ${i} doesn't go back`);
+            assert_greater_than(values.at(-1), values[0], `${key} timeStamp advances`);
+        }
+    }));
+}, "Touch and pointer event timeStamps advance while another touch is stationary.");
+
+</script>
+</body>
+</html>
