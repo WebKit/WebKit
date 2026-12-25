@@ -60,6 +60,7 @@ inline bool operator==(const UniqueRef<FontPaletteMixFunction>& a, const UniqueR
     return arePointingToEqualData(a, b);
 }
 
+Vector<Color> colorsForPalette(const OpenTypeCPAL&, const FontPalette&, const FontPaletteValues*);
 Vector<Color> mixedPaletteColors(const FontPaletteMixFunction&, const OpenTypeCPAL&, const FontPaletteValues*);
 
 void add(Hasher&, const FontPaletteMixFunction::Component&);

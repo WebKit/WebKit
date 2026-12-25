@@ -29,8 +29,12 @@
 #include "FontCache.h"
 #include "FontCreationContext.h"
 #include "FontDescription.h"
+#include "FontPaletteMix.h"
+#include "FontPaletteValues.h"
 #include "FontVariationsSkia.h"
 #include "NotImplemented.h"
+#include "OpenTypeCPAL.h"
+#include "SkiaSpanExtras.h"
 #include <skia/core/SkData.h>
 
 namespace WebCore {
@@ -44,6 +48,29 @@ FontCustomPlatformData::FontCustomPlatformData(sk_sp<SkTypeface>&& typeface, Fon
 
 FontCustomPlatformData::~FontCustomPlatformData() = default;
 
+static Vector<SkFontArguments::Palette::Override> computePaletteOverrides(const SkTypeface& typeface, const FontPalette& palette, const FontPaletteValues* fontPaletteValues)
+{
+    if (palette.isNormal())
+        return { };
+
+    static constexpr SkFontTableTag cpalTag = SkSetFourByteTag('C', 'P', 'A', 'L');
+    auto table = typeface.copyTableData(cpalTag);
+    if (!table)
+        return { };
+
+    auto colorPalettes = OpenTypeCPAL::parse(span(table));
+    if (!colorPalettes)
+        return { };
+
+    auto colors = colorsForPalette(*colorPalettes, palette, fontPaletteValues);
+    if (colors == colorPalettes->defaultColors())
+        return { };
+
+    return Vector<SkFontArguments::Palette::Override>(colors.size(), [&](size_t index) -> SkFontArguments::Palette::Override {
+        return { static_cast<uint16_t>(index), static_cast<SkColor>(colors[index]) };
+    });
+}
+
 FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription& description, const FontCreationContext& fontCreationContext)
 {
     sk_sp<SkTypeface> typeface = m_typeface;
@@ -54,8 +81,8 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
     auto size = description.adjustedSizeForFontFace(fontCreationContext.sizeAdjust());
     auto features = FontCache::computeFeatures(description, fontCreationContext);
 
+    Vector<SkFontArguments::VariationPosition::Coordinate> variationsToBeApplied;
     if (!defaultValues.isEmpty()) {
-        Vector<SkFontArguments::VariationPosition::Coordinate> variationsToBeApplied;
         auto applyVariation = [&](const FontTag& tag, float value) {
             auto iterator = defaultValues.find(tag);
             if (iterator == defaultValues.end())
@@ -90,10 +117,11 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
         const auto& variations = description.variationSettings();
         for (auto& variation : variations)
             applyVariation(variation.tag(), variation.value());
-
-        if (!variationsToBeApplied.isEmpty())
-            typeface = retrieveOrAddCachedTypeface(variationsToBeApplied);
     }
+
+    auto paletteOverrides = computePaletteOverrides(*typeface, description.fontPalette(), fontCreationContext.fontPaletteValues());
+    if (!variationsToBeApplied.isEmpty() || !paletteOverrides.isEmpty())
+        typeface = retrieveOrAddCachedTypeface(variationsToBeApplied, paletteOverrides);
 
     FontPlatformData platformData(WTF::move(typeface), size, computeSyntheticBold(hasWeightVariationAxis, description, fontCreationContext), computeSyntheticItalic(hasSlopeVariationAxis, description, fontCreationContext), description.orientation(), description.widthVariant(), description.textRenderingMode(), WTF::move(features), fontCreationContext.metricsOverrides(), this);
     platformData.updateSizeWithFontSizeAdjust(description.fontSizeAdjust(), description.usedSize());
@@ -173,12 +201,16 @@ FontCustomPlatformSerializedData FontCustomPlatformData::serializedData() const
     return FontCustomPlatformSerializedData { creationData.fontFaceData, creationData.itemInCollection, m_renderingResourceIdentifier };
 }
 
-sk_sp<SkTypeface> FontCustomPlatformData::retrieveOrAddCachedTypeface(const Vector<SkFontArguments::VariationPosition::Coordinate>& variationsToBeApplied)
+sk_sp<SkTypeface> FontCustomPlatformData::retrieveOrAddCachedTypeface(const Vector<SkFontArguments::VariationPosition::Coordinate>& variationsToBeApplied, const Vector<SkFontArguments::Palette::Override>& paletteOverrides)
 {
     WTF::Hasher variationHasher;
     for (auto& coordinate : variationsToBeApplied) {
         WTF::add(variationHasher, coordinate.axis);
         WTF::add(variationHasher, coordinate.value);
+    }
+    for (auto& paletteOverride : paletteOverrides) {
+        WTF::add(variationHasher, paletteOverride.index);
+        WTF::add(variationHasher, paletteOverride.color);
     }
     constexpr size_t variationTypefacesCacheMaximumSize = 8;
     if (m_variationTypefacesCache.size() >= variationTypefacesCacheMaximumSize)
@@ -186,6 +218,7 @@ sk_sp<SkTypeface> FontCustomPlatformData::retrieveOrAddCachedTypeface(const Vect
     auto addResult = m_variationTypefacesCache.ensure(variationHasher.hash(), [&]() -> sk_sp<SkTypeface> {
         SkFontArguments fontArgs;
         fontArgs.setVariationDesignPosition({ variationsToBeApplied.span().data(), static_cast<int>(variationsToBeApplied.size()) });
+        fontArgs.setPalette({ 0, paletteOverrides.span().data(), static_cast<int>(paletteOverrides.size()) });
         if (auto variationTypeface = m_typeface->makeClone(fontArgs))
             return variationTypeface;
         return m_typeface;

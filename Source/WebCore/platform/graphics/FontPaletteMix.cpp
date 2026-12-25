@@ -54,7 +54,7 @@ static Vector<Color> colorsForBasePalette(const OpenTypeCPAL& colorPalettes, std
     return colorPalettes.defaultColors();
 }
 
-static Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const FontPalette& palette, const FontPaletteValues* fontPaletteValues)
+Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const FontPalette& palette, const FontPaletteValues* fontPaletteValues)
 {
     return palette.switchOn(
         [&](const FontPalette::Keyword& keyword) {
@@ -79,9 +79,8 @@ static Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const F
             }
             return colors;
         },
-        [&](const FontPaletteMixFunction&) -> Vector<Color> {
-            ASSERT_NOT_REACHED();
-            return { };
+        [&](const FontPaletteMixFunction& mix) {
+            return mixedPaletteColors(mix, colorPalettes, fontPaletteValues);
         }
     );
 }
@@ -106,22 +105,11 @@ Vector<Color> mixedPaletteColors(const FontPaletteMixFunction& mix, const OpenTy
         return InputMixPercentage { .percentage = component.percentage ? std::optional { InputMixPercentage::Percentage { *component.percentage } } : std::nullopt };
     }));
 
-    auto colorsForComponent = [&](const FontPaletteMixFunction::Component& component) -> Vector<Color> {
-        return component.palette.switchOn(
-            [&](const FontPaletteMixFunction& nestedMix) {
-                return mixedPaletteColors(nestedMix, colorPalettes, fontPaletteValues);
-            },
-            [&](const auto&) {
-                return colorsForPalette(colorPalettes, component.palette, fontPaletteValues);
-            }
-        );
-    };
-
-    auto result = colorsForComponent(borrow(mix.components)[0]);
+    auto result = colorsForPalette(colorPalettes, borrow(mix.components)[0].palette, fontPaletteValues);
     auto accumulatedPercentage = percentages[0];
 
     for (auto [component, percentage] : zippedRange(mix.components.subspan(1), percentages.subspan(1))) {
-        auto colors = colorsForComponent(component);
+        auto colors = colorsForPalette(colorPalettes, component.palette, fontPaletteValues);
 
         result.shrink(std::min(result.size(), colors.size()));
 
