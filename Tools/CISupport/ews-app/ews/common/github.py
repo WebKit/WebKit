@@ -36,6 +36,7 @@ import ews.common.util as util
 _log = logging.getLogger(__name__)
 
 GITHUB_URL = 'https://github.com/'
+GITHUB_GRAPHQL_URL = 'https://api.github.com/graphql'
 GITHUB_PROJECTS = ['WebKit/WebKit', 'WebKit/WebKit-security', 'WebKit/WebKit-experiments']
 
 is_test_mode_enabled = util.load_password('EWS_PRODUCTION') is None
@@ -124,6 +125,28 @@ class GitHub(object):
             _log.error(f'Failed to access {url}.\n')
             return None
         return response
+
+    @classmethod
+    def query_graphql(cls, query, variables=None):
+        try:
+            _, access_token = GitHub.credentials()
+            response = requests.post(
+                GITHUB_GRAPHQL_URL, timeout=60,
+                headers=dict(Authorization=f'Bearer {access_token}'),
+                json=dict(query=query, variables=variables or {}),
+            )
+            if response.status_code // 100 != 2:
+                _log.error(f'GitHub GraphQL query failed with unexpected status code {response.status_code}.')
+                return None
+            content = response.json()
+        except Exception:
+            # Catching all exceptions here to safeguard access token.
+            _log.error('Failed to query GitHub GraphQL API.')
+            return None
+        # GraphQL reports errors with a 200 status code, and can return partial data alongside them.
+        for error in content.get('errors') or []:
+            _log.error(f'GitHub GraphQL error: {error.get("message")}')
+        return content.get('data')
 
     def update_or_leave_comment_on_pr(self, pr_number, ews_comment, repository_url=None, comment_id=-1, change=None):
         api_url = GitHub.api_url(repository_url)
@@ -224,6 +247,16 @@ class GitHubEWS(GitHub):
                              ['wpe', 'wpe-wk2', 'api-wpe', 'jsc-wpe', 'gtk3-gcc', 'gtk', 'gtk-wk2', 'api-gtk', 'playstation'],
                              ['win', 'win-tests']]
     approved_user_list_for_apple_internal_builds = []
+    ACCOUNTS_TO_HIDE_COMMENTS_FROM = ('webkit-early-warning-system', 'webkit-ews-buildbot')
+    COMMIT_URL_RE = re.compile(r'/commit/([0-9a-f]{40})')
+    COMMENTS_QUERY = '''query($owner: String!, $name: String!, $number: Int!) {
+        repository(owner: $owner, name: $name) {
+            pullRequest(number: $number) {
+                headRefOid
+                comments(last: 100) { nodes { id isMinimized body author { login } } }
+            }
+        }
+    }'''
 
     @classmethod
     def update_approved_user_list_for_apple_internal_builds(cls):
@@ -432,6 +465,38 @@ class GitHubEWS(GitHub):
         hover_over_text = self.escape_github_markdown(hover_over_text)
         return u'| [{icon} {name}]({url} "{hover_over_text}") '.format(icon=icon, name=name, url=url, hover_over_text=hover_over_text)
 
+    def hide_obsolete_comments(self, pr_number, pr_project=None):
+        obsolete_hashes = set(Change.objects.filter(pr_number=pr_number, obsolete=True).values_list('change_id', flat=True))
+        if not obsolete_hashes:
+            return
+
+        owner, name = (pr_project or GITHUB_PROJECTS[0]).split('/', 1)
+        data = self.query_graphql(self.COMMENTS_QUERY, dict(owner=owner, name=name, number=pr_number))
+        pull_request = ((data or {}).get('repository') or {}).get('pullRequest')
+        if not pull_request:
+            _log.error(f'PR {pr_number}: unable to fetch comments, not hiding obsolete comments.')
+            return
+        # A change stays marked as obsolete when the pull request is moved back to it.
+        obsolete_hashes.discard(pull_request['headRefOid'])
+
+        comment_ids = []
+        for comment in pull_request['comments']['nodes']:
+            if comment['isMinimized'] or (comment['author'] or {}).get('login') not in self.ACCOUNTS_TO_HIDE_COMMENTS_FROM:
+                continue
+            hashes = set(self.COMMIT_URL_RE.findall(comment['body']))
+            if hashes and hashes <= obsolete_hashes:
+                comment_ids.append(comment['id'])
+        if not comment_ids:
+            return
+
+        mutations = ' '.join(
+            f'comment{i}: minimizeComment(input: {{subjectId: {json.dumps(comment_id)}, classifier: OUTDATED}}) {{ minimizedComment {{ isMinimized }} }}'
+            for i, comment_id in enumerate(comment_ids)
+        )
+        data = self.query_graphql(f'mutation {{ {mutations} }}') or {}
+        num_hidden = len([result for result in data.values() if result])
+        _log.info(f'PR {pr_number}: hid {num_hidden} of {len(comment_ids)} obsolete comments.')
+
     @classmethod
     def add_or_update_comment_for_change_id(self, sha, pr_number, pr_project=None, pr_author='', allow_new_comment=False):
         if not pr_number or pr_number == -1:
@@ -466,10 +531,15 @@ class GitHubEWS(GitHub):
                 obsolete_comment_text, _ = gh.generate_comment_text_for_change(obsolete_change, gh.should_include_apple_internal_builds(pr_author, pr_project, obsolete_change))
                 gh.update_or_leave_comment_on_pr(pr_number, obsolete_comment_text, repository_url=repository_url, comment_id=obsolete_change.comment_id, change=obsolete_change)
                 _log.info('Updated obsolete status-bubble on pr {} for hash: {}'.format(pr_number, obsolete_change.change_id))
+            if obsolete_changes:
+                gh.hide_obsolete_comments(pr_number, pr_project)
 
         else:
             _log.info(f'Updating comment for hash: {sha}, pr_number: {pr_number}, pr_number from db: {change.pr_number}.')
             new_comment_id = gh.update_or_leave_comment_on_pr(pr_number, folded_comment, repository_url=repository_url, comment_id=comment_id)
+            if change.obsolete:
+                # Builds still running for an obsolete change can leave new comments.
+                gh.hide_obsolete_comments(pr_number, pr_project)
 
         return comment_id
 

@@ -29,7 +29,7 @@ from unittest import mock
 from django.test import RequestFactory, TestCase
 
 from ews.common.buildbot import Buildbot
-from ews.common.github import GitHubEWS
+from ews.common.github import GitHub, GitHubEWS
 from ews.config import SUCCESS
 from ews.models.build import Build
 from ews.models.buildbotinstance import BuildbotInstance
@@ -299,3 +299,96 @@ class AppleInternalBuildsTest(TestCase):
     def test_included_when_feature_branch_message_is_not_a_skip(self):
         save_queue_build('mac', 1, Buildbot.FAILURE, state_string=f"Skipping as PR {PR_NUMBER} targets the 'swift-adoption-experiments' feature branch")
         self.assertTrue(self.should_include())
+
+
+class HideObsoleteCommentsTest(TestCase):
+    OBSOLETE_ID = 'a' * 40
+    OTHER_ID = 'b' * 40
+
+    def setUp(self):
+        Change.save_change(self.OBSOLETE_ID, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
+        self.set_comment_id(self.OBSOLETE_ID, 1)
+        self.head = CHANGE_ID
+        self.comments = []
+        self.hidden = []
+        self.responses = []
+        for patcher in [
+            mock.patch('ews.common.github.is_test_mode_enabled', False),
+            mock.patch('ews.common.github.is_dev_instance', False),
+            mock.patch.object(GitHub, 'credentials', return_value=('user', 'token')),
+            mock.patch.object(GitHubEWS, 'update_pr_description_with_status_bubble'),
+            mock.patch.object(GitHubEWS, 'update_or_leave_comment_on_pr', return_value=2),
+            mock.patch('ews.common.github.requests.post', side_effect=self.graphql),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def set_comment_id(self, change_id, comment_id):
+        Change.get_change(change_id).set_comment_id(comment_id)
+
+    def add_comment(self, node_id, *hashes, author='webkit-ews-buildbot', minimized=False):
+        body = ' '.join(f'https://github.com/{PR_PROJECT}/commit/{commit}' for commit in hashes)
+        self.comments.append(dict(id=node_id, isMinimized=minimized, body=f'Results {body}', author=dict(login=author) if author else None))
+
+    def graphql(self, url, json=None, **kwargs):
+        self.assertEqual(url, 'https://api.github.com/graphql')
+        if self.responses:
+            return self.responses.pop(0)
+        if json['query'].startswith('mutation'):
+            hidden = re.findall(r'(comment\d+): minimizeComment\(input: {subjectId: "(\w+)", classifier: OUTDATED}\)', json['query'])
+            self.hidden += [node_id for _, node_id in hidden]
+            data = {alias: dict(minimizedComment=dict(isMinimized=True)) for alias, _ in hidden}
+        else:
+            self.assertEqual(json['variables'], dict(owner='WebKit', name='WebKit', number=PR_NUMBER))
+            data = dict(repository=dict(pullRequest=dict(headRefOid=self.head, comments=dict(nodes=self.comments))))
+        return mock.Mock(status_code=200, json=lambda: dict(data=data))
+
+    def update_comments(self, change_id=CHANGE_ID, allow_new_comment=True):
+        Change.save_change(CHANGE_ID, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
+        return GitHubEWS.add_or_update_comment_for_change_id(change_id, PR_NUMBER, PR_PROJECT, 'author', allow_new_comment)
+
+    def test_new_change_hides_comments_for_obsolete_changes(self):
+        self.add_comment('status', self.OBSOLETE_ID, author='webkit-early-warning-system')
+        self.add_comment('safer', self.OBSOLETE_ID)
+        self.add_comment('current', CHANGE_ID)
+        self.update_comments()
+        self.assertEqual(self.hidden, ['status', 'safer'])
+
+    def test_unrelated_comments_are_not_hidden(self):
+        self.add_comment('person', self.OBSOLETE_ID, author='reviewer')
+        self.add_comment('deleted', self.OBSOLETE_ID, author=None)
+        self.add_comment('minimized', self.OBSOLETE_ID, minimized=True)
+        self.add_comment('nohash')
+        self.add_comment('unknown', self.OTHER_ID)
+        self.add_comment('both', self.OBSOLETE_ID, CHANGE_ID)
+        self.update_comments()
+        self.assertEqual(self.hidden, [])
+
+    def test_late_result_for_an_obsolete_change_is_hidden(self):
+        self.update_comments()
+        self.set_comment_id(CHANGE_ID, 2)
+        self.add_comment('late', self.OBSOLETE_ID)
+        self.update_comments(allow_new_comment=False)
+        self.assertEqual(self.hidden, [])
+        self.update_comments(self.OBSOLETE_ID, allow_new_comment=False)
+        self.assertEqual(self.hidden, ['late'])
+
+    def test_comments_are_not_hidden_after_moving_back_to_an_obsolete_change(self):
+        self.update_comments()
+        self.head = self.OBSOLETE_ID
+        self.add_comment('current', self.OBSOLETE_ID)
+        self.update_comments(self.OBSOLETE_ID, allow_new_comment=False)
+        self.assertEqual(self.hidden, [])
+
+    def test_failures_are_not_fatal(self):
+        self.update_comments()
+        self.add_comment('safer', self.OBSOLETE_ID)
+        for response in [
+            mock.Mock(status_code=502),
+            mock.Mock(status_code=200, json=mock.Mock(side_effect=ValueError)),
+            mock.Mock(status_code=200, json=lambda: dict(data=None, errors=[dict(message='Not found')])),
+        ]:
+            self.responses = [response]
+            GitHubEWS().hide_obsolete_comments(PR_NUMBER, PR_PROJECT)
+            self.assertEqual(self.responses, [])
+            self.assertEqual(self.hidden, [])
