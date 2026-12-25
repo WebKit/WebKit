@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>letter-spacing disables optional ligatures but not contextual alternates</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="match" href="font-feature-letter-spacing-precedence-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#letter-spacing-property">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence">
+<meta name="flags" content="should">
+<style>
+@font-face {
+    font-family: gsubtest;
+    src: url(support/fonts/gsubtest-lookup3.otf);
+}
+p {
+    font: 32px gsubtest;
+    letter-spacing: 5px;
+}
+</style>
+<p>&#xe268;&#xe050;&#xe1f8;&#xe230;&#xe03d;</p>
+<p style="font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures">&#xe268;&#xe050;&#xe1f8;&#xe230;&#xe03d;</p>
+<p style="font-variant-ligatures: no-contextual">&#xe268;&#xe050;&#xe1f8;&#xe230;&#xe03c;</p>
+<p style="font-feature-settings: 'liga', 'clig', 'dlig', 'hlig', 'calt' off">&#xe269;&#xe051;&#xe1f9;&#xe231;&#xe03c;</p>

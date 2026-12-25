@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>text-rendering: optimizeSpeed overrides font-variant-ligatures and is overridden by font-feature-settings</title>
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence">
+<style>
+@font-face {
+    font-family: gsubtest;
+    src: url(resources/gsubtest-lookup3.otf);
+}
+p {
+    font: 32px gsubtest;
+    text-rendering: optimizeSpeed;
+}
+</style>
+<p style="font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures contextual">&#xe268;&#xe050;&#xe1f8;&#xe230;&#xe03c;</p>
+<p style="font-feature-settings: 'liga', 'clig', 'dlig', 'hlig', 'calt'">&#xe269;&#xe051;&#xe1f9;&#xe231;&#xe03d;</p>

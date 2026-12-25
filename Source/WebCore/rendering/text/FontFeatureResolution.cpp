@@ -210,22 +210,12 @@ static void applyFontVariantFeatures(FontFeatureSettings& features, const FontCa
 
 static void applyTextRenderingAndLetterSpacingFeatures(FontFeatureSettings& features, const FontCascadeDescription& description)
 {
-#if ENABLE(TEXT_RENDERING_AND_LETTER_SPACING_FONT_FEATURES)
     if (description.textRenderingMode() == TextRenderingMode::OptimizeSpeed) {
-#if ENABLE(TEXT_RENDERING_OVERRIDES_FONT_VARIANT_LIGATURES)
         features.insert({ fontFeatureTag("liga"), 0 });
         features.insert({ fontFeatureTag("clig"), 0 });
         features.insert({ fontFeatureTag("dlig"), 0 });
         features.insert({ fontFeatureTag("hlig"), 0 });
         features.insert({ fontFeatureTag("calt"), 0 });
-#else
-        if (description.variantCommonLigatures() == FontVariantLigatures::Normal) {
-            features.insert({ fontFeatureTag("liga"), 0 });
-            features.insert({ fontFeatureTag("clig"), 0 });
-        }
-        if (description.variantContextualAlternates() == FontVariantLigatures::Normal)
-            features.insert({ fontFeatureTag("calt"), 0 });
-#endif
     }
 
     if (description.shouldDisableLigaturesForSpacing()) {
@@ -233,14 +223,7 @@ static void applyTextRenderingAndLetterSpacingFeatures(FontFeatureSettings& feat
         features.insert({ fontFeatureTag("clig"), 0 });
         features.insert({ fontFeatureTag("dlig"), 0 });
         features.insert({ fontFeatureTag("hlig"), 0 });
-#if ENABLE(LETTER_SPACING_DISABLES_CONTEXTUAL_ALTERNATES)
-        features.insert({ fontFeatureTag("calt"), 0 });
-#endif
     }
-#else
-    UNUSED_PARAM(features);
-    UNUSED_PARAM(description);
-#endif
 }
 
 FontFeatureSettings resolveFontFeatures(const FontCascadeDescription& description)
