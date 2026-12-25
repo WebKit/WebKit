@@ -76,7 +76,6 @@ class WebPage;
 class WebAutomationDOMWindowObserver;
 class WebAutomationScriptEvaluation;
 class WebAutomationScriptState;
-enum class WebAutomationScriptEvaluationKind : uint8_t { Classic, BidiEvaluate, BidiCallFunction };
 
 class WebAutomationSessionProxy : public IPC::MessageReceiver
 #if ENABLE(WEBDRIVER_BIDI)
@@ -101,10 +100,7 @@ public:
     void runPreloadScriptsForFrame(WebFrame&);
 #endif
 
-    struct JSCallbackIdentifierType { };
-    using JSCallbackIdentifier = ObjectIdentifier<JSCallbackIdentifierType>;
-
-    void didEvaluateJavaScriptFunction(WebCore::FrameIdentifier, JSCallbackIdentifier, const String& result, const String& errorType);
+    void didFinishScriptEvaluation(WebAutomationScriptEvaluation&);
 
     void endAutomationSession();
 
@@ -121,7 +117,7 @@ private:
     std::optional<WebAutomationScriptState> existingScriptState(WebFrame&);
     std::optional<WebAutomationScriptState> ensureScriptState(WebFrame&);
 
-    Ref<WebAutomationScriptEvaluation> startScriptEvaluation(WebAutomationScriptEvaluationKind, WebCore::FrameIdentifier, WebCore::Document&, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&&);
+    Ref<WebAutomationScriptEvaluation> startScriptEvaluation(WebCore::FrameIdentifier, WebCore::Document&, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&&);
     void runClassicScript(WebAutomationScriptState&, WebAutomationScriptEvaluation&, const String& function, const Vector<String>& arguments, bool expectsImplicitCallbackArgument);
     void didSettleClassicScript(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool isRejected);
     std::expected<Ref<WebCore::Element>, String> elementForNodeHandle(WebFrame&, const String&);
@@ -166,7 +162,7 @@ private:
     void deleteCookie(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& cookieName, CompletionHandler<void(std::optional<String>)>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
-    Ref<WebAutomationScriptEvaluation> startBidiScriptEvaluation(WebAutomationScriptEvaluationKind, WebCore::FrameIdentifier, WebCore::Document&, RealmIdentifier, BidiSerializationOptions&&, std::optional<double> timeout, BidiScriptCompletionHandler&&);
+    Ref<WebAutomationScriptEvaluation> startBidiScriptEvaluation(WebCore::FrameIdentifier, WebCore::Document&, RealmIdentifier, BidiSerializationOptions&&, std::optional<double> timeout, BidiScriptCompletionHandler&&);
     void registerBidiHandleOwner(WebCore::FrameIdentifier, WebAutomationScriptState&);
     void awaitBidiScriptResultIfNeeded(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool awaitPromise);
     void didSettleBidiScript(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool isException);
@@ -205,9 +201,8 @@ private:
     // The property that stands for a node in the JSON of classic script arguments and results.
     String m_sessionNodePropertyName;
 
-    HashMap<WebCore::FrameIdentifier, HashMap<JSCallbackIdentifier, CompletionHandler<void(String&&, String&&)>>> m_webFramePendingEvaluateJavaScriptCallbacksMap;
-    // The evaluations that can still report a result, for their timeouts.
-    HashMap<JSCallbackIdentifier, Ref<WebAutomationScriptEvaluation>> m_scriptEvaluations;
+    // The evaluations that can still report a result. Each one owns its evaluate message's completion handler.
+    HashSet<Ref<WebAutomationScriptEvaluation>> m_scriptEvaluations;
     HashMap<WebCore::FrameIdentifier, Ref<WebAutomationDOMWindowObserver>> m_frameObservers;
 
     // Outlives the page's global object, which is where the node handle maps live, so a
