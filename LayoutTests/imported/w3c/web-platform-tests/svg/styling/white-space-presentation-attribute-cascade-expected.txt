@@ -1,0 +1,12 @@
+a b
+
+a b
+
+a b
+a b
+
+PASS style attribute overrides the white-space presentation attribute
+PASS author style rule overrides the white-space presentation attribute
+PASS white-space presentation attribute overrides xml:space="preserve" written before it
+PASS white-space presentation attribute overrides xml:space="preserve" written after it
+

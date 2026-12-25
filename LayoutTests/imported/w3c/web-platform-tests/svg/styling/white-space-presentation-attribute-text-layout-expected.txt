@@ -1,0 +1,8 @@
+a     b
+
+a     b
+
+a b
+
+PASS white-space="pre" keeps the spaces in a text element
+

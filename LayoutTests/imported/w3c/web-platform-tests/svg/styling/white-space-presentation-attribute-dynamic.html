@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG white-space presentation attribute: set and removed by script</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<meta name="assert" content="Adding or removing the white-space presentation attribute after style was computed updates the computed white-space.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="set" x="4" y="24" font-family="monospace" font-size="20">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><rect id="remove" width="20" height="20" white-space="pre"/></svg>
+<script>
+test(() => {
+  const el = document.getElementById("set");
+  getComputedStyle(el).whiteSpace;
+  el.setAttribute("white-space", "pre");
+  assert_equals(getComputedStyle(el).whiteSpace, "pre");
+}, "white-space attribute added by script applies");
+
+test(() => {
+  const el = document.getElementById("remove");
+  getComputedStyle(el).whiteSpace;
+  el.removeAttribute("white-space");
+  assert_equals(getComputedStyle(el).whiteSpace, "normal");
+}, "white-space attribute removed by script stops applying");
+</script>

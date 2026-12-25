@@ -1,0 +1,9 @@
+
+a b
+
+a b
+
+PASS rect inherits white-space from a g with white-space="pre"
+PASS tspan inherits white-space from a text with white-space="pre"
+PASS white-space="pre" on tspan computes to pre
+
