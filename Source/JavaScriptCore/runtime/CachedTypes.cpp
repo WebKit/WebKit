@@ -350,7 +350,7 @@ void Decoder::setHandleForTDZEnvironment(CompactTDZEnvironment* environment, con
 
 void Decoder::addLeafExecutable(const UnlinkedFunctionExecutable* executable, ptrdiff_t offset)
 {
-    m_cachedBytecode->leafExecutables().add(executable, offset);
+    m_cachedBytecode->leafExecutables().set(executable, offset);
 }
 
 template<typename Functor>

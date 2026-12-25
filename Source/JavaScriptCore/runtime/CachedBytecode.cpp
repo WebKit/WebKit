@@ -53,10 +53,9 @@ void CachedBytecode::addFunctionUpdate(const UnlinkedFunctionExecutable* executa
 
 void CachedBytecode::copyLeafExecutables(const CachedBytecode& bytecode)
 {
-    for (const auto& it : bytecode.m_leafExecutables) {
-        auto addResult = m_leafExecutables.add(it.key, it.value + m_size);
-        ASSERT_UNUSED(addResult, addResult.isNewEntry);
-    }
+    // The keys are not kept alive, so a new executable can have the address of a dead one. The newest offset has to win.
+    for (const auto& it : bytecode.m_leafExecutables)
+        m_leafExecutables.set(it.key, it.value + m_size);
     m_size += bytecode.size();
 }
 
