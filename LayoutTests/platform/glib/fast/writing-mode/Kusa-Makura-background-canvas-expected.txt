@@ -4,8 +4,8 @@ layer at (-3498,0) size 4298x585 backgroundClip at (0,0) size 4298x585 clip at (
   RenderBlock {HTML} at (0,0) size 4299x585
     RenderBody {BODY} at (58,46) size 4182x493
       RenderBlock {H1} at (0,0) size 48x492
-        RenderText {#text} at (6,0) size 36x64
-          text run at (6,0) width 65: "\x{8349}\x{6795}"
+        RenderText {#text} at (6,0) size 36x66
+          text run at (6,0) width 67: "\x{8349}\x{6795}"
       RenderBlock {H2} at (69,0) size 37x492
         RenderText {#text} at (4,0) size 28x96
           text run at (4,0) width 97: "\x{590F}\x{76EE}\x{6F31}\x{77F3}"

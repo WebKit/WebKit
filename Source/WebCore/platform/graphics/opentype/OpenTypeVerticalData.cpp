@@ -27,12 +27,12 @@
 #if ENABLE(OPENTYPE_VERTICAL)
 #include "OpenTypeVerticalData.h"
 
-#include "FloatRect.h"
 #include "Font.h"
 #include "FontInlines.h"
 #include "GlyphPage.h"
 #include "OpenTypeTypes.h"
 #include "SharedBuffer.h"
+#include <hb.h>
 #include <wtf/Compiler.h>
 #include <wtf/RefPtr.h>
 
@@ -382,7 +382,7 @@ struct GSUBTable : TableBase {
 
 } // namespace OpenType
 
-static bool loadHmtxTable(const FontPlatformData& platformData, Vector<uint16_t>& advanceWidths)
+static bool hasHmtxTable(const FontPlatformData& platformData)
 {
     auto buffer = platformData.openTypeTable(OpenType::HheaTag);
     auto* hhea = OpenType::validateTableSingle<OpenType::HheaTable>(buffer);
@@ -401,25 +401,19 @@ static bool loadHmtxTable(const FontPlatformData& platformData, Vector<uint16_t>
         return false;
     }
 
-    advanceWidths = Vector<uint16_t>(countHmtxEntries, [&](size_t i) {
-        return hmtx[i].advanceWidth;
-    });
-
     return true;
 }
 
 RefPtr<OpenTypeVerticalData> OpenTypeVerticalData::create(const FontPlatformData& platformData)
 {
-    // Load hhea and hmtx to get x-component of vertical origins. If these tables are missing, it's not an OpenType font.
-    Vector<uint16_t> advanceWidths;
-    if (!loadHmtxTable(platformData, advanceWidths))
+    // If hhea or hmtx are missing, it's not an OpenType font.
+    if (!hasHmtxTable(platformData))
         return nullptr;
 
-    return adoptRef(new OpenTypeVerticalData(platformData, WTF::move(advanceWidths)));
+    return adoptRef(new OpenTypeVerticalData(platformData));
 }
 
-OpenTypeVerticalData::OpenTypeVerticalData(const FontPlatformData& platformData, Vector<uint16_t>&& advanceWidths)
-    : m_advanceWidths(WTF::move(advanceWidths))
+OpenTypeVerticalData::OpenTypeVerticalData(const FontPlatformData& platformData)
 {
     loadMetrics(platformData);
     loadVerticalGlyphSubstitutions(platformData);
@@ -509,47 +503,29 @@ float OpenTypeVerticalData::advanceHeight(const Font* font, Glyph glyph) const
     return font->fontMetrics().intHeight();
 }
 
-void OpenTypeVerticalData::getVerticalTranslationsForGlyphs(const Font* font, const Glyph* glyphs, size_t count, float* outXYArray) const
+float OpenTypeVerticalData::verticalOriginY(const FontBase& font, hb_font_t* unscaledFont, Glyph glyph) const
 {
-    size_t countWidths = m_advanceWidths.size();
-    ASSERT(countWidths > 0);
-    const FontMetrics& metrics = font->fontMetrics();
-    float sizePerUnit = font->sizePerUnit();
-    float ascent = metrics.intAscent();
-    bool useVORG = hasVORG();
-    size_t countTopSideBearings = m_topSideBearings.size();
-    float defaultVertOriginY = std::numeric_limits<float>::quiet_NaN();
-    for (float* end = &(outXYArray[count * 2]); outXYArray != end; ++glyphs, outXYArray += 2) {
-        Glyph glyph = *glyphs;
-        uint16_t widthFUnit = m_advanceWidths[glyph < countWidths ? glyph : countWidths - 1];
-        float width = widthFUnit * sizePerUnit;
-        outXYArray[0] = -width / 2;
+    float sizePerUnit = font.sizePerUnit();
 
-        // For Y, try VORG first.
-        if (useVORG) {
-            int16_t vertOriginYFUnit = m_vertOriginY.get(glyph);
-            if (vertOriginYFUnit) {
-                outXYArray[1] = -vertOriginYFUnit * sizePerUnit;
-                continue;
-            }
-            if (std::isnan(defaultVertOriginY))
-                defaultVertOriginY = -m_defaultVertOriginY * sizePerUnit;
-            outXYArray[1] = defaultVertOriginY;
-            continue;
-        }
-
-        // If no VORG, try vmtx next.
-        if (countTopSideBearings) {
-            int16_t topSideBearingFUnit = m_topSideBearings[glyph < countTopSideBearings ? glyph : countTopSideBearings - 1];
-            float topSideBearing = topSideBearingFUnit * sizePerUnit;
-            FloatRect bounds = font->boundsForGlyph(glyph);
-            outXYArray[1] = bounds.y() - topSideBearing;
-            continue;
-        }
-
-        // No vertical info in the font file; use ascent as vertical origin.
-        outXYArray[1] = -ascent;
+    // Try VORG first.
+    if (hasVORG()) {
+        int16_t vertOriginYFUnit = m_vertOriginY.get(glyph);
+        if (!vertOriginYFUnit)
+            vertOriginYFUnit = m_defaultVertOriginY;
+        return vertOriginYFUnit * sizePerUnit;
     }
+
+    // If no VORG, try vmtx next. The extents are in font units.
+    if (size_t countTopSideBearings = m_topSideBearings.size()) {
+        hb_glyph_extents_t extents;
+        if (hb_font_get_glyph_extents(unscaledFont, glyph, &extents)) {
+            int16_t topSideBearingFUnit = m_topSideBearings[glyph < countTopSideBearings ? glyph : countTopSideBearings - 1];
+            return (extents.y_bearing + topSideBearingFUnit) * sizePerUnit;
+        }
+    }
+
+    // Without vertical metrics use the ascent as vertical origin.
+    return font.fontMetrics().intAscent();
 }
 
 void OpenTypeVerticalData::substituteWithVerticalGlyphs(const Font* font, GlyphPage* glyphPage) const

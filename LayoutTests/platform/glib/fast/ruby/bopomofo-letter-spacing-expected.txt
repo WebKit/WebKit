@@ -13,8 +13,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x9
                 text run at (0,0) width 9: "\x{3115}"
             RenderBlock {RT} at (8,0) size 10x9
-              RenderText {#text} at (0,3) size 9x3
-                text run at (0,3) width 3: "\x{2CB}"
+              RenderText {#text} at (0,0) size 9x9
+                text run at (0,0) width 9: "\x{2CB}"
         RenderInline (generated) at (74,6) size 76x36
           RenderText {#text} at (74,6) size 58x36
             text run at (74,6) width 58: "\x{4E0A}"
@@ -24,8 +24,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x18
                 text run at (0,0) width 18: "\x{3115}\x{3124}"
             RenderBlock {RT} at (8,0) size 10x18
-              RenderText {#text} at (0,7) size 9x4
-                text run at (0,7) width 3: "\x{2CB}"
+              RenderText {#text} at (0,4) size 9x10
+                text run at (0,4) width 9: "\x{2CB}"
         RenderInline (generated) at (149,6) size 76x36
           RenderText {#text} at (149,6) size 58x36
             text run at (149,6) width 58: "\x{7121}"
@@ -35,8 +35,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x9
                 text run at (0,0) width 9: "\x{3128}"
             RenderBlock {RT} at (8,0) size 10x9
-              RenderText {#text} at (0,3) size 9x3
-                text run at (0,3) width 3: "\x{2CA}"
+              RenderText {#text} at (0,0) size 9x9
+                text run at (0,0) width 9: "\x{2CA}"
         RenderInline (generated) at (224,6) size 75x36
           RenderText {#text} at (224,6) size 58x36
             text run at (224,6) width 58: "\x{96E3}"
@@ -46,8 +46,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x18
                 text run at (0,0) width 18: "\x{310B}\x{3122}"
             RenderBlock {RT} at (8,0) size 10x18
-              RenderText {#text} at (0,7) size 9x4
-                text run at (0,7) width 3: "\x{2CA}"
+              RenderText {#text} at (0,4) size 9x10
+                text run at (0,4) width 9: "\x{2CA}"
         RenderInline (generated) at (298,6) size 76x36
           RenderText {#text} at (298,6) size 58x36
             text run at (298,6) width 58: "\x{4E8B}"
@@ -57,14 +57,14 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x9
                 text run at (0,0) width 9: "\x{3115}"
             RenderBlock {RT} at (8,0) size 10x9
-              RenderText {#text} at (0,3) size 9x3
-                text run at (0,3) width 3: "\x{2CB}"
+              RenderText {#text} at (0,0) size 9x9
+                text run at (0,0) width 9: "\x{2CB}"
         RenderInline (generated) at (373,6) size 67x36
           RenderText {#text} at (373,6) size 58x36
             text run at (373,6) width 58: "\x{53EA}"
-        RenderBlock {RT} at (405,18) size 10x12
-          RenderText {#text} at (0,0) size 9x12
-            text run at (0,0) width 12: "\x{3113}\x{2C7}"
+        RenderBlock {RT} at (405,15) size 10x18
+          RenderText {#text} at (0,0) size 9x18
+            text run at (0,0) width 18: "\x{3113}\x{2C7}"
         RenderInline (generated) at (439,6) size 76x36
           RenderText {#text} at (439,6) size 58x36
             text run at (439,6) width 58: "\x{6015}"
@@ -74,8 +74,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x18
                 text run at (0,0) width 18: "\x{3106}\x{311A}"
             RenderBlock {RT} at (8,0) size 10x18
-              RenderText {#text} at (0,7) size 9x4
-                text run at (0,7) width 3: "\x{2CB}"
+              RenderText {#text} at (0,4) size 9x10
+                text run at (0,4) width 9: "\x{2CB}"
         RenderInline (generated) at (514,6) size 75x36
           RenderText {#text} at (514,6) size 58x36
             text run at (514,6) width 58: "\x{6709}"
@@ -85,8 +85,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x18
                 text run at (0,0) width 18: "\x{3127}\x{3121}"
             RenderBlock {RT} at (8,0) size 10x18
-              RenderText {#text} at (0,7) size 9x4
-                text run at (0,7) width 3: "\x{2C7}"
+              RenderText {#text} at (0,4) size 9x10
+                text run at (0,4) width 9: "\x{2C7}"
         RenderInline (generated) at (588,6) size 67x36
           RenderText {#text} at (588,6) size 58x36
             text run at (588,6) width 58: "\x{5FC3}"
@@ -102,8 +102,8 @@ layer at (0,0) size 800x112
               RenderText {#text} at (0,0) size 9x18
                 text run at (0,0) width 18: "\x{3116}\x{3123}"
             RenderBlock {RT} at (8,0) size 10x18
-              RenderText {#text} at (0,7) size 9x4
-                text run at (0,7) width 3: "\x{2CA}"
+              RenderText {#text} at (0,4) size 9x10
+                text run at (0,4) width 9: "\x{2CA}"
       RenderBR {BR} at (729,6) size 1x36
       RenderText {#text} at (0,54) size 570x36
         text run at (0,54) width 570: "\x{4E16}\x{4E0A}\x{7121}\x{96E3}\x{4E8B}\x{53EA}\x{6015}\x{6709}\x{5FC3}\x{4EBA}"

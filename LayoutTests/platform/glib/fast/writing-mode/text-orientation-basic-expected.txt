@@ -17,41 +17,40 @@ layer at (0,0) size 785x704
           text run at (434,36) width 323: "The complex text code path mis-renders because of"
           text run at (0,54) width 102: "API deficiency. "
           text run at (101,54) width 603: "There is no way to tell CoreText to use upright horizontal glyphs when rendering a vertical line."
-      RenderBlock {DIV} at (0,88) size 170x601
-        RenderBlock {DIV} at (0,0) size 170x175 [border: (1px solid #008000)]
+      RenderBlock {DIV} at (0,88) size 340x601
+        RenderBlock {DIV} at (0,0) size 170x411 [border: (1px solid #008000)]
           RenderInline {SPAN} at (2,1) size 40x173
             RenderText {#text} at (2,1) size 40x173
               text run at (2,1) width 174: "Hello world"
           RenderBR {BR} at (2,174) size 40x0
-          RenderInline {SPAN} at (44,1) size 40x173
-            RenderText {#text} at (44,1) size 40x173
-              text run at (44,1) width 174: "Hello world"
-          RenderBR {BR} at (44,174) size 40x0
+          RenderInline {SPAN} at (44,1) size 40x409
+            RenderText {#text} at (44,1) size 40x409
+              text run at (44,1) width 410: "Hello world"
+          RenderBR {BR} at (44,410) size 40x0
           RenderInline {SPAN} at (86,1) size 40x173
             RenderText {#text} at (86,1) size 40x173
               text run at (86,1) width 174: "Hello world"
           RenderBR {BR} at (86,174) size 40x0
-          RenderInline {SPAN} at (128,1) size 40x173
-            RenderText {#text} at (128,1) size 40x173
-              text run at (128,1) width 174: "Hello world"
-          RenderBR {BR} at (128,174) size 40x0
-        RenderText {#text} at (128,175) size 40x9
-          text run at (128,175) width 10: " "
-        RenderBlock {DIV} at (0,184) size 170x175 [border: (1px solid #008000)]
+          RenderInline {SPAN} at (128,1) size 40x409
+            RenderText {#text} at (128,1) size 40x409
+              text run at (128,1) width 410: "Hello world"
+          RenderBR {BR} at (128,410) size 40x0
+        RenderText {#text} at (0,0) size 0x0
+        RenderBlock {DIV} at (170,0) size 170x411 [border: (1px solid #008000)]
           RenderInline {SPAN} at (2,1) size 40x173
             RenderText {#text} at (2,1) size 40x173
               text run at (2,1) width 174: "Hello world"
           RenderBR {BR} at (2,174) size 40x0
-          RenderInline {SPAN} at (44,1) size 40x173
-            RenderText {#text} at (44,1) size 40x173
-              text run at (44,1) width 174: "Hello world"
-          RenderBR {BR} at (44,174) size 40x0
+          RenderInline {SPAN} at (44,1) size 40x409
+            RenderText {#text} at (44,1) size 40x409
+              text run at (44,1) width 410: "Hello world"
+          RenderBR {BR} at (44,410) size 40x0
           RenderInline {SPAN} at (86,1) size 40x173
             RenderText {#text} at (86,1) size 40x173
               text run at (86,1) width 174: "Hello world"
           RenderBR {BR} at (86,174) size 40x0
-          RenderInline {SPAN} at (128,1) size 40x173
-            RenderText {#text} at (128,1) size 40x173
-              text run at (128,1) width 174: "Hello world"
-          RenderBR {BR} at (128,174) size 40x0
+          RenderInline {SPAN} at (128,1) size 40x409
+            RenderText {#text} at (128,1) size 40x409
+              text run at (128,1) width 410: "Hello world"
+          RenderBR {BR} at (128,410) size 40x0
         RenderText {#text} at (0,0) size 0x0

@@ -32,9 +32,12 @@
 #include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
 
+typedef struct hb_font_t hb_font_t;
+
 namespace WebCore {
 
 class Font;
+class FontBase;
 class FontPlatformData;
 class GlyphPage;
 
@@ -44,18 +47,18 @@ public:
 
     bool hasVerticalMetrics() const { return !m_advanceHeights.isEmpty(); }
     float advanceHeight(const Font*, Glyph) const;
-    void getVerticalTranslationsForGlyphs(const Font*, const Glyph*, size_t, float* outXYArray) const;
+    // Distance from the horizontal baseline up to the vertical glyph origin.
+    float verticalOriginY(const FontBase&, hb_font_t* unscaledFont, Glyph) const;
     void substituteWithVerticalGlyphs(const Font*, GlyphPage*) const;
 
 private:
-    explicit OpenTypeVerticalData(const FontPlatformData&, Vector<uint16_t>&& advanceWidths);
+    explicit OpenTypeVerticalData(const FontPlatformData&);
 
     void loadMetrics(const FontPlatformData&);
     void loadVerticalGlyphSubstitutions(const FontPlatformData&);
     bool hasVORG() const { return !m_vertOriginY.isEmpty(); }
 
     HashMap<Glyph, Glyph> m_verticalGlyphMap;
-    Vector<uint16_t> m_advanceWidths;
     Vector<uint16_t> m_advanceHeights;
     Vector<int16_t> m_topSideBearings;
     int16_t m_defaultVertOriginY { 0 };
