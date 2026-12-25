@@ -230,8 +230,9 @@ static LayoutUnit fontMetricsBasedBaseline(const RenderBox& renderBox)
 {
     CheckedRef firstLineStyle = renderBox.firstLineStyle();
     CheckedRef fontMetrics = firstLineStyle->metricsOfPrimaryFont();
-    auto fontHeight = LayoutUnit { fontMetrics->ascent() } + LayoutUnit { fontMetrics->descent() };
-    return LayoutUnit { fontMetrics->ascent() + (renderBox.lineHeight() - fontHeight) / 2 };
+    auto baselineType = BaselineAlignment::dominantBaseline(firstLineStyle->writingMode());
+    auto fontHeight = LayoutUnit { fontMetrics->ascent(baselineType) } + LayoutUnit { fontMetrics->descent(baselineType) };
+    return LayoutUnit { fontMetrics->ascent(baselineType) + (renderBox.lineHeight() - fontHeight) / 2 };
 }
 
 static bool usesLegacyScrollContainerBaseline(const RenderBlockFlow& blockFlow)

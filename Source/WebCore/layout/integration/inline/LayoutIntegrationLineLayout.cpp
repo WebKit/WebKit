@@ -26,6 +26,7 @@
 #include "config.h"
 #include "LayoutIntegrationLineLayout.h"
 
+#include "BaselineAlignment.h"
 #include "BlockFormattingState.h"
 #include "BlockLayoutState.h"
 #include "BlockPainter.h"
@@ -1162,8 +1163,9 @@ static float baselineForEmptyContent(const RenderBlockFlow& rootRenderer)
 
     CheckedRef rootStyle = rootRenderer.style();
     CheckedRef fontMetrics = rootStyle->metricsOfPrimaryFont();
-    auto ascent = fontMetrics->ascent();
-    auto descent = fontMetrics->descent();
+    auto baselineType = BaselineAlignment::dominantBaseline(rootStyle->writingMode());
+    auto ascent = fontMetrics->ascent(baselineType);
+    auto descent = fontMetrics->descent(baselineType);
     auto baseline = ascent + (protect(rootLayoutBox->firstLineStyle())->usedLineHeight() - (ascent + descent)) / 2;
     return rootRenderer.borderAndPaddingBefore() + baseline;
 }

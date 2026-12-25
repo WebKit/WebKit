@@ -3562,8 +3562,9 @@ void RenderBlockFlow::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOpt
 static float lineHeightForEmptyContent(auto& style)
 {
     CheckedRef fontMetrics = style.metricsOfPrimaryFont();
-    auto ascent = fontMetrics->ascent();
-    auto fontHeight = fontMetrics->height();
+    auto baselineType = BaselineAlignment::dominantBaseline(style.writingMode());
+    auto ascent = fontMetrics->ascent(baselineType);
+    auto fontHeight = fontMetrics->height(baselineType);
     return ascent + (style.usedLineHeight() - fontHeight) / 2.f;
 }
 

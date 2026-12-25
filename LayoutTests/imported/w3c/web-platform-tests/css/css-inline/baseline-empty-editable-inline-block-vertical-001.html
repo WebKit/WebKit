@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Inline: empty editable inline-block aligns on the central baseline in vertical writing modes</title>
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#dominant-baseline-property">
+<link rel="match" href="baseline-empty-editable-inline-block-vertical-001-ref.html">
+<meta name="assert" content="An empty inline-block that still generates a line box (an editable element) aligns on the central baseline in vertical writing modes, whatever its baseline-source.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.line {
+  font: 20px/40px Ahem;
+  margin: 10px;
+}
+.ib {
+  display: inline-block;
+  inline-size: 20px;
+  outline: 2px solid blue;
+}
+</style>
+<div class="line" style="writing-mode: vertical-rl">X<span class="ib" contenteditable style="baseline-source: auto"></span></div>
+<div class="line" style="writing-mode: vertical-rl">X<span class="ib" contenteditable style="baseline-source: first"></span></div>
+<div class="line" style="writing-mode: vertical-rl">X<span class="ib" contenteditable style="baseline-source: last"></span></div>
+<div class="line" style="writing-mode: vertical-lr">X<span class="ib" contenteditable style="baseline-source: auto"></span></div>
+<div class="line" style="writing-mode: vertical-lr">X<span class="ib" contenteditable style="baseline-source: first"></span></div>
+<div class="line" style="writing-mode: vertical-lr">X<span class="ib" contenteditable style="baseline-source: last"></span></div>
+<div class="line" style="writing-mode: vertical-rl">X<span class="ib" contenteditable style="baseline-source: auto"><span></span></span></div>
+<div class="line" style="writing-mode: vertical-rl">X<span class="ib" contenteditable style="baseline-source: first"><span></span></span></div>
+<div class="line" style="writing-mode: vertical-rl">X<span class="ib" contenteditable style="baseline-source: last"><span></span></span></div>
+<div class="line" style="writing-mode: vertical-lr">X<span class="ib" contenteditable style="baseline-source: auto"><span></span></span></div>
+<div class="line" style="writing-mode: vertical-lr">X<span class="ib" contenteditable style="baseline-source: first"><span></span></span></div>
+<div class="line" style="writing-mode: vertical-lr">X<span class="ib" contenteditable style="baseline-source: last"><span></span></span></div>
