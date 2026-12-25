@@ -781,6 +781,7 @@ protected:
     // Call this if you want setIndexQuickly to succeed and you're sure that
     // the array is contiguous.
     [[nodiscard]] bool ensureLength(VM& vm, unsigned length); // Defined in JSObjectInlines.h
+    bool ensureLengthSlow(VM&, unsigned length);
         
     // Call this if you want to shrink the butterfly backing store, and you're
     // sure that the array is contiguous.
@@ -829,9 +830,7 @@ private:
     JS_EXPORT_PRIVATE void setIndexQuicklyToUndecided(VM&, unsigned index, JSValue);
     JS_EXPORT_PRIVATE void convertInt32ToDoubleOrContiguousWhilePerformingSetIndex(VM&, unsigned index, JSValue);
     JS_EXPORT_PRIVATE void convertDoubleToContiguousWhilePerformingSetIndex(VM&, unsigned index, JSValue);
-        
-    bool ensureLengthSlow(VM&, unsigned length);
-        
+
     JS_EXPORT_PRIVATE NEVER_INLINE bool isSealedWithArrayStorage(VM&);
     JS_EXPORT_PRIVATE NEVER_INLINE bool isFrozenWithArrayStorage(VM&);
 

@@ -110,6 +110,15 @@ inline bool JSArray::tryAppendBeyondVectorLengthWithoutStructureChange(VM& vm, i
     return true;
 }
 
+inline bool JSArray::tryEnsureContiguousVectorLength(VM& vm, unsigned length)
+{
+    RELEASE_ASSERT(length <= MAX_STORAGE_VECTOR_LENGTH);
+    ASSERT(hasContiguous(indexingType()));
+    if (butterfly()->vectorLength() >= length && !isCopyOnWrite(indexingMode())) [[likely]]
+        return true;
+    return ensureLengthSlow(vm, length);
+}
+
 inline Structure* JSArray::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype, IndexingType indexingType)
 {
     return Structure::create(vm, globalObject, prototype, TypeInfo(ArrayType, StructureFlags), info(), indexingType);
