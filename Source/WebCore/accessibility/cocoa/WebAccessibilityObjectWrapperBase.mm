@@ -1026,7 +1026,7 @@ AccessibilitySearchCriteria accessibilitySearchCriteriaForSearchPredicate(AXCore
             criteria.startRange = *nsRange;
 
         if (!criteria.startObject)
-            criteria.startObject = markerRange.start().object();
+            criteria.startObject = markerRange.start().exposedObject();
     }
 #endif
 

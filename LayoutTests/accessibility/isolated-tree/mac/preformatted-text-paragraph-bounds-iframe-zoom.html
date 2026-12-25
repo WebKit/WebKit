@@ -1,0 +1,129 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+body { margin: 8px; }
+pre { font: 16px/20px monospace; }
+</style>
+</head>
+<body>
+
+<p id="reference">Reference</p>
+<pre id="message">Main frame paragraph one.
+
+Main frame paragraph two
+on two lines.</pre>
+<iframe id="frame" style="width: 400px; height: 120px; border: 0" srcdoc="<style>body { margin: 0 } pre { font: 16px/20px monospace; margin: 0 }</style><div style='height: 300px'></div><pre id='inner'>Frame paragraph one.
+
+Frame paragraph two.</pre><div style='height: 300px'></div>"></iframe>
+
+<script>
+var output = "This test ensures that preformatted paragraph frames are correct relative to other elements inside a scrolled iframe and with page zoom.\n\n";
+
+function value(element) {
+    return element.stringValue.replace(/^AXValue: /, "");
+}
+
+function rectForTextIn(doc, id, text) {
+    var node = doc.getElementById(id).firstChild;
+    var start = node.data.indexOf(text);
+    var range = doc.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    return range.getBoundingClientRect();
+}
+
+// Screen coordinates grow upwards and positions are bottom-left corners, so compare the bottoms of the text.
+// Allow for rounding and for the zoom factor being estimated from a text width.
+function close(a, b) {
+    return Math.abs(a - b) <= Math.max(3, Math.abs(b) * 0.03);
+}
+
+function staticTextIn(element) {
+    var result = [];
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (child.role.includes("StaticText"))
+            result.push(child);
+        else
+            result = result.concat(staticTextIn(child));
+    }
+    return result;
+}
+
+function findPre(element, text) {
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (child.role.includes("StaticText") && value(child).startsWith(text))
+            return element;
+        var found = findPre(child, text);
+        if (found)
+            return found;
+    }
+    return null;
+}
+
+function check(label, scale) {
+    output += `${label}:\n`;
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    var reference = accessibilityController.accessibleElementById("reference").childAtIndex(0);
+    var referenceRect = document.getElementById("reference").getBoundingClientRect();
+    var frameRect = document.getElementById("frame").getBoundingClientRect();
+    var frameDocument = document.getElementById("frame").contentDocument;
+
+    var mainItems = staticTextIn(accessibilityController.accessibleElementById("message"));
+    for (var item of mainItems) {
+        var rect = rectForTextIn(document, "message", value(item));
+        var dy = reference.y - item.y;
+        var expected = (rect.bottom - referenceRect.bottom) * scale;
+        output += `    main ${value(item).slice(0, 24)}: offset ${close(dy, expected)}, size ${close(item.width, rect.width * scale) && close(item.height, rect.height * scale)}\n`;
+    }
+
+    var innerPre = findPre(webArea, "Frame paragraph");
+    var innerItems = innerPre ? staticTextIn(innerPre) : [];
+    output += `    iframe paragraphs: ${innerItems.length}\n`;
+    for (var item of innerItems) {
+        var rect = rectForTextIn(frameDocument, "inner", value(item));
+        var dy = reference.y - item.y;
+        var expected = (frameRect.top + rect.bottom - referenceRect.bottom) * scale;
+        var dx = item.x - reference.x;
+        var expectedX = (frameRect.left + rect.left - referenceRect.left) * scale;
+        output += `    iframe ${value(item).slice(0, 24)}: offset ${close(dy, expected) && close(dx, expectedX)}, size ${close(item.width, rect.width * scale) && close(item.height, rect.height * scale)}\n`;
+        if (!close(dy, expected))
+            output += `        dy ${dy} expected ${expected}\n`;
+    }
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    window.onload = function() {
+        setTimeout(async function() {
+            await waitFor(() => staticTextIn(accessibilityController.accessibleElementById("message")).length == 2);
+            await waitFor(() => findPre(accessibilityController.rootElement.childAtIndex(0), "Frame paragraph"));
+            document.getElementById("frame").contentWindow.scrollTo(0, 250);
+            await sleep(100);
+            await waitForFrameGeometryReady();
+            check("Iframe scrolled by 250px", 1);
+
+            if (window.eventSender) {
+                eventSender.zoomPageIn();
+                await sleep(200);
+                var reference = accessibilityController.accessibleElementById("reference").childAtIndex(0);
+                var scale = reference.width / document.getElementById("reference").firstChild.parentNode.getBoundingClientRect().width;
+                var textWidth = (function() { var r = document.createRange(); r.selectNodeContents(document.getElementById("reference").firstChild); return r.getBoundingClientRect().width; })();
+                scale = reference.width / textWidth;
+                output += `\nPage zoom scale > 1: ${scale > 1.05}\n`;
+                check("After zooming in", scale);
+                eventSender.zoomPageOut();
+            }
+
+            debug(output);
+            finishJSTest();
+        }, 0);
+    };
+}
+</script>
+</body>
+</html>

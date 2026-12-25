@@ -1,0 +1,134 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="editable-pre" contenteditable="true">One.
+
+Two.</pre>
+<div contenteditable="true"><pre id="pre-in-editable">One.
+
+Two.</pre></div>
+<div id="editable-div" contenteditable="true" style="white-space: pre">One.
+
+Two.</div>
+<div contenteditable="true"><div contenteditable="false"><pre id="island-pre">One.
+
+Two.</pre></div></div>
+<div contenteditable="false"><pre id="non-editable-island-pre">One.
+
+Two.</pre></div>
+<pre id="toggled">One.
+
+Two.</pre>
+<pre id="typed" contenteditable="true">Start</pre>
+<iframe id="design" srcdoc="<pre id='design-pre'>Design one.&#10;&#10;Design two.</pre>"></iframe>
+
+<script>
+var output = "This test ensures that preformatted text that is editable, or inside an editing host, is not split into paragraphs, and that text markers, the caret and selection still work there.\n\n";
+
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function staticTexts(element) {
+    var result = [];
+    for (var i = 0; element && i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (child.role.includes("StaticText"))
+            result.push(`"${value(child)}"`);
+        else
+            result.push(...staticTexts(child));
+    }
+    return result;
+}
+
+function describe(label, id) {
+    var element = accessibilityController.accessibleElementById(id || label);
+    output += `${label}: ${element ? element.role.replace("AXRole: ", "") : "null"} ${staticTexts(element).join(", ")}\n`;
+}
+
+function findText(text) {
+    var found = webArea.uiElementForSearchPredicate(null, true, "AXAnyTypeSearchKey", text, false, false);
+    return found && value(found).startsWith(text) ? found : null;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        await waitFor(() => accessibilityController.accessibleElementById("toggled").childrenCount == 2);
+        for (var id of ["editable-pre", "pre-in-editable", "editable-div", "island-pre", "non-editable-island-pre", "toggled"])
+            describe(id);
+
+        await waitFor(() => findText("Design two."));
+        output += `pre in a frame before designMode: "${value(findText("Design one."))}", "${value(findText("Design two."))}"\n`;
+        var frameDocument = document.getElementById("design").contentDocument;
+        frameDocument.designMode = "on";
+        await waitFor(() => findText("Design one.") && value(findText("Design one.")).includes("two"));
+        output += `designMode pre in a frame: "${value(findText("Design one."))}"\n`;
+        frameDocument.designMode = "off";
+        await waitFor(() => findText("Design two.") && value(findText("Design two.")) == "Design two.");
+        output += `designMode turned off: "${value(findText("Design one."))}", "${value(findText("Design two."))}"\n`;
+
+        output += "\nToggling editability with the cursor on a paragraph:\n";
+        var toggled = document.getElementById("toggled");
+        var held = accessibilityController.accessibleElementById("toggled").childAtIndex(1);
+        output += `    held: "${value(held)}"\n`;
+        toggled.contentEditable = "true";
+        await waitFor(() => staticTexts(accessibilityController.accessibleElementById("toggled")).length == 1);
+        describe("    toggled, editable", "toggled");
+        output += `    held paragraph now: role "${(held.role || "").replace("AXRole: ", "")}", value "${value(held)}", parent ${held.parentElement() ? "set" : "null"}\n`;
+        toggled.contentEditable = "false";
+        await waitFor(() => accessibilityController.accessibleElementById("toggled").childrenCount == 2);
+        describe("    toggled, not editable", "toggled");
+        toggled.contentEditable = "true";
+        await waitFor(() => staticTexts(accessibilityController.accessibleElementById("toggled")).length == 1);
+        toggled.removeAttribute("contenteditable");
+        await waitFor(() => accessibilityController.accessibleElementById("toggled").childrenCount == 2);
+        describe("    toggled, attribute removed", "toggled");
+
+        output += "\nEditing the text node of an editable pre:\n";
+        document.getElementById("editable-pre").firstChild.appendData("\n\nThree.");
+        await waitFor(() => staticTexts(accessibilityController.accessibleElementById("editable-pre")).join().includes("Three"));
+        describe("    editable-pre after appending a paragraph", "editable-pre");
+
+        output += "\nTyping into an editable pre:\n";
+        var typed = document.getElementById("typed");
+        typed.focus();
+        getSelection().collapse(typed.firstChild, typed.firstChild.length);
+        var counts = [];
+        for (var text of ["\n", "\n", "Second", "\n", "\n", "Third"]) {
+            document.execCommand("insertText", false, text);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            counts.push(staticTexts(accessibilityController.accessibleElementById("typed")).join(", "));
+        }
+        output += `    static texts after each insertion:\n        ${counts.join("\n        ")}\n`;
+        describe("    typed", "typed");
+        var typedElement = accessibilityController.accessibleElementById("typed");
+        output += `    AXValue of the editable pre: "${value(typedElement)}"\n`;
+        output += `    AXSelectedTextRange: ${typedElement.selectedTextRange}, AXInsertionPointLineNumber: ${typedElement.insertionPointLineNumber}\n`;
+        var selected = webArea.selectedTextMarkerRange();
+        var caret = webArea.startTextMarkerForTextMarkerRange(selected);
+        output += `    line at the caret: "${webArea.stringForTextMarkerRange(webArea.lineTextMarkerRangeForTextMarker(caret))}"\n`;
+        output += `    paragraph at the caret: "${webArea.stringForTextMarkerRange(webArea.paragraphTextMarkerRangeForTextMarker(caret)).replace(/\n/g, "\\n")}"\n`;
+        typedElement.setSelectedTextRange(7, 6);
+        await waitFor(() => typedElement.selectedTextRange == "{7, 6}");
+        output += `    after setting AXSelectedTextRange {7, 6}: "${webArea.stringForTextMarkerRange(webArea.selectedTextMarkerRange())}", AXInsertionPointLineNumber: ${typedElement.insertionPointLineNumber}\n`;
+        typed.blur();
+        typed.removeAttribute("contenteditable");
+        await waitFor(() => accessibilityController.accessibleElementById("typed").role.includes("AXGroup"));
+        describe("    typed, no longer editable", "typed");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

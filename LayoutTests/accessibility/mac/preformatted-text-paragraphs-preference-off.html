@@ -1,0 +1,54 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=false ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<h1 id="heading">Future directions for Autoconf</h1>
+<pre id="message">Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release.
+
+As a starting point, I wrote up an analysis [
+<a href="https://example.org/sampler.html">https://example.org/sampler.html</a> ].
+You can also read it on my blog.
+
+zw
+</pre>
+<p id="after">After the message</p>
+
+<script>
+var output = "This test ensures that with AccessibilityPreformattedTextSegmentsEnabled off, preformatted text is not split into paragraphs.\n\n";
+
+function brief(element) {
+    if (!element)
+        return "null";
+    var role = element.role.replace("AXRole: ", "");
+    if (role == "AXStaticText")
+        return `"${element.stringValue.replace(/^AXValue: /, "").replace(/\n/g, "\\n")}"`;
+    return role;
+}
+
+if (window.accessibilityController) {
+    var pre = accessibilityController.accessibleElementById("message");
+    var children = [];
+    for (var i = 0; i < pre.childrenCount; ++i)
+        children.push(brief(pre.childAtIndex(i)));
+    output += `Children of the pre: ${children.join(" | ")}\n`;
+
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    var element = accessibilityController.accessibleElementById("heading");
+    var forwards = [];
+    for (var i = 0; i < 10; ++i) {
+        element = webArea.uiElementForSearchPredicate(element, true, "AXAnyTypeSearchKey", "", false);
+        if (!element || brief(element).includes("After the message"))
+            break;
+        forwards.push(brief(element));
+    }
+    output += `Forwards from the heading: ${forwards.join(" | ")}\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>

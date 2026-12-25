@@ -1,0 +1,35 @@
+This test ensures that a paragraph element of preformatted text that is held after its text goes away reports itself as gone and doesn't crash.
+
+Held: Second removed. | Third shrunk. | First replaced. | Second hidden. | Second framed.
+
+(a) pre removed: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(b) paragraph count dropped, removed paragraph: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(b) kept paragraph: First shrunk., same as the new first child true
+(c) text node replaced: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(c) new paragraphs: New first. | New second. | New third.
+display: none: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+display restored: First hidden. | Second hidden., held paragraph back false
+(d) frame navigated: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(d) frame reloaded: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(d) frame removed: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(a) pre removed, after gc: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+(b) removed paragraph, after gc: role "", value "", frame 0x0, children 0, parent null, text "null", element for start null, next AXGroup, previous AXGroup
+Next after "Before": AXGroup
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Before
+
+First shrunk.
+
+Second shrunk.
+New first.
+
+New second.
+
+New third.
+First hidden.
+
+Second hidden.
+After

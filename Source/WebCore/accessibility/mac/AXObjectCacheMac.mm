@@ -38,6 +38,8 @@
 #import "AXTreeStoreInlines.h"
 #import "AXUtilities.h"
 #import "AccessibilityObject.h"
+#import "AccessibilityRenderObject.h"
+#import "AccessibilityTextSegment.h"
 #import "Chrome.h"
 #import "ChromeClient.h"
 #import "CocoaAccessibilityConstants.h"
@@ -614,6 +616,15 @@ void AXObjectCache::postTextSelectionChangePlatformNotification(AccessibilityObj
     // navigation targets an element present in its parent's children. Mirrors the
     // AXUIElementForTextMarker redirect.
     axObject = downcast<AccessibilityObject>(axObject->stitchRepresentativeOrSelf());
+
+    // Likewise, report a selection in preformatted text exposed one paragraph at a time on the paragraph.
+    if (RefPtr renderObject = dynamicDowncast<AccessibilityRenderObject>(*axObject); renderObject && renderObject->hasTextSegments() && !selection.isNone()) {
+        auto start = selection.visibleStart().deepEquivalent();
+        if (start.containerNode() == renderObject->node()) {
+            if (RefPtr segment = renderObject->textSegmentForDOMOffset(start.computeOffsetInContainerNode()))
+                axObject = WTF::move(segment);
+        }
+    }
 
     auto intent = inferDirectionFromIntent(*axObject, originalIntent, selection);
 

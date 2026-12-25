@@ -1,0 +1,61 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="message">First paragraph, at the top.
+
+Second paragraph, at the top.
+<div style="height: 3000px"></div>
+Far paragraph, three thousand pixels down.
+
+Last paragraph.</pre>
+
+<script>
+var output = "This test ensures that a paragraph of preformatted text below the fold reports itself as off screen and can be scrolled into view.\n\n";
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function paragraph(text) {
+    var pre = accessibilityController.accessibleElementById("message");
+    for (var i = 0; i < pre.childrenCount; ++i) {
+        var child = pre.childAtIndex(i);
+        if (value(child).startsWith(text))
+            return child;
+    }
+    return null;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => paragraph("Far paragraph"));
+        var first = paragraph("First paragraph");
+        var far = paragraph("Far paragraph");
+        output += `"${value(first)}" on screen: ${first.isOnScreen}\n`;
+        output += `"${value(far)}" on screen: ${far.isOnScreen}\n`;
+        output += `scrollY before: ${window.scrollY}\n`;
+
+        far.scrollToMakeVisible();
+        await waitFor(() => window.scrollY > 0);
+        output += `scrolled down: ${window.scrollY > 2000}\n`;
+        output += `"${value(far)}" on screen after scrolling to it: ${far.isOnScreen}\n`;
+        output += `"${value(first)}" on screen after scrolling to the far paragraph: ${first.isOnScreen}\n`;
+
+        first.scrollToMakeVisible();
+        await waitFor(() => window.scrollY == 0);
+        output += `scrollY after scrolling back to the first paragraph: ${window.scrollY}\n`;
+        output += `"${value(first)}" on screen: ${first.isOnScreen}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

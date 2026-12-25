@@ -1,0 +1,45 @@
+This test ensures that moving by character, word, line, sentence and paragraph inside a preformatted paragraph element stops at its boundaries instead of cycling, in both directions.
+
+First paragraph, fir [75 characters]
+    Words forward: First|paragraph|paragraph,|first|line|line.|First|paragraph|paragraph,|second|line|line.|Second|sentence|sentence.
+    Word after the paragraph is in: First paragraph, fir
+    Words backward: sentence|Second|line|second|paragraph|First|line|first|paragraph|First
+    First line: "First paragraph, first line.\n"
+    Last line: "First paragraph, second line. Second sentence."
+    First sentence: "First paragraph, first line."
+    Paragraph at start: "First paragraph, first line."
+    Character after the end is in: First paragraph, fir
+    Character before the start is in: null
+Indented second para [44 characters]
+    Words forward: Indented|second|paragraph|paragraph\n  |spans|two|lines|lines.
+    Word after the paragraph is in: Indented second para
+    Words backward: lines|two|spans|paragraph|second|Indented
+    First line: "Indented second paragraph\n"
+    Last line: "  spans two lines."
+    First sentence: "  Indented second paragraph"
+    Paragraph at start: "  Indented second paragraph"
+    Character after the end is in: Indented second para
+    Character before the start is in: First paragraph, fir
+Last paragraph. [15 characters]
+    Words forward: Last|paragraph|paragraph.
+    Word after the paragraph is in: Last paragraph.
+    Words backward: paragraph|Last
+    First line: "Last paragraph.\n"
+    Last line: "Last paragraph."
+    First sentence: ""
+    Paragraph at start: "Last paragraph."
+    Character after the end is in: Last paragraph.
+    Character before the start is in: Indented second para
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First paragraph, first line.
+First paragraph, second line. Second sentence.
+
+  Indented second paragraph
+  spans two lines.
+
+
+Last paragraph.
+After

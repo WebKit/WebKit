@@ -1,0 +1,19 @@
+This test ensures that with AccessibilityPreformattedTextSegmentsEnabled off, preformatted text is not split into paragraphs.
+
+Children of the pre: "Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release.\n\nAs a starting point, I wrote up an analysis [\n" | AXLink | " ].\nYou can also read it on my blog.\n\nzw\n"
+Forwards from the heading: "Future directions for Autoconf" | AXGroup | "Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release.\n\nAs a starting point, I wrote up an analysis [\n" | AXLink | "https://example.org/sampler.html" | " ].\nYou can also read it on my blog.\n\nzw\n" | AXGroup
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Future directions for Autoconf
+
+Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release.
+
+As a starting point, I wrote up an analysis [
+https://example.org/sampler.html ].
+You can also read it on my blog.
+
+zw
+After the message

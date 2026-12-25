@@ -310,6 +310,7 @@ enum class AXProperty : uint16_t {
     TextContentPrefixFromListMarker,
     TextInputMarkedTextMarkerRange,
     TextRuns,
+    TextSegmentRange,
     TitleAttribute,
     URL,
     UnderlineColor,

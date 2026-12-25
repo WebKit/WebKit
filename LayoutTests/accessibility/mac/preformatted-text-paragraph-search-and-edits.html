@@ -1,0 +1,110 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="before">Before</p>
+<pre id="message">Autoconf has not made a release in years.
+
+This is a symptom of a deeper problem.
+
+zw
+</pre>
+<p id="after">After</p>
+
+<script>
+var output = "This test ensures that find, selection notifications and edits work on preformatted paragraph elements.\n\n";
+
+var webArea;
+var changeElements = [];
+
+function value(element) {
+    return element ? element.stringValue.replace(/^AXValue: /, "") : "null";
+}
+
+function paragraphs() {
+    var result = [];
+    var pre = accessibilityController.accessibleElementById("message");
+    if (!pre)
+        return result;
+    for (var i = 0; i < pre.childrenCount; ++i)
+        result.push(value(pre.childAtIndex(i)).replace(/\n/g, "\\n"));
+    return result;
+}
+
+function notificationCallback(notification, userInfo) {
+    if (notification == "AXSelectedTextChanged" && userInfo && userInfo["AXTextChangeElement"])
+        changeElements.push(userInfo["AXTextChangeElement"]);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        accessibilityController.enableEnhancedAccessibility(true);
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        await waitFor(() => paragraphs().length == 3);
+
+        var found = webArea.uiElementForSearchPredicate(webArea, true, "AXAnyTypeSearchKey", "symptom", false, false);
+        output += `Find "symptom" lands on: ${value(found)}\n`;
+        var foundBackwards = webArea.uiElementForSearchPredicate(accessibilityController.accessibleElementById("after"), false, "AXAnyTypeSearchKey", "release", false, false);
+        output += `Find "release" backwards lands on: ${value(foundBackwards)}\n`;
+        var startRange = webArea.textMarkerRangeForElement(accessibilityController.accessibleElementById("before"));
+        var foundRange = webArea.textMarkerRangeForSearchPredicate(startRange, true, "AXAnyTypeSearchKey", "deeper", false, false);
+        output += `Text range found for "deeper": ${webArea.stringForTextMarkerRange(foundRange)}, in ${value(webArea.accessibilityElementForTextMarker(webArea.startTextMarkerForTextMarkerRange(foundRange)))}\n`;
+
+        output += expect("webArea.addNotificationListener(notificationCallback)", "true");
+        var textNode = document.getElementById("message").firstChild;
+        var secondParagraph = accessibilityController.accessibleElementById("message").childAtIndex(1);
+        var marker = webArea.startTextMarkerForTextMarkerRange(webArea.textMarkerRangeForElement(secondParagraph));
+        for (var i = 0; i < 5; ++i)
+            marker = webArea.nextTextMarker(marker);
+        webArea.setSelectedTextMarkerRange(webArea.textMarkerRangeForMarkers(marker, marker));
+        await waitFor(() => changeElements.length >= 1);
+        output += `Selection change element for a caret in the second paragraph: ${value(changeElements[changeElements.length - 1])}\n`;
+        webArea.removeNotificationListener();
+
+        textNode.data = "Autoconf has not made a release in years.\n\nThis is a symptom of a deeper problem.\n\nzw (edited)\n";
+        await waitFor(() => paragraphs()[2] == "zw (edited)");
+        output += `After editing in place: ${paragraphs().join(" | ")}\n`;
+
+        textNode.data = "One.\n\nTwo.\n\nThree.\n\nFour.\n";
+        await waitFor(() => paragraphs().length == 4);
+        output += `After adding a paragraph: ${paragraphs().join(" | ")}\n`;
+
+        textNode.data = "One.\nTwo.\n";
+        await waitFor(() => paragraphs().length == 1 && paragraphs()[0] != "One.");
+        output += `After removing the blank lines (one paragraph, not split): ${paragraphs().join(" | ")}\n`;
+
+        textNode.data = "One.\n\nTwo.\n";
+        await waitFor(() => paragraphs().length == 2);
+        output += `After adding a blank line back: ${paragraphs().join(" | ")}\n`;
+
+        document.getElementById("message").style.whiteSpace = "normal";
+        await waitFor(() => paragraphs().length == 1);
+        output += `After white-space: normal: ${paragraphs().join(" | ")}\n`;
+        document.getElementById("message").style.whiteSpace = "";
+        await waitFor(() => paragraphs().length == 2);
+        output += `After restoring white-space: ${paragraphs().join(" | ")}\n`;
+
+        document.getElementById("message").contentEditable = "true";
+        await waitFor(() => paragraphs().length == 1);
+        output += `After making it contenteditable: ${paragraphs().join(" | ")}\n`;
+        document.getElementById("message").removeAttribute("contenteditable");
+        await waitFor(() => paragraphs().length == 2);
+        output += `After removing contenteditable: ${paragraphs().join(" | ")}\n`;
+
+        document.getElementById("message").remove();
+        await waitFor(() => !accessibilityController.accessibleElementById("message"));
+        var next = webArea.uiElementForSearchPredicate(accessibilityController.accessibleElementById("before").childAtIndex(0), true, "AXAnyTypeSearchKey", "", false, false);
+        output += `After removing the pre, next after "Before": ${value(next)}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

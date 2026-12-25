@@ -1,0 +1,98 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<h2 id="top">Top heading</h2>
+<pre id="message">First paragraph, before the link.
+
+Second paragraph with a <a href="#one">first link</a> inside it.
+
+Third paragraph.</pre>
+<h2 id="bottom">Bottom heading</h2>
+<p>Below the fold paragraph</p>
+<pre id="offscreen" style="position: absolute; top: 5000px;">Far first.
+
+Far second.</pre>
+
+<script>
+var output = "This test ensures that searches (as used by the rotor) starting from inside a paragraph of preformatted text find the right elements in both directions.\n\n";
+
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function brief(element) {
+    if (!element)
+        return "null";
+    var role = element.role.replace("AXRole: ", "");
+    if (role == "AXStaticText")
+        return `"${value(element)}"`;
+    if (role == "AXHeading" || role == "AXLink")
+        return `${role} "${element.title.replace(/^AXTitle: /, "") || element.description.replace(/^AXDescription: /, "")}"`;
+    return role;
+}
+
+function search(label, start, forward, key, visibleOnly) {
+    var found = webArea.uiElementForSearchPredicate(start, forward, key, "", visibleOnly, false);
+    output += `${label}, ${forward ? "next" : "previous"} ${key}${visibleOnly ? " (visible only)" : ""}: ${brief(found)}\n`;
+    return found;
+}
+
+function walk(label, start, forward, key, visibleOnly) {
+    var result = [];
+    var element = start;
+    for (var i = 0; i < 12; ++i) {
+        element = webArea.uiElementForSearchPredicate(element, forward, key, "", visibleOnly, false);
+        if (!element)
+            break;
+        result.push(brief(element));
+    }
+    output += `${label}: ${result.join(" | ")}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        var pre = accessibilityController.accessibleElementById("message");
+        await waitFor(() => pre.childrenCount >= 4 && accessibilityController.accessibleElementById("offscreen").childrenCount == 2);
+        var first = pre.childAtIndex(0);
+        var second = pre.childAtIndex(1);
+        var last = pre.childAtIndex(pre.childrenCount - 1);
+        output += `Children of the pre: ${[...Array(pre.childrenCount).keys()].map(i => brief(pre.childAtIndex(i))).join(" | ")}\n\n`;
+
+        for (var key of ["AXStaticTextSearchKey", "AXHeadingSearchKey", "AXLinkSearchKey", "AXAnyTypeSearchKey"]) {
+            search("From the first paragraph", first, true, key, false);
+            search("From the second paragraph", second, true, key, false);
+            search("From the second paragraph", second, false, key, false);
+            search("From the last paragraph", last, false, key, false);
+        }
+        output += "\n";
+        walk("Static text from the top heading, forwards", accessibilityController.accessibleElementById("top"), true, "AXStaticTextSearchKey", false);
+        walk("Static text from the bottom heading, backwards", accessibilityController.accessibleElementById("bottom"), false, "AXStaticTextSearchKey", false);
+        walk("Static text from the last paragraph, backwards", last, false, "AXStaticTextSearchKey", false);
+        walk("Static text from the first paragraph, forwards, visible only", first, true, "AXStaticTextSearchKey", true);
+        walk("Static text from the first paragraph, forwards, all", first, true, "AXStaticTextSearchKey", false);
+        output += `Count of static text after the first paragraph: ${webArea.uiElementCountForSearchPredicate(first, true, "AXStaticTextSearchKey", "", false, false)}\n`;
+        output += `Count of static text after the first paragraph, visible only: ${webArea.uiElementCountForSearchPredicate(first, true, "AXStaticTextSearchKey", "", true, false)}\n`;
+
+        var found = webArea.uiElementForSearchPredicate(first, true, "AXAnyTypeSearchKey", "Third", false, false);
+        output += `Text search "Third" from the first paragraph: ${brief(found)}\n`;
+        found = webArea.uiElementForSearchPredicate(last, false, "AXAnyTypeSearchKey", "before the link", false, false);
+        output += `Text search "before the link" backwards from the last paragraph: ${brief(found)}\n`;
+        found = webArea.uiElementForSearchPredicate(second, true, "AXAnyTypeSearchKey", "Far second", false, false);
+        output += `Text search "Far second" from the second paragraph: ${brief(found)}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

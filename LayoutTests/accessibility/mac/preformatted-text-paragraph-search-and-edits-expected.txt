@@ -1,0 +1,23 @@
+This test ensures that find, selection notifications and edits work on preformatted paragraph elements.
+
+Find "symptom" lands on: This is a symptom of a deeper problem.
+Find "release" backwards lands on: Autoconf has not made a release in years.
+Text range found for "deeper": null, in null
+PASS: webArea.addNotificationListener(notificationCallback) === true
+Selection change element for a caret in the second paragraph: This is a symptom of a deeper problem.
+After editing in place: Autoconf has not made a release in years. | This is a symptom of a deeper problem. | zw (edited)
+After adding a paragraph: One. | Two. | Three. | Four.
+After removing the blank lines (one paragraph, not split): One.\nTwo.\n
+After adding a blank line back: One. | Two.
+After white-space: normal: One. Two.
+After restoring white-space: One. | Two.
+After making it contenteditable: One.\n\nTwo.\n
+After removing contenteditable: One. | Two.
+After removing the pre, next after "Before":
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Before
+
+After

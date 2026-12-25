@@ -1,0 +1,52 @@
+This test ensures that on iOS, with text stitching off, preformatted text is exposed as one element per paragraph, split at blank lines, and that touching a paragraph hit-tests to it.
+
+Future directions for Autoconf | has frame true
+Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release. | has frame true
+As a starting point, I wrote up an analysis [ | has frame true
+https://example.org/sampler.html | has frame true
+].\nYou can also read it on my blog. | has frame true
+zw\n---- | has frame true
+Autoconf not having made a release in eight years is a symptom of a\ndeeper problem. | has frame true
+A single paragraph\nspanning two lines. | has frame true
+After the message | has frame true
+
+Text markers:
+Future directions fo: text matches true, element for start true, element for end true
+Now we've all had a : text matches true, element for start true, element for end true
+As a starting point,: text matches true, element for start true, element for end true
+https://example.org/: text matches true, element for start true, element for end true
+].\nYou can also rea: text matches true, element for start true, element for end true
+zw\n----: text matches true, element for start true, element for end true
+Autoconf not having : text matches true, element for start true, element for end true
+A single paragraph\n: text matches true, element for start true, element for end true
+After the message: text matches true, element for start true, element for end true
+
+Hit tests:
+Now we've all had a : true
+As a starting point,: true
+https://example.org/: true
+].\nYou can also rea: true
+zw\n----: true
+Autoconf not having : true
+A single paragraph\n: true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Future directions for Autoconf
+
+Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release.
+
+As a starting point, I wrote up an analysis [
+https://example.org/sampler.html ].
+You can also read it on my blog.
+
+zw
+----
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+A single paragraph
+spanning two lines.
+After the message

@@ -1,0 +1,67 @@
+This test ensures that preformatted text that is editable, or inside an editing host, is not split into paragraphs, and that text markers, the caret and selection still work there.
+
+editable-pre: AXTextArea "One.\n\nTwo."
+pre-in-editable: AXGroup "One.\n\nTwo."
+editable-div: AXTextArea "One.\n\nTwo."
+island-pre: AXGroup "One.\n\nTwo."
+non-editable-island-pre: AXGroup "One.", "Two."
+toggled: AXGroup "One.", "Two."
+pre in a frame before designMode: "Design one.", "Design two."
+designMode pre in a frame: "Design one.\n\nDesign two."
+designMode turned off: "Design one.", "Design two."
+
+Toggling editability with the cursor on a paragraph:
+    held: "Two."
+    toggled, editable: AXTextArea "One.\n\nTwo."
+    held paragraph now: role "", value "", parent null
+    toggled, not editable: AXGroup "One.", "Two."
+    toggled, attribute removed: AXGroup "One.", "Two."
+
+Editing the text node of an editable pre:
+    editable-pre after appending a paragraph: AXTextArea "One.\n\nTwo.\n\nThree."
+
+Typing into an editable pre:
+    static texts after each insertion:
+        "Start"
+        "Start"
+        "Start", "Second"
+        "Start", "Second"
+        "Start", "Second"
+        "Start", "Second", "Third"
+    typed: AXTextArea "Start", "Second", "Third"
+    AXValue of the editable pre: "Start\n\nSecond\n\nThird"
+    AXSelectedTextRange: {20, 0}, AXInsertionPointLineNumber: 4
+    line at the caret: "Third"
+    paragraph at the caret: "Third"
+    after setting AXSelectedTextRange {7, 6}: "Second", AXInsertionPointLineNumber: -1
+    typed, no longer editable: AXGroup "Start", "Second", "Third"
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+One.
+
+Two.
+
+Three.
+One.
+
+Two.
+One.
+
+Two.
+One.
+
+Two.
+One.
+
+Two.
+One.
+
+Two.
+Start
+
+Second
+
+Third
+

@@ -686,6 +686,7 @@ accessibility/AccessibilitySpinButton.cpp
 accessibility/AccessibilitySpinButtonPart.cpp
 accessibility/AccessibilityTableColumn.cpp
 accessibility/AccessibilityTableHeaderContainer.cpp
+accessibility/AccessibilityTextSegment.cpp
 accessibility/isolatedtree/AXIsolatedObject.cpp
 accessibility/isolatedtree/AXIsolatedTree.cpp @header:RenderStyleGetters
 animation/AcceleratedEffectStackUpdater.cpp

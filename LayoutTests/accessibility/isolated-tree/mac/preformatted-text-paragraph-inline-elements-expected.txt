@@ -1,0 +1,42 @@
+This test pins down how paragraphs of preformatted text that contain inline elements are exposed: each text node is split on its own, so a paragraph that spans several text nodes is several elements.
+
+bold:
+    children: "Intro paragraph.", "A paragraph with", "bold words", "in the middle.", "Closing paragraph."
+    walk: "Intro paragraph." | "A paragraph with" | "bold words" | "in the middle." | "Closing paragraph."
+    pre text: "Intro paragraph.\n\nA paragraph with bold words in the middle.\n\nClosing paragraph."
+italic:
+    children: "A paragraph with italic words in the middle\nand a second line."
+    walk: "A paragraph with italic words in the middle\nand a second line."
+    pre text: "A paragraph with italic words in the middle\nand a second line."
+link:
+    children: "Before the link.", "Read", AXLink "the analysis", "first.", "After the link."
+    walk: "Before the link." | "Read" | AXLink "the analysis" | "the analysis" | "first." | "After the link."
+    pre text: "Before the link.\n\nRead the analysis first.\n\nAfter the link."
+start:
+    children: "Bold start", "of a paragraph.", "Next paragraph."
+    walk: "Bold start" | "of a paragraph." | "Next paragraph."
+    pre text: "Bold start of a paragraph.\n\nNext paragraph."
+
+Paragraph found by text: "A paragraph with"
+Line from its start: "A paragraph with bold words in the middle.\n"
+Paragraph from its start: "A paragraph with bold words in the middle.\n\nClosing paragraph."
+Words from its start: A ("A paragraph with"), paragraph ("A paragraph with"), with ("A paragraph with"), bold ("bold words"), words ("bold words"), in ("in the middle."), the ("in the middle."), middle ("in the middle.")
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Intro paragraph.
+
+A paragraph with bold words in the middle.
+
+Closing paragraph.
+A paragraph with italic words in the middle
+and a second line.
+Before the link.
+
+Read the analysis first.
+
+After the link.
+Bold start of a paragraph.
+
+Next paragraph.

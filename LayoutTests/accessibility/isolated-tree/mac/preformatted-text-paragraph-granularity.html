@@ -1,0 +1,129 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="message">First paragraph, first line.
+First paragraph, second line. Second sentence.
+
+  Indented second paragraph
+  spans two lines.
+
+
+Last paragraph.
+</pre>
+<p>After</p>
+
+<script>
+var output = "This test ensures that moving by character, word, line, sentence and paragraph inside a preformatted paragraph element stops at its boundaries instead of cycling, in both directions.\n\n";
+
+function value(element) {
+    return element.stringValue.replace(/^AXValue: /, "");
+}
+
+function brief(element) {
+    return element ? value(element).replace(/\n/g, "\\n").slice(0, 20) : "null";
+}
+
+function escaped(text) {
+    return JSON.stringify(text);
+}
+
+function words(list) {
+    return list.map(word => word.replace(/\n/g, "\\n")).join("|");
+}
+
+function paragraphs() {
+    var result = [];
+    var pre = accessibilityController.accessibleElementById("message");
+    for (var i = 0; i < pre.childrenCount; ++i)
+        result.push(pre.childAtIndex(i));
+    return result;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => paragraphs().length == 3);
+        var webArea = accessibilityController.rootElement.childAtIndex(0);
+        var items = paragraphs();
+
+        for (var item of items) {
+            var range = webArea.textMarkerRangeForElement(item);
+            var start = webArea.startTextMarkerForTextMarkerRange(range);
+            var end = webArea.endTextMarkerForTextMarkerRange(range);
+            var startIndex = webArea.indexForTextMarker(start);
+            var endIndex = webArea.indexForTextMarker(end);
+            output += `${brief(item)} [${endIndex - startIndex} characters]\n`;
+
+            // Next word end until we leave the paragraph.
+            var wordList = [];
+            var marker = start;
+            var previousIndex = startIndex;
+            var cycled = false;
+            for (var i = 0; i < 40; ++i) {
+                var next = webArea.nextWordEndTextMarkerForTextMarker(marker);
+                var nextIndex = webArea.indexForTextMarker(next);
+                if (nextIndex < previousIndex) {
+                    cycled = true;
+                    break;
+                }
+                if (nextIndex == previousIndex)
+                    break;
+                if (nextIndex > endIndex)
+                    break;
+                var wordStart = webArea.previousWordStartTextMarkerForTextMarker(next);
+                var word = webArea.stringForTextMarkerRange(webArea.textMarkerRangeForMarkers(wordStart, next));
+                var inParagraph = webArea.accessibilityElementForTextMarker(wordStart).isEqual(item);
+                wordList.push(word + (inParagraph ? "" : " (other element)"));
+                marker = next;
+                previousIndex = nextIndex;
+            }
+            output += `    Words forward: ${words(wordList)}${cycled ? " (CYCLED)" : ""}\n`;
+            var after = webArea.nextWordEndTextMarkerForTextMarker(marker);
+            output += `    Word after the paragraph is in: ${brief(webArea.accessibilityElementForTextMarker(webArea.previousWordStartTextMarkerForTextMarker(after)))}\n`;
+
+            // Previous word start until we leave the paragraph.
+            var backWords = [];
+            marker = end;
+            previousIndex = endIndex;
+            cycled = false;
+            for (var i = 0; i < 40; ++i) {
+                var previous = webArea.previousWordStartTextMarkerForTextMarker(marker);
+                var previousMarkerIndex = webArea.indexForTextMarker(previous);
+                if (previousMarkerIndex > previousIndex) {
+                    cycled = true;
+                    break;
+                }
+                if (previousMarkerIndex == previousIndex)
+                    break;
+                if (previousMarkerIndex < startIndex)
+                    break;
+                backWords.push(webArea.stringForTextMarkerRange(webArea.textMarkerRangeForMarkers(previous, webArea.nextWordEndTextMarkerForTextMarker(previous))));
+                marker = previous;
+                previousIndex = previousMarkerIndex;
+            }
+            output += `    Words backward: ${words(backWords)}${cycled ? " (CYCLED)" : ""}\n`;
+
+            var lineEnd = webArea.nextLineEndTextMarkerForTextMarker(start);
+            output += `    First line: ${escaped(webArea.stringForTextMarkerRange(webArea.textMarkerRangeForMarkers(start, lineEnd)))}\n`;
+            var lastLineStart = webArea.previousLineStartTextMarkerForTextMarker(end);
+            output += `    Last line: ${escaped(webArea.stringForTextMarkerRange(webArea.textMarkerRangeForMarkers(lastLineStart, end)))}\n`;
+            output += `    First sentence: ${escaped(webArea.stringForTextMarkerRange(webArea.sentenceTextMarkerRangeForTextMarker(start)))}\n`;
+            output += `    Paragraph at start: ${escaped(webArea.stringForTextMarkerRange(webArea.paragraphTextMarkerRangeForTextMarker(start)))}\n`;
+            var afterLastCharacter = webArea.nextTextMarker(end);
+            output += `    Character after the end is in: ${brief(webArea.accessibilityElementForTextMarker(afterLastCharacter))}\n`;
+            var beforeFirstCharacter = webArea.previousTextMarker(start);
+            output += `    Character before the start is in: ${brief(webArea.accessibilityElementForTextMarker(beforeFirstCharacter))}\n`;
+        }
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

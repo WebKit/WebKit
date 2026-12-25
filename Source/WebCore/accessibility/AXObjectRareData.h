@@ -27,6 +27,8 @@
 
 #include <WebCore/AXCoreObject.h>
 #include <WebCore/AccessibilityObject.h>
+#include <WebCore/AccessibilityTextSegment.h>
+#include <WebCore/CharacterRange.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -73,6 +75,18 @@ public:
     void resetEffectiveRowSpan() { m_effectiveRowSpan = 1; }
     // End table-cell-related methods.
 
+    // Begin preformatted-text-related methods.
+    const Vector<CharacterRange>& textSegmentRanges() const LIFETIME_BOUND { return m_textSegmentRanges; }
+    void setTextSegmentRanges(Vector<CharacterRange>&& ranges)
+    {
+        m_textSegmentRanges = WTF::move(ranges);
+        m_textSegmentRangesAreValid = true;
+    }
+    bool textSegmentRangesAreValid() const { return m_textSegmentRangesAreValid; }
+    void invalidateTextSegmentRanges() { m_textSegmentRangesAreValid = false; }
+    Vector<Ref<AccessibilityTextSegment>>& textSegments() LIFETIME_BOUND { return m_textSegments; }
+    // End preformatted-text-related methods.
+
     // Begin tree-grid-item related fields.
     bool isTreeItemValid() const { return m_isValidTreeItem; }
     void setIsTreeItemValid(bool isValid) { m_isValidTreeItem = isValid; }
@@ -92,6 +106,12 @@ private:
     RefPtr<AccessibilityObject> m_tableHeaderContainer;
     bool m_isExposableTable { false };
     // End table-related fields.
+
+    // Begin preformatted-text-related fields.
+    Vector<CharacterRange> m_textSegmentRanges;
+    Vector<Ref<AccessibilityTextSegment>> m_textSegments;
+    bool m_textSegmentRangesAreValid { false };
+    // End preformatted-text-related fields.
 
     // Begin tree-grid-item related fields.
     // FIXME: This is not updated after dynamic page changes.

@@ -1,0 +1,109 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="bold">Intro paragraph.
+
+A paragraph with <b>bold words</b> in the middle.
+
+Closing paragraph.</pre>
+<pre id="italic">A paragraph with <i>italic words</i> in the middle
+and a second line.</pre>
+<pre id="link">Before the link.
+
+Read <a href="#target">the analysis</a> first.
+
+After the link.</pre>
+<pre id="start"><b>Bold start</b> of a paragraph.
+
+Next paragraph.</pre>
+
+<script>
+var output = "This test pins down how paragraphs of preformatted text that contain inline elements are exposed: each text node is split on its own, so a paragraph that spans several text nodes is several elements.\n\n";
+
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function brief(element) {
+    if (!element)
+        return "null";
+    var role = element.role.replace("AXRole: ", "");
+    if (role == "AXStaticText")
+        return `"${value(element)}"`;
+    if (role == "AXLink")
+        return `AXLink "${element.description.replace(/^AXDescription: /, "") || element.title.replace(/^AXTitle: /, "")}"`;
+    return role;
+}
+
+function dump(element, depth) {
+    var result = [];
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        var role = child.role.replace("AXRole: ", "");
+        if (role == "AXStaticText" || role == "AXLink")
+            result.push(brief(child));
+        else
+            result.push(`${role} [${dump(child, depth + 1)}]`);
+    }
+    return result.join(", ");
+}
+
+function walk(id) {
+    var pre = accessibilityController.accessibleElementById(id);
+    var result = [];
+    var element = pre;
+    for (var i = 0; i < 12; ++i) {
+        element = webArea.uiElementForSearchPredicate(element, true, "AXAnyTypeSearchKey", "", false, false);
+        if (!element || element.role.includes("AXGroup"))
+            break;
+        result.push(brief(element));
+    }
+    return result.join(" | ");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        await waitFor(() => accessibilityController.accessibleElementById("bold").childrenCount >= 4);
+        for (var id of ["bold", "italic", "link", "start"]) {
+            var pre = accessibilityController.accessibleElementById(id);
+            output += `${id}:\n    children: ${dump(pre, 0)}\n    walk: ${walk(id)}\n`;
+            var range = webArea.textMarkerRangeForElement(pre);
+            output += `    pre text: "${webArea.stringForTextMarkerRange(range).replace(/\n/g, "\\n")}"\n`;
+        }
+
+        var boldPre = accessibilityController.accessibleElementById("bold");
+        var middle = webArea.uiElementForSearchPredicate(null, true, "AXAnyTypeSearchKey", "A paragraph with", false, false);
+        output += `\nParagraph found by text: ${brief(middle)}\n`;
+        var marker = webArea.startTextMarkerForTextMarkerRange(webArea.textMarkerRangeForElement(middle));
+        var lineRange = webArea.lineTextMarkerRangeForTextMarker(marker);
+        output += `Line from its start: "${webArea.stringForTextMarkerRange(lineRange).replace(/\n/g, "\\n")}"\n`;
+        var paragraphRange = webArea.paragraphTextMarkerRangeForTextMarker(marker);
+        output += `Paragraph from its start: "${webArea.stringForTextMarkerRange(paragraphRange).replace(/\n/g, "\\n")}"\n`;
+        var words = [];
+        var wordMarker = marker;
+        for (var i = 0; i < 8; ++i) {
+            var next = webArea.nextWordEndTextMarkerForTextMarker(wordMarker);
+            if (!next)
+                break;
+            var wordRange = webArea.leftWordTextMarkerRangeForTextMarker(next);
+            words.push(`${webArea.stringForTextMarkerRange(wordRange)} (${brief(webArea.accessibilityElementForTextMarker(next))})`);
+            wordMarker = next;
+        }
+        output += `Words from its start: ${words.join(", ")}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

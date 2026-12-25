@@ -1,0 +1,58 @@
+This test ensures that, with text stitching off, preformatted text is exposed as one element per paragraph, split at blank lines, with text markers, hit testing and selection mapped to the paragraph.
+
+pre children: Now we've all had a whil | As a starting point, I w | AXLink | ].\nYou can also read it | zw\n---- | Autoconf not having made
+Parent of the first paragraph is the pre: true
+
+VO-Right order:
+    Forwards: Future directions for Au | AXGroup | Now we've all had a whil | As a starting point, I w | AXLink | https://example.org/samp | ].\nYou can also read it | zw\n---- | Autoconf not having made | AXGroup
+    Backwards from the last paragraph: zw\n---- | ].\nYou can also read it | AXLink | As a starting point, I w | Now we've all had a whil
+    Next after the first paragraph: As a starting point, I w
+    Next after the link: https://example.org/samp
+    Previous before the link: As a starting point, I w
+
+Text markers:
+    Now we've all had a whil: text matches true, length true, element for start true, element for end true, index round trip true
+    As a starting point, I w: text matches true, length true, element for start true, element for end true, index round trip true
+    ].\nYou can also read it: text matches true, length true, element for start true, element for end true, index round trip true
+    zw\n----: text matches true, length true, element for start true, element for end true, index round trip true
+    Autoconf not having made: text matches true, length true, element for start true, element for end true, index round trip true
+    Range across a paragraph break: "Now we've all had a while to recover from the long-awaited Autoconf\n2.70 release.\n\nAs a starting point, I wrote up an analysis ["
+    pre text is the DOM text: true
+    Element for the marker at the start of a paragraph: zw\n----
+    Element for a marker on the blank line before it: ].\nYou can also read it
+    Element for the marker after the end of the first paragraph: Now we've all had a whil
+
+Hit tests:
+    Now we've all had a whil: true, last line true
+    As a starting point, I w: true, last line true
+    ].\nYou can also read it: true, last line true
+    zw\n----: true, last line true
+    Autoconf not having made: true, last line true
+
+Selection "starting point" is in: As a starting point, I w
+
+Same element after editing the text: true
+After editing the text:
+    Forwards: Future directions for Au | AXGroup | Edited first paragraph. | Edited second paragraph. | AXLink | https://example.org/samp | ].\nYou can also read it | zw\n---- | Autoconf not having made | AXGroup
+    Backwards from the last paragraph: zw\n---- | ].\nYou can also read it | AXLink | Edited second paragraph. | Edited first paragraph.
+    Next after the first paragraph: Edited second paragraph.
+    Next after the link: https://example.org/samp
+    Previous before the link: Edited second paragraph.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Future directions for Autoconf
+
+Edited first paragraph.
+
+Edited second paragraph.
+https://example.org/sampler.html ].
+You can also read it on my blog.
+
+zw
+----
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+After the message

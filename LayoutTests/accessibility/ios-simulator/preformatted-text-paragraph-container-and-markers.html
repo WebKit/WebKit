@@ -1,0 +1,174 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container" role="group" aria-label="container">
+<pre id="message">First paragraph, on one line.
+
+Second paragraph, which goes on
+for three lines. It has two
+sentences.
+
+Third paragraph.</pre>
+</div>
+<pre id="editable" contenteditable="true">Editable one.
+
+Editable two.</pre>
+<a href="#x"><pre>Link one.
+
+Link two.</pre></a>
+<h2><pre style="margin: 0">Heading one.
+
+Heading two.</pre></h2>
+<button><pre style="margin: 0">Button one.
+
+Button two.</pre></button>
+<div style="height: 3000px"></div>
+<pre id="far">Far one.
+
+Far two.</pre>
+<p id="far-control">Far control paragraph.</p>
+
+<script>
+var output = "This test ensures that on iOS the paragraphs of preformatted text are exposed through the accessibility container APIs, track edits, support line, sentence and paragraph text marker movement, have frames that follow scrolling, and that excluded text is not split.\n\n";
+
+function label(element) {
+    return element ? (element.description || "").replace(/^AXLabel: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function collectLeaves(element, leaves, depth) {
+    if (depth > 12)
+        return leaves;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.childrenCount)
+            collectLeaves(child, leaves, depth + 1);
+        else if (label(child).trim().length)
+            leaves.push(child);
+    }
+    return leaves;
+}
+
+function leafStartingWith(text) {
+    return collectLeaves(accessibilityController.rootElement, [], 0).find(leaf => label(leaf).startsWith(text)) || null;
+}
+
+function containerChildren(container) {
+    var result = [];
+    for (var i = 0; i < container.childrenCount; ++i)
+        result.push(label(container.childAtIndex(i)));
+    return result;
+}
+
+function string(element, range) {
+    return range ? element.stringForTextMarkerRange(range).replace(/\n/g, "\\n") : "null";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => leafStartingWith("Third paragraph"));
+        var second = leafStartingWith("Second paragraph");
+        var container = second.parentElement();
+        output += `Container of the second paragraph: ${container.role}\n`;
+        output += `accessibilityElementCount: ${container.childrenCount}\n`;
+        output += `accessibilityElementAtIndex: ${containerChildren(container).join(" | ")}\n`;
+        output += `indexOfAccessibilityElement: ${[0, 1, 2].map(i => container.indexOfChild(container.childAtIndex(i))).join(", ")}\n`;
+        output += `Element at index 1 is the second paragraph: ${container.childAtIndex(1).isEqual(second)}\n`;
+
+        output += "\nText marker movement inside the second paragraph:\n";
+        var range = second.textMarkerRangeForElement(second);
+        var start = second.startTextMarkerForTextMarkerRange(range);
+        var marker = start;
+        var lines = [];
+        for (var i = 0; i < 4; ++i) {
+            var lineRange = second.lineTextMarkerRangeForTextMarker(marker);
+            lines.push(`"${string(second, lineRange)}" (${label(second.accessibilityElementForTextMarker(second.startTextMarkerForTextMarkerRange(lineRange))).slice(0, 16)})`);
+            marker = second.endTextMarkerForTextMarkerRange(lineRange);
+            marker = second.nextTextMarker(marker);
+        }
+        output += `    lines: ${lines.join(", ")}\n`;
+        var sentence = second.sentenceTextMarkerRangeForTextMarker(start);
+        output += `    sentence at the start: "${string(second, sentence)}"\n`;
+        var nextSentenceEnd = second.nextSentenceEndTextMarkerForTextMarker(second.endTextMarkerForTextMarkerRange(sentence));
+        output += `    next sentence ends in: ${label(second.accessibilityElementForTextMarker(nextSentenceEnd)).slice(0, 16)}\n`;
+        output += `    paragraph at the start: "${string(second, second.paragraphTextMarkerRangeForTextMarker(start))}"\n`;
+        var nextParagraphEnd = second.nextParagraphEndTextMarkerForTextMarker(second.endTextMarkerForTextMarkerRange(range));
+        output += `    next paragraph ends in: ${label(second.accessibilityElementForTextMarker(nextParagraphEnd))}\n`;
+        var previousParagraphStart = second.previousParagraphStartTextMarkerForTextMarker(start);
+        output += `    previous paragraph starts in: ${label(second.accessibilityElementForTextMarker(previousParagraphStart))}\n`;
+        var middle = start;
+        for (var i = 0; i < 40; ++i)
+            middle = second.nextTextMarker(middle);
+        output += `    element for a marker 40 characters in: ${label(second.accessibilityElementForTextMarker(middle)).slice(0, 16)}\n`;
+
+        output += "\nEdits:\n";
+        var textNode = document.getElementById("message").firstChild;
+        textNode.data = "First paragraph, on one line.\n\nSecond paragraph, now shorter.\n\nThird paragraph.";
+        await waitFor(() => leafStartingWith("Second paragraph, now"));
+        output += `    same count: ${containerChildren(container).join(" | ")}, second paragraph kept ${second.isEqual(leafStartingWith("Second paragraph"))}\n`;
+        textNode.data = "First paragraph, on one line.\n\nSecond paragraph, now shorter.\n\nThird paragraph.\n\nFourth paragraph.";
+        await waitFor(() => leafStartingWith("Fourth paragraph"));
+        output += `    added: count ${container.childrenCount}, ${containerChildren(container).join(" | ")}\n`;
+        textNode.data = "First paragraph, on one line.\nSecond paragraph, now shorter.\n\nThird paragraph.";
+        await waitFor(() => container.childrenCount == 2);
+        output += `    blank line removed: count ${container.childrenCount}, ${containerChildren(container).join(" | ")}\n`;
+        output += `    indexOfAccessibilityElement of the last: ${container.indexOfChild(container.childAtIndex(container.childrenCount - 1))}\n`;
+
+        output += "\nFrames after scrolling:\n";
+        var far = leafStartingWith("Far two");
+        var control = leafStartingWith("Far control");
+        var frameOf = element => ({ x: Math.round(element.x), y: Math.round(element.y), width: Math.round(element.width), height: Math.round(element.height) });
+        var sameFrame = (a, b) => JSON.stringify(a) == JSON.stringify(b);
+        var settle = async () => {
+            for (var i = 0; i < 50; ++i) {
+                var sample = [frameOf(far), frameOf(control)];
+                await new Promise(resolve => setTimeout(resolve, 100));
+                if (sameFrame(sample, [frameOf(far), frameOf(control)]))
+                    return;
+            }
+        };
+        window.scrollTo(0, 0);
+        await waitFor(() => window.scrollY == 0);
+        var controlTextRange = document.createRange();
+        controlTextRange.selectNodeContents(document.getElementById("far-control"));
+        await waitFor(() => Math.abs(control.width - controlTextRange.getBoundingClientRect().width) <= 1);
+        await settle();
+        var before = frameOf(far);
+        var controlBefore = frameOf(control);
+        window.scrollTo(0, 2000);
+        await waitFor(() => frameOf(control).y != controlBefore.y);
+        await settle();
+        var after = frameOf(far);
+        var controlAfter = frameOf(control);
+        output += `    paragraph moved as much as the control paragraph: ${before.y - after.y == controlBefore.y - controlAfter.y}, moved at all: ${before.y != after.y}\n`;
+        output += `    paragraph size unchanged: ${after.width == before.width && after.height == before.height}\n`;
+        output += `    paragraph left edge matches the control's: ${after.x == controlAfter.x}\n`;
+        window.scrollTo(0, 0);
+        await waitFor(() => window.scrollY == 0);
+        await settle();
+        var restoredRelativeToControl = () => {
+            var farNow = frameOf(far);
+            var controlNow = frameOf(control);
+            return farNow.y - controlNow.y == before.y - controlBefore.y && farNow.x - controlNow.x == before.x - controlBefore.x
+                && farNow.width == before.width && farNow.height == before.height;
+        };
+        output += `    frame restored after scrolling back: ${restoredRelativeToControl()}\n`;
+
+        output += "\nExcluded text (not split):\n";
+        for (var prefix of ["Editable one", "Link one", "Heading one", "Button one"])
+            output += `    ${prefix}: "${label(leafStartingWith(prefix))}"\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
