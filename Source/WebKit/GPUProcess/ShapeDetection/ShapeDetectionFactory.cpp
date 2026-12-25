@@ -28,6 +28,7 @@
 
 #if ENABLE(GPU_PROCESS)
 
+#include "Logging.h"
 #include "RemoteBarcodeDetector.h"
 #include "RemoteBarcodeDetectorMessages.h"
 #include "RemoteFaceDetector.h"
@@ -46,13 +47,17 @@
 #include <WebCore/TextDetectorImplementation.h>
 #endif
 
+#define MESSAGE_CHECK(assertion, connection) MESSAGE_CHECK_BASE(assertion, connection)
+
 namespace WebKit::ShapeDetection {
 
 void createBarcodeDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifier identifier, const WebCore::ShapeDetection::BarcodeDetectorOptions& options)
 {
 #if HAVE(SHAPE_DETECTION_API_IMPLEMENTATION)
     Ref receiver = RemoteBarcodeDetector::create(WebCore::ShapeDetection::BarcodeDetectorImpl::create(options), backend, identifier);
-    backend.streamConnection().startReceivingMessages(receiver, Messages::RemoteBarcodeDetector::messageReceiverName(), identifier.toUInt64());
+    Ref connection = backend.streamConnection();
+    bool added = connection->tryStartReceivingMessages(receiver, Messages::RemoteBarcodeDetector::messageReceiverName(), identifier.toUInt64());
+    MESSAGE_CHECK(added, connection);
 #else
     UNUSED_PARAM(backend);
     UNUSED_PARAM(identifier);
@@ -64,7 +69,9 @@ void createFaceDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifie
 {
 #if HAVE(SHAPE_DETECTION_API_IMPLEMENTATION)
     Ref receiver = RemoteFaceDetector::create(WebCore::ShapeDetection::FaceDetectorImpl::create(options), backend, identifier);
-    backend.streamConnection().startReceivingMessages(receiver, Messages::RemoteFaceDetector::messageReceiverName(), identifier.toUInt64());
+    Ref connection = backend.streamConnection();
+    bool added = connection->tryStartReceivingMessages(receiver, Messages::RemoteFaceDetector::messageReceiverName(), identifier.toUInt64());
+    MESSAGE_CHECK(added, connection);
 #else
     UNUSED_PARAM(backend);
     UNUSED_PARAM(identifier);
@@ -76,7 +83,9 @@ void createTextDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifie
 {
 #if HAVE(SHAPE_DETECTION_API_IMPLEMENTATION)
     Ref receiver = RemoteTextDetector::create(WebCore::ShapeDetection::TextDetectorImpl::create(), backend, identifier);
-    backend.streamConnection().startReceivingMessages(receiver, Messages::RemoteTextDetector::messageReceiverName(), identifier.toUInt64());
+    Ref connection = backend.streamConnection();
+    bool added = connection->tryStartReceivingMessages(receiver, Messages::RemoteTextDetector::messageReceiverName(), identifier.toUInt64());
+    MESSAGE_CHECK(added, connection);
 #else
     UNUSED_PARAM(backend);
     UNUSED_PARAM(identifier);
@@ -86,7 +95,9 @@ void createTextDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifie
 void releaseBarcodeDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifier identifier)
 {
 #if HAVE(SHAPE_DETECTION_API_IMPLEMENTATION)
-    backend.streamConnection().stopReceivingMessages(Messages::RemoteBarcodeDetector::messageReceiverName(), identifier.toUInt64());
+    Ref connection = backend.streamConnection();
+    // After a GPU process crash, the web process releases detectors this backend never created (webkit.org/b/275245).
+    connection->tryStopReceivingMessages(Messages::RemoteBarcodeDetector::messageReceiverName(), identifier.toUInt64());
 #else
     UNUSED_PARAM(backend);
     UNUSED_PARAM(identifier);
@@ -96,7 +107,9 @@ void releaseBarcodeDetector(RemoteRenderingBackend& backend, ShapeDetectionIdent
 void releaseFaceDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifier identifier)
 {
 #if HAVE(SHAPE_DETECTION_API_IMPLEMENTATION)
-    backend.streamConnection().stopReceivingMessages(Messages::RemoteFaceDetector::messageReceiverName(), identifier.toUInt64());
+    Ref connection = backend.streamConnection();
+    // See releaseBarcodeDetector.
+    connection->tryStopReceivingMessages(Messages::RemoteFaceDetector::messageReceiverName(), identifier.toUInt64());
 #else
     UNUSED_PARAM(backend);
     UNUSED_PARAM(identifier);
@@ -106,7 +119,9 @@ void releaseFaceDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifi
 void releaseTextDetector(RemoteRenderingBackend& backend, ShapeDetectionIdentifier identifier)
 {
 #if HAVE(SHAPE_DETECTION_API_IMPLEMENTATION)
-    backend.streamConnection().stopReceivingMessages(Messages::RemoteTextDetector::messageReceiverName(), identifier.toUInt64());
+    Ref connection = backend.streamConnection();
+    // See releaseBarcodeDetector.
+    connection->tryStopReceivingMessages(Messages::RemoteTextDetector::messageReceiverName(), identifier.toUInt64());
 #else
     UNUSED_PARAM(backend);
     UNUSED_PARAM(identifier);
@@ -123,5 +138,7 @@ void supportedBarcodeFormats(CompletionHandler<void(Vector<WebCore::ShapeDetecti
 }
 
 } // namespace WebKit::ShapeDetection
+
+#undef MESSAGE_CHECK
 
 #endif // ENABLE(GPU_PROCESS)

@@ -103,6 +103,10 @@ public:
     void startReceivingMessages(StreamMessageReceiver&, ReceiverName, uint64_t destinationID);
     // Stops the message receipt. Note: already received messages might still be delivered.
     void stopReceivingMessages(ReceiverName, uint64_t destinationID);
+    // For identifiers chosen by the other process: return false instead of asserting when the identifier is
+    // already in use (start), or not in use (stop).
+    bool tryStartReceivingMessages(StreamMessageReceiver&, ReceiverName, uint64_t destinationID);
+    bool tryStopReceivingMessages(ReceiverName, uint64_t destinationID);
 
     Connection& connection() LIFETIME_BOUND { return m_connection; }
 

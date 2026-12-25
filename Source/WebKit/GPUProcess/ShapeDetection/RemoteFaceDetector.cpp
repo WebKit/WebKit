@@ -37,7 +37,7 @@
 #include <WebCore/NativeImage.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, m_renderingBackend.get().streamConnection());
+#define MESSAGE_CHECK_COMPLETION(assertion, completion) MESSAGE_CHECK_COMPLETION_BASE(assertion, m_renderingBackend.get().streamConnection(), completion)
 
 namespace WebKit {
 
@@ -60,12 +60,12 @@ std::optional<SharedPreferencesForWebProcess> RemoteFaceDetector::sharedPreferen
 void RemoteFaceDetector::detect(WebCore::RenderingResourceIdentifier renderingResourceIdentifier, CompletionHandler<void(Vector<WebCore::ShapeDetection::DetectedFace>&&)>&& completionHandler)
 {
     RefPtr sourceImage = m_renderingBackend.get().remoteResourceCache().cachedNativeImage(renderingResourceIdentifier);
-    MESSAGE_CHECK(sourceImage);
+    MESSAGE_CHECK_COMPLETION(sourceImage, completionHandler({ }));
     m_backing->detect(*sourceImage, WTF::move(completionHandler));
 }
 
 } // namespace WebKit
 
-#undef MESSAGE_CHECK
+#undef MESSAGE_CHECK_COMPLETION
 
 #endif // ENABLE(GPU_PROCESS)
