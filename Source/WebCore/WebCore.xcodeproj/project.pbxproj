@@ -3232,6 +3232,7 @@
 		7C5266981F1B0302000F068B /* StringAdaptors.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5266961F1B02FC000F068B /* StringAdaptors.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C57BFE71EDE2F6100534A48 /* JSDOMAbstractOperations.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C57BFE61EDE2F5B00534A48 /* JSDOMAbstractOperations.h */; };
 		7C5E100B2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */; };
+		7C5E100E2F9A4D1100E3B0A1 /* ClusterFontRuns.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10032F9A4D1100E3B0A1 /* TextExpansion.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10062F9A4D1100E3B0A1 /* GlyphPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10082F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10072F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -15330,8 +15331,10 @@
 		7C5F0A112EF4A10000FEA701 /* FontFeatureResolution.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FontFeatureResolution.h; sourceTree = "<group>"; };
 		7C5F0A122EF4A10000FEA701 /* FontFeatureResolution.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontFeatureResolution.cpp; sourceTree = "<group>"; };
 		7C5E10092F9A4D1100E3B0A1 /* SmallCapsSynthesis.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SmallCapsSynthesis.cpp; sourceTree = "<group>"; };
+		7C5E100C2F9A4D1100E3B0A1 /* ClusterFontRuns.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ClusterFontRuns.cpp; sourceTree = "<group>"; };
 		7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TextExpansion.cpp; sourceTree = "<group>"; };
 		7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SmallCapsSynthesis.h; sourceTree = "<group>"; };
+		7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ClusterFontRuns.h; sourceTree = "<group>"; };
 		7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextExpansion.h; sourceTree = "<group>"; };
 		7C5E10042F9A4D1100E3B0A1 /* GlyphPainter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GlyphPainter.cpp; sourceTree = "<group>"; };
 		7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GlyphPainter.h; sourceTree = "<group>"; };
@@ -44763,6 +44766,8 @@
 		9D18A8C2AD388E6995A6D282 /* text */ = {
 			isa = PBXGroup;
 			children = (
+				7C5E100C2F9A4D1100E3B0A1 /* ClusterFontRuns.cpp */,
+				7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */,
 				C2F4E7881E45AEDF006D7105 /* ComplexTextController.cpp */,
 				C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */,
 				7C5E10A52F9A4D1100E3B0A1 /* ControlCharacterDisplay.h */,
@@ -45469,6 +45474,7 @@
 				97AABD1314FA09D5007457AE /* CloseEvent.h in Headers */,
 				A39FFDFB2B449A28006CF211 /* CloseWatcher.h in Headers */,
 				A3A0ED792BFFD22A003F5C07 /* CloseWatcherManager.h in Headers */,
+				7C5E100E2F9A4D1100E3B0A1 /* ClusterFontRuns.h in Headers */,
 				5150B5DD27CDF2E0004FC81E /* CMUtilities.h in Headers */,
 				803798AB2D48AFFC00F5F581 /* CocoaAccessibilityConstants.h in Headers */,
 				33883889308047B7007ECDC2 /* CocoaBezierPath.h in Headers */,

@@ -32,15 +32,11 @@
 #include "FontCascadeInlines.h"
 #include "FontInlines.h"
 #include "GlyphBuffer.h"
-#include "SmallCapsSynthesis.h"
 #include "TextRun.h"
 #include "TextShaper.h"
 #include <algorithm>
-#include <unicode/ubrk.h>
 #include <unicode/utf16.h>
-#include <wtf/StdLibExtras.h>
 #include <wtf/text/CharacterProperties.h>
-#include <wtf/text/TextBreakIterator.h>
 #include <wtf/unicode/CharacterNames.h>
 
 namespace WebCore {
@@ -71,6 +67,8 @@ ComplexTextController::ComplexTextController(const FontCascade& fontCascade, con
     finishConstruction();
 }
 
+ComplexTextController::~ComplexTextController() = default;
+
 void ComplexTextController::finishConstruction()
 {
     adjustGlyphsAndAdvances();
@@ -94,34 +92,6 @@ void ComplexTextController::finishConstruction()
     }
 }
 
-void ComplexTextController::advanceByCombiningCharacterSequence(const CachedTextBreakIterator& graphemeClusterIterator, unsigned& currentIndex, char32_t& baseCharacter)
-{
-    unsigned remainingCharacters = m_end - currentIndex;
-    ASSERT(remainingCharacters);
-
-    std::array<char16_t, 2> buffer;
-    unsigned bufferLength = 1;
-    buffer[0] = m_run[currentIndex];
-    buffer[1] = 0;
-    if (remainingCharacters >= 2) {
-        buffer[1] = m_run[currentIndex + 1];
-        bufferLength = 2;
-    }
-
-    unsigned i = 0;
-    U16_NEXT(buffer, i, bufferLength, baseCharacter);
-    if (U_IS_SURROGATE(baseCharacter)) {
-        currentIndex += i;
-        return;
-    }
-
-    int delta = remainingCharacters;
-    if (auto following = graphemeClusterIterator.following(currentIndex))
-        delta = *following - currentIndex;
-
-    currentIndex += delta;
-}
-
 void ComplexTextController::collectComplexTextRuns()
 {
     if (!m_end || !m_fontCascade.size())
@@ -134,104 +104,12 @@ void ComplexTextController::collectComplexTextRuns()
         .enableKerning = m_fontCascade.enableKerning(),
     } };
 
-    // We break up glyph run generation for the string by Font.
-
-    std::span<const char16_t> baseOfString = [&] {
-        // We need a 16-bit string to pass to Core Text.
-        if (!m_run.is8Bit())
-            return m_run.span16();
-        String stringConvertedTo16Bit = m_run.textAsString();
-        stringConvertedTo16Bit.convertTo16Bit();
-        auto characters = stringConvertedTo16Bit.span16();
-        m_stringsFor8BitRuns.append(WTF::move(stringConvertedTo16Bit));
-        return characters;
-    }();
-
-    SmallCapsSynthesis smallCapsSynthesis(m_fontCascade.fontDescription());
-    if (smallCapsSynthesis.isAllowed())
-        m_smallCapsBuffer.resize(m_end);
-    auto shouldProcessTextSpacingTrim = !m_fontCascade.fontDescription().textSpacingTrim().isSpaceAll();
-
-    struct Item {
-        RefPtr<const Font> font;
-        bool isSmallCaps { false };
-        unsigned start { 0 };
-        Vector<PrecomposedCluster> precomposedClusters;
-    };
-    Item item;
-    auto shapeItem = [&](unsigned end) {
-        if (item.start == end)
-            return;
-        auto characters = item.isSmallCaps ? std::span<const char16_t> { m_smallCapsBuffer.span() } : baseOfString;
-        collectComplexTextRunsForCharacters(shaper, characters.subspan(item.start, end - item.start), item.start, item.font.get(), item.precomposedClusters);
-    };
-
-    CachedTextBreakIterator graphemeClusterIterator(m_run.text(), { }, TextBreakIterator::CharacterMode { }, m_fontCascade.fontDescription().usedLocale().impl());
-    for (unsigned clusterEnd = 0; clusterEnd < m_end;) {
-        unsigned clusterStart = clusterEnd;
-        char32_t baseCharacter;
-        advanceByCombiningCharacterSequence(graphemeClusterIterator, clusterEnd, baseCharacter);
-        unsigned clusterLength = clusterEnd - clusterStart;
-
-        // Whether to synthesize small caps depends on the font, so it has to be chosen using the original characters.
-        std::optional<char32_t> precomposedCharacter;
-        RefPtr font = m_fontCascade.fontForCombiningCharacterSequence(baseOfString.subspan(clusterStart, clusterLength), precomposedCharacter);
-
-        if (shouldProcessTextSpacingTrim && font && !font->isSystemFontFallbackPlaceholder()) {
-            TextSpacing::CharactersData charactersData = { .currentCharacter = baseCharacter, .currentCharacterClass = TextSpacing::characterClass(baseCharacter) };
-            if (RefPtr halfWidthFont = TextSpacing::getHalfWidthFontIfNeeded(*font, m_fontCascade.fontDescription().textSpacingTrim(), charactersData))
-                font = WTF::move(halfWidthFont);
-        }
-
-        smallCapsSynthesis.setCurrentCharacter(font, baseCharacter);
-        if (smallCapsSynthesis.isCurrentCharacterSmall()) {
-            auto cluster = m_smallCapsBuffer.mutableSpan().subspan(clusterStart, clusterLength);
-            memcpySpan(cluster, baseOfString.subspan(clusterStart, clusterLength));
-            if (auto capital = SmallCapsSynthesis::capitalIgnoringLanguageAndContext(baseCharacter)) {
-                unsigned index = 0;
-                U16_APPEND_UNSAFE(cluster, index, *capital);
-            }
-
-            // The font was only chosen because it has the precomposed character, so without a precomposed capital it may not be able to draw the cluster capitalized.
-            if (precomposedCharacter) {
-                auto capitalizedCharacter = StringView { cluster }.precomposedCharacter();
-                if (capitalizedCharacter && smallCapsSynthesis.fontForCurrentCharacter().supportsCodePoint(*capitalizedCharacter))
-                    precomposedCharacter = capitalizedCharacter;
-                else
-                    smallCapsSynthesis.makeCurrentCharacterFullSize();
-            }
-        }
-        if (smallCapsSynthesis.isSynthesizing())
-            font = &smallCapsSynthesis.fontForCurrentCharacter();
-
-        bool isSmallCaps = smallCapsSynthesis.isCurrentCharacterSmall();
-        if (!clusterStart || font != item.font || isSmallCaps != item.isSmallCaps) {
-            shapeItem(clusterStart);
-            item = { WTF::move(font), isSmallCaps, clusterStart, { } };
-        }
-        if (precomposedCharacter)
-            item.precomposedClusters.append({ clusterStart, clusterEnd, *precomposedCharacter });
-    }
-    shapeItem(m_end);
+    m_fontRuns.emplace(m_fontCascade, m_run);
+    for (auto& fontRun : m_fontRuns->runs())
+        collectComplexTextRunsForCharacters(shaper, m_fontRuns->characters(fontRun), fontRun.start, fontRun.font.get(), fontRun.precomposedClusters.span());
 
     if (!m_run.ltr())
         m_complexTextRuns.reverse();
-}
-
-void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper& shaper, std::span<const char16_t> characters, unsigned stringLocation, const Font* font, Vector<PrecomposedCluster>& precomposedClusters)
-{
-    if (precomposedClusters.isEmpty()) {
-        collectComplexTextRunsForCharacters(shaper, characters, stringLocation, font);
-        return;
-    }
-
-    ASSERT(font);
-    for (auto& cluster : precomposedClusters) {
-        cluster.start -= stringLocation;
-        cluster.end -= stringLocation;
-    }
-    collectComplexTextRunsForCharacters(shaper, characters, stringLocation, font, precomposedClusters.span());
-    precomposedClusters.clear();
 }
 
 unsigned ComplexTextController::ComplexTextRun::indexAt(unsigned i) const
