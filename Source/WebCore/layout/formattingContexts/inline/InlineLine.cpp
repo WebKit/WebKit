@@ -56,6 +56,7 @@ void Line::initialize(const Vector<InlineItem, 1>& lineSpanningInlineBoxes, bool
     m_contentLogicalWidth = { };
     m_inlineBoxLogicalLeftStack.shrink(0);
     m_runs.clear();
+    m_hangingContent = { };
     resetTrailingContent();
     auto appendLineSpanningInlineBoxes = [&] {
         for (auto& inlineBoxStartItem : lineSpanningInlineBoxes) {
