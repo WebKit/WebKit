@@ -297,6 +297,18 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
         return jsValueForDecodedMessage<MessageName::TestWithStreamSwift_SendStringSync>(globalObject, decoder);
     case MessageName::TestWithStreamSwiftEnabledBy_SendString:
         return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftEnabledBy_SendString>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypes_Detect:
+        return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftTypes_Detect>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypes_SendValue:
+        return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftTypes_SendValue>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypes_DetectReply:
+        return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftTypes_DetectReply>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypesWeak_Compute:
+        return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftTypesWeak_Compute>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypesWeak_SendValue:
+        return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftTypesWeak_SendValue>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypesWeak_ComputeReply:
+        return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftTypesWeak_ComputeReply>(globalObject, decoder);
     case MessageName::TestWithSuperclass_LoadURL:
         return jsValueForDecodedMessage<MessageName::TestWithSuperclass_LoadURL>(globalObject, decoder);
 #if ENABLE(TEST_FEATURE)
@@ -502,6 +514,10 @@ std::optional<JSC::JSValue> jsValueForReplyArguments(JSC::JSGlobalObject* global
 #endif
     case MessageName::TestWithStreamSwift_SendStringSync:
         return jsValueForDecodedMessageReply<MessageName::TestWithStreamSwift_SendStringSync>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypes_Detect:
+        return jsValueForDecodedMessageReply<MessageName::TestWithStreamSwiftTypes_Detect>(globalObject, decoder);
+    case MessageName::TestWithStreamSwiftTypesWeak_Compute:
+        return jsValueForDecodedMessageReply<MessageName::TestWithStreamSwiftTypesWeak_Compute>(globalObject, decoder);
 #if ENABLE(TEST_FEATURE)
     case MessageName::TestWithSuperclass_TestAsyncMessage:
         return jsValueForDecodedMessageReply<MessageName::TestWithSuperclass_TestAsyncMessage>(globalObject, decoder);

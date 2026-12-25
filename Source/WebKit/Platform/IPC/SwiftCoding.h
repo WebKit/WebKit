@@ -28,6 +28,7 @@
 #include "Connection.h"
 #include "Decoder.h"
 #include "Encoder.h"
+#include "StreamServerConnection.h"
 #include <wtf/NonEscapableBorrow.h>
 #include <wtf/SwiftBridging.h>
 #include <wtf/ThreadSafeRefCounted.h>
@@ -119,6 +120,12 @@ public:
     static Ref<SwiftReplyEncoder> create(Connection& connection, UniqueRef<Encoder>&& encoder, DefaultReplyEncoder encodeDefaultReply)
     {
         return adoptRef(*new SwiftReplyEncoder(connection, WTF::move(encoder), encodeDefaultReply));
+    }
+
+    // A stream's async replies go over its underlying connection, as StreamServerConnection::sendAsyncReply's do.
+    static Ref<SwiftReplyEncoder> create(StreamServerConnection& connection, UniqueRef<Encoder>&& encoder, DefaultReplyEncoder encodeDefaultReply)
+    {
+        return create(connection.connection(), WTF::move(encoder), encodeDefaultReply);
     }
 
     ~SwiftReplyEncoder()

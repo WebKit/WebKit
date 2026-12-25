@@ -498,6 +498,31 @@ std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageNa
         return Vector<ArgumentDescription> {
             { "url"_s, "String"_s },
         };
+    case MessageName::TestWithStreamSwiftTypes_Detect:
+        return Vector<ArgumentDescription> {
+            { "frameID"_s, "WebCore::FrameIdentifier"_s },
+            { "values"_s, "Vector<uint64_t>"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypes_SendValue:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypes_DetectReply:
+        return Vector<ArgumentDescription> {
+            { "results"_s, "Vector<String>"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypesWeak_Compute:
+        return Vector<ArgumentDescription> {
+            { "values"_s, "Vector<uint64_t>"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypesWeak_SendValue:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypesWeak_ComputeReply:
+        return Vector<ArgumentDescription> {
+            { "result"_s, "uint64_t"_s },
+        };
     case MessageName::TestWithSuperclass_LoadURL:
         return Vector<ArgumentDescription> {
             { "url"_s, "String"_s },
@@ -868,6 +893,14 @@ std::optional<Vector<ArgumentDescription>> messageReplyArgumentDescriptions(Mess
     case MessageName::TestWithStreamSwift_SendStringSync:
         return Vector<ArgumentDescription> {
             { "returnValue"_s, "int64_t"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypes_Detect:
+        return Vector<ArgumentDescription> {
+            { "results"_s, "Vector<String>"_s },
+        };
+    case MessageName::TestWithStreamSwiftTypesWeak_Compute:
+        return Vector<ArgumentDescription> {
+            { "result"_s, "uint64_t"_s },
         };
 #if ENABLE(TEST_FEATURE)
     case MessageName::TestWithSuperclass_TestAsyncMessage:

@@ -64,22 +64,24 @@ enum class ReceiverName : uint8_t {
     , TestWithStreamServerConnectionHandle = 17
     , TestWithStreamSwift = 18
     , TestWithStreamSwiftEnabledBy = 19
-    , TestWithSuperclass = 20
-    , TestWithSuperclassAndWantsAsyncDispatch = 21
-    , TestWithSuperclassAndWantsDispatch = 22
-    , TestWithSwift = 23
-    , TestWithSwiftConditionally = 24
-    , TestWithSwiftConditionallyAndEnabledBy = 25
-    , TestWithSwiftTypes = 26
-    , TestWithSwiftTypesOptIn = 27
-    , TestWithValidator = 28
-    , TestWithWantsAsyncDispatch = 29
-    , TestWithWantsDispatch = 30
-    , TestWithWantsDispatchNoSyncMessages = 31
-    , TestWithoutAttributes = 32
-    , TestWithoutUsingIPCConnection = 33
-    , IPC = 34
-    , Invalid = 35
+    , TestWithStreamSwiftTypes = 20
+    , TestWithStreamSwiftTypesWeak = 21
+    , TestWithSuperclass = 22
+    , TestWithSuperclassAndWantsAsyncDispatch = 23
+    , TestWithSuperclassAndWantsDispatch = 24
+    , TestWithSwift = 25
+    , TestWithSwiftConditionally = 26
+    , TestWithSwiftConditionallyAndEnabledBy = 27
+    , TestWithSwiftTypes = 28
+    , TestWithSwiftTypesOptIn = 29
+    , TestWithValidator = 30
+    , TestWithWantsAsyncDispatch = 31
+    , TestWithWantsDispatch = 32
+    , TestWithWantsDispatchNoSyncMessages = 33
+    , TestWithoutAttributes = 34
+    , TestWithoutUsingIPCConnection = 35
+    , IPC = 36
+    , Invalid = 37
 };
 
 enum class MessageName : uint16_t {
@@ -150,6 +152,10 @@ enum class MessageName : uint16_t {
     TestWithStreamBuffer_SendStreamBuffer,
     TestWithStreamServerConnectionHandle_SendStreamServerConnection,
     TestWithStreamSwiftEnabledBy_SendString,
+    TestWithStreamSwiftTypesWeak_ComputeReply,
+    TestWithStreamSwiftTypesWeak_SendValue,
+    TestWithStreamSwiftTypes_DetectReply,
+    TestWithStreamSwiftTypes_SendValue,
     TestWithStreamSwift_SendString,
     TestWithStream_CallWithIdentifierReply,
 #if PLATFORM(COCOA)
@@ -260,6 +266,8 @@ enum class MessageName : uint16_t {
     TestWithLegacyReceiver_OpaqueTypeSecurityAssertion,
     TestWithLegacyReceiver_RunJavaScriptAlert,
     TestWithSemaphore_ReceiveSemaphore,
+    TestWithStreamSwiftTypesWeak_Compute,
+    TestWithStreamSwiftTypes_Detect,
     TestWithStream_CallWithIdentifier,
     TestWithStream_SendStringAsync,
 #if ENABLE(TEST_FEATURE)
