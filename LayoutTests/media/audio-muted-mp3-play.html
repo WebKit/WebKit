@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>audio-muted-mp3-play</title>
+    <script src="video-test.js"></script>
+    <script>
+    async function testMutedMP3(element)
+    {
+        mediaElement = video = element;
+        waitForEventAndFail('error');
+        let endedPromise = waitFor(video, 'ended');
+        run('video.src = "content/silence.mp3"');
+        run('video.play()');
+        await endedPromise;
+        testExpected('video.duration > 1', true);
+        testExpected('video.currentTime > 1', true);
+    }
+
+    async function runTest()
+    {
+        consoleWrite('Audio element:');
+        await testMutedMP3(document.getElementsByTagName('audio')[0]);
+
+        consoleWrite('');
+        consoleWrite('Video element:');
+        await testMutedMP3(document.getElementsByTagName('video')[0]);
+
+        endTest();
+    }
+    </script>
+</head>
+<body onload="runTest()">
+    <p>Test that initially muted MP3 audio and video elements play through to their full duration rather than ending immediately at currentTime 0.</p>
+    <audio muted playsinline></audio>
+    <video muted playsinline></video>
+</body>
+</html>
