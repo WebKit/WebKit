@@ -30,21 +30,26 @@
 namespace WebCore {
 
 // Because GLSL uniform arrays need to have a defined size, we need to put a limit to the number of simultaneous
-// rounded rectangle clips that we're going to allow. Currently this is defined to 10.
-// This value must be kept in sync with the sizes defined in TextureMapperShaderProgram.cpp.
-static const unsigned s_roundedRectMaxClips = 10;
+// rounded rectangle clips that we're going to allow. s_roundedRectMaxClipsCapacity is the most we ever allow.
+// roundedRectMaxClips() is the limit for the current GPU, and TextureMapperShaderProgram sizes the GLSL arrays
+// with it. It starts from GL_MAX_FRAGMENT_UNIFORM_VECTORS, and lowerRoundedRectMaxClips() lowers it when a
+// shader with that many clips fails to link: some drivers report more uniform vectors than they can link
+// (the Vivante GC2000 of the i.MX6 reports 224 and fails with 10 clips, which need about 100).
+static const unsigned s_roundedRectMaxClipsCapacity = 10;
+unsigned roundedRectMaxClips();
+void lowerRoundedRectMaxClips(unsigned);
 
 // When converting a rounded rectangle to an array of floats, we need 12 elements. So the size of the array
 // required to contain the 10 rectangles is 12 * 10 = 120.
 // This value must be kept in sync with the sizes defined in TextureMapperShaderProgram.cpp.
 static const unsigned s_roundedRectComponentsPerRect = 12;
-static const unsigned s_roundedRectComponentsArraySize = s_roundedRectMaxClips * s_roundedRectComponentsPerRect;
+static const unsigned s_roundedRectComponentsArraySize = s_roundedRectMaxClipsCapacity * s_roundedRectComponentsPerRect;
 
 // When converting a transformation matrix to an array of floats, we need 16 elements. So the size of the array
 // required to contain the 10 matrices is 16 * 10 = 160.
 // This value must be kept in sync with the sizes defined in TextureMapperShaderProgram.cpp.
 static const unsigned s_roundedRectInverseTransformComponentsPerRect = 16;
-static const unsigned s_roundedRectInverseTransformComponentsArraySize = s_roundedRectMaxClips * s_roundedRectInverseTransformComponentsPerRect;
+static const unsigned s_roundedRectInverseTransformComponentsArraySize = s_roundedRectMaxClipsCapacity * s_roundedRectInverseTransformComponentsPerRect;
 
 class ClipStack {
 public:
@@ -78,7 +83,7 @@ public:
     const float* roundedRectInverseTransformComponents() const LIFETIME_BOUND { return m_roundedRectInverseTransformComponents.span().data(); }
     unsigned roundedRectCount() const { return clipState.roundedRectCount; }
     bool isRoundedRectClipEnabled() const { return !!clipState.roundedRectCount; }
-    bool isRoundedRectClipAllowed() const { return clipState.roundedRectCount < s_roundedRectMaxClips; }
+    bool isRoundedRectClipAllowed() const { return clipState.roundedRectCount < roundedRectMaxClips(); }
 
     void apply();
     void applyIfNeeded();
