@@ -31,7 +31,7 @@ import os
 import sys
 import unittest
 
-from webkitpy.common.system.executive_mock import MockExecutive
+from webkitpy.common.system.executive_mock import MockExecutive, MockExecutive2
 from webkitpy.common.system.filesystem_mock import MockFileSystem
 from webkitpy.port.wpe import WPEPort
 from webkitpy.port import Driver, port_testcase
@@ -190,3 +190,30 @@ class WPEPortTest(port_testcase.PortTestCase):
                     self.assertEqual(environment_user[var], environment_driver_test[var])
                 else:
                     self.assertNotIn(var, environment_driver_test)
+
+    def test_driver_creates_gstreamer_registry_before_starting(self):
+        with patch('os.environ', {}), patch('sys.platform', 'linux'):
+            port = self.make_port()
+            commands = []
+
+            def create_registry(args):
+                commands.append(args)
+                port._filesystem.maybe_make_directory(port._filesystem.join(str(driver._driver_tempdir), 'appcache', 'gstreamer-1.0'))
+                return 0
+
+            port._executive = MockExecutive2(run_command_fn=create_registry)
+            driver = Driver(port, None, pixel_tests=False)
+            environment = driver._setup_environ_for_test()
+            self.assertEqual(commands, [['gst-inspect-1.0', '--version']])
+            self.assertTrue(environment['XDG_CACHE_HOME'].startswith(str(driver._driver_tempdir)))
+
+            # The registry is already in the cache directory of this driver.
+            driver._setup_environ_for_test()
+            self.assertEqual(len(commands), 1)
+
+    def test_driver_does_not_create_gstreamer_registry_with_gst_registry(self):
+        with patch('os.environ', {'GST_REGISTRY': '/user/registry.bin'}), patch('sys.platform', 'linux'):
+            port = self.make_port()
+            port._executive = MockExecutive2(run_command_fn=lambda args: self.fail('gst-inspect-1.0 should not run'))
+            environment = Driver(port, None, pixel_tests=False)._setup_environ_for_test()
+            self.assertEqual(environment['GST_REGISTRY'], '/user/registry.bin')

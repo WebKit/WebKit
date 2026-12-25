@@ -799,6 +799,10 @@ class Port(object):
     def port_adjust_environment_for_test_driver(self, env):
         return env
 
+    def prepare_test_driver_cache_directory(self, environment):
+        """Perform port-specific work in the empty cache directory of a driver (XDG_CACHE_HOME in environment) before the driver starts."""
+        pass
+
     def setup_environ_for_server(self, server_name=None):
         # We intentionally copy only a subset of os.environ when
         # launching subprocesses to ensure consistent test results.
