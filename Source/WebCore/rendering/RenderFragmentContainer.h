@@ -56,6 +56,9 @@ public:
 
     RenderFragmentedFlow* fragmentedFlow() const { return m_fragmentedFlow.get(); }
 
+    unsigned indexInFragmentedFlow() const { return m_indexInFragmentedFlow; }
+    void setIndexInFragmentedFlow(unsigned index) { m_indexInFragmentedFlow = index; }
+
     // Set once attachFragment() has added the fragment to its fragmented flow. It stays set after detachFragment().
     bool isValid() const { return m_isValid; }
 
@@ -140,6 +143,7 @@ private:
     using RenderBoxFragmentInfoMap = SingleThreadWeakHashMap<const RenderBox, std::unique_ptr<RenderBoxFragmentInfo>>;
     RenderBoxFragmentInfoMap m_renderBoxFragmentInfo;
 
+    unsigned m_indexInFragmentedFlow { 0 };
     bool m_isValid { false };
 };
 
