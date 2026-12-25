@@ -2840,3 +2840,4 @@ webkit.org/b/337512 [ arm64 ] http/tests/site-isolation/inspector/console/consol
 webkit.org/b/337513 imported/w3c/web-platform-tests/uievents/mouse/synthetic-mouse-enter-leave-over-out-button-state-after-target-removed.tentative.html?buttonType=MIDDLE&button=1&buttons=4 [ Pass Failure ]
 webkit.org/b/337527 media/video-loop-seeks-after-last-frame.html [ Pass Failure ]
 webkit.org/b/337530 [ Release arm64 ] editing/selection/click-outside-editable-div.html [ Pass Failure ]
+webkit.org/b/337549 [ Debug ] accessibility/isolated-tree/animated-dropdown.html [ Pass Failure ]
