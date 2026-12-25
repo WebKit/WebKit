@@ -724,8 +724,7 @@ void LineBoxBuilder::adjustIdeographicBaselineIfApplicable(LineBox& lineBox)
             // Integration codepath sets ideographic baseline by default for non-horizontal content.
             return true;
         }
-        auto isInlineBlockWithNonSyntheticBaseline = layoutBox.isInlineBlockBox() && formattingContext().geometryForBox(layoutBox).baseline().has_value();
-        return isInlineBlockWithNonSyntheticBaseline && !layoutBox.writingMode().isHorizontal();
+        return !layoutBox.isReplacedBox() && !layoutBox.writingMode().isHorizontal() && !formattingContext().geometryForBox(layoutBox).hasSynthesizedBaseline();
     };
     for (auto& inlineLevelBox : lineBox.nonRootInlineLevelBoxes()) {
         if (!inlineLevelBox.isAtomicInlineBox()) {
