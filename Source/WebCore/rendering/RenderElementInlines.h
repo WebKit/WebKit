@@ -103,7 +103,9 @@ inline bool RenderElement::hasPotentiallyScrollableOverflow() const
 {
     // 'visible' is only ever paired with 'visible' or 'clip' (see Style::Adjuster::adjust), but 'clip'
     // may be paired with a scrollable value in the other axis (a single-axis scroll container).
-    return hasNonVisibleOverflow() && (isScrollableOverflow(style().overflowX()) || isScrollableOverflow(style().overflowY()));
+    if (!hasNonVisibleOverflow() || (isRenderSVGRoot() && !isDocumentElementRenderer()) || isRenderSVGModelObject())
+        return false;
+    return isScrollableOverflow(style().overflowX()) || isScrollableOverflow(style().overflowY());
 }
 
 inline bool RenderElement::isBeforeContent() const

@@ -215,11 +215,6 @@ void RenderSVGRoot::layout()
     invalidateBackgroundObscurationStatus();
     svgSVGElement().invalidateCachedViewportSizes();
 
-    if (!isDocumentElementRenderer()) {
-        if (CheckedPtr layer = this->layer(); layer && layer->scrollableArea())
-            layer->updateScrollInfoAfterLayout();
-    }
-
     repainter.repaintAfterLayout();
     clearNeedsLayout();
 }
