@@ -126,7 +126,7 @@ constexpr std::optional<ScrollingAccelerationCurve> ScrollingAccelerationCurve::
 #endif
 };
 
-TextStream& operator<<(TextStream&, const ScrollingAccelerationCurve&);
+WEBKIT_SHARED_EXPORT TextStream& operator<<(TextStream&, const ScrollingAccelerationCurve&);
 
 } // namespace WebKit
 

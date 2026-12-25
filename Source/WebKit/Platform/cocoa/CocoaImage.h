@@ -40,7 +40,7 @@ OBJC_CLASS NSData;
 
 namespace WebKit {
 
-RetainPtr<NSData> transcode(CGImageRef, CFStringRef typeIdentifier);
+WEBKIT_SHARED_EXPORT RetainPtr<NSData> transcode(CGImageRef, CFStringRef typeIdentifier);
 std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> transcodeWithPreferredMIMEType(CGImageRef, CFStringRef preferredMIMEType);
 
 // Decodes a bitmap image from untrusted bytes, restricting ImageIO to the same set of image types

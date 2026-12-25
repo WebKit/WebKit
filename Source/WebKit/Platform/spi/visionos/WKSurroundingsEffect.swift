@@ -26,7 +26,7 @@
 import Observation
 @_weakLinked import SwiftUI
 import UIKit
-import WebKit_Internal
+import WebKitShared_Internal
 
 @MainActor
 @Observable

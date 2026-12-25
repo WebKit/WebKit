@@ -59,7 +59,7 @@ struct PrintInfo {
 #if HAVE(GTK_UNIX_PRINTING)
     explicit PrintInfo(GtkPrintJob*, PrintMode = PrintMode::Async);
 #endif
-#else
+#elif PLATFORM(MAC)
     WEBKIT_SHARED_EXPORT explicit PrintInfo(NSPrintInfo *);
 #endif
     PrintInfo(float pageSetupScaleFactor, float availablePaperWidth, float availablePaperHeight, WebCore::FloatBoxExtent margin

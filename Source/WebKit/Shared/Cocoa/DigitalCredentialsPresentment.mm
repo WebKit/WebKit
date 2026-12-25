@@ -29,6 +29,12 @@
 #if ENABLE(WEB_AUTHN)
 
 #import "Logging.h"
+#import "WKIdentityDocumentPresentmentError.h"
+#import "WKIdentityDocumentPresentmentMobileDocumentRequest.h"
+#import "WKIdentityDocumentPresentmentOpenID4VPRequest.h"
+#import "WKIdentityDocumentPresentmentRawRequest.h"
+#import "WKIdentityDocumentPresentmentRequest.h"
+#import "WKIdentityDocumentPresentmentResponse.h"
 #import <Foundation/Foundation.h>
 #import <Security/SecTrust.h>
 #import <WebCore/DigitalCredentialsProtocols.h>
@@ -36,12 +42,6 @@
 #import <WebCore/ValidatedMobileDocumentRequest.h>
 #import <WebCore/ValidatedOpenID4VPRequest.h>
 #import <WebCore/X509SubjectKeyIdentifier.h>
-#import <WebKit/WKIdentityDocumentPresentmentError.h>
-#import <WebKit/WKIdentityDocumentPresentmentMobileDocumentRequest.h>
-#import <WebKit/WKIdentityDocumentPresentmentOpenID4VPRequest.h>
-#import <WebKit/WKIdentityDocumentPresentmentRawRequest.h>
-#import <WebKit/WKIdentityDocumentPresentmentRequest.h>
-#import <WebKit/WKIdentityDocumentPresentmentResponse.h>
 #import <wtf/Borrow.h>
 #import <wtf/JSONValues.h>
 #import <wtf/cocoa/SpanCocoa.h>

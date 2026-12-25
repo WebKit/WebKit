@@ -33,6 +33,7 @@
 #include "GPUProcessConnection.h"
 #include "IPCSemaphore.h"
 #include "IPCStreamTesterMessages.h"
+#include "IPCTester.h"
 #include "IPCTesterReceiver.h"
 #include "IPCTesterReceiverMessages.h"
 #include "JSIPCBinding.h"
@@ -81,8 +82,6 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 #if PLATFORM(GTK) || PLATFORM(WPE)
 #include "DrawingAreaCoordinatedGraphicsGLib.h"
 #endif
-
-#include "WebKit-Swift.h"
 
 namespace WebKit::IPCTestingAPI {
 
@@ -418,7 +417,7 @@ private:
         : m_webPage(webPage)
         , m_webFrame(webFrame)
 #if ENABLE(IPC_TESTING_SWIFT)
-        , m_testerProxy(IPCTesterReceiver::init())
+        , m_testerProxy(createSwiftIPCTesterReceiver())
 #else
         , m_testerProxy(IPCTesterReceiver::create())
 #endif
@@ -473,7 +472,7 @@ private:
     WeakPtr<WebFrame> m_webFrame;
     Vector<Ref<JSMessageListener>> m_messageListeners;
 #if ENABLE(IPC_TESTING_SWIFT)
-    IPCTesterReceiver m_testerProxy;
+    const Ref<IPC::MessageReceiver> m_testerProxy;
 #else
     const Ref<IPCTesterReceiver> m_testerProxy;
 #endif
@@ -2757,11 +2756,7 @@ JSValueRef JSIPC::addTesterReceiver(JSContextRef context, JSObjectRef, JSObjectR
         return JSValueMakeUndefined(context);
     }
     // Currently supports only UI process, as there's no uniform way to add message receivers.
-#if ENABLE(IPC_TESTING_SWIFT)
-    WebProcess::singleton().addMessageReceiver(Messages::IPCTesterReceiver::messageReceiverName(), jsIPC->m_testerProxy.getMessageReceiver());
-#else
     WebProcess::singleton().addMessageReceiver(Messages::IPCTesterReceiver::messageReceiverName(), jsIPC->m_testerProxy.get());
-#endif
     return JSValueMakeUndefined(context);
 }
 

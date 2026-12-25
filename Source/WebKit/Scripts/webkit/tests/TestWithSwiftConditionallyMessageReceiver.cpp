@@ -24,7 +24,7 @@
 
 #include "config.h"
 #if ENABLE(SWIFT_TEST_CONDITION)
-#include "Shared/WebKit-Swift.h" // NOLINT
+#include "Shared/WebKitShared-Swift.h" // NOLINT
 #else // ENABLE(SWIFT_TEST_CONDITION)
 #include "TestWithSwiftConditionally.h"
 
@@ -32,10 +32,6 @@
 #include "Decoder.h" // NOLINT
 #include "HandleMessage.h" // NOLINT
 #include "TestWithSwiftConditionallyMessages.h" // NOLINT
-
-#if ENABLE(IPC_TESTING_API)
-#include "JSIPCBinding.h"
-#endif
 
 namespace WebKit {
 
@@ -55,7 +51,7 @@ void TestWithSwiftConditionally::didReceiveMessage(IPC::Connection& connection, 
 #endif // ENABLE(SWIFT_TEST_CONDITION)
     if (decoder.messageName() == Messages::TestWithSwiftConditionally::TestAsyncMessage::name()) {
 #if ENABLE(SWIFT_TEST_CONDITION)
-        IPC::handleMessageAsync<Messages::TestWithSwiftConditionally::TestAsyncMessage>(connection, decoder, m_handler.get(), &TestWithSwiftConditionallyWeakRef::dispatchTestAsyncMessage);
+        IPC::handleMessageAsync<Messages::TestWithSwiftConditionally::TestAsyncMessage>(connection, decoder, m_handler.get(), &WebKitShared::TestWithSwiftConditionallyWeakRef::dispatchTestAsyncMessage);
 #else // ENABLE(SWIFT_TEST_CONDITION)
         IPC::handleMessageAsync<Messages::TestWithSwiftConditionally::TestAsyncMessage>(connection, decoder, this, &TestWithSwiftConditionally::testAsyncMessage);
 #endif // ENABLE(SWIFT_TEST_CONDITION)
@@ -82,7 +78,7 @@ void TestWithSwiftConditionally::didReceiveSyncMessage(IPC::Connection& connecti
 #endif // ENABLE(SWIFT_TEST_CONDITION)
     if (decoder.messageName() == Messages::TestWithSwiftConditionally::TestSyncMessage::name()) {
 #if ENABLE(SWIFT_TEST_CONDITION)
-        IPC::handleMessageSynchronous<Messages::TestWithSwiftConditionally::TestSyncMessage>(connection, decoder, replyEncoder, m_handler.get(), &TestWithSwiftConditionallyWeakRef::dispatchTestSyncMessage);
+        IPC::handleMessageSynchronous<Messages::TestWithSwiftConditionally::TestSyncMessage>(connection, decoder, replyEncoder, m_handler.get(), &WebKitShared::TestWithSwiftConditionallyWeakRef::dispatchTestSyncMessage);
 #else // ENABLE(SWIFT_TEST_CONDITION)
         IPC::handleMessageSynchronous<Messages::TestWithSwiftConditionally::TestSyncMessage>(connection, decoder, replyEncoder, this, &TestWithSwiftConditionally::testSyncMessage);
 #endif // ENABLE(SWIFT_TEST_CONDITION)
@@ -95,22 +91,22 @@ void TestWithSwiftConditionally::didReceiveSyncMessage(IPC::Connection& connecti
 }
 #if ENABLE(SWIFT_TEST_CONDITION)
 
-static std::unique_ptr<TestWithSwiftConditionallyWeakRef> makeTestWithSwiftConditionallyWeakRefUniquePtr(TestWithSwiftConditionallyWeakRef* WTF_NONNULL handler)
+static std::unique_ptr<WebKitShared::TestWithSwiftConditionallyWeakRef> makeTestWithSwiftConditionallyWeakRefUniquePtr(WebKitShared::TestWithSwiftConditionallyWeakRef* WTF_NONNULL handler)
 {
-    auto newRef = _impl::_impl_TestWithSwiftConditionallyWeakRef::makeRetained(handler);
-    return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftConditionallyWeakRef>(newRef);
+    auto newRef = WebKitShared::_impl::_impl_TestWithSwiftConditionallyWeakRef::makeRetained(handler);
+    return WTF::makeUniqueWithoutFastMallocCheck<WebKitShared::TestWithSwiftConditionallyWeakRef>(newRef);
 }
 
-TestWithSwiftConditionallyMessageForwarder::TestWithSwiftConditionallyMessageForwarder(TestWithSwiftConditionallyWeakRef* WTF_NONNULL target)
+TestWithSwiftConditionallyMessageForwarder::TestWithSwiftConditionallyMessageForwarder(WebKitShared::TestWithSwiftConditionallyWeakRef* WTF_NONNULL target)
     : m_handler(makeTestWithSwiftConditionallyWeakRefUniquePtr(target))
 {
 }
 
-std::unique_ptr<TestWithSwiftConditionally> TestWithSwiftConditionallyMessageForwarder::getMessageTarget()
+std::unique_ptr<WebKitShared::TestWithSwiftConditionally> TestWithSwiftConditionallyMessageForwarder::getMessageTarget()
 {
     auto target = m_handler->getMessageTarget();
     if (target)
-        return WTF::makeUniqueWithoutFastMallocCheck<TestWithSwiftConditionally>(target.get());
+        return WTF::makeUniqueWithoutFastMallocCheck<WebKitShared::TestWithSwiftConditionally>(target.get());
     return nullptr;
 }
 
@@ -139,33 +135,4 @@ void complete(TestAsyncMessageCompletionHandler& completionHandler, uint8_t repl
 } // namespace TestWithSwiftConditionally
 } // namespace CompletionHandlers
 #endif // ENABLE(SWIFT_TEST_CONDITION)
-
-#if ENABLE(IPC_TESTING_API)
-
-namespace IPC {
-
-template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::TestWithSwiftConditionally_TestAsyncMessage>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
-{
-    return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestAsyncMessage::Arguments>(globalObject, decoder);
-}
-template<> std::optional<JSC::JSValue> jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionally_TestAsyncMessage>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
-{
-    return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestAsyncMessage::ReplyArguments>(globalObject, decoder);
-}
-template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::TestWithSwiftConditionally_TestSyncMessage>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
-{
-    return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestSyncMessage::Arguments>(globalObject, decoder);
-}
-template<> std::optional<JSC::JSValue> jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionally_TestSyncMessage>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
-{
-    return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestSyncMessage::ReplyArguments>(globalObject, decoder);
-}
-template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::TestWithSwiftConditionally_TestAsyncMessageReply>(JSC::JSGlobalObject* globalObject, Decoder& decoder)
-{
-    return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestAsyncMessageReply::Arguments>(globalObject, decoder);
-}
-
-}
-
-#endif
 

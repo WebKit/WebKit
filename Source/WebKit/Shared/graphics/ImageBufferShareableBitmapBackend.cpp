@@ -139,6 +139,11 @@ ImageBufferShareableBitmapBackend::ImageBufferShareableBitmapBackend(const WebCo
 
 ImageBufferShareableBitmapBackend::~ImageBufferShareableBitmapBackend() = default;
 
+RefPtr<ShareableBitmap> ImageBufferShareableBitmapBackend::bitmap() const
+{
+    return m_bitmap.ptr();
+}
+
 void ImageBufferShareableBitmapBackend::adoptGraphicsContext(std::unique_ptr<GraphicsContext>&& context)
 {
     m_context = WTF::move(context);

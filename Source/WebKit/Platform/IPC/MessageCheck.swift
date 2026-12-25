@@ -23,7 +23,12 @@
 
 #if ENABLE_BACK_FORWARD_LIST_SWIFT || (ENABLE_IPC_TESTING_API && ENABLE_IPC_TESTING_SWIFT)
 
+// Compiled into both WebKit and WebKitShared.
+#if canImport(WebKitShared_Internal)
+import WebKitShared_Internal
+#else
 import WebKit_Internal
+#endif
 import wtf
 
 /// The Swift spelling of the C++ MESSAGE_CHECK_* family (Connection.h).

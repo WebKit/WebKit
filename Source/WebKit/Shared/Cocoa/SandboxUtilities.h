@@ -37,6 +37,6 @@ WEBKIT_SHARED_EXPORT bool currentProcessIsSandboxed();
 WEBKIT_SHARED_EXPORT bool processHasContainer();
 
 // Returns an empty string if the process is not in a container.
-String pathForProcessContainer();
+WEBKIT_SHARED_EXPORT String pathForProcessContainer();
 
 }

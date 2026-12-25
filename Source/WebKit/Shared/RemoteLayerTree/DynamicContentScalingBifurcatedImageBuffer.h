@@ -27,6 +27,7 @@
 
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageBufferCGBackend.h>
 #include <wtf/TZoneMalloc.h>
@@ -44,7 +45,7 @@ class DynamicContentScalingImageBufferBackend;
 // currently insufficiently general (e.g. needs to support bifurcating
 // the context flush, etc.).
 
-class DynamicContentScalingBifurcatedImageBuffer : public WebCore::ImageBuffer {
+class WEBKIT_SHARED_EXPORT DynamicContentScalingBifurcatedImageBuffer : public WebCore::ImageBuffer {
     WTF_MAKE_TZONE_ALLOCATED(DynamicContentScalingBifurcatedImageBuffer);
 public:
     DynamicContentScalingBifurcatedImageBuffer(WebCore::ImageBufferParameters, const WebCore::ImageBufferCreationContext&, std::unique_ptr<WebCore::ImageBufferBackend>&&, WebCore::RenderingResourceIdentifier = WebCore::RenderingResourceIdentifier::generate());

@@ -30,5 +30,7 @@ SKIP_INSTALL_ = YES;
 SKIP_INSTALL_NO = YES;
 SKIP_INSTALL_YES = NO;
 GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+// WebKitShared force-loads this library; otherwise inline members of WEBKIT_SHARED_EXPORT classes become its weak exports.
+GCC_INLINES_ARE_PRIVATE_EXTERN = YES;
 
 OTHER_LDFLAGS = $(inherited) $(SOURCE_VERSION_LDFLAGS);
