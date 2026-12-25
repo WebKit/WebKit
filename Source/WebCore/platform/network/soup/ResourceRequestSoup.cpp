@@ -30,6 +30,7 @@
 #include "MIMETypeRegistry.h"
 #include "RegistrableDomain.h"
 #include "SharedBuffer.h"
+#include "SoupHeadersUtilities.h"
 #include "URLSoup.h"
 #include "WebKitFormDataInputStream.h"
 #include <wtf/glib/GLibExtras.h>
@@ -168,7 +169,7 @@ void ResourceRequest::updateSoupMessageHeaders(SoupMessageHeaders* soupHeaders) 
     if (!headers.isEmpty()) {
         HTTPHeaderMap::const_iterator end = headers.end();
         for (HTTPHeaderMap::const_iterator it = headers.begin(); it != end; ++it)
-            soup_message_headers_append(soupHeaders, makeUTF8CString(it->key).legacyCStringPointer(), makeUTF8CString(it->value).legacyCStringPointer());
+            appendSoupMessageHeader(soupHeaders, it->key, it->value);
     }
 }
 
