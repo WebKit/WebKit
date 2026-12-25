@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Extending a selection forward or backward into a user-select: all element moves the extent past it, regardless of block direction</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<div id="ltr" dir="ltr"><span>before </span><span style="user-select: all">all</span><span> after</span></div>
+<div id="rtl" dir="rtl"><span>before </span><span style="user-select: all">all</span><span> after</span></div>
+<script>
+function extendForwardFromBefore(container)
+{
+    const before = container.firstChild.firstChild;
+    getSelection().setBaseAndExtent(before, before.length, before, before.length);
+    getSelection().modify("extend", "forward", "character");
+    return getSelection().toString().trim();
+}
+
+function extendBackwardFromAfter(container)
+{
+    const after = container.lastChild.firstChild;
+    getSelection().setBaseAndExtent(after, 0, after, 0);
+    getSelection().modify("extend", "backward", "character");
+    return getSelection().toString().trim();
+}
+
+for (const container of [ltr, rtl]) {
+    test(() => {
+        assert_equals(extendForwardFromBefore(container), "all");
+    }, `Extending forward into user-select: all in a ${container.dir} block selects the element`);
+
+    test(() => {
+        assert_equals(extendBackwardFromAfter(container), "all");
+    }, `Extending backward into user-select: all in a ${container.dir} block selects the element`);
+}
+</script>
+</body>
+</html>

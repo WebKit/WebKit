@@ -57,6 +57,7 @@ class SpatialPortalController;
 #endif
 class VisiblePosition;
 
+enum class SelectionExtentMovement : uint8_t;
 enum class UserTriggered : bool { No, Yes };
 enum class RevealExtentOption : bool { RevealExtent, DoNotRevealExtent };
 enum class ForceCenterScroll : bool { No, Yes };
@@ -339,7 +340,7 @@ private:
     VisiblePosition modifyMovingLeft(TextGranularity, bool* reachedBoundary = nullptr);
     VisiblePosition modifyMovingBackward(TextGranularity, bool* reachedBoundary = nullptr);
 
-    void adjustSelectionExtentIfNeeded(VisiblePosition& extent, bool isForward, UserTriggered);
+    void adjustSelectionExtentIfNeeded(VisiblePosition& extent, bool isForward, SelectionExtentMovement, UserTriggered);
 
     enum class PositionType : uint8_t { Start, End, Extent };
     LayoutUnit lineDirectionPointForBlockDirectionNavigation(PositionType);

@@ -1,0 +1,8 @@
+before all after
+before all after
+
+PASS Extending forward into user-select: all in a ltr block selects the element
+PASS Extending backward into user-select: all in a ltr block selects the element
+PASS Extending forward into user-select: all in a rtl block selects the element
+PASS Extending backward into user-select: all in a rtl block selects the element
+
