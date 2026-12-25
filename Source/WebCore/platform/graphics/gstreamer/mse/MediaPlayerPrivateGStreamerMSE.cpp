@@ -332,13 +332,19 @@ bool MediaPlayerPrivateGStreamerMSE::doSeek(const SeekTarget& target, float rate
 
     // Notify MediaSource and have new frames enqueued (when they're available).
     // Seek should only continue once the seekToTarget completionhandler has run.
-    // This will also add support for fastSeek once done (see webkit.org/b/260607)
     if (!m_mediaSourcePrivate)
         return false;
-    m_mediaSourcePrivate->waitForTarget(target)->whenSettled(RunLoop::currentSingleton(), [this, weakThis = ThreadSafeWeakPtr { *this }](auto&& result) {
+    m_mediaSourcePrivate->waitForTarget(target)->whenSettled(RunLoop::currentSingleton(), [this, weakThis = ThreadSafeWeakPtr { *this }, target, rate, isSegment](auto&& result) {
         RefPtr self = weakThis.get();
         if (!self || !result)
             return;
+
+        // A fast seek snapped to a sync sample, so seek the pipeline again to that time.
+        if ((target.negativeThreshold || target.positiveThreshold) && *result != target.time) {
+            doSeek(SeekTarget { *result }, rate, isSegment);
+            return;
+        }
+
         propagateReadyStateToPlayer();
 
         // FIXME: Should m_mediaSourcePrivate run on its own WorkQueue (e.g. if MSE in a worker is enabled)
