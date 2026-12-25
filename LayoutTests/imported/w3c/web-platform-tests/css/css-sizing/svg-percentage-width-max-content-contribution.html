@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Max-content contribution of an SVG with a percentage width</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-contribution">
+<meta name="assert" content="An svg, img and object of the same SVG contribute the same size: its natural width, one computed from its natural height, or 300px.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+    #container > div { width: max-content; }
+    #container > div > * { display: block; width: 10%; height: auto; }
+</style>
+<div id="container"></div>
+<script>
+const cases = [
+    { attributes: `viewBox="0 0 1 1"`, contribution: 300, height: 30 },
+    { attributes: `viewBox="0 0 4 1"`, contribution: 300, height: 7.5 },
+    { attributes: `height="50" viewBox="0 0 2 1"`, contribution: 100, height: 5 },
+    { attributes: `width="50" viewBox="0 0 2 1"`, contribution: 50, height: 2.5 },
+];
+
+const container = document.getElementById("container");
+
+function create(type, attributes) {
+    const markup = `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}></svg>`;
+    const url = `data:image/svg+xml,${encodeURIComponent(markup)}`;
+    const parent = document.createElement("div");
+    let loaded;
+    if (type === "svg")
+        parent.innerHTML = markup;
+    else {
+        const element = document.createElement(type);
+        loaded = new Promise(resolve => element.onload = resolve);
+        if (type === "img")
+            element.src = url;
+        else {
+            element.type = "image/svg+xml";
+            element.data = url;
+        }
+        parent.append(element);
+    }
+    container.append(parent);
+    return { parent, loaded };
+}
+
+for (const { attributes, contribution, height } of cases) {
+    for (const type of ["svg", "img", "object"]) {
+        promise_test(async t => {
+            const { parent, loaded } = create(type, attributes);
+            t.add_cleanup(() => parent.remove());
+            await loaded;
+            assert_equals(parent.getBoundingClientRect().width, contribution, "max-content contribution");
+            assert_equals(parent.firstChild.getBoundingClientRect().height, height, "height");
+        }, `${type}, ${attributes}`);
+    }
+}
+</script>

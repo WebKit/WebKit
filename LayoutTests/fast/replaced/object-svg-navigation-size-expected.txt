@@ -1,0 +1,4 @@
+
+
+PASS An object stops having the size of an SVG document when it navigates away from it
+

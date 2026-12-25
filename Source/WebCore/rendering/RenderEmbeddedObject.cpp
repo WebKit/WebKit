@@ -123,8 +123,18 @@ static RefPtr<SVGSVGElement> embeddedSVGElement(const RenderWidget& renderer)
 NaturalDimensions RenderEmbeddedObject::zoomedNaturalDimensions() const
 {
     if (RefPtr element = embeddedSVGElement(*this))
-        return element->naturalDimensions().zoomed(style().usedZoom());
+        return element->naturalDimensionsInCurrentView().zoomed(style().usedZoom());
     return RenderWidget::zoomedNaturalDimensions();
+}
+
+bool RenderEmbeddedObject::isSizedByNaturalDimensions() const
+{
+    return embeddedSVGElement(*this);
+}
+
+bool RenderEmbeddedObject::hasIntrinsicAspectRatio() const
+{
+    return isSizedByNaturalDimensions() && !preferredAspectRatioAsSize().isEmpty();
 }
 
 ScrollableArea* RenderEmbeddedObject::scrollableArea() const

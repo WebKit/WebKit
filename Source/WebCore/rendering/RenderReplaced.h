@@ -83,7 +83,6 @@ public:
     bool replacedMinLogicalHeightComputesAsNone() const;
     bool replacedMaxLogicalHeightComputesAsNone() const;
 
-    virtual RenderReplaced* embeddedSVGRoot() const { return nullptr; }
     virtual void intrinsicSizeChanged();
 
     std::optional<double> preferredAspectRatio() const override;

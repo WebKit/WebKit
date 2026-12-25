@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<title>An object of an SVG document has the intrinsic sizes of an img of it</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#algo-main-item">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#containment-inline-size">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS">
+<meta name="assert" content="An object of an SVG document has the min-content and max-content sizes an img of it has: its natural width and height, one of them from its natural aspect ratio if it is missing, and 300px by 150px with neither. Flex layout and inline-size containment treat its natural aspect ratio the same way too.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  img, object { display: block }
+  .zoom { zoom: 2; display: inline-block }
+  .column { display: flex; flex-direction: column; width: 90px }
+</style>
+<div id="cases"></div>
+<script>
+const svg = attributes => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${attributes}><rect width="100%" height="100%" fill="green"/></svg>`);
+const images = {
+  "width and height": { url: svg('width="100" height="50"'), size: [100, 50] },
+  "width and viewBox": { url: svg('width="100" viewBox="0 0 2 1"'), size: [100, 50] },
+  "no natural dimensions": { url: svg(''), size: [300, 150] },
+};
+const styles = {
+  "width: max-content": "width: max-content",
+  "width: min-content": "width: min-content",
+  "width: fit-content": "width: fit-content",
+  "height: max-content": "height: max-content",
+  "height: min-content": "height: min-content",
+};
+
+const cases = document.getElementById("cases");
+const pairs = [];
+const add = (name, size, style, className, url) => {
+  const container = document.createElement("div");
+  container.className = className;
+  const img = document.createElement("img");
+  img.src = url;
+  img.style.cssText = style;
+  const object = document.createElement("object");
+  object.type = "image/svg+xml";
+  object.data = url;
+  object.style.cssText = style;
+  container.append(img, object);
+  cases.append(container);
+  pairs.push({ name, size, img, object });
+};
+for (const [imageName, image] of Object.entries(images)) {
+  for (const [styleName, style] of Object.entries(styles))
+    add(`${styleName}, ${imageName}`, image.size, style, "", image.url);
+  add(`zoom: 2, ${imageName}`, null, "", "zoom", image.url);
+}
+const viewBoxOnly = svg('viewBox="0 0 20 20"');
+add("column flex container, viewBox", [90, 90], "", "column", viewBoxOnly);
+add("column flex container, width: 50px, viewBox", [50, 50], "width: 50px", "column", viewBoxOnly);
+add("column flex container, width and viewBox", [90, 45], "", "column", images["width and viewBox"].url);
+add("contain: inline-size, viewBox", [0, 150], "contain: inline-size", "", viewBoxOnly);
+add("contain: inline-size, width and height", [0, 50], "contain: inline-size", "", images["width and height"].url);
+
+setup({ explicit_done: true });
+window.addEventListener("load", () => {
+  for (const pair of pairs) {
+    test(() => {
+      const img = pair.img.getBoundingClientRect();
+      const object = pair.object.getBoundingClientRect();
+      if (pair.size) {
+        assert_equals(img.width, pair.size[0], "img width");
+        assert_equals(img.height, pair.size[1], "img height");
+      }
+      assert_equals(object.width, img.width, "object width");
+      assert_equals(object.height, img.height, "object height");
+    }, pair.name);
+  }
+  cases.remove();
+  done();
+});
+</script>

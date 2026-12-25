@@ -83,6 +83,8 @@ private:
     ASCIILiteral renderName() const final { return "RenderEmbeddedObject"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
+    bool isSizedByNaturalDimensions() const final;
+    bool hasIntrinsicAspectRatio() const final;
 
 
     bool scroll(ScrollDirection, ScrollGranularity, unsigned stepCount = 1, Element** stopElement = nullptr, RenderBox* startBox = nullptr, const IntPoint& wheelEventAbsolutePoint = IntPoint()) final;

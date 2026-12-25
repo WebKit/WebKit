@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<title>An object stops having the size of an SVG document when it navigates away from it</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<div style="float: left" id="container"><object id="object" data="resources/green-100x50.svg" type="image/svg+xml"></object></div>
+<script>
+promise_test(async () => {
+  await new Promise(resolve => addEventListener("load", resolve, { once: true }));
+  assert_array_equals([object.offsetWidth, object.offsetHeight], [100, 50], "SVG document");
+  assert_equals(container.offsetWidth, 100, "container of SVG document");
+
+  const loaded = new Promise(resolve => object.addEventListener("load", resolve, { once: true }));
+  object.contentWindow.location = "resources/blank.html";
+  await loaded;
+  assert_array_equals([object.offsetWidth, object.offsetHeight], [300, 150], "HTML document");
+  assert_equals(container.offsetWidth, 300, "container of HTML document");
+});
+</script>

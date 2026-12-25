@@ -115,6 +115,7 @@ public:
     // https://drafts.csswg.org/css-images-3/#natural-dimensions
     NaturalDimensions naturalDimensions() const;
     NaturalDimensions naturalDimensionsForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments);
+    NaturalDimensions naturalDimensionsInCurrentView() const;
 
     FloatSize currentViewportSizeExcludingZoom() const;
     void invalidateCachedViewportSizes() const

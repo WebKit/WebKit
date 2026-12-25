@@ -72,6 +72,8 @@ public:
     Widget* widget() const { return m_widget.get(); }
     WEBCORE_EXPORT void setWidget(RefPtr<Widget>&&);
 
+    RenderReplaced* embeddedSVGRoot() const;
+
     NODELETE static RenderWidget* find(const Widget&);
 
     enum class ChildWidgetState { Valid, Destroyed };
@@ -96,10 +98,6 @@ protected:
 
 private:
     void element() const = delete;
-
-    bool shouldInvalidateContentWidths() const final;
-    RenderReplaced* embeddedSVGRoot() const final;
-    FloatSize preferredAspectRatioAsSize() const final;
 
     void setSelectionState(HighlightState) final;
     void setOverlapTestResult(bool) const final;

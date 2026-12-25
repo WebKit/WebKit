@@ -851,6 +851,14 @@ NaturalDimensions SVGSVGElement::naturalDimensionsForFragment(StringView fragmen
     return viewBox ? naturalDimensions(*viewBox) : naturalDimensions();
 }
 
+NaturalDimensions SVGSVGElement::naturalDimensionsInCurrentView() const
+{
+    // https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS
+    if (m_useCurrentView && m_viewSpec && m_viewSpec->hasValidViewBox())
+        return naturalDimensions(m_viewSpec->viewBox());
+    return naturalDimensions();
+}
+
 NaturalDimensions SVGSVGElement::naturalDimensions(const FloatRect& viewBox) const
 {
     NaturalDimensions naturalDimensions;

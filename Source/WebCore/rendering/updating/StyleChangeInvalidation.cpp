@@ -1381,7 +1381,7 @@ void StyleChangeInvalidation::invalidateReplacedContentAfterChange(const Style::
     }
 #endif
 
-    if (is<RenderWidget>(replaced) && replaced->embeddedSVGRoot() && (oldStyle.objectFit() != newStyle->objectFit() || oldStyle.objectPosition() != newStyle->objectPosition() || objectViewBoxChanged))
+    if (CheckedPtr widget = dynamicDowncast<RenderWidget>(replaced); widget && widget->embeddedSVGRoot() && (oldStyle.objectFit() != newStyle->objectFit() || oldStyle.objectPosition() != newStyle->objectPosition() || objectViewBoxChanged))
         replaced->setNeedsLayout();
 
     updateWidget(oldStyle);

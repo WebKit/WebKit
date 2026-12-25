@@ -212,6 +212,10 @@ void RenderWidget::setWidget(RefPtr<Widget>&& widgetMoveIn)
     if (is<RemoteFrameView>(m_widget) != is<RemoteFrameView>(widget))
         protect(frameOwnerElement())->contentFrameCompositingChanged();
 
+    // A new document can have different natural dimensions.
+    if (is<RenderEmbeddedObject>(*this) && is<LocalFrameView>(m_widget) && hasInitializedStyle())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
+
     Ref frameView = view().frameView();
     if (RefPtr oldWidget = m_widget) {
         moveWidgetToParentSoon(*oldWidget, nullptr);
@@ -417,41 +421,12 @@ NODELETE RemoteFrame* RenderWidget::remoteFrame() const
     return dynamicDowncast<RemoteFrame>(frameOwnerElement().contentFrame());
 }
 
-bool RenderWidget::shouldInvalidateContentWidths() const
-{
-    if (RenderReplaced::shouldInvalidateContentWidths())
-        return true;
-    return embeddedSVGRoot();
-}
-
 RenderReplaced* RenderWidget::embeddedSVGRoot() const
 {
     if (!is<RenderEmbeddedObject>(this))
         return nullptr;
     auto* frameView = dynamicDowncast<LocalFrameView>(widget());
     return frameView ? frameView->embeddedSVGRoot() : nullptr;
-}
-
-FloatSize RenderWidget::preferredAspectRatioAsSize() const
-{
-    // Size containment suppresses intrinsic dimensions from content, but the
-    // aspect ratio from the CSS aspect-ratio property is still available via the
-    // base class (which doesn't query image data).
-    if (shouldApplySizeOrInlineSizeContainment())
-        return RenderReplaced::preferredAspectRatioAsSize();
-
-    CheckedPtr svgRoot = embeddedSVGRoot();
-    if (!svgRoot)
-        return RenderReplaced::preferredAspectRatioAsSize();
-
-    auto ratio = svgRoot->preferredAspectRatioAsSize();
-    if (!isHorizontalWritingMode() && !ratio.isEmpty())
-        ratio = ratio.transposedSize();
-
-    if (style().aspectRatio().isRatio() || (style().aspectRatio().isAutoAndRatio() && ratio.isEmpty()))
-        ratio = FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
-
-    return ratio;
 }
 
 } // namespace WebCore

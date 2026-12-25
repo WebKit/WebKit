@@ -1,0 +1,25 @@
+
+PASS width: max-content, width and height
+PASS width: min-content, width and height
+PASS width: fit-content, width and height
+PASS height: max-content, width and height
+PASS height: min-content, width and height
+PASS zoom: 2, width and height
+PASS width: max-content, width and viewBox
+PASS width: min-content, width and viewBox
+PASS width: fit-content, width and viewBox
+PASS height: max-content, width and viewBox
+PASS height: min-content, width and viewBox
+PASS zoom: 2, width and viewBox
+PASS width: max-content, no natural dimensions
+PASS width: min-content, no natural dimensions
+PASS width: fit-content, no natural dimensions
+PASS height: max-content, no natural dimensions
+PASS height: min-content, no natural dimensions
+PASS zoom: 2, no natural dimensions
+PASS column flex container, viewBox
+PASS column flex container, width: 50px, viewBox
+PASS column flex container, width and viewBox
+PASS contain: inline-size, viewBox
+PASS contain: inline-size, width and height
+
