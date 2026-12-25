@@ -41,6 +41,8 @@ public:
         , m_doubleFormatState(EmptyDoubleFormatState)
         , m_isProfitableToUnbox(false)
         , m_shouldNeverUnbox(false)
+        , m_int52ConversionFailed(false)
+        , m_usesAsNumber(false)
     {
     }
     
@@ -70,6 +72,16 @@ public:
     {
         return checkAndSet(m_shouldNeverUnbox, m_shouldNeverUnbox || shouldNeverUnbox);
     }
+
+    bool mergeInt52ConversionFailed(bool int52ConversionFailed)
+    {
+        return checkAndSet(m_int52ConversionFailed, m_int52ConversionFailed || int52ConversionFailed);
+    }
+
+    bool mergeUsesAsNumber(bool usesAsNumber)
+    {
+        return checkAndSet(m_usesAsNumber, m_usesAsNumber || usesAsNumber);
+    }
     
     bool mergeArgumentPredictionAwareness()
     {
@@ -79,6 +91,8 @@ public:
             changed |= mergeSpeculation(m_prediction, variable->argumentAwarePrediction());
             changed |= mergeDoubleFormatState(m_doubleFormatState, variable->doubleFormatState());
             changed |= mergeShouldNeverUnbox(variable->shouldNeverUnbox());
+            changed |= mergeInt52ConversionFailed(variable->int52ConversionFailed());
+            changed |= mergeUsesAsNumber(variable->flags() & NodeBytecodeUsesAsNumber);
         }
         if (!changed)
             return false;
@@ -88,6 +102,9 @@ public:
             changed |= variable->mergeArgumentAwarePrediction(m_prediction);
             changed |= variable->mergeDoubleFormatState(m_doubleFormatState);
             changed |= variable->mergeShouldNeverUnbox(m_shouldNeverUnbox);
+            changed |= variable->mergeInt52ConversionFailed(m_int52ConversionFailed);
+            if (m_usesAsNumber)
+                changed |= variable->mergeFlags(NodeBytecodeUsesAsNumber);
         }
         return changed;
     }
@@ -137,6 +154,8 @@ private:
     DoubleFormatState m_doubleFormatState;
     bool m_isProfitableToUnbox;
     bool m_shouldNeverUnbox;
+    bool m_int52ConversionFailed;
+    bool m_usesAsNumber;
     
     Vector<VariableAccessData*, 2> m_variables;
 };

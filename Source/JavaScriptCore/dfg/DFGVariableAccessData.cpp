@@ -37,6 +37,7 @@ VariableAccessData::VariableAccessData()
     , m_shouldNeverUnbox(false)
     , m_structureCheckHoistingFailed(false)
     , m_checkArrayHoistingFailed(false)
+    , m_int52ConversionFailed(false)
     , m_isProfitableToUnbox(false)
     , m_isLoadedFrom(false)
     , m_doubleFormatState(EmptyDoubleFormatState)
@@ -52,6 +53,7 @@ VariableAccessData::VariableAccessData(Operand operand)
     , m_shouldNeverUnbox(false)
     , m_structureCheckHoistingFailed(false)
     , m_checkArrayHoistingFailed(false)
+    , m_int52ConversionFailed(false)
     , m_isProfitableToUnbox(false)
     , m_isLoadedFrom(false)
     , m_doubleFormatState(EmptyDoubleFormatState)
@@ -174,9 +176,15 @@ bool VariableAccessData::couldRepresentInt52Impl()
     if (operand().isArgument())
         return false;
     
-    // The argument-aware prediction -- which merges all of an (inlined or machine)
-    // argument's variable access datas' predictions -- must possibly be Int52Any.
-    return isInt32OrInt52Speculation(argumentAwarePrediction());
+    // The argument-aware prediction merges the predictions of all of an (inlined or machine)
+    // argument's variable access datas.
+    SpeculatedType prediction = argumentAwarePrediction();
+
+    // Mixing int32s with integral doubles would otherwise force boxing. If every use truncates
+    // to int32, the boxed form is cheaper: the FTL keeps an int32 copy of it.
+    if ((prediction & SpecInt32Only) && (flags() & NodeBytecodeUsesAsNumber) && !m_int52ConversionFailed)
+        prediction &= ~SpecAnyIntAsDouble;
+    return isInt32OrInt52Speculation(prediction);
 }
 
 FlushFormat VariableAccessData::flushFormat()
