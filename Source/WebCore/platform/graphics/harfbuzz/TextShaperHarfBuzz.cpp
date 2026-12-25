@@ -37,6 +37,8 @@
 #include <hb-ft.h>
 #include <hb-icu.h>
 #include <hb-ot.h>
+#include <wtf/text/StringToIntegerConversion.h>
+#include <wtf/text/StringView.h>
 
 #if ENABLE(VARIATION_FONTS)
 #include FT_MULTIPLE_MASTERS_H
@@ -173,8 +175,15 @@ static Vector<hb_feature_t, 4> fontFeatures(const FontDescription& description, 
     auto* fcPattern = fontPlatformData.fcPattern();
     FcChar8* fcFontFeature;
     for (int i = 0; FcPatternGetString(fcPattern, FC_FONT_FEATURES, i, &fcFontFeature) == FcResultMatch; ++i) {
-        auto fcFontFeatureSpan = unsafeSpanIncludingNullTerminator(reinterpret_cast<char*>(fcFontFeature)).subspan<0, 5>();
-        featuresToBeApplied.insert({ fontFeatureTag(fcFontFeatureSpan), 1 });
+        // Either "tag" or "tag=value".
+        auto feature = StringView::fromLatin1(byteCast<char>(fcFontFeature));
+        if (feature.length() < 4 || (feature.length() > 4 && feature[4] != '='))
+            continue;
+        auto value = feature.length() == 4 ? 1 : parseInteger<int>(feature.substring(5));
+        if (!value)
+            continue;
+        FontTag tag { static_cast<char>(feature[0]), static_cast<char>(feature[1]), static_cast<char>(feature[2]), static_cast<char>(feature[3]) };
+        featuresToBeApplied.insert({ tag, *value });
     }
 
     featuresToBeApplied.insert({ fontFeatureTag("kern"), enableKerning ? 1 : 0 });

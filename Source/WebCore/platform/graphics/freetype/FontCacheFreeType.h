@@ -24,9 +24,14 @@
 #include <wtf/HashMap.h>
 
 typedef struct FT_FaceRec_* FT_Face;
+typedef struct _FcPattern FcPattern;
 
 namespace WebCore {
+
+class FontCreationContext;
 class FontDescription;
+
+void addFontFeatures(FcPattern&, const FontCreationContext&);
 
 #if ENABLE(VARIATION_FONTS)
 struct VariationDefaults {

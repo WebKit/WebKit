@@ -92,7 +92,6 @@ public:
 
     FontTag tag() const { return m_tag; }
     T value() const { return m_value; }
-    bool enabled() const { return value(); }
 
 private:
     FontTag m_tag;
