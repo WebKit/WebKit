@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+  <defs>
+    <marker id="opacity" markerWidth="40" markerHeight="40" markerUnits="userSpaceOnUse" fill="green" opacity="0.5">
+      <rect width="40" height="40"/>
+    </marker>
+    <marker id="opacity-scaled" markerWidth="20" markerHeight="20" markerUnits="strokeWidth" fill="green" opacity="0.5">
+      <rect width="20" height="20"/>
+    </marker>
+  </defs>
+  <path d="M 20 20 L 120 20" marker-start="url(#opacity)" marker-end="url(#opacity)"/>
+  <path d="M 20 100 L 120 100" stroke-width="2" marker-start="url(#opacity-scaled)"/>
+  <g transform="translate(200 0)">
+    <path d="M 20 20 L 120 20" marker-start="url(#opacity)"/>
+  </g>
+</svg>
