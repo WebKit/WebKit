@@ -441,6 +441,14 @@ auto ScrollingTreeCoordinated::trackTouchEvent(const PlatformTouchEvent& event) 
             trackingType = mergeTrackingTypes(trackingType, trackingTypeForLocation);
         };
 
+        // Pointer and mouse listeners need the touch events, but they never make the UI process wait for the
+        // page: canceling their events doesn't cancel the touch event, so the UI process does the same pan or
+        // tap either way. Only touch listeners and touch-action can stop a pan.
+        auto updateWithoutWaiting = [&](TrackingType& trackingType, EventTrackingRegions::EventType eventType) {
+            if (eventRegion.eventTrackingTypeForPoint(eventType, roundedIntPoint(layerAndPoint->second)) != TrackingType::NotTracking)
+                trackingType = mergeTrackingTypes(trackingType, TrackingType::Asynchronous);
+        };
+
         auto& tracking = m_touchEventTracking;
         using Type = EventTrackingRegions::EventType;
 
@@ -448,16 +456,16 @@ auto ScrollingTreeCoordinated::trackTouchEvent(const PlatformTouchEvent& event) 
         update(tracking.touchStartTracking, Type::Touchstart);
         update(tracking.touchMoveTracking, Type::Touchmove);
         update(tracking.touchEndTracking, Type::Touchend);
-        update(tracking.touchStartTracking, Type::Pointerover);
-        update(tracking.touchStartTracking, Type::Pointerenter);
-        update(tracking.touchStartTracking, Type::Pointerdown);
-        update(tracking.touchMoveTracking, Type::Pointermove);
-        update(tracking.touchEndTracking, Type::Pointerup);
-        update(tracking.touchEndTracking, Type::Pointerout);
-        update(tracking.touchEndTracking, Type::Pointerleave);
-        update(tracking.touchStartTracking, Type::Mousedown);
-        update(tracking.touchMoveTracking, Type::Mousemove);
-        update(tracking.touchEndTracking, Type::Mouseup);
+        updateWithoutWaiting(tracking.touchStartTracking, Type::Pointerover);
+        updateWithoutWaiting(tracking.touchStartTracking, Type::Pointerenter);
+        updateWithoutWaiting(tracking.touchStartTracking, Type::Pointerdown);
+        updateWithoutWaiting(tracking.touchMoveTracking, Type::Pointermove);
+        updateWithoutWaiting(tracking.touchEndTracking, Type::Pointerup);
+        updateWithoutWaiting(tracking.touchEndTracking, Type::Pointerout);
+        updateWithoutWaiting(tracking.touchEndTracking, Type::Pointerleave);
+        updateWithoutWaiting(tracking.touchStartTracking, Type::Mousedown);
+        updateWithoutWaiting(tracking.touchMoveTracking, Type::Mousemove);
+        updateWithoutWaiting(tracking.touchEndTracking, Type::Mouseup);
         update(tracking.touchEndTracking, Type::Gestureend);
         update(tracking.touchMoveTracking, Type::Gesturechange);
         update(tracking.touchStartTracking, Type::Gesturestart);

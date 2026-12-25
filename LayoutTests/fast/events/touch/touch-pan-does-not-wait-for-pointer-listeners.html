@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+body { height: 5000px; }
+</style>
+</head>
+<body>
+<p id="description"></p>
+<div id="console"></div>
+<script>
+description('Tests that a touch pan does not wait for the page when the page only has pointer and mouse listeners, which cannot stop it, and that it still waits for a touch listener, which can.');
+
+window.jsTestIsAsync = true;
+
+let pointerEvents = [];
+let scrolledWhileBusy;
+
+for (const type of ['pointerdown', 'pointermove', 'pointerup'])
+    document.addEventListener(type, event => pointerEvents.push(event.type), { passive: false });
+for (const type of ['mousedown', 'mousemove', 'mouseup'])
+    document.addEventListener(type, () => { }, { passive: false });
+
+function scrollingTreeHasScrolled()
+{
+    return internals.scrollingTreeAsText().includes('main frame scroll position');
+}
+
+// Sends a touch drag and keeps the main thread busy while the UI process handles it. The steps add up to
+// more than the drag threshold, so the drag pans before it ends unless it waits for the main thread.
+async function dragWhileBusy()
+{
+    // Stop any fling left by the previous drag, and make sure the scrolling tree is back at the top.
+    window.scrollTo(0, 0);
+    await UIHelper.renderingComplete();
+    await UIHelper.waitForCondition(() => !scrollingTreeHasScrolled());
+    pointerEvents = [];
+
+    // The touch events are sent without waiting for each other, so that the UI process gets them all while
+    // the main thread is busy. The touch points are updated synchronously, before each event is sent.
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(100, 400);
+    const events = [eventSender.asyncTouchStart()];
+    for (let y = 380; y >= 320; y -= 20) {
+        eventSender.updateTouchPoint(0, 100, y);
+        events.push(eventSender.asyncTouchMove());
+    }
+
+    // The scrolling tree scrolls without the main thread, so it can be read while the main thread is busy.
+    const start = performance.now();
+    while (!scrollingTreeHasScrolled() && performance.now() - start < 2000) { }
+    scrolledWhileBusy = scrollingTreeHasScrolled();
+
+    await Promise.all(events);
+    eventSender.releaseTouchPoint(0);
+    await eventSender.asyncTouchEnd();
+    await UIHelper.renderingComplete();
+}
+
+onload = async () => {
+    if (!window.eventSender || !window.internals) {
+        debug('This test requires WebKitTestRunner.');
+        finishJSTest();
+        return;
+    }
+
+    // Event regions must reach the scrolling tree before touch events are dispatched.
+    await UIHelper.renderingComplete();
+
+    debug('With pointer and mouse listeners only, the pan does not wait for the busy main thread:');
+    await dragWhileBusy();
+    shouldBeTrue('scrolledWhileBusy');
+    // The page still gets the pointer events.
+    shouldBeEqualToString('pointerEvents[0]', 'pointerdown');
+    shouldBeTrue('pointerEvents.includes("pointermove")');
+
+    debug('');
+    debug('With a touch listener too, the pan waits for the busy main thread:');
+    document.addEventListener('touchstart', () => { }, { passive: false });
+    await UIHelper.renderingComplete();
+    await dragWhileBusy();
+    shouldBeFalse('scrolledWhileBusy');
+
+    finishJSTest();
+};
+</script>
+</body>
+</html>

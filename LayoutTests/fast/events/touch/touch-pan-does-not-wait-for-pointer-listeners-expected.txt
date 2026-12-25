@@ -1,0 +1,16 @@
+Tests that a touch pan does not wait for the page when the page only has pointer and mouse listeners, which cannot stop it, and that it still waits for a touch listener, which can.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+With pointer and mouse listeners only, the pan does not wait for the busy main thread:
+PASS scrolledWhileBusy is true
+PASS pointerEvents[0] is "pointerdown"
+PASS pointerEvents.includes("pointermove") is true
+
+With a touch listener too, the pan waits for the busy main thread:
+PASS scrolledWhileBusy is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
