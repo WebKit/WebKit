@@ -1,0 +1,72 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    .portal { spatial: portal; width: 400px; height: 300px; }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const asset = "2x2x2-center.usdz";
+const tolerance = 0.0005;
+
+const orbitPivot = async portal => {
+    const entities = await modelSceneGraph(portal);
+    return entities.find(entity => entity.name === "WebKit:InteractionContainerEntity")?.translation;
+};
+
+const pivotsApproxEqual = (a, b) => !!a && !!b && a.every((value, axis) => Math.abs(value - b[axis]) <= tolerance);
+
+const loadedOrbitPortal = async (test, { portalTransform, modelStyle } = {}) => {
+    const portal = createPortal(test, { portalTransform, portalAction: "orbit" });
+    const model = appendModel(portal, asset);
+    if (modelStyle)
+        model.setAttribute("style", modelStyle);
+    await model.ready;
+    return { portal, model };
+};
+
+async function waitForOrbitPivot(portal, expectedPivot, description, timeout = 5000) {
+    const startTime = Date.now();
+    while (true) {
+        const pivot = await orbitPivot(portal);
+        if (pivotsApproxEqual(pivot, expectedPivot))
+            return pivot;
+
+        if (Date.now() - startTime > timeout)
+            throw new Error(`Timeout waiting for the orbit pivot: ${description}, got ${pivot}, expected ${expectedPivot}`);
+
+        await sleepForSeconds(0.1);
+    }
+}
+
+promise_test(async test => {
+    const { portal: referencePortal } = await loadedOrbitPortal(test, { portalTransform: "auto translateX(-100px)" });
+    const expectedPivot = await orbitPivot(referencePortal);
+
+    const { portal } = await loadedOrbitPortal(test, { portalTransform: "auto" });
+    assert_false(pivotsApproxEqual(await orbitPivot(portal), expectedPivot), "the pivot of the untranslated content differs from the reference");
+
+    portal.style.portalTransform = "auto translateX(-100px)";
+    await waitForOrbitPivot(portal, expectedPivot, "the pivot to follow the translated content");
+}, "Changing the portal-transform of an orbiting portal recenters the orbit on its content");
+
+promise_test(async test => {
+    const { portal: referencePortal } = await loadedOrbitPortal(test, { portalTransform: "auto", modelStyle: "translate: 100px 0 50px" });
+    const expectedPivot = await orbitPivot(referencePortal);
+
+    const { portal, model } = await loadedOrbitPortal(test, { portalTransform: "auto" });
+    assert_false(pivotsApproxEqual(await orbitPivot(portal), expectedPivot), "the pivot of the untranslated model differs from the reference");
+
+    model.setAttribute("style", "translate: 100px 0 50px");
+    await waitForOrbitPivot(portal, expectedPivot, "the pivot to follow the translated model");
+}, "Changing the CSS transform of a model in an orbiting portal recenters the orbit on the content");
+</script>
+</body>
+</html>
