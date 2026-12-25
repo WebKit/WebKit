@@ -89,6 +89,8 @@ class WebInspectorUIExtensionControllerProxy;
 #endif
 class WebInspectorBackendProxy;
 
+enum class InspectorFrontendMode : uint8_t { Normal, UnderTest, SelfTesting };
+
 enum class AttachmentSide : uint8_t {
     Bottom,
     Right,
@@ -204,8 +206,24 @@ public:
     bool isElementSelectionActive() const { return m_elementSelectionActive; }
     void toggleElementSelection();
 
-    bool isUnderTest() const { return m_underTest; }
+    InspectorFrontendMode frontendMode() const
+    {
+        if (m_selfTesting)
+            return InspectorFrontendMode::SelfTesting;
+        if (m_underTest)
+            return InspectorFrontendMode::UnderTest;
+        return InspectorFrontendMode::Normal;
+    }
+
+    bool isUnderTest() const { return frontendMode() == InspectorFrontendMode::UnderTest; }
+    bool isMarkedUnderTest() const { return m_underTest; }
     void markAsUnderTest() { m_underTest = true; }
+
+    // The under-test mark lasts for the life of the inspected page, while the self-testing flag lasts for one
+    // frontend. When both are set, self-testing wins: the real inspector frontend page loads and is shown in a
+    // window, with an inspector web view that an automation session can enumerate, and it is not told it is under test.
+    bool isSelfTesting() const { return m_selfTesting; }
+    void setSelfTesting(bool selfTesting) { m_selfTesting = selfTesting; }
 
     void setDiagnosticLoggingAvailable(bool);
 
@@ -343,6 +361,7 @@ private:
 #endif
     
     bool m_underTest { false };
+    bool m_selfTesting { false };
     bool m_isVisible { false };
     bool m_isAttached { false };
     bool m_canAttach { false };
