@@ -63,3 +63,5 @@ webkit.org/b/334196 media/video-with-alpha-422-10bit.html [ Failure Crash ]
 
 # The page is painted with alpha, the reference is not.
 webkit.org/b/337412 platform/glib/non-compositing/simple-dom-with-different-acceleration-settings.html [ ImageOnlyFailure ]
+
+webkit.org/b/323009 webgl/2.0.y/conformance/textures/misc/image-decoder-to-texture.html [ Failure Pass ]

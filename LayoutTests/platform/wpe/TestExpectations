@@ -1035,7 +1035,8 @@ webkit.org/b/316583 [ arm64 ] css3/filters/filter-animation-from-none-multi-hw.h
 webkit.org/b/316584 [ arm64 ] imported/w3c/web-platform-tests/wasm/core/simd/simd_f64x2_pmin_pmax.wast.js.html [ Pass Failure Timeout ]
 webkit.org/b/316585 [ arm64 ] fullscreen/full-screen-disables-viewport-clipping.html [ Pass ImageOnlyFailure ]
 
-webkit.org/b/316572 [ x86_64 ] webaudio/require-transient-activation.html [ Pass Crash ]
+webkit.org/b/337424 [ x86_64 ] webaudio/promise-resolution-crash.html [ Pass Crash ]
+webkit.org/b/316572 [ x86_64 ] webaudio/require-transient-activation.html [ Pass Crash Failure ]
 webkit.org/b/316574 fast/parser/entities-in-html.html [ Pass Timeout ]
 
 webkit.org/b/309744 [ arm64 ] fast/events/monotonic-event-time.html [ Pass Failure ]
@@ -1145,7 +1146,7 @@ webkit.org/b/324979 imported/w3c/web-platform-tests/web-locks/mode-shared.https.
 webkit.org/b/324374 webgl/1.0.x/conformance/textures/misc/texture-size-limit.html [ Failure ]
 webkit.org/b/324374 webgl/2.0.y/conformance/textures/misc/texture-size-limit.html [ Failure ]
 
-webkit.org/b/325931 [ Release ] media/media-source/media-source-hidden-play-before-data.html [ Pass Timeout ]
+webkit.org/b/325931 media/media-source/media-source-hidden-play-before-data.html [ Pass Timeout ]
 
 webkit.org/b/326562 [ x86_64 ] css3/viewport-percentage-lengths/css3-viewport-percentage-lengths-vh-absolute.html [ Pass Timeout ]
 webkit.org/b/326564 [ arm64 ] fast/backgrounds/size/backgroundSize-in-background-shorthand.html [ Pass Timeout ]
@@ -1238,3 +1239,6 @@ webkit.org/b/234352 imported/w3c/web-platform-tests/media-source/mediasource-vid
 
 webkit.org/b/337495 [ arm64 ] imported/w3c/web-platform-tests/largest-contentful-paint/contracted-image.html [ Failure Pass ]
 webkit.org/b/337495 [ arm64 ] imported/w3c/web-platform-tests/largest-contentful-paint/expanded-image.html [ Failure Pass ]
+
+webkit.org/b/330503 [ arm64 ] http/tests/workers/service/indexeddb-file-posted-to-message-port-after-release.html [ Pass Timeout ]
+webkit.org/b/337575 [ arm64 ] imported/w3c/web-platform-tests/media-source/mediasource-seek-during-pending-seek.html [ Pass Timeout ]

@@ -1345,3 +1345,4 @@ webkit.org/b/306384 fast/sub-pixel/file-upload-control-at-fractional-offset.html
 webkit.org/b/287572 imported/w3c/web-platform-tests/css/css-scrollbars/textarea-scrollbar-width-none.html [ ImageOnlyFailure ]
 
 webkit.org/b/337494 fast/parser/entities-in-xhtml.xhtml [ Pass Timeout ]
+webkit.org/b/325931 [ Debug ] media/media-source/media-source-hidden-play-before-data.html [ Pass Timeout ]
