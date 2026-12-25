@@ -1134,4 +1134,47 @@ RefPtr<CSSValue> consumeShapeOutside(CSSParserTokenRange& range, CSS::PropertyPa
     return CSSValueList::createSpaceSeparated(WTF::move(list));
 }
 
+RefPtr<CSSValue> consumeBorderShape(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    // <'border-shape'> = none | [ <basic-shape> <geometry-box>? ]{1,2}
+    // https://drafts.csswg.org/css-borders-4/#propdef-border-shape
+
+    if (range.peek().id() == CSSValueID::None)
+        return consumeIdent(range);
+
+    struct Group {
+        Ref<CSSValue> shape;
+        RefPtr<CSSValue> box;
+    };
+    Vector<Group, 2> groups;
+
+    while (groups.size() < 2 && !range.atEnd()) {
+        RefPtr shape = consumeBasicShape(range, state);
+        if (!shape)
+            break;
+        groups.append({ shape.releaseNonNull(), CSSPropertyParsing::consumeGeometryBox(range) });
+    }
+
+    if (groups.isEmpty())
+        return nullptr;
+
+    auto defaultBox = [&](size_t index) {
+        if (groups.size() == 1)
+            return CSSValueID::HalfBorderBox;
+        return index ? CSSValueID::PaddingBox : CSSValueID::BorderBox;
+    };
+
+    CSSValueListBuilder list;
+    for (size_t index = 0; index < groups.size(); ++index) {
+        auto group = WTF::move(groups[index]);
+        if (!group.box || isValueID(group.box, defaultBox(index))) {
+            list.append(WTF::move(group.shape));
+            continue;
+        }
+        list.append(CSSValueList::createSpaceSeparated(WTF::move(group.shape), group.box.releaseNonNull()));
+    }
+
+    return CSSValueList::createSpaceSeparated(WTF::move(list));
+}
+
 } // namespace WebCore::CSSPropertyParserHelpers

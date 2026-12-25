@@ -70,6 +70,10 @@ RefPtr<CSSValue> consumePath(CSSParserTokenRange&, CSS::PropertyParserState&);
 // https://drafts.csswg.org/css-shapes/#propdef-shape-outside
 RefPtr<CSSValue> consumeShapeOutside(CSSParserTokenRange&, CSS::PropertyParserState&);
 
+// <'border-shape'> = none | [ <basic-shape> <geometry-box>? ]{1,2}
+// https://drafts.csswg.org/css-borders-4/#propdef-border-shape
+RefPtr<CSSValue> consumeBorderShape(CSSParserTokenRange&, CSS::PropertyParserState&);
+
 // <coordinate-pair> = <length-percentage>{2}
 // https://drafts.csswg.org/css-shapes-2/#typedef-shape-coordinate-pair
 std::optional<CSS::CoordinatePair> consumeCoordinatePair(CSSParserTokenRange&, CSS::PropertyParserState&);
