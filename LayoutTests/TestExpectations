@@ -8903,6 +8903,11 @@ fast/shadow-dom/svg-multiple-references-in-multiple-shadows-pattern.html [ Image
 fast/shadow-dom/svg-pattern-dynamic-update-href-in-shadow-tree.html [ ImageOnlyFailure ]
 fast/shadow-dom/svg-pattern-href-in-shadow-tree.html [ ImageOnlyFailure ]
 
+# The legacy SVG engine breaks pattern href cycles in document order and drops the pattern defined
+# last, so it paints some circles empty. Chrome, Firefox and the layer based engine only drop the
+# reference that closes the cycle.
+svg/custom/pattern-content-inheritance-cycle.svg [ ImageOnlyFailure ]
+
 imported/w3c/web-platform-tests/svg/as-image/sprite-sheet-fractional-size.html [ ImageOnlyFailure ]
 
 # Media controls context menus are only implemented on WK2 Cocoa platforms.

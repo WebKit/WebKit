@@ -35,18 +35,15 @@
 #                                              (e.g. progressions in individual tests)
 
 # Filter issues
-svg/batik/text/textFeatures.svg                                                  [ ImageOnlyFailure ]
 svg/crash-svg-filter-empty-viewport.svg                                          [ Failure ]
 svg/filters/feImage-filterUnits-userSpaceOnUse-primitiveUnits-userSpaceOnUse.svg [ ImageOnlyFailure ]
 svg/filters/feImage-late-indirect-update.svg                                     [ ImageOnlyFailure ]
 svg/filters/feImage-reference-svg-primitive.svg                                  [ ImageOnlyFailure ]
 svg/filters/filter-on-filter-for-text.svg                                        [ ImageOnlyFailure ]
-svg/filters/filter-on-root-tile-boundary.html                                    [ ImageOnlyFailure ]
 svg/filters/filter-on-tspan.svg                                                  [ ImageOnlyFailure ]
 svg/filters/svg-gaussianblur-edgeMode-duplicate.svg                              [ ImageOnlyFailure ]
 
 # Pattern problems
-svg/custom/pattern-content-inheritance-cycle.svg             [ ImageOnlyFailure ]
 svg/transforms/transformed-text-decoration-fill-pattern.html [ ImageOnlyFailure ]
 
 # Failing WPT reftests
@@ -74,7 +71,6 @@ fast/multicol/state-propagation-over-out-of-flow-boundary.html                  
 fast/scrolling/mac/scrollbars/scrollbars-controller-type.html                                                                                                  [ Failure ]
 fast/scrolling/mac/scrollbars/svg-foreign-object-overlay-scrollbar-hovered.html                                                                                [ Timeout ]
 http/tests/svg/use-custom-property-inheritance.html                                                                                                            [ ImageOnlyFailure ]
-imported/blink/css3/blending/svg-isolation-foreign-no-isolation.html                                                                                           [ ImageOnlyFailure ]
 imported/blink/fast/multicol/foreignObject.html                                                                                                                [ ImageOnlyFailure ]
 imported/blink/fast/multicol/span/sole-svg-spanner-with-foreignObject-crash.html                                                                               [ Failure ]
 imported/mozilla/svg/dynamic-pattern-contents-01.svg                                                                                                           [ ImageOnlyFailure ]
@@ -122,16 +118,9 @@ transforms/2d/rotate-and-transform-css-property-in-svg.svg                      
 transforms/2d/scale-and-transform-css-property-in-svg.svg                                                                                                      [ ImageOnlyFailure ]
 transforms/2d/translate-and-transform-css-property-in-svg.svg                                                                                                  [ ImageOnlyFailure ]
 
-# The legacy engine output changed after the 08819820fefc baseline update, and LBSE no longer matches it.
-svg/foreignObject/filter.html [ ImageOnlyFailure ]
-
-###############
-# Flaky tests #
-###############
-
-imported/mozilla/svg/dynamic-mask-contents-01.svg                                                                                            [ Pass ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-content/element-replacement-dynamic.html                                                             [ Pass ImageOnlyFailure ]
-svg/as-image/svg-as-image-pattern-scale.html                                                                                                 [ Pass ImageOnlyFailure ]
+# This old Blink test expects <foreignObject> not to isolate blending. LBSE isolates there on purpose and passes the WPT test
+# imported/w3c/web-platform-tests/svg/extensibility/foreignObject/isolation-with-svg.html, which expects the opposite.
+imported/blink/css3/blending/svg-isolation-foreign-no-isolation.html [ ImageOnlyFailure ]
 
 ###############
 #  OVERRIDES  #
@@ -194,6 +183,7 @@ svg/compositing/foreground-layer-mixed-svg-and-foreignobject-composited.html    
 svg/compositing/foreground-layer-multiple-foreignobjects-composited.html                                          [ Pass ]
 svg/compositing/transform-change-repainting-no-viewBox-repaintRects.html                                          [ Pass ]
 svg/compositing/transform-change-repainting-viewBox-repaintRects.html                                             [ Pass ]
+svg/custom/pattern-content-inheritance-cycle.svg                                                                  [ Pass ]
 svg/filters/feImage-filterUnits-objectBoundingBox-primitiveUnits-userSpaceOnUse.svg                               [ Pass ]
 svg/transforms/layout-tiny-elements-in-scaled-group.svg                                                           [ Pass ]
 svg/transforms/rotation-origin-in-small-units.svg                                                                 [ Pass ]
