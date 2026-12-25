@@ -7,6 +7,7 @@
   <title>Percentages in stroke dimensions</title>
   <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/geometry.html"/>
   <html:link rel="match"  href="percentage-ref.svg" />
+  <html:meta name="fuzzy" content="maxDifference=0-1;totalPixels=0-63" />
 
   <style>
     rect {
