@@ -29,6 +29,7 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SelectionGeometry.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/Vector.h>
@@ -46,7 +47,7 @@ namespace WebKit {
 struct WebAutocorrectionData {
     WebAutocorrectionData() = default;
     WebAutocorrectionData(Vector<WebCore::SelectionGeometry>&& textSelectionGeometries, std::optional<String>&& fontName, double pointSize, double weight);
-    WebAutocorrectionData(const Vector<WebCore::SelectionGeometry>& textSelectionGeometries, const RetainPtr<UIFont>&);
+    WEBKIT_SHARED_EXPORT WebAutocorrectionData(const Vector<WebCore::SelectionGeometry>& textSelectionGeometries, const RetainPtr<UIFont>&);
 
     std::optional<String> fontName() const;
     double fontPointSize() const;

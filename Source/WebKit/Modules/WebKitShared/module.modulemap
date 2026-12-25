@@ -1,0 +1,93 @@
+// Only WebKitShared's Swift include path has this map. WebKit_Internal covers the same headers for everything else,
+// and its headers need WebKit's own build.
+module WebKitShared_Internal [system] {
+    module FrameInfoData {
+        requires cplusplus20
+        header "../../Shared/FrameInfoData.h"
+        export *
+    }
+
+    module JSHandleInfo {
+        requires cplusplus20
+        header "../../Shared/JSHandleInfo.h"
+        export *
+    }
+
+    module JavaScriptEvaluationResult {
+        requires cplusplus20
+        header "../../Shared/JavaScriptEvaluationResult.h"
+        export *
+    }
+
+    module JavaScriptEvaluationResultCxxInteropSupport {
+        requires cplusplus23
+        header "../../Shared/JavaScriptEvaluationResultCxxInteropSupport.h"
+        export *
+    }
+
+    module MessageReceiver {
+        requires cplusplus20
+        header "../../Platform/IPC/MessageReceiver.h"
+        export *
+    }
+
+    module RunJavaScriptParameters {
+        requires cplusplus23
+        header "../../Shared/RunJavaScriptParameters.h"
+        export *
+    }
+
+    module RunJavaScriptResult {
+        requires cplusplus20
+        header "../../Shared/RunJavaScriptResult.h"
+        export *
+    }
+
+    module StreamServerConnection {
+        requires cplusplus20
+        header "../../Platform/IPC/StreamServerConnection.h"
+        export *
+    }
+
+    module SwiftCoding {
+        requires cplusplus20
+        header "../../Platform/IPC/SwiftCoding.h"
+        export *
+    }
+
+    module TransferString {
+        requires cplusplus23
+        header "../../Platform/IPC/TransferString.h"
+        export *
+    }
+
+    module WKMaterialHostingSupport {
+        header "../../Platform/cocoa/WKMaterialHostingSupport.h"
+        export *
+        requires objc
+    }
+
+    module WKStageModeOrbitSimulator {
+        header "../../Shared/Model/WKStageModeOrbitSimulator.h"
+        export *
+        requires objc
+    }
+
+    module WKSurroundingsEffect {
+        header "../../Platform/spi/visionos/WKSurroundingsEffect.h"
+        export *
+        requires objc
+    }
+
+    module WebFrameMetrics {
+        requires cplusplus20
+        header "../../Shared/WebFrameMetrics.h"
+        export *
+    }
+
+    module WebKitShared_Internal_Cxx {
+        header "WebKitSharedInternalCxx.h"
+        export *
+        requires cplusplus20
+    }
+}

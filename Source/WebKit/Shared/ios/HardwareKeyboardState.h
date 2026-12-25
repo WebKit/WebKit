@@ -27,6 +27,8 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#include "WebKitSharedExportMacros.h"
+
 namespace WebKit {
 
 struct HardwareKeyboardState {
@@ -37,8 +39,8 @@ struct HardwareKeyboardState {
     bool operator==(const HardwareKeyboardState&) const = default;
 };
 
-HardwareKeyboardState currentHardwareKeyboardState();
-void setHardwareKeyboardState(HardwareKeyboardState);
+WEBKIT_SHARED_EXPORT HardwareKeyboardState currentHardwareKeyboardState();
+WEBKIT_SHARED_EXPORT void setHardwareKeyboardState(HardwareKeyboardState);
 
 } // namespace WebKit
 

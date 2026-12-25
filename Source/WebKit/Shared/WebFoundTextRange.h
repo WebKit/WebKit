@@ -75,7 +75,7 @@ struct WebFoundTextRange {
     WEBKIT_SHARED_EXPORT bool operator==(const WebFoundTextRange& other) const;
 };
 
-TextStream& operator<<(TextStream&, const WebFoundTextRange&);
+WEBKIT_SHARED_EXPORT TextStream& operator<<(TextStream&, const WebFoundTextRange&);
 TextStream& operator<<(TextStream&, const WebFoundTextRange::DOMData&);
 TextStream& operator<<(TextStream&, const WebFoundTextRange::PDFData&);
 TextStream& operator<<(TextStream&, const WebFoundTextRange::CueData&);

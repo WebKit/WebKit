@@ -1025,10 +1025,11 @@ def forward_declarations_and_headers(receiver):
         class_name = receiver.name
         weak_ref_class = class_name + 'WeakRef'
         forwarder_class = receiver.name + 'MessageForwarder'
-        handler_namespace_name = 'WebKit'  # hard coded for now
+        # Swift declarations are in a C++ namespace named after their Swift module.
+        handler_namespace_name = receiver.swift_module
         swift_extra_types_by_namespace[handler_namespace_name].add(('class', weak_ref_class))
         swift_extra_types_by_namespace[handler_namespace_name].add(('class', class_name))
-        swift_extra_types_by_namespace[handler_namespace_name].add(('class', forwarder_class))
+        swift_extra_types_by_namespace['WebKit'].add(('class', forwarder_class))
         result += '\n'.join([forward_declarations_for_namespace(namespace, types) for (namespace, types) in sorted(swift_extra_types_by_namespace.items())])
 
     if_swift_enabled(receiver, result, append_extra_swift_forward_declarations, None)
@@ -1116,7 +1117,7 @@ def generate_messages_header(receiver):
     def append_message_forwarder_class_for_swift(result):
         class_name = receiver.name
         weak_ref_class = class_name + 'WeakRef'
-        handler_namespace = 'WebKit'  # hard-coded for now
+        handler_namespace = receiver.swift_module
         forwarder_class = receiver.name + 'MessageForwarder'
         ref_forwarder_class = 'Ref' + forwarder_class
 
@@ -1125,7 +1126,7 @@ def generate_messages_header(receiver):
             if message.has_attribute(SYNCHRONOUS_ATTRIBUTE):
                 sync_messages.append(message)
 
-        result.append('namespace ' + handler_namespace + ' {\n\n')
+        result.append('namespace WebKit {\n\n')
         is_stream = receiver.has_attribute(STREAM_ATTRIBUTE)
         if is_stream:
             result.append('class ' + forwarder_class + ' final : public IPC::StreamMessageReceiver {\n')
@@ -1303,11 +1304,19 @@ def swift_type_aliases(receiver):
     return aliases
 
 
+# A Swift declaration's name in C++ code in namespace WebKit. Swift exposes declarations in a C++ namespace named after
+# their Swift module.
+def swift_cxx_name(receiver, name):
+    if receiver.swift_module == 'WebKit':
+        return name
+    return '%s::%s' % (receiver.swift_module, name)
+
+
 # The generated trampoline that catches a failed message check on behalf of a throwing Swift handler.
 # It lives on <Receiver>WeakRef because Swift does not export extension members to C++ and a
 # generator cannot add members to the hand-written receiver class.
 def swift_trampoline_function(receiver, message):
-    return '%sWeakRef::dispatch%s' % (receiver.name, message.name)
+    return '%s::dispatch%s' % (swift_cxx_name(receiver, receiver.name + 'WeakRef'), message.name)
 
 
 # The object the generated C++ dispatches through, and the function it calls on it.
@@ -2350,6 +2359,34 @@ def generate_target_and_enabled_by_statements(receiver, messages):
     return result
 
 
+def append_js_value_for_decoded_message_specializations(receiver, result):
+    result.append('#if ENABLE(IPC_TESTING_API)\n')
+    result.append('\n')
+    result.append('namespace IPC {\n')
+    result.append('\n')
+    for condition, messages in itertools.groupby(receiver.messages, lambda m: m.condition):
+        if condition:
+            result.append('#if %s\n' % condition)
+        for message in messages:
+            result.append('template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::%s_%s>(JSC::JSGlobalObject* globalObject, Decoder& decoder)\n' % (receiver.name, message.name))
+            result.append('{\n')
+            result.append('    return jsValueForDecodedArguments<Messages::%s::%s::%s>(globalObject, decoder);\n' % (receiver.name, message.name, 'Arguments'))
+            result.append('}\n')
+            has_reply = message.reply_parameters is not None
+            if has_reply:
+                result.append('template<> std::optional<JSC::JSValue> jsValueForDecodedMessageReply<MessageName::%s_%s>(JSC::JSGlobalObject* globalObject, Decoder& decoder)\n' % (receiver.name, message.name))
+                result.append('{\n')
+                result.append('    return jsValueForDecodedArguments<Messages::%s::%s::%s>(globalObject, decoder);\n' % (receiver.name, message.name, 'ReplyArguments'))
+                result.append('}\n')
+        if condition:
+            result.append('#endif\n')
+    result.append('\n')
+    result.append('}\n')
+    result.append('\n')
+    result.append('#endif\n')
+    result.append('\n')
+
+
 def generate_message_handler(receiver):
     header_conditions = {
         '"%s"' % messages_header_filename(receiver): [None],
@@ -2371,13 +2408,15 @@ def generate_message_handler(receiver):
     if receiver.receiver_name:
         result.append('#include "%s.h"\n\n' % receiver.receiver_name)
     else:
-        if_swift_enabled(receiver, result, lambda x: x.append('#include "%s.h" // NOLINT\n' % 'Shared/WebKit-Swift'), lambda x: x.append('#include "%s.h"\n\n' % receiver.name))
+        if_swift_enabled(receiver, result, lambda x: x.append('#include "Shared/%s-Swift.h" // NOLINT\n' % receiver.swift_module), lambda x: x.append('#include "%s.h"\n\n' % receiver.name))
     result += generate_header_includes_from_conditions(header_conditions)
     result.append('\n')
 
-    result.append('#if ENABLE(IPC_TESTING_API)\n')
-    result.append('#include "JSIPCBinding.h"\n')
-    result.append("#endif\n\n")
+    # MessageArgumentJSValues.cpp, in WebKit, converts the messages of receivers in WebKitShared.
+    if not receiver.in_webkit_shared:
+        result.append('#if ENABLE(IPC_TESTING_API)\n')
+        result.append('#include "JSIPCBinding.h"\n')
+        result.append("#endif\n\n")
 
     result.append('namespace %s {\n\n' % receiver.namespace)
 
@@ -2471,24 +2510,24 @@ def generate_message_handler(receiver):
 
         result.append('\n')
         # Workaround for rdar://163107752
-        result.append('static std::unique_ptr<%s> make%sWeakRefUniquePtr(%s* WTF_NONNULL handler)\n' % (weak_ref_class, class_name, weak_ref_class))
+        result.append('static std::unique_ptr<%s> make%sWeakRefUniquePtr(%s* WTF_NONNULL handler)\n' % (swift_cxx_name(receiver, weak_ref_class), class_name, swift_cxx_name(receiver, weak_ref_class)))
         result.append('{\n')
-        result.append('    auto newRef = _impl::_impl_%s::makeRetained(handler);\n' % (weak_ref_class))
-        result.append('    return WTF::makeUniqueWithoutFastMallocCheck<%s>(newRef);\n' % (weak_ref_class))
+        result.append('    auto newRef = %s::makeRetained(handler);\n' % swift_cxx_name(receiver, '_impl::_impl_' + weak_ref_class))
+        result.append('    return WTF::makeUniqueWithoutFastMallocCheck<%s>(newRef);\n' % swift_cxx_name(receiver, weak_ref_class))
         result.append('}\n')
         result.append('\n')
 
-        result.append('%s::%s(%s* WTF_NONNULL target)\n' % (forwarder_class, forwarder_class, weak_ref_class))
+        result.append('%s::%s(%s* WTF_NONNULL target)\n' % (forwarder_class, forwarder_class, swift_cxx_name(receiver, weak_ref_class)))
         result.append('    : m_handler(make%sWeakRefUniquePtr(target))\n' % (class_name))
         result.append('{\n')
         result.append('}\n')
         result.append('\n')
 
-        result.append('std::unique_ptr<%s> %s::getMessageTarget()\n' % (class_name, forwarder_class))
+        result.append('std::unique_ptr<%s> %s::getMessageTarget()\n' % (swift_cxx_name(receiver, class_name), forwarder_class))
         result.append('{\n')
         result.append('    auto target = m_handler->getMessageTarget();\n')
         result.append('    if (target)\n')
-        result.append('        return WTF::makeUniqueWithoutFastMallocCheck<%s>(target.get());\n' % (class_name))
+        result.append('        return WTF::makeUniqueWithoutFastMallocCheck<%s>(target.get());\n' % swift_cxx_name(receiver, class_name))
         result.append('    return nullptr;\n')
         result.append('}\n')
         result.append('\n')
@@ -2517,31 +2556,8 @@ def generate_message_handler(receiver):
     if_swift_enabled(receiver, result, append_complete_with_default_reply_definitions, None)
 
     result.append('\n')
-    result.append('#if ENABLE(IPC_TESTING_API)\n')
-    result.append('\n')
-    result.append('namespace IPC {\n')
-    result.append('\n')
-    for condition, messages in itertools.groupby(receiver.messages, lambda m: m.condition):
-        if condition:
-            result.append('#if %s\n' % condition)
-        for message in messages:
-            result.append('template<> std::optional<JSC::JSValue> jsValueForDecodedMessage<MessageName::%s_%s>(JSC::JSGlobalObject* globalObject, Decoder& decoder)\n' % (receiver.name, message.name))
-            result.append('{\n')
-            result.append('    return jsValueForDecodedArguments<Messages::%s::%s::%s>(globalObject, decoder);\n' % (receiver.name, message.name, 'Arguments'))
-            result.append('}\n')
-            has_reply = message.reply_parameters is not None
-            if has_reply:
-                result.append('template<> std::optional<JSC::JSValue> jsValueForDecodedMessageReply<MessageName::%s_%s>(JSC::JSGlobalObject* globalObject, Decoder& decoder)\n' % (receiver.name, message.name))
-                result.append('{\n')
-                result.append('    return jsValueForDecodedArguments<Messages::%s::%s::%s>(globalObject, decoder);\n' % (receiver.name, message.name, 'ReplyArguments'))
-                result.append('}\n')
-        if condition:
-            result.append('#endif\n')
-    result.append('\n')
-    result.append('}\n')
-    result.append('\n')
-    result.append('#endif\n')
-    result.append('\n')
+    if not receiver.in_webkit_shared:
+        append_js_value_for_decoded_message_specializations(receiver, result)
 
     if receiver.condition:
         result.append('\n')
@@ -2583,7 +2599,10 @@ def generate_swift_message_handler(receiver):
         result.append('#if %s\n' % convert_enable_macros_to_swift_syntax(receiver.condition))
     if receiver.swift_receiver_build_enabled_by:
         result.append('#if ENABLE_%s\n' % (receiver.swift_receiver_build_enabled_by))
-    result.append('import WebKit_Internal\n')
+    if receiver.swift_module == 'WebKitShared':
+        result.append('import WebKitShared_Internal\n')
+    else:
+        result.append('import WebKit_Internal\n')
     if receiver.condition:
         result.append('#endif\n')
     if receiver.swift_receiver_build_enabled_by:
@@ -2839,11 +2858,11 @@ def generate_message_names_header(receivers):
     result.append('    std::span<const uint16_t> indices;\n')
     result.append('};\n')
     result.append('\n')
-    result.append('const MessageTable& completeMessageTable();\n')
+    result.append('WEBKIT_SHARED_EXPORT const MessageTable& completeMessageTable();\n')
     for process in PER_PROCESS_MESSAGE_TABLES:
         if process_message_table_condition(process):
             result.append('#if %s\n' % process_message_table_condition(process))
-        result.append('const MessageTable& %s();\n' % process_message_table_function(process))
+        result.append('WEBKIT_SHARED_EXPORT const MessageTable& %s();\n' % process_message_table_function(process))
         if process_message_table_condition(process):
             result.append('#endif\n')
     result.append('\n')
@@ -2895,8 +2914,8 @@ def generate_message_names_header(receivers):
     result.append('}\n')
     result.append('\n')
     result.append('ASCIILiteral processLiteral(ProcessName);\n')
-    result.append('ASCIILiteral dispatchedFrom(MessageName);\n')
-    result.append('ASCIILiteral dispatchedTo(MessageName);\n')
+    result.append('WEBKIT_SHARED_EXPORT ASCIILiteral dispatchedFrom(MessageName);\n')
+    result.append('WEBKIT_SHARED_EXPORT ASCIILiteral dispatchedTo(MessageName);\n')
     result.append('\n')
     result.append('} // namespace IPC\n')
     result.append('\n')
@@ -3104,7 +3123,10 @@ def generate_js_value_conversion_function(result, receivers, function_name, deco
                     result.append('#if %s' % message.condition)
             previous_message_condition = message.condition
             result.append('    case MessageName::%s_%s:' % (receiver.name, message.name))
-            result.append('        return %s<MessageName::%s_%s>(globalObject, decoder);' % (decoder_function_name, receiver.name, message.name))
+            if receiver.in_webkit_shared:
+                result.append('        return jsValueForDecodedArguments<Messages::%s::%s::%s>(globalObject, decoder);' % (receiver.name, message.name, argument_type))
+            else:
+                result.append('        return %s<MessageName::%s_%s>(globalObject, decoder);' % (decoder_function_name, receiver.name, message.name))
         if previous_message_condition:
             result.append('#endif')
         if receiver.condition:
@@ -3204,6 +3226,26 @@ def generate_message_argument_description_implementation(receivers, receiver_hea
     return '\n'.join(result)
 
 
+# This file converts the messages of receivers in WebKitShared itself, so it needs what their own files would include.
+def webkit_shared_receiver_includes(receivers):
+    result = []
+    for receiver in receivers:
+        if not receiver.in_webkit_shared:
+            continue
+        if not result:
+            result.append('#include "Decoder.h" // NOLINT')
+        header_conditions = {
+            '"%s"' % messages_header_filename(receiver): [None],
+        }
+        collect_header_conditions_for_receiver(receiver, header_conditions)
+        if receiver.condition:
+            result.append('#if %s' % receiver.condition)
+        result += [line.rstrip('\n') for line in generate_header_includes_from_conditions(header_conditions)]
+        if receiver.condition:
+            result.append('#endif')
+    return result
+
+
 # Separate from the argument descriptions, which IPC logging needs without every process's message receivers.
 def generate_message_argument_js_value_implementation(receivers):
     result = []
@@ -3216,6 +3258,10 @@ def generate_message_argument_js_value_implementation(receivers):
     result.append('')
     result.append('#if ENABLE(IPC_TESTING_API)')
     result.append('')
+    webkit_shared_includes = webkit_shared_receiver_includes(receivers)
+    if webkit_shared_includes:
+        result += webkit_shared_includes
+        result.append('')
     result.append('namespace IPC {')
     result.append('')
 

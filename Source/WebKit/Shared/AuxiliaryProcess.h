@@ -106,11 +106,13 @@ public:
 
 #if PLATFORM(COCOA)
     void setApplicationIsDaemon();
-    void launchServicesCheckIn();
     void setQOS(int latencyQOS, int throughputQOS);
 #endif
 
+#if PLATFORM(MAC) || PLATFORM(MACCATALYST)
+    void launchServicesCheckIn();
     static void applySandboxProfileForDaemon(const String& profilePath, const String& userDirectorySuffix);
+#endif
 
     IPC::Connection* parentProcessConnection() const LIFETIME_BOUND { return m_connection.get(); }
 

@@ -30,16 +30,13 @@
 #import "AuxiliaryProcess.h"
 #import "WebKit2Initialize.h"
 #import "WebKitSharedExportMacros.h"
+#import "WebPageProxyIdentifier.h"
 #import <JavaScriptCore/ExecutableAllocator.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/OSObjectPtr.h>
 #import <wtf/Threading.h>
 #import <wtf/WTFProcess.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
-
-#if !USE(RUNNINGBOARD)
-#import <wtf/darwin/XPCExtras.h>
-#endif
 
 // FIXME: This should be moved to an SPI header.
 #if USE(APPLE_INTERNAL_SDK)
@@ -57,7 +54,12 @@ namespace WebKit {
 
 class WEBKIT_SHARED_EXPORT XPCServiceInitializerDelegate {
 public:
-    XPCServiceInitializerDelegate(OSObjectPtr<xpc_connection_t>, xpc_object_t initializerMessage);
+    // Inline, since InstallAPI parses this header as ARC, which mangles OSObjectPtr<xpc_connection_t> differently.
+    XPCServiceInitializerDelegate(OSObjectPtr<xpc_connection_t> connection, xpc_object_t initializerMessage)
+        : m_connection(WTF::move(connection))
+        , m_initializerMessage(initializerMessage)
+    {
+    }
 
     virtual ~XPCServiceInitializerDelegate();
 
@@ -86,7 +88,7 @@ void initializeAuxiliaryProcess(AuxiliaryProcessInitializationParameters&& param
 }
 
 #if !USE(RUNNINGBOARD)
-void setOSTransaction(OSObjectPtr<os_transaction_t>&&);
+WEBKIT_SHARED_EXPORT void beginOSTransaction();
 #endif
 
 enum class EnableLockdownMode: bool { No, Yes };
@@ -105,9 +107,7 @@ void XPCServiceInitializer(OSObjectPtr<xpc_connection_t> connection, xpc_object_
     // so ensure that we have an outstanding transaction here. This is not needed when using
     // RunningBoard because the UIProcess takes process assertions on behalf of its child processes.
 #if !USE(RUNNINGBOARD)
-    // Supress this warning for when this header file is included in WKWebProcess.cpp
-    // since os_transaction_create's annotation is only effective in Objective-C files.
-    SUPPRESS_RETAINPTR_CTOR_ADOPT setOSTransaction(adoptOSObject(os_transaction_create("WebKit XPC Service")));
+    beginOSTransaction();
 #endif
 
     AuxiliaryProcessInitializationParameters parameters;
@@ -166,6 +166,9 @@ void XPCServiceInitializer(OSObjectPtr<xpc_connection_t> connection, xpc_object_
     if (parameters.extraInitializationData.contains("always-runs-at-background-priority"_s))
         Thread::setGlobalMaxQOSClass(QOS_CLASS_UTILITY);
 #endif
+
+    // Each image has its own copy of this flag; AuxiliaryProcess::initialize() sets WebKitShared's.
+    WebPageProxyIdentifier::enableGenerationProtection();
 
     initializeAuxiliaryProcess<XPCServiceType>(WTF::move(parameters));
 }

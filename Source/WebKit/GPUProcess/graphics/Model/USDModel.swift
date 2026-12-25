@@ -25,6 +25,7 @@ import CoreGraphics
 import Metal
 import OSLog
 @_spi(WebKitSwift) import WebKit
+@_spi(WebKitSwift) import WebKitShared
 import simd
 
 typealias NodeIdentifier = UInt64

@@ -25,7 +25,7 @@
 
 import Foundation
 import NewCodable
-import WebKit_Internal
+import WebKitShared_Internal
 
 struct JavaScriptEvaluationFieldDecoder: CommonFieldDecoder {
     var string: String

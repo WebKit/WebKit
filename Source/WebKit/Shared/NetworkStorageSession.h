@@ -232,8 +232,8 @@ public:
 #endif
 
 #if ENABLE(APP_BOUND_DOMAINS)
-    void setAppBoundDomains(HashSet<WebCore::RegistrableDomain>&&);
-    void resetAppBoundDomains();
+    WEBKIT_SHARED_EXPORT void setAppBoundDomains(HashSet<WebCore::RegistrableDomain>&&);
+    WEBKIT_SHARED_EXPORT void resetAppBoundDomains();
 #endif
 
 #if ENABLE(MANAGED_DOMAINS)

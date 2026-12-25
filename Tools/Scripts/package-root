@@ -79,7 +79,7 @@ setConfiguration();
 
 my $platform = xcodeSDKPlatformName();
 
-my @privateFrameworks = qw(WebGPU);
+my @privateFrameworks = qw(WebGPU WebKitShared);
 my @publicFrameworks = qw(JavaScriptCore WebKit);
 my @platformDependentFrameworks = qw(WebCore WebKitLegacy);
 my @extensions = qw(GPUExtension NetworkingExtension WebContentCaptivePortalExtension WebContentEnhancedSecurityExtension WebContentExtension);

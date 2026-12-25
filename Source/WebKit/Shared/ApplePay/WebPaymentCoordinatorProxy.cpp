@@ -447,6 +447,16 @@ bool WebPaymentCoordinatorProxy::canAbort() const
     }
 }
 
+void WebPaymentCoordinatorProxy::ref() const
+{
+    RefCounted::ref();
+}
+
+void WebPaymentCoordinatorProxy::deref() const
+{
+    RefCounted::deref();
+}
+
 void WebPaymentCoordinatorProxy::webProcessExited()
 {
     if (m_state != State::Idle)

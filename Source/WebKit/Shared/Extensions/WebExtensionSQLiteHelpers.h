@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+
 #include "WebExtensionSQLiteDatabase.h"
 #include "WebExtensionSQLiteDatatypeTraits.h"
 #include "WebExtensionSQLiteStatement.h"
@@ -336,3 +338,5 @@ using WebKit::SQLiteIsExecutionError;
 using WebKit::SQLiteStatementBindAllParameters;
 
 #pragma GCC visibility pop
+
+#endif // ENABLE(WK_WEB_EXTENSIONS)

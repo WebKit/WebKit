@@ -27,6 +27,7 @@
 
 #if ENABLE(EXTENSION_CAPABILITIES)
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/RetainPtr.h>
 #include <wtf/text/WTFString.h>
 
@@ -37,7 +38,7 @@ namespace WebKit {
 
 using PlatformGrant = RetainPtr<BEProcessCapabilityGrant>;
 
-class ExtensionCapabilityGrant {
+class WEBKIT_SHARED_EXPORT ExtensionCapabilityGrant {
 public:
     ExtensionCapabilityGrant() = default;
     ExtensionCapabilityGrant(ExtensionCapabilityGrant&&) = default;

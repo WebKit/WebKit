@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+
 #include "APIData.h"
 #include "APIError.h"
 #include "WebExtensionSQLiteStatement.h"
@@ -87,3 +89,5 @@ private:
 };
 
 }; // namespace WebKit
+
+#endif // ENABLE(WK_WEB_EXTENSIONS)

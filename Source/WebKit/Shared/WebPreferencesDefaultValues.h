@@ -131,11 +131,11 @@ WEBKIT_SHARED_EXPORT void setLiquidGlassEnabled(bool);
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-bool defaultPassiveTouchListenersAsDefaultOnDocument();
-bool defaultShouldPrintBackgrounds();
-bool defaultUseAsyncUIKitInteractions();
-bool defaultWriteRichTextDataWhenCopyingOrDragging();
-bool defaultTextAutosizingUsesIdempotentMode();
+WEBKIT_SHARED_EXPORT bool defaultPassiveTouchListenersAsDefaultOnDocument();
+WEBKIT_SHARED_EXPORT bool defaultShouldPrintBackgrounds();
+WEBKIT_SHARED_EXPORT bool defaultUseAsyncUIKitInteractions();
+WEBKIT_SHARED_EXPORT bool defaultWriteRichTextDataWhenCopyingOrDragging();
+WEBKIT_SHARED_EXPORT bool defaultTextAutosizingUsesIdempotentMode();
 #endif
 
 #if ENABLE(FULLSCREEN_API)
@@ -152,12 +152,12 @@ WEBKIT_SHARED_EXPORT bool defaultTextInputClientSelectionUpdatesEnabled();
 
 #if ENABLE(MEDIA_STREAM)
 NODELETE WEBKIT_SHARED_EXPORT bool defaultCaptureAudioInGPUProcessEnabled();
-NODELETE bool defaultManageCaptureStatusBarInGPUProcessEnabled();
+NODELETE WEBKIT_SHARED_EXPORT bool defaultManageCaptureStatusBarInGPUProcessEnabled();
 NODELETE WEBKIT_SHARED_EXPORT double defaultInactiveMediaCaptureStreamRepromptWithoutUserGestureIntervalInMinutes();
 #endif
 
 #if ENABLE(MEDIA_SOURCE) && PLATFORM(IOS_FAMILY)
-bool defaultMediaSourceEnabled();
+WEBKIT_SHARED_EXPORT bool defaultMediaSourceEnabled();
 #endif
 
 #if ENABLE(MEDIA_SOURCE)
@@ -191,19 +191,19 @@ WEBKIT_SHARED_EXPORT bool uiProcessMayPresentDigitalCredentials();
 #endif
 
 #if ENABLE(APPLE_PAY) && PLATFORM(APPLETV)
-bool defaultApplePayEnabled();
+WEBKIT_SHARED_EXPORT bool defaultApplePayEnabled();
 #endif
 
 #if HAVE(AVEXPERIENCECONTROLLER)
-bool defaultAVExperienceControllerFullscreenEnabled();
+WEBKIT_SHARED_EXPORT bool defaultAVExperienceControllerFullscreenEnabled();
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-bool defaultAutomaticLiveResizeEnabled();
-bool defaultAutomaticallyAdjustsViewScaleUsingMinimumEffectiveDeviceWidth();
+WEBKIT_SHARED_EXPORT bool defaultAutomaticLiveResizeEnabled();
+WEBKIT_SHARED_EXPORT bool defaultAutomaticallyAdjustsViewScaleUsingMinimumEffectiveDeviceWidth();
 double defaultLayoutViewportHeightExpansionFactor();
-bool defaultVisuallyContiguousBidiTextSelectionEnabled();
-bool defaultBidiContentAwarePasteEnabled();
+WEBKIT_SHARED_EXPORT bool defaultVisuallyContiguousBidiTextSelectionEnabled();
+WEBKIT_SHARED_EXPORT bool defaultBidiContentAwarePasteEnabled();
 #endif
 
 #if PLATFORM(COCOA)
@@ -218,7 +218,7 @@ WEBKIT_SHARED_EXPORT bool defaultRunningBoardThrottlingEnabled();
 WEBKIT_SHARED_EXPORT bool defaultShouldDropNearSuspendedAssertionAfterDelay();
 WEBKIT_SHARED_EXPORT bool defaultShouldTakeNearSuspendedAssertion();
 WEBKIT_SHARED_EXPORT bool defaultShowModalDialogEnabled();
-NODELETE bool defaultLinearMediaPlayerEnabled();
+NODELETE WEBKIT_SHARED_EXPORT bool defaultLinearMediaPlayerEnabled();
 WEBKIT_SHARED_EXPORT bool defaultUnloadEventEnabled();
 
 NODELETE WEBKIT_SHARED_EXPORT bool defaultShouldEnableScreenOrientationAPI();
@@ -240,7 +240,7 @@ NODELETE WEBKIT_SHARED_EXPORT bool defaultDeviceOrientationPermissionAPIEnabled(
 #endif
 
 #if PLATFORM(APPLETV)
-bool defaultRequiresPageVisibilityForVideoToBeNowPlaying();
+WEBKIT_SHARED_EXPORT bool defaultRequiresPageVisibilityForVideoToBeNowPlaying();
 #endif
 
 NODELETE WEBKIT_SHARED_EXPORT bool defaultRequiresUserGestureToStartAudiblePlaybackWhenHidden();
@@ -264,7 +264,7 @@ WEBKIT_SHARED_EXPORT bool defaultSearchInputResultsAttributeEnabled();
 WEBKIT_SHARED_EXPORT bool defaultSiteIsolationEnabled();
 
 #if HAVE(SPATIAL_AUDIO_EXPERIENCE)
-bool defaultPreferSpatialAudioExperience();
+WEBKIT_SHARED_EXPORT bool defaultPreferSpatialAudioExperience();
 #endif
 
 NODELETE WEBKIT_SHARED_EXPORT bool defaultRTCEncodedStreamsQuirkEnabled();
@@ -277,7 +277,7 @@ WEBKIT_SHARED_EXPORT bool isSafariOrWebApp();
 
 WEBKIT_SHARED_EXPORT bool defaultTrustedTypesEnabled();
 
-NODELETE bool defaultGetBoundingClientRectZoomedEnabled();
+NODELETE WEBKIT_SHARED_EXPORT bool defaultGetBoundingClientRectZoomedEnabled();
 NODELETE WEBKIT_SHARED_EXPORT bool defaultFacebookLiveRecordingQuirkEnabled();
 WEBKIT_SHARED_EXPORT bool defaultFontFaceSetConstructorEnabled();
 

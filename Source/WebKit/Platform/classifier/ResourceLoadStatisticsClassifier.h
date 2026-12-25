@@ -50,7 +50,7 @@ protected:
     {
         return classifyWithVectorThreshold(subresourceUnderTopFrameDomainsCount, subresourceUniqueRedirectsToCount, subframeUnderTopFrameOriginsCount);
     }
-    NODELETE bool classifyWithVectorThreshold(unsigned, unsigned, unsigned);
+    NODELETE WEBKIT_SHARED_EXPORT bool classifyWithVectorThreshold(unsigned, unsigned, unsigned);
 };
 
 }

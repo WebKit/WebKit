@@ -43,7 +43,6 @@
 #import <Foundation/Foundation.h>
 #import <WebCore/LogInitialization.h>
 #import <WebCore/SQLiteFileSystem.h>
-#import <WebKit/Logging.h>
 #import <getopt.h>
 #import <pal/spi/cf/CFUtilitiesSPI.h>
 #import <pal/spi/cocoa/CoreServicesSPI.h>

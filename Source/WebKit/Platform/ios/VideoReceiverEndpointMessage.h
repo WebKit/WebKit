@@ -27,6 +27,7 @@
 
 #if ENABLE(VIDEO_TARGET)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/HTMLMediaElementIdentifier.h>
 #include <WebCore/MediaPlayerIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
@@ -39,11 +40,11 @@ namespace WebKit {
 
 class VideoReceiverEndpointMessage {
 public:
-    VideoReceiverEndpointMessage(std::optional<WebCore::ProcessIdentifier>, WebCore::HTMLMediaElementIdentifier, std::optional<WebCore::MediaPlayerIdentifier>, WebCore::VideoReceiverEndpoint, WebCore::VideoReceiverEndpointIdentifier);
+    WEBKIT_SHARED_EXPORT VideoReceiverEndpointMessage(std::optional<WebCore::ProcessIdentifier>, WebCore::HTMLMediaElementIdentifier, std::optional<WebCore::MediaPlayerIdentifier>, WebCore::VideoReceiverEndpoint, WebCore::VideoReceiverEndpointIdentifier);
 
     static ASCIILiteral messageName() { return "video-receiver-endpoint"_s; }
-    static VideoReceiverEndpointMessage decode(xpc_object_t);
-    OSObjectPtr<xpc_object_t> encode() const;
+    WEBKIT_SHARED_EXPORT static VideoReceiverEndpointMessage decode(xpc_object_t);
+    WEBKIT_SHARED_EXPORT OSObjectPtr<xpc_object_t> encode() const;
 
     std::optional<WebCore::ProcessIdentifier> processIdentifier() const { return m_processIdentifier; }
     WebCore::HTMLMediaElementIdentifier mediaElementIdentifier() const { return m_mediaElementIdentifier; }
@@ -61,11 +62,11 @@ private:
 
 class VideoReceiverSwapEndpointsMessage {
 public:
-    VideoReceiverSwapEndpointsMessage(std::optional<WebCore::ProcessIdentifier>, WebCore::HTMLMediaElementIdentifier, std::optional<WebCore::MediaPlayerIdentifier>, WebCore::HTMLMediaElementIdentifier, std::optional<WebCore::MediaPlayerIdentifier>);
+    WEBKIT_SHARED_EXPORT VideoReceiverSwapEndpointsMessage(std::optional<WebCore::ProcessIdentifier>, WebCore::HTMLMediaElementIdentifier, std::optional<WebCore::MediaPlayerIdentifier>, WebCore::HTMLMediaElementIdentifier, std::optional<WebCore::MediaPlayerIdentifier>);
 
     static ASCIILiteral messageName() { return "video-receiver-swap-endpoint"_s; }
-    static VideoReceiverSwapEndpointsMessage decode(xpc_object_t);
-    OSObjectPtr<xpc_object_t> encode() const;
+    WEBKIT_SHARED_EXPORT static VideoReceiverSwapEndpointsMessage decode(xpc_object_t);
+    WEBKIT_SHARED_EXPORT OSObjectPtr<xpc_object_t> encode() const;
 
     std::optional<WebCore::ProcessIdentifier> processIdentifier() const { return m_processIdentifier; }
     WebCore::HTMLMediaElementIdentifier sourceMediaElementIdentifier() const { return m_sourceMediaElementIdentifier; }

@@ -123,8 +123,6 @@ private:
     NODELETE const OptionSet<MessageFlags>& messageFlags() const LIFETIME_BOUND;
     NODELETE OptionSet<MessageFlags>& messageFlags() LIFETIME_BOUND;
 
-    void freeBufferIfNecessary();
-
     MessageName m_messageName;
     uint64_t m_destinationID;
 

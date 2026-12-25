@@ -27,6 +27,8 @@
 
 DECLARE_SYSTEM_HEADER
 
+#include <CoreFoundation/CoreFoundation.h>
+
 #if USE(APPLE_INTERNAL_SDK)
 
 // FIXME: Remove once rdar://131328679 is fixed and distributed.

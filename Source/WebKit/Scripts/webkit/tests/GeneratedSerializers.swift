@@ -24,7 +24,7 @@
 
 #if ENABLE_BACK_FORWARD_LIST_SWIFT || (ENABLE_IPC_TESTING_API && ENABLE_IPC_TESTING_SWIFT)
 
-import WebKit_Internal
+import WebKitShared_Internal
 
 extension IPCTypes {
     struct FrameIdentifier: IPCObjectIdentifier {

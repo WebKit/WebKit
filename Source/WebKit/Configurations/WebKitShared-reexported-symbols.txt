@@ -1,0 +1,31 @@
+# C++ and other symbols that WebKitShared defines and WebKit exported before Shared/ and Platform/ moved out of it.
+# WebKit keeps exporting them by re-exporting them; Scripts/generate-reexported-symbols-list.sh adds WK-prefixed
+# symbols by itself. One mangled symbol per line. A line starting with "-" drops a WK-prefixed symbol that WebKit's
+# headers don't declare, which InstallAPI would reject.
+
+-_OBJC_CLASS_$_WKMaterialHostingSupport
+-_OBJC_CLASS_$_WKObject
+-_OBJC_CLASS_$_WKStageModeOrbitSimulator
+-_OBJC_CLASS_$_WKSurroundingsEffectManager
+-_OBJC_CLASS_$_WKSurroundingsEffectWindow
+-_OBJC_METACLASS_$_WKMaterialHostingSupport
+-_OBJC_METACLASS_$_WKObject
+-_OBJC_METACLASS_$_WKStageModeOrbitSimulator
+-_OBJC_METACLASS_$_WKSurroundingsEffectManager
+-_OBJC_METACLASS_$_WKSurroundingsEffectWindow
+
+__Z13WKDataGetSpanPK12OpaqueWKData
+__ZN3IPC10messageLogEv
+__ZN3IPC18messageLogMetadataEv
+__ZN6WebKit11XPCEndpoint24sendEndpointToConnectionEPU24objcproto13OS_xpc_object8NSObject
+__ZN6WebKit11XPCEndpointC2Ev
+__ZN6WebKit12objectForKeyI12NSDictionaryEEPT_PS1_P11objc_objectbP10objc_class
+__ZN6WebKit12objectForKeyI5NSSetEEPT_P12NSDictionaryP11objc_objectbP10objc_class
+__ZN6WebKit12objectForKeyI7NSArrayEEPT_P12NSDictionaryP11objc_objectbP10objc_class
+__ZN6WebKit12objectForKeyI8NSStringEEPT_P12NSDictionaryP11objc_objectbP10objc_class
+__ZN6WebKit17XPCEndpointClient10connectionEv
+__ZN6WebKit17XPCEndpointClient11setEndpointEPU24objcproto13OS_xpc_object8NSObject
+__ZN6WebKit20EnvironmentUtilities22removeValuesEndingWithEPKcS2_
+__ZN6WebKit20EnvironmentUtilities22stripEntriesEndingWithEN3WTF10StringViewES2_
+__ZNK6WebKit11XPCEndpoint8endpointEv
+_ExtensionEventHandler

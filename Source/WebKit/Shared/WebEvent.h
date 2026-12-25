@@ -99,6 +99,6 @@ private:
     WebEventData m_data;
 };
 
-WTF::TextStream& operator<<(WTF::TextStream&, WebEventType);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, WebEventType);
 
 } // namespace WebKit

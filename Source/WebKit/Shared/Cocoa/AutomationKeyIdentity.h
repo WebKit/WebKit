@@ -27,9 +27,8 @@
 
 #if PLATFORM(COCOA)
 
-#import <objc/runtime.h>
-#import <wtf/RetainPtr.h>
-#import <wtf/cocoa/TypeCastsCocoa.h>
+#import "WebKitSharedExportMacros.h"
+#import <optional>
 #import <wtf/text/WTFString.h>
 
 // The DOM identity a WebDriver-synthesized key event should report, taken from the WebDriver key
@@ -45,34 +44,8 @@ struct Identity {
     bool isKeypad { false };
 };
 
-// Inline, so that every translation unit shares one address for the key.
-inline constexpr char associatedObjectKey { };
-
-static NSString * const keyKey = @"key";
-static NSString * const codeKey = @"code";
-static NSString * const isKeypadKey = @"isKeypad";
-
-inline void setIdentity(id event, const Identity& identity)
-{
-    objc_setAssociatedObject(event, &associatedObjectKey, @{
-        keyKey: identity.key.createNSString().get(),
-        codeKey: identity.code.createNSString().get(),
-        isKeypadKey: @(identity.isKeypad),
-    }, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
-inline std::optional<Identity> identity(id event)
-{
-    RetainPtr dictionary = dynamic_objc_cast<NSDictionary>(objc_getAssociatedObject(event, &associatedObjectKey));
-    if (!dictionary)
-        return std::nullopt;
-
-    return Identity {
-        dynamic_objc_cast<NSString>([dictionary objectForKey:keyKey]),
-        dynamic_objc_cast<NSString>([dictionary objectForKey:codeKey]),
-        static_cast<bool>([dynamic_objc_cast<NSNumber>([dictionary objectForKey:isKeypadKey]) boolValue]),
-    };
-}
+WEBKIT_SHARED_EXPORT void setIdentity(id event, const Identity&);
+std::optional<Identity> identity(id event);
 
 } // namespace WebKit::AutomationKeyIdentity
 

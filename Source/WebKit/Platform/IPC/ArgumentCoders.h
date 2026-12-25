@@ -29,6 +29,7 @@
 #include "Decoder.h"
 #include "Encoder.h"
 #include "GeneratedSerializers.h"
+#include "WebKitSharedExportMacros.h"
 #include <concepts>
 #include <expected>
 #include <utility>
@@ -893,6 +894,11 @@ template<> struct ArgumentCoder<String> {
     template<typename Decoder>
     static std::optional<String> decode(Decoder&);
 };
+
+// Specializations rather than explicit instantiations, which would be weak exports.
+template<> WEBKIT_SHARED_EXPORT void ArgumentCoder<String>::encode<Encoder>(Encoder&, const String&);
+template<> WEBKIT_SHARED_EXPORT void ArgumentCoder<String>::encode<StreamConnectionEncoder>(StreamConnectionEncoder&, const String&);
+template<> WEBKIT_SHARED_EXPORT std::optional<String> ArgumentCoder<String>::decode<Decoder>(Decoder&);
 
 // Encoded like String: a null string is a length of UINT_MAX, with no "is engaged" bool in front.
 template<> struct ArgumentCoder<RefPtr<StringImpl>> {
