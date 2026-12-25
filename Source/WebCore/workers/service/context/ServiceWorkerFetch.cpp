@@ -221,8 +221,9 @@ void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& gl
     };
     auto event = FetchEvent::create(*globalScope.globalObject(), eventNames().fetchEvent, WTF::move(init), Event::IsTrusted::Yes);
     if (isServiceWorkerNavigationPreloadEnabled) {
-        globalScope.addFetchEvent({ connectionIdentifier, fetchIdentifier }, event.get());
+        // addFetchEvent() may resolve preloadResponse right away, which needs the identifier.
         event->setNavigationPreloadIdentifier(fetchIdentifier);
+        globalScope.addFetchEvent({ connectionIdentifier, fetchIdentifier }, event.get());
     }
 
     CertificateInfo certificateInfo = globalScope.certificateInfo();

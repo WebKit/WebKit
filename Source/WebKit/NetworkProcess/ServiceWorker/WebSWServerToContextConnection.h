@@ -59,6 +59,7 @@ namespace WebKit {
 class NetworkConnectionToWebProcess;
 class NetworkProcess;
 class ServiceWorkerDownloadTask;
+class ServiceWorkerNavigationPreloader;
 class WebSWServerConnection;
 
 class WebSWServerToContextConnection final: public WebCore::SWServerToContextConnection, public IPC::MessageSender, public IPC::MessageReceiver {
@@ -90,6 +91,8 @@ public:
     void unregisterFetch(ServiceWorkerFetchTask&);
     void registerDownload(ServiceWorkerDownloadTask&);
     void unregisterDownload(ServiceWorkerDownloadTask&);
+    void addNavigationPreload(WebCore::SWServerConnectionIdentifier, WebCore::ServiceWorkerIdentifier, WebCore::FetchIdentifier, Ref<ServiceWorkerNavigationPreloader>&&);
+    RefPtr<ServiceWorkerNavigationPreloader> takeNavigationPreload(WebCore::FetchIdentifier);
 
     WebCore::ProcessIdentifier webProcessIdentifier() const final { return m_webProcessIdentifier; }
     NODELETE NetworkProcess* networkProcess();
@@ -143,6 +146,7 @@ private:
     void pendingStreamDataAvailable(WebCore::FetchIdentifier);
     void cancelPendingStreamUploadForwarding(WebCore::FetchIdentifier);
     void pendingStreamUploadNeedData(WebCore::FetchIdentifier);
+    void cancelNavigationPreload(WebCore::FetchIdentifier);
 
     void connectionClosed();
 
@@ -155,6 +159,7 @@ private:
     HashMap<WebCore::FetchIdentifier, WeakPtr<ServiceWorkerFetchTask>> m_ongoingFetches;
     HashMap<WebCore::FetchIdentifier, ThreadSafeWeakPtr<ServiceWorkerDownloadTask>> m_ongoingDownloads;
     HashMap<WebCore::FetchIdentifier, Ref<WebCore::PendingStreamState>> m_requestPendingStreamStates;
+    HashMap<WebCore::FetchIdentifier, Ref<ServiceWorkerNavigationPreloader>> m_navigationPreloads;
     bool m_isThrottleable { true };
     WebPageProxyIdentifier m_webPageProxyID;
     size_t m_processingFunctionalEventCount { 0 };
