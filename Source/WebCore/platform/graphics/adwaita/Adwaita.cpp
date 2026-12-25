@@ -71,13 +71,12 @@ void paintFocus(GraphicsContext& graphicsContext, const Path& path, const Color&
     graphicsContext.endTransparencyLayer();
 }
 
-void paintFocus(GraphicsContext& graphicsContext, const Vector<FloatRect>& rects, const Color& color, PaintRounded rounded)
+void paintFocus(GraphicsContext& graphicsContext, const Vector<FloatRect>& rects, const Color& color)
 {
     Path path;
     for (const auto& rect : rects) {
-        float radius = (rounded == PaintRounded::Yes) ? getRectRadius(rect, 0) : 2;
-
-        path.addRoundedRect(rect, { radius, radius });
+        if (!rect.isEmpty())
+            path.addRect(rect);
     }
     paintFocus(graphicsContext, path, color);
 }
