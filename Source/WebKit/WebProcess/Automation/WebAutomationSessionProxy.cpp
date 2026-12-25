@@ -2468,7 +2468,7 @@ static WebCore::IntRect snappedRectForBidiScreenshot(const WebCore::FloatRect& r
     return { x, y, maxX - x, maxY - y };
 }
 
-void WebAutomationSessionProxy::rectForBidiScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&, WebCore::IntSize&&)>&& completionHandler)
+void WebAutomationSessionProxy::rectForBidiScreenshot(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, const String& clipElementSharedId, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, CompletionHandler<void(std::optional<String>, WebCore::IntRect&&, WebCore::IntSize&&)>&& completionHandler)
 {
     // https://w3c.github.io/webdriver-bidi/#command-browsingContext-captureScreenshot
     auto errorType = [](Inspector::Protocol::Automation::ErrorMessage error) {
@@ -2517,7 +2517,21 @@ void WebAutomationSessionProxy::rectForBidiScreenshot(WebCore::PageIdentifier pa
 
     // https://w3c.github.io/webdriver-bidi/#rectangle-intersection
     auto rect = originRect;
-    if (clip) {
+    if (!clipElementSharedId.isNull()) {
+        RefPtr node = nodeForNodeHandle(*frame, clipElementSharedId);
+        if (!node)
+            return completionHandler(errorType(Inspector::Protocol::Automation::ErrorMessage::NodeNotFound), { }, { });
+
+        RefPtr element = dynamicDowncast<WebCore::Element>(*node);
+        if (!element || &element->document() != document.get())
+            return completionHandler(errorType(Inspector::Protocol::Automation::ErrorMessage::NodeIsNotAnElement), { }, { });
+
+        // The element's bounding box is in CSS pixels, relative to the viewport. Unlike a box clip, it is not
+        // relative to the origin rectangle: moving it by the viewport's scroll position gives its place in the document.
+        auto clipRect = frameView->clientToDocumentRect(element->boundingClientRect());
+        clipRect.scale(zoomFactor);
+        rect.intersect(clipRect);
+    } else if (clip) {
         // The clip is normalized, in CSS pixels, and relative to the origin rectangle.
         auto clipRect = *clip;
         clipRect.scale(zoomFactor);

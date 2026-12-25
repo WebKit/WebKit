@@ -4696,7 +4696,7 @@ static std::optional<String> base64EncodedBidiScreenshotData(const RefPtr<WebCor
     return base64EncodedData;
 }
 
-void WebAutomationSession::captureBidiScreenshot(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, const Inspector::Protocol::Automation::FrameHandle& frameHandle, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, const String& mimeType, std::optional<double>&& quality, CommandCallback<String>&& callback)
+void WebAutomationSession::captureBidiScreenshot(const Inspector::Protocol::Automation::BrowsingContextHandle& handle, const Inspector::Protocol::Automation::FrameHandle& frameHandle, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, const String& clipElementSharedId, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, const String& mimeType, std::optional<double>&& quality, CommandCallback<String>&& callback)
 {
     // https://w3c.github.io/webdriver-bidi/#get-a-navigable fails with "no such frame".
     auto page = webPageProxyForHandle(handle);
@@ -4741,7 +4741,7 @@ void WebAutomationSession::captureBidiScreenshot(const Inspector::Protocol::Auto
         });
 #endif
     };
-    page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::RectForBidiScreenshot(page->webPageIDInProcessForFrame(frameID), frameID, documentOrigin, WTF::move(clip), WTF::move(maxWidth), WTF::move(maxHeight)), WTF::move(completionHandler));
+    page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::RectForBidiScreenshot(page->webPageIDInProcessForFrame(frameID), frameID, documentOrigin, WTF::move(clip), clipElementSharedId, WTF::move(maxWidth), WTF::move(maxHeight)), WTF::move(completionHandler));
 }
 
 // The name of the console method that reported a message, or that would have reported it for messages that don't come

@@ -216,6 +216,7 @@ void BidiBrowsingContextAgent::captureScreenshot(const BrowsingContext& browsing
     }
 
     std::optional<WebCore::FloatRect> clip;
+    String clipElementSharedId;
     if (optionalClip) {
         // https://w3c.github.io/webdriver-bidi/#cddl-type-browsingcontextcliprectangle
         RefPtr clipTypeValue = optionalClip->getValue("type"_s);
@@ -229,19 +230,11 @@ void BidiBrowsingContextAgent::captureScreenshot(const BrowsingContext& browsing
             RefPtr element = elementValue->asObject();
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!element, InvalidParameter);
 
-            RefPtr sharedIdValue = element->getValue("sharedId"_s);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!sharedIdValue, MissingParameter);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!sharedIdValue->asString(), InvalidParameter);
-
-            // `handle` is an optional script.Handle (a string) on a script.SharedReference; reject
-            // a malformed one as `invalid argument` before the deferred node-resolution result.
-            // https://w3c.github.io/webdriver-bidi/#cddl-type-scriptsharedreference
-            if (RefPtr handleValue = element->getValue("handle"_s))
-                ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!handleValue->asString(), InvalidParameter);
-
-            // FIXME: resolve shared references once the BiDi script module supports node serialization.
-            // Until then, no shared reference can name a known node. <https://webkit.org/b/323423>
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR(NodeNotFound);
+            // The WebContent process that hosts the navigable's document deserializes the shared reference.
+            // https://w3c.github.io/webdriver-bidi/#deserialize-remote-reference
+            auto nodeHandle = session->nodeHandleForSharedReference(*element);
+            ASYNC_FAIL_IF_UNEXPECTED_RESULT(nodeHandle);
+            clipElementSharedId = WTF::move(*nodeHandle);
         } else if (clipType == "box"_s) {
             for (auto key : { "x"_s, "y"_s, "width"_s, "height"_s }) {
                 RefPtr value = optionalClip->getValue(key);
@@ -275,7 +268,7 @@ void BidiBrowsingContextAgent::captureScreenshot(const BrowsingContext& browsing
             ASYNC_FAIL_WITH_PREDEFINED_ERROR(InvalidParameter);
     }
 
-    session->captureBidiScreenshot(pageHandle, frameHandle, documentOrigin, WTF::move(clip), WTF::move(maxWidth), WTF::move(maxHeight), mimeType, WTF::move(formatQuality), WTF::move(callback));
+    session->captureBidiScreenshot(pageHandle, frameHandle, documentOrigin, WTF::move(clip), clipElementSharedId, WTF::move(maxWidth), WTF::move(maxHeight), mimeType, WTF::move(formatQuality), WTF::move(callback));
 }
 
 void BidiBrowsingContextAgent::close(const BrowsingContext& browsingContext, std::optional<bool>&& optionalPromptUnload, CommandCallback<void>&& callback)
