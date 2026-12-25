@@ -109,7 +109,6 @@ imported/w3c/web-platform-tests/html/dom/elements/the-innertext-and-outertext-pr
 imported/w3c/web-platform-tests/html/syntax/parsing/html-integration-point.html                                                                                [ Failure ]
 imported/w3c/web-platform-tests/intersection-observer/svg-group-target.html                                                                                    [ Failure ]
 imported/w3c/web-platform-tests/intersection-observer/svg-stroke-change.html                                                                                   [ Failure ]
-imported/w3c/web-platform-tests/paint-timing/fcp-only/fcp-svg.html                                                                                             [ Failure ]
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-001.html                                                                 [ Failure ]
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-002.html                                                                 [ Crash ]
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-003.html                                                                 [ Failure ]

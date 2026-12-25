@@ -342,7 +342,10 @@ void RenderSVGRoot::paintContentsAndDecorations(PaintInfo& paintInfo, const Layo
 
     GraphicsContext& context = paintInfo.context();
     if (context.detectingContentfulPaint()) {
-        for (auto& current : childrenOfType<RenderObject>(*this)) {
+        CheckedPtr viewportContainer = this->viewportContainer();
+        if (!viewportContainer || svgSVGElement().viewBoxDisablesPainting())
+            return;
+        for (auto& current : childrenOfType<RenderObject>(*viewportContainer)) {
             if (!current.isRenderSVGHiddenContainer()) {
                 context.setContentfulPaintDetected();
                 return;
