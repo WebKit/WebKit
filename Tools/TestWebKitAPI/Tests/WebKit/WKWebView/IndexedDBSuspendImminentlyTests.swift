@@ -24,16 +24,17 @@
 import CoreGraphics
 import Foundation
 private import TestWebKitAPILibrary
+private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 import Testing
 import WebKit
+private import WebKit_Private.WKProcessPoolPrivate
+private import WebKit_Private.WKWebViewPrivate
 private import WebKit_Private.WKWebViewPrivateForTesting
+private import WebKit_Private.WKWebsiteDataStorePrivate
+private import WebKit_Private._WKProcessPoolConfiguration
 
 import struct Foundation.URL
 import struct Swift.String
-
-#if WTF_PLATFORM_IOS_FAMILY
-private import WebKit_Private.WKWebsiteDataStorePrivate
-#endif
 
 // When a web content process is suspended, the IndexedDB server aborts the in-progress transactions of that process
 // that block transactions of other processes, and leaves its other transactions alone. When the Networking process is
@@ -464,6 +465,441 @@ struct IndexedDBSuspendImminentlyTests {
             firstWebView.setThrottleState(.foreground)
             try await firstWebView.callJavaScript { "stopTransaction = true" }
             #expect(try await firstMessages.nextStringMessage() == "first transaction completed")
+        }
+    }
+
+    @Test
+    func abortMultipleTransactionsOfSuspendedProcess() async throws {
+        let firstClientPage = """
+            <script>
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            var storeCount = 10;
+            var startedCount = 0;
+            var abortedCount = 0;
+            var request = indexedDB.open('ManySuspendedTransactionsDatabase');
+            request.onupgradeneeded = function(event) {
+                var db = event.target.result;
+                for (var i = 0; i < storeCount; i++)
+                    db.createObjectStore('Store' + i);
+            };
+            request.onerror = function() {
+                post('first database error');
+            };
+            request.onsuccess = function(event) {
+                var db = event.target.result;
+                for (var i = 0; i < storeCount; i++) {
+                    (function(storeName) {
+                        var transaction = db.transaction(storeName, 'readonly');
+                        transaction.onabort = function() {
+                            abortedCount++;
+                            if (abortedCount === storeCount)
+                                post('all first transactions aborted');
+                        };
+                        var objectStore = transaction.objectStore(storeName);
+                        var started = false;
+                        function keepTransactionAlive() {
+                            var getRequest = objectStore.get('TestKey');
+                            getRequest.onsuccess = function() {
+                                if (!started) {
+                                    started = true;
+                                    if (++startedCount === storeCount)
+                                        post('first transactions started');
+                                }
+                                keepTransactionAlive();
+                            };
+                        }
+                        keepTransactionAlive();
+                    })('Store' + i);
+                }
+            };
+            </script>
+            """
+
+        let secondClientPage = """
+            <script>
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            var storeCount = 10;
+            var storeNames = [];
+            for (var i = 0; i < storeCount; i++)
+                storeNames.push('Store' + i);
+            var request = indexedDB.open('ManySuspendedTransactionsDatabase');
+            request.onerror = function() {
+                post('second database error');
+            };
+            request.onsuccess = function(event) {
+                var transaction = event.target.result.transaction(storeNames, 'readwrite');
+                transaction.oncomplete = function() {
+                    post('second transaction completed');
+                };
+                transaction.objectStore(storeNames[0]).put('OtherValue', 'OtherKey');
+            };
+            </script>
+            """
+
+        try await withTemporaryWebsiteDataStore { dataStore, _ throws in
+            let (firstWebView, firstMessages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(firstWebView) }
+            firstWebView.loadHTMLString(firstClientPage, baseURL: Self.baseURL)
+            #expect(try await firstMessages.nextStringMessage() == "first transactions started")
+
+            firstWebView.setThrottleState(.suspended)
+
+            let (secondWebView, secondMessages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(secondWebView) }
+            secondWebView.loadHTMLString(secondClientPage, baseURL: Self.baseURL)
+
+            // The read-write transaction covers every object store, so each of the suspended process's transactions blocks
+            // it and is aborted.
+            #expect(try await secondMessages.nextStringMessage() == "second transaction completed")
+            #expect(try await firstMessages.nextStringMessage() == "all first transactions aborted")
+        }
+    }
+
+    @Test
+    func manyQueuedTransactionsOfSuspendedProcessAreDeferredNotAborted() async throws {
+        let firstClientPage = """
+            <script>
+            var transactionCount = 100;
+            var completedCount = 0;
+            var abortedCount = 0;
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            function checkQueuedTransactionsSettled() {
+                if (completedCount + abortedCount === transactionCount - 1)
+                    post('queued transactions settled completed=' + completedCount + ' aborted=' + abortedCount);
+            }
+            var request = indexedDB.open('ManyQueuedSuspendedTransactionsDatabase');
+            request.onupgradeneeded = function(event) {
+                event.target.result.createObjectStore('Store');
+            };
+            request.onerror = function() {
+                post('first database error');
+            };
+            request.onsuccess = function(event) {
+                var db = event.target.result;
+                var firstTransaction = db.transaction('Store', 'readwrite');
+                firstTransaction.onabort = function() {
+                    post('first transaction aborted');
+                };
+                var objectStore = firstTransaction.objectStore('Store');
+                function keepTransactionAlive() {
+                    objectStore.get('TestKey').onsuccess = keepTransactionAlive;
+                }
+                keepTransactionAlive();
+                for (var i = 1; i < transactionCount; i++) {
+                    var transaction = db.transaction('Store', 'readwrite');
+                    transaction.onabort = function() {
+                        abortedCount++;
+                        checkQueuedTransactionsSettled();
+                    };
+                    transaction.oncomplete = function() {
+                        completedCount++;
+                        checkQueuedTransactionsSettled();
+                    };
+                    transaction.objectStore('Store').put('Value' + i, 'Key' + i);
+                }
+                objectStore.get('TestKey').onsuccess = function() {
+                    post('first transactions queued');
+                };
+            };
+            </script>
+            """
+
+        let secondClientPage = """
+            <script>
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            var request = indexedDB.open('ManyQueuedSuspendedTransactionsDatabase');
+            request.onerror = function() {
+                post('second database error');
+            };
+            request.onsuccess = function(event) {
+                var transaction = event.target.result.transaction('Store', 'readwrite');
+                transaction.oncomplete = function() {
+                    post('second transaction completed');
+                };
+                transaction.objectStore('Store').put('OtherValue', 'OtherKey');
+            };
+            </script>
+            """
+
+        try await withTemporaryWebsiteDataStore { dataStore, _ throws in
+            let (firstWebView, firstMessages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(firstWebView) }
+            firstWebView.loadHTMLString(firstClientPage, baseURL: Self.baseURL)
+            // This request is issued after every transaction, so its reply means the server has them all.
+            #expect(try await firstMessages.nextStringMessage() == "first transactions queued")
+            let networkProcessIdentifier = dataStore._networkProcessIdentifier()
+            try #require(networkProcessIdentifier != 0)
+
+            firstWebView.setThrottleState(.suspended)
+
+            let (secondWebView, secondMessages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(secondWebView) }
+            secondWebView.loadHTMLString(secondClientPage, baseURL: Self.baseURL)
+
+            #expect(try await secondMessages.nextStringMessage() == "second transaction completed")
+            #expect(try await firstMessages.nextStringMessage() == "first transaction aborted")
+
+            // The Networking process must not have crashed and relaunched.
+            #expect(dataStore._networkProcessIdentifier() == networkProcessIdentifier)
+
+            firstWebView.setThrottleState(.foreground)
+            #expect(try await firstMessages.nextStringMessage() == "queued transactions settled completed=99 aborted=0")
+        }
+    }
+
+    @Test
+    func transactionOfSuspendedProcessIsNotAbortedByItsOwnQueuedTransaction() async throws {
+        let clientPage = """
+            <script>
+            var stopFirstTransaction = false;
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            var request = indexedDB.open('OwnQueuedTransactionDatabase');
+            request.onupgradeneeded = function(event) {
+                event.target.result.createObjectStore('Store');
+            };
+            request.onerror = function() {
+                post('database error');
+            };
+            request.onsuccess = function(event) {
+                var db = event.target.result;
+                var firstTransaction = db.transaction('Store', 'readwrite');
+                firstTransaction.onabort = function() {
+                    post('first transaction aborted');
+                };
+                firstTransaction.oncomplete = function() {
+                    post('first transaction completed');
+                };
+                var objectStore = firstTransaction.objectStore('Store');
+                function keepTransactionAlive() {
+                    if (stopFirstTransaction)
+                        return;
+                    objectStore.get('TestKey').onsuccess = keepTransactionAlive;
+                }
+                keepTransactionAlive();
+                var secondTransaction = db.transaction('Store', 'readwrite');
+                secondTransaction.onabort = function() {
+                    post('second transaction aborted');
+                };
+                secondTransaction.oncomplete = function() {
+                    post('second transaction completed');
+                };
+                secondTransaction.objectStore('Store').put('OtherValue', 'OtherKey');
+                objectStore.get('TestKey').onsuccess = function() {
+                    post('second transaction queued');
+                };
+            };
+            </script>
+            """
+
+        try await withTemporaryWebsiteDataStore { dataStore, _ throws in
+            // Keep another web view's process alive and unsuspended, so that the Networking process isn't suspended and
+            // doesn't abort the transaction through a different path.
+            let (holderWebView, _) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(holderWebView) }
+            try await holderWebView.load(html: "<script></script>", baseURL: Self.baseURL)
+
+            let (webView, messages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(webView) }
+            webView.loadHTMLString(clientPage, baseURL: Self.baseURL)
+            // This request is issued after the second transaction, so its reply means the server has it.
+            #expect(try await messages.nextStringMessage() == "second transaction queued")
+
+            // The in-progress transaction only blocks a transaction of the same, suspended client, so there is no live
+            // client waiting on it and it must be left alone.
+            webView.setThrottleState(.suspended)
+            webView.setThrottleState(.foreground)
+
+            try await webView.callJavaScript { "stopFirstTransaction = true" }
+            #expect(try await messages.nextStringMessage() == "first transaction completed")
+            #expect(try await messages.nextStringMessage() == "second transaction completed")
+        }
+    }
+
+    @Test
+    func transactionOfSuspendedProcessIsAbortedWhenAnotherSuspendedProcessResumes() async throws {
+        let holderPage = """
+            <script>
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            var request = indexedDB.open('SuspendedContentionOnResumeDatabase', 1);
+            request.onupgradeneeded = function(event) {
+                event.target.result.createObjectStore('Store');
+                event.target.result.createObjectStore('Sync');
+            };
+            request.onerror = function() {
+                post('holder database error');
+            };
+            request.onsuccess = function(event) {
+                var transaction = event.target.result.transaction('Store', 'readwrite');
+                transaction.onabort = function() {
+                    post('holder transaction aborted');
+                };
+                var objectStore = transaction.objectStore('Store');
+                var started = false;
+                function keepTransactionAlive() {
+                    objectStore.put('HolderValue', 'HolderKey').onsuccess = function() {
+                        if (!started) {
+                            started = true;
+                            post('holder transaction started');
+                        }
+                        keepTransactionAlive();
+                    };
+                }
+                keepTransactionAlive();
+            };
+            </script>
+            """
+
+        let waiterPage = """
+            <script>
+            function post(message) {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            var request = indexedDB.open('SuspendedContentionOnResumeDatabase');
+            request.onerror = function() {
+                post('waiter database error');
+            };
+            request.onsuccess = function(event) {
+                var db = event.target.result;
+                var blockedTransaction = db.transaction('Store', 'readwrite');
+                blockedTransaction.oncomplete = function() {
+                    post('waiter transaction completed');
+                };
+                blockedTransaction.objectStore('Store').put('WaiterValue', 'WaiterKey');
+                var syncTransaction = db.transaction('Sync', 'readonly');
+                syncTransaction.oncomplete = function() {
+                    post('waiter transaction queued');
+                };
+                syncTransaction.objectStore('Sync').get('TestKey');
+            };
+            </script>
+            """
+
+        try await withTemporaryWebsiteDataStore { dataStore, _ throws in
+            let (holderWebView, holderMessages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(holderWebView) }
+            holderWebView.loadHTMLString(holderPage, baseURL: Self.baseURL)
+            #expect(try await holderMessages.nextStringMessage() == "holder transaction started")
+
+            // The transaction on the other object store is not blocked, so its completion means the server has already
+            // received the blocked one ahead of it on the same connection.
+            let (waiterWebView, waiterMessages) = Self.makeWebViewInOwnProcess(dataStore: dataStore)
+            defer { extendLifetime(waiterWebView) }
+            waiterWebView.loadHTMLString(waiterPage, baseURL: Self.baseURL)
+            #expect(try await waiterMessages.nextStringMessage() == "waiter transaction queued")
+
+            // While both processes are suspended, the holder's transaction blocks no live client. Once the waiter's process
+            // resumes, it does, and is aborted.
+            waiterWebView.setThrottleState(.suspended)
+            holderWebView.setThrottleState(.suspended)
+
+            waiterWebView.setThrottleState(.foreground)
+            #expect(try await waiterMessages.nextStringMessage() == "waiter transaction completed")
+            #expect(try await holderMessages.nextStringMessage() == "holder transaction aborted")
+        }
+    }
+
+    // A page that a service worker controls stores a value, navigates to another site in a new process, and goes back. A
+    // transaction after going back still reads the value, whether the page comes back from the back/forward cache or loads
+    // again.
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Intentionally uses a custom process pool")
+    #endif
+    @Test(arguments: [true, false])
+    func transactionAfterCrossSiteNavigationWithServiceWorker(backForwardCacheEnabled: Bool) async throws {
+        let page = """
+            <script>
+            function post(message)
+            {
+                window.webkit.messageHandlers.testHandler.postMessage(message);
+            }
+            const database = new Promise((resolve, reject) => {
+                const request = indexedDB.open("BackNavigationDatabase", 1);
+                request.onupgradeneeded = () => request.result.createObjectStore("store");
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+            async function transaction(value)
+            {
+                const connection = await database;
+                return new Promise((resolve, reject) => {
+                    const transaction = connection.transaction("store", "readwrite");
+                    const store = transaction.objectStore("store");
+                    const request = value ? store.put(value, "key") : store.get("key");
+                    transaction.oncomplete = () => resolve(request.result);
+                    transaction.onabort = transaction.onerror = () => reject(transaction.error);
+                });
+            }
+            async function read()
+            {
+                await navigator.serviceWorker.register("/worker.js");
+                await navigator.serviceWorker.ready;
+                if (!navigator.serviceWorker.controller)
+                    await new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
+                const value = await transaction();
+                post(value === undefined ? "empty" : value);
+            }
+            addEventListener("pageshow", () => read().catch(error => post(String(error))));
+            </script>
+            """
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/") {
+                page
+            }
+
+            Route("/worker.js", headerFields: ["Content-Type": "application/javascript"]) {
+                "addEventListener('activate', event => event.waitUntil(clients.claim()));"
+            }
+
+            Route("/other.html") {
+                "<p>Other site</p>"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let processPoolConfiguration = _WKProcessPoolConfiguration()
+            processPoolConfiguration.pageCacheEnabled = backForwardCacheEnabled
+            processPoolConfiguration.processSwapsOnNavigation = true
+            let processPool = WKProcessPool._processPool(with: processPoolConfiguration)
+
+            let configuration = WKWebViewConfiguration()
+            configuration.processPool = try #require(processPool)
+            configuration.websiteDataStore = .nonPersistent()
+            let messages = ScriptMessageRecorder(addingTo: configuration)
+
+            let navigationDelegate = TestNavigationDelegate()
+            let webView = WKWebView(frame: Self.webViewFrame, configuration: configuration)
+            defer {
+                extendLifetime(webView)
+                extendLifetime(navigationDelegate)
+            }
+            webView.navigationDelegate = navigationDelegate
+
+            webView.load(URLRequest(url: serverConfiguration.address))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(try await messages.nextStringMessage() == "empty")
+
+            try await webView.callJavaScript { "await transaction('TestValue')" }
+            let initialProcessIdentifier = webView._webProcessIdentifier
+
+            webView.load(URLRequest(url: serverConfiguration.localhostAddress.appending(path: "other.html")))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView._webProcessIdentifier != initialProcessIdentifier)
+
+            webView.goBack()
+            #expect(try await messages.nextStringMessage() == "TestValue")
         }
     }
 }
