@@ -124,8 +124,11 @@ static void configureLayerAsGuard(CALayer *layer, NSString *groupName)
     layer.remoteEffects = @[ group ];
 }
 
-static RetainPtr<NSString> interactionRegionGroupNameForRegion(const WebCore::InteractionRegion& interactionRegion)
+// FIXME: Make `processIdentifier` non-optional once the spatial portal code passes the process id in rdar://195526809.
+static RetainPtr<NSString> interactionRegionGroupNameForRegion(const WebCore::InteractionRegion& interactionRegion, std::optional<WebCore::ProcessIdentifier> processIdentifier)
 {
+    if (processIdentifier)
+        return makeString("WKInteractionRegion-"_s, processIdentifier->toUInt64(), '-', interactionRegion.nodeIdentifier.toUInt64()).createNSString();
     return makeString("WKInteractionRegion-"_s, interactionRegion.nodeIdentifier.toUInt64()).createNSString();
 }
 
@@ -229,10 +232,10 @@ void updateLayersForInteractionRegions(RemoteLayerTreeNode& node, RemoteLayerTre
 
     // A layer without a visible rect shows none of its regions.
     auto visibleRect = node.visibleRect();
-    updateLayersForInteractionRegions(node.ensureInteractionRegionsContainer(), node.eventRegion().interactionRegions(), visibleRect ? *visibleRect : FloatRect { }, host);
+    updateLayersForInteractionRegions(node.ensureInteractionRegionsContainer(), node.eventRegion().interactionRegions(), visibleRect ? *visibleRect : FloatRect { }, node.layerID().processIdentifier(), host);
 }
 
-void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore::InteractionRegion>& interactionRegions, const FloatRect& visibleRect, RemoteLayerTreeHost* host, ShouldDrawInteractionRegionGlow shouldDrawGlow)
+void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore::InteractionRegion>& interactionRegions, const FloatRect& visibleRect, std::optional<WebCore::ProcessIdentifier> processIdentifier, RemoteLayerTreeHost* host, ShouldDrawInteractionRegionGlow shouldDrawGlow)
 {
     HashMap<std::pair<IntRect, InteractionRegion::Type>, RetainPtr<CALayer>> existingLayers;
     HashMap<std::pair<UInt64, InteractionRegion::Type>, RetainPtr<CALayer>> reusableLayers;
@@ -289,7 +292,7 @@ void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore:
 
             bool shouldReconfigureRemoteEffect = didReuseLayerBasedOnRect && layerIdentifier != region.nodeIdentifier.toUInt64();
             if (shouldReconfigureRemoteEffect)
-                configureRemoteEffect(regionLayer.get(), region.type, interactionRegionGroupNameForRegion(region).get(), shouldDrawGlow);
+                configureRemoteEffect(regionLayer.get(), region.type, interactionRegionGroupNameForRegion(region, processIdentifier).get(), shouldDrawGlow);
         }
 
         regionLayers.append({ region, WTF::move(regionLayer), didReuseLayerBasedOnRect });
@@ -305,7 +308,7 @@ void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore:
     NSUInteger insertionPoint = 0;
     for (auto& [region, regionLayer, didReuseLayerBasedOnRect] : regionLayers) {
         if (!regionLayer) {
-            RetainPtr interactionRegionGroupName = interactionRegionGroupNameForRegion(region);
+            RetainPtr interactionRegionGroupName = interactionRegionGroupNameForRegion(region, processIdentifier);
             if (host && region.type == InteractionRegion::Type::Interaction && shouldDrawGlow == ShouldDrawInteractionRegionGlow::Yes)
                 regionLayer = host->takeInteractionRegionGlowLayer();
 

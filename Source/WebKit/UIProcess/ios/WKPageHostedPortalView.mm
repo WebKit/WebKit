@@ -463,11 +463,11 @@ static bool isValidInteractionLayer(const WebCore::PortalInteractionLayer& inter
         [guardLayer setBounds:bounds];
         [guardLayer setPosition:CGPointZero];
         [guardLayer setTransform:interactionLayer.transform];
-        WebKit::updateLayersForInteractionRegions(guardLayer.get(), interactionLayer.interactionRegions, { { }, size }, nullptr, WebKit::ShouldDrawInteractionRegionGlow::No);
+        WebKit::updateLayersForInteractionRegions(guardLayer.get(), interactionLayer.interactionRegions, { { }, size }, std::nullopt, nullptr, WebKit::ShouldDrawInteractionRegionGlow::No);
 
         RetainPtr glowContainer = layer.glowContext->rootLayer();
         [glowContainer setBounds:bounds];
-        WebKit::updateLayersForInteractionRegions(glowContainer.get(), interactionLayer.interactionRegions, { { }, size });
+        WebKit::updateLayersForInteractionRegions(glowContainer.get(), interactionLayer.interactionRegions, { { }, size }, std::nullopt);
 
         interactionRegionContexts.append({ interactionLayer.nodeID, layer.glowContext->contextID() });
         newInteractionLayers.add(interactionLayer.nodeID, WTF::move(layer));

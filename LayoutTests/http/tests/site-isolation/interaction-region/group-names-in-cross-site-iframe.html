@@ -1,0 +1,96 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<style>
+    body { margin: 0; }
+
+    #main {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 120px;
+        height: 60px;
+        will-change: opacity;
+    }
+
+    #frame {
+        position: absolute;
+        left: 150px;
+        top: 100px;
+        width: 200px;
+        height: 200px;
+        border: 0;
+    }
+</style>
+<body>
+<div id="main"><a href="#">This</a> is a link.</div>
+<iframe id="frame" src="http://localhost:8000/site-isolation/interaction-region/resources/link-frame.html"></iframe>
+
+<pre id="results"></pre>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const includeLayerIdentifiersAndInteractionRegionGroupNames = (1 << 1) | (1 << 9);
+
+// Each region layer's group name, with the web process of the closest enclosing layer that has a layer identifier.
+function groupNamesWithOwningProcess(tree)
+{
+    const regions = [];
+    const enclosingLayers = [];
+    for (const line of (tree || "").split("\n")) {
+        const indent = line.search(/\S/);
+        const identifier = line.match(/\(layer identifier \d+-(\d+)\)/);
+        const groupName = line.match(/\(group name (\S+)\)/);
+        if (!identifier && !groupName)
+            continue;
+        while (enclosingLayers.length && enclosingLayers[enclosingLayers.length - 1].indent >= indent)
+            enclosingLayers.pop();
+        if (identifier)
+            enclosingLayers.push({ indent, process: identifier[1] });
+        else
+            regions.push({ name: groupName[1], process: enclosingLayers.length ? enclosingLayers[enclosingLayers.length - 1].process : null });
+    }
+    return regions;
+}
+
+function log(line)
+{
+    results.textContent += `${line}\n`;
+}
+
+// The cross-site frame runs in its own process, so its link and the main frame's link get their NodeIdentifiers
+// from two different counters. Their glow group names must still be different.
+window.addEventListener("message", async () => {
+    await UIHelper.ensureStablePresentationUpdate();
+    const mainRegions = groupNamesWithOwningProcess(await UIHelper.getCALayerTreeForCompositedElement(main, includeLayerIdentifiersAndInteractionRegionGroupNames));
+    const frameRegions = groupNamesWithOwningProcess(await UIHelper.getCALayerTreeForCompositedElement(frame, includeLayerIdentifiersAndInteractionRegionGroupNames));
+
+    log(`Main frame link: ${mainRegions.length ? "has" : "has no"} interaction region group names`);
+    log(`Cross-site frame link: ${frameRegions.length ? "has" : "has no"} interaction region group names`);
+
+    const mainProcesses = new Set(mainRegions.map(region => region.process));
+    const frameProcesses = new Set(frameRegions.map(region => region.process));
+    const differentProcesses = mainRegions.length && frameRegions.length && ![...mainProcesses].some(process => frameProcesses.has(process));
+    log(`${differentProcesses ? "PASS" : "FAIL"}: the main frame's and the cross-site frame's regions are owned by different web processes`);
+
+    const allRegions = [...mainRegions, ...frameRegions];
+    const namesOwningProcess = allRegions.length && allRegions.every(region => {
+        const parts = region.name.match(/^WKInteractionRegion-(\d+)-(\d+)$/);
+        return parts && parts[1] === region.process;
+    });
+    log(`${namesOwningProcess ? "PASS" : "FAIL"}: every group name names the web process that owns its layer`);
+
+    const frameNames = new Set(frameRegions.map(region => region.name));
+    const noSharedName = !mainRegions.some(region => frameNames.has(region.name));
+    log(`${noSharedName ? "PASS" : "FAIL"}: no group name is shared between the two processes`);
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+This is a link.
+Main frame link: has interaction region group names
+Cross-site frame link: has interaction region group names
+PASS: the main frame's and the cross-site frame's regions are owned by different web processes
+PASS: every group name names the web process that owns its layer
+PASS: no group name is shared between the two processes
+

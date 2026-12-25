@@ -153,6 +153,14 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
 
         ts.dumpProperty("type"_s, interactionRegionLayerType);
 
+        if (options & _WKCALayerTreeAsTextOptionsIncludeInteractionRegionGroupNames) {
+            RetainPtr remoteEffects = [layer remoteEffects];
+            for (SUPPRESS_UNRETAINED_LOCAL CARemoteEffect *remoteEffect in remoteEffects.get()) {
+                if (RetainPtr group = dynamic_objc_cast<CARemoteEffectGroup>(remoteEffect); group && [group groupName].length)
+                    ts.dumpProperty("group name"_s, String([group groupName]));
+            }
+        }
+
         if (layer.mask) {
             TextStream::GroupScope scope(ts);
             ts << "mask"_s;

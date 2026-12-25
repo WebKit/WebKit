@@ -39,7 +39,8 @@ enum class ShouldDrawInteractionRegionGlow : bool { No, Yes };
 
 // Keeps the glow layers in `container` in sync with `interactionRegions`, which are in its coordinates. Only the regions
 // that intersect `visibleRect` get a layer. The model process uses this for the layers it draws in a portal scene.
-void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore::InteractionRegion>& interactionRegions, const WebCore::FloatRect& visibleRect, RemoteLayerTreeHost* = nullptr, ShouldDrawInteractionRegionGlow = ShouldDrawInteractionRegionGlow::Yes);
+// FIXME: Make `processIdentifier` non-optional once the spatial portal code passes the process id in rdar://195526809.
+void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore::InteractionRegion>& interactionRegions, const WebCore::FloatRect& visibleRect, std::optional<WebCore::ProcessIdentifier>, RemoteLayerTreeHost* = nullptr, ShouldDrawInteractionRegionGlow = ShouldDrawInteractionRegionGlow::Yes);
 
 } // namespace WebKit
 
