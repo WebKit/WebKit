@@ -27,6 +27,7 @@
 
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/NavigationIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
 #include <WebCore/ResourceLoaderIdentifier.h>
 #include <wtf/Forward.h>
@@ -93,6 +94,11 @@ public:
     static inline String protocolFrameId(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID)
     {
         return makeString("frame-"_s, processID.toUInt64(), '.', frameID.toUInt64());
+    }
+
+    static inline String protocolLoaderId(WebCore::NavigationIdentifier navigationID)
+    {
+        return makeString("loader-"_s, navigationID.processIdentifier().toUInt64(), '.', navigationID.object().toUInt64());
     }
 
     static String protocolFrameId(const WebCore::Frame&);

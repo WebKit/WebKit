@@ -63,6 +63,7 @@ struct LoadParameters {
 
     WebCore::ResourceRequest request;
     WebCore::ResourceResponse redirectResponseForInspector;
+    String continuedRequestIdForInspector;
     SandboxExtension::Handle sandboxExtensionHandle;
 
     RefPtr<WebCore::SharedBuffer> data;

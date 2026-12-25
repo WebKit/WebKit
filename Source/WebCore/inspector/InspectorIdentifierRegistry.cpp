@@ -63,7 +63,7 @@ Protocol::Network::LoaderId IdentifierRegistry::loaderId(WebCore::DocumentLoader
     // on navigationID makes both arrive at the same string. It is qualified with the process that
     // minted it, which may be the UIProcess or this process.
     if (auto navigationID = loader->navigationID())
-        return makeString("loader-"_s, navigationID->processIdentifier().toUInt64(), '.', navigationID->object().toUInt64());
+        return protocolLoaderId(*navigationID);
 
     // Fallback only when no navigationID exists yet (early instrumentation / non-navigation loads):
     // keep a stable per-loader id.
