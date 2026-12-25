@@ -322,10 +322,10 @@ void UnrealizedCoreTextFont::modifyFromContext(const FontDescription& fontDescri
 
     m_variationSettings = fontDescription.variationSettings();
 
-    if (fontDescription.textRenderingMode() == TextRenderingMode::OptimizeLegibility)
-        m_opticalSizingType = OpticalSizingType::Everything;
-    else if (fontDescription.opticalSizing() == FontOpticalSizing::None)
+    if (fontDescription.opticalSizing() == FontOpticalSizing::None)
         m_opticalSizingType = OpticalSizingType::None;
+    else if (fontDescription.textRenderingMode() == TextRenderingMode::OptimizeLegibility)
+        m_opticalSizingType = OpticalSizingType::Everything;
     else
         m_opticalSizingType = OpticalSizingType::JustVariation;
 

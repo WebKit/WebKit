@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>font-optical-sizing: none applies with text-rendering: optimizeLegibility</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="match" href="font-optical-sizing-none-optimizeLegibility-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#font-optical-sizing-def">
+<style>
+@font-face {
+    font-family: variabletest_box;
+    src: url(resources/variabletest_box.ttf);
+}
+div {
+    font-family: variabletest_box;
+    font-optical-sizing: none;
+    text-rendering: optimizeLegibility;
+}
+</style>
+<!-- The glyph for "B" in variabletest_box changes with the opsz axis, which ranges from 12 to 128 and defaults to 12. -->
+<div style="font-size: 24px">B</div>
+<div style="font-size: 48px">B</div>
+<div style="font-size: 128px">B</div>
