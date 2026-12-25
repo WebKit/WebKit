@@ -189,3 +189,30 @@ class WebDriverW3CWebServer(object):
     def __exit__(self, exc_type, exc_value, exc_traceback):
         if self._pid:
             self.stop()
+
+
+class WebDriverW3CWebServerAddress(object):
+    """What the tests need to know about a running WebDriverW3CWebServer. Unlike the server, it can be sent to the
+    worker processes of a parallel run."""
+
+    def __init__(self, server):
+        self._host = server.host()
+        self._http_port = server.http_port()
+        self._https_port = server.https_port()
+        self._document_root = server.document_root()
+        self._cacert_pem_file = server.cacert_pem_file()
+
+    def host(self):
+        return self._host
+
+    def http_port(self):
+        return self._http_port
+
+    def https_port(self):
+        return self._https_port
+
+    def document_root(self):
+        return self._document_root
+
+    def cacert_pem_file(self):
+        return self._cacert_pem_file

@@ -25,8 +25,8 @@ from webkitpy.webdriver_tests.webdriver_driver import WebDriver, register_driver
 
 class WebDriverGtk(WebDriver):
 
-    def __init__(self, port):
-        super(WebDriverGtk, self).__init__(port)
+    def __init__(self, port, parallel=False):
+        super(WebDriverGtk, self).__init__(port, parallel)
 
     def binary_path(self):
         return self._port._build_path('bin', 'WebKitWebDriver')

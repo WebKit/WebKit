@@ -1,0 +1,41 @@
+# Tests that can't run alongside just any other tests when run-webdriver-tests runs tests in parallel.
+#
+# [one at a time]: tests that use something there's only one of on a machine. They run one at a time, in one of the
+# workers, while the other workers run other tests.
+#
+# [alone]: tests that depend on the screen. They run after all the other tests, with nothing else running.
+#
+# Each line is a test file, or a directory ending with / to cover every test file in it, including ones added later.
+# Paths are relative to WebDriverTests. A test that's in both sections runs alone.
+#
+# When a test that isn't listed in [alone] sends a WebDriver command that needs it to run alone (Fullscreen Window or
+# Maximize Window, or browser.setClientWindowState to fullscreen or maximized), run-webdriver-tests stops the test
+# before the command is sent, runs it again alone, and says to list it here.
+
+[one at a time]
+
+# These copy to the system pasteboard, and some of them paste from it.
+# FIXME: Give each MiniBrowser a pasteboard of its own, as WebKitTestRunner does, so that they can run in parallel.
+imported/w3c/webdriver/tests/bidi/input/perform_actions/key_modifier.py
+imported/w3c/webdriver/tests/bidi/script/call_function/user_activation.py
+imported/w3c/webdriver/tests/bidi/script/evaluate/user_activation.py
+imported/w3c/webdriver/tests/classic/perform_actions/key_shortcuts.py
+
+# Dragging uses the system's drag pasteboard.
+imported/w3c/webdriver/tests/bidi/input/perform_actions/pointer_mouse_drag.py
+imported/w3c/webdriver/tests/classic/perform_actions/pointer_mouse_drag.py
+
+[alone]
+
+# A window in fullscreen has a Space of its own, and the screen shows only that Space. While the screen switches to it
+# and back, captures of other windows, like Take Screenshot, come out wrong. The BiDi tests maximize windows too.
+imported/w3c/webdriver/tests/bidi/browser/set_client_window_state/
+imported/w3c/webdriver/tests/classic/fullscreen_window/
+
+# These maximize windows, or compare window sizes with what's available on the screen. Each MiniBrowser has an icon in
+# the Dock, and when the Dock is full, it gets smaller as more MiniBrowsers launch and larger as they quit. With other
+# tests running, what's available changes in the middle of a test, for example between maximizing and checking the size.
+imported/w3c/webdriver/tests/bidi/emulation/set_screen_settings_override/
+imported/w3c/webdriver/tests/classic/maximize_window/
+imported/w3c/webdriver/tests/classic/minimize_window/minimize.py
+imported/w3c/webdriver/tests/classic/set_window_rect/set.py

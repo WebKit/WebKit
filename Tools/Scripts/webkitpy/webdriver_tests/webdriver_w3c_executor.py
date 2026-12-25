@@ -20,12 +20,14 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import collections
 import contextlib
 import itertools
 import logging
 import os
 import json
 import sys
+import threading
 
 from webkitpy.common.system.filesystem import FileSystem
 from webkitpy.common.webkit_finder import WebKitFinder
@@ -43,7 +45,7 @@ _ensure_directory_in_path(os.path.join(w3c_tools_dir, 'webdriver'))
 _ensure_directory_in_path(os.path.join(w3c_tools_dir, 'wptrunner'))
 
 from wptrunner.executors.base import PytestExecutor  # noqa
-from wptrunner.browsers.base import WebDriverBrowser  # noqa
+from wptrunner.browsers.base import OutputHandler, OutputHandlerState, WebDriverBrowser  # noqa
 
 pytest_runner = None
 
@@ -113,20 +115,87 @@ for level_name in structuredlog.log_levels:
     setattr(MessageLogger, level_name.lower(), _log_func(level_name))
 
 
+class DriverOutputHandler(OutputHandler):
+    """Logs the driver's output, like OutputHandler, and keeps its last lines, to tell why it didn't start."""
+
+    LINE_COUNT = 20
+
+    def __init__(self, logger, command):
+        super().__init__(logger, command)
+        self.last_lines = collections.deque(maxlen=self.LINE_COUNT)
+        self._replaying_thread = None
+
+    def start(self, **kwargs):
+        # This passes the lines that came before it to __call__ again, on this thread. New lines keep coming on the thread
+        # that reads the driver's output meanwhile.
+        self._replaying_thread = threading.get_ident()
+        try:
+            super().start(**kwargs)
+        finally:
+            self._replaying_thread = None
+
+    def __call__(self, line):
+        if threading.get_ident() != self._replaying_thread:
+            self.last_lines.append(line.decode('utf8', 'replace'))
+        super().__call__(line)
+
+
 class WebKitDriverBrowser(WebDriverBrowser):
     test_env = None
 
     def __init__(self, logger, binary=None, webdriver_binary=None, webdriver_args=None, host="127.0.0.1", port=None, base_path="/", env=None, supports_pac=True, **kwargs):
         WebDriverBrowser.__init__(self, logger, binary, webdriver_binary, webdriver_args, host, port, base_path, self.test_env, supports_pac, manager_number=0)
+        self.output_handler = None
 
     def make_command(self):
         return [self.webdriver_binary, f"--port={self.port}"] + self.webdriver_args
 
+    def create_output_handler(self, cmd):
+        self.output_handler = DriverOutputHandler(self.logger, cmd)
+        return self.output_handler
+
+    def forget_port(self):
+        # The next start gets another free port.
+        self._port = None
+
+
+# Test files that send one of these have to run alone, with no other test files running. A window in fullscreen has a
+# Space of its own, and the screen shows only that Space: while the screen switches to it and back, captures of other
+# windows, like Take Screenshot, come out wrong. Maximizing depends on the part of the screen that windows can use: each
+# browser has an icon in the Dock, and a full Dock changes size whenever a browser launches or quits.
+ALONE_COMMANDS = {
+    ('POST', 'window/fullscreen'): 'Fullscreen Window',
+    ('POST', 'window/maximize'): 'Maximize Window',
+}
+ALONE_BIDI_COMMANDS = {
+    ('browser.setClientWindowState', 'fullscreen'): 'browser.setClientWindowState to fullscreen',
+    ('browser.setClientWindowState', 'maximized'): 'browser.setClientWindowState to maximized',
+}
+
+
+def alone_reason_for_command(method, uri):
+    """The HTTP command, if test files that send it have to run alone."""
+    # The URI is session/<session id>/<command>.
+    path = uri.strip('/').split('/', 2)
+    if len(path) < 3 or path[0] != 'session':
+        return None
+    return ALONE_COMMANDS.get((method, path[2]))
+
+
+def alone_reason_for_bidi_command(method, params):
+    """The BiDi command, if test files that send it have to run alone."""
+    state = params.get('state')
+    # Tests of invalid arguments send other types, like dictionaries, which can't be looked up.
+    if not isinstance(state, str):
+        return None
+    return ALONE_BIDI_COMMANDS.get((method, state))
+
 
 class WebDriverW3CExecutor(PytestExecutor):
     PYTEST_ARGS = ['--strict-markers', '-p', 'no:mozlog']
+    DRIVER_START_ATTEMPTS = 3
 
-    def __init__(self, driver, server, env, timeout, expectations, target_platform):
+    def __init__(self, driver, server, env, timeout, expectations, target_platform, parallel=False):
         WebKitDriverBrowser.test_env = env
         WebKitDriverBrowser.test_env.update(driver.browser_env())
         WebKitDriverBrowser.test_env['WEBKIT_TLS_CAFILE_PEM'] = server.cacert_pem_file()
@@ -142,33 +211,72 @@ class WebDriverW3CExecutor(PytestExecutor):
 
         self._timeout = timeout
         self._expectations = expectations
+        # With other executors running test files at the same time, a test file that sends a command that it can't send
+        # alongside them is stopped.
+        self._parallel = parallel
         self._test_process = None
 
     def setup(self):
         super(WebDriverW3CExecutor, self).setup(self.runner)
-        self.browser.start(None)
-        # When a subtest times out, the browser may be stuck too, for example showing a dialog.
-        self._test_process = TestProcess(self._run_file, self._timeout, restart=self._restart_driver)
-        self._test_process.start()
+        try:
+            self._start_browser()
+            # When a subtest times out, the browser may be stuck too, for example showing a dialog.
+            self._test_process = TestProcess(self._run_file, self._timeout, restart=self._restart_driver)
+            self._test_process.start()
+        except BaseException:
+            # The driver has a process group of its own, so it would keep running, with its browser. A driver that wasn't
+            # launched can't be stopped.
+            if self.browser.is_alive():
+                self.browser.stop(force=True)
+            raise
 
-    def collect(self, tests):
+    @classmethod
+    def collect(cls, tests):
         # Collecting the tests imports pytest, its plugins and everything that the tests import, and AutoInstall may
-        # have to download some of that. Do it here, before any test process is forked: a download in a test process
+        # have to download some of that. Do it before any test process is forked: a download in a test process
         # crashes on macOS, where looking up the system proxy settings isn't safe in a child of a multi-threaded process.
         do_delayed_imports()
-        pytest_runner.collect(tests, self.PYTEST_ARGS)
+        pytest_runner.collect(tests, cls.PYTEST_ARGS)
 
     def teardown(self):
-        if self._test_process is not None:
-            self._test_process.stop()
-            self._test_process = None
-        super(WebDriverW3CExecutor, self).teardown()
-        self.browser.stop(force=True)
+        try:
+            if self._test_process is not None:
+                self._test_process.stop()
+                self._test_process = None
+            super(WebDriverW3CExecutor, self).teardown()
+        finally:
+            self.browser.stop(force=True)
+
+    def _start_browser(self):
+        # wptrunner picks a free port for the driver, but another process can take it before the driver listens on it.
+        # That happens when several drivers start at once, in a parallel run, so try again with another port.
+        # FIXME: If the other process is a driver that listens already, this connects to that one instead.
+        for attempt in range(1, self.DRIVER_START_ATTEMPTS + 1):
+            # A new port for restarts too: if another driver took the port, each restart would connect to that driver.
+            self.browser.forget_port()
+            try:
+                # mozprocess looks up sys.stdout.buffer when it starts the driver, though it sends the driver's output
+                # elsewhere. In a worker of a parallel run, sys.stdout sends what's written to the main process, and has
+                # no buffer.
+                with contextlib.redirect_stdout(sys.__stdout__):
+                    self.browser.start(None)
+                return
+            except OSError as error:
+                output_handler = self.browser.output_handler
+                output = '\n'.join(output_handler.last_lines) if output_handler else ''
+                _log.error("The driver didn't start on port %d (attempt %d of %d): %s%s" % (self.browser.port, attempt, self.DRIVER_START_ATTEMPTS, error, '. Its output ended with:\n' + output if output else ''))
+                # Like when the executable is missing, a driver that wasn't launched can't be stopped, and there's no
+                # point in trying again.
+                if not output_handler or output_handler.state < OutputHandlerState.AFTER_PROCESS_START:
+                    raise
+                self.browser.stop(force=True)
+                if attempt == self.DRIVER_START_ATTEMPTS:
+                    raise
 
     def _restart_driver(self):
         # Stopping the driver also stops the browser it launched.
         self.browser.stop(force=True)
-        self.browser.start(None)
+        self._start_browser()
 
     def _run_file(self, test, deselected, report):
         # Runs in the test process.
@@ -191,7 +299,7 @@ class WebDriverW3CExecutor(PytestExecutor):
                 json.dump(config, f)
 
             env.update(WebKitDriverBrowser.test_env)
-            with self._reporting_launches(report):
+            with self._reporting_launches(report), self._stopping_alone_commands(report) if self._parallel else contextlib.nullcontext():
                 harness_result, _ = pytest_runner.run(test, self.PYTEST_ARGS, self._timeout, env, self._expectations, report=report, deselected=deselected)
             return harness_result
 
@@ -220,5 +328,43 @@ class WebDriverW3CExecutor(PytestExecutor):
         finally:
             HTTPWireProtocol.send = send
 
+    @staticmethod
+    @contextlib.contextmanager
+    def _stopping_alone_commands(report):
+        # Runs in the test process. A command that the test file can't send with other tests running isn't sent: the test
+        # process reports it, and waits to be stopped, so that the test file can run again alone.
+        from webdriver.bidi.client import BidiSession
+        from webdriver.transport import HTTPWireProtocol
+        send = HTTPWireProtocol.send
+        send_command = BidiSession.send_command
+
+        def stop(reason):
+            report(('serial', reason))
+            threading.Event().wait()
+
+        def send_unless_alone(protocol, method, uri, body=None, *args, **kwargs):
+            reason = alone_reason_for_command(method, uri)
+            if reason:
+                stop(reason)
+            return send(protocol, method, uri, body, *args, **kwargs)
+
+        async def send_command_unless_alone(session, method, params):
+            reason = alone_reason_for_bidi_command(method, params)
+            if reason:
+                stop(reason)
+            return await send_command(session, method, params)
+
+        HTTPWireProtocol.send = send_unless_alone
+        BidiSession.send_command = send_command_unless_alone
+        try:
+            yield
+        finally:
+            HTTPWireProtocol.send = send
+            BidiSession.send_command = send_command
+
     def run(self, test):
         return self._test_process.run(test)
+
+    def launches(self):
+        """How many times the last run() launched the browser, and the seconds that took."""
+        return self._test_process.launch_count, self._test_process.launch_seconds

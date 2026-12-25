@@ -22,8 +22,10 @@
 
 
 class WebDriver(object):
-    def __init__(self, port):
+    def __init__(self, port, parallel=False):
         self._port = port
+        # Whether other browsers run tests at the same time.
+        self._parallel = parallel
 
     def binary_path(self):
         raise NotImplementedError
@@ -43,6 +45,10 @@ class WebDriver(object):
     def browser_env(self):
         return {}
 
+    def default_child_processes(self):
+        """How many test files to run in parallel by default. Each one has a driver and browser of its own."""
+        return 1
+
     def selenium_name(self):
         """Return the name of the driver used by Selenium, passed to pytest using --driver command line option.
           If this is not implemented, Selenium tests will not be run."""
@@ -55,8 +61,8 @@ def register_driver(port_name, driver_cls):
     _drivers[port_name] = driver_cls
 
 
-def create_driver(port):
+def create_driver(port, parallel=False):
     if port.port_name not in _drivers:
         __import__('webkitpy.webdriver_tests.webdriver_driver_%s' % port.port_name)
 
-    return _drivers[port.port_name](port)
+    return _drivers[port.port_name](port, parallel)

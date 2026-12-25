@@ -29,9 +29,12 @@ from webkitpy.webdriver_tests.webdriver_driver import create_driver
 
 class WebDriverMacTest(unittest.TestCase):
 
-    def browser_options(self, **options):
+    def browser_options(self, parallel=False, **options):
         port = MockHost().port_factory.get('mac', MockOptions(**options))
-        return create_driver(port).capabilities()['webkit:browserOptions']
+        return create_driver(port, parallel).capabilities()['webkit:browserOptions']
+
+    def test_parallel(self):
+        self.assertEqual(self.browser_options(parallel=True), {'args': ['--force-site-isolation', 'NO', '-AppleShowScrollBars', 'Always', '--stay-behind-other-apps']})
 
     def test_site_isolation(self):
         self.assertEqual(self.browser_options(site_isolation=True)['args'][:2], ['--force-site-isolation', 'YES'])
