@@ -80,10 +80,16 @@ public:
 
     void setFileDirectory(String&&);
 
+    struct BlobItemForFileWriting {
+        Variant<String, Ref<DataSegment>> filePathOrDataBuffer;
+        uint64_t offset { 0 };
+        uint64_t length { 0 };
+    };
+
 private:
     struct BlobForFileWriting {
         String blobURL;
-        Vector<Variant<String, Ref<DataSegment>>> filePathsOrDataBuffers;
+        Vector<BlobItemForFileWriting> items;
     };
 
     void registerBlobURLOptionallyFileBacked(const URL&, const URL& srcURL, RefPtr<BlobDataFileReference>&&, const String& contentType, const PolicyContainer&, const std::optional<SecurityOriginData>& topOrigin = std::nullopt);

@@ -1,0 +1,3 @@
+
+PASS Blob slices written by a terminated worker read back as the slice, not the whole blob
+
