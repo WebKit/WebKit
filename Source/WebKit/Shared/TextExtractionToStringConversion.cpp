@@ -781,9 +781,12 @@ public:
 
         if (useTextTreeOutput() || useHTMLOutput()) {
             if (useTextTreeOutput()) {
-                m_lineContents = m_lines.map([](auto& line) {
+                m_lineContents = m_lines.map([this](auto& line) {
+                    std::optional<String> nodeIdentifierInText;
+                    if (line.metadata.nodeIdentifier)
+                        nodeIdentifierInText = nodeIdentifierForClient(*line.metadata.nodeIdentifier);
                     return TextExtractionLineContent {
-                        lineWithoutNodeIdentifier(line.textForClient, line.metadata.nodeIdentifier),
+                        lineWithoutNodeIdentifier(line.textForClient, nodeIdentifierInText),
                         line.textForCache,
                         line.metadata.nodeIdentifier
                     };
@@ -1076,6 +1079,16 @@ public:
         return makeString(frameIdentifierValue >> 32, '_', (frameIdentifierValue & 0xFFFFFFFF), '_', nodeIdentifier.toUInt64());
     }
 
+    String nodeIdentifierForClient(const String& nodeIdentifier) const
+    {
+        if (!m_options.nodeIdentifierFormatter)
+            return nodeIdentifier;
+
+        return m_nodeIdentifiersForClient.ensure(nodeIdentifier, [&] {
+            return m_options.nodeIdentifierFormatter(nodeIdentifier);
+        }).iterator->value;
+    }
+
     void collectTextMapping(const String& text, const std::optional<FrameIdentifier>& frameIdentifier, const std::optional<NodeIdentifier>& nodeIdentifier, ExtractedNodeInfo::IsInteractive interactivity = ExtractedNodeInfo::IsInteractive::No)
     {
         auto trimmedText = text.trim(isASCIIWhitespace);
@@ -1196,6 +1209,7 @@ private:
     const TextExtractionOptions m_options;
     Vector<TextExtractionAggregatedLine> m_lines;
     Vector<TextExtractionLineContent> m_lineContents;
+    mutable HashMap<String, String> m_nodeIdentifiersForClient;
     Vector<String, 1> m_urlStringStack;
     unsigned m_superscriptLevel { 0 };
     unsigned m_strikethroughLevel { 0 };
@@ -1482,7 +1496,7 @@ static void setCommonJSONProperties(JSON::Object& jsonObject, const TextExtracti
         jsonObject.setString("nodeName"_s, item.nodeName.convertToASCIILowercase().releaseImpl());
 
     if (item.nodeIdentifier)
-        jsonObject.setString("uid"_s, aggregator.stringForIdentifiers(item.frameIdentifier, *item.nodeIdentifier).impl());
+        jsonObject.setString("uid"_s, aggregator.nodeIdentifierForClient(aggregator.stringForIdentifiers(item.frameIdentifier, *item.nodeIdentifier)).impl());
 
     if (aggregator.includeRects()) {
         Ref rect = JSON::Object::create();
@@ -1853,7 +1867,7 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
     bool streamlined = aggregator.useTextTreeOutput();
 
     if (auto nodeIdentifier = item.nodeIdentifier ?: nodeIdentifierAdoptedFromOnlyChild)
-        parts.append(makeString("uid="_s, aggregator.stringForIdentifiers(item.frameIdentifier, *nodeIdentifier)));
+        parts.append(makeString("uid="_s, aggregator.nodeIdentifierForClient(aggregator.stringForIdentifiers(item.frameIdentifier, *nodeIdentifier))));
 
     if (item.isDisabled) {
         parts.append("disabled"_s);

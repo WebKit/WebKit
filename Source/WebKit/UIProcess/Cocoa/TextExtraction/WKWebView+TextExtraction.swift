@@ -228,7 +228,15 @@ extension WKWebView {
             var webContent = IntelligenceElement.WebContent(origin: committedURL.flatMap(Self.origin(of:)))
             #if canImport(UIIntelligenceSupport.Radar194851729)
             if remoteContextWrapper.remoteContext.request.includeCustomTextRepresentations {
-                let customTextRepresentation = await customTextRepresentation(in: visibleRect)
+                #if ENABLE_TEXT_EXTRACTION_ENHANCEMENTS
+                let nodeIdentifierFormatter = textExtractionNodeIdentifierFormatter(collector: collector)
+                #else
+                let nodeIdentifierFormatter: (@MainActor (Swift.String) -> Swift.String)? = nil
+                #endif
+                let customTextRepresentation = await customTextRepresentation(
+                    in: visibleRect,
+                    nodeIdentifierFormatter: nodeIdentifierFormatter
+                )
                 let committedURLAfterExtraction: URL? = _committedURL
                 if committedURLAfterExtraction.flatMap(Self.origin(of:)) == webContent.origin {
                     webContent.customTextRepresentation = customTextRepresentation
@@ -284,8 +292,12 @@ extension WKWebView {
 #if canImport(UIIntelligenceSupport.Radar194851729)
 
 extension WKWebView {
-    func customTextRepresentation(in visibleRect: CGRect) async -> IntelligenceElement.CustomTextRepresentation? {
+    func customTextRepresentation(
+        in visibleRect: CGRect,
+        nodeIdentifierFormatter: (@MainActor (Swift.String) -> Swift.String)? = nil
+    ) async -> IntelligenceElement.CustomTextRepresentation? {
         let configuration = _WKTextExtractionConfiguration()
+        configuration.nodeIdentifierFormatter = nodeIdentifierFormatter
         configuration.targetRect = visibleRect
         configuration.includeRects = false
         configuration.includeSelectOptions = false

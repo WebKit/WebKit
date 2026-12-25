@@ -72,6 +72,7 @@ enum class TextExtractionOutputFormat : uint8_t {
 using TextExtractionOptionFlags = OptionSet<TextExtractionOptionFlag>;
 using TextExtractionFilterPromise = NativePromise<String, void>;
 using TextExtractionFilterCallback = Function<Ref<TextExtractionFilterPromise>(const String&, std::optional<WebCore::FrameIdentifier>&&, std::optional<WebCore::NodeIdentifier>&&, WebCore::TextExtraction::TextVisibility)>;
+using TextExtractionNodeIdentifierFormatter = Function<String(const String&)>;
 
 struct TextExtractionOptions {
     TextExtractionOptions(TextExtractionOptions&& other)
@@ -85,6 +86,7 @@ struct TextExtractionOptions {
         , outputFormat(other.outputFormat)
         , urlCache(WTF::move(other.urlCache))
         , topHostName(WTF::move(other.topHostName))
+        , nodeIdentifierFormatter(WTF::move(other.nodeIdentifierFormatter))
     {
     }
 
@@ -112,6 +114,7 @@ struct TextExtractionOptions {
     TextExtractionOutputFormat outputFormat { TextExtractionOutputFormat::TextTree };
     RefPtr<TextExtractionURLCache> urlCache;
     String topHostName;
+    TextExtractionNodeIdentifierFormatter nodeIdentifierFormatter;
 };
 
 struct TextExtractionLineContent {
