@@ -164,6 +164,20 @@ public:
 #if ASSERT_ENABLED
     bool layoutDeltaMatches(const LayoutSize& delta);
 #endif
+    // The content of a writing-mode root is block-start relative. When the block-start edge is the right or bottom edge,
+    // where the content is depends on the root's size, which is not known until the root's layout is done. While such
+    // a root is laid out, it is the repaint container of its content and collects the repaint rects, still block-start
+    // relative, to issue them once its size is final.
+    struct DeferredRepaint {
+        LayoutRect rect;
+        RenderObject::ClipRepaintToLayer clipRepaintToLayer { RenderObject::ClipRepaintToLayer::Yes };
+    };
+    bool startDeferringRepaints(const RenderBox& writingModeRoot, const RenderLayerModelObject* repaintContainer);
+    Vector<DeferredRepaint> stopDeferringRepaints(const RenderBox& writingModeRoot);
+    const RenderBox* deferredRepaintContainer(const RenderObject&, const RenderLayerModelObject* repaintContainer) const;
+    NODELETE bool isDeferringRepaints(const RenderLayerModelObject&) const;
+    bool deferRepaint(const RenderLayerModelObject& repaintContainer, const LayoutRect&, RenderObject::ClipRepaintToLayer);
+
     using LayoutStateStack = Vector<std::unique_ptr<RenderLayoutState>>;
 
     bool immediateRendererDestructionEnabledForTesting() const { return m_immediateRendererDestructionEnabledForTesting; }
@@ -303,6 +317,12 @@ private:
     unsigned m_renderLayerPositionUpdateCount { 0 };
     unsigned m_renderersWithNamedPageCount { 0 };
     LayoutStateStack m_layoutStateStack;
+    struct RepaintDeferringRoot {
+        SingleThreadWeakPtr<const RenderBox> root;
+        SingleThreadWeakPtr<const RenderLayerModelObject> repaintContainer;
+        Vector<DeferredRepaint> repaints;
+    };
+    Vector<RepaintDeferringRoot> m_repaintDeferringRoots;
     const std::unique_ptr<UpdateScrollInfoAfterLayoutTransaction> m_updateScrollInfoAfterLayoutTransaction;
     SingleThreadWeakHashMap<RenderBoxModelObject, Vector<SingleThreadWeakPtr<RenderBox>>> m_containersWithDescendantsNeedingTransformUpdate;
     SingleThreadWeakHashSet<RenderBox> m_percentHeightIgnoreList;

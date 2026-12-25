@@ -33,21 +33,28 @@ class RenderElement;
 class RenderLayerModelObject;
 
 class LayoutRepainter {
+    WTF_MAKE_NONCOPYABLE(LayoutRepainter);
 public:
     enum class CheckForRepaint : uint8_t { No, Yes };
     enum class ShouldAlwaysIssueFullRepaint : uint8_t { No, Yes };
     LayoutRepainter(RenderElement&, std::optional<CheckForRepaint> checkForRepaintOverride = { }, std::optional<ShouldAlwaysIssueFullRepaint> = { }, RepaintOutlineBounds = RepaintOutlineBounds::Yes);
+    ~LayoutRepainter();
 
     // Return true if it repainted.
     bool repaintAfterLayout();
 
 private:
+    enum class ContentMoved : bool { No, Yes };
+    ContentMoved issueDeferredRepaints();
+
     const CheckedRef<RenderElement> m_renderer;
     CheckedPtr<const RenderLayerModelObject> m_repaintContainer;
     // We store these values as LayoutRects, but the final invalidations will be pixel snapped
     RenderObject::RepaintRects m_oldRects;
     bool m_checkForRepaint { true };
     bool m_forceFullRepaint { false };
+    bool m_defersRepaintsOfContent { false };
+    LayoutSize m_borderBoxSizeBeforeLayout;
     RepaintOutlineBounds m_repaintOutlineBounds;
 };
 
