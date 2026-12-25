@@ -549,15 +549,7 @@ void NetworkResourceLoader::continueStartNetworkLoad(ResourceRequest&& request, 
         return;
     }
 
-    if (shouldSendResourceLoadMessages()) {
-        std::optional<IPC::FormDataReference> httpBody;
-        if (RefPtr formData = request.httpBody()) {
-            static constexpr auto maxSerializedRequestSize = 1024 * 1024;
-            if (formData->lengthInBytes() <= maxSerializedRequestSize)
-                httpBody = IPC::FormDataReference { WTF::move(formData) };
-        }
-        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidSendRequest(webPageProxyID(), resourceLoadInfo(), request, httpBody), 0);
-    }
+    sendResourceLoadDidSendRequestIfNeeded(request);
 
     if (networkSession->shouldSendPrivateTokenIPCForTesting())
         protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::DidAllowPrivateTokenUsageByThirdPartyForTesting(sessionID(), request.isPrivateTokenUsageByThirdPartyAllowed(), request.url()), 0);
@@ -583,26 +575,70 @@ void NetworkResourceLoader::continueStartNetworkLoad(ResourceRequest&& request, 
         LOADER_RELEASE_LOG("startNetworkLoad: Going to the network (description=%" PUBLIC_LOG_STRING ")", networkLoad->description());
 }
 
-ResourceLoadInfo NetworkResourceLoader::resourceLoadInfo()
+static bool isLoadedFromCache(const ResourceResponse& response)
 {
-    auto loadedFromCache = [] (const ResourceResponse& response) {
-        switch (response.source()) {
-        case ResourceResponse::Source::DiskCache:
-        case ResourceResponse::Source::DiskCacheAfterValidation:
-        case ResourceResponse::Source::MemoryCache:
-        case ResourceResponse::Source::MemoryCacheAfterValidation:
-        case ResourceResponse::Source::LegacyApplicationCachePlaceholder:
-        case ResourceResponse::Source::DOMCache:
-            return true;
-        case ResourceResponse::Source::Unknown:
-        case ResourceResponse::Source::Network:
-        case ResourceResponse::Source::ServiceWorker:
-        case ResourceResponse::Source::InspectorOverride:
-            break;
-        }
-        return false;
-    };
+    switch (response.source()) {
+    case ResourceResponse::Source::DiskCache:
+    case ResourceResponse::Source::DiskCacheAfterValidation:
+    case ResourceResponse::Source::MemoryCache:
+    case ResourceResponse::Source::MemoryCacheAfterValidation:
+    case ResourceResponse::Source::LegacyApplicationCachePlaceholder:
+    case ResourceResponse::Source::DOMCache:
+        return true;
+    case ResourceResponse::Source::Unknown:
+    case ResourceResponse::Source::Network:
+    case ResourceResponse::Source::ServiceWorker:
+    case ResourceResponse::Source::InspectorOverride:
+        break;
+    }
+    return false;
+}
 
+void NetworkResourceLoader::sendResourceLoadDidSendRequestIfNeeded(const ResourceRequest& request)
+{
+    if (m_didSendRequestMessage || !shouldSendResourceLoadMessages())
+        return;
+
+    m_didSendRequestMessage = true;
+    std::optional<IPC::FormDataReference> httpBody;
+    if (RefPtr formData = request.httpBody()) {
+        static constexpr auto maxSerializedRequestSize = 1024 * 1024;
+        if (formData->lengthInBytes() <= maxSerializedRequestSize)
+            httpBody = IPC::FormDataReference { WTF::move(formData) };
+    }
+    protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidSendRequest(webPageProxyID(), resourceLoadInfo(m_response), request, httpBody), 0);
+}
+
+void NetworkResourceLoader::continuePendingNavigationRedirectIfNeeded(const ResourceRequest& request)
+{
+    if (!isMainResource() || !m_parameters.navigationID)
+        return;
+
+    CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID());
+    if (!session)
+        return;
+
+    auto pendingRedirect = session->takePendingNavigationRedirect(webPageProxyID(), *m_parameters.navigationID);
+    if (!pendingRedirect)
+        return;
+
+    m_redirectedResourceLoadID = pendingRedirect->resourceLoadInfo.resourceLoadID;
+    m_originalURLForResourceLoadInfo = pendingRedirect->resourceLoadInfo.originalURL;
+    m_originalHTTPMethodForResourceLoadInfo = pendingRedirect->resourceLoadInfo.originalHTTPMethod;
+#if ENABLE(WK_WEB_EXTENSIONS)
+    if (m_parameters.pageHasLoadedWebExtensions) {
+        m_redirectedURL = request.url();
+        m_redirectedHTTPMethod = request.httpMethod();
+    }
+#endif
+    if (shouldSendResourceLoadMessages()) {
+        m_didSendRequestMessage = true;
+        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidPerformHTTPRedirection(webPageProxyID(), WTF::move(pendingRedirect->resourceLoadInfo), WTF::move(pendingRedirect->redirectResponse), request), 0);
+    }
+}
+
+ResourceLoadInfo NetworkResourceLoader::resourceLoadInfo(const ResourceResponse& response, IncludeRemoteIPAddress includeRemoteIPAddress)
+{
     auto resourceType = [] (WebCore::ResourceRequestRequester requester, WebCore::FetchOptions::Destination destination) {
         switch (requester) {
         case WebCore::ResourceRequestRequester::XHR:
@@ -674,17 +710,26 @@ ResourceLoadInfo NetworkResourceLoader::resourceLoadInfo()
         return ResourceLoadInfo::Type::Other;
     };
 
-    return {
-        m_resourceLoadID,
+    ResourceLoadInfo info {
+        m_redirectedResourceLoadID.value_or(m_resourceLoadID),
         m_parameters.webFrameID,
         m_parameters.parentFrameID,
         m_parameters.options.resultingClientIdentifier ?: m_parameters.options.clientIdentifier,
-        originalRequest().url(),
-        originalRequest().httpMethod(),
+        m_originalURLForResourceLoadInfo.isNull() ? originalRequest().url() : m_originalURLForResourceLoadInfo,
+        m_originalHTTPMethodForResourceLoadInfo.isNull() ? originalRequest().httpMethod() : m_originalHTTPMethodForResourceLoadInfo,
         WallTime::now(),
-        loadedFromCache(m_response),
+        isLoadedFromCache(response),
         resourceType(originalRequest().requester(), m_parameters.options.destination)
     };
+#if ENABLE(WK_WEB_EXTENSIONS)
+    info.redirectedURL = m_redirectedURL;
+    info.redirectedHTTPMethod = m_redirectedHTTPMethod;
+    if (includeRemoteIPAddress == IncludeRemoteIPAddress::Yes)
+        info.remoteIPAddress = directConnectionIPAddressForWebExtensions(response);
+#else
+    UNUSED_PARAM(includeRemoteIPAddress);
+#endif
+    return info;
 }
 
 #if ENABLE(WK_WEB_EXTENSIONS)
@@ -707,6 +752,11 @@ void NetworkResourceLoader::cleanup(LoadResult result)
     LOADER_RELEASE_LOG("cleanup: (result=%u)", static_cast<unsigned>(result));
 
     m_isDone = true;
+
+    if (result != LoadResult::Cancel && isMainResource() && m_parameters.navigationID) {
+        if (CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID()))
+            session->clearPendingNavigationRedirect(webPageProxyID(), *m_parameters.navigationID, m_redirectedResourceLoadID.value_or(m_resourceLoadID));
+    }
 
     NetworkActivityTracker::CompletionCode code { };
     switch (result) {
@@ -1484,10 +1534,7 @@ void NetworkResourceLoader::didReceiveResponse(ResourceResponse&& receivedRespon
             networkSession->recordHTTPSConnectionTiming(*metrics);
     }
 
-    auto resourceLoadInfo = this->resourceLoadInfo();
-#if ENABLE(WK_WEB_EXTENSIONS)
-    resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_response);
-#endif
+    auto resourceLoadInfo = this->resourceLoadInfo(m_response, IncludeRemoteIPAddress::Yes);
 
     auto isFetchOrXHR = [] (const ResourceLoadInfo& info) {
         return info.type == ResourceLoadInfo::Type::Fetch
@@ -1929,13 +1976,8 @@ void NetworkResourceLoader::didFinishLoading(const NetworkLoadMetrics& originalN
 
     tryStoreAsCacheEntry();
 
-    if (shouldSendResourceLoadMessages()) {
-        auto resourceLoadInfo = this->resourceLoadInfo();
-#if ENABLE(WK_WEB_EXTENSIONS)
-        resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_response);
-#endif
-        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), WTF::move(resourceLoadInfo), m_response, { }), 0);
-    }
+    if (shouldSendResourceLoadMessages())
+        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(m_response, IncludeRemoteIPAddress::Yes), m_response, { }), 0);
 
     // If this is done too early, we can receive the 2qwac response before the main frame main resource
     // actually commits with all the response IPC. Since it's low priority, do it here to avoid
@@ -1979,13 +2021,8 @@ void NetworkResourceLoader::didFailLoading(const ResourceError& error)
             connection->send(Messages::WebResourceLoader::DidFailResourceLoad(error), messageSenderDestinationID());
     }
 
-    if (shouldSendResourceLoadMessages()) {
-        auto resourceLoadInfo = this->resourceLoadInfo();
-#if ENABLE(WK_WEB_EXTENSIONS)
-        resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_response);
-#endif
-        protect(NetworkProcess::singleton().parentProcessConnection())->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), WTF::move(resourceLoadInfo), { }, error), 0);
-    }
+    if (shouldSendResourceLoadMessages())
+        protect(NetworkProcess::singleton().parentProcessConnection())->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(m_response, IncludeRemoteIPAddress::Yes), { }, error), 0);
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     if (error.blockedKnownTracker()) {
         auto effectiveBlockedURL = error.failingURL();
@@ -2006,7 +2043,7 @@ void NetworkResourceLoader::didBlockAuthenticationChallenge()
 void NetworkResourceLoader::didReceiveChallenge(const AuthenticationChallenge& challenge)
 {
     if (shouldSendResourceLoadMessages())
-        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidReceiveChallenge(webPageProxyID(), resourceLoadInfo(), challenge), 0);
+        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidReceiveChallenge(webPageProxyID(), resourceLoadInfo(m_response), challenge), 0);
 }
 
 std::optional<Seconds> NetworkResourceLoader::validateCacheEntryForMaxAgeCapValidation(const ResourceRequest& request, const ResourceRequest& redirectRequest, const ResourceResponse& redirectResponse)
@@ -2185,6 +2222,11 @@ void NetworkResourceLoader::continueWillSendRedirectedRequest(ResourceRequest&& 
         return;
     }
 
+    if (isMainResource() && m_parameters.navigationID && (m_networkLoad || m_isWaitingContinueWillSendRequestForCachedRedirect) && shouldSendResourceLoadMessages()) {
+        if (CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID()))
+            session->setPendingNavigationRedirect(webPageProxyID(), *m_parameters.navigationID, { resourceLoadInfo(m_redirectResponse, IncludeRemoteIPAddress::Yes), m_redirectResponse });
+    }
+
     // We send the request body separately because the ResourceRequest body normally does not get encoded when sent over IPC, as an optimization.
     // However, we really need the body here because a redirect cross-site may cause a process-swap and the request to start again in a new WebContent process.
     sendWithAsyncReply(Messages::WebResourceLoader::WillSendRequest(redirectRequest, IPC::FormDataReference { redirectRequest.httpBody() }, sanitizeResponseIfPossible(WTF::move(redirectResponse), ResourceResponse::SanitizationType::Redirection)), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler), firstPartyForCookiesFromRedirectRequest = redirectRequest.firstPartyForCookies()] (ResourceRequest&& newRequest, bool isAllowedToAskUserForCredentials) mutable {
@@ -2356,6 +2398,22 @@ void NetworkResourceLoader::continueWillSendRequest(ResourceRequest&& newRequest
         return completionHandler({ });
     }
 
+    if (isMainResource() && m_parameters.navigationID) {
+        if (CheckedPtr session = protect(NetworkProcess::singleton())->networkSession(sessionID()))
+            session->clearPendingNavigationRedirect(webPageProxyID(), *m_parameters.navigationID, m_redirectedResourceLoadID.value_or(m_resourceLoadID));
+    }
+
+    if ((m_networkLoad || m_isWaitingContinueWillSendRequestForCachedRedirect) && shouldSendResourceLoadMessages() && !newRequest.isNull()) {
+        m_didSendRequestMessage = true;
+        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidPerformHTTPRedirection(webPageProxyID(), resourceLoadInfo(m_redirectResponse, IncludeRemoteIPAddress::Yes), m_redirectResponse, newRequest), 0);
+    }
+#if ENABLE(WK_WEB_EXTENSIONS)
+    if (m_parameters.pageHasLoadedWebExtensions) {
+        m_redirectedURL = newRequest.url();
+        m_redirectedHTTPMethod = newRequest.httpMethod();
+    }
+#endif
+
     if (m_shouldRestartLoad) {
         m_shouldRestartLoad = false;
 
@@ -2391,15 +2449,6 @@ void NetworkResourceLoader::continueWillSendRequest(ResourceRequest&& newRequest
 
     if (m_networkLoad) {
         LOADER_RELEASE_LOG("continueWillSendRequest: Telling NetworkLoad to proceed with the redirect");
-
-        if (shouldSendResourceLoadMessages() && !newRequest.isNull()) {
-            auto resourceLoadInfo = this->resourceLoadInfo();
-#if ENABLE(WK_WEB_EXTENSIONS)
-            resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_redirectResponse);
-#endif
-            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidPerformHTTPRedirection(webPageProxyID(), WTF::move(resourceLoadInfo), m_redirectResponse, newRequest), 0);
-        }
-
         completionHandler(WTF::move(newRequest));
     } else
         completionHandler({ });
@@ -2749,7 +2798,7 @@ void NetworkResourceLoader::sendResultForCacheEntry(std::unique_ptr<NetworkCache
         send(Messages::WebResourceLoader::DidFinishResourceLoad(WTF::move(metrics)));
 
         if (shouldSendResourceLoadMessages())
-            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(), m_response, { }), 0);
+            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(m_response), m_response, { }), 0);
     };
 
     LOADER_RELEASE_LOG("sendResultForCacheEntry:");
@@ -3115,6 +3164,8 @@ void NetworkResourceLoader::startWithServiceWorker()
             LOADER_RELEASE_LOG_WITH_THIS(protectedThis, "startWithServiceWorker: Load was cleaned up while waiting, not starting");
             return;
         }
+
+        protectedThis->continuePendingNavigationRedirectIfNeeded(request);
 
         ASSERT(!protectedThis->m_serviceWorkerFetchTask);
         protectedThis->m_serviceWorkerFetchTask = protect(protectedThis->connectionToWebProcess())->createFetchTask(protectedThis, request);

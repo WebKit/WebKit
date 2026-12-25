@@ -50,7 +50,7 @@ void WebExtensionAPIWebRequestEvent::enumerateListeners(WebExtensionTabIdentifie
         return;
 
     auto resourceType = toWebExtensionWebRequestResourceType(resourceLoadInfo);
-    auto resourceURL = resourceLoadInfo.originalURL;
+    auto resourceURL = resourceLoadInfo.requestURL();
 
     // Copy the listeners since call() can trigger a mutation of the listeners.
     const Vector listenersCopy = m_listeners;

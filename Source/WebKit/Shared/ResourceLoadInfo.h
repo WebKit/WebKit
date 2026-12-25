@@ -65,6 +65,11 @@ struct ResourceLoadInfo {
     bool parentFrameIsMainFrame { false };
 #if ENABLE(WK_WEB_EXTENSIONS)
     String remoteIPAddress { };
+    URL redirectedURL { };
+    String redirectedHTTPMethod { };
+
+    const URL& requestURL() const LIFETIME_BOUND { return redirectedURL.isNull() ? originalURL : redirectedURL; }
+    const String& requestMethod() const LIFETIME_BOUND { return redirectedHTTPMethod.isNull() ? originalHTTPMethod : redirectedHTTPMethod; }
 #endif
 };
 
