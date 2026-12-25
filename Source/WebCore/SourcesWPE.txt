@@ -106,6 +106,7 @@ platform/graphics/libwpe/PlatformDisplayLibWPE.cpp
 
 platform/graphics/opentype/OpenTypeVerticalData.cpp
 
+platform/graphics/vulkan/VulkanDMABuf.cpp
 platform/graphics/vulkan/VulkanTypes.cpp
 platform/graphics/vulkan/VulkanUtilities.cpp
 

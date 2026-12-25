@@ -26,11 +26,17 @@
 #pragma once
 
 #if USE(VULKAN)
+#include <cstdint>
 #include <type_traits>
 #include <wtf/Noncopyable.h>
 
 namespace WebCore {
 namespace Vulkan {
+
+// Non-dispatchable handles are 64-bit integers instead of pointers on 32-bit platforms.
+// There, Handle<VkImage> and Handle<VkSemaphore> are the same type, so do not overload on them.
+template <typename VulkanType>
+concept HandleType = std::is_pointer_v<VulkanType> || std::is_same_v<VulkanType, uint64_t>;
 
 //
 // Handles "own" the wrapped object and are responsible for destroying it.
@@ -38,7 +44,7 @@ namespace Vulkan {
 // done only once.
 //
 template <typename VulkanType>
-    requires std::is_pointer_v<VulkanType>
+    requires HandleType<VulkanType>
 struct Handle {
     WTF_MAKE_NONCOPYABLE(Handle)
 
@@ -72,7 +78,7 @@ public:
 
     [[nodiscard]] VulkanType leakPtr()
     {
-        return std::exchange(m_ptr, nullptr);
+        return std::exchange(m_ptr, VulkanType { });
     }
 
     const VulkanType ptr() const LIFETIME_BOUND { return m_ptr; }
@@ -82,7 +88,7 @@ public:
     bool operator!() const { return !m_ptr; }
 
 private:
-    VulkanType m_ptr { nullptr };
+    VulkanType m_ptr { };
 };
 
 //
@@ -91,9 +97,14 @@ private:
 // allow attaching methods to them.
 //
 template <typename VulkanType>
-    requires std::is_pointer_v<VulkanType>
+    requires HandleType<VulkanType>
 struct BorrowedHandle {
     BorrowedHandle() = default;
+
+    BorrowedHandle(VulkanType ptr)
+        : m_ptr(ptr)
+    {
+    }
 
     BorrowedHandle(const BorrowedHandle&) = default;
     BorrowedHandle& operator=(const BorrowedHandle&) = default;
@@ -108,7 +119,7 @@ struct BorrowedHandle {
     bool operator!() const { return !m_ptr; }
 
 private:
-    VulkanType m_ptr { nullptr };
+    VulkanType m_ptr { };
 };
 
 
