@@ -1,0 +1,24 @@
+abc
+abc
+abc
+abc
+abc
+abc
+abc
+
+PASS SVGNumberList (rotate on text), same number of items: animVal read before the change holds the new items
+PASS SVGNumberList (tableValues on feFuncR): animVal read before the change holds the new items
+PASS SVGNumberList (kernelMatrix on feConvolveMatrix): animVal read before the change holds the new items
+PASS SVGNumberList (values on feColorMatrix): animVal read before the change holds the new items
+PASS SVGLengthList (y on text): animVal read before the change holds the new items
+PASS SVGLengthList (dx on text): animVal read before the change holds the new items
+PASS SVGLengthList (dy on text): animVal read before the change holds the new items
+PASS SVGPointList (points on polygon, animatedPoints): animVal read before the change holds the new items
+PASS SVGTransformList (transform on g): animVal read before the change holds the new items
+PASS SVGTransformList (gradientTransform on radialGradient): animVal read before the change holds the new items
+PASS SVGTransformList (patternTransform on pattern): animVal read before the change holds the new items
+PASS SVGNumberList (rotate on text), attribute removed: animVal read before the change holds the new items
+PASS SVGTransformList (transform on g), attribute removed: animVal read before the change holds the new items
+PASS SVGNumberList (rotate on text), two changes with a read between: animVal read before the change holds the new items
+PASS SVGNumberList (rotate on text), invalid value: animVal read before the change holds what baseVal holds
+
