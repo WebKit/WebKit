@@ -117,18 +117,18 @@ static void appendFont(FontRanges& ranges, Ref<FontAccessor>&& fontAccessor, con
         ranges.appendRange({ range.from, range.to, fontAccessor.copyRef() });
 }
 
-FontRanges CSSSegmentedFontFace::fontRanges(const FontDescription& fontDescription, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
+UniqueRef<FontRanges> CSSSegmentedFontFace::fontRanges(const FontDescription& fontDescription, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
 {
     auto key = std::make_tuple(FontDescriptionKey(fontDescription), fontPaletteValues, alternatesFeatures);
 
     if (auto entry = m_cache.find(key); entry != m_cache.end())
-        return entry->value;
+        return makeUniqueRef<FontRanges>(entry->value.get());
 
     // Build the result in a local. The loop below calls out to CSSFontFace::font(), which for a local()
     // source completes the load synchronously, notifies clients and can therefore resolve a FontFace
     // `loaded` promise, running author script that re-enters this function. A reference into m_cache's
     // bucket array would dangle the moment such a reentrant insertion rehashed the table.
-    FontRanges ranges;
+    UniqueRef ranges = makeUniqueRef<FontRanges>();
     auto desiredRequest = fontDescription.fontSelectionRequest();
 
     for (Ref face : m_fontFaces) {
@@ -142,14 +142,14 @@ FontRanges CSSSegmentedFontFace::fontRanges(const FontDescription& fontDescripti
 
         // Metrics used for layout come from FontRanges::fontForFirstRange(), which assumes that the first font is non-null.
         auto fontAccessor = CSSFontAccessor::create(face, fontDescription, fontPaletteValues, alternatesFeatures, syntheticBold, syntheticItalic);
-        if (ranges.isNull() && !fontAccessor->font(ExternalResourceDownloadPolicy::Forbid))
+        if (ranges->isNull() && !fontAccessor->font(ExternalResourceDownloadPolicy::Forbid))
             continue;
         
         appendFont(ranges, WTF::move(fontAccessor), face->ranges());
     }
     
-    ranges.shrinkToFit();
-    m_cache.add(WTF::move(key), ranges);
+    ranges->shrinkToFit();
+    m_cache.add(WTF::move(key), makeUniqueRef<FontRanges>(ranges.get()));
     return ranges;
 }
 

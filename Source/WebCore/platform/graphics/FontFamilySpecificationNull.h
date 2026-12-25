@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <wtf/Forward.h>
+
 namespace WebCore {
 
 class FontDescription;
@@ -34,7 +36,7 @@ class FontFamilySpecificationNull {
 public:
     FontFamilySpecificationNull() = delete;
 
-    FontRanges fontRanges(const FontDescription&) const;
+    UniqueRef<FontRanges> fontRanges(const FontDescription&) const;
 };
 
 }

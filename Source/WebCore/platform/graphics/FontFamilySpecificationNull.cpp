@@ -32,10 +32,10 @@
 
 namespace WebCore {
 
-FontRanges FontFamilySpecificationNull::fontRanges(const FontDescription&) const
+UniqueRef<FontRanges> FontFamilySpecificationNull::fontRanges(const FontDescription&) const
 {
     ASSERT_NOT_REACHED();
-    return FontRanges();
+    return makeUniqueRef<FontRanges>();
 }
 
 }

@@ -27,6 +27,7 @@
 
 #include <WebCore/Font.h>
 #include <WebCore/FontAccessor.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
@@ -37,8 +38,9 @@ enum class IsGenericFontFamily : bool {
     Yes
 };
 
-class FontRanges {
+class FontRanges final : public CanMakeCheckedPtr<FontRanges> {
     WTF_MAKE_TZONE_ALLOCATED(FontRanges);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(FontRanges);
 public:
     struct Range {
         Range(char32_t from, char32_t to, Ref<FontAccessor>&& fontAccessor)
@@ -70,8 +72,7 @@ public:
     ~FontRanges();
 
     FontRanges(const FontRanges&) = default;
-    FontRanges(FontRanges&& other, IsGenericFontFamily);
-    FontRanges& operator=(FontRanges&&) = default;
+    FontRanges& operator=(const FontRanges&) = delete;
 
     bool isNull() const { return m_ranges.isEmpty(); }
 
@@ -95,6 +96,7 @@ public:
     WEBCORE_EXPORT const Font& fontForFirstRange() const;
     bool isLoading() const;
     bool isGenericFontFamily() const { return m_isGenericFontFamily == IsGenericFontFamily::Yes; }
+    void setIsGenericFontFamily(IsGenericFontFamily isGenericFontFamily) { m_isGenericFontFamily = isGenericFontFamily; }
 
 private:
     Vector<Range, 1> m_ranges;

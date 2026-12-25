@@ -63,7 +63,7 @@ public:
     NODELETE unsigned version() const final { return m_version; }
     unsigned uniqueId() const final { return m_uniqueId; }
 
-    FontRanges fontRangesForFamily(const FontCascadeDescription&, const FontFamily&) final;
+    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontFamily&) final;
     size_t fallbackFontCount() final;
     RefPtr<Font> fallbackFontAt(const FontDescription&, size_t) final;
 
