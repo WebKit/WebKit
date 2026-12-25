@@ -391,10 +391,11 @@ void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, 
 
 void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, const AffineTransform& svgTransform, const AffineTransform* motionTransform, const Style::ComputedStyle& style, const FloatRect& boundingBox, const std::optional<AffineTransform>& preApplyTransform, const std::optional<AffineTransform>& postApplyTransform, OptionSet<Style::TransformResolverOption> options) const
 {
+    bool cssTransformOverridesSVGTransform = !style.transform().isNone() || !style.offsetPath().isNone();
+
     // This check does not use style.hasTransformRelatedProperty() on purpose -- we only want to know if either the 'transform' property, an
     // offset path, or the individual transform operations are set (perspective / transform-style: preserve-3d are not relevant here).
-    bool hasCSSTransform = !style.transform().isNone()
-        || !style.offsetPath().isNone()
+    bool hasCSSTransform = cssTransformOverridesSVGTransform
         || !style.rotate().isNone()
         || !style.translate().isNone()
         || !style.scale().isNone();
@@ -417,9 +418,9 @@ void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, 
             return true;
         if (motionTransform && !motionTransform->isIdentityOrTranslation())
             return true;
-        if (hasCSSTransform)
-            return transformResolver.affectedByTransformOrigin();
-        return !svgTransform.isIdentityOrTranslation();
+        if (!cssTransformOverridesSVGTransform && !svgTransform.isIdentityOrTranslation())
+            return true;
+        return hasCSSTransform && transformResolver.affectedByTransformOrigin();
     };
 
     FloatPoint3D originTranslate;
@@ -442,10 +443,9 @@ void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, 
     if (preApplyTransform)
         transform.multiplyAffineTransform(preApplyTransform.value());
 
-    // CSS transforms take precedence over SVG transforms.
     if (hasCSSTransform)
         transformResolver.applyCSSTransform(TransformOperationData(boundingBox, this), options);
-    else if (!svgTransform.isIdentity())
+    if (!cssTransformOverridesSVGTransform && !svgTransform.isIdentity())
         transform.multiplyAffineTransform(svgTransform);
 
     if (postApplyTransform)
