@@ -41,6 +41,7 @@
 
 namespace WebKit {
 class AcceleratedBackingStore;
+class ViewGestureController;
 class ViewSnapshot;
 class WebPlatformTouchPoint;
 }
@@ -75,7 +76,9 @@ public:
 
     void handleGesture(WPEEvent*);
     void cancelGesture();
-    bool isTouchPanInProgress() const { return m_touchPanInProgress; }
+    // Like a pan once its drag has begun, a zoom can't be cancelled by the page once it has changed the scale.
+    bool isTouchPanInProgress() const { return m_touchPanInProgress || m_touchZoomInProgress; }
+    void webProcessWillSwapOrDidExit();
 
 #if ENABLE(CONTEXT_MENUS)
     void cancelLongPress();
@@ -105,7 +108,10 @@ private:
     void dispatchPendingNextPresentationUpdateCallbacks();
 
     gboolean handleEvent(WPEEvent*);
-    void simulateClick(double x, double y, WPEModifiers, guint button);
+    unsigned computeTapCount(const WebCore::FloatPoint&, uint32_t time);
+    void simulateClick(double x, double y, WPEModifiers, guint button, guint pressCount);
+    void updateTouchZoom(double scale, const WebCore::FloatPoint& origin);
+    void endTouchZoom();
 #if ENABLE(CONTEXT_MENUS)
     void handleLongPress();
 #endif // ENABLE(CONTEXT_MENUS)
@@ -130,7 +136,15 @@ private:
     double m_longPressX { 0 };
     double m_longPressY { 0 };
 #endif // ENABLE(CONTEXT_MENUS)
+    uint32_t m_touchDownTime { 0 };
+    struct {
+        unsigned count { 0 };
+        WebCore::FloatPoint position;
+        uint32_t time { 0 };
+    } m_lastTap;
     bool m_touchPanInProgress { false };
+    bool m_touchZoomInProgress { false };
+    RefPtr<WebKit::ViewGestureController> m_viewGestureController;
 };
 
 } // namespace WKWPE

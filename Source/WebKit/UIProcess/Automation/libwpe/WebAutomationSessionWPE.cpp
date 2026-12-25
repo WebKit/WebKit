@@ -507,21 +507,23 @@ void WebAutomationSession::platformSimulateTouchInteraction(WebPageProxy&page, T
 #endif
 
 #if ENABLE(WPE_PLATFORM)
+    // Quick taps are told from slow ones by their time.
+    auto time = static_cast<uint32_t>(MonotonicTime::now().secondsSinceEpoch().millisecondsAs<uint64_t>());
     GRefPtr<WPEEvent> event;
 
     switch (interaction) {
     case TouchInteraction::TouchDown:
-        event = adoptGRef(wpe_event_touch_new(WPE_EVENT_TOUCH_DOWN, page.wpeView(), WPE_INPUT_SOURCE_TOUCHSCREEN, 0,
+        event = adoptGRef(wpe_event_touch_new(WPE_EVENT_TOUCH_DOWN, page.wpeView(), WPE_INPUT_SOURCE_TOUCHSCREEN, time,
             static_cast<WPEModifiers>(m_currentModifiers), 0, locationInView.x(), locationInView.y()));
         break;
     case TouchInteraction::LiftUp:
-        event = adoptGRef(wpe_event_touch_new(WPE_EVENT_TOUCH_UP, page.wpeView(), WPE_INPUT_SOURCE_TOUCHSCREEN, 0,
+        event = adoptGRef(wpe_event_touch_new(WPE_EVENT_TOUCH_UP, page.wpeView(), WPE_INPUT_SOURCE_TOUCHSCREEN, time,
             static_cast<WPEModifiers>(m_currentModifiers), 0, locationInView.x(), locationInView.y()));
         break;
     case TouchInteraction::MoveTo:
         // TODO: Spread over intermediate points based on the duration, like iOS's WKTouchEventGenerator::moveToPoints
         // See https://bugs.webkit.org/show_bug.cgi?id=275031
-        event = adoptGRef(wpe_event_touch_new(WPE_EVENT_TOUCH_MOVE, page.wpeView(), WPE_INPUT_SOURCE_TOUCHSCREEN, 0,
+        event = adoptGRef(wpe_event_touch_new(WPE_EVENT_TOUCH_MOVE, page.wpeView(), WPE_INPUT_SOURCE_TOUCHSCREEN, time,
             static_cast<WPEModifiers>(m_currentModifiers), 0, locationInView.x(), locationInView.y()));
         break;
     }

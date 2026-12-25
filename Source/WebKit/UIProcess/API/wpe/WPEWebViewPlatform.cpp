@@ -36,6 +36,7 @@
 #include "NativeWebWheelEvent.h"
 #include "ScreenManager.h"
 #include "UIGamepadProvider.h"
+#include "ViewGestureController.h"
 #include "ViewSnapshotStore.h"
 #include "WebPreferences.h"
 #include <WebCore/Cursor.h>
@@ -157,6 +158,7 @@ ViewPlatform::~ViewPlatform()
     g_signal_handlers_disconnect_by_data(m_wpeView.get(), this);
     dispatchPendingNextPresentationUpdateCallbacks();
     m_inputMethodFilter.setContext(nullptr);
+    m_viewGestureController = nullptr;
     m_backingStore = nullptr;
     g_object_set_data(G_OBJECT(m_wpeView.get()), "wk-view", nullptr);
 }
@@ -503,9 +505,48 @@ gboolean ViewPlatform::handleEvent(WPEEvent* event)
     return FALSE;
 }
 
+void ViewPlatform::webProcessWillSwapOrDidExit()
+{
+    // It's bound to the web process, and created again for the next zoom.
+    m_touchZoomInProgress = false;
+    m_viewGestureController = nullptr;
+
+    // The view may not get the rest of the touch sequence.
+    cancelGesture();
+#if ENABLE(CONTEXT_MENUS)
+    cancelLongPress();
+#endif // ENABLE(CONTEXT_MENUS)
+}
+
+void ViewPlatform::updateTouchZoom(double scale, const WebCore::FloatPoint& origin)
+{
+    // The scale is 1 until the fingers move enough to zoom.
+    if (!m_touchZoomInProgress && scale == 1)
+        return;
+
+#if ENABLE(COORDINATED_TOUCH_EVENTS)
+    if (!m_touchZoomInProgress && !WebCore::touchActionsAllowPinchZoom(page().touchActionsForCurrentTouches()))
+        return;
+#endif
+
+    if (!m_viewGestureController)
+        m_viewGestureController = ViewGestureController::create(page());
+    m_touchZoomInProgress = true;
+    protect(m_viewGestureController)->setMagnification(scale, origin);
+}
+
+void ViewPlatform::endTouchZoom()
+{
+    if (!std::exchange(m_touchZoomInProgress, false))
+        return;
+    if (RefPtr controller = m_viewGestureController)
+        controller->endMagnification();
+}
+
 void ViewPlatform::cancelGesture()
 {
     m_touchPanInProgress = false;
+    endTouchZoom();
     if (auto* gestureController = wpe_view_get_gesture_controller(m_wpeView.get()))
         wpe_gesture_controller_cancel(gestureController);
 }
@@ -527,9 +568,13 @@ void ViewPlatform::handleGesture(WPEEvent* event)
     // starts, so track the pan here. A touch down of another finger is not accepted and keeps the pan.
     m_touchPanInProgress = gesture == WPE_GESTURE_DRAG && wpe_event_get_event_type(event) != WPE_EVENT_TOUCH_UP;
 
+    if (gesture != WPE_GESTURE_ZOOM)
+        endTouchZoom();
+
     bool longPressFired = m_longPressFired;
     switch (wpe_event_get_event_type(event)) {
     case WPE_EVENT_TOUCH_DOWN:
+        m_touchDownTime = wpe_event_get_time(event);
 #if ENABLE(CONTEXT_MENUS)
         cancelLongPress();
 
@@ -564,7 +609,7 @@ void ViewPlatform::handleGesture(WPEEvent* event)
         if (wpe_event_get_event_type(event) == WPE_EVENT_TOUCH_MOVE)
             return;
         if (double x, y; wpe_gesture_controller_get_gesture_position(gestureController, &x, &y))
-            simulateClick(x, y, WPE_MODIFIER_POINTER_BUTTON1, 1);
+            simulateClick(x, y, WPE_MODIFIER_POINTER_BUTTON1, 1, computeTapCount(WebCore::FloatPoint(x, y), m_touchDownTime));
         break;
     case WPE_GESTURE_DRAG:
         if (double x, y, dx, dy; wpe_gesture_controller_get_gesture_position(gestureController, &x, &y) && wpe_gesture_controller_get_gesture_delta(gestureController, &dx, &dy)) {
@@ -594,13 +639,21 @@ void ViewPlatform::handleGesture(WPEEvent* event)
             page().handleNativeWheelEvent(WebKit::NativeWebWheelEvent::create(simulatedScrollEvent.get(), phase));
         }
         break;
+    case WPE_GESTURE_ZOOM:
+        if (wpe_event_get_event_type(event) == WPE_EVENT_TOUCH_UP) {
+            endTouchZoom();
+            break;
+        }
+        if (double x, y, scale; wpe_gesture_controller_get_gesture_position(gestureController, &x, &y) && wpe_gesture_controller_get_gesture_scale(gestureController, &scale))
+            updateTouchZoom(scale, WebCore::FloatPoint(x, y));
+        break;
     }
 }
 
 #if ENABLE(CONTEXT_MENUS)
 void ViewPlatform::handleLongPress()
 {
-    simulateClick(m_longPressX, m_longPressY, WPE_MODIFIER_POINTER_BUTTON3, 3);
+    simulateClick(m_longPressX, m_longPressY, WPE_MODIFIER_POINTER_BUTTON3, 3, 1);
     m_longPressFired = true;
 
     // Prevent sequence from triggering any other gesture.
@@ -616,7 +669,26 @@ void ViewPlatform::cancelLongPress()
 }
 #endif // ENABLE(CONTEXT_MENUS)
 
-void ViewPlatform::simulateClick(double x, double y, WPEModifiers modifiers, guint button)
+unsigned ViewPlatform::computeTapCount(const WebCore::FloatPoint& position, uint32_t time)
+{
+    // wpe_view_compute_press_count() relies on the pointer moves to know that a press is far from the previous
+    // one, but there are none between taps. A finger is also less precise than a pointer.
+    static constexpr float minimumDoubleTapDistance = 20;
+
+    auto* settings = wpe_display_get_settings(wpe_view_get_display(m_wpeView.get()));
+    auto maximumDistance = std::max<float>(wpe_settings_get_uint32(settings, WPE_SETTING_DOUBLE_CLICK_DISTANCE, nullptr), minimumDoubleTapDistance);
+
+    // An event may have no time, and then it's unknown whether the taps are quick.
+    bool isMultipleTap = m_lastTap.count && time && m_lastTap.time
+        && time - m_lastTap.time < wpe_settings_get_uint32(settings, WPE_SETTING_DOUBLE_CLICK_TIME, nullptr)
+        && std::abs(position.x() - m_lastTap.position.x()) < maximumDistance
+        && std::abs(position.y() - m_lastTap.position.y()) < maximumDistance;
+
+    m_lastTap = { isMultipleTap ? m_lastTap.count + 1 : 1, position, time };
+    return m_lastTap.count;
+}
+
+void ViewPlatform::simulateClick(double x, double y, WPEModifiers modifiers, guint button, guint pressCount)
 {
     // A tap ends the composition before it moves the caret, as a pointer press does in handleEvent().
     // The simulated mouse events below go to the page directly and would skip that.
@@ -632,7 +704,7 @@ void ViewPlatform::simulateClick(double x, double y, WPEModifiers modifiers, gui
     // Mouse down on the point of the click.
     {
         GRefPtr<WPEEvent> simulatedEvent = adoptGRef(wpe_event_pointer_button_new(
-            WPE_EVENT_POINTER_DOWN, m_wpeView.get(), WPE_INPUT_SOURCE_TOUCHSCREEN, 0, modifiers, button, x, y, 1));
+            WPE_EVENT_POINTER_DOWN, m_wpeView.get(), WPE_INPUT_SOURCE_TOUCHSCREEN, 0, modifiers, button, x, y, pressCount));
         page().handleMouseEvent(WebKit::NativeWebMouseEvent::create(simulatedEvent.get()));
     }
 

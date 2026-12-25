@@ -591,6 +591,202 @@ static void testWebViewMagnification(WebViewTest* test, gconstpointer)
     g_assert_cmpfloat(webkit_web_view_get_zoom_level(test->webView()), ==, 1.5);
 }
 
+#if PLATFORM(WPE) && ENABLE(WPE_PLATFORM)
+static void waitForRenderingUpdate(WebViewTest* test)
+{
+    GUniqueOutPtr<GError> error;
+    test->runAsyncJavaScriptFunctionInWorldAndWaitUntilFinished("return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => resolve(1), 100))));", nullptr, nullptr, &error.outPtr());
+    g_assert_no_error(error.get());
+}
+
+static void loadPinchZoomPage(WebViewTest* test, const char* touchAction)
+{
+    GUniquePtr<char> html(g_strdup_printf("<html><body style='margin:0; touch-action:%s'><div style='width:3000px; height:3000px'></div>"
+        "<script>window.touchMoves = 0; window.addEventListener('touchmove', () => { window.touchMoves++; }, { passive: true });</script></body></html>", touchAction));
+    test->showInWindow();
+    test->loadHtml(html.get(), nullptr);
+    test->waitUntilLoadFinished();
+
+    // The touch actions and the event listeners are known to the scrolling thread once the page has been rendered.
+    waitForRenderingUpdate(test);
+}
+
+static double evaluateNumber(WebViewTest* test, const char* script)
+{
+    GUniqueOutPtr<GError> error;
+    JSCValue* value = test->runJavaScriptAndWaitUntilFinished(script, &error.outPtr());
+    g_assert_no_error(error.get());
+    return WebViewTest::javascriptResultToNumber(value);
+}
+
+static void pinchToDoubleSize(WebViewTest* test)
+{
+    test->touchEvent(WPE_EVENT_TOUCH_DOWN, 1, 200, 200);
+    test->touchEvent(WPE_EVENT_TOUCH_DOWN, 2, 300, 200);
+
+    // The scale is relative to the distance when the fingers exceed the drag threshold, 120. Move back and forth around
+    // the same center, waiting for the page each time, since the zoom begins once the web process has sent its geometry.
+    test->touchEvent(WPE_EVENT_TOUCH_MOVE, 1, 180, 200);
+    for (double offset : { 60, 80, 100, 120 }) {
+        test->touchEvent(WPE_EVENT_TOUCH_MOVE, 1, 240 - offset, 200);
+        test->touchEvent(WPE_EVENT_TOUCH_MOVE, 2, 240 + offset, 200);
+        evaluateNumber(test, "window.touchMoves");
+        test->wait(0.1);
+    }
+
+    test->touchEvent(WPE_EVENT_TOUCH_UP, 1, 120, 200);
+    test->touchEvent(WPE_EVENT_TOUCH_UP, 2, 360, 200);
+}
+
+static void testWebViewPinchZoom(WebViewTest* test, gconstpointer)
+{
+    loadPinchZoomPage(test, "auto");
+    g_assert_cmpfloat(webkit_web_view_get_magnification(test->webView()), ==, 1);
+
+    bool magnificationChanged = false;
+    gulong handlerId = g_signal_connect(test->webView(), "notify::magnification", G_CALLBACK(magnificationChangedCallback), &magnificationChanged);
+    pinchToDoubleSize(test);
+    while (!magnificationChanged)
+        test->wait(0.01);
+    g_signal_handler_disconnect(test->webView(), handlerId);
+    g_assert_cmpfloat_with_epsilon(webkit_web_view_get_magnification(test->webView()), 2, 0.0001);
+
+    // The content between the fingers, at 240x200, stays there.
+    g_assert_cmpfloat_with_epsilon(evaluateNumber(test, "window.scrollX"), 120, 15);
+    g_assert_cmpfloat_with_epsilon(evaluateNumber(test, "window.scrollY"), 100, 2);
+}
+
+static void testWebViewPinchZoomTouchAction(WebViewTest* test, gconstpointer)
+{
+    loadPinchZoomPage(test, "pan-x pan-y");
+    pinchToDoubleSize(test);
+    g_assert_cmpfloat(evaluateNumber(test, "window.touchMoves"), >, 0);
+    test->wait(0.2);
+    g_assert_cmpfloat(webkit_web_view_get_magnification(test->webView()), ==, 1);
+}
+
+static void testWebViewPinchZoomFrames(WebViewTest* test, gconstpointer)
+{
+    // Every cell has its own color.
+    test->showInWindow();
+    test->loadHtml("<html><body style='margin:0'><canvas width='3000' height='3000' style='display:block'></canvas><script>"
+        "let context = document.querySelector('canvas').getContext('2d');"
+        "for (let x = 0; x < 30; x++) { for (let y = 0; y < 30; y++) { context.fillStyle = `rgb(${x * 8}, ${y * 8}, 128)`; context.fillRect(x * 100, y * 100, 100, 100); } }"
+        "window.scrollTo(1010, 1050);</script></body></html>", nullptr);
+    test->waitUntilLoadFinished();
+    waitForRenderingUpdate(test);
+
+    // The content between the fingers, the center of the cell at 1200x1200, must stay there in every frame.
+    struct Frames {
+        unsigned count { 0 };
+        unsigned misplaced { 0 };
+    } frames;
+    auto* view = webkit_web_view_get_wpe_view(test->webView());
+    gulong handlerId = g_signal_connect(view, "buffer-rendered", G_CALLBACK(+[](WPEView*, WPEBuffer* buffer, gpointer userData) {
+        GUniqueOutPtr<GError> error;
+        GBytes* pixels = wpe_buffer_import_to_pixels(buffer, &error.outPtr());
+        g_assert_no_error(error.get());
+        auto data = span(pixels);
+        size_t offset = 200 * (data.size() / wpe_buffer_get_height(buffer)) + 240 * 4;
+        auto& frames = *static_cast<Frames*>(userData);
+        frames.count++;
+        // The format is BGRA.
+        if (std::abs(data[offset + 2] - 12 * 8) > 3 || std::abs(data[offset + 1] - 12 * 8) > 3) {
+            frames.misplaced++;
+            g_test_message("Frame %u shows the cell %gx%g", frames.count, data[offset + 2] / 8., data[offset + 1] / 8.);
+        }
+    }), &frames);
+
+    auto pinch = [&](std::initializer_list<double> offsets) {
+        double first = *offsets.begin();
+        test->touchEvent(WPE_EVENT_TOUCH_DOWN, 1, 240 - first, 200);
+        test->touchEvent(WPE_EVENT_TOUCH_DOWN, 2, 240 + first, 200);
+        double last = first;
+        for (double offset : offsets) {
+            test->touchEvent(WPE_EVENT_TOUCH_MOVE, 1, 240 - offset, 200);
+            test->touchEvent(WPE_EVENT_TOUCH_MOVE, 2, 240 + offset, 200);
+            if (offset != std::data(offsets)[offsets.size() - 1])
+                test->wait(0.03);
+            last = offset;
+        }
+        test->touchEvent(WPE_EVENT_TOUCH_UP, 1, 240 - last, 200);
+        test->touchEvent(WPE_EVENT_TOUCH_UP, 2, 240 + last, 200);
+        test->wait(0.2);
+    };
+    for (unsigned i = 0; i < 3; ++i) {
+        pinch({ 50, 56, 60, 70, 80, 90, 100, 110 });
+        g_assert_cmpfloat(webkit_web_view_get_magnification(test->webView()), >, 1.5);
+        pinch({ 110, 104, 100, 90, 80, 75, 70 });
+    }
+    g_signal_handler_disconnect(view, handlerId);
+
+    g_assert_cmpuint(frames.count, >, 0);
+    g_assert_cmpuint(frames.misplaced, ==, 0);
+}
+
+static void testWebViewTwoFingerScroll(WebViewTest* test, gconstpointer)
+{
+    for (const char* touchAction : { "auto", "pan-x pan-y" }) {
+        loadPinchZoomPage(test, touchAction);
+        test->touchEvent(WPE_EVENT_TOUCH_DOWN, 1, 200, 400);
+        test->touchEvent(WPE_EVENT_TOUCH_DOWN, 2, 300, 400);
+        for (double y = 390; y >= 200; y -= 10) {
+            test->touchEvent(WPE_EVENT_TOUCH_MOVE, 1, 200, y);
+            test->touchEvent(WPE_EVENT_TOUCH_MOVE, 2, 300, y);
+        }
+        test->touchEvent(WPE_EVENT_TOUCH_UP, 1, 200, 200);
+        test->touchEvent(WPE_EVENT_TOUCH_UP, 2, 300, 200);
+        test->assertJavaScriptBecomesTrue("window.scrollY >= 200");
+        g_assert_cmpfloat(evaluateNumber(test, "window.scrollX"), ==, 0);
+        g_assert_cmpfloat(webkit_web_view_get_magnification(test->webView()), ==, 1);
+    }
+}
+
+static void testWebViewDoubleTap(WebViewTest* test, gconstpointer)
+{
+    test->loadHtml("<html><body><div style='width:500px; height:500px'></div><script>window.clicks = 0; window.doubleClicks = 0;"
+        "document.addEventListener('click', () => { window.clicks++; }); document.addEventListener('dblclick', () => { window.doubleClicks++; });</script></body></html>", nullptr);
+    test->waitUntilLoadFinished();
+    test->showInWindow();
+
+    auto tapAt = [&](double x, double y, unsigned time) {
+        test->touchEvent(WPE_EVENT_TOUCH_DOWN, 1, x, y, time);
+        test->touchEvent(WPE_EVENT_TOUCH_UP, 1, x, y, time ? time + 50 : 0);
+    };
+    auto tap = [&](unsigned time) {
+        tapAt(100, 100, time);
+    };
+
+    // Taps farther apart than the double click time are single clicks.
+    tap(1000);
+    tap(2000);
+    test->assertJavaScriptBecomesTrue("window.clicks === 2");
+    g_assert_cmpfloat(evaluateNumber(test, "window.doubleClicks"), ==, 0);
+
+    tap(3000);
+    tap(3200);
+    test->assertJavaScriptBecomesTrue("window.clicks === 4 && window.doubleClicks === 1");
+
+    // A finger doesn't hit the same point twice.
+    tapAt(100, 100, 4000);
+    tapAt(110, 108, 4200);
+    test->assertJavaScriptBecomesTrue("window.clicks === 6 && window.doubleClicks === 2");
+
+    // Quick taps on different places are single clicks.
+    tapAt(100, 100, 5000);
+    tapAt(300, 300, 5200);
+    tapAt(100, 100, 5400);
+    test->assertJavaScriptBecomesTrue("window.clicks === 9");
+    g_assert_cmpfloat(evaluateNumber(test, "window.doubleClicks"), ==, 2);
+
+    // Taps without a time can't be told to be quick.
+    tap(0);
+    tap(0);
+    test->assertJavaScriptBecomesTrue("window.clicks === 11");
+    g_assert_cmpfloat(evaluateNumber(test, "window.doubleClicks"), ==, 2);
+}
+#endif
+
 static void testWebViewRunAsyncFunctions(WebViewTest* test, gconstpointer)
 {
     GUniqueOutPtr<GError> error;
@@ -2887,6 +3083,13 @@ void beforeAll()
     WebViewTest::add("WebKitWebView", "settings", testWebViewSettings);
     WebViewTest::add("WebKitWebView", "zoom-level", testWebViewZoomLevel);
     WebViewTest::add("WebKitWebView", "magnification", testWebViewMagnification);
+#if PLATFORM(WPE) && ENABLE(WPE_PLATFORM)
+    WebViewTest::add("WebKitWebView", "pinch-zoom", testWebViewPinchZoom);
+    WebViewTest::add("WebKitWebView", "pinch-zoom-touch-action", testWebViewPinchZoomTouchAction);
+    WebViewTest::add("WebKitWebView", "pinch-zoom-frames", testWebViewPinchZoomFrames);
+    WebViewTest::add("WebKitWebView", "two-finger-scroll", testWebViewTwoFingerScroll);
+    WebViewTest::add("WebKitWebView", "double-tap", testWebViewDoubleTap);
+#endif
     WebViewTest::add("WebKitWebView", "run-javascript", testWebViewRunJavaScript);
     WebViewTest::add("WebKitWebView", "run-javascript-without-user-gesture", testWebViewRunJavaScriptWithoutUserGesture);
     WebViewTest::add("WebKitWebView", "run-async-js-functions", testWebViewRunAsyncFunctions);

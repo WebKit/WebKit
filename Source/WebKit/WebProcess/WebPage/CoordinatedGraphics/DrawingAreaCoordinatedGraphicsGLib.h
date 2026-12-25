@@ -110,6 +110,9 @@ private:
 
 #if PLATFORM(GTK)
     void didDiscardBackingStore() override;
+#endif
+
+#if PLATFORM(GTK) || PLATFORM(WPE)
     void adjustTransientZoom(double scale, WebCore::FloatPoint origin) override;
     void commitTransientZoom(double scale, WebCore::FloatPoint origin, CompletionHandler<void()>&&) override;
 #endif
@@ -135,7 +138,7 @@ private:
 
     bool m_supportsAsyncScrolling { true };
 
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
     bool m_transientZoom { false };
     WebCore::FloatPoint m_transientZoomInitialOrigin;
 #endif

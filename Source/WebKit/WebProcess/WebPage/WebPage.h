@@ -3175,7 +3175,7 @@ private:
     const UniqueRef<TextCheckingControllerProxy> m_textCheckingControllerProxy;
 #endif
 
-#if PLATFORM(COCOA) || PLATFORM(GTK)
+#if PLATFORM(COCOA) || PLATFORM(GTK) || PLATFORM(WPE)
     RefPtr<ViewGestureGeometryCollector> m_viewGestureGeometryCollector;
 #endif
 

@@ -137,7 +137,7 @@ private:
     void foreachRegionInDamageHistoryForTesting(NOESCAPE const Function<void(const WebCore::Region&)>&) const override;
     bool hasPendingRenderingUpdatesForTesting() const override;
 #endif
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
     void adjustTransientZoom(double, WebCore::FloatPoint, WebCore::FloatPoint) override;
     void commitTransientZoom(double, WebCore::FloatPoint, WebCore::FloatPoint) override;
 
@@ -167,8 +167,9 @@ private:
     std::optional<uint64_t> m_forcedRepaintRenderingUpdateID;
     RunLoop::Timer m_pipelinedRenderingUpdateTimer;
 
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
     bool m_transientZoom { false };
+    bool m_isTransientZoomCommitPending { false };
     double m_transientZoomScale { 1 };
     WebCore::FloatPoint m_transientZoomOrigin;
 #endif
