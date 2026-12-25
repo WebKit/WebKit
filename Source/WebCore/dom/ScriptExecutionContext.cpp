@@ -93,6 +93,7 @@
 #include <JavaScriptCore/JSPromise.h>
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/SourceTaintedness.h>
+#include <JavaScriptCore/StackFrame.h>
 #include <JavaScriptCore/StackVisitor.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <JavaScriptCore/StructureInlines.h>
@@ -646,9 +647,10 @@ bool ScriptExecutionContext::dispatchErrorEvent(const String& errorMessage, int 
         return false;
 
     RefPtr<ErrorEvent> errorEvent;
-    if (canIncludeErrorDetails(cachedScript, sourceURL, fromModule))
-        errorEvent = ErrorEvent::create(*jsGlobalObject, errorMessage, sourceURL, lineNumber, columnNumber, { vm(), exception ? exception->value() : JSC::jsNull() });
-    else
+    if (canIncludeErrorDetails(cachedScript, sourceURL, fromModule)) {
+        auto filename = JSC::truncateSourceURLForStackTrace(sourceURL);
+        errorEvent = ErrorEvent::create(*jsGlobalObject, errorMessage, filename, lineNumber, columnNumber, { vm(), exception ? exception->value() : JSC::jsNull() });
+    } else
         errorEvent = ErrorEvent::create(*jsGlobalObject, "Script error."_s, { }, 0, 0, { });
 
     ASSERT(!m_inDispatchErrorEvent);
