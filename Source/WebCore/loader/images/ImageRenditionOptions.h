@@ -76,7 +76,7 @@ struct ImageRenditionOptions {
     bool operator==(const ImageRenditionOptions&) const = default;
 
 private:
-    void setImageURL(const CSSParserContext&, URL, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::LinkParameters& linkParametersProperty = CSS::Keyword::None { });
+    void setImageURL(const CSSParserContext&, URL, std::span<const CSS::ParamFunction> urlLinkParameters, const Style::ComputedStyle* = nullptr);
 };
 
 } // namespace WebCore

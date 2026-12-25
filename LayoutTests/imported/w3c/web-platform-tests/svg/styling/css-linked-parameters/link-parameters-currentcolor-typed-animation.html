@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: a typed currentcolor parameter value follows an animated color</title>
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#param">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="A currentcolor value in a param() of type &lt;color&gt; resolves against the animated color of the linking element.">
+<style>
+  body { margin: 0; }
+  @keyframes color { from { color: rgb(0, 0, 0); } to { color: rgb(20, 184, 92); } }
+  #target {
+    display: block;
+    width: 100px;
+    height: 100px;
+    animation: color 1s linear -0.5s paused;
+    link-parameters: param(--bg <color>: currentcolor);
+  }
+</style>
+<img id="target" src="resources/solid.svg">

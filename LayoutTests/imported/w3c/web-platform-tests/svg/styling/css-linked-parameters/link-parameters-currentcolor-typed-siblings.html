@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: a typed currentcolor parameter value resolves against each linking element</title>
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#param">
+<link rel="match" href="link-parameters-currentcolor-typed-siblings-ref.html">
+<meta name="assert" content="Elements matching the same link-parameters rule each resolve a currentcolor value of type &lt;color&gt; against their own color.">
+<style>
+  body { margin: 0; }
+  img { display: block; width: 100px; height: 100px; link-parameters: param(--bg <color>: currentcolor); }
+</style>
+<div style="color: #0a5c2e"><img src="resources/solid.svg"></div>
+<div style="color: #1d4f8c"><img src="resources/solid.svg"></div>
