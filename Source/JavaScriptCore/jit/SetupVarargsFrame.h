@@ -43,6 +43,7 @@ void emitSetupVarargsFrameFastCase(VM&, CCallHelpers&, GPRReg numUsedSlotsGPR, G
 // butterfly (the operand of f(...x)): builds the callee frame inline, leaving the frame pointer in
 // resultFrameGPR (the caller stores 'this'). Bails to slowCase otherwise. arrayGPR is clobbered.
 // numPrefix reserves leading argument slots for the caller to fill.
+// SP may have already been moved when bailing to slowCase.
 void emitInlineVarargsFrameForContiguousArray(VM&, CCallHelpers&, GPRReg arrayGPR, GPRReg numUsedSlotsGPR, GPRReg resultFrameGPR, GPRReg scratchGPR1, GPRReg scratchGPR2, GPRReg scratchGPR3, CCallHelpers::JumpList& slowCase, unsigned numPrefix = 0);
 
 // Fast path for op_call_varargs_with_spread's single-trailing-spread shape f(prefix..., ...spread):

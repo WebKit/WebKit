@@ -15004,12 +15004,10 @@ IGNORE_CLANG_WARNINGS_END
                 GPRReg fpArrayGPR = InvalidGPRReg;
                 GPRReg fpScratchGPR1 = InvalidGPRReg;
                 GPRReg fpScratchGPR2 = InvalidGPRReg;
-                GPRReg fpScratchGPR3 = InvalidGPRReg;
                 if (useArrayVarargsFastPath) {
                     fpArrayGPR = allocator.allocateScratchGPR();
                     fpScratchGPR1 = allocator.allocateScratchGPR();
                     fpScratchGPR2 = allocator.allocateScratchGPR();
-                    fpScratchGPR3 = allocator.allocateScratchGPR();
                     if (allocator.numberOfReusedRegisters())
                         useArrayVarargsFastPath = false;
                 }
@@ -15042,12 +15040,12 @@ IGNORE_CLANG_WARNINGS_END
                     CCallHelpers::JumpList slowArrayFast;
                     std::optional<CCallHelpers::Jump> arrayFastDone;
                     if (useArrayVarargsFastPath) {
-                        jit.move(CCallHelpers::TrustedImm32(originalStackHeight / sizeof(EncodedJSValue)), scratchGPR1);
+                        jit.move(CCallHelpers::TrustedImm32(originalStackHeight / sizeof(EncodedJSValue)), scratchGPR2);
                         // Copy argumentsGPR aside: the helper clobbers its array reg, and B3 may have
                         // placed argumentsLateRep in argumentsGPR itself, so preserving it here means the
                         // slow-path bail needs no (unreliable) restore.
                         jit.move(argumentsGPR, fpArrayGPR);
-                        emitInlineVarargsFrameForContiguousArray(*vm, jit, fpArrayGPR, scratchGPR1 /*numUsed*/, scratchGPR2 /*resultFrame*/, fpScratchGPR1, fpScratchGPR2, fpScratchGPR3, slowArrayFast);
+                        emitInlineVarargsFrameForContiguousArray(*vm, jit, fpArrayGPR, scratchGPR2 /*numUsed*/, scratchGPR2 /*resultFrame*/, scratchGPR1, fpScratchGPR1, fpScratchGPR2, slowArrayFast);
                         calleeLateRep.emitRestore(jit, BaselineJITRegisters::Call::calleeGPR);
                         thisLateRep.emitRestore(jit, thisGPR);
                         arrayFastDone = jit.jump();
