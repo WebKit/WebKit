@@ -631,6 +631,7 @@ $isSIMDPlatform = $isWasmPlatform && ($architecture == "arm64" || $architecture 
 
 $skipLockdown = false
 $skipMiniMode = false
+$skipEnhancedSecurity = !$jitTests || $hostOS != "darwin"
 
 if $platform == "watchos" || $architecture == "arm"
     $jitTests = false
@@ -638,6 +639,7 @@ if $platform == "watchos" || $architecture == "arm"
     $isWasmPlatform = false
     $skipLockdown = true
     $skipMiniMode = true
+    $skipEnhancedSecurity = true
     $memoryLimited = true
 end
 
@@ -661,6 +663,7 @@ if $architecture == "x86"
     # The JIT is temporarily disabled on this platform since
     # https://trac.webkit.org/changeset/237547
     $jitTests = false
+    $skipEnhancedSecurity = true
 end
 
 def isFTLEnabled
@@ -695,6 +698,8 @@ EAGER_OPTIONS = ["--validateOptions=true", "--thresholdForJITAfterWarmUp=10", "-
 # NOTE: Tests rely on this using scribbleFreeCells.
 NO_CJIT_OPTIONS = ["--validateOptions=true", "--useConcurrentJIT=false", "--thresholdForJITAfterWarmUp=100", "--scribbleFreeCells=true"]
 FTL_OPTIONS = ["--validateOptions=true", "--useFTLJIT=true"]
+# Keep in sync with setJSCOptions() in XPCServiceEntryPoint.mm.
+ENHANCED_SECURITY_OPTIONS = ["--validateOptions=true", "--useDFGJIT=false", "--useFTLJIT=false", "--useLOLJIT=false", "--useOMGJIT=false", "--useRegExpJIT=false", "--useDOMJIT=false"]
 FORCE_LLINT_EXIT_OPTIONS = ["--forceOSRExitToLLInt=true"]
 EXECUTABLE_FUZZER_OPTIONS = ["--useExecutableAllocationFuzz=true", "--fireExecutableAllocationFuzzRandomly=true"]
 
@@ -1403,6 +1408,11 @@ BASE_MODES = [
         ]
     ],
     [
+        "EnhancedSecurity",
+        "enhanced-security",
+        ENHANCED_SECURITY_OPTIONS
+    ],
+    [
         "MiniMode",
         "mini-mode",
         [
@@ -1613,6 +1623,7 @@ def defaultRunConfig(config, subsetOptions, *optionalTestSpecificOptions)
         runBytecodeCacheConfig(config, *optionalTestSpecificOptions)
         runMiniModeConfig(config, *optionalTestSpecificOptions) unless $skipMiniMode
         runLockdownConfig(config, *optionalTestSpecificOptions) unless $skipLockdown
+        runEnhancedSecurityConfig(config, *optionalTestSpecificOptions) unless $skipEnhancedSecurity
         if $jitTests
             if not subsetOptions.has_key?(:skipNoLLInt)
                 runNoLLIntConfig(config, *optionalTestSpecificOptions)
@@ -1905,6 +1916,9 @@ end
 def runDefaultWasm(*optionalTestSpecificOptions)
     return unless $isWasmPlatform
     run("default-wasm", *(FTL_OPTIONS + optionalTestSpecificOptions))
+    if $mode != :quick and not $skipEnhancedSecurity
+        run("wasm-enhanced-security", *(ENHANCED_SECURITY_OPTIONS + optionalTestSpecificOptions))
+    end
 end
 
 def runWebAssemblySuite(*optionalTestSpecificOptions)

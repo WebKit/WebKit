@@ -1,4 +1,5 @@
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 //@ if $jitTests then defaultNoEagerRun(*NO_CJIT_OPTIONS) else skip end
 
 function shouldBe(actual, expected) {
