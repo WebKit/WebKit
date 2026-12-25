@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<title>The computed and animated border radius of text controls with native appearance</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<script>
+for (const html of ["<input>", "<input type='search'>", "<textarea></textarea>"]) {
+    test(t => {
+        document.body.insertAdjacentHTML("beforeend", html);
+        const element = document.body.lastElementChild;
+        t.add_cleanup(() => element.remove());
+        assert_equals(getComputedStyle(element).borderRadius, "0px");
+    }, `The computed border radius of ${html} is 0px if the page did not set one`);
+}
+
+for (const name of ["input", "textarea"]) {
+    const animate = (t, options) => {
+        const element = document.body.appendChild(document.createElement(name));
+        t.add_cleanup(() => element.remove());
+        return [element, element.animate({ borderRadius: ["10px", "20px"] }, options)];
+    };
+
+    test(t => {
+        const [element, animation] = animate(t, 1000);
+        animation.pause();
+        animation.currentTime = 500;
+        assert_equals(getComputedStyle(element).borderRadius, "15px");
+    }, `The computed border radius of <${name}> is the animated one`);
+
+    test(t => {
+        const [element, animation] = animate(t, { duration: 1000, fill: "forwards" });
+        animation.finish();
+        animation.commitStyles();
+        animation.cancel();
+        assert_equals(element.style.borderRadius, "20px");
+        assert_equals(getComputedStyle(element).borderRadius, "20px");
+    }, `commitStyles() commits the animated border radius of <${name}>`);
+}
+</script>
+</body>

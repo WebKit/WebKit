@@ -1,0 +1,9 @@
+
+PASS The computed border radius of <input> is 0px if the page did not set one
+PASS The computed border radius of <input type='search'> is 0px if the page did not set one
+PASS The computed border radius of <textarea></textarea> is 0px if the page did not set one
+PASS The computed border radius of <input> is the animated one
+PASS commitStyles() commits the animated border radius of <input>
+PASS The computed border radius of <textarea> is the animated one
+PASS commitStyles() commits the animated border radius of <textarea>
+
