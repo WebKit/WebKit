@@ -73,7 +73,7 @@ extension WebPage {
         public enum SecurityRestrictionMode: Sendable {
             /// No additional security restrictions beyond WebKit defaults.
             case none
-            /// Enhanced security protections optimized for maintaining web compatibility. Disables JIT compilation and enables increased MTE adoption.
+            /// Enhanced security protections optimized for maintaining web compatibility. Disables optimizing JIT compilation and enables increased MTE adoption.
             case maximizeCompatibility
             /// Maximum security restrictions including feature disablement. Applied automatically by the system in Lockdown Mode.
             case lockdown
@@ -118,7 +118,7 @@ extension WebPage {
         ///
         /// Security restriction modes provide different levels of security hardening for high-risk browsing contexts.
         /// `SecurityRestrictionMode.maximizeCompatibility` provides additional hardening while maintaining full web compatibility:
-        /// - JavaScript JIT compilation disabled (interpreter-only execution)
+        /// - Optimizing JIT compilation disabled
         /// - Increased Memory Tagging Extension (MTE) coverage across allocations in the WebContent process
         /// Setting a security restriction mode creates separate, isolated WebContent processes for the specified protection level.
         /// This preference only applies to main frame navigations and will be ignored for subframe navigations. When set for a main frame, all subframe content and opened windows inherit the same security restrictions.
