@@ -197,6 +197,9 @@ bool RenderLayer::setupClipPathIfNeededForSVG(OptionSet<PaintLayerFlag>& paintFl
     ASSERT(m_svgData);
     ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
+    if (is<RenderSVGResourceClipper>(renderer()))
+        return true;
+
     // Applying clip-path on <clipPath> enforces us to use mask based clipping, so disable path based clipping.
     // If isPaintingResourceLayerForSVG() is true, this function was invoked via paintResourceLayerForSVG() -- clipping on <clipPath> is already
     // handled in RenderSVGResourceClipper::applyMaskClipping(), so do not set paintSVGClippingMask to true here.
