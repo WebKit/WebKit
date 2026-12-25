@@ -343,7 +343,10 @@ static bool honorsBaselineSource(const RenderBox& renderBox)
     if (!layoutBox->isAtomicInlineBox() || layoutBox->isRubyAnnotationBox())
         return false;
 
-    // Form controls and themed widgets keep the baselines baselineForBox() gives them.
+    if (is<RenderTextControlMultiLine>(renderBox))
+        return true;
+
+    // Other form controls and themed widgets keep the baselines baselineForBox() gives them.
     if ((renderBox.isFormControlElementRenderer() && !renderBox.isFieldset()) || renderBox.style().hasUsedAppearance())
         return false;
     if (RefPtr element = renderBox.element(); element && element->isInUserAgentShadowTree())
@@ -372,7 +375,6 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, Base
         LegacyRenderSVGRoot,
         RenderHTMLCanvas,
         RenderViewTransitionCapture,
-        RenderTextControlMultiLine,
 #if ENABLE(MODEL_ELEMENT)
         RenderModel,
 #endif
@@ -411,6 +413,8 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, Base
 #endif
 
     if (baselineSource != BaselineSource::Auto && honorsBaselineSource(renderBox)) {
+        if (baselineSource == BaselineSource::Last && is<RenderTextControlMultiLine>(renderBox))
+            return { };
         auto baseline = baselineSource == BaselineSource::First ? renderBox.firstLineBaseline() : renderBox.lastLineBaseline();
         // "if the position of a scroll container's first/last baseline is outside its border edge,
         // that baseline's position is clamped to the border edge."
@@ -419,6 +423,9 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, Base
             baseline = std::clamp(*baseline, LayoutUnit { }, renderBox.logicalHeight());
         return baseline;
     }
+
+    if (is<RenderTextControlMultiLine>(renderBox))
+        return { };
 
     if (CheckedPtr button = dynamicDowncast<RenderButton>(renderBox)) {
         // The empty line of an empty <input type=button> doesn't give it a baseline.
