@@ -1,0 +1,45 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<html>
+<head>
+<style>
+#container {
+    visibility: hidden;
+}
+#scroller {
+    width: 100px;
+    height: 50px;
+    overflow: auto;
+}
+#content {
+    width: 300px;
+    height: 200px;
+}
+</style>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+window.addEventListener('load', () => {
+    const container = document.getElementById('container');
+    const scroller = document.createElement('div');
+    scroller.id = 'scroller';
+    scroller.innerHTML = '<div id="content"></div>';
+    container.appendChild(scroller);
+
+    // Resolve style, which makes the scroller's renderer, layer and scrollable area, without a layout.
+    getComputedStyle(scroller).color;
+
+    // Make it visible before its first layout: the visibility change shouldn't ask for overflow
+    // geometry layout hasn't computed yet.
+    container.style.visibility = 'visible';
+    getComputedStyle(scroller).color;
+
+    document.getElementById('result').textContent = 'PASS: making a scroller visible before its first layout did not assert.';
+});
+</script>
+</head>
+<body>
+<div id="container"></div>
+<p id="result">FAIL: the test did not run.</p>
+</body>
+</html>

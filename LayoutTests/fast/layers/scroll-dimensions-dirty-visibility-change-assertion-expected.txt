@@ -1,0 +1,1 @@
+PASS: making a scroller visible before its first layout did not assert.
