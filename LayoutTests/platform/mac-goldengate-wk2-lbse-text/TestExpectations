@@ -71,7 +71,6 @@ fast/multicol/state-propagation-over-out-of-flow-boundary.html                  
 fast/scrolling/mac/scrollbars/scrollbars-controller-type.html                                                                                                  [ Failure ]
 fast/scrolling/mac/scrollbars/svg-foreign-object-overlay-scrollbar-hovered.html                                                                                [ Timeout ]
 http/tests/svg/use-custom-property-inheritance.html                                                                                                            [ ImageOnlyFailure ]
-imported/blink/fast/multicol/foreignObject.html                                                                                                                [ ImageOnlyFailure ]
 imported/blink/fast/multicol/span/sole-svg-spanner-with-foreignObject-crash.html                                                                               [ Failure ]
 imported/mozilla/svg/dynamic-pattern-contents-01.svg                                                                                                           [ ImageOnlyFailure ]
 imported/mozilla/svg/dynamic-rect-03.svg                                                                                                                       [ ImageOnlyFailure ]
