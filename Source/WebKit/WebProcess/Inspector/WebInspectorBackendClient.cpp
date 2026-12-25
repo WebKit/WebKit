@@ -29,9 +29,12 @@
 #include "DrawingArea.h"
 #include "EmulationManager.h"
 #include "MessageSenderInlines.h"
+#include "RemoteSnapshotIdentifier.h"
 #include "WebInspectorBackend.h"
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
+#include <WebCore/DocumentPage.h>
+#include <WebCore/FrameDestructionObserverInlines.h>
 #include <WebCore/FrameInspectorController.h>
 #include <WebCore/GraphicsLayer.h>
 #include <WebCore/GraphicsLayerAnimation.h>
@@ -39,6 +42,8 @@
 #include <WebCore/GraphicsLayerFloatAnimationValue.h>
 #include <WebCore/GraphicsLayerKeyframeValueList.h>
 #include <WebCore/LocalFrame.h>
+#include <WebCore/Node.h>
+#include <WebCore/NodeDocument.h>
 #include <WebCore/Page.h>
 #include <WebCore/PageInspectorController.h>
 #include <WebCore/PageOverlayController.h>
@@ -620,6 +625,15 @@ bool WebInspectorBackendClient::canTakeConsoleScreenshot() const
     return !!m_page;
 }
 
+// Destroyed with the console message, which drops the image in the UI process.
+static CompletionHandlerCallingScope consoleScreenshotDiscardScope(WebPage& page, const String& identifier)
+{
+    return CompletionHandlerCallingScope { [weakPage = WeakPtr { page }, identifier] {
+        if (RefPtr page = weakPage)
+            page->send(Messages::WebPageProxy::DiscardConsoleScreenshot(identifier));
+    } };
+}
+
 CompletionHandlerCallingScope WebInspectorBackendClient::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, const String& identifier, const std::optional<WebCore::IntRect>& rect)
 {
     // Any process can host the frame, so this goes to the page, not to the inspector of the main frame's process.
@@ -628,11 +642,28 @@ CompletionHandlerCallingScope WebInspectorBackendClient::takeConsoleScreenshot(W
         return { };
 
     page->send(Messages::WebPageProxy::TakeConsoleScreenshot(frameID, identifier, rect));
-    return CompletionHandlerCallingScope { [weakPage = WeakPtr { *page }, identifier] {
-        if (RefPtr page = weakPage)
-            page->send(Messages::WebPageProxy::DiscardConsoleScreenshot(identifier));
-    } };
+    return consoleScreenshotDiscardScope(*page, identifier);
 }
+
+#if ENABLE(GPU_PROCESS)
+CompletionHandlerCallingScope WebInspectorBackendClient::takeConsoleScreenshotOfNode(WebCore::FrameIdentifier frameID, const String& identifier, WebCore::Node& node)
+{
+    RefPtr page = m_page;
+    RefPtr nodeFrame = node.document().frame();
+    RefPtr nodeCorePage = nodeFrame ? nodeFrame->page() : nullptr;
+    // The node can be in another page of this process, such as a popup. Only its WebPage can paint it.
+    RefPtr nodePage = nodeCorePage ? WebPage::fromCorePage(*nodeCorePage) : nullptr;
+    if (!page || !nodePage)
+        return { };
+
+    // Recorded before returning to script, so later changes in this process are not in the image. Frames of other
+    // processes record themselves afterwards. Only the UI process receives the image.
+    auto snapshotIdentifier = generateRemoteSnapshotIdentifier();
+    WebInspectorBackend::recordNodeToRemoteSnapshot(*nodePage, *nodeFrame, node, snapshotIdentifier, WebInspectorBackend::ShouldClampSize::Yes, [](auto&&) { });
+    page->send(Messages::WebPageProxy::TakeConsoleScreenshotOfNode(frameID, identifier, nodeFrame->frameID(), snapshotIdentifier));
+    return consoleScreenshotDiscardScope(*page, identifier);
+}
+#endif
 #endif
 
 void WebInspectorBackendClient::setShowPaintRects(bool show)

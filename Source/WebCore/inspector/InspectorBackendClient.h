@@ -42,6 +42,7 @@ namespace WebCore {
 class FloatRect;
 class IntRect;
 class LocalFrame;
+class Node;
 class Page;
 class PageInspectorController;
 
@@ -112,6 +113,8 @@ public:
     // the identifier of the console message. The returned scope discards the image.
     virtual bool canTakeConsoleScreenshot() const { return false; }
     virtual CompletionHandlerCallingScope takeConsoleScreenshot(FrameIdentifier, const String& /* identifier */, const std::optional<IntRect>&) { return { }; }
+    // The same for the image of a node that contains frames of other processes. Records the node before returning.
+    virtual CompletionHandlerCallingScope takeConsoleScreenshotOfNode(FrameIdentifier, const String& /* identifier */, Node&) { return { }; }
 
     using DeveloperPreference = InspectorBackendClientDeveloperPreference;
     virtual void setDeveloperPreferenceOverride(DeveloperPreference, std::optional<bool>) { }

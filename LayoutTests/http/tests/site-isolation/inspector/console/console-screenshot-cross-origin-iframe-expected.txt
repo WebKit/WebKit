@@ -4,9 +4,15 @@ CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: Viewport
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLDivElement]
 CONSOLE MESSAGE: Viewport
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object HTMLDivElement]
+CONSOLE MESSAGE: [object HTMLIFrameElement]
 CONSOLE MESSAGE: Viewport
 CONSOLE MESSAGE: [object DOMRect]
 CONSOLE MESSAGE: [object HTMLDivElement]
@@ -19,6 +25,7 @@ CONSOLE MESSAGE: [object DOMRect]
 == Running test suite: SiteIsolation.Console.ScreenshotCrossOriginIFrame
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.Setup
 PASS: The iframe should have rendered #testNode.
+PASS: The slotted iframe should have rendered #testNode.
 PASS: The nested same-site frame should have rendered #testNode.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.Viewport
@@ -51,11 +58,8 @@ PASS: The error should be counted.
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.OversizedDOMRect
 PASS: The message should come from the frame that took the screenshot.
 PASS: The added message should be an image.
-PASS: The image should arrive apart from the message.
-PASS: The screenshot should not be captured.
-PASS: The message should be an error.
-PASS: The error text should match.
-PASS: The error should be counted.
+PASS: The message should have an image.
+PASS: The image should be scaled down.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.Scrolled
 PASS: The main frame should be scrolled.
@@ -70,6 +74,47 @@ PASS: The added message should be an image.
 PASS: The message should have an image.
 PASS: The top left of the viewport should contain the nested frame's #testNode.
 PASS: The viewport should contain the nested frame's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeContainingCrossOriginIFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should have an image.
+PASS: The image should arrive apart from the message.
+PASS: The image should contain the box.
+PASS: The image should contain the cross-origin iframe's #testNode.
+PASS: The image should contain the cross-origin iframe's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeContainingCrossOriginIFrame.MutatedImmediately
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should have an image.
+PASS: The image should contain the box.
+PASS: The image should contain the cross-origin iframe's #testNode.
+PASS: The image should contain the cross-origin iframe's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.SlottedNodeContainingCrossOriginIFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should have an image.
+PASS: The image should contain the slotted iframe's #testNode.
+PASS: The image should contain the slotted iframe's body.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.HiddenNodeContainingCrossOriginIFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The image should arrive apart from the message.
+PASS: The screenshot should not be captured.
+PASS: The message should be an error.
+PASS: The error text should match.
+PASS: The error should be counted.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.MainFrame.NodeInPopup
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should have an image.
+PASS: The image should contain the box.
+PASS: The image should contain the cross-origin iframe's #testNode.
+PASS: The image should contain the cross-origin iframe's body.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.Viewport
 PASS: The message should come from the frame that took the screenshot.
@@ -94,6 +139,13 @@ PASS: The message should come from the frame that took the screenshot.
 PASS: The added message should be an image.
 PASS: The message should have an image.
 PASS: The image should contain #testNode.
+
+-- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.NodeContainingSameSiteFrame
+PASS: The message should come from the frame that took the screenshot.
+PASS: The added message should be an image.
+PASS: The message should have an image.
+PASS: The image should contain the nested same-site frame's #testNode.
+PASS: The image should contain the nested same-site frame's body.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.NestedSameSiteFrame.Viewport
 PASS: The message should come from the frame that took the screenshot.
@@ -131,6 +183,7 @@ PASS: The timeline should contain the screenshot.
 == Running test suite: SiteIsolation.Console.ScreenshotCrossOriginIFrame.ReopenedInspector
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.ReopenedInspector.Setup
 PASS: The iframe should have rendered #testNode.
+PASS: The slotted iframe should have rendered #testNode.
 PASS: The nested same-site frame should have rendered #testNode.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.ReopenedInspector.CrossOriginFrame
@@ -141,5 +194,5 @@ PASS: The rect should contain the cross-origin iframe's #testNode.
 PASS: The right of the rect should contain the cross-origin iframe's body.
 
 -- Running test case: SiteIsolation.Console.ScreenshotCrossOriginIFrame.ReopenedInspector.MainFrame
-PASS: Only the empty and the oversized rects should have no image.
+PASS: Only the empty rect and the hidden node should have no image.
 

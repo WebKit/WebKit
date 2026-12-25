@@ -31,6 +31,7 @@
 #include "DebuggerPauseCoordinator.h"
 #include "FrameInspectorTarget.h"
 #include "FrameInspectorTargetProxy.h"
+#include "GPUProcessProxy.h"
 #include "ImageOptions.h"
 #include "InspectorBrowserAgent.h"
 #include "InspectorStorageAgent.h"
@@ -55,16 +56,19 @@
 #include <JavaScriptCore/InspectorTargetAgent.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageUtilities.h>
+#include <WebCore/ShareableBitmap.h>
 #include <algorithm>
 #include <wtf/Assertions.h>
 #include <wtf/Borrow.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/RefPtr.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/Vector.h>
+#include <wtf/WorkQueue.h>
 
 #if PLATFORM(MAC)
 #include "PageClient.h"
@@ -1006,34 +1010,98 @@ void WebPageInspectorController::sendTimelineScreenshotRecord(double timestamp, 
 // The same limit as the console agent's on the messages it keeps.
 static constexpr size_t maximumConsoleScreenshotsPerProcess = 100;
 
-// A frame's console asks for this when its process cannot paint every frame of the page. WebPageProxy::takeSnapshot() draws
-// the frames of every process (remote snapshotting), and only the UI process receives the image. So the image goes to the
-// frontend from here, on behalf of the frame target, and the frontend adds it to the message with the same identifier.
-void WebPageInspectorController::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, String&& identifier, std::optional<WebCore::IntRect>&& rect)
+// Encoding a large image takes long enough to stall the UI process.
+static WorkQueue& consoleScreenshotEncodingQueue()
+{
+    static NeverDestroyed<Ref<WorkQueue>> queue = WorkQueue::create("com.apple.WebKit.InspectorConsoleScreenshot"_s);
+    return queue.get();
+}
+
+void WebPageInspectorController::addConsoleScreenshot(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, const String& identifier)
 {
     auto& screenshots = m_consoleScreenshots.add(processID, Vector<ConsoleScreenshot> { }).iterator->value;
     if (screenshots.size() >= maximumConsoleScreenshotsPerProcess)
         screenshots.removeAt(0);
     screenshots.append({ FrameInspectorTarget::toTargetID(frameID, processID), identifier, std::nullopt });
+}
+
+// A frame's console asks for this when its process cannot paint every frame of the page. WebPageProxy::takeSnapshot() draws
+// the frames of every process (remote snapshotting), and only the UI process receives the image. So the image goes to the
+// frontend from here, on behalf of the frame target, and the frontend adds it to the message with the same identifier.
+void WebPageInspectorController::takeConsoleScreenshot(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, String&& identifier, std::optional<WebCore::IntRect>&& rect)
+{
+    addConsoleScreenshot(frameID, processID, identifier);
 
     Ref inspectedPage = m_inspectedPage;
 
     // Without a rect, take the main frame's viewport.
     WebCore::IntRect snapshotRect;
+    WebCore::IntSize bitmapSize; // Empty for the size of the rect at the device scale factor.
     SnapshotOptions options;
     if (rect) {
-        // Bound the bitmap size so page script cannot make the GPU or UI process allocate an unbounded image.
-        if (rect->isEmpty() || WebCore::ImageBuffer::sizeNeedsClamping(WebCore::FloatSize { rect->size() }.scaled(inspectedPage->deviceScaleFactor()))) {
+        if (rect->isEmpty()) {
             didTakeConsoleScreenshot(processID, identifier, { });
             return;
         }
         snapshotRect = *rect;
+
+        // Scale a large rect down, so page script cannot make the GPU or UI process allocate an unbounded image.
+        float deviceScaleFactor = inspectedPage->deviceScaleFactor();
+        WebCore::FloatSize scale { deviceScaleFactor, deviceScaleFactor };
+        if (WebCore::ImageBuffer::sizeNeedsClamping(WebCore::FloatSize { rect->size() }, scale))
+            bitmapSize = WebCore::expandedIntSize(WebCore::FloatSize { rect->size() }.scaled(scale.width(), scale.height()));
     } else
         options.add(SnapshotOption::VisibleContentRect);
 
-    inspectedPage->takeSnapshot(snapshotRect, { }, options, [weakPage = WeakPtr { inspectedPage }, processID, identifier = WTF::move(identifier)](CGImageRef image) {
+    inspectedPage->takeSnapshot(snapshotRect, bitmapSize, options, [weakPage = WeakPtr { inspectedPage }, processID, identifier = WTF::move(identifier)](CGImageRef image) {
         if (RefPtr page = weakPage)
-            page->inspectorController().didTakeConsoleScreenshot(processID, identifier, image ? WebCore::encodeDataURL(image, "image/png"_s) : String());
+            page->inspectorController().encodeConsoleScreenshot(processID, identifier, RetainPtr<CGImageRef> { image });
+    });
+}
+
+#if ENABLE(GPU_PROCESS)
+// The frame's process recorded the node, with placeholders for the frames of other processes. The GPU process draws
+// those in, so only the UI process receives the image.
+void WebPageInspectorController::takeConsoleScreenshotOfNode(WebCore::FrameIdentifier frameID, WebCore::ProcessIdentifier processID, String&& identifier, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier snapshotIdentifier)
+{
+    addConsoleScreenshot(frameID, processID, identifier);
+
+    RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated();
+    if (!gpuProcess) {
+        didTakeConsoleScreenshot(processID, identifier, { });
+        return;
+    }
+
+    Ref inspectedPage = m_inspectedPage;
+    gpuProcess->sinkCompletedSnapshotToBitmap(snapshotIdentifier, rootFrameID, [weakPage = WeakPtr { inspectedPage }, processID, identifier = WTF::move(identifier)](std::optional<WebCore::ShareableBitmap::Handle>&& handle) {
+        RefPtr page = weakPage;
+        if (!page)
+            return;
+
+        RetainPtr<CGImageRef> image;
+        if (handle) {
+            if (RefPtr bitmap = WebCore::ShareableBitmap::create(WTF::move(*handle), WebCore::SharedMemory::Protection::ReadOnly))
+                image = bitmap->createPlatformImage(WebCore::DontCopyBackingStore);
+        }
+        page->inspectorController().encodeConsoleScreenshot(processID, identifier, WTF::move(image));
+    });
+}
+#endif
+
+void WebPageInspectorController::encodeConsoleScreenshot(WebCore::ProcessIdentifier processID, const String& identifier, RetainPtr<CGImageRef>&& image)
+{
+    if (!image) {
+        didTakeConsoleScreenshot(processID, identifier, { });
+        return;
+    }
+
+    Ref inspectedPage = m_inspectedPage;
+    protect(consoleScreenshotEncodingQueue())->dispatch([weakPage = WeakPtr { inspectedPage }, processID, identifier = identifier, image = WTF::move(image)] mutable {
+        auto imageData = WebCore::encodeDataURL(image.get(), "image/png"_s);
+        RunLoop::mainSingleton().dispatch([weakPage = WTF::move(weakPage), processID, identifier = WTF::move(identifier), imageData = WTF::move(imageData)] {
+            if (RefPtr page = weakPage)
+                page->inspectorController().didTakeConsoleScreenshot(processID, identifier, imageData);
+        });
     });
 }
 
