@@ -131,7 +131,45 @@ private:
 
 // MARK: Using declarations
 
+// Trivially copyable, with padding between its fields, so a mismatch in how Swift and C++ lay it out shows up.
+struct TrivialResult {
+    bool flag;
+    int64_t value;
+};
+
 using IntBoolFunction = WTF::Function<int(bool)>;
+using IntFunction = WTF::Function<int()>;
+using TrivialResultFunction = WTF::Function<TrivialResult(int)>;
+using CopyCountingProbeResultFunction = WTF::Function<CopyCountingProbe(int)>;
+using MoveOnlyProbeResultFunction = WTF::Function<MoveOnlyProbe(int)>;
+using VoidFunction = WTF::Function<void()>;
+
+// Unlike a completion handler, a function is commonly declared to take a `const T&`, which Swift copies.
+using CopyCountingProbeFunction = WTF::Function<void(const CopyCountingProbe&)>;
+using CopyCountingProbeRvalueFunction = WTF::Function<void(CopyCountingProbe&&)>;
+using CopyCountingProbeValueFunction = WTF::Function<void(CopyCountingProbe)>;
+using SharedProbeHolderFunction = WTF::Function<void(SharedProbeHolder)>;
+using MoveOnlyProbeFunction = WTF::Function<void(MoveOnlyProbe&&)>;
+using MoveOnlyProbeIntFunction = WTF::Function<int(MoveOnlyProbe&&)>;
+using SelfReferentialProbeFunction = WTF::Function<void(SelfReferentialProbe&&)>;
+using SharedProbeReferenceFunction = WTF::Function<void(SharedProbe&)>;
+using IntReferenceFunction = WTF::Function<void(int&)>;
+using IntAndCopyCountingProbeFunction = WTF::Function<int(int, const CopyCountingProbe&)>;
+
+// Functions that Swift can't make from a closure.
+using PointerFunction = WTF::Function<void(const int*)>;
+using PointerReferenceFunction = WTF::Function<void(SharedProbe*&)>;
+using PointerResultFunction = WTF::Function<SharedProbe*()>;
+using ConstResultFunction = WTF::Function<const CopyCountingProbe()>;
+using ThreeArgumentFunction = WTF::Function<void(int, int, int)>;
+using ReferenceResultFunction = WTF::Function<const int&()>;
+#ifdef __OBJC__
+using BlockFunction = WTF::Function<void(void (^)())>;
+#endif
+
+// So are these, whose types Swift and C++ see differently, which only Swift can tell.
+using SharedProbeHolderResultFunction = WTF::Function<SharedProbeHolder()>;
+using SharedProbeConstReferenceFunction = WTF::Function<void(const SharedProbe&)>;
 
 using IntCompletionHandler = WTF::CompletionHandler<void(int)>;
 using VoidCompletionHandler = WTF::CompletionHandler<void()>;
@@ -152,6 +190,44 @@ using VoidExpected = std::expected<void, ProbeError>;
 // MARK: Function declarations
 
 int callIntBoolFunction(bool, IntBoolFunction&&);
+int callIntFunction(IntFunction&&);
+TrivialResult callTrivialResultFunction(int, TrivialResultFunction&&);
+
+// Calls the function `times` times, which may be zero.
+void callVoidFunction(int times, VoidFunction&&);
+
+// Calls the function once on a new thread, destroys it there, and waits.
+void callVoidFunctionOnAnotherThread(VoidFunction&&);
+
+// Passes one probe twice and returns its value afterwards, to show that Swift didn't move from it.
+int callCopyCountingProbeFunction(int, CopyCountingProbeFunction&&);
+
+// See callSharedProbeHolderCompletionHandler(). This calls the function twice.
+int callSharedProbeHolderFunction(SharedProbeHolderFunction&&);
+
+// Calls the function twice, with a new probe each time.
+void callMoveOnlyProbeFunction(int first, int second, MoveOnlyProbeFunction&&);
+
+int callMoveOnlyProbeIntFunction(int, MoveOnlyProbeIntFunction&&);
+void callSelfReferentialProbeFunction(int, SelfReferentialProbeFunction&&);
+
+// Calls the function twice, with a new probe each time.
+void callCopyCountingProbeRvalueFunction(int, CopyCountingProbeRvalueFunction&&);
+
+// Passes one probe once, which copies it into the parameter.
+void callCopyCountingProbeValueFunction(int, CopyCountingProbeValueFunction&&);
+
+// Returns the shared probe's reference count once the function has run twice.
+int callSharedProbeReferenceFunction(SharedProbeReferenceFunction&&);
+
+// Returns what the function left in the integer it was passed.
+int callIntReferenceFunction(int, IntReferenceFunction&&);
+
+int callIntAndCopyCountingProbeFunction(int, int, IntAndCopyCountingProbeFunction&&);
+
+// These return the value of the probe the function returned.
+int callCopyCountingProbeResultFunction(int, CopyCountingProbeResultFunction&&);
+int callMoveOnlyProbeResultFunction(int, MoveOnlyProbeResultFunction&&);
 
 void callIntCompletionHandler(int, IntCompletionHandler&&);
 

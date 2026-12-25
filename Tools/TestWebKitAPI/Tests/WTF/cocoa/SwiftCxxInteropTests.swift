@@ -24,6 +24,7 @@
 #if compiler(>=6.4)
 
 import Foundation
+private import Synchronization
 import Testing
 import wtf
 public import TestWTFLibrary
@@ -104,6 +105,20 @@ private final class Recorder {
     var values: [CInt] = []
 }
 
+private func isBitwiseCopyable<T: BitwiseCopyable>(_: T.Type) -> Bool { true }
+
+private func isBitwiseCopyable<T>(_: T.Type) -> Bool { false }
+
+private actor FunctionCallingActor {
+    private var calls = 0
+
+    func callFunctionTwice() -> Int {
+        // The closure is isolated to this actor, which is where C++ calls it.
+        Cxx.callVoidFunction(2, consuming: .init { self.calls += 1 })
+        return calls
+    }
+}
+
 // MARK: - Tests
 
 @Suite(.serialized)
@@ -119,6 +134,348 @@ struct SwiftCxxInteropTests {
 
         #expect(result == 1)
     }
+
+    // MARK: Functions
+
+    @Test
+    func functionSignaturesHaveNoSlotForWhatSwiftCannotUse() async throws {
+        // `CxxFunction` only has an initializer for a signature whose slots are all real ones.
+        #expect(Cxx.VoidFunction.SwiftSignature.Slot0.self == WTF.SwiftNoArgument.self)
+        #expect(Cxx.IntBoolFunction.SwiftSignature.Slot1.self == WTF.SwiftNoArgument.self)
+
+        #expect(Cxx.PointerFunction.SwiftSignature.Slot0.self == WTF.SwiftUnsupported.self)
+        #expect(Cxx.PointerReferenceFunction.SwiftSignature.Slot0.self == WTF.SwiftUnsupported.self)
+        #expect(Cxx.BlockFunction.SwiftSignature.Slot0.self == WTF.SwiftUnsupported.self)
+        #expect(Cxx.ThreeArgumentFunction.SwiftSignature.Slot0.self == WTF.SwiftUnsupported.self)
+
+        #expect(Cxx.PointerResultFunction.SwiftSignature.ResultSlot.self == WTF.SwiftUnsupported.self)
+        #expect(Cxx.ConstResultFunction.SwiftSignature.ResultSlot.self == WTF.SwiftUnsupported.self)
+        #expect(Cxx.ReferenceResultFunction.SwiftSignature.ResultSlot.self == WTF.SwiftUnsupported.self)
+    }
+
+    @Test
+    func functionsWhoseTypesSwiftSeesDifferentlyFailTheImportCheck() async throws {
+        // `CxxFunction`'s initializers require each slot's `ImportCheck` to be `BitwiseCopyable`.
+        #expect(isBitwiseCopyable(Cxx.TrivialResultFunction.SwiftSignature.ResultSlot.ImportCheck.self))
+
+        // Swift would release the reference it sees in the result, which C++ keeps only the bytes of.
+        #expect(!isBitwiseCopyable(Cxx.SharedProbeHolderResultFunction.SwiftSignature.ResultSlot.ImportCheck.self))
+
+        // Swift imports the parameter's type as a reference type, which it can't copy the way C++ would.
+        #expect(!isBitwiseCopyable(Cxx.SharedProbeConstReferenceFunction.SwiftSignature.Slot0.ImportCheck.self))
+    }
+
+    @Test
+    func functionCreatedOnAnotherActorRunsThere() async throws {
+        let calls = await FunctionCallingActor().callFunctionTwice()
+
+        #expect(calls == 2)
+    }
+
+    @Test
+    nonisolated func sendableFunctionCanBeCalledOnAnotherThread() throws {
+        let calls = Mutex(0)
+
+        // Code that isn't isolated to an actor can only use `sendable(_:)`, whose function may run anywhere.
+        Cxx.callVoidFunctionOnAnotherThread(consuming: .sendable { calls.withLock { $0 += 1 } })
+
+        let count = calls.withLock { $0 }
+        #expect(count == 1)
+    }
+
+    @Test
+    nonisolated func sendableFunctionCopiesItsArgumentAndReturnsAValue() throws {
+        let result = Cxx.callIntBoolFunction(true, consuming: .sendable { (argument: Bool) -> CInt in argument ? 1 : 0 })
+
+        #expect(result == 1)
+    }
+
+    @Test
+    nonisolated func sendableFunctionTakesAMoveOnlyArgument() throws {
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveMoveOnlyProbeCount()
+
+        let result = Cxx.callMoveOnlyProbeIntFunction(
+            7,
+            consuming: .sendable { (probe: consuming Cxx.MoveOnlyProbe) in
+                probe.value() * 2
+            }
+        )
+
+        #expect(result == 14)
+        #expect(Cxx.liveMoveOnlyProbeCount() == baseline, "the argument should be destroyed exactly once")
+    }
+
+    @Test
+    nonisolated func sendableFunctionTakesTwoArguments() throws {
+        let result = Cxx.callIntAndCopyCountingProbeFunction(
+            3,
+            4,
+            consuming: .sendable { number, probe in number * 10 + probe.value() }
+        )
+
+        #expect(result == 34)
+    }
+
+    @Test
+    func functionReturnsWhatTheClosureReturns() async throws {
+        let captured: CInt = 40
+
+        let result = Cxx.callIntFunction(consuming: .init { captured + 2 })
+
+        #expect(result == 42)
+    }
+
+    @Test
+    func functionReturnsATriviallyCopyableStruct() async throws {
+        let result = Cxx.callTrivialResultFunction(
+            7,
+            consuming: .init { (argument: CInt) in
+                Cxx.TrivialResult(flag: true, value: Int64(argument) * 3)
+            }
+        )
+
+        #expect(result.flag)
+        #expect(result.value == 21)
+    }
+
+    @Test
+    func functionReturnsAValueWithADestructor() async throws {
+        Cxx.resetCopyCountingProbeCounts()
+
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveCopyCountingProbeCount()
+
+        let result = Cxx.callCopyCountingProbeResultFunction(
+            9,
+            consuming: .init { number in Cxx.CopyCountingProbe(number * 2) }
+        )
+
+        #expect(result == 18)
+        #expect(Cxx.copyCountingProbeCopyCount() == 0, "the result should be moved into C++")
+        #expect(Cxx.liveCopyCountingProbeCount() == baseline, "every probe should be destroyed")
+    }
+
+    @Test
+    func functionReturnsAMoveOnlyValue() async throws {
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveMoveOnlyProbeCount()
+
+        let result = Cxx.callMoveOnlyProbeResultFunction(
+            9,
+            consuming: .init { number in Cxx.MoveOnlyProbe(number * 3) }
+        )
+
+        #expect(result == 27)
+        #expect(Cxx.liveMoveOnlyProbeCount() == baseline, "every probe should be destroyed")
+    }
+
+    @Test
+    func functionCanBeCalledMoreThanOnce() async throws {
+        var calls = 0
+
+        Cxx.callVoidFunction(3, consuming: .init { calls += 1 })
+
+        #expect(calls == 3)
+    }
+
+    @Test
+    func functionContextIsReleasedWhenTheFunctionIsDestroyed() async throws {
+        weak var weakProbe: Probe?
+
+        do {
+            let probe = Probe()
+            weakProbe = probe
+
+            Cxx.callVoidFunction(2, consuming: .init { _ = probe })
+        }
+
+        #expect(weakProbe == nil, "the closure context should be released along with the function")
+    }
+
+    @Test
+    func functionContextIsReleasedWhenTheFunctionIsNeverCalled() async throws {
+        weak var weakProbe: Probe?
+        var didCall = false
+
+        do {
+            let probe = Probe()
+            weakProbe = probe
+
+            // Unlike a completion handler, a function may be destroyed without having been called.
+            Cxx.callVoidFunction(
+                0,
+                consuming: .init {
+                    _ = probe
+                    didCall = true
+                }
+            )
+        }
+
+        #expect(!didCall)
+        #expect(weakProbe == nil, "the closure context should be released even if the function never ran")
+    }
+
+    @Test
+    func constReferenceArgumentIsCopiedAndLeftWithTheCaller() async throws {
+        Cxx.resetCopyCountingProbeCounts()
+
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveCopyCountingProbeCount()
+        let recorder = Recorder()
+
+        let valueAfterCalls = Cxx.callCopyCountingProbeFunction(
+            11,
+            consuming: .init { (probe: Cxx.CopyCountingProbe) in
+                recorder.values.append(probe.value())
+            }
+        )
+
+        #expect(recorder.values == [11, 11], "Swift should see the value C++ passed, on every call")
+        #expect(valueAfterCalls == 11, "the caller's object should not have been moved from")
+        #expect(Cxx.copyCountingProbeCopyCount() == 2, "exactly one copy should be made for Swift per call")
+        #expect(Cxx.liveCopyCountingProbeCount() == baseline, "every probe should be destroyed")
+    }
+
+    @Test
+    func rvalueArgumentIsMovedRatherThanCopied() async throws {
+        Cxx.resetCopyCountingProbeCounts()
+
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveCopyCountingProbeCount()
+        let recorder = Recorder()
+
+        Cxx.callCopyCountingProbeRvalueFunction(
+            12,
+            consuming: .init { probe in recorder.values.append(probe.value()) }
+        )
+
+        #expect(recorder.values == [12, 12])
+        #expect(Cxx.copyCountingProbeCopyCount() == 0, "a copyable argument passed as an rvalue should still be moved")
+        #expect(Cxx.liveCopyCountingProbeCount() == baseline, "every probe should be destroyed")
+    }
+
+    @Test
+    func byValueArgumentIsNotCopiedAgainForSwift() async throws {
+        Cxx.resetCopyCountingProbeCounts()
+
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveCopyCountingProbeCount()
+        let recorder = Recorder()
+
+        Cxx.callCopyCountingProbeValueFunction(
+            13,
+            consuming: .init { probe in recorder.values.append(probe.value()) }
+        )
+
+        #expect(recorder.values == [13])
+        #expect(Cxx.copyCountingProbeCopyCount() == 1, "only C++ passing its object by value should copy it")
+        #expect(Cxx.liveCopyCountingProbeCount() == baseline, "every probe should be destroyed")
+    }
+
+    @Test
+    func functionArgumentHoldingAManagedReferenceLeavesTheCallersCountAlone() async throws {
+        Cxx.resetSharedProbe()
+
+        // See argumentHoldingAManagedReferenceLeavesTheCallersCountAlone().
+        let refCountAfter = Cxx.callSharedProbeHolderFunction(consuming: .init { _ in })
+
+        #expect(
+            Cxx.sharedProbeRefCalls() == Cxx.sharedProbeDerefCalls(),
+            "the bridge must balance every retain and release it causes"
+        )
+        #expect(refCountAfter == 1, "the caller's own reference must survive both calls")
+    }
+
+    @Test
+    func moveOnlyArgumentIsTakenOnEveryCall() async throws {
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveMoveOnlyProbeCount()
+        let recorder = Recorder()
+
+        Cxx.callMoveOnlyProbeFunction(
+            5,
+            6,
+            consuming: .init { (probe: consuming Cxx.MoveOnlyProbe) in
+                recorder.values.append(probe.value())
+            }
+        )
+
+        #expect(recorder.values == [5, 6])
+        #expect(Cxx.liveMoveOnlyProbeCount() == baseline, "each argument should be destroyed exactly once")
+    }
+
+    @Test
+    func functionTakingAMoveOnlyArgumentCanReturnAValue() async throws {
+        // See readingACopyableValueCopiesItExactlyOnce().
+        let baseline = Cxx.liveMoveOnlyProbeCount()
+
+        let result = Cxx.callMoveOnlyProbeIntFunction(
+            7,
+            consuming: .init { (probe: consuming Cxx.MoveOnlyProbe) in
+                probe.value() * 2
+            }
+        )
+
+        #expect(result == 14)
+        #expect(Cxx.liveMoveOnlyProbeCount() == baseline, "the argument should be destroyed exactly once")
+    }
+
+    @Test
+    func functionArgumentIsRelocatedWithItsMoveConstructor() async throws {
+        let recorder = Recorder()
+
+        // See noncopyableArgumentIsRelocatedWithItsMoveConstructor().
+        Cxx.callSelfReferentialProbeFunction(
+            7,
+            consuming: .init { (probe: consuming Cxx.SelfReferentialProbe) in
+                unsafe recorder.values.append(probe.interiorPointerIsValid() ? 1 : 0)
+                unsafe recorder.values.append(probe.valueThroughInteriorPointer())
+            }
+        )
+
+        #expect(
+            recorder.values == [1, 7],
+            "a noncopyable argument must be relocated with its move constructor, not by copying its bytes"
+        )
+    }
+
+    @Test
+    func referenceTypeArgumentIsTheCallersObject() async throws {
+        Cxx.resetSharedProbe()
+
+        // A reference the closure adds shows up on the caller's object only if that is what Swift was given.
+        let refCountAfter = Cxx.callSharedProbeReferenceFunction(consuming: .init { probe in probe.ref() })
+
+        #expect(refCountAfter == 3, "each of the two calls should add a reference to the caller's object")
+        #expect(
+            Cxx.sharedProbeRefCalls() == Cxx.sharedProbeDerefCalls() + 2,
+            "the bridge must balance every retain and release it causes"
+        )
+    }
+
+    @Test
+    func referenceToAValueIsAPointerToTheCallersObject() async throws {
+        let result = Cxx.callIntReferenceFunction(20, consuming: .init { number in unsafe number.pointee += 1 })
+
+        #expect(result == 21, "C++ should see what Swift wrote through the reference")
+    }
+
+    @Test
+    func functionTakesTwoArguments() async throws {
+        Cxx.resetCopyCountingProbeCounts()
+
+        let result = Cxx.callIntAndCopyCountingProbeFunction(
+            3,
+            4,
+            consuming: .init { number, probe in number * 10 + probe.value() }
+        )
+
+        #expect(result == 34)
+        #expect(Cxx.copyCountingProbeCopyCount() == 1, "the second argument should be copied once")
+    }
+
+    // MARK: Completion handlers
 
     @Test
     func completionHandlersPassTheirArgumentTheWayCxxDeclaresIt() async throws {

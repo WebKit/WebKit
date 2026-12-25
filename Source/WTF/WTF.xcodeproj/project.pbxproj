@@ -12,6 +12,7 @@
 		07C913F32F820E86003A09D8 /* OptionCountedSet.h in Headers */ = {isa = PBXBuildFile; fileRef = 07C913F22F820E86003A09D8 /* OptionCountedSet.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		07D49BE82F41B5DC00263E9A /* wtf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D49BE72F41B5DC00263E9A /* wtf.swift */; };
 		07E5C1A22F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A12F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift */; };
+		07E5C1A82F43000100A1B2C3 /* WTFFunction+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A72F43000100A1B2C3 /* WTFFunction+Extras.swift */; };
 		07E5C1A42F43000100A1B2C3 /* WTFMainThread+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */; };
 		07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */; };
 		07E5C1B42F43000100A1B2C3 /* rdar150228472.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */; };
@@ -394,7 +395,7 @@
 		DD3DC8A027A4BF8E007E5B61 /* OSLogPrintStream.h in Headers */ = {isa = PBXBuildFile; fileRef = 53FC70CE23FB950C005B1990 /* OSLogPrintStream.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC8A127A4BF8E007E5B61 /* StackShotProfiler.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F9DAA051FD1C37B0079C5B2 /* StackShotProfiler.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC8A227A4BF8E007E5B61 /* CompletionHandler.h in Headers */ = {isa = PBXBuildFile; fileRef = 46BA9EAB1F4CD61E009A2BBC /* CompletionHandler.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		07E5C1A62F43000100A1B2C3 /* CompletionHandlerSwiftSupport.h in Headers */ = {isa = PBXBuildFile; fileRef = 07E5C1A52F43000100A1B2C3 /* CompletionHandlerSwiftSupport.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		07E5C1A62F43000100A1B2C3 /* SwiftClosureSupport.h in Headers */ = {isa = PBXBuildFile; fileRef = 07E5C1A52F43000100A1B2C3 /* SwiftClosureSupport.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC8A327A4BF8E007E5B61 /* Threading.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A47333151A825B004123FF /* Threading.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC8A427A4BF8E007E5B61 /* RobinHoodHashMap.h in Headers */ = {isa = PBXBuildFile; fileRef = E3C583C826127ADD00C57568 /* RobinHoodHashMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC8A527A4BF8E007E5B61 /* StreamBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 1A6BB768162F300500DD16DB /* StreamBuffer.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1190,6 +1191,7 @@
 		07C913F22F820E86003A09D8 /* OptionCountedSet.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OptionCountedSet.h; sourceTree = "<group>"; };
 		07D49BE72F41B5DC00263E9A /* wtf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = wtf.swift; sourceTree = "<group>"; };
 		07E5C1A12F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFCompletionHandler+Extras.swift"; sourceTree = "<group>"; };
+		07E5C1A72F43000100A1B2C3 /* WTFFunction+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFFunction+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFMainThread+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFString+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = rdar150228472.swift; sourceTree = "<group>"; };
@@ -1448,7 +1450,7 @@
 		46B0FB5C2D24BFBA0012184C /* ParsingUtilities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ParsingUtilities.h; sourceTree = "<group>"; };
 		46B4C53B2D4F2D0A00BAA3FE /* NSStringExtras.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSStringExtras.h; sourceTree = "<group>"; };
 		46BA9EAB1F4CD61E009A2BBC /* CompletionHandler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CompletionHandler.h; sourceTree = "<group>"; };
-		07E5C1A52F43000100A1B2C3 /* CompletionHandlerSwiftSupport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CompletionHandlerSwiftSupport.h; sourceTree = "<group>"; };
+		07E5C1A52F43000100A1B2C3 /* SwiftClosureSupport.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SwiftClosureSupport.h; sourceTree = "<group>"; };
 		46BD41C92EC723B2002ED70B /* XPCObjectPtr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XPCObjectPtr.h; sourceTree = "<group>"; };
 		46BEB6E922FFDDD500269868 /* RefTrackerMixin.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RefTrackerMixin.cpp; sourceTree = "<group>"; };
 		46BEB6E922FFDDD50026DEAD /* RefTrackerMixin.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.h; path = RefTrackerMixin.h; sourceTree = "<group>"; };
@@ -2517,7 +2519,6 @@
 				0F8F2B90172E00F0007DBDA5 /* CompilationThread.h */,
 				A8A47270151A825A004123FF /* Compiler.h */,
 				46BA9EAB1F4CD61E009A2BBC /* CompletionHandler.h */,
-				07E5C1A52F43000100A1B2C3 /* CompletionHandlerSwiftSupport.h */,
 				E3149A3A228BDCAB00BFA6C7 /* ConcurrentBuffer.cpp */,
 				0FB467821FDE282B003FCB09 /* ConcurrentBuffer.h */,
 				0F30CB581FCDF133004B5323 /* ConcurrentPtrHashSet.cpp */,
@@ -2901,6 +2902,7 @@
 				93B07ED726B8715B00A09B34 /* SuspendableWorkQueue.cpp */,
 				93B07ED626B86BB500A09B34 /* SuspendableWorkQueue.h */,
 				9758E8EF2DDCA639004434FD /* SwiftBridging.h */,
+				07E5C1A52F43000100A1B2C3 /* SwiftClosureSupport.h */,
 				5597F82C1D94B9970066BC21 /* SynchronizedFixedQueue.h */,
 				E3E158251EADA53C004A079D /* SystemFree.h */,
 				E4D2AE4D268A4C7F00DFEA02 /* SystemMalloc.h */,
@@ -3004,6 +3006,7 @@
 				07E5C1A12F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift */,
 				FE032AD02463E43B0012D7C7 /* WTFConfig.cpp */,
 				FE032AD12463E43B0012D7C7 /* WTFConfig.h */,
+				07E5C1A72F43000100A1B2C3 /* WTFFunction+Extras.swift */,
 				07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */,
 				E36BA9DC29E275DB00300057 /* WTFProcess.cpp */,
 				E36BA9DD29E275DB00300057 /* WTFProcess.h */,
@@ -3678,7 +3681,6 @@
 				DD3DC90727A4BF8E007E5B61 /* CompilationThread.h in Headers */,
 				DD3DC99927A4BF8E007E5B61 /* Compiler.h in Headers */,
 				DD3DC8A227A4BF8E007E5B61 /* CompletionHandler.h in Headers */,
-				07E5C1A62F43000100A1B2C3 /* CompletionHandlerSwiftSupport.h in Headers */,
 				DD3DC8A927A4BF8E007E5B61 /* ConcurrentBuffer.h in Headers */,
 				DD3DC99D27A4BF8E007E5B61 /* ConcurrentPtrHashSet.h in Headers */,
 				DD3DC88F27A4BF8E007E5B61 /* ConcurrentVector.h in Headers */,
@@ -4079,6 +4081,7 @@
 				DD3DC89A27A4BF8E007E5B61 /* SuspendableWorkQueue.h in Headers */,
 				E396C11E2BE885D9000CBAE1 /* sve.h in Headers */,
 				9758E8F02DDCA639004434FD /* SwiftBridging.h in Headers */,
+				07E5C1A62F43000100A1B2C3 /* SwiftClosureSupport.h in Headers */,
 				DDF307DA27C086DF006A526F /* SymbolImpl.h in Headers */,
 				DDF307EC27C086DF006A526F /* SymbolRegistry.h in Headers */,
 				DD3DC86727A4BF8E007E5B61 /* SynchronizedFixedQueue.h in Headers */,
@@ -4872,6 +4875,7 @@
 				FE05FAFF1FE5007500093230 /* WTFAssertions.cpp in Sources */,
 				07E5C1A22F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift in Sources */,
 				FE032AD22463E43B0012D7C7 /* WTFConfig.cpp in Sources */,
+				07E5C1A82F43000100A1B2C3 /* WTFFunction+Extras.swift in Sources */,
 				07E5C1A42F43000100A1B2C3 /* WTFMainThread+Extras.swift in Sources */,
 				E36BA9DE29E275DB00300057 /* WTFProcess.cpp in Sources */,
 				07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */,

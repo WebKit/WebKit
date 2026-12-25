@@ -30,10 +30,13 @@ import wtf.Core.NativePromise
 import wtf.Core.SuspendableWorkQueue
 import wtf.Core.WorkQueue
 
+// Swift 6.3 doesn't add the `CxxFunction` conformance that `.sendable` relies on.
+#if compiler(>=6.4)
 /// Calls `body` on the main run loop: at once when called on it, and otherwise on its next turn.
 ///
 /// Use it instead of resuming on the main actor where `body` calls out to a client. A main-actor task resumes in a
 /// main-queue block, and a nested run loop that a client spins there cannot run the main queue's other blocks.
 public func ensureOnMainRunLoop(_ body: @escaping @MainActor () -> Void) {
-    WTF.ensureOnMainRunLoop(consuming: .init { MainActor.assumeIsolated(body) })
+    WTF.ensureOnMainRunLoop(consuming: .sendable { MainActor.assumeIsolated(body) })
 }
+#endif

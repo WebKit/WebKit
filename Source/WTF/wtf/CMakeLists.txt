@@ -60,7 +60,6 @@ set(WTF_PUBLIC_HEADERS
     CompilationThread.h
     Compiler.h
     CompletionHandler.h
-    CompletionHandlerSwiftSupport.h
     ConcurrentBuffer.h
     ConcurrentPtrHashSet.h
     ConcurrentVector.h
@@ -358,6 +357,7 @@ set(WTF_PUBLIC_HEADERS
     StructDump.h
     SuspendableWorkQueue.h
     SwiftBridging.h
+    SwiftClosureSupport.h
     SynchronizedFixedQueue.h
     SystemFree.h
     SystemMalloc.h
@@ -890,6 +890,7 @@ if (SWIFT_REQUIRED)
     target_sources(WTF PRIVATE
         ${WTF_DIR}/wtf/Isolated.swift
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
+        ${WTF_DIR}/wtf/WTFFunction+Extras.swift
         ${WTF_DIR}/wtf/WTFVector+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
         ${WTF_DIR}/wtf/text/WTFString+Extras.swift

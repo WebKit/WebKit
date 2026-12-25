@@ -21,7 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-public import wtf.Core.CompletionHandlerSwiftSupport
+public import wtf.Core.SwiftClosureSupport
 
 /// A protocol that every specialization of `WTF::CompletionHandler` conforms to, which allows Swift to easily call functions
 /// that accept `WTF::CompletionHandler` parameters.
@@ -224,7 +224,7 @@ private final class SwiftCopyingClosureBox<Argument>: SwiftClosureBoxBase {
         // Non-null, initialized, aligned: guarded above, and C++ passes `std::addressof` of the live
         //     parameter object it was invoked with, so it is the address of a fully constructed object.
         // Really an `Argument`: `SwiftArgument` is the C++ parameter type itself, without its
-        //     qualifiers, from `SwiftCompletionHandlerArgument` in CompletionHandler.h. Only a by-value
+        //     qualifiers, from `SwiftCompletionHandlerArgument` in SwiftClosureSupport.h. Only a by-value
         //     parameter makes `SwiftArgumentPassing` be `SwiftCopiedArgument`.
         // Lifetime: `invoke` is synchronous, so C++ is blocked inside the call for as long as this runs
         //     and cannot have released the object. This method never stores `pointer`; only the copied

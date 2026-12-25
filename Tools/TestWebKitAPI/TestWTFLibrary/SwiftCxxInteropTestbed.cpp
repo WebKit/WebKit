@@ -28,6 +28,7 @@
 
 #include <optional>
 #include <wtf/Assertions.h>
+#include <wtf/Threading.h>
 
 namespace SwiftCxxInteropTestbed {
 
@@ -150,6 +151,87 @@ int liveCountingProbeErrorCount()
 int callIntBoolFunction(bool argument, IntBoolFunction&& function)
 {
     return function(argument);
+}
+
+int callIntFunction(IntFunction&& function)
+{
+    return function();
+}
+
+TrivialResult callTrivialResultFunction(int argument, TrivialResultFunction&& function)
+{
+    return function(argument);
+}
+
+void callVoidFunction(int times, VoidFunction&& function)
+{
+    for (int i = 0; i < times; ++i)
+        function();
+}
+
+void callVoidFunctionOnAnotherThread(VoidFunction&& function)
+{
+    Thread::create("SwiftCxxInteropTestbed"_s, [function = WTF::move(function)] {
+        function();
+    })->waitForCompletion();
+}
+
+int callCopyCountingProbeFunction(int argument, CopyCountingProbeFunction&& function)
+{
+    CopyCountingProbe probe { argument };
+    function(probe);
+    function(probe);
+    return probe.value();
+}
+
+void callMoveOnlyProbeFunction(int first, int second, MoveOnlyProbeFunction&& function)
+{
+    function(MoveOnlyProbe { first });
+    function(MoveOnlyProbe { second });
+}
+
+int callMoveOnlyProbeIntFunction(int argument, MoveOnlyProbeIntFunction&& function)
+{
+    return function(MoveOnlyProbe { argument });
+}
+
+void callSelfReferentialProbeFunction(int argument, SelfReferentialProbeFunction&& function)
+{
+    function(SelfReferentialProbe { argument });
+}
+
+void callCopyCountingProbeRvalueFunction(int argument, CopyCountingProbeRvalueFunction&& function)
+{
+    function(CopyCountingProbe { argument });
+    function(CopyCountingProbe { argument });
+}
+
+void callCopyCountingProbeValueFunction(int argument, CopyCountingProbeValueFunction&& function)
+{
+    CopyCountingProbe probe { argument };
+    function(probe);
+}
+
+int callIntReferenceFunction(int argument, IntReferenceFunction&& function)
+{
+    function(argument);
+    return argument;
+}
+
+int callIntAndCopyCountingProbeFunction(int first, int second, IntAndCopyCountingProbeFunction&& function)
+{
+    CopyCountingProbe probe { second };
+    return function(first, probe);
+}
+
+int callCopyCountingProbeResultFunction(int argument, CopyCountingProbeResultFunction&& function)
+{
+    return function(argument).value();
+}
+
+int callMoveOnlyProbeResultFunction(int argument, MoveOnlyProbeResultFunction&& function)
+{
+    return function(argument).value();
 }
 
 void callIntCompletionHandler(int argument, IntCompletionHandler&& completionHandler)
@@ -276,6 +358,20 @@ static SharedProbe& sharedProbe()
 int callSharedProbeHolderCompletionHandler(SharedProbeHolderCompletionHandler&& completionHandler)
 {
     completionHandler(SharedProbeHolder { &sharedProbe() });
+    return sharedProbe().refCount();
+}
+
+int callSharedProbeHolderFunction(SharedProbeHolderFunction&& function)
+{
+    function(SharedProbeHolder { &sharedProbe() });
+    function(SharedProbeHolder { &sharedProbe() });
+    return sharedProbe().refCount();
+}
+
+int callSharedProbeReferenceFunction(SharedProbeReferenceFunction&& function)
+{
+    function(sharedProbe());
+    function(sharedProbe());
     return sharedProbe().refCount();
 }
 

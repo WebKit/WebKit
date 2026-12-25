@@ -32,10 +32,10 @@
 #include <utility>
 #include <wtf/AlignedStorage.h>
 #include <wtf/Compiler.h>
-#include <wtf/CompletionHandlerSwiftSupport.h>
 #include <wtf/Function.h>
 #include <wtf/MainThread.h>
 #include <wtf/SwiftBridging.h>
+#include <wtf/SwiftClosureSupport.h>
 #include <wtf/ThreadAssertions.h>
 
 #if defined(__swift__) && defined(__OBJC__)
@@ -52,16 +52,9 @@ public:
     static inline constexpr auto AnyThread = anyThreadLike;
 };
 
-// WTF's Swift module, which declares the `CxxCompletionHandler` protocol, is only built for Apple platforms.
-#if defined(__APPLE__)
-#define WTF_CONFORMS_TO_CXX_COMPLETION_HANDLER SWIFT_CONFORMS_TO_PROTOCOL(wtf.CxxCompletionHandler)
-#else
-#define WTF_CONFORMS_TO_CXX_COMPLETION_HANDLER
-#endif
-
 // Wraps a Function to make sure it is always called once and only once.
 template <typename Out, typename... In>
-class WTF_CONFORMS_TO_CXX_COMPLETION_HANDLER CompletionHandler<Out(In...)> {
+class SWIFT_CONFORMS_TO_PROTOCOL(wtf.CxxCompletionHandler) CompletionHandler<Out(In...)> {
 IGNORE_CLANG_WARNINGS_BEGIN("nullability-completeness")
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CompletionHandler);
 IGNORE_CLANG_WARNINGS_END

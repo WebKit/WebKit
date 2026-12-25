@@ -26,9 +26,19 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <type_traits>
 #include <wtf/FastMalloc.h>
 #include <wtf/Forward.h>
 #include <wtf/SwiftBridging.h>
+#include <wtf/SwiftClosureSupport.h>
+
+// Swift can call these with a closure, which destroys a move-only argument twice. Swift uses `CxxFunction` instead.
+#ifdef __swift__
+#define WTF_UNAVAILABLE_IN_SWIFT __attribute__((availability(swift, unavailable, message="use CxxFunction's init(isolation:_:) or sendable(_:), if it supports this signature; a closure may need an explicit result type")))
+#else
+#define WTF_UNAVAILABLE_IN_SWIFT
+#endif
 
 namespace WTF {
 
@@ -67,36 +77,44 @@ private:
 template<typename Out, typename... In> Function<Out(In...)> adopt(Detail::CallableWrapperBase<Out, In...>*);
 
 template <typename Out, typename... In>
-class Function<Out(In...)> {
+class SWIFT_CONFORMS_TO_PROTOCOL(wtf.CxxFunction) Function<Out(In...)> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Function);
 public:
     using Impl = Detail::CallableWrapperBase<Out, In...>;
+
+#if defined(__swift__) && __swift__ >= 60400
+    // The `CxxFunction` Swift protocol's associated type. Swift 6.3 can't use the protocol, and would import this for
+    // every Function, choosing slots for parameter types that may be incomplete.
+    using SwiftSignature = SwiftClosureSignature<Out, In...>;
+#endif
 
     Function() = default;
     Function(std::nullptr_t) { }
 
     template<typename CallableType>
         requires (!(std::is_pointer_v<CallableType> && std::is_function_v<typename std::remove_pointer_t<CallableType>>) && std::is_rvalue_reference_v<CallableType&&>)
-    Function(CallableType&& callable)
+    Function(CallableType&& callable) WTF_UNAVAILABLE_IN_SWIFT
         : m_callableWrapper(makeCallableWrapper(std::forward<CallableType>(callable))) { }
 
     template<typename FunctionType>
         requires (std::is_pointer_v<FunctionType> && std::is_function_v<typename std::remove_pointer_t<FunctionType>>)
-    Function(FunctionType f)
+    Function(FunctionType f) WTF_UNAVAILABLE_IN_SWIFT
         : m_callableWrapper(makeCallableWrapper(std::forward<FunctionType>(f))) { }
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(__swift__)
     // Always use C++ lambdas to create a WTF::Function in Objective-C++.
-    // Always use Swift closures (implicitly as Objective-C blocks) to create a WTF::Function in Swift.
-#ifndef __swift__
     Function(Out (^block)(In... args)) = delete;
-#else
-    Function(Out (^block)(In... args))
-        : m_callableWrapper(makeCallableWrapper(std::forward<Out (^)(In...)>(block)))
+#endif
+
+#if defined(__swift__) && __swift__ >= 60400
+    // This should only be called within the initializers of the `CxxFunction` protocol.
+    Function(SwiftFunctionInvoke invoke, SwiftClosureDestroy destroy, SwiftClosureContext context) SWIFT_NAME(init(invoke:destroy:context:))
+        : Function([invoke, owner = std::unique_ptr<void, SwiftClosureDestroy> { context, destroy }](In... arguments) -> Out {
+            return callSwift(invoke, owner.get(), std::forward<In>(arguments)...);
+        })
     {
     }
 #endif
-#endif // defined(__APPLE__)
 
     Out operator()(In... in) const
     {
@@ -135,6 +153,25 @@ public:
     }
 
 private:
+#if defined(__swift__) && __swift__ >= 60400
+    static Out callSwift(SwiftFunctionInvoke invoke, void* context, In&&... arguments)
+    {
+        // What the slots read. An array can't be empty, so a function with no parameters has an element nothing reads.
+        void* addresses[sizeof...(In) ? sizeof...(In) : 1] = { const_cast<void*>(static_cast<const void*>(std::addressof(arguments)))... };
+        if constexpr (std::is_void_v<Out>)
+            invoke(context, addresses, nullptr);
+        else if constexpr (std::is_same_v<SwiftResultSlotFor<Out>, SwiftUnsupported>) {
+            // `CxxFunction` has no initializer for this result, so this is only here to compile for every Function.
+            RELEASE_ASSERT_NOT_REACHED();
+        } else {
+            // The result's slot fills this in.
+            std::optional<Out> result;
+            invoke(context, addresses, &result);
+            return WTF::move(*result);
+        }
+    }
+#endif
+
     template<typename CallableType>
     static std::unique_ptr<Impl> makeCallableWrapper(CallableType&& callable)
     {
