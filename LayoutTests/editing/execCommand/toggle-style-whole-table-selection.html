@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<div id="editor" contenteditable></div>
+<script>
+description("Toggling a style with a whole table selected has to look at the style of the text in the cells. Without text, the first selected element decides. Images and line breaks also count for the alignment.");
+
+if (window.internals)
+    internals.settings.setEditingBehavior("unix");
+
+const editor = document.getElementById("editor");
+const image = '<img src="../resources/abe.png" width="50" height="50">';
+
+function selectContent(html)
+{
+    editor.innerHTML = html;
+    editor.focus();
+    getSelection().setBaseAndExtent(editor, 0, editor, editor.childNodes.length);
+}
+
+for (const [command, tag] of [["bold", "b"], ["italic", "i"], ["underline", "u"]]) {
+    window.command = command;
+    window.tag = tag;
+
+    debug("");
+    debug(`${command}, no cell is styled`);
+    selectContent("<table><tr><td>foo<td>bar<td>baz</table>");
+    shouldBeFalse("document.queryCommandState(command)");
+    shouldBeFalse("document.queryCommandIndeterm(command)");
+    document.execCommand(command);
+    shouldBe("editor.querySelectorAll(`td > ${tag}`).length", "3");
+    shouldBeTrue("document.queryCommandState(command)");
+    shouldBeFalse("document.queryCommandIndeterm(command)");
+
+    debug("");
+    debug(`${command}, the first cell is styled`);
+    selectContent(`<table><tr><td><${tag}>foo</${tag}><td>bar<td>baz</table>`);
+    shouldBeFalse("document.queryCommandState(command)");
+    shouldBeTrue("document.queryCommandIndeterm(command)");
+
+    debug("");
+    debug(`${command}, all cells are empty`);
+    selectContent("<table><tr><td></td><td></td></tr></table>");
+    shouldBeFalse("document.queryCommandState(command)");
+    shouldBeFalse("document.queryCommandIndeterm(command)");
+
+    debug("");
+    debug(`${command}, only an image is selected`);
+    selectContent(image);
+    shouldBeFalse("document.queryCommandState(command)");
+    shouldBeFalse("document.queryCommandIndeterm(command)");
+
+    debug("");
+    debug(`${command}, only a styled image is selected`);
+    selectContent(`<${tag}>${image}</${tag}>`);
+    shouldBeTrue("document.queryCommandState(command)");
+    shouldBeFalse("document.queryCommandIndeterm(command)");
+}
+
+window.command = "justifyCenter";
+for (const [imageAlign, textAlign] of [["center", "left"], ["left", "center"], ["center", "center"]]) {
+    for (const imageIsFirst of [true, false]) {
+        const imageParagraph = `<p align="${imageAlign}">${image}</p>`;
+        const textParagraph = `<p align="${textAlign}">foo</p>`;
+
+        debug("");
+        debug(`justifyCenter, image is aligned ${imageAlign}, text is aligned ${textAlign}, ${imageIsFirst ? "image" : "text"} is first`);
+        selectContent(imageIsFirst ? imageParagraph + textParagraph : textParagraph + imageParagraph);
+        shouldBe("document.queryCommandState(command)", `${imageAlign === textAlign}`);
+        shouldBe("document.queryCommandIndeterm(command)", `${imageAlign !== textAlign}`);
+    }
+}
+
+debug("");
+debug("justifyCenter, an empty paragraph between centered text is not centered");
+selectContent('<p align="center">foo</p><p><br></p><p align="center">bar</p>');
+shouldBeFalse("document.queryCommandState(command)");
+shouldBeTrue("document.queryCommandIndeterm(command)");
+
+editor.remove();
+</script>
+</body>
+</html>
