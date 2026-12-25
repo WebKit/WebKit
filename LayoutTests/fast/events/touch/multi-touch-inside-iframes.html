@@ -122,8 +122,10 @@ async function runTest() {
         debug('');
 
         debug('Second touch is on iframe2, nothing should happen.');
-        shouldBeEqualToString('document.elementFromPoint(251, 101).id', 'iframe2');
-        eventSender.addTouchPoint(251, 101);
+        // The second touch is equally far from where the first touch starts and from where it moves to later. The
+        // distance between the two touches doesn't change, so they aren't detected as a pinch to zoom.
+        shouldBeEqualToString('document.elementFromPoint(230, 72).id', 'iframe2');
+        eventSender.addTouchPoint(230, 72);
         await eventSender.asyncTouchStart();
         debug('');
 

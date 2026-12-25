@@ -18,7 +18,7 @@ PASS ev.changedTouches[0].target.ownerDocument.title is "iframe1"
 PASS ev.targetTouches[0].target.ownerDocument.title is "iframe1"
 
 Second touch is on iframe2, nothing should happen.
-PASS document.elementFromPoint(251, 101).id is "iframe2"
+PASS document.elementFromPoint(230, 72).id is "iframe2"
 
 Moves the first touch outside iframe1.
 PASS ev.type is "touchmove"
