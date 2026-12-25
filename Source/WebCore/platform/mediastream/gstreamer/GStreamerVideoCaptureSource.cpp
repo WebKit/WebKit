@@ -243,8 +243,11 @@ void GStreamerVideoCaptureSource::startProducingData()
 
 void GStreamerVideoCaptureSource::stopProducingData()
 {
-    GST_INFO("Reset height and width after stopping source");
-    setSize({ 0, 0 });
+    // Cameras keep the requested size, so that it is used again after unmuting.
+    if (CaptureDevice::isVideoScreenShare(m_deviceType)) {
+        GST_INFO("Reset height and width after stopping source");
+        setSize({ 0, 0 });
+    }
     m_capturer->stop();
 }
 
@@ -354,10 +357,10 @@ void GStreamerVideoCaptureSource::generatePresets()
 void GStreamerVideoCaptureSource::setSizeFrameRateAndZoom(const VideoPresetConstraints& constraints)
 {
     RealtimeVideoCaptureSource::setSizeFrameRateAndZoom(constraints);
-    if (!constraints.width || !constraints.height)
+    if (!constraints.width && !constraints.height)
         return;
 
-    m_capturer->setSize({ *constraints.width, *constraints.height });
+    m_capturer->setSize(size());
 }
 
 void GStreamerVideoCaptureSource::applyFrameRateAndZoomWithPreset(double requestedFrameRate, double requestedZoom, std::optional<VideoPreset>&& preset)
