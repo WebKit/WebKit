@@ -19,24 +19,6 @@
 ---
 test/annexB/language/function-code/block-decl-func-skip-arguments.js:
   default: 3
-test/built-ins/DataView/prototype/byteLength/detached-buffer.js:
-  default: 3
-  strict mode: 3
-test/built-ins/DataView/prototype/byteLength/resizable-array-buffer-auto.js:
-  default: 3
-  strict mode: 3
-test/built-ins/DataView/prototype/byteLength/resizable-array-buffer-fixed.js:
-  default: 3
-  strict mode: 3
-test/built-ins/DataView/prototype/byteOffset/detached-buffer.js:
-  default: 3
-  strict mode: 3
-test/built-ins/DataView/prototype/byteOffset/resizable-array-buffer-auto.js:
-  default: 3
-  strict mode: 3
-test/built-ins/DataView/prototype/byteOffset/resizable-array-buffer-fixed.js:
-  default: 3
-  strict mode: 3
 test/built-ins/Function/internals/Construct/derived-return-val-realm.js:
   default: 3
   strict mode: 3
