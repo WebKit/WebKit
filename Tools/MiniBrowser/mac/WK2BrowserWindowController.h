@@ -27,6 +27,8 @@
 #import <WebKit/_WKAutomationSessionDelegate.h>
 #import "BrowserWindowController.h"
 
+extern NSString * const WK2BrowserWindowControllerNeedsWebProcessesRefreshNotification;
+
 @interface WK2BrowserWindowController : BrowserWindowController
 
 @property (readonly) WKWebView *webView;
