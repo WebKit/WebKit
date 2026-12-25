@@ -1,4 +1,4 @@
-Use the i, j, k and l keys to navigate, e, c to expand and collapse, and f to flag
+Use the i, j, k and l keys to navigate, e, c to expand and collapse, y to copy to clipboard, and f to flag
 expand all collapse all options
 Only unexpected results
 Toggle images
