@@ -225,7 +225,7 @@ ExceptionOr<void> GPURenderPassEncoder::setImmediates(GPUSize32 rangeOffset, Buf
 
 void GPURenderPassEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(backing())->pushDebugGroup(WTF::move(groupLabel));
+    protect(backing())->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void GPURenderPassEncoder::popDebugGroup()
@@ -235,7 +235,7 @@ void GPURenderPassEncoder::popDebugGroup()
 
 void GPURenderPassEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(backing())->insertDebugMarker(WTF::move(markerLabel));
+    protect(backing())->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 void GPURenderPassEncoder::setViewport(float x, float y,

@@ -95,9 +95,9 @@ void RemoteComputePassEncoderProxy::setImmediates(uint32_t rangeOffset, std::spa
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteComputePassEncoderProxy::pushDebugGroup(String&& groupLabel)
+void RemoteComputePassEncoderProxy::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
-    auto sendResult = send(Messages::RemoteComputePassEncoder::PushDebugGroup(WTF::move(groupLabel)));
+    auto sendResult = send(Messages::RemoteComputePassEncoder::PushDebugGroup(String { WTF::move(groupLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -107,9 +107,9 @@ void RemoteComputePassEncoderProxy::popDebugGroup()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteComputePassEncoderProxy::insertDebugMarker(String&& markerLabel)
+void RemoteComputePassEncoderProxy::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
-    auto sendResult = send(Messages::RemoteComputePassEncoder::InsertDebugMarker(WTF::move(markerLabel)));
+    auto sendResult = send(Messages::RemoteComputePassEncoder::InsertDebugMarker(String { WTF::move(markerLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 

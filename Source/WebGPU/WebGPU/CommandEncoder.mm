@@ -328,14 +328,14 @@ RefPtr<WebGPU::ComputePassEncoder> CommandEncoder::beginComputePass(const std::o
     return beginComputePass(descriptor ? *descriptor : WebGPU::ComputePassDescriptor { });
 }
 
-RefPtr<WebGPU::RenderPassEncoder> CommandEncoder::beginInvalidRenderPass(String&& error)
+RefPtr<WebGPU::RenderPassEncoder> CommandEncoder::beginInvalidRenderPass(RefPtr<StringImpl>&& error)
 {
-    return RenderPassEncoder::createInvalid(*this, m_device, error.createNSString().get());
+    return RenderPassEncoder::createInvalid(*this, m_device, createNSString(error).get());
 }
 
-RefPtr<WebGPU::ComputePassEncoder> CommandEncoder::beginInvalidComputePass(String&& error)
+RefPtr<WebGPU::ComputePassEncoder> CommandEncoder::beginInvalidComputePass(RefPtr<StringImpl>&& error)
 {
-    return ComputePassEncoder::createInvalid(*this, m_device, error.createNSString().get());
+    return ComputePassEncoder::createInvalid(*this, m_device, createNSString(error).get());
 }
 
 void CommandEncoder::copyBufferToBuffer(const WebGPU::Buffer& source, uint64_t sourceOffset, WebGPU::Buffer& destination, uint64_t destinationOffset, uint64_t size)
@@ -772,9 +772,9 @@ void CommandEncoder::makeInvalid(NSString* errorString)
         commandBuffer->makeInvalid(errorString);
 }
 
-void CommandEncoder::makeInvalid(String&& error)
+void CommandEncoder::makeInvalid(RefPtr<StringImpl>&& error)
 {
-    makeInvalid(error.createNSString().get());
+    makeInvalid(createNSString(error).get());
 }
 
 void CommandEncoder::addICB(id<MTLIndirectCommandBuffer> icb)
@@ -900,7 +900,7 @@ RefPtr<WebGPU::CommandBuffer> CommandEncoder::finish(const WebGPU::CommandBuffer
     return commandEncoderFinish(this, descriptor);
 }
 
-void CommandEncoder::insertDebugMarker(String&& markerLabel)
+void CommandEncoder::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
     // https://gpuweb.github.io/gpuweb/#dom-gpudebugcommandsmixin-insertdebugmarker
 
@@ -912,7 +912,7 @@ void CommandEncoder::insertDebugMarker(String&& markerLabel)
     finalizeBlitCommandEncoder();
 
     // There's no direct way of doing this, so we just push/pop an empty debug group.
-    [m_commandBuffer pushDebugGroup:markerLabel.createNSString().get()];
+    [m_commandBuffer pushDebugGroup:createNSString(markerLabel).get()];
     [m_commandBuffer popDebugGroup];
 }
 
@@ -944,7 +944,7 @@ void CommandEncoder::popDebugGroup()
     [m_commandBuffer popDebugGroup];
 }
 
-void CommandEncoder::pushDebugGroup(String&& groupLabel)
+void CommandEncoder::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
     // https://gpuweb.github.io/gpuweb/#dom-gpudebugcommandsmixin-pushdebuggroup
 
@@ -956,7 +956,7 @@ void CommandEncoder::pushDebugGroup(String&& groupLabel)
     finalizeBlitCommandEncoder();
 
     ++m_debugGroupStackSize;
-    [m_commandBuffer pushDebugGroup:groupLabel.createNSString().get()];
+    [m_commandBuffer pushDebugGroup:createNSString(groupLabel).get()];
 }
 
 NODELETE static bool validateResolveQuerySet(const QuerySet& querySet, uint32_t firstQuery, uint32_t queryCount, const Buffer& destination, uint64_t destinationOffset)

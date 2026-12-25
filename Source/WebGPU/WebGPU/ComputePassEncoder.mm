@@ -602,7 +602,7 @@ void ComputePassEncoder::endPass()
     parentEncoder->lock(false);
 }
 
-void ComputePassEncoder::insertDebugMarker(String&& markerLabel)
+void ComputePassEncoder::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
     RETURN_IF_FINISHED();
     flushDeferredStateToMetalEncoder();
@@ -613,7 +613,7 @@ void ComputePassEncoder::insertDebugMarker(String&& markerLabel)
     if (!prepareTheEncoderState())
         return;
 
-    [m_computeCommandEncoder insertDebugSignpost:markerLabel.createNSString().get()];
+    [m_computeCommandEncoder insertDebugSignpost:createNSString(markerLabel).get()];
 }
 
 bool ComputePassEncoder::validatePopDebugGroup() const
@@ -665,7 +665,7 @@ void ComputePassEncoder::popDebugGroup()
     [m_computeCommandEncoder popDebugGroup];
 }
 
-void ComputePassEncoder::pushDebugGroup(String&& groupLabel)
+void ComputePassEncoder::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
     RETURN_IF_FINISHED();
     flushDeferredStateToMetalEncoder();
@@ -677,7 +677,7 @@ void ComputePassEncoder::pushDebugGroup(String&& groupLabel)
         return;
 
     ++m_debugGroupStackSize;
-    [m_computeCommandEncoder pushDebugGroup:groupLabel.createNSString().get()];
+    [m_computeCommandEncoder pushDebugGroup:createNSString(groupLabel).get()];
 }
 
 static void setCommandEncoder(const BindGroupEntryUsageData::Resource& resource, CommandEncoder& parentEncoder)

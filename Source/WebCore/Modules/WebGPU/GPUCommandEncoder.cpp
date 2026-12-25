@@ -161,7 +161,7 @@ void GPUCommandEncoder::clearBuffer(
 
 void GPUCommandEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(backing())->pushDebugGroup(WTF::move(groupLabel));
+    protect(backing())->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void GPUCommandEncoder::popDebugGroup()
@@ -171,7 +171,7 @@ void GPUCommandEncoder::popDebugGroup()
 
 void GPUCommandEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(backing())->insertDebugMarker(WTF::move(markerLabel));
+    protect(backing())->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 void GPUCommandEncoder::writeTimestamp(GPUQuerySet& querySet, GPUSize32 queryIndex)

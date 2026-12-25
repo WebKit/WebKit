@@ -136,7 +136,7 @@ ExceptionOr<void> GPUComputePassEncoder::setImmediates(GPUSize32 rangeOffset, Bu
 
 void GPUComputePassEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(backing())->pushDebugGroup(WTF::move(groupLabel));
+    protect(backing())->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void GPUComputePassEncoder::popDebugGroup()
@@ -146,7 +146,7 @@ void GPUComputePassEncoder::popDebugGroup()
 
 void GPUComputePassEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(backing())->insertDebugMarker(WTF::move(markerLabel));
+    protect(backing())->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 }

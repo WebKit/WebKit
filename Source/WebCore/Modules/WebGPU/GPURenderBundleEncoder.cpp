@@ -162,7 +162,7 @@ ExceptionOr<void> GPURenderBundleEncoder::setImmediates(GPUSize32 rangeOffset, B
 
 void GPURenderBundleEncoder::pushDebugGroup(String&& groupLabel)
 {
-    m_backing->pushDebugGroup(WTF::move(groupLabel));
+    m_backing->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void GPURenderBundleEncoder::popDebugGroup()
@@ -172,7 +172,7 @@ void GPURenderBundleEncoder::popDebugGroup()
 
 void GPURenderBundleEncoder::insertDebugMarker(String&& markerLabel)
 {
-    m_backing->insertDebugMarker(WTF::move(markerLabel));
+    m_backing->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 NODELETE static WebGPU::RenderBundleDescriptor convertToBacking(const std::optional<GPURenderBundleDescriptor>& renderBundleDescriptor)

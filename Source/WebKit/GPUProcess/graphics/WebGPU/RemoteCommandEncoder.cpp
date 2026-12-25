@@ -102,7 +102,7 @@ void RemoteCommandEncoder::beginComputePass(const std::optional<WebGPU::ComputeP
 void RemoteCommandEncoder::beginInvalidRenderPass(String&& error, WebGPURenderPassEncoderIdentifier identifier)
 {
     Ref objectHeap = m_objectHeap;
-    RefPtr renderPassEncoder = protect(m_backing)->beginInvalidRenderPass(WTF::move(error));
+    RefPtr renderPassEncoder = protect(m_backing)->beginInvalidRenderPass(error.releaseImpl());
     MESSAGE_CHECK(renderPassEncoder);
     auto remoteRenderPassEncoder = RemoteRenderPassEncoder::create(*renderPassEncoder, objectHeap, protect(m_streamConnection), protect(m_gpu), identifier);
     objectHeap->addObject(identifier, remoteRenderPassEncoder);
@@ -111,7 +111,7 @@ void RemoteCommandEncoder::beginInvalidRenderPass(String&& error, WebGPURenderPa
 void RemoteCommandEncoder::beginInvalidComputePass(String&& error, WebGPUComputePassEncoderIdentifier identifier)
 {
     Ref objectHeap = m_objectHeap;
-    RefPtr computePassEncoder = protect(m_backing)->beginInvalidComputePass(WTF::move(error));
+    RefPtr computePassEncoder = protect(m_backing)->beginInvalidComputePass(error.releaseImpl());
     MESSAGE_CHECK(computePassEncoder);
     auto remoteComputePassEncoder = RemoteComputePassEncoder::create(*computePassEncoder, objectHeap, protect(m_streamConnection), protect(m_gpu), identifier);
     objectHeap->addObject(identifier, remoteComputePassEncoder);
@@ -198,7 +198,7 @@ void RemoteCommandEncoder::clearBuffer(
 
 void RemoteCommandEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(m_backing)->pushDebugGroup(WTF::move(groupLabel));
+    protect(m_backing)->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void RemoteCommandEncoder::popDebugGroup()
@@ -208,7 +208,7 @@ void RemoteCommandEncoder::popDebugGroup()
 
 void RemoteCommandEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(m_backing)->insertDebugMarker(WTF::move(markerLabel));
+    protect(m_backing)->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 void RemoteCommandEncoder::writeTimestamp(WebGPUQuerySetIdentifier querySet, uint32_t queryIndex)
@@ -250,7 +250,7 @@ void RemoteCommandEncoder::finish(const WebGPU::CommandBufferDescriptor& descrip
 
 void RemoteCommandEncoder::makeInvalid(String&& error)
 {
-    protect(m_backing)->makeInvalid(WTF::move(error));
+    protect(m_backing)->makeInvalid(error.releaseImpl());
 }
 
 void RemoteCommandEncoder::setLabel(String&& label)
