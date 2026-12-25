@@ -76,7 +76,10 @@ public:
     template<CSSNumericBaseType type>
     bool matchesTypeOrPercentage() const
     {
-        return matches<type>() || matches<CSSNumericBaseType::Percent>();
+        // https://drafts.css-houdini.org/css-typed-om/#cssnumericvalue-match
+        if (percentHint && *percentHint != type)
+            return false;
+        return nonZeroEntryCount() == 1 && (valueForType(type) == 1 || valueForType(CSSNumericBaseType::Percent) == 1);
     }
 
     String debugString() const;

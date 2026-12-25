@@ -1,24 +1,47 @@
 
 PASS Constructing a CSSTranslate with a CSSUnitValue with type other than length or percent for the coordinates throws a TypeError
 PASS Constructing a CSSTranslate with a CSSMathValue that doesn't match <length-percentage> for the coordinates throws a TypeError
+PASS Constructing a CSSTranslate with a CSSMathValue with a squared length for the coordinates throws a TypeError
+PASS Constructing a CSSTranslate with a CSSMathValue with both length and angle for the coordinates throws a TypeError
+PASS Constructing a CSSTranslate with a mixed angle-percentage CSSMathValue for the coordinates throws a TypeError
+PASS Constructing a CSSTranslate with a length CSSMathValue whose percentages resolve against angles for the coordinates throws a TypeError
+PASS Constructing a CSSTranslate with a percent CSSMathValue whose percentages resolve against angles for the coordinates throws a TypeError
 PASS Constructing a CSSTranslate with a percent for the Z coordinate throws a TypeError
 PASS Updating CSSTranslate.x to a CSSUnitValue with type other than length or percent throws a TypeError
 PASS Updating CSSTranslate.x to a CSSMathValue that doesn't match <length-percentage> throws a TypeError
+PASS Updating CSSTranslate.x to a CSSMathValue with a squared length throws a TypeError
+PASS Updating CSSTranslate.x to a CSSMathValue with both length and angle throws a TypeError
+PASS Updating CSSTranslate.x to a mixed angle-percentage CSSMathValue throws a TypeError
+PASS Updating CSSTranslate.x to a length CSSMathValue whose percentages resolve against angles throws a TypeError
+PASS Updating CSSTranslate.x to a percent CSSMathValue whose percentages resolve against angles throws a TypeError
 PASS Updating CSSTranslate.y to a CSSUnitValue with type other than length or percent throws a TypeError
 PASS Updating CSSTranslate.y to a CSSMathValue that doesn't match <length-percentage> throws a TypeError
+PASS Updating CSSTranslate.y to a CSSMathValue with a squared length throws a TypeError
+PASS Updating CSSTranslate.y to a CSSMathValue with both length and angle throws a TypeError
+PASS Updating CSSTranslate.y to a mixed angle-percentage CSSMathValue throws a TypeError
+PASS Updating CSSTranslate.y to a length CSSMathValue whose percentages resolve against angles throws a TypeError
+PASS Updating CSSTranslate.y to a percent CSSMathValue whose percentages resolve against angles throws a TypeError
 PASS Updating CSSTranslate.z to a CSSUnitValue with type other than length or percent throws a TypeError
 PASS Updating CSSTranslate.z to a CSSMathValue that doesn't match <length-percentage> throws a TypeError
+PASS Updating CSSTranslate.z to a CSSMathValue with a squared length throws a TypeError
+PASS Updating CSSTranslate.z to a CSSMathValue with both length and angle throws a TypeError
+PASS Updating CSSTranslate.z to a mixed angle-percentage CSSMathValue throws a TypeError
+PASS Updating CSSTranslate.z to a length CSSMathValue whose percentages resolve against angles throws a TypeError
+PASS Updating CSSTranslate.z to a percent CSSMathValue whose percentages resolve against angles throws a TypeError
 PASS Updating CSSTranslate.z to a percent throws a TypeError
+PASS CSSTranslate rejects a mixed length-percentage CSSMathValue for the Z coordinate
 PASS CSSTranslate can be constructed from two length or percent coordinates
 PASS CSSTranslate can be constructed from three length or percent coordinates
 PASS CSSTranslate can be constructed from CSSMathValues
-FAIL CSSTranslate can be constructed from mixed length-percentage CSSMathValues Type error
+PASS CSSTranslate can be constructed from mixed length-percentage CSSMathValues
 PASS CSSTranslate.x can be updated to a length
 PASS CSSTranslate.x can be updated to a percent
 PASS CSSTranslate.x can be updated to a CSSMathValue
+PASS CSSTranslate.x can be updated to a mixed length-percentage CSSMathValue
 PASS CSSTranslate.y can be updated to a length
 PASS CSSTranslate.y can be updated to a percent
 PASS CSSTranslate.y can be updated to a CSSMathValue
+PASS CSSTranslate.y can be updated to a mixed length-percentage CSSMathValue
 PASS CSSTranslate.z can be updated to a length
 PASS CSSTranslate.z can be updated to a CSSMathValue
 PASS Modifying CSSTranslate.is2D can be updated to true or false
