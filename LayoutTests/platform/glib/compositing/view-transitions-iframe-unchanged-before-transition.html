@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<style>
+iframe {
+    border: none;
+    width: 200px;
+    height: 100px;
+}
+</style>
+<p>There should be a green box below.</p>
+<iframe srcdoc="<body style='background: green'>"></iframe>
+<script>
+if (window.testRunner) {
+    testRunner.waitUntilDone();
+    testRunner.dontForceRepaint();
+}
+
+function waitForFrames()
+{
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+onload = async () => {
+    await waitForFrames();
+
+    // The iframe is not composited yet, and nothing in it changes before the transition starts.
+    const frameDocument = document.querySelector("iframe").contentDocument;
+    frameDocument.startViewTransition(async () => {
+        await waitForFrames();
+        frameDocument.body.style.background = "red";
+        await waitForFrames();
+        if (window.testRunner)
+            testRunner.notifyDone();
+        return new Promise(() => { });
+    });
+};
+</script>
+</html>

@@ -13158,9 +13158,12 @@ void Document::setActiveViewTransition(RefPtr<ViewTransition>&& viewTransition)
     bool hasViewTransition = !!m_activeViewTransition;
     if (hadViewTransition != hasViewTransition) {
         if (CheckedPtr view = renderView()) {
-            if (hasViewTransition)
+            if (hasViewTransition) {
                 protect(view->compositor())->enableCompositingMode();
-            else
+                // The view has to be composited and flushed before its rendering is suppressed.
+                if (RefPtr documentElement = this->documentElement())
+                    documentElement->invalidateStyleAndLayerComposition();
+            } else
                 view->layer()->setNeedsCompositingConfigurationUpdate();
         }
     }
