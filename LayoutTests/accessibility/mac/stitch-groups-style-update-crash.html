@@ -1,0 +1,81 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true runSingly=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container"></div>
+
+<script>
+var output = "This test ensures we don't crash when computing stitch groups triggers a style update that destroys the line layout being iterated.\n\n";
+
+function setUpIteration(i) {
+    document.getElementById("container").insertAdjacentHTML("beforeend", `
+        <p id="paragraph${i}" style="width: 300px">Hello <b id="bold${i}">world</b> again</p>
+        <div id="editor${i}" tabindex="0"><p>Some <b id="editor-bold${i}">editable</b> text</p></div>
+        <canvas id="canvas${i}" width="10" height="10"></canvas>
+        <div id="labelled${i}" role="group">Group</div>`);
+}
+
+function dirtyStyleAndRelations(boldID, i, suffix) {
+    // Leave style dirty such that resolving it removes a renderer from the paragraph.
+    document.getElementById(boldID).style.display = "none";
+
+    // Dirty relations, pointing at canvas fallback content that has no accessibility object yet.
+    const label = document.createElement("span");
+    label.id = `canvas-label${i}-${suffix}`;
+    label.textContent = "Canvas label";
+    document.getElementById(`canvas${i}`).appendChild(label);
+    document.getElementById(`labelled${i}`).setAttribute("aria-labelledby", label.id);
+}
+
+function runIteration(i) {
+    // Relaying out the paragraph without changing its text updates its stitch groups, but not its text runs.
+    document.getElementById(`paragraph${i}`).style.width = "200px";
+    document.body.offsetHeight;
+    dirtyStyleAndRelations(`bold${i}`, i, "width");
+
+    // Make a focused element editable.
+    const editor = document.getElementById(`editor${i}`);
+    editor.focus();
+    editor.contentEditable = "true";
+    editor.style.width = "250px";
+    document.body.offsetHeight;
+    dirtyStyleAndRelations(`editor-bold${i}`, i, "editable");
+
+    // Read stitched text from the main thread too.
+    accessibilityController.accessibleElementById(`paragraph${i}`)?.childAtIndex(0)?.stringValue;
+}
+
+const iterations = 12;
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    for (let i = 0; i < iterations; i++)
+        setUpIteration(i);
+    touchAccessibilityTree(accessibilityController.rootElement);
+
+    let i = 0;
+    (async function step() {
+        if (i == iterations) {
+            var text;
+            await waitFor(() => {
+                text = accessibilityController.accessibleElementById("paragraph0").childAtIndex(0);
+                return text && text.stringValue.includes("again");
+            });
+            output += `Stitched text after the style update: ${text.stringValue}\n`;
+            output += "PASS: No crash.\n";
+            document.getElementById("container").style.display = "none";
+            debug(output);
+            finishJSTest();
+            return;
+        }
+        runIteration(i++);
+        setTimeout(step, 30);
+    })();
+}
+</script>
+</body>
+</html>

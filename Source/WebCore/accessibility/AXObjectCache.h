@@ -475,6 +475,7 @@ public:
 
     void onLaidOutInlineContent(const RenderBlockFlow&);
     const Vector<AXStitchGroup>* stitchGroupsOwnedBy(AccessibilityObject&);
+    void updateRelationsIfNeeded();
 
     void updateLoadingProgress(double);
     void loadingFinished() { updateLoadingProgress(1); }
@@ -1062,7 +1063,6 @@ private:
     void removeRelationByID(AXID originID, AXID targetID, AXRelation);
     bool updateLabelFor(HTMLLabelElement&);
     void updateLabeledBy(Element*);
-    void updateRelationsIfNeeded();
     void updateRelationsForTree(ContainerNode&);
     bool idChangeCanAffectRelations(Element*, const AtomString& oldID, const AtomString& newID) const;
     void relationsNeedUpdate(bool);

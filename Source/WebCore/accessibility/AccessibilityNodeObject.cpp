@@ -4343,17 +4343,91 @@ bool AccessibilityNodeObject::isBlockFlow() const
 
 Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
 {
-    CheckedPtr renderBlockFlow = dynamicDowncast<RenderBlockFlow>(renderer());
-    if (!renderBlockFlow)
-        return { };
-
-    CheckedPtr inlineLayout = renderBlockFlow->inlineLayout();
-    if (!inlineLayout)
-        return { };
-
     CheckedPtr cache = axObjectCache();
     if (!cache)
         return { };
+
+    enum class LeafBoxKind : uint8_t { Break, Text, Other };
+    struct LeafBox {
+        LeafBoxKind kind;
+        SingleThreadWeakPtr<RenderObject> renderer;
+        RefPtr<Node> node;
+        bool hasRenderedText { false };
+        bool isWhitespaceOnly { false };
+    };
+
+    // Gather everything we need from the line boxes before running any accessibility code below. Creating objects
+    // and reading relations can update style, which can destroy this block's inline content while we iterate it.
+    SingleThreadWeakPtr<RenderObject> stitchableOutsideMarker;
+    Vector<LeafBox> leafBoxes;
+    Vector<Ref<Node>> outOfFlowNodes;
+    {
+        CheckedPtr renderBlockFlow = dynamicDowncast<RenderBlockFlow>(renderer());
+        if (!renderBlockFlow)
+            return { };
+
+        CheckedPtr inlineLayout = renderBlockFlow->inlineLayout();
+        if (!inlineLayout)
+            return { };
+
+        // Our own outside marker takes no part in our lines, so it is not one of the leaf boxes below, but it belongs at
+        // the start of the group for the line it was positioned against, when that line is one of ours.
+        // The marker's list item is this block flow itself when the item's own content makes the line, and an
+        // ancestor of it when the line is in a descendant block of the item.
+        for (CheckedPtr<const RenderBoxModelObject> ancestor = renderBlockFlow; ancestor; ancestor = ancestor->containingBlock()) {
+            CheckedPtr listItem = dynamicDowncast<RenderListItem>(ancestor);
+            CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
+            if (!marker || listMarkerIsDisclosure(marker.get()))
+                continue;
+            auto& markerPosition = listItem->outsideMarkerPosition();
+            if (markerPosition && markerPosition->firstFormattedLineRoot.get() == renderBlockFlow.get()) {
+                stitchableOutsideMarker = marker.get();
+                break;
+            }
+        }
+
+        for (CheckedPtr<const RenderObject> descendant = renderBlockFlow->firstChild(); descendant;) {
+            if (descendant->isOutOfFlowPositioned()) {
+                if (RefPtr node = descendant->node())
+                    outOfFlowNodes.append(node.releaseNonNull());
+                descendant = descendant->nextInPreOrderAfterChildren(renderBlockFlow.get());
+            } else if (descendant->isInlineBox())
+                descendant = descendant->nextInPreOrder(renderBlockFlow.get());
+            else
+                descendant = descendant->nextInPreOrderAfterChildren(renderBlockFlow.get());
+        }
+
+        for (auto lineBox = inlineLayout->firstLineBox(); lineBox; lineBox.traverseNext()) {
+            for (auto box = lineBox->logicalLeftmostLeafBox(); box; box.traverseLogicalRightwardOnLine()) {
+                CheckedRef renderer = box->renderer();
+                LeafBox leafBox { LeafBoxKind::Other, const_cast<RenderObject&>(renderer.get()), renderer->node() };
+
+                if (listMarkerIsDisclosure(protect(dynamicDowncast<RenderElement>(renderer))) || listMarkerIsDisclosure(protect(renderer->parent()))) {
+                    leafBox.kind = LeafBoxKind::Break;
+                } else if (box->isAtomicInlineBox()) {
+                    // Non-list-marker atomic inline boxes (like buttons) should finalize
+                    // the current stitch group. Text after the atomic inline can start a new group.
+                    leafBox.kind = LeafBoxKind::Break;
+                } else if (box->isText() || box->isLineBreak()) {
+                    leafBox.kind = LeafBoxKind::Text;
+                    if (CheckedPtr renderText = dynamicDowncast<RenderText>(renderer)) {
+                        // Avoid doing the wrong thing when !renderText->hasRenderedText() is only true
+                        // because it has dirty layout. We should not run this function when layout is dirty.
+                        AX_ASSERT(!renderText->needsLayout() || !renderText->text().length());
+                        leafBox.hasRenderedText = renderText->hasRenderedText();
+                        leafBox.isWhitespaceOnly = renderText->text().containsOnly<isASCIIWhitespace>();
+                    }
+                }
+                leafBoxes.append(WTF::move(leafBox));
+            }
+        }
+    }
+
+    if (!leafBoxes.containsIf([](auto& leafBox) { return leafBox.kind == LeafBoxKind::Text && leafBox.hasRenderedText; }))
+        return { };
+
+    // stitchActionFor() reads owners(), so rebuild dirty relations now rather than in the middle of the loop below.
+    cache->updateRelationsIfNeeded();
 
     StitchingContext context { *this };
     Vector<AXStitchGroup> stitchGroups;
@@ -4372,107 +4446,66 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
             currentGroup.clear();
         representativeID = std::nullopt;
     };
-    // Our own outside marker takes no part in our lines, so it is not one of the leaf boxes below, but it belongs at
-    // the start of the group for the line it was positioned against, when that line is one of ours.
-    auto stitchableOutsideMarker = [&] -> CheckedPtr<RenderBlockFlow> {
-        // The marker's list item is this block flow itself when the item's own content makes the line, and an
-        // ancestor of it when the line is in a descendant block of the item.
-        for (CheckedPtr<const RenderBoxModelObject> ancestor = renderBlockFlow; ancestor; ancestor = ancestor->containingBlock()) {
-            CheckedPtr listItem = dynamicDowncast<RenderListItem>(ancestor.get());
-            CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
-            if (!marker || listMarkerIsDisclosure(marker.get()))
-                continue;
-            auto& markerPosition = listItem->outsideMarkerPosition();
-            if (markerPosition && markerPosition->firstFormattedLineRoot.get() == renderBlockFlow.get())
-                return marker;
-        }
-        return { };
-    }();
-    if (stitchableOutsideMarker) {
-        if (RefPtr object = cache->getOrCreate(*stitchableOutsideMarker))
+
+    if (CheckedPtr marker = stitchableOutsideMarker) {
+        if (RefPtr object = cache->getOrCreate(*marker))
             appendToCurrentGroup(object->objectID());
     }
 
-    Vector<Ref<Node>> outOfFlowNodes;
-    for (CheckedPtr<const RenderObject> descendant = renderBlockFlow->firstChild(); descendant;) {
-        if (descendant->isOutOfFlowPositioned()) {
-            if (RefPtr node = descendant->node())
-                outOfFlowNodes.append(node.releaseNonNull());
-            descendant = descendant->nextInPreOrderAfterChildren(renderBlockFlow.get());
-        } else if (descendant->isInlineBox())
-            descendant = descendant->nextInPreOrder(renderBlockFlow.get());
-        else
-            descendant = descendant->nextInPreOrderAfterChildren(renderBlockFlow.get());
-    }
-    auto isSeparatedByOutOfFlowContent = [&](const RenderObject& renderer) {
-        if (outOfFlowNodes.isEmpty() || !context.lastRenderer)
-            return false;
-        RefPtr previousNode = context.lastRenderer->node();
-        RefPtr node = renderer.node();
-        if (!previousNode || !node)
+    RefPtr<Node> lastNode;
+    auto isSeparatedByOutOfFlowContent = [&](const RefPtr<Node>& node) {
+        if (outOfFlowNodes.isEmpty() || !lastNode || !node)
             return false;
         return std::ranges::any_of(outOfFlowNodes, [&](auto& outOfFlowNode) {
-            return is_lt(treeOrder<ComposedTree>(*previousNode, outOfFlowNode)) && is_lt(treeOrder<ComposedTree>(outOfFlowNode, *node));
+            return is_lt(treeOrder<ComposedTree>(*lastNode, outOfFlowNode)) && is_lt(treeOrder<ComposedTree>(outOfFlowNode, *node));
         });
     };
 
-    for (auto lineBox = inlineLayout->firstLineBox(); lineBox; lineBox.traverseNext()) {
-        for (auto box = lineBox->logicalLeftmostLeafBox(); box; box.traverseLogicalRightwardOnLine()) {
-            auto updateLastRenderer = makeScopeExit([&] {
-                context.lastRenderer = box->renderer();
-            });
+    for (auto& leafBox : leafBoxes) {
+        auto updateLast = makeScopeExit([&] {
+            context.lastRenderer = leafBox.renderer;
+            lastNode = leafBox.node;
+        });
 
-            if (listMarkerIsDisclosure(protect(dynamicDowncast<RenderElement>(box->renderer()))) || listMarkerIsDisclosure(protect(box->renderer().parent()))) {
-                finalizeCurrentGroup();
-                continue;
-            }
-
-            if (box->isAtomicInlineBox()) {
-                // Non-list-marker atomic inline boxes (like buttons) should finalize
-                // the current stitch group. Text after the atomic inline can start a new group.
-                finalizeCurrentGroup();
-                continue;
-            }
-
-            if (box->isText() || box->isLineBreak()) {
-                const CheckedRef renderer = box->renderer();
-                RefPtr object = cache->getOrCreate(const_cast<RenderObject&>(renderer.get()));
-                if (!object)
-                    continue;
-                AXID axID = object->objectID();
-
-                auto action = stitchActionFor(renderer, *object, context);
-                if (action == StitchAction::Continue && isSeparatedByOutOfFlowContent(renderer))
-                    action = StitchAction::BreakAndAdd;
-                if (action != StitchAction::Continue) {
-                    finalizeCurrentGroup();
-                    if (action == StitchAction::BreakAndSkip)
-                        continue;
-                    // BreakAndAdd: fall through to add this text to a new group.
-                }
-
-                CheckedPtr renderText = dynamicDowncast<RenderText>(renderer);
-
-                // Avoid doing the wrong thing when !renderText->hasRenderedText() is only true
-                // because it has dirty layout. We should not run this function when layout is dirty.
-                AX_ASSERT(!renderText || !renderText->needsLayout() || !renderText->text().length());
-
-                if (!renderText || !renderText->hasRenderedText())
-                    continue;
-
-                if (currentGroup.isEmpty()) {
-                    if (renderText->text().containsOnly<isASCIIWhitespace>()) {
-                        // Do not start a stitch-group with whitspace.
-                        continue;
-                    }
-                }
-
-                // An aria-hidden representative would take the group's visible text out of the tree with it.
-                if (!representativeID && !object->isAXHidden())
-                    representativeID = axID;
-                appendToCurrentGroup(axID);
-            }
+        if (leafBox.kind == LeafBoxKind::Break) {
+            finalizeCurrentGroup();
+            continue;
         }
+        if (leafBox.kind != LeafBoxKind::Text)
+            continue;
+
+        CheckedPtr renderer = leafBox.renderer.get();
+        if (!renderer || renderer->beingDestroyed()) {
+            // The inline content changed under us, so it will be laid out again and our stitch groups recomputed.
+            return { };
+        }
+
+        RefPtr object = cache->getOrCreate(*renderer);
+        if (!object)
+            continue;
+        AXID axID = object->objectID();
+
+        auto action = stitchActionFor(*renderer, *object, context);
+        if (action == StitchAction::Continue && isSeparatedByOutOfFlowContent(leafBox.node))
+            action = StitchAction::BreakAndAdd;
+        if (action != StitchAction::Continue) {
+            finalizeCurrentGroup();
+            if (action == StitchAction::BreakAndSkip)
+                continue;
+            // BreakAndAdd: fall through to add this text to a new group.
+        }
+
+        if (!leafBox.hasRenderedText)
+            continue;
+
+        // Do not start a stitch-group with whitespace.
+        if (currentGroup.isEmpty() && leafBox.isWhitespaceOnly)
+            continue;
+
+        // An aria-hidden representative would take the group's visible text out of the tree with it.
+        if (!representativeID && !object->isAXHidden())
+            representativeID = axID;
+        appendToCurrentGroup(axID);
     }
 
     if (currentGroup.size() > 1 && representativeID) {

@@ -1,0 +1,9 @@
+This test ensures we don't crash when computing stitch groups triggers a style update that destroys the line layout being iterated.
+
+Stitched text after the style update: AXValue: Hello again
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
