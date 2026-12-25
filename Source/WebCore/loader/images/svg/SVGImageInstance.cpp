@@ -141,7 +141,7 @@ SVGImageInstance::SVGImageInstance(Ref<Page>&& page)
     , m_appliedDocumentState {
         .containerSize = IntSize { },
         .rendition = {
-            .fragmentURL = URL { },
+            .parsedURL = { },
             .linkParameters = CSS::Keyword::None { },
             .ignoreRootPreserveAspectRatio = IgnoreRootPreserveAspectRatio::No,
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -372,9 +372,9 @@ void SVGImageInstance::applyDocumentState(const DocumentState& state)
         updateStyle = true;
     }
 
-    if (state.rendition.fragmentURL != m_appliedDocumentState.rendition.fragmentURL || state.rendition.ignoreRootPreserveAspectRatio != m_appliedDocumentState.rendition.ignoreRootPreserveAspectRatio) {
-        if (state.rendition.fragmentURL != m_appliedDocumentState.rendition.fragmentURL)
-            frameView->scrollToFragment(state.rendition.fragmentURL);
+    if (state.rendition.parsedURL != m_appliedDocumentState.rendition.parsedURL || state.rendition.ignoreRootPreserveAspectRatio != m_appliedDocumentState.rendition.ignoreRootPreserveAspectRatio) {
+        if (state.rendition.parsedURL != m_appliedDocumentState.rendition.parsedURL)
+            frameView->scrollToFragment(state.rendition.parsedURL.url());
 
         if (RefPtr rootElement = this->rootElement()) {
             rootElement->setIgnoresPreserveAspectRatioForSVGImage(state.rendition.ignoreRootPreserveAspectRatio == IgnoreRootPreserveAspectRatio::Yes);

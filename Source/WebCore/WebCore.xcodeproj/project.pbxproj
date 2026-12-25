@@ -4914,6 +4914,8 @@
 		B2227AEA0D00BF220071B782 /* SVGURIReference.h in Headers */ = {isa = PBXBuildFile; fileRef = B22279540D00BF210071B782 /* SVGURIReference.h */; };
 		B2227AED0D00BF220071B782 /* SVGUseElement.h in Headers */ = {isa = PBXBuildFile; fileRef = B22279570D00BF210071B782 /* SVGUseElement.h */; };
 		B2227AF00D00BF220071B782 /* SVGViewElement.h in Headers */ = {isa = PBXBuildFile; fileRef = B222795A0D00BF210071B782 /* SVGViewElement.h */; };
+		F46D1C08A92B4E57815C3BE9 /* SVGFragmentIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = C80F27AE54B1493D9E6A71F2 /* SVGFragmentIdentifier.h */; };
+		A37F50C6D81E4B92964BE20D /* SVGFragmentIdentifierCandidates.h in Headers */ = {isa = PBXBuildFile; fileRef = 61E8B3D94F7C42A0BD15C96A /* SVGFragmentIdentifierCandidates.h */; };
 		B2227AF30D00BF220071B782 /* SVGViewSpec.h in Headers */ = {isa = PBXBuildFile; fileRef = B222795D0D00BF210071B782 /* SVGViewSpec.h */; };
 		B2227AF60D00BF220071B782 /* SVGZoomAndPan.h in Headers */ = {isa = PBXBuildFile; fileRef = B22279600D00BF210071B782 /* SVGZoomAndPan.h */; };
 		B222F6990AB771950022EFAD /* JSSVGAngle.h in Headers */ = {isa = PBXBuildFile; fileRef = B222F6970AB771950022EFAD /* JSSVGAngle.h */; };
@@ -7223,6 +7225,7 @@
 		ECA680C71E67724500731D20 /* StringUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = ECA680C61E67724500731D20 /* StringUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ECB15D3681944F2886E4820B /* ObjectSizeNegotiation.h in Headers */ = {isa = PBXBuildFile; fileRef = 5268A3FEA3789C5F09CFB72A /* ObjectSizeNegotiation.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ECC2B535B9F2983B774A915F /* ImageRenditionOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 89AAA5F5CEBC35EFDF20580F /* ImageRenditionOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7E92B05D31F84AC6A40D9E63 /* ParsedImageURL.h in Headers */ = {isa = PBXBuildFile; fileRef = 5D3E81B70C9A4F26B8E1D704 /* ParsedImageURL.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		61BDE7D123F08B3CA4F6546E /* ImageAnimationTimeline.h in Headers */ = {isa = PBXBuildFile; fileRef = 35E42335B3B2360BB0B31872 /* ImageAnimationTimeline.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ED2BA83C09A24B91006C0AC4 /* DocumentMarker.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2BA83B09A24B91006C0AC4 /* DocumentMarker.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		EDB04F3A278E5539008D3678 /* libwebrtc.dylib in Product Dependencies */ = {isa = PBXBuildFile; fileRef = EDB04F39278E5531008D3678 /* libwebrtc.dylib */; platformFilters = (ios, macos, tvos, ); };
@@ -18897,6 +18900,10 @@
 		B22279590D00BF210071B782 /* SVGViewElement.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = SVGViewElement.cpp; sourceTree = "<group>"; };
 		B222795A0D00BF210071B782 /* SVGViewElement.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = SVGViewElement.h; sourceTree = "<group>"; };
 		B222795B0D00BF210071B782 /* SVGViewElement.idl */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; path = SVGViewElement.idl; sourceTree = "<group>"; };
+		2B7A96D3E1054C8FB3D85E40 /* SVGFragmentIdentifier.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SVGFragmentIdentifier.cpp; sourceTree = "<group>"; };
+		9D41C7E2B05F4A68A3E6F817 /* SVGFragmentIdentifierCandidates.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SVGFragmentIdentifierCandidates.cpp; sourceTree = "<group>"; };
+		C80F27AE54B1493D9E6A71F2 /* SVGFragmentIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGFragmentIdentifier.h; sourceTree = "<group>"; };
+		61E8B3D94F7C42A0BD15C96A /* SVGFragmentIdentifierCandidates.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGFragmentIdentifierCandidates.h; sourceTree = "<group>"; };
 		B222795C0D00BF210071B782 /* SVGViewSpec.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = SVGViewSpec.cpp; sourceTree = "<group>"; };
 		B222795D0D00BF210071B782 /* SVGViewSpec.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = SVGViewSpec.h; sourceTree = "<group>"; };
 		B222795E0D00BF210071B782 /* SVGViewSpec.idl */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; path = SVGViewSpec.idl; sourceTree = "<group>"; };
@@ -24460,6 +24467,8 @@
 		A0FE1D51155B617031EC275F /* ColorAppearance.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ColorAppearance.h; sourceTree = "<group>"; };
 		1BA5B0B524C398F9ED0D21D8 /* ImageContentSettings.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImageContentSettings.cpp; sourceTree = "<group>"; };
 		9696F89359DB2093C05E5988 /* ImageContentSettings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ImageContentSettings.h; sourceTree = "<group>"; };
+		A1C64F0B92E7483D8F5B2C19 /* ParsedImageURL.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ParsedImageURL.cpp; sourceTree = "<group>"; };
+		5D3E81B70C9A4F26B8E1D704 /* ParsedImageURL.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ParsedImageURL.h; sourceTree = "<group>"; };
 		E0BA4176CB20FD04A40E4570 /* ImageRenditionOptions.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImageRenditionOptions.cpp; sourceTree = "<group>"; };
 		61D2ED4C387044AEAE6FA67C /* PageAnimationAgent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PageAnimationAgent.h; sourceTree = "<group>"; };
 		9829198B5E944BBE98399502 /* PageAnimationAgent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PageAnimationAgent.cpp; sourceTree = "<group>"; };
@@ -36862,6 +36871,10 @@
 				B222788D0D00BF200071B782 /* SVGForeignObjectElement.cpp */,
 				B222788E0D00BF200071B782 /* SVGForeignObjectElement.h */,
 				B222788F0D00BF200071B782 /* SVGForeignObjectElement.idl */,
+				2B7A96D3E1054C8FB3D85E40 /* SVGFragmentIdentifier.cpp */,
+				C80F27AE54B1493D9E6A71F2 /* SVGFragmentIdentifier.h */,
+				9D41C7E2B05F4A68A3E6F817 /* SVGFragmentIdentifierCandidates.cpp */,
+				61E8B3D94F7C42A0BD15C96A /* SVGFragmentIdentifierCandidates.h */,
 				B22278900D00BF200071B782 /* SVGGElement.cpp */,
 				B22278910D00BF200071B782 /* SVGGElement.h */,
 				B22278920D00BF200071B782 /* SVGGElement.idl */,
@@ -44690,6 +44703,8 @@
 				BC7F44A70B9E324E00A9D081 /* ImageObserver.h */,
 				E0BA4176CB20FD04A40E4570 /* ImageRenditionOptions.cpp */,
 				89AAA5F5CEBC35EFDF20580F /* ImageRenditionOptions.h */,
+				A1C64F0B92E7483D8F5B2C19 /* ParsedImageURL.cpp */,
+				5D3E81B70C9A4F26B8E1D704 /* ParsedImageURL.h */,
 			);
 			path = images;
 			sourceTree = "<group>";
@@ -48775,6 +48790,7 @@
 				3ACF57B32D8892CD0067DE45 /* ParentalControlsURLFilter.h in Headers */,
 				3A2A9AB42E4BAF48009E5497 /* ParentalControlsURLFilterParameters.h in Headers */,
 				CDCD41E81C3DDB0A00965D99 /* ParsedContentRange.h in Headers */,
+				7E92B05D31F84AC6A40D9E63 /* ParsedImageURL.h in Headers */,
 				A853123D11D0471B00D4D077 /* ParserContentPolicy.h in Headers */,
 				46893B8427E8D74C002CC13D /* PartitionedSecurityOrigin.h in Headers */,
 				F55B3DCA1251F12D003EF269 /* PasswordInputType.h in Headers */,
@@ -50426,6 +50442,8 @@
 				B2227A1E0D00BF220071B782 /* SVGFontFaceSrcElement.h in Headers */,
 				B2227A210D00BF220071B782 /* SVGFontFaceUriElement.h in Headers */,
 				B2227A240D00BF220071B782 /* SVGForeignObjectElement.h in Headers */,
+				F46D1C08A92B4E57815C3BE9 /* SVGFragmentIdentifier.h in Headers */,
+				A37F50C6D81E4B92964BE20D /* SVGFragmentIdentifierCandidates.h in Headers */,
 				B2227A270D00BF220071B782 /* SVGGElement.h in Headers */,
 				FB273E822086E6C700A54E87 /* SVGGeometryElement.h in Headers */,
 				B2227A2A0D00BF220071B782 /* SVGGradientElement.h in Headers */,

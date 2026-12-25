@@ -27,7 +27,6 @@
 #include "SVGNames.h"
 #include "SVGTransformList.h"
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/text/StringParsingBuffer.h>
 
 namespace WebCore {
 
@@ -52,88 +51,15 @@ void SVGViewSpec::reset()
     SVGZoomAndPan::reset();
 }
 
-template<typename CharacterType> static constexpr std::array<CharacterType, 7> svgViewSpec { 's', 'v', 'g', 'V', 'i', 'e', 'w' };
-template<typename CharacterType> static constexpr std::array<CharacterType, 7> viewBoxSpec { 'v', 'i', 'e', 'w', 'B', 'o', 'x' };
-template<typename CharacterType> static constexpr std::array<CharacterType, 19> preserveAspectRatioSpec { 'p', 'r', 'e', 's', 'e', 'r', 'v', 'e', 'A', 's', 'p', 'e', 'c', 't', 'R', 'a', 't', 'i', 'o' };
-template<typename CharacterType> static constexpr std::array<CharacterType, 9> transformSpec { 't', 'r', 'a', 'n', 's', 'f', 'o', 'r', 'm' };
-template<typename CharacterType> static constexpr std::array<CharacterType, 10> zoomAndPanSpec { 'z', 'o', 'o', 'm', 'A', 'n', 'd', 'P', 'a', 'n' };
-template<typename CharacterType> static constexpr std::array<CharacterType, 10> viewTargetSpec { 'v', 'i', 'e', 'w', 'T', 'a', 'r', 'g', 'e', 't' };
-
-bool SVGViewSpec::parseViewSpec(StringView string)
+void SVGViewSpec::apply(const SVGFragmentIdentifier::ViewSpecification& viewSpecification)
 {
-    return readCharactersForParsing(string, [&]<typename CharacterType> (StringParsingBuffer<CharacterType> buffer) -> bool {
-        if (buffer.atEnd() || !m_contextElement)
-            return false;
-
-        if (!skipCharactersExactly(buffer, std::span { svgViewSpec<CharacterType> }))
-            return false;
-
-        if (!skipExactly(buffer, '('))
-            return false;
-
-        while (buffer.hasCharactersRemaining() && *buffer != ')') {
-            if (*buffer == 'v') {
-                if (skipCharactersExactly(buffer, std::span { viewBoxSpec<CharacterType> })) {
-                    if (!skipExactly(buffer, '('))
-                        return false;
-                    auto viewBox = parseViewBox(buffer, ParsingContext::FragmentIdentifier);
-                    if (!viewBox)
-                        return false;
-                    setViewBox(WTF::move(*viewBox));
-                    if (!skipExactly(buffer, ')'))
-                        return false;
-                } else if (skipCharactersExactly(buffer, std::span { viewTargetSpec<CharacterType> })) {
-                    // viewTarget is removed from SVG2 but we still need to skip over it
-                    // to avoid failing the entire svgView() fragment parse.
-                    if (!skipExactly(buffer, '('))
-                        return false;
-                    skipUntil(buffer, ')');
-                    if (buffer.atEnd())
-                        return false;
-                    ++buffer;
-                } else
-                    return false;
-            } else if (*buffer == 'z') {
-                if (!skipCharactersExactly(buffer, std::span { zoomAndPanSpec<CharacterType> }))
-                    return false;
-                if (!skipExactly(buffer, '('))
-                    return false;
-                auto zoomAndPan = SVGZoomAndPan::parseZoomAndPan(buffer);
-                if (!zoomAndPan)
-                    return false;
-                setZoomAndPan(*zoomAndPan);
-                if (!skipExactly(buffer, ')'))
-                    return false;
-            } else if (*buffer == 'p') {
-                if (!skipCharactersExactly(buffer, std::span { preserveAspectRatioSpec<CharacterType> }))
-                    return false;
-                if (!skipExactly(buffer, '('))
-                    return false;
-                SVGPreserveAspectRatioValue preserveAspectRatio;
-                if (!preserveAspectRatio.parse(buffer, false))
-                    return false;
-                setPreserveAspectRatio(preserveAspectRatio);
-                if (!skipExactly(buffer, ')'))
-                    return false;
-            } else if (*buffer == 't') {
-                if (!skipCharactersExactly(buffer, std::span { transformSpec<CharacterType> }))
-                    return false;
-                if (!skipExactly(buffer, '('))
-                    return false;
-                m_transform->parse(buffer);
-                if (!skipExactly(buffer, ')'))
-                    return false;
-            } else
-                return false;
-
-            skipExactly(buffer, ';');
-        }
-
-        if (buffer.atEnd() || *buffer != ')')
-            return false;
-
-        return true;
-    });
+    if (viewSpecification.viewBox)
+        setViewBox(*viewSpecification.viewBox);
+    if (viewSpecification.preserveAspectRatio)
+        setPreserveAspectRatio(*viewSpecification.preserveAspectRatio);
+    if (viewSpecification.zoomAndPan)
+        setZoomAndPan(*viewSpecification.zoomAndPan);
+    m_transform->append(viewSpecification.transforms);
 }
 
 }

@@ -39,6 +39,7 @@ struct SpatialMediaFragment {
     enum class Unit : bool { Pixel, Percent };
 
     static std::optional<SpatialMediaFragment> parse(StringView);
+    static std::optional<SpatialMediaFragment> parseFragmentIdentifier(StringView);
 
     // The viewBox this fragment selects in a document with these natural dimensions, if any.
     std::optional<FloatRect> viewBox(const NaturalDimensions&) const;
@@ -46,9 +47,5 @@ struct SpatialMediaFragment {
     Unit unit { Unit::Pixel };
     FloatRect rect;
 };
-
-// The viewBox selected by an SVG fragment identifier made of media fragment segments, if any.
-// https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions
-std::optional<FloatRect> viewBoxForSpatialMediaFragment(StringView fragmentIdentifier, const NaturalDimensions&);
 
 } // namespace WebCore

@@ -21,6 +21,7 @@
 #pragma once
 
 #include "SVGFitToViewBox.h"
+#include "SVGFragmentIdentifier.h"
 #include "SVGZoomAndPan.h"
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -39,7 +40,7 @@ public:
         return adoptRef(*new SVGViewSpec(contextElement));
     }
 
-    bool parseViewSpec(StringView);
+    void apply(const SVGFragmentIdentifier::ViewSpecification&);
     void reset();
     void resetContextElement() { m_contextElement = nullptr; }
 

@@ -46,12 +46,11 @@ public:
     void reset() { m_zoomAndPan = SVGPropertyTraits<SVGZoomAndPanType>::initialValue(); }
 
     void parseAttribute(SVGElement&, const QualifiedName&, const AtomString&);
+    NODELETE static std::optional<SVGZoomAndPanType> parseZoomAndPan(StringParsingBuffer<Latin1Character>&);
+    NODELETE static std::optional<SVGZoomAndPanType> parseZoomAndPan(StringParsingBuffer<char16_t>&);
 
 protected:
     SVGZoomAndPan() = default;
-
-    NODELETE static std::optional<SVGZoomAndPanType> parseZoomAndPan(StringParsingBuffer<Latin1Character>&);
-    NODELETE static std::optional<SVGZoomAndPanType> parseZoomAndPan(StringParsingBuffer<char16_t>&);
 
 private:
     SVGZoomAndPanType m_zoomAndPan { SVGPropertyTraits<SVGZoomAndPanType>::initialValue() };

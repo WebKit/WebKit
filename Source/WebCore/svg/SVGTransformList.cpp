@@ -211,19 +211,13 @@ template<typename CharacterType> bool SVGTransformList::parseGeneric(StringParsi
     return !delimParsed;
 }
 
-template<typename CharacterType> bool SVGTransformList::parseAndAppend(StringParsingBuffer<CharacterType>& buffer)
+void SVGTransformList::append(const ParsedTransforms& transforms)
 {
-    ParsedTransforms transforms;
-    bool parsingSucceeded = parseGeneric(buffer, transforms);
-
-    // SVGViewSpec stops parsing at the ')' that closes transform(...), so keep
-    // the transforms read before the parsing stopped.
     for (auto& parsedTransform : transforms) {
         SVGTransformValue transform;
         setTransformValue(transform, parsedTransform);
         append(SVGTransform::create(WTF::move(transform)));
     }
-    return parsingSucceeded;
 }
 
 bool SVGTransformList::parse(StringView value)
@@ -249,14 +243,14 @@ bool SVGTransformList::parse(StringView value)
     return true;
 }
 
-bool SVGTransformList::parse(StringParsingBuffer<Latin1Character>& buffer)
+void SVGTransformList::parsePrefix(StringParsingBuffer<Latin1Character>& buffer, ParsedTransforms& transforms)
 {
-    return parseAndAppend(buffer);
+    parseGeneric(buffer, transforms);
 }
 
-bool SVGTransformList::parse(StringParsingBuffer<char16_t>& buffer)
+void SVGTransformList::parsePrefix(StringParsingBuffer<char16_t>& buffer, ParsedTransforms& transforms)
 {
-    return parseAndAppend(buffer);
+    parseGeneric(buffer, transforms);
 }
 
 String SVGTransformList::valueAsString() const

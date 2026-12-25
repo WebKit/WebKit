@@ -34,6 +34,8 @@ struct NaturalDimensions;
 class RenderElement;
 class SMILTimeContainer;
 class SVGAngle;
+class SVGFragmentIdentifier;
+class SVGFragmentIdentifierCandidates;
 class SVGLength;
 class SVGMatrix;
 class SVGNumber;
@@ -114,7 +116,7 @@ public:
 
     // https://drafts.csswg.org/css-images-3/#natural-dimensions
     NaturalDimensions naturalDimensions() const;
-    NaturalDimensions naturalDimensionsForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments);
+    NaturalDimensions naturalDimensionsForFragment(const SVGFragmentIdentifierCandidates&, AllowsSpatialMediaFragments);
 
     FloatSize currentViewportSizeExcludingZoom() const;
     void invalidateCachedViewportSizes() const
@@ -178,8 +180,8 @@ private:
         RefPtr<SVGViewElement> viewElement; // Null if the fragment doesn't name a <view>.
     };
     // Fills in the view that the fragment selects, or returns std::nullopt if it selects none.
-    std::optional<SelectedView> resolveViewForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments, SVGViewSpec&) const;
-    std::optional<FloatRect> viewBoxForFragment(StringView fragmentIdentifier, AllowsSpatialMediaFragments);
+    std::optional<SelectedView> resolveViewForFragment(const SVGFragmentIdentifier&, AllowsSpatialMediaFragments, SVGViewSpec&) const;
+    std::optional<FloatRect> viewBoxForFragment(const SVGFragmentIdentifier&, AllowsSpatialMediaFragments);
     RefPtr<SVGViewElement> findViewAnchor(StringView fragmentIdentifier) const;
     SVGSVGElement* findRootAnchor(StringView) const;
     void setCurrentViewElement(SVGViewElement&);
