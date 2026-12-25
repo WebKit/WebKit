@@ -1,0 +1,11 @@
+
+PASS getComputedStyle() does not enumerate spatial properties
+PASS Spatial properties are not exposed as CSSStyleDeclaration attributes
+PASS Spatial properties are rejected by inline style
+PASS Spatial properties are dropped from style sheets
+PASS CSS.supports() reports spatial features as unsupported
+PASS @environment-map is not exposed
+FAIL Typed OM does not expose spatial properties assert_throws_js: CSSStyleValue.parse("spatial") function "() => CSSStyleValue.parse(name, value)" did not throw
+PASS Web Animations ignores spatial properties in keyframes
+PASS The volumetric scene API is not exposed
+
