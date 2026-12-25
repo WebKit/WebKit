@@ -26,6 +26,7 @@
 #include "config.h"
 #include "ResizeObservation.h"
 
+#include "ContainerNodeInlines.h"
 #include "ElementInlines.h"
 #include "HTMLFrameOwnerElement.h"
 #include "Logging.h"
@@ -66,7 +67,7 @@ void ResizeObservation::resetObservationSize()
 auto ResizeObservation::computeObservedSizes() const -> std::optional<BoxSizes>
 {
     if (RefPtr svg = dynamicDowncast<SVGElement>(target())) {
-        if (svg->hasAssociatedSVGLayoutBox()) {
+        if (CheckedPtr renderer = svg->renderer(); renderer && !renderer->isRenderOrLegacyRenderSVGRoot()) {
             LayoutSize size;
             if (auto svgRect = svg->getBoundingBox()) {
                 size.setWidth(svgRect->width());

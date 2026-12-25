@@ -113,7 +113,6 @@ imported/w3c/web-platform-tests/paint-timing/fcp-only/fcp-svg.html              
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-001.html                                                                 [ Failure ]
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-002.html                                                                 [ Crash ]
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-003.html                                                                 [ Failure ]
-resize-observer/resize-observer-with-zoom.html                                                                                                                 [ Timeout ]
 transforms/2d/rotate-and-transform-css-property-in-svg.svg                                                                                                     [ ImageOnlyFailure ]
 transforms/2d/scale-and-transform-css-property-in-svg.svg                                                                                                      [ ImageOnlyFailure ]
 transforms/2d/translate-and-transform-css-property-in-svg.svg                                                                                                  [ ImageOnlyFailure ]
