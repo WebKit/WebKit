@@ -18,13 +18,13 @@
 #include "src/gpu/graphite/Caps.h"
 #include "src/gpu/graphite/CommandBuffer.h"
 #include "src/gpu/graphite/ContextPriv.h"
-#include "src/gpu/graphite/DrawPass.h"
 #include "src/gpu/graphite/ResourceProvider.h"
 #include "src/gpu/graphite/ResourceTypes.h"
 #include "src/gpu/graphite/ScratchResourceManager.h"
 #include "src/gpu/graphite/Texture.h"
 #include "src/gpu/graphite/TextureFormat.h"
 #include "src/gpu/graphite/TextureProxy.h"
+#include "src/gpu/graphite/draw/DrawPass.h"
 
 #include <tuple>
 #include <utility>
@@ -32,6 +32,8 @@
 namespace skgpu::graphite {
 
 class GraphicsPipeline;
+
+using AttachmentSizePolicy = Caps::AttachmentSizePolicy;
 
 namespace {
 
@@ -42,13 +44,15 @@ std::pair<SkISize, SkIPoint> get_msaa_size_and_resolve_offset(const SkISize& tar
                                                               const SkIRect& drawBounds,
                                                               const Caps& caps,
                                                               LoadOp loadOp) {
-    if (caps.differentResolveAttachmentSizeSupport()) {
+    if (caps.attachmentSizePolicy() != AttachmentSizePolicy::kExact) {
         // If possible, use approx size that can fit all draws. This reduces the MSAA texture size
-        // and also reuses the textures better.
+        // and also reuses the textures better. When there is MSAA, we can do this for both kApprox
+        // and kMSAARenderArea policies (even if in some cases we can make kMSAARenderArea smaller).
         // Note: we don't do this if loadOp=Clear because it's supposed to update the whole target
         // texture.
         auto smallEnoughBounds = drawBounds;
-        if (loadOp != LoadOp::kClear && !smallEnoughBounds.isEmpty() &&
+        if (caps.attachmentSizePolicy() == AttachmentSizePolicy::kMSAARenderArea &&
+            loadOp != LoadOp::kClear &&
             smallEnoughBounds.intersect(SkIRect::MakeSize(targetSize))) {
             SkIPoint resolveOffset = smallEnoughBounds.topLeft();
             return {GetApproxSize(smallEnoughBounds.size()), resolveOffset};
@@ -132,15 +136,10 @@ Task::Status RenderPassTask::prepareResources(ResourceProvider* resourceProvider
     SkASSERT(resourceProvider);
 
     bool instantiated;
-    if (scratchManager->pendingReadCount(fTarget.get()) == 0) {
-        // TODO(b/389908339, b/338976898): If there are no pending reads on a scratch texture
-        // instantiation request, it means that the scratch Device was caught by a
-        // Recorder::flushTrackedDevices() event but hasn't actually been restored to its parent. In
-        // this case, the eventual read of the surface will be in another Recording and it can't be
-        // allocated as a true scratch resource.
-        //
-        // Without pending reads, DrawTask does not track its lifecycle to return the scratch
-        // resource, so we need to match that and instantiate with a regular non-shareable resource.
+    if (!scratchManager->canInstantiateAsScratch(fTarget.get())) {
+        // Targets with no pending reads, a trailing unread write, or a Device/copy lifetime
+        // exceeding intra-Recording tracked reads are not bounded by DrawTask::onUseCompleted in
+        // this Recording and need a regular non-shareable resource
         instantiated = TextureProxy::InstantiateIfNotLazy(resourceProvider, fTarget.get());
     } else {
         instantiated = TextureProxy::InstantiateIfNotLazy(scratchManager, fTarget.get());
@@ -173,6 +172,8 @@ Task::Status RenderPassTask::addCommands(Context* context,
                                          ReplayTargetData replayData) {
     // TBD: Expose the surfaces that will need to be attached within the renderpass?
 
+    const Caps* caps = context->priv().caps();
+
     // Instantiate the target
     SkASSERT(fTarget && fTarget->isInstantiated());
     SkASSERT(!fDstCopy || fDstCopy->isInstantiated());
@@ -194,21 +195,30 @@ Task::Status RenderPassTask::addCommands(Context* context,
     ResourceProvider* resourceProvider = context->priv().resourceProvider();
     sk_sp<Texture> colorAttachment;
     sk_sp<Texture> resolveAttachment;
+    SkIRect renderTargetBounds = SkIRect::MakeSize(fTarget->dimensions());
     SkIPoint resolveOffset = SkIPoint::Make(0, 0);
     if (fRenderPassDesc.fColorResolveAttachment.fFormat != TextureFormat::kUnsupported) {
         // We always make color msaa attachments shareable. Between any render pass we discard
         // the values of the MSAA texture. Thus it is safe to be used by multiple different render
         // passes without worry of stomping on each other's data. CommandBuffer::addRenderPass is
         // responsible for loading this attachment with the resolve target's original contents.
-        TextureInfo colorInfo = context->priv().caps()->getDefaultAttachmentTextureInfo(
+        TextureInfo colorInfo = caps->getDefaultAttachmentTextureInfo(
                 fRenderPassDesc.fColorAttachment, fTarget->isProtected(), Discardable::kYes);
 
         SkISize msaaSize;
         std::tie(msaaSize, resolveOffset) =
                 get_msaa_size_and_resolve_offset(fTarget->dimensions(),
                                                  drawBounds.makeOffset(replayTranslation),
-                                                 *context->priv().caps(),
+                                                 *caps,
                                                  fRenderPassDesc.fColorAttachment.fLoadOp);
+
+        // Update the render target bounds to the possibly smaller MSAA attachment when using the
+        // MSAARenderArea strategy. For kExact, there's no change in the renderTargetArea and when
+        // it's kApprox, we want to keep the renderTargetArea matching the resolve target's size.
+        if (caps->attachmentSizePolicy() == AttachmentSizePolicy::kMSAARenderArea) {
+            renderTargetBounds = SkIRect::MakeSize(msaaSize);
+        }
+
         colorAttachment = resourceProvider->findOrCreateShareableTexture(
                 msaaSize, colorInfo, "DiscardableMSAAAttachment");
         if (!colorAttachment) {
@@ -222,15 +232,22 @@ Task::Status RenderPassTask::addCommands(Context* context,
 
     sk_sp<Texture> depthStencilAttachment;
     if (fRenderPassDesc.fDepthStencilAttachment.fFormat != TextureFormat::kUnsupported) {
-        SkASSERT(!context->priv().caps()->avoidDepthMode());
+        SkASSERT(!caps->avoidDepthMode());
         // We always make depth and stencil attachments shareable. Between any render pass the
         // values are reset. Thus it is safe to be used by multiple different render passes without
         // worry of stomping on each other's data.
-        TextureInfo dsInfo = context->priv().caps()->getDefaultAttachmentTextureInfo(
+        TextureInfo dsInfo = caps->getDefaultAttachmentTextureInfo(
                 fRenderPassDesc.fDepthStencilAttachment, fTarget->isProtected(), Discardable::kYes);
-        SkISize dimensions = context->priv().caps()->getDepthAttachmentDimensions(
-                colorAttachment->textureInfo(), colorAttachment->dimensions());
 
+        SkISize dimensions = caps->getDepthAttachmentDimensions(
+                colorAttachment->textureInfo(), colorAttachment->dimensions());
+        // Only adjust the depth dimensions when the policy is kApprox. When there is MSAA,
+        // the color attachment dimensions have already been adjusted by the policy so the call to
+        // GetApproxSize is a no-op. When there is no MSAA, the kMSAARenderArea policy behaves the
+        // same as kExact.
+        if (caps->attachmentSizePolicy() == AttachmentSizePolicy::kApprox) {
+            dimensions = GetApproxSize(dimensions);
+        }
         depthStencilAttachment = resourceProvider->findOrCreateShareableTexture(
                 dimensions, dsInfo, "DepthStencilAttachment");
         if (!depthStencilAttachment) {
@@ -245,7 +262,6 @@ Task::Status RenderPassTask::addCommands(Context* context,
     // Note: if the MSAA texture is allocated smaller than the target texture, we need to apply an
     // additional translation (-resolveOffset) so that the draws' bounds' top left corner
     // will be at (0, 0) on the MSAA texture
-    const SkIRect renderTargetBounds = SkIRect::MakeSize(colorAttachment->dimensions());
     if (!commandBuffer->setReplayTranslationAndClip(
                 replayTranslation - resolveOffset, replayClip, renderTargetBounds)) {
         return Status::kSuccess;
@@ -288,6 +304,10 @@ bool RenderPassTask::visitProxies(const std::function<bool(const TextureProxy*)>
             if (!visitor(proxy.get())) {
                 return false;
             }
+        }
+
+        if (pass->storageFallbackTexture() && !visitor(pass->storageFallbackTexture())) {
+            return false;
         }
 
         if (fDstCopy && !visitor(fDstCopy.get())) {

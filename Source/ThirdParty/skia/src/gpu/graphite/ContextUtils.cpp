@@ -23,17 +23,17 @@
 #include "src/gpu/graphite/KeyContext.h"
 #include "src/gpu/graphite/PaintParams.h"
 #include "src/gpu/graphite/PaintParamsKey.h"
-#include "src/gpu/graphite/PipelineData.h"
 #include "src/gpu/graphite/RecorderPriv.h"
 #include "src/gpu/graphite/RenderPassDesc.h"
 #include "src/gpu/graphite/Renderer.h"
 #include "src/gpu/graphite/ResourceTypes.h"
 #include "src/gpu/graphite/ShaderCodeDictionary.h"
 #include "src/gpu/graphite/TextureFormat.h"
-#include "src/gpu/graphite/UniformManager.h"
 #include "src/gpu/graphite/UniquePaintParamsID.h"
 #include "src/gpu/graphite/compute/ComputeStep.h"
 #include "src/gpu/graphite/geom/Geometry.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
+#include "src/gpu/graphite/layout/UniformManager.h"
 #include "src/sksl/SkSLString.h"
 #include "src/sksl/SkSLUtil.h"
 
@@ -194,7 +194,7 @@ std::string BuildComputeSkSL(const Caps* caps, const ComputeStep* step, BackendA
                 sksl += r.fSkSL;
                 break;
             case Type::kReadOnlyTexture:
-                SkSL::String::appendf(&sksl, "layout(binding=%d, rgba8) readonly texture2D ",
+                SkSL::String::appendf(&sksl, "layout(binding=%d) readonly texture2D ",
                                       texturesUseDistinctIdxRanges ? texIdx++ : index++);
                 sksl += r.fSkSL;
                 break;

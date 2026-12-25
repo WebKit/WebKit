@@ -11,12 +11,16 @@
 #include "tests/PathOpsTestCommon.h"
 #include "tests/Test.h"
 
-#include <string>
+#include <array>
 #include <cstddef>
+#include <string>
 
-static const CubicPts hullTests[] = {
-{{{2.6250000819563866, 2.3750000223517418}, {2.833333432674408, 2.3333333432674408}, {3.1111112236976624, 2.3333333134651184}, {3.4074075222015381, 2.3333332538604736}}},
-};
+static constexpr auto hullTests = std::to_array<CubicPts>({
+        CubicPts{{{2.6250000819563866, 2.3750000223517418},
+                  {2.833333432674408, 2.3333333432674408},
+                  {3.1111112236976624, 2.3333333134651184},
+                  {3.4074075222015381, 2.3333332538604736}}},
+});
 
 static const size_t hullTests_count = std::size(hullTests);
 
@@ -45,12 +49,9 @@ static void testConvertToPolynomial(skiatest::Reporter* reporter, const std::str
     REPORTER_ASSERT(reporter, curveInputs.size() == 4,
                     "Invalid test case. Need 4 points (start, control, control, end)");
 
-    const double* input = &curveInputs[0].fX;
-    if (yValues) {
-        input = &curveInputs[0].fY;
-    }
+    SkDPointAxis axis = yValues ? &SkDPoint::fY : &SkDPoint::fX;
     double A, B, C, D;
-    SkDCubic::Coefficients(input, &A, &B, &C, &D);
+    SkDCubic::Coefficients(curveInputs.first<4>(), axis, &A, &B, &C, &D);
 
     REPORTER_ASSERT(reporter, nearly_equal(expectedA, A), "%f != %f", expectedA, A);
     REPORTER_ASSERT(reporter, nearly_equal(expectedB, B), "%f != %f", expectedB, B);

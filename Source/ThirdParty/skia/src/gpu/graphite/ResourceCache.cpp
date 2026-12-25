@@ -8,6 +8,8 @@
 #include "src/gpu/graphite/ResourceCache.h"
 
 #include "include/private/SingleOwner.h"
+#include "include/private/SkAttributes.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/core/SkNoDestructor.h"
 #include "src/core/SkRandom.h"
 #include "src/core/SkTMultiMap.h"
@@ -93,7 +95,7 @@ void ResourceCache::shutdown() {
     }
 
     while (!fNonpurgeableResources.empty()) {
-        Resource* back = *(fNonpurgeableResources.end() - 1);
+        Resource* back = *(SK_UNSAFE_TODO(fNonpurgeableResources.end() - 1));
         SkASSERT(!back->wasDestroyed());
         this->removeFromNonpurgeableArray(back);
 
@@ -304,6 +306,7 @@ bool ResourceCache::returnResource(Resource* resource) {
         // If we get here, we know the usage ref count is 0, so the only way for that to increase
         // again is if the Resource triggers the initial usage ref in the callback.
         struct TakeRefContext {
+            SK_ONLY_STACK_ALLOCATABLE;
             Resource* resource;
             SkDEBUGCODE(bool takeRefActuallyCalled = false;)
         } ctx = {resource};
@@ -540,7 +543,7 @@ void ResourceCache::removeFromNonpurgeableArray(Resource* resource) {
     int* index = resource->accessCacheIndex();
     // Fill the hole we will create in the array with the tail object, adjust its index, and
     // then pop the array
-    Resource* tail = *(fNonpurgeableResources.end() - 1);
+    Resource* tail = *(SK_UNSAFE_TODO(fNonpurgeableResources.end() - 1));
     SkASSERT(fNonpurgeableResources[*index] == resource);
     fNonpurgeableResources[*index] = tail;
     *tail->accessCacheIndex() = *index;
@@ -813,18 +816,17 @@ void ResourceCache::validate() const {
     }
 
     struct Stats {
-        int fShareable;
-        int fScratch;
-        size_t fBudgetedBytes;
-        size_t fPurgeableBytes;
+        SK_ONLY_STACK_ALLOCATABLE;
+        int fShareable = 0;
+        int fScratch = 0;
+        size_t fBudgetedBytes = 0;
+        size_t fPurgeableBytes = 0;
         const ResourceMap* fResourceMap;
         const PurgeableQueue* fPurgeableQueue;
 
-        Stats(const ResourceCache* cache) {
-            memset(this, 0, sizeof(*this));
-            fResourceMap = &cache->fResourceMap;
-            fPurgeableQueue = &cache->fPurgeableQueue;
-        }
+        Stats(const ResourceCache* cache)
+                : fResourceMap(&cache->fResourceMap)
+                , fPurgeableQueue(&cache->fPurgeableQueue) {}
 
         void update(Resource* resource) {
             const GraphiteResourceKey& key = resource->key();

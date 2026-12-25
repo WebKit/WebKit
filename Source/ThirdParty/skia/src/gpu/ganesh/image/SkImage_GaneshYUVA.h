@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <memory>
 #include <tuple>
+#include <utility>
 
 class GrDirectContext;
 class GrFragmentProcessor;
@@ -70,7 +71,7 @@ public:
     sk_sp<SkImage> onReinterpretColorSpace(sk_sp<SkColorSpace>) const final;
 
     // From SkImage_GaneshBase.h
-    GrSemaphoresSubmitted flush(GrDirectContext*, const GrFlushInfo&) const override;
+    GrDirectContext::FlushResult flush(GrDirectContext*, const GrFlushInfo&) const override;
 
    std::tuple<GrSurfaceProxyView, GrColorType> asView(GrRecordingContext*,
                                                       skgpu::Mipmapped,
@@ -86,7 +87,7 @@ public:
 
     std::unique_ptr<GrFragmentProcessor> asFragmentProcessor(skgpu::ganesh::SurfaceDrawContext*,
                                                              SkSamplingOptions,
-                                                             const SkTileMode[2],
+                                                             std::pair<SkTileMode, SkTileMode>,
                                                              const SkMatrix&,
                                                              const SkRect*,
                                                              const SkRect*) const override;

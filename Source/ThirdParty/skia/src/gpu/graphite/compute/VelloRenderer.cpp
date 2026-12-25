@@ -11,19 +11,20 @@
 #include "include/core/SkTypes.h"
 #include "include/gpu/graphite/Recorder.h"
 #include "include/private/SkLog.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/core/SkGeometry.h"
 #include "src/core/SkPathPriv.h"
 #include "src/core/SkTraceEvent.h"
-#include "src/gpu/graphite/BufferManager.h"
 #include "src/gpu/graphite/Caps.h"
-#include "src/gpu/graphite/DrawParams.h"
-#include "src/gpu/graphite/PipelineData.h"
 #include "src/gpu/graphite/RecorderPriv.h"
 #include "src/gpu/graphite/TextureProxy.h"
 #include "src/gpu/graphite/TextureUtils.h"
-#include "src/gpu/graphite/UniformManager.h"
+#include "src/gpu/graphite/buffer/BufferManager.h"
 #include "src/gpu/graphite/compute/DispatchGroup.h"
+#include "src/gpu/graphite/draw/DrawParams.h"
 #include "src/gpu/graphite/geom/Transform.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
+#include "src/gpu/graphite/layout/UniformManager.h"
 
 #include <algorithm>
 
@@ -115,6 +116,8 @@ vello_cpp::Stroke to_stroke(const SkStrokeRec& style) {
 
 class PathIter : public vello_cpp::PathIterator {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     PathIter(const SkPath& path, const Transform& t)
             : fIterate(path), fIter(fIterate.begin()), fTransform(t) {}
 

@@ -21,6 +21,7 @@
 #include "include/core/SkScalar.h"
 #include "include/core/SkShader.h"
 #include "include/core/SkSize.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkSurface.h"
 #include "include/core/SkSurfaceProps.h"
 #include "include/core/SkTileMode.h"
@@ -46,6 +47,7 @@
 #include "src/gpu/ganesh/SurfaceDrawContext.h"
 #endif
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -86,8 +88,8 @@ struct GradRec {
     int fColorCount;
     const SkColor4f* fColors;
     const float* fPos;
-    const SkPoint* fPoint;   // 2
-    const float* fRadius; // 2
+    std::array<SkPoint, 2> fPoint;
+    std::array<SkScalar, 2> fRadius;
     SkTileMode fTileMode;
 
     SkGradient grad() const {
@@ -119,9 +121,13 @@ struct GradRec {
         REPORTER_ASSERT(reporter,
                         !memcmp(info->fColorOffsets, fPos, fColorCount * sizeof(SkScalar)));
         REPORTER_ASSERT(reporter, fTileMode == (SkTileMode)info->fTileMode);
+        info->fColors = nullptr;
+        info->fColorOffsets = nullptr;
     }
 };
 
+static_assert(sizeof(GradRec::fPoint) == sizeof(SkShaderBase::GradientInfo::fPoint));
+static_assert(sizeof(GradRec::fRadius) == sizeof(SkShaderBase::GradientInfo::fRadius));
 
 static void none_gradproc(skiatest::Reporter* reporter, const GradRec&, const GradRec&) {
     sk_sp<SkShader> s(SkShaders::Empty());
@@ -135,11 +141,11 @@ static void color_gradproc(skiatest::Reporter* reporter, const GradRec& rec, con
 
 static void linear_gradproc(skiatest::Reporter* reporter, const GradRec& buildRec,
                             const GradRec& checkRec) {
-    sk_sp<SkShader> s = SkShaders::LinearGradient(buildRec.fPoint, buildRec.grad());
+    sk_sp<SkShader> s = SkShaders::LinearGradient(buildRec.fPoint.data(), buildRec.grad());
 
     SkShaderBase::GradientInfo info;
     checkRec.gradCheck(reporter, s, &info, SkShaderBase::GradientType::kLinear);
-    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint, 2 * sizeof(SkPoint)));
+    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint.data(), sizeof(info.fPoint)));
 }
 
 static void radial_gradproc(skiatest::Reporter* reporter, const GradRec& buildRec,
@@ -170,24 +176,25 @@ static void conical_gradproc(skiatest::Reporter* reporter, const GradRec& buildR
 
     SkShaderBase::GradientInfo info;
     checkRec.gradCheck(reporter, s, &info, SkShaderBase::GradientType::kConical);
-    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint, 2 * sizeof(SkPoint)));
-    REPORTER_ASSERT(reporter, !memcmp(info.fRadius, checkRec.fRadius, 2 * sizeof(SkScalar)));
+    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint.data(), sizeof(info.fPoint)));
+    REPORTER_ASSERT(reporter, !memcmp(info.fRadius, checkRec.fRadius.data(), sizeof(info.fRadius)));
 }
 
 static void linear_gradproc_matrix(skiatest::Reporter* reporter, const GradRec& buildRec,
                                    const GradRec& checkRec) {
     SkMatrix localMatrix = SkMatrix::RotateDeg(45, {100, 100});
-    sk_sp<SkShader> s = SkShaders::LinearGradient(buildRec.fPoint, buildRec.grad(), &localMatrix);
+    sk_sp<SkShader> s =
+            SkShaders::LinearGradient(buildRec.fPoint.data(), buildRec.grad(), &localMatrix);
 
     SkShaderBase::GradientInfo info;
     checkRec.gradCheck(reporter, s, &info, SkShaderBase::GradientType::kLinear, localMatrix);
-    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint, 2 * sizeof(SkPoint)));
+    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint.data(), sizeof(info.fPoint)));
 
     // Same but using a local matrix wrapper.
-    s = SkShaders::LinearGradient(buildRec.fPoint, buildRec.grad());
+    s = SkShaders::LinearGradient(buildRec.fPoint.data(), buildRec.grad());
     s = s->makeWithLocalMatrix(localMatrix);
     checkRec.gradCheck(reporter, s, &info, SkShaderBase::GradientType::kLinear, localMatrix);
-    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint, 2 * sizeof(SkPoint)));
+    REPORTER_ASSERT(reporter, !memcmp(info.fPoint, checkRec.fPoint.data(), sizeof(info.fPoint)));
 }
 
 // Ensure that repeated color gradients behave like drawing a single color
@@ -219,11 +226,11 @@ static void TestGradientShaders(skiatest::Reporter* reporter) {
                                          SkColors::kGreen,
                                          SkColors::kBlue };
     static const SkScalar gPos[] = { 0, SK_ScalarHalf, SK_Scalar1 };
-    static const SkPoint gPts[] = {
+    static constexpr auto gPts = std::to_array<SkPoint>({
         { 0, 0 },
         { SkIntToScalar(10), SkIntToScalar(20) }
-    };
-    static const SkScalar gRad[] = { SkIntToScalar(1), SkIntToScalar(2) };
+    });
+    static constexpr auto gRad = std::to_array<SkScalar>({ SkIntToScalar(1), SkIntToScalar(2) });
 
     GradRec rec;
     rec.fColorCount = std::size(gColors);
@@ -233,15 +240,15 @@ static void TestGradientShaders(skiatest::Reporter* reporter) {
     rec.fRadius = gRad;
     rec.fTileMode = SkTileMode::kClamp;
 
-    static const GradProc gProcs[] = {
-        none_gradproc,
-        color_gradproc,
-        linear_gradproc,
-        linear_gradproc_matrix,
-        radial_gradproc,
-        sweep_gradproc,
-        conical_gradproc,
-    };
+    static constexpr auto gProcs = std::to_array<GradProc>({
+            none_gradproc,
+            color_gradproc,
+            linear_gradproc,
+            linear_gradproc_matrix,
+            radial_gradproc,
+            sweep_gradproc,
+            conical_gradproc,
+    });
 
     for (size_t i = 0; i < std::size(gProcs); ++i) {
         gProcs[i](reporter, rec, rec);
@@ -615,11 +622,11 @@ static void test_many_stop_linear_hardstops(skiatest::Reporter* reporter, SkSurf
     constexpr int kNumSegments = 130;
     constexpr int kWidth = kNumSegments;
     constexpr int kHeight = 1;
-    constexpr SkColor4f kPalette[4] = {
+    constexpr std::array<SkColor4f, 4> kPalette = {
             SkColors::kRed, SkColors::kGreen, SkColors::kBlue, SkColors::kYellow};
 
-    SkColor4f colors[2 * kNumSegments];
-    SkScalar positions[2 * kNumSegments];
+    std::array<SkColor4f, 2 * kNumSegments> colors;
+    std::array<SkScalar, 2 * kNumSegments> positions;
     for (int i = 0; i < kNumSegments; ++i) {
         colors[2 * i + 0] = kPalette[i % 4];
         colors[2 * i + 1] = kPalette[i % 4];

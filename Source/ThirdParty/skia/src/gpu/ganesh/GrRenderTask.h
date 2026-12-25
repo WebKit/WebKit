@@ -19,6 +19,7 @@
 #include "src/core/SkTInternalLList.h"
 #include "src/gpu/ganesh/GrCaps.h"
 #include "src/gpu/ganesh/GrSurfaceProxyView.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <cstdint>
 
@@ -49,8 +50,30 @@ public:
     void prePrepare(GrRecordingContext* context) { this->onPrePrepare(context); }
 
     // These two methods are only invoked at flush time
-    void prepare(GrOpFlushState* flushState);
-    bool execute(GrOpFlushState* flushState) { return this->onExecute(flushState); }
+    [[nodiscard]] bool prepare(GrOpFlushState* flushState);
+
+    // ExecutionResult is used to return and aggregate the results of GrRenderTask
+    // execution. In general, if execution gets into a leaf onExecute call, 'fAnyTaskExecuted'
+    // will be true while 'fAllTasksSuccessful' will depend on the success of the call.
+    // The aggregating call sites (i.e., GrDDLTask::onExecute, GrDrawingManager::executeRenderTasks)
+    // will then combine the results with 'accum'.
+    struct ExecutionResult {
+        static ExecutionResult RanButFailed() { return { true, false }; }
+        static ExecutionResult RanAndSucceeded() { return { true, true }; }
+        static ExecutionResult Ran(bool success) { return { true, success }; }
+
+        bool fAnyTaskExecuted = false;
+        bool fAllTasksSuccessful = true;
+
+        void accum(ExecutionResult newResult) {
+            fAnyTaskExecuted |= newResult.fAnyTaskExecuted;
+            fAllTasksSuccessful &= newResult.fAllTasksSuccessful;
+        }
+    };
+
+    [[nodiscard]] ExecutionResult execute(GrOpFlushState* flushState) {
+        return this->onExecute(flushState);
+    }
 
     virtual bool requiresExplicitCleanup() const { return false; }
 
@@ -277,8 +300,10 @@ private:
 
     virtual void onMakeSkippable() {}
     virtual void onPrePrepare(GrRecordingContext*) {} // Only OpsTask currently overrides this
-    virtual void onPrepare(GrOpFlushState*) {} // OpsTask and GrDDLTask override this
-    virtual bool onExecute(GrOpFlushState* flushState) = 0;
+    // Only OpsTask and GrDDLTask override this
+    [[nodiscard]] virtual bool onPrepare(GrOpFlushState*) { return true; }
+
+    [[nodiscard]] virtual ExecutionResult onExecute(GrOpFlushState* flushState) = 0;
 
     const uint32_t         fUniqueID;
     uint32_t               fFlags;
@@ -291,7 +316,7 @@ private:
     // For performance reasons, we should perform texture resolves back-to-back as much as possible.
     // (skbug.com/40040728). To accomplish this, we make and reuse one single resolve task for
     // each render task, then add it as a dependency during makeClosed().
-    GrTextureResolveRenderTask* fTextureResolveTask = nullptr;
+    raw_ptr<GrTextureResolveRenderTask> fTextureResolveTask;
 
     SkDEBUGCODE(GrDrawingManager *fDrawingMgr = nullptr;)
 };

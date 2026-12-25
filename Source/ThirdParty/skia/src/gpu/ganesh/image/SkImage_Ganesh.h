@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <memory>
 #include <tuple>
+#include <utility>
 
 class GrBackendFormat;
 class GrBackendTexture;
@@ -103,7 +104,7 @@ public:
     void generatingSurfaceIsDeleted() override;
 
     // From SkImage_GaneshBase.h
-    GrSemaphoresSubmitted flush(GrDirectContext*, const GrFlushInfo&) const override;
+    GrDirectContext::FlushResult flush(GrDirectContext*, const GrFlushInfo&) const override;
 
     std::tuple<GrSurfaceProxyView, GrColorType> asView(GrRecordingContext*,
                                                        skgpu::Mipmapped,
@@ -112,7 +113,7 @@ public:
 
     std::unique_ptr<GrFragmentProcessor> asFragmentProcessor(skgpu::ganesh::SurfaceDrawContext*,
                                                              SkSamplingOptions,
-                                                             const SkTileMode[2],
+                                                             std::pair<SkTileMode, SkTileMode>,
                                                              const SkMatrix&,
                                                              const SkRect*,
                                                              const SkRect*) const override;

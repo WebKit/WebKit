@@ -15,6 +15,7 @@
 #include "include/gpu/graphite/precompile/PaintOptions.h"
 #include "include/gpu/graphite/precompile/Precompile.h"
 #include "include/gpu/graphite/precompile/PrecompileShader.h"
+#include "src/core/SkExecutors.h"
 #include "tools/graphite/ContextFactory.h"
 #include "tools/graphite/GraphiteTestContext.h"
 
@@ -72,12 +73,19 @@ void add_precompilation(PrecompileContext* precompileContext) {
 
 void run_test(GraphiteTestContext* testContext, const TestOptions& origOptions,
               bool allowThreads, bool keepPrecompileContextAlive) {
-    std::unique_ptr<SkExecutor> executor;
+#if defined(SK_GRAPHITE_USE_CALLBACK_EXECUTOR)
+    using ExecutorType = SkCallbackExecutor;
+#else
+    using ExecutorType = SkFunctionalExecutor;
+#endif
+
+    std::unique_ptr<ExecutorType> executor;
     if (allowThreads) {
         // Ensure the threaded PipelineManager will be used
-        executor = SkExecutor::MakeMultiListFIFOThreadPool(/* numWorkLists= */ 2,
-                                                           /* threads= */ 1,
-                                                           /* allowBorrowing= */ false);
+        executor = SkExecutors<ExecutorType>::MakeMultiListFIFOThreadPool(
+            /* numWorkLists= */ 2,
+            /* threads= */ 1,
+            /* allowBorrowing= */ false);
     }
 
     TestOptions newOptions(origOptions);

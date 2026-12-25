@@ -17,12 +17,13 @@
 #include "src/core/SkSLTypeShared.h"
 #include "src/core/SkSpinlock.h"
 #include "src/core/SkTHash.h"
-#include "src/gpu/graphite/Attribute.h"
 #include "src/gpu/graphite/BuiltInCodeSnippetID.h"
 #include "src/gpu/graphite/PaintParamsKey.h"
 #include "src/gpu/graphite/ResourceTypes.h"
-#include "src/gpu/graphite/Uniform.h"
 #include "src/gpu/graphite/UniquePaintParamsID.h"
+#include "src/gpu/graphite/layout/Attribute.h"
+#include "src/gpu/graphite/layout/Uniform.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <array>
 #include <cstddef>
@@ -236,7 +237,7 @@ public:
     SkSpan<const uint32_t> data() const { return fData; }
 
 private:
-    const ShaderSnippet* fEntry; // Owned by the ShaderCodeDictionary
+    raw_ptr<const ShaderSnippet> fEntry; // Owned by the ShaderCodeDictionary
     SkSpan<ShaderNode*> fChildren; // Owned by the ShaderInfo's arena
 
     int32_t fCodeID;
@@ -295,9 +296,16 @@ public:
 
     int findOrCreateMeshSnippet(const SkMeshSpecification* spec) SK_EXCLUDES(fSpinLock);
 
-private:
-    const char* addTextToArena(std::string_view text);
+    static SkSLType UniformTypeToSkSLType(const SkRuntimeEffect::Uniform& u);
 
+    static SkSpan<const Uniform> ConvertRuntimeEffectUniforms(
+            SkSpan<const SkRuntimeEffect::Uniform> uniforms,
+            SkArenaAlloc* arena);
+
+    static std::string GenerateMeshVSPreamble(const ShaderInfo& shaderInfo, const ShaderNode* node);
+    static std::string GenerateMeshFSPreamble(const ShaderInfo& shaderInfo, const ShaderNode* node);
+
+private:
     SkSpan<const Uniform> convertUniforms(const SkRuntimeEffect* effect);
     ShaderSnippet convertRuntimeEffect(const SkRuntimeEffect* effect, const char* name);
     ShaderSnippet convertMeshShader(const SkMeshSpecification* spec);

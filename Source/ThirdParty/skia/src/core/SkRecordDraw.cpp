@@ -27,6 +27,7 @@
 #include "include/core/SkTextBlob.h"
 #include "include/core/SkVertices.h"
 #include "include/private/SkAssert.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTDArray.h"
 #include "include/private/SkTemplates.h"
 #include "include/private/chromium/Slug.h"
@@ -36,6 +37,7 @@
 #include "src/core/SkRecord.h"
 #include "src/core/SkRecords.h"
 #include "src/effects/colorfilters/SkColorFilterBase.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 #include "src/utils/SkPatchUtils.h"
 
 #include <algorithm>
@@ -210,6 +212,8 @@ template <> void Draw::draw(const DrawDrawable& r) {
 // in for all the control ops we stashed away.
 class FillBounds : SkNoncopyable {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     FillBounds(const SkRect& cullRect, const SkRecord& record,
                SkRect bounds[], SkBBoxHierarchy::Metadata meta[])
         : fCullRect(cullRect)
@@ -277,7 +281,11 @@ private:
     struct SaveBounds {
         int controlOps;        // Number of control ops in this Save block, including the Save.
         Bounds bounds;         // Bounds of everything in the block.
-        const SkPaint* paint;  // Unowned.  If set, adjusts the bounds of all ops in this block.
+        // Unowned.  If set, adjusts the bounds of all ops in this block.
+        // RAW_PTR_EXCLUSION: SaveBounds live in an SkTDArray, which never runs
+        // constructors or destructors. A raw_ptr would start uninitialized
+        // and leak its BackupRefPtr reference.
+        RAW_PTR_EXCLUSION const SkPaint* paint;
         SkMatrix ctm;
     };
 

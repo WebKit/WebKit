@@ -5,10 +5,11 @@
  * found in the LICENSE file.
  */
 
-
 #include "src/gpu/ganesh/GrShaderCaps.h"
 
 #include "include/gpu/ganesh/GrContextOptions.h"
+
+#include <array>
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -25,11 +26,11 @@ void GrShaderCaps::dumpJSON(SkJSONWriter* writer) const {
     writer->appendBool("Nonsquare Matrix Support", fNonsquareMatrixSupport);
     writer->appendBool("Inverse Hyperbolic Support", fInverseHyperbolicSupport);
 
-    static const char* kAdvBlendEqInteractionStr[] = {
+    static constexpr auto kAdvBlendEqInteractionStr = std::to_array<const char*>({
         "Not Supported",
         "Automatic",
         "General Enable",
-    };
+    });
     static_assert(0 == kNotSupported_AdvBlendEqInteraction);
     static_assert(1 == kAutomatic_AdvBlendEqInteraction);
     static_assert(2 == kGeneralEnable_AdvBlendEqInteraction);
@@ -50,12 +51,7 @@ void GrShaderCaps::dumpJSON(SkJSONWriter* writer) const {
     writer->appendBool("Must guard division even after explicit zero check",
                        fMustGuardDivisionEvenAfterExplicitZeroCheck);
     writer->appendBool("Can use gl_FragCoord", fCanUseFragCoord);
-    writer->appendBool("Add and true to loops workaround", fAddAndTrueToLoopCondition);
-    writer->appendBool("Unfold short circuit as ternary", fUnfoldShortCircuitAsTernary);
-    writer->appendBool("Emulate abs(int) function", fEmulateAbsIntFunction);
-    writer->appendBool("Rewrite do while loops", fRewriteDoWhileLoops);
     writer->appendBool("Rewrite switch statements", fRewriteSwitchStatements);
-    writer->appendBool("Rewrite pow with constant exponent", fRemovePowWithConstantExponent);
     writer->appendBool("Must write to sk_FragColor [workaround]", fMustWriteToFragColor);
     writer->appendBool("Don't add default precision statement for samplerExternalOES",
                        fNoDefaultPrecisionForExternalSamplers);
@@ -103,12 +99,7 @@ void GrShaderCaps::applyOptionsOverrides(const GrContextOptions& options) {
         SkASSERT(!fMustObfuscateUniformColor);
         SkASSERT(!fMustGuardDivisionEvenAfterExplicitZeroCheck);
         SkASSERT(fCanUseFragCoord);
-        SkASSERT(!fAddAndTrueToLoopCondition);
-        SkASSERT(!fUnfoldShortCircuitAsTernary);
-        SkASSERT(!fEmulateAbsIntFunction);
-        SkASSERT(!fRewriteDoWhileLoops);
         SkASSERT(!fRewriteSwitchStatements);
-        SkASSERT(!fRemovePowWithConstantExponent);
         SkASSERT(!fMustWriteToFragColor);
         SkASSERT(!fNoDefaultPrecisionForExternalSamplers);
         SkASSERT(!fRewriteMatrixVectorMultiply);

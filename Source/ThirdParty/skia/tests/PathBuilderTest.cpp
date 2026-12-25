@@ -13,10 +13,12 @@
 #include "include/core/SkRRect.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkScalar.h"
+#include "include/core/SkSpan.h"
 #include "src/core/SkPathPriv.h"
 #include "src/core/SkRandom.h"
 #include "tests/Test.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -72,7 +74,7 @@ DEF_TEST(pathbuilder_filltype, reporter) {
     }
 }
 
-static bool check_points(const SkPath& path, const SkPoint expected[], size_t count) {
+static bool check_points(const SkPath& path, SkSpan<const SkPoint> expected) {
     std::vector<SkPoint> iter_pts;
 
     for (auto [v, p, w] : SkPathPriv::Iterate(path)) {
@@ -97,10 +99,10 @@ static bool check_points(const SkPath& path, const SkPoint expected[], size_t co
                 break;
         }
     }
-    if (iter_pts.size() != count) {
+    if (iter_pts.size() != expected.size()) {
         return false;
     }
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < expected.size(); ++i) {
         if (iter_pts[i] != expected[i]) {
             return false;
         }
@@ -115,14 +117,14 @@ DEF_TEST(pathbuilder_missing_move, reporter) {
     const SkPoint pts0[] = {
         {0, 0}, {10, 10}, {20, 30},
     };
-    REPORTER_ASSERT(reporter, check_points(b.snapshot(), pts0, std::size(pts0)));
+    REPORTER_ASSERT(reporter, check_points(b.snapshot(), pts0));
 
     b.reset().moveTo(20, 20).lineTo(10, 10).lineTo(20, 30).close().lineTo(60, 60);
     const SkPoint pts1[] = {
         {20, 20}, {10, 10}, {20, 30},
         {20, 20}, {60, 60},
     };
-    REPORTER_ASSERT(reporter, check_points(b.snapshot(), pts1, std::size(pts1)));
+    REPORTER_ASSERT(reporter, check_points(b.snapshot(), pts1));
 }
 
 DEF_TEST(pathbuilder_addRect, reporter) {
@@ -254,8 +256,8 @@ DEF_TEST(pathbuilder_addRRect, reporter) {
 
 DEF_TEST(pathbuilder_make, reporter) {
     constexpr int N = 100;
-    SkPathVerb vbs[N];
-    SkPoint pts[N];
+    std::array<SkPathVerb, N> vbs;
+    std::array<SkPoint, N> pts;
 
     SkRandom rand;
     SkPathBuilder b;
@@ -691,15 +693,19 @@ DEF_TEST(SkPathBuilder_transform, reporter) {
     SkPathBuilder b;
 
 #define CONIC_PERSPECTIVE_BUG_FIXED 0
-    static const SkPoint pts[] = {
-        { 0, 0 },  // move
-        { SkIntToScalar(10), SkIntToScalar(10) },  // line
-        { SkIntToScalar(20), SkIntToScalar(10) }, { SkIntToScalar(20), 0 },  // quad
-        { 0, 0 }, { 0, SkIntToScalar(10) }, { SkIntToScalar(1), SkIntToScalar(10) },  // cubic
+    static constexpr auto pts = std::to_array<SkPoint>({
+            SkPoint{                0,                 0}, // move
+            SkPoint{SkIntToScalar(10), SkIntToScalar(10)}, // line
+            SkPoint{SkIntToScalar(20), SkIntToScalar(10)},
+            SkPoint{SkIntToScalar(20),                 0}, // quad
+            SkPoint{                0,                 0},
+            SkPoint{                0, SkIntToScalar(10)},
+            SkPoint{ SkIntToScalar(1), SkIntToScalar(10)}, // cubic
 #if CONIC_PERSPECTIVE_BUG_FIXED
-        { 0, 0 }, { SkIntToScalar(20), SkIntToScalar(10) },  // conic
+            SkPoint{                0,                 0},
+            SkPoint{SkIntToScalar(20), SkIntToScalar(10)}, // conic
 #endif
-    };
+    });
     const int kPtCount = std::size(pts);
 
     b.moveTo(pts[0]);

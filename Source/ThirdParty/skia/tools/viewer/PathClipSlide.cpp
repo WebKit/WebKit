@@ -11,6 +11,7 @@
 #include "include/core/SkPath.h"
 #include "include/core/SkRegion.h"
 #include "include/core/SkShader.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkTypeface.h"
 #include "include/effects/SkGradient.h"
 #include "include/private/SkTo.h"
@@ -19,6 +20,8 @@
 #include "src/core/SkUTF.h"
 #include "tools/viewer/ClickHandlerSlide.h"
 
+#include <algorithm>
+#include <array>
 #include <utility>
 
 class PathClipSlide : public ClickHandlerSlide {
@@ -145,9 +148,9 @@ class EdgeClipSlide : public ClickHandlerSlide {
     enum {
         N = 3
     };
-    SkPoint fPoly[N];
+    std::array<SkPoint, N> fPoly;
     SkRect  fClip;
-    SkColor fEdgeColor[N];
+    std::array<SkColor, N> fEdgeColor;
 
 public:
     EdgeClipSlide() : fClip(SkRect::MakeLTRB(150, 150, 550, 450)) {
@@ -167,8 +170,8 @@ public:
     static SkPoint snap(const SkPoint& pt) {
         return SkPoint::Make(snap(pt.x()), snap(pt.y()));
     }
-    static void snap(SkPoint dst[], const SkPoint src[], int count) {
-        for (int i = 0; i < count; ++i) {
+    static void snap(SkSpan<SkPoint> dst, SkSpan<const SkPoint> src) {
+        for (size_t i = 0; i < src.size(); ++i) {
             dst[i] = snap(src[i]);
         }
     }
@@ -239,19 +242,17 @@ public:
     };
 
     class DragPolyClick : public MyClick {
-        SkPoint fSrc[100];
-        SkPoint* fPoly;
-        int fCount;
+        std::array<SkPoint, 100> fSrc;
+        SkSpan<SkPoint> fPoly;
     public:
-        DragPolyClick(SkPoint poly[], int count) : fPoly(poly), fCount(count)
-        {
-            SkASSERT((size_t)count <= std::size(fSrc));
-            memcpy(fSrc, poly, count * sizeof(SkPoint));
+        DragPolyClick(SkSpan<SkPoint> poly) : fPoly(poly) {
+            SkASSERT_RELEASE(poly.size() <= fSrc.size());
+            std::copy(poly.begin(), poly.end(), fSrc.begin());
         }
         void handleMove() override {
             const SkScalar dx = fCurr.x() - fOrig.x();
             const SkScalar dy = fCurr.y() - fOrig.y();
-            for (int i = 0; i < fCount; ++i) {
+            for (size_t i = 0; i < fPoly.size(); ++i) {
                 fPoly[i].set(snap(fSrc[i].x() + dx), snap(fSrc[i].y() + dy));
             }
         }
@@ -280,7 +281,7 @@ protected:
 
         SkPath path = SkPath::Polygon(fPoly, true);
         if (path.contains(x, y)) {
-            return new DragPolyClick(fPoly, N);
+            return new DragPolyClick(fPoly);
         }
 
         if (fClip.intersects(SkRect::MakeLTRB(x - 1, y - 1, x + 1, y + 1))) {

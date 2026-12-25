@@ -8,7 +8,6 @@
 #ifndef SkSVGDevice_DEFINED
 #define SkSVGDevice_DEFINED
 
-#include "include/core/SkCPURecorder.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSpan.h"
@@ -17,6 +16,7 @@
 #include "include/svg/SkSVGCanvas.h"
 #include "include/utils/SkParsePath.h"
 #include "src/core/SkClipStackDevice.h"
+#include "src/cpu/Recorder.h"
 
 #include <cstdint>
 #include <memory>
@@ -25,11 +25,11 @@ namespace sktext {
 class GlyphRunList;
 }
 
-class SkDevice;
 class SkBitmap;
 class SkBlender;
 class SkClipStack;
 class SkData;
+class SkDevice;
 class SkImage;
 class SkMesh;
 class SkPaint;

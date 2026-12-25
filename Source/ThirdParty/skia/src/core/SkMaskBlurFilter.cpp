@@ -9,6 +9,7 @@
 
 #include "include/private/SkFloatingPoint.h"
 #include "include/private/SkMalloc.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTPin.h"
 #include "include/private/SkTemplates.h"
 #include "include/private/SkTo.h"
@@ -17,8 +18,9 @@
 #include "src/core/SkGaussFilter.h"
 #include "src/core/SkVx.h"
 
-#include <cmath>
+#include <array>
 #include <climits>
+#include <cmath>
 
 namespace {
 
@@ -93,6 +95,8 @@ public:
 public:
     class Scan {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         Scan(uint64_t weight, int noChangeCount,
              uint32_t* buffer0, uint32_t* buffer0End,
              uint32_t* buffer1, uint32_t* buffer1End,
@@ -331,8 +335,8 @@ static void store(uint8_t* to, const fp88& v, int width) {
     if (width == 8) {
         b.store(to);
     } else {
-        uint8_t buffer[8];
-        b.store(buffer);
+        std::array<uint8_t, 8> buffer;
+        b.store(buffer.data());
         for (int i = 0; i < width; i++) {
             to[i] = buffer[i];
         }

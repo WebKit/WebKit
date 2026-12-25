@@ -505,11 +505,7 @@ SkFontConfigInterfaceDirect::SkFontConfigInterfaceDirect(FcConfig* fc) : fFC(fc)
     SkDEBUGCODE(fontconfiginterface_unittest();)
 }
 
-SkFontConfigInterfaceDirect::~SkFontConfigInterfaceDirect() {
-    if (fFC) {
-        FcConfigDestroy(fFC);
-    }
-}
+SkFontConfigInterfaceDirect::~SkFontConfigInterfaceDirect() = default;
 
 bool SkFontConfigInterfaceDirect::isAccessible(const char* filename) {
     if (access(filename, R_OK) != 0) {
@@ -554,49 +550,61 @@ bool SkFontConfigInterfaceDirect::isValidPattern(FcPattern* pattern) {
 bool SkFontConfigInterfaceDirect::isAcceptableMatch(FcPattern* match,
                                                     const char* post_config_family,
                                                     const SkString& family) {
-    if (!this->isValidPattern(match)) {
-        return false;
+    if (IsFallbackFontAllowed(family)) {
+        return true;
     }
 
-    if (!IsFallbackFontAllowed(family)) {
-        bool acceptable_substitute = false;
-        for (int id = 0; id < 255; ++id) {
-            const char* post_match_family = get_string(match, FC_FAMILY, id);
-            if (!post_match_family) {
-                break;
-            }
-
-            // The requested family should be able to accept matches for post_config_family
-            // or post_match_family. The below case should work fine
-            //   requested family: "Bitstream Vera Sans"
-            //   post_config_family: "Arial"
-            //   post_match_family: "Bitstream Vera Sans"
-            acceptable_substitute =
-                    (strcasecmp(post_config_family, post_match_family) == 0 ||
-                     strcasecmp(family.c_str(), post_match_family) == 0 ||
-                     IsMetricCompatibleReplacement(family.c_str(), post_match_family));
-
-            if (acceptable_substitute) {
-                break;
-            }
+    bool acceptable_substitute = false;
+    for (int id = 0; id < 255 && !acceptable_substitute; ++id) {
+        const char* post_match_family = get_string(match, FC_FAMILY, id);
+        if (!post_match_family) {
+            break;
         }
-        if (!acceptable_substitute) {
-            return false;
-        }
+
+        // The requested family should be able to accept matches for post_config_family
+        // or post_match_family. The below case should work fine
+        //   requested family: "Bitstream Vera Sans"
+        //   post_config_family: "Arial"
+        //   post_match_family: "Bitstream Vera Sans"
+        acceptable_substitute = (strcasecmp(post_config_family, post_match_family) == 0 ||
+                                 strcasecmp(family.c_str(), post_match_family) == 0 ||
+                                 IsMetricCompatibleReplacement(family.c_str(), post_match_family));
     }
-    return true;
+
+    return acceptable_substitute;
 }
 
 // Find matching font from |font_set| for the given font family.
+//
+// |font_set| comes from FcFontSort, which returns all system fonts ordered by
+// FontConfig's match score for the requested pattern. We first find the first
+// technically valid (accessible SFNT) pattern in |font_set|, because older
+// versions of FontConfig could not filter for only scalable fonts and may rank
+// non-SFNT or unreadable fonts ahead of the best usable match.
+//
+// Once that single best valid candidate is found, we stop and check only that
+// pattern with isAcceptableMatch(). We must not continue scanning |font_set| if
+// it is rejected: because FcFontSort includes all system fonts, scanning further
+// would bypass FontConfig's top match and could falsely match a lower-ranked
+// font (e.g. via IsMetricCompatibleReplacement) instead of returning nullptr so
+// the caller can try the next family in a CSS fallback list.
 FcPattern* SkFontConfigInterfaceDirect::MatchFont(FcFontSet* font_set,
                                                   const char* post_config_family,
                                                   const SkString& family) {
+    // Stage 1: Find ONLY the first technically valid (scalable/accessible) font in font_set
+    FcPattern* match = nullptr;
+
     for (int i = 0; i < font_set->nfont; ++i) {
         FcPattern* current = font_set->fonts[i];
+        if (!this->isValidPattern(current)) continue;
 
-        if (this->isAcceptableMatch(current, post_config_family, family)) {
-            return current;
-        }
+        match = current;
+        break;  // <-- Stops immediately at the first valid font
+    }
+
+    // Stage 2: Check ONLY that single candidate (`match`) for family-name acceptability
+    if (match && this->isAcceptableMatch(match, post_config_family, family)) {
+        return match;
     }
 
     return nullptr;

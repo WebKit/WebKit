@@ -13,21 +13,28 @@
 #include "include/private/SkDeque.h"
 #include "include/private/SkTArray.h"
 #include "src/core/SkTHash.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <memory>
 #include <vector>
 
+namespace skgpu {
+class MutableTextureState;
+class RefCntedCallback;
+}
+
 namespace skgpu::graphite {
 
+class BackendTexture;
 class Buffer;
 class CommandBuffer;
 class Context;
 class GpuWorkSubmission;
-struct InsertRecordingInfo;
 class ResourceProvider;
 class SharedContext;
 class Task;
 class UploadBufferManager;
+struct InsertRecordingInfo;
 
 /**
  * QueueManager class manages all our command buffers and making sure they are submitted to the GPU
@@ -63,6 +70,11 @@ public:
                                      ResourceProvider*,
                                      SkSpan<const sk_sp<Buffer>> buffersToAsyncMap = {});
 
+    // Transitions the layout and queue family of the passed in BackendTexture
+    [[nodiscard]] bool prepareBackendTextureForStateUpdate(const BackendTexture&,
+                                                           const skgpu::MutableTextureState*,
+                                                           ResourceProvider*);
+
     [[nodiscard]] bool submitToGpu(const SubmitInfo&);
     [[nodiscard]] bool hasUnfinishedGpuWork();
     [[nodiscard]] bool hasPendingGPUWork() const;
@@ -84,14 +96,17 @@ protected:
 
     using OutstandingSubmission = std::unique_ptr<GpuWorkSubmission>;
 
-    const SharedContext* fSharedContext;
+    raw_ptr<const SharedContext> fSharedContext;
     std::unique_ptr<CommandBuffer> fCurrentCommandBuffer;
+    std::unique_ptr<CommandBuffer> fCurrentProtectedCommandBuffer;
 
 private:
     virtual std::unique_ptr<CommandBuffer> getNewCommandBuffer(ResourceProvider*, Protected) = 0;
     virtual OutstandingSubmission onSubmitToGpu(const SubmitInfo&) = 0;
 
     bool setupCommandBuffer(ResourceProvider*, Protected);
+    CommandBuffer* getCurrentCommandBuffer(Protected isProtected);
+    Protected getDefaultProtectedness();
 
     std::vector<std::unique_ptr<CommandBuffer>>* getAvailableCommandBufferList(Protected);
 
@@ -99,6 +114,8 @@ private:
 
     std::vector<std::unique_ptr<CommandBuffer>> fAvailableCommandBuffers;
     std::vector<std::unique_ptr<CommandBuffer>> fAvailableProtectedCommandBuffers;
+
+    skia_private::TArray<sk_sp<RefCntedCallback>> fFinishedProcs;
 
     skia_private::THashMap<uint32_t, uint32_t> fLastAddedRecordingIDs;
 };

@@ -8,11 +8,12 @@
 #ifndef SkGaneshRecorder_DEFINED
 #define SkGaneshRecorder_DEFINED
 
-#include "include/core/SkCPURecorder.h"
 #include "include/core/SkRecorder.h"
 #include "include/core/SkSurface.h"
 #include "include/gpu/ganesh/GrRecordingContext.h"
 #include "src/capture/SkCaptureManager.h"
+#include "src/cpu/Recorder.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 class GrDirectContext;
 
@@ -26,15 +27,14 @@ public:
 
     GrDirectContext* directContext() const { return GrAsDirectContext(fGaneshCtx); }
 
-    skcpu::Recorder* cpuRecorder() override {
-        return skcpu::Recorder::TODO();
-    }
+    skcpu::Recorder* cpuRecorder() override { return skcpu::Recorder::TODO(); }
 
 private:
-    GrRecordingContext* fGaneshCtx;
+    raw_ptr<GrRecordingContext> fGaneshCtx;
 
     SkCanvas* makeCaptureCanvas(SkCanvas*) override { return nullptr; }
     void createCaptureBreakpoint(SkSurface*) override { }
+    void deregisterCaptureCanvas(SkCanvas*) override { }
 };
 
 inline SkGaneshRecorder* AsGaneshRecorder(SkRecorder* recorder) {

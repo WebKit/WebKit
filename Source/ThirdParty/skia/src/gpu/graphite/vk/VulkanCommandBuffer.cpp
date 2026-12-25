@@ -11,18 +11,21 @@
 #include "include/gpu/graphite/BackendSemaphore.h"
 #include "include/gpu/graphite/vk/VulkanGraphiteTypes.h"
 #include "include/gpu/vk/VulkanMutableTextureState.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkLog.h"
 #include "include/private/SkTArray.h"
 #include "src/gpu/DataUtils.h"
 #include "src/gpu/graphite/ContextUtils.h"
 #include "src/gpu/graphite/DescriptorData.h"
-#include "src/gpu/graphite/PipelineData.h"
 #include "src/gpu/graphite/RenderPassDesc.h"
 #include "src/gpu/graphite/Surface_Graphite.h"
 #include "src/gpu/graphite/TextureProxy.h"
-#include "src/gpu/graphite/UniformManager.h"
+#include "src/gpu/graphite/compute/DispatchGroup.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
+#include "src/gpu/graphite/layout/UniformManager.h"
 #include "src/gpu/graphite/vk/VulkanBuffer.h"
 #include "src/gpu/graphite/vk/VulkanCaps.h"
+#include "src/gpu/graphite/vk/VulkanComputePipeline.h"
 #include "src/gpu/graphite/vk/VulkanDescriptorSet.h"
 #include "src/gpu/graphite/vk/VulkanFramebuffer.h"
 #include "src/gpu/graphite/vk/VulkanGraphiteUtils.h"
@@ -30,7 +33,11 @@
 #include "src/gpu/graphite/vk/VulkanSampler.h"
 #include "src/gpu/graphite/vk/VulkanSharedContext.h"
 #include "src/gpu/graphite/vk/VulkanTexture.h"
+#include "src/gpu/vk/VulkanMutableTextureStatePriv.h"
 #include "src/gpu/vk/VulkanUtilsPriv.h"
+
+#include <chrono>
+#include <thread>
 
 using namespace skia_private;
 
@@ -124,6 +131,7 @@ VulkanCommandBuffer::~VulkanCommandBuffer() {
         VULKAN_CALL(fSharedContext->interface(),
                     DestroyFence(fSharedContext->device(), fSubmitFence, nullptr));
     }
+
     // This should delete any command buffers as well.
     VULKAN_CALL(fSharedContext->interface(),
                 DestroyCommandPool(fSharedContext->device(), fPool, nullptr));
@@ -277,6 +285,7 @@ void VulkanCommandBuffer::onResetCommandBuffer() {
     fBoundIndirectBuffer = VK_NULL_HANDLE;
     fBoundIndirectBufferOffset = 0;
     fTargetTexture = nullptr;
+    fBoundStorageFallbackTexture = nullptr;
     fTextureSamplerDescSetToBind = VK_NULL_HANDLE;
     fNumTextureSamplers = 0;
     fUniformBuffersToBind.fill({});
@@ -365,7 +374,7 @@ void VulkanCommandBuffer::addWaitSemaphores(size_t numWaitSemaphores,
     }
 
     for (size_t i = 0; i < numWaitSemaphores; ++i) {
-        auto& semaphore = waitSemaphores[i];
+        auto& semaphore = SK_UNSAFE_TODO(waitSemaphores[i]);
         if (semaphore.isValid() && semaphore.backend() == BackendApi::kVulkan) {
             fWaitSemaphores.push_back(BackendSemaphores::GetVkSemaphore(semaphore));
         }
@@ -380,29 +389,34 @@ void VulkanCommandBuffer::addSignalSemaphores(size_t numSignalSemaphores,
     }
 
     for (size_t i = 0; i < numSignalSemaphores; ++i) {
-        auto& semaphore = signalSemaphores[i];
+        auto& semaphore = SK_UNSAFE_TODO(signalSemaphores[i]);
         if (semaphore.isValid() && semaphore.backend() == BackendApi::kVulkan) {
             fSignalSemaphores.push_back(BackendSemaphores::GetVkSemaphore(semaphore));
         }
     }
 }
 
-void VulkanCommandBuffer::prepareSurfaceForStateUpdate(SkSurface* targetSurface,
-                                                       const MutableTextureState* newState) {
-    TextureProxy* textureProxy = static_cast<Surface*>(targetSurface)->target().proxy();
-    VulkanTexture* texture = static_cast<VulkanTexture*>(textureProxy->texture());
+namespace {
 
+struct ImageStateUpdateInfo {
+    VkImageLayout fNewLayout;
+    VkAccessFlags fDstAccess;
+    VkPipelineStageFlags fDstStage;
+    uint32_t fNewQueueFamilyIndex;
+};
+
+std::optional<ImageStateUpdateInfo> get_state_update_info(const VulkanCaps& caps,
+                                                          VkImageLayout currentLayout,
+                                                          uint32_t currentQueueFamilyIndex,
+                                                          VkImageUsageFlags usageFlags,
+                                                          const MutableTextureState* newState) {
     // Even though internally we use this helper for getting src access flags and stages they
     // can also be used for general dst flags since we don't know exactly what the client
     // plans on using the image for.
     VkImageLayout newLayout = skgpu::MutableTextureStates::GetVkImageLayout(newState);
     if (newLayout == VK_IMAGE_LAYOUT_UNDEFINED) {
-        newLayout = texture->currentLayout();
+        newLayout = currentLayout;
     }
-    VkPipelineStageFlags dstStage = VulkanTexture::LayoutToPipelineSrcStageFlags(newLayout);
-    VkAccessFlags dstAccess = VulkanTexture::LayoutToSrcAccessMask(newLayout);
-
-    uint32_t currentQueueFamilyIndex = texture->currentQueueFamilyIndex();
     uint32_t newQueueFamilyIndex = skgpu::MutableTextureStates::GetVkQueueFamilyIndex(newState);
     auto isSpecialQueue = [](uint32_t queueFamilyIndex) {
         return queueFamilyIndex == VK_QUEUE_FAMILY_EXTERNAL ||
@@ -411,16 +425,86 @@ void VulkanCommandBuffer::prepareSurfaceForStateUpdate(SkSurface* targetSurface,
     if (isSpecialQueue(currentQueueFamilyIndex) && isSpecialQueue(newQueueFamilyIndex)) {
         // It is illegal to have both the new and old queue be special queue families (i.e. external
         // or foreign).
+        return std::nullopt;
+    }
+
+    if (isSpecialQueue(newQueueFamilyIndex)) {
+        return ImageStateUpdateInfo{
+                newLayout, 0, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, newQueueFamilyIndex};
+    }
+
+    return ImageStateUpdateInfo{
+            newLayout,
+            VkImageLayoutToSrcAccessMask(newLayout, usageFlags),
+            VkImageLayoutToPipelineSrcStageFlags(newLayout, caps),
+            newQueueFamilyIndex};
+}
+
+} // anonymous namespace
+
+void VulkanCommandBuffer::prepareSurfaceForStateUpdate(SkSurface* targetSurface,
+                                                       const MutableTextureState* newState) {
+    TextureProxy* textureProxy = static_cast<Surface*>(targetSurface)->target().proxy();
+    VulkanTexture* texture = static_cast<VulkanTexture*>(textureProxy->texture());
+
+    std::optional<ImageStateUpdateInfo> update =
+            get_state_update_info(fSharedContext->vulkanCaps(),
+                                  texture->currentLayout(),
+                                  texture->currentQueueFamilyIndex(),
+                                  texture->vulkanTextureInfo().fImageUsageFlags,
+                                  newState);
+    if (!update) {
         return;
     }
 
     this->trackResource(sk_ref_sp(texture));
-
     texture->setImageLayoutAndQueueIndex(this,
-                                         newLayout,
-                                         dstAccess,
-                                         dstStage,
-                                         newQueueFamilyIndex);
+                                         update->fNewLayout,
+                                         update->fDstAccess,
+                                         update->fDstStage,
+                                         update->fNewQueueFamilyIndex);
+}
+
+void VulkanCommandBuffer::prepareBackendTextureForStateUpdate(
+        const BackendTexture& texture,
+        const MutableTextureState* newState) {
+    const auto& vulkanTextureInfo = TextureInfoPriv::Get<VulkanTextureInfo>(texture.info());
+    VkImageLayout currentLayout = BackendTextures::GetVkImageLayout(texture);
+    uint32_t currentQueueIndex = BackendTextures::GetVkQueueFamilyIndex(texture);
+
+    std::optional<ImageStateUpdateInfo> update =
+            get_state_update_info(fSharedContext->vulkanCaps(),
+                                  currentLayout,
+                                  currentQueueIndex,
+                                  vulkanTextureInfo.fImageUsageFlags,
+                                  newState);
+    if (!update) {
+        return;
+    }
+
+    std::optional<VkImageMemoryBarrier> imageMemoryBarrier =
+            CreateVulkanImageMemoryBarrier(*fSharedContext,
+                                           BackendTextures::GetVkImage(texture),
+                                           vulkanTextureInfo,
+                                           currentLayout,
+                                           currentQueueIndex,
+                                           update->fNewLayout,
+                                           update->fDstAccess,
+                                           update->fNewQueueFamilyIndex);
+    if (!imageMemoryBarrier) {
+        return;
+    }
+
+    VkPipelineStageFlags srcStageMask =
+            VkImageLayoutToPipelineSrcStageFlags(currentLayout,
+                                                 fSharedContext->vulkanCaps());
+    this->addImageMemoryBarrier(srcStageMask, update->fDstStage,
+                                /*byRegion=*/false, &imageMemoryBarrier.value());
+
+    MutableTextureState* mutableState = BackendTextures::GetMutableState(texture).get();
+    skgpu::MutableTextureStates::SetVkImageLayout(mutableState, imageMemoryBarrier->newLayout);
+    skgpu::MutableTextureStates::SetVkQueueFamilyIndex(mutableState,
+                                                       imageMemoryBarrier->dstQueueFamilyIndex);
 }
 
 // Requests a sampler. Dynamic samplers live in the global cache, requiring no tracking, but
@@ -428,7 +512,7 @@ void VulkanCommandBuffer::prepareSurfaceForStateUpdate(SkSurface* targetSurface,
 // further tracking.
 const Sampler* VulkanCommandBuffer::getSampler(
         const DrawPassCommands::BindTexturesAndSamplers* command, int32_t index) {
-    auto desc = command->fSamplers[index];
+    auto desc = SK_UNSAFE_TODO(command->fSamplers[index]);
     if (desc.isImmutable()) {
         const VulkanSampler* immutableSampler = fActiveGraphicsPipeline->immutableSampler(index);
         if (immutableSampler) {
@@ -468,7 +552,7 @@ static VkResult submit_to_queue(const VulkanSharedContext* sharedContext,
     VkFrameBoundaryEXT frameBoundary;
     if (markFrameBoundary == MarkFrameBoundary::kYes &&
         sharedContext->vulkanCaps().supportsFrameBoundary()) {
-        memset(&frameBoundary, 0, sizeof(VkFrameBoundaryEXT));
+        SK_UNSAFE_TODO(memset(&frameBoundary, 0, sizeof(VkFrameBoundaryEXT)));
         frameBoundary.sType = VK_STRUCTURE_TYPE_FRAME_BOUNDARY_EXT;
         frameBoundary.flags = VK_FRAME_BOUNDARY_FRAME_END_BIT_EXT;
         frameBoundary.frameID = frameID;
@@ -489,28 +573,30 @@ static VkResult submit_to_queue(const VulkanSharedContext* sharedContext,
     return result;
 }
 
-bool VulkanCommandBuffer::submit(VkQueue queue, const SubmitInfo& submitInfo) {
+bool VulkanCommandBuffer::submit(VkQueue queue, const SubmitInfo& submitInfo, bool includeFence) {
     this->end();
 
     auto device = fSharedContext->device();
     VkResult err;
 
-    if (fSubmitFence == VK_NULL_HANDLE) {
-        VkFenceCreateInfo fenceInfo = {};
-        fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-        VULKAN_CALL_RESULT(
-                fSharedContext, err, CreateFence(device, &fenceInfo, nullptr, &fSubmitFence));
-        if (err) {
-            fSubmitFence = VK_NULL_HANDLE;
-            return false;
+    if (includeFence) {
+        if (fSubmitFence == VK_NULL_HANDLE) {
+            VkFenceCreateInfo fenceInfo = {};
+            fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+            VULKAN_CALL_RESULT(
+                    fSharedContext, err, CreateFence(device, &fenceInfo, nullptr, &fSubmitFence));
+            if (err) {
+                fSubmitFence = VK_NULL_HANDLE;
+                return false;
+            }
+        } else {
+            // This cannot return DEVICE_LOST so we assert we succeeded.
+            VULKAN_CALL_RESULT(fSharedContext, err, ResetFences(device, 1, &fSubmitFence));
+            SkASSERT(err == VK_SUCCESS);
         }
-    } else {
-        // This cannot return DEVICE_LOST so we assert we succeeded.
-        VULKAN_CALL_RESULT(fSharedContext, err, ResetFences(device, 1, &fSubmitFence));
-        SkASSERT(err == VK_SUCCESS);
+        SkASSERT(fSubmitFence != VK_NULL_HANDLE);
     }
 
-    SkASSERT(fSubmitFence != VK_NULL_HANDLE);
     int waitCount = fWaitSemaphores.size();
     TArray<VkPipelineStageFlags> vkWaitStages(waitCount);
     for (int i = 0; i < waitCount; ++i) {
@@ -520,7 +606,7 @@ bool VulkanCommandBuffer::submit(VkQueue queue, const SubmitInfo& submitInfo) {
 
     VkResult submitResult = submit_to_queue(fSharedContext,
                                             queue,
-                                            fSubmitFence,
+                                            includeFence ? fSubmitFence : VK_NULL_HANDLE,
                                             waitCount,
                                             fWaitSemaphores.data(),
                                             vkWaitStages.data(),
@@ -541,13 +627,18 @@ bool VulkanCommandBuffer::submit(VkQueue queue, const SubmitInfo& submitInfo) {
         // restart the whole device, so waiting on the queue shouldn't have any performance impact.
         if (submitResult == VK_ERROR_DEVICE_LOST) {
             VULKAN_CALL(fSharedContext->interface(), QueueWaitIdle(queue));
+            if (fSharedContext->vulkanCaps().sleepAfterLostDeviceWait()) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
         } else {
             SkASSERT(submitResult == VK_ERROR_OUT_OF_HOST_MEMORY ||
                      submitResult == VK_ERROR_OUT_OF_DEVICE_MEMORY);
         }
 
-        VULKAN_CALL(fSharedContext->interface(), DestroyFence(device, fSubmitFence, nullptr));
-        fSubmitFence = VK_NULL_HANDLE;
+        if (fSubmitFence != VK_NULL_HANDLE) {
+            VULKAN_CALL(fSharedContext->interface(), DestroyFence(device, fSubmitFence, nullptr));
+            fSubmitFence = VK_NULL_HANDLE;
+        }
         return false;
     }
     return true;
@@ -591,6 +682,10 @@ void VulkanCommandBuffer::waitUntilFinished() {
                                                  &fSubmitFence,
                                                  /*waitAll=*/true,
                                                  /*timeout=*/UINT64_MAX));
+    }
+    if (result == VK_ERROR_DEVICE_LOST &&
+        fSharedContext->vulkanCaps().sleepAfterLostDeviceWait()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     if (result != VK_SUCCESS && !fSharedContext->isDeviceLost()) {
         SkDebugf("vkWaitForFences() failed. Error: %d\n", result);
@@ -642,6 +737,38 @@ bool VulkanCommandBuffer::onAddRenderPass(const RenderPassDesc& rpDesc,
                                           VK_ACCESS_SHADER_READ_BIT,
                                           VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         }
+
+        if (const TextureProxy* storageProxy = drawPass->storageFallbackTexture()) {
+            const Texture* texture = storageProxy->texture();
+            SkASSERT(texture);
+            auto* vulkanTexture =
+                    const_cast<VulkanTexture*>(static_cast<const VulkanTexture*>(texture));
+            VkPipelineStageFlags stageFlags = PipelineStageFlagsToVkPipelineStageFlags(
+                    drawPass->storageBufferStages());
+            if (!stageFlags) {
+                // Graphite compute requires storage buffers; thus a fallback texture will never
+                // require the compute bit.
+                stageFlags = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+            }
+            vulkanTexture->setImageLayout(this,
+                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                          VK_ACCESS_SHADER_READ_BIT,
+                                          stageFlags);
+        } else if (!fSharedContext->caps()->storageBufferSupport() &&
+                   SkToBool(drawPass->storageBufferStages())) {
+            // Transition the null placeholder texture outside the render pass if a pipeline in this
+            // DrawPass expects a storage fallback texture slot but none was provided.
+            if (const VulkanTexture* nullTex = fResourceProvider->getOrCreateNullTexture()) {
+                VulkanTexture* vulkanTexture = const_cast<VulkanTexture*>(nullTex);
+                vulkanTexture->setImageLayout(this,
+                                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                              VK_ACCESS_SHADER_READ_BIT,
+                                              VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+                                              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+                this->trackResource(sk_ref_sp(nullTex));
+            }
+        }
     }
     if (fDstCopy.first) {
         VulkanTexture* vulkanTexture =
@@ -651,10 +778,9 @@ bool VulkanCommandBuffer::onAddRenderPass(const RenderPassDesc& rpDesc,
                                       VK_ACCESS_SHADER_READ_BIT,
                                       VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     }
-    this->setViewport(viewport);
 
     if (!this->beginRenderPass(
-                rpDesc, colorTexture, resolveTexture, depthStencilTexture)) {
+                rpDesc, viewport, colorTexture, resolveTexture, depthStencilTexture)) {
         return false;
     }
 
@@ -703,7 +829,7 @@ bool VulkanCommandBuffer::updateAndBindInputAttachment(const VulkanTexture& text
                                                        VkPipelineLayout piplineLayout) {
     // Fetch a descriptor set that contains one input attachment (we do not support using more than
     // one per set at this time).
-    STArray<1, DescriptorData> inputDesc = {VulkanGraphicsPipeline::kInputAttachmentDescriptor};
+    STArray<1, DescriptorData> inputDesc = {VulkanGraphicsPipeline::GetInputAttachmentDescriptor()};
     sk_sp<VulkanDescriptorSet> set = fResourceProvider->findOrCreateDescriptorSet(
             {&inputDesc.front(), (size_t)inputDesc.size()});
     if (!set) {
@@ -752,8 +878,7 @@ bool VulkanCommandBuffer::updateAndBindInputAttachment(const VulkanTexture& text
 
 bool VulkanCommandBuffer::loadMSAAFromResolve(const RenderPassDesc& rpDesc,
                                               VulkanTexture& resolveTexture,
-                                              SkISize dstDimensions,
-                                              const SkIRect nativeDrawBounds) {
+                                              SkIRect renderArea) {
     sk_sp<VulkanGraphicsPipeline> loadPipeline =
             fResourceProvider->findOrCreateLoadMSAAPipeline(rpDesc);
     if (!loadPipeline) {
@@ -761,36 +886,19 @@ bool VulkanCommandBuffer::loadMSAAFromResolve(const RenderPassDesc& rpDesc,
         return false;
     }
 
-    // Update and bind uniform descriptor set
-    int w = nativeDrawBounds.width();
-    int h = nativeDrawBounds.height();
+    // We need to load the entire render area since that is what will be resolved at the end.
+    // This may be a slightly different "viewport" than what will be used for actual rendering since
+    // it will have been rounded to the device's preferred granularity.
+    this->setViewport(renderArea);
+    this->setScissor(renderArea);
 
-    // dst rect edges in NDC (-1 to 1)
-    int dw = dstDimensions.width();
-    int dh = dstDimensions.height();
-    float dx0 = 2.f * nativeDrawBounds.fLeft / dw - 1.f;
-    float dx1 = 2.f * (nativeDrawBounds.fLeft + w) / dw - 1.f;
-    float dy0 = 2.f * nativeDrawBounds.fTop / dh - 1.f;
-    float dy1 = 2.f * (nativeDrawBounds.fTop + h) / dh - 1.f;
-    float uniData[] = {dx1 - dx0, dy1 - dy0, dx0, dy0};  // posXform
-    SkASSERT(sizeof(uniData) == VulkanResourceProvider::kLoadMSAAPushConstantSize);
-
+    // Bind the special load pipeline, which does not require any uniform or push constant state.
     this->bindGraphicsPipeline(loadPipeline.get());
-
-    PushConstantInfo loadMsaaPushConstantInfo;
-    loadMsaaPushConstantInfo.fOffset = 0;
-    loadMsaaPushConstantInfo.fSize = VulkanResourceProvider::kLoadMSAAPushConstantSize;
-    loadMsaaPushConstantInfo.fShaderStageFlagBits =
-            VulkanResourceProvider::kLoadMSAAPushConstantStageFlags;
-    loadMsaaPushConstantInfo.fValues = uniData;
-    this->pushConstants(loadMsaaPushConstantInfo, loadPipeline->layout());
 
     // Make sure we do not attempt to bind uniform or texture/sampler descriptors because we do
     // not use them for loading MSAA from resolve.
     fBindUniformBuffers = false;
     fBindTextureSamplers = false;
-
-    this->setScissor(SkIRect::MakeXYWH(0, 0, dstDimensions.width(), dstDimensions.height()));
 
     if (!this->updateAndBindInputAttachment(
             resolveTexture,
@@ -916,10 +1024,10 @@ void gather_clear_values(const RenderPassDesc& rpDesc,
 // The RenderArea bounds we pass into BeginRenderPass must have a start x value that is a multiple
 // of the granularity. The width must also be a multiple of the granularity or equal to the width
 // of the entire attachment. Similar requirements apply to the y and height components.
-VkRect2D get_render_area(const SkIRect& srcBounds,
-                         const VkExtent2D& granularity,
-                         int maxWidth,
-                         int maxHeight) {
+SkIRect get_render_area(const SkIRect& srcBounds,
+                        const VkExtent2D& granularity,
+                        int maxWidth,
+                        int maxHeight) {
     SkIRect dstBounds;
     // Adjust Width
     if (granularity.width == 0 || granularity.width == 1) {
@@ -958,10 +1066,7 @@ VkRect2D get_render_area(const SkIRect& srcBounds,
         }
     }
 
-    VkRect2D renderArea;
-    renderArea.offset = { dstBounds.fLeft , dstBounds.fTop };
-    renderArea.extent = { (uint32_t)dstBounds.width(), (uint32_t)dstBounds.height() };
-    return renderArea;
+    return dstBounds;
 }
 
 void populate_write_info(VulkanDescriptorSet* set,
@@ -991,6 +1096,7 @@ void populate_write_info(VulkanDescriptorSet* set,
 } // anonymous namespace
 
 bool VulkanCommandBuffer::beginRenderPass(const RenderPassDesc& rpDesc,
+                                          SkIRect viewport,
                                           const Texture* colorTexture,
                                           const Texture* resolveTexture,
                                           const Texture* depthStencilTexture) {
@@ -1046,24 +1152,13 @@ bool VulkanCommandBuffer::beginRenderPass(const RenderPassDesc& rpDesc,
     this->submitPipelineBarriers();
     this->trackResource(vulkanRenderPass);
 
-    int frameBufferWidth = 0;
-    int frameBufferHeight = 0;
-    if (colorTexture) {
-        frameBufferWidth = colorTexture->dimensions().width();
-        frameBufferHeight = colorTexture->dimensions().height();
-    } else if (depthStencilTexture) {
-        frameBufferWidth = depthStencilTexture->dimensions().width();
-        frameBufferHeight = depthStencilTexture->dimensions().height();
-    }
     sk_sp<VulkanFramebuffer> framebuffer =
             fResourceProvider->findOrCreateFramebuffer(fSharedContext,
                                                        fTargetTexture,
                                                        vulkanResolveTexture,
                                                        vulkanDepthStencilTexture,
                                                        rpDesc,
-                                                       *vulkanRenderPass,
-                                                       frameBufferWidth,
-                                                       frameBufferHeight);
+                                                       *vulkanRenderPass);
     if (!framebuffer) {
         SKIA_LOG_W("Could not find or create Vulkan Framebuffer");
         return false;
@@ -1072,18 +1167,19 @@ bool VulkanCommandBuffer::beginRenderPass(const RenderPassDesc& rpDesc,
     bool useFullBounds = loadMSAAFromResolve &&
                          fSharedContext->vulkanCaps().mustLoadFullImageForMSAA();
 
-    VkRect2D renderArea = get_render_area(useFullBounds ? SkIRect::MakeWH(frameBufferWidth,
-                                                                          frameBufferHeight)
-                                                        : fRenderAreaBounds,
-                                          vulkanRenderPass->granularity(),
-                                          frameBufferWidth,
-                                          frameBufferHeight);
+    SkISize framebufferDims = framebuffer->dimensions();
+    SkIRect renderArea = get_render_area(useFullBounds ? SkIRect::MakeSize(framebufferDims)
+                                                       : fRenderAreaBounds,
+                                         vulkanRenderPass->granularity(),
+                                         framebufferDims.width(),
+                                         framebufferDims.height());
 
     VkRenderPassBeginInfo beginInfo = {};
     beginInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     beginInfo.renderPass = vulkanRenderPass->renderPass();
     beginInfo.framebuffer = framebuffer->framebuffer();
-    beginInfo.renderArea = renderArea;
+    beginInfo.renderArea.offset = {renderArea.fLeft, renderArea.fTop};
+    beginInfo.renderArea.extent = { (uint32_t) renderArea.width(), (uint32_t) renderArea.height()};
     beginInfo.clearValueCount = clearValues.size();
     beginInfo.pClearValues = clearValues.begin();
 
@@ -1097,19 +1193,17 @@ bool VulkanCommandBuffer::beginRenderPass(const RenderPassDesc& rpDesc,
                                    VK_SUBPASS_CONTENTS_INLINE));
     fActiveRenderPass = true;
 
-    SkIRect nativeBounds = SkIRect::MakeXYWH(renderArea.offset.x,
-                                             renderArea.offset.y,
-                                             renderArea.extent.width,
-                                             renderArea.extent.height);
-
     if (loadMSAAFromResolve && !this->loadMSAAFromResolve(rpDesc,
                                                           *vulkanResolveTexture,
-                                                          fTargetTexture->dimensions(),
-                                                          nativeBounds)) {
+                                                          renderArea)) {
         SKIA_LOG_E("Failed to load MSAA from resolve");
         this->endRenderPass();
         return false;
     }
+
+    // loadMSAAFromResolve() will have manipulated the viewport, so now that that is done, set it
+    // to what the draw passes expect.
+    this->setViewport(viewport);
 
     // Once we have an active render pass, the command buffer should hold on to a frame buffer ref.
     this->trackResource(std::move(framebuffer));
@@ -1121,13 +1215,18 @@ void VulkanCommandBuffer::endRenderPass() {
     VULKAN_CALL(fSharedContext->interface(), CmdEndRenderPass(fPrimaryCommandBuffer));
     fActiveRenderPass = false;
     fTargetTexture = nullptr;
+    fBoundStorageFallbackTexture = nullptr;
 }
 
 void VulkanCommandBuffer::addDrawPass(DrawPass* drawPass) {
-    // If there is storage buffer data to bind, it must be done prior to draws.
-    if (drawPass->storageBufferInfo().fBuffer != nullptr) {
-        this->recordBufferBindingInfo(drawPass->storageBufferInfo(),
-                                      UniformSlot::kStorage);
+    // If there is storage data to bind, it must be done prior to draws; otherwise clear the slot so
+    // state from a prior DrawPass in the same RenderPass does not leak.
+    if (fSharedContext->caps()->storageBufferSupport()) {
+        this->recordBufferBindingInfo(drawPass->storageBufferInfo(), UniformSlot::kStorage);
+    } else {
+        const TextureProxy* proxy = drawPass->storageFallbackTexture();
+        fBoundStorageFallbackTexture = proxy ? proxy->texture() : nullptr;
+        fBindUniformBuffers = true;
     }
 
     for (auto [type, cmdPtr] : drawPass->commands()) {
@@ -1236,7 +1335,7 @@ void VulkanCommandBuffer::bindGraphicsPipeline(const GraphicsPipeline* graphicsP
     // only dynamic state has changed.  In that case, since the pipeline doesn't change, this call
     // can be avoided.  The logic after this would then have to move to another place; for example
     // setting dynamic states should move to a separate VulkanCommandBuffer call.
-    const auto* previousGraphicsPipeline = fActiveGraphicsPipeline;
+    const auto* previousGraphicsPipeline = fActiveGraphicsPipeline.get();
     fActiveGraphicsPipeline = static_cast<const VulkanGraphicsPipeline*>(graphicsPipeline);
     VULKAN_CALL(fSharedContext->interface(), CmdBindPipeline(fPrimaryCommandBuffer,
                                                              VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -1288,8 +1387,7 @@ void VulkanCommandBuffer::addBarrier(BarrierType type) {
             /*dstQueueFamilyIndex=*/VK_QUEUE_FAMILY_IGNORED,
             fTargetTexture->vkImage(),
             /*subresourceRange=*/{ VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }};
-    this->addImageMemoryBarrier(fTargetTexture,
-                                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+    this->addImageMemoryBarrier(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
                                 dstStage,
                                 /*byRegion=*/true,
                                 &imageMemoryBarrier);
@@ -1328,10 +1426,48 @@ void VulkanCommandBuffer::syncDescriptorSets() {
 namespace {
 void update_uniform_descriptor_set(SkSpan<DescriptorData> requestedDescriptors,
                                    SkSpan<BindBufferInfo> bindUniformBufferInfo,
+                                   const Texture* boundStorageFallbackTexture,
                                    VkDescriptorSet descSet,
+                                   VulkanResourceProvider* resourceProvider,
                                    const VulkanSharedContext* sharedContext) {
     for (size_t i = 0; i < requestedDescriptors.size(); i++) {
         int descriptorBindingIndex = requestedDescriptors[i].fBindingIndex;
+        if (requestedDescriptors[i].fType == DescriptorType::kTexture) {
+            VkDescriptorImageInfo imageInfo = {};
+            imageInfo.sampler = VK_NULL_HANDLE;
+
+            const VulkanTexture* vkTex = nullptr;
+            if (boundStorageFallbackTexture) {
+                vkTex = static_cast<const VulkanTexture*>(boundStorageFallbackTexture);
+            } else {
+                SkASSERT(resourceProvider);
+                vkTex = resourceProvider->getOrCreateNullTexture();
+            }
+            SkASSERT(vkTex);
+
+            const VulkanImageView* view = vkTex->getImageView(VulkanImageView::Usage::kShaderInput);
+            SkASSERT(view);
+            imageInfo.imageView = view ? view->imageView() : VK_NULL_HANDLE;
+            imageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+            VkWriteDescriptorSet writeInfo = {};
+            writeInfo.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writeInfo.dstSet = descSet;
+            writeInfo.dstBinding = descriptorBindingIndex;
+            writeInfo.dstArrayElement = 0;
+            writeInfo.descriptorCount = requestedDescriptors[i].fCount;
+            writeInfo.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+            writeInfo.pImageInfo = &imageInfo;
+
+            VULKAN_CALL(sharedContext->interface(),
+                        UpdateDescriptorSets(sharedContext->device(),
+                                             /*descriptorWriteCount=*/1,
+                                             &writeInfo,
+                                             /*descriptorCopyCount=*/0,
+                                             /*pDescriptorCopies=*/nullptr));
+            continue;
+        }
+
         SkASSERT(SkTo<unsigned long>(descriptorBindingIndex) < bindUniformBufferInfo.size());
         const auto& bindInfo = bindUniformBufferInfo[descriptorBindingIndex];
         if (bindInfo.fBuffer) {
@@ -1381,29 +1517,13 @@ void VulkanCommandBuffer::bindUniformBuffers() {
     const bool hasCombinedUbo =
             fActiveGraphicsPipeline->hasCombinedUniforms() &&
             fUniformBuffersToBind[Pipeline::kCombinedUniformIndex].fBuffer;
-    const bool hasStorageBuffer =
-            fActiveGraphicsPipeline->usesStorageBuffer() &&
-            fUniformBuffersToBind[Pipeline::kStorageBufferIndex].fBuffer;
+    const bool hasStorageSlot = fActiveGraphicsPipeline->usesStorageBuffer();
 
-    // We should never have a storage buffer without having a combined uniform buffer as well.
-    SkASSERT(!hasStorageBuffer || hasCombinedUbo);
-
-    // If no uniforms are used, we can go ahead and return since no descriptors need to be bound.
-    if (!hasCombinedUbo) {
+    // If no uniforms or storage are used, we can go ahead and return since no descriptors need to
+    // be bound.
+    if (!hasCombinedUbo && !hasStorageSlot) {
         return;
     }
-
-    const auto& combinedUboInfo = fUniformBuffersToBind[Pipeline::kCombinedUniformIndex];
-    auto vulkanBuffer = static_cast<const VulkanBuffer*>(combinedUboInfo.fBuffer);
-
-    DescriptorType uniformBufferType =
-            fSharedContext->caps()->storageBufferSupport() ? DescriptorType::kStorageBuffer
-                                                           : DescriptorType::kUniformBuffer;
-
-    // If we determine that we should use storage buffers, we expect that the actual VkBuffer
-    // supports that usage.
-    SkASSERT(uniformBufferType != DescriptorType::kStorageBuffer ||
-             vulkanBuffer->bufferUsageFlags() | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 
     // We expect to have up to 2 descriptors within this set. Fill out DescriptorData (for
     // interfacing with backend-agnostic graphite calls) and dynamic offset information for each
@@ -1411,28 +1531,52 @@ void VulkanCommandBuffer::bindUniformBuffers() {
     skia_private::STArray<2, DescriptorData> uniformDescriptorData;
     skia_private::STArray<2, uint32_t> dynamicOffsets;
 
-    uniformDescriptorData.push_back({
-            uniformBufferType,
-            /*count=*/1,
-            Pipeline::kCombinedUniformIndex,
-            PipelineStageFlags::kVertexShader | PipelineStageFlags::kFragmentShader });
-    dynamicOffsets.push_back(combinedUboInfo.fOffset);
+    const VulkanBuffer* vulkanBuffer = nullptr;
+    uint32_t combinedUboSize = 0;
+    if (hasCombinedUbo) {
+        const auto& combinedUboInfo = fUniformBuffersToBind[Pipeline::kCombinedUniformIndex];
+        vulkanBuffer = static_cast<const VulkanBuffer*>(combinedUboInfo.fBuffer);
+        combinedUboSize = combinedUboInfo.fSize;
 
-    if (fActiveGraphicsPipeline->usesStorageBuffer()) {
-        SkASSERT(fSharedContext->caps()->storageBufferSupport());
-        uniformDescriptorData.push_back({DescriptorType::kStorageBuffer,
-                                         /*count=*/1,
-                                         Pipeline::kStorageBufferIndex,
-                                         fActiveGraphicsPipeline->storageBufferStages()});
-        dynamicOffsets.push_back(fUniformBuffersToBind[Pipeline::kStorageBufferIndex].fOffset);
+        DescriptorType uniformBufferType =
+                fSharedContext->caps()->storageBufferSupport()
+                        ? DescriptorType::kStorageBufferDynamic
+                        : DescriptorType::kUniformBufferDynamic;
+
+        // If we determine that we should use storage buffers, we expect that the actual VkBuffer
+        // supports that usage.
+        SkASSERT(uniformBufferType != DescriptorType::kStorageBufferDynamic ||
+                 vulkanBuffer->bufferUsageFlags() | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+
+        uniformDescriptorData.push_back({
+                uniformBufferType,
+                /*count=*/1,
+                Pipeline::kCombinedUniformIndex,
+                PipelineStageFlags::kVertexShader | PipelineStageFlags::kFragmentShader });
+        dynamicOffsets.push_back(combinedUboInfo.fOffset);
+    }
+
+    if (hasStorageSlot) {
+        if (fSharedContext->caps()->storageBufferSupport()) {
+            uniformDescriptorData.push_back({DescriptorType::kStorageBufferDynamic,
+                                             /*count=*/1,
+                                             Pipeline::kStorageBufferIndex,
+                                             fActiveGraphicsPipeline->storageBufferStages()});
+            dynamicOffsets.push_back(fUniformBuffersToBind[Pipeline::kStorageBufferIndex].fOffset);
+        } else {
+            uniformDescriptorData.push_back({DescriptorType::kTexture,
+                                             /*count=*/1,
+                                             Pipeline::kStorageBufferIndex,
+                                             fActiveGraphicsPipeline->storageBufferStages()});
+        }
     }
 
     // Now obtain an actual descriptor set. In the case of using only one buffer, we can query
     // the VulkanBuffer for an existing cached set with the appropriate sizing and can avoid
     // performing an update call on the set. Otherwise, obtain a new set and update before binding.
     sk_sp<VulkanDescriptorSet> descSet;
-    if (hasStorageBuffer ||
-        !(descSet = vulkanBuffer->getCachedSingleBufferDescriptorSet(combinedUboInfo.fSize))) {
+    if (hasStorageSlot || !vulkanBuffer ||
+        !(descSet = vulkanBuffer->getCachedSingleBufferDescriptorSet(combinedUboSize))) {
 
         descSet = fResourceProvider->findOrCreateDescriptorSet(uniformDescriptorData);
         if (!descSet) {
@@ -1443,13 +1587,15 @@ void VulkanCommandBuffer::bindUniformBuffers() {
         // Update the set before binding.
         update_uniform_descriptor_set(uniformDescriptorData,
                                       fUniformBuffersToBind,
+                                      fBoundStorageFallbackTexture,
                                       *descSet->descriptorSet(),
+                                      fResourceProvider,
                                       fSharedContext);
 
         // If we ended up creating a new single-buffer descriptor set, cache it on the VulkanBuffer.
-        if (!hasStorageBuffer) {
+        if (!hasStorageSlot && vulkanBuffer) {
             const_cast<VulkanBuffer*>(vulkanBuffer)->
-                    addCachedSingleBufferDescriptorSet(combinedUboInfo.fSize, descSet);
+                    addCachedSingleBufferDescriptorSet(combinedUboSize, descSet);
         }
     }
 
@@ -1460,7 +1606,7 @@ void VulkanCommandBuffer::bindUniformBuffers() {
                                       Pipeline::kUniformBufferDescSetIndex,
                                       /*setCount=*/1,
                                       descSet->descriptorSet(),
-                                      uniformDescriptorData.size(),
+                                      dynamicOffsets.size(),
                                       dynamicOffsets.data()));
 
     this->trackResource(std::move(descSet));
@@ -1540,7 +1686,8 @@ void VulkanCommandBuffer::recordTextureAndSamplerDescSet(
                 // Embed immutable samplers into the descriptor set directly, which are held on the
                 // active graphics pipeline and can be indexed directly with `i`.
                 const Sampler* immutableSampler = fActiveGraphicsPipeline->immutableSampler(i);
-                SkASSERT(SkToBool(immutableSampler) == command->fSamplers[i].isImmutable());
+                SkASSERT(SkToBool(immutableSampler) ==
+                         SK_UNSAFE_TODO(command->fSamplers[i].isImmutable()));
                 descriptors.push_back({DescriptorType::kCombinedTextureSampler,
                                        /*count=*/1,
                                        /*bindingIdx=*/i,
@@ -1570,7 +1717,8 @@ void VulkanCommandBuffer::recordTextureAndSamplerDescSet(
         TArray<VkDescriptorImageInfo> descriptorImageInfos(numTexSamplers);
         if (command) {
             for (int i = 0; i < command->fNumTexSamplers; ++i) {
-                auto texture = static_cast<const VulkanTexture*>(command->fTextures[i]->texture());
+                auto texture = static_cast<const VulkanTexture*>(
+                        SK_UNSAFE_TODO(command->fTextures[i]->texture()));
                 // TODO(b/294198324): Investigate the root cause for null texture or samplers on
                 // Ubuntu QuadP400 GPU
                 if (!texture) {
@@ -1579,13 +1727,13 @@ void VulkanCommandBuffer::recordTextureAndSamplerDescSet(
                     return;
                 }
 
-                if (command->fSamplers[i].isImmutable()) {
+                if (SK_UNSAFE_TODO(command->fSamplers[i].isImmutable())) {
                     populate_write_info(set.get(), descriptorImageInfos, writeDescriptorSets,
                                         texture, /*sampler=*/nullptr, i);
                 } else {
                     auto sampler = static_cast<const VulkanSampler*>(
                             fSharedContext->globalCache()->getDynamicSampler(
-                                    command->fSamplers[i]));
+                                    SK_UNSAFE_TODO(command->fSamplers[i])));
                     // b/294198324, see above
                     if (!sampler) {
                         SKIA_LOG_E("Invalid dynamic sampler.");
@@ -1757,7 +1905,203 @@ void VulkanCommandBuffer::drawIndexedIndirect(PrimitiveType) {
                                        /*stride=*/0));
 }
 
-bool VulkanCommandBuffer::onAddComputePass(DispatchGroupSpan) { return false; }
+bool VulkanCommandBuffer::bindDispatchResources(const DispatchGroup& group,
+                                                const DispatchGroup::Dispatch& dispatch) {
+    SkASSERT(fActiveComputePipeline);
+
+    if (dispatch.fBindings.empty()) {
+        return true;
+    }
+
+    sk_sp<VulkanDescriptorSet> descSet =
+            fResourceProvider->findOrCreateDescriptorSet(fActiveComputePipeline->descriptorData());
+    if (!descSet) {
+        SKIA_LOG_E("Unable to find or create compute descriptor set");
+        return false;
+    }
+
+    struct BindingWrite {
+        VkDescriptorType fType = VK_DESCRIPTOR_TYPE_MAX_ENUM;
+        VkDescriptorBufferInfo fBufferInfo = {};
+        VkDescriptorImageInfo fImageInfo = {};
+        bool fHasBuffer = false;
+        bool fHasTexture = false;
+        bool fHasSampler = false;
+    };
+
+    size_t numBindings = fActiveComputePipeline->descriptorData().size();
+    constexpr int kInlineBindings = 8;
+    STArray<kInlineBindings, BindingWrite> bindingWrites;
+    bindingWrites.resize(numBindings);
+    for (size_t i = 0; i < numBindings; ++i) {
+        bindingWrites[i].fType = fActiveComputePipeline->bindingType(i);
+    }
+
+    for (const ResourceBinding& binding : dispatch.fBindings) {
+        SkASSERT(binding.fIndex < SkTo<uint32_t>(bindingWrites.size()));
+        BindingWrite& bWrite = bindingWrites[binding.fIndex];
+
+        if (const BindBufferInfo* buffer = std::get_if<BindBufferInfo>(&binding.fResource)) {
+            if (!buffer->fBuffer) {
+                SKIA_LOG_E("Encountered null buffer binding for compute dispatch");
+                return false;
+            }
+            SkASSERT(buffer->fSize > 0);
+#if defined(SK_DEBUG)
+            if (bWrite.fType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
+                SkASSERT(buffer->fSize <= fSharedContext->vulkanCaps().maxUniformBufferRange());
+            } else if (bWrite.fType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
+                SkASSERT(buffer->fSize <= fSharedContext->vulkanCaps().maxStorageBufferRange());
+            }
+#endif
+            const auto* vkBuffer = static_cast<const VulkanBuffer*>(buffer->fBuffer);
+            bWrite.fBufferInfo.buffer = vkBuffer->vkBuffer();
+            bWrite.fBufferInfo.offset = buffer->fOffset;
+            bWrite.fBufferInfo.range = buffer->fSize;
+            bWrite.fHasBuffer = true;
+            VkAccessFlags accessFlags = fActiveComputePipeline->bufferAccessFlags(binding.fIndex);
+            SkASSERT(accessFlags != 0);
+            vkBuffer->setBufferAccess(this, accessFlags, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+        } else if (const TextureIndex* texIdx = std::get_if<TextureIndex>(&binding.fResource)) {
+            const auto* texture =
+                    static_cast<const VulkanTexture*>(group.getTexture(texIdx->fValue));
+            SkASSERT(texture);
+            if (bWrite.fType == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
+                const_cast<VulkanTexture*>(texture)->setImageLayout(
+                        this,
+                        VK_IMAGE_LAYOUT_GENERAL,
+                        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
+                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+                bWrite.fImageInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+            } else {
+                SkASSERT(bWrite.fType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE ||
+                         bWrite.fType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+                const_cast<VulkanTexture*>(texture)->setImageLayout(
+                        this,
+                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                        VK_ACCESS_SHADER_READ_BIT,
+                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+                bWrite.fImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            }
+            bWrite.fImageInfo.imageView =
+                    texture->getImageView(VulkanImageView::Usage::kShaderInput)->imageView();
+            bWrite.fHasTexture = true;
+        } else if (const SamplerIndex* samplerIdx = std::get_if<SamplerIndex>(&binding.fResource)) {
+            const auto* sampler =
+                    static_cast<const VulkanSampler*>(group.getSampler(samplerIdx->fValue));
+            SkASSERT(sampler);
+            bWrite.fImageInfo.sampler = sampler->vkSampler();
+            bWrite.fHasSampler = true;
+        }
+    }
+
+    STArray<kInlineBindings, VkWriteDescriptorSet> writes;
+    writes.reserve_exact(bindingWrites.size());
+    const auto& descData = fActiveComputePipeline->descriptorData();
+    for (int i = 0; i < bindingWrites.size(); ++i) {
+        BindingWrite& bWrite = bindingWrites[i];
+        VkWriteDescriptorSet write = {};
+        write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        write.dstSet = *descSet->descriptorSet();
+        write.dstBinding = descData[i].fBindingIndex;
+        write.dstArrayElement = 0;
+        write.descriptorCount = 1;
+        write.descriptorType = bWrite.fType;
+
+        if (bWrite.fHasBuffer) {
+            write.pBufferInfo = &bWrite.fBufferInfo;
+            writes.push_back(write);
+        } else if (bWrite.fHasTexture || bWrite.fHasSampler) {
+            SkASSERT(bWrite.fType != VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER ||
+                     (bWrite.fHasTexture && bWrite.fHasSampler));
+            write.pImageInfo = &bWrite.fImageInfo;
+            writes.push_back(write);
+        }
+    }
+
+    if (!writes.empty()) {
+        VULKAN_CALL(fSharedContext->interface(),
+                    UpdateDescriptorSets(fSharedContext->device(),
+                                         writes.size(),
+                                         writes.data(),
+                                         0,
+                                         nullptr));
+    }
+
+    VULKAN_CALL(fSharedContext->interface(),
+                CmdBindDescriptorSets(fPrimaryCommandBuffer,
+                                      VK_PIPELINE_BIND_POINT_COMPUTE,
+                                      fActiveComputePipeline->vkPipelineLayout(),
+                                      0,
+                                      1,
+                                      descSet->descriptorSet(),
+                                      0,
+                                      nullptr));
+
+    this->trackResource(std::move(descSet));
+    return true;
+}
+
+bool VulkanCommandBuffer::onAddComputePass(DispatchGroupSpan groups) {
+    for (const auto& group : groups) {
+        group->addResourceRefs(this);
+        for (const auto& dispatch : group->dispatches()) {
+            const ComputePipeline* pipeline = group->getPipeline(dispatch.fPipelineIndex);
+            if (!pipeline) {
+                fActiveComputePipeline = nullptr;
+                return false;
+            }
+            const auto* vkComputePipeline = static_cast<const VulkanComputePipeline*>(pipeline);
+            if (fActiveComputePipeline != vkComputePipeline) {
+                fActiveComputePipeline = vkComputePipeline;
+                VULKAN_CALL(fSharedContext->interface(),
+                            CmdBindPipeline(fPrimaryCommandBuffer,
+                                            VK_PIPELINE_BIND_POINT_COMPUTE,
+                                            vkComputePipeline->vkPipeline()));
+            }
+
+            if (!this->bindDispatchResources(*group, dispatch)) {
+                fActiveComputePipeline = nullptr;
+                return false;
+            }
+
+            if (const BindBufferInfo* indirect =
+                        std::get_if<BindBufferInfo>(&dispatch.fGlobalSizeOrIndirect)) {
+                const auto* indirectBuffer = static_cast<const VulkanBuffer*>(indirect->fBuffer);
+                indirectBuffer->setBufferAccess(this,
+                                                VK_ACCESS_INDIRECT_COMMAND_READ_BIT,
+                                                VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT);
+            }
+
+            // TODO: Currently we submit pipeline barriers before each dispatch to ensure safety
+            // against RAW/WAW hazards. If a DispatchGroup contains independent dispatches that do
+            // not have data dependencies on each other, flushing barriers inside this inner loop
+            // could cause slight over-synchronization. We can optimize this in the future by
+            // batching barriers across independent dispatches.
+            this->submitPipelineBarriers();
+
+            if (const WorkgroupSize* globalSize =
+                        std::get_if<WorkgroupSize>(&dispatch.fGlobalSizeOrIndirect)) {
+                VULKAN_CALL(fSharedContext->interface(),
+                            CmdDispatch(fPrimaryCommandBuffer,
+                                        globalSize->fWidth,
+                                        globalSize->fHeight,
+                                        globalSize->fDepth));
+            } else {
+                SkASSERT(std::holds_alternative<BindBufferInfo>(dispatch.fGlobalSizeOrIndirect));
+                const BindBufferInfo& indirect =
+                        *std::get_if<BindBufferInfo>(&dispatch.fGlobalSizeOrIndirect);
+                const auto* indirectBuffer = static_cast<const VulkanBuffer*>(indirect.fBuffer);
+                VULKAN_CALL(fSharedContext->interface(),
+                            CmdDispatchIndirect(fPrimaryCommandBuffer,
+                                                indirectBuffer->vkBuffer(),
+                                                indirect.fOffset));
+            }
+        }
+    }
+    fActiveComputePipeline = nullptr;
+    return true;
+}
 
 bool VulkanCommandBuffer::onCopyBufferToBuffer(const Buffer* srcBuffer,
                                                size_t srcOffset,
@@ -1878,19 +2222,21 @@ bool VulkanCommandBuffer::onCopyBufferToTexture(const Buffer* buffer,
     for (int i = 0; i < count; ++i) {
         VkBufferImageCopy& region = regions.push_back();
         region = {};
-        region.bufferOffset = copyData[i].fBufferOffset;
+        region.bufferOffset = SK_UNSAFE_TODO(copyData[i].fBufferOffset);
         // copyData provides row length in bytes, but Vulkan expects bufferRowLength in texels.
         // For compressed this is the number of logical pixels not the number of blocks.
         region.bufferRowLength =
-                (uint32_t)((copyData[i].fBufferRowBytes/bytesPerBlock) * oneBlockDims.fWidth);
+                (uint32_t)((SK_UNSAFE_TODO(copyData[i].fBufferRowBytes) / bytesPerBlock) *
+                           oneBlockDims.fWidth);
         region.bufferImageHeight = 0; // Tightly packed
-        region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, copyData[i].fMipLevel, 0, 1 };
-        region.imageOffset = { copyData[i].fRect.left(),
-                               copyData[i].fRect.top(),
-                               /*z=*/0 };
-        region.imageExtent = { (uint32_t)copyData[i].fRect.width(),
-                               (uint32_t)copyData[i].fRect.height(),
-                               /*depth=*/1 };
+        region.imageSubresource = {
+                VK_IMAGE_ASPECT_COLOR_BIT, SK_UNSAFE_TODO(copyData[i].fMipLevel), 0, 1};
+        region.imageOffset = {SK_UNSAFE_TODO(copyData[i].fRect.left()),
+                              SK_UNSAFE_TODO(copyData[i].fRect.top()),
+                              /*z=*/0};
+        region.imageExtent = {(uint32_t)SK_UNSAFE_TODO(copyData[i].fRect.width()),
+                              (uint32_t)SK_UNSAFE_TODO(copyData[i].fRect.height()),
+                              /*depth=*/1};
     }
 
     // Enable editing of the destination texture so we can change its layout so it can be copied to.
@@ -1960,54 +2306,58 @@ bool VulkanCommandBuffer::onSynchronizeBufferToCpu(const Buffer* buffer, bool* o
     return true;
 }
 
-bool VulkanCommandBuffer::onClearBuffer(const Buffer*, size_t offset, size_t size) {
-    return false;
-}
+bool VulkanCommandBuffer::onClearBuffer(const Buffer* buffer, size_t offset, size_t size) {
+    SkASSERT(fActive);
+    SkASSERT(!fActiveRenderPass);
 
-void VulkanCommandBuffer::addBufferMemoryBarrier(const Resource* resource,
-                                                 VkPipelineStageFlags srcStageMask,
-                                                 VkPipelineStageFlags dstStageMask,
-                                                 VkBufferMemoryBarrier* barrier) {
-    SkASSERT(resource);
-    this->pipelineBarrier(resource,
-                          srcStageMask,
-                          dstStageMask,
-                          /*byRegion=*/false,
-                          kBufferMemory_BarrierType,
-                          barrier);
+    // Note: A requested clear of size 0 is treated as a no-op (matching Dawn and Metal).
+    // It must not be passed to vkCmdFillBuffer as VK_WHOLE_SIZE.
+    if (size == 0) {
+        return true;
+    }
+
+    SkASSERT(SkIsAlign4(offset));
+    SkASSERT(SkIsAlign4(size));
+
+    const auto* vkBuffer = static_cast<const VulkanBuffer*>(buffer);
+    SkASSERT(vkBuffer->bufferUsageFlags() & VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    SkASSERT(offset + size <= vkBuffer->size());
+
+    vkBuffer->setBufferAccess(this, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    this->submitPipelineBarriers();
+
+    VULKAN_CALL(fSharedContext->interface(),
+                CmdFillBuffer(fPrimaryCommandBuffer,
+                              vkBuffer->vkBuffer(),
+                              offset,
+                              size,
+                              0));
+
+    return true;
 }
 
 void VulkanCommandBuffer::addBufferMemoryBarrier(VkPipelineStageFlags srcStageMask,
                                                  VkPipelineStageFlags dstStageMask,
                                                  VkBufferMemoryBarrier* barrier) {
-    // We don't pass in a resource here to the command buffer. The command buffer only is using it
-    // to hold a ref, but every place where we add a buffer memory barrier we are doing some other
-    // command with the buffer on the command buffer. Thus those other commands will already cause
-    // the command buffer to be holding a ref to the buffer.
-    this->pipelineBarrier(/*resource=*/nullptr,
-                          srcStageMask,
+    this->pipelineBarrier(srcStageMask,
                           dstStageMask,
                           /*byRegion=*/false,
                           kBufferMemory_BarrierType,
                           barrier);
 }
 
-void VulkanCommandBuffer::addImageMemoryBarrier(const Resource* resource,
-                                                VkPipelineStageFlags srcStageMask,
+void VulkanCommandBuffer::addImageMemoryBarrier(VkPipelineStageFlags srcStageMask,
                                                 VkPipelineStageFlags dstStageMask,
                                                 bool byRegion,
                                                 VkImageMemoryBarrier* barrier) {
-    SkASSERT(resource);
-    this->pipelineBarrier(resource,
-                          srcStageMask,
+    this->pipelineBarrier(srcStageMask,
                           dstStageMask,
                           byRegion,
                           kImageMemory_BarrierType,
                           barrier);
 }
 
-void VulkanCommandBuffer::pipelineBarrier(const Resource* resource,
-                                          VkPipelineStageFlags srcStageMask,
+void VulkanCommandBuffer::pipelineBarrier(VkPipelineStageFlags srcStageMask,
                                           VkPipelineStageFlags dstStageMask,
                                           bool byRegion,
                                           PipelineBarrierType barrierType,

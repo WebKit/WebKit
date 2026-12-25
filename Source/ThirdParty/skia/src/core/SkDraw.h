@@ -17,6 +17,7 @@
 #include "include/core/SkStrokeRec.h"
 #include "include/core/SkSurfaceProps.h"
 #include "include/private/SkDebug.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/core/SkDrawTypes.h"
 #include "src/core/SkMask.h"
 #include "src/core/SkZip.h"
@@ -31,14 +32,14 @@ class SkMaskFilter;
 class SkMatrix;
 class SkMipmap;
 class SkPath;
-struct SkPathRaw;
 class SkRRect;
 class SkRasterClip;
 class SkShader;
 class SkVertices;
 struct SkIRect;
-struct SkPoint;
+struct SkPathRaw;
 struct SkPoint3;
+struct SkPoint;
 struct SkRSXform;
 struct SkRect;
 
@@ -49,7 +50,6 @@ class GlyphRunList;
 namespace skcpu {
 
 class GlyphRunListPainter;
-class ContextImpl;
 
 
 /** Helper function that creates a mask from a path and a required maskfilter.
@@ -106,6 +106,8 @@ public:
  */
 class Draw : public BitmapDevicePainter {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     Draw();
 
     void drawPaint(const SkPaint&) const;
@@ -250,8 +252,6 @@ public:
     const SkMatrix* fCTM{nullptr};             // required
     const SkRasterClip* fRC{nullptr};          // required
     const SkSurfaceProps* fProps{nullptr};     // optional
-
-    const ContextImpl* fCtx{nullptr};  // optional for now
 
 #ifdef SK_DEBUG
     void validate() const;

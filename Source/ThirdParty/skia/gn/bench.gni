@@ -93,7 +93,6 @@ bench_sources = [
   "$_bench/MorphologyBench.cpp",
   "$_bench/MutexBench.cpp",
   "$_bench/PDFBench.cpp",
-  "$_bench/ParagraphBench.cpp",
   "$_bench/PatchBench.cpp",
   "$_bench/PathBench.cpp",
   "$_bench/PathIterBench.cpp",
@@ -157,6 +156,7 @@ graphite_bench_sources = [
 
 sparse_strips_bench_sources = [
   "$_bench/graphite/sparse_strips/CoverageBench.cpp",
+  "$_bench/graphite/sparse_strips/CullBench.cpp",
   "$_bench/graphite/sparse_strips/FlattenBench.cpp",
   "$_bench/graphite/sparse_strips/TilerBench.cpp",
 ]

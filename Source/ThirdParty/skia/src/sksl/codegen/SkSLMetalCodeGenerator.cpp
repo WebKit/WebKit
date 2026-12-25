@@ -9,14 +9,17 @@
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
 #include "include/private/SkEnumBitMask.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTArray.h"
 #include "include/private/SkTo.h"
 #include "src/core/SkScopeExit.h"
 #include "src/core/SkTHash.h"
 #include "src/core/SkTraceEvent.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/sksl/SkSLAnalysis.h"
 #include "src/sksl/SkSLBuiltinTypes.h"
 #include "src/sksl/SkSLCompiler.h"
+#include "src/sksl/SkSLConstantFolder.h"
 #include "src/sksl/SkSLContext.h"
 #include "src/sksl/SkSLDefines.h"
 #include "src/sksl/SkSLErrorReporter.h"
@@ -352,7 +355,7 @@ protected:
     skia_private::THashSet<std::string> fHelpers;
     int fUniformBuffer = -1;
     std::string fRTFlipName;
-    const FunctionDeclaration* fCurrentFunction = nullptr;
+    raw_ptr<const FunctionDeclaration> fCurrentFunction = nullptr;
     int fSwizzleHelperCount = 0;
     static constexpr char kTextureSuffix[] = "_Tex";
     static constexpr char kSamplerSuffix[] = "_Smplr";
@@ -389,6 +392,8 @@ static const char* operator_name(Operator op) {
 
 class MetalCodeGenerator::GlobalStructVisitor {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     virtual ~GlobalStructVisitor() = default;
     virtual void visitInterfaceBlock(const InterfaceBlock& block, std::string_view blockName) {}
     virtual void visitTexture(const Type& type, std::string_view name) {}
@@ -399,6 +404,8 @@ public:
 
 class MetalCodeGenerator::ThreadgroupStructVisitor {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     virtual ~ThreadgroupStructVisitor() = default;
     virtual void visitNonconstantVariable(const Variable& var) = 0;
 };
@@ -537,7 +544,7 @@ void MetalCodeGenerator::writeExpression(const Expression& expr, Precedence pare
             this->writePostfixExpression(expr.as<PostfixExpression>(), parentPrecedence);
             break;
         case Expression::Kind::kSetting:
-            this->writeExpression(*expr.as<Setting>().toLiteral(fCaps), parentPrecedence);
+            this->writeExpression(*expr.as<Setting>().toLiteral(*fCaps), parentPrecedence);
             break;
         case Expression::Kind::kSwizzle:
             this->writeSwizzle(expr.as<Swizzle>());
@@ -930,7 +937,70 @@ void MetalCodeGenerator::writeScalarizedIntrinsicCall(const FunctionCall& c){
 
 bool MetalCodeGenerator::writeIntrinsicCall(const FunctionCall& c, IntrinsicKind kind) {
     const ExpressionArray& arguments = c.arguments();
+    if (IsSubgroupIntrinsic(kind) && !fCaps->fSubgroupSupport) {
+        fContext.fErrors->error(c.fPosition,
+                                "'" + std::string(c.function().name()) + "' not supported");
+        return true;
+    }
     switch (kind) {
+        // Metal calls subgroups "SIMD-groups".
+        case k_subgroupAll_IntrinsicKind:
+            // simd_all/simd_any are the direct equivalents: they are defined over the active
+            // threads, as in SPIR-V and WGSL.
+            this->write("simd_all");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupAny_IntrinsicKind:
+            this->write("simd_any");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupBallot_IntrinsicKind:
+            // simd_vote wraps a 64-bit mask (vote_t is ulong). Split it into the low two words of a
+            // uint4; SIMD-groups are at most 64 threads wide, so the high two words are zero.
+            this->write("uint4(as_type<uint2>(static_cast<simd_vote::vote_t>(simd_ballot(");
+            this->writeExpression(*arguments[0], Precedence::kSequence);
+            this->write("))), 0u, 0u)");
+            return true;
+        case k_subgroupBroadcast_IntrinsicKind: {
+            // The frontend guarantees a constant id.
+            SKSL_INT id;
+            SkAssertResult(ConstantFolder::GetConstantInt(*arguments[1], &id));
+            this->write("simd_broadcast(");
+            this->writeExpression(*arguments[0], Precedence::kSequence);
+            this->write(", ushort(" + std::to_string(id) + "))");
+            return true;
+        }
+        case k_subgroupBroadcastFirst_IntrinsicKind:
+            this->write("simd_broadcast_first");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupShuffle_IntrinsicKind:
+            this->write("simd_shuffle(");
+            this->writeExpression(*arguments[0], Precedence::kSequence);
+            this->write(", ushort(");
+            this->writeExpression(*arguments[1], Precedence::kSequence);
+            this->write("))");
+            return true;
+        case k_subgroupAdd_IntrinsicKind:
+            this->write("simd_sum");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupMin_IntrinsicKind:
+            this->write("simd_min");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupMax_IntrinsicKind:
+            this->write("simd_max");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupInclusiveAdd_IntrinsicKind:
+            this->write("simd_prefix_inclusive_sum");
+            this->writeArgumentList(arguments);
+            return true;
+        case k_subgroupExclusiveAdd_IntrinsicKind:
+            this->write("simd_prefix_exclusive_sum");
+            this->writeArgumentList(arguments);
+            return true;
         case k_textureRead_IntrinsicKind: {
             this->writeTextureTarget(*arguments[0]);
             this->write(".read(");
@@ -1425,7 +1495,7 @@ bool MetalCodeGenerator::writeIntrinsicCall(const FunctionCall& c, IntrinsicKind
             SkASSERT(c.function().mangledName() == "min" || c.function().mangledName() == "max" ||
                      c.function().mangledName() == "clamp");
             SkASSERT(!c.type().isMatrix());
-            if (fCaps.fVectorClampMinMaxSupport || !c.type().isVector()) {
+            if (fCaps->fVectorClampMinMaxSupport || !c.type().isVector()) {
                 this->writeSimpleIntrinsic(c);
             } else {
                 this->writeScalarizedIntrinsicCall(c);
@@ -1500,7 +1570,7 @@ void MetalCodeGenerator::assembleMatrixFromExpressions(const AnyConstructor& cto
     int argPosition = 0;
     auto args = ctor.argumentSpan();
 
-    static constexpr char kSwizzle[] = "xyzw";
+    static constexpr std::string_view kSwizzle = "xyzw";
     const char* separator = "";
     for (int c = 0; c < columns; ++c) {
         fExtraFunctions.printf("%s%s%d(", separator, matrixType.c_str(), rows);
@@ -1523,6 +1593,7 @@ void MetalCodeGenerator::assembleMatrixFromExpressions(const AnyConstructor& cto
                     case Type::TypeKind::kVector: {
                         fExtraFunctions.printf("x%zu.", argIndex);
                         do {
+                            SkASSERT(argPosition < (int)kSwizzle.size());
                             fExtraFunctions.write8(kSwizzle[argPosition]);
                             ++r;
                             ++argPosition;
@@ -1532,6 +1603,7 @@ void MetalCodeGenerator::assembleMatrixFromExpressions(const AnyConstructor& cto
                     case Type::TypeKind::kMatrix: {
                         fExtraFunctions.printf("x%zu[%d].", argIndex, argPosition / argType.rows());
                         do {
+                            SkASSERT(argPosition < (int)kSwizzle.size());
                             fExtraFunctions.write8(kSwizzle[argPosition]);
                             ++r;
                             ++argPosition;
@@ -1836,6 +1908,9 @@ static bool is_compute_builtin(const Variable& var) {
         case SK_LOCALINVOCATIONID_BUILTIN:
         case SK_GLOBALINVOCATIONID_BUILTIN:
         case SK_LOCALINVOCATIONINDEX_BUILTIN:
+        case SK_SUBGROUPSIZE_BUILTIN:
+        case SK_SUBGROUPID_BUILTIN:
+        case SK_SUBGROUPINVOCATIONID_BUILTIN:
             return true;
         default:
             break;
@@ -1881,6 +1956,11 @@ static bool is_in_globals(const Variable& var) {
 }
 
 void MetalCodeGenerator::writeVariableReference(const VariableReference& ref) {
+    if (IsSubgroupBuiltin(ref.variable()->layout().fBuiltin) && !fCaps->fSubgroupSupport) {
+        fContext.fErrors->error(ref.position(),
+                                "'" + std::string(ref.variable()->name()) + "' not supported");
+        return;
+    }
     switch (ref.variable()->layout().fBuiltin) {
         case SK_FRAGCOLOR_BUILTIN:
             this->write("_out.sk_FragColor");
@@ -1889,7 +1969,7 @@ void MetalCodeGenerator::writeVariableReference(const VariableReference& ref) {
             this->write("_out.sk_SampleMask");
             break;
         case SK_SECONDARYFRAGCOLOR_BUILTIN:
-            if (fCaps.fDualSourceBlendingSupport) {
+            if (fCaps->fDualSourceBlendingSupport) {
                 this->write("_out.sk_SecondaryFragColor");
             } else {
                 fContext.fErrors->error(ref.position(), "'sk_SecondaryFragColor' not supported");
@@ -1917,8 +1997,8 @@ void MetalCodeGenerator::writeVariableReference(const VariableReference& ref) {
             }
             break;
         case SK_LASTFRAGCOLOR_BUILTIN:
-            if (fCaps.fFBFetchColorName) {
-                this->write(fCaps.fFBFetchColorName);
+            if (fCaps->fFBFetchColorName) {
+                this->write(fCaps->fFBFetchColorName);
             } else {
                 fContext.fErrors->error(ref.position(), "'sk_LastFragColor' not supported");
             }
@@ -2569,31 +2649,31 @@ void MetalCodeGenerator::writeFunctionRequirementParams(const FunctionDeclaratio
 
 int MetalCodeGenerator::getUniformBinding(const Layout& layout) {
     return (layout.fBinding >= 0) ? layout.fBinding
-                                  : fProgram.fConfig->fSettings.fDefaultUniformBinding;
+                                  : fProgram->fConfig->fSettings.fDefaultUniformBinding;
 }
 
 int MetalCodeGenerator::getUniformSet(const Layout& layout) {
     return (layout.fSet >= 0) ? layout.fSet
-                              : fProgram.fConfig->fSettings.fDefaultUniformSet;
+                              : fProgram->fConfig->fSettings.fDefaultUniformSet;
 }
 
 bool MetalCodeGenerator::writeFunctionDeclaration(const FunctionDeclaration& f) {
-    fRTFlipName = (fProgram.fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None)
+    fRTFlipName = (fProgram->fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None)
                           ? "_globals._anonInterface0->" SKSL_RTFLIP_NAME
                           : "";
     const char* separator = "";
     if (f.isMain()) {
-        if (ProgramConfig::IsFragment(fProgram.fConfig->fKind)) {
+        if (ProgramConfig::IsFragment(fProgram->fConfig->fKind)) {
             this->write("fragment Outputs fragmentMain(");
-        } else if (ProgramConfig::IsVertex(fProgram.fConfig->fKind)) {
+        } else if (ProgramConfig::IsVertex(fProgram->fConfig->fKind)) {
             this->write("vertex Outputs vertexMain(");
-        } else if (ProgramConfig::IsCompute(fProgram.fConfig->fKind)) {
+        } else if (ProgramConfig::IsCompute(fProgram->fConfig->fKind)) {
             this->write("kernel void computeMain(");
         } else {
             fContext.fErrors->error(Position(), "unsupported kind of program");
             return false;
         }
-        if (!ProgramConfig::IsCompute(fProgram.fConfig->fKind)) {
+        if (!ProgramConfig::IsCompute(fProgram->fConfig->fKind)) {
             this->write("Inputs _in [[stage_in]]");
             separator = ", ";
         }
@@ -2603,7 +2683,7 @@ bool MetalCodeGenerator::writeFunctionDeclaration(const FunctionDeclaration& f) 
                         std::to_string(fUniformBuffer) + ")]]");
             separator = ", ";
         }
-        for (const ProgramElement* e : fProgram.elements()) {
+        for (const ProgramElement* e : fProgram->elements()) {
             if (e->is<GlobalVarDeclaration>()) {
                 const GlobalVarDeclaration& decls = e->as<GlobalVarDeclaration>();
                 const VarDeclaration& decl = decls.varDeclaration();
@@ -2643,7 +2723,7 @@ bool MetalCodeGenerator::writeFunctionDeclaration(const FunctionDeclaration& f) 
                         this->write(std::to_string(binding));
                         this->write(")]]");
                     }
-                } else if (ProgramConfig::IsCompute(fProgram.fConfig->fKind)) {
+                } else if (ProgramConfig::IsCompute(fProgram->fConfig->fKind)) {
                     std::string_view attr;
                     switch (var->layout().fBuiltin) {
                         case SK_NUMWORKGROUPS_BUILTIN:
@@ -2660,6 +2740,16 @@ bool MetalCodeGenerator::writeFunctionDeclaration(const FunctionDeclaration& f) 
                             break;
                         case SK_LOCALINVOCATIONINDEX_BUILTIN:
                             attr = " [[thread_index_in_threadgroup]]";
+                            break;
+                        // Metal calls subgroups "SIMD-groups".
+                        case SK_SUBGROUPSIZE_BUILTIN:
+                            attr = " [[threads_per_simdgroup]]";
+                            break;
+                        case SK_SUBGROUPID_BUILTIN:
+                            attr = " [[simdgroup_index_in_threadgroup]]";
+                            break;
+                        case SK_SUBGROUPINVOCATIONID_BUILTIN:
+                            attr = " [[thread_index_in_simdgroup]]";
                             break;
                         default:
                             break;
@@ -2692,8 +2782,8 @@ bool MetalCodeGenerator::writeFunctionDeclaration(const FunctionDeclaration& f) 
                 separator = ", ";
             }
         }
-        if (ProgramConfig::IsFragment(fProgram.fConfig->fKind)) {
-            if (fProgram.fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None &&
+        if (ProgramConfig::IsFragment(fProgram->fConfig->fKind)) {
+            if (fProgram->fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None &&
                 fInterfaceBlockNameMap.empty()) {
                 this->write(separator);
                 this->write("constant sksl_synthetic_uniforms& _anonInterface0 [[buffer(1)]]");
@@ -2705,12 +2795,12 @@ bool MetalCodeGenerator::writeFunctionDeclaration(const FunctionDeclaration& f) 
             if (this->requirements(f) & kSampleMaskIn_Requirement) {
                 this->write(", uint sk_SampleMaskIn [[sample_mask]]");
             }
-            if (fProgram.fInterface.fUseLastFragColor && fCaps.fFBFetchColorName) {
-                this->write(", half4 " + std::string(fCaps.fFBFetchColorName) +
+            if (fProgram->fInterface.fUseLastFragColor && fCaps->fFBFetchColorName) {
+                this->write(", half4 " + std::string(fCaps->fFBFetchColorName) +
                             " [[color(0)]]\n");
             }
             separator = ", ";
-        } else if (ProgramConfig::IsVertex(fProgram.fConfig->fKind)) {
+        } else if (ProgramConfig::IsVertex(fProgram->fConfig->fKind)) {
             this->write(separator);
             this->write("uint sk_VertexID [[vertex_id]], uint sk_InstanceID [[instance_id]]");
             separator = ", ";
@@ -2776,7 +2866,7 @@ void MetalCodeGenerator::writeComputeMainInputs() {
     // into an Input struct here, since the rest of the code expects the normal _in / _out pattern.
     this->write("Inputs _in = { ");
     const char* separator = "";
-    for (const ProgramElement* e : fProgram.elements()) {
+    for (const ProgramElement* e : fProgram->elements()) {
         if (e->is<GlobalVarDeclaration>()) {
             const GlobalVarDeclaration& decls = e->as<GlobalVarDeclaration>();
             const Variable* var = decls.varDeclaration().var();
@@ -2791,7 +2881,7 @@ void MetalCodeGenerator::writeComputeMainInputs() {
 }
 
 void MetalCodeGenerator::writeFunction(const FunctionDefinition& f) {
-    SkASSERT(!fProgram.fConfig->fSettings.fFragColorIsInOut);
+    SkASSERT(!fProgram->fConfig->fSettings.fFragColorIsInOut);
 
     if (!this->writeFunctionDeclaration(f.declaration())) {
         return;
@@ -2805,7 +2895,7 @@ void MetalCodeGenerator::writeFunction(const FunctionDefinition& f) {
     if (f.declaration().isMain()) {
         fIndentation++;
         this->writeGlobalInit();
-        if (ProgramConfig::IsCompute(fProgram.fConfig->fKind)) {
+        if (ProgramConfig::IsCompute(fProgram->fConfig->fKind)) {
             this->writeThreadgroupInit();
             this->writeComputeMainInputs();
         }
@@ -2842,7 +2932,7 @@ void MetalCodeGenerator::writeFunction(const FunctionDefinition& f) {
 }
 
 void MetalCodeGenerator::writeModifiers(ModifierFlags flags) {
-    if (ProgramConfig::IsCompute(fProgram.fConfig->fKind) &&
+    if (ProgramConfig::IsCompute(fProgram->fConfig->fKind) &&
         (flags & (ModifierFlag::kIn | ModifierFlag::kOut))) {
         this->write("device ");
     } else if (flags & ModifierFlag::kOut) {
@@ -2864,7 +2954,7 @@ void MetalCodeGenerator::writeInterfaceBlock(const InterfaceBlock& intf) {
     this->writeLine(" {");
     fIndentation++;
     this->writeFields(structType->fields(), structType->fPosition);
-    if (fProgram.fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None) {
+    if (fProgram->fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None) {
         this->writeLine("float2 " SKSL_RTFLIP_NAME ";");
     }
     fIndentation--;
@@ -3081,7 +3171,7 @@ void MetalCodeGenerator::writeDoStatement(const DoStatement& d) {
 }
 
 void MetalCodeGenerator::writeExpressionStatement(const ExpressionStatement& s) {
-    if (fProgram.fConfig->fSettings.fOptimize && !Analysis::HasSideEffects(*s.expression())) {
+    if (fProgram->fConfig->fSettings.fOptimize && !Analysis::HasSideEffects(*s.expression())) {
         // Don't emit dead expressions.
         return;
     }
@@ -3116,10 +3206,10 @@ void MetalCodeGenerator::writeSwitchStatement(const SwitchStatement& s) {
 
 void MetalCodeGenerator::writeReturnStatementFromMain() {
     // main functions in Metal return a magic _out parameter that doesn't exist in SkSL.
-    if (ProgramConfig::IsVertex(fProgram.fConfig->fKind) ||
-        ProgramConfig::IsFragment(fProgram.fConfig->fKind)) {
+    if (ProgramConfig::IsVertex(fProgram->fConfig->fKind) ||
+        ProgramConfig::IsFragment(fProgram->fConfig->fKind)) {
         this->write("return _out;");
-    } else if (ProgramConfig::IsCompute(fProgram.fConfig->fKind)) {
+    } else if (ProgramConfig::IsCompute(fProgram->fConfig->fKind)) {
         this->write("return;");
     } else {
         SkDEBUGFAIL("unsupported kind of program");
@@ -3194,13 +3284,13 @@ void MetalCodeGenerator::writeSampler2DPolyfill() {
     } visitor;
 
     visitor.fCodeGen = this;
-    visitor.fTextureBias = fProgram.fConfig->fSettings.fSharpenTextures ? kSharpenTexturesBias
+    visitor.fTextureBias = fProgram->fConfig->fSettings.fSharpenTextures ? kSharpenTexturesBias
                                                                         : 0.0f;
     this->visitGlobalStruct(&visitor);
 }
 
 void MetalCodeGenerator::writeUniformStruct() {
-    for (const ProgramElement* e : fProgram.elements()) {
+    for (const ProgramElement* e : fProgram->elements()) {
         if (e->is<GlobalVarDeclaration>()) {
             const GlobalVarDeclaration& decls = e->as<GlobalVarDeclaration>();
             const Variable& var = *decls.varDeclaration().var();
@@ -3231,8 +3321,8 @@ void MetalCodeGenerator::writeUniformStruct() {
 }
 
 void MetalCodeGenerator::writeInterpolatedAttributes(const Variable& var) {
-    SkASSERT((is_output(var) && ProgramConfig::IsVertex(fProgram.fConfig->fKind)) ||
-             (is_input(var) && ProgramConfig::IsFragment(fProgram.fConfig->fKind)));
+    SkASSERT((is_output(var) && ProgramConfig::IsVertex(fProgram->fConfig->fKind)) ||
+             (is_input(var) && ProgramConfig::IsFragment(fProgram->fConfig->fKind)));
     // Always include the location
     this->write(" [[user(locn");
     this->write(std::to_string(var.layout().fLocation));
@@ -3249,13 +3339,13 @@ void MetalCodeGenerator::writeInterpolatedAttributes(const Variable& var) {
 
 void MetalCodeGenerator::writeInputStruct() {
     this->write("struct Inputs {\n");
-    for (const ProgramElement* e : fProgram.elements()) {
+    for (const ProgramElement* e : fProgram->elements()) {
         if (e->is<GlobalVarDeclaration>()) {
             const GlobalVarDeclaration& decls = e->as<GlobalVarDeclaration>();
             const Variable& var = *decls.varDeclaration().var();
             if (is_input(var)) {
                 this->write("    ");
-                if (ProgramConfig::IsCompute(fProgram.fConfig->fKind) &&
+                if (ProgramConfig::IsCompute(fProgram->fConfig->fKind) &&
                     needs_address_space(var.type(), var.modifierFlags())) {
                     // TODO: address space support
                     this->write("device ");
@@ -3267,10 +3357,10 @@ void MetalCodeGenerator::writeInputStruct() {
                 this->write(" ");
                 this->writeName(var.mangledName());
                 if (-1 != var.layout().fLocation) {
-                    if (ProgramConfig::IsVertex(fProgram.fConfig->fKind)) {
+                    if (ProgramConfig::IsVertex(fProgram->fConfig->fKind)) {
                         this->write("  [[attribute(" + std::to_string(var.layout().fLocation) +
                                     ")]]");
-                    } else if (ProgramConfig::IsFragment(fProgram.fConfig->fKind)) {
+                    } else if (ProgramConfig::IsFragment(fProgram->fConfig->fKind)) {
                         // Write attributes for the fragment input that are consistent with
                         // what's annotated on the vertex output.
                         this->writeInterpolatedAttributes(var);
@@ -3285,15 +3375,15 @@ void MetalCodeGenerator::writeInputStruct() {
 
 void MetalCodeGenerator::writeOutputStruct() {
     this->write("struct Outputs {\n");
-    if (ProgramConfig::IsVertex(fProgram.fConfig->fKind)) {
+    if (ProgramConfig::IsVertex(fProgram->fConfig->fKind)) {
         this->write("    float4 sk_Position [[position]];\n");
-    } else if (ProgramConfig::IsFragment(fProgram.fConfig->fKind)) {
+    } else if (ProgramConfig::IsFragment(fProgram->fConfig->fKind)) {
         this->write("    half4 sk_FragColor [[color(0)]];\n");
-        if (fProgram.fInterface.fOutputSecondaryColor) {
+        if (fProgram->fInterface.fOutputSecondaryColor) {
             this->write("    half4 sk_SecondaryFragColor [[color(0), index(1)]];\n");
         }
     }
-    for (const ProgramElement* e : fProgram.elements()) {
+    for (const ProgramElement* e : fProgram->elements()) {
         if (e->is<GlobalVarDeclaration>()) {
             const GlobalVarDeclaration& decls = e->as<GlobalVarDeclaration>();
             const Variable& var = *decls.varDeclaration().var();
@@ -3303,13 +3393,13 @@ void MetalCodeGenerator::writeOutputStruct() {
             }
             if (is_output(var)) {
                 this->write("    ");
-                if (ProgramConfig::IsCompute(fProgram.fConfig->fKind) &&
+                if (ProgramConfig::IsCompute(fProgram->fConfig->fKind) &&
                     needs_address_space(var.type(), var.modifierFlags())) {
                     // TODO: address space support
                     this->write("device ");
                 }
                 this->writeType(var.type());
-                if (ProgramConfig::IsCompute(fProgram.fConfig->fKind) &&
+                if (ProgramConfig::IsCompute(fProgram->fConfig->fKind) &&
                     pass_by_reference(var.type(), var.modifierFlags())) {
                     this->write("&");
                 }
@@ -3317,15 +3407,15 @@ void MetalCodeGenerator::writeOutputStruct() {
                 this->writeName(var.mangledName());
 
                 int location = var.layout().fLocation;
-                if (!ProgramConfig::IsCompute(fProgram.fConfig->fKind) && location < 0 &&
+                if (!ProgramConfig::IsCompute(fProgram->fConfig->fKind) && location < 0 &&
                         var.type().typeKind() != Type::TypeKind::kTexture) {
                     fContext.fErrors->error(var.fPosition,
                                             "Metal out variables must have 'layout(location=...)'");
-                } else if (ProgramConfig::IsVertex(fProgram.fConfig->fKind)) {
+                } else if (ProgramConfig::IsVertex(fProgram->fConfig->fKind)) {
                     // Write attributes for the vertex output that are consistent with what's
                     // annotated on the fragment input.
                     this->writeInterpolatedAttributes(var);
-                } else if (ProgramConfig::IsFragment(fProgram.fConfig->fKind)) {
+                } else if (ProgramConfig::IsFragment(fProgram->fConfig->fKind)) {
                     this->write(" [[color(" + std::to_string(location) + ")");
                     int colorIndex = var.layout().fIndex;
                     if (colorIndex) {
@@ -3337,7 +3427,7 @@ void MetalCodeGenerator::writeOutputStruct() {
             }
         }
     }
-    if (ProgramConfig::IsVertex(fProgram.fConfig->fKind)) {
+    if (ProgramConfig::IsVertex(fProgram->fConfig->fKind)) {
         this->write("    float sk_PointSize [[point_size]];\n");
     }
     this->write("};\n");
@@ -3345,14 +3435,14 @@ void MetalCodeGenerator::writeOutputStruct() {
 
 void MetalCodeGenerator::writeInterfaceBlocks() {
     bool wroteInterfaceBlock = false;
-    for (const ProgramElement* e : fProgram.elements()) {
+    for (const ProgramElement* e : fProgram->elements()) {
         if (e->is<InterfaceBlock>()) {
             this->writeInterfaceBlock(e->as<InterfaceBlock>());
             wroteInterfaceBlock = true;
         }
     }
     if (!wroteInterfaceBlock &&
-        fProgram.fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None) {
+        fProgram->fInterface.fRTFlipUniform != Program::Interface::kRTFlip_None) {
         this->writeLine("struct sksl_synthetic_uniforms {"
                         "float2 " SKSL_RTFLIP_NAME ";"
                         "};");
@@ -3360,7 +3450,7 @@ void MetalCodeGenerator::writeInterfaceBlocks() {
 }
 
 void MetalCodeGenerator::writeStructDefinitions() {
-    for (const ProgramElement* e : fProgram.elements()) {
+    for (const ProgramElement* e : fProgram->elements()) {
         if (e->is<StructDefinition>()) {
             this->writeStructDefinition(e->as<StructDefinition>());
         }
@@ -3384,7 +3474,7 @@ void MetalCodeGenerator::writeConstantVariables() {
 }
 
 void MetalCodeGenerator::visitGlobalStruct(GlobalStructVisitor* visitor) {
-    for (const ProgramElement* element : fProgram.elements()) {
+    for (const ProgramElement* element : fProgram->elements()) {
         if (element->is<InterfaceBlock>()) {
             const auto* ib = &element->as<InterfaceBlock>();
             if (ib->typeName() != "sk_PerVertex") {
@@ -3541,7 +3631,7 @@ void MetalCodeGenerator::writeGlobalInit() {
 }
 
 void MetalCodeGenerator::visitThreadgroupStruct(ThreadgroupStructVisitor* visitor) {
-    for (const ProgramElement* element : fProgram.elements()) {
+    for (const ProgramElement* element : fProgram->elements()) {
         if (!element->is<GlobalVarDeclaration>()) {
             continue;
         }
@@ -3717,7 +3807,7 @@ MetalCodeGenerator::Requirements MetalCodeGenerator::requirements(const Function
     Requirements* found = fRequirements.find(&f);
     if (!found) {
         fRequirements.set(&f, kNo_Requirements);
-        for (const ProgramElement* e : fProgram.elements()) {
+        for (const ProgramElement* e : fProgram->elements()) {
             if (e->is<FunctionDefinition>()) {
                 const FunctionDefinition& def = e->as<FunctionDefinition>();
                 if (&def.declaration() == &f) {
@@ -3745,7 +3835,7 @@ bool MetalCodeGenerator::generateCode() {
         this->writeStructDefinitions();
         this->writeUniformStruct();
         this->writeInputStruct();
-        if (!ProgramConfig::IsCompute(fProgram.fConfig->fKind)) {
+        if (!ProgramConfig::IsCompute(fProgram->fConfig->fKind)) {
             this->writeOutputStruct();
         }
         this->writeInterfaceBlocks();
@@ -3753,7 +3843,7 @@ bool MetalCodeGenerator::generateCode() {
         this->writeThreadgroupStruct();
 
         // Emit prototypes for every built-in function; these aren't always added in perfect order.
-        for (const ProgramElement* e : fProgram.fSharedElements) {
+        for (const ProgramElement* e : fProgram->fSharedElements) {
             if (e->is<FunctionDefinition>()) {
                 this->writeFunctionDeclaration(e->as<FunctionDefinition>().declaration());
                 this->writeLine(";");
@@ -3764,7 +3854,7 @@ bool MetalCodeGenerator::generateCode() {
     {
         AutoOutputStream outputToBody(this, &body, &fIndentation);
 
-        for (const ProgramElement* e : fProgram.elements()) {
+        for (const ProgramElement* e : fProgram->elements()) {
             this->writeProgramElement(*e);
         }
     }

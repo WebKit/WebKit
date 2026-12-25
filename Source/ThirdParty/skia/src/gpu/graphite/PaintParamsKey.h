@@ -10,10 +10,13 @@
 
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkMacros.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTArray.h"
 #include "src/core/SkChecksum.h"
 #include "src/gpu/graphite/BuiltInCodeSnippetID.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <limits>
 #include <cstring> // for memcmp
@@ -40,6 +43,8 @@ enum class RootBlockType : int32_t {
 };
 
 struct RootNodesInfo {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     const ShaderNode* fSrcColor = nullptr;
     const ShaderNode* fFinalBlend = nullptr;
     const ShaderNode* fClip = nullptr;
@@ -128,7 +133,8 @@ public:
                                const ShaderCodeDictionary*,
                                const RuntimeEffectDictionary*,
                                SkArenaAlloc*,
-                               int availableVaryings) const;
+                               int availableVaryings,
+                               bool canLiftCoords) const;
 
     // Converts the key to a structured list of snippet information for debugging or labeling
     // purposes.
@@ -140,7 +146,7 @@ public:
 
     bool operator==(const PaintParamsKey& that) const {
         return fData.size() == that.fData.size() &&
-               !memcmp(fData.data(), that.fData.data(), fData.size());
+               SK_UNSAFE_TODO(!memcmp(fData.data(), that.fData.data(), fData.size_bytes()));
     }
     bool operator!=(const PaintParamsKey& that) const { return !(*this == that); }
 
@@ -343,7 +349,7 @@ private:
         int fDataSize = -1;
     };
 
-    const ShaderCodeDictionary* fDict;
+    raw_ptr<const ShaderCodeDictionary> fDict;
     skia_private::TArray<StackFrame> fStack;
     bool fLocked = false;
 #endif
@@ -351,6 +357,8 @@ private:
 
 class AutoLockBuilderAsKey {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     AutoLockBuilderAsKey(PaintParamsKeyBuilder* builder)
             : fBuilder(builder)
             , fKey(builder->lockAsKey()) {}

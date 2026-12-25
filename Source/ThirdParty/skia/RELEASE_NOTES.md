@@ -2,6 +2,61 @@ Skia Graphics Release Notes
 
 This file includes a list of high level updates for each milestone release.
 
+Milestone 159
+-------------
+  * SkYUVAInfo::PlaneConfig::kYUYV, a packed 4:2:2 single-plane YUV config, now holds one 4-channel texel per 2x1 block of pixels (previously one 2-channel texel per pixel): channels 0..3 hold (Y0, U, Y1, V) for each pixel pair, at half the image's horizontal texel dimensions. This matches the documented DXGI view alias for packed 10-bit 4:2:2 textures (e.g. DXGI_FORMAT_Y210 viewed as R16G16B16A16_UNORM, or the GL_RGBA16_EXT image ANGLE exposes for such client buffers), so such textures can be wrapped in SkImages via the existing YUVA machinery. The config is guarded by SK_ENABLE_YUVA_PACKED_422, which is off by default; embedders opt in via SkUserConfig.h.
+  * Skia can now be built for WebAssembly SIMD128 by setting the GN arg `skia_wasm_simd = true`.
+    The CPU raster pipeline then runs four pixels per stage and enables its lowp stages, instead of
+    running one pixel at a time. Such builds need WebAssembly SIMD in the browser (Chrome 91,
+    Firefox 89, Safari 16.4).
+
+* * *
+
+Milestone 158
+-------------
+  * Added `fHdrMetadata` (`const skhdr::Metadata*`) to `SkJpegEncoder::Options`, `SkPngRustEncoder::Options`, and `SkWebpEncoder::Options`, and changed `SkPngEncoder::Options::fHdrMetadata` to `const skhdr::Metadata*`. When provided, the HDR metadata is embedded into the encoded image's ICC profile.
+  * The SkExecutor class is now templated so it can support different work submission models.
+
+    The prior std::function-based model is preserved as SkFunctionalExecutor and SkExecutor.
+
+    A new callback-style model is now supported with SkCallbackExecutor.
+
+    The new SK_GRAPHITE_USE_CALLBACK_EXECUTOR #define can be used to make Graphite take an SkCallbackExecutor in its ContextOptions. Ganesh continues to take an SkFunctionalExecutor.
+  * SkWebpEncoder::Options has a new fMethod field that sets the libwebp compression method (0-6). It defaults to -1, which keeps the previous behavior.
+
+* * *
+
+Milestone 157
+-------------
+  * Graphite now requires >= iOS 14.0. This was the first iOS version in which some required C++20 features were added.
+  * SkYUVAInfo::PlaneConfig gains kYUYV, a packed 4:2:2 single-plane YUV config whose plane holds one 2-channel texel per pixel: the pixel's own luma plus the chroma sample shared with its horizontal pair (U in even texels, V in odd texels). This allows wrapping packed 10-bit 4:2:2 textures (e.g. DXGI_FORMAT_Y210 exposed through an aliased R16G16 view) in SkImages via the existing YUVA machinery. The config is guarded by SK_ENABLE_YUVA_PACKED_422, which is off by default; embedders opt in via SkUserConfig.h.
+  * Skia no longer provides default SkExecutor implementations and the corresponding factories have been removed from SkExecutor.h.
+
+    Clients wishing to accelerate their applications with threading should implement their own SkExecutor-derived classes.
+  * Added the optional `SK_ASSUME_SINGLE_GANESH_CONTEXT` build define. Clients that guarantee at
+    most one `GrDirectContext` is in use per process may define it to skip the spinlock that protects
+    Ganesh's global `GrProcessor` memory pool. This replaces the previous behavior where the lock
+    was implicitly disabled by `SK_BUILD_FOR_ANDROID_FRAMEWORK`.
+
+* * *
+
+Milestone 156
+-------------
+
+* * *
+
+Milestone 155
+-------------
+  * The error handling associated with Ganesh's GrDirectContext flushing has been updated. Instead of returning a GrSemaphoresSubmitted value which conflates semaphore submission and flush success, a new FlushResult struct is returned - which explicitly separates the two concerns. FlushResult has an implicit cast which allows clients to still use the old GrSemaphoresSubmitted-based API.
+  * `skcpu::Context`, `skcpu::Recorder`, `GrRecordingContext::makeCPURecorder()`, and `skgpu::graphite::Context::makeCPURecorder()` have been removed.
+
+* * *
+
+Milestone 154
+-------------
+
+* * *
+
 Milestone 153
 -------------
   * `SkLogHandler` has been added as a global callback interface to intercept Skia's internal logs. Clients can implement this interface and install it via `SkLogHandler::SetInstance` to receive all messages generated through the `SKIA_LOG` macros. `SkLogHandler` uses `sk_sp` for shared ownership, allowing clients to maintain a reference to the handler.

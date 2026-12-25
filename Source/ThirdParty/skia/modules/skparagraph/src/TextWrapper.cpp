@@ -2,10 +2,41 @@
 #include "modules/skparagraph/src/ParagraphImpl.h"
 #include "modules/skparagraph/src/TextWrapper.h"
 
+#include "include/core/SkFont.h"
+#include "include/private/SkTemplates.h"
+
 namespace skia {
 namespace textlayout {
 
 namespace {
+// The width of the hyphen drawn when the line breaks after cluster, or 0 if none is drawn.
+// A soft hyphen that ends the text never breaks a line
+SkScalar softHyphenWidth(ParagraphImpl* owner, const SkString* softHyphen, const Cluster* cluster) {
+    if (softHyphen == nullptr || !cluster->isSoftHyphen() ||
+        cluster->textRange().end >= owner->text().size()) {
+        return 0;
+    }
+    const SkFont& font = cluster->run(owner).font();
+    skia_private::AutoSTArray<8, SkGlyphID> glyphs(softHyphen->size());
+    size_t glyphCount = font.textToGlyphs(
+            softHyphen->c_str(), softHyphen->size(), SkTextEncoding::kUTF8, glyphs);
+    bool resolved = glyphCount > 0;
+    for (size_t i = 0; i < glyphCount; ++i) {
+        if (glyphs[i] == 0) {
+            resolved = false;
+            break;
+        }
+    }
+    if (resolved) {
+        return font.measureText(softHyphen->c_str(), softHyphen->size(), SkTextEncoding::kUTF8);
+    }
+    // When the cluster's font lacks a glyph for the hyphen string, shape with font fallback
+    // matching TextLine::createSoftHyphen so reserved and intrinsic widths match the drawn hyphen
+    auto hyphenRun = TextLine::ShapeString(
+            owner, owner->findAllBlocks(cluster->textRange()), *softHyphen, cluster);
+    return hyphenRun ? hyphenRun->advance().fX : 0;
+}
+
 struct LineBreakerWithLittleRounding {
     LineBreakerWithLittleRounding(SkScalar maxWidth, bool applyRoundingHack)
         : fLower(maxWidth - 0.25f)
@@ -49,71 +80,125 @@ struct LineBreakerWithLittleRounding {
 
 // Since we allow cluster clipping when they don't fit
 // we have to work with stretches - parts of clusters
-void TextWrapper::lookAhead(SkScalar maxWidth, Cluster* endOfClusters, bool applyRoundingHack) {
+void TextWrapper::lookAhead(SkScalar maxWidth,
+                            Cluster* endOfClusters,
+                            bool applyRoundingHack,
+                            const SkString* softHyphen,
+                            bool lineMayEllipsize) {
 
     reset();
     fEndLine.metrics().clean();
-    fWords.startFrom(fEndLine.startCluster(), fEndLine.startPos());
-    fClusters.startFrom(fEndLine.startCluster(), fEndLine.startPos());
-    fClip.startFrom(fEndLine.startCluster(), fEndLine.startPos());
+    fWords.startFrom(fParent, fEndLine.startCluster(), fEndLine.startPos());
+    fClusters.startFrom(fParent, fEndLine.startCluster(), fEndLine.startPos());
+    fClip.startFrom(fParent, fEndLine.startCluster(), fEndLine.startPos());
 
     LineBreakerWithLittleRounding breaker(maxWidth, applyRoundingHack);
     Cluster* nextNonBreakingSpace = nullptr;
+    // A line that breaks at a soft hyphen also draws the hyphen, so that break only fits if the
+    // hyphen does too. When the last break opportunity is a soft hyphen that doesn't fit with its
+    // hyphen, remember the words before it: if the line has to end there, end it before instead.
+    // (Like browsers, keep the soft hyphen break if there's no earlier opportunity on the line.)
+    bool softHyphenBreakTooWide = false;
+    TextStretch wordsBeforeSoftHyphen;
+    bool brokeForWidth = false;
     for (auto cluster = fEndLine.endCluster(); cluster < endOfClusters; ++cluster) {
         if (cluster->isHardBreak()) {
         } else if (
                 // TODO: Trying to deal with flutter rounding problem. Must be removed...
-                SkScalar width = fWords.width() + fClusters.width() + cluster->width();
+                // At word end maxIntrinsicWidth sums fWords + (fClusters + cluster); group the
+                // check the same way so rounding matches and layout(maxIntrinsicWidth) fits
+                SkScalar width = fWords.width() + (fClusters.width() + cluster->width());
                 breaker.breakLine(width)) {
             if (cluster->isWhitespaceBreak()) {
                 // It's the end of the word
-                fClusters.extend(cluster);
+                fClusters.extend(fParent, cluster);
                 fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, this->getClustersTrimmedWidth());
                 fWords.extend(fClusters);
+                softHyphenBreakTooWide = false;
                 continue;
-            } else if (cluster->run().isPlaceholder()) {
+            } else if (cluster->run(fParent).isPlaceholder()) {
                 if (!fClusters.empty()) {
                     // Placeholder ends the previous word
                     fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, this->getClustersTrimmedWidth());
                     fWords.extend(fClusters);
+                    softHyphenBreakTooWide = false;
                 }
 
                 if (cluster->width() > maxWidth && fWords.empty()) {
                     // Placeholder is the only text and it's longer than the line;
                     // it does not count in fMinIntrinsicWidth
-                    fClusters.extend(cluster);
+                    fClusters.extend(fParent, cluster);
                     fTooLongCluster = true;
                     fTooLongWord = true;
                 } else {
                     // Placeholder does not fit the line; it will be considered again on the next line
                 }
+                brokeForWidth = true;
                 break;
             }
 
             // Walk further to see if there is a too long word, cluster or glyph
             SkScalar nextWordLength = fClusters.width();
             SkScalar nextShortWordLength = nextWordLength;
-            for (auto further = cluster; further != endOfClusters; ++further) {
-                if (further->isSoftBreak() || further->isHardBreak() || further->isWhitespaceBreak()) {
+            SkScalar nextWordHyphenWidth = 0;
+            auto addWidth = [maxWidth](SkScalar length, const Cluster* c) {
+                // This is a tricky flutter case: layout(width:0) places 1 cluster on each line
+                return maxWidth == 0 ? std::max(length, c->width()) : length + c->width();
+            };
+            // A force-broken word that goes on past this line gives the same walk again from a
+            // later cluster. When that walk can only be shorter, its result is already counted in
+            // fMinIntrinsicWidth (with the hyphen), so reuse the earlier one: this keeps long words
+            // linear
+            bool sameWord =
+                    fWordEnd && fWords.empty() && cluster >= fWordFrom && cluster < fWordEnd;
+            if (sameWord) {
+                for (; fWordFrom < cluster; ++fWordFrom) {
+                    fWordFromLength = addWidth(fWordFromLength, fWordFrom);
+                }
+                // The walk from here is at least this long, so it is too long for the line too
+                sameWord = nextWordLength <= fWordFromLength &&
+                           addWidth(nextWordLength, cluster) > maxWidth;
+            }
+            if (sameWord) {
+                nextWordLength = fWordLength;
+            } else {
+                fWordFrom = cluster;
+                fWordFromLength = nextWordLength;
+            }
+            // Only reuse a walk with no intra-word breaks and no negative widths
+            bool reusable = true;
+            auto further = sameWord ? endOfClusters : cluster;
+            for (; further != endOfClusters; ++further) {
+                if (further->isHardBreak() || further->isWhitespaceBreak()) {
                     break;
                 }
-                if (further->run().isPlaceholder()) {
+                if (further->isSoftBreak(fParent) && !further->isSoftHyphen()) {
+                    // Other soft breaks, such as the end of the text, end the word before this
+                    // cluster; only a soft hyphen's own (letter-spaced) width counts here
+                    break;
+                }
+                if (further->run(fParent).isPlaceholder()) {
                   // Placeholder ends the word
                   break;
                 }
 
+                reusable &= !further->isIntraWordBreak() && further->width() >= 0;
                 if (nextWordLength > 0 && nextWordLength <= maxWidth && further->isIntraWordBreak()) {
                     // The cluster is spaces but not the end of the word in a normal sense
                     nextNonBreakingSpace = further;
                     nextShortWordLength = nextWordLength;
                 }
 
-                if (maxWidth == 0) {
-                    // This is a tricky flutter case: layout(width:0) places 1 cluster on each line
-                    nextWordLength = std::max(nextWordLength, further->width());
-                } else {
-                    nextWordLength += further->width();
+                nextWordLength = addWidth(nextWordLength, further);
+                if (maxWidth > 0 && further->isSoftBreak(fParent)) {
+                    // Include further->width() before stopping so letter-spaced soft hyphens count
+                    nextWordHyphenWidth = softHyphenWidth(fParent, softHyphen, further);
+                    break;
                 }
+            }
+            if (!sameWord) {
+                fWordEnd = reusable ? further : nullptr;
+                fWordLength = nextWordLength;
             }
             if (nextWordLength > maxWidth) {
                 if (nextNonBreakingSpace != nullptr) {
@@ -122,18 +207,24 @@ void TextWrapper::lookAhead(SkScalar maxWidth, Cluster* endOfClusters, bool appl
                     if (SkScalar shortLength = fWords.width() + nextShortWordLength;
                         !breaker.breakLine(shortLength)) {
                         // We can add the short word to the existing line
-                        fClusters = TextStretch(fClusters.startCluster(), nextNonBreakingSpace, fClusters.metrics().getForceStrut());
+                        fClusters = TextStretch(fParent,
+                                                fClusters.startCluster(),
+                                                nextNonBreakingSpace,
+                                                fClusters.metrics().getForceStrut());
                         fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, nextShortWordLength);
                         fWords.extend(fClusters);
+                        softHyphenBreakTooWide = false;
                     } else {
                         // We can place the short word on the next line
                         fClusters.clean();
                     }
                     // Either way we are not in "word is too long" situation anymore
+                    brokeForWidth = true;
                     break;
                 }
                 // If the word is too long we can break it right now and hope it's enough
-                fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, nextWordLength);
+                fMinIntrinsicWidth =
+                        std::max(fMinIntrinsicWidth, nextWordLength + nextWordHyphenWidth);
                 if (fClusters.endPos() - fClusters.startPos() > 1 ||
                     fWords.empty()) {
                     fTooLongWord = true;
@@ -141,17 +232,25 @@ void TextWrapper::lookAhead(SkScalar maxWidth, Cluster* endOfClusters, bool appl
                     // Even if the word is too long there is a very little space on this line.
                     // let's deal with it on the next line.
                 }
+            } else {
+                // Record the hyphenated word width even when nextWordLength <= maxWidth so a word
+                // pushed to the next line or cut off by maxLines still counts in fMinIntrinsicWidth
+                fMinIntrinsicWidth =
+                        std::max(fMinIntrinsicWidth, nextWordLength + nextWordHyphenWidth);
             }
 
-            if (cluster->width() > maxWidth) {
-                fClusters.extend(cluster);
+            // A cluster too wide for any line goes alone on an empty line; after other text it
+            // waits for the next line, as a too long word and a placeholder do
+            if (cluster->width() > maxWidth && fWords.empty() && fClusters.empty()) {
+                fClusters.extend(fParent, cluster);
                 fTooLongCluster = true;
                 fTooLongWord = true;
             }
+            brokeForWidth = true;
             break;
         }
 
-        if (cluster->run().isPlaceholder()) {
+        if (cluster->run(fParent).isPlaceholder()) {
             if (!fClusters.empty()) {
                 // Placeholder ends the previous word (placeholders are ignored in trimming)
                 fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, getClustersTrimmedWidth());
@@ -160,13 +259,25 @@ void TextWrapper::lookAhead(SkScalar maxWidth, Cluster* endOfClusters, bool appl
 
             // Placeholder is separate word and its width now is counted in minIntrinsicWidth
             fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, cluster->width());
-            fWords.extend(cluster);
+            fWords.extend(fParent, cluster);
+            softHyphenBreakTooWide = false;
         } else {
-            fClusters.extend(cluster);
+            fClusters.extend(fParent, cluster);
 
             // Keep adding clusters/words
-            if (fClusters.endOfWord()) {
-                fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, getClustersTrimmedWidth());
+            if (fClusters.endOfWord(fParent)) {
+                // A word that ends at a soft hyphen is drawn with a hyphen when the line breaks
+                // there, so the hyphen counts in its width (as in CSS min-content)
+                SkScalar hyphenWidth = softHyphenWidth(fParent, softHyphen, cluster);
+                fMinIntrinsicWidth =
+                        std::max(fMinIntrinsicWidth, getClustersTrimmedWidth() + hyphenWidth);
+                bool tooWide = hyphenWidth > 0 && !lineMayEllipsize && !fWords.empty() &&
+                               breaker.breakLine(fWords.width() + fClusters.width() + hyphenWidth);
+                if (tooWide && !softHyphenBreakTooWide) {
+                    // Keep the last break that fits, even past several soft hyphens that don't.
+                    wordsBeforeSoftHyphen = fWords;
+                }
+                softHyphenBreakTooWide = tooWide;
                 fWords.extend(fClusters);
             }
         }
@@ -175,6 +286,11 @@ void TextWrapper::lookAhead(SkScalar maxWidth, Cluster* endOfClusters, bool appl
             // Stop at the hard line break
             break;
         }
+    }
+
+    if (brokeForWidth && softHyphenBreakTooWide && !fTooLongWord) {
+        fWords = wordsBeforeSoftHyphen;
+        fClusters.clean();
     }
 }
 
@@ -217,7 +333,7 @@ void TextWrapper::trimEndSpaces(TextAlign align) {
          --cluster) {
         fEndLine.trim(cluster);
     }
-    fEndLine.trim();
+    fEndLine.trim(fParent);
 }
 
 SkScalar TextWrapper::getClustersTrimmedWidth() {
@@ -225,12 +341,12 @@ SkScalar TextWrapper::getClustersTrimmedWidth() {
     SkScalar width = 0;
     bool trailingSpaces = true;
     for (auto cluster = fClusters.endCluster(); cluster >= fClusters.startCluster(); --cluster) {
-        if (cluster->run().isPlaceholder()) {
+        if (cluster->run(fParent).isPlaceholder()) {
             continue;
         }
         if (trailingSpaces) {
             if (!cluster->isWhitespaceBreak()) {
-                width += cluster->trimmedWidth(cluster->endPos());
+                width += cluster->trimmedWidth(fParent, cluster->endPos());
                 trailingSpaces = false;
             }
             continue;
@@ -277,6 +393,7 @@ std::tuple<Cluster*, size_t, SkScalar> TextWrapper::trimStartSpaces(Cluster* end
 void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
                                      SkScalar maxWidth,
                                      const AddLineToParagraph& addLine) {
+    fParent = parent;
     fHeight = 0;
     fMinIntrinsicWidth = std::numeric_limits<SkScalar>::min();
     fMaxIntrinsicWidth = std::numeric_limits<SkScalar>::min();
@@ -290,23 +407,34 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
     auto unlimitedLines = maxLines == std::numeric_limits<size_t>::max();
     auto endlessLine = !SkIsFinite(maxWidth);
     auto hasEllipsis = parent->paragraphStyle().ellipsized();
+    const SkString* softHyphen = nullptr;
+    if (parent->paragraphStyle().getRenderSoftHyphens() &&
+        !parent->paragraphStyle().getSoftHyphenString().isEmpty()) {
+        softHyphen = &parent->paragraphStyle().getSoftHyphenString();
+    }
 
     auto disableFirstAscent = parent->paragraphStyle().getTextHeightBehavior() & TextHeightBehavior::kDisableFirstAscent;
     auto disableLastDescent = parent->paragraphStyle().getTextHeightBehavior() & TextHeightBehavior::kDisableLastDescent;
     bool firstLine = true; // We only interested in fist line if we have to disable the first ascent
 
     SkScalar softLineMaxIntrinsicWidth = 0;
-    fEndLine = TextStretch(span.data(), span.data(), parent->strutForceHeight());
+    fEndLine = TextStretch(parent, span.data(), span.data(), parent->strutForceHeight());
     auto start = span.data();
     auto end = start + span.size() - 1;
     InternalLineMetrics maxRunMetrics;
     bool needEllipsis = false;
     while (fEndLine.endCluster() != end) {
 
-        this->lookAhead(maxWidth, end, parent->getApplyRoundingHack());
-
         auto lastLine = (hasEllipsis && unlimitedLines) || fLineNumber >= maxLines;
+#ifdef SK_IGNORE_ELLIPSIZE_TRUNCATED_LINES
         needEllipsis = hasEllipsis && !endlessLine && lastLine;
+#else
+        // Infinite width never soft-wraps, so only a finite maxLines limit can truncate after \n
+        needEllipsis = hasEllipsis && (!endlessLine || (maxWidth > 0 && !unlimitedLines)) &&
+                       lastLine;
+#endif
+
+        this->lookAhead(maxWidth, end, parent->getApplyRoundingHack(), softHyphen, needEllipsis);
 
         this->moveForward(needEllipsis);
         needEllipsis &= fEndLine.endCluster() < end - 1; // Only if we have some text to ellipsize
@@ -334,7 +462,7 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
         // Deal with placeholder clusters == runs[@size==1]
         Run* lastRun = nullptr;
         for (auto cluster = fEndLine.startCluster(); cluster <= fEndLine.endCluster(); ++cluster) {
-            auto r = cluster->runOrNull();
+            auto r = cluster->runOrNull(parent);
             if (r == lastRun) {
                 continue;
             }
@@ -387,6 +515,14 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
         // In case of a force wrapping we don't have a break cluster and have to use the end cluster
         text.end = std::max(text.end, textExcludingSpaces.end);
 
+#ifdef SK_IGNORE_ELLIPSIZE_TRUNCATED_LINES
+        bool addEllipsis = needEllipsis && !fHardLineBreak;
+#else
+        // needEllipsis is already false when no text follows the line; without a line limit a
+        // hard-broken line hides nothing
+        bool addEllipsis = needEllipsis && (!fHardLineBreak || !unlimitedLines);
+#endif
+
         addLine(textExcludingSpaces,
                 text,
                 textIncludingNewlines, clusters, clustersWithGhosts, widthWithSpaces,
@@ -395,7 +531,7 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
                 SkVector::Make(0, fHeight),
                 SkVector::Make(fEndLine.width(), lineHeight),
                 fEndLine.metrics(),
-                needEllipsis && !fHardLineBreak);
+                addEllipsis);
 
         softLineMaxIntrinsicWidth += widthWithSpaces;
 
@@ -408,7 +544,7 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
         if (!fHardLineBreak || startLine != end) {
             fEndLine.clean();
         }
-        fEndLine.startFrom(startLine, pos);
+        fEndLine.startFrom(parent, startLine, pos);
         parent->fMaxWidthWithTrailingSpaces = std::max(parent->fMaxWidthWithTrailingSpaces, widthWithSpaces);
 
         if (hasEllipsis && unlimitedLines) {
@@ -444,7 +580,7 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
                 softLineMaxIntrinsicWidth += cluster->width();
                 fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, lastWordLength);
                 lastWordLength = 0;
-            } else if (cluster->run().isPlaceholder()) {
+            } else if (cluster->run(parent).isPlaceholder()) {
                 // Placeholder ends the previous word and creates a separate one
                 fMinIntrinsicWidth = std::max(fMinIntrinsicWidth, lastWordLength);
                 // Placeholder width now counts in fMinIntrinsicWidth
@@ -455,6 +591,13 @@ void TextWrapper::breakTextIntoLines(ParagraphImpl* parent,
                 // Nothing out of ordinary - just add this cluster to the word and to the line
                 softLineMaxIntrinsicWidth += cluster->width();
                 lastWordLength += cluster->width();
+                if (cluster->isSoftBreak(parent)) {
+                    // Words after maxLines also split at soft breaks and include any drawn hyphen
+                    fMinIntrinsicWidth =
+                            std::max(fMinIntrinsicWidth,
+                                     lastWordLength + softHyphenWidth(parent, softHyphen, cluster));
+                    lastWordLength = 0;
+                }
             }
             ++cluster;
         }

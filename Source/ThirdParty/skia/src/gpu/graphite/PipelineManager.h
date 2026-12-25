@@ -8,20 +8,17 @@
 #ifndef skgpu_graphite_PipelineManager_DEFINED
 #define skgpu_graphite_PipelineManager_DEFINED
 
+#include "include/core/SkExecutor.h"
 #include "include/core/SkRefCnt.h"
+#include "include/core/SkTypes.h"
 #include "include/private/SkEnumBitMask.h"
 #include "src/core/SkSpinlock.h"
 #include "src/core/SkTHash.h"
-
-#include <condition_variable>
-#include <mutex>
+#include "src/partition_alloc/raw_ptr.h"
 
 namespace skgpu {
 class UniqueKey;
 }
-
-class SkExecutor;
-class SkTaskGroup;
 
 namespace skgpu::graphite {
 
@@ -30,13 +27,19 @@ class GraphicsPipelineDesc;
 class GraphicsPipelineHandle;
 enum class PipelineCreationFlags : uint8_t;
 class PipelineCreationTask;
-struct RenderPassDesc;
 class RuntimeEffectDictionary;
 class SharedContext;
+struct RenderPassDesc;
 
 class PipelineManager {
+#if defined(SK_GRAPHITE_USE_CALLBACK_EXECUTOR)
+    using ExecutorType = SkCallbackExecutor;
+#else
+    using ExecutorType = SkFunctionalExecutor;
+#endif
+
 public:
-    PipelineManager(SkExecutor* executor);
+    PipelineManager(ExecutorType*);
     ~PipelineManager();
 
     // If an existing Pipeline is found, it is just wrapped in a Handle and returned.
@@ -49,14 +52,14 @@ public:
             const RenderPassDesc&,
             SkEnumBitMask<PipelineCreationFlags>);
 
-    sk_sp<GraphicsPipeline> resolveHandle(SharedContext*, const GraphicsPipelineHandle&);
+    sk_sp<GraphicsPipeline> resolveHandle(const GraphicsPipelineHandle&);
 
     // Wait for any in-flight tasks to complete. Additionally, disable the addition of any
     // more threaded tasks.
-    void shutDown();
+    void shutDown() SK_EXCLUDES(fSpinLock);
 
 #if defined(GPU_TEST_UTILS)
-    void wait_TestOnly();
+    void wait_TestOnly() SK_EXCLUDES(fSpinLock);
 
     struct Stats {
         // The number of times we find a pre-existing task for a Pipeline
@@ -68,12 +71,13 @@ public:
 #endif
 
 private:
-    mutable SkSpinlock fSpinLock;
+    friend class PipelineManagerUtils;
 
     enum class Priority { kHigh = 0, kLow = 1 };
 
     sk_sp<PipelineCreationTask> findOrCreateTask(
-            sk_sp<const RuntimeEffectDictionary> runtimeDict,
+            SharedContext*,
+            sk_sp<const RuntimeEffectDictionary>,
             const UniqueKey& pipelineKey,
             const GraphicsPipelineDesc&,
             const RenderPassDesc&,
@@ -81,9 +85,14 @@ private:
 
     void addTaskToWorkList(SharedContext*,
                            sk_sp<PipelineCreationTask>,
-                           Priority);
+                           Priority) SK_EXCLUDES(fSpinLock);
 
-    void removeTask(PipelineCreationTask*) SK_EXCLUDES(fSpinLock);
+    void removeTask(const sk_sp<PipelineCreationTask>&) SK_EXCLUDES(fSpinLock);
+
+    void potentiallyWaitOn(const sk_sp<PipelineCreationTask>&) SK_EXCLUDES(fSpinLock);
+
+    sk_sp<PipelineCreationTask> getWork(bool inclInProgress) SK_EXCLUDES(fSpinLock);
+    void wait() SK_EXCLUDES(fSpinLock);
 
     struct Traits {
         static const UniqueKey& GetKey(const sk_sp<PipelineCreationTask>&);
@@ -91,29 +100,18 @@ private:
     };
     using TaskMap = skia_private::THashTable<sk_sp<PipelineCreationTask>, UniqueKey, Traits>;
 
+    mutable SkSpinlock fSpinLock;
+
     TaskMap fActiveTasks SK_GUARDED_BY(fSpinLock);
 
 #if defined(GPU_TEST_UTILS)
     Stats fStats SK_GUARDED_BY(fSpinLock);
 #endif
 
-    std::unique_ptr<SkTaskGroup> fTaskGroup SK_GUARDED_BY(fSpinLock);
-
-    void signalCompleted(PipelineCreationTask*);
-    void potentiallyWaitOn(SharedContext*, PipelineCreationTask*);
-
-    static void InlineCompile(SharedContext* sharedContext,
-                              PipelineManager* pipelineManager,
-                              PipelineCreationTask* task);
-
-    // We have the mutex and condition_variable here to limit the number of
-    // mutexes/semaphores we need for synchronizing access to the pipelines.
-    // The Context thread is the only place that resolves handles so we will only
-    // ever be waiting on at most one pipeline at a time and no other thread will
-    // need to block on waiting for a different pipeline. This means we don't need
-    // to add a condition_variable to every PipelineCreationTask.
-    std::mutex fMutex;
-    std::condition_variable fConditionVariable; // SK_GUARDED_BY(fMutex)
+    // The executor is obtained from ContextOptions. It is up to the client to ensure it
+    // exists past the Context's destruction. The Context does call PipelineManager::shutDown
+    // from its destructor to end its use.
+    raw_ptr<ExecutorType> fExecutor SK_GUARDED_BY(fSpinLock);
 };
 
 } // namespace skgpu::graphite

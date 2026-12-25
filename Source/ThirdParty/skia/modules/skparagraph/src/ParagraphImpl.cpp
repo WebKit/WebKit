@@ -47,6 +47,7 @@ SkScalar littleRound(SkScalar a) {
         return SkScalarFloorToScalar(a);
     }
 }
+
 }  // namespace
 
 TextRange operator*(const TextRange& a, const TextRange& b) {
@@ -73,8 +74,8 @@ Paragraph::Paragraph(ParagraphStyle style, sk_sp<FontCollection> fonts)
 
 ParagraphImpl::ParagraphImpl(const SkString& text,
                              ParagraphStyle style,
-                             TArray<Block, true> blocks,
-                             TArray<Placeholder, true> placeholders,
+                             TArray<Block> blocks,
+                             TArray<Placeholder> placeholders,
                              sk_sp<FontCollection> fonts,
                              sk_sp<SkUnicode> unicode)
         : Paragraph(std::move(style), std::move(fonts))
@@ -90,6 +91,7 @@ ParagraphImpl::ParagraphImpl(const SkString& text,
         , fUnicode(std::move(unicode))
         , fHasLineBreaks(false)
         , fHasWhitespacesInside(false)
+        , fHasDefaultIgnorables(false)
         , fTrailingSpaces(0)
 {
     SkASSERT(fUnicode);
@@ -97,8 +99,8 @@ ParagraphImpl::ParagraphImpl(const SkString& text,
 
 ParagraphImpl::ParagraphImpl(const std::u16string& utf16text,
                              ParagraphStyle style,
-                             TArray<Block, true> blocks,
-                             TArray<Placeholder, true> placeholders,
+                             TArray<Block> blocks,
+                             TArray<Placeholder> placeholders,
                              sk_sp<FontCollection> fonts,
                              sk_sp<SkUnicode> unicode)
         : ParagraphImpl(SkString(),
@@ -123,14 +125,19 @@ int32_t ParagraphImpl::unresolvedGlyphs() {
 }
 
 std::unordered_set<SkUnichar> ParagraphImpl::unresolvedCodepoints() {
-    return fUnresolvedCodepoints;
+    return fUnresolvedCodepoints ? *fUnresolvedCodepoints : std::unordered_set<SkUnichar>();
 }
 
 void ParagraphImpl::addUnresolvedCodepoints(TextRange textRange) {
+    if (fUnresolvedCodepoints == nullptr) {
+        fUnresolvedCodepoints = std::make_shared<std::unordered_set<SkUnichar>>();
+    }
+    // No cache entry may see the set change
+    SkASSERT(fUnresolvedCodepoints.use_count() == 1);
     fUnicode->forEachCodepoint(
         &fText[textRange.start], textRange.width(),
         [&](SkUnichar unichar, int32_t start, int32_t end, int32_t count) {
-            fUnresolvedCodepoints.emplace(unichar);
+            fUnresolvedCodepoints->emplace(unichar);
         }
     );
 }
@@ -157,6 +164,7 @@ void ParagraphImpl::layout(SkScalar rawWidth) {
     }
 
     if (fState < kShaped) {
+        this->fShapedEllipses.clear();
         // Check if we have the text in the cache and don't need to shape it again
         if (!fFontCollection->getParagraphCache()->findParagraph(this)) {
             if (fState < kIndexed) {
@@ -306,6 +314,9 @@ bool ParagraphImpl::computeCodeUnitProperties() {
         if (SkUnicode::hasHardLineBreakFlag(flags)) {
             fHasLineBreaks = true;
         }
+        if (flags & SkUnicode::kDefaultIgnorable) {
+            fHasDefaultIgnorables = true;
+        }
     }
 
     if (firstWhitespace < fTrailingSpaces) {
@@ -340,18 +351,18 @@ Cluster::Cluster(ParagraphImpl* owner,
                  size_t start,
                  size_t end,
                  SkSpan<const char> text,
-                 SkScalar width,
-                 SkScalar height)
-        : fOwner(owner)
-        , fRunIndex(runIndex)
-        , fTextRange(text.begin() - fOwner->text().begin(), text.end() - fOwner->text().begin())
-        , fGraphemeRange(EMPTY_RANGE)
+                 SkScalar width)
+        : fRunIndex(runIndex)
+        , fTextRange(text.begin() - owner->text().begin(), text.end() - owner->text().begin())
         , fStart(start)
         , fEnd(end)
         , fWidth(width)
-        , fHeight(height)
         , fHalfLetterSpacing(0.0)
-        , fIsIdeographic(false) {
+        , fIsIdeographic(false)
+        // U+00AD has one valid UTF-8 form, so there is no need to decode the text
+        , fIsSoftHyphen(text.size() == 2 && static_cast<uint8_t>(text[0]) == 0xC2 &&
+                        static_cast<uint8_t>(text[1]) == 0xAD)
+        , fIsZeroWidthDefaultIgnorable(false) {
     size_t whiteSpacesBreakLen = 0;
     size_t intraWordBreakLen = 0;
 
@@ -364,13 +375,13 @@ Cluster::Cluster(ParagraphImpl* owner,
         }
     } else {
         for (auto i = fTextRange.start; i < fTextRange.end; ++i) {
-            if (fOwner->codeUnitHasProperty(i, SkUnicode::CodeUnitFlags::kPartOfWhiteSpaceBreak)) {
+            if (owner->codeUnitHasProperty(i, SkUnicode::CodeUnitFlags::kPartOfWhiteSpaceBreak)) {
                 ++whiteSpacesBreakLen;
             }
-            if (fOwner->codeUnitHasProperty(i, SkUnicode::CodeUnitFlags::kPartOfIntraWordBreak)) {
+            if (owner->codeUnitHasProperty(i, SkUnicode::CodeUnitFlags::kPartOfIntraWordBreak)) {
                 ++intraWordBreakLen;
             }
-            if (fOwner->codeUnitHasProperty(i, SkUnicode::CodeUnitFlags::kIdeographic)) {
+            if (owner->codeUnitHasProperty(i, SkUnicode::CodeUnitFlags::kIdeographic)) {
                 fIsIdeographic = true;
             }
         }
@@ -378,8 +389,8 @@ Cluster::Cluster(ParagraphImpl* owner,
 
     fIsWhiteSpaceBreak = whiteSpacesBreakLen == fTextRange.width();
     fIsIntraWordBreak = intraWordBreakLen == fTextRange.width();
-    fIsHardBreak = fOwner->codeUnitHasProperty(fTextRange.end,
-                                               SkUnicode::CodeUnitFlags::kHardLineBreakBefore);
+    fIsHardBreak = owner->codeUnitHasProperty(fTextRange.end,
+                                              SkUnicode::CodeUnitFlags::kHardLineBreakBefore);
 }
 
 SkScalar Run::calculateWidth(size_t start, size_t end, bool clip) const {
@@ -423,8 +434,9 @@ void ParagraphImpl::applySpacingAndBuildClusterTable() {
     // which is treated as a common case down below
     if (letterSpacingStyles == 1 && !hasWordSpacing && fTextStyles.size() == 1 &&
         fTextStyles[0].fRange.width() == fText.size() && fRuns.size() == 1 &&
-        !(this->fHasWhitespacesInside && this->fParagraphStyle.getLetterSpacingByCSSSpec())
-        ) {
+        !(this->fHasWhitespacesInside && this->fParagraphStyle.getLetterSpacingByCSSSpec()) &&
+        // Spacing every glyph would also widen invisible default-ignorables
+        !fHasDefaultIgnorables) {
         auto& run = fRuns[0];
         auto& style = fTextStyles[0].fStyle;
         if (!run.isCursiveScript()) {
@@ -474,7 +486,7 @@ void ParagraphImpl::applySpacingAndBuildClusterTable() {
 
             // Process word spacing
             if (currentStyle->fStyle.getWordSpacing() != 0) {
-                if (cluster->isWhitespaceBreak() && cluster->isSoftBreak()) {
+                if (cluster->isWhitespaceBreak() && cluster->isSoftBreak(this)) {
                     if (!soFarWhitespacesOnly) {
                         lastSpaceCluster = cluster;
                         wordSpacingPending = true;
@@ -484,10 +496,15 @@ void ParagraphImpl::applySpacingAndBuildClusterTable() {
                     if (cluster->fRunIndex != lastSpaceCluster->fRunIndex) {
                         // If the last space cluster belongs to the previous run
                         // we have to extend that cluster and that run
-                        lastSpaceCluster->run().addSpacesAtTheEnd(spacing, lastSpaceCluster);
-                        lastSpaceCluster->run().extend(lastSpaceCluster, spacing);
+                        lastSpaceCluster->run(this).addSpacesAtTheEnd(spacing, lastSpaceCluster);
+                        lastSpaceCluster->run(this).extend(lastSpaceCluster, spacing);
                     } else {
                         run.addSpacesAtTheEnd(spacing, lastSpaceCluster);
+                        // A trailing empty cluster has no glyphs for shift() to move the run end
+                        if (cluster->size() == 0 && cluster->endPos() == run.size() &&
+                            run.size() > 0) {
+                            run.extend(lastSpaceCluster, spacing);
+                        }
                     }
 
                     run.shift(cluster, spacing);
@@ -497,7 +514,9 @@ void ParagraphImpl::applySpacingAndBuildClusterTable() {
             }
             // We do not apply letter spacing for script languages
             // except for one case (cluster is whitespace, and we have to follow CSS spec)
-            if ((currentStyle->fStyle.getLetterSpacing() != 0)) {
+            // Invisible default-ignorable clusters must not widen the text
+            if (!SkScalarNearlyZero(currentStyle->fStyle.getLetterSpacing()) &&
+                !cluster->isZeroWidthDefaultIgnorable()) {
                 if (!run.isCursiveScript() ||
                     (cluster->isWhitespaceBreak() &&
                      this->fParagraphStyle.getLetterSpacingByCSSSpec())) {
@@ -520,7 +539,8 @@ void ParagraphImpl::buildClusterTable() {
     // It's not the ideal solution and has to be revisited later
     int cluster_count = 1;
     for (auto& run : fRuns) {
-        cluster_count += run.isPlaceholder() ? 1 : run.size();
+        // A 0-glyph run still produces one 0-width cluster covering its text range
+        cluster_count += (run.isPlaceholder() || run.size() == 0) ? 1 : run.size();
         fCodeUnitProperties[run.fTextRange.start] |= SkUnicode::CodeUnitFlags::kGraphemeStart;
         fCodeUnitProperties[run.fTextRange.start] |= SkUnicode::CodeUnitFlags::kGlyphClusterStart;
     }
@@ -540,7 +560,8 @@ void ParagraphImpl::buildClusterTable() {
               fClustersIndexFromCodeUnit[i] = fClusters.size();
             }
             // There are no glyphs but we want to have one cluster
-            fClusters.emplace_back(this, runIndex, 0ul, 1ul, this->text(run.textRange()), run.advance().fX, run.advance().fY);
+            fClusters.emplace_back(
+                    this, runIndex, 0ul, 1ul, this->text(run.textRange()), run.advance().fX);
             fCodeUnitProperties[run.textRange().start] |= SkUnicode::CodeUnitFlags::kSoftLineBreakBefore;
             fCodeUnitProperties[run.textRange().end] |= SkUnicode::CodeUnitFlags::kSoftLineBreakBefore;
         } else {
@@ -549,16 +570,113 @@ void ParagraphImpl::buildClusterTable() {
                                                                    size_t glyphEnd,
                                                                    size_t charStart,
                                                                    size_t charEnd,
-                                                                   SkScalar width,
-                                                                   SkScalar height) {
+                                                                   SkScalar width) {
                 SkASSERT(charEnd >= charStart);
-                // Add info to cluster indexes table (text -> cluster)
-                for (auto i = charStart; i < charEnd; ++i) {
-                  fClustersIndexFromCodeUnit[i] = fClusters.size();
+                if (charStart >= charEnd) {
+                    // Empty cluster text ranges produce no code units or glyphs and are ignored
+                    return;
                 }
-                SkSpan<const char> text(fText.c_str() + charStart, charEnd - charStart);
-                fClusters.emplace_back(this, runIndex, glyphStart, glyphEnd, text, width, height);
-                fCodeUnitProperties[charStart] |= SkUnicode::CodeUnitFlags::kGlyphClusterStart;
+
+                bool hasZeroWidth = false;
+                bool hasVisible = false;
+                const char* p = fText.c_str() + charStart;
+                const char* end = fText.c_str() + charEnd;
+                while (p < end) {
+                    SkUnichar u = SkUTF::NextUTF8(&p, end);
+                    if (u < 0) {
+                        break;
+                    }
+                    if (fUnicode->isDefaultIgnorable(u)) {
+                        hasZeroWidth = true;
+                    } else {
+                        hasVisible = true;
+                    }
+                }
+
+                if (!hasZeroWidth || !hasVisible) {
+                    for (auto i = charStart; i < charEnd; ++i) {
+                        fClustersIndexFromCodeUnit[i] = fClusters.size();
+                    }
+                    SkSpan<const char> text(fText.c_str() + charStart, charEnd - charStart);
+                    fClusters.emplace_back(this, runIndex, glyphStart, glyphEnd, text, width);
+                    // Hangul fillers and GSUB-substituted ignorables advance the pen and must space
+                    fClusters.back().fIsZeroWidthDefaultIgnorable =
+                            hasZeroWidth && !hasVisible && SkScalarNearlyZero(width);
+                    fCodeUnitProperties[charStart] |= SkUnicode::CodeUnitFlags::kGlyphClusterStart;
+                    return;
+                }
+
+                // Split compound clusters into visible glyphs and zero-width sub-clusters so
+                // non-printing codepoints do not expand hit-test bounds or shift caret positioning
+                struct SubCluster {
+                    TextRange range;
+                    bool isZeroWidth;
+                };
+                skia_private::STArray<8, SubCluster> subClusters;
+                size_t segStart = charStart;
+                while (segStart < charEnd) {
+                    size_t segEnd = segStart + 1;
+                    while (segEnd < charEnd &&
+                           (fCodeUnitProperties[segEnd] &
+                            SkUnicode::CodeUnitFlags::kGraphemeStart) == 0) {
+                        ++segEnd;
+                    }
+
+                    bool segZeroWidth = true;
+                    const char* segPtr = fText.c_str() + segStart;
+                    const char* segEndPtr = fText.c_str() + segEnd;
+                    while (segPtr < segEndPtr) {
+                        SkUnichar u = SkUTF::NextUTF8(&segPtr, segEndPtr);
+                        if (u < 0 || !fUnicode->isDefaultIgnorable(u)) {
+                            segZeroWidth = false;
+                            break;
+                        }
+                    }
+
+                    if (!subClusters.empty() && subClusters.back().isZeroWidth == segZeroWidth) {
+                        subClusters.back().range.end = segEnd;
+                    } else {
+                        subClusters.push_back({ TextRange(segStart, segEnd), segZeroWidth });
+                    }
+                    segStart = segEnd;
+                }
+
+                size_t visibleCount = 0;
+                for (const auto& sub : subClusters) {
+                    if (!sub.isZeroWidth) {
+                        ++visibleCount;
+                    }
+                }
+
+                const bool ltr = this->run(runIndex).leftToRight();
+                bool visibleEmitted = false;
+                for (const auto& sub : subClusters) {
+                    size_t gStart = glyphStart;
+                    size_t gEnd = glyphEnd;
+                    SkScalar subWidth = 0;
+                    if (sub.isZeroWidth) {
+                        if (ltr) {
+                            gStart = visibleEmitted ? glyphEnd : glyphStart;
+                        } else {
+                            gStart = visibleEmitted ? glyphStart : glyphEnd;
+                        }
+                        gEnd = gStart;
+                        subWidth = 0;
+                    } else {
+                        visibleEmitted = true;
+                        subWidth = visibleCount > 1 ? width / visibleCount : width;
+                    }
+
+                    for (auto i = sub.range.start; i < sub.range.end; ++i) {
+                        fClustersIndexFromCodeUnit[i] = fClusters.size();
+                    }
+                    SkSpan<const char> subText(fText.c_str() + sub.range.start, sub.range.width());
+                    fClusters.emplace_back(this, runIndex, gStart, gEnd, subText, subWidth);
+                    // Zero-width split sub-clusters own no glyphs and zero advance, so skip spacing
+                    fClusters.back().fIsZeroWidthDefaultIgnorable = sub.isZeroWidth;
+                    fCodeUnitProperties[sub.range.start] |=
+                            SkUnicode::CodeUnitFlags::kGlyphClusterStart;
+                }
             });
         }
         fCodeUnitProperties[run.textRange().start] |= SkUnicode::CodeUnitFlags::kGlyphClusterStart;
@@ -567,7 +685,18 @@ void ParagraphImpl::buildClusterTable() {
         fMaxIntrinsicWidth += run.advance().fX;
     }
     fClustersIndexFromCodeUnit[fText.size()] = fClusters.size();
-    fClusters.emplace_back(this, EMPTY_RUN, 0, 0, this->text({fText.size(), fText.size()}), 0, 0);
+    fClusters.emplace_back(this, EMPTY_RUN, 0, 0, this->text({fText.size(), fText.size()}), 0);
+
+    // Invariant: guarantee no code unit remains EMPTY_INDEX in fClustersIndexFromCodeUnit.
+    // Any unmapped code units (0-glyph runs or dropped controls) attach to the last valid cluster
+    ClusterIndex lastValidCluster = 0;
+    for (size_t i = 0; i <= fText.size(); ++i) {
+        if (fClustersIndexFromCodeUnit[i] != EMPTY_INDEX) {
+            lastValidCluster = fClustersIndexFromCodeUnit[i];
+        } else {
+            fClustersIndexFromCodeUnit[i] = lastValidCluster;
+        }
+    }
 }
 
 bool ParagraphImpl::shapeTextIntoEndlessLine() {
@@ -576,12 +705,15 @@ bool ParagraphImpl::shapeTextIntoEndlessLine() {
         return false;
     }
 
-    fUnresolvedCodepoints.clear();
+    // Release the set, do not clear it: a ParagraphCache entry may share it
+    fUnresolvedCodepoints.reset();
     fFontSwitches.clear();
 
     OneLineShaper oneLineShaper(this);
     auto result = oneLineShaper.shape();
     fUnresolvedGlyphs = oneLineShaper.unresolvedGlyphs();
+    // The runs do not change after shaping, so do not keep the growth capacity.
+    fRuns.shrink_to_fit();
 
     this->applySpacingAndBuildClusterTable();
 
@@ -756,29 +888,24 @@ void ParagraphImpl::resolveStrut() {
 }
 
 BlockRange ParagraphImpl::findAllBlocks(TextRange textRange) {
-    BlockIndex begin = EMPTY_BLOCK;
-    BlockIndex end = EMPTY_BLOCK;
-    for (int index = 0; index < fTextStyles.size(); ++index) {
-        auto& block = fTextStyles[index];
-        if (block.fRange.end <= textRange.start) {
-            continue;
-        }
-        if (block.fRange.start >= textRange.end) {
-            break;
-        }
-        if (begin == EMPTY_BLOCK) {
-            begin = index;
-        }
-        end = index;
+    // The blocks are in text order. A binary search finds the first block, so that
+    // a call for each line does not make line breaking quadratic in the number of blocks.
+    auto first =
+            std::partition_point(fTextStyles.begin(), fTextStyles.end(), [&](const Block& block) {
+                return block.fRange.end <= textRange.start;
+            });
+    auto last = first;
+    while (last != fTextStyles.end() && last->fRange.start < textRange.end) {
+        ++last;
     }
 
-    if (begin == EMPTY_INDEX || end == EMPTY_INDEX) {
+    if (first == last) {
         // It's possible if some text is not covered with any text style
         // Not in Flutter but in direct use of SkParagraph
         return EMPTY_RANGE;
     }
 
-    return { begin, end + 1 };
+    return {SkToSizeT(first - fTextStyles.begin()), SkToSizeT(last - fTextStyles.begin())};
 }
 
 TextLine& ParagraphImpl::addLine(SkVector offset,
@@ -1053,7 +1180,9 @@ void ParagraphImpl::computeEmptyMetrics() {
         textStyle.getHeightOverride()) {
         const auto intrinsicHeight = fEmptyMetrics.height();
         const auto strutHeight = textStyle.getHeight() * textStyle.getFontSize();
-        if (paragraphStyle().getStrutStyle().getHalfLeading()) {
+        // The override comes from textStyle, so its own half-leading flag decides the split;
+        // the strut style is applied to empty lines separately below
+        if (textStyle.getHalfLeading()) {
             fEmptyMetrics.update(
                 fEmptyMetrics.ascent(),
                 fEmptyMetrics.descent(),
@@ -1210,13 +1339,13 @@ void ParagraphImpl::visit(const Visitor& visitor) {
 
             STArray<128, uint32_t> clusterStorage;
             const Run* R = rec.fVisitor_Run;
-            const uint32_t* clusterPtr = &R->fClusterIndexes[0];
+            const uint32_t* clusterPtr = R->clusterIndexes().data();
 
             if (R->fClusterStart > 0) {
-                int count = R->fClusterIndexes.size();
+                int count = R->clusterIndexes().size();
                 clusterStorage.reset(count);
                 for (int i = 0; i < count; ++i) {
-                    clusterStorage[i] = R->fClusterStart + R->fClusterIndexes[i];
+                    clusterStorage[i] = R->globalClusterIndex(i);
                 }
                 clusterPtr = &clusterStorage[0];
             }
@@ -1362,7 +1491,7 @@ bool ParagraphImpl::getGlyphInfoAtUTF16Offset(size_t codeUnitIndex, GlyphInfo* g
             boxes[0].rect,
             { fUTF16IndexForUTF8Index[startIndex], fUTF16IndexForUTF8Index[endIndex] },
             boxes[0].direction,
-            glyphCluster.run().isEllipsis(),
+            glyphCluster.run(this).isEllipsis(),
         };
     }
     return true;
@@ -1426,6 +1555,10 @@ void ParagraphImpl::extendedVisit(const ExtendedVisitor& visitor) {
                 [&](TextRange textRange,
                     const TextStyle& style,
                     const TextLine::ClipContext& context) {
+                    // 0-glyph runs have no glyph or position entries to pass to the visitor
+                    if (context.size == 0) {
+                        return;
+                    }
                     SkScalar correctedBaseline = SkScalarFloorToScalar(
                         line.baseline() + style.getBaselineShift() + 0.5);
                     SkPoint offset =
@@ -1440,8 +1573,7 @@ void ParagraphImpl::extendedVisit(const ExtendedVisitor& visitor) {
                     if (run->fClusterStart > 0) {
                         clusterStorage.reset(context.size);
                         for (size_t i = 0; i < context.size; ++i) {
-                          clusterStorage[i] =
-                              run->fClusterStart + run->fClusterIndexes[i];
+                            clusterStorage[i] = run->globalClusterIndex(i);
                         }
                         clusterPtr = &clusterStorage[0];
                     }
@@ -1451,7 +1583,7 @@ void ParagraphImpl::extendedVisit(const ExtendedVisitor& visitor) {
                         SkSize::Make(rect.width(), rect.height()),
                         SkToS16(context.size),
                         &run->glyphs()[context.pos],
-                        &run->fPositions[context.pos],
+                        &run->fGlyphData->positions()[context.pos],
                         &glyphBounds[context.pos],
                         clusterPtr,
                         0,  // flags
@@ -1484,6 +1616,10 @@ int ParagraphImpl::getPath(int lineNumber, SkPath* dest) {
           [&](TextRange textRange,
               const TextStyle& style,
               const TextLine::ClipContext& context) {
+              // 0-glyph runs have no glyph or position entries to convert to paths
+              if (context.size == 0) {
+                  return;
+              }
               const SkFont& font = run->font();
               SkScalar correctedBaseline = SkScalarFloorToScalar(
                 line.baseline() + style.getBaselineShift() + 0.5);

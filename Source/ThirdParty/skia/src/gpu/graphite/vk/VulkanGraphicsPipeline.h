@@ -13,12 +13,13 @@
 #include "include/gpu/vk/VulkanTypes.h"
 #include "include/private/SkTArray.h"
 #include "src/gpu/Blend.h"
-#include "src/gpu/graphite/Attribute.h"
 #include "src/gpu/graphite/DrawTypes.h"
 #include "src/gpu/graphite/GraphicsPipeline.h"
 #include "src/gpu/graphite/Renderer.h"
+#include "src/gpu/graphite/layout/Attribute.h"
 #include "src/gpu/graphite/vk/VulkanGraphiteUtils.h"
 #include "src/gpu/graphite/vk/VulkanSampler.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 namespace SkSL {
     class Compiler;
@@ -29,11 +30,11 @@ namespace skgpu::graphite {
 class Attribute;
 class GraphicsPipelineDesc;
 class RuntimeEffectDictionary;
+class TextureInfo;
+class VulkanRenderPass;
 class VulkanResourceProvider;
 class VulkanSharedContext;
 struct RenderPassDesc;
-class TextureInfo;
-class VulkanRenderPass;
 
 // VulkanProgramInfo owns the underlying vulkan objects and are deleted automatically.
 class VulkanProgramInfo {
@@ -78,7 +79,7 @@ private:
     explicit VulkanProgramInfo(const VulkanSharedContext* sharedContext)
             : fSharedContext(sharedContext) {}
 
-    const VulkanSharedContext* fSharedContext; // For cleanup
+    raw_ptr<const VulkanSharedContext> fSharedContext; // For cleanup
 
     VkShaderModule fVS = VK_NULL_HANDLE;
     VkShaderModule fFS = VK_NULL_HANDLE;
@@ -105,10 +106,7 @@ public:
 
     // Define a static DescriptorData to represent input attachments which have the same values
     // across all pipelines (we currently only ever use one input attachment within a set).
-    inline static const DescriptorData kInputAttachmentDescriptor = {
-            DescriptorType::kInputAttachment, /*count=*/1,
-            /*bindingIdx=*/0, // We only expect to encounter one input attachment
-            PipelineStageFlags::kFragmentShader};
+    static const DescriptorData& GetInputAttachmentDescriptor();
 
     static sk_sp<VulkanGraphicsPipeline> Make(VulkanSharedContext*,
                                               const RuntimeEffectDictionary*,
@@ -168,7 +166,8 @@ private:
                            PrimitiveType primitiveType,
                            const DepthStencilSettings& depthStencilSettings,
                            VertexInputBindingDescriptions&& vertexBindingDescriptions,
-                           VertexInputAttributeDescriptions&& vertexAttributeDescriptions);
+                           VertexInputAttributeDescriptions&& vertexAttributeDescriptions,
+                           bool hasPaintParamAttributes);
 
     void freeGpuData() override;
 
@@ -209,6 +208,7 @@ private:
     PrimitiveType fPrimitiveType;
     DepthStencilSettings fDepthStencilSettings;
     RenderStep::RenderStepID fRenderStepID;
+    bool fHasPaintParamAttributes = false;
     // The Vulkan vertex attribute descriptions are cached to avoid recomputing them every time.
     VertexInputBindingDescriptions fVertexBindingDescriptions;
     VertexInputAttributeDescriptions fVertexAttributeDescriptions;

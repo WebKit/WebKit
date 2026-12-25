@@ -20,6 +20,7 @@
 #include "src/core/SkOSFile.h"
 #include "src/core/SkSafeMath.h"
 #include "src/core/SkStreamPriv.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -144,6 +145,19 @@ bool SkWStream::writePackedUInt(size_t value) {
 }
 
 bool SkWStream::writeStream(SkStream* stream, size_t length) {
+    if (length == 0) {
+        return true;
+    }
+    if (const char* base = static_cast<const char*>(stream->getMemoryBase());
+        base && stream->hasPosition() && stream->hasLength()) {
+        const size_t position = stream->getPosition();
+        const size_t streamLength = stream->getLength();
+        SkASSERT(streamLength >= position);
+        if (position > streamLength || streamLength - position < length) {
+            return false;
+        }
+        return stream->skip(length) == length && this->write(base + position, length);
+    }
     char scratch[1024];
     const size_t MAX = sizeof(scratch);
 
@@ -152,8 +166,7 @@ bool SkWStream::writeStream(SkStream* stream, size_t length) {
         if (n > MAX) {
             n = MAX;
         }
-        stream->read(scratch, n);
-        if (!this->write(scratch, n)) {
+        if (stream->read(scratch, n) != n || !this->write(scratch, n)) {
             return false;
         }
         length -= n;
@@ -471,9 +484,10 @@ static inline void sk_memcpy_4bytes(void* dst, const void* src, size_t size) {
 #define SkDynamicMemoryWStream_MinBlockSize   4096
 
 struct SkDynamicMemoryWStream::Block {
-    Block*  fNext;
-    char*   fCurr;
-    char*   fStop;
+    // RAW_PTR_EXCLUSION: Blocks are sk_malloc'ed and sk_free'd without running destructors.
+    RAW_PTR_EXCLUSION Block* fNext;
+    RAW_PTR_EXCLUSION char*  fCurr;
+    RAW_PTR_EXCLUSION char*  fStop;
 
     const char* start() const { return (const char*)(this + 1); }
     char*   start() { return (char*)(this + 1); }

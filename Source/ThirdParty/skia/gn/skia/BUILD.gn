@@ -555,6 +555,9 @@ config("warnings") {
       "-Wno-lifetime-safety",
       "-Wno-lifetime-safety-suggestions",
       "-Wno-lifetime-safety-validations",
+      "-Wno-experimental-lifetime-safety-field-origin-escape",
+      "-Wno-lifetime-safety-experimental",
+      "-Wno-unused-but-set-global",
 
       # We would like to fix this, otherwise it could cause runtime issues
       # when compiled for WASM.
@@ -637,6 +640,35 @@ config("warnings") {
       "-Wdeprecated-writable-str",
       "-Wextra-semi",
     ]
+
+    _unsafe_buffers_mappings =
+        rebase_path("//tools/unsafe_buffers/unsafe_buffers_mappings.txt",
+                    root_build_dir)
+    _supports_unsafe_buffers_mappings =
+        exec_script("//gn/check_compiler_flag.py",
+                    [
+                      target_cc,
+                      "--warning-suppression-mappings=" +
+                          _unsafe_buffers_mappings,
+                    ],
+                    "value")
+
+    if (_supports_unsafe_buffers_mappings) {
+      cflags += [
+        "-Wunsafe-buffer-usage",
+
+        # TODO(skbug.com/571083401): Remove this warning once Skia's string story is improved
+        # Temporarily don't flag calls to printf-like (SK_PRINTF_LIKE) functions such as
+        # SkDebugf, SkStringPrintf, SkLog, and SkSL::String::printf/appendf.
+        # The warning fires at every call site whose %s arguments aren't provably
+        # null-terminated, and it cannot be suppressed from within the function or a
+        # wrapping macro.
+        "-Wno-unsafe-buffer-usage-in-format-attr-call",
+        "--warning-suppression-mappings=" + _unsafe_buffers_mappings,
+      ]
+    } else {
+      cflags += [ "-Wno-unsafe-buffer-usage" ]
+    }
   }
 
   # !is_clang is a proxy for gcc.
@@ -806,6 +838,13 @@ if (is_wasm) {
   if (is_canvaskit) {
     # CK manages its flags separately.
     config("wasm") {
+      if (skia_wasm_simd) {
+        cflags = [ "-msimd128" ]
+        ldflags = [ "-msimd128" ]
+      }
+    }
+
+    config("wasm_exe") {
     }
   } else {
     config("wasm") {
@@ -813,23 +852,47 @@ if (is_wasm) {
         "--sysroot=$skia_emsdk_dir/upstream/emscripten/cache/sysroot",
         "-pthread",
       ]
+      if (skia_wasm_simd) {
+        common += [ "-msimd128" ]
+      }
       cflags = common
       ldflags = common
       ldflags += [
         "-sDYNAMIC_EXECUTION=0",  # Disallow eval(): widens portability
-        "-sMIN_WEBGL_VERSION=2",
-        "-sMAX_WEBGL_VERSION=2",
         "-sWASM=1",
         "-sALLOW_MEMORY_GROWTH=1",
         "-sSTACK_SIZE=1048576",  # 1 MB
         "-sEXPORT_ES6=1",
         "-sMODULARIZE=1",  # Do not pollute global JS scope
       ]
+      if (skia_use_webgl) {
+        ldflags += [
+          "-sUSE_WEBGL2=1",
+          "-sMIN_WEBGL_VERSION=2",
+          "-sMAX_WEBGL_VERSION=2",
+        ]
+      }
       if (is_debug) {
         ldflags += [
           "-sASSERTIONS=1",
           "-sPTHREADS_DEBUG=1",
+          "-g",
           "-gsource-map",
+        ]
+      }
+    }
+
+    config("wasm_exe") {
+      ldflags = [
+        "-sPROXY_TO_PTHREAD=1",
+        "-sEXIT_RUNTIME=1",
+        "-sEXPORTED_RUNTIME_METHODS=['FS', 'callMain']",
+      ]
+      if (!is_official_build) {
+        resources_dir = rebase_path("//resources", root_build_dir)
+        ldflags += [
+          "--preload-file",
+          "$resources_dir@/resources",
         ]
       }
     }

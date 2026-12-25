@@ -7,10 +7,13 @@
 
 #include "include/core/SkTypes.h"
 
+#include <array>
+
 #if defined(SK_GANESH)
 #include "include/core/SkCanvas.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkPathEffect.h"
+#include "include/core/SkSpan.h"
 #include "include/effects/SkDashPathEffect.h"
 #include "include/pathops/SkPathOps.h"
 #include "include/private/SkTPin.h"
@@ -92,7 +95,7 @@ static SkScalar get_area_coverage(SkSpan<const bool> edgeAA, SkSpan<const SkPoin
     // Now account for the edge AA. If the pixel center is outside of a non-AA edge, turn of its
     // coverage. If the pixel only intersects non-AA edges, then set coverage to 1.
     bool needsNonAA = false;
-    SkScalar edgeD[4];
+    std::array<SkScalar, 4> edgeD;
     for (int i = 0; i < 4; ++i) {
         SkPoint e0 = corners[i];
         SkPoint e1 = corners[(i + 1) % 4];
@@ -162,8 +165,11 @@ static SkScalar get_edge_dist_coverage(SkSpan<const bool> edgeAA, SkSpan<const S
     return minCoverage < 0.f ? 0.f : minCoverage;
 }
 
-static bool inside_triangle(const SkPoint& point, const SkPoint& t0, const SkPoint& t1,
-                            const SkPoint& t2, SkScalar bary[3]) {
+static bool inside_triangle(const SkPoint& point,
+                            const SkPoint& t0,
+                            const SkPoint& t1,
+                            const SkPoint& t2,
+                            SkSpan<SkScalar, 3> bary) {
     // Check sign of t0 to (t1,t2). If it is positive, that means the normals point into the
     // triangle otherwise the normals point outside the triangle so update edge distances as
     // necessary
@@ -200,17 +206,20 @@ static bool inside_triangle(const SkPoint& point, const SkPoint& t0, const SkPoi
     return true;
 }
 
-static SkScalar get_framed_coverage(const SkPoint outer[4], const SkScalar outerCoverages[4],
-                                    const SkPoint inner[4], const SkScalar innerCoverages[4],
-                                    const SkRect& geomDomain, const SkPoint& point) {
+static SkScalar get_framed_coverage(SkSpan<const SkPoint, 4> outer,
+                                    SkSpan<const SkScalar, 4> outerCoverages,
+                                    SkSpan<const SkPoint, 4> inner,
+                                    SkSpan<const SkScalar, 4> innerCoverages,
+                                    const SkRect& geomDomain,
+                                    const SkPoint& point) {
     // Triangles are ordered clock wise. Indices >= 4 refer to inner[i - 4]. Otherwise its outer[i].
-    static const int kFrameTris[] = {
-        0, 1, 4,   4, 1, 5,
-        1, 2, 5,   5, 2, 6,
-        2, 3, 6,   6, 3, 7,
-        3, 0, 7,   7, 0, 4,
-        4, 5, 7,   7, 5, 6
-    };
+    static constexpr auto kFrameTris = std::to_array<int>({
+            0, 1, 4,   4, 1, 5,
+            1, 2, 5,   5, 2, 6,
+            2, 3, 6,   6, 3, 7,
+            3, 0, 7,   7, 0, 4,
+            4, 5, 7,   7, 5, 6
+    });
     static const int kNumTris = 10;
 
     SkScalar bary[3];
@@ -285,12 +294,20 @@ public:
         bool valid = this->isValid();
 
         if (valid) {
-            SkPoint outsets[8];
-            SkPoint insets[8];
+            std::array<SkPoint, 8> outsets;
+            std::array<SkPoint, 8> insets;
             // Calculate inset and outset lines for edge-distance visualization
             for (int i = 0; i < 4; ++i) {
-                make_aa_line(fCorners[i], fCorners[(i + 1) % 4], fEdgeAA[i], true, outsets + i * 2);
-                make_aa_line(fCorners[i], fCorners[(i + 1) % 4], fEdgeAA[i], false, insets + i * 2);
+                make_aa_line(fCorners[i],
+                             fCorners[(i + 1) % 4],
+                             fEdgeAA[i],
+                             true,
+                             outsets.data() + i * 2);
+                make_aa_line(fCorners[i],
+                             fCorners[(i + 1) % 4],
+                             fEdgeAA[i],
+                             false,
+                             insets.data() + i * 2);
             }
 
             // Calculate inner and outer meshes for GPU visualization
@@ -408,7 +425,7 @@ private:
 
     const SkRect fOuterRect;
     std::array<SkPoint, 4> fCorners; // in toQuad() order TL, TR, BR, BL
-    bool fEdgeAA[4]; // T, R, B, L
+    std::array<bool, 4> fEdgeAA;     // T, R, B, L
     CoverageMode fCoverageMode;
 
     bool isValid() const {
@@ -416,8 +433,11 @@ private:
         return path.isConvex(); // todo: should we expose this as a helper (sans Path object)
     }
 
-    void getTessellatedPoints(SkPoint inset[4], SkScalar insetCoverage[4], SkPoint outset[4],
-                              SkScalar outsetCoverage[4], SkRect* domain) const {
+    void getTessellatedPoints(SkSpan<SkPoint, 4> inset,
+                              SkSpan<SkScalar, 4> insetCoverage,
+                              SkSpan<SkPoint, 4> outset,
+                              SkSpan<SkScalar, 4> outsetCoverage,
+                              SkRect* domain) const {
         // Fixed vertex spec for extracting the picture frame geometry
         static const VertexSpec kSpec =
             {GrQuad::Type::kGeneral, ColorType::kNone,

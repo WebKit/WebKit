@@ -7,12 +7,14 @@
 
 #include "src/core/SkCubics.h"
 
+#include "include/core/SkSpan.h"
 #include "include/private/SkAssert.h"
 #include "include/private/SkFloatingPoint.h"
 #include "include/private/SkTPin.h"
 #include "src/core/SkQuads.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 static bool nearly_equal(double x, double y) {
@@ -154,8 +156,7 @@ static bool approximately_zero(double x) {
     return std::abs(x) < 0.00000001;
 }
 
-static int find_extrema_valid_t(double A, double B, double C,
-                                double t[2]) {
+static int find_extrema_valid_t(double A, double B, double C, SkSpan<double, 2> t) {
     // To find the local min and max of a cubic, we take the derivative and
     // solve when that is equal to 0.
     // d/dt (A*t^3 + B*t^2 + C*t + D) = 3A*t^2 + 2B*t + C
@@ -203,12 +204,12 @@ static double binary_search(double A, double B, double C, double D, double start
     return -1;
 }
 
-int SkCubics::BinarySearchRootsValidT(double A, double B, double C, double D,
-                                      double solution[3]) {
+int SkCubics::BinarySearchRootsValidT(
+        double A, double B, double C, double D, SkSpan<double, 3> solution) {
     if (!SkIsFinite(A, B, C, D)) {
         return 0;
     }
-    double regions[4] = {0, 0, 0, 1};
+    std::array<double, 4> regions = {0, 0, 0, 1};
     // Find local minima and maxima
     double minMax[2] = {0, 0};
     int extremaCount = find_extrema_valid_t(A, B, C, minMax);

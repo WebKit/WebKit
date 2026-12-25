@@ -11,10 +11,12 @@
 #include "include/core/SkRefCnt.h"
 #include "include/private/gpu/ganesh/GrTypesPriv.h"
 #include "src/gpu/ganesh/GrDeferredUpload.h"
+#include "src/gpu/ganesh/GrOpFlushState.h"
 #include "src/gpu/ganesh/GrOpsRenderPass.h"
 #include "src/gpu/ganesh/GrRenderTarget.h"
 #include "src/gpu/ganesh/GrTexture.h"
 #include "src/gpu/ganesh/mock/GrMockGpu.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <array>
 #include <cstddef>
@@ -23,7 +25,6 @@
 class GrBuffer;
 class GrGeometryProcessor;
 class GrGpu;
-class GrOpFlushState;
 class GrPipeline;
 class GrProgramInfo;
 class GrScissorState;
@@ -42,7 +43,9 @@ public:
     }
 
     GrGpu* gpu() override { return fGpu; }
-    bool inlineUpload(GrOpFlushState*, GrDeferredTextureUploadFn&) override { return true; }
+    bool inlineUpload(GrOpFlushState* state, GrDeferredTextureUploadFn& upload) override {
+        return state->doUpload(upload);
+    }
 
     int numDraws() const { return fNumDraws; }
 
@@ -81,7 +84,7 @@ private:
         }
     }
 
-    GrMockGpu* fGpu;
+    raw_ptr<GrMockGpu> fGpu;
     GrLoadOp fColorLoadOp;
     int fNumDraws = 0;
 

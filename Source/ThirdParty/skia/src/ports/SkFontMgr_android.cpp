@@ -25,10 +25,12 @@
 #include "src/core/SkTHash.h"
 #include "src/core/SkTSearch.h"
 #include "src/core/SkTypefaceCache.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/ports/SkFontMgr_android_parser.h"
 #include "src/ports/SkTypeface_proxy.h"
 
 #include <algorithm>
+#include <array>
 #include <limits>
 
 using namespace skia_private;
@@ -232,7 +234,7 @@ private:
  */
 struct NameToFamily {
     SkString name;
-    SkFontStyleSet_Android* styleSet;
+    raw_ptr<SkFontStyleSet_Android> styleSet;
 };
 
 class SkFontMgr_Android : public SkFontMgr {
@@ -535,9 +537,11 @@ private:
 };
 
 #ifdef SK_DEBUG
-static char const * const gSystemFontUseStrings[] = {
-    "OnlyCustom", "PreferCustom", "PreferSystem"
-};
+static constexpr auto gSystemFontUseStrings = std::to_array<const char*>({
+        "OnlyCustom",
+        "PreferCustom",
+        "PreferSystem",
+});
 #endif
 
 }  // namespace

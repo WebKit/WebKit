@@ -18,12 +18,10 @@
 #include "src/core/SkRandom.h"
 #include "src/gpu/graphite/ContextPriv.h"
 #include "src/gpu/graphite/ContextUtils.h"
-#include "src/gpu/graphite/DrawContext.h"
 #include "src/gpu/graphite/GraphicsPipelineDesc.h"
 #include "src/gpu/graphite/KeyContext.h"
 #include "src/gpu/graphite/KeyHelpers.h"
 #include "src/gpu/graphite/PaintParams.h"
-#include "src/gpu/graphite/PipelineData.h"
 #include "src/gpu/graphite/PrecompileContextPriv.h"
 #include "src/gpu/graphite/RecorderPriv.h"
 #include "src/gpu/graphite/RenderPassDesc.h"
@@ -33,6 +31,8 @@
 #include "src/gpu/graphite/ShaderCodeDictionary.h"
 #include "src/gpu/graphite/TextureInfoPriv.h"
 #include "src/gpu/graphite/UniquePaintParamsID.h"
+#include "src/gpu/graphite/draw/DrawContext.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
 #include "src/gpu/graphite/precompile/PaintOptionsPriv.h"
 #include "tools/graphite/GraphiteTestContext.h"
 #include "tools/graphite/UniqueKeyUtils.h"
@@ -69,13 +69,14 @@ sk_sp<DrawContext> get_precompile_draw_context(const skgpu::graphite::Caps* caps
                                                     resourceProvider,
                                                     drawSize,
                                                     texInfo,
-                                                    "PrecompileTarget",
-                                                    skgpu::Budgeted::kYes);
+                                                    skgpu::Budgeted::kYes,
+                                                    "PrecompileTarget");
     return DrawContext::Make(caps,
                              std::move(target),
                              drawSize,
                              colorInfo,
-                             {});
+                             {},
+                             /*allowUnpremul=*/false);
 }
 
 void log_run(const char* label,
@@ -288,11 +289,7 @@ void extract_vs_build_subtest(skiatest::Reporter* reporter,
         NonMSAAClip clipData;
         if (hasAnalyticClip) {
             clipData.fAnalyticClip.fBounds = SkRect::MakeWH(15, 15);
-#if defined(SK_GRAPHITE_USE_LEGACY_RRECT_CLIP_SHADER)
-            clipData.fAnalyticClip.fRadius = 5;
-#else
             clipData.fAnalyticClip.fRadii = SkV4{5.f, 5.f, 5.f, 5.f};
-#endif
         }
 
         PaintParams paintParams{paint, primitiveBlender.get()};

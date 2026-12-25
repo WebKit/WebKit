@@ -15,6 +15,7 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkScalar.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkStream.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypeface.h"
@@ -38,11 +39,13 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cinttypes>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace {
@@ -147,9 +150,10 @@ DEF_TEST(TypefaceGlyphToUnicode, reporter) {
                         "%d != %d", actualGlyphs, expectedGlyphs);
         return;
     }
-    SkUnichar codepoints[expectedGlyphs];
+    std::array<SkUnichar, expectedGlyphs> codepoints;
     TestSkTypefaceGlyphToUnicodeMap(*typeface, codepoints);
-    constexpr SkUnichar expectedCodepoints[expectedGlyphs] = {0, 0, 0, 9747, 11035, 11036};
+    constexpr std::array<SkUnichar, expectedGlyphs> expectedCodepoints = {
+            0, 0, 0, 9747, 11035, 11036};
     for (size_t i = 0; i < expectedGlyphs; ++i) {
         // CoreText before macOS 11 sometimes infers space (0x20) for empty glyphs.
         REPORTER_ASSERT(reporter, codepoints[i] == expectedCodepoints[i] ||
@@ -270,7 +274,8 @@ DEF_TEST(TypefaceNameIter, reporter) {
         return;
     }
 
-    constexpr const char* expectedNames[] = { "SpiderSymbol", "Symbole de l'Araignée" };
+    constexpr auto expectedNames =
+            std::to_array<const char*>({"SpiderSymbol", "Symbole de l'Araignée"});
     std::vector<bool> found(std::size(expectedNames));
     sk_sp<SkTypeface::LocalizedStrings> otherNames(typeface->createFamilyNameIterator());
     SkTypeface::LocalizedString otherName;
@@ -450,14 +455,134 @@ DEF_TEST(TypefaceAxes, reporter) {
         };
         SkFontArguments params;
         params.setVariationDesignPosition({position, std::size(position)});
+        params.setSyntheticBold(true);
+        params.setSyntheticOblique(true);
         sk_sp<SkTypeface> typeface = fm->makeFromStream(std::move(distortable), params);
         test(typeface.get(), Variation{&position[1], 1}, -1);
 
         if (typeface) {
+            if (std::unique_ptr<SkStreamAsset> em = GetResourceAsStream("fonts/Em.ttf")) {
+                SkFontArguments synArgs;
+                synArgs.setSyntheticBold(true);
+                synArgs.setSyntheticOblique(true);
+                if (sk_sp<SkTypeface> emSyn = fm->makeFromStream(std::move(em), synArgs)) {
+                    REPORTER_ASSERT(reporter,
+                                    typeface->isSyntheticBold() == emSyn->isSyntheticBold());
+                    REPORTER_ASSERT(reporter,
+                                    typeface->isSyntheticOblique() == emSyn->isSyntheticOblique());
+                }
+            }
             // Cloning without specifying any parameters should produce an equivalent variation.
             sk_sp<SkTypeface> clone = typeface->makeClone(SkFontArguments());
             test(clone.get(), Variation{&position[1], 1}, -1);
+            if (clone) {
+                REPORTER_ASSERT(reporter, clone->isSyntheticBold() == typeface->isSyntheticBold());
+                REPORTER_ASSERT(reporter,
+                                clone->isSyntheticOblique() == typeface->isSyntheticOblique());
+            }
         }
+    }
+}
+
+DEF_TEST(TypefaceCollectionIndex, reporter) {
+    std::unique_ptr<SkStreamAsset> stream(GetResourceAsStream("fonts/test.ttc"));
+    if (!stream) {
+        REPORT_FAILURE(reporter, "fonts/test.ttc", SkString("Cannot load resource"));
+        return;
+    }
+
+    sk_sp<SkFontMgr> fm = ToolUtils::TestFontMgr();
+    sk_sp<SkTypeface> face0 = fm->makeFromStream(stream->duplicate(), 0);
+    if (!face0) {
+        // Not all SkFontMgr can MakeFromStream().
+        return;
+    }
+    int index0 = -1;
+    std::unique_ptr<SkStreamAsset> open0 = face0->openStream(&index0);
+    REPORTER_ASSERT(reporter, open0);
+    REPORTER_ASSERT(reporter, index0 == 0, "index0: %d", index0);
+
+    sk_sp<SkTypeface> face1 = fm->makeFromStream(stream->duplicate(), 1);
+    if (face1) {
+        int index1 = -1;
+        std::unique_ptr<SkStreamAsset> open1 = face1->openStream(&index1);
+        REPORTER_ASSERT(reporter, open1);
+        REPORTER_ASSERT(reporter, index1 == 1, "index1: %d", index1);
+        REPORTER_ASSERT(reporter, face0->fontStyle() != face1->fontStyle());
+
+        SkFontArguments args;
+        args.setCollectionIndex(1);
+        args.setSyntheticBold(true);
+        args.setSyntheticOblique(true);
+        sk_sp<SkTypeface> face1Syn = fm->makeFromStream(stream->duplicate(), args);
+        REPORTER_ASSERT(reporter, face1Syn);
+        if (face1Syn) {
+            int index1Syn = -1;
+            std::unique_ptr<SkStreamAsset> open1Syn = face1Syn->openStream(&index1Syn);
+            REPORTER_ASSERT(reporter, open1Syn);
+            REPORTER_ASSERT(reporter, index1Syn == 1, "index1Syn: %d", index1Syn);
+        }
+    }
+
+    // test.ttc only has 2 faces (indices 0 and 1); out-of-range indices should fail.
+    sk_sp<SkTypeface> faceOutOfBounds = fm->makeFromStream(stream->duplicate(), 2);
+    REPORTER_ASSERT(reporter, !faceOutOfBounds);
+}
+
+// Serialization recreates typefaces via makeFromStream with the recorded synthetic flags, so a
+// stream typeface and a clone of the plain face must agree on which simulations were applied.
+DEF_TEST(TypefaceSyntheticFromStreamMatchesClone, reporter) {
+    struct Case {
+        const char* resource;
+        int index;
+        bool bold;
+        bool oblique;
+    };
+    // test.ttc: index 0 is Regular (400) and index 1 is Bold (700) of one family;
+    // cond-bold-italic.ttf is a single Bold Italic face.
+    static constexpr Case kCases[] = {
+        {"fonts/test.ttc", 0, true, false},
+        {"fonts/test.ttc", 1, true, false},
+        {"fonts/test.ttc", 1, true, true},
+        {"fonts/cond-bold-italic.ttf", 0, true, false},
+        {"fonts/cond-bold-italic.ttf", 0, false, true},
+    };
+
+    sk_sp<SkFontMgr> fm = ToolUtils::TestFontMgr();
+    for (const Case& c : kCases) {
+        std::unique_ptr<SkStreamAsset> stream(GetResourceAsStream(c.resource));
+        if (!stream) {
+            REPORT_FAILURE(reporter, c.resource, SkString("Cannot load resource"));
+            continue;
+        }
+        sk_sp<SkTypeface> plain = fm->makeFromStream(stream->duplicate(), c.index);
+        if (!plain) {
+            // Not all SkFontMgr can MakeFromStream().
+            continue;
+        }
+
+        SkFontArguments args;
+        args.setCollectionIndex(c.index);
+        args.setSyntheticBold(c.bold);
+        args.setSyntheticOblique(c.oblique);
+        sk_sp<SkTypeface> fromStream = fm->makeFromStream(stream->duplicate(), args);
+        sk_sp<SkTypeface> clone = plain->makeClone(args);
+        REPORTER_ASSERT(reporter, fromStream, "%s[%d] b=%d o=%d: makeFromStream failed",
+                        c.resource, c.index, c.bold, c.oblique);
+        REPORTER_ASSERT(reporter, clone, "%s[%d] b=%d o=%d: makeClone failed",
+                        c.resource, c.index, c.bold, c.oblique);
+        if (!fromStream || !clone) {
+            continue;
+        }
+        REPORTER_ASSERT(reporter, fromStream->isSyntheticBold() == clone->isSyntheticBold(),
+                        "%s[%d] b=%d o=%d: stream bold %d != clone bold %d",
+                        c.resource, c.index, c.bold, c.oblique,
+                        fromStream->isSyntheticBold(), clone->isSyntheticBold());
+        REPORTER_ASSERT(reporter,
+                        fromStream->isSyntheticOblique() == clone->isSyntheticOblique(),
+                        "%s[%d] b=%d o=%d: stream oblique %d != clone oblique %d",
+                        c.resource, c.index, c.bold, c.oblique,
+                        fromStream->isSyntheticOblique(), clone->isSyntheticOblique());
     }
 }
 
@@ -522,12 +647,14 @@ DEF_TEST(TypefaceAxesParameters, reporter) {
     // Since this is a limitation of the underlying implementation, for now allow the test to pass
     // with the axis tag count (as opposed to the axis count). Eventually all implementations should
     // pass this test without 'alsoAcceptedAxisTagCount'.
-    auto test = [&](SkTypeface* typeface, const Axis* expected, int expectedCount,
-                    int alsoAcceptedAxisTagCount)
-    {
+    auto test = [&](SkTypeface* typeface,
+                    SkSpan<const Axis> expected,
+                    int alsoAcceptedAxisTagCount) {
         if (!typeface) {
             return;  // Not all SkFontMgr can makeFromStream().
         }
+
+        const int expectedCount = SkToInt(expected.size());
 
         int actualCount = typeface->getVariationDesignParameters({});
         if (actualCount == -1) {
@@ -616,7 +743,7 @@ DEF_TEST(TypefaceAxesParameters, reporter) {
             Axis(SkSetFourByteTag('w','d','t','h'),  50.0f, 100.0f, 200.0f, false),
         };
         sk_sp<SkTypeface> typeface = fm->makeFromStream(std::move(variable), 0);
-        test(typeface.get(), &expected[0], std::size(expected), -1);
+        test(typeface.get(), expected, -1);
     }
 
     // Multiple axes with the same tag (and min, max, default) works.
@@ -634,7 +761,7 @@ DEF_TEST(TypefaceAxesParameters, reporter) {
             Axis(SkSetFourByteTag('w','g','h','t'), 100.0f, 400.0f, 900.0f, false),
         };
         sk_sp<SkTypeface> typeface = fm->makeFromStream(std::move(dupTags), 0);
-        test(typeface.get(), &expected[0], std::size(expected), 1);
+        test(typeface.get(), expected, 1);
     }
 
     // Simple single axis GX variable font.
@@ -648,7 +775,7 @@ DEF_TEST(TypefaceAxesParameters, reporter) {
             Axis(SkSetFourByteTag('w','g','h','t'), 0.5f, 1.0f, 2.0f, true),
         };
         sk_sp<SkTypeface> typeface = fm->makeFromStream(std::move(distortable), 0);
-        test(typeface.get(), &expected[0], std::size(expected), -1);
+        test(typeface.get(), expected, -1);
     }
 }
 
@@ -683,6 +810,24 @@ DEF_TEST(TypefaceCache, reporter) {
         REPORTER_ASSERT(reporter, count(reporter, cache) == 1);
     }
     REPORTER_ASSERT(reporter, t1->unique());
+}
+
+// Typeface IDs key process-wide caches (strikes, blobs), so the generator must never hand out 0
+// or an ID it already issued, even once 2^32 typefaces have been created
+DEF_TEST(TypefaceIDNeverZeroOrReused, reporter) {
+    std::atomic<uint64_t> counter{1};
+    const std::optional<SkTypefaceID> firstID = SkTypefaceCache::NextTypefaceID(&counter);
+    REPORTER_ASSERT(reporter, firstID == 1u, "firstID=0x%x", firstID.value_or(0));
+    // Skip ahead to the last representable ID instead of creating 2^32 typefaces
+    counter.store(UINT32_MAX);
+    const std::optional<SkTypefaceID> lastID = SkTypefaceCache::NextTypefaceID(&counter);
+    REPORTER_ASSERT(reporter, lastID == UINT32_MAX, "lastID=0x%x", lastID.value_or(0));
+
+    // Exhaustion must be reported rather than wrapping to 0 and then to IDs already in use
+    for (int i = 0; i < 2; ++i) {
+        const std::optional<SkTypefaceID> id = SkTypefaceCache::NextTypefaceID(&counter);
+        REPORTER_ASSERT(reporter, !id.has_value(), "after the last ID got 0x%x", id.value_or(0));
+    }
 }
 
 static void check_serialize_behaviors(sk_sp<SkTypeface> tf, skiatest::Reporter* reporter) {
@@ -795,4 +940,58 @@ DEF_TEST(CustomTypeface_invalid_glyphid, reporter) {
 
     REPORTER_ASSERT(reporter, bounds[0] == SkRect::MakeLTRB(10, 20, 30, 40));
     REPORTER_ASSERT(reporter, bounds[1] == SkRect::MakeLTRB(0, 0, 0, 0));
+}
+
+namespace {
+
+// A typeface that says its tables are `size` bytes long, but only ever writes `written` of them.
+class PartialTableTypeface : public TestEmptyTypeface {
+public:
+    PartialTableTypeface(size_t size, size_t written) : fSize(size), fWritten(written) {}
+
+protected:
+    size_t onGetTableData(SkFontTableTag, size_t offset, size_t length, void* data) const override {
+        if (offset > fSize) {
+            return 0;
+        }
+        length = std::min(length, fSize - offset);
+        if (!data) {
+            return length;
+        }
+        length = std::min(length, fWritten);
+        memset(data, 0x5A, length);
+        return length;
+    }
+
+private:
+    const size_t fSize;
+    const size_t fWritten;
+};
+
+}  // namespace
+
+// The default SkTypeface::onCopyTableData() must not return a table it could not read in full:
+// the rest of the SkData would be uninitialized memory.
+DEF_TEST(TypefaceCopyTableDataPartialRead, reporter) {
+    static constexpr SkFontTableTag kTag = SkSetFourByteTag('t', 'e', 's', 't');
+    static constexpr size_t kSize = 16;
+
+    sk_sp<SkTypeface> complete(new PartialTableTypeface(kSize, kSize));
+    sk_sp<SkData> data = complete->copyTableData(kTag);
+    REPORTER_ASSERT(reporter, data);
+    if (data) {
+        REPORTER_ASSERT(reporter, data->size() == kSize);
+        for (uint8_t byte : data->byteSpan()) {
+            REPORTER_ASSERT(reporter, byte == 0x5A);
+        }
+    }
+
+    sk_sp<SkTypeface> partial(new PartialTableTypeface(kSize, kSize / 2));
+    REPORTER_ASSERT(reporter, !partial->copyTableData(kTag));
+
+    sk_sp<SkTypeface> unreadable(new PartialTableTypeface(kSize, 0));
+    REPORTER_ASSERT(reporter, !unreadable->copyTableData(kTag));
+
+    sk_sp<SkTypeface> missing(new PartialTableTypeface(0, 0));
+    REPORTER_ASSERT(reporter, !missing->copyTableData(kTag));
 }

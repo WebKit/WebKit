@@ -97,6 +97,8 @@ class SKUNICODE_API SkUnicode : public SkRefCnt {
             kEmoji = 0x200,
             kWordBreak = 0x400,
             kSentenceBreak = 0x800,
+            // Unicode Default_Ignorable_Code_Point (U+00AD, U+200B, U+FEFF...)
+            kDefaultIgnorable = 0x1000,
         };
         enum class TextDirection {
             kLTR,
@@ -135,6 +137,7 @@ class SKUNICODE_API SkUnicode : public SkRefCnt {
         virtual bool isSpace(SkUnichar utf8) = 0;
         virtual bool isTabulation(SkUnichar utf8) = 0;
         virtual bool isHardBreak(SkUnichar utf8) = 0;
+        virtual bool isDefaultIgnorable(SkUnichar utf8) = 0;
         /**
          * Returns if a code point may start an emoji sequence.
          * Returns true for '#', '*', and '0'-'9' since they may start an emoji sequence.
@@ -249,6 +252,8 @@ class SKUNICODE_API SkUnicode : public SkRefCnt {
             while (current < end) {
                 auto before = current - utf8;
                 SkUnichar unichar = SkUTF::NextUTF8(&current, end);
+                // SkUTF::NextUTF8 returns -1 on ill-formed byte sequences; substitute U+FFFD so
+                // SkUTF::ToUTF16 and caller property queries always receive a valid scalar value
                 if (unichar < 0) unichar = 0xFFFD;
                 auto after = current - utf8;
                 uint16_t buffer[2];
@@ -264,6 +269,9 @@ class SKUNICODE_API SkUnicode : public SkRefCnt {
             while (current < end) {
                 auto before = current - utf16;
                 SkUnichar unichar = SkUTF::NextUTF16((const uint16_t**)&current, (const uint16_t*)end);
+                // SkUTF::NextUTF16 returns -1 on unpaired surrogates; substitute U+FFFD (matching
+                // the UTF-8 overload above) so caller property queries receive a valid scalar value
+                if (unichar < 0) unichar = 0xFFFD;
                 auto after = current - utf16;
                 callback(unichar, before, after);
             }

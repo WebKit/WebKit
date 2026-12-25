@@ -11,15 +11,15 @@
 #include "include/gpu/graphite/Context.h"
 #include "include/gpu/graphite/Recorder.h"
 #include "include/gpu/graphite/Recording.h"
-#include "src/gpu/graphite/Buffer.h"
 #include "src/gpu/graphite/Caps.h"
 #include "src/gpu/graphite/ContextPriv.h"
-#include "src/gpu/graphite/DrawPass.h"
-#include "src/gpu/graphite/DrawWriter.h"
 #include "src/gpu/graphite/RecorderOptionsPriv.h"
 #include "src/gpu/graphite/RecorderPriv.h"
 #include "src/gpu/graphite/RecordingPriv.h"
 #include "src/gpu/graphite/ResourceProvider.h"
+#include "src/gpu/graphite/buffer/Buffer.h"
+#include "src/gpu/graphite/draw/DrawPass.h"
+#include "src/gpu/graphite/draw/DrawWriter.h"
 #include "src/gpu/graphite/task/CopyTask.h"
 #include "src/gpu/graphite/task/SynchronizeToCpuTask.h"
 #include "src/gpu/graphite/task/UploadTask.h"
@@ -143,13 +143,6 @@ DEF_GRAPHITE_TEST_FOR_DAWN_AND_VULKAN_CONTEXTS(StaticVerticesPaddingTest,
         return;
     }
 
-    uint32_t vertexInfoElementCount = static_cast<uint32_t>(staticVertexCopyRanges.size());
-    if (vertexInfoElementCount & 3) {
-        ERRORF(reporter, "Initial static vert information was not correctly populated: "
-                         "Element count was %u, expected multiple of 4.", vertexInfoElementCount);
-        return;
-    }
-
     auto staticGpuVertexBuffer = sharedContext->globalCache()->getStaticVertexBuffer();
     if (!staticGpuVertexBuffer){
         ERRORF(reporter, "Did not get a valid static vertex buffer.");
@@ -171,9 +164,7 @@ DEF_GRAPHITE_TEST_FOR_DAWN_AND_VULKAN_CONTEXTS(StaticVerticesPaddingTest,
         return;
     }
 
-    const uint32_t numRegionsToCheck = vertexInfoElementCount / 4;
-    for (uint32_t i = 0; i < numRegionsToCheck; ++i) {
-        auto cr = staticVertexCopyRanges[i];
+    for (const auto& cr: staticVertexCopyRanges) {
         const uint32_t regionEndOffset = cr.fOffset + cr.fSize;
         if (cr.fOffset % cr.fRequiredAlignment) {
             ERRORF(reporter,
@@ -243,22 +234,22 @@ DEF_GRAPHITE_TEST_FOR_DAWN_AND_VULKAN_CONTEXTS(DynamicVerticesPaddingTest,
         return;
     }
     DrawPassCommands::List commandList;
-    std::unique_ptr<DrawWriter> dw = std::make_unique<DrawWriter>(&commandList, bufferMgr);
+    DrawWriter dw(&commandList, bufferMgr);
 
     auto vertsNewPipeline = [&]() {
-        dw->newPipelineState(/*type=*/{}, kStride, kStride, RenderStateFlags::kAppendVertices,
-                             BarrierType::kNone);
+        dw.newPipelineState(/*type=*/{}, kStride, kStride, RenderStateFlags::kAppendVertices,
+                            BarrierType::kNone);
         return;
     };
 
     constexpr uint32_t V = UINT32_MAX;
     auto vertAppend = [&](uint32_t count) -> BindBufferInfo {
-        DrawWriter::Vertices vdw{*dw};
+        DrawWriter::Vertices vdw{dw};
         auto a = vdw.append(count);
         for (uint32_t i = 0; i < count; ++i) {
             a << V;
         }
-        return dw->getLastAppendedBuffer();
+        return dw.getLastAppendedBuffer();
     };
 
     BindBufferInfo lastBBI;
@@ -280,10 +271,10 @@ DEF_GRAPHITE_TEST_FOR_DAWN_AND_VULKAN_CONTEXTS(DynamicVerticesPaddingTest,
     bindBuffers.push_back(lastBBI);
     vertsNewPipeline();
     if (checkAndAdvance(vertAppend(2), true))  { return; }
-    dw->newDynamicState();
+    dw.newDynamicState();
     if (checkAndAdvance(vertAppend(3), false)) { return; }
     if (checkAndAdvance(vertAppend(1), true))  { return; }
-    dw->newDynamicState();
+    dw.newDynamicState();
     if (checkAndAdvance(vertAppend(1), true))  { return; }
     vertsNewPipeline();
     if (checkAndAdvance(vertAppend(1), false)) { return; }
@@ -294,7 +285,7 @@ DEF_GRAPHITE_TEST_FOR_DAWN_AND_VULKAN_CONTEXTS(DynamicVerticesPaddingTest,
     if (checkAndAdvance(vertAppend(2), true))  { return; }
     if (checkAndAdvance(vertAppend(3), false)) { return; }
     if (checkAndAdvance(vertAppend(2), true))  { return; }
-    dw->flush();
+    dw.flush();
 
     constexpr uint32_t P = 0;
     constexpr uint32_t kExpectedBufferCount = 4;

@@ -13,6 +13,7 @@
 #include "include/core/SkSpan.h"
 #include "include/gpu/vk/VulkanTypes.h"
 #include "src/gpu/graphite/DescriptorData.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 namespace skgpu::graphite {
 
@@ -26,11 +27,14 @@ public:
      * sets possible (kMaxNumSets). Counts must be > 0.
     */
     static sk_sp<VulkanDescriptorPool> Make(const VulkanSharedContext*,
-                                            SkSpan<DescriptorData>,
+                                            SkSpan<const DescriptorData>,
                                             VkDescriptorSetLayout,
                                             uint32_t numSets);
 
     VkDescriptorPool descPool() { return fDescPool; }
+
+    // Intentially leak the descriptor pool, done for Imagination drivers.
+    void markLeaked() { fDescPool = VK_NULL_HANDLE; }
 
     const VkDescriptorSetLayout* descSetLayout() {
         SkASSERT(fDescSetLayout != VK_NULL_HANDLE);
@@ -47,11 +51,11 @@ private:
                          VkDescriptorSetLayout);
     ~VulkanDescriptorPool() override;
 
-    const VulkanSharedContext*       fSharedContext;
-    VkDescriptorPool                 fDescPool;
+    raw_ptr<const VulkanSharedContext> fSharedContext;
+    VkDescriptorPool                   fDescPool;
     // The VulkanDescriptorPool has ownership of the VkDescSetLayout used to allocate sets from this
     // pool.
-    VkDescriptorSetLayout            fDescSetLayout;
+    VkDescriptorSetLayout              fDescSetLayout;
 };
 } // namespace skgpu::graphite
 

@@ -29,6 +29,7 @@
 #include "src/text/GlyphRun.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <limits>
 #include <new>
@@ -196,12 +197,12 @@ enum SkTextBlob::GlyphPositioning : uint8_t {
 };
 
 unsigned SkTextBlob::ScalarsPerGlyph(GlyphPositioning pos) {
-    const uint8_t gScalarsPerPositioning[] = {
+    static constexpr auto gScalarsPerPositioning = std::to_array<uint8_t>({
         0,  // kDefault_Positioning
         1,  // kHorizontal_Positioning
         2,  // kFull_Positioning
         4,  // kRSXform_Positioning
-    };
+    });
     SkASSERT((unsigned)pos <= 3);
     return gScalarsPerPositioning[pos];
 }
@@ -877,7 +878,7 @@ size_t SkTextBlob::serialize(const SkSerialProcs& procs, void* memory, size_t me
 namespace {
 int get_glyph_run_intercepts(const sktext::GlyphRun& glyphRun,
                              const SkPaint& paint,
-                             const SkScalar bounds[2],
+                             SkSpan<const SkScalar, 2> bounds,
                              SkScalar intervals[],
                              int* intervalCount) {
     SkScalar scale = SK_Scalar1;
@@ -929,7 +930,8 @@ int get_glyph_run_intercepts(const sktext::GlyphRun& glyphRun,
 }
 }  // namespace
 
-int SkTextBlob::getIntercepts(const SkScalar bounds[2], SkScalar intervals[],
+int SkTextBlob::getIntercepts(SkSpan<const SkScalar, 2> bounds,
+                              SkScalar intervals[],
                               const SkPaint* paint) const {
     std::optional<SkPaint> defaultPaint;
     if (paint == nullptr) {
@@ -950,6 +952,14 @@ int SkTextBlob::getIntercepts(const SkScalar bounds[2], SkScalar intervals[],
     }
 
     return intervalCount;
+}
+
+int SkTextBlob::getIntercepts(const SkScalar bounds[2],
+                              SkScalar intervals[],
+                              const SkPaint* paint) const {
+    // TODO(crbug.com/582862856): Remove once callers migrate to the SkSpan overload.
+    return this->getIntercepts(
+            SK_UNSAFE_TODO(SkSpan<const SkScalar, 2>(bounds, 2)), intervals, paint);
 }
 
 std::vector<SkScalar> SkFont::getIntercepts(SkSpan<const SkGlyphID> glyphs,

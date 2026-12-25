@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "experimental/rust_jpeg/ffi/FFI.rs.h"
 #include "include/codec/SkCodec.h"
@@ -17,9 +18,14 @@
 #include "include/core/SkSpan.h"
 #include "third_party/rust/cxx/v1/cxx.h"
 
-struct SkEncodedInfo;
+class SkJpegRustCodecTestPriv;
 class SkStream;
 class SkSwizzler;
+struct SkEncodedInfo;
+
+namespace SkJpegRustDecoder {
+struct Metadata;
+}
 
 // This class provides the Skia image decoding API (`SkCodec`) on top of:
 // * The third-party `zune-jpeg` crate (containing JPEG decompression and
@@ -28,7 +34,11 @@ class SkSwizzler;
 //   transformations implemented in C++).
 class SkJpegRustCodec final : public SkCodec {
 public:
-    static std::unique_ptr<SkJpegRustCodec> MakeFromStream(std::unique_ptr<SkStream>, Result*);
+    // Set inputComplete only when no more encoded bytes can arrive.
+    static std::unique_ptr<SkJpegRustCodec> MakeFromStream(std::unique_ptr<SkStream>,
+                                                           Result*,
+                                                           bool inputComplete = false,
+                                                           SkJpegRustDecoder::Metadata* = nullptr);
 
     ~SkJpegRustCodec() override;
 
@@ -38,9 +48,7 @@ protected:
                     rust::Box<rust_jpeg::Reader>,
                     SkEncodedOrigin origin = kDefault_SkEncodedOrigin);
 
-    SkEncodedImageFormat onGetEncodedFormat() const override {
-        return SkEncodedImageFormat::kJPEG;
-    }
+    SkEncodedImageFormat onGetEncodedFormat() const override { return SkEncodedImageFormat::kJPEG; }
 
     bool onRewind() override;
 
@@ -51,11 +59,32 @@ protected:
     bool onGetGainmapInfo(SkGainmapInfo* info,
                           std::unique_ptr<SkStream>* gainmapImageStream) override;
 
-    bool onGetGainmapCodec(SkGainmapInfo* info,
-                           std::unique_ptr<SkCodec>* gainmapCodec) override;
+    bool onGetGainmapCodec(SkGainmapInfo* info, std::unique_ptr<SkCodec>* gainmapCodec) override;
+
+    bool onQueryYUVAInfo(const SkYUVAPixmapInfo::SupportedDataTypes&,
+                         SkYUVAPixmapInfo*) const override;
+
+    Result onGetYUVAPlanes(const SkYUVAPixmaps&) override;
 
 private:
+    friend class SkJpegRustCodecTestPriv;
+
+    bool supportsStreamingFullDecodeForTesting() const {
+        return fReader->supports_streaming_full_decode();
+    }
+    uint64_t fullImageBufferCapacityForTesting() const {
+        return fReader->full_image_buffer_capacity_for_testing();
+    }
+    size_t scanlineBufferSizeForTesting() const { return fScanlineBuffer.size(); }
+    int lastFullDecodeRowsForTesting() const { return fLastFullDecodeRows; }
+    bool directPackedOutputForTesting() const { return fDirectPackedOutput; }
+    int swizzleRowCountForTesting() const { return fSwizzleRowCount; }
+    void disableDirectPackedOutputForTesting() { fDisableDirectPackedOutputForTesting = true; }
+
     sk_sp<const SkData> getEncodedData() const override;
+
+    SkISize onGetScaledDimensions(float desiredScale) const override;
+    bool onDimensionsSupported(const SkISize&) override;
 
     Result onGetPixels(const SkImageInfo& info,
                        void* dst,
@@ -63,31 +92,52 @@ private:
                        const Options& options,
                        int* rowsDecoded) override;
 
-    // Incremental decoding exposes stable baseline scanlines as they become
-    // available and replaceable full-frame previews after progressive scans.
     Result onStartIncrementalDecode(const SkImageInfo& dstInfo,
-                                   void* dst,
-                                   size_t dstRowBytes,
-                                   const Options&) override;
+                                    void* dst,
+                                    size_t dstRowBytes,
+                                    const Options&) override;
 
     Result onIncrementalDecode(int* rowsDecoded) override;
 
+    Result onStartScanlineDecode(const SkImageInfo& dstInfo, const Options& options) override;
+    int onGetScanlines(void* dst, int countLines, size_t rowBytes) override;
+    bool onSkipScanlines(int countLines) override;
+
     // Helper methods
-    Result performFullDecode(const SkImageInfo& dstInfo, void* dst, size_t dstRowStride,
+    Result performFullDecode(const SkImageInfo& dstInfo,
+                             void* dst,
+                             size_t dstRowStride,
                              int* rowsDecoded = nullptr);
     Result initializeSwizzler(const SkImageInfo& dstInfo, const Options& opts);
+    int scaleNumerator(const SkISize&) const;
+    Result setOutputDimensions(const SkISize&);
+    bool shouldUseDirectPackedOutput(const SkImageInfo&, const Options&) const;
     void swizzleRow(const uint8_t* srcRow, void* dstRow);
+
+    struct ScanlineDecodeResult {
+        Result fResult;
+        int fRowsDecoded;
+    };
+
+    Result startScanlineSession();
+    ScanlineDecodeResult decodeScanlines(void* dst, int countLines, size_t dstRowBytes);
+    ScanlineDecodeResult decodeDirectScanlines(void* dst, int countLines, size_t dstRowBytes);
 
     struct DecodingState {
         SkSpan<uint8_t> fDst;
         size_t fDstRowStride;
         int fTotalRowsInitialized = 0;
+        bool fUseScanlines = false;
     };
 
     Result incrementalDecode(DecodingState& state, int* rowsDecoded);
 
     std::optional<DecodingState> fIncrementalDecodingState;
-
+    std::vector<uint8_t> fScanlineBuffer;
+    int fLastFullDecodeRows = -1;
+    int fSwizzleRowCount = 0;
+    bool fDirectPackedOutput = false;
+    bool fDisableDirectPackedOutputForTesting = false;
     // Stored separately; SkCodec base gets nullptr. Keep this before fReader so
     // the stream outlives the Rust reader's stream adapter.
     std::unique_ptr<SkStream> fPrivStream;
@@ -98,10 +148,6 @@ private:
     // `kXformSrcColorType = kRGBA_8888_SkColorType`.
     std::unique_ptr<uint32_t[]> fXformBuffer;
 
-    // TODO: Add onGetScaledDimensions for 1/2, 1/4, 1/8 IDCT scaling
-    //   (requires zune-jpeg support or post-decode downscale).
-    // TODO: Add onQueryYUVAInfo / onGetYUVAPlanes for GPU-accelerated YUV
-    //   decode (requires zune-jpeg raw plane output).
     // NOTE: Progressive scan limit (100) is enforced by zune-jpeg's default
     //   DecoderOptions, matching Blink's ProgressMonitor.
     // NOTE: APP11 (C2PA/JUMBF) segments are captured by the Rust segment

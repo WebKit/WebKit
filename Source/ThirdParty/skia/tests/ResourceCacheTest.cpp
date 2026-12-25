@@ -52,6 +52,7 @@
 #include "tools/gpu/ContextType.h"
 #include "tools/gpu/ManagedBackendTexture.h"
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -1297,10 +1298,11 @@ static void test_time_purge(skiatest::Reporter* reporter) {
     auto nowish = []() {
         // We sleep so that we ensure we get a value that is greater than the last call to
         // GrStdSteadyClock::now().
-        std::this_thread::sleep_for(skgpu::StdSteadyClock::duration(5));
+        static constexpr auto kDur = std::chrono::microseconds(1);
+        std::this_thread::sleep_for(kDur);
         auto result = skgpu::StdSteadyClock::now();
         // Also sleep afterwards so we don't get this value again.
-        std::this_thread::sleep_for(skgpu::StdSteadyClock::duration(5));
+        std::this_thread::sleep_for(kDur);
         return result;
     };
 
@@ -1617,9 +1619,9 @@ static void test_free_texture_messages(skiatest::Reporter* reporter) {
     GrResourceCache* cache = mock.cache();
     GrGpu* gpu = mock.gpu();
 
-    GrBackendTexture backends[3];
-    sk_sp<GrTexture> wrapped[3];
-    int freed[3] = { 0, 0, 0 };
+    std::array<GrBackendTexture, 3> backends;
+    std::array<sk_sp<GrTexture>, 3> wrapped;
+    std::array<int, 3> freed = { 0, 0, 0 };
 
     auto releaseProc = [](void* ctx) {
         int* index = (int*) ctx;

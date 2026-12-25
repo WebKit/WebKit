@@ -8,10 +8,12 @@
 #include "src/gpu/graphite/vk/VulkanSpirvTransforms.h"
 
 #include "include/private/SkAssert.h"
+#include "include/private/SkAttributes.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/sksl/codegen/SkSLCodeGenTypes.h"
 #include "src/sksl/spirv.h"
 
-#ifdef SK_DEBUG
+#if defined(SK_DEBUG) && defined(GPU_TEST_UTILS)
 #include "include/private/SkLog.h"
 #include "src/sksl/SkSLCompiler.h"
 #include "src/sksl/codegen/SkSLSPIRVValidator.h"
@@ -82,7 +84,7 @@ uint32_t MakeInstructionOp(SpvOp opCode, uint32_t wordCount) {
     return opCode | wordCount << SpvWordCountShift;
 }
 void CopyInstruction(const uint32_t* instruction, size_t wordCount, SpirvBlob* spirvOut) {
-    spirvOut->insert(spirvOut->end(), instruction, instruction + wordCount);
+    spirvOut->insert(spirvOut->end(), instruction, SK_UNSAFE_TODO(instruction + wordCount));
 }
 
 enum class TransformationState {
@@ -142,7 +144,7 @@ TransformationState SpirvMultisampleTransformer::transformOpEntryPoint(const uin
     // The length of the instruction is increased by one
     spirvOut->push_back(MakeInstructionOp(SpvOpEntryPoint, originalWordCount + 1));
     // The rest of the instruction is copied verbatim
-    CopyInstruction(instruction + 1, originalWordCount - 1, spirvOut);
+    CopyInstruction(SK_UNSAFE_TODO(instruction + 1), originalWordCount - 1, spirvOut);
     // The last word is the new variable
     spirvOut->push_back(fSampleIdVarId);
 
@@ -181,7 +183,7 @@ TransformationState SpirvMultisampleTransformer::transformOpTypePointer(const ui
                                                                         SpirvBlob* spirvOut) {
     // When the int pointer type declaration is encountered, declare the SampleId variable right
     // away.
-    const SpvId resultId = instruction[1];
+    const SpvId resultId = SK_UNSAFE_TODO(instruction[1]);
     if (resultId != SkSL::spirv::kIdTypePointerInputInt) {
         return TransformationState::Unchanged;
     }
@@ -282,6 +284,8 @@ TransformationState SpirvMultisampleTransformer::transformOpImageRead(SpvId resu
 // modify input attachment load when multisampled.
 class SpirvTransformer {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     SpirvTransformer(const SpirvBlob& spirvIn,
                      const SPIRVTransformOptions& options,
                      SpirvBlob* spirvOut)
@@ -424,7 +428,7 @@ void SpirvTransformer::transformInstruction() {
 }
 
 TransformationState SpirvTransformer::transformOpCapability(const uint32_t* instruction) {
-    const SpvCapability capability = static_cast<SpvCapability>(instruction[1]);
+    const SpvCapability capability = static_cast<SpvCapability>(SK_UNSAFE_TODO(instruction[1]));
     if (fOptions.fMultisampleInputLoad) {
         fMultisampleTransformer.transformOpCapability(capability, fSpirvOut);
     }
@@ -460,8 +464,8 @@ TransformationState SpirvTransformer::transformOpTypePointer(const uint32_t* ins
 }
 
 TransformationState SpirvTransformer::transformOpTypeImage(const uint32_t* instruction) {
-    const SpvId resultId = instruction[1];
-    const SpvId sampledTypeId = instruction[2];
+    const SpvId resultId = SK_UNSAFE_TODO(instruction[1]);
+    const SpvId sampledTypeId = SK_UNSAFE_TODO(instruction[2]);
     if (fOptions.fMultisampleInputLoad) {
         if (fMultisampleTransformer.transformOpTypeImage(resultId, sampledTypeId, fSpirvOut) ==
             TransformationState::Transformed) {
@@ -472,9 +476,9 @@ TransformationState SpirvTransformer::transformOpTypeImage(const uint32_t* instr
 }
 
 TransformationState SpirvTransformer::transformOpLoad(const uint32_t* instruction) {
-    const SpvId resultTypeId = instruction[1];
-    const SpvId resultId = instruction[2];
-    const SpvId pointerId = instruction[3];
+    const SpvId resultTypeId = SK_UNSAFE_TODO(instruction[1]);
+    const SpvId resultId = SK_UNSAFE_TODO(instruction[2]);
+    const SpvId pointerId = SK_UNSAFE_TODO(instruction[3]);
     if (fOptions.fMultisampleInputLoad) {
         fMultisampleTransformer.transformOpLoad(resultTypeId, resultId, pointerId, fSpirvOut);
     }
@@ -482,10 +486,10 @@ TransformationState SpirvTransformer::transformOpLoad(const uint32_t* instructio
 }
 
 TransformationState SpirvTransformer::transformOpImageRead(const uint32_t* instruction) {
-    const SpvId resultTypeId = instruction[1];
-    const SpvId resultId = instruction[2];
-    const SpvId imageId = instruction[3];
-    const SpvId coordinateId = instruction[4];
+    const SpvId resultTypeId = SK_UNSAFE_TODO(instruction[1]);
+    const SpvId resultId = SK_UNSAFE_TODO(instruction[2]);
+    const SpvId imageId = SK_UNSAFE_TODO(instruction[3]);
+    const SpvId coordinateId = SK_UNSAFE_TODO(instruction[4]);
     if (fOptions.fMultisampleInputLoad) {
         if (fMultisampleTransformer.transformOpImageRead(
                     resultTypeId, resultId, imageId, coordinateId, fSpirvOut) ==
@@ -505,7 +509,7 @@ SkSL::NativeShader TransformSPIRV(const SkSL::NativeShader& spirv,
     SpirvTransformer transformer(spirv.fBinary, options, &result.fBinary);
     transformer.transform();
 
-#ifdef SK_DEBUG
+#if defined(SK_DEBUG) && defined(GPU_TEST_UTILS)
     // Validate the SPIR-V after performing any transformations. This is rather costly, so only
     // do this on debug builds.
     static SkSL::Compiler compiler;

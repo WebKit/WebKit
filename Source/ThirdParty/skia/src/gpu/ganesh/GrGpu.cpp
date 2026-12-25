@@ -49,7 +49,13 @@ void GrGpu::initCaps(sk_sp<const GrCaps> caps) {
     fCaps = std::move(caps);
 }
 
-void GrGpu::disconnect(DisconnectType type) {}
+void GrGpu::disconnect(DisconnectType type) {
+    // The context is going away (abandoned or cleanly torn down) and nothing
+    // will ever be submitted again.  Deliver the pending submitted-procs now,
+    // while the clients that registered them can still be alive, instead of
+    // deferring them to ~GrGpu() at an arbitrary later time.
+    this->callSubmittedProcs(false);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -168,8 +174,10 @@ sk_sp<GrTexture> GrGpu::createTexture(SkISize dimensions,
         mipLevelCount =
                 32 - SkCLZ(static_cast<uint32_t>(std::max(dimensions.fWidth, dimensions.fHeight)));
     }
-    uint32_t levelClearMask =
-            this->caps()->shouldInitializeTextures() ? (1 << mipLevelCount) - 1 : 0;
+    // Only the base level needs initializing: levels above it are regenerated from the base level
+    // before they are sampled, so they're left dirty instead of cleared. FBO-clearing non-base
+    // levels is also a known GL driver hazard (e.g. PowerVR Rogue GX6250, flutter/flutter#194283).
+    uint32_t levelClearMask = this->caps()->shouldInitializeTextures() ? 1 : 0;
     auto tex = this->createTextureCommon(dimensions,
                                          format,
                                          textureType,
@@ -180,9 +188,6 @@ sk_sp<GrTexture> GrGpu::createTexture(SkISize dimensions,
                                          mipLevelCount,
                                          levelClearMask,
                                          label);
-    if (tex && mipmapped == skgpu::Mipmapped::kYes && levelClearMask) {
-        tex->markMipmapsClean();
-    }
 
     return tex;
 }
@@ -355,6 +360,11 @@ sk_sp<GrTexture> GrGpu::wrapRenderableBackendTexture(const GrBackendTexture& bac
         backendTex.height() > caps->maxRenderTargetSize()) {
         return nullptr;
     }
+    sampleCnt = caps->getRenderTargetSampleCount(
+            sampleCnt, backendTex.getBackendFormat(), backendTex.dimensions());
+    if (!sampleCnt) {
+        return nullptr;
+    }
     sk_sp<GrTexture> tex =
             this->onWrapRenderableBackendTexture(backendTex, sampleCnt, ownership, cacheable);
     SkASSERT(!tex || tex->asRenderTarget());
@@ -369,7 +379,11 @@ sk_sp<GrRenderTarget> GrGpu::wrapBackendRenderTarget(const GrBackendRenderTarget
 
     const GrCaps* caps = this->caps();
 
-    if (!caps->isFormatRenderable(backendRT.getBackendFormat(), backendRT.sampleCnt())) {
+    // Check that the format is renderable and that any multisampled attachment (including a
+    // Skia-managed stencil companion) fits within the 32-bit byte limit.
+    if (!caps->isFormatRenderable(backendRT.getBackendFormat(), backendRT.sampleCnt()) ||
+        !caps->getRenderTargetSampleCount(
+                backendRT.sampleCnt(), backendRT.getBackendFormat(), backendRT.dimensions())) {
         return nullptr;
     }
 
@@ -681,12 +695,14 @@ void GrGpu::didWriteToSurface(GrSurface* surface, GrSurfaceOrigin origin, const 
     }
 }
 
-void GrGpu::executeFlushInfo(SkSpan<GrSurfaceProxy*> proxies,
-                             SkSurfaces::BackendSurfaceAccess access,
-                             const GrFlushInfo& info,
-                             std::optional<GrTimerQuery> timerQuery,
-                             const skgpu::MutableTextureState* newState) {
+GrDirectContext::FlushResult GrGpu::executeFlushInfo(SkSpan<GrSurfaceProxy*> proxies,
+                                                     SkSurfaces::BackendSurfaceAccess access,
+                                                     const GrFlushInfo& info,
+                                                     std::optional<GrTimerQuery> timerQuery,
+                                                     const skgpu::MutableTextureState* newState) {
     TRACE_EVENT0("skia.gpu", TRACE_FUNC);
+
+    GrSemaphoresSubmitted submitted = GrSemaphoresSubmitted::kNo;
 
     GrResourceProvider* resourceProvider = fContext->priv().resourceProvider();
 
@@ -712,6 +728,8 @@ void GrGpu::executeFlushInfo(SkSpan<GrSurfaceProxy*> proxies,
                 }
             }
         }
+
+        submitted = GrSemaphoresSubmitted::kYes;
     }
 
     if (timerQuery) {
@@ -738,6 +756,10 @@ void GrGpu::executeFlushInfo(SkSpan<GrSurfaceProxy*> proxies,
     SkASSERT(!newState || proxies.size() == 1);
     SkASSERT(!newState || access == SkSurfaces::BackendSurfaceAccess::kNoAccess);
     this->prepareSurfacesForBackendAccessAndStateUpdates(proxies, access, newState);
+
+    // If there were semaphores to flush but no support for it, we have failed.
+    bool semaphoreFailure = !this->caps()->backendSemaphoreSupport() && info.fNumSemaphores;
+    return { !semaphoreFailure, submitted };
 }
 
 GrOpsRenderPass* GrGpu::getOpsRenderPass(

@@ -11,10 +11,12 @@
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
 #include "include/private/SkNoncopyable.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTo.h"
 #include "include/private/gpu/ganesh/GrTypesPriv.h"
 #include "src/gpu/GpuTypesPriv.h"
 #include "src/gpu/ResourceKey.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <atomic>
 #include <cstddef>
@@ -332,7 +334,7 @@ private:
 
     // This is not ref'ed but abandon() or release() will be called before the GrGpu object
     // is destroyed. Those calls will set this to NULL.
-    GrGpu* fGpu;
+    raw_ptr<GrGpu> fGpu;
     mutable size_t fGpuMemorySize = kInvalidGpuMemorySize;
 
     GrBudgetedType fBudgetedType = GrBudgetedType::kUnbudgetedUncacheable;
@@ -347,6 +349,8 @@ private:
 
 class GrGpuResource::ProxyAccess {
 private:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     ProxyAccess(GrGpuResource* resource) : fResource(resource) {}
 
     /** Proxies are allowed to take a resource from no refs to one ref. */

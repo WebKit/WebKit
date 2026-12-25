@@ -40,6 +40,7 @@
 #include "src/core/SkAutoPixmapStorage.h"
 #include "src/core/SkBase64.h"
 #include "src/core/SkColorPriv.h"
+#include "src/core/SkExecutors.h"
 #include "src/core/SkLRUCache.h"
 #include "src/core/SkMD5.h"
 #include "src/core/SkOSFile.h"
@@ -48,7 +49,6 @@
 #include "src/core/SkStringUtils.h"
 #include "src/core/SkTLazy.h"
 #include "src/core/SkTSort.h"
-#include "src/core/SkTaskGroup.h"
 #include "src/core/SkTextBlobPriv.h"
 #include "src/core/SkUTF.h"
 #include "src/image/SkImage_Base.h"
@@ -196,96 +196,118 @@ static DEFINE_bool(enable_capture, false, "Enable capture");
 static DEFINE_string(slide, "", "Start on this sample.");
 static DEFINE_bool(list, false, "List samples?");
 
-// See also get_backend_type
+static const Window::BackendType kSupportedBackends[] = {
+#if defined(SK_GL) && defined(SK_GANESH)
+        sk_app::Window::BackendType::kNativeGL,
+#if defined(SK_ANGLE) && (defined(SK_BUILD_FOR_WIN) || defined(SK_BUILD_FOR_MAC))
+        sk_app::Window::BackendType::kANGLE,
+#endif
+#endif
+
+#if defined(SK_DAWN) && defined(SK_GRAPHITE)
+#if defined(SK_DAWN_HAS_D3D11)
+        sk_app::Window::BackendType::kGraphiteDawnD3D11,
+#endif
+#if defined(SK_DAWN_HAS_D3D12)
+        sk_app::Window::BackendType::kGraphiteDawnD3D12,
+#endif
+#if defined(SK_DAWN_HAS_METAL)
+        sk_app::Window::BackendType::kGraphiteDawnMetal,
+#endif
+#if defined(SK_DAWN_HAS_OPENGLES)
+        sk_app::Window::BackendType::kGraphiteDawnOpenGLES,
+#endif
+#if defined(SK_DAWN_HAS_VULKAN)
+        sk_app::Window::BackendType::kGraphiteDawnVulkan,
+#endif
+#endif
+
+#if defined(SK_VULKAN) && !defined(SK_BUILD_FOR_MAC)
 #if defined(SK_GANESH)
-#   if defined(SK_GL)
-#       define GANESH_GL_STR ", \"gl\""
-#   else
-#       define GANESH_GL_STR
-#   endif
-#   if defined(SK_VULKAN) && (defined(SK_BUILD_FOR_UNIX) || defined(SK_BUILD_FOR_WIN))
-#       define GANESH_VK_STR ", \"vk\""
-#   else
-#       define GANESH_VK_STR
-#   endif
-#   if defined(SK_METAL) && (defined(SK_BUILD_FOR_MAC) || defined(SK_BUILD_FOR_IOS))
-#       define GANESH_MTL_STR ", \"mtl\""
-#   else
-#       define GANESH_MTL_STR
-#   endif
-#   if defined(SK_DIRECT3D) && defined(SK_BUILD_FOR_WIN)
-#       define GANESH_D3D_STR ", \"d3d\""
-#   else
-#       define GANESH_D3D_STR
-#   endif
-#   if defined(SK_GL) && defined(SK_ANGLE) && (defined(SK_BUILD_FOR_WIN) || defined(SK_BUILD_FOR_MAC))
-#       define GANESH_ANGLE_STR ", \"angle\""
-#   else
-#       define GANESH_ANGLE_STR
-#    endif
-#else
-#   define GANESH_GL_STR
-#   define GANESH_VK_STR
-#   define GANESH_MTL_STR
-#   define GANESH_D3D_STR
-#   define GANESH_ANGLE_STR
+        sk_app::Window::BackendType::kVulkan,
 #endif
-
 #if defined(SK_GRAPHITE)
-#   if defined(SK_VULKAN) && (defined(SK_BUILD_FOR_UNIX) || defined(SK_BUILD_FOR_WIN))
-#       define GRAPHITE_VK_STR ", \"grvk\""
-#   else
-#       define GRAPHITE_VK_STR
-#   endif
-#   if defined(SK_METAL) && (defined(SK_BUILD_FOR_MAC) || defined(SK_BUILD_FOR_IOS))
-#       define GRAPHITE_MTL_STR ", \"grmtl\""
-#   else
-#       define GRAPHITE_MTL_STR
-#   endif
-#   if defined(SK_DAWN)
-#       if defined(SK_BUILD_FOR_WIN)
-#           define GRAPHITE_DAWN_D3D_STR ", \"grdawn_d3d11\", \"grdawn_d3d12\""
-#       else
-#           define GRAPHITE_DAWN_D3D_STR
-#       endif
-#       if defined(SK_BUILD_FOR_MAC) || defined(SK_BUILD_FOR_IOS)
-#           define GRAPHITE_DAWN_MTL_STR ", \"grdawn_metal\""
-#       else
-#           define GRAPHITE_DAWN_MTL_STR
-#       endif
-#       if defined(SK_BUILD_FOR_UNIX) || defined(SK_BUILD_FOR_ANDROID)
-#           define GRAPHITE_DAWN_GLES_VK_STR ", \"grdawn_gles\", \"grdawn_vk\""
-#       else
-#           define GRAPHITE_DAWN_GLES_VK_STR
-#       endif
-#   else
-#       define GRAPHITE_DAWN_D3D_STR
-#       define GRAPHITE_DAWN_MTL_STR
-#       define GRAPHITE_DAWN_GLES_VK_STR
-#   endif
-#else
-#   define GRAPHITE_VK_STR
-#   define GRAPHITE_MTL_STR
-#   define GRAPHITE_DAWN_D3D_STR
-#   define GRAPHITE_DAWN_MTL_STR
-#   define GRAPHITE_DAWN_GLES_VK_STR
+        sk_app::Window::BackendType::kGraphiteVulkan,
+#endif
 #endif
 
-#define BACKENDS_STR_EVALUATOR(sw, ganesh, graphite) \
-    sw ganesh graphite
+#if defined(SK_METAL)
+#if defined(SK_GANESH)
+        sk_app::Window::BackendType::kMetal,
+#endif
+#if defined(SK_GRAPHITE)
+        sk_app::Window::BackendType::kGraphiteMetal,
+#endif
+#endif
 
-#define GANESH_BACKENDS \
-    GANESH_GL_STR GANESH_VK_STR GANESH_MTL_STR GANESH_D3D_STR GANESH_ANGLE_STR
+#if defined(SK_DIRECT3D) && defined(SK_GANESH)
+        sk_app::Window::BackendType::kDirect3D,
+#endif
 
-#define GRAPHITE_BACKENDS \
-    GRAPHITE_VK_STR GRAPHITE_MTL_STR GRAPHITE_DAWN_D3D_STR GRAPHITE_DAWN_MTL_STR GRAPHITE_DAWN_GLES_VK_STR
+        sk_app::Window::BackendType::kRaster,
+};
 
-#define BACKENDS_STR BACKENDS_STR_EVALUATOR( \
-    "\"sw\"", \
-    GANESH_BACKENDS, \
-    GRAPHITE_BACKENDS )
+constexpr size_t kSupportedBackendTypeCount = std::size(kSupportedBackends);
 
-static DEFINE_string2(backend, b, "sw", "Backend to use. Allowed values are " BACKENDS_STR);
+static std::string_view get_backend_flag_string(sk_app::Window::BackendType type) {
+    switch (type) {
+        case sk_app::Window::BackendType::kNativeGL:
+            return "gl";
+        case sk_app::Window::BackendType::kANGLE:
+            return "angle";
+        case sk_app::Window::BackendType::kGraphiteDawnD3D11:
+            return "grdawn_d3d11";
+        case sk_app::Window::BackendType::kGraphiteDawnD3D12:
+            return "grdawn_d3d12";
+        case sk_app::Window::BackendType::kGraphiteDawnMetal:
+            return "grdawn_metal";
+        case sk_app::Window::BackendType::kGraphiteDawnOpenGLES:
+            return "grdawn_gles";
+        case sk_app::Window::BackendType::kGraphiteDawnVulkan:
+            return "grdawn_vk";
+        case sk_app::Window::BackendType::kVulkan:
+            return "vk";
+        case sk_app::Window::BackendType::kGraphiteVulkan:
+            return "grvk";
+        case sk_app::Window::BackendType::kMetal:
+            return "mtl";
+        case sk_app::Window::BackendType::kGraphiteMetal:
+            return "grmtl";
+        case sk_app::Window::BackendType::kDirect3D:
+            return "d3d";
+        case sk_app::Window::BackendType::kRaster:
+            return "sw";
+        default:
+            SK_ABORT("unsupported backend type");
+    }
+    return "";
+}
+
+static sk_app::Window::BackendType get_backend_type(std::string_view str) {
+    for (size_t i = 0; i < kSupportedBackendTypeCount; ++i) {
+        if (str == get_backend_flag_string(kSupportedBackends[i])) {
+            return kSupportedBackends[i];
+        }
+    }
+    SKIA_LOG_D("Unknown backend type, %.*s, defaulting to sw.",
+               static_cast<int>(str.size()),
+               str.data());
+    return sk_app::Window::BackendType::kRaster;
+}
+
+static std::string build_backend_str() {
+    std::string backend_str = "Backend to use. Allowed values are ";
+    for (size_t i = 0; i < kSupportedBackendTypeCount; i++) {
+        if (i > 0) {
+            backend_str += ", ";
+        }
+        backend_str.append("\"")
+                .append(get_backend_flag_string(kSupportedBackends[i]))
+                .append("\"");
+    }
+    return backend_str;
+}
+static DEFINE_string2(backend, b, "sw", build_backend_str().c_str());
 
 static DEFINE_int(msaa, 1, "Number of subpixel samples. 0 for no HW antialiasing.");
 static DEFINE_bool(dmsaa, false, "Use internal MSAA to render to non-MSAA surfaces?");
@@ -469,72 +491,6 @@ const char* get_backend_string(sk_app::Window::BackendType type) {
     return nullptr;
 }
 
-static sk_app::Window::BackendType get_backend_type(const char* str) {
-    if (0 == strcmp(str, "sw")) {
-        return sk_app::Window::BackendType::kRaster;
-    }
-#if defined(SK_DAWN) && defined(SK_GRAPHITE)
-    if (0 == strcmp(str, "grdawn_d3d11")) {
-        return sk_app::Window::BackendType::kGraphiteDawnD3D11;
-    } else if (0 == strcmp(str, "grdawn_d3d12")) {
-        return sk_app::Window::BackendType::kGraphiteDawnD3D12;
-    } else if (0 == strcmp(str, "grdawn_metal")) {
-        return sk_app::Window::BackendType::kGraphiteDawnMetal;
-    } else if (0 == strcmp(str, "grdawn_gles")) {
-        return sk_app::Window::BackendType::kGraphiteDawnOpenGLES;
-    } else if (0 == strcmp(str, "grdawn_vk")) {
-        return sk_app::Window::BackendType::kGraphiteDawnVulkan;
-    } else
-#endif
-
-#if defined(SK_VULKAN)
-#   if defined(SK_GANESH)
-    if (0 == strcmp(str, "vk")) {
-        return sk_app::Window::BackendType::kVulkan;
-    } else
-#   endif
-#   if defined(SK_GRAPHITE)
-    if (0 == strcmp(str, "grvk")) {
-        return sk_app::Window::BackendType::kGraphiteVulkan;
-    } else
-#   endif
-#endif
-
-#if defined(SK_METAL)
-#   if defined(SK_GANESH)
-    if (0 == strcmp(str, "mtl")) {
-        return sk_app::Window::BackendType::kMetal;
-    } else
-#   endif
-#   if defined(SK_GRAPHITE)
-    if (0 == strcmp(str, "grmtl")) {
-        return sk_app::Window::BackendType::kGraphiteMetal;
-    } else
-#   endif
-#endif
-
-#if defined(SK_DIRECT3D) && defined(SK_GANESH)
-     if (0 == strcmp(str, "d3d")) {
-        return sk_app::Window::BackendType::kDirect3D;
-    } else
-#endif
-
-#if defined(SK_GL) && defined(SK_GANESH)
-    if (0 == strcmp(str, "gl")) {
-        return sk_app::Window::BackendType::kNativeGL;
-    } else if (0 == strcmp(str, "sw")) {
-        return sk_app::Window::BackendType::kRaster;
-    } else
-    #if defined(SK_ANGLE) && (defined(SK_BUILD_FOR_WIN) || defined(SK_BUILD_FOR_MAC))
-            if (0 == strcmp(str, "angle")) {
-        return sk_app::Window::BackendType::kANGLE;
-    } else
-    #endif
-#endif
-    SkDebugf("Unknown backend type, %s, defaulting to sw.", str);
-    return sk_app::Window::BackendType::kRaster;
-}
-
 static SkColorSpacePrimaries gSrgbPrimaries = {
     0.64f, 0.33f,
     0.30f, 0.60f,
@@ -593,59 +549,6 @@ static const char kRefreshStateName[] = "Refresh";
 #if defined(SK_GANESH)
 static const char kPathRendererStateName[] = "Path renderer";
 #endif
-
-static const Window::BackendType kSupportedBackends[] = {
-#if defined(SK_GL) && defined(SK_GANESH)
-        sk_app::Window::BackendType::kNativeGL,
-    #if defined(SK_ANGLE) && (defined(SK_BUILD_FOR_WIN) || defined(SK_BUILD_FOR_MAC))
-        sk_app::Window::BackendType::kANGLE,
-    #endif
-#endif
-
-#if defined(SK_DAWN) && defined(SK_GRAPHITE)
-#if defined(SK_DAWN_HAS_D3D11)
-        sk_app::Window::BackendType::kGraphiteDawnD3D11,
-#endif
-#if defined(SK_DAWN_HAS_D3D12)
-        sk_app::Window::BackendType::kGraphiteDawnD3D12,
-#endif
-#if defined(SK_DAWN_HAS_METAL)
-        sk_app::Window::BackendType::kGraphiteDawnMetal,
-#endif
-#if defined(SK_DAWN_HAS_OPENGLES)
-        sk_app::Window::BackendType::kGraphiteDawnOpenGLES,
-#endif
-#if defined(SK_DAWN_HAS_VULKAN)
-        sk_app::Window::BackendType::kGraphiteDawnVulkan,
-#endif
-#endif
-
-#if defined(SK_VULKAN)
-#   if defined(SK_GANESH)
-        sk_app::Window::BackendType::kVulkan,
-#   endif
-#   if defined(SK_GRAPHITE)
-        sk_app::Window::BackendType::kGraphiteVulkan,
-#   endif
-#endif
-
-#if defined(SK_METAL)
-#   if defined(SK_GANESH)
-        sk_app::Window::BackendType::kMetal,
-#   endif
-#   if defined(SK_GRAPHITE)
-        sk_app::Window::BackendType::kGraphiteMetal,
-#   endif
-#endif
-
-#if defined(SK_DIRECT3D) && defined(SK_GANESH)
-        sk_app::Window::BackendType::kDirect3D,
-#endif
-
-        sk_app::Window::BackendType::kRaster,
-};
-
-constexpr size_t kSupportedBackendTypeCount = std::size(kSupportedBackends);
 
 static Window::BackendType backend_type_for_window(Window::BackendType backendType) {
     // In raster mode, we still use a GPU-backed window.
@@ -729,7 +632,7 @@ Viewer::Viewer(int argc, char** argv, void* platformData)
 #endif
 
     initializeEventTracingForTools();
-    static SkTaskGroup::Enabler kTaskGroupEnabler(FLAGS_threads);
+    static SkFunctionalExecutors::Enabler kTaskGroupEnabler(FLAGS_threads);
 
     fBackendType = get_backend_type(FLAGS_backend[0]);
     fWindow = Windows::CreateNativeWindow(platformData);
@@ -904,6 +807,14 @@ Viewer::Viewer(int argc, char** argv, void* platformData)
     });
     fCommands.addCommand(skui::Key::kDown, "Down", "Transform", "Zoom out", [this]() {
         this->changeZoomLevel(-1.f / 32.f);
+        fWindow->inval();
+    });
+    fCommands.addCommand('R', "Transform", "Reset view", [this]() {
+        // Undo mouse/touch panning and zooming, and the Up/Down zoom level. This replaces the old
+        // double-tap/click reset, which conflicted with slides that handle clicks; nothing else
+        // resets the gesture transform (it even persists across slide changes).
+        fGesture.reset();
+        fZoomLevel = 0.0f;
         fWindow->inval();
     });
 
@@ -1634,9 +1545,6 @@ void Viewer::setupCurrentSlide() {
             }
         }
 
-        // Prevent the user from dragging content so far outside the window they can't find it again
-        fGesture.setTransLimit(slideBounds, windowRect, this->computePreTouchMatrix());
-
         if (!fDisplayOverrides.fSurfaceProps.fPixelGeometry) {
             const skwindow::DisplayParams* params = fWindow->getRequestedDisplayParams();
             uint32_t flags = params->surfaceProps().flags();
@@ -1671,14 +1579,6 @@ void Viewer::setupCurrentSlide() {
 void Viewer::changeZoomLevel(float delta) {
     fZoomLevel += delta;
     fZoomLevel = SkTPin(fZoomLevel, MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL);
-    this->updateGestureTransLimit();
-}
-
-void Viewer::updateGestureTransLimit() {
-    // Update the trans limit as the transform changes.
-    const SkRect slideBounds = SkRect::Make(this->currentSlideSize());
-    const SkRect windowRect = SkRect::MakeIWH(fWindow->width(), fWindow->height());
-    fGesture.setTransLimit(slideBounds, windowRect, this->computePreTouchMatrix());
 }
 
 SkMatrix Viewer::computePerspectiveMatrix() {
@@ -2218,9 +2118,6 @@ void Viewer::drawSlide(SkSurface* surface) {
         paint.setColor(0x40FFFF00);
         canvas->drawRect(r, paint);
     }
-
-    // Allow drawing to update the slide bounds.
-    this->updateGestureTransLimit();
 }
 
 void Viewer::onBackendCreated() {
@@ -2365,6 +2262,9 @@ bool Viewer::onMouse(int x, int y, skui::InputState state, skui::ModifierKey mod
 }
 
 bool Viewer::onMouseWheel(float delta, int x, int y, skui::ModifierKey) {
+    if (fGesture.isBeingTouched()) {
+        return true;
+    }
     // Rather than updating the fixed zoom level, treat a mouse wheel event as a gesture, which
     // applies a pre- and post-translation to the transform, resulting in a zoom effect centered at
     // the mouse cursor position.
@@ -2498,86 +2398,14 @@ void Viewer::drawImGui() {
                          ImGuiWindowFlags_AlwaysVerticalScrollbar)) {
             if (ImGui::CollapsingHeader("Backend")) {
                 int newBackend = static_cast<int>(fBackendType);
-                ImGui::RadioButton("Raster",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kRaster));
-                ImGui::SameLine();
-                ImGui::RadioButton("OpenGL",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kNativeGL));
-#if defined(SK_ANGLE) && (defined(SK_BUILD_FOR_WIN) || defined(SK_BUILD_FOR_MAC))
-                ImGui::SameLine();
-                ImGui::RadioButton("ANGLE",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kANGLE));
-#endif
-
-#if defined(SK_DAWN) && defined(SK_GRAPHITE)
-#if defined(SK_BUILD_FOR_WIN)
-                ImGui::SameLine();
-                ImGui::RadioButton(
-                        "Dawn D3D12 (Graphite)",
-                        &newBackend,
-                        static_cast<int>(sk_app::Window::BackendType::kGraphiteDawnD3D12));
-#endif
-#if defined(SK_BUILD_FOR_MAC) || defined(SK_BUILD_FOR_IOS)
-                ImGui::SameLine();
-                ImGui::RadioButton(
-                        "Dawn Metal (Graphite)",
-                        &newBackend,
-                        static_cast<int>(sk_app::Window::BackendType::kGraphiteDawnMetal));
-#endif
-#if defined(SK_BUILD_FOR_UNIX) || defined(SK_BUILD_FOR_ANDROID)
-                ImGui::SameLine();
-                ImGui::RadioButton(
-                        "Dawn OpenGLES (Graphite)",
-                        &newBackend,
-                        static_cast<int>(sk_app::Window::BackendType::kGraphiteDawnOpenGLES));
-                ImGui::SameLine();
-                ImGui::RadioButton(
-                        "Dawn Vulkan (Graphite)",
-                        &newBackend,
-                        static_cast<int>(sk_app::Window::BackendType::kGraphiteDawnVulkan));
-#endif
-#endif
-
-
-#if defined(SK_VULKAN) && !defined(SK_BUILD_FOR_MAC)
-#   if defined(SK_GANESH)
-                ImGui::SameLine();
-                ImGui::RadioButton("Vulkan",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kVulkan));
-#   endif
-#   if defined(SK_GRAPHITE)
-                ImGui::SameLine();
-                ImGui::RadioButton("Vulkan (Graphite)",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kGraphiteVulkan));
-#   endif
-#endif
-
-#if defined(SK_METAL)
-#   if defined(SK_GANESH)
-                ImGui::SameLine();
-                ImGui::RadioButton("Metal",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kMetal));
-#   endif
-#   if defined(SK_GRAPHITE)
-                ImGui::SameLine();
-                ImGui::RadioButton("Metal (Graphite)",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kGraphiteMetal));
-#   endif
-#endif
-
-#if defined(SK_DIRECT3D) && defined(SK_GANESH)
-                ImGui::SameLine();
-                ImGui::RadioButton("Direct3D",
-                                   &newBackend,
-                                   static_cast<int>(sk_app::Window::BackendType::kDirect3D));
-#endif
+                for (size_t i = 0; i < kSupportedBackendTypeCount; i++) {
+                    if (i > 0) {
+                        ImGui::SameLine();
+                    }
+                    ImGui::RadioButton(get_backend_string(kSupportedBackends[i]),
+                                       &newBackend,
+                                       static_cast<int>(kSupportedBackends[i]));
+                }
 
                 if (newBackend != static_cast<int>(fBackendType)) {
                     fDeferredActions.push_back([newBackend, this]() {
@@ -2747,7 +2575,6 @@ void Viewer::drawImGui() {
 
             if (ImGui::CollapsingHeader("Transform")) {
                 if (ImGui::Checkbox("Apply Backing Scale", &fApplyBackingScale)) {
-                    this->updateGestureTransLimit();
                     // NOTE: Do not call onResize() as we are in the middle of ImgGui processing,
                     // and onResize() modifies ImgGui state that is otherwise locked. The backing
                     // scale factor only affects the slide itself, so adjust that directly.
@@ -2760,33 +2587,27 @@ void Viewer::drawImGui() {
                 float zoom = fZoomLevel;
                 if (ImGui::SliderFloat("Zoom", &zoom, MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL)) {
                     fZoomLevel = zoom;
-                    this->updateGestureTransLimit();
                     uiParamsChanged = true;
                 }
                 float deg = fRotation;
                 if (ImGui::SliderFloat("Rotate", &deg, -30, 360, "%.3f deg")) {
                     fRotation = deg;
-                    this->updateGestureTransLimit();
                     uiParamsChanged = true;
                 }
                 if (ImGui::CollapsingHeader("Subpixel offset", ImGuiTreeNodeFlags_NoTreePushOnOpen)) {
                     if (ImGui_DragLocation(&fOffset)) {
-                        this->updateGestureTransLimit();
                         uiParamsChanged = true;
                     }
                 } else if (fOffset != SkVector{0.5f, 0.5f}) {
-                    this->updateGestureTransLimit();
                     uiParamsChanged = true;
                     fOffset = {0.5f, 0.5f};
                 }
                 int perspectiveMode = static_cast<int>(fPerspectiveMode);
                 if (ImGui::Combo("Perspective", &perspectiveMode, "Off\0Real\0Fake\0\0")) {
                     fPerspectiveMode = static_cast<PerspectiveMode>(perspectiveMode);
-                    this->updateGestureTransLimit();
                     uiParamsChanged = true;
                 }
                 if (perspectiveMode != kPerspective_Off && ImGui_DragQuad(fPerspectivePoints)) {
-                    this->updateGestureTransLimit();
                     uiParamsChanged = true;
                 }
             }
@@ -3193,7 +3014,8 @@ void Viewer::drawImGui() {
                             CachedShader& entry(fCachedShaders.push_back());
                             entry.fKey = nullptr;
                             entry.fKeyString = SkStringPrintf("#%-3d %s",
-                                                              index++, pipeline->getLabel());
+                                                              index++,
+                                                              pipeline->getLabel().c_str());
 
                             if (sksl) {
                                 entry.fShader[CachedShader::kVertexIndex].fText =
@@ -3220,7 +3042,8 @@ void Viewer::drawImGui() {
 #if defined(SK_VULKAN)
                     if (isVulkan && !sksl) {
                         // Disassemble the SPIR-V into its textual form.
-                        spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_0);
+                        // Vulkan 1.1 accepts SPIR-V 1.0-1.3, matching SkSL::kSPIRVVersion.
+                        spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_1);
                         uint32_t options = spvtools::SpirvTools::kDefaultDisassembleOption;
                         options |= SPV_BINARY_TO_TEXT_OPTION_COMMENT |
                                    SPV_BINARY_TO_TEXT_OPTION_INDENT |
@@ -3625,8 +3448,12 @@ void Viewer::onIdle() {
     // not be visible, though. So we need to redraw if there is at least one visible window, or
     // more than one active window. Newly created windows are active but not visible for one frame
     // while they determine their layout and sizing.
-    if (animateWantsInval || fStatsLayer.getActive() || fRefresh ||
-        io.MetricsActiveWindows > 1 || io.MetricsRenderWindows > 0) {
+    // We also keep redrawing while a fling is animating (it only advances when drawn), and
+    // while ImGui wants the mouse: io.WantCaptureMouse is only recomputed in ImGui::NewFrame(),
+    // so without new frames it can get stuck (e.g. after closing a window under the cursor) and
+    // swallow all mouse input.
+    if (animateWantsInval || fStatsLayer.getActive() || fRefresh || fGesture.isActive() ||
+        io.WantCaptureMouse || io.MetricsActiveWindows > 1 || io.MetricsRenderWindows > 0) {
         fWindow->inval();
     }
 }

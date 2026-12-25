@@ -26,6 +26,7 @@
 #include "include/core/SkTileMode.h"
 #include "include/core/SkTypes.h"
 #include "include/gpu/GpuTypes.h"
+#include "include/gpu/MutableTextureState.h"
 #include "include/gpu/graphite/BackendTexture.h"
 #include "include/gpu/graphite/ContextOptions.h"
 #include "include/gpu/graphite/GraphiteTypes.h"
@@ -34,17 +35,17 @@
 #include "include/gpu/graphite/Surface.h"
 #include "include/private/SingleOwner.h"
 #include "include/private/SkAlign.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkEnumBitMask.h"
 #include "include/private/SkLog.h"
 #include "include/private/SkMutex.h"
 #include "include/private/SkOnce.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTArray.h"
 #include "include/private/SkTo.h"
 #include "src/capture/SkCapture.h"
 #include "src/capture/SkCaptureManager.h"
 #include "src/core/SkAutoPixmapStorage.h"
-#include "src/core/SkCPUContextImpl.h"
-#include "src/core/SkCPURecorderImpl.h"
 #include "src/core/SkColorSpaceXformSteps.h"
 #include "src/core/SkConvertPixels.h"
 #include "src/core/SkImageInfoPriv.h"
@@ -57,10 +58,7 @@
 #include "src/gpu/GpuTypesPriv.h"
 #include "src/gpu/SkBackingFit.h"
 #include "src/gpu/graphite/AtlasProvider.h"
-#include "src/gpu/graphite/Buffer.h"
-#include "src/gpu/graphite/BufferManager.h"
 #include "src/gpu/graphite/Caps.h"
-#include "src/gpu/graphite/ClientMappedBufferManager.h"
 #include "src/gpu/graphite/ContextPriv.h"
 #include "src/gpu/graphite/GlobalCache.h"
 #include "src/gpu/graphite/Image_Graphite.h"
@@ -73,15 +71,20 @@
 #include "src/gpu/graphite/RuntimeEffectDictionary.h"
 #include "src/gpu/graphite/SharedContext.h"
 #include "src/gpu/graphite/Surface_Graphite.h"
+#include "src/gpu/graphite/Texture.h"
 #include "src/gpu/graphite/TextureFormatXferFn.h"
 #include "src/gpu/graphite/TextureInfoPriv.h"
 #include "src/gpu/graphite/TextureProxy.h"
 #include "src/gpu/graphite/TextureProxyView.h"
 #include "src/gpu/graphite/TextureUtils.h"
+#include "src/gpu/graphite/buffer/Buffer.h"
+#include "src/gpu/graphite/buffer/BufferManager.h"
+#include "src/gpu/graphite/buffer/ClientMappedBufferManager.h"
 #include "src/gpu/graphite/task/CopyTask.h"
 #include "src/gpu/graphite/task/SynchronizeToCpuTask.h"
 #include "src/gpu/graphite/task/Task.h"
 #include "src/image/SkSurface_Base.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/sksl/SkSLGraphiteModules.h"
 
 #include <algorithm>
@@ -108,6 +111,16 @@ class SkTraceMemoryDump;
 namespace skgpu::graphite { class Recording; }
 
 namespace skgpu::graphite {
+
+#if defined(GPU_TEST_UTILS)
+namespace {
+bool gDisableSmallSizeReadCPUFallback = false;
+}  // namespace
+
+void ContextPriv::disableSmallSizeReadCPUFallback_ForTesting(bool disable) {
+    gDisableSmallSizeReadCPUFallback = disable;
+}
+#endif
 
 #define ASSERT_SINGLE_OWNER SKGPU_ASSERT_SINGLE_OWNER(this->singleOwner())
 
@@ -148,7 +161,6 @@ Context::Context(sk_sp<SharedContext> sharedContext,
                                                        options.fPipelineCachingCallback,
                                                        options.fPipelineCallback);
 
-    fCPUContext = std::make_unique<skcpu::ContextImpl>();
     if (options.fEnableCapture) {
         fSharedContext->setCaptureManager(sk_make_sp<SkCaptureManager>());
     }
@@ -167,8 +179,7 @@ Context::~Context() {
     // tasks (that rely on the SharedContext's existence) are cleared out.
     //
     // Note that, because this is happening on the main thread, the PipelineManager should not
-    // be waiting to resolve any Pipelines (in resolveHandle/potentiallyWaitOn) so we
-    // shouldn't deadlock.
+    // be waiting to resolve any Pipelines (in resolveHandle) so we shouldn't deadlock.
     fSharedContext->pipelineManager()->shutDown();
 
 #if defined(GPU_TEST_UTILS)
@@ -227,12 +238,6 @@ std::unique_ptr<Recorder> Context::makeRecorder(const RecorderOptions& options) 
     return recorder;
 }
 
-std::unique_ptr<skcpu::Recorder> Context::makeCPURecorder() {
-    ASSERT_SINGLE_OWNER
-
-    return std::make_unique<skcpu::RecorderImpl>(fCPUContext.get());
-}
-
 std::unique_ptr<PrecompileContext> Context::makePrecompileContext() {
     ASSERT_SINGLE_OWNER
 
@@ -288,6 +293,8 @@ bool Context::hasPendingGPUWork() const { return fQueueManager->hasPendingGPUWor
 
 template <typename SrcPixels>
 struct Context::AsyncParams {
+    SK_ONLY_STACK_ALLOCATABLE;
+
     const SrcPixels* fSrcImage;
     SkIRect          fSrcRect;
     SkImageInfo      fDstImageInfo;
@@ -383,9 +390,23 @@ void Context::asyncRescaleAndReadPixels(const SkSurface* src,
         if (src && asConstSB(src)->isGraphiteBacked() &&
             srcRect.size() == dstImageInfo.dimensions()) {
             TextureProxyView view = static_cast<const Surface*>(src)->target();
-            return this->asyncReadTexture(/*recorder=*/nullptr,
-                                          {&view, srcRect, dstImageInfo, callback, callbackContext},
-                                          src->imageInfo().colorInfo());
+            const TextureInfo& texInfo = view.proxy()->textureInfo();
+            const TextureFormat format = TextureInfoPriv::ViewFormat(texInfo);
+            const SkColorInfo& srcColorInfo = src->imageInfo().colorInfo();
+            const SkColorInfo& dstColorInfo = dstImageInfo.colorInfo();
+            SkColorSpaceXformSteps csSteps{srcColorInfo, dstColorInfo};
+            auto xferFn = TextureFormatXferFn::MakeGpuToCpu(format,
+                                                            view.swizzle(),
+                                                            csSteps,
+                                                            dstColorInfo.colorType());
+            if (!xferFn) {
+                callback(callbackContext, nullptr);
+                return;
+            }
+            return this->asyncReadTexture(
+                    /*recorder=*/nullptr,
+                    {&view, srcRect, dstImageInfo, callback, callbackContext},
+                    *xferFn);
         }
         // else fall through and let asyncRescaleAndReadPixels() invoke the callback when it detects
         // the null image.
@@ -409,50 +430,103 @@ void Context::asyncReadPixels(std::unique_ptr<Recorder> recorder,
 
     const Caps* caps = fSharedContext->caps();
     TextureProxyView view = AsView(params.fSrcImage);
-    if (!view || !caps->isCopyableSrc(view.proxy()->textureInfo())) {
-        // This is either a YUVA image (null view) or the texture can't be read directly, so
-        // perform a draw into a compatible texture format and/or flatten any YUVA planes to RGBA.
+    SkColorInfo srcColorInfo = params.fSrcImage->imageInfo().colorInfo();
+    const SkColorInfo& dstColorInfo = params.fDstImageInfo.colorInfo();
+    SkIRect srcRect = params.fSrcRect;
+
+    std::optional<TextureFormatXferFn> xferFn;
+    if (view) {
+        const TextureInfo& texInfo = view.proxy()->textureInfo();
+        const TextureFormat format = TextureInfoPriv::ViewFormat(texInfo);
+        SkColorSpaceXformSteps csSteps{srcColorInfo, dstColorInfo};
+        xferFn = TextureFormatXferFn::MakeGpuToCpu(format,
+                                                   view.swizzle(),
+                                                   csSteps,
+                                                   dstColorInfo.colorType());
+    }
+
+    const bool requireConversion = !view || !caps->isCopyableSrc(view.proxy()->textureInfo());
+
+    const bool smallRead =
+#if defined(GPU_TEST_UTILS)
+            !gDisableSmallSizeReadCPUFallback &&
+#endif
+            (srcRect.size().area() < 64 * 64);
+
+    const bool tryGpuConversion =
+            // For small reads, CPU conversion might be faster than setting up the
+            // GPU pass. So only do GPU conversion for non-small reads.
+            !smallRead &&
+            view &&
+            (
+#if !defined(SK_LEGACY_GRAPHITE_READ_PIXELS_BOTTOM_LEFT_BEHAVIOR)
+                // Flip if the image is bottom left
+                view.origin() == Origin::kBottomLeft ||
+#endif
+                // Try GPU conversion if the transfer function is not identity
+                (xferFn && !xferFn->isIdentity()));
+
+    if (requireConversion || tryGpuConversion) {
         if (!recorder) {
             recorder = this->makeInternalRecorder();
         }
-        sk_sp<SkImage> flattened = CopyAsDraw(recorder.get(),
+        sk_sp<SkImage> converted = CopyAsDraw(recorder.get(),
                                               /*drawContext=*/nullptr,
                                               params.fSrcImage,
-                                              params.fSrcRect,
-                                              params.fDstImageInfo.colorInfo(),
+                                              srcRect,
+                                              dstColorInfo,
                                               Budgeted::kYes,
                                               Mipmapped::kNo,
                                               SkBackingFit::kApprox,
-                                              "AsyncReadPixelsFallbackTexture");
-        if (!flattened) {
+                                              "AsyncReadPixelsConversionTexture");
+        if (converted) {
+            view = AsView(converted);
+            srcColorInfo = converted->imageInfo().colorInfo();
+            srcRect = SkIRect::MakeSize(srcRect.size());
+
+            // The GPU draw converted the pixels to converted's color info (target color space
+            // and alpha type). However, the backing texture format may not natively match
+            // dstColorInfo's channel ordering (e.g. TF::kRGB10_A2 for kBGRA_1010102 on Dawn).
+            // Query a transfer function for the remaining format/swizzle conversion.
+            const TextureInfo& texInfo = view.proxy()->textureInfo();
+            const TextureFormat format = TextureInfoPriv::ViewFormat(texInfo);
+            SkColorSpaceXformSteps csSteps{srcColorInfo, dstColorInfo};
+            xferFn = TextureFormatXferFn::MakeGpuToCpu(format,
+                                                       view.swizzle(),
+                                                       csSteps,
+                                                       dstColorInfo.colorType());
+        } else if (requireConversion) {
             SKIA_LOG_W("AsyncRead failed because copy-as-drawing into a readable format failed");
             return params.fail();
         }
-        // Use the original fSrcRect and not flattened's size since it's approx-fit.
-        return this->asyncReadPixels(std::move(recorder),
-                                     params.withNewSource(flattened.get(),
-                                     SkIRect::MakeSize(params.fSrcRect.size())));
+        // else it couldn't be rendered so apply the GPU-optional conversions on the CPU
+        // instead
     }
 
-    // Can copy directly from the image's texture
-    this->asyncReadTexture(std::move(recorder), params.withNewSource(&view, params.fSrcRect),
-                           params.fSrcImage->imageInfo().colorInfo());
+    if (!xferFn) {
+        return params.fail();
+    }
+
+    this->asyncReadTexture(std::move(recorder),
+                           params.withNewSource(&view, srcRect),
+                           *xferFn);
 }
 
 void Context::asyncReadTexture(std::unique_ptr<Recorder> recorder,
                                const AsyncParams<TextureProxyView>& params,
-                               const SkColorInfo& srcColorInfo) {
+                               TextureFormatXferFn xferFn) {
     SkASSERT(params.fSrcRect.size() == params.fDstImageInfo.dimensions());
 
     // We can get here directly from surface or testing-only read pixels, so re-validate
     if (!params.validate()) {
         return params.fail();
     }
+
     PixelTransferResult transferResult = this->transferPixels(recorder.get(),
                                                               *params.fSrcImage,
-                                                              srcColorInfo,
                                                               params.fDstImageInfo.colorInfo(),
-                                                              params.fSrcRect);
+                                                              params.fSrcRect,
+                                                              xferFn);
 
     if (!transferResult.fTransferBuffer) {
         // TODO: try to do a synchronous readPixels instead
@@ -602,12 +676,19 @@ void Context::asyncReadPixelsYUV420(std::unique_ptr<Recorder> recorder,
         // Manually flush the surface before transferPixels() is called to ensure the rendering
         // operations run before the CopyTextureToBuffer task.
         Flush(dstSurface);
+
+        auto identityXfer = TextureFormatXferFn::MakeIdentity(
+                dstSurface->target().proxy()->format());
+        if (!identityXfer) {
+            return false;
+        }
+
         // Must use planeInfo.bounds() for srcRect since dstSurface is kApprox-fit.
         *result = this->transferPixels(recorder.get(),
                                        dstSurface->target(),
-                                       dstSurface->imageInfo().colorInfo(),
                                        planeInfo.colorInfo(),
-                                       planeInfo.bounds());
+                                       planeInfo.bounds(),
+                                       *identityXfer);
         return SkToBool(result->fTransferBuffer);
     };
 
@@ -627,7 +708,7 @@ void Context::asyncReadPixelsYUV420(std::unique_ptr<Recorder> recorder,
     // This matrix generates (r,g,b,a) = (0, 0, 0, y)
     float yM[20];
     std::fill_n(yM, 15, 0.f);
-    std::copy_n(baseM + 0, 5, yM + 15);
+    SK_UNSAFE_TODO(std::copy_n(baseM + 0, 5, yM + 15));
     if (!copyPlane(yaInfo, "AsyncReadPixelsYPlane", yM, texMatrix, &transfers[0])) {
         return params.fail();
     }
@@ -649,7 +730,7 @@ void Context::asyncReadPixelsYUV420(std::unique_ptr<Recorder> recorder,
     // This matrix generates (r,g,b,a) = (0, 0, 0, u)
     float uM[20];
     std::fill_n(uM, 15, 0.f);
-    std::copy_n(baseM + 5, 5, uM + 15);
+    SK_UNSAFE_TODO(std::copy_n(baseM + 5, 5, uM + 15));
     if (!copyPlane(uvInfo, "AsyncReadPixelsUPlane", uM, texMatrix, &transfers[1])) {
         return params.fail();
     }
@@ -657,7 +738,7 @@ void Context::asyncReadPixelsYUV420(std::unique_ptr<Recorder> recorder,
     // This matrix generates (r,g,b,a) = (0, 0, 0, v)
     float vM[20];
     std::fill_n(vM, 15, 0.f);
-    std::copy_n(baseM + 10, 5, vM + 15);
+    SK_UNSAFE_TODO(std::copy_n(baseM + 10, 5, vM + 15));
     if (!copyPlane(uvInfo, "AsyncReadPixelsVPlane", vM, texMatrix, &transfers[2])) {
         return params.fail();
     }
@@ -693,7 +774,7 @@ void Context::finalizeAsyncReadPixels(std::unique_ptr<Recorder> recorder,
     struct AsyncReadFinishContext {
         SkImage::ReadPixelsCallback* fClientCallback;
         SkImage::ReadPixelsContext fClientContext;
-        ClientMappedBufferManager* fMappedBufferManager;
+        raw_ptr<ClientMappedBufferManager> fMappedBufferManager;
         std::array<PixelTransferResult, 4> fTransferResults;
     };
 
@@ -750,29 +831,19 @@ void Context::finalizeAsyncReadPixels(std::unique_ptr<Recorder> recorder,
 
 Context::PixelTransferResult Context::transferPixels(Recorder* recorder,
                                                      const TextureProxyView& srcView,
-                                                     const SkColorInfo& srcColorInfo,
                                                      const SkColorInfo& dstColorInfo,
-                                                     const SkIRect& srcRect) {
+                                                     const SkIRect& srcRect,
+                                                     const TextureFormatXferFn& cpuXferFn) {
     SkASSERT(SkIRect::MakeSize(srcView.dimensions()).contains(srcRect));
     SkASSERT(SkColorInfoIsValid(dstColorInfo));
 
+    const Caps* caps = fSharedContext->caps();
+    if (!srcView || !caps->isCopyableSrc(srcView.proxy()->textureInfo())) {
+        return {};
+    }
+
     const TextureInfo& texInfo = srcView.proxy()->textureInfo();
     const TextureFormat format = TextureInfoPriv::ViewFormat(texInfo);
-    const Caps* caps = fSharedContext->caps();
-
-    if (!srcView || !caps->isCopyableSrc(texInfo)) {
-        return {};
-    }
-
-    SkColorSpaceXformSteps csSteps{srcColorInfo.colorSpace(), srcColorInfo.alphaType(),
-                                   dstColorInfo.colorSpace(), dstColorInfo.alphaType()};
-    auto xferFn = TextureFormatXferFn::MakeGpuToCpu(format,
-                                                    srcView.swizzle(),
-                                                    csSteps,
-                                                    dstColorInfo.colorType());
-    if (!xferFn) {
-        return {};
-    }
 
     SkSafeMath safe;
     int bpp = TextureFormatBytesPerBlock(format);
@@ -788,10 +859,22 @@ Context::PixelTransferResult Context::transferPixels(Recorder* recorder,
         return {};
     }
 
+#if defined(SK_LEGACY_GRAPHITE_READ_PIXELS_BOTTOM_LEFT_BEHAVIOR)
+    bool flipY = false;
+#else
+    const bool flipY = (srcView.origin() == Origin::kBottomLeft);
+#endif
+    SkIRect copyRect = srcRect;
+    if (flipY) {
+        int h = srcView.dimensions().height();
+        copyRect = SkIRect::MakeLTRB(srcRect.fLeft, h - srcRect.fBottom,
+                                     srcRect.fRight, h - srcRect.fTop);
+    }
+
     // Set up copy task. Since we always use a new buffer the offset can be 0 and we don't need to
     // worry about aligning it to the required transfer buffer alignment.
     sk_sp<CopyTextureToBufferTask> copyTask = CopyTextureToBufferTask::Make(srcView.refProxy(),
-                                                                            srcRect,
+                                                                            copyRect,
                                                                             buffer,
                                                                             /*bufferOffset=*/0,
                                                                             rowBytes);
@@ -818,16 +901,29 @@ Context::PixelTransferResult Context::transferPixels(Recorder* recorder,
     PixelTransferResult result;
     result.fTransferBuffer = std::move(buffer);
     result.fSize = srcRect.size();
-    if (xferFn->isIdentity()) {
+    if (cpuXferFn.isIdentity() && !flipY) {
         result.fRowBytes = rowBytes;
     } else {
         SkImageInfo dstInfo = SkImageInfo::Make(srcRect.size(), dstColorInfo);
         result.fRowBytes = dstInfo.minRowBytes();
-        result.fPixelConverter = [xferFn, dstInfo, rowBytes](void* dst, const void* src) {
-            SkASSERT(xferFn.has_value());
-            xferFn->run(dstInfo.width(), dstInfo.height(),
-                        src, rowBytes,
-                        dst, dstInfo.minRowBytes());
+        // TODO(b/553467540): do flipping in TextureFormatXferFn::run
+        result.fPixelConverter = [cpuXferFn, dstInfo, rowBytes, flipY](void* dst,
+                                                                       const void* src) {
+            if (flipY) {
+                for (int y = 0; y < dstInfo.height(); ++y) {
+                    const auto* srcRow = SK_UNSAFE_TODO(static_cast<const char*>(src) +
+                                                        (dstInfo.height() - 1 - y) * rowBytes);
+                    auto* dstRow =
+                            SK_UNSAFE_TODO(static_cast<char*>(dst) + y * dstInfo.minRowBytes());
+                    cpuXferFn.run(dstInfo.width(), 1,
+                                  srcRow, rowBytes,
+                                  dstRow, dstInfo.minRowBytes());
+                }
+            } else {
+                cpuXferFn.run(dstInfo.width(), dstInfo.height(),
+                              src, rowBytes,
+                              dst, dstInfo.minRowBytes());
+            }
         };
     }
 
@@ -919,6 +1015,10 @@ bool Context::isDeviceLost() const {
     return fSharedContext->isDeviceLost();
 }
 
+bool Context::oomed() {
+    return fSharedContext->checkAndResetOOMed();
+}
+
 int Context::maxTextureSize() const {
     return fSharedContext->caps()->maxTextureSize();
 }
@@ -951,6 +1051,25 @@ sk_sp<SkCapture> Context::endCapture() {
         return fSharedContext->captureManager()->getLastCapture();
     }
     return nullptr;
+}
+
+bool Context::setMutableState(const BackendTexture& texture,
+                              const skgpu::MutableTextureState& state) {
+    if (!texture.isValid() || texture.backend() != this->backend()) {
+        SKIA_LOG_E("Context::setMutableState: Invalid or non-Graphite BackendTexture");
+        return false;
+    }
+    if (!state.isValid() || state.backend() != this->backend()) {
+        SKIA_LOG_E("Context::setMutableState: Invalid or non-Graphite MutableTextureState");
+        return false;
+    }
+
+    if (!fQueueManager->prepareBackendTextureForStateUpdate(texture, &state,
+                                                            fResourceProvider.get())) {
+        SKIA_LOG_E("Context::setMutableState: Failed to perform state update for backend texture");
+        return false;
+    }
+    return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////
@@ -986,25 +1105,40 @@ bool ContextPriv::readPixels(const SkPixmap& pm,
 
     const SkColorInfo& srcColorInfo = srcImageInfo.colorInfo();
 
-    // This is roughly equivalent to the logic taken in asyncRescaleAndRead(SkSurface) to either
-    // try the image-based readback (with copy-as-draw fallbacks) or read the texture directly
-    // if it supports reading.
-    if (!fContext->fSharedContext->caps()->isCopyableSrc(srcView.proxy()->textureInfo())) {
+    const Caps* caps = fContext->fSharedContext->caps();
+    const TextureInfo& texInfo = srcView.proxy()->textureInfo();
+
+    // Prefer the image-based readback (with copy-as-draw fallbacks in asyncReadPixels) when
+    // texturable so that GPU conversions are attempted. If not texturable but copyable,
+    // read the texture directly via asyncReadTexture (CPU conversion).
+    if (caps->isTexturable(texInfo)) {
         // Since this is a synchronous testing-only API, callers should have flushed any pending
         // work that modifies this texture proxy already. This means we don't have to worry about
-        // re-wrapping the proxy in a new Image (that wouldn't tbe connected to any Device, etc.).
+        // re-wrapping the proxy in a new Image (that wouldn't be connected to any Device, etc.).
         sk_sp<SkImage> image{new Image(srcView, srcColorInfo)};
-        Context::AsyncParams<SkImage> params {image.get(), rect, pm.info(),
-                                              asyncCallback, &asyncContext};
+        Context::AsyncParams<SkImage> params{image.get(), rect, pm.info(),
+                                             asyncCallback, &asyncContext};
         if (!params.validate()) {
             params.fail();
         } else {
             fContext->asyncReadPixels(/*recorder=*/nullptr, params);
         }
-    } else {
+    } else if (caps->isCopyableSrc(texInfo)) {
+        const TextureFormat format = srcView.proxy()->format();
+        const SkColorInfo& dstColorInfo = pm.info().colorInfo();
+        SkColorSpaceXformSteps csSteps{srcColorInfo, dstColorInfo};
+        auto xferFn = TextureFormatXferFn::MakeGpuToCpu(format,
+                                                        srcView.swizzle(),
+                                                        csSteps,
+                                                        dstColorInfo.colorType());
+        if (!xferFn) {
+            return false;
+        }
         fContext->asyncReadTexture(/*recorder=*/nullptr,
                                    {&srcView, rect, pm.info(), asyncCallback, &asyncContext},
-                                   srcImageInfo.colorInfo());
+                                   *xferFn);
+    } else {
+        return false;
     }
 
     if (fContext->fSharedContext->caps()->allowCpuSync()) {

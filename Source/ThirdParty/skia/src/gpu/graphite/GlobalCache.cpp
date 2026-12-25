@@ -8,9 +8,9 @@
 #include "src/gpu/graphite/GlobalCache.h"
 
 #include "include/gpu/graphite/Context.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkTArray.h"
 #include "src/core/SkTraceEvent.h"
-#include "src/gpu/graphite/Buffer.h"
 #include "src/gpu/graphite/ComputePipeline.h"
 #include "src/gpu/graphite/ContextUtils.h"
 #include "src/gpu/graphite/GraphicsPipeline.h"
@@ -21,6 +21,7 @@
 #include "src/gpu/graphite/Sampler.h"
 #include "src/gpu/graphite/SerializationUtils.h"
 #include "src/gpu/graphite/SharedContext.h"
+#include "src/gpu/graphite/buffer/Buffer.h"
 
 #if defined(SK_ENABLE_SPARSE_STRIPS)
 #include "src/gpu/graphite/sparse_strips/MSAA_LUT.h"
@@ -56,7 +57,7 @@ GlobalCache::GlobalCache()
         , fComputePipelineCache(kGlobalComputePipelineCacheSizeLimit)
         , fDynamicSamplers({})
 #if defined(SK_ENABLE_SPARSE_STRIPS)
-        , fMSAAMaskLUT(GenerateMSAALUT<uint8_t>())
+        , fMSAAMaskLUT(GenerateMSAALUT())
 #endif
         {}
 
@@ -87,7 +88,7 @@ void GlobalCache::invokePipelineCallback(ContextOptions::PipelineCacheOp op,
     if (fPipelineCallback) {
         (*fPipelineCallback)(fPipelineCallbackContext,
                              op,
-                             pipeline->getLabel(),
+                             pipeline->getLabel().c_str(),
                              pipeline->getPipelineInfo().fUniqueKeyHash,
                              pipeline->fromPrecompile(),
                              std::move(serializedKey));
@@ -102,6 +103,9 @@ void GlobalCache::deleteResources() {
     for (int i = 0; i < kNumDynamicSamplers; ++i) {
         fDynamicSamplers[i] = nullptr;
     }
+#if defined(GPU_TEST_UTILS)
+    fStaticVertexBuffer = nullptr;
+#endif
 
     fGraphicsPipelineCache.reset();
     fComputePipelineCache.reset();
@@ -169,11 +173,14 @@ void GlobalCache::LogPurge(void* context, const UniqueKey& key, sk_sp<GraphicsPi
     static const char* kNames[2][2] = { { "BadPurgedN", "BadPurgedP" },
                                         { "PurgedN",    "PurgedP"} };
 
-    TRACE_EVENT_INSTANT2("skia.gpu",
-                         TRACE_STR_STATIC(kNames[(*p)->wasUsed()][(*p)->fromPrecompile()]),
-                         TRACE_EVENT_SCOPE_THREAD,
-                         "key", key.hash(),
-                         "compilationID", (*p)->getPipelineInfo().fCompilationID);
+    TRACE_EVENT_INSTANT2(
+            "skia.gpu",
+            TRACE_STR_STATIC(SK_UNSAFE_TODO(kNames[(*p)->wasUsed()][(*p)->fromPrecompile()])),
+            TRACE_EVENT_SCOPE_THREAD,
+            "key",
+            key.hash(),
+            "compilationID",
+            (*p)->getPipelineInfo().fCompilationID);
 #endif
 }
 
@@ -222,10 +229,12 @@ sk_sp<GraphicsPipeline> GlobalCache::findGraphicsPipeline(
 #if defined(SK_PIPELINE_LIFETIME_LOGGING)
             static const char* kNames[2] = { "CacheHitForN", "CacheHitForP" };
             TRACE_EVENT_INSTANT2("skia.gpu",
-                                 TRACE_STR_STATIC(kNames[forPrecompile]),
+                                 TRACE_STR_STATIC(SK_UNSAFE_TODO(kNames[forPrecompile])),
                                  TRACE_EVENT_SCOPE_THREAD,
-                                 "key", key.hash(),
-                                 "compilationID", result->getPipelineInfo().fCompilationID);
+                                 "key",
+                                 key.hash(),
+                                 "compilationID",
+                                 result->getPipelineInfo().fCompilationID);
 #endif
         } else {
 #if defined(GPU_TEST_UTILS)
@@ -241,10 +250,12 @@ sk_sp<GraphicsPipeline> GlobalCache::findGraphicsPipeline(
 #if defined(SK_PIPELINE_LIFETIME_LOGGING)
                 static const char* kNames[2] = { "CacheMissForN", "CacheMissForP" };
                 TRACE_EVENT_INSTANT2("skia.gpu",
-                                     TRACE_STR_STATIC(kNames[forPrecompile]),
+                                     TRACE_STR_STATIC(SK_UNSAFE_TODO(kNames[forPrecompile])),
                                      TRACE_EVENT_SCOPE_THREAD,
-                                     "key", key.hash(),
-                                     "compilationID", *compilationID);
+                                     "key",
+                                     key.hash(),
+                                     "compilationID",
+                                     *compilationID);
 #endif
             }
         }
@@ -312,10 +323,12 @@ std::pair<sk_sp<GraphicsPipeline>, bool> GlobalCache::addGraphicsPipeline(
 #if defined(SK_PIPELINE_LIFETIME_LOGGING)
         static const char* kNames[2] = { "AddedN", "AddedP" };
         TRACE_EVENT_INSTANT2("skia.gpu",
-                             TRACE_STR_STATIC(kNames[(*entry)->fromPrecompile()]),
+                             TRACE_STR_STATIC(SK_UNSAFE_TODO(kNames[(*entry)->fromPrecompile()])),
                              TRACE_EVENT_SCOPE_THREAD,
-                             "key", key.hash(),
-                             "compilationID", (*entry)->getPipelineInfo().fCompilationID);
+                             "key",
+                             key.hash(),
+                             "compilationID",
+                             (*entry)->getPipelineInfo().fCompilationID);
 #endif
 
         return {*entry, true};
@@ -336,11 +349,13 @@ std::pair<sk_sp<GraphicsPipeline>, bool> GlobalCache::addGraphicsPipeline(
                 "PWonRaceOverP"
         };
         TRACE_EVENT_INSTANT2("skia.gpu",
-                             TRACE_STR_STATIC(kNames[race]),
+                             TRACE_STR_STATIC(SK_UNSAFE_TODO(kNames[race])),
                              TRACE_EVENT_SCOPE_THREAD,
-                             "key", key.hash(),
+                             "key",
+                             key.hash(),
                              // The losing compilation
-                             "compilationID", pipeline->getPipelineInfo().fCompilationID);
+                             "compilationID",
+                             pipeline->getPipelineInfo().fCompilationID);
 #endif
 
         SK_HISTOGRAM_ENUMERATION("Graphite.PipelineCreationRace",
