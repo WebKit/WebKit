@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A repeatEvent is dispatched for the last iteration when an update skips past the end of the interval</title>
+<link rel="help" href="https://www.w3.org/TR/SMIL3/smil-timing.html#q135">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<svg width="200" height="200">
+    <rect width="0" height="100" fill="green">
+        <animate id="single-begin" attributeName="width" from="0" to="100" begin="0s" dur="200ms" repeatCount="3" fill="freeze"/>
+    </rect>
+    <rect y="100" width="0" height="100" fill="green">
+        <animate id="later-begin" attributeName="width" from="0" to="100" begin="0s; 1000s" dur="200ms" repeatCount="3" fill="freeze"/>
+    </rect>
+</svg>
+
+<script>
+// Both animations begin at 0s; the second iteration begins at 400ms and the interval ends at
+// 600ms. The first repeatEvent (>= 200ms) blocks the main thread for 500ms, so the next update
+// moves both animations from the first iteration straight past the end of their interval.
+let jumped = false;
+
+function blockMainThreadOnce() {
+    if (jumped)
+        return;
+    const start = performance.now();
+    while (performance.now() - start < 500) { }
+    jumped = true;
+}
+
+function testRepeatEventAfterJump(id, description) {
+    async_test(t => {
+        const animation = document.getElementById(id);
+        let repeatEventCount = 0;
+
+        animation.addEventListener("repeatEvent", t.step_func(() => {
+            // The first repeatEvent is for the first iteration, dispatched before the jump.
+            if (++repeatEventCount == 1)
+                blockMainThreadOnce();
+        }));
+
+        animation.addEventListener("endEvent", t.step_func(() => {
+            requestAnimationFrame(t.step_func(() => {
+                requestAnimationFrame(t.step_func_done(() => {
+                    assert_true(jumped, "the timeline jumped past the end of the interval");
+                    assert_greater_than(repeatEventCount, 1, "repeatEvent dispatched after the jump");
+                }));
+            }));
+        }));
+    }, description);
+}
+
+testRepeatEventAfterJump("single-begin", "A repeatEvent is dispatched when the timeline jumps from an earlier iteration past the interval end");
+testRepeatEventAfterJump("later-begin", "A repeatEvent is dispatched when the timeline jumps from an earlier iteration past the interval end and a later interval is resolved");
+</script>
