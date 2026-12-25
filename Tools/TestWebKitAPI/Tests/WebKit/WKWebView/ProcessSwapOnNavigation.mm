@@ -4051,9 +4051,6 @@ TEST(ProcessSwap, UseWebProcessCacheAfterTermination)
     [webViewConfiguration setURLSchemeHandler:handler.get() forURLScheme:@"PSON"];
 
     RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
-    [navigationDelegate setDidFinishNavigation:^(WKWebView *, WKNavigation *) {
-        done = true;
-    }];
 
     int webkitPID = 0;
 
@@ -4064,8 +4061,7 @@ TEST(ProcessSwap, UseWebProcessCacheAfterTermination)
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
         [webView loadRequest:request];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [navigationDelegate waitForDidFinishNavigation];
         webkitPID = [webView _webProcessIdentifier];
     }
 
@@ -4076,8 +4072,7 @@ TEST(ProcessSwap, UseWebProcessCacheAfterTermination)
 
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto applePID = [webView _webProcessIdentifier];
 
     EXPECT_NE(webkitPID, applePID);
@@ -4097,8 +4092,7 @@ TEST(ProcessSwap, UseWebProcessCacheAfterTermination)
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_EQ(webkitPID, [webView _webProcessIdentifier]);
     EXPECT_EQ(1U, [processPool _webProcessCountIgnoringPrewarmed]);
@@ -4115,9 +4109,6 @@ TEST(ProcessSwap, ProcessCrashedWhileInTheCache)
     [webViewConfiguration setURLSchemeHandler:handler.get() forURLScheme:@"PSON"];
 
     RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
-    [navigationDelegate setDidFinishNavigation:^(WKWebView *, WKNavigation *) {
-        done = true;
-    }];
 
     int webkitPID = 0;
 
@@ -4128,8 +4119,7 @@ TEST(ProcessSwap, ProcessCrashedWhileInTheCache)
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
         [webView loadRequest:request];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [navigationDelegate waitForDidFinishNavigation];
         webkitPID = [webView _webProcessIdentifier];
     }
 
@@ -4147,8 +4137,7 @@ TEST(ProcessSwap, ProcessCrashedWhileInTheCache)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_NE(webkitPID, [webView _webProcessIdentifier]);
 }
@@ -4164,9 +4153,6 @@ TEST(ProcessSwap, ProcessTerminatedWhileInTheCache)
     [webViewConfiguration setURLSchemeHandler:handler.get() forURLScheme:@"PSON"];
 
     RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
-    [navigationDelegate setDidFinishNavigation:^(WKWebView *, WKNavigation *) {
-        done = true;
-    }];
 
     int webkitPID = 0;
 
@@ -4177,8 +4163,7 @@ TEST(ProcessSwap, ProcessTerminatedWhileInTheCache)
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
         [webView loadRequest:request];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [navigationDelegate waitForDidFinishNavigation];
         webkitPID = [webView _webProcessIdentifier];
     }
 
@@ -4196,8 +4181,7 @@ TEST(ProcessSwap, ProcessTerminatedWhileInTheCache)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_NE(webkitPID, [webView _webProcessIdentifier]);
 }
@@ -4227,8 +4211,7 @@ TEST(ProcessSwap, UseWebProcessCacheForLoadInNewView)
 
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main1.html"]];
         [webView loadRequest:request];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [navigationDelegate waitForDidFinishNavigation];
         webkitPID = [webView _webProcessIdentifier];
         EXPECT_NE(0, webkitPID);
     }
@@ -4244,8 +4227,7 @@ TEST(ProcessSwap, UseWebProcessCacheForLoadInNewView)
 
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main2.html"]];
         [webView loadRequest:request];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [navigationDelegate waitForDidFinishNavigation];
 
         EXPECT_EQ(webkitPID, [webView _webProcessIdentifier]);
         EXPECT_EQ(1U, [processPool _webProcessCountIgnoringPrewarmed]);
@@ -4262,8 +4244,7 @@ TEST(ProcessSwap, UseWebProcessCacheForLoadInNewView)
 
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
         [webView loadRequest:request];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [navigationDelegate waitForDidFinishNavigation];
 
         EXPECT_NE(webkitPID, [webView _webProcessIdentifier]);
     }
@@ -4289,8 +4270,7 @@ TEST(ProcessSwap, NumberOfPrewarmedProcesses)
 
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     EXPECT_EQ(1u + [processPool _prewarmedProcessCountLimit], [processPool _webProcessCount]);
     EXPECT_EQ(1u, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
@@ -4298,8 +4278,7 @@ TEST(ProcessSwap, NumberOfPrewarmedProcesses)
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.google.com/main.html"]];
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     EXPECT_EQ(2u + [processPool _prewarmedProcessCountLimit], [processPool _webProcessCount]);
     EXPECT_EQ(2u, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
@@ -4333,8 +4312,7 @@ TEST(ProcessSwap, NumberOfCachedProcesses)
     for (unsigned i = 0; i < maxSuspendedPageCount + 1; i++) {
         RetainPtr request = adoptNS([[NSURLRequest alloc] initWithURL:adoptNS([[NSURL alloc] initWithString:makeString("pson://www.domain-"_s, i, ".com"_s).createNSString().get()]).get()]);
         [webView loadRequest:request.get()];
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [delegate waitForDidFinishNavigation];
 
         EXPECT_EQ(i + 1, [processPool _webProcessCount]);
         EXPECT_EQ(i + 1, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
@@ -4343,8 +4321,7 @@ TEST(ProcessSwap, NumberOfCachedProcesses)
 
     RetainPtr request = adoptNS([[NSURLRequest alloc] initWithURL:adoptNS([[NSURL alloc] initWithString:makeString("pson://www.domain-"_s, maxSuspendedPageCount + 1, ".com"_s).createNSString().get()]).get()]);
     [webView loadRequest:request.get()];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     int timeout = 100;
     while (([processPool _webProcessCount] > (maxSuspendedPageCount + 2) &&  [processPool _webProcessCountIgnoringPrewarmedAndCached] > (maxSuspendedPageCount + 1)) && timeout > 0) {
@@ -4356,7 +4333,7 @@ TEST(ProcessSwap, NumberOfCachedProcesses)
     EXPECT_EQ(maxSuspendedPageCount + 1, [processPool _webProcessCountIgnoringPrewarmedAndCached]);
     EXPECT_FALSE([processPool _hasPrewarmedWebProcess]);
 
-    static bool readyToContinue = false;
+    __block bool readyToContinue = false;
     [[WKWebsiteDataStore defaultDataStore] removeDataOfTypes:[WKWebsiteDataStore _allWebsiteDataTypesIncludingPrivate] modifiedSince:[NSDate distantPast] completionHandler:^() {
         readyToContinue = true;
     }];
@@ -4413,56 +4390,48 @@ TEST(ProcessSwap, PageShowHide)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
 
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
     [webView goForward];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
-    while ([receivedMessages count] < 7)
+    while ([[messageHandler receivedMessages] count] < 7)
         TestWebKitAPI::Util::runFor(0.1_s);
 
-    EXPECT_EQ(7u, [receivedMessages count]);
-    EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pageshow NOT persisted", receivedMessages.get()[0]);
-    if ([receivedMessages.get()[1] hasPrefix:@"pson://www.webkit.org/main.html"]) {
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", receivedMessages.get()[1]);
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow NOT persisted", receivedMessages.get()[2]);
+    EXPECT_EQ(7u, [[messageHandler receivedMessages] count]);
+    EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pageshow NOT persisted", [messageHandler receivedMessages][0]);
+    if ([[messageHandler receivedMessages][1] hasPrefix:@"pson://www.webkit.org/main.html"]) {
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", [messageHandler receivedMessages][1]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow NOT persisted", [messageHandler receivedMessages][2]);
     } else {
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow NOT persisted", receivedMessages.get()[1]);
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", receivedMessages.get()[2]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow NOT persisted", [messageHandler receivedMessages][1]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", [messageHandler receivedMessages][2]);
     }
-    if ([receivedMessages.get()[3] hasPrefix:@"pson://www.apple.com/main.html"]) {
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pagehide persisted", receivedMessages.get()[3]);
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pageshow persisted", receivedMessages.get()[4]);
+    if ([[messageHandler receivedMessages][3] hasPrefix:@"pson://www.apple.com/main.html"]) {
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pagehide persisted", [messageHandler receivedMessages][3]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pageshow persisted", [messageHandler receivedMessages][4]);
     } else {
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pageshow persisted", receivedMessages.get()[3]);
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pagehide persisted", receivedMessages.get()[4]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pageshow persisted", [messageHandler receivedMessages][3]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pagehide persisted", [messageHandler receivedMessages][4]);
     }
-    if ([receivedMessages.get()[5] hasPrefix:@"pson://www.webkit.org/main.html"]) {
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", receivedMessages.get()[5]);
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow persisted", receivedMessages.get()[6]);
+    if ([[messageHandler receivedMessages][5] hasPrefix:@"pson://www.webkit.org/main.html"]) {
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", [messageHandler receivedMessages][5]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow persisted", [messageHandler receivedMessages][6]);
     } else {
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow persisted", receivedMessages.get()[5]);
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", receivedMessages.get()[6]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - pageshow persisted", [messageHandler receivedMessages][5]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - pagehide persisted", [messageHandler receivedMessages][6]);
     }
 }
 
@@ -4506,56 +4475,48 @@ TEST(ProcessSwap, LoadUnload)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
 
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
 
     [webView loadRequest:request];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
     [webView goForward];
-    TestWebKitAPI::Util::run(&receivedMessage);
-    receivedMessage = false;
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [messageHandler waitForMessage];
+    [delegate waitForDidFinishNavigation];
 
-    while ([receivedMessages count] < 7)
+    while ([[messageHandler receivedMessages] count] < 7)
         TestWebKitAPI::Util::runFor(0.1_s);
 
-    EXPECT_EQ(7u, [receivedMessages count]);
-    EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - load", receivedMessages.get()[0]);
-    if ([receivedMessages.get()[1] hasPrefix:@"pson://www.webkit.org/main.html"]) {
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", receivedMessages.get()[1]);
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", receivedMessages.get()[2]);
+    EXPECT_EQ(7u, [[messageHandler receivedMessages] count]);
+    EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - load", [messageHandler receivedMessages][0]);
+    if ([[messageHandler receivedMessages][1] hasPrefix:@"pson://www.webkit.org/main.html"]) {
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", [messageHandler receivedMessages][1]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", [messageHandler receivedMessages][2]);
     } else {
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", receivedMessages.get()[1]);
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", receivedMessages.get()[2]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", [messageHandler receivedMessages][1]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", [messageHandler receivedMessages][2]);
     }
-    if ([receivedMessages.get()[3] hasPrefix:@"pson://www.apple.com/main.html"]) {
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - unload", receivedMessages.get()[3]);
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - load", receivedMessages.get()[4]);
+    if ([[messageHandler receivedMessages][3] hasPrefix:@"pson://www.apple.com/main.html"]) {
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - unload", [messageHandler receivedMessages][3]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - load", [messageHandler receivedMessages][4]);
     } else {
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - load", receivedMessages.get()[3]);
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - unload", receivedMessages.get()[4]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - load", [messageHandler receivedMessages][3]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - unload", [messageHandler receivedMessages][4]);
     }
-    if ([receivedMessages.get()[5] hasPrefix:@"pson://www.webkit.org/main.html"]) {
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", receivedMessages.get()[5]);
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", receivedMessages.get()[6]);
+    if ([[messageHandler receivedMessages][5] hasPrefix:@"pson://www.webkit.org/main.html"]) {
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", [messageHandler receivedMessages][5]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", [messageHandler receivedMessages][6]);
     } else {
-        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", receivedMessages.get()[5]);
-        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", receivedMessages.get()[6]);
+        EXPECT_WK_STREQ(@"pson://www.apple.com/main.html - load", [messageHandler receivedMessages][5]);
+        EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html - unload", [messageHandler receivedMessages][6]);
     }
 }
 
@@ -4597,23 +4558,21 @@ TEST(ProcessSwap, UnloadEventsOnCrossSiteClientRedirect)
     [webView setNavigationDelegate:delegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
     auto webkitPID = [webView _webProcessIdentifier];
 
     while (![[[webView URL] absoluteString] isEqualToString:@"pson://www.apple.com/main.html"])
         TestWebKitAPI::Util::runFor(0.05_s);
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
     EXPECT_NE(webkitPID, [webView _webProcessIdentifier]);
 
-    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([] {
-        return [receivedMessages count] >= 3;
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return [[messageHandler receivedMessages] count] >= 3;
     }));
-    EXPECT_EQ(3u, [receivedMessages count]);
-    EXPECT_TRUE([receivedMessages containsObject:@"pson://www.webkit.org/main.html - pagehide"]);
-    EXPECT_TRUE([receivedMessages containsObject:@"pson://www.webkit.org/main.html - visibilitychange"]);
-    EXPECT_TRUE([receivedMessages containsObject:@"pson://www.webkit.org/main.html - unload"]);
+    EXPECT_EQ(3u, [[messageHandler receivedMessages] count]);
+    EXPECT_TRUE([[messageHandler receivedMessages] containsObject:@"pson://www.webkit.org/main.html - pagehide"]);
+    EXPECT_TRUE([[messageHandler receivedMessages] containsObject:@"pson://www.webkit.org/main.html - visibilitychange"]);
+    EXPECT_TRUE([[messageHandler receivedMessages] containsObject:@"pson://www.webkit.org/main.html - unload"]);
 }
 
 TEST(ProcessSwap, WebInspector)
@@ -4635,8 +4594,7 @@ TEST(ProcessSwap, WebInspector)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main1.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
 
@@ -4645,8 +4603,7 @@ TEST(ProcessSwap, WebInspector)
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main2.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid2 = [webView _webProcessIdentifier];
 
@@ -4655,14 +4612,13 @@ TEST(ProcessSwap, WebInspector)
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main2.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid3 = [webView _webProcessIdentifier];
 
     EXPECT_NE(pid1, pid2); // We should have swapped.
     EXPECT_NE(pid2, pid3); // We should have swapped again.
-    EXPECT_EQ(numberOfDecidePolicyCalls, 3);
+    EXPECT_EQ([delegate numberOfDecidePolicyCalls], 3u);
 }
 
 TEST(ProcessSwap, WebInspectorDelayedProcessLaunch)
@@ -4708,8 +4664,7 @@ TEST(ProcessSwap, WebInspectorReconnectsPageRestoredFromBackForwardCache)
     [webView setNavigationDelegate:delegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main1.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
 
@@ -4729,8 +4684,7 @@ TEST(ProcessSwap, WebInspectorReconnectsPageRestoredFromBackForwardCache)
     [inspectorWebView objectByEvaluatingJavaScript:@"window.unhandledRejections = []; window.addEventListener('unhandledrejection', (event) => unhandledRejections.push(String(event.reason?.message ?? event.reason))); true"];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main2.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     EXPECT_NE(pid1, [webView _webProcessIdentifier]);
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
@@ -4739,8 +4693,7 @@ TEST(ProcessSwap, WebInspectorReconnectsPageRestoredFromBackForwardCache)
     }));
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     EXPECT_EQ(pid1, [webView _webProcessIdentifier]);
     EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
@@ -4842,21 +4795,18 @@ TEST(ProcessSwap, SameOriginBlobNavigation)
     RetainPtr uiDelegate = adoptNS([[PSONUIDelegate alloc] initWithNavigationDelegate:navigationDelegate.get()]);
     [webView setUIDelegate:uiDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
 
     [webView _evaluateJavaScriptWithoutUserGesture:@"document.getElementById('link').click()" completionHandler: nil];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid2);
-    EXPECT_EQ(2, numberOfDecidePolicyCalls);
+    EXPECT_EQ(2u, [navigationDelegate numberOfDecidePolicyCalls]);
     EXPECT_EQ(pid1, pid2);
 }
 
@@ -4876,10 +4826,8 @@ TEST(ProcessSwap, CrossOriginBlobNavigation)
     RetainPtr uiDelegate = adoptNS([[PSONUIDelegate alloc] initWithNavigationDelegate:navigationDelegate.get()]);
     [webView setUIDelegate:uiDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
 
@@ -4892,8 +4840,7 @@ TEST(ProcessSwap, CrossOriginBlobNavigation)
     TestWebKitAPI::Util::run(&finishedRunningScript);
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid2);
 
@@ -4904,16 +4851,16 @@ TEST(ProcessSwap, CrossOriginBlobNavigation)
     }];
     TestWebKitAPI::Util::run(&finishedRunningScript);
 
+    finishedRunningScript = false;
     // This navigation will fail.
     [webView _evaluateJavaScriptWithoutUserGesture:@"document.getElementById('link').click()" completionHandler: [&] (id result, NSError *error) {
-        done = true;
+        finishedRunningScript = true;
     }];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    TestWebKitAPI::Util::run(&finishedRunningScript);
     auto pid3 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid3);
 
-    EXPECT_EQ(2, numberOfDecidePolicyCalls);
+    EXPECT_EQ(2u, [navigationDelegate numberOfDecidePolicyCalls]);
     EXPECT_NE(pid1, pid2);
     EXPECT_EQ(pid2, pid3);
 }
@@ -4934,20 +4881,17 @@ TEST(ProcessSwap, NavigateToAboutBlank)
     RetainPtr uiDelegate = adoptNS([[PSONUIDelegate alloc] initWithNavigationDelegate:navigationDelegate.get()]);
     [webView setUIDelegate:uiDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid2);
 
-    EXPECT_EQ(2, numberOfDecidePolicyCalls);
+    EXPECT_EQ(2u, [navigationDelegate numberOfDecidePolicyCalls]);
     EXPECT_EQ(pid1, pid2);
 }
 
@@ -4967,20 +4911,17 @@ TEST(ProcessSwap, NavigateToDataURL)
     RetainPtr uiDelegate = adoptNS([[PSONUIDelegate alloc] initWithNavigationDelegate:navigationDelegate.get()]);
     [webView setUIDelegate:uiDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"data:text/plain,PASS"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid2);
 
-    EXPECT_EQ(2, numberOfDecidePolicyCalls);
+    EXPECT_EQ(2u, [navigationDelegate numberOfDecidePolicyCalls]);
     EXPECT_EQ(pid1, pid2);
 }
 
@@ -5001,29 +4942,26 @@ TEST(ProcessSwap, ProcessReuse)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main1.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid2 = [webView _webProcessIdentifier];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main2.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid3 = [webView _webProcessIdentifier];
 
     // Two process swaps have occurred, but we should only have ever seen 2 pids.
-    EXPECT_EQ(2u, seenPIDs.size());
+    EXPECT_EQ(2u, [delegate seenPIDs].size());
     EXPECT_NE(pid1, pid2);
     EXPECT_NE(pid2, pid3);
     EXPECT_EQ(pid1, pid3);
@@ -5046,29 +4984,26 @@ TEST(ProcessSwap, ProcessReuseeTLDPlus2)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www1.webkit.org/main1.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid2 = [webView _webProcessIdentifier];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www2.webkit.org/main2.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     auto pid3 = [webView _webProcessIdentifier];
 
     // Two process swaps have occurred, but we should only have ever seen 2 pids.
-    EXPECT_EQ(2u, seenPIDs.size());
+    EXPECT_EQ(2u, [delegate seenPIDs].size());
     EXPECT_NE(pid1, pid2);
     EXPECT_NE(pid2, pid3);
     EXPECT_EQ(pid1, pid3);
@@ -5089,22 +5024,19 @@ TEST(ProcessSwap, ConcurrentHistoryNavigations)
     [webView setNavigationDelegate:navigationDelegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto webkitPID = [webView _webProcessIdentifier];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto applePID = [webView _webProcessIdentifier];
 
     EXPECT_NE(webkitPID, applePID);
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_EQ(webkitPID, [webView _webProcessIdentifier]);
     EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html", [[webView URL] absoluteString]);
@@ -5119,8 +5051,7 @@ TEST(ProcessSwap, ConcurrentHistoryNavigations)
     [webView goForward];
     [webView goForward];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_EQ(applePID, [webView _webProcessIdentifier]);
     EXPECT_WK_STREQ(@"pson://www.apple.com/main.html", [[webView URL] absoluteString]);
@@ -5131,8 +5062,7 @@ TEST(ProcessSwap, ConcurrentHistoryNavigations)
     EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html", [backForwardList.backItem.URL absoluteString]);
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_NE(applePID, [webView _webProcessIdentifier]);
     EXPECT_WK_STREQ(@"pson://www.webkit.org/main.html", [[webView URL] absoluteString]);
@@ -5168,41 +5098,42 @@ TEST(ProcessSwap, CookieAccessAfterMultipleRedirects)
     RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
 
     __block bool navigationFailed = false;
+    __block bool navigationEnded = false;
     delegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^completionHandler)(WKNavigationActionPolicy)) {
         completionHandler(WKNavigationActionPolicyAllow);
     };
     delegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *error) {
         navigationFailed = true;
-        done = true;
+        navigationEnded = true;
     };
     delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
-        done = true;
+        navigationEnded = true;
     };
 
-    done = false;
     [webView setNavigationDelegate:delegate.get()];
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://site2.example/prewarm"]]];
-    TestWebKitAPI::Util::run(&done);
+    TestWebKitAPI::Util::run(&navigationEnded);
+    navigationEnded = false;
     EXPECT_FALSE(navigationFailed);
 
-    done = false;
     [webView setNavigationDelegate:delegate.get()];
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"http://site1.example/start"]]];
-    TestWebKitAPI::Util::run(&done);
+    TestWebKitAPI::Util::run(&navigationEnded);
+    navigationEnded = false;
     EXPECT_FALSE(navigationFailed);
 
-    done = false;
     [webView evaluateJavaScript:@"load()" completionHandler:nil];
-    TestWebKitAPI::Util::run(&done);
+    TestWebKitAPI::Util::run(&navigationEnded);
+    navigationEnded = false;
     EXPECT_FALSE(navigationFailed);
 
-    done = false;
+    __block bool evaluated = false;
     [webView evaluateJavaScript:@"navigator.cookieEnabled" completionHandler:^(id result, NSError *error) {
         EXPECT_TRUE(!!result);
         EXPECT_NULL(error);
-        done = true;
+        evaluated = true;
     }];
-    TestWebKitAPI::Util::run(&done);
+    TestWebKitAPI::Util::run(&evaluated);
 }
 
 TEST(ProcessSwap, NavigateToInvalidURL)
@@ -5221,14 +5152,12 @@ TEST(ProcessSwap, NavigateToInvalidURL)
     RetainPtr uiDelegate = adoptNS([[PSONUIDelegate alloc] initWithNavigationDelegate:navigationDelegate.get()]);
     [webView setUIDelegate:uiDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
 
-    EXPECT_EQ(1, numberOfDecidePolicyCalls);
+    EXPECT_EQ(1u, [navigationDelegate numberOfDecidePolicyCalls]);
 
     __block bool evaluated = false;
     [webView evaluateJavaScript:@"var err = 'no error'; try { location.href = 'http://A=a%B=b' } catch(e) { err=e; }; err.message" completionHandler:^(id result, NSError *error) {
@@ -5244,7 +5173,7 @@ TEST(ProcessSwap, NavigateToInvalidURL)
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid2);
 
-    EXPECT_EQ(1, numberOfDecidePolicyCalls);
+    EXPECT_EQ(1u, [navigationDelegate numberOfDecidePolicyCalls]);
     EXPECT_EQ(pid1, pid2);
 }
 
@@ -5282,22 +5211,18 @@ TEST(ProcessSwap, NavigateToDataURLThenBack)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView _webProcessIdentifier];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid3 = [webView _webProcessIdentifier];
 
-    EXPECT_EQ(3, numberOfDecidePolicyCalls);
-    EXPECT_EQ(1u, seenPIDs.size());
+    EXPECT_EQ(3u, [navigationDelegate numberOfDecidePolicyCalls]);
+    EXPECT_EQ(1u, [navigationDelegate seenPIDs].size());
     EXPECT_EQ(pid1, pid2);
     EXPECT_EQ(pid2, pid3);
 }
@@ -5318,20 +5243,17 @@ TEST(ProcessSwap, NavigateCrossSiteWithPageCacheDisabled)
     [webView setNavigationDelegate:navigationDelegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto webkitPID = [webView _webProcessIdentifier];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto applePID = [webView _webProcessIdentifier];
 
     EXPECT_NE(webkitPID, applePID);
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_NE(applePID, [webView _webProcessIdentifier]);
 }
@@ -5346,19 +5268,16 @@ TEST(ProcessSwap, APIControlledProcessSwapping)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/1"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView _webProcessIdentifier];
 
     // Navigating from the above URL to this URL normally should not process swap.
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/2"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView _webProcessIdentifier];
 
-    EXPECT_EQ(1u, seenPIDs.size());
+    EXPECT_EQ(1u, [navigationDelegate seenPIDs].size());
     EXPECT_EQ(pid1, pid2);
 
     // Navigating from the above URL to this URL normally should not process swap,
@@ -5367,12 +5286,11 @@ TEST(ProcessSwap, APIControlledProcessSwapping)
         decisionHandler(_WKNavigationActionPolicyAllowInNewProcess);
     };
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/3"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid3 = [webView _webProcessIdentifier];
 
-    EXPECT_EQ(3, numberOfDecidePolicyCalls);
-    EXPECT_EQ(2u, seenPIDs.size());
+    EXPECT_EQ(3u, [navigationDelegate numberOfDecidePolicyCalls]);
+    EXPECT_EQ(2u, [navigationDelegate seenPIDs].size());
     EXPECT_NE(pid1, pid3);
 }
 
@@ -5388,8 +5306,7 @@ static void runAPIControlledProcessSwappingThenBackTest(WithDelay withDelay)
     [webView setNavigationDelegate:navigationDelegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     
     auto pid1 = [webView _webProcessIdentifier];
     
@@ -5398,8 +5315,7 @@ static void runAPIControlledProcessSwappingThenBackTest(WithDelay withDelay)
     };
     
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_NE(pid1, pid2);
@@ -5410,8 +5326,7 @@ static void runAPIControlledProcessSwappingThenBackTest(WithDelay withDelay)
     
     navigationDelegate->decidePolicyForNavigationAction = nil;
     [webView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_EQ(pid1, [webView _webProcessIdentifier]);
 }
@@ -5441,26 +5356,22 @@ TEST(ProcessSwap, NavigateToCrossSiteThenBackFromJS)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto webkitPID = [webView _webProcessIdentifier];
 
     [webView evaluateJavaScript:@"location.href = 'pson://www.apple.com/main.html';" completionHandler:nil];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     auto applePID = [webView _webProcessIdentifier];
     EXPECT_NE(webkitPID, applePID); // Should have process-swapped when going from webkit.org to apple.com.
 
     [webView evaluateJavaScript:@"history.back();" completionHandler:nil];
 
     // Page now calls history.back() to navigate back to webkit.org.
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
-    EXPECT_EQ(3, numberOfDecidePolicyCalls);
+    EXPECT_EQ(3u, [navigationDelegate numberOfDecidePolicyCalls]);
 
     // Should have process-swapped when going from apple.com to webkit.org.
     // PID is not necessarily webkitPID because PageCache is disabled.
