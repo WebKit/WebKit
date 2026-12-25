@@ -984,6 +984,8 @@ void RenderTreeBuilder::destroyAndCleanUpAnonymousWrappers(RenderObject& rendere
             tableBuilder().collapseAndDestroyAnonymousSiblingRows(*row);
             return;
         }
+
+        tableBuilder().collapseAndDestroyAnonymousSiblingTables(*protect(destroyRoot.get()));
     };
     collapseAndDestroyAnonymousSiblings();
 
