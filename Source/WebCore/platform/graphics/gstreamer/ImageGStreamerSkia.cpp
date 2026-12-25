@@ -29,8 +29,12 @@
 #if ENABLE(VIDEO) && USE(GSTREAMER) && USE(SKIA)
 
 #include "ColorSpaceSkia.h"
+#include "IntSize.h"
 #include "NotImplemented.h"
+#include "PixelBufferConversion.h"
 #include "PlatformVideoColorSpace.h"
+#include "SkiaSpanExtras.h"
+#include <skia/core/SkData.h>
 #include <skia/core/SkImage.h>
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
@@ -38,6 +42,18 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 namespace WebCore {
+
+// Skia expects the padding byte of opaque images to be 0xff.
+static sk_sp<SkImage> createOpaqueImage(const SkImageInfo& imageInfo, std::span<const uint8_t> source, size_t sourceStride)
+{
+    size_t rowBytes = imageInfo.minRowBytes();
+    auto data = SkData::MakeUninitialized(imageInfo.computeByteSize(rowBytes));
+    bool isBGRA = imageInfo.colorType() == kBGRA_8888_SkColorType;
+    ConstPixelBufferConversionView sourceView { { AlphaPremultiplication::Unpremultiplied, isBGRA ? PixelFormat::BGRX8 : PixelFormat::RGBX8, ColorSpace::SRGB() }, static_cast<unsigned>(sourceStride), source };
+    PixelBufferConversionView destinationView { { AlphaPremultiplication::Unpremultiplied, isBGRA ? PixelFormat::BGRA8 : PixelFormat::RGBA8, ColorSpace::SRGB() }, static_cast<unsigned>(rowBytes), mutableSpan(*data) };
+    convertImagePixels(sourceView, destinationView, IntSize(imageInfo.width(), imageInfo.height()));
+    return SkImages::RasterFromData(imageInfo, WTF::move(data), rowBytes);
+}
 
 ImageGStreamer::ImageGStreamer(GRefPtr<GstSample>&& sample)
     : m_sample(WTF::move(sample))
@@ -152,8 +168,12 @@ ImageGStreamer::ImageGStreamer(GRefPtr<GstSample>&& sample)
     // pressure and the file descriptor(s) associated with the buffer pool open. We only need the
     // data here.
     auto planeData = videoFrame.planeData(0);
-    SkPixmap pixmap(imageInfo, planeData.data(), videoFrame.planeStride(0));
-    m_image = SkImages::RasterFromPixmapCopy(pixmap);
+    if (alphaType == kOpaque_SkAlphaType)
+        m_image = createOpaqueImage(imageInfo, planeData, videoFrame.planeStride(0));
+    else {
+        SkPixmap pixmap(imageInfo, planeData.data(), videoFrame.planeStride(0));
+        m_image = SkImages::RasterFromPixmapCopy(pixmap);
+    }
 
     if (auto* cropMeta = gst_buffer_get_video_crop_meta(buffer))
         m_cropRect = FloatRect(cropMeta->x, cropMeta->y, cropMeta->width, cropMeta->height);

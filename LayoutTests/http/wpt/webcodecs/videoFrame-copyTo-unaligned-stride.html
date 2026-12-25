@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const width = 4;
+const height = 4;
+const rowBytes = width * 4;
+const stride = rowBytes + 1;
+const unwritten = 0x5a;
+
+function makeFrame()
+{
+    const data = new Uint8Array(rowBytes * height);
+    for (let i = 0; i < data.length; i += 4)
+        data.set([200, 20 + i, 40, 255], i);
+    return new VideoFrame(data, { format: "RGBA", codedWidth: width, codedHeight: height, timestamp: 0 });
+}
+
+for (const colorSpace of ["srgb", "display-p3"]) {
+    for (const format of ["RGBA", "BGRA", "RGBX", "BGRX"]) {
+        promise_test(async t => {
+            const frame = makeFrame();
+            t.add_cleanup(() => frame.close());
+
+            const packed = new Uint8Array(rowBytes * height);
+            await frame.copyTo(packed, { format, colorSpace });
+
+            const padded = new Uint8Array(stride * height).fill(unwritten);
+            const layout = await frame.copyTo(padded, { format, colorSpace, layout: [{ offset: 0, stride }] });
+            assert_equals(layout[0].stride, stride);
+
+            for (let y = 0; y < height; ++y) {
+                assert_array_equals(padded.subarray(y * stride, y * stride + rowBytes), packed.subarray(y * rowBytes, (y + 1) * rowBytes), `row ${y}`);
+                assert_equals(padded[y * stride + rowBytes], unwritten, `padding of row ${y}`);
+            }
+        }, `copyTo() ${format} in ${colorSpace} with a stride that is not a multiple of the pixel size`);
+    }
+}
+</script>

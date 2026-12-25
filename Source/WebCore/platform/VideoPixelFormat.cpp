@@ -59,6 +59,98 @@ std::optional<VideoPixelFormat> planarYUVVideoPixelFormat(PlanarImageConverter::
     return { };
 }
 
+#if !PLATFORM(COCOA) && USE(GSTREAMER)
+static std::optional<VideoPixelFormat> videoPixelFormatFromGstVideoFormat(uint32_t format)
+{
+    switch (format) {
+    case GST_VIDEO_FORMAT_I420:
+        return VideoPixelFormat::I420;
+    case GST_VIDEO_FORMAT_A420:
+        return VideoPixelFormat::I420A;
+    case GST_VIDEO_FORMAT_Y42B:
+        return VideoPixelFormat::I422;
+    case GST_VIDEO_FORMAT_Y444:
+        return VideoPixelFormat::I444;
+#if GST_CHECK_VERSION(1, 24, 0)
+    case GST_VIDEO_FORMAT_A422:
+        return VideoPixelFormat::I422A;
+    case GST_VIDEO_FORMAT_A444:
+        return VideoPixelFormat::I444A;
+#endif
+#if G_BYTE_ORDER == G_LITTLE_ENDIAN
+    case GST_VIDEO_FORMAT_I420_10LE:
+        return VideoPixelFormat::I420P10;
+    case GST_VIDEO_FORMAT_I420_12LE:
+        return VideoPixelFormat::I420P12;
+    case GST_VIDEO_FORMAT_I422_10LE:
+        return VideoPixelFormat::I422P10;
+    case GST_VIDEO_FORMAT_I422_12LE:
+        return VideoPixelFormat::I422P12;
+    case GST_VIDEO_FORMAT_Y444_10LE:
+        return VideoPixelFormat::I444P10;
+    case GST_VIDEO_FORMAT_Y444_12LE:
+        return VideoPixelFormat::I444P12;
+    case GST_VIDEO_FORMAT_A420_10LE:
+        return VideoPixelFormat::I420AP10;
+    case GST_VIDEO_FORMAT_A422_10LE:
+        return VideoPixelFormat::I422AP10;
+    case GST_VIDEO_FORMAT_A444_10LE:
+        return VideoPixelFormat::I444AP10;
+#if GST_CHECK_VERSION(1, 24, 0)
+    case GST_VIDEO_FORMAT_A420_12LE:
+        return VideoPixelFormat::I420AP12;
+    case GST_VIDEO_FORMAT_A422_12LE:
+        return VideoPixelFormat::I422AP12;
+    case GST_VIDEO_FORMAT_A444_12LE:
+        return VideoPixelFormat::I444AP12;
+#endif
+#else
+    case GST_VIDEO_FORMAT_I420_10BE:
+        return VideoPixelFormat::I420P10;
+    case GST_VIDEO_FORMAT_I420_12BE:
+        return VideoPixelFormat::I420P12;
+    case GST_VIDEO_FORMAT_I422_10BE:
+        return VideoPixelFormat::I422P10;
+    case GST_VIDEO_FORMAT_I422_12BE:
+        return VideoPixelFormat::I422P12;
+    case GST_VIDEO_FORMAT_Y444_10BE:
+        return VideoPixelFormat::I444P10;
+    case GST_VIDEO_FORMAT_Y444_12BE:
+        return VideoPixelFormat::I444P12;
+    case GST_VIDEO_FORMAT_A420_10BE:
+        return VideoPixelFormat::I420AP10;
+    case GST_VIDEO_FORMAT_A422_10BE:
+        return VideoPixelFormat::I422AP10;
+    case GST_VIDEO_FORMAT_A444_10BE:
+        return VideoPixelFormat::I444AP10;
+#if GST_CHECK_VERSION(1, 24, 0)
+    case GST_VIDEO_FORMAT_A420_12BE:
+        return VideoPixelFormat::I420AP12;
+    case GST_VIDEO_FORMAT_A422_12BE:
+        return VideoPixelFormat::I422AP12;
+    case GST_VIDEO_FORMAT_A444_12BE:
+        return VideoPixelFormat::I444AP12;
+#endif
+#endif
+    case GST_VIDEO_FORMAT_NV12:
+        return VideoPixelFormat::NV12;
+    case GST_VIDEO_FORMAT_RGBA:
+        return VideoPixelFormat::RGBA;
+    case GST_VIDEO_FORMAT_RGBx:
+        return VideoPixelFormat::RGBX;
+    case GST_VIDEO_FORMAT_BGRA:
+        return VideoPixelFormat::BGRA;
+    case GST_VIDEO_FORMAT_ARGB:
+        return VideoPixelFormat::RGBA;
+    case GST_VIDEO_FORMAT_BGRx:
+        return VideoPixelFormat::BGRX;
+    default:
+        break;
+    }
+    return { };
+}
+#endif
+
 std::optional<VideoPixelFormat> convertVideoFramePixelFormat(uint32_t format, bool shouldDiscardAlpha)
 {
 #if PLATFORM(COCOA)
@@ -73,57 +165,8 @@ std::optional<VideoPixelFormat> convertVideoFramePixelFormat(uint32_t format, bo
     if (auto description = PlanarImageConverter::pixelFormatDescription(format))
         return planarYUVVideoPixelFormat(description->subsampling, description->color.bitDepth, description->alpha && !shouldDiscardAlpha);
 #elif USE(GSTREAMER)
-    switch (format) {
-    case GST_VIDEO_FORMAT_I420:
-        return VideoPixelFormat::I420;
-    case GST_VIDEO_FORMAT_A420:
-        return VideoPixelFormat::I420A;
-    case GST_VIDEO_FORMAT_Y42B:
-        return VideoPixelFormat::I422;
-    case GST_VIDEO_FORMAT_Y444:
-        return VideoPixelFormat::I444;
-#if G_BYTE_ORDER == G_LITTLE_ENDIAN
-    case GST_VIDEO_FORMAT_I420_10LE:
-        return VideoPixelFormat::I420P10;
-    case GST_VIDEO_FORMAT_I420_12LE:
-        return VideoPixelFormat::I420P12;
-    case GST_VIDEO_FORMAT_I422_10LE:
-        return VideoPixelFormat::I422P10;
-    case GST_VIDEO_FORMAT_I422_12LE:
-        return VideoPixelFormat::I422P12;
-    case GST_VIDEO_FORMAT_Y444_10LE:
-        return VideoPixelFormat::I444P10;
-    case GST_VIDEO_FORMAT_Y444_12LE:
-        return VideoPixelFormat::I444P12;
-#else
-    case GST_VIDEO_FORMAT_I420_10BE:
-        return VideoPixelFormat::I420P10;
-    case GST_VIDEO_FORMAT_I420_12BE:
-        return VideoPixelFormat::I420P12;
-    case GST_VIDEO_FORMAT_I422_10BE:
-        return VideoPixelFormat::I422P10;
-    case GST_VIDEO_FORMAT_I422_12BE:
-        return VideoPixelFormat::I422P12;
-    case GST_VIDEO_FORMAT_Y444_10BE:
-        return VideoPixelFormat::I444P10;
-    case GST_VIDEO_FORMAT_Y444_12BE:
-        return VideoPixelFormat::I444P12;
-#endif
-    case GST_VIDEO_FORMAT_NV12:
-        return VideoPixelFormat::NV12;
-    case GST_VIDEO_FORMAT_RGBA:
-        return shouldDiscardAlpha ? VideoPixelFormat::RGBX : VideoPixelFormat::RGBA;
-    case GST_VIDEO_FORMAT_RGBx:
-        return VideoPixelFormat::RGBX;
-    case GST_VIDEO_FORMAT_BGRA:
-        return shouldDiscardAlpha ? VideoPixelFormat::BGRX : VideoPixelFormat::BGRA;
-    case GST_VIDEO_FORMAT_ARGB:
-        return shouldDiscardAlpha ? VideoPixelFormat::RGBX : VideoPixelFormat::RGBA;
-    case GST_VIDEO_FORMAT_BGRx:
-        return VideoPixelFormat::BGRX;
-    default:
-        break;
-    }
+    if (auto pixelFormat = videoPixelFormatFromGstVideoFormat(format))
+        return shouldDiscardAlpha ? pixelFormatWithoutAlpha(*pixelFormat) : *pixelFormat;
 #else
     UNUSED_PARAM(format);
     UNUSED_PARAM(shouldDiscardAlpha);

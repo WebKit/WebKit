@@ -78,6 +78,8 @@ public:
 private:
     GStreamerInternalVideoEncoder(const VideoEncoder::Config&, VideoEncoder::DescriptionCallback&&, VideoEncoder::OutputCallback&&);
 
+    void stretchToConfiguredSize(GRefPtr<GstSample>&) const;
+
     VideoEncoder::Config m_config;
     VideoEncoder::DescriptionCallback m_descriptionCallback;
     VideoEncoder::OutputCallback m_outputCallback;
@@ -323,6 +325,30 @@ String GStreamerInternalVideoEncoder::initialize(const String& codecName)
     return emptyString();
 }
 
+// Scaling keeps the display aspect ratio, which would give the encoded video non-square pixels.
+void GStreamerInternalVideoEncoder::stretchToConfiguredSize(GRefPtr<GstSample>& sample) const
+{
+    // FIXME: Stretch frames rotated by 90 or 270 degrees too.
+    if (!m_config.width || m_config.width > G_MAXINT || !m_config.height || m_config.height > G_MAXINT || is90DegreeRotation(m_rotation))
+        return;
+
+    GRefPtr caps = gst_sample_get_caps(sample.get());
+    const auto* structure = gst_caps_get_structure(caps.get(), 0);
+    auto width = gstStructureGet<int>(structure, "width"_s);
+    auto height = gstStructureGet<int>(structure, "height"_s);
+    if (!width || !height || *width <= 0 || *height <= 0)
+        return;
+
+    int numerator, denominator;
+    if (!gst_util_fraction_multiply(static_cast<int>(m_config.width), static_cast<int>(m_config.height), *height, *width, &numerator, &denominator))
+        return;
+
+    caps = adoptGRef(gst_caps_make_writable(caps.leakRef()));
+    gst_caps_set_simple(caps.get(), "pixel-aspect-ratio", GST_TYPE_FRACTION, numerator, denominator, nullptr);
+    sample = adoptGRef(gst_sample_make_writable(sample.leakRef()));
+    gst_sample_set_caps(sample.get(), caps.get());
+}
+
 bool GStreamerInternalVideoEncoder::encode(VideoEncoder::RawFrame&& rawFrame, bool shouldGenerateKeyFrame)
 {
     if (!m_isInitialized) {
@@ -363,6 +389,7 @@ bool GStreamerInternalVideoEncoder::encode(VideoEncoder::RawFrame&& rawFrame, bo
         gst_caps_set_simple(caps.get(), "framerate", GST_TYPE_FRACTION, framerateNumerator, framerateDenominator, nullptr);
         gst_sample_set_caps(sample.get(), caps.get());
     }
+    stretchToConfiguredSize(sample);
     return m_harness->pushSample(WTF::move(sample));
 }
 

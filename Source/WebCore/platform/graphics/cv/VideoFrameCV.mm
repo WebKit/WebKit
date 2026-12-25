@@ -326,8 +326,9 @@ static Vector<PlaneLayout> copyPlanarYUV(std::span<uint8_t> span, const PlanarYU
     return planeLayouts(computedPlaneLayout);
 }
 
-void VideoFrame::copyTo(std::span<uint8_t> span, VideoPixelFormat format, ColorSpace colorSpace, Vector<ComputedPlaneLayout>&& computedPlaneLayout, CompletionHandler<void(std::optional<Vector<PlaneLayout>>&&)>&& callback)
+void VideoFrame::copyTo(std::span<uint8_t> span, VideoPixelFormat format, ColorSpace colorSpace, ShouldConvertColors, Vector<ComputedPlaneLayout>&& computedPlaneLayout, CompletionHandler<void(std::optional<Vector<PlaneLayout>>&&)>&& callback)
 {
+    // FIXME: Honor ShouldConvertColors, see webkit.org/b/333746.
     // FIXME: We should get the pixel buffer and copy the bytes asynchronously.
     RetainPtr pixelBuffer = this->pixelBuffer();
     auto currentVideoFramePixelFormat = convertVideoFramePixelFormat(pixelFormat());

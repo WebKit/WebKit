@@ -115,6 +115,8 @@ public:
     VideoFrameContentHint contentHint() const;
     PlatformVideoColorSpace nativeColorSpace() const;
 
+    bool shouldIgnoreAlpha() const final { return m_shouldIgnoreAlpha; }
+
     bool isEncoded() const final;
     bool hasSameEncodedFormat(const VideoFrame&) const final;
 
@@ -126,6 +128,7 @@ private:
 
     bool isGStreamer() const final { return true; }
     Ref<VideoFrame> clone() final;
+    void setShouldIgnoreAlpha(bool shouldIgnoreAlpha) final { m_shouldIgnoreAlpha = shouldIgnoreAlpha; }
 
     void setMemoryTypeFromCaps();
 
@@ -133,6 +136,7 @@ private:
     Info m_info;
     IntSize m_presentationSize;
     MemoryType m_memoryType;
+    bool m_shouldIgnoreAlpha { false };
 };
 
 } // namespace WebCore
