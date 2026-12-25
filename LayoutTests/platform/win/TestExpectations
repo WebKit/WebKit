@@ -656,6 +656,8 @@ css3/masking/mask-repeat-space-padding.html [ ImageOnlyFailure ]
 # The caret-color legibility adjustment is only built where HAVE(REDESIGNED_TEXT_CURSOR) is enabled.
 editing/caret/caret-color-legibility-after-paste.html [ Skip ]
 editing/caret/caret-in-empty-cell.html [ ImageOnlyFailure ]
+# Requires a device scale factor of 2.
+webkit.org/b/324479 editing/caret/centered-text-caret-device-pixel-alignment.html [ Skip ]
 fast/clip/overflow-hidden-with-border-radius-overflow-clipping-parent.html [ ImageOnlyFailure ]
 fast/css/cascade/box-shadow-and-webkit-box-shadow-cascade-order.html [ ImageOnlyFailure ]
 fast/css/ignore-empty-focus-ring-rects.html [ ImageOnlyFailure ]
