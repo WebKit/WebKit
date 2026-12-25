@@ -32,6 +32,7 @@
 #include <wtf/Deque.h>
 #include <wtf/FunctionDispatcher.h>
 #include <wtf/Lock.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
 
@@ -58,6 +59,9 @@ public:
     WEBKIT_SHARED_EXPORT void dispatch(WTF::Function<void()>&&) final;
     bool isCurrent() const final;
 
+    // Swift imports dispatch() as a mutating member of FunctionDispatcher, which it can't call on this class.
+    void dispatchFromSwift(WTF::Function<void()>&& function) { dispatch(WTF::move(function)); }
+
 private:
     void startProcessingThread() WTF_REQUIRES_LOCK(m_lock);
     void processStreams();
@@ -73,6 +77,18 @@ private:
     Deque<Function<void()>> m_functions WTF_GUARDED_BY_LOCK(m_lock);
     WTF::Function<void()> m_cleanupFunction WTF_GUARDED_BY_LOCK(m_lock);
     Vector<Ref<StreamServerConnection>> m_connections WTF_GUARDED_BY_LOCK(m_lock);
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refStreamConnectionWorkQueue, derefStreamConnectionWorkQueue);
 
+} // namespace IPC
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refStreamConnectionWorkQueue(IPC::StreamConnectionWorkQueue* WTF_NONNULL obj)
+{
+    obj->ref();
 }
+
+inline void derefStreamConnectionWorkQueue(IPC::StreamConnectionWorkQueue* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif

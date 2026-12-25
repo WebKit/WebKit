@@ -317,6 +317,7 @@ macro(WEBKIT_OPTION_BEGIN)
     WEBKIT_OPTION_DEFINE(ENABLE_SAMPLING_PROFILER "Toggle sampling profiler support" PRIVATE ${ENABLE_SAMPLING_PROFILER_DEFAULT})
     WEBKIT_OPTION_DEFINE(ENABLE_SANDBOX_EXTENSIONS "Toggle sandbox extensions support" PRIVATE OFF)
     WEBKIT_OPTION_DEFINE(ENABLE_SERVICE_CONTROLS "Toggle service controls support" PRIVATE OFF)
+    WEBKIT_OPTION_DEFINE(ENABLE_SHAPE_DETECTION_SWIFT "Toggle Swift shape detection receivers" PRIVATE OFF)
     WEBKIT_OPTION_DEFINE(ENABLE_SHAREABLE_RESOURCE "Toggle network shareable resources support" PRIVATE OFF)
     WEBKIT_OPTION_DEFINE(ENABLE_SMOOTH_SCROLLING "Toggle smooth scrolling" PRIVATE ON)
     WEBKIT_OPTION_DEFINE(ENABLE_SPATIAL_PORTAL "Toggle Spatial CSS Portal support" PRIVATE OFF)
@@ -562,11 +563,28 @@ macro(WEBKIT_OPTION_END)
         endif ()
     endforeach ()
 
+    # The Swift shape detection receivers need WTF::Function's Swift closure bridging, which only Apple platforms have.
+    if (ENABLE_SHAPE_DETECTION_SWIFT AND NOT APPLE)
+        message(FATAL_ERROR "ENABLE_SHAPE_DETECTION_SWIFT is only supported on Apple platforms.")
+    endif ()
+
+    # Mirrors PlatformEnable.h, which derives the C and Swift values of these.
+    if (ENABLE_SHAPE_DETECTION_SWIFT)
+        set(ENABLE_SWIFT_STREAM_RECEIVERS ON)
+    else ()
+        set(ENABLE_SWIFT_STREAM_RECEIVERS OFF)
+    endif ()
+    if (ENABLE_BACK_FORWARD_LIST_SWIFT OR ENABLE_IPC_TESTING_SWIFT OR ENABLE_SWIFT_STREAM_RECEIVERS)
+        set(ENABLE_SWIFT_IPC ON)
+    else ()
+        set(ENABLE_SWIFT_IPC OFF)
+    endif ()
+
     # Swift/C++ interop is Clang-only: GCC builds link but crash at runtime (the
     # Swift-emitted C++ thunks rely on Clang ABI details), so refuse to configure
     # a Swift feature under a non-Clang compiler.
     if (NOT COMPILER_IS_CLANG)
-        if (ENABLE_BACK_FORWARD_LIST_SWIFT OR ENABLE_IPC_TESTING_SWIFT)
+        if (ENABLE_SWIFT_IPC)
             message(FATAL_ERROR
                 "Swift/C++ interop on the GLib ports requires Clang, but the "
                 "configured C++ compiler is ${CMAKE_CXX_COMPILER_ID}. Re-run "
@@ -578,7 +596,7 @@ macro(WEBKIT_OPTION_END)
     # A Swift feature still on with a too-old toolchain was requested explicitly
     # (the default declines to auto-enable it), so fail loudly rather than drop it
     # silently. Apple is gated elsewhere; non-Clang is already rejected above.
-    if (NOT APPLE AND COMPILER_IS_CLANG AND (ENABLE_BACK_FORWARD_LIST_SWIFT OR ENABLE_IPC_TESTING_SWIFT))
+    if (NOT APPLE AND COMPILER_IS_CLANG AND ENABLE_SWIFT_IPC)
         _WEBKIT_DETECT_SWIFT_CXX_INTEROP_SUPPORT(_swift_interop_ok)
         if (NOT _swift_interop_ok)
             message(FATAL_ERROR
@@ -592,7 +610,7 @@ macro(WEBKIT_OPTION_END)
         endif ()
     endif ()
 
-    if (ENABLE_BACK_FORWARD_LIST_SWIFT OR ENABLE_IPC_TESTING_SWIFT)
+    if (ENABLE_SWIFT_IPC)
         set(SWIFT_REQUIRED ON)
     else ()
         set(SWIFT_REQUIRED OFF)

@@ -340,6 +340,8 @@ set(WebKit_SWIFT_INCLUDE_DIRECTORIES
     "${WEBKIT_DIR}/Platform/spi/ios"
     # WTF's Swift module, which shadows the wtf Clang module.
     "$<TARGET_PROPERTY:WTF,BINARY_DIR>"
+    # WebCore's Swift module, which CMake emits outside WebCore.framework.
+    "$<TARGET_PROPERTY:WebCore,BINARY_DIR>"
 )
 
 set(WebKit_FORWARDING_HEADERS_FILES
