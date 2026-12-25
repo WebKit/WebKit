@@ -3,5 +3,5 @@ This test ensures that the inspector can enumerate system font families, and che
 Missing Arial
 Missing Times
 Includes DejaVu Sans
-Includes Liberation Serif
+Missing Liberation Serif
 

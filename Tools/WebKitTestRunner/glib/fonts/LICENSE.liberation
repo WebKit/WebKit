@@ -3,6 +3,9 @@ Sat, 12 May 2007 16:13:31 +0330.
 
 It was downloaded from https://fedorahosted.org/liberation-fonts/
 
+The WebKitTestSerif fonts are a Modified Version of Liberation Serif 2.00.2:
+the .notdef glyph has a box outline and the fonts were renamed.
+
 Upstream Authors:
 
 	Current Contributors (sorted alphabetically):
