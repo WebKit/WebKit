@@ -1,0 +1,34 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+// The IPC testing API exists only in debug and ASan builds; the test passes either way.
+
+function takeInvalidMessageString()
+{
+    const reply = IPC.sendSyncMessage("UI", 0, IPC.messages.WebProcessProxy_TakeInvalidMessageStringForTesting.name, 1000, []);
+    return reply?.arguments?.[0]?.value ?? "";
+}
+
+test(() => {
+    if (!window.IPC)
+        return;
+
+    takeInvalidMessageString();
+
+    // Keeps the UI process busy while the messages below queue up behind it.
+    const longString = "a".repeat(64 * 1024 * 1024);
+    IPC.sendMessage("UI", IPC.webPageProxyID, IPC.messages.WebPageProxy_LogDiagnosticMessageFromWebProcess.name, [{ type: "String", value: longString }, { type: "String", value: longString }, { type: "bool", value: 0 }]);
+
+    // The UI process dispatches at most 600 queued asynchronous messages from a connection before
+    // yielding to its run loop, so these leave a backlog in front of the messages below.
+    for (let i = 0; i < 2000; ++i)
+        IPC.sendMessage("UI", 0, IPC.messages.IPCTester_EmptyMessage.name, []);
+
+    // A null targetId fails a MESSAGE_CHECK.
+    IPC.sendMessage("UI", IPC.webPageProxyID, IPC.messages.WebPageProxy_SendMessageToInspectorFrontend.name, [{ type: "String", value: null }, { type: "String", value: "A" }]);
+    const error = takeInvalidMessageString();
+
+    assert_true(error.includes("targetId"), `the UI process should dispatch the synchronous message after the asynchronous ones sent before it; error string was "${error}"`);
+}, "A synchronous message from the IPC testing API is dispatched after the asynchronous messages sent before it");
+</script>

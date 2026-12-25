@@ -1,0 +1,3 @@
+
+PASS A synchronous message from the IPC testing API is dispatched after the asynchronous messages sent before it
+

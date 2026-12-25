@@ -2834,7 +2834,6 @@ webkit.org/b/337387 http/tests/site-isolation/accessibility/client/iframe-scroll
 webkit.org/b/337389 [ Release ] compositing/layer-creation/overlap-animation.html [ Pass Failure ]
 webkit.org/b/337436 http/tests/resourceLoadStatistics/delete-raw-cookie-cross-site-domain-rejected.html [ Pass Failure ]
 webkit.org/b/337441 [ Debug ] ipc/decide-policy-for-navigation-action-web-archive-target-item.html [ Timeout ]
-webkit.org/b/337446 [ Debug ] http/tests/site-isolation/did-same-document-navigation-validation.html [ Pass Failure ]
 webkit.org/b/337511 [ Debug arm64 ] imported/w3c/web-platform-tests/storage-access-api/storage-access-permission.sub.https.window.html [ Pass Failure ]
 webkit.org/b/337512 [ arm64 ] http/tests/site-isolation/inspector/console/console-screenshot-cross-origin-iframe.html [ Pass Timeout ]
 webkit.org/b/337513 imported/w3c/web-platform-tests/uievents/mouse/synthetic-mouse-enter-leave-over-out-button-state-after-target-removed.tentative.html?buttonType=MIDDLE&button=1&buttons=4 [ Pass Failure ]

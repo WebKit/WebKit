@@ -610,7 +610,7 @@ static JSValueRef jsSendSync(IPC::Connection& connection, uint64_t destinationID
     auto [encoder, syncRequestID] = connection.createSyncMessageEncoder(messageName, destinationID);
     if (messageArguments && !encodeArgument(encoder.get(), context, messageArguments, exception))
         return JSValueMakeUndefined(context);
-    auto replyDecoderOrError = connection.sendSyncMessage(syncRequestID, WTF::move(encoder), timeout, { });
+    auto replyDecoderOrError = connection.sendSyncMessage(syncRequestID, WTF::move(encoder), timeout, IPC::SendSyncOption::MaintainOrderingWithAsyncMessages);
     if (replyDecoderOrError.has_value()) {
         auto* globalObject = toJS(context);
         JSC::JSLockHolder lock(globalObject->vm());
