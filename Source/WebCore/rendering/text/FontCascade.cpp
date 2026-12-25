@@ -956,6 +956,11 @@ std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run) con
     return layoutText(run, 0, run.length()).verticalGlyphBounds();
 }
 
+Vector<float> FontCascade::glyphAdvancesByCharacter(const TextRun& run) const
+{
+    return layoutText(run, 0, run.length()).glyphAdvancesByCharacter();
+}
+
 void FontCascade::adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun& run, LayoutRect& selectionRect, unsigned from, unsigned to) const
 {
     bool whitespaceIsCollapsed = !run.spacing().tabSize;

@@ -71,27 +71,6 @@ ComplexTextController::ComplexTextController(const FontCascade& fontCascade, con
     finishConstruction();
 }
 
-Vector<float> ComplexTextController::glyphAdvancesForTextRun(const FontCascade& fontCascade, const TextRun& textRun)
-{
-    ASSERT(textRun.rtl());
-
-    auto textController = ComplexTextController { fontCascade, textRun };
-    size_t numberOfCharacters = 0;
-    for (size_t runIndex = 0; runIndex < textController.m_complexTextRuns.size(); ++runIndex)
-        numberOfCharacters += textController.m_complexTextRuns[runIndex]->stringLength();
-
-    Vector<float> resolvedAdvances(FillWith { }, numberOfCharacters, 0);
-    size_t offset = 0;
-    for (auto runIndex = textController.m_complexTextRuns.size(); runIndex--;) {
-        auto complexRun = textController.m_complexTextRuns[runIndex];
-        auto advances = complexRun->baseAdvances();
-        for (size_t index = 0; index < advances.size(); ++index)
-            resolvedAdvances[offset + complexRun->indexAt(index)] += advances[index].width();
-        offset += complexRun->stringLength();
-    }
-    return resolvedAdvances;
-}
-
 void ComplexTextController::finishConstruction()
 {
     adjustGlyphsAndAdvances();

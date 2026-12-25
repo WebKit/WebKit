@@ -54,6 +54,7 @@ public:
     WEBCORE_EXPORT Vector<float> cumulativeCharacterWidths() const;
     WEBCORE_EXPORT unsigned offsetForPosition(StringView text, float x, bool includePartialGlyphs) const;
     WEBCORE_EXPORT std::pair<float, float> verticalGlyphBounds() const;
+    WEBCORE_EXPORT Vector<float> glyphAdvancesByCharacter() const;
 
 private:
     float layoutAdvanceAt(unsigned index) const;
