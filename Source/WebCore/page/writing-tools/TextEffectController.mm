@@ -71,16 +71,6 @@ void TextEffectController::removeTextEffect(const SimpleRange& range)
     });
 }
 
-void TextEffectController::removeAllTextEffects()
-{
-    for (auto& effect : m_activeEffects) {
-        removeTransparentMarkersForTextEffectID(effect.uuid);
-        m_page->chrome().client().removeTextEffectForID(effect.uuid);
-    }
-
-    m_activeEffects.clear();
-}
-
 void TextEffectController::updateUnderlyingTextVisibilityForTextEffectID(const WTF::UUID& uuid, bool visible, CompletionHandler<void()>&& completionHandler)
 {
     RefPtr document = this->document();
