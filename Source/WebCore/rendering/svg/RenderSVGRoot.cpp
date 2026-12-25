@@ -33,6 +33,7 @@
 #include "HitTestResult.h"
 #include "LayoutRepainter.h"
 #include "LocalFrame.h"
+#include "MaskPainter.h"
 #include "NaturalDimensions.h"
 #include "ObjectSizeNegotiation.h"
 #include "OutlinePainter.h"
@@ -316,7 +317,10 @@ void RenderSVGRoot::paintContentsAndDecorations(PaintInfo& paintInfo, const Layo
     }
 
     if (paintInfo.phase == PaintPhase::Mask && usedStyle().visibility() == UsedVisibility::Visible) {
-        paintSVGMask(paintInfo, paintOffset);
+        if (svgMaskerResourceFromStyle())
+            paintSVGMask(paintInfo, paintOffset);
+        else
+            Paint::MaskPainter { *DisplayIterator::rootBoxFor(*this), paintInfo, paintOffset }.paintMask();
         return;
     }
 
