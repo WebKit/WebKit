@@ -1,6 +1,6 @@
 layer at (0,0) size 800x600
   RenderView at (0,0) size 800x600
-layer at (0,0) size 800x462
+layer at (0,0) size 800x462 isolatesBlending
   RenderBlock {HTML} at (0,0) size 800x462
     RenderBody {BODY} at (8,16) size 784x438
       RenderBlock {P} at (0,0) size 784x18
@@ -18,7 +18,7 @@ layer at (18,60) size 20x20
 layer at (8,50) size 40x40
   RenderSVGTransformableContainer {g} at (0,0) size 40x40
     RenderSVGRect {rect} at (0,0) size 40x40 [fill={[type=SOLID] [color=#FFFF00]}] [x=0.00] [y=0.00] [width=40.00] [height=40.00]
-layer at (8,50) size 40x40 isolatesBlending
+layer at (8,50) size 40x40
   RenderSVGTransformableContainer {g} at (0,0) size 40x40
 layer at (8,50) size 40x40 blendMode: difference
   RenderSVGRect {rect} at (0,0) size 40x40 [fill={[type=SOLID] [color=#FF0000]}] [x=0.00] [y=0.00] [width=40.00] [height=40.00]
