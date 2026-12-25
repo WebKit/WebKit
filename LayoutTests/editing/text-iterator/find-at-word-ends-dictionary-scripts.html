@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<div id="container">
+<p>ไทยabc</p>
+<p>ไทย ab</p>
+<p>ລາວabc</p>
+<p>ລາວ ab</p>
+<p>ខ្មែរabc</p>
+<p>ខ្មែរ ab</p>
+<p>中文abc</p>
+<p>中文 ab</p>
+<p>𠀀abc</p>
+<p>𠀀 ab</p>
+<p>xy ภาษาไทย</p>
+<p>xy 𠀁</p>
+</div>
+<script>
+const options = ["CaseInsensitive", "AtWordStarts", "AtWordEnds"];
+
+function testScript(script, word) {
+    test(() => {
+        assert_equals(internals.countMatchesForText(word + "a", options, ""), 0);
+    }, `${script} match that ends mid-word in the following Latin word is not a word-end match`);
+
+    test(() => {
+        assert_equals(internals.countMatchesForText(word + " ab", options, ""), 1);
+    }, `${script} match that continues across a space to the end of a Latin word is a word-end match`);
+}
+
+testScript("Thai", "ไทย");
+testScript("Lao", "ລາວ");
+testScript("Khmer", "ខ្មែរ");
+testScript("Chinese", "中文");
+testScript("Supplementary-plane ideograph", "𠀀");
+
+test(() => {
+    assert_equals(internals.countMatchesForText("xy ภาษ", options, ""), 0);
+}, "Latin match that ends inside a Thai word is not a word-end match");
+
+test(() => {
+    assert_equals(internals.countMatchesForText("xy ภาษาไทย", options, ""), 1);
+}, "Latin match that ends at the end of a Thai run is a word-end match");
+
+test(() => {
+    assert_equals(internals.countMatchesForText("xy 𠀁", options, ""), 1);
+}, "Latin match that ends with a supplementary-plane ideograph is a word-end match");
+
+document.getElementById("container").remove();
+</script>

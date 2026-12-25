@@ -386,18 +386,18 @@ bool isWordEndMatch(std::span<const char16_t> buffer, size_t start, size_t lengt
     ASSERT(options.contains(FindOption::AtWordEnds));
     UNUSED_PARAM(options);
 
-    int size = buffer.size();
-    int offset = static_cast<int>(start);
-    char32_t firstCharacter;
-    U16_GET(buffer, 0, offset, size, firstCharacter);
+    size_t matchEnd = start + length;
+    int lastCharacterOffset = static_cast<int>(matchEnd);
+    U16_BACK_1(buffer, 0, lastCharacterOffset);
+    char32_t lastCharacter;
+    U16_GET(buffer, 0, lastCharacterOffset, static_cast<int>(buffer.size()), lastCharacter);
 
-    auto [contextBuffer, contextOffset] = wordBreakContext(buffer, start, length, firstCharacter);
-    size_t adjustedStart = start - contextOffset;
+    size_t lastCharacterStart = static_cast<size_t>(lastCharacterOffset);
+    auto [contextBuffer, contextOffset] = wordBreakContext(buffer, lastCharacterStart, matchEnd - lastCharacterStart, lastCharacter);
 
-    // Start searching at the end of matched search, so that multiple word matches succeed.
     int endWord;
-    findEndWordBoundary(contextBuffer, adjustedStart + length - 1, &endWord);
-    return static_cast<size_t>(endWord) == adjustedStart + length;
+    findEndWordBoundary(contextBuffer, lastCharacterStart - contextOffset, &endWord);
+    return static_cast<size_t>(endWord) == matchEnd - contextOffset;
 }
 
 void normalizeCharacters(const char16_t* characters, unsigned length, Vector<char16_t>& buffer)
