@@ -7373,6 +7373,8 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             updateAgentClusterAssignmentForContinuingLoad(navigation, browsingContextGroup, frame->isMainFrame());
             loadParameters.agentClusterAssignment = navigation->agentClusterAssignment();
             loadParameters.contentExtensionsDisabledByReload = frame->isMainFrame() && !navigation->userContentExtensionsEnabled();
+            if (RefPtr websitePolicies = navigation->websitePolicies())
+                loadParameters.websitePolicies = websitePolicies->dataForProcess(processNavigatingTo);
 
             processNavigatingTo->send(Messages::WebPage::LoadRequest(WTF::move(loadParameters)), webPageIDInProcess(processNavigatingTo));
         }
