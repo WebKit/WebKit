@@ -86,6 +86,10 @@ dictionary WebExtensionSendMessageOptions {
     readonly attribute WebExtensionAPIEvent onConnect;
     readonly attribute WebExtensionAPIEvent onMessage;
 
+    // Only content scripts outlive their extension's context.
+    [Dynamic] readonly attribute boolean isInvalidated;
+    [Dynamic] readonly attribute WebExtensionAPIEvent onInvalidated;
+
     [MainWorldOnly] readonly attribute WebExtensionAPIEvent onConnectExternal;
     [MainWorldOnly] readonly attribute WebExtensionAPIEvent onMessageExternal;
     [MainWorldOnly] readonly attribute WebExtensionAPIEvent onStartup;

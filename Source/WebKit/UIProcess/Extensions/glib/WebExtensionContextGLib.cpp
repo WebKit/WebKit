@@ -44,7 +44,7 @@ static constexpr auto lastSeenDisplayNameStateKey = "LastSeenDisplayName"_s;
 static constexpr auto storageAccessLevelsKey = "StorageAccessLevels"_s;
 
 // Update this value when any changes are made to the WebExtensionEventListenerType enum.
-static constexpr auto currentBackgroundContentListenerStateVersion = 5;
+static constexpr auto currentBackgroundContentListenerStateVersion = 6;
 
 static gboolean onDecidePolicy(WebKitWebView *webView, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, WebKit::WebExtensionContext* context)
 {

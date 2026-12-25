@@ -66,6 +66,7 @@ enum class WebExtensionEventListenerType : uint8_t {
     RuntimeOnConnect,
     RuntimeOnConnectExternal,
     RuntimeOnInstalled,
+    RuntimeOnInvalidated,
     RuntimeOnMessage,
     RuntimeOnMessageExternal,
     RuntimeOnStartup,
@@ -198,6 +199,8 @@ inline String toAPIString(WebExtensionEventListenerType eventType)
         return "onConnectExternal"_s;
     case WebExtensionEventListenerType::RuntimeOnInstalled:
         return "onInstalled"_s;
+    case WebExtensionEventListenerType::RuntimeOnInvalidated:
+        return "onInvalidated"_s;
     case WebExtensionEventListenerType::RuntimeOnMessage:
         return "onMessage"_s;
     case WebExtensionEventListenerType::RuntimeOnMessageExternal:

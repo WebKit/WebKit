@@ -167,6 +167,9 @@ bool WebExtensionAPIRuntime::isPropertyAllowed(const ASCIILiteral& name, WebPage
     if (name == "connectNative"_s || name == "sendNativeMessage"_s)
         return extensionContext->hasPermission("nativeMessaging"_s);
 
+    if (name == "isInvalidated"_s || name == "onInvalidated"_s)
+        return contentWorldType() == WebExtensionContentWorldType::ContentScript;
+
     // A service worker has no window or frame element to pass as the target.
     if (name == "getFrameId"_s || name == "getDocumentId"_s) {
         RefPtr corePage = page ? page->corePage() : nullptr;
@@ -388,6 +391,11 @@ void WebExtensionAPIRuntime::sendMessage(WebPageProxyIdentifier webPageProxyIden
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/sendMessage
 
+    if (isInvalidated()) {
+        outExceptionString = toErrorString(nullString(), nullString(), "the extension context has been invalidated"_s);
+        return;
+    }
+
     bool usesStructuredClone = usesStructuredCloneMessageSerialization();
     if (!parseMessageSerialization(options, usesStructuredClone, "options"_s, outExceptionString))
         return;
@@ -436,6 +444,11 @@ void WebExtensionAPIRuntime::sendMessage(WebPageProxyIdentifier webPageProxyIden
 RefPtr<WebExtensionAPIPort> WebExtensionAPIRuntime::connect(WebPageProxyIdentifier webPageProxyIdentifier, WebFrame& frame, JSContextRef context, const String& extensionID, RefPtr<JSON::Value> options, String& outExceptionString)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/connect
+
+    if (isInvalidated()) {
+        outExceptionString = toErrorString(nullString(), nullString(), "the extension context has been invalidated"_s);
+        return nullptr;
+    }
 
     auto documentIdentifier = toDocumentIdentifier(frame);
     if (!documentIdentifier) {
@@ -661,6 +674,16 @@ WebExtensionAPIEvent& WebExtensionAPIRuntime::onInstalled() LIFETIME_BOUND
     return *m_onInstalled;
 }
 
+WebExtensionAPIEvent& WebExtensionAPIRuntime::onInvalidated() LIFETIME_BOUND
+{
+    // Documentation: https://github.com/w3c/webextensions/blob/main/proposals/runtime_on_invalidated.md
+
+    if (!m_onInvalidated)
+        lazyInitialize(m_onInvalidated, WebExtensionAPIEvent::create(*this, WebExtensionEventListenerType::RuntimeOnInvalidated));
+
+    return *m_onInvalidated;
+}
+
 WebExtensionAPIEvent& WebExtensionAPIRuntime::onStartup() LIFETIME_BOUND
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/onStartup
@@ -842,6 +865,27 @@ void WebExtensionContextProxy::dispatchRuntimeInstalledEvent(WebExtensionContext
     enumerateNamespaceObjects([&](auto& namespaceObject) {
         protect(protect(namespaceObject.runtime())->onInstalled())->invokeListenersWithJSONArgument(details->toJSONString());
     });
+}
+
+void WebExtensionContextProxy::didUnload()
+{
+    // Counted first, so isInvalidated is already true inside the listeners.
+    auto previousUnloadCount = m_unloadCount++;
+
+    if (!hasContentScriptWorld())
+        return;
+
+    // WebKit is told the context unloaded, not whether the extension was uninstalled.
+    Ref<JSON::Object> details = JSON::Object::create();
+    details->setString(reasonKey, "unload"_s);
+
+    enumerateFramesAndNamespaceObjects([&](auto&, auto& namespaceObject) {
+        // A reload reuses this context, and objects from before an earlier unload were told then.
+        if (namespaceObject.unloadCount() != previousUnloadCount)
+            return;
+
+        protect(protect(namespaceObject.runtime())->onInvalidated())->invokeListenersWithJSONArgument(details->toJSONString());
+    }, contentScriptWorld());
 }
 
 void WebExtensionContextProxy::dispatchRuntimeStartupEvent()

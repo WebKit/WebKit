@@ -121,13 +121,16 @@ ContentWorld::~ContentWorld()
     auto result = sharedWorldIdentifierMap().take(m_identifier);
     ASSERT_UNUSED(result, result.get() == this || m_identifier == WebKit::pageContentWorldIdentifier());
 
-    if (!name().isNull()) {
-        auto taken = sharedWorldNameMap().take(name());
-        ASSERT_UNUSED(taken, taken.get() == this);
-    }
+    stopSharingByName();
 
     for (Ref process : m_processes)
         process->send(Messages::WebProcess::ContentWorldDestroyed(m_identifier), 0);
+}
+
+void ContentWorld::stopSharingByName()
+{
+    if (!name().isNull() && sharedWorldNameMap().get(name()) == this)
+        sharedWorldNameMap().remove(name());
 }
 
 WebKit::ContentWorldData ContentWorld::worldDataForProcess(WebKit::WebProcessProxy& process) const

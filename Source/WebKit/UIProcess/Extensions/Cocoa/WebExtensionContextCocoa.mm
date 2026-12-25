@@ -132,7 +132,7 @@ static NSString * const sessionStorageAllowedInContentScriptsKey = @"SessionStor
 static NSString * const storageAccessLevelsKey = @"StorageAccessLevels";
 
 // Update this value when any changes are made to the WebExtensionEventListenerType enum.
-static constexpr NSInteger currentBackgroundContentListenerStateVersion = 5;
+static constexpr NSInteger currentBackgroundContentListenerStateVersion = 6;
 
 // Update this value when any changes are made to the rule translation logic in _WKWebExtensionDeclarativeNetRequestRule.
 static constexpr NSInteger currentDeclarativeNetRequestRuleTranslatorVersion = 9;
@@ -382,6 +382,9 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionContext::unload()
     m_safeToInjectContent = false;
 
     m_extensionController = nullptr;
+
+    // Scripts injected after a reload get a world of their own, apart from the invalidated scripts.
+    protect(m_contentScriptWorld)->stopSharingByName();
     m_contentScriptWorld = nullptr;
 
     m_tabMap.clear();
