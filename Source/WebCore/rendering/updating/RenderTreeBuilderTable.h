@@ -57,6 +57,8 @@ public:
     void collapseAndDestroyAnonymousSiblingCells(const RenderTableCell& willBeDestroyed);
     void collapseAndDestroyAnonymousSiblingRows(const RenderTableRow& willBeDestroyed);
     void collapseAndDestroyAnonymousSiblingTables(const RenderObject& willBeDestroyed);
+    void mergeAdjacentAnonymousTables(RenderTable& previousTable, RenderTable& nextTable);
+    NODELETE static bool canMergeAnonymousTables(const RenderTable& previousTable, const RenderTable& nextTable);
 
     static RenderPtr<RenderTable> createAnonymousTableWithStyle(Document&, const Style::ComputedStyle&);
     static RenderPtr<RenderTableCell> createAnonymousTableCellWithStyle(Document&, const Style::ComputedStyle&);

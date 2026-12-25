@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<title>CSS Test: White space kept between inline siblings in a table row does not leave an anonymous table cell behind once both siblings are removed</title>
+<link rel="author" title="Ahmad Saleem" href="mailto:ahmad.saleem792@gmail.com">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#fixup-algorithm">
+<style>
+  .table {
+    display: table;
+    border-spacing: 20px 0;
+    height: 100px;
+    background-color: green;
+  }
+  .row {
+    display: table-row;
+  }
+  .cell {
+    display: table-cell;
+    width: 60px;
+  }
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div class="table"><div class="row"><div class="cell"></div><span id="a">a</span> <span id="b">b</span></div></div>
+<script>
+  a.offsetTop;
+  a.remove();
+  b.remove();
+</script>
