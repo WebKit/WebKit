@@ -35,6 +35,18 @@
 #include "PlatformDisplay.h"
 #include <atomic>
 #include <drm_fourcc.h>
+#if USE(GBM)
+#include "DRMDeviceManager.h"
+#include "GBMDevice.h"
+#include <cerrno>
+#include <linux/dma-buf.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <wtf/Lock.h>
+#include <wtf/NeverDestroyed.h>
+#include <wtf/StdLibExtras.h>
+#endif
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/gpu/ganesh/GrYUVABackendTextures.h>
 #include <skia/gpu/ganesh/SkImageGanesh.h>
@@ -108,6 +120,145 @@ std::optional<DMABufBufferAttributes> DMABufBufferAttributes::fromGBMBufferObjec
 
     return attributes;
 }
+
+static unsigned bytesPerSampleForPlaneFourcc(uint32_t fourcc)
+{
+    switch (fourcc) {
+    case DRM_FORMAT_R8:
+        return 1;
+    case DRM_FORMAT_GR88:
+    case DRM_FORMAT_R16:
+        return 2;
+    case DRM_FORMAT_GR1616:
+    case DRM_FORMAT_ABGR8888:
+        return 4;
+    }
+    return 0;
+}
+
+// A plane whose byte stride is a multiple of 16 but not of the GPU's stricter standalone
+// alignment is rejected when imported on its own, while the decoder keeps exporting that
+// stride for the stream. Remember the rejected {format, modifier, plane, stride} so later
+// frames skip the doomed import and repack straight away, and the GPU error is logged once.
+struct YUVPlaneImportFailure {
+    uint32_t fourcc;
+    uint64_t modifier;
+    unsigned planeIndex;
+    uint32_t stride;
+
+    friend bool operator==(const YUVPlaneImportFailure&, const YUVPlaneImportFailure&) = default;
+};
+
+static Lock s_yuvPlaneImportFailuresLock;
+static Vector<YUVPlaneImportFailure>& yuvPlaneImportFailures() WTF_REQUIRES_LOCK(s_yuvPlaneImportFailuresLock)
+{
+    static NeverDestroyed<Vector<YUVPlaneImportFailure>> failures;
+    return failures;
+}
+
+static bool yuvPlaneImportKnownToFail(const YUVPlaneImportFailure& key)
+{
+    Locker locker { s_yuvPlaneImportFailuresLock };
+    return yuvPlaneImportFailures().contains(key);
+}
+
+static void markYUVPlaneImportFailed(const YUVPlaneImportFailure& key)
+{
+    Locker locker { s_yuvPlaneImportFailuresLock };
+    if (!yuvPlaneImportFailures().contains(key))
+        yuvPlaneImportFailures().append(key);
+}
+
+// A plane whose byte stride is a multiple of 16 but not of the GPU's stricter standalone
+// row alignment is rejected when imported on its own. Repack it into an aligned-stride
+// single-plane GBM buffer object of the same per-plane format, reading the source rows
+// from the plane's own dma-buf with the cache synchronised, and import the repacked plane
+// through the existing path combined with the zero-copy planes. The source mapping and
+// the pointer arithmetic within it are bounds-safe by construction: the mapping spans
+// exactly the visible rows plus the offset-to-page-base remainder, and the copy reads
+// only the visible rows.
+IGNORE_CLANG_WARNINGS_BEGIN("unsafe-buffer-usage")
+static std::optional<DMABufBufferAttributes> repackPlaneAtAlignedStride(int sourceFD, uint32_t sourceOffset, unsigned sourceStride, const IntSize& planeSize, uint32_t planeFourcc)
+{
+    unsigned bytesPerSample = bytesPerSampleForPlaneFourcc(planeFourcc);
+    if (!bytesPerSample || planeSize.isEmpty() || !sourceStride)
+        return std::nullopt;
+
+    // The plane's dma-buf offset need not be page aligned, so map from the containing page
+    // and adjust the pointer. Read directly from the plane base for the full visible height:
+    // the decoded buffer always contains at least the visible rows, and leaving any trailing
+    // row unwritten renders as a green band.
+    long pageSize = sysconf(_SC_PAGESIZE);
+    off_t pageBase = static_cast<off_t>(sourceOffset) & ~(pageSize - 1);
+    size_t mappingSize = static_cast<size_t>(planeSize.height()) * sourceStride + (sourceOffset - pageBase);
+    void* base = mmap(nullptr, mappingSize, PROT_READ, MAP_SHARED, sourceFD, pageBase);
+    if (base == MAP_FAILED)
+        return std::nullopt;
+    auto* sourceData = static_cast<uint8_t*>(base) + (sourceOffset - pageBase);
+
+    RefPtr gbmDevice = DRMDeviceManager::singleton().mainGBMDevice(DRMDeviceManager::NodeType::Render);
+    if (!gbmDevice || !gbmDevice->device()) {
+        munmap(base, mappingSize);
+        return std::nullopt;
+    }
+
+    auto* bo = gbm_bo_create(gbmDevice->device(), planeSize.width(), planeSize.height(), planeFourcc, GBM_BO_USE_LINEAR | GBM_BO_USE_RENDERING);
+    if (!bo) {
+        munmap(base, mappingSize);
+        return std::nullopt;
+    }
+
+    auto attributes = DMABufBufferAttributes::fromGBMBufferObject(bo);
+    if (!attributes || attributes->fds.isEmpty() || attributes->strides.isEmpty()) {
+        gbm_bo_destroy(bo);
+        munmap(base, mappingSize);
+        return std::nullopt;
+    }
+
+    // The buffer object is allocated at the plane's visible dimensions but its row stride is
+    // padded to the GPU's alignment. Import it with the visible width and height so the
+    // sampler reads the picture, not the padding; the padded stride stays the pitch only.
+    attributes->size = planeSize;
+
+    uint32_t mappedStride = 0;
+    void* mapData = nullptr;
+    void* mapped = gbm_bo_map(bo, 0, 0, planeSize.width(), planeSize.height(), GBM_BO_TRANSFER_WRITE, &mappedStride, &mapData);
+    if (!mapped || mapped == MAP_FAILED) {
+        gbm_bo_destroy(bo);
+        munmap(base, mappingSize);
+        return std::nullopt;
+    }
+
+    auto dmaBufSync = [&](int fd, uint64_t flags) {
+        struct dma_buf_sync sync;
+        zeroBytes(sync);
+        sync.flags = flags;
+        unsigned counter = 0;
+        int result;
+        do {
+            result = ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync);
+        } while (result == -1 && (errno == EAGAIN || errno == EINTR) && counter++ < 10);
+    };
+
+    const unsigned rows = planeSize.height();
+    const unsigned validBytesPerRow = std::min<unsigned>(planeSize.width() * bytesPerSample, std::min<unsigned>(sourceStride, mappedStride));
+    auto source = unsafeMakeSpan(sourceData, static_cast<size_t>(rows) * sourceStride);
+    auto dst = unsafeMakeSpan(static_cast<uint8_t*>(mapped), static_cast<size_t>(mappedStride) * rows);
+
+    dmaBufSync(sourceFD, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
+    dmaBufSync(attributes->fds[0].value(), DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE);
+    for (unsigned row = 0; row < rows; ++row)
+        memcpySpan(dst.subspan(static_cast<size_t>(row) * mappedStride, validBytesPerRow), source.subspan(static_cast<size_t>(row) * sourceStride, validBytesPerRow));
+    dmaBufSync(attributes->fds[0].value(), DMA_BUF_SYNC_END | DMA_BUF_SYNC_WRITE);
+    dmaBufSync(sourceFD, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
+    gbm_bo_unmap(bo, mapData);
+    munmap(base, mappingSize);
+
+    auto repackedAttributes = WTF::move(attributes);
+    gbm_bo_destroy(bo);
+    return repackedAttributes;
+}
+IGNORE_CLANG_WARNINGS_END
 #endif
 
 EGLImage DMABufBuffer::createEGLImage(GLDisplay& display) const
@@ -364,9 +515,26 @@ bool DMABufBuffer::importIfNeeded()
         for (unsigned i = 0; i < planeInfo.size(); ++i) {
             const auto& plane = planeInfo[i];
             IntSize planeSize { m_attributes.size.width() / plane.subsampling.width(), m_attributes.size.height() / plane.subsampling.height() };
+#if USE(GBM)
+            YUVPlaneImportFailure failureKey { plane.fourcc, m_attributes.modifier, i, m_attributes.strides[i] };
+            bool imported = false;
+            if (!yuvPlaneImportKnownToFail(failureKey)) {
+                auto planeFds = Vector<UnixFileDescriptor>::from(m_attributes.fds[i].borrow());
+                Attributes planeAttributes { planeSize, plane.fourcc, WTF::move(planeFds), { m_attributes.offsets[i] }, { m_attributes.strides[i] }, m_attributes.modifier };
+                imported = importPlane(planeAttributes, plane.glFormat);
+                if (!imported)
+                    markYUVPlaneImportFailed(failureKey);
+            }
+            if (!imported) {
+                if (auto repackedAttributes = repackPlaneAtAlignedStride(m_attributes.fds[i].value(), m_attributes.offsets[i], m_attributes.strides[i], planeSize, plane.fourcc))
+                    imported = importPlane(WTF::move(*repackedAttributes), plane.glFormat);
+            }
+#else
             auto planeFds = Vector<UnixFileDescriptor>::from(m_attributes.fds[i].borrow());
             Attributes planeAttributes { planeSize, plane.fourcc, WTF::move(planeFds), { m_attributes.offsets[i] }, { m_attributes.strides[i] }, m_attributes.modifier };
-            if (!importPlane(planeAttributes, plane.glFormat)) {
+            bool imported = importPlane(planeAttributes, plane.glFormat);
+#endif
+            if (!imported) {
                 LOG_ERROR("Failed to import DMA-BUF YUV buffer: could not create an EGL image for plane %u", i);
                 m_importedTextures.clear();
                 m_importedBackendTextures.clear();
