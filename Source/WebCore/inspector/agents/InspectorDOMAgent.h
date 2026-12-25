@@ -73,6 +73,7 @@ class FloatQuad;
 class Frame;
 class HTMLFrameOwnerElement;
 class InspectorHistory;
+class InstrumentingAgents;
 #if ENABLE(VIDEO)
 class HTMLMediaElement;
 #endif
@@ -117,6 +118,16 @@ public:
     NODELETE static Node* innerPreviousSibling(Node*);
     NODELETE static unsigned innerChildNodeCount(Node*);
     NODELETE static Node* innerParentNode(Node*);
+
+    // Whether every frame from the node's document up to the main frame is local.
+    static bool isInLocalFrameTree(Node&);
+
+    // Returns the page DOM agent if it names the node, which requires the node to be reachable from the main
+    // document; otherwise the node's frame DOM agent names it. Initiator node ids and media events must agree,
+    // since Network listens for media events on a request's initiator node.
+    // FIXME: <https://webkit.org/b/323034> <https://webkit.org/b/334198> Let the frame DOM agent name every node
+    // once the main frame's tree comes from its frame target.
+    static InspectorDOMAgent* pageDOMAgentForNode(const InstrumentingAgents&, Node&);
 
     NODELETE static RefPtr<Element> elementToPushForStyleable(const Styleable&);
     static Ref<Inspector::Protocol::DOM::Styleable> buildObjectForStyleable(Inspector::Protocol::DOM::NodeId, const Styleable&);

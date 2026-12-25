@@ -1,0 +1,9 @@
+<p>Frame that is same-site with the main frame, nested in a cross-origin iframe.</p>
+<script>
+function addImage(id, query) {
+    let image = document.createElement("img");
+    image.id = id;
+    image.src = "/inspector/network/resources/white.png?" + query;
+    document.body.appendChild(image);
+}
+</script>
