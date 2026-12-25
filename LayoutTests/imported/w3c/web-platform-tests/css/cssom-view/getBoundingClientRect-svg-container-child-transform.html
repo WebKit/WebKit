@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>getBoundingClientRect() of SVG containers includes the transforms of their children</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#BoundingBoxes">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body {
+  margin: 0;
+}
+svg {
+  display: block;
+}
+</style>
+<svg width="400" height="400">
+  <defs>
+    <g id="moved"><rect transform="translate(100, 50)" width="10" height="20"/></g>
+  </defs>
+  <g id="attribute"><rect transform="translate(100, 50)" width="10" height="20"/></g>
+  <g id="css"><rect style="transform: translate(100px, 50px)" width="10" height="20"/></g>
+  <g id="nested"><g transform="translate(100, 50)"><rect width="10" height="20"/></g></g>
+  <a id="link"><rect transform="translate(100, 50)" width="10" height="20"/></a>
+  <use id="use" href="#moved"/>
+</svg>
+<script>
+for (const id of ["attribute", "css", "nested", "link", "use"]) {
+  const element = document.getElementById(id);
+  test(() => {
+    const rect = element.getBoundingClientRect();
+    assert_equals(rect.x, 100, "x");
+    assert_equals(rect.y, 50, "y");
+    assert_equals(rect.width, 10, "width");
+    assert_equals(rect.height, 20, "height");
+    const clientRects = element.getClientRects();
+    assert_equals(clientRects.length, 1, "getClientRects() length");
+    assert_equals(clientRects[0].x, 100, "getClientRects() x");
+    assert_equals(clientRects[0].y, 50, "getClientRects() y");
+  }, `<${element.localName} id="${id}"> includes the transform of its child`);
+}
+</script>

@@ -205,6 +205,13 @@ void RenderSVGContainer::paint(PaintInfo& paintInfo, const LayoutPoint& paintOff
     }
 }
 
+void RenderSVGContainer::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) const
+{
+    auto boundingBox = objectBoundingBox();
+    boundingBox.moveBy(-SVGContainerLayout::containerLayoutLocation(*this));
+    quads.append(localToAbsoluteQuad(boundingBox, MapCoordinatesMode::UseTransforms, wasFixed));
+}
+
 bool RenderSVGContainer::nodeAtPoint(const HitTestRequest& request, HitTestResult& result, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction hitTestAction)
 {
     auto adjustedLocation = accumulatedOffset + currentSVGLayoutLocation();
