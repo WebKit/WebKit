@@ -80,6 +80,21 @@ using namespace WebCore;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(AcceleratedBackingStore);
 
+#if USE(GBM)
+static bool canRenderIntoLinearBuffers(GLDisplay& glDisplay)
+{
+    // Drivers report as external only the modifiers of the buffers they can sample from, but not render into.
+    for (const auto& format : glDisplay.bufferFormats()) {
+        if (format.fourcc.value != DRM_FORMAT_XRGB8888 && format.fourcc.value != DRM_FORMAT_ARGB8888)
+            continue;
+
+        if (format.externalOnlyModifiers.contains(DRM_FORMAT_MOD_LINEAR))
+            return false;
+    }
+    return true;
+}
+#endif
+
 OptionSet<RendererBufferTransportMode> AcceleratedBackingStore::rendererBufferTransportMode()
 {
     static OptionSet<RendererBufferTransportMode> mode;
@@ -109,6 +124,13 @@ OptionSet<RendererBufferTransportMode> AcceleratedBackingStore::rendererBufferTr
 #endif
 
         if (auto* glDisplay = Display::singleton().glDisplay()) {
+#if USE(GBM)
+            // When the GL display is not shared with GTK the buffers are mapped to be painted, so they have to be linear.
+            // Don't claim to support hardware buffers if the driver can't render into linear buffers, like NVIDIA.
+            if (!Display::singleton().glDisplayIsSharedWithGtk() && !canRenderIntoLinearBuffers(*glDisplay))
+                return;
+#endif
+
             const auto& eglExtensions = glDisplay->extensions();
             if (eglExtensions.KHR_image_base && eglExtensions.EXT_image_dma_buf_import)
                 mode.add(RendererBufferTransportMode::Hardware);
