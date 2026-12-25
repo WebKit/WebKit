@@ -105,6 +105,12 @@ void CSSSVGResourceElementClient::resourceChanged(SVGElement& element)
             layerModelObject->invalidateSVGPaintServerCache();
     }
 
+    if (!m_clientRenderer->isSVGLayerAwareRenderer()) {
+        m_clientRenderer->repaintClientsOfEnclosingSVGResourceContainer();
+        m_clientRenderer->repaint();
+        return;
+    }
+
     if (m_clientRenderer->needsLayout())
         return;
 
@@ -117,7 +123,7 @@ void CSSSVGResourceElementClient::resourceChanged(SVGElement& element)
     // Capture the old repaint rects before that cache is dropped below, so the affected region is
     // repainted along with the new one. Layered clients keep their old bounds in the layer's stored
     // repaint rect and go through the position update instead.
-    bool isNonLayerSVGClient = clientLayerModelObject && clientLayerModelObject->isSVGLayerAwareRenderer() && !clientLayerModelObject->hasLayer();
+    bool isNonLayerSVGClient = clientLayerModelObject && !clientLayerModelObject->hasLayer();
 
     // A resource that is being destroyed still applies until its renderer is gone. Repaint the area it
     // covered now, and leave the area without it to the next layout.
