@@ -117,6 +117,9 @@ private:
 inline FlowMode::FlowMode(WritingMode writingMode)
     : m_mode(writingMode)
 {
+    if (writingMode.isBidiLTR())
+        m_mode.m_bits &= ~WritingMode::kIsBidiRTL;
+
     // Standardize to sideways- representation of inline flow.
     if (writingMode.isVertical())
         m_mode.m_bits |= WritingMode::kIsVerticalType;

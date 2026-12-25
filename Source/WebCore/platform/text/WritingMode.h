@@ -216,7 +216,8 @@ constexpr bool WritingMode::isVertical() const
 
 constexpr bool WritingMode::isBidiRTL() const
 {
-    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=164507
+    if ((m_bits & (kIsVerticalType | kIsUprightType)) == (kIsVerticalType | kIsUprightType))
+        return false;
     return m_bits & kIsBidiRTL;
 }
 
@@ -227,7 +228,7 @@ constexpr bool WritingMode::isBidiLTR() const
 
 constexpr TextDirection WritingMode::bidiDirection() const
 {
-    return computedTextDirection();
+    return isBidiRTL() ? TextDirection::RTL : TextDirection::LTR;
 }
 
 /* Absolute flow directions */
@@ -392,7 +393,7 @@ constexpr StyleWritingMode WritingMode::computedWritingMode() const
 
 constexpr TextDirection WritingMode::computedTextDirection() const
 {
-    return static_cast<TextDirection>(isBidiRTL());
+    return static_cast<TextDirection>(!!(m_bits & kIsBidiRTL));
 }
 
 constexpr TextOrientation WritingMode::computedTextOrientation() const

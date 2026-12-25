@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Writing Modes Test: 'text-orientation: upright' on the root makes the viewport's inline direction ltr</title>
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-4/#valdef-text-orientation-upright">
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-4/#principal-flow">
+<meta name="assert" content="The principal writing mode uses the root's used direction, which 'text-orientation: upright' forces to ltr, so content overflowing the viewport downward in a vertical-rl rtl root can be scrolled to.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  html {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    direction: rtl;
+  }
+  body {
+    margin: 0;
+  }
+  #target {
+    inline-size: 3000px;
+    block-size: 100px;
+  }
+</style>
+<div id="target"></div>
+<script>
+test(() => {
+    const target = document.getElementById("target");
+    const scroller = document.scrollingElement;
+    assert_equals(target.getBoundingClientRect().top, 0, "inline flow starts at the top");
+    assert_greater_than(scroller.scrollHeight, scroller.clientHeight, "viewport is scrollable downward");
+    scroller.scrollTop = scroller.scrollHeight;
+    assert_approx_equals(target.getBoundingClientRect().bottom, scroller.clientHeight, 1, "inline end of the content can be scrolled into view");
+}, "Downward inline overflow of a vertical-rl rtl upright root is scrollable");
+</script>

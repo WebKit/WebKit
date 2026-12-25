@@ -836,7 +836,7 @@ static void updateEnclosingBlockDirectionAfterReplacement(Node& replacedContentC
         return;
 
     CheckedPtr renderer = block->renderer();
-    if (!renderer || renderer->writingMode().bidiDirection() == *newDirection)
+    if (!renderer || renderer->writingMode().computedTextDirection() == *newDirection)
         return;
 
     block->setAttribute(HTMLNames::dirAttr, *newDirection == TextDirection::RTL ? rtlAtom() : ltrAtom());

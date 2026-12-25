@@ -2011,7 +2011,7 @@ void ReplaceSelectionCommand::updateDirectionForStartOfInsertedContentIfNeeded(c
         if (!newDirection)
             break;
 
-        if (CheckedPtr renderer = blockContainer->renderer(); renderer && renderer->writingMode().bidiDirection() != newDirection) {
+        if (CheckedPtr renderer = blockContainer->renderer(); renderer && renderer->writingMode().computedTextDirection() != newDirection) {
             auto directionValueID = toCSSValueID(*newDirection);
             Ref style = EditingStyle::create(CSSPropertyID::Direction, directionValueID);
             applyStyle(style.ptr(), paragraphEnd, paragraphEnd, EditAction::SetBlockWritingDirection, ApplyStylePropertyLevel::ForceBlock);
