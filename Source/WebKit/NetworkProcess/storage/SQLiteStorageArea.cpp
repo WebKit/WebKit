@@ -123,7 +123,10 @@ bool SQLiteStorageArea::isEmpty()
     if (!m_database)
         return true;
 
-    CheckedPtr statement = cachedStatement(StatementType::CountItems).get();
+    // Keep the reset scope alive until the result has been read. A temporary scope resets the statement
+    // before step(), which leaves it at SQLITE_ROW and holds a WAL read snapshot open indefinitely.
+    auto countItemsStatement = cachedStatement(StatementType::CountItems);
+    CheckedPtr statement = countItemsStatement.get();
     if (!statement || statement->step() != SQLITE_ROW) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::isEmpty failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
         return true;
@@ -285,7 +288,10 @@ std::expected<String, StorageError> SQLiteStorageArea::getItemFromDatabase(const
     int result = SQLITE_OK;
     // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
     {
-        CheckedPtr statement = cachedStatement(StatementType::GetItem).get();
+        // Keep the reset scope alive until the value has been read (see isEmpty()). Otherwise the statement stays
+        // at SQLITE_ROW, its read transaction outlives COMMIT, and no checkpoint can backfill the WAL.
+        auto getItemStatement = cachedStatement(StatementType::GetItem);
+        CheckedPtr statement = getItemStatement.get();
         if (!statement || statement->bindText(1, key)) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::getItemFromDatabase failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return makeUnexpected(StorageError::Database);
