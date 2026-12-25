@@ -46,7 +46,7 @@ public:
 
     FloatRect objectBoundingBox() const final { return m_viewport; }
     FloatRect strokeBoundingBox() const final { return m_viewport; }
-    FloatRect repaintRectInLocalCoordinates(RepaintRectCalculation = RepaintRectCalculation::Fast) const final { return SVGBoundingBoxComputation::computeRepaintBoundingBox(*this); }
+    FloatRect repaintRectInLocalCoordinates(RepaintRectCalculation repaintRectCalculation = RepaintRectCalculation::Fast) const final { return SVGBoundingBoxComputation::computeRepaintBoundingBox(*this, repaintRectCalculation); }
     FloatRect decoratedBoundingBox() const final { return m_viewport; }
 
     bool isObjectBoundingBoxValid() const { return !m_viewport.isEmpty(); }

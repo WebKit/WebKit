@@ -86,7 +86,6 @@ imported/w3c/web-platform-tests/css/css-conditional/container-queries/svg-foreig
 imported/w3c/web-platform-tests/css/css-conditional/container-queries/svg-root-size-container.html                                                             [ Failure ]
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-022.html                                                                 [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-025.html                                                                 [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-svg-path.html                                                            [ Failure ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path-svg-content/clip-path-clip-nested-twice.svg                                                          [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path-svg-content/clip-path-content-use-002.svg                                                            [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path-svg-content/clip-path-content-use-003.svg                                                            [ ImageOnlyFailure ]

@@ -663,7 +663,7 @@ FloatRect RenderSVGText::decoratedBoundingBox() const
 FloatRect RenderSVGText::repaintRectInLocalCoordinates(RepaintRectCalculation repaintRectCalculation) const
 {
     if (pageSettings().layerBasedSVGEngineEnabled) {
-        auto repaintRect = SVGBoundingBoxComputation::computeRepaintBoundingBox(*this);
+        auto repaintRect = SVGBoundingBoxComputation::computeRepaintBoundingBox(*this, repaintRectCalculation);
 
         if (auto& textShadow = style().textShadow(); !textShadow.isNone())
             Style::adjustRectForShadow(repaintRect, textShadow, style().usedZoomForLength());
