@@ -43,9 +43,9 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 struct OpaqueJSScript final : public SourceProvider {
 public:
-    static WTF::Ref<OpaqueJSScript> create(VM& vm, const SourceOrigin& sourceOrigin, String filename, int startingLineNumber, const String& source)
+    static WTF::Ref<OpaqueJSScript> create(VM& vm, const SourceOrigin& sourceOrigin, RefPtr<StringImpl>&& filename, int startingLineNumber, RefPtr<StringImpl>&& source)
     {
-        return WTF::adoptRef(*new OpaqueJSScript(vm, sourceOrigin, WTF::move(filename), startingLineNumber, source));
+        return WTF::adoptRef(*new OpaqueJSScript(vm, sourceOrigin, WTF::move(filename), startingLineNumber, WTF::move(source)));
     }
 
     unsigned hash() const final
@@ -58,11 +58,10 @@ public:
         return m_source.get();
     }
 
-    [[maybe_unused]] String debugDescription() const
+    [[maybe_unused]] RefPtr<StringImpl> debugDescription() const
     {
-        auto url = sourceURL();
-        if (!url.isEmpty())
-            return url;
+        if (!isEmpty(sourceURL()))
+            return sourceURL();
 
         auto truncated = source().left(64);
         if (size_t pos = truncated.find('\n'); pos != notFound) {
@@ -71,16 +70,16 @@ public:
             else
                 truncated = truncated.substring(0, pos);
         }
-        return truncated.toString();
+        return truncated.toString().releaseImpl();
     }
 
     VM& vm() const { return m_vm; }
 
 private:
-    OpaqueJSScript(VM& vm, const SourceOrigin& sourceOrigin, String&& filename, int startingLineNumber, const String& source)
-        : SourceProvider(sourceOrigin, WTF::move(filename), String(), SourceTaintedOrigin::Untainted, TextPosition(OrdinalNumber::fromOneBasedInt(startingLineNumber), OrdinalNumber()), SourceProviderSourceType::Program)
+    OpaqueJSScript(VM& vm, const SourceOrigin& sourceOrigin, RefPtr<StringImpl>&& filename, int startingLineNumber, RefPtr<StringImpl>&& source)
+        : SourceProvider(sourceOrigin, WTF::move(filename), nullptr, SourceTaintedOrigin::Untainted, TextPosition(OrdinalNumber::fromOneBasedInt(startingLineNumber), OrdinalNumber()), SourceProviderSourceType::Program)
         , m_vm(vm)
-        , m_source(source.isNull() ? *StringImpl::empty() : *source.impl())
+        , m_source(source ? source.releaseNonNull() : Ref { *StringImpl::empty() })
     {
     }
 
@@ -111,7 +110,7 @@ JSScriptRef JSScriptCreateReferencingImmortalASCIIText(JSContextGroupRef context
     startingLineNumber = std::max(1, startingLineNumber);
 
     auto sourceURL = urlString ? URL({ }, protect(urlString->string())) : URL();
-    auto result = OpaqueJSScript::create(vm, SourceOrigin { sourceURL }, sourceURL.string(), startingLineNumber, String(StringImpl::createWithoutCopying({ source, length })));
+    auto result = OpaqueJSScript::create(vm, SourceOrigin { sourceURL }, sourceURL.string(), startingLineNumber, StringImpl::createWithoutCopying({ source, length }));
 
     WTFBeginSignpost(source, JSScriptRef, "createImmortal: %" PRIVATE_LOG_STRING " (%u bytes)", makeUTF8CString(result->debugDescription()), result->source().length());
     auto endSignpost = makeScopeExit([&] {
@@ -121,7 +120,7 @@ JSScriptRef JSScriptCreateReferencingImmortalASCIIText(JSContextGroupRef context
     ParserError error;
     if (!parseScript(vm, SourceCode(result.copyRef()), error)) {
         if (errorMessage)
-            *errorMessage = OpaqueJSString::tryCreate(error.message().impl()).leakRef();
+            *errorMessage = OpaqueJSString::tryCreate(protect(error.message())).leakRef();
         if (errorLine)
             *errorLine = error.line();
         return nullptr;
@@ -148,7 +147,7 @@ JSScriptRef JSScriptCreateFromString(JSContextGroupRef contextGroup, JSStringRef
     ParserError error;
     if (!parseScript(vm, SourceCode(result.copyRef()), error)) {
         if (errorMessage)
-            *errorMessage = OpaqueJSString::tryCreate(error.message().impl()).leakRef();
+            *errorMessage = OpaqueJSString::tryCreate(protect(error.message())).leakRef();
         if (errorLine)
             *errorLine = error.line();
         return nullptr;

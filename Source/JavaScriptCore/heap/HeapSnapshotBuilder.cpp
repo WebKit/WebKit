@@ -330,29 +330,29 @@ static ASCIILiteral snapshotTypeToString(HeapSnapshotBuilder::SnapshotType type)
     return "Inspector"_s;
 }
 
-void HeapSnapshotBuilder::setLabelForCell(JSCell* cell, const String& label)
+void HeapSnapshotBuilder::setLabelForCell(JSCell* cell, RefPtr<StringImpl>&& label)
 {
-    m_cellLabels.set(cell, label);
+    m_cellLabels.set(cell, WTF::move(label));
 }
 
-String HeapSnapshotBuilder::descriptionForNode(const HeapSnapshotNode& node)
+RefPtr<StringImpl> HeapSnapshotBuilder::descriptionForNode(const HeapSnapshotNode& node)
 {
     JSCell* cell = node.cell;
 
     if (cell->isString())
-        return emptyString(); // FIXME: get part of string.
+        return StringImpl::empty(); // FIXME: get part of string.
 
     Structure* structure = cell->structure();
 
     if (structure->classInfoForCells()->isSubClassOf(Structure::info())) {
         Structure* cellAsStructure = uncheckedDowncast<Structure>(cell);
-        String className = cellAsStructure->classInfoForCells()->className;
+        RefPtr<StringImpl> className = StringImpl::create(cellAsStructure->classInfoForCells()->className);
         if (m_client)
-            className = m_client->heapSnapshotBuilderOverrideClassName(*this, cell, className);
+            className = m_client->heapSnapshotBuilderOverrideClassName(*this, cell, className.get());
         return className;
     }
 
-    return emptyString();
+    return StringImpl::empty();
 }
 
 void HeapSnapshotBuilder::allowReachableNodes(HashMap<JSCell*, NodeIdentifier>& allowedNodeIdentifiers, HashMap<JSCell*, NodeIdentifier>&& nodeIdentifiersAllowedIfReachable)
@@ -395,7 +395,7 @@ void HeapSnapshotBuilder::allowReachableNodes(HashMap<JSCell*, NodeIdentifier>& 
     }
 }
 
-String HeapSnapshotBuilder::json(KeepEdges keepEdges)
+RefPtr<StringImpl> HeapSnapshotBuilder::json(KeepEdges keepEdges)
 {
     StringPrintStream string;
     dumpToStream(string, keepEdges);
@@ -437,13 +437,13 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
     }
 
     // Build a list of used class names.
-    HashMap<String, unsigned> classNameIndexes;
-    classNameIndexes.set("<root>"_s, 0);
+    HashMap<RefPtr<StringImpl>, unsigned> classNameIndexes;
+    classNameIndexes.set("<root>"_si, 0);
     unsigned nextClassNameIndex = 1;
 
     // Build a list of labels (this is just a string table).
-    HashMap<String, unsigned> labelIndexes;
-    labelIndexes.set(emptyString(), 0);
+    HashMap<RefPtr<StringImpl>, unsigned> labelIndexes;
+    labelIndexes.set(StringImpl::empty(), 0);
     unsigned nextLabelIndex = 1;
 
     // Build a list of used edge names.
@@ -463,8 +463,8 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
     auto appendNodeJSON = [&] (const HeapSnapshotNode& node) {
         unsigned flags = 0;
 
-        String className = node.cell->classInfo()->className;
-        if (node.cell->isObject() && className == JSObject::info()->className) {
+        RefPtr<StringImpl> className = StringImpl::create(node.cell->classInfo()->className);
+        if (node.cell->isObject() && equal(className.get(), JSObject::info()->className)) {
             flags |= static_cast<unsigned>(NodeFlags::ObjectSubtype);
 
             // Skip calculating a class name if this object has a `constructor` own property.
@@ -479,7 +479,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
         }
 
         if (m_client)
-            className = m_client->heapSnapshotBuilderOverrideClassName(*this, node.cell, className);
+            className = m_client->heapSnapshotBuilderOverrideClassName(*this, node.cell, className.get());
 
         auto result = classNameIndexes.add(className, nextClassNameIndex);
         if (result.isNewEntry)
@@ -506,8 +506,8 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
                     }
                 }
 
-                String description = descriptionForNode(node);
-                if (description.length()) {
+                RefPtr<StringImpl> description = descriptionForNode(node);
+                if (length(description)) {
                     if (nodeLabel.length())
                         nodeLabel.append(' ');
                     nodeLabel.append(description);
@@ -520,7 +520,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
                 }
 
                 if (!nodeLabel.isEmpty() && m_snapshotType == SnapshotType::GCDebuggingSnapshot) {
-                    auto result = labelIndexes.add(nodeLabel.toString(), nextLabelIndex);
+                    auto result = labelIndexes.add(nodeLabel.releaseStringImpl(), nextLabelIndex);
                     if (result.isNewEntry)
                         nextLabelIndex++;
                     labelIndex = result.iterator->value;
@@ -591,7 +591,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
 
     // node class names
     out.print(",\"nodeClassNames\":["_s);
-    Vector<String> orderedClassNames(classNameIndexes.size());
+    Vector<RefPtr<StringImpl>> orderedClassNames(classNameIndexes.size());
     for (auto& entry : classNameIndexes)
         orderedClassNames[entry.value] = entry.key;
     classNameIndexes.clear();
@@ -600,7 +600,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
         if (!firstClassName)
             out.print(',');
         firstClassName = false;
-        printJSONString(className);
+        printJSONString(className.get());
     }
     orderedClassNames.clear();
     out.print(']');
@@ -719,14 +719,14 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
 
             // Maybe we should just always encode the root names.
             auto rootName = rootMarkReasonDescription(it.value.markReason);
-            auto result = labelIndexes.add(rootName, nextLabelIndex);
+            auto result = labelIndexes.add(StringImpl::create(rootName), nextLabelIndex);
             if (result.isNewEntry)
                 nextLabelIndex++;
             out.print(',', result.iterator->value);
 
             unsigned reachabilityReasonIndex = 0;
             if (!it.value.reachabilityFromOpaqueRootReasons.isNull()) {
-                auto result = labelIndexes.add(it.value.reachabilityFromOpaqueRootReasons, nextLabelIndex);
+                auto result = labelIndexes.add(StringImpl::create(it.value.reachabilityFromOpaqueRootReasons), nextLabelIndex);
                 if (result.isNewEntry)
                     nextLabelIndex++;
                 reachabilityReasonIndex = result.iterator->value;
@@ -741,7 +741,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
         // internal node descriptions
         out.print(",\"labels\":["_s);
 
-        Vector<String> orderedLabels(labelIndexes.size());
+        Vector<RefPtr<StringImpl>> orderedLabels(labelIndexes.size());
         for (auto& entry : labelIndexes)
             orderedLabels[entry.value] = entry.key;
         labelIndexes.clear();
@@ -751,7 +751,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
                 out.print(',');
 
             firstLabel = false;
-            printJSONString(label);
+            printJSONString(label.get());
         }
         orderedLabels.clear();
 

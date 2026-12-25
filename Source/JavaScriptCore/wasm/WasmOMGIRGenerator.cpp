@@ -1069,7 +1069,7 @@ private:
     ExpressionType push(Value* value)
     {
         if constexpr (WasmOMGIRGeneratorInternal::traceExecution) {
-            String site;
+            RefPtr<StringImpl> site;
 #if ASSERT_ENABLED
             if constexpr (WasmOMGIRGeneratorInternal::traceExecutionIncludesConstructionSite)
                 site = Value::generateCompilerConstructionSite();
@@ -7176,7 +7176,7 @@ std::expected<std::unique_ptr<InternalFunction>, RefPtr<StringImpl>> parseAndCom
     }
 
     if (ionGraphFunction) [[unlikely]]
-        ProfilerSupport::dumpIonGraphFunction(makeString("wasm-function-"_s, functionIndexSpace.rawIndex()), "OMG"_s, compilationMode == CompilationMode::OMGForOSREntryMode, ionGraphFunction.releaseNonNull());
+        ProfilerSupport::dumpIonGraphFunction(makeString("wasm-function-"_s, functionIndexSpace.rawIndex()).impl(), "OMG"_s, compilationMode == CompilationMode::OMGForOSREntryMode, ionGraphFunction.releaseNonNull());
 
     return result;
 }

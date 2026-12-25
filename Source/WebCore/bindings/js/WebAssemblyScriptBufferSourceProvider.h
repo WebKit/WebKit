@@ -88,7 +88,7 @@ public:
 
 private:
     WebAssemblyScriptBufferSourceProvider(const ScriptBuffer& scriptBuffer, const JSC::SourceOrigin& sourceOrigin, String&& sourceURL)
-        : BaseWebAssemblySourceProvider(sourceOrigin, WTF::move(sourceURL))
+        : BaseWebAssemblySourceProvider(sourceOrigin, sourceURL.releaseImpl())
         , m_scriptBuffer(scriptBuffer)
         , m_buffer(nullptr)
         , m_source("[WebAssembly source]"_s)

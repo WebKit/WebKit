@@ -318,7 +318,7 @@ void ErrorInstance::reconcileWeakReferencesAtGCEnd(VM& vm, CollectionScope)
     // materialize it into strings while it is still readable.
     if (m_capturedStackTrace && hasUnmarkedFrame(vm, *m_capturedStackTrace)) {
         DeferGCForAWhile deferGC(vm);
-        m_stackString = Interpreter::stackTraceAsString(vm, *m_capturedStackTrace).releaseImpl();
+        m_stackString = Interpreter::stackTraceAsString(vm, *m_capturedStackTrace);
         Locker locker { cellLock() };
         m_capturedStackTrace->clear();
     }
@@ -337,7 +337,7 @@ void ErrorInstance::computeErrorInfo(VM& vm)
     if (m_stackTrace && !m_stackTrace->isEmpty()) {
         getLineColumnAndSource(vm, m_stackTrace.get(), m_lineColumn, m_sourceURL);
         if (!m_stackPropertyProvidedByCapturedStackTrace)
-            m_stackString = Interpreter::stackTraceAsString(vm, *m_stackTrace.get()).releaseImpl();
+            m_stackString = Interpreter::stackTraceAsString(vm, *m_stackTrace.get());
         m_hasErrorInfo = true;
         m_stackTrace = nullptr;
     }
@@ -408,7 +408,7 @@ bool ErrorInstance::materializeCapturedStackPropertyIfSaved(VM& vm)
     if (!stackString) {
         // The frames are weak, so a collection while formatting could free what they point to.
         DeferGCForAWhile deferGC(vm);
-        stackString = Interpreter::stackTraceAsString(vm, *capturedStackTrace).releaseImpl();
+        stackString = Interpreter::stackTraceAsString(vm, *capturedStackTrace);
     }
     putDirect(vm, Identifiers::stackAtom(), jsString(vm, WTF::move(stackString)), static_cast<unsigned>(PropertyAttribute::DontEnum));
     return true;

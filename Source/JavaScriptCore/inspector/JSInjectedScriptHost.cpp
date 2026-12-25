@@ -1382,7 +1382,7 @@ public:
     void analyzeNode(JSCell*) final { }
     void setOpaqueRootReachabilityReasonForCell(JSCell*, ASCIILiteral) final { }
     void setWrappedObjectForCell(JSCell*, void*) final { }
-    void setLabelForCell(JSCell*, const String&) final { }
+    void setLabelForCell(JSCell*, RefPtr<StringImpl>&&) final { }
 
 #ifndef NDEBUG
     void dump(PrintStream& out) const

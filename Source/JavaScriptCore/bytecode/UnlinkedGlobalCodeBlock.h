@@ -45,8 +45,8 @@ public:
 
     StringImpl* sourceURLDirective() const { return m_sourceURLDirective.get(); }
     StringImpl* sourceMappingURLDirective() const { return m_sourceMappingURLDirective.get(); }
-    void setSourceURLDirective(const String& sourceURL) { m_sourceURLDirective = sourceURL.impl(); }
-    void setSourceMappingURLDirective(const String& sourceMappingURL) { m_sourceMappingURLDirective = sourceMappingURL.impl(); }
+    void setSourceURLDirective(RefPtr<StringImpl>&& sourceURL) { m_sourceURLDirective = WTF::move(sourceURL); }
+    void setSourceMappingURLDirective(RefPtr<StringImpl>&& sourceMappingURL) { m_sourceMappingURLDirective = WTF::move(sourceMappingURL); }
 
     CodeFeatures codeFeatures() const { return m_features; }
     bool canShareExecutable() const { return !(m_features & TaggedTemplateFeature); }

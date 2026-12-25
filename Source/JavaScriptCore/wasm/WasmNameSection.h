@@ -51,16 +51,16 @@ public:
 
     void setHash(const std::optional<ASCIICString>& hash)
     {
-        moduleHash = hash ? String::fromLatin1(hash->span()) : "<?>"_s;
+        moduleHash = hash ? StringImpl::fromLatin1(hash->span()) : "<?>"_si;
     }
 
-    std::pair<const String*, RefPtr<NameSection>> get(size_t functionIndexSpace)
+    std::pair<const RefPtr<StringImpl>*, RefPtr<NameSection>> get(size_t functionIndexSpace)
     {
         return std::make_pair(functionIndexSpace < functionNames.size() ? &functionNames[functionIndexSpace] : nullptr, RefPtr { this });
     }
-    String moduleName;
-    String moduleHash;
-    Vector<String> functionNames;
+    RefPtr<StringImpl> moduleName;
+    RefPtr<StringImpl> moduleHash;
+    Vector<RefPtr<StringImpl>> functionNames;
 };
 
 } // namespace JSC::Wasm

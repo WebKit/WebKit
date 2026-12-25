@@ -234,9 +234,9 @@ inline JSString* JSONCache::makeLongJSString(VM& vm, std::span<const CharacterTy
 {
     auto create = [&] {
         if constexpr (std::is_same_v<CharacterType, char16_t>)
-            return jsNontrivialString(vm, String(StringImpl::create8BitIfPossible(characters)).releaseImpl());
+            return jsNontrivialString(vm, StringImpl::create8BitIfPossible(characters));
         else
-            return jsNontrivialString(vm, String(characters).releaseImpl());
+            return jsNontrivialString(vm, StringImpl::create(characters));
     };
 
     if (characters.size() > maxLongStringLength)

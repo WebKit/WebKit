@@ -26,7 +26,7 @@
 #pragma once
 
 #include <wtf/HashSet.h>
-#include <wtf/text/WTFString.h>
+#include <wtf/text/StringHash.h>
 
 namespace JSC { 
 
@@ -41,7 +41,7 @@ public:
     bool containsWasmFunction(uint32_t) const;
 
 private:
-    HashSet<String> m_entries;
+    HashSet<RefPtr<StringImpl>> m_entries;
     bool m_hasActiveAllowlist { false };
 };
 

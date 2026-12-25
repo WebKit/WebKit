@@ -106,7 +106,7 @@ void IPIntPlan::compileFunction(FunctionCodeIndex functionIndex)
 
     if (!entrypointResult) [[unlikely]] {
         Locker locker { m_lock };
-        failFunctionCompilation(functionIndex, entrypointResult.error().releaseImpl());
+        failFunctionCompilation(functionIndex, WTF::move(entrypointResult.error()));
         return;
     }
 

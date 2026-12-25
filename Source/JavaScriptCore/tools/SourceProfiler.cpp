@@ -133,7 +133,7 @@ void profile(Type type, JSGlobalObject* globalObject, const SourceCode& source)
 
     RefPtr<SourceProvider> provider = source.provider();
     StringView sourceView = source.view();
-    StringView urlView = provider ? provider->sourceURLStripped() : nullString();
+    StringView urlView = provider ? StringView { provider->sourceURLStripped() } : StringView { };
 
     Payload payload = {
         .majorVersion = majorVersion,

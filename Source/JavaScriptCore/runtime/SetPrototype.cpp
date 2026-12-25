@@ -62,19 +62,19 @@ void SetPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* addFunc = JSFunction::create(vm, globalObject, 1, Identifiers::addAtom().string(), setProtoFuncAdd, ImplementationVisibility::Public, JSSetAddIntrinsic);
+    JSFunction* addFunc = JSFunction::create(vm, globalObject, 1, Identifiers::addAtom().impl(), setProtoFuncAdd, ImplementationVisibility::Public, JSSetAddIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::addAtom(), addFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::addPrivateName(), addFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* clearFunc = JSFunction::create(vm, globalObject, 0, Identifiers::clearAtom().string(), setProtoFuncClear, ImplementationVisibility::Public);
+    JSFunction* clearFunc = JSFunction::create(vm, globalObject, 0, Identifiers::clearAtom().impl(), setProtoFuncClear, ImplementationVisibility::Public);
     putDirectWithoutTransition(vm, Identifiers::clearAtom(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::clearPrivateName(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* deleteFunc = JSFunction::create(vm, globalObject, 1, Identifiers::deleteAtom().string(), setProtoFuncDelete, ImplementationVisibility::Public, JSSetDeleteIntrinsic);
+    JSFunction* deleteFunc = JSFunction::create(vm, globalObject, 1, Identifiers::deleteAtom().impl(), setProtoFuncDelete, ImplementationVisibility::Public, JSSetDeleteIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::deleteAtom(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::deletePrivateName(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* entriesFunc = JSFunction::create(vm, globalObject, 0, Identifiers::entriesAtom().string(), setProtoFuncEntries, ImplementationVisibility::Public, JSSetEntriesIntrinsic);
+    JSFunction* entriesFunc = JSFunction::create(vm, globalObject, 0, Identifiers::entriesAtom().impl(), setProtoFuncEntries, ImplementationVisibility::Public, JSSetEntriesIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::entriesAtom(), entriesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::entriesPrivateName(), entriesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
@@ -82,7 +82,7 @@ void SetPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     putDirectWithoutTransition(vm, Identifiers::forEachAtom(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::forEachPrivateName(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* hasFunc = JSFunction::create(vm, globalObject, 1, Identifiers::hasAtom().string(), setProtoFuncHas, ImplementationVisibility::Public, JSSetHasIntrinsic);
+    JSFunction* hasFunc = JSFunction::create(vm, globalObject, 1, Identifiers::hasAtom().impl(), setProtoFuncHas, ImplementationVisibility::Public, JSSetHasIntrinsic);
     putDirectWithoutTransition(vm, Identifiers::hasAtom(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::hasPrivateName(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
 

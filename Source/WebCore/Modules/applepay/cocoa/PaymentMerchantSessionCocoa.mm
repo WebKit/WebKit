@@ -39,7 +39,7 @@ namespace WebCore {
 std::optional<PaymentMerchantSession> PaymentMerchantSession::fromJS(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue value, String&)
 {
     // FIXME: Don't round-trip using NSString.
-    auto jsonString = JSONStringify(&lexicalGlobalObject, value, 0);
+    String jsonString = JSONStringify(&lexicalGlobalObject, value, 0);
     if (!jsonString)
         return std::nullopt;
 

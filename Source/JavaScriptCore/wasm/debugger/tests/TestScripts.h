@@ -38,7 +38,7 @@ namespace TestScripts {
 struct TestScript {
     ASCIILiteral name;
     ASCIILiteral description;
-    String (*scriptGenerator)(); // Function pointer to generate script
+    StringImpl* (*scriptGenerator)(); // Function pointer to generate script
     unsigned expectedVMs;
     unsigned expectedInstances; // Exceeds expectedVMs when a VM instantiates a module twice
     unsigned expectedFunctions; // For breakpoint tests
@@ -46,10 +46,10 @@ struct TestScript {
 };
 
 // Script generators
-String multiVMSameModuleDifferentFunction();
-String multiVMSameModuleSameFunction();
-String multiVMMultipleInstancesPerModule();
-String multiVMWorkerDestroyedWithInstance();
+StringImpl* multiVMSameModuleDifferentFunction();
+StringImpl* multiVMSameModuleSameFunction();
+StringImpl* multiVMMultipleInstancesPerModule();
+StringImpl* multiVMWorkerDestroyedWithInstance();
 
 // Get all registered test scripts
 NODELETE std::span<const TestScript> getTestScripts();

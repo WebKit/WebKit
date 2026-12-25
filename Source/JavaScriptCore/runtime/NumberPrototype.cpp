@@ -343,7 +343,7 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
     return startOfResultString;
 }
 
-static String toStringWithRadixInternal(int32_t number, unsigned radix)
+static RefPtr<StringImpl> toStringWithRadixInternal(int32_t number, unsigned radix)
 {
     Latin1Character buf[1 + 32]; // Worst case is radix == 2, which gives us 32 digits + sign.
     Latin1Character* end = std::end(buf);
@@ -367,10 +367,10 @@ static String toStringWithRadixInternal(int32_t number, unsigned radix)
     if (negative)
         *--p = '-';
 
-    return String({ p, end });
+    return StringImpl::create(std::span<const Latin1Character> { p, end });
 }
 
-String toStringWithRadix(double doubleValue, int32_t radix)
+RefPtr<StringImpl> toStringWithRadix(double doubleValue, int32_t radix)
 {
     ASSERT(2 <= radix && radix <= 36);
 
@@ -379,10 +379,10 @@ String toStringWithRadix(double doubleValue, int32_t radix)
         return toStringWithRadixInternal(integerValue, radix);
 
     if (radix == 10 || !std::isfinite(doubleValue))
-        return String::number(doubleValue);
+        return String::number(doubleValue).releaseImpl();
 
     RadixBuffer buffer;
-    return String::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix));
+    return StringImpl::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix));
 }
 
 // toExponential converts a number to a string, always formatting as an exponential.
@@ -553,7 +553,7 @@ static ALWAYS_INLINE JSString* int32ToStringInternal(VM& vm, int32_t value, int3
         return vm.smallStrings.singleCharacterString(radixDigits[value]);
     }
 
-    return jsNontrivialString(vm, toStringWithRadixInternal(value, radix).releaseImpl());
+    return jsNontrivialString(vm, toStringWithRadixInternal(value, radix));
 
 }
 

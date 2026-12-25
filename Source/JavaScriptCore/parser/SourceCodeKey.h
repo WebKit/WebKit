@@ -75,11 +75,11 @@ public:
     }
 
     SourceCodeKey(
-        const UnlinkedSourceCode& sourceCode, const String& name, SourceCodeType codeType, LexicallyScopedFeatures lexicallyScopedFeatures,
+        const UnlinkedSourceCode& sourceCode, RefPtr<StringImpl>&& name, SourceCodeType codeType, LexicallyScopedFeatures lexicallyScopedFeatures,
         JSParserScriptMode scriptMode, DerivedContextType derivedContextType, EvalContextType evalContextType, bool isArrowFunctionContext,
         OptionSet<CodeGenerationMode> codeGenerationMode, std::optional<int> functionConstructorParametersEndPosition)
             : m_sourceCode(sourceCode)
-            , m_name(name)
+            , m_name(WTF::move(name))
             , m_flags(codeType, lexicallyScopedFeatures, scriptMode, derivedContextType, evalContextType, isArrowFunctionContext, codeGenerationMode)
             , m_functionConstructorParametersEndPosition(functionConstructorParametersEndPosition.value_or(-1))
             , m_hash(sourceCode.hash() ^ m_flags.bits())
@@ -115,7 +115,7 @@ public:
             && length() == other.length()
             && m_flags == other.m_flags
             && m_functionConstructorParametersEndPosition == other.m_functionConstructorParametersEndPosition
-            && m_name == other.m_name
+            && equal(m_name.get(), other.m_name.get())
             && host() == other.host()
             && (m_sourceCode == other.m_sourceCode || string() == other.string());
     }
@@ -127,7 +127,7 @@ public:
 
 private:
     UnlinkedSourceCode m_sourceCode;
-    String m_name;
+    RefPtr<StringImpl> m_name;
     SourceCodeFlags m_flags;
     int m_functionConstructorParametersEndPosition;
     unsigned m_hash;

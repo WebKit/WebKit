@@ -598,41 +598,41 @@ private:
             if ((m_node->child1()->isConstant() || m_node->child1()->hasLazyJSValue())
                 && (m_node->child2()->isConstant() || m_node->child2()->hasLazyJSValue())
                 && (!!m_node->child1()->tryGetString() || !!m_node->child2()->tryGetString())) {
-                auto tryGetConstantString = [&] (Node* node) -> String {
-                    String string = node->tryGetString();
-                    if (!string.isNull())
+                auto tryGetConstantString = [&](Node* node) -> RefPtr<StringImpl> {
+                    RefPtr<StringImpl> string = node->tryGetString();
+                    if (string)
                         return string;
                     if (!node->isConstant())
-                        return String();
+                        return nullptr;
                     JSValue value = node->constant()->value();
                     if (!value)
-                        return String();
+                        return nullptr;
                     if (value.isInt32())
-                        return String::number(value.asInt32());
+                        return String::number(value.asInt32()).releaseImpl();
                     if (value.isNumber())
-                        return String::number(value.asNumber());
+                        return String::number(value.asNumber()).releaseImpl();
                     if (value.isBoolean())
-                        return value.asBoolean() ? "true"_s : "false"_s;
+                        return value.asBoolean() ? "true"_si : "false"_si;
                     if (value.isNull())
-                        return "null"_s;
+                        return "null"_si;
                     if (value.isUndefined())
-                        return "undefined"_s;
-                    return String();
+                        return "undefined"_si;
+                    return nullptr;
                 };
 
-                String leftString = tryGetConstantString(m_node->child1().node());
+                RefPtr<StringImpl> leftString = tryGetConstantString(m_node->child1().node());
                 if (!leftString)
                     break;
-                String rightString = tryGetConstantString(m_node->child2().node());
+                RefPtr<StringImpl> rightString = tryGetConstantString(m_node->child2().node());
                 if (!rightString)
                     break;
-                if (leftString.length() + rightString.length() > LazyJSValue::ginormousStringLength)
+                if (leftString->length() + rightString->length() > LazyJSValue::ginormousStringLength)
                     break;
 
                 StringBuilder builder;
                 builder.append(leftString);
                 builder.append(rightString);
-                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString()));
+                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString().impl()));
                 m_changed = true;
                 break;
             }
@@ -647,23 +647,23 @@ private:
         case MakeAtomString:
         case StrCat: {
             // Constant folding.
-            String string0 = m_node->child1()->tryGetString();
+            RefPtr<StringImpl> string0 = m_node->child1()->tryGetString();
             if (!string0) {
                 if (m_node->child2() && m_node->child3()) {
-                    String string1 = m_node->child2()->tryGetString();
+                    RefPtr<StringImpl> string1 = m_node->child2()->tryGetString();
                     if (!string1)
                         break;
-                    String string2 = m_node->child3()->tryGetString();
+                    RefPtr<StringImpl> string2 = m_node->child3()->tryGetString();
                     if (!string2)
                         break;
-                    if (string1.length() + string2.length() > LazyJSValue::ginormousStringLength)
+                    if (string1->length() + string2->length() > LazyJSValue::ginormousStringLength)
                         break;
 
                     StringBuilder builder(OverflowPolicy::RecordOverflow);
                     builder.append(string1);
                     builder.append(string2);
                     if (!builder.hasOverflowed()) [[likely]] {
-                        auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString()));
+                        auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString().impl()));
                         m_node->child2().setNode(constant);
                         m_node->child3() = Edge();
                         m_changed = true;
@@ -674,19 +674,19 @@ private:
 
             if (!m_node->child2()) {
                 ASSERT(!m_node->child3());
-                if (m_node->op() != MakeAtomString || string0.impl()->isAtom()) {
+                if (m_node->op() != MakeAtomString || string0->isAtom()) {
                     m_insertionSet.insertCheck(m_graph, m_nodeIndex, m_node);
                     m_node->convertToIdentityOn(m_node->child1().node());
                 } else
-                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, string0));
+                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, string0.get()));
                 m_changed = true;
                 break;
             }
 
-            String string1 = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> string1 = m_node->child2()->tryGetString();
             if (!string1)
                 break;
-            if (string0.length() + string1.length() > LazyJSValue::ginormousStringLength)
+            if (string0->length() + string1->length() > LazyJSValue::ginormousStringLength)
                 break;
 
             StringBuilder builder(OverflowPolicy::RecordOverflow);
@@ -694,16 +694,16 @@ private:
             builder.append(string1);
             if (!m_node->child3()) {
                 if (!builder.hasOverflowed()) [[likely]] {
-                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString()));
+                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString().impl()));
                     m_changed = true;
                 }
                 break;
             }
 
-            String string2 = m_node->child3()->tryGetString();
-            if (!string2 || builder.length() + string2.length() > LazyJSValue::ginormousStringLength) {
+            RefPtr<StringImpl> string2 = m_node->child3()->tryGetString();
+            if (!string2 || builder.length() + string2->length() > LazyJSValue::ginormousStringLength) {
                 if (!builder.hasOverflowed()) [[likely]] {
-                    auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString()));
+                    auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString().impl()));
                     m_node->child1().setNode(constant);
                     m_node->child2() = m_node->child3();
                     m_node->child3() = Edge();
@@ -714,7 +714,7 @@ private:
 
             builder.append(string2);
             if (!builder.hasOverflowed()) [[likely]] {
-                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString()));
+                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString().impl()));
                 m_changed = true;
             }
             break;
@@ -730,14 +730,14 @@ private:
                 if (child1->hasConstant()) {
                     JSValue value = child1->constant()->value();
                     if (value) {
-                        String result;
+                        RefPtr<StringImpl> result;
                         if (value.isInt32())
-                            result = String::number(value.asInt32());
+                            result = String::number(value.asInt32()).releaseImpl();
                         else if (value.isNumber())
-                            result = String::number(value.asNumber());
+                            result = String::number(value.asNumber()).releaseImpl();
 
-                        if (!result.isNull()) {
-                            convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, result));
+                        if (result) {
+                            convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, result.get()));
                             m_changed = true;
                         }
                     }
@@ -789,8 +789,8 @@ private:
             if (child1->hasConstant()) {
                 JSValue value = child1->constant()->value();
                 if (value && value.isNumber()) {
-                    String result = toStringWithRadix(value.asNumber(), m_node->validRadixConstant());
-                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, result));
+                    RefPtr<StringImpl> result = toStringWithRadix(value.asNumber(), m_node->validRadixConstant());
+                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, result.get()));
                     m_changed = true;
                 }
             }
@@ -799,9 +799,9 @@ private:
 
         case GetArrayLength: {
             if (m_node->arrayMode().type() == Array::Generic || m_node->arrayMode().type() == Array::String) {
-                String string = m_node->child1()->tryGetString(StringImpl::MaxLength);
+                RefPtr<StringImpl> string = m_node->child1()->tryGetString(StringImpl::MaxLength);
                 if (!!string) {
-                    m_graph.convertToConstant(m_node, jsNumber(string.length()));
+                    m_graph.convertToConstant(m_node, jsNumber(string->length()));
                     m_changed = true;
                     break;
                 }
@@ -837,11 +837,11 @@ private:
             if (m_node->child1().useKind() != StringUse || m_node->child2().useKind() != StringUse)
                 break;
 
-            String pattern = m_node->child1()->tryGetString();
+            RefPtr<StringImpl> pattern = m_node->child1()->tryGetString();
             if (!pattern)
                 break;
 
-            String flagsString = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> flagsString = m_node->child2()->tryGetString();
             if (!flagsString)
                 break;
 
@@ -853,7 +853,7 @@ private:
             if (m_node->structure().get() != m_graph.globalObjectFor(m_node->origin.semantic)->regExpStructure())
                 break;
 
-            auto* regExp = vm().regExpCache()->lookup(vm(), pattern.impl(), flags.value());
+            auto* regExp = vm().regExpCache()->lookup(vm(), pattern.get(), flags.value());
             if (!regExp)
                 break;
 
@@ -1034,7 +1034,7 @@ private:
                 // NOTE: This mostly already protects us from having the compiler execute a regexp
                 // operation on a ginormous string by preventing us from getting our hands on ginormous
                 // strings in the first place.
-                String string = stringNode->tryGetString();
+                RefPtr<StringImpl> string = stringNode->tryGetString();
                 if (!string) {
                     dataLogLnIf(verbose, "Giving up because the string is unknown.");
                     return false;
@@ -1113,15 +1113,15 @@ private:
 
                         // Create an array modeling the JS array that we will try to allocate. This is
                         // basically createRegExpMatchesArray but over C++ strings instead of JSStrings.
-                        Vector<String> resultArray;
-                        resultArray.append(string.substring(result.start, result.end - result.start));
+                        Vector<RefPtr<StringImpl>> resultArray;
+                        resultArray.append(substring(string, result.start, result.end - result.start));
                         for (unsigned i = 1; i <= regExp->numSubpatterns(); ++i) {
                             int start = ovector[2 * i];
                             int end = ovector[2 * i + 1];
                             if (start >= 0 && end >= start)
-                                resultArray.append(string.substring(start, end - start));
+                                resultArray.append(substring(string, start, end - start));
                             else
-                                resultArray.append(String());
+                                resultArray.append(nullptr);
                         }
 
                         unsigned publicLength = resultArray.size();
@@ -1169,8 +1169,8 @@ private:
                         data->m_properties.append(
                             PromotedLocationDescriptor(NamedPropertyPLoc, groupsIndex));
 
-                        auto materializeString = [&] (const String& string) -> Node* {
-                            if (string.isNull()) {
+                        auto materializeString = [&](StringImpl* string) -> Node* {
+                            if (!string) {
                                 return m_insertionSet.insertConstant(
                                     m_nodeIndex, origin, jsUndefined());
                             }
@@ -1178,7 +1178,7 @@ private:
                         };
 
                         for (unsigned i = 0; i < resultArray.size(); ++i) {
-                            Node* node = materializeString(resultArray[i]);
+                            Node* node = materializeString(resultArray[i].get());
                             m_graph.m_varArgChildren.append(Edge(node, UntypedUse));
                             data->m_properties.append(
                                 PromotedLocationDescriptor(IndexedPropertyPLoc, i));
@@ -1350,11 +1350,11 @@ private:
         case StringReplaceAll:
         case StringReplaceRegExp: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String replace = m_node->child3()->tryGetString();
+            RefPtr<StringImpl> replace = m_node->child3()->tryGetString();
             if (!replace)
                 break;
 
@@ -1398,7 +1398,7 @@ private:
                 MatchResult result;
                 Vector<int> ovector(regExp->offsetVectorSize());
                 // Model which version of match() is called by the main thread.
-                if (replace.isEmpty() && regExp->global()) {
+                if (replace->isEmpty() && regExp->global()) {
                     if (!regExp->matchConcurrently(vm(), string, startPosition, result)) {
                         ok = false;
                         break;
@@ -1417,11 +1417,11 @@ private:
                 if (!result)
                     break;
 
-                unsigned replLen = replace.length();
+                unsigned replLen = replace->length();
                 if (lastIndex < result.start || replLen) {
-                    builder.appendSubstring(string, lastIndex, result.start - lastIndex);
+                    builder.append(StringView { string }.substring(lastIndex, result.start - lastIndex));
                     if (replLen)
-                        substituteBackreferences(builder, replace.impl(), string, ovector.span().data(), regExp);
+                        substituteBackreferences(builder, replace.get(), string, ovector.span().data(), regExp);
                 }
 
                 lastIndex = result.end;
@@ -1430,11 +1430,11 @@ private:
                 // special case of empty match
                 if (result.empty()) {
                     startPosition++;
-                    if (startPosition > string.length())
+                    if (startPosition > string->length())
                         break;
-                    if (regExp->eitherUnicode() && U16_IS_LEAD(string[startPosition - 1]) && U16_IS_TRAIL(string[startPosition])) {
+                    if (regExp->eitherUnicode() && U16_IS_LEAD(codeUnitAt(string, startPosition - 1)) && U16_IS_TRAIL(codeUnitAt(string, startPosition))) {
                         startPosition++;
-                        if (startPosition > string.length())
+                        if (startPosition > string->length())
                             break;
                     }
                 }
@@ -1444,7 +1444,7 @@ private:
 
             bool isUnchanged = !lastIndex && builder.isEmpty();
             if (!isUnchanged) {
-                builder.appendSubstring(string, lastIndex);
+                builder.append(StringView { string }.substring(lastIndex));
                 if (builder.hasOverflowed() || builder.length() > LazyJSValue::ginormousStringLength) [[unlikely]]
                     break;
             }
@@ -1471,7 +1471,7 @@ private:
             if (isUnchanged)
                 m_node->convertToIdentityOn(stringNode);
             else
-                m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, builder.toString()));
+                m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, builder.toString().impl()));
 
             m_node->origin = origin;
             break;
@@ -1479,19 +1479,19 @@ private:
 
         case StringReplaceString: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
-            String replace = m_node->child3()->tryGetString();
+            RefPtr<StringImpl> replace = m_node->child3()->tryGetString();
             if (!replace)
                 break;
 
-            size_t matchStart = string.find(searchString);
+            size_t matchStart = find(string, searchString);
             if (matchStart == notFound) {
                 m_changed = true;
                 m_insertionSet.insertNode(m_nodeIndex, SpecNone, Check, m_node->origin, m_node->children.justChecks());
@@ -1499,15 +1499,15 @@ private:
                 break;
             }
 
-            size_t searchStringLength = searchString.length();
+            size_t searchStringLength = searchString->length();
             size_t matchEnd = matchStart + searchStringLength;
-            String result = tryMakeReplacedString<StringReplaceSubstitutions::Yes>(string.impl(), replace.impl(), matchStart, matchEnd);
-            if (!result || result.length() > LazyJSValue::ginormousStringLength) [[unlikely]]
+            RefPtr<StringImpl> result = tryMakeReplacedString<StringReplaceSubstitutions::Yes>(string.get(), replace.get(), matchStart, matchEnd);
+            if (!result || result->length() > LazyJSValue::ginormousStringLength) [[unlikely]]
                 break;
 
             m_changed = true;
             m_insertionSet.insertNode(m_nodeIndex, SpecNone, Check, m_node->origin, m_node->children.justChecks());
-            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, WTF::move(result)));
+            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, result.get()));
             break;
         }
 
@@ -1528,16 +1528,16 @@ private:
                     // Regardless of whatever the string is, it generates empty string (Even if both are negative index).
                     m_changed = true;
                     m_insertionSet.insertNode(m_nodeIndex, SpecNone, Check, m_node->origin, m_node->children.justChecks());
-                    m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, emptyString()));
+                    m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, protect(StringImpl::empty()).get()));
                     break;
                 }
             }
 
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            int32_t length = string.length();
+            int32_t length = string->length();
             int32_t start = 0;
             int32_t end = 0;
             if (m_node->op() == StringSubstring)
@@ -1551,7 +1551,7 @@ private:
                 m_node->convertToIdentityOn(stringNode);
                 break;
             }
-            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, string.substring(start, end - start)));
+            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, substring(string, start, end - start).get()));
             break;
         }
 
@@ -1571,16 +1571,16 @@ private:
                     // Regardless of whatever the string is, it generates empty string.
                     m_changed = true;
                     m_insertionSet.insertNode(m_nodeIndex, SpecNone, Check, m_node->origin, m_node->children.justChecks());
-                    m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, emptyString()));
+                    m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, protect(StringImpl::empty()).get()));
                     break;
                 }
             }
 
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            int32_t length = string.length();
+            int32_t length = string->length();
             auto [start, span] = extractSubstrOffsets(length, startValue, lengthValue);
 
             m_changed = true;
@@ -1589,28 +1589,28 @@ private:
                 m_node->convertToIdentityOn(stringNode);
                 break;
             }
-            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, string.substring(start, span)));
+            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, substring(string, start, span).get()));
             break;
         }
 
         case ToLowerCase:
         case ToUpperCase: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             // We only fold ASCII strings. Converting a non-ASCII string can change its length (e.g. "\u00df".toUpperCase()
             // is "SS"), so allocating the result has a chance of OOM, and that would crash in the compiler.
-            if (!string || !string.containsOnlyASCII())
+            if (!string || !string->containsOnlyASCII())
                 break;
 
-            String result = m_node->op() == ToLowerCase ? string.convertToASCIILowercase() : string.convertToASCIIUppercase();
+            RefPtr<StringImpl> result = m_node->op() == ToLowerCase ? convertToASCIILowercase(string) : convertToASCIIUppercase(string);
 
             m_changed = true;
             m_insertionSet.insertNode(m_nodeIndex, SpecNone, Check, m_node->origin, m_node->children.justChecks());
-            if (result.impl() == string.impl()) {
+            if (result.get() == string.get()) {
                 m_node->convertToIdentityOn(stringNode);
                 break;
             }
-            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, WTF::move(result)));
+            m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, result.get()));
             break;
         }
 
@@ -1627,11 +1627,11 @@ private:
 
         case StringIndexOf: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
@@ -1643,10 +1643,10 @@ private:
                 if (pos < 0)
                     startPosition = 0;
                 else
-                    startPosition = std::min<unsigned>(pos, string.length());
+                    startPosition = std::min<unsigned>(pos, string->length());
             }
 
-            size_t result = string.find(searchString, startPosition);
+            size_t result = find(string, searchString, startPosition);
             int32_t indexResult = (result == notFound) ? -1 : static_cast<int32_t>(result);
 
             m_changed = true;
@@ -1657,21 +1657,21 @@ private:
 
         case StringLastIndexOf: {
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
-            if (string.length() < searchString.length()) {
+            if (string->length() < searchString->length()) {
                 m_changed = true;
                 m_insertionSet.insertNode(m_nodeIndex, SpecNone, Check, m_node->origin, m_node->children.justChecks());
                 m_graph.convertToConstant(m_node, jsNumber(-1));
                 break;
             }
-            unsigned maxStart = string.length() - searchString.length();
+            unsigned maxStart = string->length() - searchString->length();
             unsigned startPosition = maxStart;
             if (m_node->child3()) {
                 if (!m_node->child3()->isInt32Constant())
@@ -1683,7 +1683,7 @@ private:
                     startPosition = std::min<unsigned>(pos, maxStart);
             }
 
-            size_t result = string.reverseFind(searchString, startPosition);
+            size_t result = reverseFind(string, searchString, startPosition);
             int32_t indexResult = (result == notFound) ? -1 : static_cast<int32_t>(result);
 
             m_changed = true;
@@ -1697,15 +1697,15 @@ private:
             bool isStartsWith = m_node->op() == StringStartsWith;
 
             Node* stringNode = m_node->child1().node();
-            String string = stringNode->tryGetString();
+            RefPtr<StringImpl> string = stringNode->tryGetString();
             if (!string)
                 break;
 
-            String searchString = m_node->child2()->tryGetString();
+            RefPtr<StringImpl> searchString = m_node->child2()->tryGetString();
             if (!searchString)
                 break;
 
-            unsigned position = isStartsWith ? 0 : string.length();
+            unsigned position = isStartsWith ? 0 : string->length();
             if (m_node->child3()) {
                 if (!m_node->child3()->isInt32Constant())
                     break;
@@ -1713,20 +1713,20 @@ private:
                 if (pos < 0)
                     position = 0;
                 else
-                    position = std::min<unsigned>(pos, string.length());
+                    position = std::min<unsigned>(pos, string->length());
             }
 
             bool result;
             if (isStartsWith) {
                 if (!position)
-                    result = string.startsWith(searchString);
+                    result = startsWith(string, searchString);
                 else
-                    result = string.hasInfixStartingAt(searchString, position);
+                    result = hasInfixStartingAt(string, searchString, position);
             } else {
-                if (position == string.length())
-                    result = string.endsWith(searchString);
+                if (position == string->length())
+                    result = endsWith(string, searchString);
                 else
-                    result = string.hasInfixEndingAt(searchString, position);
+                    result = hasInfixEndingAt(string, searchString, position);
             }
 
             m_changed = true;

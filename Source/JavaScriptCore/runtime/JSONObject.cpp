@@ -105,7 +105,7 @@ class Stringifier {
     WTF_MAKE_NONCOPYABLE(Stringifier);
     WTF_FORBID_HEAP_ALLOCATION;
 public:
-    static String stringify(JSGlobalObject&, JSValue, JSValue replacer, JSValue space);
+    static RefPtr<StringImpl> stringify(JSGlobalObject&, JSValue, JSValue replacer, JSValue space);
 
 private:
     class Holder {
@@ -152,11 +152,11 @@ private:
     bool m_usingArrayReplacer { false };
     PropertyNameArrayBuilder m_arrayReplacerPropertyNames;
     CallData m_replacerCallData;
-    String m_gap;
+    RefPtr<StringImpl> m_gap;
 
     MarkedArgumentBufferWithSize<16> m_objectStack;
     Vector<Holder, 16, UnsafeVectorOverflow> m_holderStack;
-    String m_repeatedGap;
+    RefPtr<StringImpl> m_repeatedGap;
     StringView m_indent;
 };
 
@@ -184,7 +184,7 @@ static inline JSValue unwrapBoxedPrimitive(JSGlobalObject* globalObject, JSValue
 
 static constexpr unsigned maxGapLength = 10;
 
-static inline String gap(JSGlobalObject* globalObject, JSValue space)
+static inline RefPtr<StringImpl> gap(JSGlobalObject* globalObject, JSValue space)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -197,15 +197,15 @@ static inline String gap(JSGlobalObject* globalObject, JSValue space)
         unsigned count = clampTo<unsigned>(space.asNumber(), 0, maxGapLength);
         constexpr auto spaces = "          "_s;
         static_assert(spaces.length() == maxGapLength);
-        return String(spaces.span8().first(count));
+        return StringImpl::create(spaces.span8().first(count));
     }
 
     // If the space value is a string, use it as the gap string, otherwise use no gap string.
-    String spaces = space.getString(globalObject);
+    RefPtr<StringImpl> spaces = space.getString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    if (spaces.length() <= maxGapLength)
+    if (length(spaces) <= maxGapLength)
         return spaces;
-    return spaces.substringSharingImpl(0, maxGapLength);
+    return substringSharingImpl(spaces, 0, maxGapLength);
 }
 
 // ------------------------------ PropertyNameForFunctionCall --------------------------------
@@ -277,7 +277,7 @@ Stringifier::Stringifier(JSGlobalObject* globalObject, JSValue replacer, JSValue
     m_gap = gap(globalObject, space);
 }
 
-String Stringifier::stringify(JSGlobalObject& globalObject, JSValue value, JSValue replacer, JSValue space)
+RefPtr<StringImpl> Stringifier::stringify(JSGlobalObject& globalObject, JSValue value, JSValue replacer, JSValue space)
 {
     VM& vm = globalObject.vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -305,7 +305,7 @@ String Stringifier::stringify(JSGlobalObject& globalObject, JSValue value, JSVal
     }
     if (stringifyResult != StringifySucceeded) [[unlikely]]
         RELEASE_AND_RETURN(scope, { });
-    RELEASE_AND_RETURN(scope, WTF::move(result).toString());
+    RELEASE_AND_RETURN(scope, result.releaseStringImpl());
 }
 
 ALWAYS_INLINE JSValue Stringifier::toJSON(JSValue baseValue, const PropertyNameForFunctionCall& propertyName)
@@ -377,7 +377,7 @@ Stringifier::StringifyResult Stringifier::appendStringifiedValue(StringBuilder& 
     if (value.isObject()) {
         JSObject* object = asObject(value);
         if (object->inherits<JSRawJSONObject>()) {
-            String string { uncheckedDowncast<JSRawJSONObject>(object)->rawJSON(vm)->value(m_globalObject)->get() };
+            RefPtr<StringImpl> string = uncheckedDowncast<JSRawJSONObject>(object)->rawJSON(vm)->value(m_globalObject)->get();
             RETURN_IF_EXCEPTION(scope, StringifyFailed);
             builder.append(WTF::move(string));
             return StringifySucceeded;
@@ -477,23 +477,23 @@ Stringifier::StringifyResult Stringifier::appendStringifiedValue(StringBuilder& 
 
 NODELETE inline bool Stringifier::willIndent() const
 {
-    return !m_gap.isEmpty();
+    return !isEmpty(m_gap);
 }
 
 inline void Stringifier::indent()
 {
     // Use a single shared string, m_repeatedGap, so we don't keep allocating new ones as we indent and unindent.
-    unsigned newSize = m_indent.length() + m_gap.length();
-    if (newSize > m_repeatedGap.length())
-        m_repeatedGap = makeString(m_repeatedGap, m_gap);
-    ASSERT(newSize <= m_repeatedGap.length());
-    m_indent = StringView { m_repeatedGap }.left(newSize);
+    unsigned newSize = m_indent.length() + length(m_gap);
+    if (newSize > length(m_repeatedGap))
+        m_repeatedGap = makeString(m_repeatedGap, m_gap).releaseImpl();
+    ASSERT(newSize <= length(m_repeatedGap));
+    m_indent = StringView { m_repeatedGap.get() }.left(newSize);
 }
 
 NODELETE inline void Stringifier::unindent()
 {
-    ASSERT(m_indent.length() >= m_gap.length());
-    m_indent = StringView { m_repeatedGap }.left(m_indent.length() - m_gap.length());
+    ASSERT(m_indent.length() >= length(m_gap));
+    m_indent = StringView { m_repeatedGap.get() }.left(m_indent.length() - length(m_gap));
 }
 
 inline void Stringifier::startNewLine(StringBuilder& builder) const
@@ -730,7 +730,7 @@ template<typename CharType, BufferMode bufferMode>
 class FastStringifier {
 public:
     // Returns null string if the fast case fails.
-    static String stringify(JSGlobalObject&, JSValue, JSValue replacer, JSValue space, std::optional<FailureReason>&);
+    static RefPtr<StringImpl> stringify(JSGlobalObject&, JSValue, JSValue replacer, JSValue space, std::optional<FailureReason>&);
 
     static constexpr unsigned staticBufferSize = bufferMode == BufferMode::StaticBuffer ? 8192 : 8;
     static constexpr unsigned dynamicBufferInlineCapacity = bufferMode == BufferMode::StaticBuffer ? 0 : 1024;
@@ -776,7 +776,7 @@ private:
     template<HasGap hasGap> void appendPreparedObject(JSObject&, unsigned structureSlot);
     template<HasGap hasGap> void appendContiguousArray(std::span<const WriteBarrier<Unknown>> elements);
     template<HasGap hasGap> void appendUnpreparedObject(JSObject&, StructureID);
-    String result();
+    RefPtr<StringImpl> result();
 
     static ALWAYS_INLINE unsigned preparedStructureSlot(StructureID structureID)
     {
@@ -844,7 +844,7 @@ private:
         recordFailure(FailureReason::Unknown, std::forward<T>(reason));
     }
     void recordBufferFull();
-    String firstGetterSetterPropertyName(JSObject&) const;
+    RefPtr<StringImpl> firstGetterSetterPropertyName(JSObject&) const;
     void recordFastPropertyEnumerationFailure(JSObject&);
     bool haveFailure() const;
     bool hasRemainingCapacity(unsigned size = 1);
@@ -852,7 +852,7 @@ private:
     bool mayHaveToJSON(JSObject&) const;
 
     static void logOutcome(ASCIILiteral);
-    static void logOutcome(String&&);
+    static void logOutcome(RefPtr<StringImpl>&&);
 
     CharType* buffer();
     const CharType* buffer() const;
@@ -891,17 +891,17 @@ inline void FastStringifier<CharType, bufferMode>::logOutcome(ASCIILiteral)
 
 #else
 
-static void logOutcomeImpl(String&& outcome)
+static void logOutcomeImpl(RefPtr<StringImpl>&& outcome)
 {
-    static NeverDestroyed<HashCountedSet<String>> set;
+    static NeverDestroyed<HashCountedSet<RefPtr<StringImpl>>> set;
     static std::atomic<unsigned> count;
     set->add(outcome);
     if (!(++count % 100)) {
-        Vector<KeyValuePair<String, unsigned>> vector;
+        Vector<KeyValuePair<RefPtr<StringImpl>, unsigned>> vector;
         for (auto& pair : set.get())
             vector.append(pair);
         std::ranges::sort(vector, [](auto& a, auto &b) {
-            return a.value != b.value ? a.value > b.value : codePointCompareLessThan(a.key, b.key);
+            return a.value != b.value ? a.value > b.value : codePointCompareLessThan(a.key.get(), b.key.get());
         });
         dataLogLn("fastStringify outcomes");
         for (auto& pair : vector) {
@@ -914,11 +914,11 @@ static void logOutcomeImpl(String&& outcome)
 template<typename CharType, BufferMode bufferMode>
 void FastStringifier<CharType, bufferMode>::logOutcome(ASCIILiteral outcome)
 {
-    logOutcomeImpl(String { outcome });
+    logOutcomeImpl(StringImpl::create(outcome));
 }
 
 template<typename CharType, BufferMode bufferMode>
-void FastStringifier<CharType, bufferMode>::logOutcome(String&& outcome)
+void FastStringifier<CharType, bufferMode>::logOutcome(RefPtr<StringImpl>&& outcome)
 {
     logOutcomeImpl(WTF::move(outcome));
 }
@@ -976,7 +976,7 @@ inline bool FastStringifier<CharType, bufferMode>::haveFailure() const
 }
 
 template<typename CharType, BufferMode bufferMode>
-inline String FastStringifier<CharType, bufferMode>::result()
+inline RefPtr<StringImpl> FastStringifier<CharType, bufferMode>::result()
 {
     if (haveFailure())
         return { };
@@ -996,7 +996,7 @@ inline String FastStringifier<CharType, bufferMode>::result()
             m_dynamicBuffer.shrinkToFit();
         return StringImpl::adopt(WTF::move(m_dynamicBuffer));
     }
-    return std::span { static_cast<const FastStringifier*>(this)->buffer(), m_length };
+    return StringImpl::create(std::span { static_cast<const FastStringifier*>(this)->buffer(), m_length });
 }
 
 template<typename CharType, BufferMode bufferMode>
@@ -1056,20 +1056,20 @@ inline void FastStringifier<CharType, bufferMode>::recordFastPropertyEnumeration
 #else
 
 template<typename CharType, BufferMode bufferMode>
-String FastStringifier<CharType, bufferMode>::firstGetterSetterPropertyName(JSObject& object) const
+RefPtr<StringImpl> FastStringifier<CharType, bufferMode>::firstGetterSetterPropertyName(JSObject& object) const
 {
     auto scope = DECLARE_THROW_SCOPE(m_vm);
     PropertyNameArray names(m_vm, PropertyNameMode::Strings, PrivateSymbolMode::Include);
     JSObject::getOwnPropertyNames(&object, &m_globalObject, names, DontEnumPropertiesMode::Include);
-    CLEAR_AND_RETURN_IF_EXCEPTION(scope, "getOwnPropertyNames exception occurred"_s);
+    CLEAR_AND_RETURN_IF_EXCEPTION(scope, "getOwnPropertyNames exception occurred"_si);
     for (auto& name : names) {
         PropertySlot slot(&object, PropertySlot::InternalMethodType::Get);
         JSObject::getOwnPropertySlot(&object, &m_globalObject, name, slot);
-        CLEAR_AND_RETURN_IF_EXCEPTION(scope, "getOwnPropertySlot exception occurred"_s);
+        CLEAR_AND_RETURN_IF_EXCEPTION(scope, "getOwnPropertySlot exception occurred"_si);
         if (slot.isAccessor())
-            RELEASE_AND_RETURN(scope, name.string());
+            RELEASE_AND_RETURN(scope, name.impl());
     }
-    RELEASE_AND_RETURN(scope, "not found"_s);
+    RELEASE_AND_RETURN(scope, "not found"_si);
 }
 
 template<typename CharType, BufferMode bufferMode>
@@ -1083,7 +1083,7 @@ void FastStringifier<CharType, bufferMode>::recordFastPropertyEnumerationFailure
     else if (hasIndexedProperties(structure.indexingType()))
         recordFailure("hasIndexedProperties"_s);
     else if (structure.hasAnyKindOfGetterSetterProperties())
-        recordFailure("getter/setter: "_s + firstGetterSetterPropertyName(object));
+        recordFailure(makeString("getter/setter: "_s, firstGetterSetterPropertyName(object)).releaseImpl());
     else if (structure.hasReadOnlyOrGetterSetterPropertiesExcludingProto())
         recordFailure("hasReadOnlyOrGetterSetterPropertiesExcludingProto"_s);
     else if (structure.isUncacheableDictionary())
@@ -2343,7 +2343,7 @@ NEVER_INLINE void FastStringifier<CharType, bufferMode>::appendDoubleArray(JSArr
 }
 
 template<typename CharType, BufferMode bufferMode>
-NEVER_INLINE String FastStringifier<CharType, bufferMode>::stringify(JSGlobalObject& globalObject, JSValue value, JSValue replacer, JSValue space, std::optional<FailureReason>& failureReason)
+NEVER_INLINE RefPtr<StringImpl> FastStringifier<CharType, bufferMode>::stringify(JSGlobalObject& globalObject, JSValue value, JSValue replacer, JSValue space, std::optional<FailureReason>& failureReason)
 {
     if (replacer.isObject()) {
         logOutcome("replacer"_s);
@@ -2375,7 +2375,7 @@ static bool recentResultsOverflowedStaticBuffer(VM& vm)
     return smallerRecentDynamicBufferLength(dynamicBufferLengths<Latin1Character>(vm)) > FastStringifier<Latin1Character, BufferMode::StaticBuffer>::staticBufferSize;
 }
 
-static NEVER_INLINE String stringify(JSGlobalObject& globalObject, JSValue value, JSValue replacer, JSValue space)
+static NEVER_INLINE RefPtr<StringImpl> stringify(JSGlobalObject& globalObject, JSValue value, JSValue replacer, JSValue space)
 {
     VM& vm = globalObject.vm();
     uint8_t* stackLimit = std::bit_cast<uint8_t*>(vm.softStackLimit());
@@ -2384,33 +2384,33 @@ static NEVER_INLINE String stringify(JSGlobalObject& globalObject, JSValue value
         bool triedLatin1DynamicBuffer = false;
         if (recentResultsOverflowedStaticBuffer(vm)) {
             triedLatin1DynamicBuffer = true;
-            if (String result = FastStringifier<Latin1Character, BufferMode::DynamicBuffer>::stringify(globalObject, value, replacer, space, failureReason); !result.isNull())
+            if (RefPtr<StringImpl> result = FastStringifier<Latin1Character, BufferMode::DynamicBuffer>::stringify(globalObject, value, replacer, space, failureReason))
                 return result;
             dynamicBufferLengths<Latin1Character>(vm) = dynamicBufferLengthsAfterFailure;
         }
         failureReason = std::nullopt;
-        if (String result = FastStringifier<Latin1Character, BufferMode::StaticBuffer>::stringify(globalObject, value, replacer, space, failureReason); !result.isNull())
+        if (RefPtr<StringImpl> result = FastStringifier<Latin1Character, BufferMode::StaticBuffer>::stringify(globalObject, value, replacer, space, failureReason))
             return result;
         if (failureReason == FailureReason::Found16BitEarly) {
             failureReason = std::nullopt;
-            if (String result = FastStringifier<char16_t, BufferMode::StaticBuffer>::stringify(globalObject, value, replacer, space, failureReason); !result.isNull())
+            if (RefPtr<StringImpl> result = FastStringifier<char16_t, BufferMode::StaticBuffer>::stringify(globalObject, value, replacer, space, failureReason))
                 return result;
 
             if (failureReason == FailureReason::BufferFull) {
                 failureReason = std::nullopt;
-                if (String result = FastStringifier<char16_t, BufferMode::DynamicBuffer>::stringify(globalObject, value, replacer, space, failureReason); !result.isNull())
+                if (RefPtr<StringImpl> result = FastStringifier<char16_t, BufferMode::DynamicBuffer>::stringify(globalObject, value, replacer, space, failureReason))
                     return result;
                 dynamicBufferLengths<char16_t>(vm) = dynamicBufferLengthsAfterFailure;
             }
         } else if (failureReason == FailureReason::BufferFull && !triedLatin1DynamicBuffer) {
             failureReason = std::nullopt;
-            if (String result = FastStringifier<Latin1Character, BufferMode::DynamicBuffer>::stringify(globalObject, value, replacer, space, failureReason); !result.isNull())
+            if (RefPtr<StringImpl> result = FastStringifier<Latin1Character, BufferMode::DynamicBuffer>::stringify(globalObject, value, replacer, space, failureReason))
                 return result;
         }
     }
-    String result = Stringifier::stringify(globalObject, value, replacer, space);
+    RefPtr<StringImpl> result = Stringifier::stringify(globalObject, value, replacer, space);
 #if FAST_STRINGIFY_LOG_USAGE
-    if (!result.isNull())
+    if (result)
         dataLogLn("Not fastStringify: ", result);
 #endif
     return result;
@@ -2716,7 +2716,7 @@ static NEVER_INLINE JSValue jsonParseSlow(JSGlobalObject* globalObject, JSString
         EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
         if (!unfiltered) {
             RETURN_IF_EXCEPTION(scope, { });
-            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
+            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().get());
             return { };
         }
     } else {
@@ -2725,7 +2725,7 @@ static NEVER_INLINE JSValue jsonParseSlow(JSGlobalObject* globalObject, JSString
         EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
         if (!unfiltered) {
             RETURN_IF_EXCEPTION(scope, { });
-            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
+            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().get());
             return { };
         }
     }
@@ -2758,7 +2758,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncParse, (JSGlobalObject* globalObject, Call
         EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
         if (!unfiltered) {
             RETURN_IF_EXCEPTION(scope, { });
-            return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage().impl()));
+            return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage().get()));
         }
         return JSValue::encode(unfiltered);
     }
@@ -2768,7 +2768,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncParse, (JSGlobalObject* globalObject, Call
     EXCEPTION_ASSERT(!scope.exception() || !unfiltered);
     if (!unfiltered) {
         RETURN_IF_EXCEPTION(scope, { });
-        return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage().impl()));
+        return throwVMError(globalObject, scope, createSyntaxError(globalObject, jsonParser.getErrorMessage().get()));
     }
     return JSValue::encode(unfiltered);
 }
@@ -2776,8 +2776,8 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncParse, (JSGlobalObject* globalObject, Call
 // ECMA-262 v5 15.12.3
 JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncStringify, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
-    String result = stringify(*globalObject, callFrame->argument(0), callFrame->argument(1), callFrame->argument(2));
-    return result.isNull() ? encodedJSUndefined() : JSValue::encode(jsString(globalObject->vm(), result.releaseImpl()));
+    RefPtr<StringImpl> result = stringify(*globalObject, callFrame->argument(0), callFrame->argument(1), callFrame->argument(2));
+    return !result ? encodedJSUndefined() : JSValue::encode(jsString(globalObject->vm(), WTF::move(result)));
 }
 
 JSValue JSONParse(JSGlobalObject* globalObject, StringView json)
@@ -2807,7 +2807,7 @@ JSValue JSONParseWithException(JSGlobalObject* globalObject, StringView json)
         JSValue result = jsonParser.tryLiteralParse();
         RETURN_IF_EXCEPTION(scope, { });
         if (!result)
-            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
+            throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().get());
         return result;
     }
 
@@ -2815,16 +2815,16 @@ JSValue JSONParseWithException(JSGlobalObject* globalObject, StringView json)
     JSValue result = jsonParser.tryLiteralParse();
     RETURN_IF_EXCEPTION(scope, { });
     if (!result)
-        throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
+        throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().get());
     return result;
 }
 
-String JSONStringify(JSGlobalObject* globalObject, JSValue value, JSValue space)
+RefPtr<StringImpl> JSONStringify(JSGlobalObject* globalObject, JSValue value, JSValue space)
 {
     return stringify(*globalObject, value, jsNull(), space);
 }
 
-String JSONStringify(JSGlobalObject* globalObject, JSValue value, unsigned indent)
+RefPtr<StringImpl> JSONStringify(JSGlobalObject* globalObject, JSValue value, unsigned indent)
 {
     return stringify(*globalObject, value, jsNull(), jsNumber(indent));
 }
@@ -2875,7 +2875,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, Ca
             result = jsonParser.tryLiteralParsePrimitiveValue();
             RETURN_IF_EXCEPTION(scope, { });
             if (!result) [[unlikely]] {
-                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
+                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().get());
                 return { };
             }
         } else {
@@ -2883,7 +2883,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, Ca
             result = jsonParser.tryLiteralParsePrimitiveValue();
             RETURN_IF_EXCEPTION(scope, { });
             if (!result) [[unlikely]] {
-                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().impl());
+                throwSyntaxError(globalObject, scope, jsonParser.getErrorMessage().get());
                 return { };
             }
         }

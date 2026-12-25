@@ -339,7 +339,7 @@ Protocol::ErrorStringOr<std::tuple<double, Protocol::Heap::HeapSnapshotData>> In
     if (newSnapshotBuilder && sharesBuilds)
         m_lastSharedSnapshotBuildIdentifier = shareSnapshotBuild(vm, WTF::move(newSnapshotBuilder), buildTime);
 
-    return { { timestamp, snapshotData } };
+    return { { timestamp, WTF::move(snapshotData) } };
 }
 
 Protocol::ErrorStringOr<void> InspectorHeapAgent::startTracking()

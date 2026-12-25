@@ -65,16 +65,16 @@ namespace JSC::Wasm {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ExecutionHandler);
 
 struct StopReasonInfo {
-    String reasonString;
+    RefPtr<StringImpl> reasonString;
     StringView reasonSuffix;
 };
 
 // GDB RSP stop reply: T<AA> where AA is the POSIX signal number in two-digit hex.
 // "reason:<suffix>" is an LLDB extension (not in the GDB RSP spec).
 // Reference: https://sourceware.org/gdb/current/onlinedocs/gdb/Stop-Reply-Packets.html
-static String signalStopString(int signo)
+static RefPtr<StringImpl> signalStopString(int signo)
 {
-    return makeString('T', hex(signo, 2, WTF::Uppercase));
+    return makeString('T', hex(signo, 2, WTF::Uppercase)).releaseImpl();
 }
 
 // Maps DebugState::Reason to GDB RSP T-packet signal and reason suffix.
@@ -779,7 +779,7 @@ NODELETE static uint64_t getStopPC(const DebugState& state)
     return state.stopData->address;
 }
 
-static String getThreadName(const DebugState& state, uint64_t vmId)
+static RefPtr<StringImpl> getThreadName(const DebugState& state, uint64_t vmId)
 {
     StringView stateName;
     if (state.isStoppedAtPrologue())
@@ -790,13 +790,13 @@ static String getThreadName(const DebugState& state, uint64_t vmId)
         RELEASE_ASSERT(state.isStoppedAtSystemCall());
         stateName = "system-call"_s;
     }
-    return makeString(stateName, " tid:0x"_s, hex(vmId, Lowercase));
+    return makeString(stateName, " tid:0x"_s, hex(vmId, Lowercase)).releaseImpl();
 }
 
 struct ThreadInfo {
     uint64_t vmId;
     uint64_t pc;
-    String name;
+    RefPtr<StringImpl> name;
     StringView stopReason;
 };
 
@@ -926,12 +926,12 @@ void ExecutionHandler::sendReplyImpl(AbstractLocker&, StringView reply) WTF_REQU
     for (auto character : reply.codeUnits())
         checksum += character;
 
-    String packet = makeString('$', reply, '#', hex(checksum, 2, Lowercase));
+    RefPtr<StringImpl> packet = makeString('$', reply, '#', hex(checksum, 2, Lowercase)).releaseImpl();
 
 #if ENABLE(REMOTE_INSPECTOR)
     if (m_debugServer.isRWIMode()) {
         RELEASE_ASSERT(!!m_debugServer.m_rwiResponseHandler);
-        if (m_debugServer.m_rwiResponseHandler(packet)) {
+        if (m_debugServer.m_rwiResponseHandler(packet.get())) {
             m_debuggerState = DebuggerState::Replied;
             dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger] Sent reply via RWI: ", packet);
         } else
@@ -988,7 +988,7 @@ DebugState* ExecutionHandler::debuggeeStateForTest() const
     return m_debuggee->debugState();
 }
 
-String ExecutionHandler::callStackStringFor(uint64_t vmId)
+RefPtr<StringImpl> ExecutionHandler::callStackStringFor(uint64_t vmId)
 {
     Locker locker { m_lock };
 
@@ -999,7 +999,7 @@ String ExecutionHandler::callStackStringFor(uint64_t vmId)
 
     if (!targetVM) {
         dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger] callStackStringFor: thread ", vmId, " not found");
-        return String();
+        return nullptr;
     }
 
     auto* state = targetVM->debugState();
@@ -1016,7 +1016,7 @@ String ExecutionHandler::callStackStringFor(uint64_t vmId)
             result.append(toNativeEndianHex(frame.address));
 
         dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger] callStackStringFor: collected ", frames.size(), " frames");
-        return result.toString();
+        return result.releaseStringImpl();
     }
 
     uint64_t pc = getStopPC(*state);

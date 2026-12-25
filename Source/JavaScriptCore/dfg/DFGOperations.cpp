@@ -3996,10 +3996,10 @@ JSC_DEFINE_JIT_OPERATION(operationToUpperCase, JSString*, (JSGlobalObject* globa
     if (!inputString->get()->length())
         OPERATION_RETURN(scope, vm.smallStrings.emptyString());
 
-    String uppercasedString = inputString->get()->is8Bit() ? inputString->get()->convertToUppercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : inputString->get()->convertToUppercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex);
-    if (uppercasedString.impl() == inputString->get())
+    RefPtr<StringImpl> uppercasedString = inputString->get()->is8Bit() ? inputString->get()->convertToUppercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : inputString->get()->convertToUppercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex);
+    if (uppercasedString.get() == inputString->get())
         OPERATION_RETURN(scope, string);
-    OPERATION_RETURN(scope, jsString(vm, uppercasedString.releaseImpl()));
+    OPERATION_RETURN(scope, jsString(vm, WTF::move(uppercasedString)));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationToLowerCase, JSString*, (JSGlobalObject* globalObject, JSString* string, uint32_t failingIndex))
@@ -4015,10 +4015,10 @@ JSC_DEFINE_JIT_OPERATION(operationToLowerCase, JSString*, (JSGlobalObject* globa
     if (!inputString->get()->length())
         OPERATION_RETURN(scope, vm.smallStrings.emptyString());
 
-    String lowercasedString = inputString->get()->is8Bit() ? inputString->get()->convertToLowercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : inputString->get()->convertToLowercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex);
-    if (lowercasedString.impl() == inputString->get())
+    RefPtr<StringImpl> lowercasedString = inputString->get()->is8Bit() ? inputString->get()->convertToLowercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : inputString->get()->convertToLowercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex);
+    if (lowercasedString.get() == inputString->get())
         OPERATION_RETURN(scope, string);
-    OPERATION_RETURN(scope, jsString(vm, lowercasedString.releaseImpl()));
+    OPERATION_RETURN(scope, jsString(vm, WTF::move(lowercasedString)));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationStringTrim, JSString*, (JSGlobalObject* globalObject, JSString* string))
@@ -4670,8 +4670,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringProtoFuncReplaceRegExpEmptyStr, JSCell*,
     }
 
     CallData callData;
-    String replacementString;
-    OPERATION_RETURN(scope, replaceOneWithStringUsingRegExpSearch(vm, globalObject, thisValue, source, regExp, replacementString.impl()));
+    OPERATION_RETURN(scope, replaceOneWithStringUsingRegExpSearch(vm, globalObject, thisValue, source, regExp, nullptr));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationStringProtoFuncReplaceAllRegExpEmptyStr, JSCell*, (JSGlobalObject* globalObject, JSString* thisValue, RegExpObject* searchValue))
@@ -5890,7 +5889,7 @@ JSC_DEFINE_JIT_OPERATION(operationStringFromCodePointUntyped, EncodedJSValue, (J
         OPERATION_RETURN(scope, JSValue::encode(jsSingleCharacterString(vm, static_cast<char16_t>(codePoint))));
 
     char16_t buffer[2] = { U16_LEAD(codePoint), U16_TRAIL(codePoint) };
-    OPERATION_RETURN(scope, JSValue::encode(jsNontrivialString(vm, String({ buffer, 2 }).releaseImpl())));
+    OPERATION_RETURN(scope, JSValue::encode(jsNontrivialString(vm, StringImpl::create(std::span<const char16_t> { buffer, 2 }))));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationNewRawObject, char*, (VM* vmPointer, Structure* structure, int32_t length, Butterfly* butterfly))

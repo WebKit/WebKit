@@ -518,25 +518,25 @@ template <typename T>
 Lexer<T>::~Lexer() = default;
 
 template <typename T>
-String Lexer<T>::invalidCharacterMessage() const
+RefPtr<StringImpl> Lexer<T>::invalidCharacterMessage() const
 {
     switch (m_current) {
     case 0:
-        return "Invalid character: '\\0'"_s;
+        return "Invalid character: '\\0'"_si;
     case 10:
-        return "Invalid character: '\\n'"_s;
+        return "Invalid character: '\\n'"_si;
     case 11:
-        return "Invalid character: '\\v'"_s;
+        return "Invalid character: '\\v'"_si;
     case 13:
-        return "Invalid character: '\\r'"_s;
+        return "Invalid character: '\\r'"_si;
     case 35:
-        return "Invalid character: '#'"_s;
+        return "Invalid character: '#'"_si;
     case 64:
-        return "Invalid character: '@'"_s;
+        return "Invalid character: '@'"_si;
     case 96:
-        return "Invalid character: '`'"_s;
+        return "Invalid character: '`'"_si;
     default:
-        return makeString("Invalid character '\\u"_s, hex(m_current, 4, Lowercase), '\'');
+        return makeString("Invalid character '\\u"_s, hex(m_current, 4, Lowercase), '\'').releaseImpl();
     }
 }
 
@@ -566,9 +566,9 @@ void Lexer<T>::setCode(const SourceCode& source, ParserArena* arena)
     m_codeEnd = m_codeStart + source.endOffset();
     m_error = false;
     m_atLineStart = true;
-    m_lexErrorMessage = String();
-    m_sourceURLDirective = String();
-    m_sourceMappingURLDirective = String();
+    m_lexErrorMessage = nullptr;
+    m_sourceURLDirective = nullptr;
+    m_sourceMappingURLDirective = nullptr;
     
     m_buffer8.reserveInitialCapacity(initialReadBufferCapacity);
     m_buffer16.reserveInitialCapacity(initialReadBufferCapacity);
@@ -1016,7 +1016,7 @@ template <bool shouldCreateIdentifier> ALWAYS_INLINE JSTokenType Lexer<Latin1Cha
             SUPPRESS_UNCOUNTED_LOCAL ident = makeIdentifier(identifierSpan);
             if (m_parsingBuiltinFunction) {
                 if (!isSafeBuiltinIdentifier(ident)) {
-                    m_lexErrorMessage = makeString("The use of '"_s, StringView { ident }, "' is disallowed in builtin functions."_s);
+                    m_lexErrorMessage = makeString("The use of '"_s, StringView { ident }, "' is disallowed in builtin functions."_s).releaseImpl();
                     return ERRORTOK;
                 }
             }
@@ -1310,7 +1310,7 @@ template <bool shouldBuildStrings> ALWAYS_INLINE typename Lexer<T>::StringParseR
             else if (m_current == 'x') {
                 shift();
                 if (!isASCIIHexDigit(m_current) || !isASCIIHexDigit(peek(1))) {
-                    m_lexErrorMessage = "\\x can only be followed by a hex character sequence"_s;
+                    m_lexErrorMessage = "\\x can only be followed by a hex character sequence"_si;
                     return (atEnd() || (isASCIIHexDigit(m_current) && (m_code + 1 == m_codeEnd))) ? StringUnterminated : StringCannotBeParsed;
                 }
                 T prev = m_current;
@@ -1378,7 +1378,7 @@ template <bool shouldBuildStrings> ALWAYS_INLINE auto Lexer<T>::parseComplexEsca
                 shift();
             ASSERT(!isASCIIHexDigit(m_current));
 
-            m_lexErrorMessage = "\\x can only be followed by a hex character sequence"_s;
+            m_lexErrorMessage = "\\x can only be followed by a hex character sequence"_si;
             return atEnd() ? StringUnterminated : StringCannotBeParsed;
         }
 
@@ -1401,7 +1401,7 @@ template <bool shouldBuildStrings> ALWAYS_INLINE auto Lexer<T>::parseComplexEsca
             return StringParsedSuccessfully;
         }
 
-        m_lexErrorMessage = "\\u can only be followed by a Unicode character sequence"_s;
+        m_lexErrorMessage = "\\u can only be followed by a Unicode character sequence"_si;
         return atEnd() ? StringUnterminated : StringCannotBeParsed;
     }
 
@@ -1419,7 +1419,7 @@ template <bool shouldBuildStrings> ALWAYS_INLINE auto Lexer<T>::parseComplexEsca
                 if (character1 == '0')
                     shift();
 
-                m_lexErrorMessage = "The only valid numeric escape in strict mode is '\\0'"_s;
+                m_lexErrorMessage = "The only valid numeric escape in strict mode is '\\0'"_si;
                 return atEnd() ? StringUnterminated : StringCannotBeParsed;
             }
             if constexpr (shouldBuildStrings)
@@ -1458,7 +1458,7 @@ template <bool shouldBuildStrings> ALWAYS_INLINE auto Lexer<T>::parseComplexEsca
         return StringParsedSuccessfully;
     }
 
-    m_lexErrorMessage = "Unterminated string constant"_s;
+    m_lexErrorMessage = "Unterminated string constant"_si;
     return StringUnterminated;
 }
 
@@ -1499,7 +1499,7 @@ template <bool shouldBuildStrings> auto Lexer<T>::parseStringSlowCase(JSTokenDat
         if (characterNeedsLiteralSpecialHandling(m_current)) [[unlikely]] {
             // New-line or end of input is not allowed
             if (atEnd() || m_current == '\r' || m_current == '\n') {
-                m_lexErrorMessage = "Unexpected EOF"_s;
+                m_lexErrorMessage = "Unexpected EOF"_si;
                 return atEnd() ? StringUnterminated : StringCannotBeParsed;
             }
             // An unescaped LS or PS may appear in a string literal, but it does not stop being a
@@ -1580,7 +1580,7 @@ typename Lexer<T>::StringParseResult Lexer<T>::parseTemplateLiteral(JSTokenData*
             // End of input is not allowed.
             // Unlike String, line terminator is allowed.
             if (atEnd()) {
-                m_lexErrorMessage = "Unexpected EOF"_s;
+                m_lexErrorMessage = "Unexpected EOF"_si;
                 return StringUnterminated;
             }
 
@@ -2027,7 +2027,7 @@ ALWAYS_INLINE const Latin1Character* parseCommentDirectiveValueSIMD(const Latin1
 }
 
 IGNORE_WARNINGS_BEGIN("unused-but-set-variable")
-template<typename CharacterType> ALWAYS_INLINE String Lexer<CharacterType>::parseCommentDirectiveValue()
+template<typename CharacterType> ALWAYS_INLINE RefPtr<StringImpl> Lexer<CharacterType>::parseCommentDirectiveValue()
 {
     skipWhitespace();
     char16_t mergedCharacterBits = 0;
@@ -2049,13 +2049,13 @@ template<typename CharacterType> ALWAYS_INLINE String Lexer<CharacterType>::pars
 
     skipWhitespace();
     if (!isLineTerminator(m_current) && !atEnd())
-        return String();
+        return nullptr;
 
     if constexpr (std::is_same_v<CharacterType, char16_t>) {
         if (isLatin1(mergedCharacterBits))
-            return String::make8Bit(commentDirective);
+            return StringImpl::make8Bit(commentDirective);
     }
-    return commentDirective;
+    return StringImpl::create(commentDirective);
 }
 IGNORE_WARNINGS_END
 
@@ -2326,7 +2326,7 @@ start:
             shift();
             if (parseMultilineComment())
                 goto start;
-            m_lexErrorMessage = "Multiline comment was not closed properly"_s;
+            m_lexErrorMessage = "Multiline comment was not closed properly"_si;
             token = UNTERMINATED_MULTILINE_COMMENT_ERRORTOK;
             m_error = true;
             fillTokenInfo(tokenRecord, currentPosition());
@@ -2509,13 +2509,13 @@ start:
             break;
         }
         if (!parseNumberAfterDecimalPoint()) [[unlikely]] {
-            m_lexErrorMessage = "Non-number found after decimal point"_s;
+            m_lexErrorMessage = "Non-number found after decimal point"_si;
             token = atEnd() ? UNTERMINATED_NUMERIC_LITERAL_ERRORTOK : INVALID_NUMERIC_LITERAL_ERRORTOK;
             goto returnError;
         }
         token = DOUBLE;
         if (isASCIIAlphaCaselessEqual(m_current, 'e') && !parseNumberAfterExponentIndicator()) [[unlikely]] {
-            m_lexErrorMessage = "Non-number found after exponent indicator"_s;
+            m_lexErrorMessage = "Non-number found after exponent indicator"_si;
             token = atEnd() ? UNTERMINATED_NUMERIC_LITERAL_ERRORTOK : INVALID_NUMERIC_LITERAL_ERRORTOK;
             goto returnError;
         }
@@ -2528,7 +2528,7 @@ start:
         }
 
         if (isIdentStart(currentCodePoint())) [[unlikely]] {
-            m_lexErrorMessage = "No identifiers allowed directly after numeric literal"_s;
+            m_lexErrorMessage = "No identifiers allowed directly after numeric literal"_si;
             token = atEnd() ? UNTERMINATED_NUMERIC_LITERAL_ERRORTOK : INVALID_NUMERIC_LITERAL_ERRORTOK;
             goto returnError;
         }
@@ -2540,7 +2540,7 @@ start:
         shift();
         if (isASCIIAlphaCaselessEqual(m_current, 'x')) {
             if (!isASCIIHexDigit(peek(1))) [[unlikely]] {
-                m_lexErrorMessage = "No hexadecimal digits after '0x'"_s;
+                m_lexErrorMessage = "No hexadecimal digits after '0x'"_si;
                 token = UNTERMINATED_HEX_NUMBER_ERRORTOK;
                 goto returnError;
             }
@@ -2568,7 +2568,7 @@ start:
             }
 
             if (isIdentStart(currentCodePoint())) [[unlikely]] {
-                m_lexErrorMessage = "No space between hexadecimal literal and identifier"_s;
+                m_lexErrorMessage = "No space between hexadecimal literal and identifier"_si;
                 token = UNTERMINATED_HEX_NUMBER_ERRORTOK;
                 goto returnError;
             }
@@ -2579,7 +2579,7 @@ start:
         }
         if (isASCIIAlphaCaselessEqual(m_current, 'b')) {
             if (!isASCIIBinaryDigit(peek(1))) [[unlikely]] {
-                m_lexErrorMessage = "No binary digits after '0b'"_s;
+                m_lexErrorMessage = "No binary digits after '0b'"_si;
                 token = UNTERMINATED_BINARY_NUMBER_ERRORTOK;
                 goto returnError;
             }
@@ -2607,7 +2607,7 @@ start:
             }
 
             if (isIdentStart(currentCodePoint())) [[unlikely]] {
-                m_lexErrorMessage = "No space between binary literal and identifier"_s;
+                m_lexErrorMessage = "No space between binary literal and identifier"_si;
                 token = UNTERMINATED_BINARY_NUMBER_ERRORTOK;
                 goto returnError;
             }
@@ -2619,7 +2619,7 @@ start:
 
         if (isASCIIAlphaCaselessEqual(m_current, 'o')) {
             if (!isASCIIOctalDigit(peek(1))) [[unlikely]] {
-                m_lexErrorMessage = "No octal digits after '0o'"_s;
+                m_lexErrorMessage = "No octal digits after '0o'"_si;
                 token = UNTERMINATED_OCTAL_NUMBER_ERRORTOK;
                 goto returnError;
             }
@@ -2647,7 +2647,7 @@ start:
             }
 
             if (isIdentStart(currentCodePoint())) [[unlikely]] {
-                m_lexErrorMessage = "No space between octal literal and identifier"_s;
+                m_lexErrorMessage = "No space between octal literal and identifier"_si;
                 token = UNTERMINATED_OCTAL_NUMBER_ERRORTOK;
                 goto returnError;
             }
@@ -2658,13 +2658,13 @@ start:
         }
 
         if (m_current == '_') [[unlikely]] {
-            m_lexErrorMessage = "Numeric literals may not begin with 0_"_s;
+            m_lexErrorMessage = "Numeric literals may not begin with 0_"_si;
             token = UNTERMINATED_OCTAL_NUMBER_ERRORTOK;
             goto returnError;
         }
 
         if (strictMode && isASCIIDigit(m_current)) [[unlikely]] {
-            m_lexErrorMessage = "Decimal integer literals with a leading zero are forbidden in strict mode"_s;
+            m_lexErrorMessage = "Decimal integer literals with a leading zero are forbidden in strict mode"_si;
             token = UNTERMINATED_OCTAL_NUMBER_ERRORTOK;
             goto returnError;
         }
@@ -2745,14 +2745,14 @@ start:
                 if (m_current == '.') {
                     shift();
                     if (isASCIIDigit(m_current) && !parseNumberAfterDecimalPoint()) [[unlikely]] {
-                        m_lexErrorMessage = "Non-number found after decimal point"_s;
+                        m_lexErrorMessage = "Non-number found after decimal point"_si;
                         token = atEnd() ? UNTERMINATED_NUMERIC_LITERAL_ERRORTOK : INVALID_NUMERIC_LITERAL_ERRORTOK;
                         goto returnError;
                     }
                     token = DOUBLE;
                 }
                 if (isASCIIAlphaCaselessEqual(m_current, 'e') && !parseNumberAfterExponentIndicator()) [[unlikely]] {
-                    m_lexErrorMessage = "Non-number found after exponent indicator"_s;
+                    m_lexErrorMessage = "Non-number found after exponent indicator"_si;
                     token = atEnd() ? UNTERMINATED_NUMERIC_LITERAL_ERRORTOK : INVALID_NUMERIC_LITERAL_ERRORTOK;
                     goto returnError;
                 }
@@ -2769,7 +2769,7 @@ start:
         }
 
         if (isIdentStart(currentCodePoint())) [[unlikely]] {
-            m_lexErrorMessage = "No identifiers allowed directly after numeric literal"_s;
+            m_lexErrorMessage = "No identifiers allowed directly after numeric literal"_si;
             token = atEnd() ? UNTERMINATED_NUMERIC_LITERAL_ERRORTOK : INVALID_NUMERIC_LITERAL_ERRORTOK;
             goto returnError;
         }
@@ -3161,7 +3161,7 @@ JSTokenType Lexer<T>::scanRegExp(JSToken* tokenRecord, char16_t patternPrefix)
             JSTokenType token = UNTERMINATED_REGEXP_LITERAL_ERRORTOK;
             fillTokenInfo(tokenRecord, currentPosition());
             m_error = true;
-            m_lexErrorMessage = makeString("Unterminated regular expression literal '"_s, getToken(*tokenRecord), '\'');
+            m_lexErrorMessage = makeString("Unterminated regular expression literal '"_s, getToken(*tokenRecord), '\'').releaseImpl();
             return token;
         }
 
@@ -3210,10 +3210,10 @@ JSTokenType Lexer<T>::scanRegExp(JSToken* tokenRecord, char16_t patternPrefix)
         JSTokenType token = INVALID_IDENTIFIER_UNICODE_ERRORTOK;
         fillTokenInfo(tokenRecord, currentPosition());
         m_error = true;
-        String codePoint = String::fromCodePoint(currentCodePoint());
+        RefPtr<StringImpl> codePoint = StringImpl::fromCodePoint(currentCodePoint());
         if (!codePoint)
-            codePoint = "`invalid unicode character`"_s;
-        m_lexErrorMessage = makeString("Invalid non-latin character in RexExp literal's flags '"_s, getToken(*tokenRecord), codePoint, '\'');
+            codePoint = "`invalid unicode character`"_si;
+        m_lexErrorMessage = makeString("Invalid non-latin character in RexExp literal's flags '"_s, getToken(*tokenRecord), codePoint, '\'').releaseImpl();
         return token;
     }
 

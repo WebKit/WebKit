@@ -28,7 +28,7 @@
 #include "SourceCode.h"
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
-#include <wtf/text/WTFString.h>
+#include <wtf/text/StringHash.h>
 
 namespace JSC {
 
@@ -56,7 +56,7 @@ private:
     void parseOverridesInFile(const char8_t* fileName) WTF_REQUIRES_LOCK(m_lock);
     void clear() WTF_REQUIRES_LOCK(m_lock) { m_entries.clear(); }
 
-    HashMap<String, String> m_entries WTF_GUARDED_BY_LOCK(m_lock);
+    HashMap<RefPtr<StringImpl>, RefPtr<StringImpl>> m_entries WTF_GUARDED_BY_LOCK(m_lock);
     Lock m_lock;
 };
 

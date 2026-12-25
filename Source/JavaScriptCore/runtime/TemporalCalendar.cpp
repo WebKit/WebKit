@@ -374,7 +374,7 @@ ZonedDateTimeFields readZonedDateTimeFieldsFromObject(JSGlobalObject* globalObje
                 throwTypeError(globalObject, scope, "offset must be a string"_s);
                 return result;
             }
-            String offsetStr { asString(prim)->value(globalObject)->get() };
+            RefPtr<StringImpl> offsetStr = asString(prim)->value(globalObject)->get();
             RETURN_IF_EXCEPTION(scope, result);
             auto parsed = ISO8601::parseUTCOffset(offsetStr);
             if (!parsed) [[unlikely]] {

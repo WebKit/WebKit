@@ -5900,8 +5900,8 @@ void SpeculativeJIT::compile(Node* node)
                     }
                 }
             }
-        } else if (String constStr = node->child2()->tryGetString(Graph::maxFoldedIdentifierLength); !constStr.isNull()) {
-            RefPtr<AtomStringImpl> atom = AtomStringImpl::add(constStr.impl());
+        } else if (RefPtr constStr = node->child2()->tryGetString(Graph::maxFoldedIdentifierLength)) {
+            RefPtr<AtomStringImpl> atom = AtomStringImpl::add(constStr.get());
             constantUid = atom.get();
             m_graph.identifiers().ensure(constantUid);
         }

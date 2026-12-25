@@ -35,7 +35,7 @@
 
 namespace JSC {
 
-static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String>> tryCreateAttributes(ImportAttributesListNode* attributesList)
+static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, RefPtr<StringImpl>>> tryCreateAttributes(ImportAttributesListNode* attributesList)
 {
     if (!attributesList)
         return RefPtr<ScriptFetchParameters> { };
@@ -46,7 +46,7 @@ static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String
     for (auto& attribute : attributesList->attributes()) {
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* key = std::get<0>(attribute);
         if (key != Identifiers::typeAtom().impl())
-            return makeUnexpected(std::tuple { ErrorType::SyntaxError, makeString("Import attribute \""_s, StringView { key }, "\" is not supported"_s) });
+            return makeUnexpected(std::tuple { ErrorType::SyntaxError, makeString("Import attribute \""_s, StringView { key }, "\" is not supported"_s).releaseImpl() });
     }
 
     for (auto& attribute : attributesList->attributes()) {
@@ -61,7 +61,7 @@ static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String
                 type = std::nullopt;
 
             if (!type)
-                return makeUnexpected(std::tuple { ErrorType::TypeError, makeString("Import attribute type \""_s, StringView { value }, "\" is not valid"_s) });
+                return makeUnexpected(std::tuple { ErrorType::TypeError, makeString("Import attribute type \""_s, StringView { value }, "\" is not valid"_s).releaseImpl() });
         }
     }
 

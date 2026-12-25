@@ -969,9 +969,9 @@ private:
                             }
                         }
                     }
-                } else if (String string = node->child2()->tryGetString(StringImpl::MaxLength); !string.isNull()) {
-                    if (!parseIndex(*string.impl())) {
-                        uid = AtomStringImpl::lookUp(string.impl());
+                } else if (RefPtr string = node->child2()->tryGetString(StringImpl::MaxLength)) {
+                    if (!parseIndex(*string)) {
+                        uid = AtomStringImpl::lookUp(string.get());
                         keyIsValid = true;
                     }
                 }
@@ -2707,10 +2707,10 @@ private:
             return std::nullopt;
         }
 
-        String string = propertyEdge->tryGetString(Graph::maxFoldedIdentifierLength);
-        if (string.isNull() || parseIndex(*string.impl()))
+        RefPtr<StringImpl> string = propertyEdge->tryGetString(Graph::maxFoldedIdentifierLength);
+        if (!string || parseIndex(*string))
             return std::nullopt;
-        RefPtr<AtomStringImpl> atom = AtomStringImpl::add(string.impl());
+        RefPtr<AtomStringImpl> atom = AtomStringImpl::add(string.get());
         m_graph.identifiers().ensure(atom.get());
         return CacheableIdentifier::createFromIdentifierOwnedByCodeBlock(&m_graph.identifiers(), atom.get());
     }
@@ -2758,10 +2758,10 @@ private:
             } else
                 return false;
         } else {
-            String string = propertyEdge->tryGetString(Graph::maxFoldedIdentifierLength);
-            if (string.isNull() || parseIndex(*string.impl()))
+            RefPtr<StringImpl> string = propertyEdge->tryGetString(Graph::maxFoldedIdentifierLength);
+            if (!string || parseIndex(*string))
                 return false;
-            existingUid = AtomStringImpl::lookUp(string.impl());
+            existingUid = AtomStringImpl::lookUp(string.get());
         }
 
         bool ok = true;

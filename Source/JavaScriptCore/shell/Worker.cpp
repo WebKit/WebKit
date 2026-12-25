@@ -123,7 +123,7 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     WorkerScript script;
-    String scriptArgument = callFrame->argument(0).toWTFString(globalObject);
+    RefPtr<StringImpl> scriptArgument = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     script.callerURL = callFrame->callerSourceOrigin(vm).url();
 
@@ -133,7 +133,7 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
         if (!options.isObject())
             return throwVMTypeError(globalObject, scope, "Worker options must be an object."_s);
 
-        auto getStringOption = [&](ASCIILiteral name) -> String {
+        auto getStringOption = [&](ASCIILiteral name) -> RefPtr<StringImpl> {
             JSValue value = asObject(options)->get(globalObject, Identifier::fromString(vm, name));
             RETURN_IF_EXCEPTION(scope, { });
             if (value.isUndefined())
@@ -141,18 +141,18 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
             RELEASE_AND_RETURN(scope, value.toWTFString(globalObject));
         };
 
-        String type = getStringOption("type"_s);
+        RefPtr<StringImpl> type = getStringOption("type"_s);
         RETURN_IF_EXCEPTION(scope, { });
-        if (type == "module"_s)
+        if (equal(type.get(), "module"_s))
             script.isModule = true;
-        else if (!type.isNull() && type != "classic"_s)
+        else if (type && !equal(type.get(), "classic"_s))
             return throwVMTypeError(globalObject, scope, "Worker type must be 'classic' or 'module'."_s);
 
-        String sourceKind = getStringOption("source"_s);
+        RefPtr<StringImpl> sourceKind = getStringOption("source"_s);
         RETURN_IF_EXCEPTION(scope, { });
-        if (sourceKind == "string"_s)
+        if (equal(sourceKind.get(), "string"_s))
             isInlineSource = true;
-        else if (!sourceKind.isNull() && sourceKind != "file"_s)
+        else if (sourceKind && !equal(sourceKind.get(), "file"_s))
             return throwVMTypeError(globalObject, scope, "Worker source must be 'file' or 'string'."_s);
     }
 

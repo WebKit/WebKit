@@ -142,23 +142,23 @@ SourceID StackFrame::sourceID() const
     return noSourceID;
 }
 
-static String processSourceURL(VM& vm, const JSC::StackFrame& frame, const String& sourceURL, AllowURLOverride allowOverride = AllowURLOverride::Yes)
+static RefPtr<StringImpl> processSourceURL(VM& vm, const JSC::StackFrame& frame, RefPtr<StringImpl>&& sourceURL, AllowURLOverride allowOverride = AllowURLOverride::Yes)
 {
-    if (allowOverride == AllowURLOverride::Yes && vm.clientData && (!protocolIsInHTTPFamily(sourceURL) && !protocolIs(sourceURL, "blob"_s))) {
-        String overrideURL = vm.clientData->overrideSourceURL(frame, sourceURL);
-        if (!overrideURL.isNull())
+    if (allowOverride == AllowURLOverride::Yes && vm.clientData && (!protocolIsInHTTPFamily(sourceURL.get()) && !protocolIs(sourceURL.get(), "blob"_s))) {
+        RefPtr<StringImpl> overrideURL = vm.clientData->overrideSourceURL(frame, sourceURL.get());
+        if (overrideURL)
             return overrideURL;
     }
 
-    if (!sourceURL.isNull())
-        return sourceURL;
-    return emptyString();
+    if (sourceURL)
+        return WTF::move(sourceURL);
+    return StringImpl::empty();
 }
 
-String StackFrame::sourceURL(VM& vm, AllowURLOverride allowOverride) const
+RefPtr<StringImpl> StackFrame::sourceURL(VM& vm, AllowURLOverride allowOverride) const
 {
     return WTF::switchOn(m_frameData,
-        [&vm, allowOverride, this](const JSFrameData& jsFrame) -> String {
+        [&vm, allowOverride, this](const JSFrameData& jsFrame) -> RefPtr<StringImpl> {
             if (isAsyncFrameWithoutCodeBlock()) {
                 ASSERT(jsFrame.callee);
                 ASSERT(!jsFrame.codeBlock);
@@ -167,22 +167,22 @@ String StackFrame::sourceURL(VM& vm, AllowURLOverride allowOverride) const
             }
 
             if (!jsFrame.codeBlock)
-                return "[native code]"_s;
+                return "[native code]"_si;
             return processSourceURL(vm, *this, jsFrame.codeBlock->ownerExecutable()->sourceURL(), allowOverride);
         },
-        [](const WasmFrameData& wasmFrame) -> String {
-            const auto& moduleName = wasmFrame.functionIndexOrName.moduleName();
-            if (moduleName.isEmpty())
-                return makeString("wasm-function["_s, wasmFrame.functionIndex, ']');
-            return makeString(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']');
+        [](const WasmFrameData& wasmFrame) -> RefPtr<StringImpl> {
+            RefPtr moduleName = wasmFrame.functionIndexOrName.moduleName();
+            if (isEmpty(moduleName))
+                return makeString("wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
+            return makeString(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
         }
     );
 }
 
-String StackFrame::sourceURLStripped(VM& vm) const
+RefPtr<StringImpl> StackFrame::sourceURLStripped(VM& vm) const
 {
     return WTF::switchOn(m_frameData,
-        [&vm, this](const JSFrameData& jsFrame) -> String {
+        [&vm, this](const JSFrameData& jsFrame) -> RefPtr<StringImpl> {
             if (isAsyncFrameWithoutCodeBlock()) {
                 ASSERT(jsFrame.callee);
                 ASSERT(!jsFrame.codeBlock);
@@ -191,57 +191,59 @@ String StackFrame::sourceURLStripped(VM& vm) const
             }
 
             if (!jsFrame.codeBlock)
-                return "[native code]"_s;
+                return "[native code]"_si;
             return processSourceURL(vm, *this, jsFrame.codeBlock->ownerExecutable()->sourceURLStripped());
         },
-        [](const WasmFrameData& wasmFrame) -> String {
-            const auto& moduleName = wasmFrame.functionIndexOrName.moduleName();
-            if (moduleName.isEmpty())
-                return makeString("wasm-function["_s, wasmFrame.functionIndex, ']');
-            return makeString(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']');
+        [](const WasmFrameData& wasmFrame) -> RefPtr<StringImpl> {
+            RefPtr moduleName = wasmFrame.functionIndexOrName.moduleName();
+            if (isEmpty(moduleName))
+                return makeString("wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
+            return makeString(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
         }
     );
 }
 
-String StackFrame::functionName(VM& vm) const
+RefPtr<StringImpl> StackFrame::functionName(VM& vm) const
 {
     return WTF::switchOn(m_frameData,
-        [&vm](const JSFrameData& jsFrame) -> String {
+        [&vm](const JSFrameData& jsFrame) -> RefPtr<StringImpl> {
             if (jsFrame.codeBlock) {
                 switch (jsFrame.codeBlock->codeType()) {
                 case EvalCode:
-                    return "eval code"_s;
+                    return "eval code"_si;
                 case ModuleCode:
-                    return "module code"_s;
+                    return "module code"_si;
                 case GlobalCode:
-                    return "global code"_s;
+                    return "global code"_si;
                 case FunctionCode:
                     break;
                 }
             }
-            String name;
+            RefPtr<StringImpl> name;
             if (jsFrame.callee && jsFrame.callee->isObject())
-                name = getCalculatedDisplayName(vm, uncheckedDowncast<JSObject>(jsFrame.callee.get())).impl();
+                name = getCalculatedDisplayName(vm, uncheckedDowncast<JSObject>(jsFrame.callee.get()));
             else if (jsFrame.codeBlock) {
                 if (auto* executable = dynamicDowncast<FunctionExecutable>(jsFrame.codeBlock->ownerExecutable()))
                     name = executable->ecmaName().impl();
             }
 
-            if (name.isNull())
-                return emptyString();
+            if (!name)
+                return StringImpl::empty();
 
             if (jsFrame.m_isAsyncFrame)
-                return makeString("async "_s, name);
+                return makeString("async "_s, name).releaseImpl();
 
             return name;
         },
-        [](const WasmFrameData& wasmFrame) -> String {
+        [](const WasmFrameData& wasmFrame) -> RefPtr<StringImpl> {
             if (wasmFrame.functionIndexOrName.isEmpty() || !wasmFrame.functionIndexOrName.nameSection())
-                return "wasm-stub"_s;
+                return "wasm-stub"_si;
             if (wasmFrame.functionIndexOrName.isIndex())
                 return WTF::toString(wasmFrame.functionIndexOrName.index());
-            const String& name = *wasmFrame.functionIndexOrName.name();
-            return name.isEmpty() ? emptyString() : name;
+            RefPtr name = wasmFrame.functionIndexOrName.name();
+            if (isEmpty(name))
+                return StringImpl::empty();
+            return name;
         }
     );
 }
@@ -285,9 +287,10 @@ static StringView truncateLongDataURL(StringView sourceURL)
 
 void StackFrame::appendTo(VM& vm, StringBuilder& builder) const
 {
-    String functionName = this->functionName(vm);
+    RefPtr<StringImpl> functionName = this->functionName(vm);
     // sourceURL points into fullSourceURL, so keep fullSourceURL around.
-    String fullSourceURL = this->sourceURLStripped(vm);
+    RefPtr<StringImpl> fullSourceURL = this->sourceURLStripped(vm);
+
     auto sourceURL = truncateLongDataURL(fullSourceURL);
 
     if (sourceURL.isEmpty() || !hasLineAndColumnInfo()) {

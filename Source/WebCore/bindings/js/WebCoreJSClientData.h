@@ -168,7 +168,7 @@ public:
         m_worldSet.remove(&world);
     }
 
-    virtual String overrideSourceURL(const JSC::StackFrame&, const String& originalSourceURL) const;
+    virtual RefPtr<StringImpl> overrideSourceURL(const JSC::StackFrame&, StringImpl* originalSourceURL) const;
 
     JSHeapData& heapData() LIFETIME_BOUND { return m_heapData.get(); }
 

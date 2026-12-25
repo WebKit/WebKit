@@ -150,7 +150,7 @@ static ExceptionOr<std::optional<UnvalidatedDigitalCredentialRequest>> jsToCrede
     auto scope = DECLARE_THROW_SCOPE(globalObject->vm());
 
     // Check that the object is JSON stringifiable.
-    auto jsonString = JSC::JSONStringify(globalObject, request.data.get(), 0);
+    String jsonString = JSC::JSONStringify(globalObject, request.data.get(), 0);
     if (scope.exception()) [[unlikely]]
         return Exception { ExceptionCode::ExistingExceptionError };
 

@@ -684,7 +684,7 @@ JSValueRef JSValueMakeString(JSContextRef ctx, JSStringRef string)
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    return toRef(globalObject, jsString(vm, (string ? string->string() : String()).impl()));
+    return toRef(globalObject, jsString(vm, string ? protect(string->string()) : nullptr));
 }
 
 JSValueRef JSValueMakeFromJSONString(JSContextRef ctx, JSStringRef string)
@@ -716,7 +716,7 @@ JSStringRef JSValueCreateJSONString(JSContextRef ctx, JSValueRef apiValue, unsig
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
     JSValue value = toJS(globalObject, apiValue);
-    RefPtr<StringImpl> result = JSONStringify(globalObject, value, indent).releaseImpl();
+    RefPtr<StringImpl> result = JSONStringify(globalObject, value, indent);
     if (exception)
         *exception = nullptr;
     if (handleExceptionIfNeeded(scope, ctx, exception) == ExceptionStatus::DidThrow)

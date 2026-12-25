@@ -827,7 +827,7 @@ RefPtr<StringImpl> defaultLocale(JSGlobalObject* globalObject)
     // same thing as userPreferredLanguages()[0].
     VM& vm = globalObject->vm();
     if (auto defaultLanguage = globalObject->globalObjectMethodTable()->defaultLanguage) {
-        RefPtr<StringImpl> locale = vm.intlCache().canonicalizeUnicodeLocaleID(defaultLanguage().impl());
+        RefPtr<StringImpl> locale = vm.intlCache().canonicalizeUnicodeLocaleID(defaultLanguage());
         if (!isEmpty(locale))
             return locale;
     }

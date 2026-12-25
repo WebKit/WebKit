@@ -362,7 +362,7 @@ public:
     bool dumpCodeOrigin(PrintStream&, const char* prefix, Node*& previousNode, Node* currentNode, DumpContext*);
 
     void dumpAndReleaseIonGraph();
-    void appendIonGraphPass(const String& passName);
+    void appendIonGraphPass(ASCIILiteral passName);
 
     AddSpeculationMode addSpeculationMode(Node* add, bool leftShouldSpeculateInt32, bool rightShouldSpeculateInt32, PredictionPass pass)
     {

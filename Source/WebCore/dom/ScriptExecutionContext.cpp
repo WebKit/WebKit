@@ -381,10 +381,10 @@ URL ScriptExecutionContext::currentSourceURL(CallStackPosition position) const
             return IterationStatus::Continue;
 
         auto urlString = visitor->sourceURL();
-        if (urlString.isEmpty())
+        if (isEmpty(urlString))
             return IterationStatus::Continue;
 
-        auto newSourceURL = URL { WTF::move(urlString).releaseImpl() };
+        auto newSourceURL = URL { WTF::move(urlString) };
         if (!newSourceURL.isValid())
             return IterationStatus::Continue;
 

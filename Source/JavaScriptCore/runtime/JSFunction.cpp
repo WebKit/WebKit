@@ -123,7 +123,7 @@ JSFunction* JSFunction::cachedGeneratorBody(FunctionExecutable* executable, JSSc
     return body;
 }
 
-JSFunction* JSFunction::create(VM& vm, JSGlobalObject* globalObject, unsigned length, const String& name, NativeFunction nativeFunction, ImplementationVisibility implementationVisibility, Intrinsic intrinsic, NativeFunction nativeConstructor, const DOMJIT::Signature* signature)
+JSFunction* JSFunction::create(VM& vm, JSGlobalObject* globalObject, unsigned length, StringImpl* name, NativeFunction nativeFunction, ImplementationVisibility implementationVisibility, Intrinsic intrinsic, NativeFunction nativeConstructor, const DOMJIT::Signature* signature)
 {
     NativeExecutable* executable = vm.getHostFunction(nativeFunction, implementationVisibility, intrinsic, nativeConstructor, signature, length, name);
     Structure* structure = globalObject->hostFunctionStructure();
@@ -214,7 +214,7 @@ FunctionRareData* JSFunction::initializeRareData(JSGlobalObject* globalObject, s
     return rareData;
 }
 
-String JSFunction::name(VM& vm)
+RefPtr<StringImpl> JSFunction::name(VM& vm)
 {
     if (isHostFunction()) {
         if (this->inherits<JSBoundFunction>())
@@ -224,11 +224,11 @@ String JSFunction::name(VM& vm)
     }
     const Identifier identifier = jsExecutable()->name();
     if (identifier == Identifiers::starDefaultPrivateName())
-        return emptyString();
-    return identifier.string();
+        return StringImpl::empty();
+    return identifier.impl();
 }
 
-String JSFunction::nameWithoutGC(VM& vm)
+RefPtr<StringImpl> JSFunction::nameWithoutGC(VM& vm)
 {
     AssertNoGC assertNoGC;
     if (isHostFunction()) {
@@ -239,32 +239,32 @@ String JSFunction::nameWithoutGC(VM& vm)
     }
     const Identifier identifier = jsExecutable()->name();
     if (identifier == Identifiers::starDefaultPrivateName())
-        return emptyString();
-    return identifier.string();
+        return StringImpl::empty();
+    return identifier.impl();
 }
 
-String JSFunction::displayName(VM& vm)
+RefPtr<StringImpl> JSFunction::displayName(VM& vm)
 {
     JSValue displayName = getDirect(vm, Identifiers::displayNameAtom());
     
     if (displayName && isJSString(displayName))
-        return String { asString(displayName)->tryGetValue()->get() };
+        return asString(displayName)->tryGetValue()->get();
     
-    return String();
+    return nullptr;
 }
 
-const String JSFunction::calculatedDisplayName(VM& vm)
+RefPtr<StringImpl> JSFunction::calculatedDisplayName(VM& vm)
 {
-    const String explicitName = displayName(vm);
+    RefPtr<StringImpl> explicitName = displayName(vm);
     
-    if (!explicitName.isEmpty())
+    if (!isEmpty(explicitName))
         return explicitName;
     
-    const String actualName = name(vm);
-    if (!actualName.isEmpty() || isHostOrBuiltinFunction())
+    RefPtr<StringImpl> actualName = name(vm);
+    if (!isEmpty(actualName) || isHostOrBuiltinFunction())
         return actualName;
 
-    return jsExecutable()->ecmaName().string();
+    return jsExecutable()->ecmaName().impl();
 }
 
 JSString* JSFunction::toString(JSGlobalObject* globalObject)
@@ -477,10 +477,10 @@ CallData JSFunction::getConstructData(JSCell* cell)
     return getConstructDataInline(cell);
 }
 
-String getCalculatedDisplayName(VM& vm, JSObject* object)
+RefPtr<StringImpl> getCalculatedDisplayName(VM& vm, JSObject* object)
 {
     if (!is<JSFunction>(object) && !is<InternalFunction>(object))
-        return emptyString();
+        return StringImpl::empty();
 
     Structure* structure = object->structure();
     unsigned attributes;
@@ -489,20 +489,20 @@ String getCalculatedDisplayName(VM& vm, JSObject* object)
     if (offset != invalidOffset && !(attributes & (PropertyAttribute::Accessor | PropertyAttribute::CustomAccessorOrValue))) {
         JSValue displayName = object->getDirect(offset);
         if (displayName && displayName.isString())
-            return String { asString(displayName)->tryGetValueWithoutGC()->get() };
+            return asString(displayName)->tryGetValueWithoutGC()->get();
     }
 
     if (auto* function = dynamicDowncast<JSFunction>(object)) {
-        String actualName = function->nameWithoutGC(vm);
-        if (!actualName.isEmpty() || function->isHostOrBuiltinFunction())
+        RefPtr<StringImpl> actualName = function->nameWithoutGC(vm);
+        if (!isEmpty(actualName) || function->isHostOrBuiltinFunction())
             return actualName;
 
-        return function->jsExecutable()->ecmaName().string();
+        return function->jsExecutable()->ecmaName().impl();
     }
     if (auto* function = dynamicDowncast<InternalFunction>(object))
         return function->name();
 
-    return emptyString();
+    return StringImpl::empty();
 }
 
 void JSFunction::setFunctionName(JSGlobalObject* globalObject, JSValue value)
@@ -517,14 +517,14 @@ void JSFunction::setFunctionName(JSGlobalObject* globalObject, JSValue value)
 
     ASSERT(!isHostFunction());
     ASSERT(jsExecutable()->ecmaName().isNull());
-    String name;
+    RefPtr<StringImpl> name;
     if (value.isSymbol()) {
         PrivateName privateName = asSymbol(value)->privateName();
         SymbolImpl& uid = privateName.uid();
         if (uid.isNullSymbol())
-            name = emptyString();
+            name = StringImpl::empty();
         else {
-            name = makeNameWithOutOfMemoryCheck(globalObject, scope, "Function "_s, '[', String(&uid), ']');
+            name = makeNameWithOutOfMemoryCheck(globalObject, scope, "Function "_s, '[', StringView { &uid }, ']');
             RETURN_IF_EXCEPTION(scope, void());
         }
     } else {
@@ -532,7 +532,7 @@ void JSFunction::setFunctionName(JSGlobalObject* globalObject, JSValue value)
         name = asString(value)->value(globalObject)->get();
         RETURN_IF_EXCEPTION(scope, void());
     }
-    RELEASE_AND_RETURN(scope, (void)reifyName(vm, globalObject, name));
+    RELEASE_AND_RETURN(scope, (void)reifyName(vm, globalObject, WTF::move(name)));
 }
 
 void JSFunction::reifyLength(VM& vm)
@@ -551,18 +551,18 @@ void JSFunction::reifyLength(VM& vm)
 JSFunction::PropertyStatus JSFunction::reifyName(VM& vm, JSGlobalObject* globalObject)
 {
     const Identifier& ecmaName = jsExecutable()->ecmaName();
-    String name;
+    RefPtr<StringImpl> name;
     // https://tc39.github.io/ecma262/#sec-exports-runtime-semantics-evaluation
     // When the ident is "*default*", we need to set "default" for the ecma name.
     // This "*default*" name is never shown to users.
     if (ecmaName == Identifiers::starDefaultPrivateName())
-        name = Identifiers::defaultAtom().string();
+        name = Identifiers::defaultAtom().impl();
     else
-        name = ecmaName.string();
-    return reifyName(vm, globalObject, name);
+        name = ecmaName.impl();
+    return reifyName(vm, globalObject, WTF::move(name));
 }
 
-JSFunction::PropertyStatus JSFunction::reifyName(VM& vm, JSGlobalObject* globalObject, String name)
+JSFunction::PropertyStatus JSFunction::reifyName(VM& vm, JSGlobalObject* globalObject, RefPtr<StringImpl>&& name)
 {
     auto throwScope = DECLARE_THROW_SCOPE(vm);
     FunctionRareData* rareData = this->ensureRareData(vm);
@@ -579,7 +579,7 @@ JSFunction::PropertyStatus JSFunction::reifyName(VM& vm, JSGlobalObject* globalO
     RETURN_IF_EXCEPTION(throwScope, PropertyStatus::Lazy);
 
     rareData->setHasReifiedName();
-    putDirect(vm, propID, jsString(vm, name.releaseImpl()), initialAttributes);
+    putDirect(vm, propID, jsString(vm, WTF::move(name)), initialAttributes);
     return PropertyStatus::Reified;
 }
 

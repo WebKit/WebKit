@@ -313,12 +313,12 @@ JSString* JSBoundFunction::nameSlow(VM& vm)
     return terminal;
 }
 
-String JSBoundFunction::nameStringWithoutGCSlow(VM& vm)
+RefPtr<StringImpl> JSBoundFunction::nameStringWithoutGCSlow(VM& vm)
 {
     AssertNoGC assertNoGC;
     unsigned nestingCount = 0;
     JSObject* cursor = m_targetFunction.get();
-    String terminal;
+    RefPtr<StringImpl> terminal;
     while (true) {
         ASSERT(cursor->inherits<JSFunction>()); // If this is not JSFunction, we eagerly materialized the name.
         if (!cursor->inherits<JSBoundFunction>()) {
@@ -340,10 +340,10 @@ String JSBoundFunction::nameStringWithoutGCSlow(VM& vm)
     StringBuilder builder(OverflowPolicy::RecordOverflow);
     for (unsigned i = 0; i < nestingCount; ++i)
         builder.append("bound "_s);
-    builder.append(WTF::move(terminal));
+    builder.append(terminal);
     if (builder.hasOverflowed())
-        return emptyString();
-    return WTF::move(builder).toString();
+        return StringImpl::empty();
+    return builder.releaseStringImpl();
 }
 
 double JSBoundFunction::lengthSlow(VM& vm)

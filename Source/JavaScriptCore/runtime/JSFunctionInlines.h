@@ -153,12 +153,12 @@ inline double JSFunction::originalLength(VM& vm)
 }
 
 template<typename... StringTypes>
-ALWAYS_INLINE String makeNameWithOutOfMemoryCheck(JSGlobalObject* globalObject, ThrowScope& throwScope, ASCIILiteral messagePrefix, StringTypes... strings)
+ALWAYS_INLINE RefPtr<StringImpl> makeNameWithOutOfMemoryCheck(JSGlobalObject* globalObject, ThrowScope& throwScope, ASCIILiteral messagePrefix, StringTypes... strings)
 {
-    String name = tryMakeString(strings...);
+    RefPtr<StringImpl> name = tryMakeString(strings...).releaseImpl();
     if (!name) [[unlikely]] {
         throwOutOfMemoryError(globalObject, throwScope, makeString(messagePrefix, "name is too long"_s).impl());
-        return String();
+        return nullptr;
     }
     return name;
 }
@@ -184,14 +184,14 @@ inline JSString* JSFunction::originalName(JSGlobalObject* globalObject)
     }
 
     const Identifier& ecmaName = jsExecutable()->ecmaName();
-    String name;
+    RefPtr<StringImpl> name;
     // https://tc39.github.io/ecma262/#sec-exports-runtime-semantics-evaluation
     // When the ident is "*default*", we need to set "default" for the ecma name.
     // This "*default*" name is never shown to users.
     if (ecmaName == Identifiers::starDefaultPrivateName())
-        name = Identifiers::defaultAtom().string();
+        name = Identifiers::defaultAtom().impl();
     else
-        name = ecmaName.string();
+        name = ecmaName.impl();
 
     if (jsExecutable()->isGetter()) {
         name = makeNameWithOutOfMemoryCheck(globalObject, scope, "Getter "_s, "get "_s, name);
@@ -200,7 +200,7 @@ inline JSString* JSFunction::originalName(JSGlobalObject* globalObject)
         name = makeNameWithOutOfMemoryCheck(globalObject, scope, "Setter "_s, "set "_s, name);
         RETURN_IF_EXCEPTION(scope, { });
     }
-    return jsString(vm, name.releaseImpl());
+    return jsString(vm, WTF::move(name));
 }
 
 inline bool JSFunction::canAssumeNameAndLengthAreOriginal(VM&)

@@ -148,7 +148,7 @@ TemporalInstant* TemporalInstant::toInstant(JSGlobalObject* globalObject, JSValu
         throwTypeError(globalObject, scope, "can only convert to Instant from object or string values"_s);
         return nullptr;
     }
-    String string { asString(itemValue)->value(globalObject)->get() };
+    RefPtr<StringImpl> string = asString(itemValue)->value(globalObject)->get();
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     // Step 3: Let parsed be ? ParseISODateTime(item, « TemporalInstantString »).

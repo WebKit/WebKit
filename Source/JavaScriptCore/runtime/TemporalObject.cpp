@@ -737,7 +737,7 @@ std::optional<TimeZone> toTemporalTimeZoneIdentifier(JSGlobalObject* globalObjec
         throwTypeError(globalObject, scope, "time zone must be a string or ZonedDateTime"_s);
         return std::nullopt;
     }
-    String tzString { asString(item)->value(globalObject)->get() };
+    RefPtr<StringImpl> tzString = asString(item)->value(globalObject)->get();
     RETURN_IF_EXCEPTION(scope, std::nullopt);
 
     auto throwInvalidTimeZoneIdentifier = [&] {
