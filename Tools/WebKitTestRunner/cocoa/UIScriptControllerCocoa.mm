@@ -365,6 +365,11 @@ void UIScriptControllerCocoa::setSpellCheckerResults(JSValueRef results)
     [[LayoutTestSpellChecker checker] setResultsFromJSValue:results inContext:m_context->jsContext()];
 }
 
+unsigned UIScriptControllerCocoa::textAnimationIndicatorCount() const
+{
+    return webView()._textAnimationIndicatorCountForTesting;
+}
+
 static _WKTextExtractionDataDetectorTypes dataDetectorTypes(JSValueRef typesArray, JSContextRef jsContext)
 {
     _WKTextExtractionDataDetectorTypes result = _WKTextExtractionDataDetectorNone;

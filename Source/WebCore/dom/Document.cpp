@@ -477,6 +477,10 @@
 #include "MediaPlaybackTargetClient.h"
 #endif
 
+#if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
+#include "TextEffectController.h"
+#endif
+
 #if ENABLE(XSLT)
 #include "XSLTProcessor.h"
 #endif
@@ -3818,6 +3822,9 @@ void Document::willBeRemovedFromFrame(LocalFrame* backForwardCacheFrame)
             imageOverlayController->documentDetached(*this);
         if (auto* validationMessageClient = page->validationMessageClient())
             validationMessageClient->documentDetached(*this);
+#if ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
+        page->textEffectController().documentDetached(*this);
+#endif
     }
 
     InspectorInstrumentation::documentDetached(*this);
