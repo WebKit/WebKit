@@ -98,18 +98,26 @@
     nested_test(["main", "main"], ["dark", ""], expectedDarkColor);
     nested_test(["main", "alt"], ["light", ""], expectedLightColor);
     nested_test(["alt", "alt"], ["dark", ""], expectedDarkColor);
+    nested_test(["alt", "alt"], ["dark", "light"], expectedLightColor);
+    nested_test(["alt", "alt"], ["light", "dark"], expectedDarkColor);
 
     // 4 nested
     nested_test(["main", "main", "alt"], ["light", "", "dark"], expectedDarkColor);
     nested_test(["main", "alt", "main"], ["light", "dark", ""], expectedDarkColor);
     nested_test(["alt", "main", "main"], ["light", "", ""], expectedLightColor);
     nested_test(["main", "main", "main"], ["dark", "", ""], expectedDarkColor);
+    nested_test(["main", "main", "main"], ["dark", "light", ""], expectedLightColor);
+    nested_test(["main", "alt", "main"], ["dark", "light", "light"], expectedLightColor);
+    nested_test(["main", "main", "alt"], ["dark", "", "light"], expectedLightColor);
 
     // 5 nested
     nested_test(["main", "alt", "main", "alt"], ["light", "", "dark", ""], expectedDarkColor);
+    nested_test(["main", "main", "main", "main"], ["light", "", "dark", "light"], expectedLightColor);
     nested_test(["alt", "main", "alt", "main"], ["light", "dark", "", ""], expectedDarkColor);
     nested_test(["alt", "main", "alt", "main"], ["", "dark", "", ""], expectedDarkColor);
+    nested_test(["main", "main", "main", "main"], ["", "dark", "light", ""], expectedLightColor);
     nested_test(["alt", "main", "main", "alt"], ["light", "", "", ""], expectedLightColor);
     nested_test(["main", "main", "main", "main"], ["dark", "", "", ""], expectedDarkColor);
+    nested_test(["main", "main", "main", "main"], ["dark", "light", "dark", "light"], expectedLightColor);
   };
 </script>

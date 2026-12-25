@@ -79,11 +79,11 @@ bool operator==(const RemoteFrameLayoutInfo& a, const RemoteFrameLayoutInfo& b)
 WTF::TextStream& operator<<(WTF::TextStream& ts, FrameOwnerElementAppearance appearance)
 {
     switch (appearance) {
-    case FrameOwnerElementAppearance::IsDark:
-        ts << "IsDark"_s;
+    case FrameOwnerElementAppearance::Dark:
+        ts << "Dark"_s;
         break;
-    case FrameOwnerElementAppearance::ExplicitlySet:
-        ts << "ExplicitlySet"_s;
+    case FrameOwnerElementAppearance::ExplicitLight:
+        ts << "ExplicitLight"_s;
         break;
     }
     return ts;

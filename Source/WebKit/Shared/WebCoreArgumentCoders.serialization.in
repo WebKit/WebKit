@@ -1440,8 +1440,8 @@ class WebCore::LayoutRect {
 };
 
 [OptionSet] enum class WebCore::FrameOwnerElementAppearance : uint8_t {
-    IsDark,
-    ExplicitlySet
+    Dark,
+    ExplicitLight
 };
 
 using WebCore::ScrollPosition = WebCore::IntPoint;

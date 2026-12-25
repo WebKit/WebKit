@@ -37,10 +37,11 @@ namespace WebCore {
 enum class FrameOwnerElementAppearance : uint8_t {
     // Whether the used color scheme of the frame embedder is dark or not.
     // This could either come from `color-scheme` CSS property or system preference.
-    IsDark = 1 << 0,
+    Dark = 1 << 0,
 
-    // Whether the color scheme is explicitly set using `color-scheme` CSS property or not.
-    ExplicitlySet = 1 << 1
+    // Whether the frame embedder explicitly specifies light color scheme, using e.g
+    // color-scheme: light CSS property.
+    ExplicitLight = 1 << 1,
 };
 
 // Collection of style/layout info regarding a (potentially remote) frame.

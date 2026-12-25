@@ -11,4 +11,12 @@ PASS prefers-color-scheme in nested iframes works 8
 PASS prefers-color-scheme in nested iframes works 9
 PASS prefers-color-scheme in nested iframes works 10
 PASS prefers-color-scheme in nested iframes works 11
+PASS prefers-color-scheme in nested iframes works 12
+PASS prefers-color-scheme in nested iframes works 13
+PASS prefers-color-scheme in nested iframes works 14
+PASS prefers-color-scheme in nested iframes works 15
+PASS prefers-color-scheme in nested iframes works 16
+PASS prefers-color-scheme in nested iframes works 17
+PASS prefers-color-scheme in nested iframes works 18
+PASS prefers-color-scheme in nested iframes works 19
 
