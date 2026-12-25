@@ -101,7 +101,7 @@ public:
 
     unsigned hash() const
     {
-        unsigned hash = WTF::IntHash<int>::hash(static_cast<int>(m_op)) + m_info;
+        unsigned hash = WTF::IntHash<uintptr_t>::hash(m_info ^ std::rotl(static_cast<uintptr_t>(m_op), 13));
         if (!isVarargs())
             return hash ^ m_children.hash();
         for (unsigned i = 0; i < m_children.numChildren(); ++i)

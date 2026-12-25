@@ -137,7 +137,11 @@ public:
     {
         // m_numberOfUsedArgumentRegistersIfClobberingCheckIsEnabled is intentionally not included because it will always be 0
         // unless Options::clobberAllRegsInFTLICSlowPath() is set, and Options::clobberAllRegsInFTLICSlowPath() is only set in debugging use cases.
-        return PtrHash<void*>::hash(callTarget().taggedPtr()) + m_offset + m_usedRegisters.hash() + indirectOffset() + static_cast<unsigned>(type());
+        uintptr_t mixed = std::bit_cast<uintptr_t>(callTarget().taggedPtr())
+            ^ std::rotl(static_cast<uintptr_t>(m_offset), 13)
+            ^ std::rotl(static_cast<uintptr_t>(static_cast<uint32_t>(indirectOffset())), 27)
+            ^ static_cast<uintptr_t>(type());
+        return WTF::IntHash<uintptr_t>::hash(mixed) + m_usedRegisters.hash();
     }
 
 private:

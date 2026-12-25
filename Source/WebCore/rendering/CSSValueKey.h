@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/CSSValueKeywords.h>
+#include <wtf/HashFunctions.h>
 
 namespace WebCore {
 
@@ -43,7 +44,10 @@ struct CSSValueKey {
 
 inline unsigned CSSValueKey::hash() const
 {
-    return std::to_underlying(cssValueID);
+    unsigned key = (static_cast<unsigned>(std::to_underlying(cssValueID)) << 2)
+        | (static_cast<unsigned>(useDarkAppearance) << 1)
+        | static_cast<unsigned>(useElevatedUserInterfaceLevel);
+    return WTF::IntHash<unsigned>::hash(key);
 }
 
 } // namespace WebCore

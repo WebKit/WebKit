@@ -223,26 +223,26 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     
     unsigned hash() const
     {
-        unsigned result = WTF::PtrHash<UniquedStringImpl*>::hash(m_header.pointer()) + static_cast<unsigned>(m_header.type());
+        uint64_t key = static_cast<uint64_t>(std::bit_cast<uintptr_t>(m_header.pointer())) ^ static_cast<uint64_t>(m_header.type());
         switch (m_header.type()) {
         case Presence:
         case Replacement:
-            result ^= u.presence.offset;
-            result ^= u.presence.attributes;
+            key ^= std::rotl(static_cast<uint64_t>(static_cast<uint32_t>(u.presence.offset)), 11);
+            key ^= std::rotl(static_cast<uint64_t>(u.presence.attributes), 23);
             break;
         case Absence:
         case AbsenceOfSetEffect:
         case AbsenceOfIndexedProperties:
         case HasPrototype:
-            result ^= WTF::PtrHash<JSObject*>::hash(u.prototype.prototype);
+            key ^= std::rotl(static_cast<uint64_t>(std::bit_cast<uintptr_t>(u.prototype.prototype)), 17);
             break;
         case Equivalence:
-            result ^= EncodedJSValueHash::hash(u.equivalence.value);
+            key ^= std::rotl(static_cast<uint64_t>(u.equivalence.value), 17);
             break;
         case HasStaticProperty:
             break;
         }
-        return result;
+        return WTF::IntHash<uint64_t>::hash(key);
     }
     
     bool operator==(const PropertyCondition& other) const

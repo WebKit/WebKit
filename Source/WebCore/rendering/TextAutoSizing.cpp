@@ -43,6 +43,7 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleResolver.h"
 #include "StyleTextSizeAdjust.h"
+#include <bit>
 #include <utility>
 #include <wtf/HashSet.h>
 #include <wtf/Ref.h>
@@ -113,21 +114,21 @@ static unsigned computeFontHash(const FontCascade& font)
 
 unsigned TextAutoSizingHashTranslator::hash(const Style::ComputedStyle& style)
 {
-    // FIXME: Not a very smart hash. Could be improved upon. See <https://bugs.webkit.org/show_bug.cgi?id=121131>.
-    unsigned hash = std::to_underlying(style.usedAppearance());
+    uint64_t flags = static_cast<uint64_t>(std::to_underlying(style.usedAppearance()))
+        | (static_cast<uint64_t>(std::to_underlying(style.overflowWrap())) << 8)
+        | (static_cast<uint64_t>(std::to_underlying(style.nbspMode())) << 12)
+        | (static_cast<uint64_t>(std::to_underlying(style.lineBreak())) << 16)
+        | (static_cast<uint64_t>(std::to_underlying(style.textSecurity())) << 20)
+        | (static_cast<uint64_t>(std::to_underlying(style.boxDirection())) << 24)
+        | (static_cast<uint64_t>(std::to_underlying(style.rtlOrdering())) << 28)
+        | (static_cast<uint64_t>(std::to_underlying(style.position())) << 32)
+        | (static_cast<uint64_t>(std::to_underlying(style.floating())) << 36);
+    unsigned hash = WTF::IntHash<uint64_t>::hash(flags);
     hash ^= style.maxLines().valueForHash();
-    hash ^= std::to_underlying(style.overflowWrap());
-    hash ^= std::to_underlying(style.nbspMode());
-    hash ^= std::to_underlying(style.lineBreak());
-    hash ^= std::to_underlying(style.textSecurity());
     hash ^= style.lineHeight().valueForHash();
     hash ^= computeFontHash(style.fontCascade());
     hash ^= WTF::FloatHash<float>::hash(style.borderHorizontalSpacing().unresolvedValue());
-    hash ^= WTF::FloatHash<float>::hash(style.borderVerticalSpacing().unresolvedValue());
-    hash ^= std::to_underlying(style.boxDirection());
-    hash ^= std::to_underlying(style.rtlOrdering());
-    hash ^= std::to_underlying(style.position());
-    hash ^= std::to_underlying(style.floating());
+    hash ^= std::rotl(WTF::FloatHash<float>::hash(style.borderVerticalSpacing().unresolvedValue()), 17);
     hash ^= style.textOverflow().switchOn(
         [](const CSS::Keyword::Clip&) -> unsigned { return computeHash(0); },
         [](const CSS::Keyword::Ellipsis&) -> unsigned { return computeHash(1); },
