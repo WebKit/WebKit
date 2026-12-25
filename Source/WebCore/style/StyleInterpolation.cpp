@@ -192,13 +192,9 @@ static void interpolateCustomProperty(const AtomString& customProperty, Style::C
     destination.setCustomPropertyValue(interpolatedCustomProperty(from, to, *fromValue, *toValue, context), isInherited);
 }
 
-static bool syntaxValuesRequireInterpolationForAccumulativeIteration(const CustomProperty::Value& a, const CustomProperty::Value& b, bool isList)
+static bool syntaxValueRequiresInterpolationForAccumulativeIteration(const CustomProperty::Value& value)
 {
-    return WTF::switchOn(a,
-        [b, isList](const LengthPercentage<>& aLengthPercentage) {
-            ASSERT(std::holds_alternative<LengthPercentage<>>(b));
-            return !isList && Style::requiresInterpolationForAccumulativeIteration(aLengthPercentage, std::get<LengthPercentage<>>(b));
-        },
+    return WTF::switchOn(value,
         [](const RefPtr<TransformOperation>&) {
             return true;
         },
@@ -372,18 +368,15 @@ bool requiresInterpolationForAccumulativeIteration(const AnimatableCSSProperty& 
                 auto& toSyntaxValues = std::get<CustomProperty::ValueList>(to->value()).values;
                 if (fromSyntaxValues.size() != toSyntaxValues.size())
                     return false;
-                for (auto [fromSyntaxValue, toSyntaxValue] : zippedRange(fromSyntaxValues, toSyntaxValues)) {
-                    if (!syntaxValuesRequireInterpolationForAccumulativeIteration(fromSyntaxValue, toSyntaxValue, true))
+                for (auto& fromSyntaxValue : fromSyntaxValues) {
+                    if (!syntaxValueRequiresInterpolationForAccumulativeIteration(fromSyntaxValue))
                         return false;
                 }
                 return true;
             }
 
-            if (std::holds_alternative<CustomProperty::Value>(from->value()) && std::holds_alternative<CustomProperty::Value>(to->value())) {
-                auto& fromSyntaxValue = std::get<CustomProperty::Value>(from->value());
-                auto& toSyntaxValue = std::get<CustomProperty::Value>(to->value());
-                return syntaxValuesRequireInterpolationForAccumulativeIteration(fromSyntaxValue, toSyntaxValue, false);
-            }
+            if (std::holds_alternative<CustomProperty::Value>(from->value()) && std::holds_alternative<CustomProperty::Value>(to->value()))
+                return syntaxValueRequiresInterpolationForAccumulativeIteration(std::get<CustomProperty::Value>(from->value()));
 
             return false;
         }

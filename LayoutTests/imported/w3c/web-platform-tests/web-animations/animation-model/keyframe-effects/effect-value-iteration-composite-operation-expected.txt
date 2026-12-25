@@ -34,7 +34,10 @@ PASS duration changes with an iteration composition operation of accumulate
 PASS iteration composition of incompatible intrinsic size keywords (accumulation is skipped)
 PASS iteration composition of incompatible calc-size() bases (accumulation skipped at 0%, allowed at 50%)
 PASS iteration composition of animation non-additive units
-FAIL iteration composition of incompatible clip rects (accumulation skipped at 0%, allowed at 50%) assert_equals: Animated clip style at 0s of the third iteration expected "rect(10px, 50px, 50px, 10px)" but got "rect(10px, 150px, 150px, 30px)"
+PASS iteration composition of incompatible clip rects (accumulation skipped at 0%, allowed at 50%)
 PASS iteration composition of long-to-short filter list
-FAIL iteration composition of complex math functions preserves AST left-to-right operand order assert_regexp_match: Expected accumulated term (2 * max(...)) before current term (min(...)) expected object "/2 \* max\(20px, 15%\).*min\(10px, 5%\)/" but got "calc((1 * (max(20px, 15%) + max(20px, 15%) + min(10px, 5%))) + (0 * (max(20px, 15%) + max(20px, 15%) + max(20px, 15%))))"
+PASS iteration composition of complex math functions preserves AST left-to-right operand order
+PASS iteration composition of clip rects where only the start value has an auto edge
+PASS iteration composition of border-image-width where only one edge has an incompatible type
+PASS iteration composition of text-indent from a length to a calc() value
 
