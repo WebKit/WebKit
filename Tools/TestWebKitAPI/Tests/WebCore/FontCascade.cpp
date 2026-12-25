@@ -32,7 +32,7 @@
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/ShapedTextAndDisplayList.h>
 #include <WebCore/TextRun.h>
-#include <numeric>
+#include <algorithm>
 #include <wtf/unicode/CharacterNames.h>
 
 namespace TestWebKitAPI {
@@ -240,11 +240,12 @@ static void testPositions(const ShapedText& shapedText, const String& text)
 
     auto advances = shapedText.glyphAdvancesByCharacter();
     EXPECT_EQ(advances.size(), text.length());
-    EXPECT_NEAR(std::accumulate(advances.begin(), advances.end(), 0.f), shapedText.width, 0.01);
+    EXPECT_NEAR(std::ranges::fold_left(advances, 0.0f, std::plus<> { }), shapedText.width, 0.01);
 
     for (unsigned i = 0; i < text.length(); ++i) {
         auto width = shapedText.widthOfCharactersBefore(i + 1) - shapedText.widthOfCharactersBefore(i);
         EXPECT_GT(width, 0);
+        EXPECT_NEAR(advances[i], width, 0.01);
         auto left = isLTR ? shapedText.widthOfCharactersBefore(i) : shapedText.totalWidth() - shapedText.widthOfCharactersBefore(i + 1);
         EXPECT_EQ(shapedText.offsetForPosition(text, left + width / 2, false), i);
         EXPECT_EQ(shapedText.offsetForPosition(text, left + width / 4, true), isLTR ? i : i + 1);
@@ -329,6 +330,13 @@ TEST(FontCascadeTest, ShapedTextDividesLigatures)
     auto after = shapedText.widthOfCharactersBefore(3);
     EXPECT_GT(after, before);
     EXPECT_NEAR(shapedText.widthOfCharactersBefore(2), (before + after) / 2, 0.01);
+
+    auto advances = shapedText.glyphAdvancesByCharacter();
+    ASSERT_EQ(advances.size(), 4u);
+    EXPECT_NEAR(advances[0], before, 0.01);
+    EXPECT_NEAR(advances[1], after - before, 0.01);
+    EXPECT_EQ(advances[2], 0);
+    EXPECT_NEAR(advances[3], shapedText.width - after, 0.01);
 }
 
 TEST(FontCascadeTest, ShapedTextKeepsInvisibleCharactersOutOfOtherGlyphs)
