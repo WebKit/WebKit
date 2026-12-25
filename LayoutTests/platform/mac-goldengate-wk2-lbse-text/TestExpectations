@@ -59,8 +59,6 @@ svg/in-html/overflow-svg-root-attr.html  [ ImageOnlyFailure ]
 svg/in-html/overflow-svg-root-style.html [ ImageOnlyFailure ]
 
 # Failures found by extending the runs to all SVG related tests (the added directories and svg-tests-outside-svg-directories.txt)
-accessibility/svg-bounds.html                                                                                                                                  [ Failure ]
-accessibility/svg-remote-element.html                                                                                                                          [ Failure ]
 compositing/hdr/hdr-svg-inline-image.html                                                                                                                      [ Failure ]
 css3/blending/svg-blend-layer-clip-path.html                                                                                                                   [ ImageOnlyFailure ]
 css3/filters/reference-filter-change-repaint.html                                                                                                              [ Failure ]

@@ -112,6 +112,7 @@ public:
     Path computeClipPathGeometry() const;
     AffineTransform computeClipChildUserSpaceTransform() const;
     virtual void addFocusRingRects(Vector<LayoutRect>&, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer) const;
+    void absoluteFocusRingQuads(Vector<FloatQuad>&) override;
 
     void invalidateCachedVisualOverflowRect() override { m_cachedVisualOverflowRect = std::nullopt; }
 
