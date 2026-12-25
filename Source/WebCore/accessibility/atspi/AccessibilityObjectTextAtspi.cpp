@@ -283,8 +283,13 @@ String AccessibilityObjectAtspi::text() const
         return String::fromUTF8(colorString.get());
     }
 
-    if (m_coreObject->isTextControl())
+    if (m_coreObject->isTextControl()) {
+        // Use the same iterator behavior as boundsForSelection() so embedded
+        // objects occupy one character in both the text and the caret offsets.
+        if (RefPtr element = m_coreObject->element(); element && !m_coreObject->isNativeTextControl() && AccessibilityObject::contentEditableAttributeIsEnabled(*element))
+            return plainText(makeRangeSelectingNodeContents(*element), TextIteratorBehavior::EmitsObjectReplacementCharacters);
         return m_coreObject->doAXStringForRange({ 0, String::MaxLength });
+    }
 
     auto value = m_coreObject->stringValue();
     if (!value.isNull())
@@ -605,7 +610,7 @@ int AccessibilityObjectAtspi::offsetAtPoint(const IntPoint& point, Atspi::Coordi
         return -1;
 
     auto utf16Offset = adjustOutputOffset(m_coreObject->indexForVisiblePosition(position), m_hasListMarkerAtStart);
-    if (utf16Offset == -1)
+    if (utf16Offset == -1 || static_cast<unsigned>(utf16Offset) > utf16Text.length())
         return -1;
 
     return UTF16OffsetToUTF8(offsetMapping(utf16Text), utf16Offset);
@@ -661,20 +666,14 @@ bool AccessibilityObjectAtspi::selectionBounds(int& startOffset, int& endOffset)
 {
     auto utf16Text = text();
     auto bounds = selectedRange();
-    if (bounds.x() < 0)
+    // The accessible text can omit embedded objects counted by boundsForSelection().
+    auto utf16EndOffset = std::min<int>(bounds.y(), utf16Text.length());
+    if (bounds.x() < 0 || bounds.x() > utf16EndOffset)
         return false;
 
     auto mapping = offsetMapping(utf16Text);
     startOffset = UTF16OffsetToUTF8(mapping, bounds.x());
-    endOffset = UTF16OffsetToUTF8(mapping, bounds.y());
-
-    auto length = static_cast<int>(StringView(utf16Text).codePointCount());
-    endOffset = std::clamp(endOffset, 0, length);
-    if (endOffset < startOffset) {
-        startOffset = endOffset = 0;
-        return false;
-    }
-
+    endOffset = UTF16OffsetToUTF8(mapping, utf16EndOffset);
     return true;
 }
 
@@ -719,11 +718,8 @@ void AccessibilityObjectAtspi::selectionChanged(const VisibleSelection& selectio
     if (bounds.y() < 0)
         return;
 
-    auto length = StringView(utf16Text).codePointCount();
-    auto mapping = offsetMapping(utf16Text);
-    auto caretOffset = UTF16OffsetToUTF8(mapping, bounds.y());
-    if (caretOffset <= length)
-        AccessibilityAtspi::singleton().textCaretMoved(*this, caretOffset);
+    if (static_cast<unsigned>(bounds.y()) <= utf16Text.length())
+        AccessibilityAtspi::singleton().textCaretMoved(*this, UTF16OffsetToUTF8(offsetMapping(utf16Text), bounds.y()));
 
     if (selection.isRange())
         AccessibilityAtspi::singleton().textSelectionChanged(*this);
