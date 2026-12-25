@@ -492,6 +492,7 @@ public:
     std::optional<TransformationMatrix> computeContainerTransformForRepaintForSVG() const;
     void setNeedsFullRepaintIfSVGContainerTransformChanged(const RenderLayerModelObject* repaintContainer);
     bool hasFailedFilterForSVG() const;
+    bool isSVGRenderingDisabled() const;
     NODELETE bool shouldSkipHitTestForSVG() const;
     void updateAncestorDependentStateForSVG();
     NODELETE bool isCompositedSVGPaintOrderChild() const;

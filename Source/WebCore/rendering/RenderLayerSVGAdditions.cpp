@@ -41,6 +41,7 @@
 #include "RenderSVGContainer.h"
 #include "RenderSVGForeignObject.h"
 #include "RenderSVGHiddenContainer.h"
+#include "RenderSVGImage.h"
 #include "RenderSVGInline.h"
 #include "RenderSVGModelObject.h"
 #include "RenderSVGModelObjectInlines.h"
@@ -378,6 +379,18 @@ bool RenderLayer::shouldSkipHitTestForSVG() const
     if (is<RenderSVGHiddenContainer>(renderer()))
         return true;
 
+    return false;
+}
+
+bool RenderLayer::isSVGRenderingDisabled() const
+{
+    ASSERT(m_svgData);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
+
+    if (auto* shape = dynamicDowncast<RenderSVGShape>(renderer()))
+        return shape->isRenderingDisabled();
+    if (auto* image = dynamicDowncast<RenderSVGImage>(renderer()))
+        return !image->isObjectBoundingBoxValid();
     return false;
 }
 
