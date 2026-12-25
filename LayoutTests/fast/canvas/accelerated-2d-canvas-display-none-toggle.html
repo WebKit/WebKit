@@ -1,0 +1,41 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CanvasUsesAcceleratedDrawing=true ] -->
+<html>
+<head>
+<meta name="fuzzy" content="maxDifference=0-128; totalPixels=0-300">
+<style>
+canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="200" height="100"></canvas>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+function nextFrames(count, callback) {
+    if (!count)
+        return callback();
+    requestAnimationFrame(() => nextFrames(count - 1, callback));
+}
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "rgb(0,128,0)";
+ctx.fillRect(0, 0, 200, 100);
+ctx.fillStyle = "red";
+ctx.fillRect(50, 25, 100, 50);
+
+nextFrames(2, () => {
+    canvas.style.display = "none";
+    document.body.offsetWidth;
+    nextFrames(2, () => {
+        canvas.style.display = "block";
+        nextFrames(2, () => {
+            if (window.testRunner)
+                testRunner.notifyDone();
+        });
+    });
+});
+</script>
+</body>
+</html>

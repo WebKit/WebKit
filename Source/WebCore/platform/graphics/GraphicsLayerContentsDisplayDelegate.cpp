@@ -68,7 +68,7 @@ void GraphicsLayerContentsDisplayDelegate::clearTargetLayer(CoordinatedPlatformL
 }
 
 #if !USE(TEXTURE_MAPPER)
-RefPtr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegate::takeDisplayBuffer()
+RefPtr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegate::displayBuffer()
 {
     return nullptr;
 }

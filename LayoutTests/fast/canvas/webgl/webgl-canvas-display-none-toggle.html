@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="fuzzy" content="maxDifference=0-128; totalPixels=0-600">
+<style>
+canvas { display: block; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<canvas id="preserved" width="200" height="100"></canvas>
+<canvas id="default" width="200" height="100"></canvas>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+function nextFrames(count, callback) {
+    if (!count)
+        return callback();
+    requestAnimationFrame(() => nextFrames(count - 1, callback));
+}
+
+function draw(canvas, attributes) {
+    const gl = canvas.getContext("webgl", attributes);
+    gl.clearColor(0, 0, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(50, 25, 100, 50);
+    gl.clearColor(1, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+const canvases = [document.getElementById("preserved"), document.getElementById("default")];
+draw(canvases[0], { preserveDrawingBuffer: true });
+draw(canvases[1], { });
+
+nextFrames(2, () => {
+    canvases.forEach(canvas => canvas.style.display = "none");
+    document.body.offsetWidth;
+    nextFrames(2, () => {
+        canvases.forEach(canvas => canvas.style.display = "block");
+        nextFrames(2, () => {
+            if (window.testRunner)
+                testRunner.notifyDone();
+        });
+    });
+});
+</script>
+</body>
+</html>

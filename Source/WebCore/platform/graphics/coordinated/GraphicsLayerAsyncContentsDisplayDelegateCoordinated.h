@@ -58,6 +58,10 @@ private:
 #endif
     void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
 
+#if USE(SKIA)
+    void setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>&) override;
+#endif
+
     bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect) override;
     bool needsFrame() override;
 

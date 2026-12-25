@@ -5195,7 +5195,7 @@ bool WebGLRenderingContextBase::commitToPlaceholder(PlaceholderRenderingContextS
     if (!delegate || !source.acceptsDisplayBuffer())
         return false;
     // Only a dma-buf stays valid when the context goes away while the compositor still shows the buffer.
-    auto buffer = delegate->takeDisplayBuffer();
+    auto buffer = delegate->displayBuffer();
     if (!buffer || buffer->type() != CoordinatedPlatformLayerBuffer::Type::DMABuf)
         return false;
     Ref canvas = canvasBase();
