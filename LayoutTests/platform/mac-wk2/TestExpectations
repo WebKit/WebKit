@@ -1322,6 +1322,7 @@ webkit.org/b/320158 [ x86_64 ] imported/w3c/web-platform-tests/html/canvas/offsc
 webkit.org/b/320158 [ x86_64 ] imported/w3c/web-platform-tests/html/canvas/offscreen/color-type/2d.color.type.float16.transform.html [ Failure ]
 webkit.org/b/320158 [ x86_64 ] imported/w3c/web-platform-tests/html/canvas/offscreen/color-type/2d.color.type.float16.transform.worker.html [ Failure ]
 # HAVE(SUPPORT_HDR_DISPLAY_APIS) needed to draw EDR values out of a gain-map image, it's absent on Sequoia.
+[ Sequoia ] compositing/hdr/hdr-gain-map-base-color-space.html [ Skip ]
 [ Sequoia ] fast/canvas/hdr/float16-canvas-drawimage-image-accelerated.html [ Skip ]
 [ Sequoia ] fast/canvas/hdr/float16-canvas-drawimage-image-accelerated-display-p3.html [ Skip ]
 [ Sequoia ] fast/canvas/hdr/float16-canvas-drawimage-image-accelerated-no-gpu-process.html [ Skip ]
