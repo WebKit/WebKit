@@ -1369,6 +1369,17 @@ void WebPage::createRemoteSubframe(WebCore::FrameIdentifier parentID, WebCore::F
     RefPtr parentFrame = WebProcess::singleton().webFrame(parentID);
     if (!parentFrame || parentFrame->page() != this)
         return;
+
+    if (!parentFrame->coreRemoteFrame()) {
+        WEBPAGE_RELEASE_LOG(SiteIsolation, "createRemoteSubframe: ignoring child %" PRIu64 " of frame %" PRIu64 ", which is no longer remote in this process", newChildID.toUInt64(), parentID.toUInt64());
+        return;
+    }
+
+    if (WebProcess::singleton().webFrame(newChildID)) {
+        WEBPAGE_RELEASE_LOG(SiteIsolation, "createRemoteSubframe: ignoring duplicate child %" PRIu64 " of frame %" PRIu64, newChildID.toUInt64(), parentID.toUInt64());
+        return;
+    }
+
     WebFrame::createRemoteSubframe(*this, *parentFrame, newChildID, newChildFrameName, std::nullopt, hostingProcessID, WTF::move(frameTreeSyncData));
 }
 
@@ -2890,10 +2901,9 @@ void WebPage::loadRequest(LoadParameters&& loadParameters)
     WEBPAGE_RELEASE_LOG_FORWARDABLE(Loading, WebPageLoadRequest, loadParameters.navigationID ? loadParameters.navigationID->object().toUInt64() : 0, static_cast<unsigned>(loadParameters.shouldTreatAsContinuingLoad), loadParameters.request.isAppInitiated(), loadParameters.existingNetworkResourceLoadIdentifierToResume ? loadParameters.existingNetworkResourceLoadIdentifierToResume->toUInt64() : 0);
 
     RefPtr frame = loadParameters.frameIdentifier ? WebProcess::singleton().webFrame(*loadParameters.frameIdentifier) : m_mainFrame.ptr();
-    if (!frame) {
-        ASSERT_NOT_REACHED();
+    // With Site Isolation, the frame can be removed while this message is on its way.
+    if (!frame)
         return;
-    }
     RefPtr localFrame = frame->coreLocalFrame() ? frame->coreLocalFrame() : frame->provisionalFrame();
     if (!localFrame) {
         ASSERT_NOT_REACHED();
