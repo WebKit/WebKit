@@ -29,6 +29,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class WKProcessPool;
+@class WKWebsiteDataStore;
 @protocol WKURLSchemeHandler;
 
 WK_CLASS_AVAILABLE(macos(12.0))
@@ -59,6 +60,13 @@ WK_CLASS_AVAILABLE(macos(12.0))
  If unspecified, all Web Inspector instances will use a private group identifier that is separate from web content.
 */
 @property (nonatomic, copy, nullable) NSString *groupIdentifier;
+
+/*! @abstract The website data store that holds Web Inspector's own storage, such as its settings.
+ @discussion If unspecified, Web Inspector uses the browser's persistent data store. If this is a
+ non-persistent data store, Web Inspector's settings and its docking state start from their defaults
+ and are not saved.
+*/
+@property (nonatomic, strong, nullable) WKWebsiteDataStore *websiteDataStore WK_API_AVAILABLE(macos(WK_MAC_TBA));
 @end
 
 NS_ASSUME_NONNULL_END

@@ -1762,6 +1762,32 @@ void Session::consumeUserActivation(Function<void(CommandResult&&)>&& completion
     });
 }
 
+void Session::inspectBrowsingContext(std::optional<bool> enableSelfTesting, Function<void(CommandResult&&)>&& completionHandler)
+{
+    if (!m_currentBrowsingContext) {
+        completionHandler(CommandResult::fail(CommandResult::ErrorCode::NoSuchWindow));
+        return;
+    }
+
+    handleUserPrompts([this, protectedThis = Ref { *this }, enableSelfTesting, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
+        if (result.isError()) {
+            completionHandler(WTF::move(result));
+            return;
+        }
+        auto parameters = JSON::Object::create();
+        parameters->setString("handle"_s, uncheckedTopLevelBrowsingContext().impl());
+        if (enableSelfTesting)
+            parameters->setBoolean("enableSelfTesting"_s, *enableSelfTesting);
+        m_host->sendCommandToBackend("inspectBrowsingContext"_s, WTF::move(parameters), [protectedThis, completionHandler = WTF::move(completionHandler)](SessionHost::CommandResponse&& response) {
+            if (response.isError) {
+                completionHandler(CommandResult::fail(WTF::move(response.responseObject)));
+                return;
+            }
+            completionHandler(CommandResult::success());
+        });
+    });
+}
+
 void Session::getComputedLabel(const String& elementID, Function<void(CommandResult&&)>&& completionHandler)
 {
     if (!m_currentBrowsingContext) {
