@@ -1,0 +1,59 @@
+<!-- webkit-test-runner [ useFlexibleViewport=true textExtractionEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<head>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<button id="contact&#10;form"><svg width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></button>
+<button id="search&#13;button"><svg width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></button>
+<button class="settings&#10;button&#9;toggle"><svg width="16" height="16"><path d="M3 13 L11 5 L13 7 L5 15 Z"></path></svg></button>
+<p><img src="../images/resources/green-256x256.jpg" width="16" height="16" alt="First line&#10;second line&#13;third line"></p>
+<select>
+    <option value="first&#13;&#13;option" label="First&#13;option" selected>First option</option>
+    <option value="second&#13;&#10;option">Second option</option>
+</select>
+<script>
+function createResultDiv(text) {
+    let div = document.createElement("div");
+    div.textContent = text;
+    div.style.whiteSpace = "pre";
+    return div;
+}
+
+addEventListener("load", async () => {
+    if (!window.testRunner)
+        return;
+
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    const resultDivs = [];
+    for (let outputFormat of ["markdown", "text-tree", "html"]) {
+        for (let includeSelectOptions of [false, true]) {
+            if (outputFormat == "markdown" && includeSelectOptions)
+                continue;
+
+            const debugText = await UIHelper.requestDebugText({
+                normalize: true,
+                includeRects: false,
+                includeURLs: false,
+                includeSelectOptions,
+                nodeIdentifierInclusion: "none",
+                eventListenerCategories: ["none"],
+                outputFormat,
+            });
+            resultDivs.push(createResultDiv(`--- ${outputFormat}${includeSelectOptions ? " (with select options)" : ""}`));
+            resultDivs.push(createResultDiv(debugText.replace(/\r/g, " ")));
+            resultDivs.push(createResultDiv("\n"));
+        }
+    }
+
+    document.body.replaceChildren(...resultDivs);
+    testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

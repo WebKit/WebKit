@@ -341,6 +341,11 @@ static String escapeString(const String& string)
     return result;
 }
 
+static String escapeAttributeValue(const String& value)
+{
+    return escapeString(trimAndSimplifyWhitespace(value));
+}
+
 static String escapeStringForHTML(const String& string)
 {
     auto result = string;
@@ -350,6 +355,7 @@ static String escapeStringForHTML(const String& string)
     result = makeStringByReplacingAll(result, '>', "&gt;"_s);
     // FIXME: Consider representing hard line breaks using <br>.
     result = makeStringByReplacingAll(result, '\n', " "_s);
+    result = makeStringByReplacingAll(result, '\r', " "_s);
     result = makeStringByReplacingAll(result, '\'', "&#39;"_s);
     result = makeStringByReplacingAll(result, '"', "&quot;"_s);
     result = makeStringByReplacingAll(result, '\0', "\\0"_s);
@@ -1215,17 +1221,17 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(TextExtractionAggregator);
 
 static String redactedAndEscaped(const TextExtractionAggregator& aggregator, const String& value)
 {
-    return escapeString(aggregator.redactedText(value));
+    return escapeAttributeValue(aggregator.redactedText(value));
 }
 
 static String redactedAndEscapedForHTML(const TextExtractionAggregator& aggregator, const String& value)
 {
-    return escapeStringForHTML(aggregator.redactedText(value));
+    return escapeStringForHTML(trimAndSimplifyWhitespace(aggregator.redactedText(value)));
 }
 
 static String redactedAndEscapedForMarkdown(const TextExtractionAggregator& aggregator, const String& value)
 {
-    return escapeStringForMarkdown(aggregator.redactedText(value));
+    return escapeStringForMarkdown(trimAndSimplifyWhitespace(aggregator.redactedText(value)));
 }
 
 static Vector<String> eventListenerTypesToStringArray(OptionSet<TextExtraction::EventListenerCategory> eventListeners)
@@ -1869,7 +1875,7 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
     }
 
     if (!item.accessibilityRole.isEmpty() && !(streamlined && roleIsImpliedByItemType(item)) && !roleIsEmittedAsItemName(item, aggregator)) {
-        auto role = makeString("role="_s, quoteValue(escapeString(item.accessibilityRole), streamlined));
+        auto role = makeString("role="_s, quoteValue(escapeAttributeValue(item.accessibilityRole), streamlined));
         parts.append(role);
         cachedParts.append(WTF::move(role));
     }
@@ -1934,12 +1940,13 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
     if (aggregator.useTextTreeOutput() || aggregator.useHTMLOutput()) {
         auto [classes, idValue] = recognizedClassesAndIdForItem(item);
         if (!classes.isEmpty()) {
-            auto token = makeString("class="_s, quoteValue(makeStringByJoining(borrow(classes)->span(), " "_s), streamlined));
+            auto escapedClasses = classes.map(escapeString);
+            auto token = makeString("class="_s, quoteValue(makeStringByJoining(borrow(escapedClasses)->span(), " "_s), streamlined));
             parts.append(token);
             cachedParts.append(WTF::move(token));
         }
         if (!idValue.isEmpty()) {
-            auto token = makeString("id="_s, quoteValue(idValue, streamlined));
+            auto token = makeString("id="_s, quoteValue(escapeAttributeValue(idValue), streamlined));
             parts.append(token);
             cachedParts.append(WTF::move(token));
         }
@@ -2177,7 +2184,7 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
                     attributes.append(makeString("autocomplete='"_s, formData.autocomplete, '\''));
 
                 if (!formData.name.isEmpty())
-                    attributes.append(makeString("name='"_s, escapeString(formData.name), '\''));
+                    attributes.append(makeString("name='"_s, escapeAttributeValue(formData.name), '\''));
 
                 if (attributes.isEmpty())
                     parts.append(makeString('<', item.nodeName.convertToASCIILowercase(), '>'));
@@ -2190,7 +2197,7 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
                     appendBoth(makeString("autocomplete="_s, quoteValue(formData.autocomplete, streamlined)));
 
                 if (!formData.name.isEmpty())
-                    appendBoth(makeString("name="_s, quoteValue(escapeString(formData.name), streamlined)));
+                    appendBoth(makeString("name="_s, quoteValue(escapeAttributeValue(formData.name), streamlined)));
             }
             aggregator.addResult(line, WTF::move(parts), WTF::move(cachedParts));
         },
@@ -2216,7 +2223,7 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
                     attributes.append(makeString("pattern='"_s, escapeString(controlData.pattern), '\''));
 
                 if (!controlData.name.isEmpty())
-                    attributes.append(makeString("name='"_s, escapeString(controlData.name), '\''));
+                    attributes.append(makeString("name='"_s, escapeAttributeValue(controlData.name), '\''));
 
                 if (shouldIncludeFormControlValue(controlData, item))
                     attributes.append(makeString("value='"_s, redactedAndEscaped(aggregator, controlData.value), '\''));
@@ -2294,10 +2301,10 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
                     appendBoth(makeString("pattern="_s, quoteValue(escapeString(controlData.pattern), streamlined)));
 
                 if (!controlData.name.isEmpty())
-                    appendBoth(makeString("name="_s, quoteValue(escapeString(controlData.name), streamlined)));
+                    appendBoth(makeString("name="_s, quoteValue(escapeAttributeValue(controlData.name), streamlined)));
 
                 if (shouldIncludeFormControlValue(controlData, item))
-                    appendBoth(makeString("value="_s, quoteValue(redactedAndEscaped(aggregator, trimAndSimplifyWhitespace(controlData.value)), streamlined)));
+                    appendBoth(makeString("value="_s, quoteValue(redactedAndEscaped(aggregator, controlData.value), streamlined)));
 
                 if (auto minLength = controlData.minLength)
                     appendBoth(makeString("minlength="_s, *minLength));
