@@ -1,0 +1,6 @@
+
+PASS Ink inside the advance gives a negative actualBoundingBoxLeft and an actualBoundingBoxRight below the width
+PASS Right-to-left text uses the glyph that is visually first for the left edge
+PASS Left-to-right text in a right-to-left canvas keeps its visual order
+PASS Glyphs with no ink do not extend the box
+
