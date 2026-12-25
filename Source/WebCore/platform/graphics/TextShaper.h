@@ -31,6 +31,8 @@
 #include <WebCore/TextFlags.h>
 #include <WebCore/WritingMode.h>
 #include <wtf/ForbidHeapAllocation.h>
+#include <wtf/RefPtr.h>
+#include <wtf/ScopedLambda.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -47,6 +49,7 @@ struct PrecomposedCluster {
 };
 
 struct ShapedGlyphRun {
+    RefPtr<const Font> font;
     Vector<Glyph, 64> glyphs;
     Vector<FloatSize, 64> advances;
     Vector<FloatPoint, 64> origins;
@@ -56,6 +59,8 @@ struct ShapedGlyphRun {
     unsigned stringEnd { 0 };
     bool isLTR { true };
 };
+
+using ShapedGlyphRuns = Vector<ShapedGlyphRun, 1, CrashOnOverflow, 4>;
 
 class TextShaper {
     WTF_FORBID_HEAP_ALLOCATION;
@@ -77,22 +82,13 @@ public:
         ~SubstitutedFont() = default;
     };
 
-    class Client {
-    public:
-        virtual ShapedGlyphRun& createRun() = 0;
-        virtual void didShapeRun(ShapedGlyphRun&, const SubstitutedFont*) = 0;
-
-    protected:
-        ~Client() = default;
-    };
-
     TextShaper(const FontDescription& fontDescription, const Parameters& parameters)
         : m_fontDescription(fontDescription)
         , m_parameters(parameters)
     {
     }
 
-    void shape(const Font&, std::span<const char16_t> characters, bool allowsPlatformFontFallback, std::span<const PrecomposedCluster>, Client&) const;
+    void shape(const Font&, std::span<const char16_t> characters, bool allowsPlatformFontFallback, std::span<const PrecomposedCluster>, ShapedGlyphRuns&, NOESCAPE const ScopedLambda<void(ShapedGlyphRun&, const SubstitutedFont&)>& didSubstituteFont) const;
 
 private:
     const FontDescription& m_fontDescription;

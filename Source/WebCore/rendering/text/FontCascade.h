@@ -132,7 +132,7 @@ public:
     NODELETE inline const Font* cachedPrimaryFont() const; // Defined in FontCascadeInlines.h
     inline const FontRanges& fallbackRangesAt(FontCascadeFonts&, unsigned) const; // Defined in FontCascadeInlines.h
     WEBCORE_EXPORT GlyphData glyphDataForCharacter(char32_t, bool mirror, FontVariant = FontVariant::Auto, std::optional<ResolvedEmojiPolicy> = std::nullopt) const;
-    bool canUseSimplifiedTextMeasuring(char32_t, FontVariant, const Font&) const;
+    WEBCORE_EXPORT bool canUseSimplifiedTextMeasuring(char32_t, FontVariant, const Font&) const;
 
     // Sets matchedPrecomposedCharacter when the font was chosen for the precomposed character that the sequence is canonically equivalent to.
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
@@ -146,11 +146,12 @@ public:
     unsigned generation() const { return m_generation; }
 
     std::pair<float, float> verticalGlyphBounds(const TextRun&) const;
+    Vector<float> glyphAdvancesByCharacter(const TextRun&) const;
 
     WEBCORE_EXPORT ShapedText layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
 
 private:
-    ShapedText layoutSimpleText(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
+    ShapedText layoutTextWithoutCache(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
     float width(CodePath, const TextRun&, GlyphOverflow* = nullptr) const;
     WEBCORE_EXPORT float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
@@ -161,10 +162,6 @@ private:
 
     const Font* fontForEmphasisMark(const AtomString&) const;
 
-    ShapedText layoutComplexText(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
-
-    friend struct WidthIterator;
-    friend class ComplexTextController;
     friend class FontCascadeFonts;
 
 public:

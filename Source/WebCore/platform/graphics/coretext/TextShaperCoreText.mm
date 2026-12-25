@@ -61,10 +61,20 @@ static std::span<const CGSize> CTRunGetAdvancesSpan(CTRunRef ctRun)
     return unsafeMakeSpan(baseAdvances, CTRunGetGlyphCount(ctRun));
 }
 
+static FloatSize flipped(CGSize size)
+{
+    return FloatSize(size.width, -size.height);
+}
+
+static FloatPoint flipped(CGPoint point)
+{
+    return FloatPoint(point.x, -point.y);
+}
+
 static void fillShapedGlyphRun(ShapedGlyphRun& run, CTRunRef ctRun, std::span<const unsigned> originalIndices)
 {
     unsigned glyphCount = CTRunGetGlyphCount(ctRun);
-    run.initialAdvance = FloatSize(CTRunGetInitialAdvance(ctRun));
+    run.initialAdvance = flipped(CTRunGetInitialAdvance(ctRun));
     run.isLTR = !(CTRunGetStatus(ctRun) & kCTRunStatusRightToLeft);
 
     auto coreTextIndicesSpan = CTRunGetStringIndicesPtrSpan(ctRun);
@@ -93,23 +103,23 @@ static void fillShapedGlyphRun(ShapedGlyphRun& run, CTRunRef ctRun, std::span<co
         Vector<CGSize, 64> baseAdvances(glyphCount);
         Vector<CGPoint, 64> glyphOrigins(glyphCount);
         CTRunGetBaseAdvancesAndOrigins(ctRun, CFRangeMake(0, 0), baseAdvances.mutableSpan().data(), glyphOrigins.mutableSpan().data());
-        run.advances = Vector<FloatSize, 64>(glyphCount, [&](size_t i) {
-            return FloatSize(baseAdvances[i]);
+        run.advances = Vector<FloatSize, 64>::map(baseAdvances, [](auto& advance) {
+            return flipped(advance);
         });
-        run.origins = Vector<FloatPoint, 64>(glyphCount, [&](size_t i) {
-            return FloatPoint(glyphOrigins[i]);
+        run.origins = Vector<FloatPoint, 64>::map(glyphOrigins, [](auto& origin) {
+            return flipped(origin);
         });
     } else {
-        if (auto baseAdvancesSpan = CTRunGetAdvancesSpan(ctRun); baseAdvancesSpan.data())
-            run.advances = baseAdvancesSpan;
-        else {
-            Vector<CGSize, 64> baseAdvancesVector;
-            baseAdvancesVector.grow(glyphCount);
-            CTRunGetAdvances(ctRun, CFRangeMake(0, 0), baseAdvancesVector.mutableSpan().data());
-            run.advances = Vector<FloatSize, 64>(glyphCount, [&](size_t i) {
-                return FloatSize(baseAdvancesVector[i]);
-            });
+        auto baseAdvancesSpan = CTRunGetAdvancesSpan(ctRun);
+        Vector<CGSize, 64> baseAdvances;
+        if (!baseAdvancesSpan.data()) {
+            baseAdvances.grow(glyphCount);
+            CTRunGetAdvances(ctRun, CFRangeMake(0, 0), baseAdvances.mutableSpan().data());
+            baseAdvancesSpan = baseAdvances.span();
         }
+        run.advances = Vector<FloatSize, 64>::map(baseAdvancesSpan, [](auto& advance) {
+            return flipped(advance);
+        });
     }
 
     auto runRange = CTRunGetStringRange(ctRun);
@@ -242,7 +252,7 @@ static Vector<unsigned, 64> replacePrecomposedClusters(std::span<const char16_t>
     return originalIndices;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> originalCharacters, bool allowsPlatformFontFallback, std::span<const PrecomposedCluster> precomposedClusters, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> originalCharacters, bool allowsPlatformFontFallback, std::span<const PrecomposedCluster> precomposedClusters, ShapedGlyphRuns& runs, NOESCAPE const ScopedLambda<void(ShapedGlyphRun&, const SubstitutedFont&)>& didSubstituteFont) const
 {
     auto characters = originalCharacters;
     Vector<char16_t, 64> charactersToShape;
@@ -308,7 +318,8 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> originalChara
 
         LOG_WITH_STREAM(TextShaping, stream << "Run " << r << ":");
 
-        auto& run = client.createRun();
+        runs.constructAndAppend();
+        auto& run = runs.last();
         fillShapedGlyphRun(run, ctRun.get(), originalIndices.span());
 
         // Without platform fallback, CoreText's font fallback is disabled, so every run uses the font.
@@ -319,12 +330,12 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> originalChara
             auto runFontEqualityObject = FontPlatformData::objectForEqualityCheck(runCTFont.get());
             if (!safeCFEqual(runFontEqualityObject.get(), font.platformData().objectForEqualityCheck().get())) {
                 CoreTextSubstitutedFont substitutedFont { runCTFont.get(), WTF::move(runFontEqualityObject) };
-                client.didShapeRun(run, &substitutedFont);
+                didSubstituteFont(run, substitutedFont);
                 continue;
             }
         }
 
-        client.didShapeRun(run, nullptr);
+        run.font = &font;
     }
 }
 

@@ -148,7 +148,7 @@ static Vector<unsigned, 64> stringIndicesFromClusters(const Vector<WORD>& cluste
         auto endStringIndex = stringIndex;
         auto endGlyphIterator = !finish ? stringIndicesRange.fromIndex(clusters[endStringIndex]) : stringIndicesRange.end();
 
-        // ComplexTextController::adjustGlyphsAndAdvances replaces glyphs pointing to space characters with space glyphs.
+        // ComplexTextBuilder::buildFromGlyphRuns() replaces glyphs pointing to space characters with space glyphs.
         // stringIndices should point to non-space characters if available.
         auto targetStringIndex = startStringIndex;
         for (auto s = startStringIndex; s < endStringIndex; s++) {
@@ -170,7 +170,7 @@ static Vector<unsigned, 64> stringIndicesFromClusters(const Vector<WORD>& cluste
     return stringIndices;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std::span<const PrecomposedCluster>, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std::span<const PrecomposedCluster>, ShapedGlyphRuns& runs, NOESCAPE const ScopedLambda<void(ShapedGlyphRun&, const SubstitutedFont&)>&) const
 {
     Vector<SCRIPT_ITEM> items(6);
     int numItems = 0;
@@ -235,7 +235,9 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std
         if (FAILED(placeResult) || glyphs.isEmpty())
             continue;
 
-        auto& run = client.createRun();
+        runs.constructAndAppend();
+        auto& run = runs.last();
+        run.font = &font;
         run.advances.reserveCapacity(glyphs.size());
         run.origins.reserveCapacity(glyphs.size());
 
@@ -243,7 +245,7 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std
             const float cLogicalScale = cWindowsFontScaleFactor;
             float advance = advances[k] / cLogicalScale;
             float offsetX = offsets[k].du / cLogicalScale;
-            float offsetY = offsets[k].dv / cLogicalScale;
+            float offsetY = -offsets[k].dv / cLogicalScale;
 
             run.advances.append({ advance, 0 });
             run.origins.append({ offsetX, offsetY });
@@ -256,7 +258,6 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> cp, bool, std
         run.initialAdvance = toFloatSize(run.origins[0]);
         run.stringBegin = item.iCharPos;
         run.stringEnd = items[i + 1].iCharPos;
-        client.didShapeRun(run, nullptr);
     }
 }
 

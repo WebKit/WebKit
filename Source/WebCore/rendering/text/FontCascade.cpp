@@ -24,7 +24,8 @@
 #include "config.h"
 #include "FontCascade.h"
 
-#include "ComplexTextController.h"
+#include "ComplexTextBuilder.h"
+#include "ControlCharacterDisplay.h"
 #include "FloatRect.h"
 #include "FontCache.h"
 #include "FontCascadeCache.h"
@@ -34,8 +35,8 @@
 #include "GlyphBuffer.h"
 #include "GraphicsContext.h"
 #include "LayoutRect.h"
+#include "SimpleTextBuilder.h"
 #include "TextRun.h"
-#include "WidthIterator.h"
 #include <unicode/uchar.h>
 #include <wtf/MainThread.h>
 #include <wtf/MathExtras.h>
@@ -203,7 +204,7 @@ ShapedText FontCascade::layoutText(const TextRun& run, unsigned from, unsigned t
         }
     }
 
-    auto shapedText = codePathForShaping(run) == CodePath::Complex ? layoutComplexText(run, forTextEmphasis) : layoutSimpleText(run, forTextEmphasis);
+    auto shapedText = layoutTextWithoutCache(run, forTextEmphasis);
     if (isWholeRun)
         return shapedText;
     return shapedText.subrange(from, to - from);
@@ -266,20 +267,9 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
 
 float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
-    if (codePathToUse == CodePath::Complex) {
-        ComplexTextController controller(*this, run, true);
-        if (glyphOverflow)
-            controller.expandGlyphOverflow(*glyphOverflow);
-        return controller.totalAdvance().width();
-    }
-
-    WidthIterator it(*this, run, glyphOverflow);
-    GlyphBuffer glyphBuffer;
-    it.advance(run.length(), glyphBuffer);
-    it.finalize(glyphBuffer);
-    if (glyphOverflow)
-        it.expandGlyphOverflow(*glyphOverflow);
-    return it.runWidthSoFar();
+    if (codePathToUse == CodePath::Complex)
+        return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Natural, ForTextEmphasis::No, glyphOverflow).width;
+    return SimpleTextBuilder::build(*this, run, ForTextEmphasis::No, glyphOverflow).totalWidth();
 }
 
 NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDirection textDirection, DirectionalOverride directionalOverride, GlyphGeometryCacheEntry* cacheEntry) const
@@ -293,7 +283,7 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
         } };
         result = width(CodePath::Complex, run);
     } else {
-        // Like WidthIterator, the simple path shapes by direction alone.
+        // Like SimpleTextBuilder, the simple path shapes by direction alone.
         GlyphBuffer glyphBuffer;
         Ref font = primaryFont();
 
@@ -381,6 +371,21 @@ std::optional<char32_t> FontCascade::capitalForSynthesizedSmallCaps(char32_t cha
     return protect(m_fonts)->capitalForSynthesizedSmallCaps(character, m_fontDescription, protect(fontSelector()));
 }
 
+static bool canMeasureUsingOnlyGlyphWidth(char32_t character)
+{
+    switch (controlCharacterDisplay(character)) {
+    case ControlCharacterDisplay::SpaceGlyph:
+        return true;
+    case ControlCharacterDisplay::Invisible:
+    case ControlCharacterDisplay::Deleted:
+    case ControlCharacterDisplay::MissingGlyph:
+        return false;
+    case ControlCharacterDisplay::Normal:
+        break;
+    }
+    return character != noBreakSpace && character != mediumShade && character < HiraganaLetterSmallA;
+}
+
 bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant fontVariant, const Font& primaryFont) const
 {
     bool isCacheable = fontVariant == FontVariant::Auto && isLatin1(character);
@@ -392,7 +397,7 @@ bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant 
             return m_canUseSimplifiedTextMeasuringForAutoVariantCache.get(baseIndex + 1);
     }
 
-    bool result = WidthIterator::characterCanUseSimplifiedTextMeasuring(character);
+    bool result = canMeasureUsingOnlyGlyphWidth(character);
     if (result) {
         constexpr bool mirror = false;
         auto glyphData = glyphDataForCharacter(character, mirror, fontVariant);
@@ -894,66 +899,21 @@ float FontCascade::floatEmphasisMarkHeight(const AtomString& mark) const
     return { };
 }
 
-ShapedText FontCascade::layoutSimpleText(const TextRun& run, ForTextEmphasis forTextEmphasis) const
+ShapedText FontCascade::layoutTextWithoutCache(const TextRun& run, ForTextEmphasis forTextEmphasis) const
 {
-    ShapedText result {
-        .textLength = run.length(),
-        .direction = run.direction(),
-    };
-
-    WidthIterator it(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
-    it.advance(run.length(), result.glyphBuffer);
-
-    if (result.glyphBuffer.isEmpty())
-        return result;
-
-    result.width = it.runWidthSoFar();
-    it.finalize(result.glyphBuffer);
-    result.spaceToLeftOfGlyphsInRTL = it.runWidthSoFar() - result.width;
-
-    // The glyph buffer is currently in logical order,
-    // but we need to return the results in visual order.
-    if (run.rtl())
-        result.glyphBuffer.reverse(0, result.glyphBuffer.size());
-
-    return result;
-}
-
-ShapedText FontCascade::layoutComplexText(const TextRun& run, ForTextEmphasis forTextEmphasis) const
-{
-    ShapedText result {
-        .textLength = run.length(),
-        .direction = run.direction(),
-    };
-
-    ComplexTextController controller(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
-    controller.advance(run.length(), &result.glyphBuffer, &result.layoutAdvancesIfDifferent);
-
-    if (result.glyphBuffer.isEmpty())
-        return result;
-
-    result.width = controller.runWidthSoFar();
-    if (std::ranges::equal(result.layoutAdvancesIfDifferent, result.glyphBuffer.advances(), { }, { }, [](auto advance) { return WebCore::width(advance); }))
-        result.layoutAdvancesIfDifferent.clear();
-
-    if (run.rtl()) {
-        // Exploit the fact that the sum of the paint advances is equal to
-        // the sum of the layout advances.
-        FloatSize initialAdvance = controller.totalAdvance();
-        for (unsigned i = 0; i < result.glyphBuffer.size(); ++i)
-            initialAdvance -= WebCore::size(result.glyphBuffer.advanceAt(i));
-        // FIXME: Shouldn't we subtract the other initial advance?
-        result.glyphBuffer.reverse(0, result.glyphBuffer.size());
-        result.layoutAdvancesIfDifferent.reverse();
-        result.glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(initialAdvance));
-    }
-
-    return result;
+    if (codePathForShaping(run) == CodePath::Complex)
+        return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Run, forTextEmphasis);
+    return SimpleTextBuilder::build(*this, run, forTextEmphasis);
 }
 
 std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run) const
 {
     return layoutText(run, 0, run.length()).verticalGlyphBounds();
+}
+
+Vector<float> FontCascade::glyphAdvancesByCharacter(const TextRun& run) const
+{
+    return layoutText(run, 0, run.length()).glyphAdvancesByCharacter();
 }
 
 void FontCascade::adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun& run, LayoutRect& selectionRect, unsigned from, unsigned to) const

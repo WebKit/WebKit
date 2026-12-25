@@ -160,8 +160,8 @@ static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const F
         if (font.isZeroWidthSpaceGlyph(glyph) || !font.platformData().size())
             continue;
 
-        run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
-        run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
+        run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), -harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
+        run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), -harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
     }
     run.initialAdvance = toFloatSize(run.origins[0]);
 }
@@ -277,7 +277,7 @@ static hb_script_t findScriptForVerticalGlyphSubstitution(hb_face_t* face)
     return HB_SCRIPT_INVALID;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster>, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster>, ShapedGlyphRuns& runs, NOESCAPE const ScopedLambda<void(ShapedGlyphRun&, const SubstitutedFont&)>&) const
 {
     // HarfBuzz composes a cluster when it shapes, so the precomposed clusters are not needed.
     Vector<HBRun> runList;
@@ -349,9 +349,10 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> characters, b
         hb_buffer_add_utf16(buffer.get(), reinterpret_cast<const uint16_t*>(characters.data()), characters.size(), run.startIndex, run.endIndex - run.startIndex);
 
         hb_shape(harfBuzzFont.get(), buffer.get(), features.isEmpty() ? nullptr : features.span().data(), features.size());
-        auto& shapedRun = client.createRun();
+        runs.constructAndAppend();
+        auto& shapedRun = runs.last();
+        shapedRun.font = &font;
         fillShapedGlyphRun(shapedRun, buffer.get(), font, run.startIndex, run.endIndex);
-        client.didShapeRun(shapedRun, nullptr);
         hb_buffer_reset(buffer.get());
     }
 }

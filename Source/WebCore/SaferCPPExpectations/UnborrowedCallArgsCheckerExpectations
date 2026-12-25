@@ -200,7 +200,6 @@ rendering/paint/TextDecorationPainter.cpp
 rendering/shapes/BoxLayoutShape.cpp
 rendering/shapes/PathLayoutShape.cpp
 rendering/svg/SVGPathFromElement.cpp
-rendering/text/ComplexTextController.cpp
 style/PropertyCascade.cpp
 style/RuleSetBuilder.cpp
 style/StyleDocumentScope.cpp

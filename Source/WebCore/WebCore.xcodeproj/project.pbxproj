@@ -3232,6 +3232,7 @@
 		7C5266981F1B0302000F068B /* StringAdaptors.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5266961F1B02FC000F068B /* StringAdaptors.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C57BFE71EDE2F6100534A48 /* JSDOMAbstractOperations.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C57BFE61EDE2F5B00534A48 /* JSDOMAbstractOperations.h */; };
 		7C5E100B2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */; };
+		7C5E100E2F9A4D1100E3B0A1 /* ClusterFontRuns.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */; };
 		7C5E10032F9A4D1100E3B0A1 /* TextExpansion.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10062F9A4D1100E3B0A1 /* GlyphPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5E10082F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10072F9A4D1100E3B0A1 /* GlyphBoundsAccumulator.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3837,7 +3838,7 @@
 		9392F1420AD185F400691BD4 /* RenderCounter.h in Headers */ = {isa = PBXBuildFile; fileRef = 9392F1410AD185F400691BD4 /* RenderCounter.h */; };
 		9392F14C0AD1861B00691BD4 /* CounterNode.h in Headers */ = {isa = PBXBuildFile; fileRef = 9392F14B0AD1861B00691BD4 /* CounterNode.h */; };
 		9393E600151A99F200066F06 /* CSSImageSetValue.h in Headers */ = {isa = PBXBuildFile; fileRef = 9393E5FE151A99F200066F06 /* CSSImageSetValue.h */; };
-		939B02EF0EA2DBC400C54570 /* WidthIterator.h in Headers */ = {isa = PBXBuildFile; fileRef = 939B02ED0EA2DBC400C54570 /* WidthIterator.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		939B02EF0EA2DBC400C54570 /* SimpleTextBuilder.h in Headers */ = {isa = PBXBuildFile; fileRef = 939B02ED0EA2DBC400C54570 /* SimpleTextBuilder.h */; };
 		939C0D272564E47F00B3211B /* SpeechRecognizer.h in Headers */ = {isa = PBXBuildFile; fileRef = 939C0D2125648C3900B3211B /* SpeechRecognizer.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		939C0D2B2564E7F300B3211B /* MediaUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 939C0D292564E7F200B3211B /* MediaUtilities.h */; };
 		93A0482825495506000AC462 /* SpeechRecognitionProvider.h in Headers */ = {isa = PBXBuildFile; fileRef = 93A0482625495500000AC462 /* SpeechRecognitionProvider.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -5887,7 +5888,7 @@
 		C2E1F43F1D6254E10094625C /* BreakablePositions.h in Headers */ = {isa = PBXBuildFile; fileRef = BCEA4816097D93020094C9E4 /* BreakablePositions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C2E38EFE1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h in Headers */ = {isa = PBXBuildFile; fileRef = C2E38EFC1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h */; };
 		C2E38F021E84573500CA3ADF /* CSSFontStyleRangeValue.h in Headers */ = {isa = PBXBuildFile; fileRef = C2E38F001E84573500CA3ADF /* CSSFontStyleRangeValue.h */; };
-		C2F4E78C1E45C3EF006D7105 /* ComplexTextController.h in Headers */ = {isa = PBXBuildFile; fileRef = C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		C2F4E78C1E45C3EF006D7105 /* ComplexTextBuilder.h in Headers */ = {isa = PBXBuildFile; fileRef = C2F4E7891E45AEDF006D7105 /* ComplexTextBuilder.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C32C3C13E0BCFF77A48A8248 /* Volume3-RTL.svg in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 8D4BE1481A86E83B4B84198A /* Volume3-RTL.svg */; platformFilters = (macos, ); };
 		C330A22313EC196B0000B45B /* ColorChooser.h in Headers */ = {isa = PBXBuildFile; fileRef = C330A22113EC196B0000B45B /* ColorChooser.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C33EE5C514FB49610002095A /* BaseClickableWithKeyInputType.h in Headers */ = {isa = PBXBuildFile; fileRef = C33EE5C314FB49610002095A /* BaseClickableWithKeyInputType.h */; };
@@ -15330,8 +15331,10 @@
 		7C5F0A112EF4A10000FEA701 /* FontFeatureResolution.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FontFeatureResolution.h; sourceTree = "<group>"; };
 		7C5F0A122EF4A10000FEA701 /* FontFeatureResolution.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontFeatureResolution.cpp; sourceTree = "<group>"; };
 		7C5E10092F9A4D1100E3B0A1 /* SmallCapsSynthesis.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SmallCapsSynthesis.cpp; sourceTree = "<group>"; };
+		7C5E100C2F9A4D1100E3B0A1 /* ClusterFontRuns.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ClusterFontRuns.cpp; sourceTree = "<group>"; };
 		7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TextExpansion.cpp; sourceTree = "<group>"; };
 		7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SmallCapsSynthesis.h; sourceTree = "<group>"; };
+		7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ClusterFontRuns.h; sourceTree = "<group>"; };
 		7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextExpansion.h; sourceTree = "<group>"; };
 		7C5E10042F9A4D1100E3B0A1 /* GlyphPainter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GlyphPainter.cpp; sourceTree = "<group>"; };
 		7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GlyphPainter.h; sourceTree = "<group>"; };
@@ -16594,8 +16597,8 @@
 		E4D5A1C02F0B000100DC0001 /* RenderTreeDocumentState.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RenderTreeDocumentState.h; sourceTree = "<group>"; };
 		E4D5A1C22F0B000100DC0001 /* RenderTreePageSettings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RenderTreePageSettings.h; sourceTree = "<group>"; };
 		93955A4203D72932008635CE /* RenderTreeAsText.cpp */ = {isa = PBXFileReference; fileEncoding = 4; indentWidth = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RenderTreeAsText.cpp; sourceTree = "<group>"; tabWidth = 8; usesTabs = 0; };
-		939B02EC0EA2DBC400C54570 /* WidthIterator.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WidthIterator.cpp; sourceTree = "<group>"; };
-		939B02ED0EA2DBC400C54570 /* WidthIterator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WidthIterator.h; sourceTree = "<group>"; };
+		939B02EC0EA2DBC400C54570 /* SimpleTextBuilder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SimpleTextBuilder.cpp; sourceTree = "<group>"; };
+		939B02ED0EA2DBC400C54570 /* SimpleTextBuilder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SimpleTextBuilder.h; sourceTree = "<group>"; };
 		939C0D2125648C3900B3211B /* SpeechRecognizer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SpeechRecognizer.h; sourceTree = "<group>"; };
 		939C0D2325648C4E00B3211B /* SpeechRecognizer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpeechRecognizer.cpp; sourceTree = "<group>"; };
 		939C0D282564E7F200B3211B /* MediaUtilities.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MediaUtilities.cpp; sourceTree = "<group>"; };
@@ -21250,8 +21253,8 @@
 		C2E38EFC1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSFontStyleWithAngleValue.h; sourceTree = "<group>"; };
 		C2E38EFF1E84573500CA3ADF /* CSSFontStyleRangeValue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CSSFontStyleRangeValue.cpp; sourceTree = "<group>"; };
 		C2E38F001E84573500CA3ADF /* CSSFontStyleRangeValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSFontStyleRangeValue.h; sourceTree = "<group>"; };
-		C2F4E7881E45AEDF006D7105 /* ComplexTextController.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ComplexTextController.cpp; sourceTree = "<group>"; };
-		C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ComplexTextController.h; sourceTree = "<group>"; };
+		C2F4E7881E45AEDF006D7105 /* ComplexTextBuilder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ComplexTextBuilder.cpp; sourceTree = "<group>"; };
+		C2F4E7891E45AEDF006D7105 /* ComplexTextBuilder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ComplexTextBuilder.h; sourceTree = "<group>"; };
 		C330A22113EC196B0000B45B /* ColorChooser.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ColorChooser.h; sourceTree = "<group>"; };
 		C330BEA189D73D0667F53763 /* UnifiedSource4-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource4-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		C33EE5C214FB49610002095A /* BaseClickableWithKeyInputType.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BaseClickableWithKeyInputType.cpp; sourceTree = "<group>"; };
@@ -44763,8 +44766,10 @@
 		9D18A8C2AD388E6995A6D282 /* text */ = {
 			isa = PBXGroup;
 			children = (
-				C2F4E7881E45AEDF006D7105 /* ComplexTextController.cpp */,
-				C2F4E7891E45AEDF006D7105 /* ComplexTextController.h */,
+				7C5E100C2F9A4D1100E3B0A1 /* ClusterFontRuns.cpp */,
+				7C5E100D2F9A4D1100E3B0A1 /* ClusterFontRuns.h */,
+				C2F4E7881E45AEDF006D7105 /* ComplexTextBuilder.cpp */,
+				C2F4E7891E45AEDF006D7105 /* ComplexTextBuilder.h */,
 				7C5E10A52F9A4D1100E3B0A1 /* ControlCharacterDisplay.h */,
 				B2C3DA4F0D006CD600EF6F26 /* FontCascade.cpp */,
 				B2C3DA500D006CD600EF6F26 /* FontCascade.h */,
@@ -44786,6 +44791,8 @@
 				7C5E10A22F9A4D1100E3B0A1 /* GlyphInkIntersections.h */,
 				7C5E10042F9A4D1100E3B0A1 /* GlyphPainter.cpp */,
 				7C5E10052F9A4D1100E3B0A1 /* GlyphPainter.h */,
+				939B02EC0EA2DBC400C54570 /* SimpleTextBuilder.cpp */,
+				939B02ED0EA2DBC400C54570 /* SimpleTextBuilder.h */,
 				7C5E10092F9A4D1100E3B0A1 /* SmallCapsSynthesis.cpp */,
 				7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */,
 				B23540F00D00782E002382FA /* StringTruncator.cpp */,
@@ -44796,8 +44803,6 @@
 				376DCCE013B4F966002EBEFC /* TextRun.cpp */,
 				A824B4640E2EF2EA0081A7B7 /* TextRun.h */,
 				321111B6283AE4400067D300 /* TextRunHash.h */,
-				939B02EC0EA2DBC400C54570 /* WidthIterator.cpp */,
-				939B02ED0EA2DBC400C54570 /* WidthIterator.h */,
 			);
 			path = text;
 			sourceTree = "<group>";
@@ -45469,6 +45474,7 @@
 				97AABD1314FA09D5007457AE /* CloseEvent.h in Headers */,
 				A39FFDFB2B449A28006CF211 /* CloseWatcher.h in Headers */,
 				A3A0ED792BFFD22A003F5C07 /* CloseWatcherManager.h in Headers */,
+				7C5E100E2F9A4D1100E3B0A1 /* ClusterFontRuns.h in Headers */,
 				5150B5DD27CDF2E0004FC81E /* CMUtilities.h in Headers */,
 				803798AB2D48AFFC00F5F581 /* CocoaAccessibilityConstants.h in Headers */,
 				33883889308047B7007ECDC2 /* CocoaBezierPath.h in Headers */,
@@ -45523,7 +45529,7 @@
 				0F60F32B1DFBB10700416D6C /* CommonVM.h in Headers */,
 				7C93F34A1AA6BA5E00A98BAB /* CompiledContentExtension.h in Headers */,
 				2E301BE82745947200C0564F /* CompiledSelector.h in Headers */,
-				C2F4E78C1E45C3EF006D7105 /* ComplexTextController.h in Headers */,
+				C2F4E78C1E45C3EF006D7105 /* ComplexTextBuilder.h in Headers */,
 				E4BA50901BCFBD9500E34EF7 /* ComposedTreeAncestorIterator.h in Headers */,
 				E44FA1851BCA6B5A0091B6EF /* ComposedTreeIterator.h in Headers */,
 				93309DDD099E64920056E581 /* CompositeEditCommand.h in Headers */,
@@ -49764,6 +49770,7 @@
 				8362E8C120CEF9CB00245886 /* ShouldTreatAsContinuingLoad.h in Headers */,
 				0742C5052926E29500D26990 /* SimpleCaretAnimator.h in Headers */,
 				9316DDFB240C64B4009340AA /* SimpleRange.h in Headers */,
+				939B02EF0EA2DBC400C54570 /* SimpleTextBuilder.h in Headers */,
 				C5A1EA7D152BCF08004D00B6 /* SimplifyMarkupCommand.h in Headers */,
 				572A7F211C6E5719009C6149 /* SimulatedClick.h in Headers */,
 				31741AAD16636609008A5B7E /* SimulatedClickOptions.h in Headers */,
@@ -51194,7 +51201,6 @@
 				2E9B5D8F1B66A94E008C6A24 /* WheelEventDeltaFilterMac.h in Headers */,
 				7AE335F21ACB09E200E401EF /* WheelEventTestMonitor.h in Headers */,
 				9380F47409A11AB4001FDB34 /* Widget.h in Headers */,
-				939B02EF0EA2DBC400C54570 /* WidthIterator.h in Headers */,
 				9B27FC60234D9ADB00394A46 /* WindowEventLoop.h in Headers */,
 				BC8243E90D0CFD7500460C8F /* WindowFeatures.h in Headers */,
 				7E99AF530B13846468FB01A5 /* WindowFocusAllowedIndicator.h in Headers */,

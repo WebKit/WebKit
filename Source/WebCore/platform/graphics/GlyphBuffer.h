@@ -153,6 +153,9 @@ public:
 
     void reverse(unsigned from, unsigned length)
     {
+        if (!length)
+            return;
+
         for (unsigned i = from, end = from + length - 1; i < end; ++i, --end)
             swap(i, end);
     }
