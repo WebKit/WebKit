@@ -91,6 +91,7 @@ struct WebKitWebSrcPrivate {
         bool didPassAccessControlCheck { false };
         std::optional<uint64_t> size;
         bool isSeekable { false };
+        bool isSeekableOnlyBecauseDownloadCompleted { false };
         uint64_t bytesToSkip { 0 };
         GRefPtr<GstCaps> pendingCaps;
         GRefPtr<GstMessage> pendingHttpHeadersMessage; // Set from MT, sent from create().
@@ -292,6 +293,7 @@ static void webkitWebSrcReset([[maybe_unused]] WebKitWebSrc* src, DataMutexLocke
         members->didPassAccessControlCheck = false;
         members->redirectedURI = UTF8CString();
         members->isSeekable = false;
+        members->isSeekableOnlyBecauseDownloadCompleted = false;
         members->size = { };
         members->requestedPosition = 0;
         members->stopPosition = UINT64_MAX;
@@ -1116,10 +1118,10 @@ void CachedResourceStreamingClient::responseReceived(PlatformMediaResource&, con
         // Seeking ... we expect a 206 == PARTIAL_CONTENT
         if (response.httpStatusCode() == httpStatus206PartialContent)
             GST_DEBUG_OBJECT(src.get(), "R%u: Range request succeeded", m_requestNumber);
-        else if (response.httpStatusCode() == httpStatus200OK && LegacySchemeRegistry::schemeIsHandledBySchemeHandler(m_request.url().protocol())) {
-            // A URI scheme handler has no way to advertise range request support, so one that lacks it answers
-            // with the whole resource.
-            GST_WARNING_OBJECT(src.get(), "R%u: Scheme handler answered the range request with 200, skipping the first %" G_GUINT64_FORMAT " bytes", m_requestNumber, members->requestedPosition);
+        else if (response.httpStatusCode() == httpStatus200OK && (members->isSeekableOnlyBecauseDownloadCompleted || LegacySchemeRegistry::schemeIsHandledBySchemeHandler(m_request.url().protocol()))) {
+            // A URI scheme handler has no way to advertise range request support, and a server that sent no
+            // Content-Length might not support them either. Both answer with the whole resource.
+            GST_WARNING_OBJECT(src.get(), "R%u: Range request answered with 200, skipping the first %" G_GUINT64_FORMAT " bytes", m_requestNumber, members->requestedPosition);
             members->bytesToSkip = members->requestedPosition;
         } else {
             // Range request completely failed.
@@ -1190,6 +1192,7 @@ void CachedResourceStreamingClient::recalculateLengthAndSeekableIfNeeded(DataMut
 
     members->size = members->readPosition;
     members->isSeekable = true;
+    members->isSeekableOnlyBecauseDownloadCompleted = true;
 
     GstBaseSrc* baseSrc = GST_BASE_SRC_CAST(src.get());
     baseSrc->segment.duration = *members->size;
