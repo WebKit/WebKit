@@ -357,7 +357,7 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, V
         // When leftmostGlyph is 0, it represents the first glyph to draw, taking into
         // account the text direction.
         if (!indexOfLeftmostGlyphInCurrentRun && glyphBuffer)
-            glyphBuffer->setInitialAdvance(makeGlyphBufferAdvance(complexTextRun->initialAdvance()));
+            glyphBuffer->setInitialAdvance(makeGlyphBufferAdvance(complexTextRun->initialAdvance().width(), -complexTextRun->initialAdvance().height())); // Increasing y points down
 
         while (m_glyphInCurrentRun < glyphCount) {
             unsigned glyphStartOffset = complexTextRun->indexAt(glyphIndexIntoCurrentRun);

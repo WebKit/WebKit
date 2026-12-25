@@ -126,7 +126,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInRTL)
     controller.advance(5, &glyphBuffer);
     EXPECT_NEAR(controller.runWidthSoFar(), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 5U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), advances[4].width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), advances[3].width(), 0.0001);
@@ -208,7 +208,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInLTR)
     controller.advance(2, &glyphBuffer);
     EXPECT_NEAR(controller.runWidthSoFar(), 76.347656 + initialAdvance.width(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 2U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 53.066406, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 23.281250, 0.0001);
@@ -250,7 +250,7 @@ TEST_F(ComplexTextControllerTest, InitialAdvanceInRTLNoOrigins)
     controller.advance(4, &glyphBuffer);
     EXPECT_NEAR(controller.runWidthSoFar(), totalWidth, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 43.8119349005425, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 12.0, 0.0001);
@@ -330,7 +330,7 @@ TEST_F(ComplexTextControllerTest, SubstitutedSpaceAdvanceDoesNotCompensateInRTL)
     controller.advance(4, &glyphBuffer);
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), initialAdvance.width(), 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), initialAdvance.height(), 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -initialAdvance.height(), 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), advances[3].width(), 0.0001);
     // The alef's mark keeps the offset Core Text gave it. Compensating it would make this -origins[2].x() - (100 -
     // spaceWidth) and slide the mark off the alef.
@@ -753,7 +753,7 @@ TEST_F(ComplexTextControllerTest, VerticalAdvances)
     controller.advance(4, &glyphBuffer);
     EXPECT_NEAR(controller.runWidthSoFar(), 0, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.initialAdvance()), 0, 0.0001);
-    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), 16, 0.0001);
+    EXPECT_NEAR(height(glyphBuffer.initialAdvance()), -16, 0.0001);
     EXPECT_EQ(glyphBuffer.size(), 4U);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(0)), 0, 0.0001);
     EXPECT_NEAR(height(glyphBuffer.advanceAt(0)), 4 - 1 -8, 0.0001);

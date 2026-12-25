@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Fonts Test: a font can raise the first glyph of a run</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#default-features">
+<link rel="match" href="first-glyph-off-baseline-ref.html">
+<meta name="assert" content="The position a font's GPOS table gives the first glyph is used, and does not move the other glyphs.">
+<style>
+@font-face {
+    font-family: raised;
+    src: url(resources/GPOS-raised-A.ttf);
+}
+div {
+    font: 100px/200px raised;
+}
+</style>
+<!-- The font's GPOS table raises "A" by half an em. The combining mark makes WebKit use its complex text path. -->
+<div>AB&#x0300;</div>
