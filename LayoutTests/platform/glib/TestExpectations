@@ -4309,22 +4309,10 @@ webkit.org/b/268238  imported/w3c/web-platform-tests/merchant-validation/complet
 webkit.org/b/268238  imported/w3c/web-platform-tests/merchant-validation/constructor.tentative.https.html [ Skip ]
 webkit.org/b/268238  imported/w3c/web-platform-tests/merchant-validation/onmerchantvalidation-attribute.https.html [ Skip ]
 
-webkit.org/b/179722 compositing/accelerated-layers-after-back.html [ Failure ]
-webkit.org/b/169918 compositing/contents-opaque/control-layer.html [ Failure ]
-webkit.org/b/169918 compositing/fixed-positioned-pseudo-content-no-compositing.html [ Failure ]
-compositing/hidpi-image-backing-store-scaled.html [ Failure ]
-compositing/hidpi-image-backing-store.html [ Failure ]
-# The backing store is cleared when page cached in GTK
-webkit.org/b/135348 compositing/iframes/page-cache-layer-tree.html [ Failure ]
 webkit.org/b/192433 compositing/iframes/remove-reinsert-webview-with-iframe.html [ Timeout Failure ]
 webkit.org/b/169918 compositing/layer-creation/deep-tree.html [ ImageOnlyFailure ]
 webkit.org/b/169918 compositing/layer-creation/fixed-position-out-of-view-scaled-scroll.html [ Failure ]
 webkit.org/b/169918 compositing/layer-creation/fixed-position-out-of-view-scaled.html [ Failure ]
-webkit.org/b/169918 compositing/overflow/clipping-behaviour-change-is-not-propagated-to-descendants.html [ Failure ]
-webkit.org/b/169918 compositing/overflow/clipping-behaviour-change-is-not-propagated-to-descendants2.html [ Failure ]
-webkit.org/b/190706 compositing/overflow/composited-scrolling-paint-phases.html [ Failure ]
-webkit.org/b/169918 compositing/overflow/scrolling-without-painting.html [ Failure ]
-webkit.org/b/169918 compositing/overflow/updating-scrolling-content.html [ Failure ]
 webkit.org/b/212744 compositing/repaint/compositing-toggle-in-overflow-scroll-repaint.html [ Failure ]
 webkit.org/b/169918 compositing/repaint/positioned-movement.html [ Failure ]
 webkit.org/b/169918 compositing/repaint/resize-repaint.html [ Failure ]
@@ -4333,26 +4321,16 @@ webkit.org/b/305509 compositing/repaint/needs-no-display-volatile-repaint.html [
 webkit.org/b/169918 compositing/text-on-scaled-layer.html [ ImageOnlyFailure ]
 webkit.org/b/169918 compositing/text-on-scaled-surface.html [ ImageOnlyFailure ]
 webkit.org/b/169918 compositing/tiling/huge-layer-canvas-resize.html [ Failure ]
-webkit.org/b/169918 compositing/tiling/tiled-mask-inwindow.html [ Failure ]
-webkit.org/b/169918 compositing/tiling/tiled-reflection-inwindow.html [ Failure ]
 webkit.org/b/169918 compositing/video/video-border-radius-clipping.html [ ImageOnlyFailure Pass ]
 
 # See also bug #175575
 webkit.org/b/169918 compositing/video/video-object-position.html [ Failure Timeout ]
-webkit.org/b/169918 compositing/visibility/visibility-image-layers-dynamic.html [ Failure ]
 webkit.org/b/186667 compositing/repaint/iframes/composited-iframe-with-fixed-background-doc-repaint.html [ Failure ]
 compositing/canvas/hidpi-canvas-backing-store-invalidation-2.html [ Failure ]
 compositing/canvas/hidpi-canvas-backing-store-invalidation.html [ Failure ]
 compositing/canvas/hidpi-canvas-backing-store.html [ Failure ]
 compositing/layer-creation/no-compositing-for-sticky.html [ Failure ]
-compositing/tiling/tiled-drawing-async-frame-scrolling.html [ Failure ]
 compositing/transforms/perspective-with-scrolling.html [ ImageOnlyFailure ]
-
-# A 1px difference in the position and bounds of a transformed layer (coverage-clipped, iframe-and-layers), and no
-# contents layer for the background color (mask-layer-coverage).
-compositing/visible-rect/coverage-clipped.html [ Failure ]
-compositing/visible-rect/iframe-and-layers.html [ Failure ]
-compositing/visible-rect/mask-layer-coverage.html [ Failure ]
 
 imported/w3c/web-platform-tests/css/css-view-transitions/snapshot-containing-block-includes-scrollbar-gutter.html [ ImageOnlyFailure Pass ]
 

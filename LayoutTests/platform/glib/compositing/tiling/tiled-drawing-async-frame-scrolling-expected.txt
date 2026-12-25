@@ -1,0 +1,220 @@
+
+(GraphicsLayer
+  (anchor 0.00 0.00)
+  (bounds 800.00 600.00)
+  (backingStoreAttached 1)
+  (children 1
+    (GraphicsLayer
+      (bounds 800.00 600.00)
+      (contentsOpaque 1)
+      (backingStoreAttached 1)
+      (children 3
+        (GraphicsLayer
+          (position 8.00 8.00)
+          (bounds 304.00 154.00)
+          (drawsContent 1)
+          (backingStoreAttached 1)
+          (children 1
+            (GraphicsLayer
+              (position 2.00 2.00)
+              (backingStoreAttached 1)
+              (children 4
+                (GraphicsLayer
+                  (anchor 0.00 0.00)
+                  (bounds 285.00 135.00)
+                  (backingStoreAttached 1)
+                  (children 1
+                    (GraphicsLayer
+                      (anchor 0.00 0.00)
+                      (backingStoreAttached 1)
+                      (children 1
+                        (GraphicsLayer
+                          (anchor 0.00 0.00)
+                          (bounds 400.00 300.00)
+                          (backingStoreAttached 1)
+                          (children 1
+                            (GraphicsLayer
+                              (bounds 400.00 300.00)
+                              (drawsContent 1)
+                              (backingStoreAttached 1)
+                              (children 1
+                                (GraphicsLayer
+                                  (anchor 0.00 0.00)
+                                  (bounds 400.00 300.00)
+                                  (backingStoreAttached 1)
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+                (GraphicsLayer
+                  (position 0.00 135.00)
+                  (bounds 285.00 15.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+                (GraphicsLayer
+                  (position 285.00 0.00)
+                  (bounds 15.00 135.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+                (GraphicsLayer
+                  (position 285.00 135.00)
+                  (bounds 15.00 15.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+              )
+            )
+          )
+        )
+        (GraphicsLayer
+          (position 316.00 8.00)
+          (bounds 304.00 154.00)
+          (drawsContent 1)
+          (backingStoreAttached 1)
+          (children 1
+            (GraphicsLayer
+              (position 2.00 2.00)
+              (backingStoreAttached 1)
+              (children 4
+                (GraphicsLayer
+                  (anchor 0.00 0.00)
+                  (bounds 285.00 135.00)
+                  (backingStoreAttached 1)
+                  (children 1
+                    (GraphicsLayer
+                      (anchor 0.00 0.00)
+                      (backingStoreAttached 1)
+                      (children 1
+                        (GraphicsLayer
+                          (anchor 0.00 0.00)
+                          (bounds 400.00 300.00)
+                          (backingStoreAttached 1)
+                          (children 1
+                            (GraphicsLayer
+                              (bounds 400.00 300.00)
+                              (drawsContent 1)
+                              (backingStoreAttached 1)
+                              (children 1
+                                (GraphicsLayer
+                                  (anchor 0.00 0.00)
+                                  (bounds 400.00 300.00)
+                                  (backingStoreAttached 1)
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+                (GraphicsLayer
+                  (position 0.00 135.00)
+                  (bounds 285.00 15.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+                (GraphicsLayer
+                  (position 285.00 0.00)
+                  (bounds 15.00 135.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+                (GraphicsLayer
+                  (position 285.00 135.00)
+                  (bounds 15.00 15.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+              )
+            )
+          )
+        )
+        (GraphicsLayer
+          (position 8.00 165.00)
+          (bounds 304.00 155.00)
+          (drawsContent 1)
+          (backingStoreAttached 1)
+          (children 1
+            (GraphicsLayer
+              (position 2.00 3.00)
+              (backingStoreAttached 1)
+              (children 4
+                (GraphicsLayer
+                  (anchor 0.00 0.00)
+                  (bounds 285.00 135.00)
+                  (backingStoreAttached 1)
+                  (children 1
+                    (GraphicsLayer
+                      (anchor 0.00 0.00)
+                      (backingStoreAttached 1)
+                      (children 1
+                        (GraphicsLayer
+                          (anchor 0.00 0.00)
+                          (bounds 400.00 300.00)
+                          (backingStoreAttached 1)
+                          (children 1
+                            (GraphicsLayer
+                              (bounds 400.00 300.00)
+                              (backingStoreAttached 1)
+                              (children 2
+                                (GraphicsLayer
+                                  (anchor 0.00 0.00)
+                                  (bounds 285.00 135.00)
+                                  (drawsContent 1)
+                                  (backingStoreAttached 1)
+                                )
+                                (GraphicsLayer
+                                  (bounds 400.00 300.00)
+                                  (drawsContent 1)
+                                  (backingStoreAttached 1)
+                                  (children 1
+                                    (GraphicsLayer
+                                      (anchor 0.00 0.00)
+                                      (bounds 400.00 300.00)
+                                      (backingStoreAttached 1)
+                                    )
+                                  )
+                                )
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+                (GraphicsLayer
+                  (position 0.00 135.00)
+                  (bounds 285.00 15.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+                (GraphicsLayer
+                  (position 285.00 0.00)
+                  (bounds 15.00 135.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+                (GraphicsLayer
+                  (position 285.00 135.00)
+                  (bounds 15.00 15.00)
+                  (drawsContent 1)
+                  (backingStoreAttached 1)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+

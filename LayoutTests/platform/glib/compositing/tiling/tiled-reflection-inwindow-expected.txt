@@ -1,0 +1,87 @@
+(GraphicsLayer
+  (anchor 0.00 0.00)
+  (bounds 800.00 600.00)
+  (children 1
+    (GraphicsLayer
+      (bounds 800.00 600.00)
+      (contentsOpaque 1)
+      (children 1
+        (GraphicsLayer
+          (position 8.00 8.00)
+          (bounds 404.00 304.00)
+          (drawsContent 1)
+          (replica layer)
+            (GraphicsLayer
+              (position -2.00 -2.00)
+              (bounds 404.00 304.00)
+              (transform [1.00 0.00 0.00 0.00] [0.00 -1.00 0.00 0.00] [0.00 0.00 1.00 0.00] [0.00 314.00 0.00 1.00])
+              (replicated layer)
+            )
+          (children 1
+            (GraphicsLayer
+              (offsetFromRenderer width=2 height=2)
+              (position 2.00 2.00)
+              (bounds 400.00 300.00)
+              (children 1
+                (GraphicsLayer
+                  (bounds 2802.00 302.00)
+                  (contentsOpaque 1)
+                  (drawsContent 1)
+                  (mask layer)
+                    (GraphicsLayer
+                      (bounds 2802.00 302.00)
+                      (drawsContent 1)
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+(GraphicsLayer
+  (anchor 0.00 0.00)
+  (bounds 936.00 1011.00)
+  (children 1
+    (GraphicsLayer
+      (bounds 936.00 1011.00)
+      (contentsOpaque 1)
+      (children 1
+        (GraphicsLayer
+          (position 8.00 8.00)
+          (bounds 404.00 304.00)
+          (drawsContent 1)
+          (replica layer)
+            (GraphicsLayer
+              (position -2.00 -2.00)
+              (bounds 404.00 304.00)
+              (transform [1.00 0.00 0.00 0.00] [0.00 -1.00 0.00 0.00] [0.00 0.00 1.00 0.00] [0.00 314.00 0.00 1.00])
+              (replicated layer)
+            )
+          (children 1
+            (GraphicsLayer
+              (offsetFromRenderer width=2 height=2)
+              (position 2.00 2.00)
+              (bounds 400.00 300.00)
+              (children 1
+                (GraphicsLayer
+                  (bounds 2802.00 302.00)
+                  (contentsOpaque 1)
+                  (drawsContent 1)
+                  (mask layer)
+                    (GraphicsLayer
+                      (bounds 2802.00 302.00)
+                      (drawsContent 1)
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
