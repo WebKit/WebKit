@@ -139,6 +139,7 @@ void CSSFontSelector::buildStarted()
     }
 
     m_paletteMap.clear();
+    m_featureValues.clear();
 }
 
 void CSSFontSelector::buildCompleted()
@@ -261,10 +262,10 @@ void CSSFontSelector::addFontFeatureValuesRule(const StyleRuleFontFeatureValues&
     for (const auto& fontFamily : fontFeatureValuesRule.fontFamilies()) {
         // https://www.w3.org/TR/css-fonts-3/#font-family-casing
         auto lowercased = fontFamily.string().convertToLowercaseWithoutLocale();
-        if (RefPtr exist = m_featureValues.get(lowercased))
-            exist->updateOrInsert(fontFeatureValues.get());
-        else
-            m_featureValues.set(lowercased, fontFeatureValues);
+        Ref familyFeatureValues = m_featureValues.ensure(lowercased, [] {
+            return FontFeatureValues::create();
+        }).iterator->value;
+        familyFeatureValues->updateOrInsert(fontFeatureValues.get());
     }
 
     ++m_version;

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<title>A @font-feature-values rule does not change the serialization of another rule</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#font-feature-values">
+<link rel="help" href="https://drafts.csswg.org/cssom-1/#serialize-a-css-rule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="style">
+@font-feature-values Example {
+    @styleset { name: 2; }
+}
+@font-feature-values Example {
+    @styleset { name: 3; other: 1; }
+}
+</style>
+<p>Text</p>
+<script>
+test(() => {
+    document.body.offsetWidth;
+    const rules = document.getElementById("style").sheet.cssRules;
+    assert_equals(rules[0].cssText, "@font-feature-values Example { @styleset { name: 2; } }");
+    assert_equals(rules[1].cssText, "@font-feature-values Example { @styleset { name: 3; other: 1; } }");
+}, "Rules for the same family keep their own values after layout");
+</script>

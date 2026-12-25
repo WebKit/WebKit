@@ -1,0 +1,5 @@
+Text
+
+
+PASS Rules for the same family keep their own values after layout
+

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<title>A later @font-feature-values rule only changes the families it names</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="match" href="font-feature-values-multiple-families-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#font-feature-values">
+<style>
+@font-face {
+    font-family: one;
+    src: url(support/fonts/FontWithFancyFeatures.otf);
+}
+@font-face {
+    font-family: two;
+    src: url(support/fonts/FontWithFancyFeatures.otf);
+}
+@font-feature-values one, two {
+    @styleset { name: 2; }
+}
+@font-feature-values one {
+    @styleset { name: 3; other: 1; }
+}
+p {
+    font-size: 2em;
+}
+</style>
+<p style="font-family: one; font-variant-alternates: styleset(name)">Xnophijklmqrstuvwxyz</p>
+<p style="font-family: two; font-variant-alternates: styleset(name)">Xnophijklmqrstuvwxyz</p>
+<p style="font-family: two; font-variant-alternates: styleset(other)">Xnophijklmqrstuvwxyz</p>
