@@ -1,0 +1,3 @@
+
+PASS VP8 simulcast keeps sending VP8 when only the second layer is active
+

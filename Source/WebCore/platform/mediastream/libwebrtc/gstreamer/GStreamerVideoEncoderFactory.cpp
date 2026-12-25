@@ -36,6 +36,7 @@
 #include "VideoFrameGStreamer.h"
 #include "webrtc/api/make_ref_counted.h"
 #include "webrtc/api/video_codecs/vp9_profile.h"
+#include "webrtc/media/engine/simulcast_encoder_adapter.h"
 #include "webrtc/modules/video_coding/codecs/vp9/include/vp9.h"
 #include "webrtc/modules/video_coding/include/video_codec_interface.h"
 #include "webrtc/modules/video_coding/include/video_error_codes.h"
@@ -142,6 +143,9 @@ public:
         if (!m_internalEncoder)
             return;
 
+        if (!parameters.bitrate.get_sum_bps())
+            return;
+
         size_t totalSpatialLayers = 0;
         for (size_t spatialIndex = 0; spatialIndex < webrtc::kMaxSpatialLayers; spatialIndex++) {
             if (!parameters.bitrate.HasBitrate(spatialIndex, 0))
@@ -217,6 +221,9 @@ public:
         VideoEncoder::EncoderInfo info;
         info.implementation_name = "GStreamer";
         info.has_trusted_rate_controller = true;
+        // Any simulcast layer can be the only active one.
+        for (auto& fpsAllocation : info.fps_allocation)
+            fpsAllocation.assign(1, VideoEncoder::EncoderInfo::kMaxFramerateFraction);
         return info;
     }
 
@@ -277,10 +284,34 @@ private:
     webrtc::SdpVideoFormat m_sdpVideoFormat;
     webrtc::CodecSpecificInfo m_codecInfo;
     const RefPtr<WebCore::VideoEncoder> m_internalEncoder;
-    webrtc::EncodedImageCallback* m_encodedImageCallback;
+    webrtc::EncodedImageCallback* m_encodedImageCallback { nullptr };
     IntSize m_size;
     std::optional<double> m_frameRate;
     HashMap<int64_t, uint32_t> m_rtpTimestamps;
+};
+
+class GStreamerSingleStreamVideoEncoderFactory final : public webrtc::VideoEncoderFactory {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(GStreamerSingleStreamVideoEncoderFactory);
+public:
+    std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const final
+    {
+        std::vector<webrtc::SdpVideoFormat> supportedFormats;
+
+        auto& scanner = GStreamerRegistryScanner::singleton();
+        if (scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Encoding, "vp8"_s))
+            supportedFormats.push_back(webrtc::SdpVideoFormat::VP8());
+
+        if (scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Encoding, "avc1"_s)) {
+            for (auto& format : supportedH264Formats())
+                supportedFormats.push_back(WTF::move(format));
+        }
+        return supportedFormats;
+    }
+
+    std::unique_ptr<webrtc::VideoEncoder> Create(const webrtc::Environment&, const webrtc::SdpVideoFormat& format) final
+    {
+        return makeUnique<LibWebRTCGStreamerVideoEncoder>(fromStdString(format.name), format);
+    }
 };
 
 std::unique_ptr<webrtc::VideoEncoder> GStreamerVideoEncoderFactory::Create(const webrtc::Environment& environment, const webrtc::SdpVideoFormat& format)
@@ -299,13 +330,14 @@ std::unique_ptr<webrtc::VideoEncoder> GStreamerVideoEncoderFactory::Create(const
 
     auto formatName = fromStdString(format.name);
     if (formatName == "VP8"_s || formatName == "H264"_s)
-        return makeUnique<LibWebRTCGStreamerVideoEncoder>(formatName, format);
+        return makeUniqueWithoutFastMallocCheck<webrtc::SimulcastEncoderAdapter>(environment, m_singleStreamEncoderFactory.get(), nullptr, format);
 
     return nullptr;
 }
 
 GStreamerVideoEncoderFactory::GStreamerVideoEncoderFactory(bool isSupportingVP9Profile0, bool isSupportingVP9Profile2)
-    : m_isSupportingVP9Profile0(isSupportingVP9Profile0)
+    : m_singleStreamEncoderFactory(makeUnique<GStreamerSingleStreamVideoEncoderFactory>())
+    , m_isSupportingVP9Profile0(isSupportingVP9Profile0)
     , m_isSupportingVP9Profile2(isSupportingVP9Profile2)
 {
     ensureGStreamerInitialized();
@@ -319,17 +351,7 @@ GStreamerVideoEncoderFactory::GStreamerVideoEncoderFactory(bool isSupportingVP9P
 
 std::vector<webrtc::SdpVideoFormat> GStreamerVideoEncoderFactory::GetSupportedFormats() const
 {
-    std::vector<webrtc::SdpVideoFormat> supportedFormats;
-
-    auto& scanner = GStreamerRegistryScanner::singleton();
-    if (scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Encoding, "vp8"_s))
-        supportedFormats.push_back(webrtc::SdpVideoFormat::VP8());
-
-    if (scanner.isCodecSupported(GStreamerRegistryScanner::Configuration::Encoding, "avc1"_s)) {
-        for (auto& format : supportedH264Formats())
-            supportedFormats.push_back(WTF::move(format));
-    }
-
+    auto supportedFormats = m_singleStreamEncoderFactory->GetSupportedFormats();
     if (m_isSupportingVP9Profile0)
         supportedFormats.push_back(webrtc::SdpVideoFormat::VP9Profile0());
     if (m_isSupportingVP9Profile2)
