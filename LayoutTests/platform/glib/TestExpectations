@@ -154,10 +154,7 @@ imported/w3c/web-platform-tests/css/css-images/object-fit-scale-down-svg-004i.ht
 imported/w3c/web-platform-tests/css/css-images/object-fit-scale-down-svg-004p.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-lists/list-style-type-decimal-line-height.html [ Pass ]
 
-imported/w3c/web-platform-tests/svg/linking/reftests/fragment-directive-background.html [ Pass ]
 imported/w3c/web-platform-tests/svg/linking/reftests/media-fragment-override-multiple.html [ Pass ]
-imported/w3c/web-platform-tests/svg/linking/reftests/svgview-spaces-around-semicolon.html [ Pass ]
-imported/w3c/web-platform-tests/svg/linking/reftests/svgview-spaces.html [ Pass ]
 
 compositing/scrolling/async-overflow-scrolling [ Pass ]
 compositing/scrolling/async-overflow-scrolling/mac [ Skip ]
@@ -292,10 +289,8 @@ imported/w3c/web-platform-tests/fetch/api/basic/request-upload.h2.any.servicewor
 imported/w3c/web-platform-tests/fetch/api/basic/request-upload.h2.any.sharedworker.html [ Skip ]
 
 imported/mozilla/svg/blend-hard-light.svg [ Pass ]
-imported/mozilla/svg/dynamic-conditions-03.svg [ Pass ]
 imported/mozilla/svg/dynamic-textPath-01.svg [ Pass ]
 imported/mozilla/svg/dynamic-textPath-02.svg [ Pass ]
-imported/mozilla/svg/svg-integration/dynamic-conditions-outer-svg-02.xhtml [ Pass ]
 imported/mozilla/svg/text/multiple-x-holes-multiple-dx-rtl.svg [ Pass ]
 imported/mozilla/svg/text-layout-05.svg [ Pass ]
 
