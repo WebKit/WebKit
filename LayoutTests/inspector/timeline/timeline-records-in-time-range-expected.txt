@@ -1,0 +1,51 @@
+Tests that WI.Timeline.prototype.recordsInTimeRange returns the records that run in the range when records overlap, nest, or arrive late.
+
+
+== Running test suite: Timeline.RecordsInTimeRange
+-- Running test case: Timeline.RecordsInTimeRange.Empty
+PASS: An empty timeline should have no records in the range.
+PASS: An empty timeline should have no record before or after the range.
+
+-- Running test case: Timeline.RecordsInTimeRange.OneThread
+PASS: The range should include a record that ends at its start and a record that starts at its end.
+PASS: A range between two records should have no records.
+PASS: The record before the range should be included.
+PASS: The record after the range should be included.
+
+-- Running test case: Timeline.RecordsInTimeRange.Nested
+PASS: The records should be sorted by start time.
+PASS: The outer record should be included while it runs at the start of the range.
+PASS: The outer record should be included when the record before the range is two levels inside it.
+PASS: The parent of the record before the range should be included.
+
+-- Running test case: Timeline.RecordsInTimeRange.OverlappingProcesses
+PASS: The records should be sorted by start time.
+PASS: The long record should be included, and the other process' records that ended before the range should not.
+PASS: The record before the long record should be included.
+PASS: The long record should be included when it ends at the start of the range.
+
+-- Running test case: Timeline.RecordsInTimeRange.LongRecordAddedLate
+PASS: The timeline should have every record.
+PASS: The long record should be first, since it starts first.
+PASS: The long record should be included with the records that start in the range.
+PASS: The long record should be included when the record before is requested.
+
+-- Running test case: Timeline.RecordsInTimeRange.SameStartTime
+PASS: The child should stay after its parent.
+PASS: The parent should be included with its child and the record before.
+
+-- Running test case: Timeline.RecordsInTimeRange.ParentNotInTimeline
+PASS: The parent should not be in the timeline.
+PASS: The child should be the record before the range.
+
+-- Running test case: Timeline.RecordsInTimeRange.RecordThatEndsLater
+PASS: The console.time record should update dynamically before it ends.
+PASS: The console.time record should be included while it runs.
+PASS: The console.time record should be included once it ends after the start of the range.
+
+-- Running test case: Timeline.RecordsInTimeRange.DynamicRecordAddedLate
+PASS: The records should be sorted by start time.
+
+-- Running test case: Timeline.RecordsInTimeRange.RenderingFrames
+PASS: A frame that starts before the last one should stay at the end.
+
