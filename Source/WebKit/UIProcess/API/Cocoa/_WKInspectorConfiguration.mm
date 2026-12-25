@@ -29,9 +29,12 @@
 #import "WKObject.h"
 #import "WKProcessPoolInternal.h"
 #import <WebKit/WKWebViewConfigurationPrivate.h>
+#import <WebKit/WKWebsiteDataStore.h>
 #import "WebURLSchemeHandlerCocoa.h"
 
-@implementation _WKInspectorConfiguration
+@implementation _WKInspectorConfiguration {
+    RetainPtr<WKWebsiteDataStore> _websiteDataStore;
+}
 
 - (instancetype)init
 {
@@ -73,6 +76,16 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 }
 ALLOW_DEPRECATED_DECLARATIONS_END
 
+- (WKWebsiteDataStore *)websiteDataStore
+{
+    return _websiteDataStore.get();
+}
+
+- (void)setWebsiteDataStore:(WKWebsiteDataStore *)websiteDataStore
+{
+    _websiteDataStore = websiteDataStore;
+}
+
 - (void)applyToWebViewConfiguration:(WKWebViewConfiguration *)configuration
 {
     for (auto pair : _configuration->urlSchemeHandlers()) {
@@ -87,6 +100,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     if (auto* groupIdentifier = self.groupIdentifier)
         [configuration _setGroupIdentifier:groupIdentifier];
+
+    if (auto* websiteDataStore = self.websiteDataStore)
+        [configuration setWebsiteDataStore:websiteDataStore];
 }
 
 - (id)copyWithZone:(NSZone *)zone
@@ -103,6 +119,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     if (auto* groupIdentifier = self.groupIdentifier)
         [configuration setGroupIdentifier:groupIdentifier];
+
+    if (auto* websiteDataStore = self.websiteDataStore)
+        [configuration setWebsiteDataStore:websiteDataStore];
 
     return configuration.leakRef();
 }

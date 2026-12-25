@@ -36,10 +36,12 @@
 #import "WKOpenPanelParameters.h"
 #import "WKPreferencesInternal.h"
 #import "WKProcessPoolInternal.h"
+#import "WKWebViewConfigurationInternal.h"
 #import "WKWebViewInternal.h"
 #import "WKWebsiteDataStoreInternal.h"
 #import "WebInspectorUIProxy.h"
 #import "WebInspectorUtilities.h"
+#import "WebPageGroup.h"
 #import "WebPageProxy.h"
 #import "WebsiteDataStore.h"
 #import "_WKInspectorConfigurationInternal.h"
@@ -181,6 +183,10 @@ static void* const safeAreaInsetsKVOContext = (void*)&safeAreaInsetsKVOContext;
 
     [_configuration applyToWebViewConfiguration:configuration.get()];
 
+    // A self-testing frontend is driven through automation, so the inspector page must be enumerable by an automation session.
+    if (self.selfTesting)
+        [configuration _setControlledByAutomation:YES];
+
     RetainPtr delegate = _delegate.get();
     if (!!delegate && [delegate respondsToSelector:@selector(inspectorViewControllerInspectorIsUnderTest:)]) {
         if ([delegate inspectorViewControllerInspectorIsUnderTest:self]) {
@@ -208,6 +214,17 @@ static void* const safeAreaInsetsKVOContext = (void*)&safeAreaInsetsKVOContext;
     // Ensure that a page group identifier is set. This is for computing inspection levels.
     if (!configuration.get()._groupIdentifier)
         [configuration _setGroupIdentifier:WebKit::defaultInspectorPageGroupIdentifierForPage(inspectedPage.get()).createNSString().get()];
+
+    // A client-provided data store wins. A non-persistent one also keeps the page group's
+    // preferences (the docking state) in memory, so nothing the inspector does is saved.
+    if (RetainPtr<WKWebsiteDataStore> clientDataStore = _configuration.get().websiteDataStore) {
+        if (!clientDataStore.get().isPersistent) {
+            RetainPtr<NSString> groupIdentifier = configuration.get()._groupIdentifier;
+            [configuration _setGroupIdentifier:nil];
+            protect(*configuration.get()->_pageConfiguration)->setPageGroup(WebKit::WebPageGroup::create(groupIdentifier.get(), WebKit::WebPageGroup::PersistsPreferences::No).ptr());
+        }
+        return configuration.autorelease();
+    }
 
     // Prefer using a custom persistent data store if one exists.
     RetainPtr<WKWebsiteDataStore> targetDataStore;

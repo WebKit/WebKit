@@ -956,6 +956,12 @@ static NSNumber *_currentBadge;
     [NSApp terminate:nil];
 }
 
+- (BOOL)_automationSessionShouldEnableInspectorTesting:(_WKAutomationSession *)automationSession
+{
+    // Automation drives the Web Inspector in self-testing mode, which needs this opt-in.
+    return YES;
+}
+
 - (NSWindow *)_frontmostAutomationWindow
 {
     for (NSWindow *window in [NSApp orderedWindows]) {
