@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<style>
+.table { display: table; font: 16px monospace; }
+</style>
+<p>White space next to a form control with a table-internal or table-caption display is dropped inside a table.</p>
+<div class="table"><button style="display: table-cell">a</button> <span>b</span></div>
+<div class="table"><button style="display: table-caption">c</button> <span>d</span></div>
+<div class="table"><span>e</span> <button style="display: table-caption">f</button></div>
