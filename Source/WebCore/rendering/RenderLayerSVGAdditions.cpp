@@ -989,12 +989,15 @@ RenderLayer::HitLayer RenderLayer::hitTestChildrenInDOMOrderForSVG(RenderLayer* 
 
     LayoutSize svgOffset;
     LayoutSize userSpaceShift;
-    if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(renderer())) {
+    CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(renderer());
+    if (svgModelObject) {
         svgOffset = toLayoutSize(svgModelObject->nominalSVGLayoutLocation());
         userSpaceShift = svgOffset - offsetFromAncestor(rootLayer);
     }
 
     HitTestLocation userSpaceLocation(hitTestLocation, userSpaceShift);
+    if (svgModelObject && svgModelObject->hasClipPath() && !svgModelObject->pointInSVGClippingArea(userSpaceLocation.transformedPoint()))
+        return { };
     auto userSpaceRect = hitTestRect;
     userSpaceRect.move(userSpaceShift);
 
