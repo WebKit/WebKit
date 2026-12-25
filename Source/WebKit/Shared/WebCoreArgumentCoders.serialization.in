@@ -1341,7 +1341,7 @@ struct WebCore::WindowFeatures {
     bool isDocumentPictureInPicture;
 #endif
     std::optional<bool> noopener;
-    [NotSerialized] std::optional<bool> noreferrer;
+    std::optional<bool> noreferrer;
 
     [NotSerialized] Vector<String> additionalFeatures;
 };

@@ -78,10 +78,6 @@ struct SessionStorageTests {
         case nonBlankLinkTargetRelNoOpener
         case nonBlankLinkTargetRelNoReferrer
 
-        static var enabledCases: [Self] {
-            allCases.filter { $0 != .windowOpenNoReferrer }
-        }
-
         var testDescription: String {
             "\(rawValue) (clones: \(clonesSessionStorage))"
         }
@@ -118,7 +114,8 @@ struct SessionStorageTests {
         }
     }
 
-    private func checkCloningInNewWindow(trigger: NewWindowTrigger) async throws {
+    @Test(arguments: NewWindowTrigger.allCases)
+    func cloningInNewWindow(trigger: NewWindowTrigger) async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/alert") {
                 "<script>alert('foo')</script>"
@@ -168,18 +165,6 @@ struct SessionStorageTests {
                 expectEqual(probeValue, "ok")
             }
         }
-    }
-
-    @Test(arguments: NewWindowTrigger.enabledCases)
-    func cloningInNewWindow(trigger: NewWindowTrigger) async throws {
-        try await checkCloningInNewWindow(trigger: trigger)
-    }
-
-    // FIXME: Re-enable once https://bugs.webkit.org/show_bug.cgi?id=333482 is fixed (WebPageProxy::createNewPage checks
-    // windowFeatures.wantsNoOpener() without serializing noreferrer across IPC, cloning sessionStorage into the popup).
-    @Test(.disabled("https://bugs.webkit.org/show_bug.cgi?id=333482"))
-    func windowOpenNoReferrerDoesNotCloneSessionStorage() async throws {
-        try await checkCloningInNewWindow(trigger: .windowOpenNoReferrer)
     }
 
     @Test
