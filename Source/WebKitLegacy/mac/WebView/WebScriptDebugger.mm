@@ -71,7 +71,7 @@ WebScriptDebugger::WebScriptDebugger(JSC::JSGlobalObject* globalObject)
 }
 
 // callbacks - relay to delegate
-void WebScriptDebugger::sourceParsed(JSC::JSGlobalObject* lexicalGlobalObject, JSC::SourceProvider* sourceProvider, int errorLine, const String& errorMsg)
+void WebScriptDebugger::sourceParsed(JSC::JSGlobalObject* lexicalGlobalObject, JSC::SourceProvider* sourceProvider, int errorLine, StringImpl* errorMsg)
 {
     if (m_callingDelegate)
         return;
@@ -96,13 +96,13 @@ void WebScriptDebugger::sourceParsed(JSC::JSGlobalObject* lexicalGlobalObject, J
         }
     } else {
         RetainPtr<NSDictionary> info;
-        if (errorMsg.isEmpty()) {
+        if (isEmpty(errorMsg)) {
             info = @{
                 WebScriptErrorLineNumberKey: @(errorLine),
             };
         } else {
             info = @{
-                WebScriptErrorDescriptionKey: errorMsg.createNSString().get(),
+                WebScriptErrorDescriptionKey: createNSString(errorMsg).get(),
                 WebScriptErrorLineNumberKey: @(errorLine),
             };
         }

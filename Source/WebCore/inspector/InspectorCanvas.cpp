@@ -730,7 +730,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
             }();
 
             auto result = Inspector::Protocol::Canvas::Canvas::create()
-                .setCanvasId(m_identifier)
+                .setCanvasId(m_identifier.impl())
                 .setContextType(contextType)
                 .release();
 
@@ -744,17 +744,17 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
             Ref device = weakDevice;
 
             auto result = Inspector::Protocol::Canvas::Canvas::create()
-                .setCanvasId(m_identifier)
+                .setCanvasId(m_identifier.impl())
                 .setContextType(Inspector::Protocol::Canvas::ContextType::WebGPU)
                 .release();
 
-            auto features = JSON::ArrayOf<String>::create();
+            auto features = JSON::ArrayOf<RefPtr<StringImpl>>::create();
             for (const String& feature : device->features()->backing().features())
                 features->addItem(feature.impl());
             result->setFeatures(WTF::move(features));
 
             if (auto label = device->label(); !label.isEmpty())
-                result->setName(label);
+                result->setName(label.impl());
 
             return result;
         }
@@ -773,7 +773,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
     }
 
     if (auto cssCanvasNames = this->cssCanvasNames(); !cssCanvasNames.isEmpty()) {
-        auto cssCanvasNamesPayload = JSON::ArrayOf<String>::create();
+        auto cssCanvasNamesPayload = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (auto& cssCanvasName : borrow(cssCanvasNames))
             cssCanvasNamesPayload->addItem(cssCanvasName.impl());
         canvas->setCssCanvasNames(WTF::move(cssCanvasNamesPayload));
@@ -839,7 +839,7 @@ Ref<Inspector::Protocol::Recording::Recording> InspectorCanvas::releaseObjectFor
         .release();
 
     if (!m_recordingName.isEmpty())
-        recording->setName(m_recordingName);
+        recording->setName(m_recordingName.impl());
 
     resetRecordingData();
 
@@ -1167,7 +1167,7 @@ Ref<Inspector::Protocol::Recording::InitialState> InspectorCanvas::buildInitialS
     }
 
     if (auto content = getContentAsDataURL())
-        initialStatePayload->setContent(*content);
+        initialStatePayload->setContent(content->impl());
 
     return initialStatePayload;
 }

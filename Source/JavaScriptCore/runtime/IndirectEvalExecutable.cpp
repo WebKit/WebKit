@@ -57,7 +57,7 @@ inline IndirectEvalExecutable* IndirectEvalExecutable::createImpl(JSGlobalObject
         vm, executable, executable->source(), codeGenerationMode, error, evalContextType);
 
     if (globalObject->hasDebugger())
-        globalObject->debugger()->sourceParsed(globalObject, executable->source().provider(), error.line(), error.message());
+        globalObject->debugger()->sourceParsed(globalObject, executable->source().provider(), error.line(), error.message().impl());
 
     if (error.isValid()) {
         errorHandler(executable->source(), &error);

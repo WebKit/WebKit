@@ -157,10 +157,10 @@ static Ref<Inspector::Protocol::IndexedDB::KeyPath> keyPathFromIDBKeyPath(const 
 
     auto visitor = WTF::makeVisitor([](const String& string) {
         auto keyPath = Inspector::Protocol::IndexedDB::KeyPath::create().setType(Inspector::Protocol::IndexedDB::KeyPath::Type::String).release();
-        keyPath->setString(string);
+        keyPath->setString(string.impl());
         return keyPath;
     }, [](const Vector<String>& vector) {
-        auto array = JSON::ArrayOf<String>::create();
+        auto array = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (auto& string : borrow(vector))
             array->addItem(string.impl());
         auto keyPath = Inspector::Protocol::IndexedDB::KeyPath::create().setType(Inspector::Protocol::IndexedDB::KeyPath::Type::Array).release();
@@ -220,7 +220,7 @@ public:
     
             for (auto& indexInfo : objectStoreInfo->indexMap().values()) {
                 auto objectStoreIndex = Inspector::Protocol::IndexedDB::ObjectStoreIndex::create()
-                    .setName(indexInfo.name())
+                    .setName(indexInfo.name().impl())
                     .setKeyPath(keyPathFromIDBKeyPath(indexInfo.keyPath()))
                     .setUnique(indexInfo.unique())
                     .setMultiEntry(indexInfo.multiEntry())
@@ -229,7 +229,7 @@ public:
             }
     
             auto objectStore = Inspector::Protocol::IndexedDB::ObjectStore::create()
-                .setName(objectStoreInfo->name())
+                .setName(objectStoreInfo->name().impl())
                 .setKeyPath(keyPathFromIDBKeyPath(objectStoreInfo->keyPath()))
                 .setAutoIncrement(objectStoreInfo->autoIncrement())
                 .setIndexes(WTF::move(indexes))
@@ -238,7 +238,7 @@ public:
         }
     
         auto result = Inspector::Protocol::IndexedDB::DatabaseWithObjectStores::create()
-            .setName(databaseInfo.name())
+            .setName(databaseInfo.name().impl())
             .setVersion(databaseInfo.version())
             .setObjectStores(WTF::move(objectStores))
             .release();
@@ -431,7 +431,7 @@ private:
 
 class DataLoader final : public ExecutableWithDatabase {
 public:
-    static Ref<DataLoader> create(ScriptExecutionContext* context, Ref<IndexedDBBackendDispatcherHandler::RequestDataCallback>&& requestCallback, const InjectedScript& injectedScript, const String& objectStoreName, const String& indexName, RefPtr<IDBKeyRange>&& idbKeyRange, int skipCount, unsigned pageSize)
+    static Ref<DataLoader> create(ScriptExecutionContext* context, Ref<IndexedDBBackendDispatcherHandler::RequestDataCallback>&& requestCallback, const InjectedScript& injectedScript, StringImpl* objectStoreName, StringImpl* indexName, RefPtr<IDBKeyRange>&& idbKeyRange, int skipCount, unsigned pageSize)
     {
         return adoptRef(*new DataLoader(context, WTF::move(requestCallback), injectedScript, objectStoreName, indexName, WTF::move(idbKeyRange), skipCount, pageSize));
     }
@@ -483,7 +483,7 @@ public:
     }
 
     BackendDispatcher::CallbackBase& requestCallback() override { return m_requestCallback.get(); }
-    DataLoader(ScriptExecutionContext* scriptExecutionContext, Ref<IndexedDBBackendDispatcherHandler::RequestDataCallback>&& requestCallback, const InjectedScript& injectedScript, const String& objectStoreName, const String& indexName, RefPtr<IDBKeyRange>&& idbKeyRange, int skipCount, unsigned pageSize)
+    DataLoader(ScriptExecutionContext* scriptExecutionContext, Ref<IndexedDBBackendDispatcherHandler::RequestDataCallback>&& requestCallback, const InjectedScript& injectedScript, StringImpl* objectStoreName, StringImpl* indexName, RefPtr<IDBKeyRange>&& idbKeyRange, int skipCount, unsigned pageSize)
         : ExecutableWithDatabase(scriptExecutionContext)
         , m_requestCallback(WTF::move(requestCallback))
         , m_injectedScript(injectedScript)
@@ -557,7 +557,7 @@ static bool getDocumentAndIDBFactoryFromFrameOrSendFailure(LocalFrame* frame, Re
 {
     auto document = documentFromFrame(frame);
     if (!document.has_value()) {
-        callback.sendFailure(document.error());
+        callback.sendFailure(WTF::move(document.error()));
         return false;
     }
 
@@ -568,7 +568,7 @@ static bool getDocumentAndIDBFactoryFromFrameOrSendFailure(LocalFrame* frame, Re
 
     auto idbFactory = IDBFactoryFromDocument(RefPtr { document.value() }.get());
     if (!idbFactory.has_value()) {
-        callback.sendFailure(idbFactory.error());
+        callback.sendFailure(WTF::move(idbFactory.error()));
         return false;
     }
     
@@ -577,12 +577,12 @@ static bool getDocumentAndIDBFactoryFromFrameOrSendFailure(LocalFrame* frame, Re
     return true;
 }
     
-void InspectorIndexedDBAgent::requestDatabaseNames(const String& securityOrigin, Ref<RequestDatabaseNamesCallback>&& callbackMoveIn)
+void InspectorIndexedDBAgent::requestDatabaseNames(StringImpl* securityOrigin, Ref<RequestDatabaseNamesCallback>&& callbackMoveIn)
 {
     Ref callback = WTF::move(callbackMoveIn);
     auto frame = frameForSecurityOrigin(securityOrigin);
     if (!frame) {
-        callback->sendFailure(frame.error());
+        callback->sendFailure(WTF::move(frame.error()));
         return;
     }
 
@@ -595,7 +595,7 @@ void InspectorIndexedDBAgent::requestDatabaseNames(const String& securityOrigin,
         if (!callback->isActive())
             return;
 
-        Ref<JSON::ArrayOf<String>> databaseNameArray = JSON::ArrayOf<String>::create();
+        Ref<JSON::ArrayOf<RefPtr<StringImpl>>> databaseNameArray = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (auto& databaseName : borrow(databaseNames))
             databaseNameArray->addItem(databaseName.impl());
 
@@ -603,12 +603,12 @@ void InspectorIndexedDBAgent::requestDatabaseNames(const String& securityOrigin,
     });
 }
 
-void InspectorIndexedDBAgent::requestDatabase(const String& securityOrigin, const String& databaseName, Ref<RequestDatabaseCallback>&& callbackMoveIn)
+void InspectorIndexedDBAgent::requestDatabase(StringImpl* securityOrigin, StringImpl* databaseName, Ref<RequestDatabaseCallback>&& callbackMoveIn)
 {
     Ref callback = WTF::move(callbackMoveIn);
     auto frame = frameForSecurityOrigin(securityOrigin);
     if (!frame) {
-        callback->sendFailure(frame.error());
+        callback->sendFailure(WTF::move(frame.error()));
         return;
     }
 
@@ -621,13 +621,13 @@ void InspectorIndexedDBAgent::requestDatabase(const String& securityOrigin, cons
     databaseLoader->start(idbFactory, protect(document->securityOrigin()).ptr(), databaseName);
 }
 
-void InspectorIndexedDBAgent::requestData(const String& securityOrigin, const String& databaseName, const String& objectStoreName, const String& indexName, int skipCount, int pageSize, RefPtr<JSON::Object>&& keyRangeMoveIn, Ref<RequestDataCallback>&& callbackMoveIn)
+void InspectorIndexedDBAgent::requestData(StringImpl* securityOrigin, StringImpl* databaseName, StringImpl* objectStoreName, StringImpl* indexName, int skipCount, int pageSize, RefPtr<JSON::Object>&& keyRangeMoveIn, Ref<RequestDataCallback>&& callbackMoveIn)
 {
     const RefPtr keyRange = WTF::move(keyRangeMoveIn);
     Ref callback = WTF::move(callbackMoveIn);
     auto frame = frameForSecurityOrigin(securityOrigin);
     if (!frame) {
-        callback->sendFailure(frame.error());
+        callback->sendFailure(WTF::move(frame.error()));
         return;
     }
 
@@ -685,12 +685,12 @@ private:
 
 class ClearObjectStore final : public ExecutableWithDatabase {
 public:
-    NODELETE static Ref<ClearObjectStore> create(ScriptExecutionContext* context, const String& objectStoreName, Ref<IndexedDBBackendDispatcherHandler::ClearObjectStoreCallback>&& requestCallback)
+    NODELETE static Ref<ClearObjectStore> create(ScriptExecutionContext* context, StringImpl* objectStoreName, Ref<IndexedDBBackendDispatcherHandler::ClearObjectStoreCallback>&& requestCallback)
     {
         return adoptRef(*new ClearObjectStore(context, objectStoreName, WTF::move(requestCallback)));
     }
 
-    ClearObjectStore(ScriptExecutionContext* context, const String& objectStoreName, Ref<IndexedDBBackendDispatcherHandler::ClearObjectStoreCallback>&& requestCallback)
+    ClearObjectStore(ScriptExecutionContext* context, StringImpl* objectStoreName, Ref<IndexedDBBackendDispatcherHandler::ClearObjectStoreCallback>&& requestCallback)
         : ExecutableWithDatabase(context)
         , m_objectStoreName(objectStoreName)
         , m_requestCallback(WTF::move(requestCallback))
@@ -718,7 +718,7 @@ public:
         auto result = idbObjectStore->clear();
         ASSERT(!result.hasException());
         if (result.hasException()) {
-            m_requestCallback->sendFailure(makeString("Could not clear object store '"_s, m_objectStoreName, "': "_s, static_cast<int>(result.releaseException().code())));
+            m_requestCallback->sendFailure(makeString("Could not clear object store '"_s, m_objectStoreName, "': "_s, static_cast<int>(result.releaseException().code())).releaseImpl());
             return;
         }
 
@@ -733,12 +733,12 @@ private:
 
 } // anonymous namespace
 
-void InspectorIndexedDBAgent::clearObjectStore(const String& securityOrigin, const String& databaseName, const String& objectStoreName, Ref<ClearObjectStoreCallback>&& callbackMoveIn)
+void InspectorIndexedDBAgent::clearObjectStore(StringImpl* securityOrigin, StringImpl* databaseName, StringImpl* objectStoreName, Ref<ClearObjectStoreCallback>&& callbackMoveIn)
 {
     Ref callback = WTF::move(callbackMoveIn);
     auto frame = frameForSecurityOrigin(securityOrigin);
     if (!frame) {
-        callback->sendFailure(frame.error());
+        callback->sendFailure(WTF::move(frame.error()));
         return;
     }
 

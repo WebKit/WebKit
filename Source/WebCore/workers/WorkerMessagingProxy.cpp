@@ -403,7 +403,7 @@ void WorkerMessagingProxy::reportErrorToWorkerObject(const String& errorMessage)
     });
 }
 
-void WorkerMessagingProxy::postMessageToDebugger(const String& message)
+void WorkerMessagingProxy::postMessageToDebugger(StringImpl* message)
 {
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, message = String { message }] mutable {
         if (!m_mayBeDestroyed)

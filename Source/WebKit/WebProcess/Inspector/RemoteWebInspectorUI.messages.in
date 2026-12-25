@@ -36,5 +36,5 @@ messages -> RemoteWebInspectorUI {
     ShowConsole()
     ShowResources()
 
-    SendMessageToFrontend(String message)
+    SendMessageToFrontend(RefPtr<StringImpl> message)
 }

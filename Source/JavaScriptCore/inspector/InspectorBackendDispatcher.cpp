@@ -56,9 +56,9 @@ bool BackendDispatcher::CallbackBase::isActive() const
     return !m_alreadySent && m_backendDispatcher->isActive();
 }
 
-void BackendDispatcher::CallbackBase::sendFailure(const ErrorString& error)
+void BackendDispatcher::CallbackBase::sendFailure(ErrorString&& error)
 {
-    ASSERT(error.length());
+    ASSERT(length(error));
 
     if (m_alreadySent)
         return;
@@ -66,7 +66,7 @@ void BackendDispatcher::CallbackBase::sendFailure(const ErrorString& error)
     m_alreadySent = true;
 
     // Immediately send an error message since this is an async response with a single error.
-    m_backendDispatcher->sendErrorResponse(m_requestId, ServerError, error);
+    m_backendDispatcher->sendErrorResponse(m_requestId, ServerError, WTF::move(error));
 }
 
 void BackendDispatcher::CallbackBase::sendSuccess(Ref<JSON::Object>&& partialMessage)
@@ -94,16 +94,16 @@ bool BackendDispatcher::isActive() const
     return m_frontendRouter->hasFrontends();
 }
 
-void BackendDispatcher::registerDispatcherForDomain(const String& domain, SupplementalBackendDispatcher* dispatcher)
+void BackendDispatcher::registerDispatcherForDomain(RefPtr<StringImpl>&& domain, SupplementalBackendDispatcher* dispatcher)
 {
     ASSERT_ARG(dispatcher, dispatcher);
 
     // FIXME: <https://webkit.org/b/148492> Agents should only register with the backend once,
     // and we should re-add the assertion that only one dispatcher is registered per domain.
-    m_dispatchers.set(domain, dispatcher);
+    m_dispatchers.set(WTF::move(domain), dispatcher);
 }
 
-void BackendDispatcher::dispatch(const String& message)
+void BackendDispatcher::dispatch(StringView message)
 {
     Ref<BackendDispatcher> protect(*this);
 
@@ -119,28 +119,28 @@ void BackendDispatcher::dispatch(const String& message)
 
         auto parsedMessage = JSON::Value::parseJSON(message);
         if (!parsedMessage) {
-            reportProtocolError(ParseError, "Message must be in JSON format"_s);
+            reportProtocolError(ParseError, "Message must be in JSON format"_si);
             sendPendingErrors();
             return;
         }
 
         messageObject = parsedMessage->asObject();
         if (!messageObject) {
-            reportProtocolError(InvalidRequest, "Message must be a JSONified object"_s);
+            reportProtocolError(InvalidRequest, "Message must be a JSONified object"_si);
             sendPendingErrors();
             return;
         }
 
         auto requestIdValue = messageObject->getValue("id"_s);
         if (!requestIdValue) {
-            reportProtocolError(InvalidRequest, "'id' property was not found"_s);
+            reportProtocolError(InvalidRequest, "'id' property was not found"_si);
             sendPendingErrors();
             return;
         }
 
         auto requestIdInt = requestIdValue->asInteger();
         if (!requestIdInt) {
-            reportProtocolError(InvalidRequest, "The type of 'id' property must be integer"_s);
+            reportProtocolError(InvalidRequest, "The type of 'id' property must be integer"_si);
             sendPendingErrors();
             return;
         }
@@ -154,40 +154,40 @@ void BackendDispatcher::dispatch(const String& message)
 
         auto methodValue = messageObject->getValue("method"_s);
         if (!methodValue) {
-            reportProtocolError(InvalidRequest, "'method' property wasn't found"_s);
+            reportProtocolError(InvalidRequest, "'method' property wasn't found"_si);
             sendPendingErrors();
             return;
         }
 
-        String methodString = methodValue->asString();
+        RefPtr methodString = methodValue->asString();
         if (!methodString) {
-            reportProtocolError(InvalidRequest, "The type of 'method' property must be string"_s);
+            reportProtocolError(InvalidRequest, "The type of 'method' property must be string"_si);
             sendPendingErrors();
             return;
         }
 
-        Vector<String> domainAndMethod = methodString.splitAllowingEmptyEntries('.');
-        if (domainAndMethod.size() != 2 || !domainAndMethod[0].length() || !domainAndMethod[1].length()) {
-            reportProtocolError(InvalidRequest, "The 'method' property was formatted incorrectly. It should be 'Domain.method'"_s);
+        Vector<RefPtr<StringImpl>> domainAndMethod = splitAllowingEmptyEntries(methodString, '.');
+        if (domainAndMethod.size() != 2 || !length(domainAndMethod[0]) || !length(domainAndMethod[1])) {
+            reportProtocolError(InvalidRequest, "The 'method' property was formatted incorrectly. It should be 'Domain.method'"_si);
             sendPendingErrors();
             return;
         }
 
-        String domain = domainAndMethod[0];
-        RefPtr domainDispatcher = m_dispatchers.get(domain);
+        RefPtr domain = domainAndMethod[0];
+        RefPtr domainDispatcher = m_dispatchers.get(domain.get());
         if (!domainDispatcher) {
             if (RefPtr fallback = m_fallbackDispatcher.get()) {
                 fallback->dispatch(message);
                 return;
             }
 
-            reportProtocolError(MethodNotFound, makeString('\'', domain, "' domain was not found"_s));
+            reportProtocolError(MethodNotFound, makeString('\'', domain, "' domain was not found"_s).releaseImpl());
             sendPendingErrors();
             return;
         }
 
-        String method = domainAndMethod[1];
-        domainDispatcher->dispatch(requestId, method, messageObject.releaseNonNull());
+        RefPtr method = domainAndMethod[1];
+        domainDispatcher->dispatch(requestId, method.get(), messageObject.releaseNonNull());
 
         if (m_protocolErrors.size())
             sendPendingErrors();
@@ -223,10 +223,10 @@ void BackendDispatcher::sendResponse(long requestId, Ref<JSON::Object>&& result,
     Ref<JSON::Object> responseMessage = JSON::Object::create();
     responseMessage->setObject("result"_s, WTF::move(result));
     responseMessage->setInteger("id"_s, requestId);
-    m_frontendRouter->sendResponse(responseMessage->toJSONString());
+    m_frontendRouter->sendResponse(responseMessage->toJSONString().releaseImpl());
 }
 
-static String errorMessageForRequest(std::optional<long> requestId, const Vector<std::tuple<BackendDispatcher::CommonErrorCode, String>>& errors)
+static RefPtr<StringImpl> errorMessageForRequest(std::optional<long> requestId, const Vector<std::tuple<BackendDispatcher::CommonErrorCode, RefPtr<StringImpl>>>& errors)
 {
     // These error codes are specified in JSON-RPC 2.0, Section 5.1.
     static constexpr auto errorCodes = WTF::toArray<int>({
@@ -242,7 +242,7 @@ static String errorMessageForRequest(std::optional<long> requestId, const Vector
     // Per JSON-RPC 2.0, Section 5.1, the 'data' member may contain nested errors,
     // but only one top-level Error object should be sent per request.
     auto errorCode = BackendDispatcher::InternalError;
-    String errorMessage;
+    RefPtr<StringImpl> errorMessage;
     Ref<JSON::Array> payload = JSON::Array::create();
     
     for (auto& data : errors) {
@@ -254,13 +254,13 @@ static String errorMessageForRequest(std::optional<long> requestId, const Vector
 
         Ref<JSON::Object> error = JSON::Object::create();
         error->setInteger("code"_s, errorCodes[errorCode]);
-        error->setString("message"_s, errorMessage.impl());
+        error->setString("message"_s, errorMessage);
         payload->pushObject(WTF::move(error));
     }
 
     Ref<JSON::Object> topLevelError = JSON::Object::create();
     topLevelError->setInteger("code"_s, errorCodes[errorCode]);
-    topLevelError->setString("message"_s, errorMessage.impl());
+    topLevelError->setString("message"_s, WTF::move(errorMessage));
     topLevelError->setArray("data"_s, WTF::move(payload));
 
     Ref<JSON::Object> message = JSON::Object::create();
@@ -272,7 +272,7 @@ static String errorMessageForRequest(std::optional<long> requestId, const Vector
         message->setValue("id"_s, JSON::Value::null());
     }
 
-    return message->toJSONString();
+    return message->toJSONString().releaseImpl();
 }
 
 void BackendDispatcher::sendPendingErrors()
@@ -283,21 +283,21 @@ void BackendDispatcher::sendPendingErrors()
     m_currentRequestId = std::nullopt;
 }
 
-void BackendDispatcher::sendErrorResponse(long requestId, CommonErrorCode errorCode, const String& errorMessage)
+void BackendDispatcher::sendErrorResponse(long requestId, CommonErrorCode errorCode, RefPtr<StringImpl>&& errorMessage)
 {
     ASSERT_ARG(errorCode, errorCode >= 0);
 
     // Unlike reportProtocolError(), this does not touch the errors of the request being processed:
     // an async response can complete while another request is being dispatched.
-    m_frontendRouter->sendResponse(errorMessageForRequest(requestId, { { errorCode, errorMessage } }));
+    m_frontendRouter->sendResponse(errorMessageForRequest(requestId, { { errorCode, WTF::move(errorMessage) } }));
 }
     
-void BackendDispatcher::reportProtocolError(CommonErrorCode errorCode, const String& errorMessage)
+void BackendDispatcher::reportProtocolError(CommonErrorCode errorCode, RefPtr<StringImpl>&& errorMessage)
 {
-    reportProtocolError(m_currentRequestId, errorCode, errorMessage);
+    reportProtocolError(m_currentRequestId, errorCode, WTF::move(errorMessage));
 }
 
-void BackendDispatcher::reportProtocolError(std::optional<long> relatedRequestId, CommonErrorCode errorCode, const String& errorMessage)
+void BackendDispatcher::reportProtocolError(std::optional<long> relatedRequestId, CommonErrorCode errorCode, RefPtr<StringImpl>&& errorMessage)
 {
     ASSERT_ARG(errorCode, errorCode >= 0);
 
@@ -305,74 +305,74 @@ void BackendDispatcher::reportProtocolError(std::optional<long> relatedRequestId
     if (!m_currentRequestId)
         m_currentRequestId = relatedRequestId;
 
-    m_protocolErrors.append(std::tuple<CommonErrorCode, String>(errorCode, errorMessage));
+    m_protocolErrors.append(std::tuple<CommonErrorCode, RefPtr<StringImpl>>(errorCode, WTF::move(errorMessage)));
 }
 
 template<typename T>
-T BackendDispatcher::getPropertyValue(JSON::Object* params, const String& name, bool required, std::function<T(JSON::Value&)> converter, ASCIILiteral typeName)
+T BackendDispatcher::getPropertyValue(JSON::Object* params, StringView name, bool required, std::function<T(JSON::Value&)> converter, ASCIILiteral typeName)
 {
     T result;
 
     if (!params) {
         if (required)
-            reportProtocolError(BackendDispatcher::InvalidParams, makeString("'params' object must contain required parameter '"_s, name, "' with type '"_s, typeName, "'."_s));
+            reportProtocolError(BackendDispatcher::InvalidParams, makeString("'params' object must contain required parameter '"_s, name, "' with type '"_s, typeName, "'."_s).releaseImpl());
         return result;
     }
 
     auto findResult = params->find(name);
     if (findResult == params->end()) {
         if (required)
-            reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' with type '"_s, typeName, "' was not found."_s));
+            reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' with type '"_s, typeName, "' was not found."_s).releaseImpl());
         return result;
     }
 
     result = converter(protect(findResult->value).get());
 
     if (!result)
-        reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' has wrong type. It must be '"_s, typeName, "'."_s));
+        reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' has wrong type. It must be '"_s, typeName, "'."_s).releaseImpl());
 
     return result;
 }
 
-std::optional<bool> BackendDispatcher::getBoolean(JSON::Object* params, const String& name, bool required)
+std::optional<bool> BackendDispatcher::getBoolean(JSON::Object* params, StringView name, bool required)
 {
     return getPropertyValue<std::optional<bool>>(params, name, required, &JSON::Value::asBoolean, "Boolean"_s);
 }
 
-std::optional<int> BackendDispatcher::getInteger(JSON::Object* params, const String& name, bool required)
+std::optional<int> BackendDispatcher::getInteger(JSON::Object* params, StringView name, bool required)
 {
     // FIXME: <http://webkit.org/b/179847> simplify this when legacy InspectorObject symbols are no longer needed.
     std::optional<int> (JSON::Value::*asInteger)() const = &JSON::Value::asInteger;
     return getPropertyValue<std::optional<int>>(params, name, required, asInteger, "Integer"_s);
 }
 
-std::optional<double> BackendDispatcher::getDouble(JSON::Object* params, const String& name, bool required)
+std::optional<double> BackendDispatcher::getDouble(JSON::Object* params, StringView name, bool required)
 {
     // FIXME: <http://webkit.org/b/179847> simplify this when legacy InspectorObject symbols are no longer needed.
     std::optional<double> (JSON::Value::*asDouble)() const = &JSON::Value::asDouble;
     return getPropertyValue<std::optional<double>>(params, name, required, asDouble, "Number"_s);
 }
 
-String BackendDispatcher::getString(JSON::Object* params, const String& name, bool required)
+RefPtr<StringImpl> BackendDispatcher::getString(JSON::Object* params, StringView name, bool required)
 {
     // FIXME: <http://webkit.org/b/179847> simplify this when legacy InspectorObject symbols are no longer needed.
     StringImpl* (JSON::Value::*asString)() const = &JSON::Value::asString;
-    return getPropertyValue<String>(params, name, required, asString, "String"_s);
+    return getPropertyValue<RefPtr<StringImpl>>(params, name, required, asString, "String"_s);
 }
 
-RefPtr<JSON::Value> BackendDispatcher::getValue(JSON::Object* params, const String& name, bool required)
+RefPtr<JSON::Value> BackendDispatcher::getValue(JSON::Object* params, StringView name, bool required)
 {
     return getPropertyValue<RefPtr<JSON::Value>>(params, name, required, &JSON::Value::asValue, "Value"_s);
 }
 
-RefPtr<JSON::Object> BackendDispatcher::getObject(JSON::Object* params, const String& name, bool required)
+RefPtr<JSON::Object> BackendDispatcher::getObject(JSON::Object* params, StringView name, bool required)
 {
     return getPropertyValue<RefPtr<JSON::Object>>(params, name, required, [](JSON::Value& value) {
         return value.asObject();
     }, "Object"_s);
 }
 
-RefPtr<JSON::Array> BackendDispatcher::getArray(JSON::Object* params, const String& name, bool required)
+RefPtr<JSON::Array> BackendDispatcher::getArray(JSON::Object* params, StringView name, bool required)
 {
     return getPropertyValue<RefPtr<JSON::Array>>(params, name, required, &JSON::Value::asArray, "Array"_s);
 }

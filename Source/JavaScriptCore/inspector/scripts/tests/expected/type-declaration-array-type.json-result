@@ -373,7 +373,7 @@ using BreakpointId = int;
 namespace Runtime {
 using ObjectId = int;
 using LuckyNumbers = JSON::ArrayOf<int>;
-using BabyNames = JSON::ArrayOf<String>;
+using BabyNames = JSON::ArrayOf<RefPtr<StringImpl>>;
 using NewObjects = JSON::ArrayOf<int>;
 using OldObjects = JSON::ArrayOf<int>;
 using StopReasons = JSON::ArrayOf<Protocol::Debugger::Reason>;
@@ -382,9 +382,9 @@ using StopReasons = JSON::ArrayOf<Protocol::Debugger::Reason>;
 
 namespace TestHelpers {
 
-String getEnumConstantValue(int code);
+ASCIILiteral getEnumConstantValue(int code);
 
-template<typename T> String getEnumConstantValue(T enumValue)
+template<typename T> ASCIILiteral getEnumConstantValue(T enumValue)
 {
     return getEnumConstantValue(static_cast<int>(enumValue));
 }
@@ -406,11 +406,11 @@ enum class Reason {
 namespace TestHelpers {
 
 template<typename ProtocolEnumType>
-std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);
+std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);
 
 // Enums in the 'Debugger' Domain
 template<>
-std::optional<Protocol::Debugger::Reason> parseEnumValueFromString<Protocol::Debugger::Reason>(const String&);
+std::optional<Protocol::Debugger::Reason> parseEnumValueFromString<Protocol::Debugger::Reason>(StringView);
 
 } // namespace TestHelpers
 
@@ -476,13 +476,13 @@ static const auto enum_constant_values = WTF::toArray<ASCIILiteral>({
     "Hungry"_s,
 });
 
-String getEnumConstantValue(int code) {
+ASCIILiteral getEnumConstantValue(int code) {
     return enum_constant_values[code];
 }
 
 // Enums in the 'Debugger' Domain
 
-template<> std::optional<Protocol::Debugger::Reason> parseEnumValueFromString<Protocol::Debugger::Reason>(const String& protocolString)
+template<> std::optional<Protocol::Debugger::Reason> parseEnumValueFromString<Protocol::Debugger::Reason>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Debugger::Reason::Died,
@@ -860,9 +860,16 @@ typedef NS_ENUM(NSInteger, TestProtocolDebuggerReason) {
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
 
-inline String toProtocolString(TestProtocolDebuggerReason value)
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
+
+inline ASCIILiteral toProtocolString(TestProtocolDebuggerReason value)
 {
     switch(value) {
     case TestProtocolDebuggerReasonDied:
@@ -875,7 +882,7 @@ inline String toProtocolString(TestProtocolDebuggerReason value)
 }
 
 template<>
-inline std::optional<TestProtocolDebuggerReason> fromProtocolString(const String& value)
+inline std::optional<TestProtocolDebuggerReason> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolDebuggerReason>>({
         { "Died"_s, TestProtocolDebuggerReasonDied },

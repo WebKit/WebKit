@@ -67,9 +67,9 @@ bool FrameDebuggerAgent::enabled() const
     return instrumentingAgents->enabledFrameDebuggerAgent() == this && WebDebuggerAgent::enabled();
 }
 
-CommandResultOf<Ref<Inspector::Protocol::Runtime::RemoteObject>, std::optional<bool> /* wasThrown */, std::optional<int> /* savedResultIndex */> FrameDebuggerAgent::evaluateOnCallFrame(const Inspector::Protocol::Debugger::CallFrameId& callFrameId, const String& expression, const String& objectGroup, std::optional<bool>&& includeCommandLineAPI, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& saveResult, std::optional<bool>&& emulateUserGesture)
+CommandResultOf<Ref<Inspector::Protocol::Runtime::RemoteObject>, std::optional<bool> /* wasThrown */, std::optional<int> /* savedResultIndex */> FrameDebuggerAgent::evaluateOnCallFrame(StringImpl* callFrameId, StringImpl* expression, StringImpl* objectGroup, std::optional<bool>&& includeCommandLineAPI, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& saveResult, std::optional<bool>&& emulateUserGesture)
 {
-    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId.impl());
+    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId);
     if (injectedScript.hasNoValue())
         return makeUnexpected("Missing injected script for given callFrameId"_s);
 
@@ -98,22 +98,22 @@ void FrameDebuggerAgent::internalDisable(bool isBeingDestroyed)
     WebDebuggerAgent::internalDisable(isBeingDestroyed);
 }
 
-String FrameDebuggerAgent::sourceMapURLForScript(const JSC::Debugger::Script& script)
+RefPtr<StringImpl> FrameDebuggerAgent::sourceMapURLForScript(const JSC::Debugger::Script& script)
 {
-    if (script.url.isEmpty())
+    if (isEmpty(script.url))
         return InspectorDebuggerAgent::sourceMapURLForScript(script);
 
-    RefPtr resource = ResourceUtilities::cachedResource(protect(m_inspectedFrame).ptr(), URL({ }, script.url.impl()));
+    RefPtr resource = ResourceUtilities::cachedResource(protect(m_inspectedFrame).ptr(), URL({ }, protect(script.url).get()));
     if (!resource)
         return InspectorDebuggerAgent::sourceMapURLForScript(script);
 
     String sourceMapHeader = resource->response().httpHeaderField("SourceMap"_s);
     if (!sourceMapHeader.isEmpty())
-        return sourceMapHeader;
+        return sourceMapHeader.releaseImpl();
 
     sourceMapHeader = resource->response().httpHeaderField("X-SourceMap"_s);
     if (!sourceMapHeader.isEmpty())
-        return sourceMapHeader;
+        return sourceMapHeader.releaseImpl();
 
     return InspectorDebuggerAgent::sourceMapURLForScript(script);
 }
@@ -142,9 +142,9 @@ void FrameDebuggerAgent::debuggerDidEvaluate(JSC::Debugger&, JSC::JSGlobalObject
     m_breakpointActionUserGestureEmulationScopeStack.removeLast();
 }
 
-void FrameDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* lexicalGlobalObject, const String& message)
+void FrameDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* lexicalGlobalObject, RefPtr<StringImpl>&& message)
 {
-    protect(m_inspectedFrame)->console().addMessage(MessageSource::JS, MessageLevel::Log, message, createScriptCallStack(lexicalGlobalObject));
+    protect(m_inspectedFrame)->console().addMessage(MessageSource::JS, MessageLevel::Log, String { WTF::move(message) }, createScriptCallStack(lexicalGlobalObject));
 }
 
 InjectedScript FrameDebuggerAgent::injectedScriptForEval(Inspector::Protocol::ErrorString& errorString, std::optional<Inspector::Protocol::Runtime::ExecutionContextId>&& executionContextId)

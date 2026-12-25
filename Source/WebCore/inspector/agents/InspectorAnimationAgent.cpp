@@ -157,7 +157,7 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
             if (!timingFunction)
                 timingFunction = styleOriginatedAnimation->backingAnimationTimingFunction();
             if (timingFunction)
-                keyframePayload->setEasing(timingFunction->cssText());
+                keyframePayload->setEasing(timingFunction->cssText().releaseImpl());
 
             StringBuilder stylePayloadBuilder;
             auto properties = copyToVector(blendingKeyframe.properties());
@@ -186,7 +186,7 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
                     stylePayloadBuilder.append(' ');
             }
             if (!stylePayloadBuilder.isEmpty())
-                keyframePayload->setStyle(stylePayloadBuilder.toString());
+                keyframePayload->setStyle(stylePayloadBuilder.toString().impl());
 
             keyframesPayload->addItem(WTF::move(keyframePayload));
         }
@@ -197,12 +197,12 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
                 .release();
 
             if (!parsedKeyframe.easing.isEmpty())
-                keyframePayload->setEasing(parsedKeyframe.easing);
+                keyframePayload->setEasing(parsedKeyframe.easing.impl());
             else if (const auto& timingFunction = parsedKeyframe.timingFunction)
-                keyframePayload->setEasing(protect(timingFunction)->cssText());
+                keyframePayload->setEasing(protect(timingFunction)->cssText().releaseImpl());
 
             if (!parsedKeyframe.style->isEmpty())
-                keyframePayload->setStyle(protect(parsedKeyframe.style)->asText(CSS::defaultSerializationContext()));
+                keyframePayload->setStyle(protect(parsedKeyframe.style)->asText(CSS::defaultSerializationContext()).releaseImpl());
 
             keyframesPayload->addItem(WTF::move(keyframePayload));
         }
@@ -238,7 +238,7 @@ static Ref<Inspector::Protocol::Animation::Effect> buildObjectForEffect(Animatio
     }
 
     if (RefPtr timingFunction = effect.timingFunction())
-        effectPayload->setTimingFunction(timingFunction->cssText());
+        effectPayload->setTimingFunction(timingFunction->cssText().releaseImpl());
 
     if (auto playbackDirection = protocolValueForPlaybackDirection(effect.direction()))
         effectPayload->setPlaybackDirection(playbackDirection.value());
@@ -306,7 +306,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::disable()
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<RefPtr<Inspector::Protocol::Animation::Effect>> InspectorAnimationAgent::requestEffect(const Inspector::Protocol::Animation::AnimationId& animationId)
+Inspector::Protocol::ErrorStringOr<RefPtr<Inspector::Protocol::Animation::Effect>> InspectorAnimationAgent::requestEffect(StringImpl* animationId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -323,7 +323,7 @@ Inspector::Protocol::ErrorStringOr<RefPtr<Inspector::Protocol::Animation::Effect
     return { buildObjectForEffect(*effect) };
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> InspectorAnimationAgent::requestEffectTarget(const Inspector::Protocol::Animation::AnimationId& animationId)
+Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> InspectorAnimationAgent::requestEffectTarget(StringImpl* animationId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -344,7 +344,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> Ins
     return pushStyleablePathToFrontend(*target);
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> InspectorAnimationAgent::resolveAnimation(const Inspector::Protocol::Animation::AnimationId& animationId, const String& objectGroup)
+Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> InspectorAnimationAgent::resolveAnimation(StringImpl* animationId, StringImpl* objectGroup)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -373,7 +373,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
         return makeUnexpected("Internal error: unknown Animation for given animationId"_s);
     }
 
-    auto object = injectedScript.wrapObject(value, objectGroup.impl());
+    auto object = injectedScript.wrapObject(value, objectGroup);
     if (!object)
         return makeUnexpected("Internal error: unable to cast Animation"_s);
 
@@ -417,7 +417,7 @@ NODELETE static bool isDelayed(const ComputedEffectTiming& computedTiming)
     return computedTiming.localTime.value() < (computedTiming.endTime - computedTiming.activeDuration);
 }
 
-static Inspector::Protocol::Animation::AnimationId generateTrackingAnimationId()
+static String generateTrackingAnimationId()
 {
     return makeString("animation:"_s, generateInspectorObjectIdentifierString());
 }
@@ -467,7 +467,7 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
         return;
 
     auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-        .setTrackingAnimationId(trackingData.trackingAnimationId)
+        .setTrackingAnimationId(trackingData.trackingAnimationId.impl())
         .setAnimationState(animationAnimationState.value())
         .release();
 
@@ -494,7 +494,7 @@ void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOrigin
             return;
 
         auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-            .setTrackingAnimationId(generateTrackingAnimationId())
+            .setTrackingAnimationId(generateTrackingAnimationId().releaseImpl())
             .setAnimationState(Inspector::Protocol::Animation::AnimationState::Canceled)
             .release();
         setTrackingUpdateDetails(event.get(), *target, animation);
@@ -515,7 +515,7 @@ void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOrigin
         return;
 
     auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-        .setTrackingAnimationId(trackingData.trackingAnimationId)
+        .setTrackingAnimationId(trackingData.trackingAnimationId.impl())
         .setAnimationState(Inspector::Protocol::Animation::AnimationState::Done)
         .release();
     m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
@@ -534,7 +534,7 @@ void InspectorAnimationAgent::didChangeWebAnimationName(WebAnimation& animation)
     if (animationId.isEmpty())
         return;
 
-    m_frontendDispatcher->nameChanged(animationId, animation.id());
+    m_frontendDispatcher->nameChanged(animationId.impl(), animation.id().impl());
 }
 
 void InspectorAnimationAgent::didSetWebAnimationEffect(WebAnimation& animation)
@@ -558,7 +558,7 @@ void InspectorAnimationAgent::didChangeWebAnimationEffectTiming(WebAnimation& an
 
     m_animationsIgnoringEffectChanges.add(animation);
 
-    m_frontendDispatcher->effectChanged(animationId);
+    m_frontendDispatcher->effectChanged(animationId.impl());
 }
 
 void InspectorAnimationAgent::didChangeWebAnimationEffectTarget(WebAnimation& animation)
@@ -573,7 +573,7 @@ void InspectorAnimationAgent::didChangeWebAnimationEffectTarget(WebAnimation& an
 
     m_animationsIgnoringTargetChanges.add(animation);
 
-    m_frontendDispatcher->targetChanged(animationId);
+    m_frontendDispatcher->targetChanged(animationId.impl());
 }
 
 void InspectorAnimationAgent::didCreateWebAnimation(WebAnimation& animation)
@@ -622,7 +622,7 @@ void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
             continue;
         }
         if (RefPtr document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
-            animationIdsToRemove.append(animationId);
+            animationIdsToRemove.append(animationId.get());
     }
     for (const auto& animationId : borrow(animationIdsToRemove))
         unbindAnimation(animationId);
@@ -636,12 +636,12 @@ String InspectorAnimationAgent::findAnimationId(WebAnimation& animation)
             continue;
         }
         if (existingAnimation.get() == &animation)
-            return animationId;
+            return animationId.get();
     }
     return nullString();
 }
 
-RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protocol::ErrorString& errorString, const String& animationId)
+RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protocol::ErrorString& errorString, StringImpl* animationId)
 {
     RefPtr animation = m_animationIdMap.get(animationId);
     if (!animation)
@@ -651,21 +651,21 @@ RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protoco
 
 void InspectorAnimationAgent::bindAnimation(WebAnimation& animation, RefPtr<Inspector::Protocol::Console::StackTrace> backtrace)
 {
-    auto animationId = makeString("animation:"_s, generateInspectorObjectIdentifierString());
+    RefPtr animationId = makeString("animation:"_s, generateInspectorObjectIdentifierString()).releaseImpl();
     m_animationIdMap.set(animationId, &animation);
 
     auto animationPayload = Inspector::Protocol::Animation::Animation::create()
-        .setAnimationId(animationId)
+        .setAnimationId(WTF::move(animationId))
         .release();
 
     auto name = animation.id();
     if (!name.isEmpty())
-        animationPayload->setName(name);
+        animationPayload->setName(name.impl());
 
     if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(animation))
-        animationPayload->setCssAnimationName(cssAnimation->animationName());
+        animationPayload->setCssAnimationName(cssAnimation->animationName().impl());
     else if (auto* cssTransition = dynamicDowncast<CSSTransition>(animation))
-        animationPayload->setCssTransitionProperty(cssTransition->transitionProperty());
+        animationPayload->setCssTransitionProperty(cssTransition->transitionProperty().impl());
 
     if (backtrace)
         animationPayload->setStackTrace(backtrace.releaseNonNull());
@@ -678,7 +678,7 @@ void InspectorAnimationAgent::bindAnimation(WebAnimation& animation, RefPtr<Insp
 
 void InspectorAnimationAgent::unbindAnimation(const String& animationId)
 {
-    m_animationIdMap.remove(animationId);
+    m_animationIdMap.remove(animationId.impl());
 
     // This can be called in response to GC. Due to the single-process model used in WebKit1, the
     // event must be dispatched from a timer to prevent the frontend from making JS allocations
@@ -695,7 +695,7 @@ void InspectorAnimationAgent::animationDestroyedTimerFired()
         return;
 
     for (auto& identifier : borrow(m_removedAnimationIds))
-        m_frontendDispatcher->animationDestroyed(identifier);
+        m_frontendDispatcher->animationDestroyed(identifier.impl());
 
     m_removedAnimationIds.clear();
 }
@@ -721,7 +721,7 @@ void InspectorAnimationAgent::stopTrackingStyleOriginatedAnimation(StyleOriginat
 
     if (data->lastComputedTiming.phase != AnimationEffectPhase::After && data->lastComputedTiming.phase != AnimationEffectPhase::Idle) {
         auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-            .setTrackingAnimationId(data->trackingAnimationId)
+            .setTrackingAnimationId(data->trackingAnimationId.impl())
             .setAnimationState(Inspector::Protocol::Animation::AnimationState::Canceled)
             .release();
         m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
@@ -734,9 +734,9 @@ void InspectorAnimationAgent::setTrackingUpdateDetails(Inspector::Protocol::Anim
         event.setNodeId(nodeId);
 
     if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
-        event.setAnimationName(cssAnimation->animationName());
+        event.setAnimationName(cssAnimation->animationName().impl());
     else if (RefPtr cssTransition = dynamicDowncast<CSSTransition>(animation))
-        event.setTransitionProperty(cssTransition->transitionProperty());
+        event.setTransitionProperty(cssTransition->transitionProperty().impl());
     else
         ASSERT_NOT_REACHED();
 }

@@ -164,7 +164,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
     // https://webkit.org/b/309502
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContexts && userContexts->length(), NotImplemented, "Subscriptions by userContext are not supported yet."_s);
 
-    HashSet<BrowsingContext> browsingContextIDs;
+    HashSet<String> browsingContextIDs;
     if (contexts) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!contexts->length(), InvalidParameter, "At least one browsing context must be provided."_s);
 
@@ -175,7 +175,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
             String browsingContext = context->asString();
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(browsingContext.isEmpty(), InvalidParameter, "Browsing context must be a valid non-empty string."_s);
 
-            auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext);
+            auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext.impl());
             ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
 
             browsingContextIDs.add(pageAndFrameHandles.value().first);
@@ -193,7 +193,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
         session->bidiProcessor().scriptAgent().emitEventsForActiveRealms(m_eventSubscriptions.get(subscriptionID).browsingContextIDs);
     }
 
-    callback({ subscriptionID });
+    callback({ subscriptionID.releaseImpl() });
 }
 
 void BidiSessionAgent::unsubscribeByEventName(RefPtr<JSON::Array>&& eventsMoveIn, Inspector::CommandCallback<void>&& callback)

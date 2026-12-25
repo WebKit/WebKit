@@ -88,7 +88,7 @@ private:
     void setBackendCommands(const Event&);
 
     void didClose(Inspector::RemoteInspectorSocketEndpoint&, ConnectionID) final;
-    HashMap<String, CallHandler>& dispatchMap() final;
+    HashMap<RefPtr<StringImpl>, CallHandler>& dispatchMap() final;
 
     void sendWebInspectorEvent(const String&);
 

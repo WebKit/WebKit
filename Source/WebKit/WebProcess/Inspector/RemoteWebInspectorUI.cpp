@@ -84,9 +84,9 @@ void RemoteWebInspectorUI::updateFindString(const String& findString)
     m_frontendAPIDispatcher->dispatchCommandWithResultAsync("updateFindString"_s, { JSON::Value::create(findString.impl()) });
 }
 
-void RemoteWebInspectorUI::sendMessageToFrontend(const String& message)
+void RemoteWebInspectorUI::sendMessageToFrontend(RefPtr<StringImpl>&& message)
 {
-    m_frontendAPIDispatcher->dispatchMessageAsync(message);
+    m_frontendAPIDispatcher->dispatchMessageAsync(message.get());
 }
 
 void RemoteWebInspectorUI::sendMessageToBackend(const String& message)

@@ -156,9 +156,9 @@ public:
     BidiInputAgent(WebAutomationSession&, Inspector::BackendDispatcher&);
     ~BidiInputAgent() override;
 
-    void performActions(const String& context, Ref<JSON::Array>&& actions, Inspector::CommandCallback<void>&&) override;
-    void releaseActions(const String& context, Inspector::CommandCallback<void>&&) override;
-    void setFiles(const String& context, Ref<JSON::Object>&& element, Ref<JSON::Array>&& files, Inspector::CommandCallback<void>&&) override;
+    void performActions(StringImpl* context, Ref<JSON::Array>&& actions, Inspector::CommandCallback<void>&&) override;
+    void releaseActions(StringImpl* context, Inspector::CommandCallback<void>&&) override;
+    void setFiles(StringImpl* context, Ref<JSON::Object>&& element, Ref<JSON::Array>&& files, Inspector::CommandCallback<void>&&) override;
 
     void willClosePage(const String& pageHandle);
 

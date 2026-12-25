@@ -56,10 +56,10 @@ class IdentifierRegistry : public RefCountedAndCanMakeWeakPtr<IdentifierRegistry
 public:
     virtual ~IdentifierRegistry() = default;
 
-    virtual WebCore::Frame* frameForId(const Protocol::Network::FrameId&) = 0;
-    WEBCORE_EXPORT virtual Protocol::Network::FrameId frameId(const WebCore::Frame*) = 0;
-    WEBCORE_EXPORT Protocol::Network::LoaderId loaderId(WebCore::DocumentLoader*);
-    virtual RefPtr<WebCore::LocalFrame> assertFrame(Protocol::ErrorString&, const Protocol::Network::FrameId&) = 0;
+    virtual WebCore::Frame* frameForId(StringImpl*) = 0;
+    WEBCORE_EXPORT virtual String frameId(const WebCore::Frame*) = 0;
+    WEBCORE_EXPORT String loaderId(WebCore::DocumentLoader*);
+    virtual RefPtr<WebCore::LocalFrame> assertFrame(Protocol::ErrorString&, StringImpl*) = 0;
 
     // Assigning an ID is what makes frameForId() / assertFrame() able to resolve a frame, so a
     // caller that reports the frame to the frontend over a channel that computes the ID elsewhere
@@ -70,9 +70,9 @@ public:
     // Callers must ensure takeFrame is called via InspectorInstrumentation::frameDetached
     // to clean up the identifier maps. The WeakHashMap handles frame destruction gracefully,
     // but the reverse map (identifier-to-frame) would retain stale entries without this call.
-    virtual Protocol::Network::FrameId takeFrame(const WebCore::Frame&) = 0;
+    virtual String takeFrame(const WebCore::Frame&) = 0;
     // Called when a document loader is detached; returns the protocol ID that was assigned.
-    Protocol::Network::LoaderId takeLoader(WebCore::DocumentLoader&);
+    String takeLoader(WebCore::DocumentLoader&);
 
     // Protocol ID helpers for Site Isolation. These produce type-prefixed strings that
     // encode the ProcessIdentifier, so both UIProcess and WebContent process can
@@ -114,13 +114,13 @@ public:
 
     // Reverse-parse a protocol requestId string back into its components.
     // Returns nullopt if the string doesn't match the expected "request-processID.resourceID" format.
-    static inline std::optional<std::pair<WebCore::ProcessIdentifier, WebCore::ResourceLoaderIdentifier>> parseProtocolRequestId(const String& requestId)
+    static inline std::optional<std::pair<WebCore::ProcessIdentifier, WebCore::ResourceLoaderIdentifier>> parseProtocolRequestId(StringView requestId)
     {
         // Format: "request-processID.resourceID"
         if (!requestId.startsWith("request-"_s))
             return std::nullopt;
 
-        auto rest = StringView(requestId).substring(8); // skip "request-"
+        auto rest = requestId.substring(8); // skip "request-"
         auto dotIndex = rest.find('.');
         if (dotIndex == notFound)
             return std::nullopt;
@@ -151,12 +151,12 @@ public:
     }
 
     // Reverse-parse a WebSocket requestId ("websocket-processID.channelID") into its components.
-    static inline std::optional<std::pair<WebCore::ProcessIdentifier, uint64_t>> parseProtocolWebSocketRequestId(const String& requestId)
+    static inline std::optional<std::pair<WebCore::ProcessIdentifier, uint64_t>> parseProtocolWebSocketRequestId(StringView requestId)
     {
         if (!requestId.startsWith("websocket-"_s))
             return std::nullopt;
 
-        auto rest = StringView(requestId).substring(10); // skip "websocket-"
+        auto rest = requestId.substring(10); // skip "websocket-"
         auto dotIndex = rest.find('.');
         if (dotIndex == notFound)
             return std::nullopt;
@@ -179,13 +179,13 @@ public:
     // on an invalid raw value (see ObjectIdentifier.h), so a malformed or hostile id arriving from
     // the frontend would crash the UIProcess; validating with isValidIdentifier() first keeps this
     // a clean parse failure. The 2-arg protocolFrameId(frameID, processID) is the inverse.
-    static inline std::optional<std::pair<WebCore::ProcessIdentifier, WebCore::FrameIdentifier>> parseProtocolFrameId(const String& frameId)
+    static inline std::optional<std::pair<WebCore::ProcessIdentifier, WebCore::FrameIdentifier>> parseProtocolFrameId(StringView frameId)
     {
         // Format: "frame-processID.frameID"
         if (!frameId.startsWith("frame-"_s))
             return std::nullopt;
 
-        auto rest = StringView(frameId).substring(6); // skip "frame-"
+        auto rest = frameId.substring(6); // skip "frame-"
         auto dotIndex = rest.find('.');
         if (dotIndex == notFound)
             return std::nullopt;
@@ -223,15 +223,15 @@ public:
     ~LegacyIdentifierRegistry();
 
     // IdentifierRegistry
-    WebCore::Frame* frameForId(const Protocol::Network::FrameId&) final;
-    WEBCORE_EXPORT Protocol::Network::FrameId frameId(const WebCore::Frame*) final;
-    RefPtr<WebCore::LocalFrame> assertFrame(Protocol::ErrorString&, const Protocol::Network::FrameId&) final;
-    Protocol::Network::FrameId takeFrame(const WebCore::Frame&) final;
+    WebCore::Frame* frameForId(StringImpl*) final;
+    WEBCORE_EXPORT String frameId(const WebCore::Frame*) final;
+    RefPtr<WebCore::LocalFrame> assertFrame(Protocol::ErrorString&, StringImpl*) final;
+    String takeFrame(const WebCore::Frame&) final;
 
 private:
     LegacyIdentifierRegistry();
     WeakHashMap<WebCore::Frame, String> m_frameToIdentifier;
-    MemoryCompactRobinHoodHashMap<String, WeakPtr<WebCore::Frame>> m_identifierToFrame;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, WeakPtr<WebCore::Frame>> m_identifierToFrame;
 };
 
 // Deterministic implementation for Site Isolation. Produces type-prefixed IDs
@@ -244,16 +244,16 @@ public:
     ~BackendIdentifierRegistry();
 
     // IdentifierRegistry
-    WebCore::Frame* frameForId(const Protocol::Network::FrameId&) final;
-    WEBCORE_EXPORT Protocol::Network::FrameId frameId(const WebCore::Frame*) final;
-    RefPtr<WebCore::LocalFrame> assertFrame(Protocol::ErrorString&, const Protocol::Network::FrameId&) final;
-    Protocol::Network::FrameId takeFrame(const WebCore::Frame&) final;
+    WebCore::Frame* frameForId(StringImpl*) final;
+    WEBCORE_EXPORT String frameId(const WebCore::Frame*) final;
+    RefPtr<WebCore::LocalFrame> assertFrame(Protocol::ErrorString&, StringImpl*) final;
+    String takeFrame(const WebCore::Frame&) final;
 
 private:
     BackendIdentifierRegistry();
 
     // Reverse map for frameForId() lookups. Populated by frameId().
-    MemoryCompactRobinHoodHashMap<String, WeakPtr<WebCore::Frame>> m_identifierToFrame;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, WeakPtr<WebCore::Frame>> m_identifierToFrame;
 };
 
 } // namespace Inspector

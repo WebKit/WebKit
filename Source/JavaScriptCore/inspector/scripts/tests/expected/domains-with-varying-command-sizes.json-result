@@ -238,7 +238,7 @@ protected:
 class Network1BackendDispatcher final : public SupplementalBackendDispatcher {
 public:
     static Ref<Network1BackendDispatcher> create(BackendDispatcher&, Network1BackendDispatcherHandler*);
-    void dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message) final;
+    void dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_message) final;
 private:
     void loadResource1(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters);
 #if ENABLE(INSPECTOR_ALTERNATE_DISPATCHERS)
@@ -255,7 +255,7 @@ private:
 class Network3BackendDispatcher final : public SupplementalBackendDispatcher {
 public:
     static Ref<Network3BackendDispatcher> create(BackendDispatcher&, Network3BackendDispatcherHandler*);
-    void dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message) final;
+    void dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_message) final;
 private:
     void loadResource1(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters);
     void loadResource2(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters);
@@ -333,22 +333,22 @@ Network1BackendDispatcher::Network1BackendDispatcher(BackendDispatcher& backendD
     : SupplementalBackendDispatcher(backendDispatcher)
     , m_agent(agent)
 {
-    m_backendDispatcher->registerDispatcherForDomain("Network1"_s, this);
+    m_backendDispatcher->registerDispatcherForDomain("Network1"_si, this);
 }
 
-void Network1BackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
+void Network1BackendDispatcher::dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<Network1BackendDispatcher> protect(*this);
     const auto protocol_message = WTF::move(protocol_messageMoveIn);
 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
-    if (protocol_method == "loadResource1"_s) {
+    if (equal(protocol_method, "loadResource1"_s)) {
         loadResource1(protocol_requestId, WTF::move(protocol_parameters));
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network1."_s, protocol_method, "' was not found"_s));
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network1."_s, protocol_method, "' was not found"_s).releaseImpl());
 }
 
 void Network1BackendDispatcher::loadResource1(long protocol_requestId, RefPtr<JSON::Object>&&)
@@ -362,8 +362,8 @@ void Network1BackendDispatcher::loadResource1(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource1();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -380,10 +380,10 @@ Network3BackendDispatcher::Network3BackendDispatcher(BackendDispatcher& backendD
     : SupplementalBackendDispatcher(backendDispatcher)
     , m_agent(agent)
 {
-    m_backendDispatcher->registerDispatcherForDomain("Network3"_s, this);
+    m_backendDispatcher->registerDispatcherForDomain("Network3"_si, this);
 }
 
-void Network3BackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
+void Network3BackendDispatcher::dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<Network3BackendDispatcher> protect(*this);
     const auto protocol_message = WTF::move(protocol_messageMoveIn);
@@ -391,20 +391,20 @@ void Network3BackendDispatcher::dispatch(long protocol_requestId, const String& 
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
     using CallHandler = void (Network3BackendDispatcher::*)(long protocol_requestId, RefPtr<JSON::Object>&& protocol_message);
-    using DispatchMap = HashMap<String, CallHandler>;
+    using DispatchMap = HashMap<RefPtr<StringImpl>, CallHandler>;
     static NeverDestroyed<DispatchMap> dispatchMap = DispatchMap({
-        { "loadResource1"_s, &Network3BackendDispatcher::loadResource1 },
-        { "loadResource2"_s, &Network3BackendDispatcher::loadResource2 },
-        { "loadResource3"_s, &Network3BackendDispatcher::loadResource3 },
-        { "loadResource4"_s, &Network3BackendDispatcher::loadResource4 },
-        { "loadResource5"_s, &Network3BackendDispatcher::loadResource5 },
-        { "loadResource6"_s, &Network3BackendDispatcher::loadResource6 },
-        { "loadResource7"_s, &Network3BackendDispatcher::loadResource7 },
+        { "loadResource1"_si, &Network3BackendDispatcher::loadResource1 },
+        { "loadResource2"_si, &Network3BackendDispatcher::loadResource2 },
+        { "loadResource3"_si, &Network3BackendDispatcher::loadResource3 },
+        { "loadResource4"_si, &Network3BackendDispatcher::loadResource4 },
+        { "loadResource5"_si, &Network3BackendDispatcher::loadResource5 },
+        { "loadResource6"_si, &Network3BackendDispatcher::loadResource6 },
+        { "loadResource7"_si, &Network3BackendDispatcher::loadResource7 },
     });
 
     auto findResult = dispatchMap->find(protocol_method);
     if (findResult == dispatchMap->end()) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network3."_s, protocol_method, "' was not found"_s));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network3."_s, protocol_method, "' was not found"_s).releaseImpl());
         return;
     }
 
@@ -422,8 +422,8 @@ void Network3BackendDispatcher::loadResource1(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource1();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -442,8 +442,8 @@ void Network3BackendDispatcher::loadResource2(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource2();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -462,8 +462,8 @@ void Network3BackendDispatcher::loadResource3(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource3();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -482,8 +482,8 @@ void Network3BackendDispatcher::loadResource4(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource4();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -502,8 +502,8 @@ void Network3BackendDispatcher::loadResource5(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource5();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -522,8 +522,8 @@ void Network3BackendDispatcher::loadResource6(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource6();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -542,8 +542,8 @@ void Network3BackendDispatcher::loadResource7(long protocol_requestId, RefPtr<JS
 
     auto result = m_agent->loadResource7();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -692,7 +692,7 @@ namespace Protocol {
 // Typedefs.
 namespace Network2 {
 /* Unique loader identifier. */
-using LoaderId = String;
+using LoaderId = RefPtr<StringImpl>;
 } // Network2
 // End of typedefs.
 
@@ -857,13 +857,13 @@ namespace Inspector {
 void ObjCInspectorNetwork1BackendDispatcher::loadResource1(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource1WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network1.loadResource1' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network1.loadResource1' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -877,13 +877,13 @@ void ObjCInspectorNetwork1BackendDispatcher::loadResource1(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource1(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource1WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource1' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource1' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -897,13 +897,13 @@ void ObjCInspectorNetwork3BackendDispatcher::loadResource1(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource2(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource2WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource2' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource2' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -917,13 +917,13 @@ void ObjCInspectorNetwork3BackendDispatcher::loadResource2(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource3(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource3WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource3' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource3' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -937,13 +937,13 @@ void ObjCInspectorNetwork3BackendDispatcher::loadResource3(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource4(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource4WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource4' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource4' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -957,13 +957,13 @@ void ObjCInspectorNetwork3BackendDispatcher::loadResource4(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource5(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource5WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource5' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource5' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -977,13 +977,13 @@ void ObjCInspectorNetwork3BackendDispatcher::loadResource5(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource6(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource6WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource6' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource6' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -997,13 +997,13 @@ void ObjCInspectorNetwork3BackendDispatcher::loadResource6(long protocol_request
 void ObjCInspectorNetwork3BackendDispatcher::loadResource7(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResource7WithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource7' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network3.loadResource7' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -1337,7 +1337,14 @@ using namespace Inspector;
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
+
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
 
 
 

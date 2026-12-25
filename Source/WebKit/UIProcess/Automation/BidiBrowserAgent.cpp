@@ -99,7 +99,7 @@ void appendClientWindowInfo(WebAutomationSession& session, Vector<Ref<WebPagePro
         // https://w3c.github.io/webdriver-bidi/#get-the-client-window-info
         auto info = ClientWindowInfo::create()
             .setActive(session->isClientWindowActiveForPage(page))
-            .setClientWindow(session->clientWindowHandleForPage(page))
+            .setClientWindow(session->clientWindowHandleForPage(page).releaseImpl())
             .setHeight(std::max(0, clampTo<int>(std::round(windowFrame.height()))))
             .setState(toProtocol(session->clientWindowStateForPage(page)))
             .setWidth(std::max(0, clampTo<int>(std::round(windowFrame.width()))))
@@ -147,7 +147,7 @@ void BidiBrowserAgent::didCreatePage(WebPageProxy& page)
     String userContextID = toUserContextIDProtocolString(page.sessionID());
     {
         Borrow userContextsPendingDeletion { m_userContextsPendingDeletion };
-        auto it = userContextsPendingDeletion->find(userContextID);
+        auto it = userContextsPendingDeletion->find(userContextID.impl());
         if (it == userContextsPendingDeletion->end())
             return;
 
@@ -159,7 +159,7 @@ void BidiBrowserAgent::didCreatePage(WebPageProxy& page)
 void BidiBrowserAgent::willClosePage(const WebPageProxy& page)
 {
     String userContextID = toUserContextIDProtocolString(page.sessionID());
-    auto it = m_userContextsPendingDeletion.find(userContextID);
+    auto it = m_userContextsPendingDeletion.find(userContextID.impl());
     if (it == m_userContextsPendingDeletion.end())
         return;
 
@@ -171,12 +171,12 @@ void BidiBrowserAgent::willClosePage(const WebPageProxy& page)
     m_userContextsPendingDeletion.remove(it);
 }
 
-bool BidiBrowserAgent::isValidUserContext(const String& userContextID) const
+bool BidiBrowserAgent::isValidUserContext(StringImpl* userContextID) const
 {
-    if (userContextID.isEmpty())
+    if (isEmpty(userContextID))
         return false;
 
-    if (userContextID == defaultUserContextID())
+    if (equal(userContextID, defaultUserContextID().impl()))
         return true;
 
     return m_userContexts.contains(userContextID);
@@ -186,7 +186,7 @@ String BidiBrowserAgent::userContextForPage(const WebPageProxy& page) const
 {
     String userContextID = toUserContextIDProtocolString(page.sessionID());
     // A user context that browser.removeUserContext is closing is still the page's user context, not the default one.
-    if (m_userContexts.contains(userContextID) || m_userContextsPendingDeletion.contains(userContextID))
+    if (m_userContexts.contains(userContextID.impl()) || m_userContextsPendingDeletion.contains(userContextID.impl()))
         return userContextID;
     return defaultUserContextID();
 }
@@ -195,7 +195,7 @@ RefPtr<WebsiteDataStore> BidiBrowserAgent::dataStoreForUserContext(const String&
 {
     if (userContextID != defaultUserContextID()) {
         Borrow userContexts { m_userContexts };
-        auto it = userContexts->find(userContextID);
+        auto it = userContexts->find(userContextID.impl());
         if (it == userContexts->end())
             return nullptr;
         return &it->value->dataStore();
@@ -238,7 +238,7 @@ CommandResult<void> BidiBrowserAgent::close()
     return { };
 }
 
-CommandResult<String> BidiBrowserAgent::createUserContext()
+CommandResult<RefPtr<StringImpl>> BidiBrowserAgent::createUserContext()
 {
     String error;
     auto userContext = platformCreateUserContext(error);
@@ -247,7 +247,7 @@ CommandResult<String> BidiBrowserAgent::createUserContext()
     ASSERT(!userContext->dataStore().isPersistent());
 
     PAL::SessionID sessionID = userContext->dataStore().sessionID();
-    String userContextID = toUserContextIDProtocolString(sessionID);
+    RefPtr userContextID = toUserContextIDProtocolString(sessionID).releaseImpl();
     m_userContexts.set(userContextID, WTF::move(userContext));
 
     return userContextID;
@@ -286,20 +286,20 @@ CommandResult<Ref<JSON::ArrayOf<UserContextInfo>>> BidiBrowserAgent::getUserCont
 {
     auto userContexts = JSON::ArrayOf<UserContextInfo>::create();
     userContexts->addItem(UserContextInfo::create()
-        .setUserContext(defaultUserContextID())
+        .setUserContext(defaultUserContextID().impl())
         .release());
     for (const auto& pair : borrow(m_userContexts)) {
         userContexts->addItem(UserContextInfo::create()
-            .setUserContext(pair.key)
+            .setUserContext(pair.key.get())
             .release());
     }
     return userContexts;
 }
 
-void BidiBrowserAgent::removeUserContext(const String& userContextID, CommandCallback<void>&& callback)
+void BidiBrowserAgent::removeUserContext(StringImpl* userContextID, CommandCallback<void>&& callback)
 {
     // https://www.w3.org/TR/webdriver-bidi/#command-browser-removeUserContext step 2.
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContextID == defaultUserContextID(), InvalidParameter, "Cannot delete default user context."_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(equal(userContextID, defaultUserContextID().impl()), InvalidParameter, "Cannot delete default user context."_s);
 
     auto userContext = m_userContexts.take(userContextID);
     // https://www.w3.org/TR/webdriver-bidi/#command-browser-removeUserContext step 4.

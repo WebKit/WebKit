@@ -60,9 +60,9 @@ public:
     // WorkerBackendDispatcherHandler
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
-    Inspector::Protocol::ErrorStringOr<void> setBootstrapScript(const String& source);
-    Inspector::Protocol::ErrorStringOr<void> initialized(const String& workerId);
-    Inspector::Protocol::ErrorStringOr<void> sendMessageToWorker(const String& workerId, const String& message);
+    Inspector::Protocol::ErrorStringOr<void> setBootstrapScript(StringImpl* source);
+    Inspector::Protocol::ErrorStringOr<void> initialized(StringImpl* workerId);
+    Inspector::Protocol::ErrorStringOr<void> sendMessageToWorker(StringImpl* workerId, StringImpl* message);
 
     // InspectorInstrumentation
     bool shouldWaitForDebuggerOnStart() const { return m_enabled; }

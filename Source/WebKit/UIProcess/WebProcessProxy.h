@@ -883,7 +883,7 @@ private:
 #if ENABLE(REMOTE_INSPECTOR) && PLATFORM(COCOA)
     void createServiceWorkerDebuggable(WebCore::ServiceWorkerIdentifier, IPC::Untrusted<URL>&&, WebCore::ServiceWorkerIsInspectable, CompletionHandler<void(bool shouldWaitForAutoInspection)>&&);
     void deleteServiceWorkerDebuggable(WebCore::ServiceWorkerIdentifier);
-    void sendMessageToInspector(WebCore::ServiceWorkerIdentifier, String&& message);
+    void sendMessageToInspector(WebCore::ServiceWorkerIdentifier, RefPtr<StringImpl>&& message);
 #endif
 
     const UniqueRef<BackgroundProcessResponsivenessTimer> m_backgroundResponsivenessTimer;

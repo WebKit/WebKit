@@ -79,7 +79,7 @@ bool parseInspectorQuad(Ref<JSON::Array>&& quadArray, FloatQuad* quad)
     return true;
 }
 
-std::unique_ptr<InspectorOverlay::Highlight::Config> highlightConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& highlightInspectorObjectMoveIn)
+std::unique_ptr<InspectorOverlay::Highlight::Config> highlightConfigFromInspectorObject(Inspector::ErrorString& errorString, RefPtr<JSON::Object>&& highlightInspectorObjectMoveIn)
 {
     const RefPtr highlightInspectorObject = WTF::move(highlightInspectorObjectMoveIn);
     if (!highlightInspectorObject) {
@@ -96,7 +96,7 @@ std::unique_ptr<InspectorOverlay::Highlight::Config> highlightConfigFromInspecto
     return highlightConfig;
 }
 
-std::optional<InspectorOverlay::Grid::Config> gridOverlayConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& gridOverlayInspectorObjectMoveIn)
+std::optional<InspectorOverlay::Grid::Config> gridOverlayConfigFromInspectorObject(Inspector::ErrorString& errorString, RefPtr<JSON::Object>&& gridOverlayInspectorObjectMoveIn)
 {
     const RefPtr gridOverlayInspectorObject = WTF::move(gridOverlayInspectorObjectMoveIn);
     if (!gridOverlayInspectorObject)
@@ -119,7 +119,7 @@ std::optional<InspectorOverlay::Grid::Config> gridOverlayConfigFromInspectorObje
     return gridOverlayConfig;
 }
 
-std::optional<InspectorOverlay::Flex::Config> flexOverlayConfigFromInspectorObject(String& errorString, RefPtr<JSON::Object>&& flexOverlayInspectorObjectMoveIn)
+std::optional<InspectorOverlay::Flex::Config> flexOverlayConfigFromInspectorObject(Inspector::ErrorString& errorString, RefPtr<JSON::Object>&& flexOverlayInspectorObjectMoveIn)
 {
     const RefPtr flexOverlayInspectorObject = WTF::move(flexOverlayInspectorObjectMoveIn);
     if (!flexOverlayInspectorObject)

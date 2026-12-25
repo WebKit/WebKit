@@ -238,7 +238,7 @@ UnlinkedFunctionExecutable* UnlinkedFunctionExecutable::fromGlobalCode(
     UnlinkedFunctionExecutable* executable = codeCache->getUnlinkedGlobalFunctionExecutable(vm, name, source, lexicallyScopedFeatures, codeGenerationMode, functionConstructorParametersEndPosition, error);
 
     if (globalObject->hasDebugger())
-        globalObject->debugger()->sourceParsed(globalObject, source.provider(), error.line(), error.message());
+        globalObject->debugger()->sourceParsed(globalObject, source.provider(), error.line(), error.message().impl());
 
     if (error.isValid()) {
         exception = error.toErrorObject(globalObject, source, overrideLineNumber);

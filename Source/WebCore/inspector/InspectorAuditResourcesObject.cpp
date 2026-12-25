@@ -114,7 +114,7 @@ ExceptionOr<InspectorAuditResourcesObject::ResourceContent> InspectorAuditResour
     Inspector::Protocol::ErrorString errorString;
     ResourceContent resourceContent;
     ResourceUtilities::resourceContent(errorString, frame, cachedResource->url(), &resourceContent.data, &resourceContent.base64Encoded);
-    if (!errorString.isEmpty())
+    if (!isEmpty(errorString))
         return Exception { ExceptionCode::NotFoundError, WTF::move(errorString) };
 
     return resourceContent;

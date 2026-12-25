@@ -88,18 +88,18 @@ public:
     virtual std::optional<WTF::String> messageOfCurrentJavaScriptDialogOnPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&) { return std::nullopt; }
     virtual std::optional<WTF::String> defaultTextOfCurrentJavaScriptDialogOnPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&) { return std::nullopt; }
     virtual std::optional<WTF::String> userInputOfCurrentJavaScriptDialogOnPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&) { return std::nullopt; }
-    virtual void setUserInputForCurrentJavaScriptPromptOnPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, const WTF::String&) { }
+    virtual void setUserInputForCurrentJavaScriptPromptOnPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, WTF::StringImpl*) { }
     virtual std::optional<JavaScriptDialogType> typeOfCurrentJavaScriptDialogOnPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&) { return std::nullopt; }
     virtual BrowsingContextPresentation currentPresentationOfPage(WebKit::WebAutomationSession&, WebKit::WebPageProxy&) { return BrowsingContextPresentation::Window; }
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
     virtual bool canLoadWebExtension() const { return false; }
     virtual bool canUnloadWebExtension() const { return false; }
-    virtual void loadWebExtensionWithOptions(WebKit::WebAutomationSession&, API::AutomationSessionWebExtensionResourceOptions, const WTF::String& resource, CompletionHandler<void(const WTF::String&)>&& completionHandler) { completionHandler(WTF::String()); }
-    virtual void unloadWebExtension(WebKit::WebAutomationSession&, const WTF::String& identifier, CompletionHandler<void(bool)>&& completionHandler) { completionHandler(false); }
-    virtual RefPtr<WebKit::WebExtensionContext> webExtensionContextForIdentifier(WebKit::WebAutomationSession&, const WTF::String& identifier) { return nullptr; }
+    virtual void loadWebExtensionWithOptions(WebKit::WebAutomationSession&, API::AutomationSessionWebExtensionResourceOptions, WTF::StringImpl* resource, CompletionHandler<void(const WTF::String&)>&& completionHandler) { completionHandler(WTF::String()); }
+    virtual void unloadWebExtension(WebKit::WebAutomationSession&, WTF::StringImpl* identifier, CompletionHandler<void(bool)>&& completionHandler) { completionHandler(false); }
+    virtual RefPtr<WebKit::WebExtensionContext> webExtensionContextForIdentifier(WebKit::WebAutomationSession&, WTF::StringImpl* identifier) { return nullptr; }
 #endif
 
-    virtual void performApplicationCommand(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, const WTF::String& commandName, const WTF::String& arguments, CompletionHandler<void(const WTF::String&)>&& completionHandler) { completionHandler(WTF::String()); }
+    virtual void performApplicationCommand(WebKit::WebAutomationSession&, WebKit::WebPageProxy&, WTF::StringImpl* commandName, WTF::StringImpl* arguments, CompletionHandler<void(const WTF::String&)>&& completionHandler) { completionHandler(WTF::String()); }
 
     virtual bool shouldEnableInspectorTesting(WebKit::WebAutomationSession&) { return false; }
 };

@@ -387,9 +387,9 @@ using ErrorList = JSON::ArrayOf<Protocol::Database::Error>;
 
 namespace TestHelpers {
 
-String getEnumConstantValue(int code);
+ASCIILiteral getEnumConstantValue(int code);
 
-template<typename T> String getEnumConstantValue(T enumValue)
+template<typename T> ASCIILiteral getEnumConstantValue(T enumValue)
 {
     return getEnumConstantValue(static_cast<int>(enumValue));
 }
@@ -434,10 +434,10 @@ public:
         friend class Error;
     public:
 
-        Builder<STATE | MessageSet>& setMessage(const String& in_message)
+        Builder<STATE | MessageSet>& setMessage(RefPtr<StringImpl>&& in_message)
         {
             static_assert(!(STATE & MessageSet), "property message already set");
-            Ref { *m_result }->setString("message"_s, in_message.impl());
+            Ref { *m_result }->setString("message"_s, WTF::move(in_message));
             return castState<MessageSet>();
         }
 
@@ -544,7 +544,7 @@ public:
         return Builder<NoFieldsSet>(adoptRef(*new OptionalParameterBundle));
     }
 
-    void setColumnNames(Ref<JSON::ArrayOf<String>>&& in_opt_columnNames)
+    void setColumnNames(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& in_opt_columnNames)
     {
         JSON::ObjectBase::setArray("columnNames"_s, WTF::move(in_opt_columnNames));
     }
@@ -556,12 +556,12 @@ public:
 
     void setDirectionality(Directionality in_opt_directionality)
     {
-        JSON::ObjectBase::setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_opt_directionality).releaseImpl());
+        JSON::ObjectBase::setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_opt_directionality));
     }
 
-    void setNotes(const String& in_opt_notes)
+    void setNotes(RefPtr<StringImpl>&& in_opt_notes)
     {
-        JSON::ObjectBase::setString("notes"_s, in_opt_notes.impl());
+        JSON::ObjectBase::setString("notes"_s, WTF::move(in_opt_notes));
     }
 
     void setTimestamp(double in_opt_timestamp)
@@ -638,7 +638,7 @@ public:
         friend class ParameterBundle;
     public:
 
-        Builder<STATE | ColumnNamesSet>& setColumnNames(Ref<JSON::ArrayOf<String>>&& in_columnNames)
+        Builder<STATE | ColumnNamesSet>& setColumnNames(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& in_columnNames)
         {
             static_assert(!(STATE & ColumnNamesSet), "property columnNames already set");
             Ref { *m_result }->setArray("columnNames"_s, WTF::move(in_columnNames));
@@ -655,14 +655,14 @@ public:
         Builder<STATE | DirectionalitySet>& setDirectionality(Directionality in_directionality)
         {
             static_assert(!(STATE & DirectionalitySet), "property directionality already set");
-            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality).releaseImpl());
+            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality));
             return castState<DirectionalitySet>();
         }
 
-        Builder<STATE | NotesSet>& setNotes(const String& in_notes)
+        Builder<STATE | NotesSet>& setNotes(RefPtr<StringImpl>&& in_notes)
         {
             static_assert(!(STATE & NotesSet), "property notes already set");
-            Ref { *m_result }->setString("notes"_s, in_notes.impl());
+            Ref { *m_result }->setString("notes"_s, WTF::move(in_notes));
             return castState<NotesSet>();
         }
 
@@ -773,38 +773,38 @@ public:
         friend class ObjectWithPropertyNameConflicts;
     public:
 
-        Builder<STATE | IntegerSet>& setInteger(const String& in_integer)
+        Builder<STATE | IntegerSet>& setInteger(RefPtr<StringImpl>&& in_integer)
         {
             static_assert(!(STATE & IntegerSet), "property integer already set");
-            Ref { *m_result }->setString("integer"_s, in_integer.impl());
+            Ref { *m_result }->setString("integer"_s, WTF::move(in_integer));
             return castState<IntegerSet>();
         }
 
-        Builder<STATE | ArraySet>& setArray(const String& in_array)
+        Builder<STATE | ArraySet>& setArray(RefPtr<StringImpl>&& in_array)
         {
             static_assert(!(STATE & ArraySet), "property array already set");
-            Ref { *m_result }->setString("array"_s, in_array.impl());
+            Ref { *m_result }->setString("array"_s, WTF::move(in_array));
             return castState<ArraySet>();
         }
 
-        Builder<STATE | StringSet>& setString(const String& in_string)
+        Builder<STATE | StringSet>& setString(RefPtr<StringImpl>&& in_string)
         {
             static_assert(!(STATE & StringSet), "property string already set");
-            Ref { *m_result }->setString("string"_s, in_string.impl());
+            Ref { *m_result }->setString("string"_s, WTF::move(in_string));
             return castState<StringSet>();
         }
 
-        Builder<STATE | ValueSet>& setValue(const String& in_value)
+        Builder<STATE | ValueSet>& setValue(RefPtr<StringImpl>&& in_value)
         {
             static_assert(!(STATE & ValueSet), "property value already set");
-            Ref { *m_result }->setString("value"_s, in_value.impl());
+            Ref { *m_result }->setString("value"_s, WTF::move(in_value));
             return castState<ValueSet>();
         }
 
-        Builder<STATE | ObjectSet>& setObject(const String& in_object)
+        Builder<STATE | ObjectSet>& setObject(RefPtr<StringImpl>&& in_object)
         {
             static_assert(!(STATE & ObjectSet), "property object already set");
-            Ref { *m_result }->setString("object"_s, in_object.impl());
+            Ref { *m_result }->setString("object"_s, WTF::move(in_object));
             return castState<ObjectSet>();
         }
 
@@ -1043,7 +1043,7 @@ public:
         Builder<STATE | DirectionalitySet>& setDirectionality(Directionality in_directionality)
         {
             static_assert(!(STATE & DirectionalitySet), "property directionality already set");
-            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality).releaseImpl());
+            Ref { *m_result }->setString("directionality"_s, Protocol::TestHelpers::getEnumConstantValue(in_directionality));
             return castState<DirectionalitySet>();
         }
 
@@ -1054,17 +1054,17 @@ public:
             return castState<ButtonsSet>();
         }
 
-        Builder<STATE | ColumnNamesSet>& setColumnNames(Ref<JSON::ArrayOf<String>>&& in_columnNames)
+        Builder<STATE | ColumnNamesSet>& setColumnNames(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& in_columnNames)
         {
             static_assert(!(STATE & ColumnNamesSet), "property columnNames already set");
             Ref { *m_result }->setArray("columnNames"_s, WTF::move(in_columnNames));
             return castState<ColumnNamesSet>();
         }
 
-        Builder<STATE | NotesSet>& setNotes(const String& in_notes)
+        Builder<STATE | NotesSet>& setNotes(RefPtr<StringImpl>&& in_notes)
         {
             static_assert(!(STATE & NotesSet), "property notes already set");
-            Ref { *m_result }->setString("notes"_s, in_notes.impl());
+            Ref { *m_result }->setString("notes"_s, WTF::move(in_notes));
             return castState<NotesSet>();
         }
 
@@ -1135,19 +1135,19 @@ public:
 namespace TestHelpers {
 
 template<typename ProtocolEnumType>
-std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);
+std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);
 
 // Enums in the 'Database' Domain
 template<>
-std::optional<Protocol::Database::MouseButton> parseEnumValueFromString<Protocol::Database::MouseButton>(const String&);
+std::optional<Protocol::Database::MouseButton> parseEnumValueFromString<Protocol::Database::MouseButton>(StringView);
 template<>
-std::optional<Protocol::Database::OptionalParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::OptionalParameterBundle::Directionality>(const String&);
+std::optional<Protocol::Database::OptionalParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::OptionalParameterBundle::Directionality>(StringView);
 template<>
-std::optional<Protocol::Database::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::ParameterBundle::Directionality>(const String&);
+std::optional<Protocol::Database::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::ParameterBundle::Directionality>(StringView);
 
 // Enums in the 'Test' Domain
 template<>
-std::optional<Protocol::Test::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Test::ParameterBundle::Directionality>(const String&);
+std::optional<Protocol::Test::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Test::ParameterBundle::Directionality>(StringView);
 
 } // namespace TestHelpers
 
@@ -1216,13 +1216,13 @@ static const auto enum_constant_values = WTF::toArray<ASCIILiteral>({
     "RTL"_s,
 });
 
-String getEnumConstantValue(int code) {
+ASCIILiteral getEnumConstantValue(int code) {
     return enum_constant_values[code];
 }
 
 // Enums in the 'Database' Domain
 
-template<> std::optional<Protocol::Database::MouseButton> parseEnumValueFromString<Protocol::Database::MouseButton>(const String& protocolString)
+template<> std::optional<Protocol::Database::MouseButton> parseEnumValueFromString<Protocol::Database::MouseButton>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Database::MouseButton::None,
@@ -1237,7 +1237,7 @@ template<> std::optional<Protocol::Database::MouseButton> parseEnumValueFromStri
     return std::nullopt;
 }
 
-template<> std::optional<Protocol::Database::OptionalParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::OptionalParameterBundle::Directionality>(const String& protocolString)
+template<> std::optional<Protocol::Database::OptionalParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::OptionalParameterBundle::Directionality>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Database::OptionalParameterBundle::Directionality::LTR,
@@ -1250,7 +1250,7 @@ template<> std::optional<Protocol::Database::OptionalParameterBundle::Directiona
     return std::nullopt;
 }
 
-template<> std::optional<Protocol::Database::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::ParameterBundle::Directionality>(const String& protocolString)
+template<> std::optional<Protocol::Database::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Database::ParameterBundle::Directionality>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Database::ParameterBundle::Directionality::LTR,
@@ -1265,7 +1265,7 @@ template<> std::optional<Protocol::Database::ParameterBundle::Directionality> pa
 
 // Enums in the 'Test' Domain
 
-template<> std::optional<Protocol::Test::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Test::ParameterBundle::Directionality>(const String& protocolString)
+template<> std::optional<Protocol::Test::ParameterBundle::Directionality> parseEnumValueFromString<Protocol::Test::ParameterBundle::Directionality>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Test::ParameterBundle::Directionality::LTR,
@@ -1742,9 +1742,16 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
 
-inline String toProtocolString(TestProtocolDatabaseMouseButton value)
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
+
+inline ASCIILiteral toProtocolString(TestProtocolDatabaseMouseButton value)
 {
     switch(value) {
     case TestProtocolDatabaseMouseButtonNone:
@@ -1759,7 +1766,7 @@ inline String toProtocolString(TestProtocolDatabaseMouseButton value)
 }
 
 template<>
-inline std::optional<TestProtocolDatabaseMouseButton> fromProtocolString(const String& value)
+inline std::optional<TestProtocolDatabaseMouseButton> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolDatabaseMouseButton>>({
         { "Left"_s, TestProtocolDatabaseMouseButtonLeft },
@@ -1772,7 +1779,7 @@ inline std::optional<TestProtocolDatabaseMouseButton> fromProtocolString(const S
     return std::nullopt;
 }
 
-inline String toProtocolString(TestProtocolDatabaseOptionalParameterBundleDirectionality value)
+inline ASCIILiteral toProtocolString(TestProtocolDatabaseOptionalParameterBundleDirectionality value)
 {
     switch(value) {
     case TestProtocolDatabaseOptionalParameterBundleDirectionalityLTR:
@@ -1783,7 +1790,7 @@ inline String toProtocolString(TestProtocolDatabaseOptionalParameterBundleDirect
 }
 
 template<>
-inline std::optional<TestProtocolDatabaseOptionalParameterBundleDirectionality> fromProtocolString(const String& value)
+inline std::optional<TestProtocolDatabaseOptionalParameterBundleDirectionality> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolDatabaseOptionalParameterBundleDirectionality>>({
         { "LTR"_s, TestProtocolDatabaseOptionalParameterBundleDirectionalityLTR },
@@ -1794,7 +1801,7 @@ inline std::optional<TestProtocolDatabaseOptionalParameterBundleDirectionality> 
     return std::nullopt;
 }
 
-inline String toProtocolString(TestProtocolDatabaseParameterBundleDirectionality value)
+inline ASCIILiteral toProtocolString(TestProtocolDatabaseParameterBundleDirectionality value)
 {
     switch(value) {
     case TestProtocolDatabaseParameterBundleDirectionalityLTR:
@@ -1805,7 +1812,7 @@ inline String toProtocolString(TestProtocolDatabaseParameterBundleDirectionality
 }
 
 template<>
-inline std::optional<TestProtocolDatabaseParameterBundleDirectionality> fromProtocolString(const String& value)
+inline std::optional<TestProtocolDatabaseParameterBundleDirectionality> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolDatabaseParameterBundleDirectionality>>({
         { "LTR"_s, TestProtocolDatabaseParameterBundleDirectionalityLTR },
@@ -1816,7 +1823,7 @@ inline std::optional<TestProtocolDatabaseParameterBundleDirectionality> fromProt
     return std::nullopt;
 }
 
-inline String toProtocolString(TestProtocolTestParameterBundleDirectionality value)
+inline ASCIILiteral toProtocolString(TestProtocolTestParameterBundleDirectionality value)
 {
     switch(value) {
     case TestProtocolTestParameterBundleDirectionalityLTR:
@@ -1827,7 +1834,7 @@ inline String toProtocolString(TestProtocolTestParameterBundleDirectionality val
 }
 
 template<>
-inline std::optional<TestProtocolTestParameterBundleDirectionality> fromProtocolString(const String& value)
+inline std::optional<TestProtocolTestParameterBundleDirectionality> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolTestParameterBundleDirectionality>>({
         { "LTR"_s, TestProtocolTestParameterBundleDirectionalityLTR },

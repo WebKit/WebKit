@@ -103,7 +103,7 @@ public:
     // TimelineBackendDispatcherHandler
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
-    Inspector::Protocol::ErrorStringOr<void> start(std::optional<int>&& maxCallStackDepth, const String& objectGroup);
+    Inspector::Protocol::ErrorStringOr<void> start(std::optional<int>&& maxCallStackDepth, StringImpl* objectGroup);
     Inspector::Protocol::ErrorStringOr<void> stop();
     Inspector::Protocol::ErrorStringOr<void> setInstruments(Ref<JSON::Array>&&);
 

@@ -62,6 +62,7 @@ _test_receiver_names = [
     'TestWithStreamServerConnectionHandle',
     'TestWithStreamSwift',
     'TestWithStreamSwiftEnabledBy',
+    'TestWithStringImpl',
     'TestWithSuperclass',
     'TestWithSuperclassAndWantsAsyncDispatch',
     'TestWithSuperclassAndWantsDispatch',

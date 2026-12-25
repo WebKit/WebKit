@@ -372,9 +372,9 @@ enum class TwoLeggedAnimals;
 
 namespace TestHelpers {
 
-String getEnumConstantValue(int code);
+ASCIILiteral getEnumConstantValue(int code);
 
-template<typename T> String getEnumConstantValue(T enumValue)
+template<typename T> ASCIILiteral getEnumConstantValue(T enumValue)
 {
     return getEnumConstantValue(static_cast<int>(enumValue));
 }
@@ -404,13 +404,13 @@ enum class TwoLeggedAnimals {
 namespace TestHelpers {
 
 template<typename ProtocolEnumType>
-std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);
+std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);
 
 // Enums in the 'Runtime' Domain
 template<>
-std::optional<Protocol::Runtime::FarmAnimals> parseEnumValueFromString<Protocol::Runtime::FarmAnimals>(const String&);
+std::optional<Protocol::Runtime::FarmAnimals> parseEnumValueFromString<Protocol::Runtime::FarmAnimals>(StringView);
 template<>
-std::optional<Protocol::Runtime::TwoLeggedAnimals> parseEnumValueFromString<Protocol::Runtime::TwoLeggedAnimals>(const String&);
+std::optional<Protocol::Runtime::TwoLeggedAnimals> parseEnumValueFromString<Protocol::Runtime::TwoLeggedAnimals>(StringView);
 
 } // namespace TestHelpers
 
@@ -482,13 +482,13 @@ static const auto enum_constant_values = WTF::toArray<ASCIILiteral>({
     "Flamingos"_s,
 });
 
-String getEnumConstantValue(int code) {
+ASCIILiteral getEnumConstantValue(int code) {
     return enum_constant_values[code];
 }
 
 // Enums in the 'Runtime' Domain
 
-template<> std::optional<Protocol::Runtime::FarmAnimals> parseEnumValueFromString<Protocol::Runtime::FarmAnimals>(const String& protocolString)
+template<> std::optional<Protocol::Runtime::FarmAnimals> parseEnumValueFromString<Protocol::Runtime::FarmAnimals>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Runtime::FarmAnimals::Pigs,
@@ -503,7 +503,7 @@ template<> std::optional<Protocol::Runtime::FarmAnimals> parseEnumValueFromStrin
     return std::nullopt;
 }
 
-template<> std::optional<Protocol::Runtime::TwoLeggedAnimals> parseEnumValueFromString<Protocol::Runtime::TwoLeggedAnimals>(const String& protocolString)
+template<> std::optional<Protocol::Runtime::TwoLeggedAnimals> parseEnumValueFromString<Protocol::Runtime::TwoLeggedAnimals>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Runtime::TwoLeggedAnimals::Ducks,
@@ -890,9 +890,16 @@ typedef NS_ENUM(NSInteger, TestProtocolRuntimeTwoLeggedAnimals) {
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
 
-inline String toProtocolString(TestProtocolRuntimeFarmAnimals value)
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
+
+inline ASCIILiteral toProtocolString(TestProtocolRuntimeFarmAnimals value)
 {
     switch(value) {
     case TestProtocolRuntimeFarmAnimalsPigs:
@@ -907,7 +914,7 @@ inline String toProtocolString(TestProtocolRuntimeFarmAnimals value)
 }
 
 template<>
-inline std::optional<TestProtocolRuntimeFarmAnimals> fromProtocolString(const String& value)
+inline std::optional<TestProtocolRuntimeFarmAnimals> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolRuntimeFarmAnimals>>({
         { "Cats"_s, TestProtocolRuntimeFarmAnimalsCats },
@@ -920,7 +927,7 @@ inline std::optional<TestProtocolRuntimeFarmAnimals> fromProtocolString(const St
     return std::nullopt;
 }
 
-inline String toProtocolString(TestProtocolRuntimeTwoLeggedAnimals value)
+inline ASCIILiteral toProtocolString(TestProtocolRuntimeTwoLeggedAnimals value)
 {
     switch(value) {
     case TestProtocolRuntimeTwoLeggedAnimalsDucks:
@@ -935,7 +942,7 @@ inline String toProtocolString(TestProtocolRuntimeTwoLeggedAnimals value)
 }
 
 template<>
-inline std::optional<TestProtocolRuntimeTwoLeggedAnimals> fromProtocolString(const String& value)
+inline std::optional<TestProtocolRuntimeTwoLeggedAnimals> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolRuntimeTwoLeggedAnimals>>({
         { "Crows"_s, TestProtocolRuntimeTwoLeggedAnimalsCrows },

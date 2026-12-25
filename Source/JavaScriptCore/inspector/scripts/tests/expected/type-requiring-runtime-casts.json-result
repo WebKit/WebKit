@@ -380,9 +380,9 @@ using UncastedObjectId = int;
 
 namespace TestHelpers {
 
-String getEnumConstantValue(int code);
+ASCIILiteral getEnumConstantValue(int code);
 
-template<typename T> String getEnumConstantValue(T enumValue)
+template<typename T> ASCIILiteral getEnumConstantValue(T enumValue)
 {
     return getEnumConstantValue(static_cast<int>(enumValue));
 }
@@ -430,10 +430,10 @@ public:
         friend class TypeNeedingCast;
     public:
 
-        Builder<STATE | StringSet>& setString(const String& in_string)
+        Builder<STATE | StringSet>& setString(RefPtr<StringImpl>&& in_string)
         {
             static_assert(!(STATE & StringSet), "property string already set");
-            Ref { *m_result }->setString("string"_s, in_string.impl());
+            Ref { *m_result }->setString("string"_s, WTF::move(in_string));
             return castState<StringSet>();
         }
 
@@ -447,7 +447,7 @@ public:
         Builder<STATE | AnimalsSet>& setAnimals(Protocol::Test::CastedAnimals in_animals)
         {
             static_assert(!(STATE & AnimalsSet), "property animals already set");
-            Ref { *m_result }->setString("animals"_s, Protocol::TestHelpers::getEnumConstantValue(in_animals).releaseImpl());
+            Ref { *m_result }->setString("animals"_s, Protocol::TestHelpers::getEnumConstantValue(in_animals));
             return castState<AnimalsSet>();
         }
 
@@ -651,13 +651,13 @@ static void assertValueHasExpectedType(JSON::Value*);
 namespace TestHelpers {
 
 template<typename ProtocolEnumType>
-std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);
+std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);
 
 // Enums in the 'Test' Domain
 template<>
-std::optional<Protocol::Test::UncastedAnimals> parseEnumValueFromString<Protocol::Test::UncastedAnimals>(const String&);
+std::optional<Protocol::Test::UncastedAnimals> parseEnumValueFromString<Protocol::Test::UncastedAnimals>(StringView);
 template<>
-std::optional<Protocol::Test::CastedAnimals> parseEnumValueFromString<Protocol::Test::CastedAnimals>(const String&);
+std::optional<Protocol::Test::CastedAnimals> parseEnumValueFromString<Protocol::Test::CastedAnimals>(StringView);
 
 } // namespace TestHelpers
 
@@ -729,13 +729,13 @@ static const auto enum_constant_values = WTF::toArray<ASCIILiteral>({
     "Cats"_s,
 });
 
-String getEnumConstantValue(int code) {
+ASCIILiteral getEnumConstantValue(int code) {
     return enum_constant_values[code];
 }
 
 // Enums in the 'Test' Domain
 
-template<> std::optional<Protocol::Test::UncastedAnimals> parseEnumValueFromString<Protocol::Test::UncastedAnimals>(const String& protocolString)
+template<> std::optional<Protocol::Test::UncastedAnimals> parseEnumValueFromString<Protocol::Test::UncastedAnimals>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Test::UncastedAnimals::Pigs,
@@ -750,7 +750,7 @@ template<> std::optional<Protocol::Test::UncastedAnimals> parseEnumValueFromStri
     return std::nullopt;
 }
 
-template<> std::optional<Protocol::Test::CastedAnimals> parseEnumValueFromString<Protocol::Test::CastedAnimals>(const String& protocolString)
+template<> std::optional<Protocol::Test::CastedAnimals> parseEnumValueFromString<Protocol::Test::CastedAnimals>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Test::CastedAnimals::Ducks,
@@ -786,7 +786,7 @@ void BindingTraits<Protocol::Test::TypeNeedingCast>::assertValueHasExpectedType(
     {
         auto stringPos = object->find("string"_s);
         ASSERT(stringPos != object->end());
-        BindingTraits<String>::assertValueHasExpectedType(stringPos->value.ptr());
+        BindingTraits<RefPtr<StringImpl>>::assertValueHasExpectedType(stringPos->value.ptr());
     }
     {
         auto numberPos = object->find("number"_s);
@@ -1260,9 +1260,16 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
 
-inline String toProtocolString(TestProtocolTestUncastedAnimals value)
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
+
+inline ASCIILiteral toProtocolString(TestProtocolTestUncastedAnimals value)
 {
     switch(value) {
     case TestProtocolTestUncastedAnimalsPigs:
@@ -1277,7 +1284,7 @@ inline String toProtocolString(TestProtocolTestUncastedAnimals value)
 }
 
 template<>
-inline std::optional<TestProtocolTestUncastedAnimals> fromProtocolString(const String& value)
+inline std::optional<TestProtocolTestUncastedAnimals> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolTestUncastedAnimals>>({
         { "Cats"_s, TestProtocolTestUncastedAnimalsCats },
@@ -1290,7 +1297,7 @@ inline std::optional<TestProtocolTestUncastedAnimals> fromProtocolString(const S
     return std::nullopt;
 }
 
-inline String toProtocolString(TestProtocolTestCastedAnimals value)
+inline ASCIILiteral toProtocolString(TestProtocolTestCastedAnimals value)
 {
     switch(value) {
     case TestProtocolTestCastedAnimalsDucks:
@@ -1305,7 +1312,7 @@ inline String toProtocolString(TestProtocolTestCastedAnimals value)
 }
 
 template<>
-inline std::optional<TestProtocolTestCastedAnimals> fromProtocolString(const String& value)
+inline std::optional<TestProtocolTestCastedAnimals> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolTestCastedAnimals>>({
         { "Crows"_s, TestProtocolTestCastedAnimalsCrows },

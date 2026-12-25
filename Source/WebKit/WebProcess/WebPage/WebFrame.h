@@ -312,7 +312,7 @@ public:
 
     void connectInspector(Inspector::FrontendChannel::ConnectionType);
     void disconnectInspector();
-    void sendMessageToInspectorTarget(const String& message);
+    void sendMessageToInspectorTarget(RefPtr<StringImpl>&& message);
 
     void requestTextExtraction(WebCore::TextExtraction::Request&&, CompletionHandler<void(WebCore::TextExtraction::Result&&)>&&);
     void handleTextExtractionInteraction(WebCore::TextExtraction::Interaction&&, CompletionHandler<void(bool, String&&, Vector<String>&&, WebCore::FloatRect)>&&);

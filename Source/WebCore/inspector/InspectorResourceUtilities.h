@@ -60,7 +60,7 @@ class TextResourceDecoder;
 
 namespace Inspector {
 namespace Protocol {
-using ErrorString = String;
+using ErrorString = RefPtr<StringImpl>;
 namespace Page {
 enum class ResourceType : int;
 }
@@ -195,7 +195,7 @@ Inspector::ResourceType WEBCORE_EXPORT inspectorResourceType(const WebCore::Cach
 
 NODELETE Inspector::Protocol::Page::ResourceType resourceTypeToProtocol(Inspector::ResourceType);
 Inspector::Protocol::Page::ResourceType cachedResourceTypeToProtocol(const WebCore::CachedResource&);
-WebCore::LocalFrame* findFrameWithSecurityOrigin(WebCore::Page&, const String& originRawString);
+WebCore::LocalFrame* findFrameWithSecurityOrigin(WebCore::Page&, StringView originRawString);
 WebCore::DocumentLoader* assertDocumentLoader(Inspector::Protocol::ErrorString&, WebCore::LocalFrame*);
 
 WEBCORE_EXPORT bool shouldTreatAsText(const String& mimeType);
@@ -239,7 +239,7 @@ WEBCORE_EXPORT void loadResource(WebCore::ScriptExecutionContext&, const String&
 // under Site Isolation). A main-frame socket is wrapped by the page's injected script, so its object id belongs to
 // the page target, which holds the console's default context. Any other socket is wrapped by the injected script of
 // the frame that owns it, so its object id belongs to that frame's target. The socket must belong to `page`.
-WEBCORE_EXPORT Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveWebSocketInFrame(WebCore::Page&, uint64_t channelID, const String& objectGroup);
+WEBCORE_EXPORT Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveWebSocketInFrame(WebCore::Page&, uint64_t channelID, StringImpl* objectGroup);
 
 } // namespace ResourceUtilities
 

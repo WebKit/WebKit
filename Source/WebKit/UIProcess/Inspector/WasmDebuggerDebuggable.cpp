@@ -189,7 +189,7 @@ void WasmDebuggerDebuggable::sendResponseToFrontend(const String& response)
         return;
 
     // Forward WebAssembly debugging response to the connected RWI frontend
-    m_frontendChannel->sendMessageToFrontend(response);
+    m_frontendChannel->sendMessageToFrontend(response.impl());
 }
 
 } // namespace WebKit

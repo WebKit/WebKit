@@ -818,7 +818,7 @@ static Inspector::CommandResult<Vector<SimulatedInputKeyFrame>> translateTicksTo
                     break;
                 case OriginType::Pointer:
                     ASSERT_NOT_REACHED();
-                    return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(InvalidParameter, "Invalid origin for a wheel source."_s));
+                    return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(InvalidParameter, "Invalid origin for a wheel source."_s).releaseImpl());
                 }
                 sourceState.location = WebCore::flooredIntPoint(WebCore::FloatPoint(action.x, action.y));
                 sourceState.scrollDelta = WebCore::IntSize(clampTo<int>(action.deltaX), clampTo<int>(action.deltaY));
@@ -917,7 +917,7 @@ static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInp
     // The keyframes reference SimulatedInputSources owned by the state.
     auto reply = [protectedSession = Ref { session }, inputState = Ref { state }, pageHandle, beforeReply = WTF::move(beforeReply), callback = WTF::move(callback), done = WTF::move(done)](std::optional<AutomationCommandError> error) mutable {
         // https://w3c.github.io/webdriver-bidi/#get-a-navigable
-        RefPtr page = protectedSession->webPageProxyForHandle(pageHandle);
+        RefPtr page = protectedSession->webPageProxyForHandle(pageHandle.impl());
         if (!page || page->isClosed())
             error = AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound);
 
@@ -925,18 +925,18 @@ static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInp
             beforeReply();
 
         if (error)
-            callback(makeUnexpected(error->toProtocolString()));
+            callback(makeUnexpected(error->toProtocolString().releaseImpl()));
         else
             callback({ });
         done();
     };
 
-    RefPtr page = session.webPageProxyForHandle(pageHandle);
+    RefPtr page = session.webPageProxyForHandle(pageHandle.impl());
     if (!page || page->isClosed())
         return reply(AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound));
 
     bool frameNotFound = false;
-    auto frameID = session.webFrameIDForHandle(frameHandle, frameNotFound);
+    auto frameID = session.webFrameIDForHandle(frameHandle.impl(), frameNotFound);
     if (frameNotFound)
         return reply(AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound));
 
@@ -944,7 +944,7 @@ static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInp
 }
 #endif
 
-void BidiInputAgent::performActions(const String& context, Ref<JSON::Array>&& actionsMoveIn, CommandCallback<void>&& callback)
+void BidiInputAgent::performActions(StringImpl* context, Ref<JSON::Array>&& actionsMoveIn, CommandCallback<void>&& callback)
 {
     const Ref actions = WTF::move(actionsMoveIn);
     RefPtr session = m_session.get();
@@ -977,7 +977,7 @@ void BidiInputAgent::performActions(const String& context, Ref<JSON::Array>&& ac
 #endif
 }
 
-void BidiInputAgent::releaseActions(const String& context, CommandCallback<void>&& callback)
+void BidiInputAgent::releaseActions(StringImpl* context, CommandCallback<void>&& callback)
 {
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
@@ -1013,7 +1013,7 @@ void BidiInputAgent::releaseActions(const String& context, CommandCallback<void>
 #endif
 }
 
-void BidiInputAgent::setFiles(const String& context, Ref<JSON::Object>&& elementMoveIn, Ref<JSON::Array>&& filesMoveIn, CommandCallback<void>&& callback)
+void BidiInputAgent::setFiles(StringImpl* context, Ref<JSON::Object>&& elementMoveIn, Ref<JSON::Array>&& filesMoveIn, CommandCallback<void>&& callback)
 {
     const Ref element = WTF::move(elementMoveIn);
     const Ref files = WTF::move(filesMoveIn);
@@ -1035,7 +1035,7 @@ void BidiInputAgent::setFiles(const String& context, Ref<JSON::Object>&& element
 
     session->setFilesForBidi(pageHandle, frameHandle, *nodeHandle, WTF::move(paths), [callback = WTF::move(callback)](std::optional<AutomationCommandError> error) mutable {
         if (error)
-            callback(makeUnexpected(error->toProtocolString()));
+            callback(makeUnexpected(error->toProtocolString().releaseImpl()));
         else
             callback({ });
     });

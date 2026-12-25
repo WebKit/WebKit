@@ -69,7 +69,7 @@ Protocol::ErrorStringOr<void> InspectorAgent::enable()
         inspect(m_pendingInspectData.first.releaseNonNull(), m_pendingInspectData.second.releaseNonNull());
 
     for (auto& testCommand : m_pendingEvaluateTestCommands)
-        m_frontendDispatcher->evaluateForTestInFrontend(testCommand);
+        m_frontendDispatcher->evaluateForTestInFrontend(WTF::move(testCommand));
 
     m_pendingEvaluateTestCommands.clear();
 
@@ -103,12 +103,12 @@ void InspectorAgent::inspect(Ref<Protocol::Runtime::RemoteObject>&& object, Ref<
     m_pendingInspectData.second = WTF::move(hints);
 }
 
-void InspectorAgent::evaluateForTestInFrontend(const String& script)
+void InspectorAgent::evaluateForTestInFrontend(RefPtr<StringImpl>&& script)
 {
     if (m_enabled)
-        m_frontendDispatcher->evaluateForTestInFrontend(script);
+        m_frontendDispatcher->evaluateForTestInFrontend(WTF::move(script));
     else
-        m_pendingEvaluateTestCommands.append(script);
+        m_pendingEvaluateTestCommands.append(WTF::move(script));
 }
 
 } // namespace Inspector

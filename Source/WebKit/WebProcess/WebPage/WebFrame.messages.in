@@ -41,7 +41,7 @@ messages -> WebFrame {
 
     ConnectInspector(Inspector::FrontendChannel::ConnectionType connectionType)
     DisconnectInspector()
-    SendMessageToInspectorTarget(String message)
+    SendMessageToInspectorTarget(RefPtr<StringImpl> message)
 
     # Text extraction support
     RequestTextExtraction(struct WebCore::TextExtraction::Request request) -> (struct WebCore::TextExtraction::Result result)

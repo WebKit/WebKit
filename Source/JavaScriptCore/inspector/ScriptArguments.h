@@ -54,8 +54,8 @@ public:
 
     NODELETE JS_EXPORT_PRIVATE JSC::JSGlobalObject* globalObject() const;
 
-    JS_EXPORT_PRIVATE bool getFirstArgumentAsString(String& result) const;
-    JS_EXPORT_PRIVATE Vector<String> getArgumentsAsStrings() const;
+    JS_EXPORT_PRIVATE bool getFirstArgumentAsString(RefPtr<StringImpl>& result) const;
+    JS_EXPORT_PRIVATE Vector<RefPtr<StringImpl>> getArgumentsAsStrings() const;
     bool isEqual(const ScriptArguments&) const;
 
     static RefPtr<StringImpl> truncateStringForConsoleMessage(StringImpl* message)

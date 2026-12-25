@@ -21,6 +21,7 @@ TESTS = \
     TestWithStreamServerConnectionHandle \
     TestWithStreamSwift \
     TestWithStreamSwiftEnabledBy \
+    TestWithStringImpl \
     TestWithSuperclass \
     TestWithSuperclassAndWantsAsyncDispatch \
     TestWithSuperclassAndWantsDispatch \

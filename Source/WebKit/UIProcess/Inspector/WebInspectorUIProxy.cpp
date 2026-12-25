@@ -111,7 +111,7 @@ void WebInspectorUIProxy::invalidate()
     reset();
 }
 
-void WebInspectorUIProxy::sendMessageToFrontend(const String& message)
+void WebInspectorUIProxy::sendMessageToFrontend(StringImpl* message)
 {
     RefPtr inspectorPage = m_inspectorPage.get();
     if (!inspectorPage)

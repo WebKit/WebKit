@@ -342,7 +342,7 @@ RefPtr<Element> FrameDOMAgent::assertElement(Inspector::Protocol::ErrorString& e
     return element;
 }
 
-RefPtr<HTMLFrameOwnerElement> FrameDOMAgent::assertChildFrameOwner(Inspector::Protocol::ErrorString& errorString, const Inspector::Protocol::Network::FrameId& frameId)
+RefPtr<HTMLFrameOwnerElement> FrameDOMAgent::assertChildFrameOwner(Inspector::Protocol::ErrorString& errorString, StringView frameId)
 {
     auto parsedFrameId = IdentifierRegistry::parseProtocolFrameId(frameId);
     if (!parsedFrameId) {
@@ -434,9 +434,9 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
     auto value = Inspector::Protocol::DOM::Node::create()
         .setNodeId(id)
         .setNodeType(std::to_underlying(node->nodeType()))
-        .setNodeName(nodeName)
-        .setLocalName(localName)
-        .setNodeValue(nodeValue)
+        .setNodeName(nodeName.impl())
+        .setLocalName(localName.impl())
+        .setNodeValue(nodeValue.impl())
         .release();
 
     if (node->isContainerNode()) {
@@ -458,7 +458,7 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
         // FIXME: <https://webkit.org/b/298980> Skip if child frame has its own FrameDOMAgent.
         if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*element)) {
             if (RefPtr contentFrame = frameOwner->contentFrame())
-                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame));
+                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame).releaseImpl());
             if (RefPtr document = frameOwner->contentDocument())
                 value->setContentDocument(buildObjectForNode(document.get(), 0));
         }
@@ -473,7 +473,7 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
             value->setTemplateContent(buildObjectForNode(protect(templateElement->content()).ptr(), 0));
 
         if (is<HTMLStyleElement>(element) || (is<HTMLScriptElement>(element) && !element->hasAttributeWithoutSynchronization(HTMLNames::srcAttr)))
-            value->setContentSecurityPolicyHash(frameComputeContentSecurityPolicySHA256Hash(*element));
+            value->setContentSecurityPolicyHash(frameComputeContentSecurityPolicySHA256Hash(*element).releaseImpl());
 
         auto state = frameCustomElementState(*element);
         if (state != Inspector::Protocol::DOM::CustomElementState::Builtin)
@@ -488,26 +488,26 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
                 value->setPseudoElements(pseudoElements.releaseNonNull());
         }
     } else if (RefPtr document = dynamicDowncast<Document>(*node)) {
-        value->setDocumentURL(InspectorDOMAgent::documentURLString(document.get()));
-        value->setBaseURL(InspectorDOMAgent::documentBaseURLString(document.get()));
-        value->setXmlVersion(document->xmlVersion());
+        value->setDocumentURL(InspectorDOMAgent::documentURLString(document.get()).releaseImpl());
+        value->setBaseURL(InspectorDOMAgent::documentBaseURLString(document.get()).releaseImpl());
+        value->setXmlVersion(document->xmlVersion().releaseImpl());
         if (RefPtr frame = document->frame())
-            value->setFrameId(IdentifierRegistry::protocolFrameId(*frame));
+            value->setFrameId(IdentifierRegistry::protocolFrameId(*frame).releaseImpl());
     } else if (RefPtr doctype = dynamicDowncast<DocumentType>(*node)) {
-        value->setPublicId(doctype->publicId());
-        value->setSystemId(doctype->systemId());
+        value->setPublicId(doctype->publicId().impl());
+        value->setSystemId(doctype->systemId().impl());
     } else if (RefPtr attribute = dynamicDowncast<Attr>(*node)) {
-        value->setName(attribute->name());
-        value->setValue(attribute->value());
+        value->setName(attribute->name().releaseImpl());
+        value->setValue(attribute->value().impl());
     } else if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(*node))
         value->setShadowRootType(frameShadowRootType(shadowRoot->mode()));
 
     return value;
 }
 
-Ref<JSON::ArrayOf<String>> FrameDOMAgent::buildArrayForElementAttributes(Element* element)
+Ref<JSON::ArrayOf<RefPtr<StringImpl>>> FrameDOMAgent::buildArrayForElementAttributes(Element* element)
 {
-    auto attributesValue = JSON::ArrayOf<String>::create();
+    auto attributesValue = JSON::ArrayOf<RefPtr<StringImpl>>::create();
     if (!element->hasAttributes())
         return attributesValue;
     for (auto& attribute : element->attributes()) {
@@ -626,7 +626,7 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushNodePathToFrontend(Inspector
         pushChildNodesToFrontend(nodeId);
     }
     auto nodeId = boundNodeId(nodeToPush);
-    if (!nodeId && errorString.isEmpty())
+    if (!nodeId && isEmpty(errorString))
         errorString = "Unable to push node to frontend"_s;
     return nodeId;
 }
@@ -752,7 +752,7 @@ Inspector::CommandResult<void> FrameDOMAgent::requestChildNodes(int nodeId, std:
     return { };
 }
 
-Inspector::CommandResult<Ref<JSON::ArrayOf<String>>> FrameDOMAgent::getAttributes(int nodeId)
+Inspector::CommandResult<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>> FrameDOMAgent::getAttributes(int nodeId)
 {
     Inspector::Protocol::ErrorString errorString;
     RefPtr element = assertElement(errorString, nodeId);
@@ -847,7 +847,7 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushNodePathForMediaEvent(Node& 
 void FrameDOMAgent::mediaEventDidFire(Inspector::Protocol::DOM::NodeId nodeId, const String& eventName, RefPtr<JSON::Object>&& data)
 {
     auto timestamp = protect(protect(environment())->executionStopwatch())->elapsedTime().seconds();
-    m_frontendDispatcher->didFireEvent(nodeId, eventName, timestamp, WTF::move(data));
+    m_frontendDispatcher->didFireEvent(nodeId, eventName.impl(), timestamp, WTF::move(data));
 }
 
 void FrameDOMAgent::powerEfficientPlaybackStateDidChange(Inspector::Protocol::DOM::NodeId nodeId, bool isPowerEfficient)
@@ -967,7 +967,7 @@ void FrameDOMAgent::didModifyDOMAttr(Element& element, const AtomString& name, c
     if (!id)
         return;
 
-    m_frontendDispatcher->attributeModified(id, name, value);
+    m_frontendDispatcher->attributeModified(id, name.impl(), value.impl());
 }
 
 void FrameDOMAgent::didRemoveDOMAttr(Element& element, const AtomString& name)
@@ -976,7 +976,7 @@ void FrameDOMAgent::didRemoveDOMAttr(Element& element, const AtomString& name)
     if (!id)
         return;
 
-    m_frontendDispatcher->attributeRemoved(id, name);
+    m_frontendDispatcher->attributeRemoved(id, name.impl());
 }
 
 void FrameDOMAgent::characterDataModified(CharacterData& characterData)
@@ -986,7 +986,7 @@ void FrameDOMAgent::characterDataModified(CharacterData& characterData)
         didInsertDOMNode(characterData);
         return;
     }
-    m_frontendDispatcher->characterDataModified(id, characterData.data());
+    m_frontendDispatcher->characterDataModified(id, characterData.data().impl());
 }
 
 void FrameDOMAgent::didInvalidateStyleAttr(Element& element)
@@ -1062,7 +1062,7 @@ void FrameDOMAgent::frameDocumentUpdated(LocalFrame& frame)
     setDocument(document.get());
 }
 
-Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int nodeId, const String& selector)
+Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int nodeId, StringImpl* selector)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1075,7 +1075,7 @@ Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int no
 
     auto queryResult = containerNode->querySelector(selector);
     if (queryResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()).releaseImpl());
 
     RefPtr queryResultNode = queryResult.releaseReturnValue();
     if (!queryResultNode)
@@ -1088,7 +1088,7 @@ Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int no
     return { resultNodeId };
 }
 
-Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::querySelectorAll(int nodeId, const String& selector)
+Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::querySelectorAll(int nodeId, StringImpl* selector)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1101,7 +1101,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::querySelectorAl
 
     auto queryResult = containerNode->querySelectorAll(selector);
     if (queryResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()).releaseImpl());
 
     auto nodes = queryResult.releaseReturnValue();
 
@@ -1113,7 +1113,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::querySelectorAl
     return nodeIds;
 }
 
-Inspector::CommandResult<String> FrameDOMAgent::getOuterHTML(int nodeId)
+Inspector::CommandResult<RefPtr<StringImpl>> FrameDOMAgent::getOuterHTML(int nodeId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1121,12 +1121,12 @@ Inspector::CommandResult<String> FrameDOMAgent::getOuterHTML(int nodeId)
     if (!node)
         return makeUnexpected(errorString);
 
-    return serializeFragment(*node, SerializedNodes::SubtreeIncludingNode);
+    return serializeFragment(*node, SerializedNodes::SubtreeIncludingNode).releaseImpl();
 }
 
-Inspector::CommandResult<Ref<JSON::ArrayOf<String>>> FrameDOMAgent::getSupportedEventNames()
+Inspector::CommandResult<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>> FrameDOMAgent::getSupportedEventNames()
 {
-    auto list = JSON::ArrayOf<String>::create();
+    auto list = JSON::ArrayOf<RefPtr<StringImpl>>::create();
 
     for (auto& event : eventNames().allEventNames())
         list->addItem(event.impl());
@@ -1134,7 +1134,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<String>>> FrameDOMAgent::getSupported
     return list;
 }
 
-Inspector::CommandResultOf<String, int> FrameDOMAgent::performSearch(const String& query, RefPtr<JSON::Array>&& nodeIdsMoveIn, std::optional<bool>&& caseSensitive)
+Inspector::CommandResultOf<RefPtr<StringImpl>, int> FrameDOMAgent::performSearch(StringImpl* query, RefPtr<JSON::Array>&& nodeIdsMoveIn, std::optional<bool>&& caseSensitive)
 {
     const RefPtr nodeIds = WTF::move(nodeIdsMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -1163,10 +1163,10 @@ Inspector::CommandResultOf<String, int> FrameDOMAgent::performSearch(const Strin
     for (auto& result : finder.results())
         resultsVector.append(result);
 
-    return { { searchId, resultsVector.size() } };
+    return { { searchId.releaseImpl(), resultsVector.size() } };
 }
 
-Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::getSearchResults(const String& searchId, int fromIndex, int toIndex)
+Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::getSearchResults(StringImpl* searchId, int fromIndex, int toIndex)
 {
     auto it = m_searchResults.find(searchId);
     if (it == m_searchResults.end())
@@ -1182,20 +1182,20 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::getSearchResult
     return nodeIds;
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::discardSearchResults(const String& searchId)
+Inspector::CommandResult<void> FrameDOMAgent::discardSearchResults(StringImpl* searchId)
 {
     m_searchResults.remove(searchId);
     return { };
 }
 
-RefPtr<Node> FrameDOMAgent::nodeForPath(const String& path)
+RefPtr<Node> FrameDOMAgent::nodeForPath(StringView path)
 {
     // The path is of form "1,HTML,2,BODY,1,DIV"
     if (!m_document)
         return nullptr;
 
     RefPtr<Node> node = m_document;
-    auto pathTokens = StringView(path).split(',');
+    auto pathTokens = path.split(',');
     auto it = pathTokens.begin();
     if (it == pathTokens.end())
         return nullptr;
@@ -1229,7 +1229,7 @@ RefPtr<Node> FrameDOMAgent::nodeForPath(const String& path)
     return node;
 }
 
-Inspector::CommandResult<int> FrameDOMAgent::pushNodeByPathToFrontend(const String& path)
+Inspector::CommandResult<int> FrameDOMAgent::pushNodeByPathToFrontend(StringImpl* path)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1535,7 +1535,7 @@ Ref<Inspector::Protocol::DOM::EventListener> FrameDOMAgent::buildObjectForEventL
 
     auto value = Inspector::Protocol::DOM::EventListener::create()
         .setEventListenerId(identifier)
-        .setType(eventType)
+        .setType(eventType.impl())
         .setUseCapture(registeredEventListener->useCapture())
         .setIsAttribute(eventListener->isAttribute())
         .release();
@@ -1545,14 +1545,14 @@ Ref<Inspector::Protocol::DOM::EventListener> FrameDOMAgent::buildObjectForEventL
         value->setOnWindow(true);
     if (!scriptID.isNull()) {
         auto location = Inspector::Protocol::Debugger::Location::create()
-            .setScriptId(scriptID)
+            .setScriptId(scriptID.impl())
             .setLineNumber(lineNumber)
             .release();
         location->setColumnNumber(columnNumber);
         value->setLocation(WTF::move(location));
     }
     if (!handlerName.isEmpty())
-        value->setHandlerName(handlerName);
+        value->setHandlerName(handlerName.impl());
     if (registeredEventListener->isPassive())
         value->setPassive(true);
     if (registeredEventListener->isOnce())
@@ -1564,7 +1564,7 @@ Ref<Inspector::Protocol::DOM::EventListener> FrameDOMAgent::buildObjectForEventL
     return value;
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::setAttributeValue(int nodeId, const String& name, const String& value)
+Inspector::CommandResult<void> FrameDOMAgent::setAttributeValue(int nodeId, StringImpl* name, StringImpl* value)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1578,7 +1578,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setAttributeValue(int nodeId, cons
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::setAttributesAsText(int nodeId, const String& text, const String& name)
+Inspector::CommandResult<void> FrameDOMAgent::setAttributesAsText(int nodeId, StringImpl* text, StringImpl* name)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1589,7 +1589,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setAttributesAsText(int nodeId, co
     Ref parsedElement = createHTMLElement(protect(element->document()), HTMLNames::spanTag);
     auto result = parsedElement.get().setInnerHTML(makeString("<span "_s, text, "></span>"_s));
     if (result.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()).releaseImpl());
 
     RefPtr child = parsedElement->firstChild();
     if (!child)
@@ -1608,12 +1608,12 @@ Inspector::CommandResult<void> FrameDOMAgent::setAttributesAsText(int nodeId, co
     bool foundOriginalAttribute = false;
     for (auto& attribute : childElement->attributes()) {
         auto attributeName = attribute.name().toAtomString();
-        foundOriginalAttribute = foundOriginalAttribute || attributeName == name;
+        foundOriginalAttribute = foundOriginalAttribute || equal(attributeName.impl(), name);
         if (!m_domEditor->setAttribute(*element, attributeName, attribute.value(), errorString))
             return makeUnexpected(errorString);
     }
 
-    if (!foundOriginalAttribute && name.find(deprecatedIsNotSpaceOrNewline) != notFound) {
+    if (!foundOriginalAttribute && StringView(name).find(deprecatedIsNotSpaceOrNewline) != notFound) {
         if (!m_domEditor->removeAttribute(*element, AtomString { name }, errorString))
             return makeUnexpected(errorString);
     }
@@ -1621,7 +1621,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setAttributesAsText(int nodeId, co
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::removeAttribute(int nodeId, const String& name)
+Inspector::CommandResult<void> FrameDOMAgent::removeAttribute(int nodeId, StringImpl* name)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1653,7 +1653,7 @@ Inspector::CommandResult<void> FrameDOMAgent::removeNode(int nodeId)
     return { };
 }
 
-Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, const String& tagName)
+Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, StringImpl* tagName)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1663,7 +1663,7 @@ Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, const Strin
 
     auto createElementResult = protect(oldNode->document())->createElementForBindings(AtomString { tagName });
     if (createElementResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()).releaseImpl());
 
     auto newElement = createElementResult.releaseReturnValue();
 
@@ -1688,7 +1688,7 @@ Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, const Strin
     return resultNodeId;
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::setOuterHTML(int nodeId, const String& outerHTML)
+Inspector::CommandResult<void> FrameDOMAgent::setOuterHTML(int nodeId, StringImpl* outerHTML)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1722,7 +1722,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setOuterHTML(int nodeId, const Str
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::insertAdjacentHTML(int nodeId, const String& position, const String& html)
+Inspector::CommandResult<void> FrameDOMAgent::insertAdjacentHTML(int nodeId, StringImpl* position, StringImpl* html)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1740,7 +1740,7 @@ Inspector::CommandResult<void> FrameDOMAgent::insertAdjacentHTML(int nodeId, con
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::setNodeValue(int nodeId, const String& value)
+Inspector::CommandResult<void> FrameDOMAgent::setNodeValue(int nodeId, StringImpl* value)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1789,7 +1789,7 @@ Inspector::CommandResult<void> FrameDOMAgent::undo()
 {
     auto result = m_history->undo();
     if (result.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()).releaseImpl());
 
     return { };
 }
@@ -1798,7 +1798,7 @@ Inspector::CommandResult<void> FrameDOMAgent::redo()
 {
     auto result = m_history->redo();
     if (result.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()).releaseImpl());
 
     return { };
 }
@@ -1832,7 +1832,7 @@ private:
 
 } // namespace
 
-RefPtr<Inspector::Protocol::Runtime::RemoteObject> FrameDOMAgent::resolveNodeInternal(Node* node, const String& objectGroup)
+RefPtr<Inspector::Protocol::Runtime::RemoteObject> FrameDOMAgent::resolveNodeInternal(Node* node, StringImpl* objectGroup)
 {
     if (!node)
         return nullptr;
@@ -1849,19 +1849,19 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> FrameDOMAgent::resolveNodeInt
     if (injectedScript.hasNoValue())
         return nullptr;
 
-    return injectedScript.wrapObject(InspectorDOMAgent::nodeAsScriptValue(globalObject, node), objectGroup.impl());
+    return injectedScript.wrapObject(InspectorDOMAgent::nodeAsScriptValue(globalObject, node), objectGroup);
 }
 
-RefPtr<Node> FrameDOMAgent::nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId& objectId)
+RefPtr<Node> FrameDOMAgent::nodeForObjectId(StringImpl* objectId)
 {
-    auto injectedScript = m_injectedScriptManager->injectedScriptForObjectId(objectId.impl());
+    auto injectedScript = m_injectedScriptManager->injectedScriptForObjectId(objectId);
     if (injectedScript.hasNoValue())
         return nullptr;
 
-    return InspectorDOMAgent::scriptValueAsNode(injectedScript.findObjectById(objectId.impl()));
+    return InspectorDOMAgent::scriptValueAsNode(injectedScript.findObjectById(objectId));
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::Runtime::RemoteObject>> FrameDOMAgent::resolveNode(int nodeId, const String& objectGroup)
+Inspector::CommandResult<Ref<Inspector::Protocol::Runtime::RemoteObject>> FrameDOMAgent::resolveNode(int nodeId, StringImpl* objectGroup)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1876,7 +1876,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::Runtime::RemoteObject>> FrameD
     return object.releaseNonNull();
 }
 
-Inspector::CommandResult<int> FrameDOMAgent::requestNode(const String& objectId)
+Inspector::CommandResult<int> FrameDOMAgent::requestNode(StringImpl* objectId)
 {
     RefPtr node = nodeForObjectId(objectId);
     if (!node)
@@ -1890,7 +1890,7 @@ Inspector::CommandResult<int> FrameDOMAgent::requestNode(const String& objectId)
     return nodeId;
 }
 
-Inspector::CommandResult<int> FrameDOMAgent::requestFrameOwner(const String& frameId)
+Inspector::CommandResult<int> FrameDOMAgent::requestFrameOwner(StringImpl* frameId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1979,7 +1979,7 @@ Inspector::CommandResult<void> FrameDOMAgent::highlightQuad(Ref<JSON::Array>&& q
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::highlightSelector(const String& selectorString, const String& frameId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::CommandResult<void> FrameDOMAgent::highlightSelector(StringImpl* selectorString, StringImpl* frameId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1998,7 +1998,7 @@ Inspector::CommandResult<void> FrameDOMAgent::highlightSelector(const String& se
         return makeUnexpected(errorString);
 
     // Compare the FrameIdentifier only: the hosting process in a frame ID can be stale.
-    if (!frameId.isEmpty()) {
+    if (!isEmpty(frameId)) {
         auto parsedFrameId { IdentifierRegistry::parseProtocolFrameId(frameId) };
         if (!parsedFrameId || parsedFrameId->second != m_inspectedFrame->frameID())
             return makeUnexpected("Missing frame for given frameId"_s);
@@ -2017,19 +2017,19 @@ Inspector::CommandResult<void> FrameDOMAgent::highlightSelector(const String& se
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::highlightNode(std::optional<int>&& nodeId, const String& objectId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::CommandResult<void> FrameDOMAgent::highlightNode(std::optional<int>&& nodeId, StringImpl* objectId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
     return innerHighlightNode(WTF::move(nodeId), objectId, WTF::move(highlightInspectorObject), WTF::move(gridOverlayInspectorObject), WTF::move(flexOverlayInspectorObject), WTF::move(showRulers));
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::innerHighlightNode(std::optional<int>&& nodeId, const String& objectId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::CommandResult<void> FrameDOMAgent::innerHighlightNode(std::optional<int>&& nodeId, StringImpl* objectId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr<Node> node;
     if (nodeId)
         node = assertNode(errorString, *nodeId);
-    else if (!objectId.isEmpty()) {
+    else if (!isEmpty(objectId)) {
         node = nodeForObjectId(objectId);
         if (!node)
             errorString = "Missing node for given objectId"_s;
@@ -2110,7 +2110,7 @@ Inspector::CommandResult<void> FrameDOMAgent::hideHighlight()
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::highlightFrame(const String& frameId, RefPtr<JSON::Object>&& color, RefPtr<JSON::Object>&& outlineColor)
+Inspector::CommandResult<void> FrameDOMAgent::highlightFrame(StringImpl* frameId, RefPtr<JSON::Object>&& color, RefPtr<JSON::Object>&& outlineColor)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -2391,7 +2391,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
     bool hidden = false;
     String label;
     bool liveRegionAtomic = false;
-    RefPtr<JSON::ArrayOf<String>> liveRegionRelevant;
+    RefPtr<JSON::ArrayOf<RefPtr<StringImpl>>> liveRegionRelevant;
     auto liveRegionStatus = Inspector::Protocol::DOM::AccessibilityProperties::LiveRegionStatus::Off;
     RefPtr<Node> mouseEventNode;
     RefPtr<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>> ownedNodeIds;
@@ -2532,7 +2532,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
                     String ariaRelevantAdditions = Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::DOM::LiveRegionRelevant::Additions);
                     String ariaRelevantRemovals = Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::DOM::LiveRegionRelevant::Removals);
                     String ariaRelevantText = Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::DOM::LiveRegionRelevant::Text);
-                    liveRegionRelevant = JSON::ArrayOf<String>::create();
+                    liveRegionRelevant = JSON::ArrayOf<RefPtr<StringImpl>>::create();
                     SpaceSplitString values(AtomString { ariaRelevantAttrValue }, SpaceSplitString::ShouldFoldCase::Yes);
                     if (values.contains("all"_s)) {
                         liveRegionRelevant->addItem(ariaRelevantAdditions.impl());
@@ -2607,8 +2607,8 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
 
     auto value = Inspector::Protocol::DOM::AccessibilityProperties::create()
         .setExists(exists)
-        .setLabel(label)
-        .setRole(role)
+        .setLabel(label.impl())
+        .setRole(role.impl())
         .setNodeId(pushNodePathToFrontend(&node))
         .release();
 

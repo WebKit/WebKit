@@ -55,7 +55,7 @@ class FrontendChannel final : public Inspector::FrontendChannel {
     WTF_MAKE_TZONE_ALLOCATED(FrontendChannel);
     WTF_MAKE_NONCOPYABLE(FrontendChannel);
 public:
-    using MessageHandler = Function<void(const String& targetID, const String& message)>;
+    using MessageHandler = Function<void(const String& targetID, StringImpl* message)>;
 
     FrontendChannel(String&& targetID, Inspector::FrontendChannel::ConnectionType connectionType, MessageHandler& handler)
         : m_targetID(WTF::move(targetID))
@@ -68,7 +68,7 @@ public:
 
     ConnectionType connectionType() const override { return m_connectionType; }
 
-    void sendMessageToFrontend(const String& message) override
+    void sendMessageToFrontend(StringImpl* message) override
     {
         m_handler(m_targetID, message);
     }
@@ -100,9 +100,9 @@ public:
         return Inspector::InspectorTargetType::Page;
     }
 
-    String identifier() const final
+    RefPtr<StringImpl> identifier() const final
     {
-        return identifier(Ref { m_page.get() });
+        return identifier(Ref { m_page }).releaseImpl();
     }
 
     void connect(Inspector::FrontendChannel::ConnectionType connectionType) override
@@ -123,7 +123,7 @@ public:
         m_channel = nullptr;
     }
 
-    void sendMessageToTargetBackend(const String& message) override
+    void sendMessageToTargetBackend(StringImpl* message) override
     {
         protect(m_page->inspectorController())->dispatchMessageFromFrontend(message);
     }
@@ -155,9 +155,9 @@ public:
         return Inspector::InspectorTargetType::Frame;
     }
 
-    String identifier() const final
+    RefPtr<StringImpl> identifier() const final
     {
-        return identifier(Ref { m_frame.get() });
+        return identifier(Ref { m_frame }).releaseImpl();
     }
 
     void connect(Inspector::FrontendChannel::ConnectionType connectionType) override
@@ -178,7 +178,7 @@ public:
         m_channel = nullptr;
     }
 
-    void sendMessageToTargetBackend(const String& message) override
+    void sendMessageToTargetBackend(StringImpl* message) override
     {
         protect(m_frame->inspectorController())->dispatchMessageFromFrontend(message);
     }
@@ -240,7 +240,7 @@ LegacyWebPageInspectorController::LegacyWebPageInspectorController(WebCore::Page
 
     // In WK1, the Page object persists for the entire lifetime of the WebView and is never recreated during navigation.
     // (Unlike WK2, there is no Process Swap On Navigation (PSON) that would require recreating the PageTarget.)
-    addTarget(makeUnique<PageTarget>(page, [weakThis = WeakPtr { *this }](const String& targetID, const String& message) {
+    addTarget(makeUnique<PageTarget>(page, [weakThis = WeakPtr { *this }](const String& targetID, StringImpl* message) {
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->sendMessageToInspectorFrontend(targetID, message);
     }));
@@ -248,7 +248,7 @@ LegacyWebPageInspectorController::LegacyWebPageInspectorController(WebCore::Page
 
 void LegacyWebPageInspectorController::frameCreated(WebCore::LocalFrame& frame)
 {
-    addTarget(makeUnique<FrameTarget>(frame, [weakThis = WeakPtr { *this }](const String& targetID, const String& message) {
+    addTarget(makeUnique<FrameTarget>(frame, [weakThis = WeakPtr { *this }](const String& targetID, StringImpl* message) {
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->sendMessageToInspectorFrontend(targetID, message);
     }));
@@ -320,7 +320,7 @@ void LegacyWebPageInspectorController::dispatchMessageFromFrontend(const String&
     });
 }
 
-void LegacyWebPageInspectorController::sendMessageToInspectorFrontend(const String& targetID, const String& message)
+void LegacyWebPageInspectorController::sendMessageToInspectorFrontend(const String& targetID, StringImpl* message)
 {
-    protect(targetAgent())->sendMessageFromTargetToFrontend(targetID, message);
+    protect(targetAgent())->sendMessageFromTargetToFrontend(targetID.impl(), message);
 }

@@ -115,21 +115,21 @@ public:
     CommandResult<void> enable() final;
     CommandResult<void> disable() final;
     CommandResult<void> reload(std::optional<bool>&& ignoreCache, std::optional<bool>&& revalidateAllResources) final;
-    CommandResult<void> overrideUserAgent(const String&) final;
+    CommandResult<void> overrideUserAgent(StringImpl*) final;
     CommandResult<void> overrideSetting(Protocol::Page::Setting, std::optional<bool>&& value) final;
     CommandResult<void> overrideUserPreference(Protocol::Page::UserPreferenceName, std::optional<Protocol::Page::UserPreferenceValue>&&) final;
     CommandResult<Ref<JSON::ArrayOf<Protocol::Page::Cookie>>> getCookies() final;
     CommandResult<void> setCookie(Ref<JSON::Object>&&, std::optional<bool>&& shouldPartition) final;
-    CommandResult<void> deleteCookie(const String& cookieName, const String& url) final;
+    CommandResult<void> deleteCookie(StringImpl* cookieName, StringImpl* url) final;
     void getResourceTree(Ref<GetResourceTreeCallback>&&) final;
-    void getResourceContent(const Protocol::Network::FrameId&, const String& url, Ref<GetResourceContentCallback>&&) final;
-    CommandResult<void> setBootstrapScript(const String& source) final;
-    void searchInResource(const Protocol::Network::FrameId&, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Protocol::Network::RequestId&, Ref<SearchInResourceCallback>&&) final;
-    void searchInResources(const String&, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&&) final;
+    void getResourceContent(StringImpl*, StringImpl* url, Ref<GetResourceContentCallback>&&) final;
+    CommandResult<void> setBootstrapScript(StringImpl* source) final;
+    void searchInResource(StringImpl*, StringImpl* url, StringImpl* query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, StringImpl*, Ref<SearchInResourceCallback>&&) final;
+    void searchInResources(StringImpl*, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&&) final;
     CommandResult<void> setShowRulers(bool) final;
     CommandResult<void> setShowPaintRects(bool) final;
-    CommandResult<void> setEmulatedMedia(const String&) final;
-    void snapshotNode(Protocol::DOM::NodeId, const String& targetId, Ref<SnapshotNodeCallback>&&) final;
+    CommandResult<void> setEmulatedMedia(StringImpl*) final;
+    void snapshotNode(Protocol::DOM::NodeId, StringImpl* targetId, Ref<SnapshotNodeCallback>&&) final;
     void snapshotRect(int x, int y, int width, int height, Protocol::Page::CoordinateSystem, std::optional<double>&& scale, std::optional<Protocol::GenericTypes::ImageFormat>&&, std::optional<int>&& quality, Ref<SnapshotRectCallback>&&) final;
 #if ENABLE(WEB_ARCHIVE) && USE(CF)
     void archive(Ref<ArchiveCallback>&&) final;
@@ -156,7 +156,7 @@ private:
     void removeAllRegisteredReceivers();
 
     // Store the override, then send it to every instrumented process except skippedProcess.
-    void applyEmulatedMedia(const String&, std::optional<WebCore::ProcessIdentifier> skippedProcess);
+    void applyEmulatedMedia(StringImpl*, std::optional<WebCore::ProcessIdentifier> skippedProcess);
 
     // Use this, not WebPageProxy::forEachWebContentProcess(): that misses registered processes the page has swapped out of, and
     // includes processes holding only a remote page that were never registered, so state sent there outlives disable().

@@ -51,7 +51,7 @@
 #include <wtf/text/WTFString.h>
 
 namespace Inspector {
-using ErrorString = String;
+using ErrorString = RefPtr<StringImpl>;
 
 template <typename T>
 using ErrorStringOr = std::expected<T, ErrorString>;

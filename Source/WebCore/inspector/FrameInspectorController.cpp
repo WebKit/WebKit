@@ -331,7 +331,7 @@ void FrameInspectorController::inspectedFrameDestroyed(LocalFrame& frame)
     m_agents.discardValues();
 }
 
-void FrameInspectorController::dispatchMessageFromFrontend(const String& message)
+void FrameInspectorController::dispatchMessageFromFrontend(StringView message)
 {
     m_backendDispatcher->dispatch(message);
 }

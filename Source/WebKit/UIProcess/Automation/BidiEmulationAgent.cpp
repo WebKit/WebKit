@@ -94,7 +94,7 @@ CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value
     if (optionalContexts) {
         auto pages = session->pagesForTopLevelBrowsingContexts(*optionalContexts);
         if (!pages)
-            return makeUnexpected(pages.error().toProtocolString());
+            return makeUnexpected(pages.error().toProtocolString().releaseImpl());
 
         for (Ref page : *pages) {
             if (scrollbarType)
@@ -113,7 +113,7 @@ CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value
         for (const auto& userContextValue : *optionalUserContexts) {
             String userContext = userContextValue->asString();
             SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContext.isNull(), InvalidParameter, "The parameter 'userContexts' must contain strings."_s);
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.impl()), NoSuchUserContext);
             userContexts.add(userContext);
         }
 

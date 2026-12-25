@@ -84,7 +84,7 @@ public:
 
     void didSetSearchingForNode(bool) override;
 
-    void sendMessageToFrontend(const String&) override;
+    void sendMessageToFrontend(StringImpl*) override;
     ConnectionType connectionType() const override { return ConnectionType::Local; }
 
     bool inspectorStartsAttached();

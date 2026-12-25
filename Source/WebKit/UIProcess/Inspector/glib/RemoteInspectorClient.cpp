@@ -93,7 +93,7 @@ public:
     void sendMessageToFrontend(const String& message)
     {
         if (m_proxy)
-            m_proxy->sendMessageToFrontend(message);
+            m_proxy->sendMessageToFrontend(message.impl());
         else
             RemoteInspectorHTTPServer::singleton().sendMessageToFrontend(m_connectionID, m_targetID, message);
     }

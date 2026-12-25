@@ -191,7 +191,7 @@ class CppProtocolTypesHeaderGenerator(CppGenerator):
         if not self.assigned_enum_values():
             return []
 
-        return_type = 'String'
+        return_type = 'ASCIILiteral'
         return_type_with_export_macro = [return_type]
         export_macro = self.model().framework.setting('export_macro', None)
         if export_macro is not None:
@@ -426,7 +426,7 @@ class CppProtocolTypesHeaderGenerator(CppGenerator):
             'namespace %s {' % self.helpers_namespace(),
             '',
             'template<typename ProtocolEnumType>',
-            'std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);',
+            'std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);',
         ]))
 
         def return_type_with_export_macro(cpp_protocol_type):
@@ -455,13 +455,13 @@ class CppProtocolTypesHeaderGenerator(CppGenerator):
             domain_lines.append("// Enums in the '%s' Domain" % domain.domain_name)
             for enum_type in enum_types:
                 cpp_protocol_type = CppGenerator.cpp_type_for_enum(enum_type, enum_type.raw_name())
-                domain_lines.append(self.wrap_with_guard_for_condition(enum_type.declaration().condition, 'template<>\n%s parseEnumValueFromString<%s>(const String&);' % (return_type_with_export_macro(cpp_protocol_type), cpp_protocol_type)))
+                domain_lines.append(self.wrap_with_guard_for_condition(enum_type.declaration().condition, 'template<>\n%s parseEnumValueFromString<%s>(StringView);' % (return_type_with_export_macro(cpp_protocol_type), cpp_protocol_type)))
 
             for object_type in object_types:
                 object_lines = []
                 for enum_member in filter(type_member_is_anonymous_enum_type, object_type.members):
                     cpp_protocol_type = CppGenerator.cpp_type_for_enum(enum_member.type, '%s::%s' % (object_type.raw_name(), ucfirst(enum_member.member_name)))
-                    object_lines.append('template<>\n%s parseEnumValueFromString<%s>(const String&);' % (return_type_with_export_macro(cpp_protocol_type), cpp_protocol_type))
+                    object_lines.append('template<>\n%s parseEnumValueFromString<%s>(StringView);' % (return_type_with_export_macro(cpp_protocol_type), cpp_protocol_type))
                 if len(object_lines):
                     domain_lines.append(self.wrap_with_guard_for_condition(object_type.declaration().condition, '\n'.join(object_lines)))
 
