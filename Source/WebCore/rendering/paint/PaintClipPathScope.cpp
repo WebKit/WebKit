@@ -142,21 +142,13 @@ void ClipPathScope::applySVGResourceClip(GraphicsContext& context, RenderLayerMo
 
     saveContextStateIfNeeded();
     FloatRect svgReferenceBox;
-    // userSpaceOnUse geometry is in absolute user space, so move it to the renderer's content origin
-    // with a translate. objectBoundingBox geometry carries its origin in objectBoundingBox.location()
-    // (applied inside applyPathClipping) and needs no translate.
     FloatSize userSpaceClipTranslation;
     if (renderer.isSVGLayerAwareRenderer()) {
         ASSERT(subpixelOffset.isZero());
         svgReferenceBox = renderer.objectBoundingBox();
-        if (svgClipper.clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_USERSPACEONUSE) {
-            // The layer path's CTM is already at the renderer, so offsetFromRoot minus nominal is
-            // enough. The non-layer path's CTM is at the container, so also add currentSVGLayoutLocation
-            // to match RenderSVGShape::paint.
-            userSpaceClipTranslation = toLayoutPoint(offsetFromRoot) - renderer.nominalSVGLayoutLocation();
-            if (mode == CoordinateMode::NonLayerPaint)
-                userSpaceClipTranslation += toLayoutSize(renderer.currentSVGLayoutLocation());
-        }
+        userSpaceClipTranslation = toLayoutPoint(offsetFromRoot) - renderer.nominalSVGLayoutLocation();
+        if (mode == CoordinateMode::NonLayerPaint)
+            userSpaceClipTranslation += toLayoutSize(renderer.currentSVGLayoutLocation());
     } else {
         auto paintedContentBounds = clippedContentBounds;
         paintedContentBounds.move(subpixelOffset);
