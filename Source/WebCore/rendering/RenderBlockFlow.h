@@ -39,6 +39,7 @@ class PlacedFloats;
 }
 
 namespace LayoutIntegration {
+class BlockLayout;
 class LineLayout;
 }
 
@@ -418,6 +419,8 @@ protected:
     LayoutIntegration::LineLayout& ensureInlineLayout();
 
 private:
+    friend class LayoutIntegration::BlockLayout;
+
     NODELETE bool isChildEligibleForMarginTrim(Style::MarginTrimSide, const RenderBox&) const;
 
     bool recomputeLogicalWidthAndColumnWidth();
