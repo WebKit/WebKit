@@ -77,6 +77,7 @@ private:
     FloatRect objectBoundingBox() const override { return floatLinesBoundingBox(); }
 
     PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*) override;
+    PositionWithAffinity positionForPreciseLocalPoint(const DoublePoint&, HitTestSource) override;
     IntRect linesBoundingBox() const override;
 
     void setTextInternal(const String&, bool force) final;

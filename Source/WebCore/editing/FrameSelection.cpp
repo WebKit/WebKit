@@ -2278,7 +2278,7 @@ bool FrameSelection::contains(const LayoutPoint& point) const
         return false;
     }
 
-    return WebCore::contains<ComposedTree>(*range, makeBoundaryPoint(protect(innerNode->renderer())->visiblePositionForPoint(result.localPoint(), HitTestSource::User)));
+    return WebCore::contains<ComposedTree>(*range, makeBoundaryPoint(protect(innerNode->renderer())->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User)));
 }
 
 // Workaround for the fact that it's hard to delete a frame.

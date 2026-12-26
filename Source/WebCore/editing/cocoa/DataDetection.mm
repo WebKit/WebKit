@@ -151,7 +151,7 @@ std::optional<DetectedItem> DataDetection::detectItemAroundHitTestResult(const H
     std::optional<SimpleRange> contextRange;
 
     if (!is<HTMLTextFormControlElement>(*node)) {
-        position = renderer->visiblePositionForPoint(hitTestResult.localPoint(), HitTestSource::User);
+        position = renderer->visiblePositionForPoint(hitTestResult.preciseLocalPoint(), HitTestSource::User);
         if (position.isNull())
             position = firstPositionInOrBeforeNode(node.get());
 

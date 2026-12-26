@@ -1,0 +1,31 @@
+Hello World
+Hello World
+Hello World
+Hello World
+Hello World
+PASS: line caret offsets near the start of each glyph is 'line:0 line:1 line:2 line:3 line:4 line:5 line:6 line:7 line:8 line:9 line:10'
+PASS: line caret offsets just right of the middle of each glyph is 'line:1 line:2 line:3 line:4 line:5 line:6 line:7 line:8 line:9 line:10 line:11'
+PASS: line caret offsets after clicking near the start of each glyph is 'line:0 line:1 line:2 line:3 line:4 line:5 line:6 line:7 line:8 line:9 line:10'
+PASS: line selection dragging from a glyph to a glyph is 'ello W'
+PASS: line selection double clicking the end of a space is 'World'
+PASS: scaledLine caret offsets near the start of each glyph is 'scaledLine:0 scaledLine:1 scaledLine:2 scaledLine:3 scaledLine:4 scaledLine:5 scaledLine:6 scaledLine:7 scaledLine:8 scaledLine:9 scaledLine:10'
+PASS: scaledLine caret offsets just right of the middle of each glyph is 'scaledLine:1 scaledLine:2 scaledLine:3 scaledLine:4 scaledLine:5 scaledLine:6 scaledLine:7 scaledLine:8 scaledLine:9 scaledLine:10 scaledLine:11'
+PASS: scaledLine caret offsets after clicking near the start of each glyph is 'scaledLine:0 scaledLine:1 scaledLine:2 scaledLine:3 scaledLine:4 scaledLine:5 scaledLine:6 scaledLine:7 scaledLine:8 scaledLine:9 scaledLine:10'
+PASS: scaledLine selection dragging from a glyph to a glyph is 'ello W'
+PASS: scaledLine selection double clicking the end of a space is 'World'
+PASS: layeredLine caret offsets near the start of each glyph is 'layeredLine:0 layeredLine:1 layeredLine:2 layeredLine:3 layeredLine:4 layeredLine:5 layeredLine:6 layeredLine:7 layeredLine:8 layeredLine:9 layeredLine:10'
+PASS: layeredLine caret offsets just right of the middle of each glyph is 'layeredLine:1 layeredLine:2 layeredLine:3 layeredLine:4 layeredLine:5 layeredLine:6 layeredLine:7 layeredLine:8 layeredLine:9 layeredLine:10 layeredLine:11'
+PASS: layeredLine caret offsets after clicking near the start of each glyph is 'layeredLine:0 layeredLine:1 layeredLine:2 layeredLine:3 layeredLine:4 layeredLine:5 layeredLine:6 layeredLine:7 layeredLine:8 layeredLine:9 layeredLine:10'
+PASS: layeredLine selection dragging from a glyph to a glyph is 'ello W'
+PASS: layeredLine selection double clicking the end of a space is 'World'
+PASS: boundingBoxLine caret offsets near the start of each glyph is 'boundingBoxLine:0 boundingBoxLine:1 boundingBoxLine:2 boundingBoxLine:3 boundingBoxLine:4 boundingBoxLine:5 boundingBoxLine:6 boundingBoxLine:7 boundingBoxLine:8 boundingBoxLine:9 boundingBoxLine:10'
+PASS: boundingBoxLine caret offsets just right of the middle of each glyph is 'boundingBoxLine:1 boundingBoxLine:2 boundingBoxLine:3 boundingBoxLine:4 boundingBoxLine:5 boundingBoxLine:6 boundingBoxLine:7 boundingBoxLine:8 boundingBoxLine:9 boundingBoxLine:10 boundingBoxLine:11'
+PASS: boundingBoxLine caret offsets after clicking near the start of each glyph is 'boundingBoxLine:0 boundingBoxLine:1 boundingBoxLine:2 boundingBoxLine:3 boundingBoxLine:4 boundingBoxLine:5 boundingBoxLine:6 boundingBoxLine:7 boundingBoxLine:8 boundingBoxLine:9 boundingBoxLine:10'
+PASS: boundingBoxLine selection dragging from a glyph to a glyph is 'ello W'
+PASS: boundingBoxLine selection double clicking the end of a space is 'World'
+PASS: transformedRootLine caret offsets near the start of each glyph is 'transformedRootLine:0 transformedRootLine:1 transformedRootLine:2 transformedRootLine:3 transformedRootLine:4 transformedRootLine:5 transformedRootLine:6 transformedRootLine:7 transformedRootLine:8 transformedRootLine:9 transformedRootLine:10'
+PASS: transformedRootLine caret offsets just right of the middle of each glyph is 'transformedRootLine:1 transformedRootLine:2 transformedRootLine:3 transformedRootLine:4 transformedRootLine:5 transformedRootLine:6 transformedRootLine:7 transformedRootLine:8 transformedRootLine:9 transformedRootLine:10 transformedRootLine:11'
+PASS: transformedRootLine caret offsets after clicking near the start of each glyph is 'transformedRootLine:0 transformedRootLine:1 transformedRootLine:2 transformedRootLine:3 transformedRootLine:4 transformedRootLine:5 transformedRootLine:6 transformedRootLine:7 transformedRootLine:8 transformedRootLine:9 transformedRootLine:10'
+PASS: transformedRootLine selection dragging from a glyph to a glyph is 'ello W'
+PASS: transformedRootLine selection double clicking the end of a space is 'World'
+

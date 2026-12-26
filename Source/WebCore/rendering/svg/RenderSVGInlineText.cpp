@@ -153,7 +153,12 @@ static int offsetForPositionInFragment(const InlineIterator::SVGTextBox& textBox
     return fragment.characterOffset - textBox.start() + textBox.renderer().scaledFont().offsetForPosition(textRun, position * scalingFactor, includePartialGlyphs);
 }
 
-PositionWithAffinity RenderSVGInlineText::positionForPoint(const LayoutPoint& point, HitTestSource, const RenderFragmentContainer*)
+PositionWithAffinity RenderSVGInlineText::positionForPoint(const LayoutPoint& point, HitTestSource source, const RenderFragmentContainer*)
+{
+    return positionForPreciseLocalPoint(point, source);
+}
+
+PositionWithAffinity RenderSVGInlineText::positionForPreciseLocalPoint(const DoublePoint& point, HitTestSource)
 {
     auto firstTextBox = InlineIterator::lineLeftmostTextBoxFor(*this);
     if (!firstTextBox || text().isEmpty())

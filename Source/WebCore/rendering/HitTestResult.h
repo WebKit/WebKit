@@ -101,8 +101,10 @@ public:
     NODELETE WEBCORE_EXPORT LocalFrame* innerNodeFrame() const;
 
     // The hit-tested point in the coordinates of the inner node.
-    const LayoutPoint& localPoint() const LIFETIME_BOUND { return m_localPoint; }
-    NODELETE void setLocalPoint(const LayoutPoint&);
+    LayoutPoint localPoint() const { return LayoutPoint { m_localPoint }; }
+    // The same point without rounding to LayoutUnits, which matters for SVG text, as SVG user units may be much larger than a pixel.
+    const DoublePoint& preciseLocalPoint() const LIFETIME_BOUND { return m_localPoint; }
+    NODELETE void setLocalPoint(const DoublePoint&);
 
     WEBCORE_EXPORT void setToNonUserAgentShadowAncestor();
 
@@ -199,8 +201,9 @@ private:
     RefPtr<Node> m_innerNode;
     RefPtr<Node> m_innerNonSharedNode;
     DoublePoint m_doublePointInInnerNodeFrame; // The hit-tested point in innerNode frame coordinates.
-    LayoutPoint m_localPoint; // A point in the local coordinate space of m_innerNonSharedNode's renderer. Allows us to efficiently
-                              // determine where inside the renderer we hit on subsequent operations.
+    // A point in the local coordinate space of m_innerNonSharedNode's renderer. Allows us to efficiently determine where
+    // inside the renderer we hit on subsequent operations. A DoublePoint holds both LayoutPoints and FloatPoints exactly.
+    DoublePoint m_localPoint;
     RefPtr<Element> m_innerURLElement;
     RefPtr<Scrollbar> m_scrollbar;
     bool m_isOverWidget { false }; // Returns true if we are over a widget (and not in the border/padding area of a RenderWidget for example).

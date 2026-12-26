@@ -125,7 +125,7 @@ public:
 
     LayoutRect viewRect() const;
 
-    void updateHitTestResult(HitTestResult&, const LayoutPoint&) const override;
+    void updateHitTestResult(HitTestResult&, const DoublePoint&) const override;
 
     void setPageLogicalSize(LayoutSize);
     // The page area while printing, which css-page-3 makes the initial containing block.

@@ -1,0 +1,70 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CaretBrowsingEnabled=true ] -->
+<html>
+<head>
+<style>
+body { margin: 0; }
+svg { display: block; }
+text { font-family: Ahem; font-size: 0.01px; }
+</style>
+</head>
+<body>
+<!-- One user unit is 800px, so each glyph is 0.01 user units (8px) wide, below the precision of LayoutUnit (1/64). -->
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+    <text id="line" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- The same, but scaled by a transform on the text, which takes no layer in LBSE. -->
+<svg width="800" height="100" viewBox="0 0 2 0.25">
+    <text id="scaledLine" transform="scale(2)" x="0.005" y="0.02">Hello World</text>
+</svg>
+<pre id="log"></pre>
+<script>
+// Tests that with caret browsing, clicking into selected SVG text places the caret at the clicked glyph, even when the
+// glyphs are smaller than one LayoutUnit in user space. The caret is placed when the mouse button is released.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message) { document.getElementById("log").textContent += message + "\n"; }
+
+function nextFrame() { return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0))); }
+
+function check(description, actual, expected) {
+    var pass = actual == expected;
+    log((pass ? "PASS" : "FAIL") + ": " + description + " is '" + actual + "'" + (pass ? "" : ", expected '" + expected + "'"));
+}
+
+async function clickIntoSelectionAt(text, x, y) {
+    getSelection().setBaseAndExtent(text.firstChild, 0, text.firstChild, text.firstChild.length);
+    await nextFrame();
+    eventSender.mouseMoveTo(x, y);
+    eventSender.mouseDown();
+    eventSender.mouseUp();
+    eventSender.leapForward(1000);
+    await nextFrame();
+    if (!getSelection().rangeCount)
+        return "null";
+    var range = getSelection().getRangeAt(0).cloneRange();
+    range.setStart(text, 0);
+    return text.id + ":" + range.toString().length;
+}
+
+async function runTest() {
+    // The glyphs of "Hello World" span x = 4px + 8px * i.
+    for (var [id, y] of [["line", 12], ["scaledLine", 112]]) {
+        var text = document.getElementById(id);
+        var offsets = [];
+        for (var i = 0; i < text.textContent.length; ++i)
+            offsets.push(await clickIntoSelectionAt(text, 4 + 8 * i + 2, y));
+        check(id + " caret offsets after clicking into the selection near the start of each glyph", offsets.join(" "), [...text.textContent].map((_, i) => id + ":" + i).join(" "));
+    }
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+if (window.eventSender)
+    runTest();
+</script>
+</body>
+</html>

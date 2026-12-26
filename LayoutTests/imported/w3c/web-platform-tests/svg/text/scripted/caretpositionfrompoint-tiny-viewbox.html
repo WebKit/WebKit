@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>caretPositionFromPoint() on SVG text with glyphs much smaller than a CSS pixel in user space</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-document-caretpositionfrompoint">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextSelection">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/interact.html#PointerEventsProp">
+<meta name="assert" content="The caret position is found from the unrounded point in SVG user space, even if a glyph is much smaller than a CSS pixel there.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+svg { display: block; }
+text { font-family: Ahem; font-size: 0.01px; }
+</style>
+
+<!-- One user unit is 800px, so each glyph is 0.01 user units (8px) wide. Glyph i spans x = 4px + 8px * i. -->
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+  <text id="plain" x="0.005" y="0.02">Hello World</text>
+</svg>
+<svg width="800" height="100" viewBox="0 0 2 0.25">
+  <text id="transformed" transform="scale(2)" x="0.005" y="0.02">Hello World</text>
+</svg>
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+  <text id="opacity" opacity="0.5" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- Only the bounding box of the text is sensitive to pointer events, so the caret position comes from the bounding box hit. -->
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+  <text id="bounding-box" pointer-events="bounding-box" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- One CSS pixel of this <svg> is 100px on screen. -->
+<div style="height: 100px">
+  <div style="width: 8px; height: 1px; transform: scale(100); transform-origin: 0 0">
+    <svg width="8" height="1" viewBox="0 0 1 0.125">
+      <text id="css-transformed-ancestor" x="0.005" y="0.02">Hello World</text>
+    </svg>
+  </div>
+</div>
+
+<script>
+setup({ explicit_done: true });
+
+function caretOffsets(text, y, xInGlyph) {
+  const offsets = [];
+  for (let i = 0; i < text.textContent.length; ++i) {
+    const position = document.caretPositionFromPoint(4 + 8 * i + xInGlyph, y);
+    assert_not_equals(position, null, `caret position at glyph ${i}`);
+    assert_equals(position.offsetNode, text.firstChild, `caret node at glyph ${i}`);
+    offsets.push(position.offset);
+  }
+  return offsets;
+}
+
+document.fonts.load("1px Ahem").then(() => document.fonts.ready).then(() => {
+  const ids = ["plain", "transformed", "opacity", "bounding-box", "css-transformed-ancestor"];
+  ids.forEach((id, index) => {
+    const text = document.getElementById(id);
+    const y = 12 + 100 * index;
+    const glyphIndices = [...text.textContent].map((_, i) => i);
+
+    test(() => {
+      assert_array_equals(caretOffsets(text, y, 2), glyphIndices);
+    }, `${id}: a point left of the middle of a glyph gives the offset before it`);
+
+    test(() => {
+      assert_array_equals(caretOffsets(text, y, 5), glyphIndices.map(i => i + 1));
+    }, `${id}: a point right of the middle of a glyph gives the offset after it`);
+  });
+  done();
+});
+</script>

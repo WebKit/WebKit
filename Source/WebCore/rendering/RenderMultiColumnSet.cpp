@@ -1270,7 +1270,7 @@ Node* RenderMultiColumnSet::nodeForHitTest() const
     return document().documentElement();
 }
 
-void RenderMultiColumnSet::updateHitTestResult(HitTestResult& result, const LayoutPoint& point) const
+void RenderMultiColumnSet::updateHitTestResult(HitTestResult& result, const DoublePoint& point) const
 {
     if (result.innerNode() || !parent()->isRenderView())
         return;
@@ -1281,7 +1281,7 @@ void RenderMultiColumnSet::updateHitTestResult(HitTestResult& result, const Layo
         result.setInnerNode(node.get());
         if (!result.innerNonSharedNode())
             result.setInnerNonSharedNode(node.get());
-        LayoutPoint adjustedPoint = translateFragmentPointToFragmentedFlow(point);
+        LayoutPoint adjustedPoint = translateFragmentPointToFragmentedFlow(LayoutPoint { point });
         protect(view())->offsetForContents(adjustedPoint);
         result.setLocalPoint(adjustedPoint);
     }

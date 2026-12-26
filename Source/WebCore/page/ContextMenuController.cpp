@@ -1002,7 +1002,7 @@ static Vector<SimpleRange, 2> wordRangesForContextualClick(const HitTestResult& 
     if (!targetNode || !targetNode->renderer())
         return { };
 
-    VisiblePosition position = protect(targetNode->renderer())->visiblePositionForPoint(result.localPoint(), HitTestSource::User);
+    VisiblePosition position = protect(targetNode->renderer())->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User);
     if (position.isNull())
         return { };
 
