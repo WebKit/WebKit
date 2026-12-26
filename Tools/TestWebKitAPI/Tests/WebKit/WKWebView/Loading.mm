@@ -218,4 +218,141 @@ TEST(WebKit, NavigateToInFlightPrefetchWithErrorResponse)
     }
 }
 
+TEST(WebKit, PreloadedMultipartImageDoesNotHangLoadEvent)
+{
+    static constexpr auto main =
+        "<head><link rel='preload' as='image' href='/stream'></head>"
+        "<body onload='window.__loaded = true'><img src='/stream'></body>"_s;
+
+    // Minimal 1x1 transparent PNG.
+    static constexpr uint8_t pngBytes[] = {
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+        0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+        0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82
+    };
+
+    std::optional<Connection> streamConnection;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/stream"_s) {
+                Vector<uint8_t> response;
+                auto appendStr = [&](ASCIILiteral s) {
+                    response.append(s.span8());
+                };
+                appendStr(
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n"
+                    "Connection: close\r\n\r\n"
+                    "--frame\r\n"
+                    "Content-Type: image/png\r\n\r\n"_s);
+                response.append(std::span<const uint8_t>(pngBytes, sizeof(pngBytes)));
+                appendStr("\r\n--frame\r\nContent-Type: image/png\r\n\r\n"_s);
+                co_await connection.awaitableSend(WTF::move(response));
+                streamConnection = connection;
+                co_return;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    });
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    __block bool finished = false;
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+
+    [webView loadRequest:server.request()];
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&finished, 3_s));
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_WK_STREQ(@"complete", [webView stringByEvaluatingJavaScript:@"document.readyState"]);
+    EXPECT_WK_STREQ(@"true", [webView stringByEvaluatingJavaScript:@"String(Boolean(window.__loaded))"]);
+}
+
+TEST(WebKit, ReusedInFlightXHRDoesNotBlockLoadEvent)
+{
+    static constexpr auto main =
+        "<script>"
+        "var x1 = new XMLHttpRequest();"
+        "x1.open('GET', '/slow');"
+        "x1.onreadystatechange = function() {"
+        "  if (x1.readyState === 2) {"
+        "    var x2 = new XMLHttpRequest();"
+        "    x2.open('GET', '/slow');"
+        "    x2.send();"
+        "    window.__reused = true;"
+        "  }"
+        "};"
+        "x1.send();"
+        "</script>"
+        "<img src='/gate.png'><body>OK</body>"_s;
+
+    static constexpr uint8_t pngBytes[] = {
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+        0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+        0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82
+    };
+
+    std::optional<Connection> slowConnection;
+    std::optional<Connection> gateConnection;
+    size_t slowRequests = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/slow"_s) {
+                ++slowRequests;
+                co_await connection.awaitableSend(
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: text/plain\r\n"
+                    "Cache-Control: max-age=60\r\n"
+                    "Transfer-Encoding: chunked\r\n"
+                    "Connection: close\r\n\r\n"
+                    "5\r\nhello\r\n"_s);
+                slowConnection = connection;
+                co_return;
+            }
+            if (path == "/gate.png"_s) {
+                gateConnection = connection;
+                co_return;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    });
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    __block bool finished = false;
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+
+    [webView loadRequest:server.request()];
+    while (!gateConnection || ![[webView stringByEvaluatingJavaScript:@"String(Boolean(window.__reused))"] isEqualToString:@"true"])
+        TestWebKitAPI::Util::spinRunLoop();
+
+    // Now release the only load-blocking resource (/gate.png) while /slow is still streaming.
+    Vector<uint8_t> pngResp;
+    auto header = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 67\r\nConnection: close\r\n\r\n"_s;
+    pngResp.append(header.span8());
+    pngResp.append(std::span<const uint8_t>(pngBytes, sizeof(pngBytes)));
+    gateConnection->send(WTF::move(pngResp));
+
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&finished, 3_s));
+    EXPECT_EQ(slowRequests, 1u);
+    EXPECT_WK_STREQ(@"complete", [webView stringByEvaluatingJavaScript:@"document.readyState"]);
+}
+
 } // namespace TestWebKitAPI

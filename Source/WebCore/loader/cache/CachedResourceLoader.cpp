@@ -1614,11 +1614,12 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
             resource->setIsHashReportingNeeded();
     }
 
+    bool trackedBySubresourceLoader = false;
     if (RefPtr subresourceLoader = resource->loader(); forPreload == ForPreload::No && subresourceLoader && resource->ignoreForRequestCount()) {
         subresourceLoader->clearRequestCountTracker();
         resource->setIgnoreForRequestCount(false);
         subresourceLoader->resetRequestCountTracker(*this, *resource);
-        ignoreForRequestCount = false;
+        trackedBySubresourceLoader = !resource->ignoreForRequestCount();
     }
 
     if ((policy != Use || resource->stillNeedsLoad()) && imageLoading == ImageLoading::Immediate) {
@@ -1635,7 +1636,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
                 return makeUnexpected(ResourceError { String(), 0, url, String(), ResourceError::Type::AccessControl });
             return makeUnexpected(resourceError);
         }
-    } else if (policy == Use && !ignoreForRequestCount && resource->isLoading() && resource->loader()) {
+    } else if (policy == Use && !trackedBySubresourceLoader && !ignoreForRequestCount && !resource->ignoreForRequestCount() && resource->isLoading() && resource->loader() && !resource->loader()->isLoadingMultipartContent()) {
         ++m_requestCount;
         resource->whenLoaded([weakThis = WeakPtr { *this }] {
             RefPtr protectedThis = weakThis;
