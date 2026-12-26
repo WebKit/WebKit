@@ -1,0 +1,5 @@
+
+
+PASS Registering service worker and loading controlled frame
+PASS Cross-origin POST redirected by a 307 after the service worker falls back to network keeps its Content-Type header
+

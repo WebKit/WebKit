@@ -1,0 +1,26 @@
+<html>
+<head>
+<script src="resources/sw-test-pre.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+var frame;
+
+promise_test(async test => {
+    frame = await interceptedFrame("resources/service-worker-crossorigin-redirect-post-worker.js", "/workers/service/resources/service-worker-crossorigin-redirect-post-frame.html");
+}, "Registering service worker and loading controlled frame");
+
+promise_test(async test => {
+    const response = await frame.contentWindow.fetch("http://localhost:8080/workers/service/resources/cors-redirect-post.py?redirect", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: "PASS"
+    });
+    const text = await response.text();
+    assert_equals(text, "content-type=text/plain;method=POST");
+}, "Cross-origin POST redirected by a 307 after the service worker falls back to network keeps its Content-Type header");
+</script>
+</body>
+</html>
