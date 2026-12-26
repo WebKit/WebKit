@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Canvas text with a font size of zero</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-font">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<canvas style="font: 20px serif"></canvas>
+<canvas style="font: 20px serif; zoom: 2"></canvas>
+<script>
+for (const canvas of document.querySelectorAll("canvas")) {
+  const zoom = canvas.style.zoom || "1";
+  const context = canvas.getContext("2d");
+
+  for (const size of ["0px", "0em", "0%", "calc(0px)"]) {
+    test(() => {
+      context.reset();
+      context.font = `${size} serif`;
+      assert_equals(context.font, "0px serif");
+      assert_equals(context.measureText("MMMM").width, 0);
+
+      context.fillText("MMMM", 10, 100);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      assert_true(data.every(value => value === 0), "nothing is drawn");
+    }, `${size} with zoom: ${zoom}`);
+  }
+
+  test(() => {
+    context.reset();
+    context.font = "math serif";
+    assert_equals(context.font, "20px serif");
+  }, `math with zoom: ${zoom}`);
+}
+</script>

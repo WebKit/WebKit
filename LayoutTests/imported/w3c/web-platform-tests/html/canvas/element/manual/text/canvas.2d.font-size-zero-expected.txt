@@ -1,0 +1,12 @@
+
+PASS 0px with zoom: 1
+PASS 0em with zoom: 1
+PASS 0% with zoom: 1
+PASS calc(0px) with zoom: 1
+PASS math with zoom: 1
+PASS 0px with zoom: 2
+PASS 0em with zoom: 2
+PASS 0% with zoom: 2
+PASS calc(0px) with zoom: 2
+PASS math with zoom: 2
+
