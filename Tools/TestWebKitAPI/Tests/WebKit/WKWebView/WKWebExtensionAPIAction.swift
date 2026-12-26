@@ -318,6 +318,43 @@ struct WKWebExtensionAPIActionTests {
     }
 
     @Test
+    func openPopupWorksAfterReloadWhilePopupWasPresented() async throws {
+        let backgroundScript = """
+            try {
+              await browser.action.openPopup()
+              browser.test.sendMessage('Open Popup Result', 'opened')
+            } catch (error) {
+              browser.test.sendMessage('Open Popup Result', error.message)
+            }
+            """
+
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "popup.html": "<b>Hello World!</b>",
+            "toolbar-16.png": makePNGData(size: CGSize(width: 16, height: 16), color: .red),
+            "toolbar-32.png": makePNGData(size: CGSize(width: 32, height: 32), color: .blue),
+        ]
+
+        let manager = parseWebExtension(manifest: actionPopupManifest, resources: resources)
+
+        _ = try await manager.nextPresentedAction {
+            manager.load()
+        }
+
+        let firstResult = try await manager.waitForTestMessage("Open Popup Result")
+        #expect(firstResult as? String == "opened")
+
+        // The popup is still presented when the extension reloads.
+        manager.internalDelegate.presentPopupForAction = { _ in }
+
+        manager.unload()
+        manager.load()
+
+        let secondResult = try await manager.waitForTestMessage("Open Popup Result")
+        #expect(secondResult as? String == "opened")
+    }
+
+    @Test
     func popupWithQueryAndFragmentLoads() async throws {
         let backgroundScript = """
             await browser.action.setPopup({ popup: 'popup.html?mode=compact#section' })

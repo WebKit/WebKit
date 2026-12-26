@@ -355,6 +355,16 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionContext::unload()
     unloadOffscreenWebView();
 #endif
 
+    // The controller keeps showing a popup until its action closes it, and closing needs the controller.
+    if (RefPtr defaultAction = m_defaultAction)
+        defaultAction->closePopup();
+
+    for (auto entry : m_actionWindowMap)
+        Ref { entry.value }->closePopup();
+
+    for (auto entry : m_actionTabMap)
+        Ref { entry.value }->closePopup();
+
     removeAllInjectedContent();
 
     invalidateStorage();
