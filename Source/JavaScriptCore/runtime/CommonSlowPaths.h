@@ -164,10 +164,19 @@ static ALWAYS_INLINE bool canPutDirectFast(VM& vm, Structure* structure, Propert
     if (!structure->isStructureExtensible())
         return false;
 
-    unsigned currentAttributes = 0;
-    structure->get(vm, propertyName, currentAttributes);
-    if (currentAttributes & PropertyAttribute::DontDelete)
-        return false;
+    if (structure->hasNonConfigurableProperties()) {
+        unsigned currentAttributes = 0;
+        structure->get(vm, propertyName, currentAttributes);
+        if (currentAttributes & PropertyAttribute::DontDelete)
+            return false;
+    } else {
+#if ASSERT_ENABLED
+        // Use getConcurrently() so that this assertion does not materialize a PropertyTable.
+        unsigned currentAttributes = 0;
+        structure->getConcurrently(propertyName.uid(), currentAttributes);
+        ASSERT(!(currentAttributes & PropertyAttribute::DontDelete));
+#endif
+    }
 
     if (!isJSFunction) {
         if (structure->hasNonReifiedStaticProperties())
