@@ -103,7 +103,9 @@ void BlockLayout::updateRenderers(const Layout::BlockLayoutResult& result)
         renderer->setLogicalWidth(geometry.borderBoxWidth());
         renderer->setLogicalHeight(geometry.borderBoxHeight());
         // The render tree's block layout collapses with these when it lays out the parent but not this box.
-        downcast<RenderBlockFlow>(renderer).initMaxMarginValues();
+        CheckedRef blockFlow = downcast<RenderBlockFlow>(renderer);
+        blockFlow->setMaxMarginBeforeValues(box.collapsedBlockStartMargins.positive, box.collapsedBlockStartMargins.negative);
+        blockFlow->setMaxMarginAfterValues(box.collapsedBlockEndMargins.positive, box.collapsedBlockEndMargins.negative);
     }
 
     // The render tree measures the logical left from the left (top in vertical writing modes) edge of the containing block in

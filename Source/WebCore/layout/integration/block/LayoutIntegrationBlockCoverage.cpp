@@ -63,7 +63,6 @@ enum class BlockAvoidanceReason : uint8_t {
     ContentHasLayer,
     ContentHasInlineContent,
     ContentHasUnsupportedSize,
-    ContentHasBlockAxisMargin,
     ContentHasUnsupportedStyle
 };
 
@@ -136,13 +135,6 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderEl
     if (!isFixedOrAuto(style->logicalWidth()) || !isFixedOrAuto(style->logicalHeight()) || !style->logicalMinWidth().isAuto() || !style->logicalMinHeight().isAuto()
         || !style->logicalMaxWidth().isNone() || !style->logicalMaxHeight().isNone() || style->aspectRatio().hasRatio() || blockContainer->shouldApplySizeContainment())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
-    // The margins in the block axis do not collapse yet (CSS 2.2 §8.3.1).
-    auto isZeroOrAuto = [](auto& margin) {
-        return margin.isAuto() || margin.isKnownZero();
-    };
-    if (!isZeroOrAuto(style->marginBefore()) || !isZeroOrAuto(style->marginAfter()))
-        return BlockAvoidanceReason::ContentHasBlockAxisMargin;
-
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
     if (style->clear() != Clear::None || !style->marginTrim().isNone() || alignsBlockLevelChildren(style.get()) || blockContainer->hasLineIfEmpty())
         return BlockAvoidanceReason::ContentHasUnsupportedStyle;

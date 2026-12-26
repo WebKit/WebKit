@@ -26,6 +26,7 @@
 #pragma once
 
 #include "BlockItem.h"
+#include "BlockMarginCollapse.h"
 #include "FormattingConstraints.h"
 #include "LayoutBoxGeometry.h"
 #include "LayoutRange.h"
@@ -48,6 +49,10 @@ struct BlockLayoutResult {
         BoxGeometry geometry;
         // Of the content box (css-sizing-3 §2.1), which an auto block size resolves to (CSS 2.2 §10.6.3).
         LayoutUnit maxContentBlockSize;
+        // The margins that collapse with each block-axis edge of the box, its own included. The render tree's block layout reads them from a
+        // box it does not lay out again (RenderBlockFlow::maxPositiveMarginBefore() and friends).
+        AdjoiningMargins collapsedBlockStartMargins;
+        AdjoiningMargins collapsedBlockEndMargins;
     };
     // Post-order: descendants come before their ancestors.
     Vector<Box> boxes;
@@ -59,9 +64,13 @@ struct ContainingBlockState {
     BoxGeometry geometry;
     // From the inline-start edge of the block container's border box, in its own direction.
     LayoutRange inlineRange;
-    // From the block-start edge of the block container's border box.
-    LayoutUnit contentBoxBlockStart;
-    LayoutUnit blockStartForNextChild;
+    // From the block-start edge of the root's border box. Unknown while its block-start margin can still collapse with the margins that
+    // follow it (CSS 2.2 §8.3.1).
+    std::optional<LayoutUnit> borderBoxBlockStart;
+    LayoutUnit blockStartBorderAndPadding;
+    BlockMarginCollapse::BlockContainer margins;
+
+    LayoutUnit contentBoxBlockStart() const { return *borderBoxBlockStart + blockStartBorderAndPadding; }
 };
 
 class BlockFormattingContext {
@@ -75,6 +84,8 @@ private:
     void layoutBlockItems(const BlockItemList&, BlockLayoutResult&);
     void handleBlockContainerStart(const RenderBox&);
     void handleBlockContainerEnd(const RenderBox&, BlockLayoutResult&);
+    void placeInContainingBlock(const RenderBox&, ContainingBlockState&&, BlockLayoutResult&);
+    void resolveBorderBoxBlockStarts(ContainingBlockState&);
 
     BoxGeometry computeBorderAndPadding(const RenderBox&, LayoutUnit containingBlockInlineSize) const;
     void computeInlineSizeAndMargins(const RenderBox&, const ContainingBlockState&, BoxGeometry&) const;
@@ -84,6 +95,7 @@ private:
 
     const CheckedRef<const RenderBlockFlow> m_root;
     Vector<ContainingBlockState> m_containingBlockStates;
+    BlockMarginCollapse m_marginCollapse;
 };
 
 }
