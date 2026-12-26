@@ -146,14 +146,14 @@ void WebExtensionContext::permissionsRequest(HashSet<String> permissions, HashSe
         // The permissions.request() API only allows granting all or none.
         resultHolder->matchPatternsAreGranted = neededMatchPatterns.size() == allowedMatchPatterns.size();
         resultHolder->neededMatchPatterns = WTF::move(neededMatchPatterns);
-        resultHolder->permissionExpirationDate = expirationDate;
+        resultHolder->matchPatternExpirationDate = expirationDate;
     }, GrantOnCompletion::No, PermissionStateOptions::IncludeOptionalPermissions);
 
     requestPermissions(permissions, nullptr, [callbackAggregator, resultHolder](PermissionsSet&& neededPermissions, PermissionsSet&& allowedPermissions, WallTime expirationDate) {
         // The permissions.request() API only allows granting all or none.
         resultHolder->permissionsAreGranted = neededPermissions.size() == allowedPermissions.size();
         resultHolder->neededPermissions = WTF::move(neededPermissions);
-        resultHolder->matchPatternExpirationDate = expirationDate;
+        resultHolder->permissionExpirationDate = expirationDate;
     }, GrantOnCompletion::No, PermissionStateOptions::IncludeOptionalPermissions);
 }
 
