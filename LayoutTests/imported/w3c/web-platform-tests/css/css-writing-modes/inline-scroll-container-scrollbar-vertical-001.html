@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>CSS Writing Modes Test: scrollbar space of inline-block scroll containers in vertical writing modes</title>
+
+  <link rel="help" href="https://drafts.csswg.org/css-overflow-3/#scrollbar-sizing" title="Scrollbar Contributions to Sizing" />
+  <link rel="help" href="https://drafts.csswg.org/css-writing-modes-4/#block-flow" />
+  <link rel="match" href="inline-scroll-container-scrollbar-vertical-001-ref.html" />
+
+  <style>
+    .container {
+      display: inline-block;
+      border: 5px solid;
+      line-height: 0;
+      margin: 5px;
+    }
+    .vrl { writing-mode: vertical-rl; }
+    .vlr { writing-mode: vertical-lr; }
+    .box {
+      display: inline-block;
+      vertical-align: top;
+      width: 60px;
+      height: 60px;
+      opacity: 0;
+    }
+    .horizontal { overflow-x: scroll; overflow-y: hidden; }
+    .vertical { overflow-x: hidden; overflow-y: scroll; }
+  </style>
+</head>
+<body>
+<div class="container vrl"><div class="box horizontal"></div></div>
+<div class="container vrl"><div class="box vertical"></div></div>
+<div class="container vlr"><div class="box horizontal"></div></div>
+<div class="container vlr"><div class="box vertical"></div></div>
+</body>
+</html>

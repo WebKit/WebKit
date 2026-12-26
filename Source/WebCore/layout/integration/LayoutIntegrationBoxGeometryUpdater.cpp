@@ -208,7 +208,7 @@ Layout::BoxGeometry::Edges BoxGeometryUpdater::logicalPadding(const RenderBoxMod
     return { { paddingInlineStart, paddingInlineEnd }, { paddingLineOver, paddingLineUnder } };
 }
 
-static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer)
+static inline LayoutSize scrollbarPhysicalSize(const RenderBox& renderer)
 {
     // Scrollbars eat into the padding box area. They never stretch the border box but they may shrink the padding box.
     // In legacy render tree, RenderBox::contentWidth/contentHeight values are adjusted to accommodate the scrollbar width/height.
@@ -218,12 +218,21 @@ static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer)
     return { horizontalSpaceReservedForScrollbar, verticalSpaceReservedForScrollbar };
 }
 
+static inline LayoutSize scrollbarLogicalSize(const RenderBox& renderer, WritingMode writingMode)
+{
+    auto physicalSize = scrollbarPhysicalSize(renderer);
+    if (writingMode.isHorizontal())
+        return physicalSize;
+    return { physicalSize.height(), physicalSize.width() };
+}
+
 static LayoutUnit fontMetricsBasedBaseline(const RenderBox& renderBox)
 {
     CheckedRef firstLineStyle = renderBox.firstLineStyle();
     CheckedRef fontMetrics = firstLineStyle->metricsOfPrimaryFont();
-    auto fontHeight = LayoutUnit { fontMetrics->ascent() } + LayoutUnit { fontMetrics->descent() };
-    return LayoutUnit { fontMetrics->ascent() + (renderBox.lineHeight() - fontHeight) / 2 };
+    auto baselineType = BaselineAlignment::dominantBaseline(firstLineStyle->writingMode());
+    auto fontHeight = LayoutUnit { fontMetrics->ascent(baselineType) } + LayoutUnit { fontMetrics->descent(baselineType) };
+    return LayoutUnit { fontMetrics->ascent(baselineType) + (renderBox.lineHeight() - fontHeight) / 2 };
 }
 
 static bool usesLegacyScrollContainerBaseline(const RenderBlockFlow& blockFlow)
@@ -271,7 +280,7 @@ static bool shouldUseMarginBoxAsBaseline(const RenderBox& renderBox)
     return false;
 }
 
-static std::optional<LayoutUnit> baselineForBox(const RenderBox&);
+static std::optional<LayoutUnit> baselineForBox(const RenderBox&, BaselineSource);
 
 static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockContainer)
 {
@@ -309,7 +318,8 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
         }
 
         if (isAnyOf<RenderFlexibleBox, RenderGrid, RenderBlockFlow, RenderTextControlInnerContainer>(*inflowBox)) {
-            if (auto baseline = baselineForBox(*inflowBox)) {
+            // baseline-source only selects which baseline set the inline-level box itself exports, so block-level children keep contributing their legacy baselines.
+            if (auto baseline = baselineForBox(*inflowBox, BaselineSource::Auto)) {
                 auto baselineValue = inflowBox->logicalTop() + *baseline;
                 return baselineValue;
             }
@@ -325,7 +335,32 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
     return { };
 }
 
-static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
+static bool honorsBaselineSource(const RenderBox& renderBox)
+{
+    // "Applies to: inline-level boxes that establish an independent formatting context"
+    // https://drafts.csswg.org/css-inline-3/#baseline-source
+    CheckedRef layoutBox = renderBox.layoutBox();
+    if (!layoutBox->isAtomicInlineBox() || layoutBox->isRubyAnnotationBox())
+        return false;
+
+    if (is<RenderTextControlMultiLine>(renderBox))
+        return true;
+
+    // Other form controls and themed widgets keep the baselines baselineForBox() gives them.
+    if ((renderBox.isFormControlElementRenderer() && !renderBox.isFieldset()) || renderBox.style().hasUsedAppearance())
+        return false;
+    if (RefPtr element = renderBox.element(); element && element->isInUserAgentShadowTree())
+        return false;
+#if ENABLE(MATHML)
+    // A MathML table's baseline is its math axis.
+    if (renderBox.isRenderMathMLTable())
+        return false;
+#endif
+
+    return isAnyOf<RenderBlockFlow, RenderFlexibleBox, RenderGrid, RenderTable>(renderBox);
+}
+
+static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox, BaselineSource baselineSource)
 {
     auto writingMode = renderBox.containingBlock()->writingMode();
     if (renderBox.shouldApplyLayoutContainment())
@@ -340,7 +375,6 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         LegacyRenderSVGRoot,
         RenderHTMLCanvas,
         RenderViewTransitionCapture,
-        RenderTextControlMultiLine,
 #if ENABLE(MODEL_ELEMENT)
         RenderModel,
 #endif
@@ -377,6 +411,21 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         return rendererAttachment->theme().attachmentBaseline(*rendererAttachment) - marginBefore;
     }
 #endif
+
+    if (baselineSource != BaselineSource::Auto && honorsBaselineSource(renderBox)) {
+        if (baselineSource == BaselineSource::Last && is<RenderTextControlMultiLine>(renderBox))
+            return { };
+        auto baseline = baselineSource == BaselineSource::First ? renderBox.firstLineBaseline() : renderBox.lastLineBaseline();
+        // "if the position of a scroll container's first/last baseline is outside its border edge,
+        // that baseline's position is clamped to the border edge."
+        // https://drafts.csswg.org/css-align-3/#baseline-export
+        if (baseline && (renderBox.isScrollContainerX() || renderBox.isScrollContainerY()))
+            baseline = std::clamp(*baseline, LayoutUnit { }, renderBox.logicalHeight());
+        return baseline;
+    }
+
+    if (is<RenderTextControlMultiLine>(renderBox))
+        return { };
 
     if (CheckedPtr button = dynamicDowncast<RenderButton>(renderBox)) {
         // The empty line of an empty <input type=button> doesn't give it a baseline.
@@ -563,7 +612,7 @@ static inline void setIntegrationBaseline(const RenderBox& renderBox, Layout::Bo
     auto rootWritingMode = renderBox.containingBlock()->writingMode();
     auto marginBefore = renderBox.writingMode().isHorizontal() ? renderBox.marginTop() : renderBox.marginRight();
 
-    if (auto baseline = baselineForBox(renderBox)) {
+    if (auto baseline = baselineForBox(renderBox, renderBox.style().baselineSource())) {
         *baseline = rootWritingMode.isLineInverted() ? renderBox.logicalHeight() - *baseline : *baseline;
         boxGeometry.setBaseline(marginBefore + *baseline);
         return;
@@ -599,7 +648,7 @@ void BoxGeometryUpdater::updateLayoutBoxDimensions(const RenderBox& renderBox, s
     if (!intrinsicWidthMode)
         padding.vertical += intrinsicPaddingForTableCell(renderBox);
 
-    auto scrollbarSize = scrollbarLogicalSize(renderBox);
+    auto scrollbarSize = scrollbarLogicalSize(renderBox, writingMode);
 
     if (intrinsicWidthMode) {
         boxGeometry.setHorizontalSpaceForScrollbar(scrollbarSize.width());
@@ -701,7 +750,7 @@ void BoxGeometryUpdater::setFormattingContextRootGeometry(LayoutUnit availableWi
     rootGeometry.setContentBoxWidth(writingMode.isHorizontal() ? rootRenderer->contentBoxWidth() : rootRenderer->contentBoxHeight());
     rootGeometry.setPadding(padding);
     rootGeometry.setBorder(border);
-    rootGeometry.setSpaceForScrollbar(scrollbarLogicalSize(rootRenderer));
+    rootGeometry.setSpaceForScrollbar(scrollbarLogicalSize(rootRenderer, writingMode));
     rootGeometry.setHorizontalMargin(horizontalLogicalMargin(rootRenderer, availableWidth, writingMode));
     rootGeometry.setVerticalMargin(verticalLogicalMargin(rootRenderer, availableWidth, writingMode));
 }
@@ -725,7 +774,7 @@ Layout::ConstraintsForInlineContent BoxGeometryUpdater::formattingContextConstra
     }
     padding.vertical += intrinsicPaddingForTableCell(rootRenderer);
 
-    auto scrollbarSize = scrollbarLogicalSize(rootRenderer);
+    auto scrollbarSize = scrollbarPhysicalSize(rootRenderer);
     auto shouldPlaceVerticalScrollbarOnLeft = rootRenderer->shouldPlaceVerticalScrollbarOnLeft();
 
     auto contentBoxWidth = writingMode.isHorizontal() ? rootRenderer->contentBoxWidth() : rootRenderer->contentBoxHeight();
@@ -756,7 +805,7 @@ void BoxGeometryUpdater::updateBoxGeometryAfterIntegrationLayout(const Layout::E
 
     auto& boxGeometry = layoutState->ensureGeometryForBox(layoutBox);
     boxGeometry.setContentBoxSize(renderBox->contentBoxLogicalSize());
-    boxGeometry.setSpaceForScrollbar(scrollbarLogicalSize(*renderBox));
+    boxGeometry.setSpaceForScrollbar(scrollbarLogicalSize(*renderBox, layoutBox.parent().style().writingMode()));
 
     auto integrationAdjustments = [&] {
         // FIXME: These should eventually be all absorbed by LFC layout.

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>Changing baseline-source lays out the line again</title>
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#baseline-source">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="match" href="baseline-source-dynamic-001-ref.html">
+<meta name="assert" content="Changing baseline-source after layout lays out the containing line again, so the box is aligned with its new baseline.">
+<style>
+.container {
+  font-size: 0;
+  line-height: 0;
+}
+.square {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: green;
+}
+#target {
+  display: inline-block;
+  overflow: hidden;
+  width: 20px;
+  height: 60px;
+  background: silver;
+}
+.box {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  background: blue;
+}
+</style>
+<p>Test passes if the bottom of the green square lines up with the bottom of the second blue square.</p>
+<div class="container"><span class="square"></span><div id="target"><div class="box"></div><br><div class="box"></div></div></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("target").style.setProperty("baseline-source", "last");
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
