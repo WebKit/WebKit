@@ -1,0 +1,73 @@
+<!doctype html>
+<title>navigation.navigate() with history "push" adds an entry, also for the current URL</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// Each case opens a window, navigates it after its load event, and checks that its session history
+// (history.length), navigation.entries(), the navigate event and the new document's activation agree.
+// Top-level windows, because a frame's navigations share the joint session history with its parent.
+
+function waitForNewDocument(t, popup, oldDocument)
+{
+    return new Promise(resolve => {
+        const check = () => {
+            let document = null;
+            try {
+                document = popup.document;
+            } catch (e) { }
+            if (document && document !== oldDocument && document.URL != "about:blank" && document.readyState == "complete")
+                t.step_timeout(resolve, 0);
+            else
+                t.step_timeout(check, 10);
+        };
+        check();
+    });
+}
+
+async function openWindow(t, url)
+{
+    const popup = window.open(url, "_blank");
+    t.add_cleanup(() => popup.close());
+    // After the load event, so that the navigation isn't converted to a replace for that reason.
+    await waitForNewDocument(t, popup, null);
+    return popup;
+}
+
+function navigationCase(name, url, navigate, expectedType)
+{
+    promise_test(async t => {
+        const popup = await openWindow(t, url);
+        assert_equals(popup.history.length, 1, "history.length before");
+        assert_equals(popup.navigation.entries().length, 1, "navigation.entries().length before");
+
+        let navigateEventType = null;
+        popup.navigation.onnavigate = event => navigateEventType = event.navigationType;
+        const oldDocument = popup.document;
+        navigate(popup);
+        await waitForNewDocument(t, popup, oldDocument);
+
+        const expectedLength = expectedType == "push" ? 2 : 1;
+        assert_equals(navigateEventType, expectedType, "navigate event's navigationType");
+        assert_equals(popup.navigation.activation.navigationType, expectedType, "activation's navigationType");
+        assert_equals(popup.history.length, expectedLength, "history.length");
+        assert_equals(popup.navigation.entries().length, expectedLength, "navigation.entries().length");
+    }, name);
+}
+
+const blank = "/common/blank.html";
+
+navigationCase("navigation.navigate() to the current URL with history 'push' adds an entry", blank, popup => {
+    popup.navigation.navigate(popup.location.href, { history: "push" });
+}, "push");
+
+navigationCase("navigation.navigate() to the current URL with history 'auto' replaces", blank, popup => {
+    popup.navigation.navigate(popup.location.href);
+}, "replace");
+
+navigationCase("navigation.navigate() to another URL with history 'push' adds an entry", blank, popup => {
+    popup.navigation.navigate(blank + "?other", { history: "push" });
+}, "push");
+</script>
+</body>
