@@ -45,6 +45,7 @@ struct GlyphDisplayListCacheKey {
         , scaleFactor(context.scaleFactor())
         , fontCascadeGeneration(font.generation())
         , shouldSubpixelQuantizeFonts(context.shouldSubpixelQuantizeFonts())
+        , drawGlyphsMode(DisplayList::Recorder::drawGlyphsModeForGlyphDisplayList(context))
     {
     }
 
@@ -52,11 +53,12 @@ struct GlyphDisplayListCacheKey {
     const FloatSize scaleFactor;
     const unsigned fontCascadeGeneration;
     const bool shouldSubpixelQuantizeFonts;
+    const DisplayList::Recorder::DrawGlyphsMode drawGlyphsMode;
 };
 
 NODELETE static void add(Hasher& hasher, const GlyphDisplayListCacheKey& key)
 {
-    add(hasher, key.textRun, key.scaleFactor.width(), key.scaleFactor.height(), key.fontCascadeGeneration, key.shouldSubpixelQuantizeFonts);
+    add(hasher, key.textRun, key.scaleFactor.width(), key.scaleFactor.height(), key.fontCascadeGeneration, key.shouldSubpixelQuantizeFonts, key.drawGlyphsMode);
 }
 
 struct GlyphDisplayListCacheKeyTranslator {
@@ -73,7 +75,8 @@ struct GlyphDisplayListCacheKeyTranslator {
         return entry.m_textRun == key.textRun
             && entry.m_scaleFactor == key.scaleFactor
             && entry.m_fontCascadeGeneration == key.fontCascadeGeneration
-            && entry.m_shouldSubpixelQuantizeFont == key.shouldSubpixelQuantizeFonts;
+            && entry.m_shouldSubpixelQuantizeFont == key.shouldSubpixelQuantizeFonts
+            && entry.m_drawGlyphsMode == key.drawGlyphsMode;
     }
 };
 
@@ -107,8 +110,10 @@ RefPtr<const DisplayList::DisplayList> GlyphDisplayListCache::get(const InlineDi
     if (font.isLoadingCustomFonts() || !font.fonts())
         return nullptr;
 
-    if (RefPtr result = getIfExists(box))
-        return result;
+    if (box.isInGlyphDisplayListCache()) {
+        if (RefPtr entry = m_entriesForBox.get(&box); entry && entry->drawGlyphsMode() == DisplayList::Recorder::drawGlyphsModeForGlyphDisplayList(context))
+            return &entry->displayList();
+    }
 
     bool isFrequentlyPainted = paintInfo.enclosingSelfPaintingLayer()->paintingFrequently();
     if (!isFrequentlyPainted && !m_forceUseGlyphDisplayListForTesting) {
@@ -127,7 +132,7 @@ RefPtr<const DisplayList::DisplayList> GlyphDisplayListCache::get(const InlineDi
         else {
             const_cast<InlineDisplay::Box&>(box).setIsInGlyphDisplayListCache();
             RefPtr result = &entry->displayList();
-            m_entriesForBox.add(&box, entry.releaseNonNull());
+            m_entriesForBox.set(&box, entry.releaseNonNull());
             return result;
         }
     }
@@ -141,7 +146,7 @@ RefPtr<const DisplayList::DisplayList> GlyphDisplayListCache::get(const InlineDi
                 m_entries.removeFirst();
         }
         const_cast<InlineDisplay::Box&>(box).setIsInGlyphDisplayListCache();
-        m_entriesForBox.add(&box, WTF::move(entry));
+        m_entriesForBox.set(&box, WTF::move(entry));
         return result;
     }
 

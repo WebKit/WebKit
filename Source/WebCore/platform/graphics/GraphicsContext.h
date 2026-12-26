@@ -203,6 +203,10 @@ public:
     virtual bool isCALayerContext() const = 0;
 #endif
 
+#if USE(SKIA)
+    virtual bool isGraphicsContextSkia() const { return false; }
+#endif
+
     virtual bool knownToHaveFloatBasedBacking() const { return false; }
 
     virtual RenderingMode renderingMode() const { return RenderingMode::Unaccelerated; }

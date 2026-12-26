@@ -40,6 +40,10 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
+#if USE(SKIA)
+#include "GraphicsContextSkia.h"
+#endif
+
 namespace WebCore {
 namespace DisplayList {
 
@@ -48,7 +52,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(Recorder);
 Recorder::DrawGlyphsMode Recorder::drawGlyphsModeForGlyphDisplayList(const GraphicsContext& context)
 {
 #if USE(SKIA)
-    return context.hasPlatformContext() ? DrawGlyphsMode::TextBlob : DrawGlyphsMode::Normal;
+    return is<GraphicsContextSkia>(context) ? DrawGlyphsMode::TextBlob : DrawGlyphsMode::Normal;
 #else
     UNUSED_PARAM(context);
     return DrawGlyphsMode::Deconstruct;
