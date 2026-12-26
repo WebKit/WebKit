@@ -27,6 +27,7 @@
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
+#include "APIContentRuleList.h"
 #include "APIHTTPCookieStore.h"
 #include "APIObject.h"
 #include "APIUserScript.h"
@@ -1351,6 +1352,7 @@ private:
     bool m_populatedCommands { false };
 
     String m_declarativeNetRequestContentRuleListFilePath;
+    RefPtr<API::ContentRuleList> m_declarativeNetRequestContentRuleList;
     DeclarativeNetRequestMatchedRuleVector m_matchedRules;
     RefPtr<WebExtensionDeclarativeNetRequestSQLiteStore> m_declarativeNetRequestDynamicRulesStore;
     RefPtr<WebExtensionDeclarativeNetRequestSQLiteStore> m_declarativeNetRequestSessionRulesStore;

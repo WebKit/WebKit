@@ -253,6 +253,133 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
     }
 
+    // Loads a page in a web view with its own user content controller and reports whether the rules blocked a fetch.
+    private func newWebViewBlocksFetch(manager: TestWebExtensionManager, address: URL) async throws -> Bool {
+        let configuration = WKWebViewConfiguration()
+        configuration.webExtensionController = manager.controller
+        configuration.websiteDataStore = manager.controller.configuration.defaultWebsiteDataStore
+
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 100, height: 100), configuration: configuration)
+        defer { webView._close() }
+
+        try await webView.loadAndWait(URLRequest(url: address))
+
+        let script = """
+            try {
+                await fetch('/blocked-static.json')
+                return 'loaded'
+            } catch {
+                return 'blocked'
+            }
+            """
+
+        return try await webView.callAsyncJavaScript(script, contentWorld: .page) as? String == "blocked"
+    }
+
+    @Test
+    func newWebViewsKeepStaticRulesWhileSessionRulesRecompile() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body></body>"
+            }
+            Route("/blocked-static.json", headerFields: ["Content-Type": "application/json"]) {
+                "{}"
+            }
+        }
+
+        let backgroundScript = """
+            browser.test.onMessage.addListener(async (message) => {
+                if (message !== 'Update session rules')
+                    return
+
+                await browser.declarativeNetRequest.updateSessionRules({
+                    addRules: [{ id: 1, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'blocked-session', resourceTypes: ['xmlhttprequest'] } }]
+                })
+
+                browser.test.sendMessage('Session rules updated')
+            })
+
+            browser.test.sendMessage('Background Ready')
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "declarative_net_request": [
+                "rule_resources": [
+                    [
+                        "id": "static",
+                        "enabled": true,
+                        "path": "rules.json",
+                    ]
+                ]
+            ],
+        ]
+
+        // Enough filler rules for compiling the rule list to take long enough to overlap a few new web views.
+        func blockRule(id: Int, urlFilter: String) -> String {
+            """
+            { "id": \(id), "priority": 1, "action": { "type": "block" },
+            "condition": { "urlFilter": "\(urlFilter)", "resourceTypes": ["xmlhttprequest"] } }
+            """
+        }
+
+        var ruleObjects = [blockRule(id: 1, urlFilter: "blocked-static")]
+        ruleObjects += (2...40_000).map { blockRule(id: $0, urlFilter: "filler-\($0)") }
+
+        let rules = "[" + ruleObjects.joined(separator: ",") + "]"
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript, "rules.json": rules])
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+            try await manager.waitForTestMessage("Background Ready")
+
+            let address = configuration.localhostAddress
+
+            // Wait for the static rules to finish compiling the first time.
+            var staticRulesAreActive = false
+            for _ in 0..<200 where !staticRulesAreActive {
+                staticRulesAreActive = try await newWebViewBlocksFetch(manager: manager, address: address)
+            }
+
+            try #require(staticRulesAreActive)
+
+            // Without an update in flight, a new web view is protected.
+            #expect(try await newWebViewBlocksFetch(manager: manager, address: address))
+
+            var updateFinished = false
+            let updateTask = Task {
+                try await manager.waitForTestMessage("Session rules updated")
+                updateFinished = true
+            }
+
+            manager.sendTestMessage("Update session rules")
+
+            var webViewsDuringUpdate = 0
+            var unprotectedWebViews = 0
+
+            while !updateFinished {
+                webViewsDuringUpdate += 1
+
+                let isBlocked = try await newWebViewBlocksFetch(manager: manager, address: address)
+                if !isBlocked { unprotectedWebViews += 1 }
+            }
+
+            try await updateTask.value
+
+            #expect(webViewsDuringUpdate > 1)
+            #expect(unprotectedWebViews == 0)
+        }
+    }
+
     @Test
     func blockedLoadInPrivateBrowsingTest() async throws {
         var server = try HTTPServer(protocol: .http) {
