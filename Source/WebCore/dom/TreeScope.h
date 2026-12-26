@@ -137,6 +137,7 @@ public:
     // Anchor name matching is case sensitive in strict mode and not case sensitive in
     // quirks mode for historical compatibility reasons.
     RefPtr<Element> findAnchor(StringView name);
+    RefPtr<Element> findAnchorForFragmentIdentifier(StringView);
     NODELETE bool isMatchingAnchor(HTMLAnchorElement&, StringView name);
 
     inline ContainerNode& rootNode() const LIFETIME_BOUND; // Defined in TreeScopeInlines.h
