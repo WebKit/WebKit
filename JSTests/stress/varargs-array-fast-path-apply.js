@@ -26,12 +26,12 @@ var small2 = ["x", 1];
 var small3 = [true, null, "z"];
 
 // Bail shapes.
-var big = []; for (var i = 0; i < 20; ++i) big.push(i);
+var big = []; for (var i = 0; i < 65; ++i) big.push(i);
 var holey = [1, , 3];
 var dbl = [1.5, 2.5, 3.5];
 var argsObject = (function () { return arguments; })(9, 8, 7);
 
-function bigExpect() { var s = "T|20|"; for (var i = 0; i < 20; ++i) s += (i ? "," : "") + i; return s; }
+var bigExpected = "T|65|" + big.join(",");
 
 for (var i = 0; i < testLoopCount; ++i) {
     assert(viaApply(recv, small0) === "T|0|", "apply small0");
@@ -40,7 +40,7 @@ for (var i = 0; i < testLoopCount; ++i) {
     assert(viaApply(recv, small3) === "T|3|true,,z", "apply small3");
     assert(viaReflect(recv, small2) === "T|2|x,1", "reflect small2");
 
-    assert(viaApply(recv, big) === bigExpect(), "apply big (bail: too long)");
+    assert(viaApply(recv, big) === bigExpected, "apply big (bail: too long)");
     assert(viaApply(recv, holey) === "T|3|1,,3", "apply holey (bail: hole)");
     assert(viaApply(recv, dbl) === "T|3|1.5,2.5,3.5", "apply dbl (bail: double)");
     assert(viaApply(recv, argsObject) === "T|3|9,8,7", "apply argsObject (bail: non-array)");

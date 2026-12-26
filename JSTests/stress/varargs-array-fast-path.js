@@ -49,8 +49,8 @@ for (var i = 0; i < testLoopCount; ++i) {
     assert(arrEq(spread(empty), []), "empty");
     assert(arrEq(spread(one), [10]), "one");
     assert(arrEq(spread(many), [1, 2, 3, 4, 5]), "many");
-    assert(arrEq(spread(eight), eight), "eight (longest inline)");
-    assert(arrEq(spread(nine), nine), "nine (bail: too long)");
+    assert(arrEq(spread(eight), eight), "eight");
+    assert(arrEq(spread(nine), nine), "nine");
     assert(arrEq(spread(holes), [undefined, undefined, 3]), "holes");
     assert(arrEq(spread(doubles), [0.5, NaN, 2.5]), "doubles");
     assert(arrEq(spread(mixed), ["x", null, undefined, 2.5, true]), "mixed");
