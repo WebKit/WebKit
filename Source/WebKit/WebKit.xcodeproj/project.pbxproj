@@ -3611,6 +3611,7 @@
 
 /* Begin PBXFileReference section */
 		02DC315826537919CA284FA8 /* SharedUnifiedSource3-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource3-nonARC.mm"; sourceTree = "<group>"; };
+		04180EF0FA2CAC2C555E69F6 /* RemoteVideoFrameProxyProperties.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteVideoFrameProxyProperties.cpp; sourceTree = "<group>"; };
 		05937E3C2CB8068658BB75C8 /* SharedUnifiedSource7-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource7-nonARC.mm"; sourceTree = "<group>"; };
 		0712DBE920D94C13D296C94A /* ExtraWebKitSharedSymbolsForTAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExtraWebKitSharedSymbolsForTAPI.h; sourceTree = "<group>"; };
 		0CC2E549D23647C38F980200 /* GPUProcessUnifiedSource11.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource11.cpp; sourceTree = "<group>"; };
@@ -10996,6 +10997,7 @@
 				07B3B46F23AB2CB300BA5B12 /* RemoteMediaPlayerState.h */,
 				F4A318A7291EFCF600F7A903 /* RemoteMediaPlayerState.serialization.in */,
 				7B5A3DA027A7DC1A006C6F97 /* RemoteVideoFrameIdentifier.h */,
+				04180EF0FA2CAC2C555E69F6 /* RemoteVideoFrameProxyProperties.cpp */,
 				460A4BA12AFEC9CC00240DB8 /* RemoteVideoFrameProxyProperties.h */,
 				460A4BA02AFEC9CC00240DB8 /* RemoteVideoFrameProxyProperties.serialization.in */,
 				FA5C22422DC5710500B13EF3 /* RemoteWebTouchEvent.h */,

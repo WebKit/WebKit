@@ -28,7 +28,9 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(VIDEO)
 
 #include "RemoteVideoFrameIdentifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/VideoFrame.h>
+#include <wtf/Forward.h>
 #include <wtf/MediaTime.h>
 
 namespace WebKit {
@@ -57,6 +59,8 @@ inline RemoteVideoFrameProxyProperties remoteVideoFrameProxyProperties(const Web
         videoFrame.hasPremultipliedAlpha()
     };
 }
+
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const RemoteVideoFrameProxyProperties&);
 
 } // namespace WebKit
 
