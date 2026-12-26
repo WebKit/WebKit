@@ -26,7 +26,9 @@
 #include "config.h"
 #include "JSONCache.h"
 
+#include "JSArray.h"
 #include "JSONCacheInlines.h"
+#include "JSObjectInlines.h"
 #include <wtf/StdLibExtras.h>
 
 namespace JSC {
@@ -103,6 +105,7 @@ void JSONCache::NameTable<size>::insert(unsigned set, Structure* from, Structure
     entry.to.setWithoutWriteBarrier(to);
     entry.offset = offset;
     entry.textLength = textLength;
+    entry.objectTemplateMisses = 0;
     entry.toNameIndex = nameIndex(StructureID::encode(to));
     m_texts[set] = text;
 }
@@ -147,6 +150,115 @@ void JSONCache::addPrefixedName(Structure* from, Structure* to, PropertyOffset o
     unsigned textLength = makeText(text, name);
     ASSERT(WTF::unalignedLoad<uint32_t>(text.data()) == prefix);
     m_prefixedNames.insert<prefixedNameWays>(set, from, to, offset, text, textLength);
+}
+
+static bool hasInlineValuesOnly(JSObject* object)
+{
+    Structure* structure = object->structure();
+    ASSERT(structure->inlineCapacity() == JSONCache::maxObjectTemplateProperties);
+    return object->type() == FinalObjectType && !structure->outOfLineCapacity() && !structure->isDictionary() && !object->butterfly();
+}
+
+bool JSONCache::addObjectTemplate(std::span<const Latin1Character> source, unsigned textLength, JSObject* object, StructureID emptyObjectStructureID)
+{
+    static_assert(maxObjectTemplateProperties == JSFinalObject::defaultInlineCapacity);
+    ASSERT(source.size() >= objectTemplateLookAhead && textLength <= source.size());
+    ASSERT(textLength <= maxObjectTemplateTextLength);
+    if (!hasInlineValuesOnly(object))
+        return false;
+    std::array<ObjectTemplateValue, maxObjectTemplateObjectValues> objectValues { };
+    unsigned objectValueCount = 0;
+    for (unsigned offset = 0; offset < maxObjectTemplateProperties; ++offset) {
+        JSValue value = object->getDirect(offset);
+        // A non-int32 number is probably a timestamp or some other kind of measurement that makes the object unique.
+        if (value && value.isDouble())
+            return false;
+        if (!value || !value.isObject())
+            continue;
+        if (objectValueCount == maxObjectTemplateObjectValues)
+            return false;
+        ObjectTemplateValue& objectValue = objectValues[objectValueCount++];
+        objectValue.offset = offset;
+        JSObject* valueObject = asObject(value);
+        if (isJSArray(valueObject)) {
+            // If any array value in the object is nonempty, the object is not eligible for templating.
+            if (asArray(valueObject)->length() || valueObject->structure()->maxOffset() != invalidOffset)
+                return false;
+            // Otherwise, we can skip the remaining check (because JSON provides no means to attach named properties to array literals),
+            // setting the structure ID (we want it to remain empty to indicate an empty array) and recording the (missing) properties.
+            continue;
+        }
+        if (!hasInlineValuesOnly(valueObject))
+            return false;
+        objectValue.structure.setWithoutWriteBarrier(valueObject->structure());
+        for (unsigned valueOffset = 0; valueOffset < maxObjectTemplateProperties; ++valueOffset) {
+            JSValue innerValue = valueObject->getDirect(valueOffset);
+            if (innerValue && (innerValue.isObject() || innerValue.isDouble()))
+                return false;
+            objectValue.values[valueOffset].setWithoutWriteBarrier(innerValue);
+        }
+    }
+
+    uint64_t hash = objectTemplateHash(source);
+    unsigned set = objectTemplateIndex(hash);
+#if ASSERT_ENABLED
+    if (m_objectTemplates) {
+        for (ObjectTemplate& way : std::span { m_objectTemplates->m_entries }.subspan(set, objectTemplateWays))
+            ASSERT(!objectTemplateMatches(way, hash, emptyObjectStructureID, source));
+    }
+#endif
+    // The template replaces an empty entry of its set if there is one, or the one used least recently.
+    ObjectTemplate* entry = nullptr;
+    if (m_objectTemplates) {
+        uint16_t clock = m_objectTemplates->m_clock;
+        for (ObjectTemplate& way : std::span { m_objectTemplates->m_entries }.subspan(set, objectTemplateWays)) {
+            if (!way.textLength) {
+                entry = &way;
+                break;
+            }
+            if (!entry || static_cast<uint16_t>(clock - way.lastUse) > static_cast<uint16_t>(clock - entry->lastUse))
+                entry = &way;
+        }
+    }
+
+    // A template that would replace another is recorded only the second time the same text is offered, so that objects
+    // that do not repeat, such as ones with an ID, neither pay for recording nor replace a template that is used.
+    // The tag tells apart objects that share their first objectTemplateLookAhead characters by their length and the
+    // rest of their text, all of which is hashed because an ID can be anywhere in it.
+    if (entry && entry->textLength) {
+        uint64_t candidateKey = hash ^ (textLength * 0x9E3779B97F4A7C15ULL);
+        // The last characters hashed overlap the ones before them rather than going past the text.
+        for (unsigned offset = objectTemplateLookAhead; offset < textLength; offset += objectTemplateLookAhead) {
+            candidateKey = (candidateKey ^ objectTemplateHash(source.subspan(std::min(offset, textLength - objectTemplateLookAhead)))) * 0xC2B2AE3D27D4EB4FULL;
+            candidateKey ^= candidateKey >> 29;
+        }
+        static_assert(hasOneBitSet(objectTemplateCandidateSize));
+        uint16_t& candidate = m_objectTemplateCandidates[candidateKey >> (64 - WTF::fastLog2(objectTemplateCandidateSize))];
+        // The tag comes from the middle because the low bits of a product depend only on the low bits of its factors.
+        uint16_t tag = static_cast<uint16_t>((candidateKey >> 32) | 1);
+        if (candidate != tag) {
+            candidate = tag;
+            return false;
+        }
+    } else if (!m_objectTemplates) {
+        m_objectTemplates = makeUnique<ObjectTemplates>();
+        entry = &m_objectTemplates->m_entries[set];
+    }
+
+    m_objectTemplates->m_recorded.set(static_cast<size_t>(entry - m_objectTemplates->m_entries.data()));
+    entry->hash = hash;
+    entry->emptyObjectStructureID = emptyObjectStructureID;
+    entry->structure.setWithoutWriteBarrier(object->structure());
+    entry->textLength = textLength;
+    entry->objectValueCount = objectValueCount;
+    entry->lastUse = ++m_objectTemplates->m_clock;
+    for (unsigned offset = 0; offset < maxObjectTemplateProperties; ++offset) {
+        JSValue value = object->getDirect(offset);
+        entry->values[offset].setWithoutWriteBarrier(value && value.isObject() ? JSValue() : value);
+    }
+    entry->objectValues = objectValues;
+    WTF::copyElements(std::span { entry->text }.first(textLength), source.first(textLength));
+    return true;
 }
 
 void JSONCache::addName(Structure* from, Structure* to, PropertyOffset offset)

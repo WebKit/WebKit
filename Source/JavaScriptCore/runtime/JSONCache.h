@@ -31,6 +31,7 @@
 #include <array>
 #include <optional>
 #include <span>
+#include <wtf/BitSet.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/SIMDHelpers.h>
 #include <wtf/TZoneMalloc.h>
@@ -54,15 +55,17 @@ ALWAYS_INLINE auto findUnsafeJSONStringCharacter(VectorType input)
 }
 
 // Caches for JSON.parse: atoms and JSStrings for short keys and values, a map from (Structure, property
-// name) to the Structure's existing property addition transition, so that a key seen before skips both the
-// atom lookup and the transition table lookup, and name tables that let such a key be matched directly
-// against the source text.
+// name) to the Structure's existing property addition transition, so that a key seen before skips the
+// atom lookup and the transition table lookup, name tables that let such a key be matched directly
+// against the source text, and object templates that let a repeated object be made without reading its keys.
 //
-// Transition and name entries are stored without write barriers and are not otherwise marked. While a parse is running,
-// visitAggregate() marks every entry; otherwise the transitions are cleared at the end of every GC, before
+// Transition, name, and object template entries are stored without write barriers and are not otherwise marked. While a
+// parse is running, visitAggregate() marks every entry; otherwise they are cleared at the end of every GC, before
 // anything is swept. Both decisions are made with the mutator stopped: the final marking fixpoint runs every
 // constraint, and the collector goes from it to the end phase without resuming the mutator, so the two see
-// the same m_isParsing. Every entry therefore refers to a live Structure.
+// the same m_isParsing. Every transition and name entry therefore refers to live cells. A GC clears an object template
+// only by zeroing its hash and textLength, so the other fields of a cleared template can refer to freed cells, and
+// every reader of a template checks one of the two first.
 class JSONCache {
     WTF_MAKE_NONCOPYABLE(JSONCache);
     WTF_MAKE_TZONE_ALLOCATED(JSONCache);
@@ -100,6 +103,10 @@ public:
         WriteBarrierStructureID to;
         PropertyOffset offset;
         uint8_t textLength;
+        // How many objects in a row JSON.parse has read as this property's value, or as elements of its array value,
+        // without making them from a template or recording them as one. triesObjectTemplate() uses it to decide
+        // whether to try a template for the next such object.
+        mutable uint8_t objectTemplateMisses;
         uint16_t toNameIndex;
     };
     static_assert(sizeof(NameEntry) == 16);
@@ -191,6 +198,76 @@ public:
     // Records the first textLength characters of source, a string token without escapes, as the text of string.
     ALWAYS_INLINE void addString(std::span<const Latin1Character> source, unsigned textLength, JSString*);
 
+    // JSON arrays often repeats an object exactly, such as a stack frame, so it's advantageous to to record an object with its text.
+    // The same text later makes a new object with the same Structure and values. Values that are objects are made anew, so only empty
+    // arrays and objects whose own values are not objects can be part of a template, up to a small cap.
+    static constexpr unsigned maxObjectTemplateProperties = 6;
+    static constexpr unsigned maxObjectTemplateTextLength = 256;
+    static constexpr unsigned maxObjectTemplateObjectValues = 2;
+    static constexpr unsigned objectTemplateLookAhead = 32;
+    struct ObjectTemplateValue {
+        // The value is an empty array if the structure ID here is null.
+        WriteBarrierStructureID structure;
+        unsigned offset;
+        std::array<WriteBarrier<Unknown>, maxObjectTemplateProperties> values;
+    };
+    struct ObjectTemplate {
+        // A hash of the first objectTemplateLookAhead characters after the "{". These characters can extend past the "}".
+        uint64_t hash;
+        // The Structure of an empty object of the global object that the template was made in. JSONCache is shared by
+        // the global objects of a VM, and a template makes objects only for the one whose Structures it has.
+        StructureID emptyObjectStructureID;
+        WriteBarrierStructureID structure;
+        // The length of the text after the object's opening "{", up to and including its closing "}".
+        unsigned textLength;
+        uint8_t objectValueCount;
+        // The index of the template predicted for the array element following one made from this template.
+        uint8_t successor;
+        // When the template was last recorded or found. Corresponds to ObjectTemplates::m_clock.
+        uint16_t lastUse;
+        // Values that are objects are empty here and described by objectValues instead.
+        std::array<WriteBarrier<Unknown>, maxObjectTemplateProperties> values;
+        std::array<ObjectTemplateValue, maxObjectTemplateObjectValues> objectValues;
+        std::array<Latin1Character, maxObjectTemplateTextLength> text;
+    };
+    // The source starts after a "{". Returns the template whose text it starts with, among those made for the global
+    // object whose empty objects have emptyObjectStructureID.
+    ALWAYS_INLINE const ObjectTemplate* findObjectTemplate(std::span<const Latin1Character> source, StructureID emptyObjectStructureID) LIFETIME_BOUND;
+    // Tries to record the object as a template and returns whether it did. source starts just after the object's "{", and its
+    // first textLength characters are the rest of the object's text, up to and including its closing "}". The object is not
+    // recorded if its properties do not all fit in inline storage, if one of its values cannot be part of a template,
+    // or if every entry of the set its text hashes to is in use and the same text has not been offered before.
+    // The caller must already have looked the object up with findObjectTemplate() or findNextElementObjectTemplate()
+    // and not found it, so that no set holds the same text twice.
+    bool addObjectTemplate(std::span<const Latin1Character> source, unsigned textLength, JSObject*, StructureID emptyObjectStructureID);
+    // Like findObjectTemplate, for the array element after one made from previous. It tries the successor of previous
+    // first, so that elements that repeat in the same order are found without hashing the source.
+    ALWAYS_INLINE const ObjectTemplate* findNextElementObjectTemplate(const ObjectTemplate* previous, std::span<const Latin1Character> source, StructureID emptyObjectStructureID) LIFETIME_BOUND;
+
+    // Where objects do not repeat, such as ones with an ID, looking them up and offering them costs more than templates
+    // save. So JSON.parse counts, for each place that it reads objects in (the values of a property, the elements of
+    // an array value, or the objects at depth 0 of a frame), the objects read there since the last one that was made
+    // from a template or recorded as one. Once the count reaches objectTemplateMissesBeforeBackOff, an object there is
+    // neither looked up nor offered, except for one in every objectTemplateBackOffPeriod, so that a place where objects
+    // start to repeat uses templates again.
+    static constexpr uint8_t objectTemplateMissesBeforeBackOff = 8;
+    static constexpr uint8_t objectTemplateBackOffPeriod = 32;
+    static constexpr ALWAYS_INLINE bool shouldTryObjectTemplate(uint8_t misses)
+    {
+        static_assert(objectTemplateMissesBeforeBackOff + objectTemplateBackOffPeriod <= std::numeric_limits<uint8_t>::max());
+        return misses < objectTemplateMissesBeforeBackOff || misses == objectTemplateMissesBeforeBackOff + objectTemplateBackOffPeriod - 1;
+    }
+    // The count after an object that was read rather than made from a template.
+    // `recorded` indicates whether addObjectTemplate() recorded it.
+    static constexpr ALWAYS_INLINE uint8_t objectTemplateMissesAfter(uint8_t misses, bool recorded)
+    {
+        if (recorded)
+            return 0;
+        if (misses >= objectTemplateMissesBeforeBackOff + objectTemplateBackOffPeriod - 1)
+            return objectTemplateMissesBeforeBackOff;
+        return static_cast<uint8_t>(misses + 1);
+    }
+
     ALWAYS_INLINE void clearStrings()
     {
         m_atomStrings.fill({ });
@@ -215,6 +292,18 @@ public:
         m_secondaryTransitions.fill({ });
         m_names.m_entries.fill({ });
         m_prefixedNames.m_entries.fill({ });
+        if (m_objectTemplates) {
+            ObjectTemplates& templates = *m_objectTemplates;
+            if (templates.m_recorded.isEmpty())
+                m_objectTemplates = nullptr;
+            else {
+                templates.m_recorded.forEachSetBit([&](size_t index) {
+                    templates.m_entries[index].hash = 0;
+                    templates.m_entries[index].textLength = 0;
+                });
+                templates.m_recorded.clearAll();
+            }
+        }
     }
 
 private:
@@ -262,6 +351,20 @@ private:
     static ALWAYS_INLINE unsigned secondaryTransitionIndex(uint64_t key);
     template<typename CharacterType> static ALWAYS_INLINE Structure* transitionIfMatches(const TransitionEntry&, StructureID from, std::span<const CharacterType> name);
     static ALWAYS_INLINE unsigned prefixedNameIndex(StructureID, uint32_t prefix);
+    static constexpr unsigned objectTemplateSize = 128;
+    static constexpr unsigned objectTemplateWays = 4;
+    static constexpr unsigned objectTemplateCandidateSize = 1024;
+    static ALWAYS_INLINE uint64_t objectTemplateHash(std::span<const Latin1Character> source);
+    static ALWAYS_INLINE unsigned objectTemplateIndex(uint64_t hash);
+    static ALWAYS_INLINE bool objectTemplateMatches(const ObjectTemplate&, uint64_t hash, StructureID emptyObjectStructureID, std::span<const Latin1Character> source);
+    static ALWAYS_INLINE bool objectTemplateTextMatches(const ObjectTemplate&, StructureID emptyObjectStructureID, std::span<const Latin1Character> source);
+    struct ObjectTemplates {
+        WTF_MAKE_STRUCT_TZONE_ALLOCATED(ObjectTemplates);
+        std::array<ObjectTemplate, objectTemplateSize> m_entries { };
+        // Each bit in this indicates whether the corresponding template entry currently holds something.
+        WTF::BitSet<objectTemplateSize> m_recorded;
+        uint16_t m_clock { 0 };
+    };
     // Characters are folded to bytes before they are hashed, so that 16-bit text finds the names and long
     // strings recorded from the same 8-bit text.
     static ALWAYS_INLINE uint32_t sourcePrefix(std::span<const Latin1Character> source);
@@ -337,6 +440,8 @@ private:
     StringTable m_strings { };
     std::array<StringEntry, longStringEntrySize> m_longStrings { };
     std::array<StringEntry, secondaryLongStringEntrySize> m_secondaryLongStrings { };
+    std::unique_ptr<ObjectTemplates> m_objectTemplates;
+    std::array<uint16_t, objectTemplateCandidateSize> m_objectTemplateCandidates { };
     bool m_isParsing { false };
 };
 

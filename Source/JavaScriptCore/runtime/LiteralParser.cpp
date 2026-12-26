@@ -39,6 +39,7 @@
 #include "SourceCharacters.h"
 #include <wtf/ASCIICType.h>
 #include <wtf/Range.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/FastCharacterComparison.h>
 #include <wtf/text/MakeString.h>
@@ -50,6 +51,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 namespace JSC {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(JSONCache);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(JSONCache::ObjectTemplates);
 
 template<typename CharType, JSONReviverMode reviverMode>
 inline const CharType* LiteralParser<CharType, reviverMode>::Lexer::currentTokenStart() const
@@ -1585,7 +1587,10 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursivelyEntry(VM& vm)
     TokenType type = m_lexer.currentToken()->type;
     if (type == TokLBrace || type == TokLBracket) {
         JSONCache::ParsingScope parsingScope(m_jsonCache);
-        return parseRecursively<ParserMode::StrictJSON>(vm, std::bit_cast<uint8_t*>(vm.softStackLimit()));
+        std::array<EnclosingObject, maxEnclosingObjects> enclosingObjects;
+        SetForScope enclosingObjectsScope(m_enclosingObjects, std::span<EnclosingObject> { enclosingObjects });
+        uint8_t rootObjectTemplateMisses = 0;
+        return parseRecursively<ParserMode::StrictJSON>(vm, std::bit_cast<uint8_t*>(vm.softStackLimit()), rootObjectTemplateMisses);
     }
     return parsePrimitiveValue(vm);
 }
@@ -1597,13 +1602,14 @@ JSValue LiteralParser<CharType, reviverMode>::evalRecursivelyEntry(VM& vm)
     ASSERT(m_mode == SloppyJSON);
     if (!Options::useRecursiveJSONParse()) [[unlikely]]
         return parse(vm, StartParseStatement, nullptr);
+    uint8_t rootObjectTemplateMisses = 0;
     TokenType type = m_lexer.currentToken()->type;
     if (type == TokLParen) {
         type = m_lexer.next();
 
         JSValue result;
         if (type == TokLBrace || type == TokLBracket)
-            result = parseRecursively<ParserMode::SloppyJSON>(vm, std::bit_cast<uint8_t*>(vm.softStackLimit()));
+            result = parseRecursively<ParserMode::SloppyJSON>(vm, std::bit_cast<uint8_t*>(vm.softStackLimit()), rootObjectTemplateMisses);
         else
             result = parsePrimitiveValue(vm);
 
@@ -1621,7 +1627,7 @@ JSValue LiteralParser<CharType, reviverMode>::evalRecursivelyEntry(VM& vm)
     }
 
     if (type == TokLBracket)
-        return parseRecursively<ParserMode::SloppyJSON>(vm, std::bit_cast<uint8_t*>(vm.softStackLimit()));
+        return parseRecursively<ParserMode::SloppyJSON>(vm, std::bit_cast<uint8_t*>(vm.softStackLimit()), rootObjectTemplateMisses);
     return parsePrimitiveValue(vm);
 }
 
@@ -1696,7 +1702,7 @@ JSArray* LiteralParser<CharType, reviverMode>::materializeArray(VM& vm, unsigned
 
 template<typename CharType, JSONReviverMode reviverMode>
 template<ParserMode parserMode>
-JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* stackLimit)
+JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* stackLimit, uint8_t& rootObjectTemplateMisses)
     requires (reviverMode == JSONReviverMode::Disabled)
 {
     if (std::bit_cast<uint8_t*>(currentStackPointer()) < stackLimit) [[unlikely]]
@@ -1705,20 +1711,38 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
     auto scope = DECLARE_THROW_SCOPE(vm);
     JSONCache& jsonCache = m_jsonCache;
     TokenType type = m_lexer.currentToken()->type;
+    std::span<EnclosingObject> enclosingObjects = m_enclosingObjects;
+    // The template that made the previous element of the array being read (if one did).
+    const JSONCache::ObjectTemplate* previousElementTemplate = nullptr;
+    uint8_t uncachedKeyObjectTemplateMisses = 0;
+    StructureID emptyObjectStructureID = m_globalObject->objectStructureIDForObjectConstructor();
+    // Directs the element loop to read the next object after parseObject sees ",{" after the object it just read.
+    const CharType* nextObjectBody = nullptr;
     // Objects are parsed by this lambda, which has a single call site in the element loop below, so that the
-    // objects in an array are parsed in the array's frame rather than by a recursive call each.
-    auto parseObject = [&] ALWAYS_INLINE_LAMBDA -> JSValue {
-        ASSERT(m_lexer.currentToken()->type == TokLBrace);
-        JSObject* object = constructEmptyObject(m_globalObject);
+    // objects in an array are parsed in the array's frame rather than by a recursive call each. `body` is the
+    // position after the object's "{". When it fails, the element loop removes the elements that it left on
+    // m_elementStack for the arrays it was reading.
+    auto parseObject = [&](const CharType* body) ALWAYS_INLINE_LAMBDA -> JSValue {
+        ASSERT(body[-1] == '{');
+        nextObjectBody = nullptr;
+        // Made below, unless a template makes the object.
+        JSObject* object = nullptr;
+        // How many objects enclose the one being read in this frame, in enclosingObjects.
+        unsigned depth = 0;
+        // The object being read is offered to JSONCache as a template from objectBody when it ends if the loop below
+        // read all of its keys and JSONCache::shouldTryObjectTemplate() was true for its place when it started.
+        const CharType* objectBody = body;
+        bool objectIsTemplate = true;
 
         struct ExistingProperty {
             Structure* structure;
             PropertyOffset offset;
         };
 
-        // Dispatching on the first character skips the generic token dispatch that
-        // parsePrimitiveValue would otherwise repeat on the token type.
-        auto parseValue = [&, &vm = vm](bool lookUpCachedStrings) ALWAYS_INLINE_LAMBDA -> JSValue {
+        // Dispatching on the first character skips the generic token dispatch that parsePrimitiveValue
+        // would otherwise repeat on the token type. nameEntry is the name entry of the property whose
+        // value this is, if the loop below found one.
+        auto parseValue = [&, &vm = vm](bool lookUpCachedStrings, const JSONCache::NameEntry* nameEntry) ALWAYS_INLINE_LAMBDA -> JSValue {
             UNUSED_PARAM(lookUpCachedStrings);
             switch (m_lexer.peek()) {
             case '"': {
@@ -1751,8 +1775,20 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                 return parsePrimitiveValue(vm);
             default: {
                 TokenType type = m_lexer.next();
-                if (type == TokLBrace || type == TokLBracket)
-                    return parseRecursively<parserMode>(vm, stackLimit);
+                if (type == TokLBrace || type == TokLBracket) {
+                    m_enclosingObjects = enclosingObjects.subspan(depth);
+                    if (!nameEntry)
+                        return parseRecursively<parserMode>(vm, stackLimit, uncachedKeyObjectTemplateMisses);
+                    // The frame counts its objects in the place of the property, like the objects that the loop below
+                    // reads. Reading the value can insert names that move or replace the name entry, which then keeps
+                    // its count.
+                    StructureID to = nameEntry->to.value();
+                    uint8_t valueObjectTemplateMisses = nameEntry->objectTemplateMisses;
+                    JSValue result = parseRecursively<parserMode>(vm, stackLimit, valueObjectTemplateMisses);
+                    if (nameEntry->to.value() == to)
+                        nameEntry->objectTemplateMisses = valueObjectTemplateMisses;
+                    return result;
+                }
                 return parsePrimitiveValue(vm);
             }
             }
@@ -1767,6 +1803,8 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
             // Both capacities are zero while the properties still fit in inline storage, which
             // is the common case, and reading them means touching two Structures.
             if (offset >= firstOutOfLineOffset) [[unlikely]] {
+                // JSONCache::addObjectTemplate would turn down an object with out-of-line storage.
+                objectIsTemplate = false;
                 if (originalStructure->outOfLineCapacity() != newStructure->outOfLineCapacity()) {
                     ASSERT(newStructure != originalStructure);
                     Butterfly* newButterfly = object->allocateMoreOutOfLineStorage(vm, originalStructure->outOfLineCapacity(), newStructure->outOfLineCapacity());
@@ -1799,6 +1837,89 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
             return object;
         };
 
+        // A template's Structure comes from the Structure of an empty object by property additions, which keep the
+        // cell's header, so the object is made as an empty object and given the template's StructureID and values.
+        auto makeObjectWithValues = [&](StructureID structureID, std::span<const WriteBarrier<Unknown>, JSONCache::maxObjectTemplateProperties> values) ALWAYS_INLINE_LAMBDA -> JSObject* {
+            JSObject* result = constructEmptyObject(m_globalObject);
+            ASSERT(structureID.decode()->typeInfoBlob() == result->structure()->typeInfoBlob());
+            ASSERT(structureID.decode()->indexingModeIncludingHistory() == result->structure()->indexingModeIncludingHistory());
+            auto storage = unsafeMakeSpan(result->inlineStorageUnsafe(), JSONCache::maxObjectTemplateProperties);
+            for (auto [offset, value] : indexedRange(values))
+                storage[offset].setWithoutWriteBarrier(value.get());
+            result->setStructureIDDirectly(structureID);
+            return result;
+        };
+        auto makeObjectFromTemplate = [&, &vm = vm](const JSONCache::ObjectTemplate& objectTemplate) ALWAYS_INLINE_LAMBDA -> JSObject* {
+            JSObject* result = makeObjectWithValues(objectTemplate.structure.value(), objectTemplate.values);
+            if (objectTemplate.objectValueCount) {
+                for (const auto& objectValue : std::span { objectTemplate.objectValues }.first(objectTemplate.objectValueCount)) {
+                    JSObject* value;
+                    if (objectValue.structure)
+                        value = makeObjectWithValues(objectValue.structure.value(), objectValue.values);
+                    else {
+                        value = constructEmptyArray(m_globalObject, nullptr);
+                        RETURN_IF_EXCEPTION(scope, nullptr);
+                    }
+                    result->putDirectOffset(vm, objectValue.offset, value);
+                }
+            }
+            return result;
+        };
+        // Offers the object being read, which ends before objectEnd, as a template, and returns whether JSONCache recorded it.
+        auto recordTemplate = [&](const CharType* objectEnd) ALWAYS_INLINE_LAMBDA -> bool {
+            ASSERT(objectBody[-1] == '{' && objectEnd[-1] == '}');
+            if constexpr (sizeof(CharType) == 1) {
+                auto textLength = static_cast<size_t>(objectEnd - objectBody);
+                auto sourceLength = static_cast<size_t>(m_lexer.end() - objectBody);
+                if (!objectIsTemplate || textLength > JSONCache::maxObjectTemplateTextLength || sourceLength < JSONCache::objectTemplateLookAhead)
+                    return false;
+                return jsonCache.addObjectTemplate(std::span { objectBody, sourceLength }, static_cast<unsigned>(textLength), object, emptyObjectStructureID);
+            } else {
+                UNUSED_PARAM(objectEnd);
+                return false;
+            }
+        };
+        auto objectTemplateMisses = [](EnclosingObject& enclosing) ALWAYS_INLINE_LAMBDA -> uint8_t& {
+            if (enclosing.nameEntry->to.value() != StructureID::encode(enclosing.newStructure)) [[unlikely]]
+                return enclosing.ownObjectTemplateMisses;
+            return enclosing.nameEntry->objectTemplateMisses;
+        };
+        // Counts an object that was read rather than made from a template in its place.
+        auto countObject = [](uint8_t& misses, bool recorded) ALWAYS_INLINE_LAMBDA {
+            if constexpr (sizeof(CharType) == 1) {
+                // Only 8-bit text has templates.
+                misses = JSONCache::objectTemplateMissesAfter(misses, recorded);
+            } else {
+                UNUSED_PARAM(misses);
+                UNUSED_PARAM(recorded);
+            }
+        };
+
+        // An object at depth 0, such as an element of an array that this frame reads, can be made from a template like
+        // the objects that the loop below reads.
+        if constexpr (parserMode == StrictJSON && sizeof(CharType) == 1) {
+            const CharType* end = m_lexer.end();
+            const JSONCache::ObjectTemplate* objectTemplate = nullptr;
+            objectIsTemplate = JSONCache::shouldTryObjectTemplate(rootObjectTemplateMisses);
+            if (objectIsTemplate)
+                objectTemplate = jsonCache.findNextElementObjectTemplate(previousElementTemplate, std::span { body, static_cast<size_t>(end - body) }, emptyObjectStructureID);
+            previousElementTemplate = objectTemplate;
+            if (objectTemplate) {
+                rootObjectTemplateMisses = 0;
+                JSObject* result = makeObjectFromTemplate(*objectTemplate);
+                RETURN_IF_EXCEPTION(scope, { });
+                const CharType* cursor = body + objectTemplate->textLength;
+                if (static_cast<size_t>(end - cursor) >= 2 && cursor[0] == ',' && cursor[1] == '{') {
+                    nextObjectBody = cursor + 2;
+                    return result;
+                }
+                m_lexer.setPtr(cursor);
+                m_lexer.nextAfterValue();
+                return result;
+            }
+        }
+
+        object = constructEmptyObject(m_globalObject);
         Structure* structure = object->structure();
         // The index of the current Structure in JSONCache's name table. A name entry stores the index of the
         // Structure it transitions to, so the next key's lookup does not wait on hashing that Structure's ID.
@@ -1819,7 +1940,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                 // keys, and string values found in JSONCache, through a local cursor, which unlike the lexer's position
                 // can stay in a register. The lexer gets the position back only for values that it has to read.
                 StructureID structureID = StructureID::encode(structure);
-                const CharType* cursor = m_lexer.ptr();
+                const CharType* cursor = body;
                 const CharType* end = m_lexer.end();
                 while (true) {
                     if (cursor < end && *cursor != '"') [[unlikely]] {
@@ -1858,6 +1979,56 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                             } else if (auto decimal = scanDecimalNumber<DecimalFractionSyntax::RequiresDigit>(cursor, digits, end, integer); decimal && endsProperty(decimal->end)) {
                                 value = jsNumber(WTF::parseDoubleFromDecimalDigits(decimal->mantissa, decimal->exponent, decimal->digitCount));
                                 cursor = decimal->end;
+                                // JSONCache::addObjectTemplate would turn down an object with a number that is not an int32.
+                                if (!value.isInt32())
+                                    objectIsTemplate = false;
+                            }
+                        } else if (*cursor == '{' && depth < enclosingObjects.size()) {
+                            bool shouldTryTemplate = JSONCache::shouldTryObjectTemplate(entry->objectTemplateMisses);
+                            if constexpr (sizeof(CharType) == 1) {
+                                const JSONCache::ObjectTemplate* objectTemplate = nullptr;
+                                if (shouldTryTemplate)
+                                    objectTemplate = jsonCache.findObjectTemplate(std::span { cursor + 1, static_cast<size_t>(end - cursor - 1) }, emptyObjectStructureID);
+                                if (objectTemplate) {
+                                    entry->objectTemplateMisses = 0;
+                                    // It might be the case that only JSONCache is keeping the Structure around.
+                                    // In case that's true and allocating here causes a GC, we need to keep the Structure alive.
+                                    EnsureStillAliveScope newStructureScope(newStructureID.decode());
+                                    value = makeObjectFromTemplate(*objectTemplate);
+                                    RETURN_IF_EXCEPTION(scope, { });
+                                    // After this, cursor will point just past the closing "}". The 1 accounts for the opening "{".
+                                    cursor += 1 + objectTemplate->textLength;
+                                }
+                            }
+                            if (!value) {
+                                // The enclosing object and the Structure stay alive on the stack while the value is read.
+                                // enclosingObjects ultimately points to the contents (or subsection thereof) of a std::array
+                                // that parseRecursivelyEntry keeps on the stack while calling parseRecursively.
+                                enclosingObjects[depth++] = { object, newStructureID.decode(), objectBody, entry, offset, structureNameIndex, 0, false, objectIsTemplate, entry->objectTemplateMisses };
+                                object = constructEmptyObject(m_globalObject);
+                                structureID = object->structureID();
+                                structureNameIndex = JSONCache::nameIndex(structureID);
+                                afterComma = false;
+                                ++cursor;
+                                objectBody = cursor;
+                                objectIsTemplate = shouldTryTemplate;
+                                continue;
+                            }
+                        } else if (*cursor == '[' && static_cast<size_t>(end - cursor) > 1) {
+                            if (cursor[1] == ']') {
+                                // It might be the case that only JSONCache is keeping the Structure around.
+                                // In case that's true and allocating here causes a GC, we need to keep the Structure alive.
+                                EnsureStillAliveScope newStructureScope(newStructureID.decode());
+                                value = constructEmptyArray(m_globalObject, nullptr);
+                                RETURN_IF_EXCEPTION(scope, { });
+                                // This skips over the "[]".
+                                cursor += 2;
+                            } else if (cursor[1] == '{' && depth < enclosingObjects.size()) {
+                                enclosingObjects[depth++] = { object, newStructureID.decode(), nullptr, entry, offset, structureNameIndex, static_cast<unsigned>(m_elementStack.size()), true, false, entry->objectTemplateMisses };
+                                // Skip to the beginning of the subobject's body.
+                                cursor += 2;
+                                previousElementTemplate = nullptr;
+                                goto arrayElementStart;
                             }
                         }
                     }
@@ -1866,6 +2037,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                     if (value) {
                         putWithTransition(structureID, newStructureID, offset, value);
                         structureID = newStructureID;
+                    afterValue:
                         if (cursor < end) [[likely]] {
                             if (*cursor == ',') {
                                 ++cursor;
@@ -1873,6 +2045,36 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                                 continue;
                             }
                             if (*cursor == '}') {
+                            objectEnd:
+                                // The cursor is at the "}" of object, whether this loop reached it or the lexer read it.
+                                if (depth) {
+                                    ++cursor;
+                                    auto& enclosing = enclosingObjects[depth - 1];
+                                    countObject(objectTemplateMisses(enclosing), recordTemplate(cursor));
+                                    if (enclosing.isArray) {
+                                        m_elementStack.append(object);
+                                        if (m_elementStack.hasOverflowed()) [[unlikely]] {
+                                            throwOutOfMemoryError(m_globalObject, scope);
+                                            return { };
+                                        }
+                                        goto arrayElementEnd;
+                                    }
+                                    --depth;
+                                    objectIsTemplate = enclosing.objectIsTemplate;
+                                    objectBody = enclosing.objectBody;
+                                    JSObject* child = object;
+                                    object = enclosing.object;
+                                    StructureID enclosingStructureID = StructureID::encode(enclosing.newStructure);
+                                    putWithTransition(object->structureID(), enclosingStructureID, enclosing.offset, child);
+                                    structureID = enclosingStructureID;
+                                    structureNameIndex = enclosing.newStructureNameIndex;
+                                    goto afterValue;
+                                }
+                                countObject(rootObjectTemplateMisses, recordTemplate(cursor + 1));
+                                if (static_cast<size_t>(end - cursor) > 2 && cursor[1] == ',' && cursor[2] == '{') {
+                                    nextObjectBody = cursor + 3;
+                                    return object;
+                                }
                                 m_lexer.setPtr(cursor + 1);
                                 m_lexer.nextAfterValue();
                                 return object;
@@ -1885,10 +2087,12 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                         // evict the entry and run a GC, and conservative scanning does not recognize a StructureID.
                         EnsureStillAliveScope newStructureScope(newStructureID.decode());
                         m_lexer.setPtr(cursor);
-                        value = parseValue(/* lookUpCachedStrings */ false);
+                        value = parseValue(/* lookUpCachedStrings */ false, entry);
                         EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
                         if (!value) [[unlikely]]
                             return { };
+                        if (value.isDouble())
+                            objectIsTemplate = false;
                         putWithTransition(structureID, newStructureID, offset, value);
                         structureID = newStructureID;
                         type = m_lexer.currentToken()->type;
@@ -1899,201 +2103,407 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                         afterComma = true;
                         continue;
                     }
-                    return finishObject(type);
+                    if (type != TokRBrace) [[unlikely]] {
+                        setErrorMessageForToken(TokRBrace);
+                        return { };
+                    }
+                    // The lexer has read the "}" and nothing after it, so the object ends as when this loop reaches its
+                    // "}": it can be recorded as a template, and the object that encloses it is read on in this loop.
+                    --cursor;
+                    goto objectEnd;
+
+                arrayElementStart:
+                    // The cursor is after the "{" of an element of the array that enclosingObjects ends with.
+                    objectIsTemplate = JSONCache::shouldTryObjectTemplate(objectTemplateMisses(enclosingObjects[depth - 1]));
+                    if constexpr (sizeof(CharType) == 1) {
+                        const JSONCache::ObjectTemplate* objectTemplate = nullptr;
+                        if (objectIsTemplate)
+                            objectTemplate = jsonCache.findNextElementObjectTemplate(previousElementTemplate, std::span { cursor, static_cast<size_t>(end - cursor) }, emptyObjectStructureID);
+                        previousElementTemplate = objectTemplate;
+                        if (objectTemplate) {
+                            objectTemplateMisses(enclosingObjects[depth - 1]) = 0;
+                            JSObject* element = makeObjectFromTemplate(*objectTemplate);
+                            RETURN_IF_EXCEPTION(scope, { });
+                            m_elementStack.append(element);
+                            if (m_elementStack.hasOverflowed()) [[unlikely]] {
+                                throwOutOfMemoryError(m_globalObject, scope);
+                                return { };
+                            }
+                            cursor += objectTemplate->textLength;
+                            goto arrayElementEnd;
+                        }
+                    }
+                    object = constructEmptyObject(m_globalObject);
+                    structureID = object->structureID();
+                    structureNameIndex = JSONCache::nameIndex(structureID);
+                    afterComma = false;
+                    objectBody = cursor;
+                    continue;
+
+                arrayElementEnd:
+                    // The cursor is after the "}" of an element that's on m_elementStack.
+                    if (static_cast<size_t>(end - cursor) > 1 && cursor[0] == ',' && cursor[1] == '{') {
+                        cursor += 2;
+                        goto arrayElementStart;
+                    }
+                    {
+                        auto& enclosing = enclosingObjects[depth - 1];
+                        if (cursor < end && *cursor == ']') {
+                            ++cursor;
+                            previousElementTemplate = nullptr;
+                            JSArray* array = materializeArray(vm, enclosing.elementStackBase);
+                            m_elementStack.shrink(enclosing.elementStackBase);
+                            RETURN_IF_EXCEPTION(scope, { });
+                            --depth;
+                            object = enclosing.object;
+                            objectIsTemplate = false;
+                            StructureID enclosingStructureID = StructureID::encode(enclosing.newStructure);
+                            putWithTransition(object->structureID(), enclosingStructureID, enclosing.offset, array);
+                            structureID = enclosingStructureID;
+                            structureNameIndex = enclosing.newStructureNameIndex;
+                            goto afterValue;
+                        }
+                    }
+                    m_lexer.setPtr(cursor);
+                    m_lexer.next();
+                    goto arrayElementsContinue;
                 }
                 m_lexer.setPtr(cursor);
                 structure = structureID.decode();
+                objectIsTemplate = false;
             }
 
-            std::optional<ExistingProperty> consumedProperty;
-            if constexpr (parserMode == StrictJSON) {
-                if (Structure* transition = structure->trySingleTransition()) {
-                    SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* name = transition->transitionPropertyName();
-                    if (transition->transitionKind() == TransitionKind::PropertyAddition
-                        && !transition->transitionPropertyAttributes()
-                        && !name->isSymbol()
-                        && name->is8Bit()
-                        && m_lexer.tryConsumeStringEqualTo(name->span8())) {
-                        PropertyOffset offset = transition->transitionOffset();
-                        jsonCache.addName(structure, transition, offset);
-                        consumedProperty = existingProperty(transition, offset);
-                    }
-                }
-            }
-
-            if (!consumedProperty) {
-                TokenType type;
-                if (sizeof(CharType) == 2 && !afterComma)
-                    type = m_lexer.nextMaybeIdentifier();
-                else
-                    type = m_lexer.next();
-                bool isPropertyKey = type == TokString;
-                if constexpr (parserMode != StrictJSON)
-                    isPropertyKey |= type == TokIdentifier;
-                if (!isPropertyKey) [[unlikely]] {
-                    if (afterComma) {
-                        m_parseErrorMessage = "Property name must be a string literal"_s;
-                        return { };
-                    }
-                    return finishObject(type);
-                }
-            }
-
-            ASSERT(object->structure() == structure);
-            auto* originalStructure = structure;
-            auto property = [&, &vm = vm] ALWAYS_INLINE_LAMBDA -> Variant<ExistingProperty, Identifier> {
-                if (consumedProperty)
-                    return *consumedProperty;
-                if (Structure* transition = originalStructure->trySingleTransition()) {
-                    // This check avoids hash lookup and refcount churn in the common case of a matching single transition.
-                    SUPPRESS_UNCOUNTED_ARG if (transition->transitionKind() == TransitionKind::PropertyAddition
-                        && !transition->transitionPropertyAttributes()
-                        && equalIdentifier(transition->transitionPropertyName(), m_lexer.currentToken())) {
-                        if constexpr (parserMode == StrictJSON)
-                            return existingProperty(transition, transition->transitionOffset());
-                        else if (transition->transitionPropertyName() != Identifiers::underscoreProtoAtom() && m_visitedUnderscoreProto.isEmpty())
-                            return existingProperty(transition, transition->transitionOffset());
-                    }
-                } else if (!originalStructure->isDictionary()) {
-                    bool isCacheable = false;
-                    if constexpr (parserMode == StrictJSON) {
-                        auto token = m_lexer.currentToken();
-                        auto tryCachedTransition = [&]<typename KeyCharacterType>(std::span<const KeyCharacterType> key) ALWAYS_INLINE_LAMBDA -> Structure* {
-                            isCacheable = true;
-                            Structure* transition = jsonCache.getTransition(originalStructure, key);
-#if ASSERT_ENABLED
-                            if (transition) {
-                                PropertyOffset expectedOffset = 0;
-                                RefPtr<AtomStringImpl> expectedName = key.empty() ? RefPtr { emptyAtom().impl() } : AtomStringImpl::lookUp(key);
-                                ASSERT(expectedName);
-                                ASSERT(Structure::addPropertyTransitionToExistingStructure(originalStructure, expectedName.get(), 0, expectedOffset) == transition);
-                                ASSERT(expectedOffset == transition->transitionOffset());
-                            }
-#endif
-                            return transition;
-                        };
-                        Structure* transition = nullptr;
-                        if (token->type == TokString) {
-                            if (token->stringIs8Bit)
-                                transition = tryCachedTransition(token->string8());
-                            else if constexpr (sizeof(CharType) == 2)
-                                transition = tryCachedTransition(token->string16());
-                        }
-                        if (transition) {
+            {
+                std::optional<ExistingProperty> consumedProperty;
+                if constexpr (parserMode == StrictJSON) {
+                    if (Structure* transition = structure->trySingleTransition()) {
+                        SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* name = transition->transitionPropertyName();
+                        if (transition->transitionKind() == TransitionKind::PropertyAddition
+                            && !transition->transitionPropertyAttributes()
+                            && !name->isSymbol()
+                            && name->is8Bit()
+                            && m_lexer.tryConsumeStringEqualTo(name->span8())) {
                             PropertyOffset offset = transition->transitionOffset();
-                            jsonCache.addPrefixedName(originalStructure, transition, offset);
-                            return existingProperty(transition, offset);
+                            jsonCache.addName(structure, transition, offset);
+                            consumedProperty = existingProperty(transition, offset);
                         }
-                    }
-                    // This check avoids refcount churn in the common case of a cached Identifier.
-                    if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* ident = existingIdentifier(vm, jsonCache, m_lexer.currentToken())) {
-                        PropertyOffset offset = 0;
-                        Structure* newStructure = Structure::addPropertyTransitionToExistingStructure(originalStructure, ident, 0, offset);
-                        if (newStructure) [[likely]] {
-                            if constexpr (parserMode == StrictJSON) {
-                                if (isCacheable) {
-                                    auto token = m_lexer.currentToken();
-                                    if (sizeof(CharType) == 1 || token->stringIs8Bit)
-                                        jsonCache.addTransition(originalStructure, newStructure, token->string8());
-                                    else
-                                        jsonCache.addTransition(originalStructure, newStructure, token->string16());
-                                    jsonCache.addPrefixedName(originalStructure, newStructure, offset);
-                                }
-                                return existingProperty(newStructure, offset);
-                            } else if (newStructure->transitionPropertyName() != Identifiers::underscoreProtoAtom() && m_visitedUnderscoreProto.isEmpty())
-                                return existingProperty(newStructure, offset);
-                        }
-                        return Identifier::fromString(vm, ident);
                     }
                 }
 
-                return makeIdentifier(vm, m_lexer.currentToken());
-            }();
+                if (!consumedProperty) {
+                    TokenType type;
+                    if (sizeof(CharType) == 2 && !afterComma)
+                        type = m_lexer.nextMaybeIdentifier();
+                    else
+                        type = m_lexer.next();
+                    bool isPropertyKey = type == TokString;
+                    if constexpr (parserMode != StrictJSON)
+                        isPropertyKey |= type == TokIdentifier;
+                    if (!isPropertyKey) [[unlikely]] {
+                        if (afterComma) {
+                            m_parseErrorMessage = "Property name must be a string literal"_s;
+                            return { };
+                        }
+                        if (!finishObject(type)) [[unlikely]]
+                            return { };
+                        goto objectEnded;
+                    }
+                }
 
-            if (!m_lexer.consumeColon()) [[unlikely]] {
-                setErrorMessageForToken(TokColon);
-                return { };
+                ASSERT(object->structure() == structure);
+                auto* originalStructure = structure;
+                auto property = [&, &vm = vm] ALWAYS_INLINE_LAMBDA -> Variant<ExistingProperty, Identifier> {
+                    if (consumedProperty)
+                        return *consumedProperty;
+                    if (Structure* transition = originalStructure->trySingleTransition()) {
+                        // This check avoids hash lookup and refcount churn in the common case of a matching single transition.
+                        SUPPRESS_UNCOUNTED_ARG if (transition->transitionKind() == TransitionKind::PropertyAddition
+                            && !transition->transitionPropertyAttributes()
+                            && equalIdentifier(transition->transitionPropertyName(), m_lexer.currentToken())) {
+                            if constexpr (parserMode == StrictJSON)
+                                return existingProperty(transition, transition->transitionOffset());
+                            else if (transition->transitionPropertyName() != Identifiers::underscoreProtoAtom() && m_visitedUnderscoreProto.isEmpty())
+                                return existingProperty(transition, transition->transitionOffset());
+                        }
+                    } else if (!originalStructure->isDictionary()) {
+                        bool isCacheable = false;
+                        if constexpr (parserMode == StrictJSON) {
+                            auto token = m_lexer.currentToken();
+                            auto tryCachedTransition = [&]<typename KeyCharacterType>(std::span<const KeyCharacterType> key) ALWAYS_INLINE_LAMBDA -> Structure* {
+                                isCacheable = true;
+                                Structure* transition = jsonCache.getTransition(originalStructure, key);
+#if ASSERT_ENABLED
+                                if (transition) {
+                                    PropertyOffset expectedOffset = 0;
+                                    RefPtr<AtomStringImpl> expectedName = key.empty() ? RefPtr { emptyAtom().impl() } : AtomStringImpl::lookUp(key);
+                                    ASSERT(expectedName);
+                                    ASSERT(Structure::addPropertyTransitionToExistingStructure(originalStructure, expectedName.get(), 0, expectedOffset) == transition);
+                                    ASSERT(expectedOffset == transition->transitionOffset());
+                                }
+#endif
+                                return transition;
+                            };
+                            Structure* transition = nullptr;
+                            if (token->type == TokString) {
+                                if (token->stringIs8Bit)
+                                    transition = tryCachedTransition(token->string8());
+                                else if constexpr (sizeof(CharType) == 2)
+                                    transition = tryCachedTransition(token->string16());
+                            }
+                            if (transition) {
+                                PropertyOffset offset = transition->transitionOffset();
+                                jsonCache.addPrefixedName(originalStructure, transition, offset);
+                                return existingProperty(transition, offset);
+                            }
+                        }
+                        // This check avoids refcount churn in the common case of a cached Identifier.
+                        if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* ident = existingIdentifier(vm, jsonCache, m_lexer.currentToken())) {
+                            PropertyOffset offset = 0;
+                            Structure* newStructure = Structure::addPropertyTransitionToExistingStructure(originalStructure, ident, 0, offset);
+                            if (newStructure) [[likely]] {
+                                if constexpr (parserMode == StrictJSON) {
+                                    if (isCacheable) {
+                                        auto token = m_lexer.currentToken();
+                                        if (sizeof(CharType) == 1 || token->stringIs8Bit)
+                                            jsonCache.addTransition(originalStructure, newStructure, token->string8());
+                                        else
+                                            jsonCache.addTransition(originalStructure, newStructure, token->string16());
+                                        jsonCache.addPrefixedName(originalStructure, newStructure, offset);
+                                    }
+                                    return existingProperty(newStructure, offset);
+                                } else if (newStructure->transitionPropertyName() != Identifiers::underscoreProtoAtom() && m_visitedUnderscoreProto.isEmpty())
+                                    return existingProperty(newStructure, offset);
+                            }
+                            return Identifier::fromString(vm, ident);
+                        }
+                    }
+
+                    return makeIdentifier(vm, m_lexer.currentToken());
+                }();
+
+                if (!m_lexer.consumeColon()) [[unlikely]] {
+                    setErrorMessageForToken(TokColon);
+                    return { };
+                }
+
+                JSValue value = parseValue(/* lookUpCachedStrings */ true, nullptr);
+                EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
+                if (!value) [[unlikely]]
+                    return { };
+
+                // After parseRecursively, user code may have run (e.g. due to a __proto__ setter in a
+                // nested object), which may have changed the structure of the object. This invalidates
+                // any cached transition, so reset it to Identifier to take the slow path.
+                if constexpr (parserMode != StrictJSON) {
+                    if (object->structure() != originalStructure && std::holds_alternative<ExistingProperty>(property)) [[unlikely]]
+                        property = Identifier::fromUid(vm, std::get<ExistingProperty>(property).structure->transitionPropertyName());
+                } else {
+                    // A strict JSON value cannot run user code, so parsing it cannot have changed the parent's Structure.
+                    ASSERT(object->structure() == originalStructure);
+                }
+
+                if (std::holds_alternative<ExistingProperty>(property)) {
+                    auto& [newStructure, offset] = std::get<ExistingProperty>(property);
+                    ASSERT(newStructure != originalStructure);
+                    putWithTransition(StructureID::encode(originalStructure), StructureID::encode(newStructure), offset, value);
+                    structure = newStructure;
+                } else {
+                    ASSERT(std::holds_alternative<Identifier>(property));
+                    auto& ident = std::get<Identifier>(property);
+                    if (parserMode != StrictJSON && ident == Identifiers::underscoreProtoAtom()) [[unlikely]] {
+                        if (!m_visitedUnderscoreProto.add(object).isNewEntry) [[unlikely]] {
+                            m_parseErrorMessage = "Attempted to redefine __proto__ property"_s;
+                            return { };
+                        }
+                        PutPropertySlot slot(object, m_nullOrCodeBlock && m_nullOrCodeBlock->ownerExecutable()->isInStrictContext());
+                        JSValue(object).put(m_globalObject, ident, value, slot);
+                        RETURN_IF_EXCEPTION(scope, { });
+                    } else if (std::optional<uint32_t> index = parseIndex(ident)) {
+                        object->putDirectIndex(m_globalObject, index.value(), value);
+                        RETURN_IF_EXCEPTION(scope, { });
+                    } else
+                        object->putDirect(vm, ident, value);
+                    structure = object->structure();
+                    if constexpr (parserMode == StrictJSON)
+                        structureNameIndex = JSONCache::nameIndex(StructureID::encode(structure));
+                }
+
+                TokenType separator = m_lexer.currentToken()->type;
+                if (separator == TokComma) {
+                    afterComma = true;
+                    body = m_lexer.ptr();
+                    continue;
+                }
+                if (!finishObject(separator)) [[unlikely]]
+                    return { };
             }
 
-            JSValue value = parseValue(/* lookUpCachedStrings */ true);
-            EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
-            if (!value) [[unlikely]]
-                return { };
-
-            // After parseRecursively, user code may have run (e.g. due to a __proto__ setter in a
-            // nested object), which may have changed the structure of the object. This invalidates
-            // any cached transition, so reset it to Identifier to take the slow path.
-            if constexpr (parserMode != StrictJSON) {
-                if (object->structure() != originalStructure && std::holds_alternative<ExistingProperty>(property)) [[unlikely]]
-                    property = Identifier::fromUid(vm, std::get<ExistingProperty>(property).structure->transitionPropertyName());
-            } else {
-                // A strict JSON value cannot run user code, so parsing it cannot have changed the parent's Structure.
-                ASSERT(object->structure() == originalStructure);
+        objectEnded:
+            // The lexer has read the "}" of object in addition to the token after it.
+            // The object ended outside the loop above, which is what offers objects as templates, so it counts as a miss in its place.
+            if (!depth) {
+                countObject(rootObjectTemplateMisses, false);
+                return object;
             }
+            countObject(objectTemplateMisses(enclosingObjects[depth - 1]), false);
+            if (enclosingObjects[depth - 1].isArray) {
+                m_elementStack.append(object);
+                if (m_elementStack.hasOverflowed()) [[unlikely]] {
+                    throwOutOfMemoryError(m_globalObject, scope);
+                    return { };
+                }
+                goto arrayElementsContinue;
+            }
+            {
+                JSObject* child = object;
+                auto& enclosing = enclosingObjects[--depth];
+                object = enclosing.object;
+                objectIsTemplate = enclosing.objectIsTemplate;
+                objectBody = enclosing.objectBody;
+                putWithTransition(object->structureID(), StructureID::encode(enclosing.newStructure), enclosing.offset, child);
+                structure = enclosing.newStructure;
+                structureNameIndex = enclosing.newStructureNameIndex;
+            }
+            goto separatorAfterValue;
 
-            if (std::holds_alternative<ExistingProperty>(property)) {
-                auto& [newStructure, offset] = std::get<ExistingProperty>(property);
-                ASSERT(newStructure != originalStructure);
-                putWithTransition(StructureID::encode(originalStructure), StructureID::encode(newStructure), offset, value);
-                structure = newStructure;
-            } else {
-                ASSERT(std::holds_alternative<Identifier>(property));
-                auto& ident = std::get<Identifier>(property);
-                if (parserMode != StrictJSON && ident == Identifiers::underscoreProtoAtom()) [[unlikely]] {
-                    if (!m_visitedUnderscoreProto.add(object).isNewEntry) [[unlikely]] {
-                        m_parseErrorMessage = "Attempted to redefine __proto__ property"_s;
+        arrayElementsContinue:
+            // The lexer has read the token after an element of the array value that enclosingObjects ends with. The
+            // rest of the array is read here, whatever separates its elements, so that its objects are read in this
+            // frame like the ones that the loop above reaches.
+            {
+                auto& enclosing = enclosingObjects[depth - 1];
+                TokenType type = m_lexer.currentToken()->type;
+                if (type == TokComma) {
+                    type = m_lexer.nextValueStart();
+                    if (type == TokLBrace) {
+                        const CharType* elementBody = m_lexer.ptr();
+                        objectIsTemplate = JSONCache::shouldTryObjectTemplate(objectTemplateMisses(enclosing));
+                        if constexpr (parserMode == StrictJSON && sizeof(CharType) == 1) {
+                            const JSONCache::ObjectTemplate* objectTemplate = nullptr;
+                            if (objectIsTemplate)
+                                objectTemplate = jsonCache.findNextElementObjectTemplate(previousElementTemplate, std::span { elementBody, static_cast<size_t>(m_lexer.end() - elementBody) }, emptyObjectStructureID);
+                            previousElementTemplate = objectTemplate;
+                            if (objectTemplate) {
+                                objectTemplateMisses(enclosing) = 0;
+                                JSObject* element = makeObjectFromTemplate(*objectTemplate);
+                                RETURN_IF_EXCEPTION(scope, { });
+                                m_elementStack.append(element);
+                                if (m_elementStack.hasOverflowed()) [[unlikely]] {
+                                    throwOutOfMemoryError(m_globalObject, scope);
+                                    return { };
+                                }
+                                m_lexer.setPtr(elementBody + objectTemplate->textLength);
+                                m_lexer.nextAfterValue();
+                                goto arrayElementsContinue;
+                            }
+                        }
+                        object = constructEmptyObject(m_globalObject);
+                        structure = object->structure();
+                        if constexpr (parserMode == StrictJSON)
+                            structureNameIndex = JSONCache::nameIndex(StructureID::encode(structure));
+                        afterComma = false;
+                        body = elementBody;
+                        objectBody = body;
+                        continue;
+                    }
+                    if (type == TokRBracket) [[unlikely]] {
+                        m_parseErrorMessage = "Unexpected comma at the end of array expression"_s;
                         return { };
                     }
-                    PutPropertySlot slot(object, m_nullOrCodeBlock && m_nullOrCodeBlock->ownerExecutable()->isInStrictContext());
-                    JSValue(object).put(m_globalObject, ident, value, slot);
-                    RETURN_IF_EXCEPTION(scope, { });
-                } else if (std::optional<uint32_t> index = parseIndex(ident)) {
-                    object->putDirectIndex(m_globalObject, index.value(), value);
-                    RETURN_IF_EXCEPTION(scope, { });
-                } else
-                    object->putDirect(vm, ident, value);
-                structure = object->structure();
-                if constexpr (parserMode == StrictJSON)
-                    structureNameIndex = JSONCache::nameIndex(StructureID::encode(structure));
+                    // This element is not an object, so the next one's lookup has no template of a previous one to predict
+                    // it from.
+                    previousElementTemplate = nullptr;
+                    JSValue element;
+                    if (type == TokLBracket) {
+                        m_enclosingObjects = enclosingObjects.subspan(depth);
+                        // The objects of an array in this array count in the place of this array's elements.
+                        uint8_t elementsObjectTemplateMisses = objectTemplateMisses(enclosing);
+                        element = parseRecursively<parserMode>(vm, stackLimit, elementsObjectTemplateMisses);
+                        objectTemplateMisses(enclosing) = elementsObjectTemplateMisses;
+                    } else
+                        element = parsePrimitiveValue(vm);
+                    EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !element);
+                    if (!element) [[unlikely]]
+                        return { };
+                    m_elementStack.append(element);
+                    if (m_elementStack.hasOverflowed()) [[unlikely]] {
+                        throwOutOfMemoryError(m_globalObject, scope);
+                        return { };
+                    }
+                    goto arrayElementsContinue;
+                }
+                if (type != TokRBracket) [[unlikely]] {
+                    setErrorMessageForToken(TokRBracket);
+                    return { };
+                }
+                m_lexer.nextAfterValue();
+                previousElementTemplate = nullptr;
+                JSArray* array = materializeArray(vm, enclosing.elementStackBase);
+                m_elementStack.shrink(enclosing.elementStackBase);
+                RETURN_IF_EXCEPTION(scope, { });
+                --depth;
+                object = enclosing.object;
+                objectIsTemplate = false;
+                putWithTransition(object->structureID(), StructureID::encode(enclosing.newStructure), enclosing.offset, array);
+                structure = enclosing.newStructure;
+                structureNameIndex = enclosing.newStructureNameIndex;
             }
 
-            TokenType separator = m_lexer.currentToken()->type;
-            if (separator == TokComma) {
-                afterComma = true;
-                continue;
+        separatorAfterValue:
+            {
+                TokenType separator = m_lexer.currentToken()->type;
+                if (separator == TokComma) {
+                    afterComma = true;
+                    body = m_lexer.ptr();
+                    continue;
+                }
+                if (!finishObject(separator)) [[unlikely]]
+                    return { };
             }
-            return finishObject(separator);
+            goto objectEnded;
         }
     };
 
     bool isArray = type == TokLBracket;
     ASSERT(isArray || type == TokLBrace);
-    unsigned stackBase = 0;
+    // An array's elements are collected first so that the array is allocated once at its final length and indexing
+    // type, rather than growing a butterfly once per element. The arrays that parseObject reads in this frame collect
+    // theirs above stackBase too, and when parseObject fails it leaves them for the code below to remove.
+    unsigned stackBase = m_elementStack.size();
     if (isArray) {
         type = m_lexer.next();
         if (type == TokRBracket) {
             m_lexer.nextAfterValue();
             RELEASE_AND_RETURN(scope, constructEmptyArray(m_globalObject, nullptr));
         }
-        // Elements are collected first so that the array is allocated once at its final length and
-        // indexing type, rather than growing a butterfly once per element.
-        stackBase = m_elementStack.size();
     }
 
     while (true) {
         JSValue value;
         if (type == TokLBrace)
-            value = parseObject();
-        else if (type == TokLBracket)
-            value = parseRecursively<parserMode>(vm, stackLimit);
-        else
-            value = parsePrimitiveValue(vm);
-        if (!isArray)
-            return value;
+            value = parseObject(nextObjectBody ? nextObjectBody : m_lexer.ptr());
+        else {
+            // The element is not an object, so the next one's lookup has no template of a previous one to predict it from.
+            previousElementTemplate = nullptr;
+            if (type == TokLBracket) {
+                m_enclosingObjects = enclosingObjects;
+                // The objects of an array in this array count in the place of this array's elements.
+                value = parseRecursively<parserMode>(vm, stackLimit, rootObjectTemplateMisses);
+            } else
+                value = parsePrimitiveValue(vm);
+        }
         EXCEPTION_ASSERT((!!scope.exception() || !m_parseErrorMessage.isNull()) == !value);
         if (!value) [[unlikely]] {
             m_elementStack.shrink(stackBase);
             return { };
+        }
+        if (!isArray) {
+            if (nextObjectBody) [[unlikely]] {
+                // Only an array can have another object after an object and a comma, so the lexer reports the error.
+                m_lexer.setPtr(nextObjectBody - 2);
+                m_lexer.nextAfterValue();
+            }
+            return value;
         }
         m_elementStack.append(value);
         if (m_elementStack.hasOverflowed()) [[unlikely]] {
@@ -2102,6 +2512,10 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
             return { };
         }
 
+        if (nextObjectBody) {
+            type = TokLBrace;
+            continue;
+        }
         type = m_lexer.currentToken()->type;
         if (type == TokComma) {
             type = m_lexer.nextValueStart();

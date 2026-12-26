@@ -646,11 +646,111 @@ ALWAYS_INLINE const JSONCache::StringEntry* JSONCache::findOrCreateString(VM& vm
     return findLongString(vm, source, keepAlive);
 }
 
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+ALWAYS_INLINE uint64_t JSONCache::objectTemplateHash(std::span<const Latin1Character> source)
+{
+    static_assert(objectTemplateLookAhead == 4 * sizeof(uint64_t));
+    ASSERT(source.size() >= objectTemplateLookAhead);
+    auto* characters = source.data();
+    uint64_t hash = (WTF::unalignedLoad<uint64_t>(characters) * 0x9E3779B97F4A7C15ULL)
+        ^ (WTF::unalignedLoad<uint64_t>(characters + 8) * 0xC2B2AE3D27D4EB4FULL)
+        ^ (WTF::unalignedLoad<uint64_t>(characters + 16) * 0x165667B19E3779F9ULL)
+        ^ (WTF::unalignedLoad<uint64_t>(characters + 24) * 0x27D4EB2F165667C5ULL);
+    // Zero marks an empty entry.
+    return hash | 1;
+}
+
+ALWAYS_INLINE unsigned JSONCache::objectTemplateIndex(uint64_t hash)
+{
+    static_assert(hasOneBitSet(objectTemplateSize));
+    static_assert(hasOneBitSet(objectTemplateWays));
+    return (hash >> (64 - WTF::fastLog2(objectTemplateSize))) & ~(objectTemplateWays - 1);
+}
+
+ALWAYS_INLINE bool JSONCache::objectTemplateMatches(const ObjectTemplate& entry, uint64_t hash, StructureID emptyObjectStructureID, std::span<const Latin1Character> source)
+{
+    return entry.hash == hash && objectTemplateTextMatches(entry, emptyObjectStructureID, source);
+}
+
+// FIXME: For texts of SIMD::stride<uint8_t> characters or more, this comparison is equivalent to longTextMatches(), which could be called instead.
+ALWAYS_INLINE bool JSONCache::objectTemplateTextMatches(const ObjectTemplate& entry, StructureID emptyObjectStructureID, std::span<const Latin1Character> source)
+{
+    constexpr size_t stride = SIMD::stride<uint8_t>;
+    if (entry.emptyObjectStructureID != emptyObjectStructureID)
+        return false;
+    size_t length = entry.textLength;
+    ASSERT(length && length <= maxObjectTemplateTextLength && source.size() >= objectTemplateLookAhead);
+    if (length > source.size())
+        return false;
+    auto differences = [&](size_t offset) ALWAYS_INLINE_LAMBDA {
+        return SIMD::bitXor(SIMD::load(std::bit_cast<const uint8_t*>(entry.text.data() + offset)), SIMD::load(std::bit_cast<const uint8_t*>(source.data() + offset)));
+    };
+    if (length < stride) {
+        // The source has at least objectTemplateLookAhead characters to compare against.
+        constexpr simde_uint8x16_t indices { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+        return !SIMD::isNonZero(SIMD::bitAnd(differences(0), SIMD::lessThan(indices, SIMD::splat<uint8_t>(length))));
+    }
+    auto accumulated = differences(length - stride);
+    for (size_t offset = 0; offset + stride < length; offset += stride)
+        accumulated = SIMD::bitOr(accumulated, differences(offset));
+    return !SIMD::isNonZero(accumulated);
+}
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+
+ALWAYS_INLINE const JSONCache::ObjectTemplate* JSONCache::findObjectTemplate(std::span<const Latin1Character> source, StructureID emptyObjectStructureID)
+{
+    if (!m_objectTemplates || source.size() < objectTemplateLookAhead)
+        return nullptr;
+    uint64_t hash = objectTemplateHash(source);
+    for (auto& entry : std::span { m_objectTemplates->m_entries }.subspan(objectTemplateIndex(hash), objectTemplateWays)) {
+        if (objectTemplateMatches(entry, hash, emptyObjectStructureID, source)) {
+            entry.lastUse = ++m_objectTemplates->m_clock;
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+ALWAYS_INLINE const JSONCache::ObjectTemplate* JSONCache::findNextElementObjectTemplate(const ObjectTemplate* previous, std::span<const Latin1Character> source, StructureID emptyObjectStructureID)
+{
+    if (!previous || source.size() < objectTemplateLookAhead)
+        return findObjectTemplate(source, emptyObjectStructureID);
+    auto& templates = m_objectTemplates->m_entries;
+    unsigned successor = previous->successor;
+    ObjectTemplate& predicted = templates[successor];
+    // An empty entry has no text, and matches nothing.
+    if (predicted.textLength && objectTemplateTextMatches(predicted, emptyObjectStructureID, source)) {
+        predicted.lastUse = ++m_objectTemplates->m_clock;
+        return &predicted;
+    }
+    const ObjectTemplate* result = findObjectTemplate(source, emptyObjectStructureID);
+    static_assert(objectTemplateSize <= std::numeric_limits<uint8_t>::max() + 1);
+    if (result)
+        templates[previous - templates.data()].successor = result - templates.data();
+    return result;
+}
+
 template<typename Visitor>
 void JSONCache::visitAggregate(Visitor& visitor)
 {
     if (!m_isParsing)
         return;
+    if (m_objectTemplates) {
+        for (auto& entry : m_objectTemplates->m_entries) {
+            // A GC clears an entry by its hash and length, and leaves the cells it referred to, which may since have
+            // been freed.
+            if (!entry.hash)
+                continue;
+            visitor.append(entry.structure);
+            for (auto& value : entry.values)
+                visitor.append(value);
+            for (auto& objectValue : entry.objectValues) {
+                visitor.append(objectValue.structure);
+                for (auto& value : objectValue.values)
+                    visitor.append(value);
+            }
+        }
+    }
     for (auto& entry : m_names.m_entries) {
         visitor.append(entry.from);
         visitor.append(entry.to);
