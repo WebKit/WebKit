@@ -35,6 +35,7 @@
 #include "RegExpGlobalData.h"
 #include "RegExpGlobalDataInlines.h"
 #include "RegExpObject.h"
+#include <wtf/ASCIICType.h>
 #include <wtf/Range.h>
 #include <wtf/SIMDHelpers.h>
 #include <wtf/text/MakeString.h>
@@ -111,6 +112,113 @@ ALWAYS_INLINE JSString* stringTrim(JSGlobalObject* globalObject, JSString* strin
     if (!left && right == view->length())
         return string;
     RELEASE_AND_RETURN(scope, jsSubstring(globalObject, vm, string, left, right - left));
+}
+
+enum class CaseConversionMode : uint8_t {
+    Upper,
+    Lower,
+};
+
+template<CaseConversionMode mode>
+ALWAYS_INLINE std::optional<uint32_t> findCaseConversionFailingIndex(StringView view, uint32_t startIndex = 0)
+{
+    auto scan = [&](auto characters) ALWAYS_INLINE_LAMBDA -> std::optional<uint32_t> {
+        for (size_t i = std::min<size_t>(startIndex, characters.size()); i < characters.size(); ++i) {
+            auto character = characters[i];
+            if constexpr (mode == CaseConversionMode::Lower) {
+                if (!isASCII(character) || isASCIIUpper(character)) [[unlikely]]
+                    return static_cast<uint32_t>(i);
+            } else {
+                if (!isASCII(character) || isASCIILower(character)) [[unlikely]]
+                    return static_cast<uint32_t>(i);
+            }
+        }
+        return std::nullopt;
+    };
+    return view.is8Bit() ? scan(view.span8()) : scan(view.span16());
+}
+
+template<CaseConversionMode mode>
+ALWAYS_INLINE JSString* convertCaseStartingAtFailingIndex(VM& vm, JSString* string, const GCOwnedDataScope<const RefPtr<StringImpl>&>& inputString, uint32_t failingIndex)
+{
+    if (!length(inputString))
+        return vm.smallStrings.emptyString();
+
+    RefPtr<StringImpl> converted = [&] {
+        if constexpr (mode == CaseConversionMode::Lower)
+            return is8Bit(inputString) ? convertToLowercaseWithoutLocaleStartingAtFailingIndex8Bit(inputString, failingIndex) : convertToLowercaseWithoutLocaleStartingAtFailingIndex16Bit(inputString, failingIndex);
+        else
+            return is8Bit(inputString) ? convertToUppercaseWithoutLocaleStartingAtFailingIndex8Bit(inputString, failingIndex) : convertToUppercaseWithoutLocaleStartingAtFailingIndex16Bit(inputString, failingIndex);
+    }();
+    if (converted.get() == inputString->get())
+        return string;
+    return jsString(vm, WTF::move(converted));
+}
+
+template<CaseConversionMode mode>
+ALWAYS_INLINE JSString* stringConvertCaseStartingAtFailingIndex(JSGlobalObject* globalObject, JSString* string, uint32_t failingIndex)
+{
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (string->isRope()) {
+        if (string->isSubstring()) {
+            auto view = string->view(globalObject);
+            RETURN_IF_EXCEPTION(scope, nullptr);
+            auto newFailingIndex = findCaseConversionFailingIndex<mode>(view, failingIndex);
+            if (!newFailingIndex)
+                return string;
+            failingIndex = *newFailingIndex;
+        } else {
+            auto inputString = string->value(globalObject);
+            RETURN_IF_EXCEPTION(scope, nullptr);
+            if (!length(inputString))
+                return vm.smallStrings.emptyString();
+            RefPtr<StringImpl> converted = mode == CaseConversionMode::Lower
+                ? convertToLowercaseWithoutLocale(inputString)
+                : convertToUppercaseWithoutLocale(inputString);
+            if (converted.get() == inputString->get())
+                return string;
+            return jsString(vm, WTF::move(converted));
+        }
+    }
+
+    auto inputString = string->value(globalObject);
+    RETURN_IF_EXCEPTION(scope, nullptr);
+    return convertCaseStartingAtFailingIndex<mode>(vm, string, inputString, failingIndex);
+}
+
+template<CaseConversionMode mode>
+ALWAYS_INLINE JSString* stringConvertCase(JSGlobalObject* globalObject, JSString* string)
+{
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (string->isSubstring()) {
+        std::optional<uint32_t> failingIndex;
+        {
+            auto view = string->view(globalObject);
+            RETURN_IF_EXCEPTION(scope, nullptr);
+            failingIndex = findCaseConversionFailingIndex<mode>(view);
+        }
+        if (!failingIndex)
+            return string;
+
+        auto inputString = string->value(globalObject);
+        RETURN_IF_EXCEPTION(scope, nullptr);
+        return convertCaseStartingAtFailingIndex<mode>(vm, string, inputString, *failingIndex);
+    }
+
+    auto inputString = string->value(globalObject);
+    RETURN_IF_EXCEPTION(scope, nullptr);
+
+    RefPtr<StringImpl> converted = mode == CaseConversionMode::Lower
+        ? convertToLowercaseWithoutLocale(inputString)
+        : convertToUppercaseWithoutLocale(inputString);
+    if (converted.get() == inputString->get())
+        return string;
+
+    return jsString(vm, WTF::move(converted));
 }
 
 template<typename T> concept Arithmetic = std::is_arithmetic_v<T>;

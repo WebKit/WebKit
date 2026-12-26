@@ -1699,28 +1699,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncToLowerCase, (JSGlobalObject* globalObje
     JSString* sVal = thisValue.toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    if (sVal->isSubstring()) {
-        auto view = sVal->view(globalObject);
-        auto scanQuickly = [&](auto span) ALWAYS_INLINE_LAMBDA {
-            for (auto character : span) {
-                if (!isASCII(character) || isASCIIUpper(character)) [[unlikely]]
-                    return false;
-            }
-            return true;
-        };
-
-        if (view->is8Bit() ? scanQuickly(view->span8()) : scanQuickly(view->span16()))
-            return JSValue::encode(sVal);
-    }
-
-    auto s = sVal->value(globalObject);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    RefPtr<StringImpl> lowercasedString = convertToLowercaseWithoutLocale(s);
-    if (lowercasedString.get() == s->get())
-        return JSValue::encode(sVal);
-
-    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, WTF::move(lowercasedString))));
+    RELEASE_AND_RETURN(scope, JSValue::encode(stringConvertCase<CaseConversionMode::Lower>(globalObject, sVal)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncToUpperCase, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1735,28 +1714,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncToUpperCase, (JSGlobalObject* globalObje
     JSString* sVal = thisValue.toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
-    if (sVal->isSubstring()) {
-        auto view = sVal->view(globalObject);
-        auto scanQuickly = [&](auto span) ALWAYS_INLINE_LAMBDA {
-            for (auto character : span) {
-                if (!isASCII(character) || isASCIILower(character)) [[unlikely]]
-                    return false;
-            }
-            return true;
-        };
-
-        if (view->is8Bit() ? scanQuickly(view->span8()) : scanQuickly(view->span16()))
-            return JSValue::encode(sVal);
-    }
-
-    auto s = sVal->value(globalObject);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    RefPtr<StringImpl> uppercasedString = convertToUppercaseWithoutLocale(s);
-    if (uppercasedString.get() == s->get())
-        return JSValue::encode(sVal);
-
-    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, WTF::move(uppercasedString))));
+    RELEASE_AND_RETURN(scope, JSValue::encode(stringConvertCase<CaseConversionMode::Upper>(globalObject, sVal)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncLocaleCompare, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -1804,10 +1762,6 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncLocaleCompare, (JSGlobalObject* globalOb
     RELEASE_AND_RETURN(scope, JSValue::encode(jsNumber(collator->compareStrings(globalObject, string, that))));
 }
 
-enum class CaseConversionMode {
-    Upper,
-    Lower,
-};
 template<CaseConversionMode mode>
 static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* callFrame)
 {
@@ -1820,17 +1774,14 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
         return throwVMTypeError(globalObject, scope);
 
     // 2. Let S be ToString(O).
-    JSString* sVal = thisValue.toString(globalObject);
-    RETURN_IF_EXCEPTION(scope, encodedJSValue());
-    auto s = sVal->value(globalObject);
-
     // 3. ReturnIfAbrupt(S).
+    JSString* sVal = thisValue.toString(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
     JSValue localeValue = callFrame->argument(0);
 
     // Optimization for empty strings.
-    if (s->get()->isEmpty() && localeValue.isUndefined())
+    if (!sVal->length() && localeValue.isUndefined())
         return JSValue::encode(sVal);
 
     // 4. Let requestedLocales be CanonicalizeLocaleList(locales).
@@ -1869,13 +1820,14 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
     });
 
     // 12. If locale is undefined, let locale be "und".
-    if (!locale) {
-        // Case mapping is locale-independent here, so skip ICU and use the root conversion.
-        String converted = mode == CaseConversionMode::Lower ? s->get()->convertToLowercaseWithoutLocale() : s->get()->convertToUppercaseWithoutLocale();
-        if (converted.impl() == s->get())
-            return JSValue::encode(sVal);
-        RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, converted.releaseImpl())));
-    }
+    if (!locale)
+        RELEASE_AND_RETURN(scope, JSValue::encode(stringConvertCase<mode>(globalObject, sVal)));
+
+    auto view = sVal->view(globalObject);
+    RETURN_IF_EXCEPTION(scope, encodedJSValue());
+
+    if (!findCaseConversionFailingIndex<mode>(view))
+        return JSValue::encode(sVal);
 
     // Delegate the following steps to icu u_strToLower or u_strToUpper.
     // 13. Let cpList be a List containing in order the code points of S as defined in ES2015, 6.1.4, starting at the first element of S.
@@ -1886,10 +1838,10 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
 
     // Most strings lower/upper case will be the same size as original, so try that first.
     Vector<char16_t> buffer;
-    if (!StringImpl::isValidLength<char16_t>(s->get()->length()) || !buffer.tryReserveInitialCapacity(s->get()->length())) [[unlikely]]
+    if (!StringImpl::isValidLength<char16_t>(view->length()) || !buffer.tryReserveInitialCapacity(view->length())) [[unlikely]]
         return JSValue::encode(throwOutOfMemoryError(globalObject, scope));
     auto convertCase = mode == CaseConversionMode::Lower ? u_strToLower : u_strToUpper;
-    auto status = callBufferProducingFunction(convertCase, buffer, StringView { s }.upconvertedCharacters().get(), s->get()->length(), makeUTF8CString(locale).legacyCStringPointer());
+    auto status = callBufferProducingFunction(convertCase, buffer, view->upconvertedCharacters().get(), view->length(), makeUTF8CString(locale).legacyCStringPointer());
     if (U_FAILURE(status))
         return throwVMTypeError(globalObject, scope, String::fromLatin1(u_errorName(status)).impl());
 

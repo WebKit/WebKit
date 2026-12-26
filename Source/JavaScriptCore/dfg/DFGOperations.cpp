@@ -3991,15 +3991,7 @@ JSC_DEFINE_JIT_OPERATION(operationToUpperCase, JSString*, (JSGlobalObject* globa
 
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    auto inputString = string->value(globalObject);
-    OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
-    if (!inputString->get()->length())
-        OPERATION_RETURN(scope, vm.smallStrings.emptyString());
-
-    String uppercasedString = inputString->get()->is8Bit() ? inputString->get()->convertToUppercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : inputString->get()->convertToUppercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex);
-    if (uppercasedString.impl() == inputString->get())
-        OPERATION_RETURN(scope, string);
-    OPERATION_RETURN(scope, jsString(vm, uppercasedString.releaseImpl()));
+    OPERATION_RETURN(scope, stringConvertCaseStartingAtFailingIndex<CaseConversionMode::Upper>(globalObject, string, failingIndex));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationToLowerCase, JSString*, (JSGlobalObject* globalObject, JSString* string, uint32_t failingIndex))
@@ -4010,15 +4002,7 @@ JSC_DEFINE_JIT_OPERATION(operationToLowerCase, JSString*, (JSGlobalObject* globa
 
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    auto inputString = string->value(globalObject);
-    OPERATION_RETURN_IF_EXCEPTION(scope, nullptr);
-    if (!inputString->get()->length())
-        OPERATION_RETURN(scope, vm.smallStrings.emptyString());
-
-    String lowercasedString = inputString->get()->is8Bit() ? inputString->get()->convertToLowercaseWithoutLocaleStartingAtFailingIndex8Bit(failingIndex) : inputString->get()->convertToLowercaseWithoutLocaleStartingAtFailingIndex16Bit(failingIndex);
-    if (lowercasedString.impl() == inputString->get())
-        OPERATION_RETURN(scope, string);
-    OPERATION_RETURN(scope, jsString(vm, lowercasedString.releaseImpl()));
+    OPERATION_RETURN(scope, stringConvertCaseStartingAtFailingIndex<CaseConversionMode::Lower>(globalObject, string, failingIndex));
 }
 
 JSC_DEFINE_JIT_OPERATION(operationStringTrim, JSString*, (JSGlobalObject* globalObject, JSString* string))
