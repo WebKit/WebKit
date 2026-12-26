@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS Box Alignment Test: last baseline of a block container whose last child is a scroll container</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<meta name="assert" content="A block-axis scroll container child with baseline-source: auto contributes its block-end margin edge as its last baseline, regardless of its scroll position and whether it shows a scrollbar.">
+<link rel="match" href="last-baseline-scroll-container-child-001-ref.html">
+<style>
+body { margin: 0; font: 16px/20px sans-serif; }
+.case { block-size: 80px; }
+.line { inline-size: 400px; line-height: 20px; }
+.vertical { writing-mode: vertical-lr; inline-size: 300px; }
+.container { display: inline-block; }
+.scroller { overflow: hidden; block-size: 40px; inline-size: 100px; background: lightgray; }
+.scroller.auto { overflow: auto; }
+.content { block-size: 200px; }
+.marker { display: inline-block; inline-size: 10px; block-size: 10px; background: green; }
+</style>
+
+<div class="case"><div class="line"><div class="container"><div>A</div><div class="scroller"><div class="content"></div></div></div><span class="marker"></span></div></div>
+<div class="case"><div class="line" id="scrolledLine"><div class="container"><div>A</div><div class="scroller" id="scrolledScroller"><div class="content"></div></div></div><span class="marker"></span></div></div>
+<div class="case"><div class="line"><div class="container"><div>A</div><div class="scroller auto"><div class="content"></div></div></div><span class="marker"></span></div></div>
+<div class="case"><div class="line vertical" id="verticalScrolledLine"><div class="container"><div>A</div><div class="scroller" id="verticalScroller"><div class="content"></div></div></div><span class="marker"></span></div></div>
+
+<script>
+function relayout(line, inlineSize) {
+    line.style.inlineSize = inlineSize;
+    document.body.offsetHeight;
+}
+scrolledScroller.scrollTop = 50;
+relayout(scrolledLine, "401px");
+verticalScroller.scrollLeft = 50;
+relayout(verticalScrolledLine, "301px");
+</script>
