@@ -69,8 +69,8 @@ void CachedRawResource::updateBuffer(const FragmentedSharedBuffer& data)
     Ref protectedData { data };
 
     ASSERT(dataBufferingPolicy() == DataBufferingPolicy::BufferData);
-    // While m_data is immutable, we need to drop the const, this will be removed in bug 236736.
-    m_data = const_cast<FragmentedSharedBuffer*>(&data);
+    // While the data buffer is immutable, we need to drop the const, this will be removed in bug 236736.
+    setResourceBuffer(const_cast<FragmentedSharedBuffer*>(&data));
 
     // Notify clients only of the newly appended content since the last run.
     auto previousDataSize = encodedSize();
@@ -114,7 +114,7 @@ void CachedRawResource::finishLoading(const FragmentedSharedBuffer* data, const 
     RefPtr protectedThis { this };
     DataBufferingPolicy dataBufferingPolicy = this->dataBufferingPolicy();
     if (dataBufferingPolicy == DataBufferingPolicy::BufferData) {
-        m_data = const_cast<FragmentedSharedBuffer*>(data);
+        setResourceBuffer(const_cast<FragmentedSharedBuffer*>(data));
         if (data) {
             if (auto incrementalData = calculateIncrementalDataChunk(*data)) {
                 setEncodedSize(data->size());
@@ -177,7 +177,7 @@ void CachedRawResource::didAddClient(CachedResourceClient& c)
         auto responseProcessedHandler = [this, protectedThis = WTF::move(protectedThis), client] {
             if (!client || !hasClient(*client))
                 return;
-            if (RefPtr data = m_data) {
+            if (RefPtr data = resourceBuffer()) {
                 data->forEachSegmentAsSharedBuffer([&](auto&& buffer) {
                     RefPtr protectedClient = client;
                     if (protectedClient && hasClient(*protectedClient))
@@ -357,7 +357,7 @@ bool CachedRawResource::canReuse(const ResourceRequest& newRequest) const
 
 void CachedRawResource::clear()
 {
-    m_data = nullptr;
+    setResourceBuffer(nullptr);
     setEncodedSize(0);
     if (RefPtr loader = m_loader)
         loader->clearResourceData();

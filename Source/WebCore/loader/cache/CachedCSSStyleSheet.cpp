@@ -88,7 +88,7 @@ std::expected<String, CachedCSSStyleSheet::Error> CachedCSSStyleSheet::sheetText
     if (auto err = canUseSheet(mimeTypeCheckHint))
         return std::unexpected(*err);
 
-    RefPtr data = m_data;
+    RefPtr data = resourceBuffer();
     if (!data || data->isEmpty())
         return String();
 
@@ -125,9 +125,9 @@ void CachedCSSStyleSheet::finishLoading(const FragmentedSharedBuffer* data, cons
         setEncodedSize(data->size());
         // Decode the data to find out the encoding and keep the sheet text around during checkNotify()
         m_decodedSheetText = protect(m_decoder)->decodeAndFlush(contiguousData->span());
-        m_data = WTF::move(contiguousData);
+        setResourceBuffer(WTF::move(contiguousData));
     } else {
-        m_data = nullptr;
+        setResourceBuffer(nullptr);
         setEncodedSize(0);
     }
     setLoading(false);
