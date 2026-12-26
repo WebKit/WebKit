@@ -41,7 +41,6 @@ OBJC_CLASS AVAssetResourceLoadingRequest;
 
 namespace WebCore {
 
-class CachedResourceMediaLoader;
 class DataURLResourceMediaLoader;
 class FragmentedSharedBuffer;
 class MediaPlayerPrivateAVFoundationObjC;
@@ -69,7 +68,6 @@ public:
 private:
     WebCoreAVFResourceLoader(MediaPlayerPrivateAVFoundationObjC* parent, AVAssetResourceLoadingRequest*, Ref<PlatformMediaResourceLoader>&&, GuaranteedSerialFunctionDispatcher&);
 
-    friend class CachedResourceMediaLoader;
     friend class DataURLResourceMediaLoader;
     friend class PlatformResourceMediaLoader;
 

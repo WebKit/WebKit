@@ -28,15 +28,14 @@
 
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
 
-#import "CachedRawResource.h"
-#import "CachedResourceLoader.h"
-#import "CachedResourceRequest.h"
 #import "DataURLDecoder.h"
 #import "DeprecatedGlobalSettings.h"
 #import "Logging.h"
 #import "MediaPlayerPrivateAVFoundationObjC.h"
 #import "PlatformMediaResourceLoader.h"
-#import "ResourceLoaderOptions.h"
+#import "ResourceError.h"
+#import "ResourceRequest.h"
+#import "ResourceResponse.h"
 #import "SharedBuffer.h"
 #import "UTIUtilities.h"
 #import <AVFoundation/AVAssetResourceLoader.h>
@@ -67,101 +66,6 @@ NODELETE static Seconds resourceLoadTimeout()
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebCoreAVFResourceLoader);
-
-class CachedResourceMediaLoader final : public RefCounted<CachedResourceMediaLoader>, CachedRawResourceClient {
-    WTF_MAKE_TZONE_ALLOCATED_INLINE(CachedResourceMediaLoader);
-public:
-    static RefPtr<CachedResourceMediaLoader> create(WebCoreAVFResourceLoader&, CachedResourceLoader&, ResourceRequest&&);
-    ~CachedResourceMediaLoader() { stop(); }
-
-    // CachedResourceClient.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
-
-private:
-    CachedResourceMediaLoader(WebCoreAVFResourceLoader&, CachedResourceHandle<CachedRawResource>&&);
-
-    void stop();
-
-    // CachedRawResourceClient
-    void responseReceived(const CachedResource&, const ResourceResponse&, CompletionHandler<void()>&&) final;
-    void dataReceived(CachedResource&, const SharedBuffer&) final;
-    void notifyFinished(CachedResource&, const NetworkLoadMetrics&, LoadWillContinueInAnotherProcess) final;
-
-    void fulfillRequestWithResource(CachedResource&);
-
-    ThreadSafeWeakPtr<WebCoreAVFResourceLoader> m_parent;
-    CachedResourceHandle<CachedRawResource> m_resource;
-};
-
-RefPtr<CachedResourceMediaLoader> CachedResourceMediaLoader::create(WebCoreAVFResourceLoader& parent, CachedResourceLoader& loader, ResourceRequest&& resourceRequest)
-{
-    // FIXME: Skip Content Security Policy check if the element that inititated this request
-    // is in a user-agent shadow tree. See <https://bugs.webkit.org/show_bug.cgi?id=173498>.
-    ResourceLoaderOptions loaderOptions(
-        SendCallbackPolicy::SendCallbacks,
-        ContentSniffingPolicy::DoNotSniffContent,
-        DataBufferingPolicy::BufferData,
-        StoredCredentialsPolicy::DoNotUse,
-        ClientCredentialPolicy::CannotAskClientForCredentials,
-        FetchOptions::Credentials::Omit,
-        SecurityCheckPolicy::DoSecurityCheck,
-        FetchOptions::Mode::NoCors,
-        CertificateInfoPolicy::DoNotIncludeCertificateInfo,
-        ContentSecurityPolicyImposition::DoPolicyCheck,
-        DefersLoadingPolicy::AllowDefersLoading,
-        CachingPolicy::DisallowCaching
-    );
-    loaderOptions.destination = FetchOptions::Destination::Video;
-    CachedResourceRequest request(WTF::move(resourceRequest), loaderOptions);
-
-    RefPtr<CachedRawResource> resource;
-    if (auto result = loader.requestMedia(WTF::move(request)))
-        resource = WTF::move(result.value());
-    if (!resource)
-        return nullptr;
-    return adoptRef(*new CachedResourceMediaLoader { parent, WTF::move(resource) });
-}
-
-CachedResourceMediaLoader::CachedResourceMediaLoader(WebCoreAVFResourceLoader& parent, CachedResourceHandle<CachedRawResource>&& resource)
-    : m_parent(parent)
-    , m_resource(WTF::move(resource))
-{
-    protect(*m_resource)->addClient(*this);
-}
-
-void CachedResourceMediaLoader::stop()
-{
-    if (!m_resource)
-        return;
-
-    protect(*m_resource)->removeClient(*this);
-    m_resource = nullptr;
-}
-
-void CachedResourceMediaLoader::responseReceived(const CachedResource& resource, const ResourceResponse& response, CompletionHandler<void()>&& completionHandler)
-{
-    ASSERT_UNUSED(resource, &resource == m_resource);
-    CompletionHandlerCallingScope completionHandlerCaller(WTF::move(completionHandler));
-
-    m_parent.get()->responseReceived(response.mimeType(), response.httpStatusCode(), response.contentRange(), response.expectedContentLength());
-}
-
-void CachedResourceMediaLoader::notifyFinished(CachedResource& resource, const NetworkLoadMetrics&, LoadWillContinueInAnotherProcess)
-{
-    if (resource.loadFailedOrCanceled()) {
-        m_parent.get()->loadFailed(resource.resourceError());
-        return;
-    }
-    m_parent.get()->loadFinished();
-}
-
-void CachedResourceMediaLoader::dataReceived(CachedResource& resource, const SharedBuffer&)
-{
-    ASSERT(&resource == m_resource);
-    if (RefPtr data = resource.resourceBuffer())
-        m_parent.get()->newDataStoredInSharedBuffer(*data);
-}
 
 class PlatformResourceMediaLoader final : public PlatformMediaResourceClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(PlatformResourceMediaLoader);
