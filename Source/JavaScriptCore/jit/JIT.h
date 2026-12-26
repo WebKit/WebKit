@@ -608,6 +608,7 @@ namespace JSC {
         void emitSlow_op_negate(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_neq(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_new_object(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
+        void emitSlow_op_not(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_put_by_id(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_put_by_val(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
         void emitSlow_op_put_by_val_direct(const JSInstruction*, Vector<SlowCaseEntry>::iterator&);
