@@ -21,6 +21,9 @@
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import logging
+import multiprocessing
+import os
+import subprocess
 import threading
 import time
 import sys
@@ -60,6 +63,11 @@ def wait(seconds):
 
 
 def exception(value):
+    raise RuntimeError(value)
+
+
+def exception_after_event(event, value):
+    event.wait(timeout=60)
     raise RuntimeError(value)
 
 
@@ -312,6 +320,56 @@ class TaskPoolUnittest(unittest.TestCase):
                         pool.wait()
 
             self.assertEqual(len(captured.stdout.getvalue().splitlines()), 26)
+
+        def test_setup_exception_with_unread_group_tasks_exits(self):
+            script = '\n'.join([
+                'import multiprocessing',
+                'from webkitcorepy import TaskPool',
+                'from webkitcorepy.tests.task_pool_unittest import action, exception_after_event',
+                "if __name__ == '__main__':",
+                '    fail_setup = multiprocessing.Event()',
+                "    with TaskPool(workers=2, mutually_exclusive_groups=['group'], setup=exception_after_event, setupargs=[fail_setup, 'Setup failed']) as pool:",
+                '        for _ in range(50):',
+                "            pool.do(action, 'x' * 20000, group='group')",
+                "            pool.do(action, 'x' * 20000)",
+                '        fail_setup.set()',
+                '        pool.wait()',
+            ])
+            result = subprocess.run(
+                [sys.executable, '-c', script],
+                env=dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path)),
+                capture_output=True, encoding='utf-8', timeout=30,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('RuntimeError: Setup failed', result.stderr)
+
+        def test_setup_exception_closes_group_queues(self):
+            fail_setup = multiprocessing.Event()
+            with OutputCapture(level=logging.INFO):
+                with self.assertRaisesRegex(RuntimeError, 'Setup failed'):
+                    with TaskPool(workers=2, mutually_exclusive_groups=['group'], setup=exception_after_event, setupargs=[fail_setup, 'Setup failed']) as pool:
+                        group_queues = [group_queue.queue for group_queue in pool._group_queues.values()]
+                        for group_queue in group_queues:
+                            self.addCleanup(self._release_queue, group_queue)
+                        for _ in range(50):
+                            pool.do(action, 'x' * 20000, group='group')
+                        fail_setup.set()
+                        pool.wait()
+
+                self.assertEqual(len(group_queues), 1)
+                for group_queue in group_queues:
+                    self.assertTrue(group_queue._closed)
+                    if group_queue._thread:
+                        group_queue._thread.join(timeout=10)
+                        self.assertFalse(group_queue._thread.is_alive())
+                self.assertEqual(pool._group_queues, {})
+
+        @staticmethod
+        def _release_queue(queue):
+            if not queue._closed:
+                with OutputCapture():
+                    queue.close()
+                    queue.join_thread()
 
         def test_repeat_task_with_groups(self):
             """Test that repeat tasks run continuously in groups while regular tasks execute."""
