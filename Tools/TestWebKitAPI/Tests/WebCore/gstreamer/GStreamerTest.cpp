@@ -136,6 +136,19 @@ TEST_F(GStreamerTest, findInnermostSink)
     ASSERT_EQ(gstElementFindInnermostSink(emptyBin.get()).get(), emptyBin.get());
 }
 
+TEST_F(GStreamerTest, videoConvertScaleElementsWithoutNameFitInOneBin)
+{
+    // The video encoder adds two of these to its bin when autovideoflip is not available.
+    GRefPtr<GstElement> bin = gst_bin_new(nullptr);
+    auto first = createVideoConvertScaleElement();
+    auto second = createVideoConvertScaleElement();
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    EXPECT_STRNE(GST_ELEMENT_NAME(first.get()), GST_ELEMENT_NAME(second.get()));
+    EXPECT_TRUE(gst_bin_add(GST_BIN_CAST(bin.get()), first.get()));
+    EXPECT_TRUE(gst_bin_add(GST_BIN_CAST(bin.get()), second.get()));
+}
+
 TEST_F(GStreamerTest, gstStructureJSONSerializing)
 {
     GUniquePtr<GstStructure> structure(gst_structure_new("foo", "int-val", G_TYPE_INT, 5, "str-val", G_TYPE_STRING, "foo", "bool-val", G_TYPE_BOOLEAN, TRUE, "uint64-val", G_TYPE_UINT64, static_cast<guint64>(18014398509481982), "uint-val", G_TYPE_UINT, 2147483648, "int64-val", G_TYPE_INT64, static_cast<gint64>(666), nullptr));
