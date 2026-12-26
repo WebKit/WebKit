@@ -42,7 +42,9 @@
 #endif
 
 #include <limits.h>
+#if !defined(__cplusplus) || PAS_PLATFORM(PLAYSTATION)
 #include <stdatomic.h>
+#endif
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>

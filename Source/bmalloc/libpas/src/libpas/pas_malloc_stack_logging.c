@@ -44,8 +44,8 @@ static void compute_msl_status(void)
 
 bool pas_compute_msl_is_enabled(void)
 {
-    static pthread_once_t key = PTHREAD_ONCE_INIT;
-    pthread_once(&key, compute_msl_status);
+    static pas_thread_once_t key = PAS_THREAD_ONCE_INIT;
+    pas_thread_once(&key, compute_msl_status);
     return pas_msl_is_enabled_flag_value == pas_msl_is_enabled_flag_enabled;
 }
 

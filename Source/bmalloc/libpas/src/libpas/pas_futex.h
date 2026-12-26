@@ -32,7 +32,7 @@ PAS_BEGIN_EXTERN_C;
 
 /* The clock the operating system measures wait timeouts against, so deadlines computed from it
    neither expire early nor drift from what the kernel waits for. */
-PAS_BEXPORT uint64_t pas_futex_get_time_in_nanoseconds(void);
+PAS_API uint64_t pas_futex_get_time_in_nanoseconds(void);
 
 /* Each wait may also return spuriously, so callers must recheck the value they wait on. */
 PAS_API void pas_futex_wait(unsigned* address, unsigned expected_value);

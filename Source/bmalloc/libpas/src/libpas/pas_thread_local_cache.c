@@ -264,7 +264,7 @@ static pas_thread_local_cache* allocate_cache(unsigned allocator_index_capacity)
     return result;
 }
 
-static void dump_thread_diagnostics(pthread_t thread)
+static void dump_thread_diagnostics(pas_thread_t thread)
 {
     uint64_t thread_id;
     char thread_name[256];
@@ -278,6 +278,8 @@ static void dump_thread_diagnostics(pthread_t thread)
 #endif
 #if PAS_PLATFORM(PLAYSTATION)
     getname_result = pthread_get_name_np(thread, thread_name);
+#elif PAS_OS(WINDOWS)
+    getname_result = pas_thread_getname(thread, thread_name, sizeof(thread_name));
 #else
     getname_result = pthread_getname_np(thread, thread_name, sizeof(thread_name));
 #endif
@@ -302,10 +304,10 @@ pas_thread_local_cache* pas_thread_local_cache_create(void)
     thread_local_cache->node = pas_thread_local_cache_node_allocate();
 
     if (verbose) {
-        pas_log("[%d] TLC %p created with thread %p\n", getpid(), thread_local_cache, (void*)pthread_self());
-        dump_thread_diagnostics(pthread_self());
+        pas_log("[%d] TLC %p created with thread %p\n", getpid(), thread_local_cache, (void*)pas_thread_self());
+        dump_thread_diagnostics(pas_thread_self());
     }
-    thread_local_cache->thread = pthread_self();
+    thread_local_cache->thread = pas_thread_self();
 
     pas_compiler_fence();
     thread_local_cache->allocator_index_upper_bound = allocator_index_upper_bound;
@@ -878,7 +880,7 @@ static void suspend(pas_thread_local_cache* cache, scavenger_thread_suspend_data
 {
     static const bool verbose = false;
 
-    pthread_t thread;
+    pas_thread_t thread;
     kern_return_t result;
 
     if (thread_suspend_data->did_suspend)
@@ -892,7 +894,7 @@ static void suspend(pas_thread_local_cache* cache, scavenger_thread_suspend_data
     thread = cache->thread;
     PAS_ASSERT(thread);
     
-    thread_suspend_data->is_scavenger_itself = thread == pthread_self();
+    thread_suspend_data->is_scavenger_itself = thread == pas_thread_self();
     if (thread_suspend_data->is_scavenger_itself)
         return;
 

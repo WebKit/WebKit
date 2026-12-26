@@ -34,7 +34,7 @@
 #include <wtf/ThreadSanitizerSupport.h>
 
 #if ENABLE(UNFAIR_LOCK)
-#include <os/lock.h>
+#include <wtf/ThreadingPrimitives.h>
 #endif
 
 namespace TestWebKitAPI {
@@ -162,32 +162,8 @@ private:
 inline void assertIsHeld(const Lock& lock) WTF_ASSERTS_ACQUIRED_LOCK(lock) { ASSERT_UNUSED(lock, lock.isHeld()); }
 
 #if ENABLE(UNFAIR_LOCK)
-class WTF_CAPABILITY_LOCK UnfairLock {
-    WTF_MAKE_NONCOPYABLE(UnfairLock);
-public:
-    NODELETE SUPPRESS_NODELETE void lock() WTF_ACQUIRES_LOCK()
-    {
-        os_unfair_lock_lock(&m_lock);
-        TSAN_ANNOTATE_HAPPENS_AFTER(this);
-    }
-    NODELETE SUPPRESS_NODELETE void unlock() WTF_RELEASES_LOCK()
-    {
-        TSAN_ANNOTATE_HAPPENS_BEFORE(this);
-        os_unfair_lock_unlock(&m_lock);
-    }
-    NODELETE SUPPRESS_NODELETE void assertIsOwner() const
-    {
-        os_unfair_lock_assert_owner(&m_lock);
-    }
-
-    UnfairLock() = default;
-
-private:
-    os_unfair_lock m_lock = OS_UNFAIR_LOCK_INIT;
-};
-
-inline void assertIsHeld(const UnfairLock& lock) WTF_ASSERTS_ACQUIRED_LOCK(lock) { lock.assertIsOwner(); }
-#endif // ENABLE(UNFAIR_LOCK)
+using UnfairLock = Mutex;
+#endif
 
 } // namespace WTF
 

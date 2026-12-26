@@ -22,9 +22,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-/* Implement the subset of pthreads that libpas requires to run on Windows
-   It's not a complete implementation - we only care about implementing the
-   subset required to get libpas working. */
+/* Implement the thread primitives that libpas requires on Windows. */
 
 #include "pas_config.h"
 
@@ -37,10 +35,8 @@
 
 static const bool verbose = false;
 
-int pthread_create(pthread_t* tid, const pthread_attr_t* attr, unsigned (*start)(void *), void* arg)
+int pas_thread_create(pas_thread_t* tid, pas_thread_entry_point start, void* arg)
 {
-    PAS_UNUSED_PARAM(attr);
-
     /* Create thread handle */
     HANDLE hThread;
 
@@ -63,11 +59,11 @@ int pthread_create(pthread_t* tid, const pthread_attr_t* attr, unsigned (*start)
         return 1;
     }
 
-    *tid = (pthread_t)hThread;
+    *tid = (pas_thread_t)hThread;
     return 0;
 }
 
-int pthread_detach(pthread_t thread)
+int pas_thread_detach(pas_thread_t thread)
 {
     /* _beginthreadex returns a HANDLE that must be closed; closing it while the
        thread is still running tells the kernel to release thread resources when
@@ -77,7 +73,7 @@ int pthread_detach(pthread_t thread)
     return 0;
 }
 
-int pthread_getname_np(pthread_t thread, const char* name, size_t len)
+int pas_thread_getname(pas_thread_t thread, char* name, size_t len)
 {
     /* This is only used for dump_thread_diagnostics */
     PAS_UNUSED_PARAM(thread);
@@ -89,22 +85,13 @@ int pthread_getname_np(pthread_t thread, const char* name, size_t len)
     return 0;
 }
 
-pthread_t pthread_self(void)
+pas_thread_t pas_thread_self(void)
 {
     return GetCurrentThreadId();
 }
 
-int sched_yield()
-{
-    /* SwitchToThread only yields to threads on the same processor
-       If that fails we'll Sleep, which will also yield for threads ready to run on other processors */
-    if (!SwitchToThread())
-        Sleep(0);
-    return 0;
-}
-
 /* This is used to wrap the passed void(*)(void) function so it can be passed to InitOnceExecuteOnce */
-BOOL once_init_runner(PINIT_ONCE once_control, PVOID init_routine, PVOID* context)
+static BOOL CALLBACK once_init_runner(PINIT_ONCE once_control, PVOID init_routine, PVOID* context)
 {
     PAS_UNUSED_PARAM(once_control);
     PAS_UNUSED_PARAM(context);
@@ -113,13 +100,13 @@ BOOL once_init_runner(PINIT_ONCE once_control, PVOID init_routine, PVOID* contex
     return TRUE;
 }
 
-int pthread_once(pthread_once_t* once_control, void (*init_routine)(void))
+int pas_thread_once(pas_thread_once_t* once_control, void (*init_routine)(void))
 {
     BOOL result;
     result = InitOnceExecuteOnce(once_control, once_init_runner, init_routine, NULL);
     if (!result) {
         if (verbose)
-            pas_log("Failed to run pthread_once.\n");
+            pas_log("Failed to run pas_thread_once.\n");
         return 1;
     }
     return 0;

@@ -236,7 +236,7 @@ static PAS_ALWAYS_INLINE pas_bitfit_allocation_result pas_bitfit_page_finish_all
 
     if (verbose) {
         pas_log("%p: bitfit allocated %p of size %zu in %p\n",
-                (void*)pthread_self(), (void*)begin, size, page);
+                (void*)pas_thread_self(), (void*)begin, size, page);
     }
 
     if (verbose) {
@@ -840,7 +840,7 @@ static PAS_ALWAYS_INLINE uintptr_t pas_bitfit_page_deallocate_with_page_impl(
 
         if (verbose) {
             pas_log("%p: bitfit deallocated %p of size %zu in %p with modified_offset = %zu\n",
-                    (void*)pthread_self(), (void*)begin, size, page, modified_offset);
+                    (void*)pas_thread_self(), (void*)begin, size, page, modified_offset);
         }
         
         if (page_config.base.page_size > page_config.base.granule_size) {

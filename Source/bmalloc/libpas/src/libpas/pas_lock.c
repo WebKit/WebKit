@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2021 Apple Inc. All rights reserved.
+ * Copyright (c) 2020-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -31,28 +31,100 @@
 
 #include "pas_futex.h"
 
-/* lock->futex is 0 when unlocked, 1 when locked, and 2 when locked with possible sleepers. Only an
-   unlock that sees 2 pays for a wake. */
-void pas_lock_lock_slow(pas_lock* lock, unsigned expected)
+#if PAS_OS(LINUX)
+#include <sys/syscall.h>
+#include <unistd.h>
+#elif PAS_OS(FREEBSD) && !PAS_PLATFORM(PLAYSTATION)
+#include <pthread_np.h>
+#endif
+
+#if !PAS_OS(WINDOWS)
+
+#if PAS_OS(LINUX)
+
+static unsigned pas_lock_compute_thread_id(void)
 {
-    do {
-        if (expected == 1) {
-            expected = __atomic_exchange_n(&lock->futex, 2, __ATOMIC_ACQUIRE);
-            if (expected == 0)
+    return (unsigned)syscall(SYS_gettid);
+}
+
+#elif PAS_OS(FREEBSD) && !PAS_PLATFORM(PLAYSTATION)
+
+static unsigned pas_lock_compute_thread_id(void)
+{
+    return (unsigned)pthread_getthreadid_np();
+}
+
+#else
+
+/* No portable thread id here is known to stay below 2^31, so each thread draws one from a
+   process-wide counter instead. */
+static unsigned pas_lock_next_thread_id = 1;
+
+static unsigned pas_lock_compute_thread_id(void)
+{
+    return __atomic_fetch_add(&pas_lock_next_thread_id, 1, __ATOMIC_RELAXED);
+}
+
+#endif
+
+#if PAS_PLATFORM(PLAYSTATION)
+
+static __thread unsigned pas_lock_cached_thread_id;
+
+unsigned pas_lock_current_thread_id(void)
+{
+    unsigned thread_id = pas_lock_cached_thread_id;
+    if (PAS_LIKELY(thread_id))
+        return thread_id;
+    thread_id = pas_lock_compute_thread_id();
+    PAS_ASSERT(thread_id && !(thread_id & PAS_LOCK_HAS_WAITERS_BIT));
+    pas_lock_cached_thread_id = thread_id;
+    return thread_id;
+}
+
+#else
+
+__thread unsigned pas_lock_cached_thread_id;
+
+unsigned pas_lock_current_thread_id_slow(void)
+{
+    unsigned thread_id = pas_lock_compute_thread_id();
+    PAS_ASSERT(thread_id && !(thread_id & PAS_LOCK_HAS_WAITERS_BIT));
+    pas_lock_cached_thread_id = thread_id;
+    return thread_id;
+}
+
+#endif
+
+#endif /* !PAS_OS(WINDOWS) */
+
+void pas_lock_lock_slow(pas_lock* lock, unsigned thread_id, unsigned expected)
+{
+    for (;;) {
+        unsigned sleeping_value;
+
+        if (!expected) {
+            /* Acquire with the waiters bit set: other threads may still be asleep, and the next unlock
+               must wake them. */
+            if (__atomic_compare_exchange_n(&lock->futex, &expected, thread_id | PAS_LOCK_HAS_WAITERS_BIT, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
                 return;
+            continue;
         }
 
-        if (expected != 0)
-            pas_futex_wait(&lock->futex, 2);
+        PAS_ASSERT((expected & ~PAS_LOCK_HAS_WAITERS_BIT) != thread_id);
 
-        /* Acquire as 2, not 1: other threads may still be asleep, and the next unlock must wake them. */
-        expected = 0;
-    } while (!__atomic_compare_exchange_n(&lock->futex, &expected, 2, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED));
+        sleeping_value = expected | PAS_LOCK_HAS_WAITERS_BIT;
+        if (expected != sleeping_value
+            && !__atomic_compare_exchange_n(&lock->futex, &expected, sleeping_value, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            continue;
+
+        pas_futex_wait(&lock->futex, sleeping_value);
+        expected = __atomic_load_n(&lock->futex, __ATOMIC_RELAXED);
+    }
 }
 
 void pas_lock_unlock_slow(pas_lock* lock)
 {
-    __atomic_store_n(&lock->futex, 0, __ATOMIC_RELEASE);
     pas_futex_wake_one(&lock->futex);
 }
 

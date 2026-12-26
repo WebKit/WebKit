@@ -83,8 +83,8 @@ pas_heap* pas_heap_create(pas_heap_ref* heap_ref,
         pas_probabilistic_guard_malloc_initialize_pgm();
 
 #if PAS_OS(DARWIN)
-    static pthread_once_t mar_control = PTHREAD_ONCE_INIT;
-    pthread_once(&mar_control, pas_mar_initialize);
+    static pas_thread_once_t mar_control = PAS_THREAD_ONCE_INIT;
+    pas_thread_once(&mar_control, pas_mar_initialize);
 #endif /* PAS_OS(DARWIN) */
     
     pas_all_heaps_add_heap(heap);

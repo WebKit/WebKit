@@ -217,8 +217,8 @@ static void pas_stats_setup(void)
 
 static void pas_stats_setup_if_necessary(void)
 {
-    static pthread_once_t once_control = PTHREAD_ONCE_INIT;
-    pthread_once(&once_control, pas_stats_setup);
+    static pas_thread_once_t once_control = PAS_THREAD_ONCE_INIT;
+    pas_thread_once(&once_control, pas_stats_setup);
 }
 
 /*

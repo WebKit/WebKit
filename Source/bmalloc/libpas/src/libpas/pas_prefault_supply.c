@@ -38,6 +38,7 @@
 #include "pas_heap_lock.h"
 #include "pas_large_map.h"
 #include "pas_lock.h"
+#include "pas_monotonic_time.h"
 #include "pas_page_malloc.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_system_heap.h"
@@ -404,7 +405,7 @@ static uint64_t compute_idle_deadline(void)
     else if (milliseconds > MAX_IDLE_TIMEOUT_IN_MILLISECONDS)
         milliseconds = MAX_IDLE_TIMEOUT_IN_MILLISECONDS;
 
-    return pas_condition_get_time_in_nanoseconds() + (uint64_t)(milliseconds * 1000000.);
+    return pas_get_current_monotonic_time_nanoseconds() + (uint64_t)(milliseconds * 1000000.);
 }
 
 static void start_idle_interval(supply_thread_state* state, unsigned demand)
@@ -438,27 +439,22 @@ static bool has_work(const supply_thread_state* state)
 static bool wait_for_work(supply_thread_state* state)
 {
     for (;;) {
+        uint64_t now;
+
         /* Checked first, so that a thread kept busy by fault-ins still notices that the blocks
            have gone unwanted. */
-        if (pas_condition_get_time_in_nanoseconds() >= state->deadline)
+        now = pas_get_current_monotonic_time_nanoseconds();
+        if (now >= state->deadline)
             return true;
         if (has_work(state))
             return false;
 
-        if (!pas_condition_timed_wait_until(&supply_cond, &supply_lock, state->deadline))
+        if (!pas_condition_timed_wait_for(&supply_cond, &supply_lock, state->deadline - now))
             return true;
     }
 }
 
-/* pthread_create takes a different entry point shape on Windows, where pthreads is the shim in
-   pas_thread.h rather than the system's. */
-#if PAS_OS(WINDOWS)
-#define SUPPLY_THREAD_RESULT_NULL 0
-static unsigned supply_thread_main(void* arg)
-#else
-#define SUPPLY_THREAD_RESULT_NULL NULL
-static void* supply_thread_main(void* arg)
-#endif
+static PAS_THREAD_RETURN_TYPE supply_thread_main(void* arg)
 {
     supply_thread_state state;
 
@@ -522,7 +518,7 @@ static void* supply_thread_main(void* arg)
         if (!has_block_demand && !has_fault_in_demand) {
             supply_state.thread_is_running = false;
             pas_lock_unlock(&supply_lock);
-            return SUPPLY_THREAD_RESULT_NULL;
+            return PAS_THREAD_RETURN_VALUE;
         }
         state.blocks_mode = has_block_demand ? supply_blocks_mode_refilling : supply_blocks_mode_released;
         start_idle_interval(&state, demand);
@@ -532,7 +528,7 @@ static void* supply_thread_main(void* arg)
 }
 
 /* Reserves the right to be the one that creates the filling thread. Claiming and creating are split
-   so that pthread_create runs with supply_lock dropped: it allocates, and holding a lock across an
+   so that pas_thread_create runs with supply_lock dropped: it allocates, and holding a lock across an
    allocation is how a lock cycle gets built once this entrypoint sits on an allocation path. */
 static bool claim_filling_thread(void)
 {
@@ -550,16 +546,16 @@ static bool claim_filling_thread(void)
 /* Caller has claimed the thread and dropped supply_lock. */
 static void create_filling_thread(void)
 {
-    pthread_t thread;
+    pas_thread_t thread;
 
-    if (pthread_create(&thread, NULL, supply_thread_main, NULL)) {
+    if (pas_thread_create(&thread, supply_thread_main, NULL)) {
         pas_lock_lock(&supply_lock);
         supply_state.thread_is_running = false;
         clear_all_fault_in_requests();
         pas_lock_unlock(&supply_lock);
         return;
     }
-    pthread_detach(thread);
+    pas_thread_detach(thread);
 }
 
 void* pas_prefault_supply_try_allocate(void)

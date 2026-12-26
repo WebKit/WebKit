@@ -28,12 +28,8 @@
 
 #ifdef __cplusplus
 
-#include "BAssert.h"
-#include <atomic>
+#include "pas_lock.h"
 #include <mutex>
-#include <thread>
-
-// A fast replacement for std::mutex.
 
 namespace bmalloc {
 
@@ -46,53 +42,17 @@ class Mutex {
 public:
     constexpr Mutex() = default;
 
-    void lock();
-    bool try_lock();
-    void unlock();
+    Mutex(const Mutex&) = delete;
+    Mutex& operator=(const Mutex&) = delete;
+
+    void lock() { pas_lock_lock(&m_lock); }
+    bool try_lock() { return pas_lock_try_lock(&m_lock); } // NOLINT
+    void unlock() { pas_lock_unlock(&m_lock); }
 
 private:
-    BEXPORT void lockSlowCase();
-
-    std::atomic<bool> m_flag { false };
-    std::atomic<bool> m_isSpinning { false };
+    // All-zero bits are the unlocked state of pas_lock on every platform.
+    pas_lock m_lock { };
 };
-
-static inline void sleep(
-    UniqueLockHolder& lock, std::chrono::milliseconds duration)
-{
-    if (duration == std::chrono::milliseconds(0))
-        return;
-    
-    lock.unlock();
-    std::this_thread::sleep_for(duration);
-    lock.lock();
-}
-
-static inline void waitUntilFalse(
-    UniqueLockHolder& lock, std::chrono::milliseconds sleepDuration,
-    bool& condition)
-{
-    while (condition) {
-        condition = false;
-        sleep(lock, sleepDuration);
-    }
-}
-
-inline bool Mutex::try_lock()
-{
-    return !m_flag.exchange(true, std::memory_order_acquire);
-}
-
-inline void Mutex::lock()
-{
-    if (!try_lock())
-        lockSlowCase();
-}
-
-inline void Mutex::unlock()
-{
-    m_flag.store(false, std::memory_order_release);
-}
 
 } // namespace bmalloc
 
