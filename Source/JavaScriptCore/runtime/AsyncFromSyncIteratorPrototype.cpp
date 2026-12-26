@@ -98,11 +98,11 @@ static bool callSyncIteratorMethodAndExtract(JSGlobalObject* globalObject, JSVal
         return { };
     }
 
-    bool done = result.get(globalObject, Identifiers::doneAtom()).toBoolean(globalObject);
+    bool done = iteratorComplete(globalObject, result);
     RETURN_IF_EXCEPTION(scope, { });
 
     scope.release();
-    value = result.get(globalObject, Identifiers::valueAtom());
+    value = iteratorValue(globalObject, result);
     return done;
 }
 

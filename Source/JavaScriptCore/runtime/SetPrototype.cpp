@@ -558,15 +558,12 @@ JSC_DEFINE_HOST_FUNCTION(setProtoFuncDifference, (JSGlobalObject* globalObject, 
         if (!nextResult.isObject()) [[unlikely]]
             return throwVMTypeError(globalObject, scope, "Iterator result interface is not an object."_s);
 
-        JSValue doneValue = nextResult.get(globalObject, Identifiers::doneAtom());
-        RETURN_IF_EXCEPTION(scope, { });
-
-        bool done = doneValue.toBoolean(globalObject);
+        bool done = iteratorComplete(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
         if (done)
             break;
 
-        JSValue value = nextResult.get(globalObject, Identifiers::valueAtom());
+        JSValue value = iteratorValue(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
 
         bool resultHasValue = result->has(globalObject, value);
@@ -676,15 +673,12 @@ JSC_DEFINE_HOST_FUNCTION(setProtoFuncSymmetricDifference, (JSGlobalObject* globa
         if (!nextResult.isObject()) [[unlikely]]
             return throwVMTypeError(globalObject, scope, "Iterator result interface is not an object."_s);
 
-        JSValue doneValue = nextResult.get(globalObject, Identifiers::doneAtom());
-        RETURN_IF_EXCEPTION(scope, { });
-
-        bool done = doneValue.toBoolean(globalObject);
+        bool done = iteratorComplete(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
         if (done)
             break;
 
-        JSValue value = nextResult.get(globalObject, Identifiers::valueAtom());
+        JSValue value = iteratorValue(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
 
         bool thisHasValue = thisSet->has(globalObject, value);
@@ -869,15 +863,12 @@ JSC_DEFINE_HOST_FUNCTION(setProtoFuncIsSupersetOf, (JSGlobalObject* globalObject
         if (!nextResult.isObject()) [[unlikely]]
             return throwVMTypeError(globalObject, scope, "Iterator result interface is not an object."_s);
 
-        JSValue doneValue = nextResult.get(globalObject, Identifiers::doneAtom());
-        RETURN_IF_EXCEPTION(scope, { });
-
-        bool done = doneValue.toBoolean(globalObject);
+        bool done = iteratorComplete(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
         if (done)
             break;
 
-        JSValue value = nextResult.get(globalObject, Identifiers::valueAtom());
+        JSValue value = iteratorValue(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
 
         bool thisHasValue = thisSet->has(globalObject, value);
@@ -1025,15 +1016,12 @@ JSC_DEFINE_HOST_FUNCTION(setProtoFuncIsDisjointFrom, (JSGlobalObject* globalObje
         if (!nextResult.isObject()) [[unlikely]]
             return throwVMTypeError(globalObject, scope, "Iterator result interface is not an object."_s);
 
-        JSValue doneValue = nextResult.get(globalObject, Identifiers::doneAtom());
-        RETURN_IF_EXCEPTION(scope, { });
-
-        bool done = doneValue.toBoolean(globalObject);
+        bool done = iteratorComplete(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
         if (done)
             break;
 
-        JSValue value = nextResult.get(globalObject, Identifiers::valueAtom());
+        JSValue value = iteratorValue(globalObject, nextResult);
         RETURN_IF_EXCEPTION(scope, { });
 
         bool thisHasValue = thisSet->has(globalObject, value);
