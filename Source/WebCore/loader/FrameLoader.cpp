@@ -2816,6 +2816,10 @@ void FrameLoader::commitProvisionalLoad()
     if (pdl)
         pdl->setHasDispatchedPageswapEvent(false);
 
+    // The pageswap event runs script, so we need to ensure that the frame is still attached and the load hasn't been canceled or replaced.
+    if (!frame->page() || pdl != m_provisionalDocumentLoader)
+        return;
+
     if (RefPtr document = frame->document()) {
         // In the case where we're restoring from a cached page, our document will not
         // be connected to its frame yet, so the following call with be a no-op. We will
@@ -3342,11 +3346,6 @@ void FrameLoader::checkLoadCompleteForThisFrame(LoadWillContinueInAnotherProcess
 {
     ASSERT(m_client->hasWebView());
 
-    // FIXME: Should this check be done in checkLoadComplete instead of here?
-    // FIXME: Why does this one check need to be repeated here, and not the many others from checkCompleted?
-    if (m_frame->document()->isDelayingLoadEvent())
-        return;
-
     switch (m_state) {
     case FrameState::Provisional: {
         // FIXME: Prohibiting any provisional load failures from being sent to clients
@@ -3434,6 +3433,11 @@ void FrameLoader::checkLoadCompleteForThisFrame(LoadWillContinueInAnotherProcess
     }
         
     case FrameState::CommittedPage: {
+        // FIXME: Should this check be done in checkLoadComplete instead of here?
+        // FIXME: Why does this one check need to be repeated here, and not the many others from checkCompleted?
+        if (m_frame->document()->isDelayingLoadEvent())
+            return;
+
         RefPtr documentLoader = m_documentLoader;
         if (!documentLoader)
             return;
