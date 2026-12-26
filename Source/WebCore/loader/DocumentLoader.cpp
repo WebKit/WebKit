@@ -1633,7 +1633,10 @@ void DocumentLoader::detachFromFrame(LoadWillContinueInAnotherProcess loadWillCo
         contentFilter->stopFilteringMainResource();
 #endif
 
-    cancelPolicyCheckIfNeeded();
+    {
+        SetForScope stoppingScope(m_isStopping, true);
+        cancelPolicyCheckIfNeeded();
+    }
 
     // cancelPolicyCheckIfNeeded can clear m_frame if the policy check
     // is stopped, resulting in a recursive call into this detachFromFrame.

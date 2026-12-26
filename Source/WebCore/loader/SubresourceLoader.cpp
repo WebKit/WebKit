@@ -142,6 +142,8 @@ SubresourceLoader::~SubresourceLoader()
 {
     ASSERT(m_state != Initialized);
     ASSERT(reachedTerminalState());
+    if (auto completionHandler = WTF::move(m_policyForResponseCompletionHandler))
+        completionHandler();
 }
 
 void SubresourceLoader::create(LocalFrame& frame, CachedResource& resource, ResourceRequest&& request, const ResourceLoaderOptions& options, CompletionHandler<void(RefPtr<SubresourceLoader>&&)>&& completionHandler)
