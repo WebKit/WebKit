@@ -1,0 +1,4 @@
+
+PASS setTimeout() fires in a worker while each message queues the next one
+PASS setInterval() fires in a worker while each message queues the next one
+
