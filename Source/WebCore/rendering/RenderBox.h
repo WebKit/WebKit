@@ -689,7 +689,11 @@ private:
     // Returns true if we did a full repaint.
     template<typename Layers> bool repaintLayerRectsForImage(const Style::Image&, const Layers&, Style::ZoomFactor, bool drawingBackground);
 
+    // The used height of an in-flow box for the height its content gives it, before margins and the quirks mode viewport stretch.
+    LayoutUnit computeInFlowUsedLogicalHeight(LayoutUnit logicalHeight) const;
+    LayoutUnit logicalHeightStretchedToViewportIfNeeded(LayoutUnit logicalHeight) const;
     void computeOutOfFlowPositionedLogicalHeight(LogicalExtentComputedValues&) const;
+    LayoutUnit computeOutOfFlowPositionedUsedLogicalHeight(LayoutUnit computedHeight, const PositionedLayoutConstraints&) const;
 
     template<typename SizeType> LayoutUnit computeOutOfFlowPositionedLogicalWidthUsing(const SizeType&, const PositionedLayoutConstraints&) const;
 

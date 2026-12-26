@@ -2919,6 +2919,32 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         return computedValues;
     }
 
+    computedValues.extent = computeInFlowUsedLogicalHeight(logicalHeight);
+
+    auto computeMargins = [&] {
+        CheckedRef containingBlock = *this->containingBlock();
+        bool hasPerpendicularContainingBlock = containingBlock->isHorizontalWritingMode() != isHorizontalWritingMode();
+        bool shouldFlipBeforeAfter = hasPerpendicularContainingBlock ? shouldFlipBeforeAfterMargins(containingBlock->writingMode(), writingMode()) : containingBlock->writingMode().isBlockOpposing(writingMode());
+        auto marginBefore = shouldFlipBeforeAfter ? computedValues.margins.after : computedValues.margins.before;
+        auto marginAfter = shouldFlipBeforeAfter ? computedValues.margins.before : computedValues.margins.after;
+
+        hasPerpendicularContainingBlock ? computeInlineDirectionMargins(containingBlock, containingBlockLogicalWidthForContent(), { }, computedValues.extent, marginBefore, marginAfter) : computeBlockDirectionMargins(containingBlock, marginBefore, marginAfter);
+        computedValues.margins.before = shouldFlipBeforeAfter ? marginAfter : marginBefore;
+        computedValues.margins.after = shouldFlipBeforeAfter ? marginBefore : marginAfter;
+    };
+    computeMargins();
+
+    // WinIE quirk: The <html> block always fills the entire canvas in quirks mode. The <body> always fills the
+    // <html> block in quirks mode. Only apply this quirk if the block is normal flow and no height
+    // is specified. When we're printing, we also need this quirk if the body or root has a percentage
+    // height since we don't set a height in RenderView when we're printing. So without this quirk, the
+    // height has nothing to be a percentage of, and it ends up being 0. That is bad.
+    computedValues.extent = logicalHeightStretchedToViewportIfNeeded(computedValues.extent);
+    return computedValues;
+}
+
+LayoutUnit RenderBox::computeInFlowUsedLogicalHeight(LayoutUnit logicalHeight) const
+{
     CheckedRef parent = *this->parent();
 
     // Context here refers to the general term and not necessarily a formatting context
@@ -3022,48 +3048,34 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
 
         if (intrinsicHeight)
             *intrinsicHeight -= borderAndPaddingLogicalHeight();
-        auto mainOrPreferredHeight = computeLogicalHeightUsing(computedLogicalHeight, intrinsicHeight).value_or(computedValues.extent);
+        auto mainOrPreferredHeight = computeLogicalHeightUsing(computedLogicalHeight, intrinsicHeight).value_or(logicalHeight);
         return constrainLogicalHeightByMinMax(mainOrPreferredHeight, intrinsicHeight, isComputingIntrinsicSize);
     };
-    computedValues.extent = usedLogicalHeight();
+    return usedLogicalHeight();
+}
 
-    auto computeMargins = [&] {
-        CheckedRef containingBlock = *this->containingBlock();
-        bool hasPerpendicularContainingBlock = containingBlock->isHorizontalWritingMode() != isHorizontalWritingMode();
-        bool shouldFlipBeforeAfter = hasPerpendicularContainingBlock ? shouldFlipBeforeAfterMargins(containingBlock->writingMode(), writingMode()) : containingBlock->writingMode().isBlockOpposing(writingMode());
-        auto marginBefore = shouldFlipBeforeAfter ? computedValues.margins.after : computedValues.margins.before;
-        auto marginAfter = shouldFlipBeforeAfter ? computedValues.margins.before : computedValues.margins.after;
-
-        hasPerpendicularContainingBlock ? computeInlineDirectionMargins(containingBlock, containingBlockLogicalWidthForContent(), { }, computedValues.extent, marginBefore, marginAfter) : computeBlockDirectionMargins(containingBlock, marginBefore, marginAfter);
-        computedValues.margins.before = shouldFlipBeforeAfter ? marginAfter : marginBefore;
-        computedValues.margins.after = shouldFlipBeforeAfter ? marginBefore : marginAfter;
-    };
-    computeMargins();
-
-    // WinIE quirk: The <html> block always fills the entire canvas in quirks mode. The <body> always fills the
-    // <html> block in quirks mode. Only apply this quirk if the block is normal flow and no height
-    // is specified. When we're printing, we also need this quirk if the body or root has a percentage 
-    // height since we don't set a height in RenderView when we're printing. So without this quirk, the 
-    // height has nothing to be a percentage of, and it ends up being 0. That is bad.
+LayoutUnit RenderBox::logicalHeightStretchedToViewportIfNeeded(LayoutUnit logicalHeight) const
+{
     auto paginatedContentNeedsBaseHeight = [&] {
-        if (!documentState().printing || !computedLogicalHeight.isPercentOrCalculated() || isInline())
+        if (!documentState().printing || !style().logicalHeight().isPercentOrCalculated() || isInline())
             return false;
         if (isDocumentElementRenderer())
             return true;
         auto* documentElementRenderer = document().documentElement()->renderer();
-        return isBody() && parent.ptr() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
+        return isBody() && parent() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
     };
-    if (stretchesToViewport() || paginatedContentNeedsBaseHeight()) {
-        auto margins = collapsedMarginBefore() + collapsedMarginAfter();
-        auto visibleHeight = protect(view())->pageOrViewLogicalHeight();
-        if (isDocumentElementRenderer())
-            computedValues.extent = std::max(computedValues.extent, visibleHeight - margins);
-        else if (CheckedPtr parentBox = dynamicDowncast<RenderBox>(parent)) {
-            auto marginsBordersPadding = margins + parentBox->marginBefore(parentBox->writingMode()) + parentBox->marginAfter(parentBox->writingMode()) + parentBox->borderAndPaddingLogicalHeight();
-            computedValues.extent = std::max(computedValues.extent, visibleHeight - marginsBordersPadding);
-        }
+    if (!stretchesToViewport() && !paginatedContentNeedsBaseHeight())
+        return logicalHeight;
+
+    auto margins = collapsedMarginBefore() + collapsedMarginAfter();
+    auto visibleHeight = protect(view())->pageOrViewLogicalHeight();
+    if (isDocumentElementRenderer())
+        return std::max(logicalHeight, visibleHeight - margins);
+    if (CheckedPtr parentBox = dynamicDowncast<RenderBox>(parent())) {
+        auto marginsBordersPadding = margins + parentBox->marginBefore(parentBox->writingMode()) + parentBox->marginAfter(parentBox->writingMode()) + parentBox->borderAndPaddingLogicalHeight();
+        return std::max(logicalHeight, visibleHeight - marginsBordersPadding);
     }
-    return computedValues;
+    return logicalHeight;
 }
 
 LayoutUnit RenderBox::computeIntrinsicLogicalHeight()
@@ -4082,35 +4094,7 @@ void RenderBox::computeOutOfFlowPositionedLogicalHeight(LogicalExtentComputedVal
     PositionedLayoutConstraints blockConstraints(*this, LogicalBoxAxis::Block);
     blockConstraints.computeInsets();
 
-    // Calculate the used height. See CSS2 § 10.6.4.
-    CheckedRef styleToUse = style();
-    LayoutUnit computedHeight = computedValues.extent;
-    LayoutUnit usedHeight = computeOutOfFlowPositionedLogicalHeightUsing(styleToUse->logicalHeight(), computedHeight, blockConstraints);
-
-    // Clamp by max-height.
-    if (auto logicalMaxHeight = styleToUse->logicalMaxHeight(); !logicalMaxHeight.isNone()) {
-        auto usedMaxHeight = computeOutOfFlowPositionedLogicalHeightUsing(logicalMaxHeight, computedHeight, blockConstraints);
-        if (usedHeight > usedMaxHeight)
-            usedHeight = usedMaxHeight;
-    }
-
-    // Clamp by min-height.
-    if (auto& logicalMinHeight = styleToUse->logicalMinHeight(); logicalMinHeight.isAuto() || !logicalMinHeight.isKnownZero()) {
-        auto usedMinHeight = computeOutOfFlowPositionedLogicalHeightUsing(logicalMinHeight, computedHeight, blockConstraints);
-        if (usedHeight < usedMinHeight)
-            usedHeight = usedMinHeight;
-    }
-
-    // Set the final height value.
-    if (is<RenderTable>(*this)) {
-        // Table content can expand the table beyond the specified height. The out-of-flow constraint
-        // equation can produce a height smaller than content (e.g. height: 100% of a 0px
-        // containing block). In-flow tables don't need this because their logicalHeight
-        // is the accumulated section height and nothing overrides it.
-        usedHeight = std::max(usedHeight, computedValues.extent - blockConstraints.bordersPlusPadding());
-    }
-
-    computedValues.extent = usedHeight + blockConstraints.bordersPlusPadding();
+    computedValues.extent = computeOutOfFlowPositionedUsedLogicalHeight(computedValues.extent, blockConstraints);
 
     // Calculate the position.
     blockConstraints.resolvePosition(computedValues);
@@ -4133,6 +4117,38 @@ void RenderBox::computeOutOfFlowPositionedLogicalHeight(LogicalExtentComputedVal
             }
         }
     }
+}
+
+LayoutUnit RenderBox::computeOutOfFlowPositionedUsedLogicalHeight(LayoutUnit computedHeight, const PositionedLayoutConstraints& blockConstraints) const
+{
+    // Calculate the used height. See CSS2 § 10.6.4.
+    CheckedRef styleToUse = style();
+    LayoutUnit usedHeight = computeOutOfFlowPositionedLogicalHeightUsing(styleToUse->logicalHeight(), computedHeight, blockConstraints);
+
+    // Clamp by max-height.
+    if (auto logicalMaxHeight = styleToUse->logicalMaxHeight(); !logicalMaxHeight.isNone()) {
+        auto usedMaxHeight = computeOutOfFlowPositionedLogicalHeightUsing(logicalMaxHeight, computedHeight, blockConstraints);
+        if (usedHeight > usedMaxHeight)
+            usedHeight = usedMaxHeight;
+    }
+
+    // Clamp by min-height.
+    if (auto& logicalMinHeight = styleToUse->logicalMinHeight(); logicalMinHeight.isAuto() || !logicalMinHeight.isKnownZero()) {
+        auto usedMinHeight = computeOutOfFlowPositionedLogicalHeightUsing(logicalMinHeight, computedHeight, blockConstraints);
+        if (usedHeight < usedMinHeight)
+            usedHeight = usedMinHeight;
+    }
+
+    // Set the final height value.
+    if (is<RenderTable>(*this)) {
+        // Table content can expand the table beyond the specified height. The out-of-flow constraint
+        // equation can produce a height smaller than content (e.g. height: 100% of a 0px
+        // containing block). In-flow tables don't need this because their logicalHeight
+        // is the accumulated section height and nothing overrides it.
+        usedHeight = std::max(usedHeight, computedHeight - blockConstraints.bordersPlusPadding());
+    }
+
+    return usedHeight + blockConstraints.bordersPlusPadding();
 }
 
 LayoutUnit RenderBox::computeOutOfFlowPositionedLogicalHeightUsing(const Style::PreferredSize& logicalHeight, LayoutUnit computedHeight, const PositionedLayoutConstraints& blockConstraints) const
