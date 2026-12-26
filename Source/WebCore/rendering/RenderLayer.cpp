@@ -6943,8 +6943,10 @@ void RenderLayer::styleChanged(Style::Difference diff, const Style::ComputedStyl
         if (CheckedPtr scrollableArea = m_scrollableArea) {
             if (oldStyle->writingMode() != renderer().style().writingMode())
                 scrollableArea->invalidateScrollCornerRect({ });
-            if (visibilityChanged || oldStyle->isOverflowVisible() != renderer().style().isOverflowVisible())
-                scrollableArea->computeHasCompositedScrollableOverflow(diff <= Style::DifferenceResult::RepaintLayer ? LayoutUpToDate::Yes : LayoutUpToDate::No);
+            if (visibilityChanged || oldStyle->isOverflowVisible() != renderer().style().isOverflowVisible()) {
+                bool layoutUpToDate = diff <= Style::DifferenceResult::RepaintLayer && !scrollableArea->scrollDimensionsDirty();
+                scrollableArea->computeHasCompositedScrollableOverflow(layoutUpToDate ? LayoutUpToDate::Yes : LayoutUpToDate::No);
+            }
         }
 
         if (oldStyle->isOverflowVisible() != renderer().style().isOverflowVisible())
