@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<style>
+body {
+    margin: 0;
+}
+.root {
+    writing-mode: vertical-rl;
+    margin: 50px;
+    border: 1px solid black;
+    height: 350px;
+}
+.box {
+    margin: 50px;
+    width: 200px;
+    height: 150px;
+    background-color: blue;
+}
+</style>
+<!-- A vertical-rl box inside horizontal content places its content from its right edge, which its layout determines. -->
+<div class="root" style="width: 400px"><div class="box" id="grows"></div></div>
+<div class="root" style="width: fit-content"><div class="box" id="moves"></div><div class="box" id="widens"></div></div>
+<div class="root" id="scroller" style="width: 400px; overflow: hidden"><div class="box"></div><div class="box"></div><div class="box" id="scrolled"></div></div>
+<pre id="log"></pre>
+<script>
+window.testRunner?.dumpAsText();
+
+function parseRepaintRects(text)
+{
+    return [...text.matchAll(/\(rect ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)\)/g)].map(match => {
+        const [x, y, width, height] = match.slice(1).map(Number);
+        return { x, y, width, height };
+    });
+}
+
+function isRepainted(repaintRects, area)
+{
+    return repaintRects.some(rect => area.x >= rect.x && area.x + area.width <= rect.x + rect.width && area.y >= rect.y && area.y + area.height <= rect.y + rect.height);
+}
+
+function trackRepaints(mutation)
+{
+    document.body.offsetHeight;
+    internals.startTrackingRepaints();
+    mutation();
+    document.body.offsetHeight;
+    const repaintRects = parseRepaintRects(internals.repaintRectsAsText());
+    internals.stopTrackingRepaints();
+    return repaintRects;
+}
+
+const results = [];
+function check(condition, description)
+{
+    results.push((condition ? "PASS: " : "FAIL: ") + description);
+}
+
+const grows = document.getElementById("grows");
+const oldGrowsRect = grows.getBoundingClientRect();
+let repaintRects = trackRepaints(() => grows.style.height = "160px");
+const newGrowsRect = grows.getBoundingClientRect();
+check(isRepainted(repaintRects, { x: newGrowsRect.x, y: oldGrowsRect.bottom, width: newGrowsRect.width, height: newGrowsRect.bottom - oldGrowsRect.bottom }), "The area a box grows into inside a vertical-rl box of fixed size is repainted.");
+
+const moves = document.getElementById("moves");
+const oldMovesRect = moves.getBoundingClientRect();
+repaintRects = trackRepaints(() => document.getElementById("widens").style.width = "260px");
+const newMovesRect = moves.getBoundingClientRect();
+check(newMovesRect.x - oldMovesRect.x == 60, "Widening the last box of a fit-content vertical-rl box moves its first box to the right.");
+check(isRepainted(repaintRects, { x: oldMovesRect.right, y: newMovesRect.y, width: newMovesRect.right - oldMovesRect.right, height: newMovesRect.height }), "The area the first box moved into is repainted.");
+
+function checkGrowth(box, newHeight, description)
+{
+    const oldRect = box.getBoundingClientRect();
+    const repaintRects = trackRepaints(() => box.style.height = newHeight);
+    const newRect = box.getBoundingClientRect();
+    check(isRepainted(repaintRects, { x: newRect.x, y: oldRect.bottom, width: newRect.width, height: newRect.bottom - oldRect.bottom }), description);
+}
+
+document.getElementById("scroller").scrollLeft = -400;
+checkGrowth(document.getElementById("scrolled"), "160px", "The area a box grows into inside a scrolled vertical-rl box is repainted.");
+
+document.getElementById("log").textContent = results.join("\n");
+</script>

@@ -1019,6 +1019,9 @@ void RenderObject::repaintUsingContainer(SingleThreadWeakPtr<const RenderLayerMo
 
     propagateRepaintToParentWithOutlineAutoIfNeeded(*checkedRepaintContainer, r);
 
+    if (protect(layoutContext())->deferRepaint(*checkedRepaintContainer, r, clipRepaintToLayer))
+        return;
+
     if (repaintContainer->hasFilter()) {
         if (CheckedPtr layer = repaintContainer->layer(); layer && layer->requiresFullLayerImageForFilters()) {
             // The full repaint rect of a RenderBox is its visual overflow, which already includes the filter outsets.
@@ -1073,6 +1076,9 @@ void RenderObject::issueRepaint(std::optional<LayoutRect> partialRepaintRect, Cl
         requestCanvasPaintEventIfNeeded(*this, repaintContainer.renderer.get());
         return;
     }
+
+    if (CheckedPtr deferredRepaintContainer = layoutContext().deferredRepaintContainer(*this, repaintContainer.renderer.get()))
+        repaintContainer.renderer = deferredRepaintContainer.get();
 
     LayoutRect repaintRect;
 

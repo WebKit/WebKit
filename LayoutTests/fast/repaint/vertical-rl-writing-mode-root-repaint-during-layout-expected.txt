@@ -1,0 +1,4 @@
+PASS: The area a box grows into inside a vertical-rl box of fixed size is repainted.
+PASS: Widening the last box of a fit-content vertical-rl box moves its first box to the right.
+PASS: The area the first box moved into is repainted.
+PASS: The area a box grows into inside a scrolled vertical-rl box is repainted.

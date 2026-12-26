@@ -1245,6 +1245,9 @@ LayoutSize RenderBox::cachedSizeForOverflowClip() const
 
 bool RenderBox::applyCachedClipAndScrollPosition(RepaintRects& rects, const RenderLayerModelObject* container, const VisibleRectContext& context) const
 {
+    if (this == container && writingMode().isBlockFlipped() && layoutContext().isDeferringRepaints(*this))
+        return true;
+
     blockStartRelativeToPhysical(rects);
 
     if (context.options.contains(VisibleRectContext::Option::ApplyCompositedContainerScrolls) || this != container || !usesCompositedScrolling())
@@ -2172,6 +2175,15 @@ void RenderBox::repaintDuringLayoutIfMoved(const LayoutRect& oldRect)
         m_borderBoxRectInContainer = newRect;
         repaint();
     }
+}
+
+void RenderBox::repaintDeferredRect(const RenderLayerModelObject* repaintContainer, const LayoutRect& rect, ClipRepaintToLayer clipRepaintToLayer) const
+{
+    auto context = visibleRectContextForRepaint();
+    auto rects = RepaintRects { rect };
+    if (hasNonVisibleOverflow() && !applyCachedClipAndScrollPosition(rects, repaintContainer, context))
+        return;
+    repaintUsingContainer(repaintContainer, computeRects(rects, repaintContainer, context).clippedOverflowRect, clipRepaintToLayer, RepaintRectIsPartial::Yes);
 }
 
 void RenderBox::updateLogicalWidth()

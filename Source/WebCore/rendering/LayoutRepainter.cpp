@@ -26,8 +26,12 @@
 #include "config.h"
 #include "LayoutRepainter.h"
 
+#include "LocalFrameViewLayoutContext.h"
+#include "RenderBox.h"
 #include "RenderElement.h"
+#include "RenderLayer.h"
 #include "RenderLayerModelObject.h"
+#include "RenderObjectInlines.h"
 
 namespace WebCore {
 
@@ -37,19 +41,59 @@ LayoutRepainter::LayoutRepainter(RenderElement& renderer, std::optional<CheckFor
     , m_forceFullRepaint(shouldAlwaysIssueFullRepaint && *shouldAlwaysIssueFullRepaint == ShouldAlwaysIssueFullRepaint::Yes)
     , m_repaintOutlineBounds(repaintOutlineBounds)
 {
-    if (!m_checkForRepaint)
+    CheckedRef layoutContext = m_renderer->layoutContext();
+    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+    auto defersRepaintsOfContent = box && box->isWritingModeRoot() && box->writingMode().isBlockFlipped() && !layoutContext->needsFullRepaint();
+    if (!m_checkForRepaint && !defersRepaintsOfContent)
         return;
 
-    m_repaintContainer = m_renderer->containerForRepaint().renderer;
-    m_oldRects = m_renderer->rectsForRepaintingAfterLayout(protect(m_repaintContainer).get(), m_repaintOutlineBounds);
+    CheckedPtr repaintContainer = m_renderer->containerForRepaint().renderer;
+    if (CheckedPtr deferredRepaintContainer = layoutContext->deferredRepaintContainer(m_renderer, repaintContainer.get()))
+        m_repaintContainer = deferredRepaintContainer.get();
+    else
+        m_repaintContainer = repaintContainer;
+
+    if (m_checkForRepaint)
+        m_oldRects = m_renderer->rectsForRepaintingAfterLayout(protect(m_repaintContainer).get(), m_repaintOutlineBounds);
+
+    if (defersRepaintsOfContent && layoutContext->startDeferringRepaints(*box, repaintContainer.get())) {
+        m_defersRepaintsOfContent = true;
+        m_borderBoxSizeBeforeLayout = box->borderBoxSize();
+    }
+}
+
+LayoutRepainter::~LayoutRepainter()
+{
+    issueDeferredRepaints();
+}
+
+auto LayoutRepainter::issueDeferredRepaints() -> ContentMoved
+{
+    if (!std::exchange(m_defersRepaintsOfContent, false))
+        return ContentMoved::No;
+
+    CheckedRef root = downcast<RenderBox>(m_renderer);
+    auto deferredRepaints = protect(root->layoutContext())->stopDeferringRepaints(root);
+    // The content is placed from the right or bottom edge, so a size change moves all of it.
+    if (root->borderBoxSize() != m_borderBoxSizeBeforeLayout) {
+        if (root->hasSelfPaintingLayer())
+            protect(root->layer())->setRepaintStatus(RepaintStatus::NeedsFullRepaint);
+        return ContentMoved::Yes;
+    }
+
+    CheckedPtr repaintContainer = m_repaintContainer ? m_repaintContainer.get() : &root->view();
+    for (auto& deferredRepaint : deferredRepaints)
+        root->repaintDeferredRect(repaintContainer.get(), deferredRepaint.rect, deferredRepaint.clipRepaintToLayer);
+    return ContentMoved::No;
 }
 
 bool LayoutRepainter::repaintAfterLayout()
 {
+    auto contentMoved = issueDeferredRepaints();
     if (!m_checkForRepaint)
         return false;
 
-    auto requiresFullRepaint = m_forceFullRepaint || m_renderer->selfNeedsLayout() ? RequiresFullRepaint::Yes : RequiresFullRepaint::No;
+    auto requiresFullRepaint = m_forceFullRepaint || contentMoved == ContentMoved::Yes || m_renderer->selfNeedsLayout() ? RequiresFullRepaint::Yes : RequiresFullRepaint::No;
     // Outline bounds are not used if we're doing a full repaint.
     auto newRects = m_renderer->rectsForRepaintingAfterLayout(protect(m_repaintContainer).get(), (requiresFullRepaint == RequiresFullRepaint::Yes) ? RepaintOutlineBounds::No : m_repaintOutlineBounds);
     return m_renderer->repaintAfterLayoutIfNeeded(m_repaintContainer.get(), requiresFullRepaint, m_oldRects, newRects);
