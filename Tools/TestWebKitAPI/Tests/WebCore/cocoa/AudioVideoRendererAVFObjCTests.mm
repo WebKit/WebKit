@@ -37,6 +37,7 @@
 #include <wtf/RunLoop.h>
 
 #include <pal/cf/CoreMediaSoftLink.h>
+#include <pal/cf/VideoToolboxSoftLink.h>
 
 using namespace WebCore;
 
@@ -60,6 +61,42 @@ static RetainPtr<CMSampleBufferRef> createVideoSampleBuffer()
         return nullptr;
 
     return adoptCF(rawSampleBuffer);
+}
+
+// Encodes a single H.264 key frame, so the renderer gets a compressed sample it has to decode, as with
+// real MSE content, rather than an already decoded one.
+static RetainPtr<CMSampleBufferRef> createCompressedVideoSampleBuffer()
+{
+    constexpr int32_t width = 128;
+    constexpr int32_t height = 128;
+
+    CVPixelBufferRef rawPixelBuffer = nullptr;
+    if (CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nullptr, &rawPixelBuffer))
+        return nullptr;
+    RetainPtr pixelBuffer = adoptCF(rawPixelBuffer);
+
+    VTCompressionSessionRef rawSession = nullptr;
+    if (PAL::VTCompressionSessionCreate(kCFAllocatorDefault, width, height, kCMVideoCodecType_H264, nullptr, nullptr, nullptr, nullptr, nullptr, &rawSession))
+        return nullptr;
+    RetainPtr session = adoptCF(rawSession);
+
+    const void* keys[] = { PAL::kVTEncodeFrameOptionKey_ForceKeyFrame };
+    const void* values[] = { kCFBooleanTrue };
+    RetainPtr frameProperties = adoptCF(CFDictionaryCreate(kCFAllocatorDefault, keys, values, std::size(keys), &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+
+    __block RetainPtr<CMSampleBufferRef> encodedSampleBuffer;
+    OSStatus status = PAL::VTCompressionSessionEncodeFrameWithOutputHandler(session.get(), pixelBuffer.get(), PAL::kCMTimeZero, PAL::kCMTimeInvalid, frameProperties.get(), nullptr, ^(OSStatus outputStatus, VTEncodeInfoFlags, CMSampleBufferRef sampleBuffer) {
+        if (!outputStatus && sampleBuffer)
+            encodedSampleBuffer = sampleBuffer;
+    });
+    // Waits until the output handler has been called for every submitted frame.
+    if (!status)
+        status = PAL::VTCompressionSessionCompleteFrames(session.get(), PAL::kCMTimeInvalid);
+    PAL::VTCompressionSessionInvalidate(session.get());
+
+    if (status)
+        return nullptr;
+    return encodedSampleBuffer;
 }
 
 static RetainPtr<CMSampleBufferRef> createAudioSampleBuffer()
@@ -127,7 +164,16 @@ public:
         renderer->enqueueSample(*videoTrackId, MediaSampleAVFObjC::create(sampleBuffer.get(), 0), { });
     }
 
+    void enqueueCompressedVideoSample()
+    {
+        if (!compressedSampleBuffer)
+            compressedSampleBuffer = createCompressedVideoSampleBuffer();
+        ASSERT_TRUE(compressedSampleBuffer);
+        renderer->enqueueSample(*videoTrackId, MediaSampleAVFObjC::create(compressedSampleBuffer.get(), 0), { });
+    }
+
     RefPtr<AudioVideoRenderer> renderer;
+    RetainPtr<CMSampleBufferRef> compressedSampleBuffer;
     std::optional<AudioVideoRenderer::TrackIdentifier> videoTrackId;
     int flushToResumeCount { 0 };
     int errorCount { 0 };
@@ -227,6 +273,54 @@ TEST_F(AudioVideoRendererAVFObjCTest, AlreadyDecodedVideoSampleIsDisplayedWithou
 
     renderer->flushTrack(*videoTrackId);
     Util::runFor(0.1_s);
+    EXPECT_EQ(errorCount, 0);
+}
+
+// A decompression session that started before the content became protected stays in use, so
+// restaging the same renderer must not request a flush (webkit.org/b/327136). The sample has to be
+// compressed: an already decoded one never reports compressed rendering, so it can't catch the bug.
+TEST_F(AudioVideoRendererAVFObjCTest, NoFlushOnVisibilityCycleWhenDecompressionSessionPredatesProtectedContent)
+{
+    ASSERT_TRUE(videoTrackId.has_value());
+
+    // Answer a flush request the way MSE does: flush, then enqueue from the last key frame again.
+    int handledFlushCount = 0;
+    auto flushAndReenqueueIfRequested = [&] {
+        if (flushToResumeCount == handledFlushCount)
+            return;
+        handledFlushCount = flushToResumeCount;
+        renderer->flush();
+        enqueueCompressedVideoSample();
+        Util::runFor(0.1_s);
+    };
+
+    renderer->setPreferences({ VideoRendererPreference::PrefersDecompressionSession });
+    renderer->renderingCanBeAcceleratedChanged(true);
+    Util::runFor(0.1_s);
+    EXPECT_EQ(flushToResumeCount, 0);
+
+    // Unprotected and compressed, so this creates the decompression session.
+    enqueueCompressedVideoSample();
+    Util::runFor(0.1_s);
+    EXPECT_EQ(flushToResumeCount, 0);
+
+    renderer->setHasProtectedVideoContent(true);
+    Util::runFor(0.1_s);
+    EXPECT_EQ(flushToResumeCount, 0);
+    flushAndReenqueueIfRequested();
+
+    // A page visibility change: the layer is hidden, then shown again.
+    for (int cycle = 0; cycle < 2; ++cycle) {
+        renderer->renderingCanBeAcceleratedChanged(false);
+        Util::runFor(0.1_s);
+        flushAndReenqueueIfRequested();
+
+        renderer->renderingCanBeAcceleratedChanged(true);
+        Util::runFor(0.1_s);
+        flushAndReenqueueIfRequested();
+    }
+
+    EXPECT_EQ(flushToResumeCount, 0);
     EXPECT_EQ(errorCount, 0);
 }
 

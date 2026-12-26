@@ -263,6 +263,7 @@ private:
     NODELETE bool isUsingDecompressionSession() const;
     NODELETE bool isReceivingDecodedSamples() const;
     NODELETE bool willUseDecompressionSessionIfNeeded() const;
+    NODELETE bool isRenderingCompressedVideo(bool hasRenderer) const;
 
     void sizeWillChangeAtTime(const MediaTime&, const FloatSize&);
     void flushPendingSizeChanges();
