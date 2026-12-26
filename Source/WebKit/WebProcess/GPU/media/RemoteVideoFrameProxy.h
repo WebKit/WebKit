@@ -99,8 +99,6 @@ private:
 #endif
 };
 
-TextStream& operator<<(TextStream&, const RemoteVideoFrameProxy::Properties&);
-
 }
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebKit::RemoteVideoFrameProxy)

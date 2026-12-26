@@ -139,18 +139,5 @@ Ref<WebCore::VideoFrame> RemoteVideoFrameProxy::clone()
     return adoptRef(*new RemoteVideoFrameProxy(cloneConstructor, *this));
 }
 
-TextStream& operator<<(TextStream& ts, const RemoteVideoFrameProxy::Properties& properties)
-{
-    ts << "{ presentationTime="_s << properties.presentationTime
-        << ", isMirrored=" << properties.isMirrored
-        << ", rotation=" << static_cast<int>(properties.rotation)
-        << ", size=" << properties.size
-        << ", pixelFormat=" << properties.pixelFormat
-        << ", shouldIgnoreAlpha=" << properties.shouldIgnoreAlpha
-        << ", hasPremultipliedAlpha=" << properties.hasPremultipliedAlpha
-        << " }";
-    return ts;
-}
-
 }
 #endif
