@@ -7422,6 +7422,7 @@ void SpeculativeJIT::compileStringEquality(
 
     // length >= wordSize: compare a pointer-sized word at a time, walking backwards.
     longString.link(this);
+    trueCase.append(branchPtr(Equal, leftTempGPR, rightTempGPR));
     Label wordLoop = label();
     sub32(TrustedImm32(wordSize), lengthGPR);
     loadPtr(BaseIndex(leftTempGPR, lengthGPR, TimesOne), leftTemp2GPR);

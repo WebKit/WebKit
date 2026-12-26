@@ -23844,7 +23844,7 @@ IGNORE_CLANG_WARNINGS_END
         // byteLength >= wordSize: compare a word at a time, walking backwards.
         m_out.appendTo(wordLoopPreheader, wordLoop);
         ValueFromBlock wordIndexAtStart = m_out.anchor(byteLength);
-        m_out.jump(wordLoop);
+        m_out.branch(m_out.equal(leftData, rightData), unsure(trueCase), unsure(wordLoop));
 
         m_out.appendTo(wordLoop, wordsEqual);
         LValue wordIndexAtLoopTop = m_out.phi(Int32, wordIndexAtStart);
