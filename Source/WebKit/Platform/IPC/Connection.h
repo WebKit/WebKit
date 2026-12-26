@@ -318,30 +318,15 @@ public:
         WTF_MAKE_NONCOPYABLE(MessageDispatchScope);
         WTF_FORBID_HEAP_ALLOCATION;
     public:
-        explicit MessageDispatchScope(const Connection& connection)
-            : m_connection(connection)
-            , m_previous(std::exchange(s_current, this))
-        {
-        }
-
-        ~MessageDispatchScope()
-        {
-            RELEASE_ASSERT(s_current == this);
-            s_current = m_previous;
-        }
+        // Out of line, since InstallAPI can't verify an exported thread_local.
+        explicit MessageDispatchScope(const Connection&);
+        ~MessageDispatchScope();
 
         bool didReceiveInvalidMessage() const { return m_didReceiveInvalidMessage; }
 
         // The innermost scope for `connection` on the current thread, or null if this thread is
         // not dispatching a message for it.
-        static MessageDispatchScope* currentFor(const Connection& connection)
-        {
-            for (auto* scope = s_current; scope; scope = scope->m_previous) {
-                if (&scope->m_connection == &connection)
-                    return scope;
-            }
-            return nullptr;
-        }
+        static MessageDispatchScope* currentFor(const Connection&);
 
     private:
         friend class Connection;
@@ -351,8 +336,6 @@ public:
         SUPPRESS_UNCOUNTED_MEMBER const Connection& m_connection;
         MessageDispatchScope* const m_previous;
         bool m_didReceiveInvalidMessage { false };
-
-        static thread_local MessageDispatchScope* s_current;
     };
 
     using Handle = ConnectionHandle;
@@ -673,7 +656,6 @@ public:
 
 private:
     Connection(Identifier&&, bool isServer, ThreadQOS = ThreadQOS::Default);
-    Connection();
     void platformInitialize(Identifier&&);
     NODELETE bool platformPrepareForOpen();
     void platformOpen();
@@ -772,7 +754,6 @@ private:
     // Can be called on any thread.
     void enqueueIncomingMessage(UniqueRef<Decoder>) WTF_REQUIRES_LOCK(m_incomingMessagesLock);
     void dispatchIncomingMessageWork(Function<void()>&&) WTF_REQUIRES_LOCK(m_incomingMessagesLock);
-    size_t incomingMessagesDispatchingBatchSize() const;
     CompletionHandler<void(Connection*, std::unique_ptr<Decoder>&&)> takeAsyncReplyHandlerWithDispatcherWithLockHeld(AsyncReplyID);
 
     NODELETE Timeout timeoutRespectingIgnoreTimeoutsForTesting(Timeout) const;

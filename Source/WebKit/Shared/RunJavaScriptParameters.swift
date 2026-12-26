@@ -23,7 +23,7 @@
 
 #if compiler(>=6.4) && HAVE_NEW_CODABLE
 
-import WebKit_Internal
+import WebKitShared_Internal
 
 extension WebKit.RunJavaScriptParameters {
     struct JavaScriptArgument: ~Copyable {

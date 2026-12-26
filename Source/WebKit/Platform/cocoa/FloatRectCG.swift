@@ -25,7 +25,12 @@
 
 import Foundation
 import WebCore_Private
+// Compiled into both WebKit and WebKitShared.
+#if canImport(WebKitShared_Internal)
+import WebKitShared_Internal // FIXME: This shouldn't be needed
+#else
 import WebKit_Internal // FIXME: This shouldn't be needed
+#endif
 
 extension CGRect {
     /// Creates a `CGRect` from a `FloatRect`.

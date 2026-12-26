@@ -649,7 +649,7 @@ static void populateSandboxInitializationParameters(SandboxInitializationParamet
     // app bundle by a spade Performance build, or a development install) is not covered by the
     // system-framework or Cryptex file-map-executable sandbox grants, so the soft-linked
     // libWebKitSwift.dylib cannot be mapped. Signal this relocated case to the sandbox so it can
-    // allow mapping that one dylib; shipping root and Cryptex installs are unaffected.
+    // allow mapping it and the frameworks it links; shipping root and Cryptex installs are unaffected.
     bool isRelocatedFramework = !bundlePath.startsWith("/System/Library/Frameworks"_s);
     if (isRelocatedFramework)
         bundlePath = webKit2BundleSingleton().bundlePath.stringByDeletingLastPathComponent;

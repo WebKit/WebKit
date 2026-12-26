@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+
 #include "WebKitSharedExportMacros.h"
 #include <WebCore/PlatformLocale.h>
 #include <wtf/Forward.h>
@@ -73,3 +75,5 @@ private:
 };
 
 }
+
+#endif // ENABLE(WK_WEB_EXTENSIONS)

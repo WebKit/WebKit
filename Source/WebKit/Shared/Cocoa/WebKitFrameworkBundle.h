@@ -32,10 +32,11 @@ OBJC_CLASS NSBundle;
 
 namespace WebKit {
 
-// Finds WebKit's bundle without naming a UI process class such as WKWebView.
+// WebKit.framework's bundle. Shared/ code is in WebKitShared.framework, so this looks next to it.
 WEBKIT_SHARED_EXPORT RetainPtr<NSBundle> webKitFrameworkBundle();
 
-// The path of WebKit's image. Unlike webKitFrameworkBundle(), it does no NSBundle work, which process launch avoids.
-const char* webKitFrameworkImagePath();
+// The path of the image that holds Shared/ code. Unlike webKitFrameworkBundle(), it does no NSBundle work, which
+// process launch avoids.
+const char* webKitSharedImagePath();
 
 } // namespace WebKit

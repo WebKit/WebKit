@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include "WebTouchEvent.h"
 
 #if PLATFORM(IOS_FAMILY) && defined(__OBJC__)
@@ -60,7 +61,7 @@ class NativeWebTouchEvent : public WebTouchEvent {
 public:
 #if PLATFORM(IOS_FAMILY)
 #if defined(__OBJC__)
-    static Ref<NativeWebTouchEvent> create(const WKTouchEvent&, UIKeyModifierFlags);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebTouchEvent> create(const WKTouchEvent&, UIKeyModifierFlags);
 #endif
 #elif PLATFORM(GTK)
     static Ref<NativeWebTouchEvent> create(GdkEvent*, Vector<WebPlatformTouchPoint>&&);
@@ -119,7 +120,7 @@ private:
 #endif // ENABLE(TOUCH_EVENTS)
 
 #if PLATFORM(IOS_FAMILY) && defined(__OBJC__)
-OptionSet<WebEventModifier> webEventModifierFlags(UIKeyModifierFlags);
+WEBKIT_SHARED_EXPORT OptionSet<WebEventModifier> webEventModifierFlags(UIKeyModifierFlags);
 #endif
 
 } // namespace WebKit

@@ -27,6 +27,7 @@
 #pragma once
 
 #include "WebEvent.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/DoublePoint.h>
 
 namespace WebCore {
@@ -158,7 +159,7 @@ public:
 
     // Deep copy, including the coalesced and predicted events. Callers that mutate an event they
     // did not create must copy first, since events are now shared rather than copied by value.
-    Ref<WebTouchEvent> copy() const;
+    WEBKIT_SHARED_EXPORT Ref<WebTouchEvent> copy() const;
 
     const Vector<WebPlatformTouchPoint>& touchPoints() const LIFETIME_BOUND { return m_data.touchPoints; }
 
@@ -170,7 +171,7 @@ public:
 
     WebCore::DoublePoint position() const { return m_data.position; }
 
-    void transformToRemoteFrameCoordinates(const WebCore::RemoteFrameGeometryTransformer&);
+    WEBKIT_SHARED_EXPORT void transformToRemoteFrameCoordinates(const WebCore::RemoteFrameGeometryTransformer&);
 
     bool isPotentialTap() const { return m_data.isPotentialTap; }
 
@@ -181,7 +182,7 @@ public:
     bool canPreventNativeGestures() const { return m_data.canPreventNativeGestures; }
     void setCanPreventNativeGestures(bool canPreventNativeGestures) { m_data.canPreventNativeGestures = canPreventNativeGestures; }
 
-    bool allTouchPointsAreReleased() const;
+    WEBKIT_SHARED_EXPORT bool allTouchPointsAreReleased() const;
 
     const WebTouchEventData& touchData() const LIFETIME_BOUND { return m_data; }
 

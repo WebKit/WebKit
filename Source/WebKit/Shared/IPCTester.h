@@ -36,6 +36,7 @@
 #include "StreamConnectionWorkQueue.h"
 #include "StreamMessageReceiver.h"
 #include "StreamServerConnection.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SharedMemory.h>
 #include <atomic>
 #include <wtf/HashMap.h>
@@ -53,7 +54,7 @@ class IPCTesterReceiver;
 struct TestParameter;
 
 // Main test interface for initiating various IPC test activities.
-class IPCTester final : public IPC::MessageReceiver, public RefCounted<IPCTester> {
+class WEBKIT_SHARED_EXPORT IPCTester final : public IPC::MessageReceiver, public RefCounted<IPCTester> {
 public:
     static Ref<IPCTester> create();
     ~IPCTester();
@@ -106,12 +107,17 @@ private:
     // Receives the messages that the IPC testing API sends to IPCTesterReceiver in this process, which,
     // unlike WebContent's, can be sent malformed messages without crashing.
 #if ENABLE(IPC_TESTING_SWIFT)
-    std::unique_ptr<IPCTesterReceiver> m_receiverForSwiftTypesTesting;
+    RefPtr<IPC::MessageReceiver> m_receiverForSwiftTypesTesting;
 #else
     RefPtr<IPCTesterReceiver> m_receiverForSwiftTypesTesting;
 #endif
     RefPtr<IPC::MessageReceiver> m_threadSafeReceiverForSwiftTypesTesting;
 };
+
+#if ENABLE(IPC_TESTING_SWIFT)
+// Creates a Swift IPCTesterReceiver, for code that can't use WebKitShared's Swift. The result keeps it alive.
+WEBKIT_SHARED_EXPORT Ref<IPC::MessageReceiver> createSwiftIPCTesterReceiver();
+#endif
 
 #endif
 

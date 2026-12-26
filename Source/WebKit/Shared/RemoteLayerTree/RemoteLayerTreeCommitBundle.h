@@ -30,6 +30,7 @@
 #include "RemoteLayerTreeTransaction.h"
 #include "RemoteScrollingCoordinatorTransaction.h"
 #include "TransactionID.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/Color.h>
 #include <WebCore/FixedContainerEdges.h>
 #include <WebCore/FrameIdentifier.h>
@@ -58,7 +59,7 @@ struct PageData {
     uint64_t renderTreeSize { 0 };
 
 #if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
+    WEBKIT_SHARED_EXPORT String description() const;
 #endif
 };
 
@@ -102,7 +103,7 @@ struct MainFrameData {
 #endif
 
 #if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
+    WEBKIT_SHARED_EXPORT String description() const;
 #endif
 };
 
@@ -122,7 +123,7 @@ struct RemoteLayerTreeCommitBundle {
     Vector<std::pair<WebCore::FrameIdentifier, WebCore::FixedContainerEdges>> fixedContainerEdges;
 
 #if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
+    WEBKIT_SHARED_EXPORT String description() const;
 #endif
 };
 

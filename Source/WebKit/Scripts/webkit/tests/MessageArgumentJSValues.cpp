@@ -30,6 +30,9 @@
 
 #if ENABLE(IPC_TESTING_API)
 
+#include "Decoder.h" // NOLINT
+#include "TestWithSwiftConditionallyMessages.h" // NOLINT
+
 namespace IPC {
 
 std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObject, MessageName name, Decoder& decoder)
@@ -354,11 +357,11 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
     case MessageName::TestWithSwift_TestMessageWithEmptyReplyReply:
         return jsValueForDecodedMessage<MessageName::TestWithSwift_TestMessageWithEmptyReplyReply>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionally_TestAsyncMessage:
-        return jsValueForDecodedMessage<MessageName::TestWithSwiftConditionally_TestAsyncMessage>(globalObject, decoder);
+        return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestAsyncMessage::Arguments>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionally_TestSyncMessage:
-        return jsValueForDecodedMessage<MessageName::TestWithSwiftConditionally_TestSyncMessage>(globalObject, decoder);
+        return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestSyncMessage::Arguments>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionally_TestAsyncMessageReply:
-        return jsValueForDecodedMessage<MessageName::TestWithSwiftConditionally_TestAsyncMessageReply>(globalObject, decoder);
+        return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestAsyncMessageReply::Arguments>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage:
         return jsValueForDecodedMessage<MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage:
@@ -531,9 +534,9 @@ std::optional<JSC::JSValue> jsValueForReplyArguments(JSC::JSGlobalObject* global
     case MessageName::TestWithSwift_TestMessageWithEmptyReply:
         return jsValueForDecodedMessageReply<MessageName::TestWithSwift_TestMessageWithEmptyReply>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionally_TestAsyncMessage:
-        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionally_TestAsyncMessage>(globalObject, decoder);
+        return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestAsyncMessage::ReplyArguments>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionally_TestSyncMessage:
-        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionally_TestSyncMessage>(globalObject, decoder);
+        return jsValueForDecodedArguments<Messages::TestWithSwiftConditionally::TestSyncMessage::ReplyArguments>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage:
         return jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage:

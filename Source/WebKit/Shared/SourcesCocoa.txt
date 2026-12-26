@@ -94,6 +94,7 @@ Shared/Extensions/Cocoa/WebExtensionFrameIdentifierCocoa.mm @nonARC
 Shared/Cocoa/APIDataCocoa.mm @nonARC
 Shared/Cocoa/APIObject.mm @nonARC
 Shared/Cocoa/AccessibilityPreferences.mm @nonARC
+Shared/Cocoa/AutomationKeyIdentity.mm @nonARC
 Shared/Cocoa/AuxiliaryProcessCocoa.mm @nonARC
 Shared/Cocoa/CodeSigning.mm @nonARC
 Shared/Cocoa/CompletionHandlerCallChecker.mm @nonARC
@@ -103,6 +104,7 @@ Shared/Cocoa/DigitalCredentialsRequestValidatorBridge.mm @nonARC
 Shared/Cocoa/EnhancedSecurityLinkUtilities.mm @nonARC
 Shared/Cocoa/InteractionInformationAtPosition.mm @nonARC
 Shared/Cocoa/InteractionInformationRequest.cpp
+Shared/Cocoa/LLVMProfileFilename.mm @nonARC @no-unify // Also compiles into WebKit and WebKitGPUProcess.
 Shared/Cocoa/LibAccessibilitySoftLink.mm @nonARC
 Shared/Cocoa/LoadParametersCocoa.mm @nonARC
 Shared/Cocoa/PathsBlockedForSandboxExtensions.mm @nonARC

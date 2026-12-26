@@ -29,6 +29,7 @@
 
 #import "WKBrowserEngineDefinitions.h"
 #import "WebKeyboardEvent.h"
+#import "WebKitSharedExportMacros.h"
 #import "WebMouseEvent.h"
 #import "WebWheelEvent.h"
 #import <UIKit/UIKit.h>
@@ -39,7 +40,7 @@ OBJC_CLASS WKBEScrollViewScrollUpdate;
 
 namespace WebKit {
 
-class WebIOSEventFactory {
+class WEBKIT_SHARED_EXPORT WebIOSEventFactory {
 public:
     static WebKit::WebKeyboardEventInit createWebKeyboardEvent(::WebEvent *, bool handledByInputMethod);
     static WebKit::WebMouseEventInit createWebMouseEvent(::WebEvent *);

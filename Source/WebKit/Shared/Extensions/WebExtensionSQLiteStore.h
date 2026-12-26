@@ -26,6 +26,8 @@
 
 #pragma once
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+
 #include "WebExtensionSQLiteDatabase.h"
 #include "WebKitSharedExportMacros.h"
 #include <wtf/CompletionHandler.h>
@@ -100,3 +102,5 @@ private:
 };
 
 } // namespace WebKit
+
+#endif // ENABLE(WK_WEB_EXTENSIONS)

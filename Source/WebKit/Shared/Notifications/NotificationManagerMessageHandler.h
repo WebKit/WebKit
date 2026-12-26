@@ -42,7 +42,7 @@ struct NotificationData;
 
 namespace WebKit {
 
-class NotificationManagerMessageHandler : public IPC::MessageReceiver {
+class WEBKIT_SHARED_EXPORT NotificationManagerMessageHandler : public IPC::MessageReceiver {
 public:
     virtual ~NotificationManagerMessageHandler() = default;
 

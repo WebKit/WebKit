@@ -472,7 +472,7 @@ void AuxiliaryProcess::consumeAudioComponentRegistrations(const IPC::SharedBuffe
 bool AuxiliaryProcess::isSystemWebKit()
 {
     static bool isSystemWebKit = []() -> bool {
-        auto imagePath = webKitFrameworkImagePath();
+        auto imagePath = webKitSharedImagePath();
         if (!imagePath)
             return false;
 

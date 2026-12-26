@@ -27,6 +27,7 @@
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/NowPlayingMetadataObserver.h>
 #include <WebCore/PlaybackSessionInterfaceCocoa.h>
 #include <wtf/Observer.h>
@@ -41,10 +42,10 @@ class PlaybackSessionInterfaceLMK final : public WebCore::PlaybackSessionInterfa
     WTF_MAKE_TZONE_ALLOCATED(PlaybackSessionInterfaceLMK);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlaybackSessionInterfaceLMK);
 public:
-    static Ref<PlaybackSessionInterfaceLMK> create(WebCore::PlaybackSessionModel&);
+    WEBKIT_SHARED_EXPORT static Ref<PlaybackSessionInterfaceLMK> create(WebCore::PlaybackSessionModel&);
     ~PlaybackSessionInterfaceLMK();
 
-    WKSLinearMediaPlayer *linearMediaPlayer() const;
+    WEBKIT_SHARED_EXPORT WKSLinearMediaPlayer *linearMediaPlayer() const;
     Type type() const final { return Type::LinearMediaKit; }
     void durationChanged(double) final;
     void currentTimeChanged(double, double) final;

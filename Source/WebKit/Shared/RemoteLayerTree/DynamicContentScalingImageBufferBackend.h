@@ -28,6 +28,7 @@
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
 
 #include "ImageBufferBackendHandleSharing.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageBufferCGBackend.h>
 #include <wtf/TZoneMalloc.h>
@@ -40,7 +41,7 @@ class DynamicContentScalingImageBufferBackend : public WebCore::ImageBufferCGBac
 public:
     size_t memoryCost() const final { return WebCore::ImageBufferBackend::calculateMemoryCost(size(), calculateBytesPerRow(size(), pixelFormat())); }
 
-    static std::unique_ptr<DynamicContentScalingImageBufferBackend> create(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&);
+    WEBKIT_SHARED_EXPORT static std::unique_ptr<DynamicContentScalingImageBufferBackend> create(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&);
 
     DynamicContentScalingImageBufferBackend(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&, WebCore::RenderingMode);
     ~DynamicContentScalingImageBufferBackend();
@@ -59,7 +60,7 @@ public:
     void getPixelBuffer(const WebCore::IntRect&, WebCore::PixelBuffer&) final;
     void putPixelBuffer(const WebCore::PixelBufferSourceView&, const WebCore::IntRect& srcRect, const WebCore::IntPoint& destPoint, WebCore::AlphaPremultiplication destFormat) final;
 
-    std::optional<WebCore::DynamicContentScalingDisplayList> displayList() const;
+    WEBKIT_SHARED_EXPORT std::optional<WebCore::DynamicContentScalingDisplayList> displayList() const;
 protected:
     unsigned bytesPerRow() const final;
     String debugDescription() const final;

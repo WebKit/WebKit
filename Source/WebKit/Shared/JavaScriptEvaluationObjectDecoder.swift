@@ -25,7 +25,7 @@
 
 import Foundation
 import NewCodable
-import WebKit_Internal
+import WebKitShared_Internal
 
 struct JavaScriptEvaluationObjectDecoder<ID: Hashable & Sendable>: ~Escapable {
     typealias FieldDecoder = JavaScriptEvaluationFieldDecoder

@@ -122,6 +122,8 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		0018BF68127952BABB8F005C /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1C7DE100E846E0078DEBC /* JavaScriptCore.framework */; };
+		0030B57ACCE7976D96EAF02C /* ScrollingAccelerationCurve.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D65D195274B8E84009C4101 /* ScrollingAccelerationCurve.h */; };
 		005D158F18E4C4EB00734619 /* _WKFindDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 005D158E18E4C4EB00734619 /* _WKFindDelegate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		00B9661618E24CBA00CE1F88 /* APIFindClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9661518E24CBA00CE1F88 /* APIFindClient.h */; };
 		00B9661A18E25AE100CE1F88 /* FindClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9661818E25AE100CE1F88 /* FindClient.h */; };
@@ -136,40 +138,85 @@
 		0271276998EA5AFDA386AFD7 /* SharedUnifiedSource11-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = BDFEB55811CA36A98B8C8ADF /* SharedUnifiedSource11-nonARC.mm */; };
 		028648C62C3F5A3A00E474D4 /* WebExtensionAPISidePanel.h in Headers */ = {isa = PBXBuildFile; fileRef = 028648C52C3F5A2E00E474D4 /* WebExtensionAPISidePanel.h */; };
 		028D30772C616E8A004F4FC6 /* WebExtensionSidebar.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D30762C616E8A004F4FC6 /* WebExtensionSidebar.h */; };
+		042BD20DFF96B80B292C06AB /* SandboxUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = E19BDA88193686A400B97F57 /* SandboxUtilities.h */; };
 		065456AAA3377BFC19DBD81A /* SharedUnifiedSource3.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1DF9399E704E15A1BE3FA334 /* SharedUnifiedSource3.cpp */; };
+		0B6EA6CCA8E46AF053510D7A /* AutomationKeyIdentity.h in Headers */ = {isa = PBXBuildFile; fileRef = 8B11248A71301DBC17E372E1 /* AutomationKeyIdentity.h */; };
+		0BBC48A72E9AF7996AE8C220 /* WebPreferencesDefaultValues.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CDE73A01F9DA37B00390312 /* WebPreferencesDefaultValues.h */; };
 		0CEE1E2AF19AE8DDF1BEF092 /* GPUProcessUnifiedSource23.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 36BCB8AD45B6B253DB6EA128 /* GPUProcessUnifiedSource23.cpp */; };
+		0DA94EFB14AC1AE8FAAD87B1 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		0E69E4EF7810DADD17AA0E3C /* GPUProcessUnifiedSource13.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F10D8232269F872C8C452ECA /* GPUProcessUnifiedSource13.cpp */; };
+		0F2BB6AC13DC515A29BBF596 /* LaunchServicesDatabaseManager.h in Headers */ = {isa = PBXBuildFile; fileRef = C14D37FC24ACDF45007FF014 /* LaunchServicesDatabaseManager.h */; };
 		118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 14ECC638F4E41DE099524146 /* GPUProcessUnifiedSource4.cpp */; };
+		12E8DB255ADF751924B9649E /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1CC5C100FA1A10078DEBC /* QuartzCore.framework */; };
+		1493252829419A6DD8945C55 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 118BCC232F42CDC30D0C552B /* GPUProcessUnifiedSource14.cpp */; };
 		1610A110753C71FDDF6231D8 /* SharedUnifiedSource3-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 02DC315826537919CA284FA8 /* SharedUnifiedSource3-nonARC.mm */; };
+		16D36D1844DAA80053F66724 /* LayerProperties.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C19EF1A2A6657DA0022B4B3 /* LayerProperties.h */; };
 		1C0B4E0A2F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C0B4E092F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		1C3F6E45DC328A39C0F9DB20 /* GPUProcessUnifiedSource15.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C2A4E3DD51740016A9F7D5E1 /* GPUProcessUnifiedSource15.cpp */; };
 		1C78261863E1C4BB0D1E6D4B /* GPUProcessUnifiedSource2-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9256AAB72EFF690870F1EC5B /* GPUProcessUnifiedSource2-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		1CCE2D7A92BF6DB2226126E9 /* GPUProcessUnifiedSource1.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CE9EF1328ED754313FFBD34C /* GPUProcessUnifiedSource1.cpp */; };
+		1F6E3778603C0BFB0B1A7555 /* XPCUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B9FC5DF28A54373007570E7 /* XPCUtilities.h */; };
+		207D7FB77CE6960D67F4905B /* IPCTester.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B50E9802771F6CF003DAAC4 /* IPCTester.h */; };
+		215735481DF25659EB9C8217 /* VisibleDomain.h in Headers */ = {isa = PBXBuildFile; fileRef = 99C1F05FF13B4A789BDB367F /* VisibleDomain.h */; };
+		219CEF951EEFE91BE3845D72 /* WebExtensionSQLiteDatabase.h in Headers */ = {isa = PBXBuildFile; fileRef = 7D49D11F2D1AA1AE00C6855E /* WebExtensionSQLiteDatabase.h */; };
+		22681DD1038EA2D7C6343166 /* SharedFont.h in Headers */ = {isa = PBXBuildFile; fileRef = 72A3F35A30560F7400E1413C /* SharedFont.h */; };
+		241AF2839EAAA488C0B18872 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		2484592D816A2F5ACCE349B5 /* SharedUnifiedSource2-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = E53D044B57FD27F219FC3156 /* SharedUnifiedSource2-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		24FFAEB65FDBB384E30C046B /* SharedUnifiedSource16-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = B009E2E1E7C15877EAC43A35 /* SharedUnifiedSource16-nonARC.mm */; };
+		265765312218283D5B0FF940 /* NativeWebWheelEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = DF58C6311371AC5800F9A37C /* NativeWebWheelEvent.h */; };
+		287F4523629B2889ED56C53A /* ExtraWebKitSharedSymbolsForTAPI.h in Headers */ = {isa = PBXBuildFile; fileRef = 0712DBE920D94C13D296C94A /* ExtraWebKitSharedSymbolsForTAPI.h */; };
 		29654CBDAB2D66BC82E8C155 /* SharedUnifiedSource4-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 994B312B014F7E5182D5ED5D /* SharedUnifiedSource4-nonARC.mm */; };
 		2968C71E89621D5C2DD8727D /* SharedUnifiedSource13.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EC7677177E4A1D69BE9DB123 /* SharedUnifiedSource13.cpp */; };
+		2A86B0460C0DB8C92CE0BF7C /* BackgroundFetchState.h in Headers */ = {isa = PBXBuildFile; fileRef = 413E5C8E29B0C5F4002F4987 /* BackgroundFetchState.h */; };
+		2D92251F7031A109C341842E /* PCMDaemonConnectionSet.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C6289A827068EC000CF5EC6 /* PCMDaemonConnectionSet.h */; };
+		2E8ACB585C6F39E905673391 /* WebCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1C79A100E7FC50078DEBC /* WebCore.framework */; };
+		30635A09E0781CF745E1D717 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		308440FE035322A468AA38A1 /* LibAccessibilitySoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 489B47712FED6E0100884EE7 /* LibAccessibilitySoftLink.mm */; };
 		313626E4D086DE3EA291B693 /* SharedUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10BCA7F6A0A5A3826F5E8154 /* SharedUnifiedSource7.cpp */; };
 		318982544EBFD956FC35CD02 /* SharedUnifiedSource18.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 12C672714E2917CCF50FC90E /* SharedUnifiedSource18.cpp */; };
+		32FD5E00E7241326ECFD52EE /* WebWheelEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F4000FD2527D69D00E91DA7 /* WebWheelEvent.h */; };
 		35606221FF2E8FBF51F4BA5C /* SharedUnifiedSource14-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8EAC34EB618975FCE9B113CD /* SharedUnifiedSource14-nonARC.mm */; };
 		37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0CC2E549D23647C38F980200 /* GPUProcessUnifiedSource11.cpp */; };
 		37FD35B06D7AB9E58BC68BA9 /* SharedUnifiedSource1-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9F13B3AFDC01E30BE7CBFD89 /* SharedUnifiedSource1-nonARC.mm */; };
+		38C7C9C8608FFB9586D1024E /* WebExtensionSQLiteStore.h in Headers */ = {isa = PBXBuildFile; fileRef = 7D49D1272D1AA1AE00C6855E /* WebExtensionSQLiteStore.h */; };
 		392AD90A712047EB7CA2755F /* SharedUnifiedSource5.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 987625D9D1BF912E61FDF022 /* SharedUnifiedSource5.cpp */; };
+		3FE4EEC58E026B3948099473 /* MediaPlaybackTargetSerialized.h in Headers */ = {isa = PBXBuildFile; fileRef = A1AC99A92ECF0E350011617C /* MediaPlaybackTargetSerialized.h */; };
+		40333D05ECFB08B18912833D /* PathsBlockedForSandboxExtensions.h in Headers */ = {isa = PBXBuildFile; fileRef = E3E844862F9B1D5100ABD79C /* PathsBlockedForSandboxExtensions.h */; };
 		427447D16422BAC7530BD16D /* SharedUnifiedSource5-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D01EE7109EC7B543FEAC4818 /* SharedUnifiedSource5-nonARC.mm */; };
 		458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AEB1EC523CFEE643C92B0F9A /* GPUProcessUnifiedSource21.cpp */; };
 		469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 134D25298E7F5D6A7566F198 /* GPUProcessUnifiedSource6.cpp */; };
+		47FE76A644CAEF83FD5A9649 /* InspectorExtensionTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 99BE3B1625433B9400C6551C /* InspectorExtensionTypes.h */; };
+		4B25FBA99FA0B33024A96737 /* WebExtensionSQLiteStatement.h in Headers */ = {isa = PBXBuildFile; fileRef = 7D49D1252D1AA1AE00C6855E /* WebExtensionSQLiteStatement.h */; };
+		4D30FFC75784DBB394B5CFD8 /* NetworkSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = FA5AAE9A2E6A217A00FE693D /* NetworkSoftLink.mm */; };
+		4DFAEBF8C672EC5F55A36F6B /* TCCSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 44C51843266BE8C3006DD522 /* TCCSoftLink.mm */; };
 		4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */; };
 		530E45BB8CA04B6AA5561F8B /* SharedUnifiedSource15-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B3DA0C8409F0F2E0C9B9E /* SharedUnifiedSource15-nonARC.mm */; };
 		53FD993F11854D7D5BEC7376 /* SharedUnifiedSource2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */; };
+		54C243AC3A1028EA7525CD1F /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		5796FA4E9FE74CF6C05F564A /* WebKitSwiftSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDF1B91A267021D60007EC10 /* WebKitSwiftSoftLink.mm */; };
+		57DCD5B67BF318CF4C40D7DF /* SharedVideoFrame.h in Headers */ = {isa = PBXBuildFile; fileRef = 41DC04F827A816BB008CF968 /* SharedVideoFrame.h */; };
+		5C2F5BED7323235DC7DE1A79 /* AuthenticationChallengeDispositionCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 41A5F7B9226ECF7C00671764 /* AuthenticationChallengeDispositionCocoa.h */; };
+		5CC3EFC1F9FECAE751CD7FD7 /* DefaultWebBrowserChecks.h in Headers */ = {isa = PBXBuildFile; fileRef = 49DAA38D24CBA1BD00793D75 /* DefaultWebBrowserChecks.h */; };
+		5D0147F672D6BC97A4C6B5A4 /* PaymentSetupConfigurationWebKit.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C53DCDE24465BF900A93124 /* PaymentSetupConfigurationWebKit.h */; };
+		6064BD09BC29558A1FA88B66 /* DaemonConnection.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C1579E327172A4900ED5280 /* DaemonConnection.h */; };
 		6367FD7A95960CF49DFBE7A5 /* SharedUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = FCDF4A6A4A5EE63B46AA71A6 /* SharedUnifiedSource2-nonARC.mm */; };
 		64B22F47B35F0C8E0077125B /* GPUProcessUnifiedSource8.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A68E577F4164176F8C237E3B /* GPUProcessUnifiedSource8.cpp */; };
 		65B4461762F8B2C7DA3F99D8 /* SharedUnifiedSource6-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 36E992BFFD4F9710B9991E75 /* SharedUnifiedSource6-nonARC.mm */; };
 		65CC8E8A45AABE161785A9F0 /* GPUProcessUnifiedSource17.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FB246B1F219447D5337EB888 /* GPUProcessUnifiedSource17.cpp */; };
+		66B8998A8ADC01C0500D6E9B /* APIObject.h in Headers */ = {isa = PBXBuildFile; fileRef = BCF04C8C11FF9B7D00F86A58 /* APIObject.h */; };
+		66C2D13061F6A86DBDA6F8A8 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		66DDF0AED471D7CFA5DA180C /* TextExtractionToStringConversion.h in Headers */ = {isa = PBXBuildFile; fileRef = F4217F1C2E8EFF8A0036AAC1 /* TextExtractionToStringConversion.h */; };
+		67EFECD483527CFD6B3ED126 /* WebKitFrameworkBundle.h in Headers */ = {isa = PBXBuildFile; fileRef = E33DDE42EF3F435BBF46E3F8 /* WebKitFrameworkBundle.h */; };
 		67F800E0CB9A548BF2E8C053 /* GPUProcessUnifiedSource5.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5B807A60B678399963E3C02C /* GPUProcessUnifiedSource5.cpp */; };
+		6CE529181C93E344B4A3F312 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCF5068412431861005955AE /* Security.framework */; };
 		6E938F6F2903F0792B0643E8 /* GPUProcessUnifiedSource19.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ABBCFEE3099BF9D5327E438C /* GPUProcessUnifiedSource19.cpp */; };
 		6F238F005E0F908C9B8E5D25 /* SharedUnifiedSource7-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 05937E3C2CB8068658BB75C8 /* SharedUnifiedSource7-nonARC.mm */; };
+		6F7F881C4F29E4BEC2E80A82 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1CC5C100FA1A10078DEBC /* QuartzCore.framework */; };
+		7022402CD2938D23531F7844 /* MediaPlaybackTargetContextSerialized.h in Headers */ = {isa = PBXBuildFile; fileRef = 516E092C2B953EDC00A8C5B0 /* MediaPlaybackTargetContextSerialized.h */; };
 		708080430E1047DDA7BF500B /* GPUProcessUnifiedSource1-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = E00E3490594680E2885E1AC3 /* GPUProcessUnifiedSource1-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		70A26A8B61C1F3C39753018F /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		7394126DE28282EF91A60C2C /* WebCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1C79A100E7FC50078DEBC /* WebCore.framework */; };
 		74F2E9B419FE96E9F7D0B9EC /* GPUProcessUnifiedSource22.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7E100F709FBFDE650C56509E /* GPUProcessUnifiedSource22.cpp */; };
 		74FDED3F50A0F8DE4B628F06 /* GPUProcessUnifiedSource18.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B673207105958B9AE4E97B7A /* GPUProcessUnifiedSource18.cpp */; };
 		7562C96808D55D916F62280E /* SharedUnifiedSource9-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = C13E15A8129E54258A324D62 /* SharedUnifiedSource9-nonARC.mm */; };
@@ -179,27 +226,51 @@
 		7D38DC60B17454DEFFBD3D27 /* GPUProcessUnifiedSource3-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = A57417FA033A5F40CB595F95 /* GPUProcessUnifiedSource3-nonARC.mm */; };
 		7D69E5F4EF9112B507B7D0D9 /* GPUProcessUnifiedSource3-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = F162960A6C0879CE58917A59 /* GPUProcessUnifiedSource3-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		7DC24AC4EBE278318800E5DA /* GPUProcessUnifiedSource12.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D7447CE14747B7BEDA321232 /* GPUProcessUnifiedSource12.cpp */; };
+		80F7CD1696F2153773AA202B /* WebKeyboardEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F4000FF2527D6F700E91DA7 /* WebKeyboardEvent.h */; };
+		8230779F06230D49F9347911 /* WebExtensionRegisteredScriptsSQLiteStore.h in Headers */ = {isa = PBXBuildFile; fileRef = 7DDEC9D32D4C5DDA000B1353 /* WebExtensionRegisteredScriptsSQLiteStore.h */; };
 		83C3121D6F53675618E3797E /* SharedUnifiedSource12-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 681E24FF7F01F15F88BDEF28 /* SharedUnifiedSource12-nonARC.mm */; };
 		84367E423412083494DF8B70 /* SharedUnifiedSource4.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A2933A7DD04D04A3B61FFAD7 /* SharedUnifiedSource4.cpp */; };
 		84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9F447C308BB9F2135C193C01 /* GPUProcessUnifiedSource2-nonARC.mm */; };
+		86E2182327A6A8945C47CCDB /* WebMouseEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F4000FE2527D6C300E91DA7 /* WebMouseEvent.h */; };
+		8C8459B17FC18759B9978629 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		8F39C5C8B6921C4BC22A15A2 /* MessageLog.h in Headers */ = {isa = PBXBuildFile; fileRef = FC1BA3BB2EF45E4C00EC7312 /* MessageLog.h */; };
 		8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3D4F4392188CECE854C466F0 /* GPUProcessUnifiedSource9.cpp */; };
+		8F93622E33D7507C7CC9F1E6 /* FindOverlayPainter.h in Headers */ = {isa = PBXBuildFile; fileRef = 6C838E393076DC0E0004DEA2 /* FindOverlayPainter.h */; };
+		931D62281F712BC55EFEDE70 /* IPCUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B9FC5AB28A3B440007570E7 /* IPCUtilities.h */; };
 		965E3B81D78A57BC7DA92B9E /* SharedUnifiedSource12.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 63918E1201D757E84FB20A01 /* SharedUnifiedSource12.cpp */; };
+		97B0E1D22F843BDAAAEBC8D1 /* LLVMProfileFilename.mm in Sources */ = {isa = PBXBuildFile; fileRef = 45157D7B7E9C9FF4160AE8B0 /* LLVMProfileFilename.mm */; };
+		9DB71F500DEE8F639BB6504A /* CryptoTokenKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 52A69BE9286CFFAC00893E8F /* CryptoTokenKit.framework */; };
 		9E623C1C1F7EB8AF1A81EBB8 /* SharedUnifiedSource9.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B206D3A1C80FE6559382B9EE /* SharedUnifiedSource9.cpp */; };
+		9F2B1BFB6EF827629826C6FC /* DaemonUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C1579FA2717AF5000ED5280 /* DaemonUtilities.h */; };
 		A0E2242B084527F5F0686A9A /* SharedUnifiedSource1.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D6BC733D946DBBBBE5ED2552 /* SharedUnifiedSource1.cpp */; };
 		A227DA0F4ECE224241CA4B7D /* SharedUnifiedSource1-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D0E0B170AB52FA5D14C398CA /* SharedUnifiedSource1-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		A41B322F3B38254C4574CC95 /* JSHandleInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = FA58F4562E1E030A0098E1C8 /* JSHandleInfo.h */; };
+		A5B889387D05ACACB64EFFB6 /* libWebKitAdditions.a in Product Dependencies */ = {isa = PBXBuildFile; fileRef = DDE992F4278D06D900F60D26 /* libWebKitAdditions.a */; };
 		A740E8E20C22FD8F9FFA6B2A /* GPUProcessUnifiedSource1-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = F3F0D4DA8C2394037A9B666F /* GPUProcessUnifiedSource1-nonARC.mm */; };
 		A846C045D4A9A8743B8D9BF3 /* SharedUnifiedSource13-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 28D341F4F9553318E3D5D646 /* SharedUnifiedSource13-nonARC.mm */; };
 		A8A4930ED8057C2440EBAD8D /* SharedUnifiedSource8-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = EE2517A0515AD8721584B25A /* SharedUnifiedSource8-nonARC.mm */; };
 		AD2A9ED4F330273F27C586A0 /* SharedUnifiedSource11.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10F569A1DBD5EBD2DD61B9C4 /* SharedUnifiedSource11.cpp */; };
+		AE5210D75DEB204F1CB6A6DD /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		AFC33A56A32E8855664ECCD2 /* WebExtensionLocalization.h in Headers */ = {isa = PBXBuildFile; fileRef = 7D5151492CF818CA0035DD16 /* WebExtensionLocalization.h */; };
 		B11A8548264A5FB3494FF004 /* GPUProcessUnifiedSource2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A2B79A427F331245DC7FEBF /* GPUProcessUnifiedSource2.cpp */; };
+		B1D4158778F6A6D195549F08 /* NativeWebMouseEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 31EA25D3134F78D6005B1452 /* NativeWebMouseEvent.h */; };
+		B26AEA71D1DA48559660738E /* WebExtensionSQLiteRow.h in Headers */ = {isa = PBXBuildFile; fileRef = 7D49D1232D1AA1AE00C6855E /* WebExtensionSQLiteRow.h */; };
+		B4515DFE4B9E097F0914969A /* DisplayListData.h in Headers */ = {isa = PBXBuildFile; fileRef = 830A771F4F5CC222E58BB08A /* DisplayListData.h */; };
+		B5A72405E3DE408FEFE98FF9 /* CookieStorageUtilsCF.h in Headers */ = {isa = PBXBuildFile; fileRef = 5194B3861F192FB900FA4708 /* CookieStorageUtilsCF.h */; };
+		BB4FDBA3A0CF16AA32297FEA /* WebExtensionPermission.h in Headers */ = {isa = PBXBuildFile; fileRef = 67AD7CB22CBB361C00B9B22B /* WebExtensionPermission.h */; };
 		BC4E602DB7E0844B6B93D1D3 /* SharedUnifiedSource10.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8EADB6009AA9EBB21F980199 /* SharedUnifiedSource10.cpp */; };
 		BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CB930C8E612DC7B66B8B0DA9 /* GPUProcessUnifiedSource7.cpp */; };
+		C0CEDAD76CCDEDF6F5841206 /* EnhancedSecurityLinkUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 5630659F2F2A2E92000BF1BF /* EnhancedSecurityLinkUtilities.h */; };
+		C6B9FD43CAFFEEB815E9B7B4 /* GPUServiceEntryPoint.h in Headers */ = {isa = PBXBuildFile; fileRef = F81B413D21482209194343D4 /* GPUServiceEntryPoint.h */; };
+		C75505138367BF5218B1BFCF /* LLVMProfileFilename.mm in Sources */ = {isa = PBXBuildFile; fileRef = 45157D7B7E9C9FF4160AE8B0 /* LLVMProfileFilename.mm */; };
+		C91BAD3F863A9BABD58FE397 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		CAFE0C0E2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0A2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h */; };
 		CAFE0C0F2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0B2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CAFE0C102E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0D2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h */; };
 		232F077BE129155CBE7A8CEC /* WKPanoramaEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184C /* WKPanoramaEnvironment.swift */; };
 		232F077BE129155CBE7A8CED /* WKPanoramaEnvironmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184D /* WKPanoramaEnvironmentView.swift */; };
 		CC14EB93CDB8FA75420E9E45 /* SharedUnifiedSource10-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 454ADB8337F1ED1B72856ABB /* SharedUnifiedSource10-nonARC.mm */; };
+		CC4112D11FF44BB0354700AE /* ImageBufferShareableBitmapBackend.h in Headers */ = {isa = PBXBuildFile; fileRef = 727A7F36240788F0004D2931 /* ImageBufferShareableBitmapBackend.h */; };
 		D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D9A5B6C1EFB8214A0D84DD4E /* GPUProcessUnifiedSource4-nonARC.mm */; };
 		D5A647C3D3036CC35838B56D /* WKPanoramaEnvironmentView.h in Headers */ = {isa = PBXBuildFile; fileRef = A8BCB2BF8562DC5853B9D8E7 /* WKPanoramaEnvironmentView.h */; };
 		028D30882C63DEE1004F4FC6 /* _WKWebExtensionSidebar.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D30862C62FA8A004F4FC6 /* _WKWebExtensionSidebar.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -210,6 +281,7 @@
 		03CD8222BEF74BDA89F7B61C /* WebKitSharedExportMacros.h in Headers */ = {isa = PBXBuildFile; fileRef = 5555072A127C48BC912D46DC /* WebKitSharedExportMacros.h */; };
 		0701789E23BE9CFC005F0FAA /* RemoteMediaPlayerMIMETypeCache.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0701789B23BAE261005F0FAA /* RemoteMediaPlayerMIMETypeCache.cpp */; };
 		0708B49430413DF90014BF6C /* WTFExpected+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0708B49330413DF90014BF6C /* WTFExpected+Extras.swift */; };
+		83C49FDF17B0F8B23106906A /* WTFExpected+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0708B49330413DF90014BF6C /* WTFExpected+Extras.swift */; };
 		071467782DFE84E500F77867 /* WebPage+Transferable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 071467772DFE84E500F77867 /* WebPage+Transferable.swift */; };
 		07152D072F2F037D00B56C0E /* WKTextSelectionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07152D062F2F037D00B56C0E /* WKTextSelectionController.swift */; };
 		07152D092F2F038A00B56C0E /* WKTextSelectionController.h in Headers */ = {isa = PBXBuildFile; fileRef = 07152D082F2F038A00B56C0E /* WKTextSelectionController.h */; };
@@ -248,12 +320,24 @@
 		073A63D02DC33DF80057A3F5 /* WKIntelligenceReplacementTextEffectCoordinator.h in Headers */ = {isa = PBXBuildFile; fileRef = 0735F31F2D3761A10003D029 /* WKIntelligenceReplacementTextEffectCoordinator.h */; };
 		073B199A2FEFB66B00BD5D69 /* WKAppKitGestureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073B19992FEFB66B00BD5D69 /* WKAppKitGestureController.swift */; };
 		2AB0AD37D6D841CB80BC6A27 /* WKAppKitGestureController+Arbitration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF5045C5214A10AD83C0AF /* WKAppKitGestureController+Arbitration.swift */; };
+		D5F278912CCEC3E2443F1F5B /* RemoteScrollingUIState.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FCD094F24C79F5B000C6D39 /* RemoteScrollingUIState.h */; };
+		D640AE3AA159BCFED1B0A1EF /* TCCSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 44C51843266BE8C3006DD522 /* TCCSoftLink.mm */; };
+		D69314B9885A7135A31D985E /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		D7DF41E9653CB94E6ADDB5DF /* SharedUnifiedSource19.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 72FEE2244CB777F3F6A0BB37 /* SharedUnifiedSource19.cpp */; };
+		D832ED09842109861D2090BA /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		D9AB413F6088A21C0CCEA8D4 /* WebWheelEventCoalescer.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F5403012531006E00082BB9 /* WebWheelEventCoalescer.h */; };
+		DA8BAFB9E0FAF9F0E738F5EA /* ApplePayPaymentSetupFeaturesWebKit.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C53DCDF24465BF900A93124 /* ApplePayPaymentSetupFeaturesWebKit.h */; };
+		DC695191CEC58D6591ACD6DE /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1C7DE100E846E0078DEBC /* JavaScriptCore.framework */; };
+		DCA746CF91F0388D4F6801F6 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		E056FA5E2B606402BC5102F2 /* SharedUnifiedSource14.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 753A3470EB15565B653B31E6 /* SharedUnifiedSource14.cpp */; };
 		E137A085EC8B3BCD5208AEFB /* SharedUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 65AD02C98E848C5A62AC455B /* SharedUnifiedSource6.cpp */; };
+		E1BCD46E194F4F6A72ED8F71 /* PrepareBackingStoreBuffersData.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F65956C27E10C2C00EE874B /* PrepareBackingStoreBuffersData.h */; };
 		E6148BD51031B3CABA98748B /* SharedUnifiedSource15.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BBDD8A8BBDD28377C861FD60 /* SharedUnifiedSource15.cpp */; };
+		E62B2ED73262778FD58F545C /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		E80788FE022890A48F53D0B5 /* SharedUnifiedSource17.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4A80269ED4FECB28BA31AFE5 /* SharedUnifiedSource17.cpp */; };
 		E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */; };
+		E9A2241783B2BBCE6FCA0D08 /* WebKitSwiftSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDF1B91A267021D60007EC10 /* WebKitSwiftSoftLink.mm */; };
+		EE34E217C0BB735EDE872EF9 /* LLVMProfileFilename.mm in Sources */ = {isa = PBXBuildFile; fileRef = 45157D7B7E9C9FF4160AE8B0 /* LLVMProfileFilename.mm */; };
 		F2265E4DCF4AC0B479C34817 /* GPUProcessUnifiedSource16.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FCCBE67844AC4C0529B766FC /* GPUProcessUnifiedSource16.cpp */; };
 		F253673AC9D96049406CE308 /* GPUProcessUnifiedSource20.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C6BD9D8C2CC98EC0FAF2A60F /* GPUProcessUnifiedSource20.cpp */; };
 		F2AC4BE1E43849E3B7220761 /* WKAppKitGestureController+Clicks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A614530B059C483A8FF8B5FD /* WKAppKitGestureController+Clicks.swift */; };
@@ -268,9 +352,13 @@
 		07438C722D4C645600BD1E68 /* _WebKit_SwiftUI.framework in Product Dependencies */ = {isa = PBXBuildFile; fileRef = 07275C4F2D00C934002315A5 /* _WebKit_SwiftUI.framework */; };
 		074A6FC72D5F1FAF0027F958 /* KeyEventInterpretationContext.h in Headers */ = {isa = PBXBuildFile; fileRef = 074A6FC52D5F1DEA0027F958 /* KeyEventInterpretationContext.h */; };
 		074D6A652F385435006089F6 /* IntRectCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074D6A642F38542D006089F6 /* IntRectCG.swift */; };
+		FB263027967256AFC2A493D6 /* IntRectCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074D6A642F38542D006089F6 /* IntRectCG.swift */; };
 		074D6A672F3854F0006089F6 /* FloatRectCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074D6A662F3854D7006089F6 /* FloatRectCG.swift */; };
+		025849AC64591931C90DE8AB /* FloatRectCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074D6A662F3854D7006089F6 /* FloatRectCG.swift */; };
 		0ADBE5DEF5F74906894AA722 /* FloatSizeCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5476442D392847AFAE24CD3A /* FloatSizeCG.swift */; };
+		E7BCD4E520EC5A36E4664EC1 /* FloatSizeCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5476442D392847AFAE24CD3A /* FloatSizeCG.swift */; };
 		4FE57E1A10284A05A301B7AB /* IntPointCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DA78295BA974B22B15E247F /* IntPointCG.swift */; };
+		AA1FE4DA209706CF256B2581 /* IntPointCG.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DA78295BA974B22B15E247F /* IntPointCG.swift */; };
 		074E75FE1DF2211900D318EC /* UserMediaProcessManager.h in Headers */ = {isa = PBXBuildFile; fileRef = 074E75FB1DF1FD1300D318EC /* UserMediaProcessManager.h */; };
 		074E87E12CF8EA3D0059E469 /* WebPage+NavigationDeciding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 074E87E02CF8EA3D0059E469 /* WebPage+NavigationDeciding.swift */; };
 		074F34812CC5F7D500CA5301 /* WKIntelligenceTextEffectCoordinator.h in Headers */ = {isa = PBXBuildFile; fileRef = 074F34802CC5F7D500CA5301 /* WKIntelligenceTextEffectCoordinator.h */; };
@@ -309,6 +397,7 @@
 		079A4DA32D72CDB400CA387F /* WKWebViewConfiguration+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A4DA22D72CDB400CA387F /* WKWebViewConfiguration+Extras.swift */; };
 		079A4DA52D72CE3F00CA387F /* WKWebpagePreferences+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A4DA42D72CE3F00CA387F /* WKWebpagePreferences+Extras.swift */; };
 		079A4DA72D72CEDC00CA387F /* Foundation+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A4DA62D72CEDC00CA387F /* Foundation+Extras.swift */; };
+		579CDB136F4C4E745FB1189F /* Foundation+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A4DA62D72CEDC00CA387F /* Foundation+Extras.swift */; };
 		079A4DAC2D72D06D00CA387F /* EnvironmentValues+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A4DAB2D72D06D00CA387F /* EnvironmentValues+Extras.swift */; };
 		079A4DB02D73EA4A00CA387F /* WKURLSchemeHandlerAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A4DAF2D73EA4A00CA387F /* WKURLSchemeHandlerAdapter.swift */; };
 		079D1D9A26960CD300883577 /* SystemStatusSPI.h in Headers */ = {isa = PBXBuildFile; fileRef = 079D1D9926960CD300883577 /* SystemStatusSPI.h */; };
@@ -1021,7 +1110,6 @@
 		2D9FB21C237523830049F936 /* AuxiliaryProcessMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120F2293C25F005BEC78 /* AuxiliaryProcessMain.cpp */; };
 		2D9FB21D237523830049F936 /* XPCServiceMain.mm in Sources */ = {isa = PBXBuildFile; fileRef = BC82839616B47EC400A278FE /* XPCServiceMain.mm */; };
 		2D9FB21F237523830049F936 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BC3DE46815A91763008D26FC /* Foundation.framework */; };
-		2D9FB220237523830049F936 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
 		2DA049B4180CCCD300AAFA9E /* PlatformCALayerRemote.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DA049B2180CCCD300AAFA9E /* PlatformCALayerRemote.h */; };
 		2DA049B8180CCD0A00AAFA9E /* GraphicsLayerCARemote.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DA049B6180CCD0A00AAFA9E /* GraphicsLayerCARemote.h */; };
 		2DA6731A20C754B1003CB401 /* DynamicViewportSizeUpdate.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DA6731920C754B1003CB401 /* DynamicViewportSizeUpdate.h */; };
@@ -1716,10 +1804,10 @@
 		5CD286581E7235D10094FDC8 /* WKContentRuleListStorePrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CD286501E722F440094FDC8 /* WKContentRuleListStorePrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5CDEE4932DACEF3400D2400E /* WebBackForwardList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CDEE4922DACEF3400D2400E /* WebBackForwardList.swift */; };
 		AA1E0C5A2F00000000000002 /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1E0C5A2F00000000000001 /* Logging.swift */; };
+		13ACCB40A567311718BFCB05 /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1E0C5A2F00000000000001 /* Logging.swift */; };
 		5CE3491228E2396900196304 /* WKFrameMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CE3491028E238E400196304 /* WKFrameMac.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5CE4B60029CE548D0038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
 		5CE4B60D29CF87680038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
-		5CE4B61A29CF877F0038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
 		5CE9120D2293C219005BEC78 /* WKMain.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120C2293C1E0005BEC78 /* WKMain.mm */; };
 		5CE912102293C277005BEC78 /* AuxiliaryProcessMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120F2293C25F005BEC78 /* AuxiliaryProcessMain.cpp */; };
 		5CE912112293C278005BEC78 /* AuxiliaryProcessMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120F2293C25F005BEC78 /* AuxiliaryProcessMain.cpp */; };
@@ -1816,7 +1904,6 @@
 		7B7C380F2EBABD7F00F71B4A /* TextManipulationParameters.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B7C380E2EBABD5300F71B4A /* TextManipulationParameters.h */; };
 		7B8486842ED9C1FC00E34DC1 /* TransferString.h in Headers */ = {isa = PBXBuildFile; fileRef = 7B8486822ED9C1D500E34DC1 /* TransferString.h */; };
 		7B9FC5A828A38D1E007570E7 /* PlatformUnifiedSource1.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B9FC59628A28D13007570E7 /* PlatformUnifiedSource1.cpp */; };
-		7B9FC5BB28A5233B007570E7 /* libWebKitPlatform.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B9FC59D28A28F88007570E7 /* libWebKitPlatform.a */; };
 		7B9FC5D028A5300D007570E7 /* PlatformUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7B9FC5C628A52702007570E7 /* PlatformUnifiedSource2-nonARC.mm */; };
 		7B9FC5D128A53014007570E7 /* PlatformUnifiedSource1-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7B9FC5C428A526F5007570E7 /* PlatformUnifiedSource1-nonARC.mm */; };
 		7B9FC5D228A53018007570E7 /* PlatformUnifiedSource4.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B9FC5C228A5258B007570E7 /* PlatformUnifiedSource4.cpp */; };
@@ -2222,7 +2309,9 @@
 		AAFA634F234F7C6400FFA864 /* AsyncRevalidation.h in Headers */ = {isa = PBXBuildFile; fileRef = AAFA634E234F7C6300FFA864 /* AsyncRevalidation.h */; };
 		ABCC0C21BBF7F90D362ECEB4 /* GeneratedSerializersUIProcess.mm in Sources */ = {isa = PBXBuildFile; fileRef = F98D069BBFD9CAA8FCDA2943 /* GeneratedSerializersUIProcess.mm */; };
 		AD00CE0C2E1A000000000004 /* MessageCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD00CE0C2E1A000000000003 /* MessageCheck.swift */; };
+		9830B083D943B0157D7BB6AA /* MessageCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD00CE0C2E1A000000000003 /* MessageCheck.swift */; };
 		AD00CE0C2E1A000000000006 /* Concurrency+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD00CE0C2E1A000000000005 /* Concurrency+Extras.swift */; };
+		B4E54DAEA449C800BB432344 /* Concurrency+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD00CE0C2E1A000000000005 /* Concurrency+Extras.swift */; };
 		AE213B942DDE47AA0043DE0F /* SafeBrowsingCheckOngoing.h in Headers */ = {isa = PBXBuildFile; fileRef = AE213B932DDE47AA0043DE0F /* SafeBrowsingCheckOngoing.h */; };
 		AE5E15BD2D935B9D00BB117E /* AuthenticationServices.framework in Product Dependencies */ = {isa = PBXBuildFile; fileRef = AE5E15BC2D935B9D00BB117E /* AuthenticationServices.framework */; };
 		AE7319DC2F08713300DE5A36 /* CredentialUpdaterShim.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7319DB2F08712C00DE5A36 /* CredentialUpdaterShim.swift */; };
@@ -2906,13 +2995,17 @@
 		FAC7C0C22D712E2900E7297E /* CoreIPCNumber.mm in Sources */ = {isa = PBXBuildFile; fileRef = FAC7C0C12D712AAF00E7297E /* CoreIPCNumber.mm */; };
 		FAF27D302D2851EB00F1F0BB /* CoreIPCPKSecureElementPass.mm in Sources */ = {isa = PBXBuildFile; fileRef = FAF27D2F2D2850D400F1F0BB /* CoreIPCPKSecureElementPass.mm */; };
 		FB9C4840B6A6DCF284F284E3 /* SharedUnifiedSource3-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = A5FDF1B5A08970022BE78362 /* SharedUnifiedSource3-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		FC1022C9BE21C4AD2388D55F /* NativeWebKeyboardEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = C02BFF1512514FD8009CCBEA /* NativeWebKeyboardEvent.h */; };
 		FC7104542E0ED23800CC0B24 /* WebInspectorBackendProxy.h in Headers */ = {isa = PBXBuildFile; fileRef = FC7104532E0ED23800CC0B24 /* WebInspectorBackendProxy.h */; };
 		FDD5F5A17E6E494DAEFF7AE1 /* WKAppKitGestureControllerCxxSupport.h in Headers */ = {isa = PBXBuildFile; fileRef = FF395CD6FB7C47E5AE7C0E29 /* WKAppKitGestureControllerCxxSupport.h */; };
 		83CC78B9A71247B79D206B50 /* WKAppKitGestureControllerCxxSupport.mm in Sources */ = {isa = PBXBuildFile; fileRef = F6D6BC14EA0247C987651F65 /* WKAppKitGestureControllerCxxSupport.mm */; };
+		FE24B0DA04721AC24CCB69F7 /* libWebKitPlatform.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7B9FC59D28A28F88007570E7 /* libWebKitPlatform.a */; };
 		FEDBDCD71E68D20500A59F8F /* WebInspectorInterruptDispatcherMessages.h in Headers */ = {isa = PBXBuildFile; fileRef = FEDBDCD51E68D19C00A59F8F /* WebInspectorInterruptDispatcherMessages.h */; };
 		FEE43FD31E67B0180077D6D1 /* WebInspectorInterruptDispatcher.h in Headers */ = {isa = PBXBuildFile; fileRef = FEE43FD11E67AFC60077D6D1 /* WebInspectorInterruptDispatcher.h */; };
 		FF0F70902E8242DB00D52BE1 /* WasmDebuggerDebuggable.h in Headers */ = {isa = PBXBuildFile; fileRef = FF0F708D2E8242DB00D52BE1 /* WasmDebuggerDebuggable.h */; };
+		FF9F1303BAD01FAAEDCB74A2 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		FFCC7DFE2E95876C00D4A715 /* WasmDebuggerDispatcher.h in Headers */ = {isa = PBXBuildFile; fileRef = FFCC7DFB2E95876C00D4A715 /* WasmDebuggerDispatcher.h */; };
+		FFDC73687337068065984E99 /* libicucore.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = BC87DFA91018101400564216 /* libicucore.dylib */; };
 		FFFED26F705F4826140E9F75 /* WebExtensionContentRuleListBlockedLoadInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = FFF3D089B182017C30B8FA78 /* WebExtensionContentRuleListBlockedLoadInfo.h */; };
 		652C5CF187D079245D7A20DD /* PhoneNumberPossessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E75FD04AA1BAA9278C4E90 /* PhoneNumberPossessionController.swift */; };
 		89FAE3BA4DC463F0B1D474DC /* PhoneNumberPossessionTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 75E777EC1F58D86C1B27BBDD /* PhoneNumberPossessionTypes.h */; };
@@ -3004,6 +3097,13 @@
 			remoteGlobalIDString = 07275C4E2D00C934002315A5;
 			remoteInfo = _WebKit_SwiftUI;
 		};
+		23CB7173FDE253E4A20E85B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0CE72851247E66800BC0EC4;
+			remoteInfo = "Derived Sources";
+		};
 		2D11BA042126A5AE006F8878 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3053,6 +3153,13 @@
 			remoteGlobalIDString = 2D56C1BA28A367A00081BD25;
 			remoteInfo = Model;
 		};
+		32E83DA8D2D9A15647E4C9B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 28F05DB1886129175B60A546;
+			remoteInfo = WebKitGPUProcess;
+		};
 		372EBB3A2017E64300085064 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3088,6 +3195,20 @@
 			remoteGlobalIDString = C0CE72851247E66800BC0EC4;
 			remoteInfo = "Derived Sources";
 		};
+		38831B4B18723BAD4A9577BE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0CE72851247E66800BC0EC4;
+			remoteInfo = "Derived Sources";
+		};
+		471904920705C648FE5E2460 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 28F05DB1886129175B60A546;
+			remoteInfo = WebKitGPUProcess;
+		};
 		517B5F6C275B07C3002DC22D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3108,6 +3229,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = E1AC2E2720F7B94C00B0897D;
 			remoteInfo = "Unlock Keychain";
+		};
+		539FD41B8F1B4FF7D795142F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 471A341F067F742878F93F54;
+			remoteInfo = WebKitShared;
 		};
 		58E7CD682E78561D00338ED0 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -3200,6 +3328,13 @@
 			remoteGlobalIDString = 5CE4B60829CF87680038F565;
 			remoteInfo = NetworkingExtension;
 		};
+		74BBC7AB6C85ADDEB67CA255 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 471A341F067F742878F93F54;
+			remoteInfo = WebKitShared;
+		};
 		7A7E8DE32748392500DCC97A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3242,6 +3377,13 @@
 			remoteGlobalIDString = 7B9FC59C28A28F87007570E7;
 			remoteInfo = WebKitPlatform;
 		};
+		B1A2BAFF4474F5F9A8FE7846 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2D7DEBD821269C6B00B9F73C;
+			remoteInfo = "Generate Unified Sources";
+		};
 		BC8283D416B4C01F00A278FE /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3255,6 +3397,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = BC3DE46515A91763008D26FC;
 			remoteInfo = WebKit2Service;
+		};
+		C851D9EF91D0B64015FD5693 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2D7DEBD821269C6B00B9F73C;
+			remoteInfo = "Generate Unified Sources";
 		};
 		CD0C36DA2639D3AF004E35D8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -3361,6 +3510,20 @@
 			remoteGlobalIDString = C0CE72851247E66800BC0EC4;
 			remoteInfo = "Derived Sources";
 		};
+		FA960525A4D47D381E633C4A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7B9FC59C28A28F87007570E7;
+			remoteInfo = WebKitPlatform;
+		};
+		FB4F7CBF3AFB41D4A5B66BD7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 471A341F067F742878F93F54;
+			remoteInfo = WebKitShared;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -3429,6 +3592,17 @@
 			name = "Copy Shims";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5CA537C1B345B98B55131392 /* Product Dependencies */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 16;
+			files = (
+				A5B889387D05ACACB64EFFB6 /* libWebKitAdditions.a in Product Dependencies */,
+			);
+			name = "Product Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7BEDA69D28B396AC00B41C7C /* Product Dependencies */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -3478,7 +3652,9 @@
 
 /* Begin PBXFileReference section */
 		02DC315826537919CA284FA8 /* SharedUnifiedSource3-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource3-nonARC.mm"; sourceTree = "<group>"; };
+		04180EF0FA2CAC2C555E69F6 /* RemoteVideoFrameProxyProperties.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteVideoFrameProxyProperties.cpp; sourceTree = "<group>"; };
 		05937E3C2CB8068658BB75C8 /* SharedUnifiedSource7-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource7-nonARC.mm"; sourceTree = "<group>"; };
+		0712DBE920D94C13D296C94A /* ExtraWebKitSharedSymbolsForTAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ExtraWebKitSharedSymbolsForTAPI.h; sourceTree = "<group>"; };
 		0CC2E549D23647C38F980200 /* GPUProcessUnifiedSource11.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource11.cpp; sourceTree = "<group>"; };
 		10BCA7F6A0A5A3826F5E8154 /* SharedUnifiedSource7.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource7.cpp; sourceTree = "<group>"; };
 		10F569A1DBD5EBD2DD61B9C4 /* SharedUnifiedSource11.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource11.cpp; sourceTree = "<group>"; };
@@ -3488,15 +3664,19 @@
 		14ECC638F4E41DE099524146 /* GPUProcessUnifiedSource4.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource4.cpp; sourceTree = "<group>"; };
 		190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource10.cpp; sourceTree = "<group>"; };
 		1DF9399E704E15A1BE3FA334 /* SharedUnifiedSource3.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource3.cpp; sourceTree = "<group>"; };
+		1EEA37C31252369F1D43A581 /* WebKitShared.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = WebKitShared.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		28D341F4F9553318E3D5D646 /* SharedUnifiedSource13-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource13-nonARC.mm"; sourceTree = "<group>"; };
 		34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessageArgumentJSValues.cpp; sourceTree = "<group>"; };
 		36BCB8AD45B6B253DB6EA128 /* GPUProcessUnifiedSource23.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource23.cpp; sourceTree = "<group>"; };
 		36E992BFFD4F9710B9991E75 /* SharedUnifiedSource6-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource6-nonARC.mm"; sourceTree = "<group>"; };
 		3C44A2A3467D6C5176526485 /* FindMatchRectsCollector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindMatchRectsCollector.cpp; sourceTree = "<group>"; };
 		3D4F4392188CECE854C466F0 /* GPUProcessUnifiedSource9.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource9.cpp; sourceTree = "<group>"; };
+		3E05C83C5A6997DE445272D6 /* WebKitShared-Swift.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "WebKitShared-Swift.h"; sourceTree = "<group>"; };
+		45157D7B7E9C9FF4160AE8B0 /* LLVMProfileFilename.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = LLVMProfileFilename.mm; sourceTree = "<group>"; };
 		454ADB8337F1ED1B72856ABB /* SharedUnifiedSource10-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource10-nonARC.mm"; sourceTree = "<group>"; };
 		46AA53DEB212A1A205FE4972 /* WebsitePoliciesDataWebProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebsitePoliciesDataWebProcess.h; sourceTree = "<group>"; };
 		4A80269ED4FECB28BA31AFE5 /* SharedUnifiedSource17.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource17.cpp; sourceTree = "<group>"; };
+		5782C3D81AF4F79E2446692D /* AutomationKeyIdentity.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = AutomationKeyIdentity.mm; sourceTree = "<group>"; };
 		5A2B79A427F331245DC7FEBF /* GPUProcessUnifiedSource2.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource2.cpp; sourceTree = "<group>"; };
 		5B807A60B678399963E3C02C /* GPUProcessUnifiedSource5.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource5.cpp; sourceTree = "<group>"; };
 		5B944410FAF1557A1FA58660 /* WebsitePoliciesDataWebProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebsitePoliciesDataWebProcess.cpp; sourceTree = "<group>"; };
@@ -3525,6 +3705,7 @@
 		B009E2E1E7C15877EAC43A35 /* SharedUnifiedSource16-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource16-nonARC.mm"; sourceTree = "<group>"; };
 		B206D3A1C80FE6559382B9EE /* SharedUnifiedSource9.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource9.cpp; sourceTree = "<group>"; };
 		B673207105958B9AE4E97B7A /* GPUProcessUnifiedSource18.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource18.cpp; sourceTree = "<group>"; };
+		BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = WebKitGPUProcess.xcconfig; sourceTree = "<group>"; };
 		BBDD8A8BBDD28377C861FD60 /* SharedUnifiedSource15.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource15.cpp; sourceTree = "<group>"; };
 		BDFEB55811CA36A98B8C8ADF /* SharedUnifiedSource11-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource11-nonARC.mm"; sourceTree = "<group>"; };
 		C13E15A8129E54258A324D62 /* SharedUnifiedSource9-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource9-nonARC.mm"; sourceTree = "<group>"; };
@@ -3690,6 +3871,7 @@
 		DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource2.cpp; sourceTree = "<group>"; };
 		DF6E28F0032226ACB9B51DB0 /* SharedUnifiedSource8.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource8.cpp; sourceTree = "<group>"; };
 		E00E3490594680E2885E1AC3 /* GPUProcessUnifiedSource1-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource1-ARC.mm"; sourceTree = "<group>"; };
+		E1C469ADB2430FA0B97781C0 /* WebKitGPUProcess.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = WebKitGPUProcess.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		E53D044B57FD27F219FC3156 /* SharedUnifiedSource2-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource2-ARC.mm"; sourceTree = "<group>"; };
 		E7160B45B9C8478B911787C5 /* WKAppKitGestureController+PositionInformation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WKAppKitGestureController+PositionInformation.swift"; sourceTree = "<group>"; };
 		C755B029BD60416BB54B4781 /* WKAppKitGestureController+Scrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WKAppKitGestureController+Scrolling.swift"; sourceTree = "<group>"; };
@@ -3700,6 +3882,8 @@
 		F10D8232269F872C8C452ECA /* GPUProcessUnifiedSource13.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource13.cpp; sourceTree = "<group>"; };
 		F162960A6C0879CE58917A59 /* GPUProcessUnifiedSource3-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource3-ARC.mm"; sourceTree = "<group>"; };
 		F3F0D4DA8C2394037A9B666F /* GPUProcessUnifiedSource1-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource1-nonARC.mm"; sourceTree = "<group>"; };
+		F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = WebKitShared.xcconfig; sourceTree = "<group>"; };
+		F81B413D21482209194343D4 /* GPUServiceEntryPoint.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUServiceEntryPoint.h; sourceTree = "<group>"; };
 		FB246B1F219447D5337EB888 /* GPUProcessUnifiedSource17.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource17.cpp; sourceTree = "<group>"; };
 		FCCBE67844AC4C0529B766FC /* GPUProcessUnifiedSource16.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource16.cpp; sourceTree = "<group>"; };
 		FCDF4A6A4A5EE63B46AA71A6 /* SharedUnifiedSource2-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource2-nonARC.mm"; sourceTree = "<group>"; };
@@ -3847,6 +4031,8 @@
 		5E7A1CAB2EA1B0C000D1A001 /* TabCaptureWindow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TabCaptureWindow.h; sourceTree = "<group>"; };
 		5E7A1CE82EA1B0C000D1A001 /* TabCaptureWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = TabCaptureWindow.mm; sourceTree = "<group>"; };
 		07EF24BE2E309EFE004429B6 /* WebKitInternalCxx.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebKitInternalCxx.h; sourceTree = "<group>"; };
+		8BB7755C6FF7DB37A0AFE959 /* WebKitSharedInternalCxx.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebKitSharedInternalCxx.h; sourceTree = "<group>"; };
+		5CE33DF1D7258A0180373E21 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
 		5E55104200000000000C000F /* SecurityFlagsForSwift.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SecurityFlagsForSwift.h; sourceTree = "<group>"; };
 		07F0337B30107D3900B69551 /* WKFastScrollTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WKFastScrollTracker.swift; sourceTree = "<group>"; };
 		07F0337D3B2E1A0044AABBCC /* WKDirectionalScrollLockTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WKDirectionalScrollLockTracker.swift; sourceTree = "<group>"; };
@@ -9613,12 +9799,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		12B34DD9A14658DC49170A10 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9DB71F500DEE8F639BB6504A /* CryptoTokenKit.framework in Frameworks */,
+				DC695191CEC58D6591ACD6DE /* JavaScriptCore.framework in Frameworks */,
+				FFDC73687337068065984E99 /* libicucore.dylib in Frameworks */,
+				FE24B0DA04721AC24CCB69F7 /* libWebKitPlatform.a in Frameworks */,
+				12E8DB255ADF751924B9649E /* QuartzCore.framework in Frameworks */,
+				6CE529181C93E344B4A3F312 /* Security.framework in Frameworks */,
+				7394126DE28282EF91A60C2C /* WebCore.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		2D56C1C428A367A00081BD25 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				2D56C1C528A367A00081BD25 /* Foundation.framework in Frameworks */,
 				2D56C1C628A367A00081BD25 /* WebKit.framework in Frameworks */,
+				DCA746CF91F0388D4F6801F6 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9627,7 +9828,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2D9FB21F237523830049F936 /* Foundation.framework in Frameworks */,
-				2D9FB220237523830049F936 /* WebKit.framework in Frameworks */,
+				54C243AC3A1028EA7525CD1F /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9637,6 +9838,7 @@
 			files = (
 				372EBB3E2017E64300085064 /* Foundation.framework in Frameworks */,
 				372EBB3F2017E64300085064 /* WebKit.framework in Frameworks */,
+				E62B2ED73262778FD58F545C /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9653,6 +9855,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				58E7CD6D2E78561D00338ED0 /* WebKit.framework in Frameworks */,
+				66C2D13061F6A86DBDA6F8A8 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9662,6 +9865,7 @@
 			files = (
 				58E7CD852E7862A100338ED0 /* Foundation.framework in Frameworks */,
 				58E7CD862E7862A100338ED0 /* WebKit.framework in Frameworks */,
+				AE5210D75DEB204F1CB6A6DD /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9670,6 +9874,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5C139DA629DB82E500D5117B /* WebKit.framework in Frameworks */,
+				0DA94EFB14AC1AE8FAAD87B1 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9685,6 +9890,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5CE4B60029CE548D0038F565 /* WebKit.framework in Frameworks */,
+				241AF2839EAAA488C0B18872 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9700,6 +9906,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5CE4B60D29CF87680038F565 /* WebKit.framework in Frameworks */,
+				1493252829419A6DD8945C55 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9707,7 +9914,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5CE4B61A29CF877F0038F565 /* WebKit.framework in Frameworks */,
+				8C8459B17FC18759B9978629 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9717,6 +9924,7 @@
 			files = (
 				7A7E8DEC2748392500DCC97A /* Foundation.framework in Frameworks */,
 				7A7E8DED2748392500DCC97A /* WebKit.framework in Frameworks */,
+				30635A09E0781CF745E1D717 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9734,10 +9942,10 @@
 				52A69BEA286CFFAC00893E8F /* CryptoTokenKit.framework in Frameworks */,
 				3766F9EE189A1241003CF19B /* JavaScriptCore.framework in Frameworks */,
 				3766F9F1189A1254003CF19B /* libicucore.dylib in Frameworks */,
-				7B9FC5BB28A5233B007570E7 /* libWebKitPlatform.a in Frameworks */,
 				3766F9EF189A1244003CF19B /* QuartzCore.framework in Frameworks */,
 				37694525184FC6B600CDE21F /* Security.framework in Frameworks */,
 				37BEC4DD1948FC6A008B4286 /* WebCore.framework in Frameworks */,
+				70A26A8B61C1F3C39753018F /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9747,6 +9955,7 @@
 			files = (
 				BCAF362016CA28D600D4E9FC /* Foundation.framework in Frameworks */,
 				BC8283DA16B4DB9300A278FE /* WebKit.framework in Frameworks */,
+				C91BAD3F863A9BABD58FE397 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9756,6 +9965,7 @@
 			files = (
 				BC9FA520160D3B430054DF9A /* Foundation.framework in Frameworks */,
 				BCAE9E08160C1C0700A33217 /* WebKit.framework in Frameworks */,
+				D832ED09842109861D2090BA /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9764,6 +9974,18 @@
 			buildActionMask = 2147483647;
 			files = (
 				F441AFEA2B8DA15F00F300B7 /* WebKit.framework in Frameworks */,
+				FF9F1303BAD01FAAEDCB74A2 /* WebKitShared.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F062ABF214B161F797490784 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0018BF68127952BABB8F005C /* JavaScriptCore.framework in Frameworks */,
+				6F7F881C4F29E4BEC2E80A82 /* QuartzCore.framework in Frameworks */,
+				2E8ACB585C6F39E905673391 /* WebCore.framework in Frameworks */,
+				D69314B9885A7135A31D985E /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -9793,6 +10015,8 @@
 				07275C4F2D00C934002315A5 /* _WebKit_SwiftUI.framework */,
 				58E7CD752E78561D00338ED0 /* WebContentEnhancedSecurityExtension.appex */,
 				58E7CD902E7862A100338ED0 /* com.apple.WebKit.WebContent.EnhancedSecurity.xpc */,
+				1EEA37C31252369F1D43A581 /* WebKitShared.framework */,
+				E1C469ADB2430FA0B97781C0 /* WebKitGPUProcess.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -9861,6 +10085,15 @@
 				0739EAEE301561FE0066ED1B /* WKPDFPageNumberIndicator.mm */,
 			);
 			path = PDF;
+			sourceTree = "<group>";
+		};
+		24F6DF6C31DCF5293D260B46 /* WebKitShared */ = {
+			isa = PBXGroup;
+			children = (
+				5CE33DF1D7258A0180373E21 /* module.modulemap */,
+				8BB7755C6FF7DB37A0AFE959 /* WebKitSharedInternalCxx.h */,
+			);
+			path = WebKitShared;
 			sourceTree = "<group>";
 		};
 		0744DA522CE05F5300AACC81 /* Internal */ = {
@@ -10492,7 +10725,9 @@
 				58E7CD7A2E7861B500338ED0 /* WebContentService.EnhancedSecurity.xcconfig */,
 				BCACC40E16B0B8A800B6E092 /* WebContentService.xcconfig */,
 				BCB86F4B116AAACD00CE20B7 /* WebKit.xcconfig */,
+				BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */,
 				7B9FC5A228A2A0B5007570E7 /* WebKitPlatform.xcconfig */,
+				F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */,
 				CD09FD0A26152E2300E4ACF1 /* WebKitSwift.xcconfig */,
 				5C1579DD27165BE500ED5280 /* webpushd.xcconfig */,
 				517B5F6A275AA199002DC22D /* webpushtool.xcconfig */,
@@ -10817,6 +11052,7 @@
 				07B3B46F23AB2CB300BA5B12 /* RemoteMediaPlayerState.h */,
 				F4A318A7291EFCF600F7A903 /* RemoteMediaPlayerState.serialization.in */,
 				7B5A3DA027A7DC1A006C6F97 /* RemoteVideoFrameIdentifier.h */,
+				04180EF0FA2CAC2C555E69F6 /* RemoteVideoFrameProxyProperties.cpp */,
 				460A4BA12AFEC9CC00240DB8 /* RemoteVideoFrameProxyProperties.h */,
 				460A4BA02AFEC9CC00240DB8 /* RemoteVideoFrameProxyProperties.serialization.in */,
 				FA5C22422DC5710500B13EF3 /* RemoteWebTouchEvent.h */,
@@ -10961,6 +11197,7 @@
 				BC9BA5021697C45300E44616 /* WebKit2Initialize.cpp */,
 				BC9BA5031697C45300E44616 /* WebKit2Initialize.h */,
 				E3DCC9AA2DA07FA0008712FE /* WebKitServiceNames.h */,
+				3E05C83C5A6997DE445272D6 /* WebKitShared-Swift.h */,
 				905620E812BC248B000799B6 /* WebMemorySampler.cpp */,
 				905620E912BC248B000799B6 /* WebMemorySampler.h */,
 				C0337DAF127A28D0008FF4F4 /* WebMouseEvent.cpp */,
@@ -12830,6 +13067,7 @@
 			isa = PBXGroup;
 			children = (
 				2D9FB2112375209D0049F936 /* GPUService */,
+				F81B413D21482209194343D4 /* GPUServiceEntryPoint.h */,
 				2D9FB2102375209D0049F936 /* GPUServiceEntryPoint.mm */,
 			);
 			path = XPCService;
@@ -13666,6 +13904,7 @@
 				A175C44921AA3170000037D0 /* ArgumentCodersCocoa.h */,
 				A175C44B21AA331B000037D0 /* ArgumentCodersCocoa.mm */,
 				8B11248A71301DBC17E372E1 /* AutomationKeyIdentity.h */,
+				5782C3D81AF4F79E2446692D /* AutomationKeyIdentity.mm */,
 				1A698F171E4910220064E881 /* AuxiliaryProcessCocoa.mm */,
 				413E5C9129B0CF7B002F4987 /* BackgroundFetchStateCocoa.mm */,
 				4413795F2964F0C2003C34C6 /* CacheStoragePolicy.h */,
@@ -13820,6 +14059,7 @@
 				C1663E5A24AEA74200C6A3B2 /* LaunchServicesDatabaseXPCConstants.h */,
 				489B47702FED6E0100884EE7 /* LibAccessibilitySoftLink.h */,
 				489B47712FED6E0100884EE7 /* LibAccessibilitySoftLink.mm */,
+				45157D7B7E9C9FF4160AE8B0 /* LLVMProfileFilename.mm */,
 				2D1087621D2C641B00B85F82 /* LoadParametersCocoa.mm */,
 				FA5AAE992E6A217A00FE693D /* NetworkSoftLink.h */,
 				FA5AAE9A2E6A217A00FE693D /* NetworkSoftLink.mm */,
@@ -15628,6 +15868,7 @@
 			isa = PBXGroup;
 			children = (
 				0744DA522CE05F5300AACC81 /* Internal */,
+				24F6DF6C31DCF5293D260B46 /* WebKitShared */,
 				84120B2928258B82002988E2 /* iOS.modulemap */,
 				849944302943E2550086CDBB /* iOS_Private.modulemap */,
 				84120B2B28258BB5002988E2 /* MacCatalyst.modulemap */,
@@ -17350,6 +17591,7 @@
 				221419632FEB73BA00C7E2ED /* EditingRangeClamping.cpp */,
 				ECA680D31E6904B500731D20 /* ExtraPrivateSymbolsForTAPI.h */,
 				ECBFC1DB1E6A4D66000300C7 /* ExtraPublicSymbolsForTAPI.h */,
+				0712DBE920D94C13D296C94A /* ExtraWebKitSharedSymbolsForTAPI.h */,
 				E3C788F02D035CED00D6C13D /* LogClient.cpp */,
 				E3C788EF2D035CED00D6C13D /* LogClient.h */,
 				51A7F2F4125BF8D4008AEB1D /* Logging.cpp */,
@@ -18605,11 +18847,8 @@
 				A19DD3C01D07D16800AC823B /* _WKWebViewPrintFormatterInternal.h in Headers */,
 				07E4BDC72A3A7089000D5509 /* _WKWebViewTextInputNotifications.h in Headers */,
 				EB8322162D72600C009515DA /* AboutSchemeHandler.h in Headers */,
-				07E065112F19DC0100ECDA2E /* AccessibilityPreferences.h in Headers */,
 				E3CAAA442413279900CED2E2 /* AccessibilitySupportSPI.h in Headers */,
-				E37726022D0DF251000BCBA6 /* AdditionalFonts.h in Headers */,
 				634842511FB26E7100946E3C /* APIApplicationManifest.h in Headers */,
-				BC64697011DBE603006455B0 /* APIArray.h in Headers */,
 				2E5C770E1FA7D429005932C3 /* APIAttachment.h in Headers */,
 				99C81D5D1C21F38B005C4C82 /* APIAutomationClient.h in Headers */,
 				990D28C01C6553F100986977 /* APIAutomationSessionClient.h in Headers */,
@@ -18620,12 +18859,9 @@
 				5183722223CE97410003CF83 /* APIContentWorld.h in Headers */,
 				076E884E1A13CADF005E90FC /* APIContextMenuClient.h in Headers */,
 				7A821F501E2F7A7500604577 /* APICustomProtocolManagerClient.h in Headers */,
-				51578B831209ECEF00A37C4A /* APIData.h in Headers */,
 				99036AE523A958750000B06A /* APIDebuggableInfo.h in Headers */,
 				83891B631A68B3420030F386 /* APIDiagnosticLoggingClient.h in Headers */,
-				7C1BA33E1A4A0E600043E249 /* APIDictionary.h in Headers */,
 				1F7D36C118DA513F00D9D659 /* APIDownloadClient.h in Headers */,
-				516A4A5D120A2CCD00C05B7F /* APIError.h in Headers */,
 				DD8CD365296D097300C04CA1 /* APIFeature.h in Headers */,
 				DD284682291F7D210009A61D /* APIFeatureStatus.h in Headers */,
 				00B9661618E24CBA00CE1F88 /* APIFindClient.h in Headers */,
@@ -18672,7 +18908,6 @@
 				F4A0D3BF2CC2D276008A45B0 /* APITextRun.h in Headers */,
 				1A4D664818A2D91A00D82E21 /* APIUIClient.h in Headers */,
 				BCDB86C11200FB97007254BE /* APIURL.h in Headers */,
-				BCE2315D122C30CA00D5C35A /* APIURLRequest.h in Headers */,
 				BC90A1D2122DD55E00CC8C50 /* APIURLResponse.h in Headers */,
 				F6113E25126CE1820057D0A7 /* APIUserContentURLPattern.h in Headers */,
 				7CB365B11D31DD1E007158CA /* APIUserInitiatedAction.h in Headers */,
@@ -18694,10 +18929,8 @@
 				F4EC94E32356CC57000BB614 /* ApplicationServicesSPI.h in Headers */,
 				1AD4C1931B39F33200ABC28E /* ApplicationStateTracker.h in Headers */,
 				493102BD2683F3D0002BB885 /* AppPrivacyReport.h in Headers */,
-				1AEFD2F711D1807B008219D3 /* ArgumentCoders.h in Headers */,
 				A175C44A21AA3171000037D0 /* ArgumentCodersCocoa.h in Headers */,
 				4955A6E628076D4D00BB91C4 /* ArrayReferenceTuple.h in Headers */,
-				A1D6156B2B06BBAC002D0E19 /* AssertionCapability.h in Headers */,
 				AAFA634F234F7C6400FFA864 /* AsyncRevalidation.h in Headers */,
 				BCEE966D112FAF57006BCC24 /* Attachment.h in Headers */,
 				512F589712A8838800629530 /* AuthenticationChallengeProxy.h in Headers */,
@@ -18718,7 +18951,6 @@
 				99249AD61F1F1E5F00B62FBB /* AutomationFrontendDispatchers.h in Headers */,
 				9955A6F71C7986E500EB6A93 /* AutomationProtocolObjects.h in Headers */,
 				990D28BB1C6539D300986977 /* AutomationSessionClient.h in Headers */,
-				1A2D956F12848564001EB962 /* AuxiliaryProcess.h in Headers */,
 				51FAEC3A1B0657630009C4E7 /* AuxiliaryProcessMessages.h in Headers */,
 				E1513C67166EABB200149FCB /* AuxiliaryProcessProxy.h in Headers */,
 				290F4272172A0C7400939FF0 /* AuxiliaryProcessSupplement.h in Headers */,
@@ -18741,12 +18973,10 @@
 				5EEC724E2DC1B31800D012DD /* BidiStorageAgent.h in Headers */,
 				F3A94F022DB6F3310023CE9D /* BidiUserContext.h in Headers */,
 				A1B2C3D42F10000400ABCD01 /* BidiWebExtensionAgent.h in Headers */,
-				E164A2F2191AF14E0010737D /* BlobDataFileReferenceWithSandboxExtension.h in Headers */,
 				E170876C16D6CA6900F99226 /* BlobRegistryProxy.h in Headers */,
 				1A5705111BE410E600874AF1 /* BlockSPI.h in Headers */,
 				5CA9854A210BEB640057EB6B /* BrowsingWarning.h in Headers */,
 				A7E69BCC2B2117A100D43D3F /* BufferAndBackendInfo.h in Headers */,
-				BC3065FA1259344E00E71278 /* CacheModel.h in Headers */,
 				935BF7FC2936BF1A00B41326 /* CacheStorageCache.h in Headers */,
 				934CF817294B884C00304F7D /* CacheStorageDiskStore.h in Headers */,
 				935BF8002936BF1A00B41326 /* CacheStorageManager.h in Headers */,
@@ -18758,21 +18988,15 @@
 				7121A3CF2B73728B00C8F7A4 /* CAFrameRateRangeUtilities.h in Headers */,
 				07FE63E82ED11D5900D5ED9E /* ClassStructPtr.h in Headers */,
 				57B4B46020B504AC00D4AD79 /* ClientCertificateAuthenticationXPCConstants.h in Headers */,
-				1C62747D288B4C3E00CED3A2 /* CocoaHelpers.h in Headers */,
-				4482734724528F6000A95493 /* CocoaImage.h in Headers */,
 				1C0B4E0A2F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h in Headers */,
 				F468770B2C6402650068A20C /* CocoaWindow.h in Headers */,
-				CE11AD521CBC482F00681EE5 /* CodeSigning.h in Headers */,
 				D243D71F2CC1764C006D5E35 /* ColorControlSupportsAlpha.h in Headers */,
 				F41795A62AC61B78007F5F12 /* CompactContextMenuPresenter.h in Headers */,
-				37BEC4E119491486008B4286 /* CompletionHandlerCallChecker.h in Headers */,
 				37C4E9F6131C6E7E0029BD5A /* config.h in Headers */,
-				BC032DAB10F437D10058C15A /* Connection.h in Headers */,
 				461A50632B6C48A000BF6FA1 /* ConnectionHandle.h in Headers */,
 				E50620922542102000C43091 /* ContactsUISPI.h in Headers */,
 				CA05397923EE324400A553DC /* ContentAsStringIncludesChildFrames.h in Headers */,
 				5129EB1223D0DE7B00AF1CD7 /* ContentWorldShared.h in Headers */,
-				5106D7C418BDBE73000AB166 /* ContextMenuContextData.h in Headers */,
 				5CB1C0051234567890ABCDEF /* CookieStorage.h in Headers */,
 				5CD1E0071234567890ABCDEF /* CookieStorageObserver.h in Headers */,
 				5197FAEB2AFD33CF009180C5 /* CoreIPCArray.h in Headers */,
@@ -18823,28 +19047,19 @@
 				57597EB921811D9A0037F924 /* CtapHidDriver.h in Headers */,
 				570DAACA230385FD00E8FC04 /* CtapNfcDriver.h in Headers */,
 				07AE8FC52F3BCAC400A4C0CA /* CursorContext.h in Headers */,
-				5CF62B9628D4436A00C0EAE0 /* DaemonCoders.h in Headers */,
 				06954DD6C7CB87AED847B139 /* DaemonConnectionInlines.h in Headers */,
-				5C1579EF27172A8B00ED5280 /* DaemonDecoder.h in Headers */,
-				5C1579EE27172A8B00ED5280 /* DaemonEncoder.h in Headers */,
-				C55F91711C59676E0029E92D /* DataDetectionResult.h in Headers */,
-				99036AE923A970870000B06A /* DebuggableInfoData.h in Headers */,
 				0249BDC0FEEC456883870262 /* DebuggerPauseCoordinator.h in Headers */,
-				BC032DA610F437D10058C15A /* Decoder.h in Headers */,
 				74C2F54129AC9C44006C5F97 /* DeferredPaymentRequest.h in Headers */,
 				07297F9F1C17BBEA015F0735 /* DeviceIdHashSaltStorage.h in Headers */,
 				2D0C56FD229F1DEA00BD33E7 /* DeviceManagementSoftLink.h in Headers */,
 				2DAADA8F2298C21000E36B0C /* DeviceManagementSPI.h in Headers */,
 				83891B6C1A68C30B0030F386 /* DiagnosticLoggingClient.h in Headers */,
 				0DD656D42C8F0A4400278C3B /* DigitalCredentialsCoordinator.h in Headers */,
-				0F705D09EF998FC186CA19AB /* DigitalCredentialsPresentment.h in Headers */,
-				F4F94AD92D8E05DB0087FE6F /* DigitalCredentialsRequestValidatorBridge.h in Headers */,
 				42057BEC2AD435E0001B963B /* DisbursementRequest.h in Headers */,
 				7AFA6F6D2A9F58440055322A /* DisplayLink.h in Headers */,
 				0F189CAC24749F2F00E58D81 /* DisplayLinkObserverID.h in Headers */,
 				7AFA6F6E2A9F584A0055322A /* DisplayLinkProcessProxyClient.h in Headers */,
 				DF9F173318F2C44C95734886 /* DisplayOnlyImageProxy.h in Headers */,
-				07E065132F19DDEF00ECDA2E /* DocumentEditingContext.h in Headers */,
 				5C1427021C23F84C00D41183 /* Download.h in Headers */,
 				5C1427051C23F84C00D41183 /* DownloadID.h in Headers */,
 				5C1427071C23F84C00D41183 /* DownloadManager.h in Headers */,
@@ -18860,15 +19075,10 @@
 				1A64229A12DD029200CAAE2C /* DrawingAreaMessages.h in Headers */,
 				BC2652171182608100243E12 /* DrawingAreaProxy.h in Headers */,
 				1A64230912DD09EB00CAAE2C /* DrawingAreaProxyMessages.h in Headers */,
-				2D50F88F2B21C5170042E139 /* DynamicContentScalingBifurcatedImageBuffer.h in Headers */,
-				BCE579A62634836700F5C5E9 /* DynamicContentScalingImageBufferBackend.h in Headers */,
 				2DA6731A20C754B1003CB401 /* DynamicViewportSizeUpdate.h in Headers */,
-				E105FE5418D7B9DE008F57A8 /* EditingRange.h in Headers */,
-				1AA41AB512C02EC4002BE67B /* EditorState.h in Headers */,
 				DD4DB786280F945A001700D4 /* ElementAttribute.js in Headers */,
 				DD4DB787280F945E001700D4 /* ElementDisplayed.js in Headers */,
 				B30F930A64E768A23B853C1A /* EmulationManager.h in Headers */,
-				BC032DA810F437D10058C15A /* Encoder.h in Headers */,
 				CDCDC99D248FE8DA00A69522 /* EndowmentStateTracker.h in Headers */,
 				56487A242E951686009CB259 /* EnhancedSecurity.h in Headers */,
 				562844102ED9E5DD0080DD29 /* EnhancedSecuritySitesHolder.h in Headers */,
@@ -18878,9 +19088,7 @@
 				51B15A8513843A3900321AD8 /* EnvironmentUtilities.h in Headers */,
 				1AA575FB1496B52600A4EE06 /* EventDispatcher.h in Headers */,
 				A1D615672B06BBAC002D0E19 /* ExtensionCapability.h in Headers */,
-				A141DF522B07054900E80B2D /* ExtensionCapabilityGrant.h in Headers */,
 				A1AE0EC32B166439008A2563 /* ExtensionCapabilityGranter.h in Headers */,
-				E31586CD2AD610F30062ED2A /* ExtensionEventHandler.h in Headers */,
 				E3E84BEE2AE1AA5A0091B3C2 /* ExtensionKitSPI.h in Headers */,
 				E34DAD3A2B753FA700FABEE2 /* ExtensionProcess.h in Headers */,
 				F47FD8B52F7854C5008BF1DD /* ExtractedNodeInfo.h in Headers */,
@@ -18903,7 +19111,6 @@
 				DD4DB78A280F9471001700D4 /* FormElementClear.js in Headers */,
 				DD4DB78B280F9471001700D4 /* FormSubmit.js in Headers */,
 				1C62900F28EF4A1D00C26B60 /* FoundationSPI.h in Headers */,
-				1A14F8E21D74C834006CBEC6 /* FrameInfoData.h in Headers */,
 				F30EE46E2E721ED600935B60 /* FrameInspectorTarget.h in Headers */,
 				F30EE4742E72227500935B60 /* FrameInspectorTargetProxy.h in Headers */,
 				1AE00D611831792100087DD7 /* FrameLoadState.h in Headers */,
@@ -18915,7 +19122,6 @@
 				B66F88BD2B6C3EF900FB1734 /* FullScreenMediaDetails.h in Headers */,
 				CD19D2EA2046406F0017074A /* FullscreenTouchSecheuristic.h in Headers */,
 				CDA93DB022F8BCF400490A69 /* FullscreenTouchSecheuristicParameters.h in Headers */,
-				515BE1B31D5902DD00DD7C68 /* GamepadData.h in Headers */,
 				5CAB7DE128B80FE1002282A6 /* GeneratedSerializers.h in Headers */,
 				51AD56822B1A8CF6001A0ECB /* GeneratedWebKitSecureCoding.h in Headers */,
 				9EC532A32447FBAD00215216 /* GeolocationIdentifier.h in Headers */,
@@ -18931,8 +19137,6 @@
 				515CA7C92E8E90E200F8A78E /* GPUProcessMediaCodecCapabilities.h in Headers */,
 				2DA049B8180CCD0A00AAFA9E /* GraphicsLayerCARemote.h in Headers */,
 				C0CE72AD1247E78D00BC0EC4 /* HandleMessage.h in Headers */,
-				1AC75A1B1B3368270056745B /* HangDetectionDisabler.h in Headers */,
-				E50F80F62BD648720079DBDE /* HardwareKeyboardState.h in Headers */,
 				57AC8F50217FEED90055438C /* HidConnection.h in Headers */,
 				2DD5A72B1EBF09A7009BA597 /* HiddenPageThrottlingAutoIncreasesCounter.h in Headers */,
 				5772F206217DBD6A0056BF2C /* HidService.h in Headers */,
@@ -18941,7 +19145,6 @@
 				93B631E527ABA62800443A44 /* IDBStorageConnectionToClient.h in Headers */,
 				93B631E827ABA65D00443A44 /* IDBStorageManager.h in Headers */,
 				93B631ED27ABA6B400443A44 /* IDBStorageRegistry.h in Headers */,
-				F4351B9E25EEC84C00D63892 /* ImageAnalysisUtilities.h in Headers */,
 				A78A5FE42B0EB39E005036D3 /* ImageBufferSetIdentifier.h in Headers */,
 				BCCF6B2512C93E7A008F9C35 /* ImageOptions.h in Headers */,
 				CCE8A51D145B6C5148AED67B /* ImmersiveElementDetails.h in Headers */,
@@ -18967,20 +19170,14 @@
 				AA1057000000000000000005 /* InspectorStorageAgent.h in Headers */,
 				A5E391FD2183C1F800C8FB31 /* InspectorTargetProxy.h in Headers */,
 				4BDF7EC4031BF40BCD025F85 /* InstrumentedFrameRecord.h in Headers */,
-				07AE8FBD2F3BC4F300A4C0CA /* InteractionInformationAtPosition.h in Headers */,
-				07AE8FC22F3BC58200A4C0CA /* InteractionInformationRequest.h in Headers */,
 				7BBA63E0280E93D600B04823 /* IPCConnectionTester.h in Headers */,
 				7BBA63DF280E93D200B04823 /* IPCConnectionTesterIdentifier.h in Headers */,
-				A73E66BD2AB107C3005FC327 /* IPCEvent.h in Headers */,
-				A31F60A425CC7DB900AF14F4 /* IPCSemaphore.h in Headers */,
 				7BE37F9327C7CA51007A6CD3 /* IPCStreamTesterIdentifier.h in Headers */,
 				3A061A423017E09F00F8873B /* IsolatedSitePersistence.h in Headers */,
 				3A061A313017E09F00F8873B /* IsolatedSiteStore.h in Headers */,
 				46DBC28C2AF96B9F00E6B63A /* ITPThirdPartyData.h in Headers */,
 				46DBC28D2AF96BA400E6B63A /* ITPThirdPartyDataForSpecificFirstParty.h in Headers */,
-				0738ABBB304BBEE100987FFB /* JavaScriptEvaluationResult.h in Headers */,
 				0782B70A30467FC10011880F /* JavaScriptEvaluationResultCxxInteropSupport.h in Headers */,
-				9B47908F253151CC00EC11AB /* JSIPCBinding.h in Headers */,
 				1CC94E542AC92F190045F269 /* JSWebExtensionAPIAction.h in Headers */,
 				96418A5E2DFA4B8100C19CDC /* JSWebExtensionAPIBookmarks.h in Headers */,
 				1C8ECFE92AFC7DCB007BAA62 /* JSWebExtensionAPICommands.h in Headers */,
@@ -19011,13 +19208,10 @@
 				1C5ACFA82A96F8C400C041C0 /* JSWebExtensionAPIWindowsEvent.h in Headers */,
 				1C5DC46F290B27260061EC62 /* JSWebExtensionWrappable.h in Headers */,
 				1C5DC46E290B27260061EC62 /* JSWebExtensionWrapper.h in Headers */,
-				074A6FC72D5F1FAF0027F958 /* KeyEventInterpretationContext.h in Headers */,
 				E385F3692E86D75800461B0C /* LaunchLogHook.h in Headers */,
 				E385F37C2E87076100461B0C /* LaunchLogMessages.h in Headers */,
 				C1663E5B24AEAA2F00C6A3B2 /* LaunchServicesDatabaseXPCConstants.h in Headers */,
 				51E9049A27BCB9D400929E7E /* LaunchServicesSPI.h in Headers */,
-				BCE0937814FB128C001138D9 /* LayerHostingContext.h in Headers */,
-				515A0C552E8284CF00D0B56C /* LayerHostingContextManager.h in Headers */,
 				A1A55D8D2FCE64B5007EA84E /* LayerHostingVisibilityPropagator.h in Headers */,
 				1A92DC1112F8BA460017AF65 /* LayerTreeContext.h in Headers */,
 				44E936FD2447C2D8009FA3E3 /* LegacyCustomProtocolID.h in Headers */,
@@ -19046,17 +19240,13 @@
 				93E799CF2760497B0074008A /* LocalStorageManager.h in Headers */,
 				4659F25F275FF6B200BBB369 /* LockdownModeObserver.h in Headers */,
 				E3C788F22D035CED00D6C13D /* LogClient.h in Headers */,
-				51A7F2F3125BF820008AEB1D /* Logging.h in Headers */,
 				3A061B053017E09F00F8873B /* LoginDetectionMethod.h in Headers */,
-				0FDCD7F71D47E92A009F08BC /* LogInitialization.h in Headers */,
 				E326F4DD2CA6C44F00182187 /* LogStream.h in Headers */,
 				E38034DC2C63D6670095F1E0 /* LogStreamMessages.h in Headers */,
 				4193927828BE41C000162139 /* LSApplicationWorkspaceSPI.h in Headers */,
 				1A6D86C21DF75265007745E8 /* MachMessage.h in Headers */,
-				46134B092EA9E74D00FA73DA /* MachPort.h in Headers */,
 				1A24B5F311F531E800C38269 /* MachUtilities.h in Headers */,
 				462CD80C28204DFA00F0EA04 /* MarkSurfacesAsVolatileRequestIdentifier.h in Headers */,
-				A141DF4F2B06ED0800E80B2D /* MediaCapability.h in Headers */,
 				9ACC07B125C815D800DC6386 /* MediaKeySystemPermissionRequest.h in Headers */,
 				9ACC07AD25C8132D00DC6386 /* MediaKeySystemPermissionRequestManager.h in Headers */,
 				9ACC07B325C815F300DC6386 /* MediaKeySystemPermissionRequestManagerProxy.h in Headers */,
@@ -19066,16 +19256,11 @@
 				07E19EFC23D401F10094FFB4 /* MediaPlayerPrivateRemoteMessages.h in Headers */,
 				075A9CF326169BAB006DFA3A /* MediaSessionCoordinatorProxyPrivate.h in Headers */,
 				93E799DB276121080074008A /* MemoryStorageArea.h in Headers */,
-				51933DEF1965EB31008AC3EA /* MenuUtilities.h in Headers */,
-				9B47908D25314D8300EC11AB /* MessageArgumentDescriptions.h in Headers */,
 				1AC4C82916B876A90069DCCD /* MessageFlags.h in Headers */,
 				7BDD9DDC28D205C6004CDF48 /* MessageObserver.h in Headers */,
 				7B483F2025CDDA9C00120486 /* MessageReceiveQueue.h in Headers */,
-				7B483F1F25CDDA9C00120486 /* MessageReceiveQueueMap.h in Headers */,
 				7B483F2225CDDA9C00120486 /* MessageReceiveQueues.h in Headers */,
 				1A3EED12161A53D600AEB4F5 /* MessageReceiver.h in Headers */,
-				1A3EED0F161A535400AEB4F5 /* MessageReceiverMap.h in Headers */,
-				1AAB037A185A7C6A00EDF501 /* MessageSender.h in Headers */,
 				93A67B6429C2DDF300991D09 /* MessageSenderInlines.h in Headers */,
 				A13B3DA2207F39DE0090C58D /* MobileWiFiSPI.h in Headers */,
 				57DCEDCB214F4E420016B847 /* MockAuthenticatorManager.h in Headers */,
@@ -19093,8 +19278,6 @@
 				0D653B3D2F3459340022454D /* ModelTypes.h in Headers */,
 				C0E3AA7C1209E83C00A49D01 /* Module.h in Headers */,
 				E539DFEB2A44A6A600769F09 /* MRUIKitSPI.h in Headers */,
-				2D50366B1BCDE17900E20BB3 /* NativeWebGestureEvent.h in Headers */,
-				263172CF18B469490065B9C3 /* NativeWebTouchEvent.h in Headers */,
 				4973DF482422941F00E4C26A /* NavigatingToAppBoundDomain.h in Headers */,
 				1ADCB86B189831B30022EE5A /* NavigationActionData.h in Headers */,
 				57FD318022B35158008D0E8B /* NavigationSOAuthorizationSession.h in Headers */,
@@ -19124,7 +19307,6 @@
 				53BA47D11DC2EF5E004DF4AD /* NetworkDataTaskBlob.h in Headers */,
 				532159561DBAE72D0054AA3C /* NetworkDataTaskCocoa.h in Headers */,
 				99AA18032F1B00010001AAAA /* NetworkInterceptionSink.h in Headers */,
-				F433C0A72958C22F00E771C2 /* NetworkIssueReporter.h in Headers */,
 				839902031BE9A02B000F3653 /* NetworkLoad.h in Headers */,
 				83D454D71BE9D3C4006C93BD /* NetworkLoadClient.h in Headers */,
 				839149651BEA838500D2D953 /* NetworkLoadParameters.h in Headers */,
@@ -19153,12 +19335,10 @@
 				FA5AAE9B2E6A217A00FE693D /* NetworkSoftLink.h in Headers */,
 				93085DE026E5BCFD000EC6A7 /* NetworkStorageManager.h in Headers */,
 				93085DE126E5BD13000EC6A7 /* NetworkStorageManagerMessages.h in Headers */,
-				5CD1E0021234567890ABCDEF /* NetworkStorageSession.h in Headers */,
 				D2E2FE6E29C8C30D00023E6B /* NetworkTaskCocoa.h in Headers */,
 				E9EFF682755BCA9985778FAB /* NetworkValidationProcedures.h in Headers */,
 				570DAAC22303730300E8FC04 /* NfcConnection.h in Headers */,
 				570DAAAE23026F5C00E8FC04 /* NfcService.h in Headers */,
-				514526FF271FB7EC000467B6 /* NotificationManagerMessageHandler.h in Headers */,
 				51452705271FBA40000467B6 /* NotificationManagerMessageHandlerMessages.h in Headers */,
 				31A2EC5614899C0900810D71 /* NotificationPermissionRequest.h in Headers */,
 				3131261F148FF82C00BA2A39 /* NotificationPermissionRequestManager.h in Headers */,
@@ -19180,8 +19360,6 @@
 				1A8B66B01BC43C860082DF77 /* PageLoadStateObserver.h in Headers */,
 				0DDAE88A308BE6A200F8B787 /* PageScaleFactor.h in Headers */,
 				F4660BC225DEF08100E86598 /* PasteboardAccessIntent.h in Headers */,
-				C574A58112E66681002DFE98 /* PasteboardTypes.h in Headers */,
-				A1798B512230A10E000764BD /* PaymentAuthorizationController.h in Headers */,
 				A1798B3E222D97A2000764BD /* PaymentAuthorizationPresenter.h in Headers */,
 				A1798B43222D98DF000764BD /* PaymentAuthorizationViewController.h in Headers */,
 				950FECF5285027200002DE4E /* PaymentTokenContext.h in Headers */,
@@ -19191,7 +19369,6 @@
 				33AE61252B20F13B00E1C215 /* PDFKitSPI.h in Headers */,
 				5C298DA01C3DF02100470AFE /* PendingDownload.h in Headers */,
 				E3E2D7913067122B008E5B19 /* PendingPostMessages.h in Headers */,
-				7AFBD36F21E546F8005DBACB /* PersistencyUtils.h in Headers */,
 				89FAE3BA4DC463F0B1D474DC /* PhoneNumberPossessionTypes.h in Headers */,
 				E5DEFA6826F8F42600AB68DB /* PhotosUISPI.h in Headers */,
 				E5AF80FD2BB4F05F00726F63 /* PickerDismissalReason.h in Headers */,
@@ -19204,8 +19381,6 @@
 				BCC43ABB127B95DC00317F16 /* PlatformPopupMenuData.h in Headers */,
 				07CF2D512C2147A50064DF23 /* PlatformWritingToolsUtilities.h in Headers */,
 				F4BE0D7727AAE1CB005F0323 /* PlaybackSessionContextIdentifier.h in Headers */,
-				A1B849362F3D9F02004256A1 /* PlaybackSessionInterfaceAVKit.h in Headers */,
-				1F6B9EF92B7AA2160051676F /* PlaybackSessionInterfaceLMK.h in Headers */,
 				CDA29A1B1CBDBF4100901CCF /* PlaybackSessionManager.h in Headers */,
 				CDA29A291CBEB67A00901CCF /* PlaybackSessionManagerMessages.h in Headers */,
 				CDA29A201CBEB5FB00901CCF /* PlaybackSessionManagerProxy.h in Headers */,
@@ -19218,7 +19393,6 @@
 				83A0ED351F747CCF003299EB /* PreconnectTask.h in Headers */,
 				C15CBB3623F3777100300CC7 /* PreferenceObserver.h in Headers */,
 				AAB145E6223F931200E489D8 /* PrefetchCache.h in Headers */,
-				E1CC1B9012D7EADF00625838 /* PrintInfo.h in Headers */,
 				512ECC3527196ADB00089B66 /* PrivateClickMeasurementConnection.h in Headers */,
 				5C826D6C26D482F2008AEC91 /* PrivateClickMeasurementDatabase.h in Headers */,
 				F4D188EF29B99B4500D838D4 /* PrivateClickMeasurementEphemeralStore.h in Headers */,
@@ -19230,7 +19404,6 @@
 				86F9536518FF58F5001DB2EF /* ProcessAssertion.h in Headers */,
 				BC1A7C581136E19C00FB7167 /* ProcessLauncher.h in Headers */,
 				93E05E40282CD560000B69EB /* ProcessStateMonitor.h in Headers */,
-				463FD4821EB94EC000A2982C /* ProcessTerminationReason.h in Headers */,
 				86E67A251910B9D100004AB7 /* ProcessThrottler.h in Headers */,
 				CB57A210A961600DC820F0F3 /* ProfiledScriptSource.h in Headers */,
 				2D279E1926955768004B3EEB /* PrototypeToolsSPI.h in Headers */,
@@ -19273,9 +19446,7 @@
 				F451C0FE2703B263002BA03B /* RemoteGraphicsContextProxy.h in Headers */,
 				2D47B56D1810714E003A3AEE /* RemoteLayerBackingStore.h in Headers */,
 				2DDF731518E95060004F5A66 /* RemoteLayerBackingStoreCollection.h in Headers */,
-				77B498602FB01000FC73FBEB /* RemoteLayerBackingStoreProperties.h in Headers */,
 				2686F57D2FE761D7414F9615 /* RemoteLayerBackingStorePropertiesUIProcess.h in Headers */,
-				5F4D67D682584880B7E5A569 /* RemoteLayerTreeCommitBundle.h in Headers */,
 				1AB16AEA164B3A8800290D62 /* RemoteLayerTreeContext.h in Headers */,
 				1AB16ADE1648598400290D62 /* RemoteLayerTreeDrawingArea.h in Headers */,
 				1AB16AE21648656D00290D62 /* RemoteLayerTreeDrawingAreaProxy.h in Headers */,
@@ -19286,7 +19457,6 @@
 				E4E57F6B21A83B1200345F3C /* RemoteLayerTreeNode.h in Headers */,
 				2DDE0AFA18298CC900F97EAA /* RemoteLayerTreePropertyApplier.h in Headers */,
 				0FF264A01A1FF9CC001FE759 /* RemoteLayerTreeScrollingPerformanceData.h in Headers */,
-				1AF1AC6C1651759E00C17D7F /* RemoteLayerTreeTransaction.h in Headers */,
 				2DC18FB3218A6E9E0025A88D /* RemoteLayerTreeViews.h in Headers */,
 				0792314C239CBCB8009598E2 /* RemoteMediaPlayerManagerProxyMessages.h in Headers */,
 				071BC59023CE1EAA00680D7C /* RemoteMediaPlayerProxyMessages.h in Headers */,
@@ -19295,7 +19465,6 @@
 				71C9ECA02CF9FB6B00B8AF06 /* RemoteMonotonicTimeline.h in Headers */,
 				71983F112EA6398D00594BCE /* RemoteMonotonicTimelineRegistry.h in Headers */,
 				1A5704FC1BE1751100874AF1 /* RemoteObjectInvocation.h in Headers */,
-				1AC1338018590AE400F3EC05 /* RemoteObjectRegistry.h in Headers */,
 				1AC1338618590C4600F3EC05 /* RemoteObjectRegistryMessages.h in Headers */,
 				2BBCCE242EB2B3F500FE7E5A /* RemotePageScreenOrientationManagerProxy.h in Headers */,
 				F5AE074483234F46B7D93F3F /* RemotePageWebAuthenticatorCoordinatorProxy.h in Headers */,
@@ -19306,11 +19475,9 @@
 				0F594790187B3B3A00437857 /* RemoteScrollingCoordinator.h in Headers */,
 				0F5947A8187B517600437857 /* RemoteScrollingCoordinatorMessages.h in Headers */,
 				0F59479B187B3B6000437857 /* RemoteScrollingCoordinatorProxy.h in Headers */,
-				0F5947A4187B3B7D00437857 /* RemoteScrollingCoordinatorTransaction.h in Headers */,
 				0F59479D187B3B6000437857 /* RemoteScrollingTree.h in Headers */,
 				1AF572312D69081B008266F2 /* RemoteScrollingTreeCocoa.h in Headers */,
 				A76EFA9B2E7258010022429C /* RemoteSnapshotRecorderMessages.h in Headers */,
-				460A4BA22AFEC9EF00240DB8 /* RemoteVideoFrameProxyProperties.h in Headers */,
 				A55BA8171BA23E12007CD33D /* RemoteWebInspectorUI.h in Headers */,
 				A55BA81F1BA25B27007CD33D /* RemoteWebInspectorUIProxy.h in Headers */,
 				A55BA8251BA25CFB007CD33D /* RemoteWebInspectorUIProxyMessages.h in Headers */,
@@ -19318,12 +19485,8 @@
 				46C5B7CF27AADDD6000C5B47 /* RemoteWorkerLibWebRTCProvider.h in Headers */,
 				4691CB9B27B2DD2D00B29AAF /* RemoteWorkerType.h in Headers */,
 				5CB7AFE723C6820700E49CF3 /* ResourceLoadInfo.h in Headers */,
-				6BE969CD1E54E054008B7483 /* ResourceLoadStatisticsClassifier.h in Headers */,
-				6BE969CB1E54D4CF008B7483 /* ResourceLoadStatisticsClassifierCocoa.h in Headers */,
 				1A30066E1110F4F70031937C /* ResponsivenessTimer.h in Headers */,
 				F499BAA32947C1A4001241D6 /* RevealFocusedElementDeferrer.h in Headers */,
-				442E7BEB27B4586900C69AC1 /* RevealItem.h in Headers */,
-				410482CE1DDD324F00F006D0 /* RTCNetwork.h in Headers */,
 				0738ABBA304BBECF00987FFB /* RunJavaScriptParameters.h in Headers */,
 				077DBAFF303AAE74000AA8FC /* RunJavaScriptResult.h in Headers */,
 				46F38E8C2416E6730059375A /* RunningBoardServicesSPI.h in Headers */,
@@ -19332,18 +19495,15 @@
 				0E97D74D200E900400BF6643 /* SafeBrowsingSPI.h in Headers */,
 				F46CCD912EDD1B9C00D4BA3E /* SafeBrowsingUtilities.h in Headers */,
 				BC2D021712AC41CB00E732A3 /* SameDocumentNavigationType.h in Headers */,
-				1AAB4A8D1296F0A20023952F /* SandboxExtension.h in Headers */,
 				E1E552C516AE065F004ED653 /* SandboxInitializationParameters.h in Headers */,
 				E36FF00327F36FBD004BE21A /* SandboxStateVariables.h in Headers */,
 				7BAB111025DD02B3008FC479 /* ScopedActiveMessageReceiveQueue.h in Headers */,
 				6D4DF20C2D824242001F964C /* ScreenTimeWebsiteDataSupport.h in Headers */,
 				463BB93A2B9D08D80098C5C3 /* ScriptMessageHandlerIdentifier.h in Headers */,
-				F4E28A362C923814008120DD /* ScriptTrackingPrivacyFilter.h in Headers */,
 				E4D54D0421F1D72D007E3C36 /* ScrollingTreeFrameScrollingNodeRemoteIOS.h in Headers */,
 				0F931C1C18C5711900DBA7C3 /* ScrollingTreeOverflowScrollingNodeIOS.h in Headers */,
 				0F931C1C18C5711900DBB8D4 /* ScrollingTreeScrollingNodeDelegateIOS.h in Headers */,
 				0EBD18373218B9B6D3181E75 /* ScrollPerfIntervalState.h in Headers */,
-				51D130541382EAC000351EDD /* SecItemRequestData.h in Headers */,
 				51D130561382EAC000351EDD /* SecItemResponseData.h in Headers */,
 				86EB7204298D310A00C1DC77 /* SecItemShim.h in Headers */,
 				E18E690C169B563F009B6670 /* SecItemShimProxy.h in Headers */,
@@ -19356,15 +19516,8 @@
 				5164658027A9C77400E1F2BA /* ServiceWorkerNotificationHandler.h in Headers */,
 				3A7D62D629D38DD300D57DAC /* ServiceWorkerStorageManager.h in Headers */,
 				BBAC69F732D9F2D4F05A91DA /* ServiceWorkerValidationProcedures.h in Headers */,
-				1AFDE65A1954A42B00C48FFA /* SessionState.h in Headers */,
 				1A002D49196B345D00B9AD44 /* SessionStateCoding.h in Headers */,
 				93E799CE2760497B0074008A /* SessionStorageManager.h in Headers */,
-				A183494224EF467800BDC9A8 /* SharedBufferReference.h in Headers */,
-				CD4B4D9D1E765E0000D27092 /* SharedCARingBuffer.h in Headers */,
-				93122C862710CCDF001D819F /* SharedFileHandle.h in Headers */,
-				8313F7EC1F7DAE0800B944EB /* SharedStringHashStore.h in Headers */,
-				8313F7EE1F7DAE0800B944EB /* SharedStringHashTable.h in Headers */,
-				83F9644E1FA0F76E00C47750 /* SharedStringHashTableReadOnly.h in Headers */,
 				7A41E9FB21F81DAD00B88CDB /* ShouldGrandfatherStatistics.h in Headers */,
 				995226D6207D184600F78420 /* SimulatedInputDispatcher.h in Headers */,
 				2DAF06D618BD1A470081CEB1 /* SmartMagnificationController.h in Headers */,
@@ -19393,13 +19546,9 @@
 				93E799C7276027460074008A /* StorageAreaRegistry.h in Headers */,
 				465F4E06230B2E95003CEDB7 /* StorageNamespaceIdentifier.h in Headers */,
 				B3C162E02D96BA508A73C191 /* StorageValidationProcedures.h in Headers */,
-				7B73123C25CC8525003B2796 /* StreamClientConnection.h in Headers */,
 				7BE5134B29768F0E00814F18 /* StreamClientConnectionBuffer.h in Headers */,
-				7B73123A25CC8525003B2796 /* StreamConnectionBuffer.h in Headers */,
 				7B73124225CC8525003B2796 /* StreamConnectionEncoder.h in Headers */,
-				7B73123E25CC8525003B2796 /* StreamConnectionWorkQueue.h in Headers */,
 				F4299507270E234D0032298B /* StreamMessageReceiver.h in Headers */,
-				7B73124125CC8525003B2796 /* StreamServerConnection.h in Headers */,
 				7BE5134C29768F0E00814F18 /* StreamServerConnectionBuffer.h in Headers */,
 				296BD85D15019BC30071F424 /* StringUtilities.h in Headers */,
 				57FD318622B3516C008D0E8B /* SubFrameSOAuthorizationSession.h in Headers */,
@@ -19415,15 +19564,11 @@
 				53CFBBC82224D1B500266546 /* TextCheckerCompletion.h in Headers */,
 				1A5E4DA412D3BD3D0099A2BB /* TextCheckerState.h in Headers */,
 				F41D73EC2EFF607700FD1ECB /* TextExtractionAssertionScope.h in Headers */,
-				F42CDFFF2E6E28A9005837F8 /* TextExtractionFilter.h in Headers */,
-				F4A9BADE2FD4B50800EB035D /* TextExtractionTokenizer.h in Headers */,
-				F4E89F5C2EFC702000E4D96E /* TextExtractionURLCache.h in Headers */,
 				CE1A0BD71A48E6C60054EF74 /* TextInputSPI.h in Headers */,
 				7B7C380F2EBABD7F00F71B4A /* TextManipulationParameters.h in Headers */,
 				E3C6727329D4A3AD00AD4452 /* TextTrackRepresentationCocoa.h in Headers */,
 				3A8801412FB2C9D600DBBD50 /* TimeBasedEvictionMode.h in Headers */,
 				F48570A32644BEC500C05F71 /* Timeout.h in Headers */,
-				7B8486842ED9C1FC00E34DC1 /* TransferString.h in Headers */,
 				5C1A7E512FA0000000000001 /* TransientZoomState.h in Headers */,
 				57EB2E3A21E1983E00B89CDF /* U2fAuthenticator.h in Headers */,
 				1AFE436618B6C081009C7A48 /* UIDelegate.h in Headers */,
@@ -19439,7 +19584,6 @@
 				1A64245E12DE29A100CAAE2C /* UpdateInfo.h in Headers */,
 				5C19A5201FD0B29500EEA323 /* URLSchemeTaskParameters.h in Headers */,
 				E33E8FFD2C7FD2980002BEB3 /* UseDownloadPlaceholder.h in Headers */,
-				1AC1336818565B5700F3EC05 /* UserData.h in Headers */,
 				CD491B081E70D05F00009066 /* UserMediaCaptureManager.h in Headers */,
 				CD491B0E1E732E4D00009066 /* UserMediaCaptureManagerMessages.h in Headers */,
 				CD491B181E73525500009066 /* UserMediaCaptureManagerProxyMessages.h in Headers */,
@@ -19452,10 +19596,7 @@
 				466BB8682B9C1F2E0010907E /* UserScriptIdentifier.h in Headers */,
 				466BB86A2B9C215B0010907E /* UserStyleSheetIdentifier.h in Headers */,
 				C7A41E952E8F1A0100D3B841 /* ValidationProcedures.h in Headers */,
-				A1B849372F3D9F02004256A1 /* VideoPresentationInterfaceAVKit.h in Headers */,
-				1F6B9F042B7AA5E00051676F /* VideoPresentationInterfaceLMK.h in Headers */,
 				52D5A1B01C57495A00DE34A3 /* VideoPresentationManagerProxy.h in Headers */,
-				A1D4D2372B7E7FAD0008C40E /* VideoReceiverEndpointMessage.h in Headers */,
 				2D125C5E1857EA05003BA3CB /* ViewGestureController.h in Headers */,
 				2D1B5D5E185869C8006C6596 /* ViewGestureControllerMessages.h in Headers */,
 				2D819BA21862800E001F03D1 /* ViewGestureGeometryCollectorMessages.h in Headers */,
@@ -19469,7 +19610,6 @@
 				5252A51927E048740094BEB9 /* VirtualHidConnection.h in Headers */,
 				52CDC5C72731DA0D00A3E3EB /* VirtualLocalConnection.h in Headers */,
 				52CDC5C82731DA0D00A3E3EB /* VirtualService.h in Headers */,
-				2684054418B85A630022C38B /* VisibleContentRectUpdateInfo.h in Headers */,
 				2DD5A7291EBF08D5009BA597 /* VisibleWebPageCounter.h in Headers */,
 				1A0F29E4120B44420053D1B9 /* VisitedLinkStore.h in Headers */,
 				1A60224D18C16B9F00C3E8C9 /* VisitedLinkStoreMessages.h in Headers */,
@@ -19484,7 +19624,6 @@
 				57DCEDB2214C604C0016B847 /* WebAuthenticationRequestData.h in Headers */,
 				57DCEDB3214C60530016B847 /* WebAuthenticatorCoordinatorProxy.h in Headers */,
 				57DCED712142EE6C0016B847 /* WebAuthenticatorCoordinatorProxyMessages.h in Headers */,
-				F42D634122A0EFDF00D2FB3A /* WebAutocorrectionData.h in Headers */,
 				990D39F5243BE64800199388 /* WebAutomationDOMWindowObserver.h in Headers */,
 				9955A6EC1C7980C200EB6A93 /* WebAutomationSession.h in Headers */,
 				99D808292E85F04200A3EFCC /* WebAutomationSessionMacros.h in Headers */,
@@ -19506,15 +19645,12 @@
 				3F87B9BE158940190090FF62 /* WebColorChooser.h in Headers */,
 				3F87B9C0158940D80090FF62 /* WebColorPicker.h in Headers */,
 				728E86F11795188C0087879E /* WebColorPickerMac.h in Headers */,
-				7C4ABED11AA8E9F00088AA37 /* WebCompiledContentRuleList.h in Headers */,
 				7C4ABED51AA8FCB80088AA37 /* WebCompiledContentRuleListData.h in Headers */,
 				F430E94422473DFF005FE053 /* WebContentMode.h in Headers */,
 				31A505FA1680025500A930EB /* WebContextClient.h in Headers */,
 				BCDE059B11CDA8AE00E41AF1 /* WebContextInjectedBundleClient.h in Headers */,
 				51871B5C127CB89D00F76232 /* WebContextMenu.h in Headers */,
 				BC032D7710F4378D0058C15A /* WebContextMenuClient.h in Headers */,
-				512935D81288D19400A4B695 /* WebContextMenuItem.h in Headers */,
-				510FBB9B1288C95E00AFFDF4 /* WebContextMenuItemData.h in Headers */,
 				A1EA02401DAC31DB0096021F /* WebContextMenuListenerProxy.h in Headers */,
 				51ACBB82127A8BAD00D203B9 /* WebContextMenuProxy.h in Headers */,
 				51ACBBA0127A8F2C00D203B9 /* WebContextMenuProxyMac.h in Headers */,
@@ -19548,11 +19684,6 @@
 				99A514642D5AC3E400937177 /* WebDriverBidiProtocolObjects.h in Headers */,
 				BCA0EF9F12332642007D3CFB /* WebEditCommandProxy.h in Headers */,
 				BC032D7D10F4378D0058C15A /* WebEditorClient.h in Headers */,
-				7AF236211E79A40800438A05 /* WebErrors.h in Headers */,
-				BC032DB910F4380F0058C15A /* WebEvent.h in Headers */,
-				BC032DBB10F4380F0058C15A /* WebEventConversion.h in Headers */,
-				BC111B5D112F629800337BAB /* WebEventFactory.h in Headers */,
-				86DD519028EF28E800DF2A58 /* WebEventModifier.h in Headers */,
 				33D78DB13023F8D400F5EFCB /* WebEventPhase.h in Headers */,
 				F4CBF79E2A6ADF7E00C066BF /* WebEventType.h in Headers */,
 				1CF0C94E2AC380C400EC82F2 /* WebExtensionAction.h in Headers */,
@@ -19622,7 +19753,6 @@
 				B6D031052AC1F241006C8E0B /* WebExtensionDynamicScripts.h in Headers */,
 				1C2BBF932B82BC5D001DBDFC /* WebExtensionError.h in Headers */,
 				B6114A8C293AE06800380B1B /* WebExtensionEventListenerType.h in Headers */,
-				1C4A14C62ABB710E00A1018C /* WebExtensionFrameIdentifier.h in Headers */,
 				33B5A80C2AFD298100A15D40 /* WebExtensionFrameParameters.h in Headers */,
 				3378F2FD2B1FCA6A00362EF3 /* WebExtensionMatchedRuleParameters.h in Headers */,
 				1C6B84CC2B0D6CF500E885DD /* WebExtensionMenuItem.h in Headers */,
@@ -19647,16 +19777,13 @@
 				1C4957A12A983E2B007D0B64 /* WebExtensionTabParameters.h in Headers */,
 				1CF7FFA62AA7AD66003609F0 /* WebExtensionTabQueryParameters.h in Headers */,
 				1CAB9B8728F746AA00E6C77E /* WebExtensionURLSchemeHandler.h in Headers */,
-				337822472947FBA5002106BB /* WebExtensionUtilities.h in Headers */,
 				1C66BDDE2A8AEADE009D4452 /* WebExtensionWindow.h in Headers */,
 				1C66BDDB2A8ADB8A009D4452 /* WebExtensionWindowIdentifier.h in Headers */,
 				1C49579D2A983DE4007D0B64 /* WebExtensionWindowParameters.h in Headers */,
 				9354242C2703BDCB005CA72C /* WebFileSystemStorageConnection.h in Headers */,
 				93E799882756FAC20074008A /* WebFileSystemStorageConnectionMessages.h in Headers */,
-				1A90C1EE1264FD50003E44D4 /* WebFindOptions.h in Headers */,
 				BCE469541214E6CB000B98EB /* WebFormClient.h in Headers */,
 				BCE469561214E6CB000B98EB /* WebFormSubmissionListenerProxy.h in Headers */,
-				E5227D8427A11261008EAB57 /* WebFoundTextRange.h in Headers */,
 				E55CFD4E279D31E5002F1020 /* WebFoundTextRangeController.h in Headers */,
 				FAA4E3012A1575A5003F5E50 /* WebFrameLoaderClient.h in Headers */,
 				51FBB8952CCC063700B72464 /* WebFrameMetrics.h in Headers */,
@@ -19673,11 +19800,8 @@
 				BC0E607312D6BC200012A72A /* WebGeolocationPosition.h in Headers */,
 				BC1BE1F212D54DBD0004A228 /* WebGeolocationProvider.h in Headers */,
 				2D5036761BCED19F00E20BB3 /* WebGestureEvent.h in Headers */,
-				93A88B331BC6E9CD00ABA5C2 /* WebHitTestResultData.h in Headers */,
-				F44DFEB21E9E752F0038D196 /* WebIconUtilities.h in Headers */,
 				514129941C6428BB0059E714 /* WebIDBConnectionToServer.h in Headers */,
 				510523741C73D38B007993CB /* WebIDBConnectionToServerMessages.h in Headers */,
-				BCCF6ABD12C91EF9008F9C35 /* WebImage.h in Headers */,
 				1C8E28201275D15400BC7BD0 /* WebInspectorBackend.h in Headers */,
 				BC032D8210F4378D0058C15A /* WebInspectorBackendClient.h in Headers */,
 				1C8E2A361277852400BC7BD0 /* WebInspectorBackendMessages.h in Headers */,
@@ -19692,13 +19816,10 @@
 				1CBBE4A119B66C53006B7D81 /* WebInspectorUIMessages.h in Headers */,
 				1C8E28341275D73800BC7BD0 /* WebInspectorUIProxy.h in Headers */,
 				A55BA82B1BA38E61007CD33D /* WebInspectorUtilities.h in Headers */,
-				2DA944A01884E4F000ED86DB /* WebIOSEventFactory.h in Headers */,
 				5C86531A2EC38B3700B95ED4 /* WebKit-Swift.h in Headers */,
 				1A85E4721E303F3700914599 /* WebKit.apinotes in Headers */,
 				BCB63478116BF10600603215 /* WebKit2_C.h in Headers */,
-				BC9BA5051697C45300E44616 /* WebKit2Initialize.h in Headers */,
 				E3DCC9AB2DA08079008712FE /* WebKitServiceNames.h in Headers */,
-				03CD8222BEF74BDA89F7B61C /* WebKitSharedExportMacros.h in Headers */,
 				DD4BDE9C2CA73B60001A3339 /* WebKitSwiftOverlayMacros.h in Headers */,
 				BC032D7F10F4378D0058C15A /* WebLocalFrameLoaderClient.h in Headers */,
 				465FA7262757D93D0072362B /* WebLockRegistryProxy.h in Headers */,
@@ -19706,7 +19827,6 @@
 				9ACC07B725C81D3400DC6386 /* WebMediaKeySystemClient.h in Headers */,
 				9B5BEC262400F4A90070C6EF /* WebMediaStrategy.h in Headers */,
 				2D3EF4431917646300034184 /* WebMemoryPressureHandler.h in Headers */,
-				909854ED12BC4E18000AD080 /* WebMemorySampler.h in Headers */,
 				513FFB91201459C6002596EA /* WebMessagePortChannelProvider.h in Headers */,
 				E3816B3E27E2463A005EAFC0 /* WebMockContentFilterManager.h in Headers */,
 				BCF69F9A1176CED600471A52 /* WebNavigationDataStore.h in Headers */,
@@ -19744,7 +19864,6 @@
 				7C4694D11A51E36800AD5845 /* WebPasteboardProxy.h in Headers */,
 				7C4694CA1A4B4EA100AD5845 /* WebPasteboardProxyMessages.h in Headers */,
 				1AB1F7971D1B3613007C9BD1 /* WebPaymentCoordinatorMessages.h in Headers */,
-				1AB1F78C1D1B3355007C9BD1 /* WebPaymentCoordinatorProxy.h in Headers */,
 				A1798B4C222F1BD4000764BD /* WebPaymentCoordinatorProxyCocoa.h in Headers */,
 				1AB1F7991D1B3613007C9BD1 /* WebPaymentCoordinatorProxyMessages.h in Headers */,
 				0F850FE71ED7C39F00FB77A7 /* WebPerformanceLoggingClient.h in Headers */,
@@ -19754,16 +19873,13 @@
 				DE9B7DD307BFDC59AAD5A316 /* WebPhoneNumberPossessionCoordinator.h in Headers */,
 				B3F225E09D8387C10F3EC616 /* WebPhoneNumberPossessionCoordinatorProxy.h in Headers */,
 				1A3E736111CC2659007BD539 /* WebPlatformStrategies.h in Headers */,
-				BC5744F012638FB3006F0F12 /* WebPopupItem.h in Headers */,
 				D3B9484711FF4B6500032B39 /* WebPopupMenu.h in Headers */,
 				BC574E631267D080006F0F12 /* WebPopupMenuProxy.h in Headers */,
 				BC5750971268F3C6006F0F12 /* WebPopupMenuProxyMac.h in Headers */,
 				7CB100F21FA3858E001729EE /* WebPreferencesDefinitions.h in Headers */,
 				7CB100F31FA3858E001729EE /* WebPreferencesKeys.h in Headers */,
-				BCD598AC112B7FDF00EC8C23 /* WebPreferencesStore.h in Headers */,
 				A1C512C9190656E500448914 /* WebPreviewLoaderClient.h in Headers */,
 				509867B7F7D891541C1933EC /* WebPrivacyContentRuleListController.h in Headers */,
-				F4648E92296E81FA00744170 /* WebPrivacyHelpers.h in Headers */,
 				BC032D9710F437AF0058C15A /* WebProcess.h in Headers */,
 				BC306824125A6B9400E71278 /* WebProcessCreationParameters.h in Headers */,
 				467E43E82243FF7D00B13924 /* WebProcessDataStoreParameters.h in Headers */,
@@ -19780,7 +19896,6 @@
 				51E481052AAA8F0A0069B158 /* WebPushDaemonConnectionConfiguration.h in Headers */,
 				512CD69A2721F0A900F7F8EC /* WebPushDaemonConstants.h in Headers */,
 				517B5F73275E9609002DC22D /* WebPushDaemonMain.h in Headers */,
-				517B5F97275EC5E5002DC22D /* WebPushMessage.h in Headers */,
 				51BE6C5D2AA92533001745C1 /* WebPushToolConnection.h in Headers */,
 				51BE6C5C2AA92521001745C1 /* WebPushToolMain.h in Headers */,
 				5C2397D52949235800BB4E10 /* WebRemoteFrameClient.h in Headers */,
@@ -19804,8 +19919,6 @@
 				46C916AA2799D0A2001A4E7C /* WebSharedWorkerServer.h in Headers */,
 				46EE3E8B2763FD2F0060C70F /* WebSharedWorkerServerConnection.h in Headers */,
 				46D48FCE2799D7E1007D2014 /* WebSharedWorkerServerToContextConnection.h in Headers */,
-				5C8DD3801FE4521600F2A556 /* WebsiteAutoplayPolicy.h in Headers */,
-				1A4832D71A9CDF96008B4DFE /* WebsiteData.h in Headers */,
 				1A4832D11A9BDC2F008B4DFE /* WebsiteDataRecord.h in Headers */,
 				1A53C2AA1A325730004E8C70 /* WebsiteDataStore.h in Headers */,
 				511F7D411EB1BCF500E47B83 /* WebsiteDataStoreParameters.h in Headers */,
@@ -19821,7 +19934,6 @@
 				93D6B773254BB8C70058DD3A /* WebSpeechRecognitionConnection.h in Headers */,
 				93D6B787254CCD8C0058DD3A /* WebSpeechRecognitionConnectionMessages.h in Headers */,
 				C149380922347104000CD707 /* WebSpeechSynthesisClient.h in Headers */,
-				836034A01ACB34D600626549 /* WebSQLiteDatabaseTracker.h in Headers */,
 				93085DC026E19313000EC6A7 /* WebStorageConnection.h in Headers */,
 				1A52C0F81A38CDC70016160A /* WebStorageNamespaceProvider.h in Headers */,
 				93085DBF26E192F9000EC6A7 /* WebStorageProvider.h in Headers */,
@@ -19835,11 +19947,9 @@
 				9356F2DD2152B6F600E6D5DF /* WebSWServerConnection.h in Headers */,
 				517A52D91F43A9DA00DCDC0A /* WebSWServerConnectionMessages.h in Headers */,
 				515262BC1FB9515D0070E579 /* WebSWServerToContextConnectionMessages.h in Headers */,
-				6D9A666E2A27FAE300BD68A0 /* WebTouchEvent.h in Headers */,
 				BCA0EF7F12331E78007D3CFB /* WebUndoStep.h in Headers */,
 				07BAEEA12ED056EE00251691 /* WebURLSchemeTask.h in Headers */,
 				1AAF08AE1926936700B6390C /* WebUserContentController.h in Headers */,
-				7C065F2C1C8CD95F00C2D950 /* WebUserContentControllerDataTypes.h in Headers */,
 				1AAF08B819269E6D00B6390C /* WebUserContentControllerMessages.h in Headers */,
 				1AAF08A2192681D100B6390C /* WebUserContentControllerProxy.h in Headers */,
 				15739BBD1B42042D00D258C1 /* WebUserMediaClient.h in Headers */,
@@ -20126,7 +20236,6 @@
 				2EA7B3D52026CF23009CE5AC /* WKNumberPadView.h in Headers */,
 				2EA7B3D12026CEF8009CE5AC /* WKNumberPadViewController.h in Headers */,
 				7CD5EBB91746A15B000C1C45 /* WKObjCTypeWrapperRef.h in Headers */,
-				378E1A40181EDA010031007A /* WKObject.h in Headers */,
 				1ACC50F21CBC381D003C7D03 /* WKOpenPanelParameters.h in Headers */,
 				1A67CD2E1CBC513F00BFE3EA /* WKOpenPanelParametersInternal.h in Headers */,
 				5C26958520043212005C439B /* WKOpenPanelParametersPrivate.h in Headers */,
@@ -20382,10 +20491,15 @@
 				6A5080BF1F0EDAAA00E617C5 /* WKWindowFeaturesPrivate.h in Headers */,
 				7BDD9DDD28D205C6004CDF48 /* WorkQueueMessageReceiver.h in Headers */,
 				E0E1E2E3E4E5E6E700000001 /* WriteWebArchiveToPasteBoardResult.h in Headers */,
-				C15E6CB324B7BE6F00E501A2 /* XPCEndpoint.h in Headers */,
-				C15E6CB424B7BE7600E501A2 /* XPCEndpointClient.h in Headers */,
 				A1D4D23A2B7E82D90008C40E /* XPCEndpointMessages.h in Headers */,
-				BCBECDE816B6416800047A1A /* XPCServiceEntryPoint.h in Headers */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5E8E0B04FCDC0827FFF9A1D /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6B9FD43CAFFEEB815E9B7B4 /* GPUServiceEntryPoint.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -20422,6 +20536,200 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CEA81E152D9739B59F283CCE /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA8BAFB9E0FAF9F0E738F5EA /* ApplePayPaymentSetupFeaturesWebKit.h in Headers */,
+				5D0147F672D6BC97A4C6B5A4 /* PaymentSetupConfigurationWebKit.h in Headers */,
+				07E065112F19DC0100ECDA2E /* AccessibilityPreferences.h in Headers */,
+				E37726022D0DF251000BCBA6 /* AdditionalFonts.h in Headers */,
+				BC64697011DBE603006455B0 /* APIArray.h in Headers */,
+				51578B831209ECEF00A37C4A /* APIData.h in Headers */,
+				7C1BA33E1A4A0E600043E249 /* APIDictionary.h in Headers */,
+				516A4A5D120A2CCD00C05B7F /* APIError.h in Headers */,
+				66B8998A8ADC01C0500D6E9B /* APIObject.h in Headers */,
+				BCE2315D122C30CA00D5C35A /* APIURLRequest.h in Headers */,
+				1AEFD2F711D1807B008219D3 /* ArgumentCoders.h in Headers */,
+				A1D6156B2B06BBAC002D0E19 /* AssertionCapability.h in Headers */,
+				5C2F5BED7323235DC7DE1A79 /* AuthenticationChallengeDispositionCocoa.h in Headers */,
+				0B6EA6CCA8E46AF053510D7A /* AutomationKeyIdentity.h in Headers */,
+				1A2D956F12848564001EB962 /* AuxiliaryProcess.h in Headers */,
+				2A86B0460C0DB8C92CE0BF7C /* BackgroundFetchState.h in Headers */,
+				E164A2F2191AF14E0010737D /* BlobDataFileReferenceWithSandboxExtension.h in Headers */,
+				BC3065FA1259344E00E71278 /* CacheModel.h in Headers */,
+				1C62747D288B4C3E00CED3A2 /* CocoaHelpers.h in Headers */,
+				4482734724528F6000A95493 /* CocoaImage.h in Headers */,
+				CE11AD521CBC482F00681EE5 /* CodeSigning.h in Headers */,
+				37BEC4E119491486008B4286 /* CompletionHandlerCallChecker.h in Headers */,
+				BC032DAB10F437D10058C15A /* Connection.h in Headers */,
+				5106D7C418BDBE73000AB166 /* ContextMenuContextData.h in Headers */,
+				B5A72405E3DE408FEFE98FF9 /* CookieStorageUtilsCF.h in Headers */,
+				5CF62B9628D4436A00C0EAE0 /* DaemonCoders.h in Headers */,
+				6064BD09BC29558A1FA88B66 /* DaemonConnection.h in Headers */,
+				5C1579EF27172A8B00ED5280 /* DaemonDecoder.h in Headers */,
+				5C1579EE27172A8B00ED5280 /* DaemonEncoder.h in Headers */,
+				9F2B1BFB6EF827629826C6FC /* DaemonUtilities.h in Headers */,
+				C55F91711C59676E0029E92D /* DataDetectionResult.h in Headers */,
+				99036AE923A970870000B06A /* DebuggableInfoData.h in Headers */,
+				BC032DA610F437D10058C15A /* Decoder.h in Headers */,
+				5CC3EFC1F9FECAE751CD7FD7 /* DefaultWebBrowserChecks.h in Headers */,
+				0F705D09EF998FC186CA19AB /* DigitalCredentialsPresentment.h in Headers */,
+				F4F94AD92D8E05DB0087FE6F /* DigitalCredentialsRequestValidatorBridge.h in Headers */,
+				B4515DFE4B9E097F0914969A /* DisplayListData.h in Headers */,
+				07E065132F19DDEF00ECDA2E /* DocumentEditingContext.h in Headers */,
+				2D50F88F2B21C5170042E139 /* DynamicContentScalingBifurcatedImageBuffer.h in Headers */,
+				BCE579A62634836700F5C5E9 /* DynamicContentScalingImageBufferBackend.h in Headers */,
+				E105FE5418D7B9DE008F57A8 /* EditingRange.h in Headers */,
+				1AA41AB512C02EC4002BE67B /* EditorState.h in Headers */,
+				BC032DA810F437D10058C15A /* Encoder.h in Headers */,
+				C0CEDAD76CCDEDF6F5841206 /* EnhancedSecurityLinkUtilities.h in Headers */,
+				A141DF522B07054900E80B2D /* ExtensionCapabilityGrant.h in Headers */,
+				E31586CD2AD610F30062ED2A /* ExtensionEventHandler.h in Headers */,
+				287F4523629B2889ED56C53A /* ExtraWebKitSharedSymbolsForTAPI.h in Headers */,
+				8F93622E33D7507C7CC9F1E6 /* FindOverlayPainter.h in Headers */,
+				1A14F8E21D74C834006CBEC6 /* FrameInfoData.h in Headers */,
+				515BE1B31D5902DD00DD7C68 /* GamepadData.h in Headers */,
+				1AC75A1B1B3368270056745B /* HangDetectionDisabler.h in Headers */,
+				E50F80F62BD648720079DBDE /* HardwareKeyboardState.h in Headers */,
+				F4351B9E25EEC84C00D63892 /* ImageAnalysisUtilities.h in Headers */,
+				CC4112D11FF44BB0354700AE /* ImageBufferShareableBitmapBackend.h in Headers */,
+				47FE76A644CAEF83FD5A9649 /* InspectorExtensionTypes.h in Headers */,
+				07AE8FBD2F3BC4F300A4C0CA /* InteractionInformationAtPosition.h in Headers */,
+				07AE8FC22F3BC58200A4C0CA /* InteractionInformationRequest.h in Headers */,
+				A73E66BD2AB107C3005FC327 /* IPCEvent.h in Headers */,
+				A31F60A425CC7DB900AF14F4 /* IPCSemaphore.h in Headers */,
+				207D7FB77CE6960D67F4905B /* IPCTester.h in Headers */,
+				931D62281F712BC55EFEDE70 /* IPCUtilities.h in Headers */,
+				0738ABBB304BBEE100987FFB /* JavaScriptEvaluationResult.h in Headers */,
+				A41B322F3B38254C4574CC95 /* JSHandleInfo.h in Headers */,
+				9B47908F253151CC00EC11AB /* JSIPCBinding.h in Headers */,
+				074A6FC72D5F1FAF0027F958 /* KeyEventInterpretationContext.h in Headers */,
+				0F2BB6AC13DC515A29BBF596 /* LaunchServicesDatabaseManager.h in Headers */,
+				BCE0937814FB128C001138D9 /* LayerHostingContext.h in Headers */,
+				515A0C552E8284CF00D0B56C /* LayerHostingContextManager.h in Headers */,
+				16D36D1844DAA80053F66724 /* LayerProperties.h in Headers */,
+				51A7F2F3125BF820008AEB1D /* Logging.h in Headers */,
+				0FDCD7F71D47E92A009F08BC /* LogInitialization.h in Headers */,
+				46134B092EA9E74D00FA73DA /* MachPort.h in Headers */,
+				A141DF4F2B06ED0800E80B2D /* MediaCapability.h in Headers */,
+				7022402CD2938D23531F7844 /* MediaPlaybackTargetContextSerialized.h in Headers */,
+				3FE4EEC58E026B3948099473 /* MediaPlaybackTargetSerialized.h in Headers */,
+				51933DEF1965EB31008AC3EA /* MenuUtilities.h in Headers */,
+				9B47908D25314D8300EC11AB /* MessageArgumentDescriptions.h in Headers */,
+				8F39C5C8B6921C4BC22A15A2 /* MessageLog.h in Headers */,
+				7B483F1F25CDDA9C00120486 /* MessageReceiveQueueMap.h in Headers */,
+				1A3EED0F161A535400AEB4F5 /* MessageReceiverMap.h in Headers */,
+				1AAB037A185A7C6A00EDF501 /* MessageSender.h in Headers */,
+				2D50366B1BCDE17900E20BB3 /* NativeWebGestureEvent.h in Headers */,
+				FC1022C9BE21C4AD2388D55F /* NativeWebKeyboardEvent.h in Headers */,
+				B1D4158778F6A6D195549F08 /* NativeWebMouseEvent.h in Headers */,
+				263172CF18B469490065B9C3 /* NativeWebTouchEvent.h in Headers */,
+				265765312218283D5B0FF940 /* NativeWebWheelEvent.h in Headers */,
+				F433C0A72958C22F00E771C2 /* NetworkIssueReporter.h in Headers */,
+				5CD1E0021234567890ABCDEF /* NetworkStorageSession.h in Headers */,
+				514526FF271FB7EC000467B6 /* NotificationManagerMessageHandler.h in Headers */,
+				C574A58112E66681002DFE98 /* PasteboardTypes.h in Headers */,
+				40333D05ECFB08B18912833D /* PathsBlockedForSandboxExtensions.h in Headers */,
+				A1798B512230A10E000764BD /* PaymentAuthorizationController.h in Headers */,
+				2D92251F7031A109C341842E /* PCMDaemonConnectionSet.h in Headers */,
+				7AFBD36F21E546F8005DBACB /* PersistencyUtils.h in Headers */,
+				A1B849362F3D9F02004256A1 /* PlaybackSessionInterfaceAVKit.h in Headers */,
+				1F6B9EF92B7AA2160051676F /* PlaybackSessionInterfaceLMK.h in Headers */,
+				E1BCD46E194F4F6A72ED8F71 /* PrepareBackingStoreBuffersData.h in Headers */,
+				E1CC1B9012D7EADF00625838 /* PrintInfo.h in Headers */,
+				463FD4821EB94EC000A2982C /* ProcessTerminationReason.h in Headers */,
+				77B498602FB01000FC73FBEB /* RemoteLayerBackingStoreProperties.h in Headers */,
+				5F4D67D682584880B7E5A569 /* RemoteLayerTreeCommitBundle.h in Headers */,
+				1AF1AC6C1651759E00C17D7F /* RemoteLayerTreeTransaction.h in Headers */,
+				1AC1338018590AE400F3EC05 /* RemoteObjectRegistry.h in Headers */,
+				0F5947A4187B3B7D00437857 /* RemoteScrollingCoordinatorTransaction.h in Headers */,
+				D5F278912CCEC3E2443F1F5B /* RemoteScrollingUIState.h in Headers */,
+				460A4BA22AFEC9EF00240DB8 /* RemoteVideoFrameProxyProperties.h in Headers */,
+				6BE969CD1E54E054008B7483 /* ResourceLoadStatisticsClassifier.h in Headers */,
+				6BE969CB1E54D4CF008B7483 /* ResourceLoadStatisticsClassifierCocoa.h in Headers */,
+				442E7BEB27B4586900C69AC1 /* RevealItem.h in Headers */,
+				410482CE1DDD324F00F006D0 /* RTCNetwork.h in Headers */,
+				1AAB4A8D1296F0A20023952F /* SandboxExtension.h in Headers */,
+				042BD20DFF96B80B292C06AB /* SandboxUtilities.h in Headers */,
+				F4E28A362C923814008120DD /* ScriptTrackingPrivacyFilter.h in Headers */,
+				0030B57ACCE7976D96EAF02C /* ScrollingAccelerationCurve.h in Headers */,
+				51D130541382EAC000351EDD /* SecItemRequestData.h in Headers */,
+				1AFDE65A1954A42B00C48FFA /* SessionState.h in Headers */,
+				A183494224EF467800BDC9A8 /* SharedBufferReference.h in Headers */,
+				CD4B4D9D1E765E0000D27092 /* SharedCARingBuffer.h in Headers */,
+				93122C862710CCDF001D819F /* SharedFileHandle.h in Headers */,
+				22681DD1038EA2D7C6343166 /* SharedFont.h in Headers */,
+				8313F7EC1F7DAE0800B944EB /* SharedStringHashStore.h in Headers */,
+				8313F7EE1F7DAE0800B944EB /* SharedStringHashTable.h in Headers */,
+				83F9644E1FA0F76E00C47750 /* SharedStringHashTableReadOnly.h in Headers */,
+				57DCD5B67BF318CF4C40D7DF /* SharedVideoFrame.h in Headers */,
+				7B73123C25CC8525003B2796 /* StreamClientConnection.h in Headers */,
+				7B73123A25CC8525003B2796 /* StreamConnectionBuffer.h in Headers */,
+				7B73123E25CC8525003B2796 /* StreamConnectionWorkQueue.h in Headers */,
+				7B73124125CC8525003B2796 /* StreamServerConnection.h in Headers */,
+				F42CDFFF2E6E28A9005837F8 /* TextExtractionFilter.h in Headers */,
+				F4A9BADE2FD4B50800EB035D /* TextExtractionTokenizer.h in Headers */,
+				66DDF0AED471D7CFA5DA180C /* TextExtractionToStringConversion.h in Headers */,
+				F4E89F5C2EFC702000E4D96E /* TextExtractionURLCache.h in Headers */,
+				7B8486842ED9C1FC00E34DC1 /* TransferString.h in Headers */,
+				1AC1336818565B5700F3EC05 /* UserData.h in Headers */,
+				A1B849372F3D9F02004256A1 /* VideoPresentationInterfaceAVKit.h in Headers */,
+				1F6B9F042B7AA5E00051676F /* VideoPresentationInterfaceLMK.h in Headers */,
+				A1D4D2372B7E7FAD0008C40E /* VideoReceiverEndpointMessage.h in Headers */,
+				2684054418B85A630022C38B /* VisibleContentRectUpdateInfo.h in Headers */,
+				215735481DF25659EB9C8217 /* VisibleDomain.h in Headers */,
+				F42D634122A0EFDF00D2FB3A /* WebAutocorrectionData.h in Headers */,
+				7C4ABED11AA8E9F00088AA37 /* WebCompiledContentRuleList.h in Headers */,
+				512935D81288D19400A4B695 /* WebContextMenuItem.h in Headers */,
+				510FBB9B1288C95E00AFFDF4 /* WebContextMenuItemData.h in Headers */,
+				7AF236211E79A40800438A05 /* WebErrors.h in Headers */,
+				BC032DB910F4380F0058C15A /* WebEvent.h in Headers */,
+				BC032DBB10F4380F0058C15A /* WebEventConversion.h in Headers */,
+				BC111B5D112F629800337BAB /* WebEventFactory.h in Headers */,
+				86DD519028EF28E800DF2A58 /* WebEventModifier.h in Headers */,
+				1C4A14C62ABB710E00A1018C /* WebExtensionFrameIdentifier.h in Headers */,
+				AFC33A56A32E8855664ECCD2 /* WebExtensionLocalization.h in Headers */,
+				BB4FDBA3A0CF16AA32297FEA /* WebExtensionPermission.h in Headers */,
+				8230779F06230D49F9347911 /* WebExtensionRegisteredScriptsSQLiteStore.h in Headers */,
+				219CEF951EEFE91BE3845D72 /* WebExtensionSQLiteDatabase.h in Headers */,
+				B26AEA71D1DA48559660738E /* WebExtensionSQLiteRow.h in Headers */,
+				4B25FBA99FA0B33024A96737 /* WebExtensionSQLiteStatement.h in Headers */,
+				38C7C9C8608FFB9586D1024E /* WebExtensionSQLiteStore.h in Headers */,
+				337822472947FBA5002106BB /* WebExtensionUtilities.h in Headers */,
+				1A90C1EE1264FD50003E44D4 /* WebFindOptions.h in Headers */,
+				E5227D8427A11261008EAB57 /* WebFoundTextRange.h in Headers */,
+				93A88B331BC6E9CD00ABA5C2 /* WebHitTestResultData.h in Headers */,
+				F44DFEB21E9E752F0038D196 /* WebIconUtilities.h in Headers */,
+				BCCF6ABD12C91EF9008F9C35 /* WebImage.h in Headers */,
+				2DA944A01884E4F000ED86DB /* WebIOSEventFactory.h in Headers */,
+				80F7CD1696F2153773AA202B /* WebKeyboardEvent.h in Headers */,
+				BC9BA5051697C45300E44616 /* WebKit2Initialize.h in Headers */,
+				67EFECD483527CFD6B3ED126 /* WebKitFrameworkBundle.h in Headers */,
+				03CD8222BEF74BDA89F7B61C /* WebKitSharedExportMacros.h in Headers */,
+				909854ED12BC4E18000AD080 /* WebMemorySampler.h in Headers */,
+				86E2182327A6A8945C47CCDB /* WebMouseEvent.h in Headers */,
+				1AB1F78C1D1B3355007C9BD1 /* WebPaymentCoordinatorProxy.h in Headers */,
+				BC5744F012638FB3006F0F12 /* WebPopupItem.h in Headers */,
+				0BBC48A72E9AF7996AE8C220 /* WebPreferencesDefaultValues.h in Headers */,
+				BCD598AC112B7FDF00EC8C23 /* WebPreferencesStore.h in Headers */,
+				F4648E92296E81FA00744170 /* WebPrivacyHelpers.h in Headers */,
+				517B5F97275EC5E5002DC22D /* WebPushMessage.h in Headers */,
+				5C8DD3801FE4521600F2A556 /* WebsiteAutoplayPolicy.h in Headers */,
+				1A4832D71A9CDF96008B4DFE /* WebsiteData.h in Headers */,
+				836034A01ACB34D600626549 /* WebSQLiteDatabaseTracker.h in Headers */,
+				6D9A666E2A27FAE300BD68A0 /* WebTouchEvent.h in Headers */,
+				7C065F2C1C8CD95F00C2D950 /* WebUserContentControllerDataTypes.h in Headers */,
+				32FD5E00E7241326ECFD52EE /* WebWheelEvent.h in Headers */,
+				D9AB413F6088A21C0CCEA8D4 /* WebWheelEventCoalescer.h in Headers */,
+				378E1A40181EDA010031007A /* WKObject.h in Headers */,
+				C15E6CB324B7BE6F00E501A2 /* XPCEndpoint.h in Headers */,
+				C15E6CB424B7BE7600E501A2 /* XPCEndpointClient.h in Headers */,
+				BCBECDE816B6416800047A1A /* XPCServiceEntryPoint.h in Headers */,
+				1F6E3778603C0BFB0B1A7555 /* XPCUtilities.h in Headers */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXHeadersBuildPhase section */
 
 /* Begin PBXNativeTarget section */
@@ -20445,6 +20753,30 @@
 			);
 			productName = _WebKit_SwiftUI;
 			productReference = 07275C4F2D00C934002315A5 /* _WebKit_SwiftUI.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		28F05DB1886129175B60A546 /* WebKitGPUProcess */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE96B7468F2656A689AA0434 /* Build configuration list for PBXNativeTarget "WebKitGPUProcess" */;
+			buildPhases = (
+				A5E8E0B04FCDC0827FFF9A1D /* Headers */,
+				F6E8470DEEC28748A63313DC /* Sources */,
+				F062ABF214B161F797490784 /* Frameworks */,
+				E17DF8DC762A0EC7DCF19D9A /* Check For Weak VTables and Externals */,
+				FF24F3C1CBA1EB8C40B8A71D /* Check For Inappropriate Objective-C Class Names */,
+				E9B239E61647617830D5D1C4 /* Work around 109484516 */,
+				66F766529D59BDB61A7FFE1A /* Create Symlink to Cryptex Path */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				76569989F59F4787C4666505 /* PBXTargetDependency */,
+				E22BF2B9249C884DC00450EA /* PBXTargetDependency */,
+				06D07A078EEC19F8956EBD3C /* PBXTargetDependency */,
+			);
+			name = WebKitGPUProcess;
+			productName = WebKitGPUProcess;
+			productReference = E1C469ADB2430FA0B97781C0 /* WebKitGPUProcess.framework */;
 			productType = "com.apple.product-type.framework";
 		};
 		2D56C1BA28A367A00081BD25 /* Model */ = {
@@ -20484,6 +20816,7 @@
 			dependencies = (
 				2D9FB217237523830049F936 /* PBXTargetDependency */,
 				2D9FB219237523830049F936 /* PBXTargetDependency */,
+				E957977ABCDB8E82DF94F9E9 /* PBXTargetDependency */,
 			);
 			name = GPU;
 			productName = GPU;
@@ -20510,6 +20843,31 @@
 			productName = WebKit2Service;
 			productReference = 372EBB462017E64300085064 /* com.apple.WebKit.WebContent.Development.xpc */;
 			productType = "com.apple.product-type.xpc-service";
+		};
+		471A341F067F742878F93F54 /* WebKitShared */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 15B5077FC49E1A0989FA32F8 /* Build configuration list for PBXNativeTarget "WebKitShared" */;
+			buildPhases = (
+				5CA537C1B345B98B55131392 /* Product Dependencies */,
+				CEA81E152D9739B59F283CCE /* Headers */,
+				015BBE4B1BA1E02FE832EB05 /* Sources */,
+				12B34DD9A14658DC49170A10 /* Frameworks */,
+				168F5139D372F584C6B4B104 /* Check For Weak VTables and Externals */,
+				E58813003768A6B5AD1AD489 /* Check For Inappropriate Objective-C Class Names */,
+				C1318E69C13C715C7D4ECC23 /* Work around 109484516 */,
+				4D062D8E6CE382FF7B50F132 /* Create Symlink to Cryptex Path */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2D4C80CE5F8A252E9C49632C /* PBXTargetDependency */,
+				DAB2797663FB2E36F989BDA1 /* PBXTargetDependency */,
+				7882DD50B5D514EA18B7C5B4 /* PBXTargetDependency */,
+			);
+			name = WebKitShared;
+			productName = WebKitShared;
+			productReference = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */;
+			productType = "com.apple.product-type.framework";
 		};
 		517B5F5A275A8D3E002DC22D /* webpushtool */ = {
 			isa = PBXNativeTarget;
@@ -20687,6 +21045,7 @@
 			);
 			dependencies = (
 				E3B746A52A9E58660024BFAE /* PBXTargetDependency */,
+				8DDA932B0BFFBD701E29CCEB /* PBXTargetDependency */,
 			);
 			name = GPUExtension;
 			productName = GPUExtension;
@@ -20739,6 +21098,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1DEB91AD08733DA50010E9CD /* Build configuration list for PBXNativeTarget "WebKit" */;
 			buildPhases = (
+				FDB87ACC4714F122DF2FA661 /* Generate WebKitShared Re-export List */,
 				DDE992F2278D05FA00F60D26 /* Product Dependencies */,
 				1A07D2F51919AA8A00ECDA16 /* Make Frameworks Symbolic Link */,
 				8DC2EF500486A6940098B216 /* Headers */,
@@ -20777,6 +21137,7 @@
 				2D11BA052126A5AE006F8878 /* PBXTargetDependency */,
 				7B9FC5BD28A5233B007570E7 /* PBXTargetDependency */,
 				DDFE17060000000000000001 /* PBXTargetDependency */,
+				8FC9E90A95A40982BDBA17FF /* PBXTargetDependency */,
 			);
 			name = WebKit;
 			productInstallPath = "$(HOME)/Library/Frameworks";
@@ -20844,6 +21205,7 @@
 			);
 			dependencies = (
 				EB4E56622B16547200CDB9C6 /* PBXTargetDependency */,
+				E96A17A61129681910FF862C /* PBXTargetDependency */,
 			);
 			name = WebKitSwift;
 			productName = WebKitSwift;
@@ -20943,6 +21305,8 @@
 				5C139DA129DB82E500D5117B /* WebContentCaptivePortalExtension */,
 				58E7CD662E78561D00338ED0 /* WebContentEnhancedSecurityExtension */,
 				07275C4E2D00C934002315A5 /* _WebKit_SwiftUI */,
+				471A341F067F742878F93F54 /* WebKitShared */,
+				28F05DB1886129175B60A546 /* WebKitGPUProcess */,
 			);
 		};
 /* End PBXProject section */
@@ -21097,6 +21461,23 @@
 			runOnlyForDeploymentPostprocessing = 1;
 			shellPath = /bin/zsh;
 			shellScript = "\"${SRCROOT}/Scripts/create-symlink-to-cryptex.sh\"\n";
+		};
+		168F5139D372F584C6B4B104 /* Check For Weak VTables and Externals */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(SRCROOT)/../../Tools/Scripts/check-for-weak-vtables-and-externals",
+			);
+			name = "Check For Weak VTables and Externals";
+			outputPaths = (
+				"$(TARGET_TEMP_DIR)/check-for-weak-vtables-and-externals.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-weak-vtables-and-externals ]; then\n    ../../Tools/Scripts/check-for-weak-vtables-and-externals || exit $?\nfi\n";
 		};
 		1A07D2F51919AA8A00ECDA16 /* Make Frameworks Symbolic Link */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -21374,6 +21755,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "Scripts/process-entitlements.sh\n";
+		};
+		4D062D8E6CE382FF7B50F132 /* Create Symlink to Cryptex Path */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 8;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/create-symlink-to-cryptex.sh",
+			);
+			name = "Create Symlink to Cryptex Path";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(OUTPUT_CRYPTEX_SYMLINK_PATH)",
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/zsh;
+			shellScript = "\"${SRCROOT}/Scripts/create-symlink-to-cryptex.sh\"\n";
 		};
 		5325BDD221DFF47C00A0DEE1 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -21770,6 +22171,26 @@
 			shellPath = /bin/zsh;
 			shellScript = "\"${SRCROOT}/Scripts/create-symlink-to-cryptex.sh\"\n";
 		};
+		66F766529D59BDB61A7FFE1A /* Create Symlink to Cryptex Path */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 8;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/create-symlink-to-cryptex.sh",
+			);
+			name = "Create Symlink to Cryptex Path";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(OUTPUT_CRYPTEX_SYMLINK_PATH)",
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/zsh;
+			shellScript = "\"${SRCROOT}/Scripts/create-symlink-to-cryptex.sh\"\n";
+		};
 		7A7E8DF22748392500DCC97A /* Process WebContent entitlements */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -21933,6 +22354,25 @@
 			shellPath = /bin/sh;
 			shellScript = "Scripts/generate-derived-sources.sh\n";
 		};
+		C1318E69C13C715C7D4ECC23 /* Work around 109484516 */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Work around 109484516";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/worked_around_109484516",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "rm -vf \"${OBJROOT}/EagerLinkingTBDs/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/${CONTENTS_FOLDER_PATH}/${EXECUTABLE_PREFIX}${PRODUCT_NAME}${EXECUTABLE_VARIANT_SUFFIX}.tbd\" &&\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
 		DD00C28D2A37908400CBB4D9 /* Work around 109484516 */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -22043,7 +22483,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ -f \"${SCRIPT_INPUT_FILE_0}\" ]\nthen \"${SCRIPT_INPUT_FILE_0}\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/WebKit\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks/libWebKitSwift.dylib\" \"${BUILT_PRODUCTS_DIR}/_WebKit_SwiftUI.framework/_WebKit_SwiftUI\" -L \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks\" -framework WebKit -framework WebCore -framework WebGPU -framework JavaScriptCore -lwebrtc -lWebKitSwift\nfi && touch \"${DERIVED_FILES_DIR}/audit-spi.d\"\n";
+			shellScript = "if [ -f \"${SCRIPT_INPUT_FILE_0}\" ]\nthen \"${SCRIPT_INPUT_FILE_0}\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/WebKit\" \"${BUILT_PRODUCTS_DIR}/WebKitShared.framework/WebKitShared\" \"${BUILT_PRODUCTS_DIR}/WebKitGPUProcess.framework/WebKitGPUProcess\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks/libWebKitSwift.dylib\" \"${BUILT_PRODUCTS_DIR}/_WebKit_SwiftUI.framework/_WebKit_SwiftUI\" -L \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks\" -framework WebKit -framework WebKitShared -framework WebKitGPUProcess -framework WebCore -framework WebGPU -framework JavaScriptCore -lwebrtc -lWebKitSwift\nfi && touch \"${DERIVED_FILES_DIR}/audit-spi.d\"\n";
 		};
 		DDC907B5298B2DE800ECA4D6 /* Migrate WebCore and WebKitLegacy Headers */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -22131,6 +22571,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
 			shellScript = "exec \"${SCRIPT_INPUT_FILE_0}\"\n";
+		};
+		E17DF8DC762A0EC7DCF19D9A /* Check For Weak VTables and Externals */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(SRCROOT)/../../Tools/Scripts/check-for-weak-vtables-and-externals",
+			);
+			name = "Check For Weak VTables and Externals";
+			outputPaths = (
+				"$(TARGET_TEMP_DIR)/check-for-weak-vtables-and-externals.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-weak-vtables-and-externals ]; then\n    ../../Tools/Scripts/check-for-weak-vtables-and-externals || exit $?\nfi\n";
 		};
 		E3067ED02B758FEA007C7A03 /* Create symlinks for extensions */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -22333,6 +22790,42 @@
 			shellPath = /bin/sh;
 			shellScript = "Scripts/process-entitlements.sh\n\n";
 		};
+		E58813003768A6B5AD1AD489 /* Check For Inappropriate Objective-C Class Names */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(SRCROOT)/../../Tools/Scripts/check-for-inappropriate-objc-class-names",
+			);
+			name = "Check For Inappropriate Objective-C Class Names";
+			outputPaths = (
+				"$(TARGET_TEMP_DIR)/check-for-inappropriate-objc-class-names.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-inappropriate-objc-class-names ]; then\n    ../../Tools/Scripts/check-for-inappropriate-objc-class-names WK _WK _TtC12WebKitShared _TtCC12WebKitShared || exit $?\nfi\n";
+		};
+		E9B239E61647617830D5D1C4 /* Work around 109484516 */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Work around 109484516";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/worked_around_109484516",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "rm -vf \"${OBJROOT}/EagerLinkingTBDs/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/${CONTENTS_FOLDER_PATH}/${EXECUTABLE_PREFIX}${PRODUCT_NAME}${EXECUTABLE_VARIANT_SUFFIX}.tbd\" &&\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
 		EBE4D2AD28A2F3BD00C0FAE7 /* Copy Signpost Plists */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 8;
@@ -22374,9 +22867,159 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"${ACTION}\" = \"analyze\" -o \"${ACTION}\" = \"build\" -o \"${ACTION}\" = \"install\" -o \"${ACTION}\" = \"installapi\" ]; then\n    \"${SCRIPT_INPUT_FILE_0}\"\nfi\n";
 		};
+		FDB87ACC4714F122DF2FA661 /* Generate WebKitShared Re-export List */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/WebKitShared.framework/$(WK_FRAMEWORK_VERSION_PREFIX)WebKitShared",
+				"$(SRCROOT)/Configurations/WebKitShared-reexported-symbols.txt",
+				"$(SRCROOT)/Scripts/generate-reexported-symbols-list.sh",
+			);
+			name = "Generate WebKitShared Re-export List";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/WebKitShared-reexported-symbols.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0\nfi\n\"${SCRIPT_INPUT_FILE_2}\" \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_INPUT_FILE_1}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		FF24F3C1CBA1EB8C40B8A71D /* Check For Inappropriate Objective-C Class Names */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(SRCROOT)/../../Tools/Scripts/check-for-inappropriate-objc-class-names",
+			);
+			name = "Check For Inappropriate Objective-C Class Names";
+			outputPaths = (
+				"$(TARGET_TEMP_DIR)/check-for-inappropriate-objc-class-names.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-inappropriate-objc-class-names ]; then\n    ../../Tools/Scripts/check-for-inappropriate-objc-class-names WK _WK || exit $?\nfi\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		015BBE4B1BA1E02FE832EB05 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E37AE22D2D5E7A100010402E /* AdditionalFonts.mm in Sources */,
+				E3C3D1B02E007922004B306A /* AnnotatedMachSendRight.mm in Sources */,
+				A1D615722B06C7C2002D0E19 /* AssertionCapability.mm in Sources */,
+				413E5C9229B0CF7C002F4987 /* BackgroundFetchStateCocoa.mm in Sources */,
+				AD00CE0C2E1A000000000006 /* Concurrency+Extras.swift in Sources */,
+				E31586CE2AD610F30062ED2A /* ExtensionEventHandler.mm in Sources */,
+				074D6A672F3854F0006089F6 /* FloatRectCG.swift in Sources */,
+				0ADBE5DEF5F74906894AA722 /* FloatSizeCG.swift in Sources */,
+				079A4DA72D72CEDC00CA387F /* Foundation+Extras.swift in Sources */,
+				D89CD6068EF808220467B402 /* GeneratedSerializers.swift in Sources */,
+				BE65E75CCC420DBA7132DD24 /* GeneratedSerializersCommon.mm in Sources */,
+				116530B58849A3DC336C676D /* GeneratedSerializersPlatform.mm in Sources */,
+				4270E32751C161F793FD242A /* GeneratedSerializersShared.mm in Sources */,
+				7E0E785501701FB501FB7E03 /* GeneratedSerializersSharedExtensions.mm in Sources */,
+				7E70A07B501701FB501FB510 /* GeneratedSerializersSharedWebCoreArgumentCodersAuth.mm in Sources */,
+				7E70A07B501701FB501FB512 /* GeneratedSerializersSharedWebCoreArgumentCodersMedia.mm in Sources */,
+				7E70A07B501701FB501FB514 /* GeneratedSerializersSharedWebCoreArgumentCodersNetwork.mm in Sources */,
+				7E70A07B501701FB501FB516 /* GeneratedSerializersSharedWebCoreArgumentCodersPayment.mm in Sources */,
+				7E70A07B501701FB501FB518 /* GeneratedSerializersSharedWebCoreArgumentCodersStorage.mm in Sources */,
+				7EB6760501701FB501FB7E05 /* GeneratedSerializersSharedWebGPU.mm in Sources */,
+				4FE57E1A10284A05A301B7AB /* IntPointCG.swift in Sources */,
+				074D6A652F385435006089F6 /* IntRectCG.swift in Sources */,
+				5CF250AF2EE06491006A7172 /* IPCTesterReceiver.swift in Sources */,
+				5C448C662EE06E11008931C7 /* IPCTesterReceiverMessageReceiver.swift in Sources */,
+				077F49BC3036E23900861A64 /* JavaScriptEvaluationArrayDecoder.swift in Sources */,
+				07EB34D93037F60700B217DD /* JavaScriptEvaluationCodableValue.swift in Sources */,
+				07EB34D73037F52600B217DD /* JavaScriptEvaluationDecodingGraph.swift in Sources */,
+				077F49BA3036E01600861A64 /* JavaScriptEvaluationFieldDecoder.swift in Sources */,
+				077F49B83036DFD800861A64 /* JavaScriptEvaluationGraphDecoder.swift in Sources */,
+				077F49BE3036E3A000861A64 /* JavaScriptEvaluationObjectDecoder.swift in Sources */,
+				077F49B63036DE1B00861A64 /* JavaScriptEvaluationResultDecoder.swift in Sources */,
+				E385F3672E86D6C900461B0C /* LaunchLogHook.mm in Sources */,
+				C14D37FE24ACE086007FF014 /* LaunchServicesDatabaseManager.mm in Sources */,
+				EE34E217C0BB735EDE872EF9 /* LLVMProfileFilename.mm in Sources */,
+				AA1E0C5A2F00000000000002 /* Logging.swift in Sources */,
+				9B4790912531563200EC11AB /* MessageArgumentDescriptions.cpp in Sources */,
+				AD00CE0C2E1A000000000004 /* MessageCheck.swift in Sources */,
+				4D30FFC75784DBB394B5CFD8 /* NetworkSoftLink.mm in Sources */,
+				1CB9138F2E8C6D500002BCB7 /* PlatformUnifiedSource1-ARC.mm in Sources */,
+				1CB913932E8C71920002BCB7 /* PlatformUnifiedSource2-ARC.mm in Sources */,
+				A1B849382F3D9F02004256A1 /* PlaybackSessionInterfaceAVKit.mm in Sources */,
+				A1D4D2092B7DE6D00008C40E /* PlaybackSessionInterfaceLMK.mm in Sources */,
+				0738ABBD304BD9CA00987FFB /* RunJavaScriptParameters.swift in Sources */,
+				0782B70C304680930011880F /* RunJavaScriptResult.swift in Sources */,
+				9BF622542C3E8559007F7021 /* SecurityFlags.cpp in Sources */,
+				93468E6D2714AF88009983E3 /* SharedFileHandleCocoa.cpp in Sources */,
+				9BF622522C3E8559007F7021 /* SharedPreferencesForWebProcess.cpp in Sources */,
+				A227DA0F4ECE224241CA4B7D /* SharedUnifiedSource1-ARC.mm in Sources */,
+				37FD35B06D7AB9E58BC68BA9 /* SharedUnifiedSource1-nonARC.mm in Sources */,
+				A0E2242B084527F5F0686A9A /* SharedUnifiedSource1.cpp in Sources */,
+				CC14EB93CDB8FA75420E9E45 /* SharedUnifiedSource10-nonARC.mm in Sources */,
+				BC4E602DB7E0844B6B93D1D3 /* SharedUnifiedSource10.cpp in Sources */,
+				0271276998EA5AFDA386AFD7 /* SharedUnifiedSource11-nonARC.mm in Sources */,
+				AD2A9ED4F330273F27C586A0 /* SharedUnifiedSource11.cpp in Sources */,
+				83C3121D6F53675618E3797E /* SharedUnifiedSource12-nonARC.mm in Sources */,
+				965E3B81D78A57BC7DA92B9E /* SharedUnifiedSource12.cpp in Sources */,
+				A846C045D4A9A8743B8D9BF3 /* SharedUnifiedSource13-nonARC.mm in Sources */,
+				2968C71E89621D5C2DD8727D /* SharedUnifiedSource13.cpp in Sources */,
+				35606221FF2E8FBF51F4BA5C /* SharedUnifiedSource14-nonARC.mm in Sources */,
+				E056FA5E2B606402BC5102F2 /* SharedUnifiedSource14.cpp in Sources */,
+				530E45BB8CA04B6AA5561F8B /* SharedUnifiedSource15-nonARC.mm in Sources */,
+				E6148BD51031B3CABA98748B /* SharedUnifiedSource15.cpp in Sources */,
+				24FFAEB65FDBB384E30C046B /* SharedUnifiedSource16-nonARC.mm in Sources */,
+				7A7DEE694E450DE6C1AF7F52 /* SharedUnifiedSource16.cpp in Sources */,
+				E80788FE022890A48F53D0B5 /* SharedUnifiedSource17.cpp in Sources */,
+				318982544EBFD956FC35CD02 /* SharedUnifiedSource18.cpp in Sources */,
+				D7DF41E9653CB94E6ADDB5DF /* SharedUnifiedSource19.cpp in Sources */,
+				2484592D816A2F5ACCE349B5 /* SharedUnifiedSource2-ARC.mm in Sources */,
+				6367FD7A95960CF49DFBE7A5 /* SharedUnifiedSource2-nonARC.mm in Sources */,
+				53FD993F11854D7D5BEC7376 /* SharedUnifiedSource2.cpp in Sources */,
+				FB9C4840B6A6DCF284F284E3 /* SharedUnifiedSource3-ARC.mm in Sources */,
+				1610A110753C71FDDF6231D8 /* SharedUnifiedSource3-nonARC.mm in Sources */,
+				065456AAA3377BFC19DBD81A /* SharedUnifiedSource3.cpp in Sources */,
+				29654CBDAB2D66BC82E8C155 /* SharedUnifiedSource4-nonARC.mm in Sources */,
+				84367E423412083494DF8B70 /* SharedUnifiedSource4.cpp in Sources */,
+				427447D16422BAC7530BD16D /* SharedUnifiedSource5-nonARC.mm in Sources */,
+				392AD90A712047EB7CA2755F /* SharedUnifiedSource5.cpp in Sources */,
+				65B4461762F8B2C7DA3F99D8 /* SharedUnifiedSource6-nonARC.mm in Sources */,
+				E137A085EC8B3BCD5208AEFB /* SharedUnifiedSource6.cpp in Sources */,
+				6F238F005E0F908C9B8E5D25 /* SharedUnifiedSource7-nonARC.mm in Sources */,
+				313626E4D086DE3EA291B693 /* SharedUnifiedSource7.cpp in Sources */,
+				A8A4930ED8057C2440EBAD8D /* SharedUnifiedSource8-nonARC.mm in Sources */,
+				F4E0E9C3B16A1A05C1FF99CE /* SharedUnifiedSource8.cpp in Sources */,
+				7562C96808D55D916F62280E /* SharedUnifiedSource9-nonARC.mm in Sources */,
+				9E623C1C1F7EB8AF1A81EBB8 /* SharedUnifiedSource9.cpp in Sources */,
+				2DD137ABE8853C5C798C1C20 /* SwiftCoding.swift in Sources */,
+				5CAAA85029BFBE99003340AE /* TCCSoftLink.mm in Sources */,
+				4BEA6C09EE9276A0B26F31D5 /* USDStage+Model.swift in Sources */,
+				A1B849392F3D9F02004256A1 /* VideoPresentationInterfaceAVKit.mm in Sources */,
+				866623F929C2248E0029405A /* WebAutocorrectionData.mm in Sources */,
+				A181A79821ACC74B0059A316 /* WebKitAdditions.mm in Sources */,
+				CDF1B91B267025550007EC10 /* WebKitSwiftSoftLink.mm in Sources */,
+				7CB100F11FA3858A001729EE /* WebPreferencesKeys.cpp in Sources */,
+				7CB100F41FA38592001729EE /* WebPreferencesStoreDefaultsMap.cpp in Sources */,
+				A190E9422F3DB703009615AD /* WKAVContentSource.mm in Sources */,
+				5CE9120D2293C219005BEC78 /* WKMain.mm in Sources */,
+				E502E4F82D4810EA00C3D56D /* WKMaterialHostingSupport.swift in Sources */,
+				E31869C42B1A7C2400571519 /* WKProcessExtension.mm in Sources */,
+				B61F9E802F742CFE005CE453 /* WKStageModeOrbitSimulator.swift in Sources */,
+				9788BFD92EF4A6940038405A /* WKSurroundingsEffect.swift in Sources */,
+				97311DE42F0DB61F00B23BE9 /* WKSurroundingsEffectView.swift in Sources */,
+				0708B49430413DF90014BF6C /* WTFExpected+Extras.swift in Sources */,
+				C14D306924B79BE000480387 /* XPCEndpoint.mm in Sources */,
+				C14D306A24B79BE400480387 /* XPCEndpointClient.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		07275C4B2D00C934002315A5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -22611,11 +23254,8 @@
 				5CA26D83217AD1B800F97A35 /* _WKWarningView.mm in Sources */,
 				07E4BDC82A3A7089000D5509 /* _WKWebViewTextInputNotifications.mm in Sources */,
 				EB517B802D7C09690019E451 /* AboutSchemeHandlerCocoa.mm in Sources */,
-				E37AE22D2D5E7A100010402E /* AdditionalFonts.mm in Sources */,
-				E3C3D1B02E007922004B306A /* AnnotatedMachSendRight.mm in Sources */,
 				5C042DF42F33B06800FA849A /* APIArray.swift in Sources */,
 				EBA8D3B227A5E33F00CB7900 /* ApplePushServiceConnection.mm in Sources */,
-				A1D615722B06C7C2002D0E19 /* AssertionCapability.mm in Sources */,
 				CD4570D424411D0F00A3DCEB /* AudioSessionRoutingArbitrator.cpp in Sources */,
 				57FABB132581827C0059DC95 /* AuthenticationServicesCoreSoftLink.mm in Sources */,
 				523ADC8D2AFC2D2A00B352C3 /* AuthenticationServicesSoftLink.mm in Sources */,
@@ -22624,7 +23264,6 @@
 				99249AD51F1F1E5600B62FBB /* AutomationFrontendDispatchers.cpp in Sources */,
 				9955A6F61C7986E300EB6A93 /* AutomationProtocolObjects.cpp in Sources */,
 				E326E357284E580E00157372 /* AuxiliaryProcessProxyCocoa.mm in Sources */,
-				413E5C9229B0CF7C002F4987 /* BackgroundFetchStateCocoa.mm in Sources */,
 				F3EEEE5A2DB318270038CC1D /* BidiBrowserAgent.cpp in Sources */,
 				F3272B802DB997C6007B3A9A /* BidiBrowsingContextAgent.cpp in Sources */,
 				2790DB2B37644A61AA0AD21E /* BidiDigitalCredentialsAgent.cpp in Sources */,
@@ -22639,7 +23278,7 @@
 				A1B2C3D42F10000500ABCD01 /* BidiWebExtensionAgent.cpp in Sources */,
 				B6DC00362F892F0300FD75E1 /* CALayer+CoreRE.swift in Sources */,
 				4870365830A3CC3B007FE9BB /* CocoaPhoneNumberPossessionManager.swift in Sources */,
-				AD00CE0C2E1A000000000006 /* Concurrency+Extras.swift in Sources */,
+				B4E54DAEA449C800BB432344 /* Concurrency+Extras.swift in Sources */,
 				49DC1DE127E5129100C1CB36 /* CSPExtensionUtilities.mm in Sources */,
 				522F792C28D531970069B45B /* CtapAuthenticator.cpp in Sources */,
 				526C5723284ADCBC00E08955 /* CtapCcidDriver.cpp in Sources */,
@@ -22647,87 +23286,33 @@
 				2D0C56FE229F1DEA00BD33E7 /* DeviceManagementSoftLink.mm in Sources */,
 				E382D57F2C21D500005F7653 /* DownloadProxyCocoa.mm in Sources */,
 				CDCDC99E248FE8DA00A69522 /* EndowmentStateTracker.mm in Sources */,
-				E31586CE2AD610F30062ED2A /* ExtensionEventHandler.mm in Sources */,
 				E34DAD392B753FA700FABEE2 /* ExtensionProcess.mm in Sources */,
-				074D6A672F3854F0006089F6 /* FloatRectCG.swift in Sources */,
-				0ADBE5DEF5F74906894AA722 /* FloatSizeCG.swift in Sources */,
-				079A4DA72D72CEDC00CA387F /* Foundation+Extras.swift in Sources */,
+				025849AC64591931C90DE8AB /* FloatRectCG.swift in Sources */,
+				E7BCD4E520EC5A36E4664EC1 /* FloatSizeCG.swift in Sources */,
+				579CDB136F4C4E745FB1189F /* Foundation+Extras.swift in Sources */,
 				CDA93DB122F8BCF400490A69 /* FullscreenTouchSecheuristicParameters.cpp in Sources */,
-				D89CD6068EF808220467B402 /* GeneratedSerializers.swift in Sources */,
-				BE65E75CCC420DBA7132DD24 /* GeneratedSerializersCommon.mm in Sources */,
-				A56341427AAAFB5315B5ACCC /* GeneratedSerializersGPUProcess.mm in Sources */,
 				6736FC1C09C562C35389E3A5 /* GeneratedSerializersModelProcess.mm in Sources */,
 				D207D24EE184C36F71B22D8D /* GeneratedSerializersNetworkProcess.mm in Sources */,
-				116530B58849A3DC336C676D /* GeneratedSerializersPlatform.mm in Sources */,
-				4270E32751C161F793FD242A /* GeneratedSerializersShared.mm in Sources */,
-				7E0E785501701FB501FB7E03 /* GeneratedSerializersSharedExtensions.mm in Sources */,
-				7E70A07B501701FB501FB510 /* GeneratedSerializersSharedWebCoreArgumentCodersAuth.mm in Sources */,
-				7E70A07B501701FB501FB512 /* GeneratedSerializersSharedWebCoreArgumentCodersMedia.mm in Sources */,
-				7E70A07B501701FB501FB514 /* GeneratedSerializersSharedWebCoreArgumentCodersNetwork.mm in Sources */,
-				7E70A07B501701FB501FB516 /* GeneratedSerializersSharedWebCoreArgumentCodersPayment.mm in Sources */,
-				7E70A07B501701FB501FB518 /* GeneratedSerializersSharedWebCoreArgumentCodersStorage.mm in Sources */,
-				7EB6760501701FB501FB7E05 /* GeneratedSerializersSharedWebGPU.mm in Sources */,
 				ABCC0C21BBF7F90D362ECEB4 /* GeneratedSerializersUIProcess.mm in Sources */,
 				B0447A843DDAFA1CEF0B3F50 /* GeneratedSerializersWebProcess.mm in Sources */,
-				708080430E1047DDA7BF500B /* GPUProcessUnifiedSource1-ARC.mm in Sources */,
-				A740E8E20C22FD8F9FFA6B2A /* GPUProcessUnifiedSource1-nonARC.mm in Sources */,
-				1CCE2D7A92BF6DB2226126E9 /* GPUProcessUnifiedSource1.cpp in Sources */,
-				E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */,
-				37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */,
-				7DC24AC4EBE278318800E5DA /* GPUProcessUnifiedSource12.cpp in Sources */,
-				0E69E4EF7810DADD17AA0E3C /* GPUProcessUnifiedSource13.cpp in Sources */,
-				1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */,
-				1C3F6E45DC328A39C0F9DB20 /* GPUProcessUnifiedSource15.cpp in Sources */,
-				F2265E4DCF4AC0B479C34817 /* GPUProcessUnifiedSource16.cpp in Sources */,
-				65CC8E8A45AABE161785A9F0 /* GPUProcessUnifiedSource17.cpp in Sources */,
-				74FDED3F50A0F8DE4B628F06 /* GPUProcessUnifiedSource18.cpp in Sources */,
-				6E938F6F2903F0792B0643E8 /* GPUProcessUnifiedSource19.cpp in Sources */,
-				1C78261863E1C4BB0D1E6D4B /* GPUProcessUnifiedSource2-ARC.mm in Sources */,
-				84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */,
-				B11A8548264A5FB3494FF004 /* GPUProcessUnifiedSource2.cpp in Sources */,
-				F253673AC9D96049406CE308 /* GPUProcessUnifiedSource20.cpp in Sources */,
-				458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */,
-				74F2E9B419FE96E9F7D0B9EC /* GPUProcessUnifiedSource22.cpp in Sources */,
-				0CEE1E2AF19AE8DDF1BEF092 /* GPUProcessUnifiedSource23.cpp in Sources */,
-				7D69E5F4EF9112B507B7D0D9 /* GPUProcessUnifiedSource3-ARC.mm in Sources */,
-				7D38DC60B17454DEFFBD3D27 /* GPUProcessUnifiedSource3-nonARC.mm in Sources */,
-				7B1C8739E540B334EB7B41D3 /* GPUProcessUnifiedSource3.cpp in Sources */,
-				D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */,
-				118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */,
-				67F800E0CB9A548BF2E8C053 /* GPUProcessUnifiedSource5.cpp in Sources */,
-				469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */,
-				BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */,
-				64B22F47B35F0C8E0077125B /* GPUProcessUnifiedSource8.cpp in Sources */,
-				8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */,
 				522F792A28D50EC60069B45B /* HidConnection.mm in Sources */,
 				522F792928D50EBB0069B45B /* HidService.mm in Sources */,
 				2749F6442146561B008380BF /* InjectedBundleNodeHandle.cpp in Sources */,
 				2749F6452146561E008380BF /* InjectedBundleRangeHandle.cpp in Sources */,
 				48E4FD912C91486DA934D031 /* InspectorPassthroughChannel.cpp in Sources */,
-				4FE57E1A10284A05A301B7AB /* IntPointCG.swift in Sources */,
-				074D6A652F385435006089F6 /* IntRectCG.swift in Sources */,
-				5CF250AF2EE06491006A7172 /* IPCTesterReceiver.swift in Sources */,
-				5C448C662EE06E11008931C7 /* IPCTesterReceiverMessageReceiver.swift in Sources */,
-				077F49BC3036E23900861A64 /* JavaScriptEvaluationArrayDecoder.swift in Sources */,
-				07EB34D93037F60700B217DD /* JavaScriptEvaluationCodableValue.swift in Sources */,
-				07EB34D73037F52600B217DD /* JavaScriptEvaluationDecodingGraph.swift in Sources */,
-				077F49BA3036E01600861A64 /* JavaScriptEvaluationFieldDecoder.swift in Sources */,
-				077F49B83036DFD800861A64 /* JavaScriptEvaluationGraphDecoder.swift in Sources */,
-				077F49BE3036E3A000861A64 /* JavaScriptEvaluationObjectDecoder.swift in Sources */,
-				077F49B63036DE1B00861A64 /* JavaScriptEvaluationResultDecoder.swift in Sources */,
+				AA1FE4DA209706CF256B2581 /* IntPointCG.swift in Sources */,
+				FB263027967256AFC2A493D6 /* IntRectCG.swift in Sources */,
 				7D2F27C4301C2EF50043C2CE /* JSWebExtensionAPIUnified.cpp in Sources */,
 				1C0F05BE2CFA5D2E007D1F62 /* JSWebExtensionAPIUnified.mm in Sources */,
-				E385F3672E86D6C900461B0C /* LaunchLogHook.mm in Sources */,
-				C14D37FE24ACE086007FF014 /* LaunchServicesDatabaseManager.mm in Sources */,
 				C1710CF724AA643200D7C112 /* LaunchServicesDatabaseObserver.mm in Sources */,
-				41A0EB142641714900794471 /* LibWebRTCCodecsProxy.mm in Sources */,
+				308440FE035322A468AA38A1 /* LibAccessibilitySoftLink.mm in Sources */,
+				97B0E1D22F843BDAAAEBC8D1 /* LLVMProfileFilename.mm in Sources */,
 				449D90DA21FDC30B00F677C0 /* LocalAuthenticationSoftLink.mm in Sources */,
 				0715310D2F3036F400B56C0E /* Logger+Extras.swift in Sources */,
-				AA1E0C5A2F00000000000002 /* Logging.swift in Sources */,
+				13ACCB40A567311718BFCB05 /* Logging.swift in Sources */,
 				E326F4DC2CA6C44F00182187 /* LogStream.mm in Sources */,
-				9B4790912531563200EC11AB /* MessageArgumentDescriptions.cpp in Sources */,
 				4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */,
-				AD00CE0C2E1A000000000004 /* MessageCheck.swift in Sources */,
+				9830B083D943B0157D7BB6AA /* MessageCheck.swift in Sources */,
 				3625771CD7ED2C7CCF7238E1 /* MockPhoneNumberPossessionManager.swift in Sources */,
 				EBA8D3B627A5E33F00CB7900 /* MockPushServiceConnection.mm in Sources */,
 				57B826452304F14000B72EB0 /* NearFieldSoftLink.mm in Sources */,
@@ -22737,10 +23322,6 @@
 				DD4BDE7B2CA38213001A3339 /* ObjectiveCBlockConversions.swift in Sources */,
 				652C5CF187D079245D7A20DD /* PhoneNumberPossessionController.swift in Sources */,
 				AD68F1ED46BFEA0437BA3D85 /* PhoneNumberPossessionManaging.swift in Sources */,
-				1CB9138F2E8C6D500002BCB7 /* PlatformUnifiedSource1-ARC.mm in Sources */,
-				1CB913932E8C71920002BCB7 /* PlatformUnifiedSource2-ARC.mm in Sources */,
-				A1B849382F3D9F02004256A1 /* PlaybackSessionInterfaceAVKit.mm in Sources */,
-				A1D4D2092B7DE6D00008C40E /* PlaybackSessionInterfaceLMK.mm in Sources */,
 				07AE8FCA2F3BCFB400A4C0CA /* PositionInformationForWebPage.mm in Sources */,
 				ED3A3B98B95C4C62B26B894D /* PositionInformationManager.swift in Sources */,
 				C15CBB3723F37ECB00300CC7 /* PreferenceObserver.mm in Sources */,
@@ -22749,62 +23330,16 @@
 				EB36B16927A7B4500050E00D /* PushService.mm in Sources */,
 				EBA8D3B727A5E33F00CB7900 /* PushServiceConnection.mm in Sources */,
 				DD5697CE2DC06F7700050321 /* rdar150228472.swift in Sources */,
-				9B1229CE23FF25F2008CA751 /* RemoteAudioDestinationManager.cpp in Sources */,
 				2D72A1FA212BF46E00517A20 /* RemoteLayerTreeDrawingArea.mm in Sources */,
 				2DC18FB4218A6E9E0025A88D /* RemoteLayerTreeViews.mm in Sources */,
 				0701789E23BE9CFC005F0FAA /* RemoteMediaPlayerMIMETypeCache.cpp in Sources */,
 				1AF572302D690813008266F2 /* RemoteScrollingTreeCocoa.mm in Sources */,
-				0738ABBD304BD9CA00987FFB /* RunJavaScriptParameters.swift in Sources */,
-				0782B70C304680930011880F /* RunJavaScriptResult.swift in Sources */,
-				7BCF70DE2615D06E00E4FB70 /* ScopedRenderingResourcesRequestCocoa.mm in Sources */,
-				9BF622542C3E8559007F7021 /* SecurityFlags.cpp in Sources */,
 				FA745C49302FC7FF007231F3 /* SecuritySoftLink.mm in Sources */,
 				E3D0A9422D62B1C90094538A /* ServiceWorkerDebuggableFrontendChannel.cpp in Sources */,
 				E3E6297F2D5FA8F200DAE50C /* ServiceWorkerDebuggableProxy.cpp in Sources */,
-				93468E6D2714AF88009983E3 /* SharedFileHandleCocoa.cpp in Sources */,
-				9BF622522C3E8559007F7021 /* SharedPreferencesForWebProcess.cpp in Sources */,
-				A227DA0F4ECE224241CA4B7D /* SharedUnifiedSource1-ARC.mm in Sources */,
-				37FD35B06D7AB9E58BC68BA9 /* SharedUnifiedSource1-nonARC.mm in Sources */,
-				A0E2242B084527F5F0686A9A /* SharedUnifiedSource1.cpp in Sources */,
-				CC14EB93CDB8FA75420E9E45 /* SharedUnifiedSource10-nonARC.mm in Sources */,
-				BC4E602DB7E0844B6B93D1D3 /* SharedUnifiedSource10.cpp in Sources */,
-				0271276998EA5AFDA386AFD7 /* SharedUnifiedSource11-nonARC.mm in Sources */,
-				AD2A9ED4F330273F27C586A0 /* SharedUnifiedSource11.cpp in Sources */,
-				83C3121D6F53675618E3797E /* SharedUnifiedSource12-nonARC.mm in Sources */,
-				965E3B81D78A57BC7DA92B9E /* SharedUnifiedSource12.cpp in Sources */,
-				A846C045D4A9A8743B8D9BF3 /* SharedUnifiedSource13-nonARC.mm in Sources */,
-				2968C71E89621D5C2DD8727D /* SharedUnifiedSource13.cpp in Sources */,
-				35606221FF2E8FBF51F4BA5C /* SharedUnifiedSource14-nonARC.mm in Sources */,
-				E056FA5E2B606402BC5102F2 /* SharedUnifiedSource14.cpp in Sources */,
-				530E45BB8CA04B6AA5561F8B /* SharedUnifiedSource15-nonARC.mm in Sources */,
-				E6148BD51031B3CABA98748B /* SharedUnifiedSource15.cpp in Sources */,
-				24FFAEB65FDBB384E30C046B /* SharedUnifiedSource16-nonARC.mm in Sources */,
-				7A7DEE694E450DE6C1AF7F52 /* SharedUnifiedSource16.cpp in Sources */,
-				E80788FE022890A48F53D0B5 /* SharedUnifiedSource17.cpp in Sources */,
-				318982544EBFD956FC35CD02 /* SharedUnifiedSource18.cpp in Sources */,
-				D7DF41E9653CB94E6ADDB5DF /* SharedUnifiedSource19.cpp in Sources */,
-				2484592D816A2F5ACCE349B5 /* SharedUnifiedSource2-ARC.mm in Sources */,
-				6367FD7A95960CF49DFBE7A5 /* SharedUnifiedSource2-nonARC.mm in Sources */,
-				53FD993F11854D7D5BEC7376 /* SharedUnifiedSource2.cpp in Sources */,
-				FB9C4840B6A6DCF284F284E3 /* SharedUnifiedSource3-ARC.mm in Sources */,
-				1610A110753C71FDDF6231D8 /* SharedUnifiedSource3-nonARC.mm in Sources */,
-				065456AAA3377BFC19DBD81A /* SharedUnifiedSource3.cpp in Sources */,
-				29654CBDAB2D66BC82E8C155 /* SharedUnifiedSource4-nonARC.mm in Sources */,
-				84367E423412083494DF8B70 /* SharedUnifiedSource4.cpp in Sources */,
-				427447D16422BAC7530BD16D /* SharedUnifiedSource5-nonARC.mm in Sources */,
-				392AD90A712047EB7CA2755F /* SharedUnifiedSource5.cpp in Sources */,
-				65B4461762F8B2C7DA3F99D8 /* SharedUnifiedSource6-nonARC.mm in Sources */,
-				E137A085EC8B3BCD5208AEFB /* SharedUnifiedSource6.cpp in Sources */,
-				6F238F005E0F908C9B8E5D25 /* SharedUnifiedSource7-nonARC.mm in Sources */,
-				313626E4D086DE3EA291B693 /* SharedUnifiedSource7.cpp in Sources */,
-				A8A4930ED8057C2440EBAD8D /* SharedUnifiedSource8-nonARC.mm in Sources */,
-				F4E0E9C3B16A1A05C1FF99CE /* SharedUnifiedSource8.cpp in Sources */,
-				7562C96808D55D916F62280E /* SharedUnifiedSource9-nonARC.mm in Sources */,
-				9E623C1C1F7EB8AF1A81EBB8 /* SharedUnifiedSource9.cpp in Sources */,
 				575B1BB923CE9C0B0020639A /* SimulatedInputDispatcher.cpp in Sources */,
 				0773A93B3023B0FB002C57FE /* SpatialShim.swift in Sources */,
-				2DD137ABE8853C5C798C1C20 /* SwiftCoding.swift in Sources */,
-				5CAAA85029BFBE99003340AE /* TCCSoftLink.mm in Sources */,
+				D640AE3AA159BCFED1B0A1EF /* TCCSoftLink.mm in Sources */,
 				E36A00E329CF7AC000AC4E8A /* TextTrackRepresentationCocoa.mm in Sources */,
 				EEEEBCBD2EE35A8B000FF6AF /* UIWindowScene+Extras.swift in Sources */,
 				93A883182E7DB8260041D118 /* UnifiedSource1-ARC.mm in Sources */,
@@ -23008,15 +23543,12 @@
 				E5CBA76627A318E100DF7858 /* UnifiedSource116.cpp in Sources */,
 				E5CBA76827A318E100DF7858 /* UnifiedSource117.cpp in Sources */,
 				078B04442CF1149200B453A6 /* URLSchemeHandler.swift in Sources */,
-				4BEA6C09EE9276A0B26F31D5 /* USDStage+Model.swift in Sources */,
-				A1B849392F3D9F02004256A1 /* VideoPresentationInterfaceAVKit.mm in Sources */,
 				52CDC5C62731DA0D00A3E3EB /* VirtualAuthenticatorManager.cpp in Sources */,
 				52F4B46A27E1197700FFD129 /* VirtualAuthenticatorUtils.mm in Sources */,
 				5252A51A27E048740094BEB9 /* VirtualHidConnection.cpp in Sources */,
 				52CDC5C92731DA0D00A3E3EB /* VirtualLocalConnection.mm in Sources */,
 				52CDC5C52731DA0D00A3E3EB /* VirtualService.mm in Sources */,
 				52EDB40428C2B8FD002DCF33 /* WebAuthenticatorCoordinatorProxy.mm in Sources */,
-				866623F929C2248E0029405A /* WebAutocorrectionData.mm in Sources */,
 				575B1BBA23CE9C130020639A /* WebAutomationSession.cpp in Sources */,
 				1C0A19571C90068F00FE0EBB /* WebAutomationSessionMessageReceiver.cpp in Sources */,
 				575B1BB823CE9BFC0020639A /* WebAutomationSessionProxy.cpp in Sources */,
@@ -23035,12 +23567,11 @@
 				1CC1A36C2B0D9A0900373759 /* WebExtensionMenuItem.cpp in Sources */,
 				C18F3A152563334300797E66 /* WebInspectorPreferenceObserver.mm in Sources */,
 				1A6280F31919982A006AD9F9 /* WebKit.m in Sources */,
-				A181A79821ACC74B0059A316 /* WebKitAdditions.mm in Sources */,
 				17D505EEE9E6AF528C87BA3E /* WebKitAdditionsModelProcess.mm in Sources */,
 				C59FB92A9DECDE6E8BF3E553 /* WebKitAdditionsNetworkProcess.mm in Sources */,
 				BD4AF0C6F98A4CA7B9B395CE /* WebKitAdditionsUIProcess.mm in Sources */,
 				DD4BDE902CA38269001A3339 /* WebKitSwiftOverlay.swift in Sources */,
-				CDF1B91B267025550007EC10 /* WebKitSwiftSoftLink.mm in Sources */,
+				E9A2241783B2BBCE6FCA0D08 /* WebKitSwiftSoftLink.mm in Sources */,
 				E3816B3D27E2463A005EAFC0 /* WebMockContentFilterManager.cpp in Sources */,
 				07E2AD972CF42302000844EA /* WebPage+BackForwardList.swift in Sources */,
 				078B04462CF1154B00B453A6 /* WebPage+Configuration.swift in Sources */,
@@ -23060,8 +23591,6 @@
 				079A4DA12D72CC0D00CA387F /* WebPageWebView.swift in Sources */,
 				7CEB00DD1FA69ABE0065473B /* WebPreferencesFeatures.cpp in Sources */,
 				7CF1907125338F3800ABE183 /* WebPreferencesGetterSetters.cpp in Sources */,
-				7CB100F11FA3858A001729EE /* WebPreferencesKeys.cpp in Sources */,
-				7CB100F41FA38592001729EE /* WebPreferencesStoreDefaultsMap.cpp in Sources */,
 				517B5F7A275E97A4002DC22D /* WebPushDaemon.mm in Sources */,
 				517B5F79275E97A1002DC22D /* WebPushDaemonMain.mm in Sources */,
 				51BE6C5B2AA92519001745C1 /* WebPushToolConnection.mm in Sources */,
@@ -23084,7 +23613,6 @@
 				073B199A2FEFB66B00BD5D69 /* WKAppKitGestureController.swift in Sources */,
 				83CC78B9A71247B79D206B50 /* WKAppKitGestureControllerCxxSupport.mm in Sources */,
 				F226953F6D684CC595F7BAB5 /* WKAppKitGestureControllerSupport.swift in Sources */,
-				A190E9422F3DB703009615AD /* WKAVContentSource.mm in Sources */,
 				C6A4CA0C2252899800169289 /* WKBundlePageMac.mm in Sources */,
 				2D931169212F61B200044BFE /* WKContentView.mm in Sources */,
 				2D93116A212F61B500044BFE /* WKContentViewInteraction.mm in Sources */,
@@ -23096,8 +23624,6 @@
 				078074F93029A874005492F5 /* WKDOMDoubleClickGestureRecognizer.swift in Sources */,
 				637281A321ADC744009E0DE6 /* WKDownloadProgress.mm in Sources */,
 				07F0337C30107D3900B69551 /* WKFastScrollTracker.swift in Sources */,
-				5CE9120D2293C219005BEC78 /* WKMain.mm in Sources */,
-				E502E4F82D4810EA00C3D56D /* WKMaterialHostingSupport.swift in Sources */,
 				07FEBC9A2E035A8B004A6D5D /* WKMouseDeviceObserver.swift in Sources */,
 				3323520F303EC02F003C7F3B /* WKMouseTrackingGestureRecognizer.swift in Sources */,
 				07CB79982CE943E400199C49 /* WKNavigationDelegateAdapter.swift in Sources */,
@@ -23108,7 +23634,6 @@
 				33E3DFBD3074B5240088E1B2 /* WKPointerTrackingGestureRecognizer.swift in Sources */,
 				4C8E2A223D5F60718293A4D8 /* WKPortalVolumetricGestureController.swift in Sources */,
 				33A1B4E43050A1C0007F2D11 /* WKPressGestureRecognizer.swift in Sources */,
-				E31869C42B1A7C2400571519 /* WKProcessExtension.mm in Sources */,
 				796DC0D3B1A166F82E3A24F3 /* WKRevealItemPresenter.swift in Sources */,
 				07AF79E12D693DD7004E8D3A /* WKScrollGeometryAdapter.swift in Sources */,
 				B66A6BD92EF5581B00FC8EA5 /* WKSeparatedImageView+Analysis.swift in Sources */,
@@ -23119,10 +23644,7 @@
 				B68905162EF46B0A009187D8 /* WKSeparatedImageViewConstants.swift in Sources */,
 				1DB01944211CF005009FB3E8 /* WKShareSheet.mm in Sources */,
 				5035BA8B9D39EE0007E13935 /* WKSharingServicePickerDelegate.swift in Sources */,
-				B61F9E802F742CFE005CE453 /* WKStageModeOrbitSimulator.swift in Sources */,
 				7A78FF332241919B0096483E /* WKStorageAccessAlert.mm in Sources */,
-				9788BFD92EF4A6940038405A /* WKSurroundingsEffect.swift in Sources */,
-				97311DE42F0DB61F00B23BE9 /* WKSurroundingsEffectView.swift in Sources */,
 				07152D072F2F037D00B56C0E /* WKTextSelectionController.swift in Sources */,
 				076897F02D07B330006F9FA7 /* WKUIDelegateAdapter.swift in Sources */,
 				079A4DB02D73EA4A00CA387F /* WKURLSchemeHandlerAdapter.swift in Sources */,
@@ -23136,9 +23658,7 @@
 				075369492DC589E1006446F8 /* WKWebView+TextExtraction.swift in Sources */,
 				C47A3759522EE2309E1A7AF9 /* WKWebView+TextExtractionEnhancements.swift in Sources */,
 				079A4DA32D72CDB400CA387F /* WKWebViewConfiguration+Extras.swift in Sources */,
-				0708B49430413DF90014BF6C /* WTFExpected+Extras.swift in Sources */,
-				C14D306924B79BE000480387 /* XPCEndpoint.mm in Sources */,
-				C14D306A24B79BE400480387 /* XPCEndpointClient.mm in Sources */,
+				83C49FDF17B0F8B23106906A /* WTFExpected+Extras.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -23206,9 +23726,58 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F6E8470DEEC28748A63313DC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A56341427AAAFB5315B5ACCC /* GeneratedSerializersGPUProcess.mm in Sources */,
+				708080430E1047DDA7BF500B /* GPUProcessUnifiedSource1-ARC.mm in Sources */,
+				A740E8E20C22FD8F9FFA6B2A /* GPUProcessUnifiedSource1-nonARC.mm in Sources */,
+				1CCE2D7A92BF6DB2226126E9 /* GPUProcessUnifiedSource1.cpp in Sources */,
+				E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */,
+				37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */,
+				7DC24AC4EBE278318800E5DA /* GPUProcessUnifiedSource12.cpp in Sources */,
+				0E69E4EF7810DADD17AA0E3C /* GPUProcessUnifiedSource13.cpp in Sources */,
+				1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */,
+				1C3F6E45DC328A39C0F9DB20 /* GPUProcessUnifiedSource15.cpp in Sources */,
+				F2265E4DCF4AC0B479C34817 /* GPUProcessUnifiedSource16.cpp in Sources */,
+				65CC8E8A45AABE161785A9F0 /* GPUProcessUnifiedSource17.cpp in Sources */,
+				74FDED3F50A0F8DE4B628F06 /* GPUProcessUnifiedSource18.cpp in Sources */,
+				6E938F6F2903F0792B0643E8 /* GPUProcessUnifiedSource19.cpp in Sources */,
+				1C78261863E1C4BB0D1E6D4B /* GPUProcessUnifiedSource2-ARC.mm in Sources */,
+				84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */,
+				B11A8548264A5FB3494FF004 /* GPUProcessUnifiedSource2.cpp in Sources */,
+				F253673AC9D96049406CE308 /* GPUProcessUnifiedSource20.cpp in Sources */,
+				458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */,
+				74F2E9B419FE96E9F7D0B9EC /* GPUProcessUnifiedSource22.cpp in Sources */,
+				0CEE1E2AF19AE8DDF1BEF092 /* GPUProcessUnifiedSource23.cpp in Sources */,
+				7D69E5F4EF9112B507B7D0D9 /* GPUProcessUnifiedSource3-ARC.mm in Sources */,
+				7D38DC60B17454DEFFBD3D27 /* GPUProcessUnifiedSource3-nonARC.mm in Sources */,
+				7B1C8739E540B334EB7B41D3 /* GPUProcessUnifiedSource3.cpp in Sources */,
+				D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */,
+				118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */,
+				67F800E0CB9A548BF2E8C053 /* GPUProcessUnifiedSource5.cpp in Sources */,
+				469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */,
+				BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */,
+				64B22F47B35F0C8E0077125B /* GPUProcessUnifiedSource8.cpp in Sources */,
+				8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */,
+				41A0EB142641714900794471 /* LibWebRTCCodecsProxy.mm in Sources */,
+				C75505138367BF5218B1BFCF /* LLVMProfileFilename.mm in Sources */,
+				9B1229CE23FF25F2008CA751 /* RemoteAudioDestinationManager.cpp in Sources */,
+				7BCF70DE2615D06E00E4FB70 /* ScopedRenderingResourcesRequestCocoa.mm in Sources */,
+				4DFAEBF8C672EC5F55A36F6B /* TCCSoftLink.mm in Sources */,
+				5796FA4E9FE74CF6C05F564A /* WebKitSwiftSoftLink.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		06D07A078EEC19F8956EBD3C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 471A341F067F742878F93F54 /* WebKitShared */;
+			targetProxy = 74BBC7AB6C85ADDEB67CA255 /* PBXContainerItemProxy */;
+		};
 		07438C862D4DA1D400BD1E68 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 07275C4E2D00C934002315A5 /* _WebKit_SwiftUI */;
@@ -23218,6 +23787,11 @@
 			isa = PBXTargetDependency;
 			target = 2D7DEBD821269C6B00B9F73C /* Generate Unified Sources */;
 			targetProxy = 2D11BA042126A5AE006F8878 /* PBXContainerItemProxy */;
+		};
+		2D4C80CE5F8A252E9C49632C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0CE72851247E66800BC0EC4 /* Derived Sources */;
+			targetProxy = 23CB7173FDE253E4A20E85B8 /* PBXContainerItemProxy */;
 		};
 		2D56C1BB28A367A00081BD25 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -23374,6 +23948,16 @@
 			target = 5CE4B60829CF87680038F565 /* NetworkingExtension */;
 			targetProxy = 5CE4B62429CF880B0038F565 /* PBXContainerItemProxy */;
 		};
+		76569989F59F4787C4666505 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0CE72851247E66800BC0EC4 /* Derived Sources */;
+			targetProxy = 38831B4B18723BAD4A9577BE /* PBXContainerItemProxy */;
+		};
+		7882DD50B5D514EA18B7C5B4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7B9FC59C28A28F87007570E7 /* WebKitPlatform */;
+			targetProxy = FA960525A4D47D381E633C4A /* PBXContainerItemProxy */;
+		};
 		7A7E8DE22748392500DCC97A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = E1AC2E2720F7B94C00B0897D /* Unlock Keychain */;
@@ -23404,6 +23988,16 @@
 			target = 7B9FC59C28A28F87007570E7 /* WebKitPlatform */;
 			targetProxy = 7B9FC5BC28A5233B007570E7 /* PBXContainerItemProxy */;
 		};
+		8DDA932B0BFFBD701E29CCEB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 28F05DB1886129175B60A546 /* WebKitGPUProcess */;
+			targetProxy = 471904920705C648FE5E2460 /* PBXContainerItemProxy */;
+		};
+		8FC9E90A95A40982BDBA17FF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 471A341F067F742878F93F54 /* WebKitShared */;
+			targetProxy = FB4F7CBF3AFB41D4A5B66BD7 /* PBXContainerItemProxy */;
+		};
 		BC8283D516B4C01F00A278FE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = BC8283B016B4BF7700A278FE /* Networking */;
@@ -23423,6 +24017,11 @@
 			isa = PBXTargetDependency;
 			target = CD95493426159004008372D9 /* WebKitSwift */;
 			targetProxy = CD0C36DC2639D3B4004E35D8 /* PBXContainerItemProxy */;
+		};
+		DAB2797663FB2E36F989BDA1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2D7DEBD821269C6B00B9F73C /* Generate Unified Sources */;
+			targetProxy = C851D9EF91D0B64015FD5693 /* PBXContainerItemProxy */;
 		};
 		DD5698252DC1812C00050321 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -23464,6 +24063,11 @@
 			target = E1AC2E2720F7B94C00B0897D /* Unlock Keychain */;
 			targetProxy = E1AC2E3D20F7B9C000B0897D /* PBXContainerItemProxy */;
 		};
+		E22BF2B9249C884DC00450EA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2D7DEBD821269C6B00B9F73C /* Generate Unified Sources */;
+			targetProxy = B1A2BAFF4474F5F9A8FE7846 /* PBXContainerItemProxy */;
+		};
 		E3B7469F2A9E584E0024BFAE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 8DC2EF4F0486A6940098B216 /* WebKit */;
@@ -23483,6 +24087,16 @@
 			isa = PBXTargetDependency;
 			target = 8DC2EF4F0486A6940098B216 /* WebKit */;
 			targetProxy = E3B746A62A9E586C0024BFAE /* PBXContainerItemProxy */;
+		};
+		E957977ABCDB8E82DF94F9E9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 28F05DB1886129175B60A546 /* WebKitGPUProcess */;
+			targetProxy = 32E83DA8D2D9A15647E4C9B8 /* PBXContainerItemProxy */;
+		};
+		E96A17A61129681910FF862C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 471A341F067F742878F93F54 /* WebKitShared */;
+			targetProxy = 539FD41B8F1B4FF7D795142F /* PBXContainerItemProxy */;
 		};
 		EB4E56622B16547200CDB9C6 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -23899,6 +24513,13 @@
 			};
 			name = Production;
 		};
+		5F5FB366C3A6D289C74FC8BD /* Production */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */;
+			buildSettings = {
+			};
+			name = Production;
+		};
 		7A7E8DF52748392500DCC97A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7A7E8DFA2748399300DCC97A /* WebContentService.CaptivePortal.xcconfig */;
@@ -23962,6 +24583,20 @@
 			};
 			name = Production;
 		};
+		9A289458A5FDDB5F14B1DAC5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		9AD9CB78571B6092A63F786E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 		A7AADA1119395CA9003EA1C7 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 37E83D401B37D27B002079EE /* SandboxProfiles.xcconfig */;
@@ -23983,6 +24618,13 @@
 			baseConfigurationReference = 37E83D401B37D27B002079EE /* SandboxProfiles.xcconfig */;
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Production;
+		};
+		ACBD683A6B64EB6D37F1438C /* Production */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */;
+			buildSettings = {
 			};
 			name = Production;
 		};
@@ -24129,6 +24771,20 @@
 			};
 			name = Production;
 		};
+		F3C8DE2840A7EE34BFB07C55 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		F9D6849C95D7782B6A079BD9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -24138,6 +24794,16 @@
 				07275C552D00C935002315A5 /* Debug */,
 				07275C562D00C935002315A5 /* Release */,
 				07275C572D00C935002315A5 /* Production */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Production;
+		};
+		15B5077FC49E1A0989FA32F8 /* Build configuration list for PBXNativeTarget "WebKitShared" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A289458A5FDDB5F14B1DAC5 /* Debug */,
+				9AD9CB78571B6092A63F786E /* Release */,
+				ACBD683A6B64EB6D37F1438C /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Production;
@@ -24348,6 +25014,16 @@
 				A7AADA1119395CA9003EA1C7 /* Debug */,
 				A7AADA1219395CA9003EA1C7 /* Release */,
 				A7AADA1319395CA9003EA1C7 /* Production */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Production;
+		};
+		AE96B7468F2656A689AA0434 /* Build configuration list for PBXNativeTarget "WebKitGPUProcess" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F3C8DE2840A7EE34BFB07C55 /* Debug */,
+				F9D6849C95D7782B6A079BD9 /* Release */,
+				5F5FB366C3A6D289C74FC8BD /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Production;

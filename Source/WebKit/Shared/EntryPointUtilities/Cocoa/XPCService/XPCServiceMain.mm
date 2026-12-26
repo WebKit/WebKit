@@ -43,6 +43,7 @@
 #import <wtf/Language.h>
 #import <wtf/OSObjectPtr.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/SoftLinking.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/WTFProcess.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -51,6 +52,10 @@
 #import <wtf/spi/darwin/SandboxSPI.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/TextStream.h>
+
+#if PLATFORM(IOS_FAMILY_SIMULATOR)
+SOFT_LINK_PRIVATE_FRAMEWORK_OPTIONAL(WebKitGPUProcess)
+#endif
 
 namespace WebKit {
 
@@ -238,6 +243,13 @@ void XPCServiceEventHandler(xpc_connection_t peer)
             // Use the image the service linked rather than loading a bundle by identifier.
             typedef void (*InitializerFunction)(xpc_connection_t, xpc_object_t);
             InitializerFunction initializerFunctionPtr = reinterpret_cast<InitializerFunction>(dlsym(RTLD_DEFAULT, entryPointFunctionName));
+#if PLATFORM(IOS_FAMILY_SIMULATOR)
+            // A simulator runtime's GPU extension executable may predate WebKitGPUProcess and not link it.
+            if (!initializerFunctionPtr && serviceName == gpuServiceName) {
+                if (void* library = WebKitGPUProcessLibrary())
+                    initializerFunctionPtr = reinterpret_cast<InitializerFunction>(dlsym(library, entryPointFunctionName));
+            }
+#endif
             if (!initializerFunctionPtr) {
                 RELEASE_LOG_FAULT(IPC, "Exiting: Unable to find entry point in WebKit.framework with name: %s", entryPointFunctionName);
                 [[NSRunLoop mainRunLoop] performBlock:^{

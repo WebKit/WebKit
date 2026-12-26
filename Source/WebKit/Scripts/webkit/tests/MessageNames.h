@@ -340,11 +340,11 @@ struct MessageTable {
     std::span<const uint16_t> indices;
 };
 
-const MessageTable& completeMessageTable();
-const MessageTable& gpuProcessMessageTable();
-const MessageTable& networkProcessMessageTable();
+WEBKIT_SHARED_EXPORT const MessageTable& completeMessageTable();
+WEBKIT_SHARED_EXPORT const MessageTable& gpuProcessMessageTable();
+WEBKIT_SHARED_EXPORT const MessageTable& networkProcessMessageTable();
 #if ENABLE(MODEL_PROCESS)
-const MessageTable& modelProcessMessageTable();
+WEBKIT_SHARED_EXPORT const MessageTable& modelProcessMessageTable();
 #endif
 
 // Installs the table this process looks messages up in. A lookup before the first install crashes.
@@ -400,8 +400,8 @@ constexpr bool messageIsAsyncWithReply(MessageName name)
 }
 
 ASCIILiteral processLiteral(ProcessName);
-ASCIILiteral dispatchedFrom(MessageName);
-ASCIILiteral dispatchedTo(MessageName);
+WEBKIT_SHARED_EXPORT ASCIILiteral dispatchedFrom(MessageName);
+WEBKIT_SHARED_EXPORT ASCIILiteral dispatchedTo(MessageName);
 
 } // namespace IPC
 

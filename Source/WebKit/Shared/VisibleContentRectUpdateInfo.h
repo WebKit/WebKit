@@ -28,6 +28,7 @@
 #if ENABLE(UI_SIDE_COMPOSITING)
 
 #include "TransactionID.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/BoxExtents.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/VelocityData.h>
@@ -109,7 +110,7 @@ public:
 
     MonotonicTime timestamp() const { return m_scrollVelocity.lastUpdateTime; }
 
-    String dump() const;
+    WEBKIT_SHARED_EXPORT String dump() const;
 
 private:
     WebCore::FloatRect m_exposedContentRect;
@@ -154,7 +155,7 @@ inline bool operator==(const VisibleContentRectUpdateInfo& a, const VisibleConte
 }
 
 WTF::TextStream& operator<<(WTF::TextStream&, ViewStabilityFlag);
-WTF::TextStream& operator<<(WTF::TextStream&, const VisibleContentRectUpdateInfo&);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const VisibleContentRectUpdateInfo&);
 
 } // namespace WebKit
 

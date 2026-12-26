@@ -29,14 +29,14 @@
 #if PLATFORM(COCOA)
 
 #ifdef __cplusplus
+#include "Float3.h"
+#include "Float4x4.h"
 #include "ImageBufferSetIdentifier.h"
 #if ENABLE(VIDEO)
 #include <WebCore/MediaPlayerIdentifier.h>
 #endif
 #include <WebCore/SharedMemory.h>
 #include <WebCore/WebGPUCppAPI.h>
-#include <WebKit/Float3.h>
-#include <WebKit/Float4x4.h>
 #include <wtf/ExportMacros.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/UUID.h>
