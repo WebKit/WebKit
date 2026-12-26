@@ -5,6 +5,9 @@ pytestmark = pytest.mark.asyncio
 
 # Without a root, getTree lists the user agent's top-level traversable set,
 # which is an ordered set that new top-level traversables are appended to.
+# Tentative: the spec doesn't say that getTree follows that order, and a browser
+# may list its tabs and windows in another one.
+# https://github.com/w3c/webdriver-bidi/issues/1233
 
 
 async def test_cross_site_navigation(bidi_session, top_context, inline):
