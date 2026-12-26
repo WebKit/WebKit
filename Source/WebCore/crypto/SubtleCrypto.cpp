@@ -77,6 +77,7 @@
 #include <JavaScriptCore/JSObjectInlines.h>
 #include <JavaScriptCore/JSString.h>
 #include <JavaScriptCore/ObjectConstructor.h>
+#include <JavaScriptCore/TopExceptionScope.h>
 #include <wtf/Borrow.h>
 #include <wtf/text/WTFString.h>
 
@@ -1219,22 +1220,27 @@ void SubtleCrypto::unwrapKey(JSC::JSGlobalObject& state, KeyFormat format, Buffe
         case SubtleCrypto::KeyFormat::Jwk: {
             auto& state = *(promise->globalObject());
             auto& vm = state.vm();
-            auto scope = DECLARE_THROW_SCOPE(vm);
 
             JSLockHolder locker(vm);
+            auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+
+            std::optional<JsonWebKey> jwk;
             auto jwkObject = JSONParse(&state, byteCast<Latin1Character>(borrow(bytes)->span()));
-            if (!jwkObject) {
-                promise->reject(ExceptionCode::DataError, "WrappedKey cannot be converted to a JSON object"_s);
+            if (!scope.exception() && jwkObject) [[likely]] {
+                auto jwkConversionResult = convert<IDLDictionary<JsonWebKey>>(state, jwkObject);
+                if (!jwkConversionResult.hasException(scope)) [[likely]]
+                    jwk = jwkConversionResult.releaseReturnValue();
+            }
+            if (!jwk) {
+                auto promise = getPromise(index, weakThis);
+                if (scope.clearExceptionExceptTermination() && promise)
+                    promise->reject(ExceptionCode::DataError, "WrappedKey cannot be converted to a JSON object"_s);
                 return;
             }
-            auto jwkConversionResult = convert<IDLDictionary<JsonWebKey>>(state, jwkObject);
-            if (jwkConversionResult.hasException(scope)) [[unlikely]]
-                return;
-            auto jwk = jwkConversionResult.releaseReturnValue();
 
-            normalizeJsonWebKey(jwk);
+            normalizeJsonWebKey(*jwk);
 
-            keyData = jwk;
+            keyData = WTF::move(*jwk);
             break;
         }
         }

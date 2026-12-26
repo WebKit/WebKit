@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+const algorithm = { name: "AES-GCM", iv: new Uint8Array(12) };
+
+async function unwrapJWK(text)
+{
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 128 }, false, ["encrypt", "unwrapKey"]);
+    const wrappedKey = await crypto.subtle.encrypt(algorithm, key, new TextEncoder().encode(text));
+    return crypto.subtle.unwrapKey("jwk", wrappedKey, key, algorithm, "AES-GCM", true, ["encrypt"]);
+}
+
+promise_test(t => promise_rejects_dom(t, "DataError", unwrapJWK("{")), "The unwrapped key is not JSON");
+promise_test(t => promise_rejects_dom(t, "DataError", unwrapJWK("{}")), "The unwrapped key has no kty member");
+promise_test(t => promise_rejects_dom(t, "DataError", unwrapJWK("1")), "The unwrapped key is not an object");
+promise_test(t => promise_rejects_dom(t, "DataError", unwrapJWK('{ "kty": "oct", "key_ops": 1 }')), "The unwrapped key has a member of the wrong type");
+
+promise_test(async t => {
+    const key = await crypto.subtle.generateKey({ name: "AES-KW", length: 128 }, false, ["wrapKey", "unwrapKey"]);
+    const text = new TextEncoder().encode("1".padEnd(16));
+    const textAsKey = await crypto.subtle.importKey("raw", text, { name: "HMAC", hash: "SHA-256" }, true, ["sign"]);
+    const wrappedKey = await crypto.subtle.wrapKey("raw", textAsKey, key, "AES-KW");
+    await promise_rejects_dom(t, "DataError", crypto.subtle.unwrapKey("jwk", wrappedKey, key, "AES-KW", "AES-GCM", true, ["encrypt"]));
+}, "The unwrapped key is not an object, with AES-KW");
+</script>
+</body>
+</html>
