@@ -152,7 +152,7 @@ bool WebAssemblyCompileOptions::validateImportForBuiltinSetNames(const Wasm::Imp
     const WebAssemblyBuiltinSet* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(importModuleName);
     if (!builtinSet)
         return true;
-    const WebAssemblyBuiltin* builtin = builtinSet->findBuiltin(import.field.impl());
+    const WebAssemblyBuiltin* builtin = builtinSet->findBuiltin(import.field.get());
     if (!builtin)
         return true;
     auto& builtinSig = builtin->signature();
@@ -179,12 +179,12 @@ std::optional<RefPtr<StringImpl>> WebAssemblyCompileOptions::validateBuiltinsAnd
         return StringImpl::fromLatin1("the list of builtin set names contains duplicates");
     auto moduleInfo = Ref(module.moduleInformation());
     for (const auto& import : moduleInfo.get().imports) {
-        if (m_importedStringConstants && equal(m_importedStringConstants->get(), import.module.impl())) {
+        if (m_importedStringConstants && equal(m_importedStringConstants->get(), import.module.get())) {
             auto errorMessage = validateImportedStringConstant(import, moduleInfo.get());
             if (errorMessage)
                 return errorMessage;
         } else {
-            if (!validateImportForBuiltinSetNames(import, import.module.impl(), moduleInfo.get()))
+            if (!validateImportForBuiltinSetNames(import, import.module.get(), moduleInfo.get()))
                 return makeString("builtin import "_s, makeQualifiedName(import), " has an unexpected signature"_s).releaseImpl();
         }
     }

@@ -74,7 +74,7 @@ ArrayConstructor::ArrayConstructor(VM& vm, Structure* structure)
 
 void ArrayConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, ArrayPrototype* arrayPrototype)
 {
-    Base::finishCreation(vm, 1, Identifiers::ArrayAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 1, Identifiers::ArrayAtom().impl(), PropertyAdditionMode::WithoutStructureTransition);
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), arrayPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::speciesSymbol(), globalObject->arraySpeciesGetterSetter(), PropertyAttribute::Accessor | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 

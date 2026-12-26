@@ -91,7 +91,7 @@ static RefPtr<JSON::Value> jsToInspectorValue(JSC::JSGlobalObject* globalObject,
             auto inspectorValue = jsToInspectorValue(globalObject, propertyValue, maxDepth);
             if (!inspectorValue)
                 return nullptr;
-            inspectorObject->setValue(name.string().impl(), inspectorValue.releaseNonNull());
+            inspectorObject->setValue(name.impl(), inspectorValue.releaseNonNull());
         }
         return inspectorObject;
     }

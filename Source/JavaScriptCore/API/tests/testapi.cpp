@@ -322,21 +322,21 @@ void TestAPI::staticIdentifiers()
     auto& builtinNames = JSC::BuiltinNames::singleton();
 
 #define CHECK_WELL_KNOWN_SYMBOL(name) \
-    check(builtinNames.lookUpWellKnownSymbol(#name ""_si) == JSC::Identifiers::name##Symbol().impl(), "@@" #name " finds Identifiers::" #name "Symbol()"); \
+    check(builtinNames.lookUpWellKnownSymbol(#name ""_si.get()) == JSC::Identifiers::name##Symbol().impl(), "@@" #name " finds Identifiers::" #name "Symbol()"); \
     check(JSC::Identifiers::name##Atom().impl()->isStatic(), #name " is a static atom");
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(CHECK_WELL_KNOWN_SYMBOL)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(CHECK_WELL_KNOWN_SYMBOL)
 #undef CHECK_WELL_KNOWN_SYMBOL
 
 #define CHECK_PRIVATE_NAME(name) \
-    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), #name ""_si) == JSC::Identifiers::name##PrivateName().impl(), "@" #name " finds Identifiers::" #name "PrivateName()"); \
+    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), #name ""_si.get()) == JSC::Identifiers::name##PrivateName().impl(), "@" #name " finds Identifiers::" #name "PrivateName()"); \
     check(JSC::Identifiers::name##Atom() == builtinNames.name##PublicName() && JSC::Identifiers::name##Atom().impl()->isStatic(), #name " public name is a static atom");
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(CHECK_PRIVATE_NAME)
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(CHECK_PRIVATE_NAME)
 #undef CHECK_PRIVATE_NAME
 
-    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), "$vm"_si) == JSC::Identifiers::dollarVMPrivateName().impl(), "@$vm finds Identifiers::dollarVMPrivateName()");
-    check(static_cast<const void*>(&JSC::Identifiers::lengthAtom().string()) == static_cast<const void*>(&WTF::AtomStrings::lengthAtom()), "Identifiers::lengthAtom() views WTF::AtomStrings::lengthAtom()");
+    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), "$vm"_si.get()) == JSC::Identifiers::dollarVMPrivateName().impl(), "@$vm finds Identifiers::dollarVMPrivateName()");
+    check(static_cast<const void*>(&JSC::Identifiers::lengthAtom()) == static_cast<const void*>(&WTF::StaticAtomStrings::lengthAtom()), "Identifiers::lengthAtom() views WTF::StaticAtomStrings::lengthAtom()");
     check("length"_atom.get() == JSC::Identifiers::lengthAtom().impl(), "\"length\" atomizes to the static atom");
     check(JSC::Identifiers::emptyIdentifier().isEmpty() && !JSC::Identifiers::emptyIdentifier().isNull(), "emptyIdentifier() is empty");
     check(JSC::Identifiers::nullIdentifier().isNull(), "nullIdentifier() is null");

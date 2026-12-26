@@ -224,6 +224,14 @@ public:
     }
 };
 
+template<> class StringTypeAdapter<UniquedStringImpl*> : public StringTypeAdapter<StringImpl*> {
+public:
+    StringTypeAdapter(UniquedStringImpl* string)
+        : StringTypeAdapter<StringImpl*> { static_cast<StringImpl*>(string) }
+    {
+    }
+};
+
 template<> class StringTypeAdapter<const StringImpl*> : public StringTypeAdapter<StringImpl*> {
 public:
     StringTypeAdapter(const StringImpl* string)

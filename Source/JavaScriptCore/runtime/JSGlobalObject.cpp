@@ -1005,7 +1005,7 @@ SUPPRESS_ASAN inline void JSGlobalObject::initStaticGlobals()
         GlobalPropertyInfo(Identifiers::InfinityAtom(), jsNumber(std::numeric_limits<double>::infinity()), PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly),
         GlobalPropertyInfo(Identifiers::undefinedAtom(), jsUndefined(), PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly),
 #if ASSERT_ENABLED
-        GlobalPropertyInfo(Identifiers::assertPrivateName(), JSFunction::create(vm(), this, 1, String(), assertCall, ImplementationVisibility::Public), PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly),
+        GlobalPropertyInfo(Identifiers::assertPrivateName(), JSFunction::create(vm(), this, 1, nullptr, assertCall, ImplementationVisibility::Public), PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly),
 #endif
     };
     addStaticGlobals(staticGlobals);
@@ -1076,23 +1076,23 @@ void JSGlobalObject::init(VM& vm)
     m_functionPrototype->addFunctionProperties(vm, this, &callFunction, &applyFunction, &hasInstanceSymbolFunction);
     m_objectProtoToStringFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::toStringAtom().string(), objectProtoFuncToString, ImplementationVisibility::Public, ObjectToStringIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::toStringAtom().impl(), objectProtoFuncToString, ImplementationVisibility::Public, ObjectToStringIntrinsic));
         });
     m_arrayProtoToStringFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::toStringAtom().string(), arrayProtoFuncToString, ImplementationVisibility::Public));
+            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::toStringAtom().impl(), arrayProtoFuncToString, ImplementationVisibility::Public));
         });
     m_arrayProtoValuesFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::valuesAtom().string(), arrayProtoFuncValues, ImplementationVisibility::Public, ArrayValuesIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::valuesAtom().impl(), arrayProtoFuncValues, ImplementationVisibility::Public, ArrayValuesIntrinsic));
         });
     m_asyncFromSyncIteratorProtoNextFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::nextAtom().string(), asyncFromSyncIteratorPrototypeFuncNext, ImplementationVisibility::Public, NoIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::nextAtom().impl(), asyncFromSyncIteratorPrototypeFuncNext, ImplementationVisibility::Public, NoIntrinsic));
         });
     m_mapProtoEntriesFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::entriesAtom().string(), mapProtoFuncEntries, ImplementationVisibility::Public, JSMapEntriesIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::entriesAtom().impl(), mapProtoFuncEntries, ImplementationVisibility::Public, JSMapEntriesIntrinsic));
         });
     // Shared by for-of loops and spreads over a Map or Set without storage, which finish on their first step.
     m_exhaustedMapIterator.initLater(
@@ -1107,7 +1107,7 @@ void JSGlobalObject::init(VM& vm)
         });
     m_setProtoValuesFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::valuesAtom().string(), setProtoFuncValues, ImplementationVisibility::Public, JSSetValuesIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 0, Identifiers::valuesAtom().impl(), setProtoFuncValues, ImplementationVisibility::Public, JSSetValuesIntrinsic));
         });
     m_stringProtoSymbolIteratorFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
@@ -1121,7 +1121,7 @@ void JSGlobalObject::init(VM& vm)
 
     m_numberProtoToStringFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::toStringAtom().string(), numberProtoFuncToString, ImplementationVisibility::Public, NumberPrototypeToStringIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::toStringAtom().impl(), numberProtoFuncToString, ImplementationVisibility::Public, NumberPrototypeToStringIntrinsic));
         });
 
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::stringSubstring)].initLater([] (const Initializer<JSCell>& init) {
@@ -1137,8 +1137,8 @@ void JSGlobalObject::init(VM& vm)
     // We have to manually set this here because we make it a prototype without transition below.
     m_objectPrototype.get()->didBecomePrototype(vm);
     GetterSetter* protoAccessor = GetterSetter::create(vm, this,
-        JSFunction::create(vm, this, 0, makeString("get "_s, Identifiers::underscoreProtoAtom().string()), globalFuncProtoGetter, ImplementationVisibility::Public, UnderscoreProtoIntrinsic),
-        JSFunction::create(vm, this, 0, makeString("set "_s, Identifiers::underscoreProtoAtom().string()), globalFuncProtoSetter, ImplementationVisibility::Public));
+        JSFunction::create(vm, this, 0, makeString("get "_s, StringView(Identifiers::underscoreProtoAtom().string())).impl(), globalFuncProtoGetter, ImplementationVisibility::Public, UnderscoreProtoIntrinsic),
+        JSFunction::create(vm, this, 0, makeString("set "_s, StringView(Identifiers::underscoreProtoAtom().string())).impl(), globalFuncProtoSetter, ImplementationVisibility::Public));
     m_objectPrototype->putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::underscoreProtoAtom(), protoAccessor, PropertyAttribute::Accessor | PropertyAttribute::DontEnum);
     m_functionPrototype->structure()->setPrototypeWithoutTransition(vm, m_objectPrototype.get());
     m_objectStructureForObjectConstructor.set(vm, this, m_structureCache.emptyObjectStructureForPrototype(this, m_objectPrototype.get(), JSFinalObject::defaultInlineCapacity));
@@ -1152,7 +1152,7 @@ void JSGlobalObject::init(VM& vm)
 
     m_throwTypeErrorArgumentsCalleeGetterSetter.initLater(
         [] (const Initializer<GetterSetter>& init) {
-            JSFunction* thrower = JSFunction::create(init.vm, init.owner, 0, emptyString(), globalFuncThrowTypeErrorArgumentsCalleeAndCaller, ImplementationVisibility::Public);
+            JSFunction* thrower = JSFunction::create(init.vm, init.owner, 0, protect(StringImpl::empty()).get(), globalFuncThrowTypeErrorArgumentsCalleeAndCaller, ImplementationVisibility::Public);
             thrower->freeze(init.vm);
             init.set(GetterSetter::create(init.vm, init.owner, thrower, thrower));
         });
@@ -1322,11 +1322,11 @@ void JSGlobalObject::init(VM& vm)
 
     m_parseIntFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 2, Identifiers::parseIntAtom().string(), globalFuncParseInt, ImplementationVisibility::Public, ParseIntIntrinsic));
+            init.set(JSFunction::create(init.vm, init.owner, 2, Identifiers::parseIntAtom().impl(), globalFuncParseInt, ImplementationVisibility::Public, ParseIntIntrinsic));
         });
     m_parseFloatFunction.initLater(
         [] (const Initializer<JSFunction>& init) {
-            init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::parseFloatAtom().string(), globalFuncParseFloat, ImplementationVisibility::Public));
+            init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::parseFloatAtom().impl(), globalFuncParseFloat, ImplementationVisibility::Public));
         });
 
     m_sharedArrayBufferStructure.initLater(
@@ -1423,7 +1423,7 @@ void JSGlobalObject::init(VM& vm)
     m_objectConstructor.set(vm, this, objectConstructor);
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::Object)].set(vm, this, objectConstructor);
 
-    JSFunction* throwTypeErrorFunction = JSFunction::create(vm, this, 0, String(), globalFuncThrowTypeError, ImplementationVisibility::Public);
+    JSFunction* throwTypeErrorFunction = JSFunction::create(vm, this, 0, nullptr, globalFuncThrowTypeError, ImplementationVisibility::Public);
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::throwTypeErrorFunction)].set(vm, this, throwTypeErrorFunction);
 
     FunctionConstructor* functionConstructor = FunctionConstructor::create(vm, FunctionConstructor::createStructure(vm, this, m_functionPrototype.get()), m_functionPrototype.get());
@@ -1856,7 +1856,7 @@ capitalName ## Constructor* lowerName ## Constructor = featureFlag ? capitalName
     }
 
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::reflectConstructFunction)].initLater([](const Initializer<JSCell>& init) {
-        init.set(JSFunction::create(init.vm, init.owner, 2, Identifiers::constructAtom().string(), reflectObjectConstruct, ImplementationVisibility::Public));
+        init.set(JSFunction::create(init.vm, init.owner, 2, Identifiers::constructAtom().impl(), reflectObjectConstruct, ImplementationVisibility::Public));
     });
 
 #define INIT_PRIVATE_GLOBAL(funcName, code) \
@@ -2056,7 +2056,7 @@ capitalName ## Constructor* lowerName ## Constructor = featureFlag ? capitalName
             init.set(JSFunction::create(init.vm, init.owner, 2, "repeatCharacter"_s, stringProtoFuncRepeatCharacter, ImplementationVisibility::Private));
         });
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::evalFunction)].initLater([] (const Initializer<JSCell>& init) {
-        init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::evalAtom().string(), globalFuncEval, ImplementationVisibility::Public));
+        init.set(JSFunction::create(init.vm, init.owner, 1, Identifiers::evalAtom().impl(), globalFuncEval, ImplementationVisibility::Public));
         });
     m_linkTimeConstants[static_cast<unsigned>(LinkTimeConstant::sameValue)].initLater([] (const Initializer<JSCell>& init) {
             init.set(JSFunction::create(init.vm, init.owner, 2, "is"_s, objectConstructorIs, ImplementationVisibility::Private, ObjectIsIntrinsic));

@@ -23,7 +23,8 @@
 # ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 # THE POSSIBILITY OF SUCH DAMAGE.
 
-# Generates WTF::AtomStrings, the process-wide static atoms, from AtomStrings.yaml.
+# Generates WTF::AtomStrings, the process-wide static atoms, from AtomStrings.yaml, and WTF::StaticAtomStrings, the
+# same accessors returning the StaticAtomString objects instead of AtomString views of them.
 #
 # Each YAML list entry is either a plain string, or a mapping with "string", an optional "name" (required when the
 # string is not a valid C++ identifier), and optional "aliases", a list of extra names for the same atom. The accessor
@@ -189,6 +190,21 @@ def write_header(path, entries, count)
     end
     out << ""
     out << "} // namespace WTF::AtomStrings"
+    out << ""
+    out << "// The same atoms as StaticAtomString objects, for code that holds atoms as AtomStringImpl rather than AtomString."
+    out << "namespace WTF::StaticAtomStrings {"
+    out << ""
+    out << "inline const StaticAtomString& nullAtom() { return nullAtomData; }"
+    out << "inline const StaticAtomString& emptyAtom() { return emptyAtomData; }"
+    out << "inline const StaticAtomString& singleCharacterAtom(Latin1Character character) { return AtomStrings::data.atoms[character]; }"
+    out << ""
+    entries.each do |entry|
+        ([entry.name] + entry.aliases).each do |name|
+            out << "inline const StaticAtomString& #{name}Atom() { return std::get<#{entry.index}>(AtomStrings::data.atoms); }"
+        end
+    end
+    out << ""
+    out << "} // namespace WTF::StaticAtomStrings"
     File.write(path, out.join("\n") + "\n")
 end
 

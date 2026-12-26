@@ -242,8 +242,8 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleImports, (JSGlobalObject* globalObject
                 const Wasm::Import& imp = imports[i];
                 JSObject* obj = constructEmptyObject(globalObject);
                 RETURN_IF_EXCEPTION(throwScope, { });
-                obj->putDirect(vm, moduleId, jsString(vm, imp.module.impl()));
-                obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, imp.field.impl()));
+                obj->putDirect(vm, moduleId, jsString(vm, RefPtr { imp.module }));
+                obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, RefPtr { imp.field }));
                 obj->putDirect(vm, kind, jsString(vm, String::fromLatin1(makeString(imp.kind)).releaseImpl()));
                 if (includeTypeReflection && (imp.kind == Wasm::ExternalKind::Function || imp.kind == Wasm::ExternalKind::Table || imp.kind == Wasm::ExternalKind::Memory || imp.kind == Wasm::ExternalKind::Global)) {
                     JSObject* typeReflectionObject = createTypeReflectionObject(globalObject, module, imp);
@@ -278,7 +278,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleExports, (JSGlobalObject* globalObject
         for (const Wasm::Export& exp : exports) {
             JSObject* obj = constructEmptyObject(globalObject);
             RETURN_IF_EXCEPTION(throwScope, { });
-            obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, exp.field.impl()));
+            obj->putDirect(vm, Identifiers::nameAtom(), jsString(vm, RefPtr { exp.field }));
             obj->putDirect(vm, kind, jsString(vm, String::fromLatin1(makeString(exp.kind)).releaseImpl()));
             if (includeTypeReflection && (exp.kind == Wasm::ExternalKind::Function || exp.kind == Wasm::ExternalKind::Table || exp.kind == Wasm::ExternalKind::Memory || exp.kind == Wasm::ExternalKind::Global)) {
                 JSObject* typeReflectionObject = createTypeReflectionObject(globalObject, module, exp);

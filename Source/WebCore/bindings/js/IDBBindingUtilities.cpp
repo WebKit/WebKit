@@ -77,7 +77,7 @@ static bool get(JSGlobalObject& lexicalGlobalObject, JSValue object, const Strin
         return false;
 
     auto* obj = asObject(object);
-    Identifier identifier = Identifier::fromString(vm, keyPathElement);
+    Identifier identifier = Identifier::fromString(vm, keyPathElement.impl());
     if (obj->inherits<JSArray>() && keyPathElement == "length"_s) {
         result = obj->get(&lexicalGlobalObject, identifier);
         RETURN_IF_EXCEPTION(scope, false);
@@ -131,7 +131,7 @@ static bool set(VM& vm, JSValue& object, const String& keyPathElement, JSValue j
 {
     if (!canSet(object, keyPathElement))
         return false;
-    Identifier identifier = Identifier::fromString(vm, keyPathElement);
+    Identifier identifier = Identifier::fromString(vm, keyPathElement.impl());
     asObject(object)->putDirect(vm, identifier, jsValue);
     return true;
 }

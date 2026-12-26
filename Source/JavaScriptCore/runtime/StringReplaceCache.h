@@ -31,7 +31,7 @@
 #include <array>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
-#include <wtf/text/AtomString.h>
+#include <wtf/text/AtomStringImpl.h>
 
 namespace JSC {
 

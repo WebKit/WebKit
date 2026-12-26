@@ -383,7 +383,7 @@ JSValueRef JSValueMakeSymbol(JSContextRef ctx, JSStringRef description)
 
     if (!description)
         return toRef(globalObject, Symbol::create(vm));
-    return toRef(globalObject, Symbol::createWithDescription(vm, description->string()));
+    return toRef(globalObject, Symbol::createWithDescription(vm, protect(description->string()).get()));
 }
 
 JSValueRef JSBigIntCreateWithDouble(JSContextRef ctx, double value, JSValueRef* exception)

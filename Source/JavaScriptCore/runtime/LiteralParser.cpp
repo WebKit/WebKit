@@ -40,6 +40,7 @@
 #include <wtf/ASCIICType.h>
 #include <wtf/Range.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/FastCharacterComparison.h>
 #include <wtf/text/MakeString.h>
 
@@ -1964,7 +1965,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
 #if ASSERT_ENABLED
                             if (transition) {
                                 PropertyOffset expectedOffset = 0;
-                                RefPtr<AtomStringImpl> expectedName = key.empty() ? RefPtr { emptyAtom().impl() } : AtomStringImpl::lookUp(key);
+                                RefPtr<AtomStringImpl> expectedName = key.empty() ? RefPtr { WTF::StaticAtomStrings::emptyAtom().impl() } : AtomStringImpl::lookUp(key);
                                 ASSERT(expectedName);
                                 ASSERT(Structure::addPropertyTransitionToExistingStructure(originalStructure, expectedName.get(), 0, expectedOffset) == transition);
                                 ASSERT(expectedOffset == transition->transitionOffset());

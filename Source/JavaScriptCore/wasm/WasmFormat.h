@@ -603,15 +603,15 @@ inline ASCIILiteral makeString(ExternalKind kind)
 
 struct Import {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Import);
-    const AtomString module;
-    const AtomString field;
+    const RefPtr<AtomStringImpl> module;
+    const RefPtr<AtomStringImpl> field;
     ExternalKind kind;
     unsigned kindIndex; // Index in the vector of the corresponding kind.
 };
 
 struct Export {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Export);
-    const AtomString field;
+    const RefPtr<AtomStringImpl> field;
     ExternalKind kind;
     unsigned kindIndex; // Index in the vector of the corresponding kind.
 };

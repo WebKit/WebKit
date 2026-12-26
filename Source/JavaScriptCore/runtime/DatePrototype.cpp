@@ -308,7 +308,7 @@ void DatePrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* toUTCStringFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toUTCStringAtom().string(), dateProtoFuncToUTCString, ImplementationVisibility::Public);
+    JSFunction* toUTCStringFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toUTCStringAtom().impl(), dateProtoFuncToUTCString, ImplementationVisibility::Public);
     putDirectWithoutTransition(vm, Identifiers::toUTCStringAtom(), toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::toGMTStringAtom(), toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
 
@@ -316,7 +316,7 @@ void DatePrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     putDirectWithoutTransition(vm, Identifiers::toPrimitiveSymbol(), toPrimitiveFunction, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
 
     if (Options::useTemporal()) {
-        JSFunction* toTemporalInstantFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toTemporalInstantAtom().string(), dateProtoFuncToTemporalInstant, ImplementationVisibility::Public);
+        JSFunction* toTemporalInstantFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toTemporalInstantAtom().impl(), dateProtoFuncToTemporalInstant, ImplementationVisibility::Public);
         putDirectWithoutTransition(vm, Identifiers::toTemporalInstantAtom(), toTemporalInstantFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
     // The constructor will be added later, after DateConstructor has been built.

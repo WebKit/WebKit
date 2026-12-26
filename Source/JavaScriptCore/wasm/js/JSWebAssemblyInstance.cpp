@@ -351,7 +351,7 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
             return exception(createTypeError(globalObject, "can't make WebAssembly.Instance because there is no imports Object and the WebAssembly.Module requires imports"_s));
     }
 
-    auto isReservedESMName = [](const AtomString& name) {
+    auto isReservedESMName = [](StringView name) {
         return name.startsWith("wasm:"_s) || name.startsWith("wasm-js:"_s);
     };
     const bool fromModuleLoader = creationMode == CreationMode::FromModuleLoader;
@@ -360,18 +360,18 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
     {
         IdentifierSet specifiers;
         for (const auto& import : moduleInformation.imports) {
-            auto moduleName = Identifier::fromString(vm, import.module);
-            auto fieldName = Identifier::fromString(vm, import.field);
+            auto moduleName = Identifier::fromString(vm, import.module.get());
+            auto fieldName = Identifier::fromString(vm, import.field.get());
             bool skipRequestedModule = false;
             if (fromModuleLoader) {
-                const bool isStringConstantImport = moduleInformation.importedStringConstantsEquals(import.module.impl());
+                const bool isStringConstantImport = moduleInformation.importedStringConstantsEquals(import.module.get());
                 bool isBuiltinImport = false;
-                if (!isStringConstantImport && moduleInformation.builtinSetsInclude(import.module.impl())) {
-                    if (const auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module.impl()))
-                        isBuiltinImport = builtinSet->findBuiltin(import.field.impl());
+                if (!isStringConstantImport && moduleInformation.builtinSetsInclude(import.module.get())) {
+                    if (const auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module.get()))
+                        isBuiltinImport = builtinSet->findBuiltin(import.field.get());
                 }
                 if (!isStringConstantImport && !isBuiltinImport) {
-                    if (import.module.startsWith("wasm-js:"_s))
+                    if (import.module->startsWith("wasm-js:"_s))
                         return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Import module '"_s, StringView(moduleName.impl()), "' is reserved"_s).impl()));
                     if (isReservedESMName(import.field))
                         return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Import name '"_s, StringView(fieldName.impl()), "' is reserved"_s).impl()));

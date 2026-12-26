@@ -317,7 +317,7 @@ JSC_DEFINE_HOST_FUNCTION(convertObjCFallbackObjectToPrimitive, (JSGlobalObject* 
         return throwVMTypeError(lexicalGlobalObject, scope, "ObjcFallbackObject[Symbol.toPrimitive] method called on incompatible |this| value."_s);
 
     scope.release();
-    return JSValue::encode(protect(thisObject->getInternalObjCInstance())->getValueOfUndefinedField(lexicalGlobalObject, Identifier::fromString(vm, thisObject->propertyName())));
+    return JSValue::encode(protect(thisObject->getInternalObjCInstance())->getValueOfUndefinedField(lexicalGlobalObject, Identifier::fromString(vm, thisObject->propertyName().impl())));
 }
 
 bool ObjcFallbackObjectImp::toBoolean(JSGlobalObject*) const

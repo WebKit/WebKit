@@ -74,7 +74,7 @@ RefPtr<StringImpl> errorDescriptionForValue(JSGlobalObject* globalObject, JSValu
     if (v.isSymbol()) {
         auto expectedDescription = asSymbol(v)->tryGetDescriptiveString();
         if (expectedDescription)
-            return expectedDescription.value().impl();
+            return WTF::move(expectedDescription.value());
         ASSERT(expectedDescription.error() == ErrorTypeWithExtension::OutOfMemoryError);
         return "Symbol"_s;
     }

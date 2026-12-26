@@ -28,16 +28,16 @@
 #include <JavaScriptCore/Identifier.h>
 #include <wtf/text/AtomStrings.h>
 
-// Identifiers for the static atoms in WTF::AtomStrings. The ones for static symbols, Identifiers::<name>Symbol() and
+// Identifiers for the static atoms in WTF::StaticAtomStrings. The ones for static symbols, Identifiers::<name>Symbol() and
 // Identifiers::<name>PrivateName(), are in BuiltinNames.h.
 namespace JSC::Identifiers {
 
-inline const Identifier& nullIdentifier() { return Identifier::fromStaticAtom(WTF::nullAtom()); }
-inline const Identifier& emptyIdentifier() { return Identifier::fromStaticAtom(WTF::emptyAtom()); }
-inline const Identifier& singleCharacterAtom(Latin1Character character) { return Identifier::fromStaticAtom(WTF::AtomStrings::singleCharacterAtom(character)); }
+inline const Identifier& nullIdentifier() { return Identifier::fromStaticAtom(WTF::StaticAtomStrings::nullAtom()); }
+inline const Identifier& emptyIdentifier() { return Identifier::fromStaticAtom(WTF::StaticAtomStrings::emptyAtom()); }
+inline const Identifier& singleCharacterAtom(Latin1Character character) { return Identifier::fromStaticAtom(WTF::StaticAtomStrings::singleCharacterAtom(character)); }
 
 #define JSC_DEFINE_STATIC_ATOM_IDENTIFIER(name) \
-    inline const Identifier& name##Atom() { return Identifier::fromStaticAtom(WTF::AtomStrings::name##Atom()); }
+    inline const Identifier& name##Atom() { return Identifier::fromStaticAtom(WTF::StaticAtomStrings::name##Atom()); }
 WTF_FOR_EACH_STATIC_ATOM_STRING(JSC_DEFINE_STATIC_ATOM_IDENTIFIER)
 #undef JSC_DEFINE_STATIC_ATOM_IDENTIFIER
 

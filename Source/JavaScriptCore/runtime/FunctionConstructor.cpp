@@ -63,7 +63,7 @@ FunctionConstructor::FunctionConstructor(VM& vm, Structure* structure)
 
 void FunctionConstructor::finishCreation(VM& vm, FunctionPrototype* functionPrototype)
 {
-    Base::finishCreation(vm, 1, Identifiers::FunctionAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 1, Identifiers::FunctionAtom().impl(), PropertyAdditionMode::WithoutStructureTransition);
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), functionPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 }
 
@@ -92,7 +92,7 @@ static String stringifyFunction(JSGlobalObject* globalObject, const ArgList& arg
     String program;
     functionConstructorParametersEndPosition = std::nullopt;
     if (args.isEmpty())
-        program = makeString(prefix, functionName.string(), "(\n) {\n\n}"_s);
+        program = makeString(prefix, StringView(functionName.string()), "(\n) {\n\n}"_s);
     else if (args.size() == 1) {
         JSValue arg0 = args.at(0);
         if (arg0.isString()) [[likely]]
@@ -128,7 +128,7 @@ static String stringifyFunction(JSGlobalObject* globalObject, const ArgList& arg
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        functionConstructorParametersEndPosition = prefix.length() + functionName.string().length() + "("_s.length() + arg0Length + "\n)"_s.length();
+        functionConstructorParametersEndPosition = prefix.length() + functionName.length() + "("_s.length() + arg0Length + "\n)"_s.length();
     } else {
         StringBuilder builder(OverflowPolicy::RecordOverflow);
         builder.append(prefix, functionName.string(), '(');

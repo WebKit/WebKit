@@ -51,11 +51,11 @@ InternalFunction::InternalFunction(VM& vm, Structure* structure, NativeFunction 
     ASSERT(type() == InternalFunctionType || type() == NullSetterFunctionType);
 }
 
-void InternalFunction::finishCreation(VM& vm, unsigned length, const String& name, PropertyAdditionMode nameAdditionMode)
+void InternalFunction::finishCreation(VM& vm, unsigned length, StringImpl* name, PropertyAdditionMode nameAdditionMode)
 {
     Base::finishCreation(vm);
 
-    JSString* nameString = jsString(vm, name.impl());
+    JSString* nameString = jsString(vm, name);
     m_originalName.set(vm, this, nameString);
     // The enumeration order is length followed by name. So, we make sure to add the properties in that order.
     if (nameAdditionMode == PropertyAdditionMode::WithStructureTransition) {
@@ -186,7 +186,7 @@ Structure* InternalFunction::createSubclassStructure(JSGlobalObject* globalObjec
     return baseClass;
 }
 
-InternalFunction* InternalFunction::createFunctionThatMasqueradesAsUndefined(VM& vm, JSGlobalObject* globalObject, unsigned length, const String& name, NativeFunction nativeFunction)
+InternalFunction* InternalFunction::createFunctionThatMasqueradesAsUndefined(VM& vm, JSGlobalObject* globalObject, unsigned length, StringImpl* name, NativeFunction nativeFunction)
 {
     Structure* structure = Structure::create(vm, globalObject, globalObject->objectPrototype(), TypeInfo(InternalFunctionType, InternalFunction::StructureFlags | MasqueradesAsUndefined), InternalFunction::info());
     globalObject->masqueradesAsUndefinedWatchpointSet().fireAll(globalObject->vm(), "Allocated masquerading object");

@@ -421,8 +421,8 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
                 cachedCall->appendArgument(patternValue);
 
                 if (i && hasNamedCaptures) {
-                    const AtomString& groupName = regExp->getCaptureGroupNameForSubpatternId(i);
-                    if (!groupName.isEmpty()) {
+                    RefPtr groupName = regExp->getCaptureGroupNameForSubpatternId(i);
+                    if (!isEmpty(groupName)) {
                         unsigned captureIndex = i;
                         if (hasDuplicateNamedCaptureGroups) [[unlikely]]
                             captureIndex = regExp->subpatternIdForGroupName(groupName, ovector);
@@ -445,7 +445,7 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
                         if (groupsStructure)
                             groups->putDirectOffset(vm, groupOffset++, captureValue);
                         else
-                            groups->putDirect(vm, Identifier::fromString(vm, groupName), captureValue);
+                            groups->putDirect(vm, Identifier::fromString(vm, groupName.get()), captureValue);
                     }
                 }
             }
@@ -513,8 +513,8 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
                 args.append(patternValue);
 
                 if (i && hasNamedCaptures) {
-                    const AtomString& groupName = regExp->getCaptureGroupNameForSubpatternId(i);
-                    if (!groupName.isEmpty()) {
+                    RefPtr groupName = regExp->getCaptureGroupNameForSubpatternId(i);
+                    if (!isEmpty(groupName)) {
                         unsigned captureIndex = i;
                         if (hasDuplicateNamedCaptureGroups) [[unlikely]]
                             captureIndex = regExp->subpatternIdForGroupName(groupName, ovector);
@@ -537,7 +537,7 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
                         if (groupsStructure)
                             groups->putDirectOffset(vm, groupOffset++, captureValue);
                         else
-                            groups->putDirect(vm, Identifier::fromString(vm, groupName), captureValue);
+                            groups->putDirect(vm, Identifier::fromString(vm, groupName.get()), captureValue);
                     }
                 }
             }
@@ -1115,7 +1115,7 @@ JSCell* stringSplitFast(JSGlobalObject* globalObject, JSString* thisString, JSSt
 
                         DeferGC defer(vm);
                         string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
-                            return jsString(vm, identifier.string().impl());
+                            return jsString(vm, identifier.impl());
                         });
                     }
                 } else {

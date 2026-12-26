@@ -53,7 +53,6 @@ JSString* jsString(VM&, StringImpl*);
 JSString* jsString(VM&, RefPtr<StringImpl>&&);
 JSString* jsString(VM&, StringView);
 JSString* jsString(VM&, const String&) = delete;
-JSString* jsString(VM&, const AtomString&) = delete;
 template<WTF::StringImplClass T> JSString* jsString(VM&, const RefPtr<T>&);
 template<WTF::StringImplClass T> requires (!std::same_as<T, StringImpl>) JSString* jsString(VM&, RefPtr<T>&&);
 template<WTF::StringImplClass T> JSString* jsString(VM&, const Ref<T>&);
@@ -887,7 +886,7 @@ ALWAYS_INLINE Identifier JSRopeString::toIdentifier(JSGlobalObject* globalObject
 
 ALWAYS_INLINE void JSString::swapToAtomString(VM& vm, RefPtr<AtomStringImpl>&& atom) const
 {
-    // When we swap a JSString's value to an AtomString, the old StringImpl can still be accessed
+    // When we swap a JSString's value to an AtomStringImpl, the old StringImpl can still be accessed
     // by concurrent JIT compiler threads, GC threads, or via GCOwnedDataScope references on the stack.
     // We keep the old string alive by appending it (paired with its owning JSString*) to
     // Heap::m_possiblyAccessedStringsFromConcurrentThreadsOrGCOwnedDataScope.

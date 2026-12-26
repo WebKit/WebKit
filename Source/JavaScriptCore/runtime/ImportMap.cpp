@@ -48,7 +48,7 @@ static void mergeModuleSpecifierMaps(ImportMap::SpecifierMap& oldMap, const Impo
         if (!iter.isNewEntry) {
             // 2.1.1. The user agent may report the removed rule as a warning to the
             // developer console.
-            reporter.reportWarning(makeString("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with an existing rule."_s));
+            reporter.reportWarning(makeString("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with an existing rule."_s).releaseImpl());
             // 2.1.2. Continue.
             continue;
         }
@@ -70,7 +70,7 @@ ImportMap::ImportMap(SpecifierMap&& imports, ScopesMap&& scopesMap, IntegrityMap
     });
 }
 
-std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& normalizedSpecifier, const URL& asURL, const SpecifierMap& specifierMap)
+std::expected<URL, RefPtr<StringImpl>> ImportMap::resolveImportMatch(AtomStringImpl* normalizedSpecifier, const URL& asURL, const SpecifierMap& specifierMap)
 {
     // https://html.spec.whatwg.org/C#resolving-an-imports-match
 
@@ -79,7 +79,7 @@ std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& norma
     // 1.1.1. If resolutionResult is null, then throw a TypeError indicating that resolution of specifierKey was blocked by a null entry.
     if (result != specifierMap.end()) {
         if (result->value.isNull())
-            return makeUnexpected("specifier is blocked"_s);
+            return makeUnexpected("specifier is blocked"_si);
         return result->value;
     }
 
@@ -87,12 +87,12 @@ std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& norma
         int64_t length = -1;
         std::optional<URL> matched;
         for (auto& [key, value] : specifierMap) {
-            if (key.endsWith('/')) {
-                auto position = normalizedSpecifier.find(key);
+            if (key->endsWith('/')) {
+                auto position = normalizedSpecifier->find(key);
                 if (position == 0) {
-                    if (key.length() > length) {
+                    if (key->length() > length) {
                         matched = value;
-                        length = key.length();
+                        length = key->length();
                     }
                 }
             }
@@ -100,14 +100,14 @@ std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& norma
 
         if (matched) {
             if (matched->isNull())
-                return makeUnexpected("specifier is blocked"_s);
-            auto afterPrefix = normalizedSpecifier.string().substring(length);
+                return makeUnexpected("specifier is blocked"_si);
+            auto afterPrefix = normalizedSpecifier->substring(length);
             ASSERT(endsWith(matched->string(), '/'));
-            URL url { matched.value(), afterPrefix.impl() };
+            URL url { matched.value(), afterPrefix.ptr() };
             if (!url.isValid())
-                return makeUnexpected("specifier is blocked"_s);
+                return makeUnexpected("specifier is blocked"_si);
             if (!startsWith(url.string(), matched->string()))
-                return makeUnexpected("specifier is blocked"_s);
+                return makeUnexpected("specifier is blocked"_si);
             return url;
         }
     }
@@ -115,22 +115,22 @@ std::expected<URL, String> ImportMap::resolveImportMatch(const AtomString& norma
     return { };
 }
 
-static URL parseURLLikeModuleSpecifier(const String& specifier, const URL& baseURL)
+static URL parseURLLikeModuleSpecifier(StringImpl* specifier, const URL& baseURL)
 {
     // https://html.spec.whatwg.org/C#resolving-a-url-like-module-specifier
 
-    if (specifier.startsWith('/') || specifier.startsWith("./"_s) || specifier.startsWith("../"_s))
-        return URL(baseURL, specifier.impl());
+    if (startsWith(specifier, '/') || startsWith(specifier, "./"_s) || startsWith(specifier, "../"_s))
+        return URL(baseURL, specifier);
 
-    return URL { specifier.impl() };
+    return URL { specifier };
 }
 
-URL ImportMap::resolve(const String& specifier, const URL& baseURL)
+URL ImportMap::resolve(StringImpl* specifier, const URL& baseURL)
 {
     // https://html.spec.whatwg.org/C#resolve-a-module-specifier
 
     URL asURL = parseURLLikeModuleSpecifier(specifier, baseURL);
-    AtomString normalizedSpecifier = AtomString(asURL.isValid() ? asURL.string() : specifier);
+    RefPtr normalizedSpecifier = AtomStringImpl::add(protect(asURL.isValid() ? asURL.string() : specifier).get());
     URL resolvedURL;
 
     dataLogLnIf(ImportMapInternal::verbose, "Resolve ", specifier, " with ", baseURL);
@@ -138,7 +138,7 @@ URL ImportMap::resolve(const String& specifier, const URL& baseURL)
         dataLogLnIf(ImportMapInternal::verbose, "    Scope ", scope);
         if (scope == baseURL || (endsWith(scope.string(), '/') && startsWith(baseURL.string(), scope.string()))) {
             dataLogLnIf(ImportMapInternal::verbose, "        Matching");
-            auto result = resolveImportMatch(normalizedSpecifier, asURL, m_scopesMap.get(scope));
+            auto result = resolveImportMatch(normalizedSpecifier.get(), asURL, m_scopesMap.get(scope));
             if (!result)
                 return { };
             if (!result.value().isNull()) {
@@ -150,7 +150,7 @@ URL ImportMap::resolve(const String& specifier, const URL& baseURL)
 
     if (resolvedURL.isNull()) {
         dataLogLnIf(ImportMapInternal::verbose, "    Matching with imports");
-        auto result = resolveImportMatch(normalizedSpecifier, asURL, m_imports);
+        auto result = resolveImportMatch(normalizedSpecifier.get(), asURL, m_imports);
         if (!result)
             return { };
         resolvedURL = WTF::move(result.value());
@@ -158,20 +158,20 @@ URL ImportMap::resolve(const String& specifier, const URL& baseURL)
             resolvedURL = WTF::move(asURL);
     }
     if (!resolvedURL.isNull()) {
-        addModuleToResolvedModuleSet(baseURL.string(), normalizedSpecifier);
+        addModuleToResolvedModuleSet(protect(baseURL.string()).get(), WTF::move(normalizedSpecifier));
         dataLogLnIf(ImportMapInternal::verbose, "    ", resolvedURL);
     }
 
     return resolvedURL;
 }
 
-static String normalizeSpecifierKey(const String& specifierKey, const URL& baseURL, const ImportMap::Reporter& reporter)
+static RefPtr<StringImpl> normalizeSpecifierKey(StringImpl* specifierKey, const URL& baseURL, const ImportMap::Reporter& reporter)
 {
     // https://html.spec.whatwg.org/C#normalizing-a-specifier-key
 
-    if (specifierKey.isEmpty()) [[unlikely]] {
-        reporter.reportWarning("specifier key is empty"_s);
-        return nullString();
+    if (isEmpty(specifierKey)) [[unlikely]] {
+        reporter.reportWarning("specifier key is empty"_si);
+        return nullptr;
     }
     URL url = parseURLLikeModuleSpecifier(specifierKey, baseURL);
     if (url.isValid())
@@ -186,24 +186,24 @@ static ImportMap::SpecifierMap sortAndNormalizeSpecifierMap(Ref<JSON::Object> im
     ImportMap::SpecifierMap normalized;
     for (auto& key : importsMap->keys()) {
         auto value = importsMap->getValue(key);
-        AtomString normalizedSpecifierKey = AtomString(normalizeSpecifierKey(key.get(), baseURL, reporter));
-        if (normalizedSpecifierKey.isNull())
+        RefPtr normalizedSpecifierKey = AtomStringImpl::add(normalizeSpecifierKey(protect(key).get(), baseURL, reporter));
+        if (!normalizedSpecifierKey)
             continue;
-        if (String valueAsString = value->asString(); !valueAsString.isNull()) [[likely]] {
-            URL addressURL = parseURLLikeModuleSpecifier(valueAsString, baseURL);
+        if (RefPtr valueAsString = value->asString()) [[likely]] {
+            URL addressURL = parseURLLikeModuleSpecifier(valueAsString.get(), baseURL);
             if (!addressURL.isValid()) [[unlikely]] {
-                reporter.reportWarning(makeString("value in specifier map cannot be parsed as URL "_s, valueAsString));
+                reporter.reportWarning(makeString("value in specifier map cannot be parsed as URL "_s, valueAsString).releaseImpl());
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
             if (endsWith(key, '/') && !endsWith(addressURL.string(), '/')) [[unlikely]] {
-                reporter.reportWarning(makeString("address "_s, protect(addressURL.string()), " does not end with '/' while key "_s, key, " ends with '/'"_s));
+                reporter.reportWarning(makeString("address "_s, protect(addressURL.string()), " does not end with '/' while key "_s, key, " ends with '/'"_s).releaseImpl());
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
             normalized.set(normalizedSpecifierKey, WTF::move(addressURL));
         } else {
-            reporter.reportWarning("value in specifier map needs to be a string"_s);
+            reporter.reportWarning("value in specifier map needs to be a string"_si);
             normalized.set(normalizedSpecifierKey, URL { });
             continue;
         }
@@ -217,13 +217,13 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
 
     auto result = JSON::Value::parseJSON(sourceCode.view());
     if (!result) {
-        reporter.reportError("ImportMap has invalid JSON"_s);
+        reporter.reportError("ImportMap has invalid JSON"_si);
         return std::nullopt;
     }
 
     auto rootMap = result->asObject();
     if (!rootMap) {
-        reporter.reportError("ImportMap is not a map"_s);
+        reporter.reportError("ImportMap is not a map"_si);
         return std::nullopt;
     }
 
@@ -231,7 +231,7 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
     if (auto importsMapValue = rootMap->getValue("imports"_s)) {
         auto importsMap = importsMapValue->asObject();
         if (!importsMap) {
-            reporter.reportError("Imports is not a map"_s);
+            reporter.reportError("Imports is not a map"_si);
             return std::nullopt;
         }
 
@@ -242,7 +242,7 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
     if (auto scopesMapValue = rootMap->getValue("scopes"_s)) {
         auto scopesMapObject = scopesMapValue->asObject();
         if (!scopesMapObject) {
-            reporter.reportError("scopes is not a map"_s);
+            reporter.reportError("scopes is not a map"_si);
             return std::nullopt;
         }
 
@@ -251,13 +251,13 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
             auto value = scopesMapObject->getValue(key);
             auto potentialSpecifierMap = value->asObject();
             if (!potentialSpecifierMap) {
-                reporter.reportError("scopes' value is not a map"_s);
+                reporter.reportError("scopes' value is not a map"_si);
                 return std::nullopt;
             }
             URL scopePrefixURL { baseURL, key.get() }; // Do not use parseURLLikeModuleSpecifier since we should accept non relative path.
             dataLogLnIf(ImportMapInternal::verbose, "scope key ", key, " and URL ", scopePrefixURL);
             if (!scopePrefixURL.isValid()) [[unlikely]] {
-                reporter.reportWarning(makeString("scope key"_s, key, " was not parsable"_s));
+                reporter.reportWarning(makeString("scope key"_s, key, " was not parsable"_s).releaseImpl());
                 continue;
             }
 
@@ -270,14 +270,14 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
     if (auto integrityValue = rootMap->getValue("integrity"_s)) {
         auto integrityMap = integrityValue->asObject();
         if (!integrityMap) {
-            reporter.reportError("integrity is not a map"_s);
+            reporter.reportError("integrity is not a map"_si);
             return std::nullopt;
         }
 
         // https://html.spec.whatwg.org/C#normalizing-a-module-integrity-map
         for (auto& key : integrityMap->keys()) {
             auto value = integrityMap->getValue(key);
-            URL integrityURL = parseURLLikeModuleSpecifier(key.get(), baseURL);
+            URL integrityURL = parseURLLikeModuleSpecifier(protect(key).get(), baseURL);
             if (integrityURL.isNull()) [[unlikely]] {
                 errorMessage.append("Integrity URL "_s);
                 errorMessage.append(key);
@@ -285,27 +285,30 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
                 continue;
             }
 
-            String valueAsString = value->asString();
-            if (valueAsString.isNull()) [[unlikely]] {
+            RefPtr valueAsString = value->asString();
+            if (!valueAsString) [[unlikely]] {
                 errorMessage.append("Integrity value of "_s);
                 errorMessage.append(key);
                 errorMessage.append(" is not a string\n"_s);
                 continue;
             }
 
-            integrity.set(integrityURL, valueAsString);
+            integrity.set(integrityURL, WTF::move(valueAsString));
         }
     }
 
     if (!errorMessage.isEmpty())
-        reporter.reportError(errorMessage.toString());
+        reporter.reportError(errorMessage.releaseStringImpl());
 
     return adoptRef(*new ImportMap(WTF::move(normalizedImports), WTF::move(scopesMap), WTF::move(integrity)));
 }
 
-String ImportMap::integrityForURL(const URL& url) const
+StringImpl* ImportMap::integrityForURL(const URL& url) const
 {
-    return url.isNull() ? String() : m_integrity.get(url);
+    if (url.isNull())
+        return nullptr;
+    auto iterator = m_integrity.find(url);
+    return iterator == m_integrity.end() ? nullptr : iterator->value.get();
 }
 
 // https://html.spec.whatwg.org/C/#merge-existing-and-new-import-maps
@@ -342,12 +345,12 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
         // the current scope and then iterate over the scope's imports, removing any
         // specifiers whose prefix is in the set.
 
-        auto iter = m_scopedResolvedModuleMap.find(AtomString(scope.key.string()));
+        auto iter = m_scopedResolvedModuleMap.find(AtomStringImpl::add(protect(scope.key.string()).get()));
         if (iter != m_scopedResolvedModuleMap.end()) {
             auto& currentResolvedSet = iter->value;
             scopeImports.removeIf([&](const auto& pair) {
                 if (currentResolvedSet.find(pair.key) != currentResolvedSet.end()) {
-                    reporter.reportWarning(makeString("An import map scope rule for specifier '"_s, pair.key, "' was removed, as it conflicted with already resolved module specifiers."_s));
+                    reporter.reportWarning(makeString("An import map scope rule for specifier '"_s, pair.key, "' was removed, as it conflicted with already resolved module specifiers."_s).releaseImpl());
                     // 3.1.2.1.1. The user agent may report the removed rule as a warning to
                     // the developer console.
                     // 3.1.2.1.2. Remove scopeImports[specifier].
@@ -382,7 +385,7 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
         if (!iter.isNewEntry) {
             // 4.1.1. The user agent may report the removed rule as a warning to the
             // developer console.
-            reporter.reportWarning(makeString("An import map integrity rule for url '"_s, protect(url.string()), "' was removed, as it conflicted with already defined integrity rules."_s));
+            reporter.reportWarning(makeString("An import map integrity rule for url '"_s, protect(url.string()), "' was removed, as it conflicted with already defined integrity rules."_s).releaseImpl());
             // 4.1.2 Continue.
             continue;
         }
@@ -403,7 +406,7 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
             continue;
         // 5.1. The user agent may report the removed rule as a warning to the
         // developer console.
-        reporter.reportWarning(makeString("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with already resolved module specifiers."_s));
+        reporter.reportWarning(makeString("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with already resolved module specifiers."_s).releaseImpl());
         // 5.2. Remove newImportMapImports[specifier].
         newImportMapImports.remove(iter);
     }
@@ -412,27 +415,30 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
     ImportMapInternal::mergeModuleSpecifierMaps(m_imports, newImportMapImports, reporter);
 }
 
-static Vector<AtomString> findURLPrefixes(String specifier)
+static Vector<RefPtr<AtomStringImpl>> findURLPrefixes(StringImpl* specifier)
 {
+    if (!specifier)
+        return { };
+
     constexpr size_t capacity = 6;
     Vector<size_t, capacity> positions;
     constexpr char slash = '/';
-    size_t position = specifier.find(slash);
+    size_t position = specifier->find(slash);
 
     while (position != notFound) {
         positions.append(++position);
-        position = specifier.find(slash, position);
+        position = specifier->find(slash, position);
     }
 
-    Vector<AtomString> result(ReserveCapacityTag { }, positions.size());
+    Vector<RefPtr<AtomStringImpl>> result(ReserveCapacityTag { }, positions.size());
     for (size_t& pos : positions)
-        result.append(AtomString(specifier.substring(0, pos)));
+        result.append(AtomStringImpl::add(specifier, 0, pos));
 
     return result;
 }
 
 // https://html.spec.whatwg.org/C#add-module-to-resolved-module-set
-void ImportMap::addModuleToResolvedModuleSet(String referringScriptURL, AtomString specifier)
+void ImportMap::addModuleToResolvedModuleSet(StringImpl* referringScriptURL, RefPtr<AtomStringImpl>&& specifier)
 {
     // 1. Let global be settingsObject's global object.
 
@@ -449,21 +455,21 @@ void ImportMap::addModuleToResolvedModuleSet(String referringScriptURL, AtomStri
     // prefixes to the sets of these referring prefixes in the
     // scoped_resolved_module_map.
     m_toplevelResolvedModuleSet.add(specifier);
-    Vector<AtomString> specifierPrefixes = findURLPrefixes(specifier);
+    Vector<RefPtr<AtomStringImpl>> specifierPrefixes = findURLPrefixes(specifier.get());
     for (auto& specifierPrefix : specifierPrefixes)
         m_toplevelResolvedModuleSet.add(specifierPrefix);
 
-    Vector<AtomString> referringScriptPrefixes = findURLPrefixes(referringScriptURL);
-    for (AtomString& referringScriptPrefix : referringScriptPrefixes) {
+    Vector<RefPtr<AtomStringImpl>> referringScriptPrefixes = findURLPrefixes(referringScriptURL);
+    for (auto& referringScriptPrefix : referringScriptPrefixes) {
         const auto& currentSetIt = m_scopedResolvedModuleMap.find(referringScriptPrefix);
-        HashSet<AtomString>* currentSet = nullptr;
+        HashSet<RefPtr<AtomStringImpl>>* currentSet = nullptr;
         if (currentSetIt != m_scopedResolvedModuleMap.end())
             currentSet = &currentSetIt->value;
         else
-            currentSet = &(m_scopedResolvedModuleMap.set(referringScriptPrefix, HashSet<AtomString>()).iterator->value);
+            currentSet = &(m_scopedResolvedModuleMap.set(referringScriptPrefix, HashSet<RefPtr<AtomStringImpl>>()).iterator->value);
 
         currentSet->add(specifier);
-        for (AtomString& specifierPrefix : specifierPrefixes)
+        for (auto& specifierPrefix : specifierPrefixes)
             currentSet->add(specifierPrefix);
     }
 }

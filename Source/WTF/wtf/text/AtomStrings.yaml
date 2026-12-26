@@ -1,6 +1,7 @@
 # Every string listed here becomes a static atom, built into the binary already marked as an atom and registered in
 # the atom string table when the table is created. WTF::AtomStrings::<name>Atom() returns it, where <name> defaults
-# to the string itself. A string that is not a C++ identifier needs an explicit name:
+# to the string itself (WTF::StaticAtomStrings::<name>Atom() returns its StaticAtomString). A string that is not a C++
+# identifier needs an explicit name:
 #
 #   - string: "__proto__"
 #     name: underscoreProto

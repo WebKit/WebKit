@@ -51,7 +51,7 @@
 #include <wtf/HashMap.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
-#include <wtf/text/AtomString.h>
+#include <wtf/text/AtomStrings.h>
 
 #if ENABLE(WEBASSEMBLY)
 #include <JavaScriptCore/JSWebAssemblyMemory.h>
@@ -241,10 +241,9 @@ protected:
         return true; // new object added.
     }
 
-    void write(const AtomString& ident)
+    void write(AtomStringImpl& ident)
     {
-        const String& str = ident.string();
-        StringConstantPool::AddResult addResult = m_constantPool.add(ident.impl(), m_constantPool.size());
+        StringConstantPool::AddResult addResult = m_constantPool.add(&ident, m_constantPool.size());
         if (!addResult.isNewEntry) {
             write(StringPoolTag);
             writeStringIndex(addResult.iterator->value);
@@ -252,13 +251,13 @@ protected:
         }
 
         if (m_sharesStrings) {
-            m_sideChannels.sharedStrings.append(ident);
+            m_sideChannels.sharedStrings.append(&ident);
             write(SharedStringTag);
             ASSERT(m_sideChannels.sharedStrings.size() == m_constantPool.size());
             return;
         }
 
-        unsigned length = str.length();
+        unsigned length = ident.length();
 
         // Guard against overflow, and against an 8-bit length word that reads back as SharedStringTag.
         if (length > (std::numeric_limits<uint32_t>::max() - sizeof(uint32_t)) / sizeof(char16_t) || (length | StringDataIs8BitFlag) >= SharedStringTag) {
@@ -266,28 +265,28 @@ protected:
             return;
         }
 
-        if (str.is8Bit())
+        if (ident.is8Bit())
             StructuredCloneInternal::writeLittleEndian<uint32_t>(m_buffer, length | StringDataIs8BitFlag);
         else
             StructuredCloneInternal::writeLittleEndian<uint32_t>(m_buffer, length);
 
         if (!length)
             return;
-        if (str.is8Bit()) {
-            if (!StructuredCloneInternal::writeLittleEndian(m_buffer, str.span8()))
+        if (ident.is8Bit()) {
+            if (!StructuredCloneInternal::writeLittleEndian(m_buffer, ident.span8()))
                 fail();
             return;
         }
-        if (!StructuredCloneInternal::writeLittleEndian(m_buffer, str.span16()))
+        if (!StructuredCloneInternal::writeLittleEndian(m_buffer, ident.span16()))
             fail();
     }
 
     void write(const String& str)
     {
         if (str.isNull())
-            write(emptyAtom());
+            write(*protect(WTF::StaticAtomStrings::emptyAtom().impl()));
         else
-            write(AtomString(str));
+            write(*AtomStringImpl::add(str.impl()));
     }
 
     void writeNullableString(const String& str)
@@ -295,7 +294,7 @@ protected:
         bool isNull = str.isNull();
         write(isNull);
         if (!isNull)
-            write(AtomString(str));
+            write(*AtomStringImpl::add(str.impl()));
     }
 
     void dumpString(const String& string)
@@ -774,7 +773,7 @@ protected:
                     indexStack.last()++;
                     goto startVisitNamedMember;
                 }
-                write(properties[index].string());
+                write(*protect(PropertyName(properties[index]).publicName()));
 
                 auto terminalCode = SerializationReturnCode::SuccessfullyCompleted;
                 bool isTerminal = dumpIfTerminal(inValue, terminalCode);
