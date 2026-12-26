@@ -55,6 +55,8 @@ public:
 
     virtual CryptoAlgorithmIdentifier identifier() const = 0;
 
+    void setMaximumInputSizeForCallingThread(std::optional<size_t> size) { m_maximumInputSizeForCallingThread = size; }
+
     using BoolCallback = Function<void(bool)>;
     using KeyCallback = Function<void(CryptoKey&)>;
     using KeyOrKeyPairCallback = Function<void(KeyOrKeyPair&&)>;
@@ -80,7 +82,15 @@ public:
 
     static void dispatchOperationInWorkQueue(WorkQueue&, ScriptExecutionContext&, VectorCallback&&, ExceptionCallback&&, Function<ExceptionOr<Vector<uint8_t>>()>&&);
     static void dispatchOperationInWorkQueue(WorkQueue&, ScriptExecutionContext&, BoolCallback&&, ExceptionCallback&&, Function<ExceptionOr<bool>()>&&);
-    static void dispatchDigest(WorkQueue&, ScriptExecutionContext&, VectorCallback&&, ExceptionCallback&&, Vector<uint8_t>&& message, PAL::Crypto::CryptoDigest::Algorithm);
+    // These run the operation on the calling thread up to the size set above. Otherwise they use the work queue.
+    void dispatchHashOperation(WorkQueue&, ScriptExecutionContext&, size_t inputSize, VectorCallback&&, ExceptionCallback&&, Function<ExceptionOr<Vector<uint8_t>>()>&&);
+    void dispatchHashOperation(WorkQueue&, ScriptExecutionContext&, size_t inputSize, BoolCallback&&, ExceptionCallback&&, Function<ExceptionOr<bool>()>&&);
+    void dispatchDigest(WorkQueue&, ScriptExecutionContext&, VectorCallback&&, ExceptionCallback&&, Vector<uint8_t>&& message, PAL::Crypto::CryptoDigest::Algorithm);
+
+private:
+    bool shouldUseCallingThread(size_t inputSize) const { return m_maximumInputSizeForCallingThread && inputSize <= *m_maximumInputSizeForCallingThread; }
+
+    std::optional<size_t> m_maximumInputSizeForCallingThread;
 };
 
 } // namespace WebCore

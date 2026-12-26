@@ -1339,3 +1339,6 @@ webkit.org/b/287572 imported/w3c/web-platform-tests/css/css-scrollbars/textarea-
 
 webkit.org/b/337494 fast/parser/entities-in-xhtml.xhtml [ Pass Timeout ]
 webkit.org/b/325931 [ Debug ] media/media-source/media-source-hidden-play-before-data.html [ Pass Timeout ]
+
+# GTK runs small operations in the work queue too.
+webkit.org/b/337355 crypto/subtle/small-input-on-calling-thread.html [ Failure ]
