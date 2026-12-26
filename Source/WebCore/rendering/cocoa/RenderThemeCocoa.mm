@@ -5386,11 +5386,7 @@ void RenderThemeCocoa::adjustTextControlInnerTextStyle(Style::ComputedStyle& sty
 
 bool RenderThemeCocoa::isSubmitStyleButton(const RenderElement& renderer) const
 {
-    if (renderer.layoutBox().formControlKind() == Layout::Box::FormControlKind::SubmitInput)
-        return true;
-    // FIXME: Rebuild the renderer when the type of a button changes, so this can be part of the form control kind.
-    RefPtr button = dynamicDowncast<HTMLButtonElement>(renderer.element());
-    return button && button->isExplicitlySetSubmitButton();
+    return renderer.layoutBox().formControlKind() == Layout::Box::FormControlKind::SubmitButton;
 }
 
 bool RenderThemeCocoa::isSubmitStyleButton(const Node* node) const

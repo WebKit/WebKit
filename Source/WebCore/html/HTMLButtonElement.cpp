@@ -28,6 +28,7 @@
 
 #include "CommandEvent.h"
 #include "CommonAtomStrings.h"
+#include "ContainerNodeInlines.h"
 #include "DOMFormData.h"
 #include "ElementInlines.h"
 #include "EventNames.h"
@@ -134,10 +135,17 @@ bool HTMLButtonElement::hasPresentationalHintsForAttribute(const QualifiedName& 
 
 void HTMLButtonElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
+    auto updateType = [&](const AtomString& typeAttrValue, bool wasExplicitlySetSubmitButton) {
+        computeType(typeAttrValue);
+        // The renderer records submit-ness when it is created.
+        if (wasExplicitlySetSubmitButton != isExplicitlySetSubmitButton() && renderer())
+            invalidateStyleAndRenderersForSubtree();
+    };
+
     if (name == typeAttr)
-        computeType(newValue);
+        updateType(newValue, isSubmitButton() && !oldValue.isNull());
     else if (name == commandAttr || name == commandforAttr)
-        computeType(attributeWithoutSynchronization(HTMLNames::typeAttr));
+        updateType(attributeWithoutSynchronization(HTMLNames::typeAttr), isExplicitlySetSubmitButton());
     else
         HTMLFormControlElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 }

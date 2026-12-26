@@ -30,6 +30,7 @@
 #include "FontCascadeInlines.h"
 #include "FontSelector.h"
 #include "FormattingContextBoxIterator.h"
+#include "HTMLButtonElement.h"
 #include "HTMLInputElement.h"
 #include "LayoutElementBox.h"
 #include "RenderBlock.h"
@@ -244,11 +245,13 @@ Layout::Box::ElementAttributes elementAttributes(const RenderObject& renderer)
         return Layout::Box::NodeType::GenericElement;
     }();
     auto formControlKind = [&] {
+        if (RefPtr button = dynamicDowncast<HTMLButtonElement>(renderer.node()))
+            return button->isExplicitlySetSubmitButton() ? Layout::Box::FormControlKind::SubmitButton : Layout::Box::FormControlKind::None;
         RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.node());
         if (!input)
             return Layout::Box::FormControlKind::None;
         if (input->isSubmitButton())
-            return Layout::Box::FormControlKind::SubmitInput;
+            return Layout::Box::FormControlKind::SubmitButton;
         if (input->isDateField() || input->isDateTimeLocalField() || input->isMonthField() || input->isTimeField() || input->isWeekField())
             return Layout::Box::FormControlKind::DateOrTimeInput;
         if (input->isTextField() && !input->isSearchField())
