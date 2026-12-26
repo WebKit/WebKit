@@ -1,0 +1,10 @@
+Tests that a 2D canvas can be read after a WebGL canvas is drawn to it and the WebGL context is destroyed before the GPU process copied the WebGL canvas.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS Array.from(pixel) is [0, 255, 0, 255]
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
