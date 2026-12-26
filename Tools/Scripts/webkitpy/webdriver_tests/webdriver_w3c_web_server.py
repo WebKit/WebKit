@@ -72,8 +72,8 @@ class WebDriverW3CWebServer(object):
         start_time = time.time()
         while time.time() - start_time < wait_secs:
             if self._port._executive.check_running_pid(self._pid) \
-               and check_port(self._server_host, self._server_http_port) \
-               and check_port(self._server_host, self._server_https_port):
+               and check_port(self._server_bind_host, self._server_http_port) \
+               and check_port(self._server_bind_host, self._server_https_port):
                 return True
             time.sleep(sleep_secs)
         return False
@@ -103,6 +103,10 @@ class WebDriverW3CWebServer(object):
         self._serve_file_aliases_from_runtime_path(config)
         self._port.host.filesystem.write_text_file(os.path.join(self._layout_doc_root, 'config.json'), json.dumps(config))
         self._server_host = config['browser_host']
+        # wptserve binds to server_host. The browser resolves the *.localhost hosts itself (GLib does), but
+        # this process would need the system resolver, which doesn't map them everywhere.
+        self._server_bind_host = config.get('server_host') or self._server_host
+        self._server_alternate_host = config['alternate_hosts']['alt']
         self._server_http_port = config['ports']['http'][0]
         self._server_https_port = config['ports']['https'][0]
 
@@ -160,6 +164,9 @@ class WebDriverW3CWebServer(object):
 
     def host(self):
         return self._server_host
+
+    def alternate_host(self):
+        return self._server_alternate_host
 
     def http_port(self):
         return self._server_http_port

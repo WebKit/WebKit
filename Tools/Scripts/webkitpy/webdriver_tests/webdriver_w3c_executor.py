@@ -132,7 +132,7 @@ class WebDriverW3CExecutor(PytestExecutor):
         WebKitDriverBrowser.test_env['WEBKIT_TLS_CAFILE_PEM'] = server.cacert_pem_file()
         server_config = {'browser_host': server.host(),
                          'domains': {'': {'': server.host()},
-                                     'alt':{ '': '127.0.0.1'}},
+                                     'alt': {'': server.alternate_host()}},
                          'ports': {'http': [server.http_port()],
                                    'https': [server.https_port()]},
                          'doc_root': server.document_root()}

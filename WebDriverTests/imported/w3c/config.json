@@ -1,5 +1,6 @@
-{"browser_host": "localhost",
- "alternate_hosts": { "alt": "127.0.0.1" },
+{"browser_host": "web-platform.localhost",
+ "server_host": "127.0.0.1",
+ "alternate_hosts": { "alt": "not-web-platform.localhost" },
  "ports": {"http":[8802, null],
            "https": [9444, null],
            "ws": [null],
