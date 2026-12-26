@@ -29,6 +29,7 @@
 #include "ContextDestructionObserverInlines.h"
 #include "Microtasks.h"
 #include "WorkerOrWorkletGlobalScope.h"
+#include "WorkerOrWorkletScriptController.h"
 #include "WorkerOrWorkletThread.h"
 
 namespace WebCore {
@@ -56,6 +57,16 @@ void WorkerEventLoop::scheduleToRun()
     globalScope->postTaskForMode([eventLoop = Ref { *this }] (ScriptExecutionContext& context) {
         eventLoop->run(context.vm());
     }, WorkerEventLoop::taskMode());
+}
+
+// The run loop checks the same conditions before each of its tasks.
+bool WorkerEventLoop::shouldDiscardTasks() const
+{
+    RefPtr globalScope = downcast<WorkerOrWorkletGlobalScope>(scriptExecutionContext());
+    if (!globalScope || globalScope->isClosing())
+        return true;
+    CheckedPtr script = globalScope->script();
+    return !script || script->isTerminatingExecution();
 }
 
 bool WorkerEventLoop::isContextThread() const

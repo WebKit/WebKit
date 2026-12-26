@@ -87,6 +87,8 @@ private:
     void addAuthenticatedEncryptionWarningIfNecessary(CryptoAlgorithmIdentifier);
     inline friend RefPtr<DeferredPromise> getPromise(PendingPromiseIdentifier, WeakPtr<SubtleCrypto>);
 
+    std::optional<size_t> maximumInputSizeForCallingThread() const;
+
     const Ref<WorkQueue> m_workQueue;
     HashMap<PendingPromiseIdentifier, Ref<DeferredPromise>> m_pendingPromises;
 };
