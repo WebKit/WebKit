@@ -359,6 +359,8 @@ list(APPEND WebCore_SOURCES
 
     dom/SlotAssignment.cpp
 
+    editing/DictationCaretAnimator.cpp
+    editing/OpacityCaretAnimator.cpp
     editing/TextListParser.cpp
 
     editing/cocoa/AlternativeTextUIController.mm
@@ -378,10 +380,8 @@ list(APPEND WebCore_SOURCES
     page/ViewportConfiguration.cpp
 
     platform/CPUMonitor.cpp
-    platform/DictationCaretAnimator.cpp
     platform/LocalizedStrings.cpp
     platform/LocalizedStringsBase.cpp
-    platform/OpacityCaretAnimator.cpp
     platform/ScrollableArea.cpp
 
     platform/audio/AudioSession.cpp
@@ -1107,6 +1107,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     Modules/airplay/WebMediaSessionManager.h
     Modules/airplay/WebMediaSessionManagerClient.h
+    Modules/airplay/WebMediaSessionManagerMac.h
 
     Modules/applepay/ApplePayAutomaticReloadPaymentRequest.h
     Modules/applepay/ApplePayCouponCodeUpdate.h
@@ -1198,6 +1199,10 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     editing/cocoa/TextAlternativeWithRange.h
     editing/cocoa/TextAttachmentForSerialization.h
 
+    html/PlaybackSessionModelMediaElement.h
+    html/VideoPresentationModelVideoElement.h
+    html/WebVideoFullscreenControllerAVKit.h
+
     loader/archive/cf/LegacyWebArchive.h
 
     loader/cache/CachedRawResource.h
@@ -1207,6 +1212,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     loader/images/pdf/PDFDocumentImage.h
 
     page/CaptionUserPreferencesMediaAF.h
+    page/WebCoreMainThread.h
 
     page/cocoa/ContentChangeObserver.h
     page/cocoa/DOMTimerHoldingTank.h
@@ -1239,7 +1245,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/SharedTimer.h
     platform/SystemSoundManager.h
     platform/TextRecognitionResult.h
-    platform/WebCoreMainThread.h
 
     platform/audio/cocoa/AudioOutputUnitAdaptor.h
     platform/audio/cocoa/AudioSampleBufferList.h
@@ -1276,7 +1281,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/cocoa/PlaybackSessionInterfaceCocoa.h
     platform/cocoa/PlaybackSessionModel.h
     platform/cocoa/PlaybackSessionModel.serialization.in
-    platform/cocoa/PlaybackSessionModelMediaElement.h
     platform/cocoa/PowerSourceNotifier.h
     platform/cocoa/SearchPopupMenuCocoa.h
     platform/cocoa/SharedVideoFrameInfo.h
@@ -1287,7 +1291,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/cocoa/VideoPresentationInterfaceCocoa.h
     platform/cocoa/VideoPresentationLayerProvider.h
     platform/cocoa/VideoPresentationModel.h
-    platform/cocoa/VideoPresentationModelVideoElement.h
     platform/cocoa/WebAVPlayerController.h
     platform/cocoa/WebAVPlayerLayer.h
     platform/cocoa/WebAVPlayerLayerView.h
@@ -1318,7 +1321,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/avfoundation/MediaPlayerPrivateAVFoundation.h
     platform/graphics/avfoundation/SampleBufferDisplayLayer.h
     platform/graphics/avfoundation/WebAVSampleBufferListener.h
-    platform/graphics/avfoundation/WebMediaSessionManagerMac.h
 
     platform/graphics/avfoundation/objc/AVAssetMIMETypeCache.h
     platform/graphics/avfoundation/objc/ImageDecoderAVFObjC.h
@@ -1421,7 +1423,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/ios/WebEventPrivate.h
     platform/ios/WebItemProviderPasteboard.h
     platform/ios/WebSQLiteDatabaseTrackerClient.h
-    platform/ios/WebVideoFullscreenControllerAVKit.h
 
     platform/ios/wak/FloatingPointEnvironment.h
     platform/ios/wak/WAKAppKitStubs.h
@@ -1635,6 +1636,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/mac/WebCoreView.h
 
     page/mac/CorrectionIndicator.h
+    page/mac/DataDetectorHighlight.h
 
     page/scrolling/mac/ScrollerMac.h
     page/scrolling/mac/ScrollerPairMac.h
@@ -1655,7 +1657,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/mac/AppKitControlSystemImage.h
     platform/graphics/mac/ScrollbarTrackCornerSystemImageMac.h
 
-    platform/mac/DataDetectorHighlight.h
     platform/mac/HIDDevice.h
     platform/mac/HIDElement.h
     platform/mac/LocalDefaultSystemAppearance.h

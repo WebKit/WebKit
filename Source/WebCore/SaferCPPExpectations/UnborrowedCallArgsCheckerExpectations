@@ -47,6 +47,7 @@ html/HTMLSelectElement.cpp
 html/HTMLTextAreaElement.cpp
 html/ImageBitmap.cpp
 html/InputType.cpp
+html/PlaybackSessionModelMediaElement.mm
 html/canvas/CanvasRenderingContext2DBase.cpp
 html/canvas/WebGL2RenderingContext.cpp
 html/canvas/WebGLFramebuffer.cpp
@@ -103,7 +104,6 @@ platform/audio/cocoa/AudioUtilitiesCocoa.cpp
 platform/audio/cocoa/WebAudioBufferList.cpp
 platform/cocoa/PasteboardCocoa.mm
 [ macOS ] platform/cocoa/PlatformPasteboardCocoa.mm
-platform/cocoa/PlaybackSessionModelMediaElement.mm
 platform/encryptedmedia/CDMProxy.h
 [ macOS ] platform/gamepad/mac/Dualshock3HIDGamepad.cpp
 [ macOS ] platform/gamepad/mac/GenericHIDGamepad.cpp

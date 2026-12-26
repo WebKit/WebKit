@@ -460,6 +460,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/mediastream/MediaTrackCapabilities.h
     Modules/mediastream/MediaTrackConstraints.h
     Modules/mediastream/RTCDataChannel.h
+    Modules/mediastream/RTCDataChannelHandlerClient.h
     Modules/mediastream/RTCDataChannelRemoteHandler.h
     Modules/mediastream/RTCDataChannelRemoteSource.h
     Modules/mediastream/RTCError.h
@@ -1184,6 +1185,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/DOMRectReadOnly.h
     dom/DataTransfer.h
     dom/DeviceOrientationClient.h
+    dom/DeviceOrientationClientMock.h
     dom/DeviceOrientationData.h
     dom/DeviceOrientationOrMotionPermissionState.h
     dom/Document.h
@@ -1369,6 +1371,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/messageports/TransferredMessagePort.h
 
     editing/CachedMatchFinder.h
+    editing/CaretAnimator.h
     editing/CharacterRange.h
     editing/ClipboardAccessPolicy.h
     editing/CompositionHighlight.h
@@ -2128,7 +2131,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/BrowsingContextGroupIdentifier.h
     platform/CPUMonitor.h
     platform/CaptionPreferencesDelegate.h
-    platform/CaretAnimator.h
     platform/ColorChooser.h
     platform/ColorChooserClient.h
     platform/CommonAtomStrings.h
@@ -2804,7 +2806,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/mediastream/PhotoCapabilities.h
     platform/mediastream/PhotoSettings.h
     platform/mediastream/RTCDataChannelHandler.h
-    platform/mediastream/RTCDataChannelHandlerClient.h
     platform/mediastream/RTCDataChannelIdentifier.h
     platform/mediastream/RTCDataChannelLocalIdentifier.h
     platform/mediastream/RTCDataChannelRemoteHandlerConnection.h
@@ -2837,7 +2838,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/mediastream/libwebrtc/LibWebRTCVideoFrameUtilities.h
     platform/mediastream/libwebrtc/VideoFrameLibWebRTC.h
 
-    platform/mock/DeviceOrientationClientMock.h
     platform/mock/MediaPlaybackTargetMock.h
     platform/mock/MediaPlaybackTargetPickerMock.h
     platform/mock/MockMediaDevice.h
