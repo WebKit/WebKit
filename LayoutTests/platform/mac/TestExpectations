@@ -200,9 +200,6 @@ http/tests/security/model-element/model-element-stage-mode-in-iframes.html [ Ski
 # No button tracked
 fast/events/mouseover-button.html [ Skip ]
 
-# Requires testRunner.setMediaType() and implementation
-fast/media/print-restores-previous-mediatype.html [ Skip ]
-
 # Needs testRunner.enableAutoResizeMode()
 fast/autoresize [ Skip ]
 
