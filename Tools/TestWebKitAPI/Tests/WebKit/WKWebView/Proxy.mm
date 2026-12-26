@@ -252,6 +252,37 @@ TEST(WebKit, CanPrefetchDNSWithProxyConfigured)
     EXPECT_TRUE(canPrefetch);
 }
 
+TEST(WebKit, PrefetchDNSSkippedForDisallowedNetworkHosts)
+{
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    configuration.get()._allowedNetworkHosts = [NSSet setWithObject:@"allowed-prefetch-dns.example"];
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100) configuration:configuration.get()]);
+    WKWebsiteDataStore *dataStore = configuration.get().websiteDataStore;
+
+    auto prefetchedHostnameCount = [&] {
+        __block uint64_t count = 0;
+        __block bool done = false;
+        [dataStore _prefetchedDNSHostnameCountForTesting:^(NSUInteger result) {
+            count = result;
+            done = true;
+        }];
+        TestWebKitAPI::Util::run(&done);
+        return count;
+    };
+
+    uint64_t countBeforeDisallowedLoad = prefetchedHostnameCount();
+    [webView loadHTMLString:@"<link rel='dns-prefetch' href='https://disallowed-prefetch-dns.example/'>" baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_FALSE(TestWebKitAPI::Util::waitFor([&] {
+        return prefetchedHostnameCount() > countBeforeDisallowedLoad;
+    }, 200));
+
+    uint64_t countBeforeAllowedLoad = prefetchedHostnameCount();
+    [webView loadHTMLString:@"<link rel='dns-prefetch' href='https://allowed-prefetch-dns.example/'>" baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_TRUE(TestWebKitAPI::Util::waitFor([&] {
+        return prefetchedHostnameCount() > countBeforeAllowedLoad;
+    }, 200));
+}
+
 TEST(WebKit, PrefetchDNSSkippedWhenProxyConfigured)
 {
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)]);
