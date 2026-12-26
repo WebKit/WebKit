@@ -165,6 +165,7 @@
 #include "SpatialPortalController.h"
 #include "StyleAdjuster.h"
 #include "StyleAttributeMutationScope.h"
+#include "StyleColorResolver.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
@@ -3652,6 +3653,8 @@ void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& 
         // FIXME: Using an infinite dirty rect works around the DisplayList partial-repaint problem for now.
         localPaintingInfo.paintDirtyRect = LayoutRect::infiniteRect();
         localPaintingInfo.paintBehavior.add(PaintBehavior::RecordCanvasDrawable);
+        // Script can read this recording back, so it must not show which links are visited.
+        Style::VisitedLinkColorSuppressionScope suppressVisitedLinkColors;
         paintLayerWithEffects(*recorder, localPaintingInfo, paintFlags);
         return;
     }

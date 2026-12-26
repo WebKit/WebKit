@@ -1,5 +1,5 @@
 Visited first letter.
 
 
-FAIL drawElementImage does not reveal visited link colors first first-letter assert_false: The canvas should not reflect the visited state. expected false got true
+PASS drawElementImage does not reveal visited link colors first first-letter
 
