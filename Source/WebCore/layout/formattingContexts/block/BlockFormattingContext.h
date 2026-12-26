@@ -1,0 +1,90 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#pragma once
+
+#include "BlockItem.h"
+#include "FormattingConstraints.h"
+#include "LayoutBoxGeometry.h"
+#include "LayoutRange.h"
+#include <wtf/CheckedRef.h>
+#include <wtf/TZoneMalloc.h>
+#include <wtf/Vector.h>
+
+namespace WebCore {
+
+class RenderBlockFlow;
+class RenderBox;
+
+namespace Layout {
+
+struct BlockLayoutResult {
+    struct Box {
+        CheckedRef<const RenderBox> renderer;
+        // From the inline-start and block-start edges of the containing block's border box, in its direction. Margins follow the containing
+        // block's direction, border and padding the box's.
+        BoxGeometry geometry;
+        // Of the content box (css-sizing-3 §2.1), which an auto block size resolves to (CSS 2.2 §10.6.3).
+        LayoutUnit maxContentBlockSize;
+    };
+    // Post-order: descendants come before their ancestors.
+    Vector<Box> boxes;
+    LayoutUnit maxContentBlockSize;
+};
+
+struct ContainingBlockState {
+    CheckedRef<const RenderBox> blockContainer;
+    BoxGeometry geometry;
+    // From the inline-start edge of the block container's border box, in its own direction.
+    LayoutRange inlineRange;
+    // From the block-start edge of the block container's border box.
+    LayoutUnit contentBoxBlockStart;
+    LayoutUnit blockStartForNextChild;
+};
+
+class BlockFormattingContext {
+    WTF_MAKE_TZONE_ALLOCATED(BlockFormattingContext);
+public:
+    explicit BlockFormattingContext(const RenderBlockFlow& root);
+
+    BlockLayoutResult layout(const ConstraintsForInFlowContent&);
+
+private:
+    void layoutBlockItems(const BlockItemList&, BlockLayoutResult&);
+    void handleBlockContainerStart(const RenderBox&);
+    void handleBlockContainerEnd(const RenderBox&, BlockLayoutResult&);
+
+    BoxGeometry computeBorderAndPadding(const RenderBox&, LayoutUnit containingBlockInlineSize) const;
+    void computeInlineSizeAndMargins(const RenderBox&, const ContainingBlockState&, BoxGeometry&) const;
+    void computeBlockSize(const RenderBox&, LayoutUnit maxContentBlockSize, BoxGeometry&) const;
+
+    const RenderBlockFlow& root() const { return m_root; }
+
+    const CheckedRef<const RenderBlockFlow> m_root;
+    Vector<ContainingBlockState> m_containingBlockStates;
+};
+
+}
+}
