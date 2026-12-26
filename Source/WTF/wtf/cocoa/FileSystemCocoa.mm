@@ -40,6 +40,7 @@
 #import <wtf/SoftLinking.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
+#import <wtf/posix/POSIXExtras.h>
 #import <wtf/spi/cocoa/BOMSPI.h>
 #import <wtf/text/CString.h>
 #import <wtf/text/MakeString.h>
@@ -103,6 +104,8 @@ RefPtr<StringImpl> createTemporaryZipArchive(StringImpl* path)
         auto copier = BOMCopierNew();
         if (!BOMCopierCopyWithOptions(copier, newURL.path.fileSystemRepresentation, archivePath.legacyCStringPointer(), bridge_cast(options)))
             temporaryFile = StringImpl::create(archivePath.span());
+        else
+            posixUnlink(archivePath);
         BOMCopierFree(copier);
     }];
 
@@ -115,6 +118,7 @@ RefPtr<StringImpl> extractTemporaryZipArchive(StringImpl* path)
     if (!temporaryDirectory)
         return nullptr;
 
+    bool succeeded = false;
     RetainPtr coordinator = adoptNS([[NSFileCoordinator alloc] initWithFilePresenter:nil]);
     [coordinator coordinateReadingItemAtURL:[NSURL fileURLWithPath:createNSString(path).get()] options:NSFileCoordinatorReadingWithoutChanges error:nullptr byAccessor:[&](NSURL *newURL) mutable {
         auto *options = @{
@@ -124,10 +128,14 @@ RefPtr<StringImpl> extractTemporaryZipArchive(StringImpl* path)
         };
 
         auto copier = BOMCopierNew();
-        if (BOMCopierCopyWithOptions(copier, newURL.path.fileSystemRepresentation, fileSystemRepresentation(temporaryDirectory).legacyCStringPointer(), bridge_cast(options)))
-            temporaryDirectory = nullptr;
+        succeeded = !BOMCopierCopyWithOptions(copier, newURL.path.fileSystemRepresentation, fileSystemRepresentation(temporaryDirectory).legacyCStringPointer(), bridge_cast(options));
         BOMCopierFree(copier);
     }];
+
+    if (!succeeded) {
+        deleteNonEmptyDirectory(temporaryDirectory);
+        return nullptr;
+    }
 
     RetainPtr nsTemporaryDirectory = createNSString(temporaryDirectory);
     auto *contentsOfTemporaryDirectory = [NSFileManager.defaultManager contentsOfDirectoryAtPath:nsTemporaryDirectory.get() error:nil];
