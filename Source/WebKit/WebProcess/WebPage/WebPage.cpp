@@ -9725,7 +9725,12 @@ void WebPage::updateIntrinsicContentSizeIfNeeded(const WebCore::IntSize& size)
         return;
     ASSERT(localMainFrameView());
     ASSERT(localMainFrameView()->isFixedWidthAutoSizeEnabled() || localMainFrameView()->isSizeToContentAutoSizeEnabled());
-    ASSERT(!localMainFrameView()->needsLayout());
+
+    // Layout interleaved with style resolution can reach the first layout milestone with layout pending again.
+    // That layout auto-sizes and schedules the size itself.
+    if (localMainFrameView()->needsLayout())
+        return;
+
     if (m_lastSentIntrinsicContentSize == size)
         return;
     m_lastSentIntrinsicContentSize = size;
