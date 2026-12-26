@@ -73,13 +73,6 @@ RenderSVGRoot::RenderSVGRoot(SVGSVGElement& element, UniqueRef<Style::ComputedSt
     : RenderReplaced(Type::SVGRoot, element, WTF::move(style))
 {
     ASSERT(isRenderSVGRoot());
-    LayoutSize naturalSize(computeNaturalSize());
-    Ref svgElement = svgSVGElement();
-    if (!svgElement->hasIntrinsicWidth())
-        naturalSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
-    if (!svgElement->hasIntrinsicHeight())
-        naturalSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
-    setNaturalSize(naturalSize);
 }
 
 RenderSVGRoot::~RenderSVGRoot() = default;
@@ -101,54 +94,6 @@ bool RenderSVGRoot::hasNaturalAspectRatio() const
 {
     // Dividing the two components would give NaN for an absent ratio, and NaN converts to true.
     return !preferredAspectRatioAsSize().isEmpty();
-}
-
-FloatSize RenderSVGRoot::computeNaturalSize() const
-{
-    // Size containment suppresses intrinsic dimensions from content.
-    // The base class returns values from the cache / contain-intrinsic-size without querying image data.
-    if (shouldApplySizeOrInlineSizeContainment())
-        return { naturalLogicalWidthWithDefaultObjectSizeFallback(), naturalLogicalHeightWithDefaultObjectSizeFallback() };
-    // https://www.w3.org/TR/SVG/coords.html#IntrinsicSizing
-    Ref element = svgSVGElement();
-    FloatSize naturalSize = { element->intrinsicWidth(), element->intrinsicHeight() };
-    // Transpose for vertical writing mode
-    if (!isHorizontalWritingMode())
-        return naturalSize.transposedSize();
-    return naturalSize;
-}
-
-FloatSize RenderSVGRoot::preferredAspectRatioAsSize() const
-{
-    // Size containment suppresses intrinsic dimensions from content, but the
-    // aspect ratio from the CSS aspect-ratio property is still available via the
-    // base class (which doesn't query image data).
-    if (shouldApplySizeOrInlineSizeContainment())
-        return RenderReplaced::preferredAspectRatioAsSize();
-
-    if (style().aspectRatio().isRatio())
-        return FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
-
-    auto naturalSize = computeNaturalSize();
-    std::optional<LayoutSize> intrinsicRatioValue;
-    if (!naturalSize.isEmpty())
-        intrinsicRatioValue = { naturalSize.width(), naturalSize.height() };
-    else {
-        FloatSize viewBoxSize = protect(svgSVGElement())->currentViewBoxRect().size();
-        if (!viewBoxSize.isEmpty()) {
-            // The viewBox can only yield an intrinsic ratio, not an intrinsic size.
-            if (isHorizontalWritingMode())
-                intrinsicRatioValue = { viewBoxSize.width(), viewBoxSize.height() };
-            else
-                intrinsicRatioValue = { viewBoxSize.height(), viewBoxSize.width() };
-        }
-    }
-
-    if (intrinsicRatioValue)
-        return *intrinsicRatioValue;
-    if (style().aspectRatio().isAutoAndRatio())
-        return FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
-    return { };
 }
 
 bool RenderSVGRoot::isEmbeddedThroughSVGImage() const
@@ -178,14 +123,10 @@ LayoutUnit RenderSVGRoot::computeReplacedLogicalWidth(IsComputingIntrinsicSize i
     // but has an intrinsic ratio (from viewBox), compute the width using the default height
     // and the aspect ratio.
     if (style().logicalWidth().isIntrinsic()) {
-        Ref element = svgSVGElement();
-        if (!element->hasIntrinsicWidth()) {
-            FloatSize viewBoxSize = element->currentViewBoxRect().size();
-            if (!viewBoxSize.isEmpty()) {
-                float height = element->hasIntrinsicHeight() ? element->intrinsicHeight() : ObjectSizeNegotiation::defaultObjectSize.height();
-                double ratio = viewBoxSize.width() / viewBoxSize.height();
-                return computeReplacedLogicalWidthRespectingMinMaxWidth(LayoutUnit(height * ratio), isComputingIntrinsicSize);
-            }
+        auto naturalDimensions = zoomedNaturalDimensions();
+        if (!naturalDimensions.width && naturalDimensions.hasUsableAspectRatio()) {
+            float height = naturalDimensions.height.value_or(ObjectSizeNegotiation::defaultObjectSize.height() * style().usedZoom());
+            return computeReplacedLogicalWidthRespectingMinMaxWidth(LayoutUnit(height * naturalDimensions.aspectRatio->aspectRatioDouble()), isComputingIntrinsicSize);
         }
     }
 
@@ -214,14 +155,10 @@ LayoutUnit RenderSVGRoot::computeReplacedLogicalHeight(std::optional<LayoutUnit>
     // but has an intrinsic ratio (from viewBox), compute the height from the used width and the
     // aspect ratio.
     if (style().logicalHeight().isIntrinsic()) {
-        Ref element = svgSVGElement();
-        if (!element->hasIntrinsicHeight()) {
-            FloatSize viewBoxSize = element->currentViewBoxRect().size();
-            if (!viewBoxSize.isEmpty()) {
-                float width = element->hasIntrinsicWidth() ? element->intrinsicWidth() : (estimatedUsedWidth ? estimatedUsedWidth.value() : contentBoxLogicalWidth()).toFloat();
-                double ratio = viewBoxSize.height() / viewBoxSize.width();
-                return computeReplacedLogicalHeightRespectingMinMaxHeight(LayoutUnit(width * ratio));
-            }
+        auto naturalDimensions = zoomedNaturalDimensions();
+        if (!naturalDimensions.height && naturalDimensions.hasUsableAspectRatio()) {
+            float width = naturalDimensions.width.value_or(estimatedUsedWidth.value_or(contentBoxLogicalWidth()).toFloat());
+            return computeReplacedLogicalHeightRespectingMinMaxHeight(LayoutUnit(width / naturalDimensions.aspectRatio->aspectRatioDouble()));
         }
     }
 
@@ -677,7 +614,7 @@ void RenderSVGRoot::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) cons
 
 NaturalDimensions RenderSVGRoot::zoomedNaturalDimensions() const
 {
-    return protect(svgSVGElement())->naturalDimensions().zoomed(style().usedZoom());
+    return protect(svgSVGElement())->naturalDimensionsInCurrentView().zoomed(style().usedZoom());
 }
 
 } // namespace WebCore

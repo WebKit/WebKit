@@ -1,0 +1,10 @@
+
+PASS zoom applies to the natural width and height
+PASS zoom applies to a natural height that a width is computed from
+PASS zoom applies once to the max-content width
+PASS Changing zoom
+PASS Removing the natural height
+PASS Inline-size containment keeps the natural height
+PASS Inline-size containment removes the natural aspect ratio
+PASS The natural aspect ratio is used for aspect-ratio: auto <ratio> in a flex container
+

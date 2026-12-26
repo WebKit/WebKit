@@ -42,7 +42,6 @@
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorLineBoxInlines.h"
 #include "LayoutRepainter.h"
-#include "LegacyRenderSVGRoot.h"
 #include "LocalFrame.h"
 #include "MaskPainter.h"
 #include "ObjectSizeNegotiation.h"
@@ -61,7 +60,6 @@
 #include "RenderLayer.h"
 #include "RenderLayoutState.h"
 #include "RenderObjectInlines.h"
-#include "RenderSVGRoot.h"
 #include "RenderTheme.h"
 #include "RenderVideo.h"
 #include "RenderView.h"
@@ -317,12 +315,6 @@ static FloatSize computeNaturalSizeForRenderer(const RenderReplaced& replacedRen
         }
         return naturalSize;
     }
-
-    if (CheckedPtr svgRoot = dynamicDowncast<RenderSVGRoot>(replacedRenderer))
-        return svgRoot->computeNaturalSize();
-
-    if (CheckedPtr legacySVGRoot = dynamicDowncast<LegacyRenderSVGRoot>(replacedRenderer))
-        return legacySVGRoot->computeNaturalSize();
 
     return { replacedRenderer.naturalLogicalWidthWithDefaultObjectSizeFallback(), replacedRenderer.naturalLogicalHeightWithDefaultObjectSizeFallback() };
 }

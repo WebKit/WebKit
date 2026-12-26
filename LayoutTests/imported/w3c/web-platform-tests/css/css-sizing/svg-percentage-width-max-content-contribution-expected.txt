@@ -5,7 +5,7 @@ PASS object, viewBox="0 0 1 1"
 PASS svg, viewBox="0 0 4 1"
 PASS img, viewBox="0 0 4 1"
 PASS object, viewBox="0 0 4 1"
-FAIL svg, height="50" viewBox="0 0 2 1" assert_equals: max-content contribution expected 100 but got 300
+PASS svg, height="50" viewBox="0 0 2 1"
 PASS img, height="50" viewBox="0 0 2 1"
 PASS object, height="50" viewBox="0 0 2 1"
 PASS svg, width="50" viewBox="0 0 2 1"

@@ -52,8 +52,6 @@ public:
     bool isEmbeddedThroughSVGImage() const;
     NODELETE bool isEmbeddedThroughFrameContainingSVGDocument() const;
 
-    FloatSize computeNaturalSize() const;
-    FloatSize preferredAspectRatioAsSize() const final;
     bool hasNaturalAspectRatio() const final;
 
     bool isLayoutSizeChanged() const { return m_isLayoutSizeChanged; }
@@ -92,6 +90,7 @@ private:
     ASCIILiteral renderName() const override { return "RenderSVGRoot"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
+    bool isSizedByNaturalDimensions() const final { return true; }
 
     LayoutUnit computeReplacedLogicalWidth(IsComputingIntrinsicSize  = IsComputingIntrinsicSize::No) const override;
     LayoutUnit computeReplacedLogicalHeight(std::optional<LayoutUnit> estimatedUsedWidth = std::nullopt) const override;

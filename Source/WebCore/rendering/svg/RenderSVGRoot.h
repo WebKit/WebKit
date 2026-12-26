@@ -52,8 +52,6 @@ public:
     bool isEmbeddedThroughSVGImage() const;
     NODELETE bool isEmbeddedThroughFrameContainingSVGDocument() const;
 
-    FloatSize computeNaturalSize() const;
-    FloatSize preferredAspectRatioAsSize() const final;
     bool hasNaturalAspectRatio() const final;
 
     bool isLayoutSizeChanged() const { return m_isLayoutSizeChanged; }
@@ -101,6 +99,7 @@ private:
     ASCIILiteral renderName() const final { return "RenderSVGRoot"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
+    bool isSizedByNaturalDimensions() const final { return true; }
 
     bool requiresLayer() const final { return true; }
 

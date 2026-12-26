@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Inline SVG is sized by its natural dimensions</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#sizing-terms">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS">
+<link rel="help" href="https://drafts.csswg.org/css-viewport/#zoom-property">
+<link rel="help" href="https://drafts.csswg.org/css-contain-3/#containment-inline-size">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+    svg { width: auto; height: auto; }
+</style>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+
+function addSVG(test, attributes, style = "") {
+    test.add_cleanup(() => container.replaceChildren());
+    container.innerHTML = `<svg ${attributes} style="${style}"></svg>`;
+    return container.firstChild;
+}
+
+function assertSize(element, width, height) {
+    const rect = element.getBoundingClientRect();
+    assert_equals(rect.width, width, "width");
+    assert_equals(rect.height, height, "height");
+}
+
+test(t => {
+    assertSize(addSVG(t, `width="100" height="50"`, "zoom: 2"), 200, 100);
+}, "zoom applies to the natural width and height");
+
+test(t => {
+    assertSize(addSVG(t, `height="50" viewBox="0 0 40 20"`, "zoom: 2"), 200, 100);
+}, "zoom applies to a natural height that a width is computed from");
+
+test(t => {
+    assertSize(addSVG(t, `width="100" height="50"`, "zoom: 2; width: max-content"), 200, 100);
+}, "zoom applies once to the max-content width");
+
+test(t => {
+    const svg = addSVG(t, `width="100" height="50"`);
+    assertSize(svg, 100, 50);
+    svg.style.zoom = 2;
+    assertSize(svg, 200, 100);
+}, "Changing zoom");
+
+test(t => {
+    const svg = addSVG(t, `width="100" height="50"`);
+    assertSize(svg, 100, 50);
+    svg.removeAttribute("height");
+    assertSize(svg, 100, 150);
+}, "Removing the natural height");
+
+test(t => {
+    assertSize(addSVG(t, `width="100" height="50"`, "contain: inline-size"), 0, 50);
+}, "Inline-size containment keeps the natural height");
+
+test(t => {
+    assertSize(addSVG(t, `viewBox="0 0 20 20"`, "contain: inline-size"), 0, 150);
+    assertSize(addSVG(t, `viewBox="0 0 20 20"`, "contain: inline-size; width: 200px"), 200, 150);
+}, "Inline-size containment removes the natural aspect ratio");
+
+test(t => {
+    const svg = addSVG(t, `width="100" height="50"`, "aspect-ratio: auto 3 / 1");
+    container.style.cssText = "display: flex; align-items: start; width: 400px";
+    t.add_cleanup(() => container.removeAttribute("style"));
+    assertSize(svg, 100, 50);
+}, "The natural aspect ratio is used for aspect-ratio: auto <ratio> in a flex container");
+</script>
