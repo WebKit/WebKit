@@ -37,8 +37,10 @@
 #include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
 #include <wtf/text/MakeString.h>
+#include <wtf/text/StringHash.h>
 
 namespace WebCore {
 
@@ -162,33 +164,18 @@ URL UserContentURLPattern::urlForMatching(const Document& document, UserContentM
     return parentOrigin->toURL();
 }
 
-bool UserContentURLPattern::matchesPatterns(const URL& url, const Vector<String>& allowlist, const Vector<String>& blocklist)
+bool UserContentURLPattern::matchesPatterns(const URL& url, const Vector<UserContentURLPattern>& allowlist, const Vector<UserContentURLPattern>& blocklist)
 {
     // In order for a URL to be a match it has to be present in the allowlist and not present in the blocklist.
     // If there is no allowlist at all, then all URLs are assumed to be in the allowlist.
-    bool matchesAllowlist = allowlist.isEmpty();
-    if (!matchesAllowlist) {
-        for (auto& entry : borrow(allowlist)) {
-            UserContentURLPattern contentPattern(entry);
-            if (contentPattern.matches(url)) {
-                matchesAllowlist = true;
-                break;
-            }
-        }
-    }
+    auto matchesURL = [&](auto& pattern) {
+        return pattern.matches(url);
+    };
 
-    bool matchesBlocklist = false;
-    if (!blocklist.isEmpty()) {
-        for (auto& entry : borrow(blocklist)) {
-            UserContentURLPattern contentPattern(entry);
-            if (contentPattern.matches(url)) {
-                matchesBlocklist = true;
-                break;
-            }
-        }
-    }
+    if (!allowlist.isEmpty() && !allowlist.containsIf(matchesURL))
+        return false;
 
-    return matchesAllowlist && !matchesBlocklist;
+    return !blocklist.containsIf(matchesURL);
 }
 
 void UserContentURLPattern::normalizeHostAndSetMatchSubdomains()
@@ -288,7 +275,7 @@ bool UserContentURLPattern::matchesScheme(const UserContentURLPattern& other) co
     return equalIgnoringASCIICase(other.scheme(), m_scheme);
 }
 
-bool UserContentURLPattern::matchesHost(const String& host) const
+bool UserContentURLPattern::matchesHost(StringView host) const
 {
     ASSERT(isValid());
 
@@ -313,96 +300,137 @@ bool UserContentURLPattern::matchesHost(const String& host) const
     return host[host.length() - m_host.length() - 1] == '.';
 }
 
-struct MatchTester {
-    StringView m_pattern;
-    unsigned m_patternIndex { 0 };
-
-    StringView m_test;
-    unsigned m_testIndex { 0 };
-
-    MatchTester(StringView pattern, StringView test)
-        : m_pattern(pattern)
-        , m_test(test)
-    {
-    }
-
-    NODELETE bool testStringFinished() const { return m_testIndex >= m_test.length(); }
-    NODELETE bool patternStringFinished() const { return m_patternIndex >= m_pattern.length(); }
-
-    NODELETE void eatWildcard()
-    {
-        while (!patternStringFinished()) {
-            if (m_pattern[m_patternIndex] != '*')
-                return;
-            m_patternIndex++;
-        }
-    }
-
-    NODELETE void eatSameChars()
-    {
-        while (!patternStringFinished() && !testStringFinished()) {
-            if (m_pattern[m_patternIndex] == '*')
-                return;
-            if (m_pattern[m_patternIndex] != m_test[m_testIndex])
-                return;
-            m_patternIndex++;
-            m_testIndex++;
-        }
-    }
-
-    NODELETE bool test()
-    {
-        // Eat all the matching chars.
-        eatSameChars();
-
-        // If the string is finished, then the pattern must be empty too, or contains
-        // only wildcards.
-        if (testStringFinished()) {
-            eatWildcard();
-            if (patternStringFinished())
-                return true;
-            return false;
-        }
-
-        // Pattern is empty but not string, this is not a match.
-        if (patternStringFinished())
-            return false;
-
-        // If we don't encounter a *, then we're hosed.
-        if (m_pattern[m_patternIndex] != '*')
-            return false;
-
-        // A trailing wildcard matches whatever remains of the test string.
-        eatWildcard();
-        if (patternStringFinished())
-            return true;
-        m_patternIndex--;
-
-        while (!testStringFinished()) {
-            MatchTester nextMatch(*this);
-            nextMatch.m_patternIndex++;
-            if (nextMatch.test())
-                return true;
-            m_testIndex++;
-        }
-
-        // We reached the end of the string.  Let's see if the pattern contains only
-        // wildcards.
-        eatWildcard();
-        return patternStringFinished();
-    }
-};
-
-bool UserContentURLPattern::matchesPath(const String& path) const
+bool UserContentURLPattern::matchesPath(StringView path) const
 {
     ASSERT(isValid());
 
-    return MatchTester(m_path, path).test();
+    return matchesWildcardPattern(m_path, path);
 }
 
+// "*" matches any number of characters. On a mismatch, only the last "*" needs to take more, so this
+// is O(pattern.length() * testString.length()) at worst.
 bool matchesWildcardPattern(StringView pattern, StringView testString)
 {
-    return MatchTester(pattern, testString).test();
+    unsigned patternIndex = 0;
+    unsigned testIndex = 0;
+    std::optional<unsigned> wildcardIndex;
+    unsigned wildcardTestEnd = 0;
+
+    while (testIndex < testString.length()) {
+        if (patternIndex < pattern.length() && pattern[patternIndex] == '*') {
+            // A trailing wildcard matches the rest of the string.
+            if (patternIndex + 1 == pattern.length())
+                return true;
+            wildcardIndex = patternIndex++;
+            wildcardTestEnd = testIndex;
+        } else if (patternIndex < pattern.length() && pattern[patternIndex] == testString[testIndex]) {
+            ++patternIndex;
+            ++testIndex;
+        } else if (wildcardIndex) {
+            patternIndex = *wildcardIndex + 1;
+            testIndex = ++wildcardTestEnd;
+        } else
+            return false;
+    }
+
+    while (patternIndex < pattern.length() && pattern[patternIndex] == '*')
+        ++patternIndex;
+
+    return patternIndex == pattern.length();
+}
+
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ParsedUserContentURLPatterns);
+
+ParsedUserContentURLPatterns::ParsedUserContentURLPatterns(Vector<UserContentURLPattern>&& allowlist, Vector<UserContentURLPattern>&& blocklist)
+    : m_allowlist(WTF::move(allowlist))
+    , m_blocklist(WTF::move(blocklist))
+{
+}
+
+Ref<const ParsedUserContentURLPatterns> ParsedUserContentURLPatterns::create(const Vector<String>& allowlist, const Vector<String>& blocklist)
+{
+    // Invalid patterns are kept, as an allowlist of only invalid patterns must match nothing.
+    auto parse = [](const String& pattern) {
+        return UserContentURLPattern { StringView { pattern } };
+    };
+    return adoptRef(*new ParsedUserContentURLPatterns(allowlist.map(parse), blocklist.map(parse)));
+}
+
+void UserContentURLPatternIndex::append(const Vector<String>& allowlist, UserContentMatchParentFrame matchParentFrame)
+{
+    unsigned position = m_size++;
+    m_needsAboutBlankParentURL |= matchParentFrame == UserContentMatchParentFrame::ForAboutBlank;
+    m_needsOpaqueOriginParentURL |= matchParentFrame == UserContentMatchParentFrame::ForOpaqueOrigins;
+
+    bool canMatchAnyHost = allowlist.isEmpty();
+    for (auto& patternString : borrow(allowlist)) {
+        UserContentURLPattern pattern { StringView { patternString } };
+        if (!pattern.isValid())
+            continue;
+
+        // An empty host is either "*", which matches any host, or a "file:" URL without one.
+        if (pattern.host().isEmpty()) {
+            canMatchAnyHost = true;
+            continue;
+        }
+
+        m_hostEntries.append({ ASCIICaseInsensitiveStringViewHashTranslator::hash(pattern.host()), position });
+        m_hostEntriesAreSorted = false;
+        m_longestHostLength = std::max(m_longestHostLength, pattern.host().length());
+    }
+
+    if (canMatchAnyHost)
+        m_anyHostPositions.append(position);
+}
+
+void UserContentURLPatternIndex::sortHostEntries() const
+{
+    if (m_hostEntriesAreSorted)
+        return;
+
+    std::ranges::sort(m_hostEntries);
+    removeRepeatedElements(m_hostEntries);
+    m_hostEntries.shrinkToFit();
+    m_hostEntriesAreSorted = true;
+}
+
+Vector<unsigned> UserContentURLPatternIndex::candidates(const Document& document) const
+{
+    Vector<URL, 3> urls { document.url() };
+    if (m_needsAboutBlankParentURL)
+        urls.append(UserContentURLPattern::urlForMatching(document, UserContentMatchParentFrame::ForAboutBlank));
+    if (m_needsOpaqueOriginParentURL)
+        urls.append(UserContentURLPattern::urlForMatching(document, UserContentMatchParentFrame::ForOpaqueOrigins));
+    return candidates(urls.span());
+}
+
+Vector<unsigned> UserContentURLPatternIndex::candidates(std::span<const URL> urls) const
+{
+    sortHostEntries();
+
+    Vector<unsigned> positions;
+    for (auto& url : urls) {
+        // A pattern can match a host equal to its own, or ending in "." followed by its own.
+        for (StringView host = url.host(); !host.isEmpty();) {
+            if (host.length() <= m_longestHostLength) {
+                auto hostHash = ASCIICaseInsensitiveStringViewHashTranslator::hash(host);
+                for (auto& entry : std::ranges::equal_range(m_hostEntries, hostHash, { }, &HostEntry::hostHash))
+                    positions.append(entry.position);
+            }
+            auto dot = host.find('.');
+            if (dot == notFound)
+                break;
+            host = host.substring(dot + 1);
+        }
+    }
+
+    if (positions.isEmpty())
+        return m_anyHostPositions;
+
+    positions.appendVector(m_anyHostPositions);
+    std::ranges::sort(positions);
+    removeRepeatedElements(positions);
+    return positions;
 }
 
 } // namespace WebCore

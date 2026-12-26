@@ -49,16 +49,15 @@ UserContentController::~UserContentController() = default;
 
 void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>& functor) const
 {
-    const auto userScripts = WTF::map(m_userScripts, [](const auto& worldAndUserScriptVector) {
-        return std::pair { Ref { worldAndUserScriptVector.key }, WTF::map(*worldAndUserScriptVector.value, [](const auto& userScript) {
-            return *userScript;
-        }) };
-    });
-
-    for (const auto& [world, userScriptVector] : userScripts) {
-        for (const auto& userScript : borrow(userScriptVector).get())
-            functor(world, userScript);
+    // Running a script can change the content, so iterate over a copy of the list.
+    Vector<std::pair<Ref<DOMWrapperWorld>, Box<UserScript>>> userScripts;
+    for (auto& [world, scriptsInWorld] : borrow(m_userScripts)) {
+        for (auto& userScript : *scriptsInWorld)
+            userScripts.append({ world, userScript });
     }
+
+    for (auto& [world, userScript] : userScripts)
+        functor(world, *userScript);
 }
 
 void UserContentController::forEachUserStyleSheet(NOESCAPE const Function<void(const UserStyleSheet&)>& functor) const
@@ -78,7 +77,7 @@ void UserContentController::forEachUserMessageHandler(NOESCAPE const Function<vo
 void UserContentController::addUserScript(DOMWrapperWorld& world, std::unique_ptr<UserScript> userScript)
 {
     auto& scriptsInWorld = m_userScripts.ensure(world, [&] { return makeUnique<UserScriptVector>(); }).iterator->value;
-    scriptsInWorld->append(WTF::move(userScript));
+    scriptsInWorld->append(Box<UserScript>::create(WTF::move(*userScript)));
 }
 
 void UserContentController::removeUserScript(DOMWrapperWorld& world, const URL& url)

@@ -27,6 +27,7 @@
 
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/UserContentTypes.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <WebCore/UserStyleSheetTypes.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
@@ -44,6 +45,11 @@ public:
     }
 
     WEBCORE_EXPORT UserStyleSheet(const String&, const URL&, Vector<String>&& = { }, Vector<String>&& = { }, UserContentInjectedFrames = UserContentInjectedFrames::InjectInAllFrames, UserContentMatchParentFrame = UserContentMatchParentFrame::Never, UserStyleLevel = UserStyleLevel::User, std::optional<PageIdentifier> = std::nullopt, bool persistsAcrossDocuments = false);
+    // Copies count as users of the interned source, and moves transfer it.
+    WEBCORE_EXPORT UserStyleSheet(const UserStyleSheet&);
+    WEBCORE_EXPORT UserStyleSheet(UserStyleSheet&&);
+    WEBCORE_EXPORT UserStyleSheet& operator=(const UserStyleSheet&);
+    WEBCORE_EXPORT UserStyleSheet& operator=(UserStyleSheet&&);
     WEBCORE_EXPORT ~UserStyleSheet();
 
     const String& source() const LIFETIME_BOUND { return m_source; }
@@ -56,6 +62,9 @@ public:
     std::optional<PageIdentifier> pageID() const { return m_pageID; }
     bool persistsAcrossDocuments() const { return m_persistsAcrossDocuments; }
 
+    // Pass the URL from UserContentURLPattern::urlForMatching(). The patterns are parsed on first use.
+    WEBCORE_EXPORT bool matchesURL(const URL&) const;
+
 private:
     String m_source;
     URL m_url;
@@ -66,6 +75,7 @@ private:
     UserStyleLevel m_level { UserStyleLevel::User };
     std::optional<PageIdentifier> m_pageID;
     bool m_persistsAcrossDocuments { false };
+    mutable RefPtr<const ParsedUserContentURLPatterns> m_parsedPatterns;
 };
 
 } // namespace WebCore

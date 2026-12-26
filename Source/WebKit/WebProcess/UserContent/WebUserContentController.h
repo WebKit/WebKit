@@ -34,6 +34,8 @@
 #include "WebUserContentControllerDataTypes.h"
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/UserContentProvider.h>
+#include <WebCore/UserContentURLPattern.h>
+#include <wtf/Box.h>
 #include <wtf/HashMap.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -90,6 +92,9 @@ private:
     // WebCore::UserContentProvider
     void forEachUserScript(NOESCAPE const Function<void(WebCore::DOMWrapperWorld&, const WebCore::UserScript&)>&) const final;
     void forEachUserStyleSheet(NOESCAPE const Function<void(const WebCore::UserStyleSheet&)>&) const final;
+    bool hasUserScripts(WebCore::UserScriptInjectionTime) const final;
+    void forEachUserScriptForDocument(const WebCore::Document&, WebCore::UserScriptInjectionTime, NOESCAPE const Function<void(WebCore::DOMWrapperWorld&, const WebCore::UserScript&)>&) const final;
+    void forEachUserStyleSheetForDocument(const WebCore::Document&, NOESCAPE const Function<void(const WebCore::UserStyleSheet&)>&) const final;
 #if ENABLE(USER_MESSAGE_HANDLERS)
     void forEachUserMessageHandler(NOESCAPE const Function<void(const WebCore::UserMessageHandlerDescriptor&)>&) const final;
 #endif
@@ -127,13 +132,43 @@ private:
     void removeUserScriptMessageHandlerInternal(InjectedBundleScriptWorld&, ScriptMessageHandlerIdentifier);
 #endif
 
+    // User content in iteration order, with an index to narrow it down to a document.
+    template<typename Item> struct IndexedContent {
+        void append(Item&& item, const Vector<String>& allowlist, WebCore::UserContentMatchParentFrame matchParentFrame)
+        {
+            index.append(allowlist, matchParentFrame);
+            items.append(WTF::move(item));
+        }
+
+        Vector<Item> candidates(const WebCore::Document& document) const
+        {
+            return index.candidates(document).map([&](unsigned position) {
+                return items[position];
+            });
+        }
+
+        Vector<Item> items;
+        WebCore::UserContentURLPatternIndex index;
+    };
+
+    using WorldUserScript = std::pair<Ref<InjectedBundleScriptWorld>, Box<WebCore::UserScript>>;
+    Vector<WorldUserScript> userScriptsInOrder() const;
+    const IndexedContent<WorldUserScript>& userScriptIndex(WebCore::UserScriptInjectionTime) const LIFETIME_BOUND;
+    const IndexedContent<Box<WebCore::UserStyleSheet>>& userStyleSheetIndex() const LIFETIME_BOUND;
+    void invalidateUserScriptIndexes();
+
     const UserContentControllerIdentifier m_identifier;
 
-    using WorldToUserScriptMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserScriptIdentifier>, WebCore::UserScript>>>;
+    using WorldToUserScriptMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserScriptIdentifier>, Box<WebCore::UserScript>>>>;
     WorldToUserScriptMap m_userScripts;
 
-    using WorldToUserStyleSheetMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserStyleSheetIdentifier>, WebCore::UserStyleSheet>>>;
+    using WorldToUserStyleSheetMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserStyleSheetIdentifier>, Box<WebCore::UserStyleSheet>>>>;
     WorldToUserStyleSheetMap m_userStyleSheets;
+
+    // Built on first use after a change.
+    mutable std::optional<IndexedContent<WorldUserScript>> m_documentStartScriptIndex;
+    mutable std::optional<IndexedContent<WorldUserScript>> m_documentEndScriptIndex;
+    mutable std::optional<IndexedContent<Box<WebCore::UserStyleSheet>>> m_userStyleSheetIndex;
 
 #if ENABLE(USER_MESSAGE_HANDLERS)
     using WorldToUserMessageHandlerVectorMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<ScriptMessageHandlerIdentifier, Ref<WebUserMessageHandlerDescriptorProxy>>>>;
