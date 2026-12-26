@@ -1245,31 +1245,31 @@ void Session::computeElementLayout(const String& elementID, OptionSet<ElementLay
             return;
         }
 
-        std::optional<int> elementX;
-        std::optional<int> elementY;
+        std::optional<double> elementX;
+        std::optional<double> elementY;
         auto elementPosition = rectObject->getObject("origin"_s);
         if (elementPosition) {
-            elementX = elementPosition->getInteger("x"_s);
-            elementY = elementPosition->getInteger("y"_s);
+            elementX = elementPosition->getDouble("x"_s);
+            elementY = elementPosition->getDouble("y"_s);
         }
         if (!elementX || !elementY) {
             completionHandler(std::nullopt, std::nullopt, false, nullptr);
             return;
         }
 
-        std::optional<int> elementWidth;
-        std::optional<int> elementHeight;
+        std::optional<double> elementWidth;
+        std::optional<double> elementHeight;
         auto elementSize = rectObject->getObject("size"_s);
         if (elementSize) {
-            elementWidth = elementSize->getInteger("width"_s);
-            elementHeight = elementSize->getInteger("height"_s);
+            elementWidth = elementSize->getDouble("width"_s);
+            elementHeight = elementSize->getDouble("height"_s);
         }
         if (!elementWidth || !elementHeight) {
             completionHandler(std::nullopt, std::nullopt, false, nullptr);
             return;
         }
 
-        Rect rect = { { elementX.value(), elementY.value() }, { elementWidth.value(), elementHeight.value() } };
+        Rect rect = { elementX.value(), elementY.value(), elementWidth.value(), elementHeight.value() };
 
         auto isObscured = response.responseObject->getBoolean("isObscured"_s);
         if (!isObscured) {
@@ -1642,10 +1642,10 @@ void Session::getElementRect(const String& elementID, Function<void(CommandResul
                 return;
             }
             auto rectObject = JSON::Object::create();
-            rectObject->setInteger("x"_s, rect.value().origin.x);
-            rectObject->setInteger("y"_s, rect.value().origin.y);
-            rectObject->setInteger("width"_s, rect.value().size.width);
-            rectObject->setInteger("height"_s, rect.value().size.height);
+            rectObject->setDouble("x"_s, rect.value().x);
+            rectObject->setDouble("y"_s, rect.value().y);
+            rectObject->setDouble("width"_s, rect.value().width);
+            rectObject->setDouble("height"_s, rect.value().height);
             completionHandler(CommandResult::success(WTF::move(rectObject)));
         });
     });

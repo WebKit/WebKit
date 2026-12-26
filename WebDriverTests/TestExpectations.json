@@ -449,7 +449,7 @@
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
             },
             "test_can_scroll_from_viewport_by_amount": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/337588", "note": "Passes the fractional element rect y as the integer-only wheel deltaY"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
             },
             "test_can_scroll_from_viewport_with_offset_by_amount": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
@@ -542,7 +542,7 @@
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
             },
             "test_can_scroll_from_viewport_by_amount_with_wheel": {
-                "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
+                "expected": {"gtk": {"status": ["FAIL"], "bug": "webkit.org/b/337588", "note": "Passes the fractional element rect y as the integer-only wheel deltaY"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
             },
             "test_can_scroll_from_viewport_with_offset_by_amount_with_wheel": {
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/184967"}}
