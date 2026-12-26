@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async () => {
+    const url = "resources/nph-chunked-integrity-fetch.py";
+    const expected = "first-" + "a".repeat(32768) + "-second-" + "b".repeat(32768) + "-third";
+    const p1 = fetch(url, { integrity: "sha256-cA/oquj8EM4QwCCDIxdNyhs6wA1TdEA6CstCWm6Ue8k=" });
+    const p2 = fetch(url);
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    assert_equals(r1.status, 200);
+    assert_equals(r2.status, 200);
+    const [t1, t2] = await Promise.all([r1.text(), r2.text()]);
+    assert_equals(t1.length, expected.length, "SRI fetch should receive full body");
+    assert_equals(t2.length, expected.length, "reused fetch should receive all segments from finishLoading");
+    assert_true(t2.startsWith("first-"), "reused fetch should start with first chunk");
+    assert_true(t2.includes("-second-"), "reused fetch should include second chunk");
+    assert_true(t2.endsWith("-third"), "reused fetch should end with third chunk");
+}, "Reusing an in-flight SRI chunked fetch delivers all segments in finishLoading");
+</script>

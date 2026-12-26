@@ -49,14 +49,6 @@ CachedRawResource::CachedRawResource(CachedResourceRequest&& request, Type type,
     ASSERT(isMainOrMediaOrIconOrRawResource());
 }
 
-std::optional<SharedBufferDataView> CachedRawResource::calculateIncrementalDataChunk(const FragmentedSharedBuffer& data) const
-{
-    size_t previousDataLength = encodedSize();
-    if (data.size() <= previousDataLength)
-        return std::nullopt;
-    return data.getSomeData(previousDataLength);
-}
-
 void CachedRawResource::updateBuffer(const FragmentedSharedBuffer& data)
 {
     // Skip any updateBuffers triggered from nested runloops. We'll have the complete buffer in finishLoading.
@@ -73,15 +65,7 @@ void CachedRawResource::updateBuffer(const FragmentedSharedBuffer& data)
     m_data = const_cast<FragmentedSharedBuffer*>(&data);
 
     // Notify clients only of the newly appended content since the last run.
-    auto previousDataSize = encodedSize();
-    while (data.size() > previousDataSize) {
-        auto incrementalData = data.getSomeData(previousDataSize);
-        previousDataSize += incrementalData.size();
-
-        SetForScope notifyScope(m_inIncrementalDataNotify, true);
-        notifyClientsDataWasReceived(incrementalData.createSharedBuffer());
-    }
-    setEncodedSize(data.size());
+    notifyClientsIncrementalData(data);
 
     if (dataBufferingPolicy() == DataBufferingPolicy::DoNotBufferData) {
         if (RefPtr loader = m_loader)
@@ -115,12 +99,8 @@ void CachedRawResource::finishLoading(const FragmentedSharedBuffer* data, const 
     DataBufferingPolicy dataBufferingPolicy = this->dataBufferingPolicy();
     if (dataBufferingPolicy == DataBufferingPolicy::BufferData) {
         m_data = const_cast<FragmentedSharedBuffer*>(data);
-        if (data) {
-            if (auto incrementalData = calculateIncrementalDataChunk(*data)) {
-                setEncodedSize(data->size());
-                notifyClientsDataWasReceived(incrementalData->createSharedBuffer());
-            }
-        }
+        if (data)
+            notifyClientsIncrementalData(*data);
     }
 
 #if USE(QUICK_LOOK)
@@ -132,6 +112,20 @@ void CachedRawResource::finishLoading(const FragmentedSharedBuffer* data, const 
         if (RefPtr loader = m_loader)
             loader->setDataBufferingPolicy(DataBufferingPolicy::DoNotBufferData);
         clear();
+    }
+}
+
+void CachedRawResource::notifyClientsIncrementalData(const FragmentedSharedBuffer& data)
+{
+    Ref protectedData { data };
+    auto previousDataSize = encodedSize();
+    while (data.size() > previousDataSize) {
+        auto incrementalData = data.getSomeData(previousDataSize);
+        previousDataSize += incrementalData.size();
+        setEncodedSize(previousDataSize);
+
+        SetForScope notifyScope(m_inIncrementalDataNotify, true);
+        notifyClientsDataWasReceived(incrementalData.createSharedBuffer());
     }
 }
 
