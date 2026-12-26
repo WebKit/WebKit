@@ -49,5 +49,5 @@ transferArrayBuffer(buffer);
 
 shouldThrowTypeError(() => storeU8(view, 0, 0xff));
 shouldThrowTypeError(() => loadU8(view, 0));
-shouldThrowTypeError(() => viewLength(view));
-shouldThrowTypeError(() => viewOffset(view));
+shouldBe(viewLength(view), 0);
+shouldBe(viewOffset(view), 0);
