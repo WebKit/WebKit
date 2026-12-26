@@ -47,8 +47,6 @@ imported/w3c/web-platform-tests/css/compositing/mix-blend-mode/mix-blend-mode-st
 imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-superellipse-negative-100.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-color/t32-opacity-offscreen-multiple-boxes-1-c.xht [ Pass ]
 imported/w3c/web-platform-tests/css/css-color/t32-opacity-offscreen-multiple-boxes-2-c.xht [ Pass ]
-imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-082.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-contain/content-visibility/scrollIntoView-with-focus-target-with-contents-hidden.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-rect-003.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-round-zero-size.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-xywh-003.html [ Pass ]

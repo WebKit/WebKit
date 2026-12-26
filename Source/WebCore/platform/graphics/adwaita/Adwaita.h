@@ -121,7 +121,7 @@ constexpr auto spinButtonBackgroundPressedColorDark = SRGBA<uint8_t> { 255, 255,
 enum class PaintRounded : bool { No, Yes };
 void paintFocus(GraphicsContext&, const FloatRect&, int offset, const Color&, PaintRounded = PaintRounded::No);
 void paintFocus(GraphicsContext&, const Path&, const Color&);
-void paintFocus(GraphicsContext&, const Vector<FloatRect>&, const Color&, PaintRounded = PaintRounded::No);
+void paintFocus(GraphicsContext&, const Vector<FloatRect>&, const Color&);
 
 enum class ArrowDirection { Up, Down };
 void paintArrow(GraphicsContext&, const FloatRect&, ArrowDirection, bool useDarkAppearance);
