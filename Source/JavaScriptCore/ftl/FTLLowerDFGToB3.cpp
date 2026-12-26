@@ -3573,7 +3573,24 @@ private:
     {
         JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
         if (m_node->child1().useKind() == DoubleRepUse) {
-            setDouble(m_out.doubleUnary(m_node->arithUnaryType(), lowDouble(m_node->child1())));
+            LValue argument = lowDouble(m_node->child1());
+            Arith::UnaryType type = m_node->arithUnaryType();
+            if (type == Arith::UnaryType::Cos || type == Arith::UnaryType::Sin) {
+                LBasicBlock slowCase = m_out.newBlock();
+                LBasicBlock continuation = m_out.newBlock();
+
+                ValueFromBlock zeroResult = m_out.anchor(type == Arith::UnaryType::Cos ? m_out.constDouble(1.0) : argument);
+                m_out.branch(m_out.doubleEqual(argument, m_out.constDouble(0.0)), unsure(continuation), unsure(slowCase));
+
+                LBasicBlock lastNext = m_out.appendTo(slowCase, continuation);
+                ValueFromBlock slowResult = m_out.anchor(m_out.doubleUnary(type, argument));
+                m_out.jump(continuation);
+
+                m_out.appendTo(continuation, lastNext);
+                setDouble(m_out.phi(Double, zeroResult, slowResult));
+                return;
+            }
+            setDouble(m_out.doubleUnary(type, argument));
             return;
         }
         LValue argument = lowJSValue(m_node->child1());

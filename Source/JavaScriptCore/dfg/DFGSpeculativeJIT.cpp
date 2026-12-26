@@ -6399,7 +6399,35 @@ void SpeculativeJIT::compileArithRounding(Node* node)
 
 void SpeculativeJIT::compileArithUnary(Node* node)
 {
-    compileArithDoubleUnaryOp(node, arithUnaryFunction(node->arithUnaryType()), arithUnaryOperation(node->arithUnaryType()));
+    Arith::UnaryType type = node->arithUnaryType();
+    if (node->child1().useKind() == DoubleRepUse && (type == Arith::UnaryType::Cos || type == Arith::UnaryType::Sin)) {
+        SpeculateDoubleOperand op1(this, node->child1());
+        FPRReg op1FPR = op1.fpr();
+#if CPU(ARM64)
+        FPRTemporary result(this, op1);
+        FPRReg resultFPR = result.fpr();
+
+        op1.use();
+
+        Jump notZero = branchDoubleWithZero(DoubleNotEqualOrUnordered, op1FPR);
+#else
+        FPRTemporary result(this);
+        FPRReg resultFPR = result.fpr();
+
+        op1.use();
+
+        moveZeroToDouble(resultFPR);
+        Jump notZero = branchDouble(DoubleNotEqualOrUnordered, op1FPR, resultFPR);
+#endif
+        if (type == Arith::UnaryType::Cos)
+            move64ToDouble(TrustedImm64(std::bit_cast<uint64_t>(1.0)), resultFPR);
+        else
+            moveDouble(op1FPR, resultFPR);
+        addSlowPathGenerator(slowPathCall(notZero, this, arithUnaryFunction(type), NeedToSpill, ExceptionCheckRequirement::CheckNotNeeded, resultFPR, op1FPR));
+        doubleResult(resultFPR, node, UseChildrenCalledExplicitly);
+        return;
+    }
+    compileArithDoubleUnaryOp(node, arithUnaryFunction(type), arithUnaryOperation(type));
 }
 
 void SpeculativeJIT::compileArithSqrt(Node* node)
