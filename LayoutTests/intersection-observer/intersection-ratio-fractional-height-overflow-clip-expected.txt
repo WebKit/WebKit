@@ -1,0 +1,5 @@
+
+PASS Fully visible target flush with the bottom of an overflow:hidden container with a fractional height (a) has an intersectionRatio of 1
+PASS Fully visible target flush with the bottom of an overflow:hidden container with a fractional height (b) has an intersectionRatio of 1
+PASS Fully visible target flush with the bottom of an overflow:hidden container with a fractional height (c) has an intersectionRatio of 1
+
