@@ -108,7 +108,6 @@ public:
 
     // Convenience functions
     bool touchMove() const { return move() && touchEvent(); }
-    bool touchRelease() const { return release() && touchEvent(); }
 
     OptionSet<Type> type() const { return m_type; }
 

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<style>
+#frame, #target {
+    position: absolute;
+    left: 50px;
+    width: 200px;
+    height: 100px;
+    border: none;
+}
+#frame {
+    top: 50px;
+}
+#target {
+    top: 200px;
+}
+</style>
+</head>
+<body>
+<iframe id="frame" srcdoc="<body style='margin: 0'><div id='inner' style='width: 200px; height: 100px'></div></body>"></iframe>
+<div id="target"></div>
+<div id="console"></div>
+<script>
+description("Tests that the end of a touch in a frame whose document does not listen to touches unsets :active in the frame, also when the mouse moved out of the frame during the touch. A second touch, outside the frame, reads the state.");
+window.jsTestIsAsync = true;
+
+let state;
+
+// Touches the frame, moves the mouse below the target during the touch if asked, and ends the touch. Then a touch on
+// the target reads the state.
+async function touchFrame(moveMouse)
+{
+    const inner = frame.contentDocument.getElementById("inner");
+    const touched = new Promise(resolve => target.addEventListener("touchstart", () => {
+        state = `frame active ${frame.matches(":active")}, inner active ${inner.matches(":active")}, target active ${target.matches(":active")}`;
+        resolve();
+    }, { once: true }));
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(150, 100);
+    await eventSender.asyncTouchStart();
+    if (moveMouse)
+        eventSender.mouseMoveTo(150, 350);
+    eventSender.cancelTouchPoint(0);
+    await eventSender.asyncTouchCancel();
+
+    eventSender.clearTouchPoints();
+    eventSender.addTouchPoint(150, 250);
+    await eventSender.asyncTouchStart();
+    await touched;
+    eventSender.cancelTouchPoint(0);
+    await eventSender.asyncTouchCancel();
+}
+
+addEventListener("load", async () => {
+    // Touches reach only pages that listen to them, also over the frame.
+    document.addEventListener("touchstart", () => { });
+    await UIHelper.renderingUpdate();
+
+    await touchFrame(false);
+    shouldBeEqualToString("state", "frame active false, inner active false, target active true");
+
+    await touchFrame(true);
+    shouldBeEqualToString("state", "frame active false, inner active false, target active true");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>
