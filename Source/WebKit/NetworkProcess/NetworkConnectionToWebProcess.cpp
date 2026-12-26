@@ -1255,6 +1255,10 @@ bool NetworkConnectionToWebProcess::hostsDomain(const RegistrableDomain& domain)
 // unless it is a file URL accessing cookies for another URL without a registrable domain.
 static bool allowsCookieAccess(const URL& firstParty, const URL& url)
 {
+    // An invalid URL has no registrable domain to check, and it converts to a null platform URL.
+    if (!url.isValid())
+        return false;
+
     if (!RegistrableDomain(firstParty).isEmpty())
         return true;
 

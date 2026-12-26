@@ -1,0 +1,30 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true CookieStoreAPIEnabled=true ] -->
+<p>This test passes if WebKit does not crash.</p>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+window.addEventListener('load', async () => {
+    if (!window.IPC)
+        return testRunner?.notifyDone();
+
+    const { CoreIPC } = await import('./coreipc.js');
+    const sendQuery = (isSameSite, urlString) => new Promise(resolve => {
+        CoreIPC.Networking.NetworkConnectionToWebProcess.CookiesForDOMAsync(0, {
+            firstParty: { stringCopy: location.href },
+            sameSiteInfo: { isSameSite, isTopSite: false, isSafeHTTPMethod: true },
+            url: { stringCopy: urlString },
+            frameID: {},
+            includeSecureCookies: 1,
+            options: { name: '', url: location.href },
+            webPageProxyID: {}
+        }, resolve);
+    });
+
+    await sendQuery(false, 'A');
+    await sendQuery(true, 'A');
+    await sendQuery(false, '');
+    await sendQuery(false, null);
+    testRunner?.notifyDone();
+});
+</script>
