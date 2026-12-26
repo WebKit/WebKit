@@ -566,8 +566,8 @@ String buildVariationSettings(FT_Face face, const FontDescription& fontDescripti
     float weight = fontSelectionRequest.weight;
     float width = fontSelectionRequest.width;
     float slope = fontSelectionRequest.slope.value_or(normalItalicValue());
-    auto fontStyleAxis = fontDescription.fontStyleAxis();
-    
+    auto fontStyleAxis = variationStyleAxis(fontDescription, fontCreationContext.fontFaceCapabilities());
+
     if (auto weightValue = fontCreationContext.fontFaceCapabilities().weight)
         weight = std::max(std::min(weight, static_cast<float>(weightValue->maximum)), static_cast<float>(weightValue->minimum));
     if (auto widthValue = fontCreationContext.fontFaceCapabilities().width)
@@ -580,7 +580,7 @@ String buildVariationSettings(FT_Face face, const FontDescription& fontDescripti
     if (fontStyleAxis == FontStyleAxis::ital)
         variationsToBeApplied.set(FontVariationAxisTag::ital, 1);
     else
-        variationsToBeApplied.set(FontVariationAxisTag::slnt, slope);
+        variationsToBeApplied.set(FontVariationAxisTag::slnt, -slope); // The 'slnt' axis is positive counter-clockwise; a CSS oblique angle is positive clockwise.
 
     auto applyVariation = [&](const FontTag& tag, float value) {
         auto iterator = defaultValues.find(tag);
