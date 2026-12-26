@@ -33,6 +33,7 @@
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "InstanceMethodSwizzler.h"
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
@@ -232,10 +233,13 @@ public:
             { "/telephone-number-at-left.html"_s, html("<body style='margin:0'><span id='phone' style='position:absolute; left:4px; top:10px; font:20px Helvetica; white-space:nowrap'>408-996-1010</span></body>"_s) },
             { "/tall-telephone-number.html"_s, html("<body style='margin:0; font:20px Helvetica'><p style='margin:100px'>Call <span id='phone'>408-996-1010</span> today</p><div style='height:1000px'></div></body>"_s) },
             { "/text.html"_s, html("<body style='margin:0; font:20px Helvetica'><p style='margin:40px'>No telephone number here</p></body>"_s) },
-        }, [](WKWebViewConfiguration *configuration) {
-            [[configuration preferences] _setTelephoneNumberDetectionIsEnabled:YES];
-            [configuration _setServiceControlsEnabled:YES];
         });
+    }
+
+    void adjustConfiguration(WKWebViewConfiguration *configuration) override
+    {
+        [[configuration preferences] _setTelephoneNumberDetectionIsEnabled:YES];
+        [configuration _setServiceControlsEnabled:YES];
     }
 
     CGRect telephoneNumberRect(WKFrameInfo *frame, CGPoint frameContentOrigin)
@@ -329,7 +333,7 @@ public:
         CGPoint location { CGPointZero };
     };
 
-    std::optional<Menu> clickButton(CGPoint pointOverButton)
+    std::optional<Menu> presentedMenu(NOESCAPE const Function<void()>& trigger, Seconds timeout)
     {
         Class highlightDelegateClass { NSClassFromString(@"WKEmptyPresenterHighlightDelegate") };
         EXPECT_NOT_NULL(highlightDelegateClass);
@@ -359,10 +363,17 @@ public:
             })
         };
 
-        click(pointOverButton);
-        if (!TestWebKitAPI::Util::runFor(&didShowMenu, 5_s))
+        trigger();
+        if (!TestWebKitAPI::Util::runFor(&didShowMenu, timeout))
             return std::nullopt;
         return menu;
+    }
+
+    std::optional<Menu> clickButton(CGPoint pointOverButton)
+    {
+        return presentedMenu([this, pointOverButton] {
+            click(pointOverButton);
+        }, 5_s);
     }
 
     void clickButtonAndExpectMenu(CGPoint pointOverButton, CGRect telephoneNumberRect)
@@ -1051,6 +1062,59 @@ TEST_P(SelectionServicesInSubframe, ButtonIsNotShownForSubframeSelectionAfterSel
 }
 
 INSTANTIATE_TEST_SUITE_P(DataDetection, SelectionServicesInSubframe, testing::ValuesIn(siteIsolationParams), &SelectionServicesInSubframe::testNameGenerator);
+
+#if ENABLE(IPC_TESTING_API)
+
+class TelephoneNumberMenuRequestFromSubframe : public TelephoneNumberInSubframe {
+public:
+    void adjustConfiguration(WKWebViewConfiguration *configuration) override
+    {
+        TelephoneNumberInSubframe::adjustConfiguration(configuration);
+        setFeatureEnabled(configuration, @"IPCTestingAPIEnabled", true);
+        setFeatureEnabled(configuration, @"IgnoreInvalidMessageWhenIPCTestingAPIEnabled", true);
+    }
+
+    RetainPtr<NSString> requestMenu(TestWKWebView *senderWebView, WKFrameInfo *sender, NSString *pageID)
+    {
+        return [senderWebView stringByEvaluatingJavaScript:[NSString stringWithFormat:@"(() => {"
+            "  IPC.sendMessage('UI', BigInt('%@'), IPC.messages.WebPageProxy_ShowTelephoneNumberMenu.name, ["
+            "    { type: 'String', value: '408-996-1010' },"
+            "    { type: 'IntPoint', x: 20, y: 20 },"
+            "    { type: 'IntRect', x: 10, y: 10, width: 120, height: 20 },"
+            "  ]);"
+            "  const reply = IPC.sendSyncMessage('UI', 0, IPC.messages.WebProcessProxy_TakeInvalidMessageStringForTesting.name, 1000, []);"
+            "  return reply ? (reply.arguments && reply.arguments[0] ? reply.arguments[0].value : '') : '<no reply>';"
+            "})()", pageID] inFrame:sender];
+    }
+};
+
+TEST_P(TelephoneNumberMenuRequestFromSubframe, RequestFromProcessWithNoFrameInPageShowsNoMenu)
+{
+    load(@"/main");
+    RetainPtr frame { [webView firstChildFrame] };
+    ASSERT_NE(frame.get()._processIdentifier, [webView _webProcessIdentifier]);
+    RetainPtr pageID { [webView stringByEvaluatingJavaScript:@"String(IPC.pageID)" inFrame:frame] };
+
+    RetainPtr<NSString> invalidMessage;
+    auto menu { presentedMenu([this, &invalidMessage, &frame, &pageID] {
+        invalidMessage = requestMenu(webView, frame, pageID);
+    }, 0_s) };
+    ASSERT_TRUE(menu.has_value());
+    EXPECT_WK_STREQ(@"", invalidMessage);
+    EXPECT_EQ(menu->location.x, 20);
+    EXPECT_EQ(menu->location.y, 20);
+
+    RetainPtr popupFrame { removeSubframeKeepingItsProcessInPopup() };
+    ASSERT_NOT_NULL(popupFrame);
+    EXPECT_FALSE(presentedMenu([this, &invalidMessage, &popupFrame, &pageID] {
+        invalidMessage = requestMenu(popup, popupFrame, pageID);
+    }, 0_s).has_value());
+    EXPECT_WK_STREQ(@"", invalidMessage);
+}
+
+INSTANTIATE_TEST_SUITE_P(DataDetection, TelephoneNumberMenuRequestFromSubframe, testing::ValuesIn(crossOriginWithSiteIsolationParams), &TelephoneNumberMenuRequestFromSubframe::testNameGenerator);
+
+#endif // ENABLE(IPC_TESTING_API)
 
 } // namespace TestWebKitAPI
 

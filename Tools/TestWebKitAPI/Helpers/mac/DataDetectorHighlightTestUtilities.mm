@@ -30,7 +30,9 @@
 
 #import "Helpers/Utilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/_WKFrameTreeNode.h>
 #import <wtf/Function.h>
 #import <wtf/text/MakeString.h>
@@ -167,13 +169,13 @@ HTTPResponse DataDetectorInSubframeTest::html(const String& body)
     return HTTPResponse { { { "Content-Type"_s, "text/html"_s } }, body };
 }
 
-void DataDetectorInSubframeTest::setUpWebView(std::initializer_list<std::pair<String, HTTPResponse>> routes, NOESCAPE const Function<void(WKWebViewConfiguration *)>& configure)
+void DataDetectorInSubframeTest::setUpWebView(std::initializer_list<std::pair<String, HTTPResponse>> routes)
 {
     server = makeUnique<HTTPServer>(routes, HTTPServer::Protocol::HttpsProxy);
 
     RetainPtr configuration { [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES] };
     [configuration setWebsiteDataStore:[server->httpsProxyConfiguration() websiteDataStore]];
-    configure(configuration);
+    adjustConfiguration(configuration);
     GetParam().applyTo(configuration);
 
     navigationDelegate = adoptNS([TestNavigationDelegate new]);
@@ -236,6 +238,37 @@ bool DataDetectorInSubframeTest::scrollTo(WKFrameInfo *frame, int scrollY)
     }) };
     [webView waitForNextPresentationUpdate];
     return scrolled;
+}
+
+RetainPtr<WKFrameInfo> DataDetectorInSubframeTest::removeSubframeKeepingItsProcessInPopup()
+{
+    RetainPtr subframe { [webView firstChildFrame] };
+
+    openerUIDelegate = adoptNS([TestUIDelegate new]);
+    [openerUIDelegate setCreateWebViewWithConfiguration:^(WKWebViewConfiguration *configuration, WKNavigationAction *, WKWindowFeatures *) {
+        popupNavigationDelegate = adoptNS([TestNavigationDelegate new]);
+        [popupNavigationDelegate allowAnyTLSCertificate];
+        popup = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 1000, 600) configuration:configuration]);
+        [popup setNavigationDelegate:popupNavigationDelegate];
+        return popup.get();
+    }];
+    [webView setUIDelegate:openerUIDelegate];
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"!!window.open(location.href)"] boolValue]);
+    while (!popup)
+        Util::spinRunLoop();
+    [popupNavigationDelegate waitForDidFinishNavigation];
+
+    RetainPtr popupSubframe { [popup firstChildFrame] };
+    if (popupSubframe.get()._processIdentifier != subframe.get()._processIdentifier) {
+        ADD_FAILURE() << "The popup's subframe is in another process than the subframe it replaces.";
+        return nil;
+    }
+
+    [webView objectByEvaluatingJavaScript:@"document.querySelector('iframe').remove(); true"];
+    EXPECT_TRUE(Util::waitFor([this] {
+        return ![webView firstChildFrame];
+    }));
+    return popupSubframe;
 }
 
 std::string DataDetectorInSubframeTest::testNameGenerator(testing::TestParamInfo<SiteIsolationParams> info)
