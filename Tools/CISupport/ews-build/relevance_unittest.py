@@ -713,6 +713,7 @@ class TestWebKitPyTestsRelevance(RelevanceTestCase):
             'Tools/Scripts/test-webkitpy',
             'Tools/Scripts/hooks/prepare-commit-msg', 'Tools/Scripts/hooks/pre-commit', 'Tools/Scripts/hooks/pre-push',
             'Tools/Scripts/swift/__init__.py',
+            'Tools/WebKitTestRunner/ios/TestControllerIOS.mm',
         ]:
             self.assertRelevant(f'+++ {file_name}')
             self.assertRelevant(f'--- {file_name}')
@@ -721,6 +722,7 @@ class TestWebKitPyTestsRelevance(RelevanceTestCase):
         for file_name in [
             'Tools/Scripts/test-webkitperl', 'Tools/Scripts/test-webkitpy-extra', 'Tools/Scripts/run-webkit-tests',
             'Tools/Scripts/webkitperl/FeatureList.pm', 'Tools/Scripts/hooks-extra/foo', 'Tools/Scripts/swift-extra/foo',
+            'Tools/WebKitTestRunner/ios/TestControllerIOS.h', 'Tools/WebKitTestRunner/mac/TestControllerMac.mm',
         ]:
             self.assertIrrelevant(f'+++ {file_name}')
 
