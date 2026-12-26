@@ -472,6 +472,16 @@ void DocumentLoader::notifyFinished(CachedResource& resource, const NetworkLoadM
         return;
     }
 
+    if (m_mainResource->type() == CachedResource::Type::MainResourcePrefetch
+        && !m_mainResource->wasCanceled()
+        && !m_committed
+        && !m_isStopping
+        && loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::No) {
+        m_prefetchResponseFailed = true;
+        finishedLoading();
+        return;
+    }
+
     if (m_request.cachePolicy() == ResourceRequestCachePolicy::ReturnCacheDataDontLoad && !m_mainResource->wasCanceled()) {
         protect(frameLoader())->retryAfterFailedCacheOnlyMainResourceLoad();
         return;
@@ -494,6 +504,8 @@ void DocumentLoader::finishedLoading()
         request.setCachePolicy(ResourceRequestCachePolicy::DoNotUseAnyCache);
         request.removeHTTPHeaderField(HTTPHeaderName::SecPurpose);
         request.removeHTTPHeaderField(HTTPHeaderName::SecSpeculationTags);
+        if (RefPtr mainResource = m_mainResource)
+            MemoryCache::singleton().remove(*mainResource);
         if (RefPtr page = frame->page()) {
             if (RefPtr resource = MemoryCache::singleton().resourceForRequest(ResourceRequest { URL { request.url() } }, page->sessionID()))
                 MemoryCache::singleton().remove(*resource);
@@ -504,6 +516,8 @@ void DocumentLoader::finishedLoading()
         frameLoadRequest.setShouldTreatAsContinuingLoad(ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted);
         if (auto navigationID = takeNavigationID())
             frameLoadRequest.setNavigationID(*navigationID);
+        clearMainResource();
+        clearMainResourceLoader();
         frame->loader().load(WTF::move(frameLoadRequest));
         return;
     }
