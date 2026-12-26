@@ -3453,6 +3453,12 @@ ALWAYS_INLINE static JSValue getByVal(JSGlobalObject* globalObject, CallFrame* c
         }
     }
 
+    if (subscript.isSymbol()) {
+        auto propertyName = asSymbol(subscript)->privateName();
+        ASSERT(callFrame->bytecodeIndex() != BytecodeIndex(0));
+        RELEASE_AND_RETURN(scope, baseValue.get(globalObject, propertyName.data));
+    }
+
     baseValue.requireObjectCoercible(globalObject);
     RETURN_IF_EXCEPTION(scope, JSValue());
     auto propertyKey = subscript.toPropertyKey(globalObject);
@@ -3593,6 +3599,11 @@ ALWAYS_INLINE static JSValue getByValWithThis(JSGlobalObject* globalObject, Call
             if (auto* array = dynamicDowncast<JSArray>(baseValue.asCell()); array && array->definitelyNegativeOneMiss()) [[likely]]
                 return jsUndefined();
         }
+    }
+
+    if (subscript.isSymbol()) {
+        auto propertyName = asSymbol(subscript)->privateName();
+        RELEASE_AND_RETURN(scope, baseValue.get(globalObject, propertyName.data, slot));
     }
 
     baseValue.requireObjectCoercible(globalObject);
