@@ -295,7 +295,7 @@ private:
         Vector<Entry> entries;
     };
     RefPtr<IndirectDeviceLostChecks> m_indirectDeviceLostChecks;
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRenderPassEncoder, derefRenderPassEncoder);
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRenderPassEncoder, derefRenderPassEncoder) SWIFT_PRIVATE_FILEID("WebGPU/RenderPassEncoder.swift");
 
 } // namespace WebGPU::Metal
 

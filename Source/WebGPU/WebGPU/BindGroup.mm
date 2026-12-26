@@ -31,10 +31,17 @@
 #import "Buffer.h"
 #import "Device.h"
 #import "ExternalTexture.h"
+#import "HardwareCapabilities.h"
 #import "MetalSPI.h"
 #import "RenderBundle.h"
 #import "Sampler.h"
 #import "TextureView.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <dlfcn.h>
 #import <ranges>
 #import <wtf/Borrow.h>
@@ -1833,6 +1840,10 @@ bool BindGroup::allowedUsage(const OptionSet<BindGroupEntryUsage>& allowedUsage)
 
 NSString* BindGroup::usageName(const OptionSet<BindGroupEntryUsage>& allowedUsage)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::bindGroupUsageName(static_cast<uint32_t>(allowedUsage.toRaw()));
+#endif
     NSString* result = @"";
     if (allowedUsage & BindGroupEntryUsage::Input)
         result = [result stringByAppendingString:@"Input "];

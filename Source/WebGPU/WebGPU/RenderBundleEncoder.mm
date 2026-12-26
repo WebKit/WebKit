@@ -31,9 +31,16 @@
 #import "BindableResource.h"
 #import "Buffer.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "IsValidToUseWith.h"
 #import "RenderBundle.h"
 #import "RenderPipeline.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <wtf/Borrow.h>
 #import <wtf/IndexedRange.h>
 #import <wtf/SetForScope.h>
@@ -592,6 +599,27 @@ void RenderBundleEncoder::setBindGroup(uint32_t groupIndex, const WebGPU::BindGr
 void RenderBundleEncoder::setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data)
 {
     RETURN_IF_FINISHED();
+
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        if (NSString* error = WebGPU::renderBundleEncoderValidateSetImmediates(this, rangeOffset, data.size())) {
+            makeInvalid(error);
+            return;
+        }
+        if (data.size()) {
+            memcpySpan(std::span { m_immediateData }.subspan(rangeOffset, data.size()), data);
+            for (size_t slot = rangeOffset / 4, endSlot = (static_cast<uint64_t>(rangeOffset) + data.size()) / 4; slot < endSlot; ++slot)
+                m_setImmediateSlots |= (1ull << slot);
+        }
+        if (!replayingCommands()) {
+            recordCommand([rangeOffset, ownedData = Vector<uint8_t> { data }, protectedThis = protect(*this)] {
+                protectedThis->setImmediates(rangeOffset, borrow(ownedData)->span());
+                return false;
+            });
+        }
+        return;
+    }
+#endif
 
     auto endOffset = checkedSum<uint64_t>(rangeOffset, data.size());
     if ((rangeOffset % 4) || (data.size() % 4) || endOffset.hasOverflowed() || endOffset.value() > m_device->limits().maxImmediateSize) {

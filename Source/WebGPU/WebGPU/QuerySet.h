@@ -57,6 +57,7 @@ public:
     struct CounterSampleBuffer {
         id<MTLCounterSampleBuffer> buffer { nil }; // Safety: ARC retains this pointer
         uint32_t offset { 0 };
+        bool allocatedInSwiftPool { false };
     } SWIFT_SELF_CONTAINED;
 
     static Ref<QuerySet> create(id<MTLBuffer> visibilityBuffer, uint32_t count, WebGPU::QueryType type, Device& device)
@@ -66,6 +67,10 @@ public:
     static Ref<QuerySet> create(CounterSampleBuffer&& counterSampleBuffer, uint32_t count, WebGPU::QueryType type, Device& device)
     {
         return adoptRef(*new QuerySet(WTF::move(counterSampleBuffer), count, type, device));
+    }
+    static Ref<QuerySet> createWithCounterSampleBuffer(CounterSampleBuffer counterSampleBuffer, uint32_t count, WebGPU::QueryType type, Device& device)
+    {
+        return create(WTF::move(counterSampleBuffer), count, type, device);
     }
     static Ref<QuerySet> createInvalid(Device& device)
     {
@@ -89,6 +94,8 @@ public:
     NODELETE CounterSampleBuffer counterSampleBufferWithOffset() const;
 
     void setCommandEncoder(CommandEncoder&) const;
+    void invalidateCommandEncoders() const;
+    void trackInCommandEncoder(CommandEncoder&) const;
     NODELETE bool isDestroyed() const;
     NODELETE bool isSlotWritten(uint32_t slot) const { return m_writtenSlots.get(slot); }
     void markSlotWritten(uint32_t slot) const
@@ -98,6 +105,7 @@ public:
     }
     void writeCPUTimestamp(uint32_t queryIndex) const;
     static void destroyQuerySet(const QuerySet&);
+    static void destroyCppCounterSampleBuffer(id<MTLCounterSampleBuffer>, uint32_t offset, uint32_t count);
     static CounterSampleBuffer counterSampleBufferWithOffsetForDevice(size_t, const Device&);
     static void createContainersIfNeeded();
 
@@ -130,7 +138,7 @@ private:
     static Lock querySetLock;
     static std::unique_ptr<Vector<id<MTLCounterSampleBuffer>>> m_counterSampleBuffers WTF_GUARDED_BY_LOCK(querySetLock);
     static std::unique_ptr<Vector<RangeSet<Range<uint32_t>>>> m_counterSampleBufferFreeRanges WTF_GUARDED_BY_LOCK(querySetLock);
-} SWIFT_SHARED_REFERENCE(refQuerySet, derefQuerySet) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+} SWIFT_SHARED_REFERENCE(refQuerySet, derefQuerySet) SWIFT_PRIVATE_FILEID("WebGPU/QuerySet.swift") SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebGPU::Metal
 
