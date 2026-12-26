@@ -172,8 +172,13 @@ private:
     friend UnfragmentedBoxIterator rootBoxFor(const RenderBox&);
     friend BoxIterator inlineBoxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
 
+    friend TypedBoxIterator<TableSectionBox> boxFor(const RenderTableSection&);
+    friend TypedBoxIterator<TableRowBox> boxFor(const RenderTableRow&);
+    friend TypedBoxIterator<TableCellBox> boxFor(const RenderTableCell&);
+
     explicit BoxIterator(const RenderBox& parent);
     static BoxIterator withoutSiblings(const RenderBox& parent, const RenderBoxModelObject&);
+    static BoxIterator inTreeOrder(const RenderBox& parent, const RenderBox&);
 
     enum class Direction : bool { Forward, Backward };
     // Moves to the first item that is still there, starting from the index.
