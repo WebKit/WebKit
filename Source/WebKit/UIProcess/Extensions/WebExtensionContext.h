@@ -834,6 +834,7 @@ private:
     void saveBackgroundPageListenersToStorage();
 
     void performTasksAfterBackgroundContentLoads();
+    void didFailToLoadBackgroundContent(RefPtr<API::Error>&& underlyingError);
 
 #ifdef NDEBUG
     // This is method is a no-op in release builds since it has a performance impact with little benefit to release builds.
