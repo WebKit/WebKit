@@ -54,6 +54,7 @@ from webkitpy.style.checker import StyleProcessorConfiguration
 from webkitpy.style.checkers.basexcconfig import BaseXcconfigChecker
 from webkitpy.style.checkers.api_test_blocklist import APITestBlocklistChecker
 from webkitpy.style.checkers.changelog import ChangeLogChecker
+from webkitpy.style.checkers.commit_message import TEST_EXPLANATION_FORMATS
 from webkitpy.style.checkers.cpp import CppChecker
 from webkitpy.style.checkers.deprecated_js_test_includes import DeprecatedJSTestIncludesChecker
 from webkitpy.style.checkers.js import JSChecker
@@ -795,6 +796,39 @@ class StyleProcessor_EndToEndTest(LoggingTestCase):
         expected_messages = ['foo.txt(2): error: [whitespace/tab]  '
                              'Line contains tab character.\n']
         self.assertLog(expected_messages)
+
+    def _commit_message_processor(self, filter_rules=None):
+        configuration = StyleProcessorConfiguration(
+            filter_configuration=FilterConfiguration(base_rules=filter_rules or []),
+            max_reports_per_category={},
+            min_confidence=3,
+            output_format="vs7",
+            commit_queue=False)
+        return StyleProcessor(configuration)
+
+    def test_process_commit_message(self):
+        processor = self._commit_message_processor()
+        processor.process_commit_message('0123456789abcdef0123', 'Fix a crash\n\nNo new tests.\n', ['Source/WebCore/dom/Element.cpp'])
+
+        self.assertEqual(processor.error_count, 1)
+        self.assertLog(["commit 0123456789ab(3): error: [commitmessage/tests]  "
+                        "'No new tests' doesn't say why. If the change has no behavior change, say \"No behavior change.\" "
+                        "If a test isn't possible, say why: \"No new tests: <reason>\".\n\n"
+                        + TEST_EXPLANATION_FORMATS + "\n"])
+
+    def test_process_commit_message_with_explanation(self):
+        processor = self._commit_message_processor()
+        processor.process_commit_message('0123456789abcdef0123', 'Rename Foo to Bar\n\nNo behavior change.\n', ['Source/WebCore/dom/Element.cpp'])
+
+        self.assertEqual(processor.error_count, 0)
+        self.assertLog([])
+
+    def test_process_commit_message_filtered(self):
+        processor = self._commit_message_processor(filter_rules=['-commitmessage'])
+        processor.process_commit_message('0123456789abcdef0123', 'Fix a crash\n', ['Source/WebCore/dom/Element.cpp'])
+
+        self.assertEqual(processor.error_count, 0)
+        self.assertLog([])
 
 
 class StyleProcessor_CodeCoverageTest(LoggingTestCase):

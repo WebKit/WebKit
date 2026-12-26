@@ -33,7 +33,8 @@ from webkitpy.common.system.logtesting import LogTesting
 from webkitpy.style.checker import ANSIColor
 from webkitpy.style.checker import StyleProcessor
 from webkitpy.style.filereader import TextFileReader
-from webkitpy.style.main import change_directory
+from webkitpy.common.checkout.scm.scm_mock import MockSCM
+from webkitpy.style.main import CheckWebKitStyle, change_directory
 
 from webkitcorepy import OutputCapture
 
@@ -245,3 +246,37 @@ class ExpectationLinterInStyleCheckerTest(unittest.TestCase):
         self.assertEqual(captured.stdout.getvalue(), '')
         self.assertEqual(captured.stderr.getvalue(), '')
         self.assertEqual(captured.root.log.getvalue(), '')
+
+
+class CommitMessageCheckTest(unittest.TestCase):
+    """Tests that check-webkit-style checks the message of each commit it checks."""
+
+    class RecordingProcessor(object):
+        def __init__(self):
+            self.calls = []
+
+        def process_commit_message(self, commit_id, message, changed_files):
+            self.calls.append((commit_id, message, changed_files))
+
+    def test_checks_each_commit(self):
+        scm = MockSCM()
+        scm._mock_commits = {
+            'aaaa': ('Rename Foo to Bar\n\nNo behavior change.\n', ['Source/WebCore/dom/Element.cpp']),
+            'bbbb': ('Fix a crash\n\nNo new tests.\n', ['Source/WebCore/dom/Node.cpp', 'Source/WebCore/dom/Node.h']),
+        }
+        processor = self.RecordingProcessor()
+        CheckWebKitStyle._check_commit_messages(scm, None, processor)
+        self.assertEqual(processor.calls, [
+            ('aaaa', 'Rename Foo to Bar\n\nNo behavior change.\n', ['Source/WebCore/dom/Element.cpp']),
+            ('bbbb', 'Fix a crash\n\nNo new tests.\n', ['Source/WebCore/dom/Node.cpp', 'Source/WebCore/dom/Node.h']),
+        ])
+
+    def test_no_commits(self):
+        processor = self.RecordingProcessor()
+        CheckWebKitStyle._check_commit_messages(MockSCM(), None, processor)
+        self.assertEqual(processor.calls, [])
+
+    def test_scm_without_commit_support(self):
+        processor = self.RecordingProcessor()
+        CheckWebKitStyle._check_commit_messages(object(), None, processor)
+        self.assertEqual(processor.calls, [])

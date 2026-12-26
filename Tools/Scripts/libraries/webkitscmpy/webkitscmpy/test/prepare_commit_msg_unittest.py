@@ -166,3 +166,32 @@ class TestGetBugsString(testing.PathTestCase):
         with patch.dict(os.environ, {}, clear=True), patch('subprocess.run', side_effect=run):
             hook.set_env_variables_from_branch_config()
             self.assertEqual(os.environ['COMMIT_MESSAGE_BUG'], 'https://bugs.webkit.org/show_bug.cgi?id=2\nrdar://3')
+
+
+@unittest.skipUnless(_HOOK_TEMPLATE and os.path.isfile(_HOOK_TEMPLATE), 'prepare-commit-msg hook template not found')
+class TestTestExplanationHelp(testing.PathTestCase):
+    """Tests the comment block explaining what to write instead of "No new tests (OOPS!)."."""
+    basepath = 'mock/prepare-commit-msg'
+
+    _load_hook_module = TestGetBugsString._load_hook_module
+
+    def setUp(self):
+        super(TestTestExplanationHelp, self).setUp()
+        os.mkdir(os.path.join(self.path, '.git'))
+
+    def test_help_for_placeholder(self):
+        hook = self._load_hook_module()
+        help_text = hook.test_explanation_help('Title\n\nReviewed by NOBODY (OOPS!).\n\nNo new tests (OOPS!).\n\n* Source/WebCore/dom/Element.cpp:\n')
+        lines = help_text.strip('\n').splitlines()
+        self.assertEqual(lines[0], '# Replace "No new tests (OOPS!)." above. If this change modifies existing tests')
+        self.assertTrue(all(line.startswith('#') for line in lines))
+        for expected in ('#   No behavior change.', '#   Fixes existing test: <test>', '#   No new tests: <reason>'):
+            self.assertIn(expected, lines)
+
+    def test_no_help_when_tests_are_listed(self):
+        hook = self._load_hook_module()
+        self.assertEqual(hook.test_explanation_help('Title\n\nTest: fast/dom/focus-detached.html\n\n* Source/WebCore/dom/Element.cpp:\n'), '')
+
+    def test_no_help_once_placeholder_is_replaced(self):
+        hook = self._load_hook_module()
+        self.assertEqual(hook.test_explanation_help('Title\n\nNo behavior change.\n\n* Source/WebCore/dom/Element.cpp:\n'), '')

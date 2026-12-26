@@ -99,6 +99,15 @@ def change_directory(filesystem, checkout_root, paths):
 
 
 class CheckWebKitStyle(object):
+    @staticmethod
+    def _check_commit_messages(scm, git_commit, style_processor):
+        """Check the message of each commit being checked (none when only working-directory changes are checked)."""
+        if not hasattr(scm, 'commits_for_style_check'):
+            return
+        for commit_id in scm.commits_for_style_check(git_commit, find_branch=True):
+            message = scm.commit_message_for_local_commit(commit_id).message()
+            style_processor.process_commit_message(commit_id, message, scm.changed_files_for_commit(commit_id))
+
     def main(self):
         args = sys.argv[1:]
 
@@ -130,6 +139,8 @@ class CheckWebKitStyle(object):
             patch = host.scm().create_patch(options.git_commit, changed_files=changed_files, git_index=options.git_index, commit_message=False, find_branch=True)
             patch_checker = PatchReader(file_reader)
             patch_checker.check(patch)
+            if not options.diff_files and not options.git_index:
+                self._check_commit_messages(host.scm(), options.git_commit, style_processor)
 
         error_count = style_processor.error_count
         file_count = file_reader.file_count
