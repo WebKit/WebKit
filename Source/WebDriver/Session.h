@@ -203,14 +203,11 @@ private:
         int y { 0 };
     };
 
-    struct Size {
-        int width { 0 };
-        int height { 0 };
-    };
-
     struct Rect {
-        Point origin;
-        Size size;
+        double x { 0 };
+        double y { 0 };
+        double width { 0 };
+        double height { 0 };
     };
 
     enum class ElementLayoutOption {
