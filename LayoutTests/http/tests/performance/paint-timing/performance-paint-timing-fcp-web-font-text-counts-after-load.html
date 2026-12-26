@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+<style>
+    @font-face {
+        font-family: TestWebFont;
+        src: url(../../webfont/slow-ahem-loading.cgi);
+    }
+    #content {
+        font-family: TestWebFont, sans-serif;
+    }
+</style>
+<script>
+    jsTestIsAsync = true
+
+    var paintEntry = null
+    var timestamps = []
+    var slowScriptCount = 10
+
+    function next() {
+        slowScript(0.3)
+    }
+
+    function slowScript(delay) {
+        const source = `timestamps.push(${'performance.now()'}); check();`
+        const script = document.createElement('script')
+        script.src = `./resources/slowscript.py?cacheBuster=${performance.now()}&delay=${delay}&script=${encodeURIComponent(source)}`
+        document.write(script.outerHTML)
+    }
+
+    function check() {
+        if (timestamps.length < slowScriptCount || !paintEntry)
+            return;
+
+        document.getElementById('content').remove()
+
+        // The text is set in a web font that takes one second to load. Attaching the short first
+        // paragraph starts the font load, so the long paragraph's renderer is created while the font
+        // is loading. Once the font has loaded, that text should count toward the visually non-empty
+        // threshold, so the page should paint before the parser finishes, about three seconds in.
+        shouldBeTrue("paintEntry.startTime < timestamps[slowScriptCount - 1]")
+
+        finishJSTest()
+    }
+
+    new PerformanceObserver(list => {
+        paintEntry = performance.getEntriesByType('paint').find(entry => entry.name == 'first-contentful-paint')
+        if (paintEntry)
+            check()
+    }).observe({ type: 'paint', buffered: true })
+</script>
+</head>
+<body>
+<div id="content">
+    <p>Loading</p>
+    <p>This paragraph has more than two hundred visible characters so that it is enough to reach the visually
+    non-empty threshold on its own. It is drawn with a web font that is still loading when its renderer is
+    created, which used to keep the page blank until the whole document had been parsed.</p>
+</div>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+<script>next()</script>
+</body>
+</html>

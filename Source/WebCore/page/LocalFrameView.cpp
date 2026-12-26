@@ -316,6 +316,7 @@ void LocalFrameView::resetLayoutMilestones()
     m_visuallyNonEmptyCharacterCount = 0;
     m_visuallyNonEmptyPixelCount = 0;
     m_textRendererCountForVisuallyNonEmptyCharacters = 0;
+    m_textRenderersWaitingForWebFonts.clear();
 }
 
 void LocalFrameView::removeFromAXObjectCache()
@@ -6415,6 +6416,37 @@ SUPPRESS_NODELETE void LocalFrameView::incrementVisuallyNonEmptyCharacterCountSl
     ++m_textRendererCountForVisuallyNonEmptyCharacters;
 }
 
+void LocalFrameView::addTextRendererWaitingForWebFont(const RenderText& renderer)
+{
+    m_textRenderersWaitingForWebFonts.add(renderer);
+}
+
+void LocalFrameView::removeTextRendererWaitingForWebFont(const RenderText& renderer)
+{
+    m_textRenderersWaitingForWebFonts.remove(renderer);
+}
+
+void LocalFrameView::countTextRenderersWithLoadedWebFonts()
+{
+    if (m_textRenderersWaitingForWebFonts.computeIsEmpty())
+        return;
+
+    Vector<CheckedRef<RenderText>> finishedRenderers;
+    for (CheckedRef renderer : m_textRenderersWaitingForWebFonts) {
+        CheckedPtr parent = renderer->parent();
+        if (parent && parent->style().fontCascade().isLoadingCustomFonts())
+            continue;
+        finishedRenderers.append(renderer);
+    }
+
+    for (CheckedRef renderer : finishedRenderers) {
+        m_textRenderersWaitingForWebFonts.remove(renderer.get());
+        CheckedPtr parent = renderer->parent();
+        if (parent && parent->usedStyle().visibility() == UsedVisibility::Visible)
+            incrementVisuallyNonEmptyCharacterCount(renderer->text());
+    }
+}
+
 void LocalFrameView::updateHasReachedSignificantRenderedTextThreshold()
 {
     if (m_hasReachedSignificantRenderedTextThreshold)
@@ -6528,10 +6560,13 @@ void LocalFrameView::checkAndDispatchDidReachVisuallyNonEmptyState()
     if (m_contentQualifiesAsVisuallyNonEmpty)
         return;
 
+    countTextRenderersWithLoadedWebFonts();
+
     if (!qualifiesAsVisuallyNonEmpty())
         return;
 
     m_contentQualifiesAsVisuallyNonEmpty = true;
+    m_textRenderersWaitingForWebFonts.clear();
     if (m_frame->isRootFrame()) {
 #if ENABLE(ADAPTIVE_DARK_MODE)
         if (RefPtr page = m_frame->page())
