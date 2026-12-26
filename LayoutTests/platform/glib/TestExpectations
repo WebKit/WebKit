@@ -2376,7 +2376,6 @@ compositing/repaint/become-overlay-composited-layer.html [ Pass Failure ]
 
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/adopt-from-image-document.html [ Pass ImageOnlyFailure ]
 
-fast/mediastream/camera-powerEfficient-track.html [ Failure ]
 fast/mediastream/multi-microphone.html [ Skip ]
 
 fast/mediastream/getUserMedia-and-getVideoPlaybackQuality.html [ Skip ]
@@ -2852,17 +2851,8 @@ webkit.org/b/314659 webrtc/getDisplayMedia-pc-resolution.html [ Pass Failure ]
 webrtc/audio-autoplay-no-renderer.html [ Skip ]
 
 # Regressions introduced by https://commits.webkit.org/263750@main
-fast/mediastream/apply-constraints-advanced.html [ Failure ]
-fast/mediastream/apply-constraints-video.html [ Failure ]
-fast/mediastream/cloned-video-stream-aspect-ratio.html [ Failure ]
 fast/mediastream/getDisplayMedia-frame-rate.html [ Failure ]
 fast/mediastream/getDisplayMedia-size.html [ Failure ]
-fast/mediastream/getUserMedia-default.html [ Failure ]
-fast/mediastream/getUserMedia-video-rescaling.html [ Failure ]
-fast/mediastream/getUserMedia-frame-rate.html [ Failure ]
-fast/mediastream/get-user-media-constraints.html [ Failure ]
-fast/mediastream/get-user-media-ideal-constraints.html [ Failure ]
-fast/mediastream/image-capture-grabFrame.html [ Failure ]
 
 # No AudioSession category handling in WPE/GTK ports.
 fast/mediastream/microphone-interruption-and-audio-session.html [ Skip ]
@@ -2904,8 +2894,7 @@ webrtc/processIceTransportStateChange-gc.html [ Skip ]
 http/wpt/webrtc/audiovideo-script-transform.html [ Failure ]
 http/wpt/webrtc/video-script-transform-simulcast.html [ Skip ] # Timeout
 
-# This test is a constant failure (assert_true: front stream should be small expected true got false).
-webkit.org/b/313153 webrtc/video-replace-track.html [ Failure Timeout ]
+webkit.org/b/313153 webrtc/video-replace-track.html [ Pass Timeout ]
 
 # GStreamerRtpSenderBackend::setMediaStreamIds() unimplemented.
 webkit.org/b/235885 webrtc/video.html [ Skip ]
@@ -2921,7 +2910,6 @@ http/tests/webrtc/muted-video-mediastream-invisible-autoplay.html [ Failure Time
 webkit.org/b/258541 webrtc/vp9-profile2.html [ Timeout Pass Failure ]
 webkit.org/b/258541 webrtc/vp9-sw.html [ Timeout Pass Failure ]
 
-imported/w3c/web-platform-tests/mediacapture-streams/GUM-required-constraint-with-ideal-value.https.html [ Failure ]
 imported/w3c/web-platform-tests/mediacapture-streams/MediaStream-MediaElement-preload-none.https.html [ Failure ]
 
 imported/w3c/web-platform-tests/mediacapture-insertable-streams/VideoTrackGenerator-with-window-tracks.https.html [ Skip ]
