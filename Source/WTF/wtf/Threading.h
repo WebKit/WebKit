@@ -202,6 +202,8 @@ public:
     WTF_EXPORT_PRIVATE static ThreadIdentifier currentID();
     ThreadIdentifier id() const { return m_id; }
     WTF_EXPORT_PRIVATE static bool mayLowerNiceLevelToZero();
+    WTF_EXPORT_PRIVATE uint32_t utilizationMinimumFloor() const;
+    WTF_EXPORT_PRIVATE bool setUtilizationMinimumBoost(uint32_t);
 #endif
     WTF_EXPORT_PRIVATE bool signal(int signalNumber);
 #endif
@@ -308,7 +310,7 @@ public:
 #endif
 
 private:
-    NODELETE void updateSchedulingAttributes(SchedulingState) const;
+    NODELETE void updateSchedulingAttributes(SchedulingState);
     // updateSchedulingAttributes for the first time + initialization bookkeeping
     NODELETE void initializeSchedulingAttributes();
 
@@ -420,6 +422,8 @@ protected:
 #elif USE(PTHREADS)
 #if OS(LINUX)
     ThreadIdentifier m_id { 0 };
+    SchedulingState m_schedulingState { SchedulingState::Full };
+    uint32_t m_utilizationMinimumBoost { 0 };
 #endif
     PlatformRegisters* m_platformRegisters { nullptr };
     unsigned m_suspendCount { 0 };

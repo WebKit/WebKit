@@ -25,8 +25,9 @@
  */
 
 #include "config.h"
-
 #include <wtf/Threading.h>
+
+#include "Helpers/Utilities.h"
 #include <wtf/Vector.h>
 #include <wtf/threads/BinarySemaphore.h>
 
@@ -35,7 +36,11 @@
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <wtf/FileSystem.h>
+#include <wtf/PerformanceHintSession.h>
 #include <wtf/linux/HighPriorityThreads.h>
+#include <wtf/text/MakeString.h>
+#include <wtf/text/UTF8CStringView.h>
 #endif
 
 namespace TestWebKitAPI {
@@ -189,6 +194,55 @@ static bool kernelSupportsUtilizationClamp()
     return !access("/proc/sys/kernel/sched_util_clamp_min", R_OK);
 }
 
+#if !OS(ANDROID)
+static bool performanceHintsDisabled()
+{
+    auto disabled = UTF8CStringView::unsafeFromUTF8(getenv("WEBKIT_DISABLE_PERFORMANCE_HINTS"));
+    return !disabled.isNull() && disabled != "0"_s;
+}
+
+class FakeCPUFrequencyPolicies {
+public:
+    FakeCPUFrequencyPolicies(std::initializer_list<ASCIILiteral> governors)
+        : m_directory(createDirectory())
+    {
+        for (auto governor : governors)
+            FileSystem::overwriteEntireFile(addPolicy().get(), byteCast<uint8_t>(makeString(governor, '\n').span8()));
+        PerformanceHintSession::setCPUFrequencyDirectoryForTesting(m_directory.get());
+    }
+
+    ~FakeCPUFrequencyPolicies()
+    {
+        PerformanceHintSession::setCPUFrequencyDirectoryForTesting(nullptr);
+        FileSystem::deleteNonEmptyDirectory(m_directory.get());
+    }
+
+    void addPolicyReadingFrom(StringImpl* path)
+    {
+        FileSystem::createSymbolicLink(path, addPolicy().get());
+    }
+
+private:
+    // Returns the path of the new policy's governor file.
+    RefPtr<StringImpl> addPolicy()
+    {
+        auto policy = FileSystem::pathByAppendingComponent(m_directory.get(), makeString("policy"_s, m_policyCount++));
+        FileSystem::makeAllDirectories(policy.get());
+        return FileSystem::pathByAppendingComponent(policy.get(), "scaling_governor"_s);
+    }
+
+    static RefPtr<StringImpl> createDirectory()
+    {
+        std::array<char, 32> path { "/tmp/TestWTF-cpufreq-XXXXXX" };
+        RELEASE_ASSERT(mkdtemp(path.data()));
+        return String::fromLatin1(path.data()).releaseImpl();
+    }
+
+    RefPtr<StringImpl> m_directory;
+    unsigned m_policyCount { 0 };
+};
+#endif
+
 } // namespace
 
 TEST(WTF_Thread, SchedulingAttributesFollowQOS)
@@ -289,6 +343,202 @@ TEST(WTF_Thread, HighPriorityThreadsRestoresClampWhenReenabled)
     EXPECT_EQ(1024u * 20 / 100, demoted->minUtil);
     EXPECT_EQ(1024u, restored->minUtil);
 }
+
+#if !OS(ANDROID)
+TEST(WTF_Thread, PerformanceHintSessionNeedsSchedutil)
+{
+    if (!kernelSupportsUtilizationClamp() || performanceHintsDisabled())
+        return;
+
+    BinarySemaphore running;
+    BinarySemaphore mayExit;
+    Ref thread = Thread::create("HintProbe"_s, [&] {
+        running.signal();
+        mayExit.wait();
+    }, ThreadType::Unknown, Thread::QOS::Default);
+    running.wait();
+
+    {
+        FakeCPUFrequencyPolicies policies { "ondemand"_s };
+        EXPECT_EQ(nullptr, PerformanceHintSession::create(thread.get(), 10_ms));
+    }
+    {
+        FakeCPUFrequencyPolicies policies { "powersave"_s, "performance"_s };
+        EXPECT_EQ(nullptr, PerformanceHintSession::create(thread.get(), 10_ms));
+    }
+    {
+        FakeCPUFrequencyPolicies policies { "performance"_s, "schedutil"_s };
+        EXPECT_NE(nullptr, PerformanceHintSession::create(thread.get(), 10_ms));
+    }
+
+    mayExit.signal();
+    thread->waitForCompletion();
+}
+
+TEST(WTF_Thread, PerformanceHintSessionReadsGovernorWhoseSizeIsUnknown)
+{
+    if (!kernelSupportsUtilizationClamp() || performanceHintsDisabled())
+        return;
+
+    // Like sysfs files, procfs files do not report the length of their contents, and a thread's name can read like a governor.
+    BinarySemaphore running;
+    BinarySemaphore mayExit;
+    Ref thread = Thread::create("schedutil"_s, [&] {
+        running.signal();
+        mayExit.wait();
+    });
+    running.wait();
+
+    {
+        FakeCPUFrequencyPolicies policies { };
+        policies.addPolicyReadingFrom(makeString("/proc/self/task/"_s, thread->id(), "/comm"_s).impl());
+        EXPECT_NE(nullptr, PerformanceHintSession::create(thread.get(), 10_ms));
+    }
+
+    mayExit.signal();
+    thread->waitForCompletion();
+}
+
+TEST(WTF_Thread, PerformanceHintSessionClampsWhileWorkOverruns)
+{
+    if (!kernelSupportsUtilizationClamp() || performanceHintsDisabled())
+        return;
+
+    FakeCPUFrequencyPolicies policies { "schedutil"_s };
+
+    BinarySemaphore running;
+    BinarySemaphore mayExit;
+    Ref thread = Thread::create("HintProbe"_s, [&] {
+        running.signal();
+        mayExit.wait();
+    }, ThreadType::Unknown, Thread::QOS::Default);
+    running.wait();
+
+    auto threadID = thread->id();
+    auto before = observeSchedulingAttributes(threadID);
+    std::optional<ObservedAttributes> overrunning;
+    std::optional<ObservedAttributes> deferred;
+    std::optional<ObservedAttributes> overrunningWhileLowering;
+    std::optional<ObservedAttributes> fitting;
+    std::optional<ObservedAttributes> capped;
+    bool reportedWithinLoweringInterval = false;
+    {
+        auto session = PerformanceHintSession::create(thread.get(), 10_ms);
+        ASSERT_NE(nullptr, session);
+
+        auto raisedAt = MonotonicTime::now();
+        session->reportActualWorkDuration(20_ms);
+        overrunning = observeSchedulingAttributes(threadID);
+
+        for (unsigned i = 0; i < 100; ++i)
+            session->reportActualWorkDuration(1_ms);
+        deferred = observeSchedulingAttributes(threadID);
+        session->reportActualWorkDuration(12_ms);
+        overrunningWhileLowering = observeSchedulingAttributes(threadID);
+        reportedWithinLoweringInterval = MonotonicTime::now() - raisedAt < 100_ms;
+        for (unsigned i = 0; i < 100; ++i)
+            session->reportActualWorkDuration(1_ms);
+        sleep(100_ms);
+        session->reportActualWorkDuration(1_ms);
+        fitting = observeSchedulingAttributes(threadID);
+
+        session->reportActualWorkDuration(1_s);
+        capped = observeSchedulingAttributes(threadID);
+    }
+    auto ended = observeSchedulingAttributes(threadID);
+
+    mayExit.signal();
+    thread->waitForCompletion();
+
+    ASSERT_TRUE(before && overrunning && deferred && overrunningWhileLowering && fitting && capped && ended);
+    EXPECT_EQ(1024u * 20 / 100, before->minUtil);
+    EXPECT_EQ(2 * before->minUtil, overrunning->minUtil);
+    EXPECT_EQ(before->policy, overrunning->policy);
+    EXPECT_EQ(before->niceLevel, overrunning->niceLevel);
+    if (reportedWithinLoweringInterval) {
+        EXPECT_EQ(overrunning->minUtil, deferred->minUtil);
+        EXPECT_GT(overrunningWhileLowering->minUtil, overrunning->minUtil);
+    }
+    EXPECT_EQ(before->minUtil, fitting->minUtil);
+    EXPECT_EQ(1024u, capped->minUtil);
+    EXPECT_EQ(before->minUtil, ended->minUtil);
+}
+
+TEST(WTF_Thread, PerformanceHintSessionClampFallsWhenReportsStop)
+{
+    if (!kernelSupportsUtilizationClamp() || performanceHintsDisabled())
+        return;
+
+    FakeCPUFrequencyPolicies policies { "schedutil"_s };
+
+    BinarySemaphore running;
+    BinarySemaphore mayExit;
+    Ref thread = Thread::create("HintProbe"_s, [&] {
+        running.signal();
+        mayExit.wait();
+    }, ThreadType::Unknown, Thread::QOS::Default);
+    running.wait();
+
+    std::optional<ObservedAttributes> overrunning;
+    std::optional<ObservedAttributes> stale;
+    {
+        auto session = PerformanceHintSession::create(thread.get(), 10_ms);
+        ASSERT_NE(nullptr, session);
+        session->reportActualWorkDuration(20_ms);
+        overrunning = observeSchedulingAttributes(thread->id());
+        Util::runFor(300_ms);
+        stale = observeSchedulingAttributes(thread->id());
+    }
+
+    mayExit.signal();
+    thread->waitForCompletion();
+
+    ASSERT_TRUE(overrunning && stale);
+    EXPECT_EQ(2 * (1024u * 20 / 100), overrunning->minUtil);
+    EXPECT_EQ(1024u * 20 / 100, stale->minUtil);
+}
+
+TEST(WTF_Thread, PerformanceHintSessionBoostSurvivesQOSChange)
+{
+    if (!kernelSupportsUtilizationClamp() || performanceHintsDisabled())
+        return;
+
+    FakeCPUFrequencyPolicies policies { "schedutil"_s };
+
+    BinarySemaphore running;
+    BinarySemaphore mayChangeQOS;
+    BinarySemaphore changedQOS;
+    BinarySemaphore mayExit;
+    Ref thread = Thread::create("HintProbe"_s, [&] {
+        running.signal();
+        mayChangeQOS.wait();
+        Thread::setCurrentHelperThreadQOS(Thread::QOS::Utility);
+        changedQOS.signal();
+        mayExit.wait();
+    }, ThreadType::Unknown, Thread::QOS::Default);
+    running.wait();
+
+    std::optional<ObservedAttributes> boostedAsUtility;
+    {
+        auto session = PerformanceHintSession::create(thread.get(), 10_ms);
+        ASSERT_NE(nullptr, session);
+        session->reportActualWorkDuration(20_ms);
+        mayChangeQOS.signal();
+        changedQOS.wait();
+        boostedAsUtility = observeSchedulingAttributes(thread->id());
+    }
+    auto ended = observeSchedulingAttributes(thread->id());
+
+    mayExit.signal();
+    thread->waitForCompletion();
+
+    ASSERT_TRUE(boostedAsUtility && ended);
+    EXPECT_EQ(SCHED_BATCH, boostedAsUtility->policy);
+    EXPECT_EQ(2 * (1024u * 20 / 100), boostedAsUtility->minUtil);
+    EXPECT_EQ(SCHED_BATCH, ended->policy);
+    EXPECT_EQ(0u, ended->minUtil);
+}
+#endif // !OS(ANDROID)
 #endif // OS(LINUX)
 
 } // namespace TestWebKitAPI
