@@ -2841,3 +2841,4 @@ webkit.org/b/337527 media/video-loop-seeks-after-last-frame.html [ Pass Failure 
 webkit.org/b/337530 [ Release arm64 ] editing/selection/click-outside-editable-div.html [ Pass Failure ]
 webkit.org/b/337549 [ Debug ] accessibility/isolated-tree/animated-dropdown.html [ Pass Failure ]
 webkit.org/b/337550 [ Release ] http/tests/local/blob/download-blob-from-iframe.html [ Pass Failure ]
+webkit.org/b/337587 [ Debug ] webrtc/candidate-stats.html [ Pass Failure ]
