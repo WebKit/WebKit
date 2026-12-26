@@ -4046,6 +4046,15 @@ inline bool ExtractorCustom::hidesThemeBorderRadius(ExtractorState& state)
     default:
         return false;
     }
+#elif USE(THEME_ADWAITA)
+    switch (state.style->usedAppearance()) {
+    case StyleAppearance::SearchField:
+    case StyleAppearance::TextArea:
+    case StyleAppearance::TextField:
+        return !state.style->hasExplicitlySetBorderRadius();
+    default:
+        return false;
+    }
 #else
     UNUSED_PARAM(state);
     return false;

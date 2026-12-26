@@ -46,6 +46,26 @@ namespace WebCore::Style::Interpolation {
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleInterpolationWrapperBase);
 // MARK: - Standard property interpolation support
 
+static void interpolateHasExplicitlySetBorderRadius(CSSPropertyID property, Style::ComputedStyle& destination, const Style::ComputedStyle& from, const Style::ComputedStyle& to)
+{
+    switch (property) {
+    case CSSPropertyID::BorderBottomLeftRadius:
+        destination.setHasExplicitlySetBorderBottomLeftRadius(from.hasExplicitlySetBorderBottomLeftRadius() || to.hasExplicitlySetBorderBottomLeftRadius());
+        break;
+    case CSSPropertyID::BorderBottomRightRadius:
+        destination.setHasExplicitlySetBorderBottomRightRadius(from.hasExplicitlySetBorderBottomRightRadius() || to.hasExplicitlySetBorderBottomRightRadius());
+        break;
+    case CSSPropertyID::BorderTopLeftRadius:
+        destination.setHasExplicitlySetBorderTopLeftRadius(from.hasExplicitlySetBorderTopLeftRadius() || to.hasExplicitlySetBorderTopLeftRadius());
+        break;
+    case CSSPropertyID::BorderTopRightRadius:
+        destination.setHasExplicitlySetBorderTopRightRadius(from.hasExplicitlySetBorderTopRightRadius() || to.hasExplicitlySetBorderTopRightRadius());
+        break;
+    default:
+        break;
+    }
+}
+
 static void interpolateStandardProperty(CSSPropertyID property, Style::ComputedStyle& destination, const Style::ComputedStyle& from, const Style::ComputedStyle& to, double progress, CompositeOperation compositeOperation, IterationCompositeOperation iterationCompositeOperation, double currentIteration, const Client& client)
 {
     ASSERT(property != CSSPropertyID::Invalid && property != CSSPropertyID::Custom);
@@ -59,6 +79,7 @@ static void interpolateStandardProperty(CSSPropertyID property, Style::ComputedS
     if (!CSSProperty::animationUsesNonNormalizedDiscreteInterpolation(property))
         context.normalizeProgress();
     wrapper->interpolate(destination, from, to, context);
+    interpolateHasExplicitlySetBorderRadius(property, destination, from, to);
 #if !LOG_DISABLED
     wrapper->log(from, to, destination, progress);
 #endif
