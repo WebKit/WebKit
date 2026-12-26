@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Each message queues the next one until the timer has fired often enough. Reports how often it fired.
+function timerFiresDuringMessages(startTimer, expectedCount)
+{
+    let count = 0;
+    startTimer(() => { ++count; });
+    const deadline = performance.now() + 5000;
+    const channel = new MessageChannel;
+    channel.port1.onmessage = () => {
+        if (count >= expectedCount || performance.now() > deadline)
+            postMessage(count);
+        else
+            channel.port2.postMessage(null);
+    };
+    channel.port2.postMessage(null);
+}
+
+for (const [timer, expectedCount] of [["setTimeout", 1], ["setInterval", 3]]) {
+    promise_test(async () => {
+        const source = `(${timerFiresDuringMessages})(callback => ${timer}(callback, 10), ${expectedCount});`;
+        const worker = new Worker(URL.createObjectURL(new Blob([source])));
+        assert_greater_than_equal(await new Promise(resolve => { worker.onmessage = event => resolve(event.data); }), expectedCount);
+        worker.terminate();
+    }, `${timer}() fires in a worker while each message queues the next one`);
+}
+</script>
+</body>
+</html>
