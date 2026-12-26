@@ -92,6 +92,7 @@ class IntSize;
 class LegacyPreviewLoaderClient;
 class LocalFrame;
 class MessageEvent;
+class NetworkLoadMetrics;
 class Page;
 class ProtectionSpace;
 class RegistrableDomain;
@@ -167,7 +168,7 @@ public:
 
     virtual void dispatchDidReceiveResponse(DocumentLoader*, ResourceLoaderIdentifier, const ResourceResponse&) = 0;
     virtual void dispatchDidReceiveContentLength(DocumentLoader*, ResourceLoaderIdentifier, int dataLength) = 0;
-    virtual void dispatchDidFinishLoading(DocumentLoader*, ResourceLoaderIdentifier) = 0;
+    virtual void dispatchDidFinishLoading(DocumentLoader*, ResourceLoaderIdentifier, const NetworkLoadMetrics&) = 0;
     virtual void dispatchDidFailLoading(DocumentLoader*, ResourceLoaderIdentifier, const ResourceError&) = 0;
     virtual bool dispatchDidLoadResourceFromMemoryCache(DocumentLoader*, const ResourceRequest&, const ResourceResponse&, int length) = 0;
 
