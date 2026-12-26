@@ -4,71 +4,71 @@ layer at (276,0) size 524x600
   RenderBlock {HTML} at (0,0) size 524x600
     RenderBody {BODY} at (8,8) size 484x584
       RenderBlock (anonymous) at (10,0) size 37x584
-        RenderInline {SPAN} at (0,0) size 37x429
-          RenderText {#text} at (0,0) size 37x429
-            text run at (0,0) width 430: "OFF=\x{897F}\x{66A6}2010\x{5E74}1\x{6708}20\x{65E5}365\x{56DE}"
+        RenderInline {SPAN} at (0,0) size 37x435
+          RenderText {#text} at (0,0) size 37x435
+            text run at (0,0) width 436: "OFF=\x{897F}\x{66A6}2010\x{5E74}1\x{6708}20\x{65E5}365\x{56DE}"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (65,0) size 37x584
-        RenderInline {SPAN} at (0,0) size 37x370
+        RenderInline {SPAN} at (0,0) size 37x376
           RenderInline {SPAN} at (0,0) size 37x32
             RenderText {#text} at (0,0) size 37x32
               text run at (0,0) width 33: "ON"
-          RenderText {#text} at (0,32) size 37x82
-            text run at (0,32) width 83: "=\x{897F}\x{66A6}"
-          RenderInline {SPAN} at (0,114) size 37x32
-            RenderText {#text} at (0,114) size 37x32
-              text run at (0,114) width 33: "2010"
-          RenderText {#text} at (0,146) size 37x32
-            text run at (0,146) width 33: "\x{5E74}"
-          RenderInline {SPAN} at (0,178) size 37x32
-            RenderText {#text} at (0,178) size 37x32
-              text run at (0,178) width 33: "1"
-          RenderText {#text} at (0,210) size 37x32
-            text run at (0,210) width 33: "\x{6708}"
-          RenderInline {SPAN} at (0,242) size 37x32
-            RenderText {#text} at (0,242) size 37x32
-              text run at (0,242) width 33: "20"
-          RenderText {#text} at (0,274) size 37x32
-            text run at (0,274) width 33: "\x{65E5}"
-          RenderInline {SPAN} at (0,306) size 37x32
-            RenderText {#text} at (0,306) size 37x32
-              text run at (0,306) width 33: "365"
-          RenderText {#text} at (0,338) size 37x32
-            text run at (0,338) width 33: "\x{56DE}"
+          RenderText {#text} at (0,32) size 37x84
+            text run at (0,32) width 85: "=\x{897F}\x{66A6}"
+          RenderInline {SPAN} at (0,116) size 37x32
+            RenderText {#text} at (0,116) size 37x32
+              text run at (0,116) width 33: "2010"
+          RenderText {#text} at (0,148) size 37x33
+            text run at (0,148) width 34: "\x{5E74}"
+          RenderInline {SPAN} at (0,181) size 37x32
+            RenderText {#text} at (0,181) size 37x32
+              text run at (0,181) width 33: "1"
+          RenderText {#text} at (0,213) size 37x33
+            text run at (0,213) width 34: "\x{6708}"
+          RenderInline {SPAN} at (0,246) size 37x32
+            RenderText {#text} at (0,246) size 37x32
+              text run at (0,246) width 33: "20"
+          RenderText {#text} at (0,278) size 37x33
+            text run at (0,278) width 34: "\x{65E5}"
+          RenderInline {SPAN} at (0,311) size 37x32
+            RenderText {#text} at (0,311) size 37x32
+              text run at (0,311) width 33: "365"
+          RenderText {#text} at (0,343) size 37x33
+            text run at (0,343) width 34: "\x{56DE}"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (120,0) size 37x584
-        RenderInline {SPAN} at (0,0) size 37x370
+        RenderInline {SPAN} at (0,0) size 37x376
           RenderInline {SPAN} at (0,0) size 37x32
             RenderText {#text} at (0,0) size 37x32
               text run at (0,0) width 33: "Times"
-          RenderText {#text} at (0,32) size 37x82
-            text run at (0,32) width 83: "=\x{897F}\x{66A6}"
-          RenderInline {SPAN} at (0,114) size 37x32
-            RenderText {#text} at (0,114) size 37x32
-              text run at (0,114) width 33: "2010"
-          RenderText {#text} at (0,146) size 37x32
-            text run at (0,146) width 33: "\x{5E74}"
-          RenderInline {SPAN} at (0,178) size 37x32
-            RenderText {#text} at (0,178) size 37x32
-              text run at (0,178) width 33: "1"
-          RenderText {#text} at (0,210) size 37x32
-            text run at (0,210) width 33: "\x{6708}"
-          RenderInline {SPAN} at (0,242) size 37x32
-            RenderText {#text} at (0,242) size 37x32
-              text run at (0,242) width 33: "20"
-          RenderText {#text} at (0,274) size 37x32
-            text run at (0,274) width 33: "\x{65E5}"
-          RenderInline {SPAN} at (0,306) size 37x32
-            RenderText {#text} at (0,306) size 37x32
-              text run at (0,306) width 33: "365"
-          RenderText {#text} at (0,338) size 37x32
-            text run at (0,338) width 33: "\x{56DE}"
+          RenderText {#text} at (0,32) size 37x84
+            text run at (0,32) width 85: "=\x{897F}\x{66A6}"
+          RenderInline {SPAN} at (0,116) size 37x32
+            RenderText {#text} at (0,116) size 37x32
+              text run at (0,116) width 33: "2010"
+          RenderText {#text} at (0,148) size 37x33
+            text run at (0,148) width 34: "\x{5E74}"
+          RenderInline {SPAN} at (0,181) size 37x32
+            RenderText {#text} at (0,181) size 37x32
+              text run at (0,181) width 33: "1"
+          RenderText {#text} at (0,213) size 37x33
+            text run at (0,213) width 34: "\x{6708}"
+          RenderInline {SPAN} at (0,246) size 37x32
+            RenderText {#text} at (0,246) size 37x32
+              text run at (0,246) width 33: "20"
+          RenderText {#text} at (0,278) size 37x33
+            text run at (0,278) width 34: "\x{65E5}"
+          RenderInline {SPAN} at (0,311) size 37x32
+            RenderText {#text} at (0,311) size 37x32
+              text run at (0,311) width 33: "365"
+          RenderText {#text} at (0,343) size 37x33
+            text run at (0,343) width 34: "\x{56DE}"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (175,0) size 309x584
-        RenderInline {SPAN} at (0,0) size 37x223
-          RenderText {#text} at (0,0) size 37x223
-            text run at (0,0) width 224: "OFF=\x{5B57}\x{3042}\x{FF21}A%"
-        RenderBR {BR} at (9,223) size 19x0
+        RenderInline {SPAN} at (0,0) size 37x226
+          RenderText {#text} at (0,0) size 37x226
+            text run at (0,0) width 227: "OFF=\x{5B57}\x{3042}\x{FF21}A%"
+        RenderBR {BR} at (9,226) size 19x0
         RenderInline {SPAN} at (37,0) size 272x584
           RenderInline {SPAN} at (37,0) size 37x32
             RenderText {#text} at (37,0) size 37x32

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<title>Upright text in a font without vertical metrics stays inside its box</title>
+<style>
+body {
+    display: flex;
+    gap: 20px;
+}
+div {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font: 36px/40px 'Times New Roman';
+    overflow: visible;
+}
+</style>
+<div>Held</div>
+<div>100</div>
+<div style="text-rendering: optimizeSpeed">100</div>
+</html>

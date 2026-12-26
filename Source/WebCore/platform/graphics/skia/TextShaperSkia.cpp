@@ -29,6 +29,7 @@
 #include "FontDescription.h"
 #include "FontTaggedSettings.h"
 #include "HbUniquePtr.h"
+#include "OpenTypeVerticalData.h"
 #include "SurrogatePairAwareTextIterator.h"
 #include "TextFlags.h"
 #include "TextRenderingPolicies.h"
@@ -41,6 +42,17 @@ namespace WebCore {
 static inline float harfBuzzPositionToFloat(hb_position_t value)
 {
     return static_cast<float>(value) / (1 << 16);
+}
+
+static float verticalAdvanceForGlyph(const Font& font, Glyph glyph)
+{
+#if ENABLE(OPENTYPE_VERTICAL)
+    if (auto* verticalData = font.verticalData())
+        return verticalData->advanceHeight(&font, glyph);
+#else
+    UNUSED_PARAM(glyph);
+#endif
+    return font.fontMetrics().intHeight();
 }
 
 static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const Font& font, unsigned stringBegin, unsigned stringEnd)
@@ -58,6 +70,9 @@ static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const F
     run.origins.grow(glyphCount);
     run.stringIndices.grow(glyphCount);
 
+    bool isVertical = font.platformData().orientation() == FontOrientation::Vertical;
+    float verticalAdvanceDelta = 0;
+
     WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN // GLib/Win port
     hb_glyph_info_t* glyphInfos = hb_buffer_get_glyph_infos(buffer, nullptr);
     hb_glyph_position_t* glyphPositions = hb_buffer_get_glyph_positions(buffer, nullptr);
@@ -73,6 +88,17 @@ static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const F
 
         run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
         run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
+
+        if (!isVertical)
+            continue;
+
+        // HarfBuzz shapes vertical text horizontally, so the offset of a mark contains the horizontal advance of its base.
+        if (glyphPositions[i].x_advance) {
+            float verticalAdvance = verticalAdvanceForGlyph(font, glyph);
+            verticalAdvanceDelta = verticalAdvance - run.advances[i].width();
+            run.advances[i].setWidth(verticalAdvance);
+        } else if (run.isLTR)
+            run.origins[i].move(-verticalAdvanceDelta, 0);
     }
     WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     run.initialAdvance = toFloatSize(run.origins[0]);
@@ -210,10 +236,8 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> characters, b
     Vector<hb_feature_t> extraFeatures;
     if (!m_parameters.enableKerning || isVertical) {
         extraFeatures.reserveInitialCapacity(featuresSize + 3);
-        if (!m_parameters.enableKerning) {
-            static hb_feature_t kernFeature { HB_TAG('k', 'e', 'r', 'n'), 0, 0, static_cast<unsigned>(-1) };
-            extraFeatures.append(kernFeature);
-        }
+        static hb_feature_t kernFeature { HB_TAG('k', 'e', 'r', 'n'), 0, 0, static_cast<unsigned>(-1) };
+        extraFeatures.append(kernFeature);
         if (isVertical) {
             static hb_feature_t vertFeature { HB_TAG('v', 'e', 'r', 't'), 1, 0, static_cast<unsigned>(-1) };
             static hb_feature_t vrt2Feature { HB_TAG('v', 'r', 't', '2'), 1, 0, static_cast<unsigned>(-1) };

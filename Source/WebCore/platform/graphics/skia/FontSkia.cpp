@@ -29,9 +29,11 @@
 #include "GlyphBuffer.h"
 #include "GraphicsContextSkia.h"
 #include "NotImplemented.h"
+#include "OpenTypeVerticalData.h"
 #include "PathSkia.h"
 #include "SkiaHarfBuzzFont.h"
 #include <algorithm>
+#include <hb.h>
 #include <skia/core/SkFont.h>
 #include <skia/core/SkFontMetrics.h>
 #include <wtf/StdLibExtras.h>
@@ -256,22 +258,33 @@ sk_sp<SkTextBlob> FontBase::buildTextBlob(std::span<const GlyphBufferGlyph> glyp
     auto bufferGlyphs = unsafeMakeSpan<SkGlyphID>(buffer.glyphs, glyphs.size());
     auto bufferPositions = unsafeMakeSpan<SkScalar>(buffer.pos, glyphs.size() * (needsYPositions ? 2 : 1));
 
+#if ENABLE(OPENTYPE_VERTICAL)
+    auto* unscaledFont = m_verticalData ? hb_font_get_parent(m_platformData.hbFont()) : nullptr;
+#endif
+    auto verticalOriginY = [&](Glyph glyph) -> float {
+#if ENABLE(OPENTYPE_VERTICAL)
+        if (m_verticalData)
+            return m_verticalData->verticalOriginY(*this, unscaledFont, glyph);
+#endif
+        return m_fontMetrics.intAscent();
+    };
+
+    // Upright glyphs are centered on the ideographic baseline, but the text is positioned at the alphabetic one.
+    float ideographicBaselineOffset = m_fontMetrics.ascent() - m_fontMetrics.ascent(FontBaseline::Ideographic);
+
     FloatSize glyphPosition;
     for (size_t i = 0; i < glyphs.size(); ++i) {
         bufferGlyphs[i] = glyphs[i];
 
         if (isVertical) {
-            glyphPosition += advances[i];
-            bufferPositions[2 * i] = glyphPosition.height();
-            bufferPositions[2 * i + 1] = glyphPosition.width();
-        } else {
-            if (needsYPositions) {
-                bufferPositions[2 * i] = glyphPosition.width();
-                bufferPositions[2 * i + 1] = glyphPosition.height();
-            } else
-                bufferPositions[i] = glyphPosition.width();
-            glyphPosition += advances[i];
-        }
+            bufferPositions[2 * i] = glyphPosition.height() + ideographicBaselineOffset - font.getWidth(glyphs[i]) / 2;
+            bufferPositions[2 * i + 1] = glyphPosition.width() + verticalOriginY(glyphs[i]);
+        } else if (needsYPositions) {
+            bufferPositions[2 * i] = glyphPosition.width();
+            bufferPositions[2 * i + 1] = glyphPosition.height();
+        } else
+            bufferPositions[i] = glyphPosition.width();
+        glyphPosition += advances[i];
     }
 
     return builder.make();
