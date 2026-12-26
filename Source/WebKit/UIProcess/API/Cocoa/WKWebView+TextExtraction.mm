@@ -394,7 +394,8 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
         outputFormat = textExtractionOutputFormat(configuration),
         endTextExtractionScope = WTF::move(endTextExtractionScope),
         origin = _page->pageLoadState().origin(),
-        topHostName = URL { _page->pageLoadState().activeURL() }.host().toString()
+        topHostName = URL { _page->pageLoadState().activeURL() }.host().toString(),
+        nodeIdentifierFormatter = makeBlockPtr(configuration.nodeIdentifierFormatter)
     ](auto&& result) mutable {
         RetainPtr strongSelf = weakSelf.get();
         if (!strongSelf)
@@ -506,6 +507,12 @@ static bool shouldRecognizeOnlyTextWithUncertainVisibility(_WKTextExtractionConf
             WTF::move(maxWordsPerParagraph),
             WTF::move(topHostName),
         };
+
+        if (nodeIdentifierFormatter) {
+            options.nodeIdentifierFormatter = [nodeIdentifierFormatter = WTF::move(nodeIdentifierFormatter)](const String& nodeIdentifier) -> String {
+                return nodeIdentifierFormatter(nodeIdentifier.createNSString().get());
+            };
+        }
 
         WebKit::convertToText(WTF::move(result->rootItem), WTF::move(options), [weakSelf, startTime, urlCache, origin = WTF::move(origin), completionHandler = WTF::move(completionHandler), endTextExtractionScope = WTF::move(endTextExtractionScope)](auto&& result) {
             RetainPtr strongSelf = weakSelf.get();

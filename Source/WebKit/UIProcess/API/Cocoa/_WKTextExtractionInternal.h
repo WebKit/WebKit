@@ -45,6 +45,8 @@ RetainPtr<_WKTextExtractionResult> createEmptyTextExtractionResult();
 
 NS_ASSUME_NONNULL_BEGIN
 
+typedef NSString * _Nonnull (NS_SWIFT_UI_ACTOR ^WKTextExtractionNodeIdentifierFormatter)(NSString * _Nonnull nodeIdentifier);
+
 @interface _WKTextExtractionConfiguration ()
 
 /*!
@@ -59,6 +61,14 @@ NS_ASSUME_NONNULL_BEGIN
  Defaults to `NO`.
  */
 @property (nonatomic) BOOL skipNearlyTransparentContent;
+
+/*!
+ Returns the `uid` that the output shows for a node, given the node's own identifier.
+ Called on the main thread, at most once per node identifier in each extraction.
+ Interactions still take the node's own identifier.
+ Defaults to `nil`, which shows each node's own identifier.
+ */
+@property (nonatomic, copy, nullable) WKTextExtractionNodeIdentifierFormatter nodeIdentifierFormatter;
 
 /*!
  Iterates over all custom node attributes added via -addClientAttribute:value:forNode:.
