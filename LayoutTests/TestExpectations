@@ -7282,7 +7282,6 @@ imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-base
 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-vertical-rl-001.html?class=middle [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-bottom-svg.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-center-svg.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-center.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-length-percentage-svg.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-inline/baseline-shift/baseline-shift-top-svg.html [ ImageOnlyFailure ]
 # dominant-baseline doesn't apply to CSS boxes yet, while the references use alignment-baseline, which does.

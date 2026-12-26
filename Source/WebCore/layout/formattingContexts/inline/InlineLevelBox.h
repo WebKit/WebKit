@@ -229,6 +229,9 @@ inline InlineLayoutUnit InlineLevelBox::usedBaselineShift(const InlineLevelBox& 
         [](const CSS::Keyword::Top&) -> InlineLayoutUnit {
             return { };
         },
+        [](const CSS::Keyword::Center&) -> InlineLayoutUnit {
+            return { };
+        },
         [](const CSS::Keyword::Bottom&) -> InlineLayoutUnit {
             return { };
         }
@@ -251,7 +254,7 @@ inline bool InlineLevelBox::hasCSS2AlignmentBaseline() const
 
 inline bool InlineLevelBox::hasLineBoxRelativeAlignment() const
 {
-    return m_style.baselineShift.isTop() || m_style.baselineShift.isBottom();
+    return m_style.baselineShift.isTop() || m_style.baselineShift.isCenter() || m_style.baselineShift.isBottom();
 }
 
 } // namespace WebCore::Layout

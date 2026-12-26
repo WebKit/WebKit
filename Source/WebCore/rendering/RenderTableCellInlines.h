@@ -90,6 +90,8 @@ inline RenderTableCell::VerticalAlignment RenderTableCell::verticalAlignment() c
     auto& baselineShift = style().baselineShift();
     if (baselineShift.isTop())
         return VerticalAlignment::Top;
+    if (baselineShift.isCenter())
+        return VerticalAlignment::Middle;
     if (baselineShift.isBottom())
         return VerticalAlignment::Bottom;
 

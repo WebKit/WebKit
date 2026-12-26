@@ -4840,6 +4840,7 @@ FontAttributes Editor::fontAttributesAtSelectionStart()
         [](const CSS::Keyword::Sub&) { return FontAttributes::SubscriptOrSuperscript::Subscript; },
         [](const CSS::Keyword::Super&) { return FontAttributes::SubscriptOrSuperscript::Superscript; },
         [](const CSS::Keyword::Top&) { return FontAttributes::SubscriptOrSuperscript::None; },
+        [](const CSS::Keyword::Center&) { return FontAttributes::SubscriptOrSuperscript::None; },
         [](const CSS::Keyword::Bottom&) { return FontAttributes::SubscriptOrSuperscript::None; },
         [](const Style::BaselineShift::LengthPercentage&) { return FontAttributes::SubscriptOrSuperscript::None; }
     );
