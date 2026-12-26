@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>WebM video with a Vorbis track that has headers but no audio data</title>
+<script src="../../../media/video-test.js"></script>
+<script>
+    async function start() {
+        findMediaElement();
+        waitForEventAndFail('error');
+        run("video.src = '../../../webgl/resources/webgl_test_files/resources/red-green.webmvp8.webm'");
+        await waitFor(video, 'canplaythrough');
+        run("video.play()");
+        await waitFor(video, 'ended');
+        testExpected("video.error", null);
+        endTest();
+    }
+</script>
+</head>
+<body onload="start()">
+<video muted></video>
+</body>
+</html>

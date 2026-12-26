@@ -4039,6 +4039,28 @@ void MediaPlayerPrivateGStreamer::setupCodecProbe(GstElement* element)
 
 void MediaPlayerPrivateGStreamer::configureAudioDecoder(GstElement* decoder)
 {
+    // GstAudioDecoder raises a fatal error on EOS when it only received stream headers.
+    GRefPtr sinkPad = adoptGRef(gst_element_get_static_pad(decoder, "sink"));
+    gst_pad_add_probe(sinkPad.get(), static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM), [](GstPad* pad, GstPadProbeInfo* info, gpointer) -> GstPadProbeReturn {
+        if (GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER)
+            return GST_BUFFER_FLAG_IS_SET(GST_PAD_PROBE_INFO_BUFFER(info), GST_BUFFER_FLAG_HEADER) ? GST_PAD_PROBE_OK : GST_PAD_PROBE_REMOVE;
+
+        auto* event = gst_pad_probe_info_get_event(info);
+        if (GST_EVENT_TYPE(event) != GST_EVENT_EOS)
+            return GST_PAD_PROBE_OK;
+
+        GRefPtr element = adoptGRef(gst_pad_get_parent_element(pad));
+        if (!element) [[unlikely]]
+            return GST_PAD_PROBE_OK;
+
+        GRefPtr srcPad = adoptGRef(gst_element_get_static_pad(element.get(), "src"));
+        if (!srcPad)
+            return GST_PAD_PROBE_OK;
+
+        gst_pad_push_event(srcPad.get(), gst_event_ref(event));
+        return GST_PAD_PROBE_DROP;
+    }, nullptr, nullptr);
+
     setupCodecProbe(decoder);
 
     if (isMediaStreamPlayer())
