@@ -50,6 +50,7 @@ class PlatformWheelEvent;
 class ScrollSnapAnimatorState;
 class ScrollingEffectsController;
 class ScrollableArea;
+class TouchpadScrollResampler;
 class WheelEventTestMonitor;
 struct ScrollExtents;
 
@@ -290,6 +291,10 @@ private:
     bool processWheelEventForKineticScrolling(const PlatformWheelEvent&);
 
     Deque<PlatformWheelEvent> m_scrollHistory;
+
+    void applyTouchpadResampling(MonotonicTime);
+    void finishTouchpadResampling();
+    std::unique_ptr<TouchpadScrollResampler> m_touchpadResampler;
 
     struct {
         MonotonicTime startTime;
