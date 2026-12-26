@@ -26,6 +26,7 @@
 #import "config.h"
 #import "IOSurface.h"
 
+#import "CVUtilities.h"
 #import "ColorSpace.h"
 #import "ColorSpaceCG.h"
 #import "HostWindow.h"
@@ -689,12 +690,55 @@ void IOSurface::withNativeImage(ShouldForceOpaque shouldForceOpaque, NOESCAPE co
     image = nullptr;
 }
 
+NODELETE static bool canCreateCGImageFromCVPixelBuffer(IOSurfaceRef surface)
+{
+    // The formats createCGImageFromCVPixelBuffer() reads.
+    switch (IOSurfaceGetPixelFormat(surface)) {
+    case kCVPixelFormatType_32BGRA:
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    case kCVPixelFormatType_64RGBAHalf:
+#endif
+        return true;
+    default:
+        return false;
+    }
+}
+
+static RetainPtr<CGImageRef> createImageReferenceWithAlphaInfo(IOSurface& surface, CGContextRef context, CGImageAlphaInfo alphaInfo)
+{
+    ASSERT(canCreateCGImageFromCVPixelBuffer(surface.surface()));
+    // Like CGIOSurfaceContextCreateImageReference(), completes the drawing of the context, so the
+    // image reads the drawn contents.
+    CGContextFlush(context);
+
+    auto pixelBuffer = createCVPixelBuffer(surface.surface());
+    if (!pixelBuffer)
+        return nullptr;
+    auto contentHeadroom = Headroom::None;
+#if HAVE(SUPPORT_HDR_DISPLAY)
+    if (auto surfaceHeadroom = surface.contentEDRHeadroom())
+        contentHeadroom = Headroom { *surfaceHeadroom };
+#endif
+    return createCGImageFromCVPixelBuffer(WTF::move(*pixelBuffer), alphaInfo, protect(surface.colorSpace().platformColorSpace()), contentHeadroom);
+}
+
 RetainPtr<CGImageRef> IOSurface::sinkIntoImage(std::unique_ptr<IOSurface> surface, RetainPtr<CGContextRef> context)
 {
     if (!context)
         context = surface->createPlatformContext();
+    if (!context)
+        return nullptr;
     ASSERT(CGIOSurfaceContextGetSurface(context.get()) == surface->m_surface);
-    UNUSED_PARAM(surface);
+    // CGIOSurfaceContextCreateImageReference() creates the image with premultiplied alpha whenever the
+    // context has an alpha info other than none, so the image of an opaque surface would have alpha.
+    // The image created here retains the IOSurfaceRef. The IOSurface is destroyed when this returns
+    // instead of being returned to a pool, so nothing reuses the surface or makes it volatile while
+    // the image lives.
+    if (canCreateCGImageFromCVPixelBuffer(surface->surface())) {
+        auto alphaInfo = static_cast<CGImageAlphaInfo>(surface->bitmapConfiguration().bitmapInfo & kCGBitmapAlphaInfoMask);
+        if (RetainPtr image = createImageReferenceWithAlphaInfo(*surface, context.get(), alphaInfo))
+            return image;
+    }
     return adoptCF(CGIOSurfaceContextCreateImageReference(context.get()));
 }
 

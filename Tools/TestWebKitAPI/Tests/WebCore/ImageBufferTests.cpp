@@ -516,11 +516,6 @@ static void testSinkIntoNativeImageAlpha(RenderingMode renderingMode, PixelForma
 
 class OpaquePixelFormatImageReferenceTest : public OpaquePixelFormatTest { };
 
-TEST_P(OpaquePixelFormatImageReferenceTest, CreateNativeImageReferenceAlpha)
-{
-    testCreateNativeImageReferenceAlpha(renderingMode(), pixelFormat());
-}
-
 TEST_P(OpaquePixelFormatImageReferenceTest, SinkIntoNativeImageAlpha)
 {
     testSinkIntoNativeImageAlpha(renderingMode(), pixelFormat());
@@ -531,8 +526,26 @@ INSTANTIATE_TEST_SUITE_P(ImageBufferTests,
     testing::Values(
         std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRX8),
         std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRA8),
+        std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRX8),
         std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRA8)),
     [](const testing::TestParamInfo<OpaquePixelFormatImageReferenceTest::ParamType>& info) {
+        return renderingModeName(std::get<0>(info.param)) + pixelFormatName(std::get<1>(info.param));
+    });
+
+class OpaquePixelFormatCreateImageReferenceTest : public OpaquePixelFormatTest { };
+
+TEST_P(OpaquePixelFormatCreateImageReferenceTest, CreateNativeImageReferenceAlpha)
+{
+    testCreateNativeImageReferenceAlpha(renderingMode(), pixelFormat());
+}
+
+INSTANTIATE_TEST_SUITE_P(ImageBufferTests,
+    OpaquePixelFormatCreateImageReferenceTest,
+    testing::Values(
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRX8),
+        std::make_tuple(RenderingMode::Unaccelerated, PixelFormat::BGRA8),
+        std::make_tuple(RenderingMode::Accelerated, PixelFormat::BGRA8)),
+    [](const testing::TestParamInfo<OpaquePixelFormatCreateImageReferenceTest::ParamType>& info) {
         return renderingModeName(std::get<0>(info.param)) + pixelFormatName(std::get<1>(info.param));
     });
 
@@ -540,12 +553,6 @@ INSTANTIATE_TEST_SUITE_P(ImageBufferTests,
 TEST(ImageBufferTests, DISABLED_CreateNativeImageReferenceAlphaAcceleratedBGRX8)
 {
     testCreateNativeImageReferenceAlpha(RenderingMode::Accelerated, PixelFormat::BGRX8);
-}
-
-// DISABLED due to accelerated path bug: the image reference is not created in the correct alpha configuration.
-TEST(ImageBufferTests, DISABLED_SinkIntoNativeImageAlphaAcceleratedBGRX8)
-{
-    testSinkIntoNativeImageAlpha(RenderingMode::Accelerated, PixelFormat::BGRX8);
 }
 
 static void testDrawNewBufferOntoTransparentBuffer(RenderingMode sourceRenderingMode, PixelFormat sourcePixelFormat, RenderingMode destinationRenderingMode)
