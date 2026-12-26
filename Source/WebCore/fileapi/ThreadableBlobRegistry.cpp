@@ -36,6 +36,7 @@
 #include "BlobPart.h"
 #include "BlobRegistry.h"
 #include "BlobURL.h"
+#include "BlobURLOriginCache.h"
 #include "CrossOriginOpenerPolicy.h"
 #include "PolicyContainer.h"
 #include "SecurityOrigin.h"
@@ -54,39 +55,6 @@
 #include <wtf/threads/BinarySemaphore.h>
 
 namespace WebCore {
-
-using BlobURLOriginMap = HashMap<String, Ref<SecurityOrigin>>;
-
-NODELETE static BlobURLOriginMap& originMap()
-{
-    static MainThreadNeverDestroyed<BlobURLOriginMap> map;
-    return map;
-}
-
-NODELETE static HashCountedSet<String>& blobURLReferencesMap()
-{
-    static MainThreadNeverDestroyed<HashCountedSet<String>> map;
-    return map;
-}
-
-static inline bool isBlobURLContainingNullOrigin(const URL& url)
-{
-    ASSERT(url.protocolIsBlob());
-    unsigned startIndex = url.pathStart();
-    unsigned endIndex = url.pathAfterLastSlash();
-    return StringView(url.string()).substring(startIndex, endIndex - startIndex - 1) == "null"_s;
-}
-
-// If the blob URL contains null origin, as in the context with unique security origin or file URL, save the mapping between url and origin so that the origin can be retrived when doing security origin check.
-static void addToOriginMapIfNecessary(const URL& url, RefPtr<SecurityOrigin>&& origin)
-{
-    if (!origin || !isBlobURLContainingNullOrigin(url))
-        return;
-
-    String urlWithoutFragment = url.stringWithoutFragmentIdentifier();
-    originMap().add(urlWithoutFragment, origin.releaseNonNull());
-    blobURLReferencesMap().add(urlWithoutFragment);
-};
 
 void ThreadableBlobRegistry::registerInternalFileBlobURL(const URL& url, const String& path, const String& replacementPath, const String& contentType)
 {
@@ -115,21 +83,10 @@ void ThreadableBlobRegistry::registerInternalBlobURL(const URL& url, Vector<Blob
     });
 }
 
-static void unregisterBlobURLOriginIfNecessaryOnMainThread(const URL& url)
-{
-    RELEASE_ASSERT(isMainThread());
-    if (!isBlobURLContainingNullOrigin(url))
-        return;
-
-    String urlWithoutFragment = url.stringWithoutFragmentIdentifier();
-    if (blobURLReferencesMap().remove(urlWithoutFragment))
-        originMap().remove(urlWithoutFragment);
-}
-
 void ThreadableBlobRegistry::registerBlobURL(SecurityOrigin* origin, PolicyContainer&& policyContainer, const URL& url, const URL& srcURL, const std::optional<SecurityOriginData>& topOrigin)
 {
     if (isMainThread()) {
-        addToOriginMapIfNecessary(url, origin);
+        BlobURLOriginCache::add(url, origin);
         blobRegistry()->registerBlobURL(url, srcURL, policyContainer, topOrigin);
         return;
     }
@@ -139,7 +96,7 @@ void ThreadableBlobRegistry::registerBlobURL(SecurityOrigin* origin, PolicyConta
         strongOrigin = origin->isolatedCopy();
 
     callOnMainThread([url, srcURL, policyContainer = WTF::move(policyContainer), strongOrigin = WTF::move(strongOrigin), topOrigin] mutable {
-        addToOriginMapIfNecessary(url, WTF::move(strongOrigin));
+        BlobURLOriginCache::add(url, WTF::move(strongOrigin));
         blobRegistry()->registerBlobURL(url, srcURL, policyContainer, topOrigin);
     });
 }
@@ -202,7 +159,7 @@ unsigned long long ThreadableBlobRegistry::blobSize(const URL& url)
 void ThreadableBlobRegistry::unregisterBlobURL(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
     ensureOnMainThread([url, topOrigin] {
-        unregisterBlobURLOriginIfNecessaryOnMainThread(url);
+        BlobURLOriginCache::removeReference(url);
         blobRegistry()->unregisterBlobURL(url, topOrigin);
     });
 }
@@ -215,9 +172,7 @@ void ThreadableBlobRegistry::unregisterBlobURL(const URLKeepingBlobAlive& url)
 void ThreadableBlobRegistry::registerBlobURLHandle(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
     ensureOnMainThread([url, topOrigin] {
-        if (isBlobURLContainingNullOrigin(url))
-            blobURLReferencesMap().add(url.stringWithoutFragmentIdentifier());
-
+        BlobURLOriginCache::addReference(url);
         blobRegistry()->registerBlobURLHandle(url, topOrigin);
     });
 }
@@ -225,33 +180,9 @@ void ThreadableBlobRegistry::registerBlobURLHandle(const URL& url, const std::op
 void ThreadableBlobRegistry::unregisterBlobURLHandle(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
     ensureOnMainThread([url, topOrigin] {
-        unregisterBlobURLOriginIfNecessaryOnMainThread(url);
+        BlobURLOriginCache::removeReference(url);
         blobRegistry()->unregisterBlobURLHandle(url, topOrigin);
     });
-}
-
-RefPtr<SecurityOrigin> ThreadableBlobRegistry::getCachedOrigin(const URL& url)
-{
-    ASSERT(url.protocolIsBlob());
-
-    // Only blob URLs with a null origin are cached (addToOriginMapIfNecessary), so any other one needs
-    // no wait on the main thread, which may itself be waiting on this thread (an AudioWorklet loading
-    // a blob: module while its context starts rendering).
-    if (!isBlobURLContainingNullOrigin(url))
-        return nullptr;
-
-    RefPtr<SecurityOrigin> cachedOrigin;
-
-    bool wasOnMainThread = isMainThread();
-    callOnMainThreadAndWait([url, wasOnMainThread, &cachedOrigin] {
-        if (RefPtr origin = originMap().get<StringViewHashTranslator>(url.viewWithoutFragmentIdentifier()))
-            cachedOrigin = wasOnMainThread ? Ref { *origin } : origin->isolatedCopy();
-    });
-    if (cachedOrigin)
-        return cachedOrigin;
-
-    // If we do not have a cached origin for null blob URLs, we use an opaque origin.
-    return SecurityOrigin::createOpaque();
 }
 
 } // namespace WebCore

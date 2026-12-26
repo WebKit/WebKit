@@ -2984,6 +2984,7 @@ platform/network/BlobRegistry.cpp
 platform/network/BlobRegistryImpl.cpp
 platform/network/BlobResourceHandle.cpp
 platform/network/BlobResourceHandleBase.cpp
+platform/network/BlobURLOriginCache.cpp
 platform/network/CacheValidation.cpp
 platform/network/Cookie.cpp
 platform/network/CookieStorageSession.cpp

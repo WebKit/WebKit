@@ -6326,6 +6326,7 @@
 		D92FD76128A32AB8008BB050 /* WorkerNavigatorPermissions.h in Headers */ = {isa = PBXBuildFile; fileRef = D92FD76028A32AB8008BB050 /* WorkerNavigatorPermissions.h */; };
 		D98DB1B228CFEE6A00369DDE /* MainThreadPermissionObserverIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = D98DB1B128CFEE3D00369DDE /* MainThreadPermissionObserverIdentifier.h */; };
 		D98DB1B328CFEE6F00369DDE /* MainThreadPermissionObserver.h in Headers */ = {isa = PBXBuildFile; fileRef = D98DB1AF28CFEE3C00369DDE /* MainThreadPermissionObserver.h */; };
+		DA201758C8D96CF1E7FB3198 /* BlobURLOriginCache.h in Headers */ = {isa = PBXBuildFile; fileRef = DA201756C8D96CF1E7FB3198 /* BlobURLOriginCache.h */; };
 		DAED203116F244480070EC0F /* FrameConsoleClient.h in Headers */ = {isa = PBXBuildFile; fileRef = DAACB3DA16F2416400666135 /* FrameConsoleClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DB23C2CC0A508D29002489EB /* IndentOutdentCommand.h in Headers */ = {isa = PBXBuildFile; fileRef = DB23C2CA0A508D29002489EB /* IndentOutdentCommand.h */; };
 		DB51863CE0109E78B0C3ED83 /* AVCaptureDeviceManager.mm in Sources */ = {isa = PBXBuildFile; fileRef = 070363DB181A1CDC00C074A5 /* AVCaptureDeviceManager.mm */; };
@@ -22173,6 +22174,8 @@
 		D98DB1B028CFEE3C00369DDE /* MainThreadPermissionObserver.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MainThreadPermissionObserver.cpp; sourceTree = "<group>"; };
 		D98DB1B128CFEE3D00369DDE /* MainThreadPermissionObserverIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MainThreadPermissionObserverIdentifier.h; sourceTree = "<group>"; };
 		DA1F1A26CC1A22F7F9E51921 /* OpenID4VPSignature.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = OpenID4VPSignature.idl; sourceTree = "<group>"; };
+		DA201756C8D96CF1E7FB3198 /* BlobURLOriginCache.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlobURLOriginCache.h; sourceTree = "<group>"; };
+		DA201757C8D96CF1E7FB3198 /* BlobURLOriginCache.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlobURLOriginCache.cpp; sourceTree = "<group>"; };
 		DAACB3D916F2416400666135 /* FrameConsoleClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FrameConsoleClient.cpp; sourceTree = "<group>"; };
 		DAACB3DA16F2416400666135 /* FrameConsoleClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FrameConsoleClient.h; sourceTree = "<group>"; };
 		DAB3846BBE7BFE58A1725740 /* Volume3.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Volume3.svg; sourceTree = "<group>"; };
@@ -31350,6 +31353,8 @@
 				2EB4BCD1121F03E300EC4885 /* BlobResourceHandle.h */,
 				46E3E4B32EA71551006D0735 /* BlobResourceHandleBase.cpp */,
 				46E3E4B22EA71551006D0735 /* BlobResourceHandleBase.h */,
+				DA201757C8D96CF1E7FB3198 /* BlobURLOriginCache.cpp */,
+				DA201756C8D96CF1E7FB3198 /* BlobURLOriginCache.h */,
 				E43AF8E41AC5B7DD00CA717E /* CacheValidation.cpp */,
 				E43AF8E51AC5B7DD00CA717E /* CacheValidation.h */,
 				91B8F0B321953D65000C2B00 /* CertificateSummary.h */,
@@ -45301,6 +45306,7 @@
 				2EB4BCD3121F03E300EC4885 /* BlobResourceHandle.h in Headers */,
 				46E3E4B42EA71559006D0735 /* BlobResourceHandleBase.h in Headers */,
 				976D6C7F122B8A3D001FD1F7 /* BlobURL.h in Headers */,
+				DA201758C8D96CF1E7FB3198 /* BlobURLOriginCache.h in Headers */,
 				115CFA7A208B8D9D001E6991 /* BlockFormattingState.h in Headers */,
 				EAFC07D2A3474D9770485DDB /* BlockHitTester.h in Headers */,
 				DD8A30B4291DFC8F00AD537C /* BlockLayoutState.h in Headers */,

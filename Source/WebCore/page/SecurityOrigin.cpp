@@ -29,12 +29,11 @@
 #include "config.h"
 #include "SecurityOrigin.h"
 
-#include "BlobURL.h"
+#include "BlobURLOriginCache.h"
 #include "LegacySchemeRegistry.h"
 #include "OriginAccessEntry.h"
 #include "PublicSuffixStore.h"
 #include "SecurityPolicy.h"
-#include "ThreadableBlobRegistry.h"
 #include <wtf/FileSystem.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
@@ -61,7 +60,7 @@ bool SecurityOrigin::shouldIgnoreHost(const URL& url)
 static RefPtr<SecurityOrigin> getCachedOrigin(const URL& url)
 {
     if (url.protocolIsBlob())
-        return ThreadableBlobRegistry::getCachedOrigin(url);
+        return BlobURLOriginCache::get(url);
     return nullptr;
 }
 
@@ -242,18 +241,6 @@ void SecurityOrigin::setDomainFromDOM(const String& newDomain)
 {
     m_domainWasSetInDOM = true;
     m_domain = newDomain.convertToASCIILowercase();
-}
-
-bool SecurityOrigin::isSecure(const URL& url)
-{
-    // Invalid URLs are secure, as are URLs which have a secure protocol.
-    if (!url.isValid() || LegacySchemeRegistry::shouldTreatURLSchemeAsSecure(url.protocol()))
-        return true;
-
-    if (url.protocolIsBlob())
-        return BlobURL::isSecureBlobURL(url);
-
-    return false;
 }
 
 bool SecurityOrigin::isSameOriginDomain(const SecurityOrigin& other) const

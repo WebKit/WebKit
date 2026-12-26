@@ -54,6 +54,10 @@ WEBCORE_EXPORT bool shouldBlockRequest(Frame&, const URL&, IsUpgradable = IsUpgr
 
 WEBCORE_EXPORT bool canModifyRequest(const URL&, FetchOptions::Destination, Initiator, IPAddressSpace targetAddressSpace = IPAddressSpace::Public);
 
+// Returns true if a given URL is secure, based either directly on its
+// own protocol, or, for blob:, on the protocol of its "inner URL"
+WEBCORE_EXPORT bool isSecure(const URL&);
+
 WEBCORE_EXPORT String mixedContentViolationMessage(bool shouldUpgradeLocalhostAndIPAddressInMixedContent, bool blocked, const URL& current, const URL& target);
 
 } // namespace MixedContentChecker
