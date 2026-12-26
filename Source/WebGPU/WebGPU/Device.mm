@@ -241,7 +241,7 @@ bool Device::isDestroyed() const
     return m_destroyed;
 }
 
-Ref<Device> Device::create(id<MTLDevice> device, String&& deviceLabel, HardwareCapabilities&& capabilities, Adapter& adapter)
+Ref<Device> Device::create(id<MTLDevice> device, RefPtr<StringImpl>&& deviceLabel, HardwareCapabilities&& capabilities, Adapter& adapter)
 {
     id<MTLCommandQueue> commandQueue = [device newCommandQueueWithMaxCommandBufferCount:4096];
     if (!commandQueue)
@@ -250,8 +250,8 @@ Ref<Device> Device::create(id<MTLDevice> device, String&& deviceLabel, HardwareC
     // See the comment in Device::setLabel() about why we're not setting the label on the MTLDevice here.
 
     commandQueue.label = @"Default queue";
-    if (!deviceLabel.isEmpty())
-        commandQueue.label = [NSString stringWithFormat:@"Default queue for device %@", deviceLabel.createNSString().get()];
+    if (!isEmpty(deviceLabel))
+        commandQueue.label = [NSString stringWithFormat:@"Default queue for device %@", createNSString(deviceLabel).get()];
 
     return adoptRef(*new Device(device, commandQueue, WTF::move(capabilities), adapter));
 }

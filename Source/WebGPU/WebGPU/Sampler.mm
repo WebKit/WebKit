@@ -289,7 +289,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(Sampler);
 
 Sampler::Sampler(UniqueSamplerIdentifier&& samplerIdentifier, const WebGPU::SamplerDescriptor& descriptor, Device& device)
     : m_samplerIdentifier(samplerIdentifier)
-    , m_label(descriptor.label)
+    , m_label(descriptor.label.impl())
     , m_addressModeU(descriptor.addressModeU)
     , m_addressModeV(descriptor.addressModeV)
     , m_addressModeW(descriptor.addressModeW)
@@ -318,7 +318,7 @@ Sampler::~Sampler()
 
 void Sampler::setLabel(String&& label)
 {
-    m_label = WTF::move(label);
+    m_label = label.releaseImpl();
 }
 
 bool Sampler::isValid() const
@@ -339,7 +339,7 @@ id<MTLSamplerState> Sampler::tryCacheSamplerState() const
         return nil;
 
     WebGPU::SamplerDescriptor descriptor {
-        .label = m_label,
+        .label = m_label.get(),
         .addressModeU = m_addressModeU,
         .addressModeV = m_addressModeV,
         .addressModeW = m_addressModeW,
