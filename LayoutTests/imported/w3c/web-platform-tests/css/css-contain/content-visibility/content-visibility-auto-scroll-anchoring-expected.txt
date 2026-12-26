@@ -1,0 +1,3 @@
+
+PASS content-visibility: auto element just above a scroller's visible area renders, and scroll anchoring compensates for its size change
+
