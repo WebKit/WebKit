@@ -33,6 +33,7 @@
 #include "Helpers/Test.h"
 #include <string>
 #include <wtf/Borrow.h>
+#include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/Ref.h>
@@ -1652,6 +1653,170 @@ TEST(WTF_HashMapBorrowDeathTest, DestroyWhileBorrowedCrashes)
         delete map;
     };
     ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+namespace {
+
+struct ValueWithDestructorCallback {
+    ValueWithDestructorCallback() = default;
+    explicit ValueWithDestructorCallback(Function<void()>&& callback)
+        : callback(WTF::move(callback))
+    {
+    }
+    ValueWithDestructorCallback(ValueWithDestructorCallback&&) = default;
+    ValueWithDestructorCallback& operator=(ValueWithDestructorCallback&&) = default;
+
+    ~ValueWithDestructorCallback()
+    {
+        if (callback)
+            callback();
+    }
+
+    Function<void()> callback;
+};
+
+} // namespace
+
+TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringRemoveCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, ValueWithDestructorCallback> map;
+        map.add(1, ValueWithDestructorCallback([&map] {
+            map.add(2, ValueWithDestructorCallback());
+        }));
+        map.remove(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, RemoveOtherEntryFromDestructorDuringRemoveCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, ValueWithDestructorCallback> map;
+        map.add(1, ValueWithDestructorCallback([&map] {
+            map.remove(2);
+        }));
+        map.add(2, ValueWithDestructorCallback());
+        map.remove(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringWeakNullEntryCleanupCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<WeakPtr<Object>, ValueWithDestructorCallback> map;
+        Vector<Ref<Object>> liveObjects;
+        {
+            Ref object = Object::create();
+            map.add(object.ptr(), ValueWithDestructorCallback([&map] {
+                map.add(&Object::create().get(), ValueWithDestructorCallback());
+            }));
+        }
+        // Expanding the table destroys the entry whose key died.
+        for (unsigned i = 0; i < 64; ++i) {
+            Ref object = Object::create();
+            map.add(object.ptr(), ValueWithDestructorCallback());
+            liveObjects.append(WTF::move(object));
+        }
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringRemoveIfCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, ValueWithDestructorCallback> map;
+        map.add(1, ValueWithDestructorCallback([&map] {
+            map.add(2, ValueWithDestructorCallback());
+        }));
+        map.removeIf([](auto&) {
+            return true;
+        });
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrowDeathTest, AddFromPredicateDuringRemoveIfCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        map.removeIf([&map](auto&) {
+            map.add(2, 20);
+            return false;
+        });
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapBorrow, DestructorSeesEntryRemovedDuringRemove)
+{
+    HashMap<int, ValueWithDestructorCallback> map;
+    size_t observedSize = notFound;
+    bool observedContains = true;
+    map.add(1, ValueWithDestructorCallback([&] {
+        observedSize = map.size();
+        observedContains = map.contains(1);
+    }));
+    map.add(2, ValueWithDestructorCallback());
+    map.remove(1);
+    EXPECT_EQ(observedSize, 1u);
+    EXPECT_FALSE(observedContains);
+
+    map.add(3, ValueWithDestructorCallback());
+    EXPECT_EQ(map.size(), 2u);
+}
+
+TEST(WTF_HashMapBorrow, DestructorCanRemoveItsOwnKeyDuringRemove)
+{
+    HashMap<int, ValueWithDestructorCallback> map;
+    map.add(1, ValueWithDestructorCallback([&map] {
+        EXPECT_FALSE(map.remove(1));
+    }));
+    map.add(2, ValueWithDestructorCallback());
+    EXPECT_TRUE(map.remove(1));
+    EXPECT_EQ(map.size(), 1u);
+    EXPECT_TRUE(map.contains(2));
+}
+
+TEST(WTF_HashMapBorrow, DestructorCanAddExistingKeyDuringRemove)
+{
+    HashMap<int, ValueWithDestructorCallback> map;
+    map.add(1, ValueWithDestructorCallback([&map] {
+        EXPECT_FALSE(map.add(2, ValueWithDestructorCallback()).isNewEntry);
+    }));
+    map.add(2, ValueWithDestructorCallback());
+    EXPECT_TRUE(map.remove(1));
+    EXPECT_EQ(map.size(), 1u);
+}
+
+TEST(WTF_HashMapBorrow, RemoveMissingKeyWhileBorrowed)
+{
+    HashMap<int, int> map { { 1, 10 } };
+    auto borrowed = borrow(map);
+    EXPECT_FALSE(map.remove(2));
+    EXPECT_EQ(borrowed->size(), 1u);
+}
+
+TEST(WTF_HashMapBorrow, AddExistingKeyWhileBorrowed)
+{
+    HashMap<int, int> map { { 1, 10 } };
+    auto borrowed = borrow(map);
+    EXPECT_FALSE(map.add(1, 20).isNewEntry);
+    EXPECT_EQ(borrowed->get(1), 10);
+}
+
+TEST(WTF_HashMapBorrow, ReadFromPredicateDuringRemoveIf)
+{
+    HashMap<int, int> map { { 1, 10 }, { 2, 20 } };
+    EXPECT_TRUE(map.removeIf([&map](auto& entry) {
+        return map.contains(entry.key + 1);
+    }));
+    EXPECT_EQ(map.size(), 1u);
+    EXPECT_TRUE(map.contains(2));
+
+    map.add(3, 30);
+    EXPECT_EQ(map.size(), 2u);
 }
 
 TEST(WTF_HashMapDeathTest, DereferenceFindMissCrashes)
