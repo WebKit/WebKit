@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>The TestRendered event of a reftest is sent after web fonts are loaded</title>
+<link rel="help" href="https://web-platform-tests.org/writing-tests/reftests.html#controlling-when-comparison-occurs">
+<link rel="match" href="reftest-waits-for-fonts-expected.html">
+<div id="box" style="width: 100px; height: 100px; background-color: red"></div>
+<script>
+let didHandleFontLoad = false;
+
+onload = () => {
+    const font = new FontFace("web-font", `url('/fonts/Ahem.ttf?${Math.random()}')`);
+    document.fonts.add(font);
+    Promise.all([font.load()]).then(() => {
+        didHandleFontLoad = true;
+    });
+};
+
+document.addEventListener("TestRendered", () => {
+    if (didHandleFontLoad)
+        box.style.backgroundColor = "green";
+    document.documentElement.classList.remove("reftest-wait");
+});
+</script>
+</html>

@@ -127,6 +127,7 @@ private:
     WKRetainPtr<WKBundleFrameRef> m_topLoadingFrame;
     WKRetainPtr<WKBundleScriptWorldRef> m_world;
     bool m_didCommitMainFrameLoad { false };
+    bool m_didHandleMainFrameOnloadEvents { false };
     uint64_t m_mainFrameCommitOrder { 0 };
 };
 

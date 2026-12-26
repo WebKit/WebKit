@@ -1091,8 +1091,6 @@ webkit.org/b/313043 [ Release ] transitions/remove-transition-style.html [ Pass 
 
 imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-margin-005.html [ Pass Failure ]
 
-webkit.org/b/303859 imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.disconnected.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/314817 imported/w3c/web-platform-tests/svg/geometry/reftests/circle-004.svg [ ImageOnlyFailure ]
 
 fast/css-grid-layout/flex-content-sized-columns-resize.html [ ImageOnlyFailure Pass ]

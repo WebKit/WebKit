@@ -56,6 +56,14 @@ bool hasTestWaitAttribute(JSGlobalContextRef context)
         || JSValueToBoolean(context, call(context, classList, "contains", { makeValue(context, "test-wait") }));
 }
 
+bool callWhenFontsAreReady(JSGlobalContextRef context, JSObjectCallAsFunctionCallback callback)
+{
+    if (!context)
+        return false;
+    auto ready = objectProperty(context, JSContextGetGlobalObject(context), { "document", "fonts", "ready" });
+    return call(context, ready, "then", { JSObjectMakeFunctionWithCallback(context, nullptr, callback) });
+}
+
 bool isWebPlatformTestURL(const URL& url)
 {
     if (!url.isValid())

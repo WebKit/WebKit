@@ -433,6 +433,7 @@ void InjectedBundlePage::didCommitLoadForFrame(WKBundleFrameRef frame)
     if (WKBundleFrameIsMainFrame(frame)) {
         static uint64_t mainFrameCommitCount;
         m_mainFrameCommitOrder = ++mainFrameCommitCount;
+        m_didHandleMainFrameOnloadEvents = false;
     }
 
     RefPtr testRunner = InjectedBundle::singleton().testRunner();
@@ -726,6 +727,9 @@ void InjectedBundlePage::didFinishDocumentLoadForFrame(WKBundleFrameRef frame)
 
 void InjectedBundlePage::didHandleOnloadEventsForFrame(WKBundleFrameRef frame)
 {
+    if (WKBundleFrameIsMainFrame(frame))
+        m_didHandleMainFrameOnloadEvents = true;
+
     RefPtr testRunner = InjectedBundle::singleton().testRunner();
     if (!testRunner)
         return;
@@ -1077,6 +1081,46 @@ static void dumpAfterWaitAttributeIsRemoved(WKBundlePageRef page)
         currentPage->dump();
 }
 
+static void sendTestRenderedEventAndDump(WKBundlePageRef page)
+{
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    if (auto frame = WKBundlePageGetMainFrame(page))
+        sendTestRenderedEvent(WKBundleFrameGetJavaScriptContext(frame));
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    dumpAfterWaitAttributeIsRemoved(page);
+}
+
+static JSValueRef fontsAreReadyCallback(JSContextRef context, JSObjectRef, JSObjectRef, size_t, const JSValueRef[], JSValueRef*)
+{
+    if (auto currentPage = InjectedBundle::singleton().page()) {
+        auto page = currentPage->page();
+        WKRetain(page);
+        // Let the promise reactions of the test run first.
+        WKBundlePageCallAfterTasksAndTimers(page, [](void* typelessPage) {
+            auto page = static_cast<WKBundlePageRef>(typelessPage);
+            if (InjectedBundle::singleton().isTestRunning())
+                sendTestRenderedEventAndDump(page);
+            WKRelease(page);
+        }, const_cast<OpaqueWKBundlePage*>(page));
+    }
+    return JSValueMakeUndefined(context);
+}
+
+static bool dumpAfterFontsAreReady(WKBundlePageRef page)
+{
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    auto frame = WKBundlePageGetMainFrame(page);
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    if (!frame)
+        return false;
+
+    auto url = adoptWK(WKBundleFrameCopyURL(frame));
+    if (!url || !isWebPlatformTestURL(URL { toWTFString(adoptWK(WKURLCopyString(url.get()))).releaseImpl() }))
+        return false;
+
+    return callWhenFontsAreReady(WKBundleFrameGetJavaScriptContext(frame), fontsAreReadyCallback);
+}
+
 void InjectedBundlePage::frameDidChangeLocation(WKBundleFrameRef frame)
 {
     auto& injectedBundle = InjectedBundle::singleton();
@@ -1114,11 +1158,11 @@ void InjectedBundlePage::frameDidChangeLocation(WKBundleFrameRef frame)
         return;
     }
 
-    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    if (auto frame = WKBundlePageGetMainFrame(page->page()))
-        sendTestRenderedEvent(WKBundleFrameGetJavaScriptContext(frame));
-    ALLOW_DEPRECATED_DECLARATIONS_END
-    dumpAfterWaitAttributeIsRemoved(page->page());
+    // The document.fonts.ready promise stays pending if the load was stopped before the load event.
+    if (m_didHandleMainFrameOnloadEvents && injectedBundle.shouldDumpPixels() && testRunner->shouldDumpPixels() && dumpAfterFontsAreReady(page->page()))
+        return;
+
+    sendTestRenderedEventAndDump(page->page());
 }
 
 void InjectedBundlePage::notifyDone()
