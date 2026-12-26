@@ -139,6 +139,7 @@ private:
         void setWindowFrame(WebPageProxy&, const WebCore::FloatRect&) final;
         void windowFrame(WebPageProxy&, Function<void(std::optional<WebCore::FloatRect>)>&&) final;
         void didNotHandleWheelEvent(WebPageProxy*, const NativeWebWheelEvent&) final;
+        void didNotHandleMouseEvent(WebPageProxy&, const NativeWebMouseEvent&) final;
 
         // Printing.
         float headerHeight(WebPageProxy&, WebFrameProxy&) final;
@@ -269,6 +270,7 @@ private:
         bool webViewSetResizable : 1;
         bool webViewSetWindowFrame : 1;
         bool webViewDidNotHandleWheelEvent : 1;
+        bool webViewDidNotHandleMouseEvent : 1;
         bool webViewUnavailablePlugInButtonClicked : 1;
         bool webViewDidClickAutoFillButtonWithUserInfo : 1;
         bool webViewDrawHeaderInRectForPageWithTitleURL : 1;

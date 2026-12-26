@@ -36,6 +36,7 @@
 #import "FrameProcess.h"
 #import "MediaPermissionUtilities.h"
 #import "MediaUtilities.h"
+#import "NativeWebMouseEvent.h"
 #import "NativeWebWheelEvent.h"
 #import "NavigationActionData.h"
 #import "PageLoadState.h"
@@ -166,6 +167,7 @@ void UIDelegate::setDelegate(id<WKUIDelegate> delegate)
     m_delegateMethods.webViewWillBeginMagnification = [delegate respondsToSelector:@selector(_webViewWillBeginMagnification:)];
     m_delegateMethods.webViewDidEndMagnificationWithScaleScrollPositionContentSize = [delegate respondsToSelector:@selector(_webView:didEndMagnificationWithScale:scrollPosition:contentSize:)];
     m_delegateMethods.webViewDidNotHandleWheelEvent = [delegate respondsToSelector:@selector(_webView:didNotHandleWheelEvent:)];
+    m_delegateMethods.webViewDidNotHandleMouseEvent = [delegate respondsToSelector:@selector(_webView:didNotHandleMouseEvent:)];
     m_delegateMethods.webViewSetResizable = [delegate respondsToSelector:@selector(_webView:setResizable:)];
     m_delegateMethods.webViewGetWindowFrameWithCompletionHandler = [delegate respondsToSelector:@selector(_webView:getWindowFrameWithCompletionHandler:)];
     m_delegateMethods.webViewSetWindowFrame = [delegate respondsToSelector:@selector(_webView:setWindowFrame:)];
@@ -1153,6 +1155,26 @@ void UIDelegate::UIClient::didNotHandleWheelEvent(WebPageProxy*, const NativeWeb
         return;
     
     [delegate _webView:uiDelegate->m_webView.get().get() didNotHandleWheelEvent:RetainPtr { event.nativeEvent() }.get()];
+}
+
+void UIDelegate::UIClient::didNotHandleMouseEvent(WebPageProxy&, const NativeWebMouseEvent& event)
+{
+    RefPtr uiDelegate = m_uiDelegate;
+    if (!uiDelegate)
+        return;
+
+    if (!uiDelegate->m_delegateMethods.webViewDidNotHandleMouseEvent)
+        return;
+
+    RetainPtr nativeEvent = event.nativeEvent();
+    if (!nativeEvent)
+        return;
+
+    RetainPtr delegate = uiDelegatePrivate();
+    if (!delegate)
+        return;
+
+    [delegate _webView:uiDelegate->m_webView.get().get() didNotHandleMouseEvent:nativeEvent.get()];
 }
 
 void UIDelegate::UIClient::setIsResizable(WebKit::WebPageProxy&, bool resizable)

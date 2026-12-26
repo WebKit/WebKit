@@ -34,6 +34,7 @@
 #import "TestURLSchemeHandler.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKProcessPoolPrivate.h>
+#import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
@@ -54,6 +55,35 @@ static NSPoint overrideMouseLocation = { 0, 0 };
 
 + (void)setOverrideMouseLocation:(NSPoint)location {
     overrideMouseLocation = location;
+}
+@end
+
+@interface DidNotHandleMouseEventDelegate : NSObject <WKUIDelegatePrivate>
+@property (nonatomic, readonly) NSArray<NSEvent *> *unhandledMouseUpEvents;
+@end
+
+@implementation DidNotHandleMouseEventDelegate {
+    RetainPtr<NSMutableArray<NSEvent *>> _unhandledMouseUpEvents;
+}
+
+- (instancetype)init
+{
+    if (!(self = [super init]))
+        return nil;
+
+    _unhandledMouseUpEvents = adoptNS([[NSMutableArray alloc] init]);
+    return self;
+}
+
+- (NSArray<NSEvent *> *)unhandledMouseUpEvents
+{
+    return _unhandledMouseUpEvents.get();
+}
+
+- (void)_webView:(WKWebView *)webView didNotHandleMouseEvent:(NSEvent *)event
+{
+    if (event.type == NSEventTypeOtherMouseUp)
+        [_unhandledMouseUpEvents addObject:event];
 }
 @end
 
@@ -691,6 +721,71 @@ TEST(MouseEventTests, PendingMouseEventCallbacksRunOnWebProcessTermination)
 
     [webView _killWebContentProcessAndResetState];
     EXPECT_TRUE(didProcessMouseEvents);
+}
+
+static RetainPtr<NSEvent> otherMouseEvent(TestWKWebView *webView, NSEventType type, int64_t buttonNumber)
+{
+    RetainPtr cgEvent = adoptCF(CGEventCreateCopy([[webView _mouseEventWithType:type atLocation:NSMakePoint(100, 100)] CGEvent]));
+    CGEventSetIntegerValueField(cgEvent.get(), kCGMouseEventButtonNumber, buttonNumber);
+    return [NSEvent eventWithCGEvent:cgEvent.get()];
+}
+
+static void clickOtherMouseButton(TestWKWebView *webView, int64_t buttonNumber)
+{
+    [webView otherMouseDown:otherMouseEvent(webView, NSEventTypeOtherMouseDown, buttonNumber).get()];
+    [webView otherMouseUp:otherMouseEvent(webView, NSEventTypeOtherMouseUp, buttonNumber).get()];
+    [webView waitForPendingMouseEvents];
+}
+
+static constexpr int64_t backButtonNumber = 3;
+static constexpr int64_t forwardButtonNumber = 4;
+
+TEST(MouseEventTests, DidNotHandleMouseEventForBackAndForwardButtons)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)]);
+    RetainPtr delegate = adoptNS([[DidNotHandleMouseEventDelegate alloc] init]);
+    [webView setUIDelegate:delegate.get()];
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>"
+        "<body style='margin: 0; width: 100vw; height: 100vh;'>"
+        "<script>"
+        "    let buttons = [];"
+        "    addEventListener('mouseup', event => buttons.push(event.button));"
+        "</script>"
+        "</body>"];
+
+    clickOtherMouseButton(webView.get(), backButtonNumber);
+    clickOtherMouseButton(webView.get(), forwardButtonNumber);
+
+    EXPECT_WK_STREQ("3,4", [webView stringByEvaluatingJavaScript:@"buttons.join(',')"]);
+
+    NSArray<NSEvent *> *events = [delegate unhandledMouseUpEvents];
+    ASSERT_EQ(events.count, 2u);
+    EXPECT_EQ(events[0].buttonNumber, backButtonNumber);
+    EXPECT_EQ(events[1].buttonNumber, forwardButtonNumber);
+}
+
+TEST(MouseEventTests, DidNotHandleMouseEventNotCalledWhenMouseUpIsPrevented)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)]);
+    RetainPtr delegate = adoptNS([[DidNotHandleMouseEventDelegate alloc] init]);
+    [webView setUIDelegate:delegate.get()];
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html>"
+        "<body style='margin: 0; width: 100vw; height: 100vh;'>"
+        "<script>"
+        "    let buttons = [];"
+        "    addEventListener('mouseup', event => {"
+        "        buttons.push(event.button);"
+        "        event.preventDefault();"
+        "    });"
+        "</script>"
+        "</body>"];
+
+    clickOtherMouseButton(webView.get(), backButtonNumber);
+    clickOtherMouseButton(webView.get(), forwardButtonNumber);
+
+    EXPECT_WK_STREQ("3,4", [webView stringByEvaluatingJavaScript:@"buttons.join(',')"]);
+
+    EXPECT_EQ([delegate unhandledMouseUpEvents].count, 0u);
 }
 
 } // namespace TestWebKitAPI
