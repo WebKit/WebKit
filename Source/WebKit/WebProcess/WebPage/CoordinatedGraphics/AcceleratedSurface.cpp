@@ -1075,14 +1075,33 @@ std::optional<Color> AcceleratedSurface::backgroundColor()
     return m_backgroundColor;
 }
 
+void AcceleratedSurface::setDocumentBackgroundColor(const Color& color)
+{
+    ASSERT(RunLoop::isMain());
+    Locker locker { m_backgroundColorLock };
+    m_documentBackgroundColor = color;
+}
+
+// What shows where the page has not been painted yet: the document's own background
+// when it has an opaque one, otherwise the view's.
+std::optional<Color> AcceleratedSurface::unpaintedAreaColor()
+{
+    Locker locker { m_backgroundColorLock };
+    if (m_documentBackgroundColor.isValid() && m_documentBackgroundColor.isOpaque())
+        return m_documentBackgroundColor;
+    return m_backgroundColor;
+}
+
 std::optional<SkColor> AcceleratedSurface::skiaClearColor(const OptionSet<WebCore::CompositionReason>& reasons)
 {
     const auto backgroundColor = this->backgroundColor();
     if (backgroundColor && !backgroundColor->isOpaque())
         return SK_ColorTRANSPARENT;
 
-    if (reasons.contains(CompositionReason::AsyncScrolling))
-        return backgroundColor ? SkColor(*backgroundColor) : SK_ColorWHITE;
+    if (reasons.contains(CompositionReason::AsyncScrolling)) {
+        const auto color = unpaintedAreaColor();
+        return color ? SkColor(*color) : SK_ColorWHITE;
+    }
 
     return std::nullopt;
 }

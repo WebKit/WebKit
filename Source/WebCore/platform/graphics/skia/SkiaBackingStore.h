@@ -61,6 +61,16 @@ public:
     bool processPendingTileUpdates(ProcessHiddenTiles, std::optional<Damage>&, const Function<bool()>& shouldStopProcessingTiles = nullptr);
 
     SkRegion uncoveredArea(SkCanvas&, const SkMatrix&) const;
+
+    // How far a rect, in layer coordinates, reaches past the tiles that are ready to paint. A side that
+    // is covered reports zero.
+    struct Overhang {
+        float top { 0 };
+        float bottom { 0 };
+        float left { 0 };
+        float right { 0 };
+    };
+    Overhang overhang(const FloatRect&) const;
     void paintToCanvas(SkCanvas&, const SkPaint&, const SkiaDamageRegion* = nullptr);
     void appendImageSetEntries(SkCanvas&, const SkMatrix& ctm, size_t matrixIndex, float opacity, bool enableAntialias, Vector<SkCanvas::ImageSetEntry>& images, const SkiaDamageRegion* = nullptr) const;
 

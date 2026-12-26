@@ -109,6 +109,7 @@ void ScrollingTreeFrameScrollingNodeCoordinated::repositionScrollingLayers()
         return;
 
     auto scrollPosition = currentScrollPosition();
+    scrollLayer->setIsScroller();
     scrollLayer->setPositionForScrolling(-scrollPosition);
 }
 

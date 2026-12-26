@@ -68,6 +68,7 @@ void ScrollingTreeFixedNodeCoordinated::applyLayerPositions()
 
     LOG_WITH_STREAM(Scrolling, stream << "ScrollingTreeFixedNode " << scrollingNodeID() << " relatedNodeScrollPositionDidChange: viewportRectAtLastLayout " << m_constraints.viewportRectAtLastLayout() << " last layer pos " << m_constraints.layerPositionAtLastLayout() << " layerPosition " << layerPosition);
 
+    m_layer->setIsViewportConstrained();
     m_layer->setTopLeftPositionForScrolling(layerPosition - m_constraints.alignmentOffset());
 }
 

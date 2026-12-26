@@ -80,6 +80,21 @@ public:
     void setPosition(const FloatPoint& point) { m_position = point; }
     void setAnchorPoint(const FloatPoint3D& point) { m_anchorPoint = point; }
     void setBoundsOrigin(const FloatPoint& point) { m_boundsOrigin = point; }
+
+    // What the scrolling thread does with this layer.
+    struct ScrollRole {
+        // Its position (a frame) or bounds origin (a scrollable box) is a scroll position.
+        bool isScroller { false };
+        bool boundsOriginIsScrolled { false };
+        // It is placed to keep a fixed or sticky box where it is.
+        bool isViewportConstrained { false };
+        std::optional<FloatSize> stickyOffset;
+        // It repeats another scroller's offset, so it is held back as far as that one is.
+        WeakPtr<SkiaCompositingLayer> followedScroller;
+    };
+    void setScrollRole(ScrollRole&& role) { m_scrollRole = WTF::move(role); }
+    // Holds scrollers back so that what is on screen stays within what is ready to paint.
+    void holdScrollingToPaintedArea();
     void setTransform(const TransformationMatrix& matrix) { m_transform = matrix; }
     void setChildrenTransform(const TransformationMatrix& matrix) { m_childrenTransform = matrix; }
     void setPreserves3D(bool preserves3D) { m_preserves3D = preserves3D; }
@@ -343,12 +358,22 @@ private:
         friend bool operator==(const DebugBorder&, const DebugBorder&) = default;
     };
 
+    FloatPoint heldPosition() const { return m_position + m_heldPositionOffset; }
+    FloatPoint heldBoundsOrigin() const { return m_boundsOrigin + m_heldBoundsOriginOffset; }
+    bool holdScrolling(const FloatPoint& parentOrigin, std::optional<FloatRect> clip, const FloatSize& compensation);
+    void accumulateOverhang(const FloatPoint& parentOrigin, const FloatRect& clip, FloatSize& before, FloatSize& after) const;
+
     Vector<Ref<SkiaCompositingLayer>> m_children;
     WeakPtr<SkiaCompositingLayer> m_parent;
     FloatRect m_rect;
     FloatPoint m_position;
     FloatPoint3D m_anchorPoint { 0.5f, 0.5f, 0 };
     FloatPoint m_boundsOrigin;
+    ScrollRole m_scrollRole;
+    // How far this layer's scroller is held back, and what that moves here.
+    FloatSize m_scrollHold;
+    FloatSize m_heldPositionOffset;
+    FloatSize m_heldBoundsOriginOffset;
     FloatRect m_contentsRect;
     struct {
         FloatSize size;

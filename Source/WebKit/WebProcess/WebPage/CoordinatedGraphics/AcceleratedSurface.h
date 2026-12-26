@@ -152,6 +152,7 @@ public:
 
     void visibilityDidChange(bool);
     void backgroundColorDidChange();
+    void setDocumentBackgroundColor(const WebCore::Color&);
 
 private:
     AcceleratedSurface(WebPage&, Function<void()>&& frameCompleteHandler, RenderingPurpose);
@@ -162,6 +163,7 @@ private:
 #endif
     bool isOpaque() const;
     std::optional<WebCore::Color> backgroundColor();
+    std::optional<WebCore::Color> unpaintedAreaColor();
 
 #if PLATFORM(GTK) || ENABLE(WPE_PLATFORM)
     // IPC::MessageReceiver.
@@ -477,6 +479,7 @@ private:
 #endif
     mutable Lock m_backgroundColorLock;
     std::optional<WebCore::Color> m_backgroundColor WTF_GUARDED_BY_LOCK(m_backgroundColorLock);
+    WebCore::Color m_documentBackgroundColor WTF_GUARDED_BY_LOCK(m_backgroundColorLock);
     SwapChain m_swapChain;
     RenderTarget* m_target { nullptr };
     Vector<std::pair<RenderTarget*, Vector<WebCore::IntRect, 1>>, 1> m_pendingFrameNotifyTargets;

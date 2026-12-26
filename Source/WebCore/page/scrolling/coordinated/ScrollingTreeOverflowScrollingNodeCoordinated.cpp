@@ -69,6 +69,7 @@ void ScrollingTreeOverflowScrollingNodeCoordinated::repositionScrollingLayers()
     ASSERT(scrollLayer);
 
     auto scrollOffset = currentScrollOffset();
+    scrollLayer->setIsScroller();
     scrollLayer->setBoundsOriginForScrolling(scrollOffset);
 
     delegate().updateVisibleLengths();
