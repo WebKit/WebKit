@@ -453,6 +453,9 @@ public:
 
     bool hasArgumentsFeature() const { return true; }
 
+    bool hasNewTargetFeature() const { return false; }
+    void clearNewTargetFeature() { }
+
 private:
     int m_topBinaryExpr;
     int m_topUnaryToken;
