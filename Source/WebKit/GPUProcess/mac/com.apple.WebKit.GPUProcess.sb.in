@@ -68,10 +68,13 @@
     "IOAudioSelectorControl"
     "IOMobileFramebufferShim"))
 
-;; Load WebKitSwift in local development builds and in STP.
+;; Load WebKitSwift, and the frameworks it links that the GPU process doesn't, in local development builds and in STP.
 (when (equal? (param "WK_FRAMEWORKS_ARE_RELOCATED") "YES")
     (allow file-read* file-map-executable
-        (literal (string-append (param "WEBKIT2_FRAMEWORK_DIR") "/WebKit.framework/Versions/A/Frameworks/libWebKitSwift.dylib"))))
+        (literal (string-append (param "WEBKIT2_FRAMEWORK_DIR") "/WebKit.framework/Versions/A/Frameworks/libWebKitSwift.dylib"))
+        (literal (string-append (param "WEBKIT2_FRAMEWORK_DIR") "/WebKit.framework/Versions/A/WebKit"))
+        (literal (string-append (param "WEBKIT2_FRAMEWORK_DIR") "/WebKitLegacy.framework/Versions/A/WebKitLegacy"))
+        (literal (string-append (param "WEBKIT2_FRAMEWORK_DIR") "/WebInspectorUI.framework/Versions/A/WebInspectorUI"))))
 
 (allow file-map-executable (subpath
     "/System/Library/Components"

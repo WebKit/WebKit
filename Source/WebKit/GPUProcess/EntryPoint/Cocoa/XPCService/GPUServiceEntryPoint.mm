@@ -24,10 +24,10 @@
  */
 
 #import "config.h"
+#import "GPUServiceEntryPoint.h"
 
 #import "EnvironmentUtilities.h"
 #import "GPUProcess.h"
-#import "WKBase.h"
 #import "XPCServiceEntryPoint.h"
 
 #if ENABLE(GPU_PROCESS)
@@ -46,8 +46,6 @@ public:
 } // namespace WebKit
 
 #endif // ENABLE(GPU_PROCESS)
-
-extern "C" WK_EXPORT void GPU_SERVICE_INITIALIZER(xpc_connection_t connection, xpc_object_t initializerMessage);
 
 void GPU_SERVICE_INITIALIZER(xpc_connection_t connection, xpc_object_t initializerMessage)
 {

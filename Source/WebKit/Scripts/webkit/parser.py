@@ -42,7 +42,7 @@ def bracket_if_needed(condition):
         return condition
 
 
-def parse(file, in_webkit_shared=False):
+def parse(file, outside_webkit_image=False):
     receiver_enabled_by = None
     receiver_enabled_by_exception = False
     receiver_enabled_by_conjunction = None
@@ -210,7 +210,7 @@ def parse(file, in_webkit_shared=False):
     if receiver_dispatched_to and receiver_dispatched_to_exception:
         raise Exception("ERROR: 'ExceptionForDispatchedTo' cannot be used together with 'DispatchedTo=%s'" % receiver_dispatched_to)
 
-    receiver = model.MessageReceiver(destination, superclass, receiver_attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, combine_condition(master_condition), namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types, swift_module=swift_module, in_webkit_shared=in_webkit_shared)
+    receiver = model.MessageReceiver(destination, superclass, receiver_attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, combine_condition(master_condition), namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types, swift_module=swift_module, outside_webkit_image=outside_webkit_image)
     receiver.enforce_swift_types_constraints()
     return receiver
 

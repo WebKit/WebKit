@@ -27,7 +27,7 @@
 
 #if ENABLE(LLVM_PROFILE_GENERATION)
 
-// Each image's profile runtime has its own filename, so this compiles into both WebKit and WebKitShared.
+// Each image's profile runtime has its own filename, so this compiles into WebKit, WebKitShared and WebKitGPUProcess.
 #if PLATFORM(IOS_FAMILY)
 #import <wtf/LLVMProfilingUtils.h>
 extern "C" char __llvm_profile_filename[] = "%t/WebKitPGO/WebKit_%m_pid%p%c.profraw";

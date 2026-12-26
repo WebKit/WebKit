@@ -36,3 +36,5 @@ CODE_SIGN_ENTITLEMENTS[sdk=*simulator] = Shared/AuxiliaryProcessExtensions/GPUPr
 LD_ENVIRONMENT_YES = @$(WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH)/dlsym.WebKit.GPU;
 LD_ENVIRONMENT[sdk=iphone*] = $(inherited) $(LD_ENVIRONMENT_$(USE_INTERNAL_SDK));
 
+// The entry point is found with dlsym(), so nothing references WebKitGPUProcess at link time.
+OTHER_LDFLAGS = $(inherited) -Wl,-needed_framework,WebKitGPUProcess;

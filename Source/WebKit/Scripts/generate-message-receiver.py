@@ -66,10 +66,10 @@ def splice_additions(source_file, receiver_name, additions_dirs):
     return io.StringIO(''.join(lines[:closing_brace] + fragment_lines + lines[closing_brace:]))
 
 
-def is_in_webkit_shared(base_dir, message_receiver):
-    # Shared/ and Platform/ build into WebKitShared.
+def is_outside_webkit_image(base_dir, message_receiver):
+    # Shared/ and Platform/ build into WebKitShared, and GPUProcess/ into WebKitGPUProcess.
     relative_path = os.path.relpath(os.path.join(base_dir, message_receiver), base_dir)
-    return relative_path.split(os.sep, 1)[0] in ('Shared', 'Platform')
+    return relative_path.split(os.sep, 1)[0] in ('Shared', 'Platform', 'GPUProcess')
 
 
 def main(argv):
@@ -121,7 +121,7 @@ def main(argv):
         if not os.path.exists(source_path):
             source_path = '%s/%s.messages.in' % (base_dir, message_receiver)
         with open(source_path) as source_file:
-            receiver = webkit.parser.parse(splice_additions(source_file, receiver_name, args.additions_dir), in_webkit_shared=is_in_webkit_shared(base_dir, message_receiver))
+            receiver = webkit.parser.parse(splice_additions(source_file, receiver_name, args.additions_dir), outside_webkit_image=is_outside_webkit_image(base_dir, message_receiver))
 
         receiver.enforce_attribute_constraints()
         receiver.enforce_opaque_ipc_types_usage()

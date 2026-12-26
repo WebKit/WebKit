@@ -122,6 +122,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		0018BF68127952BABB8F005C /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1C7DE100E846E0078DEBC /* JavaScriptCore.framework */; };
 		0030B57ACCE7976D96EAF02C /* ScrollingAccelerationCurve.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D65D195274B8E84009C4101 /* ScrollingAccelerationCurve.h */; };
 		005D158F18E4C4EB00734619 /* _WKFindDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 005D158E18E4C4EB00734619 /* _WKFindDelegate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		00B9661618E24CBA00CE1F88 /* APIFindClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9661518E24CBA00CE1F88 /* APIFindClient.h */; };
@@ -169,6 +170,7 @@
 		2968C71E89621D5C2DD8727D /* SharedUnifiedSource13.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EC7677177E4A1D69BE9DB123 /* SharedUnifiedSource13.cpp */; };
 		2A86B0460C0DB8C92CE0BF7C /* BackgroundFetchState.h in Headers */ = {isa = PBXBuildFile; fileRef = 413E5C8E29B0C5F4002F4987 /* BackgroundFetchState.h */; };
 		2D92251F7031A109C341842E /* PCMDaemonConnectionSet.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C6289A827068EC000CF5EC6 /* PCMDaemonConnectionSet.h */; };
+		2E8ACB585C6F39E905673391 /* WebCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1C79A100E7FC50078DEBC /* WebCore.framework */; };
 		30635A09E0781CF745E1D717 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		308440FE035322A468AA38A1 /* LibAccessibilitySoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 489B47712FED6E0100884EE7 /* LibAccessibilitySoftLink.mm */; };
 		313626E4D086DE3EA291B693 /* SharedUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10BCA7F6A0A5A3826F5E8154 /* SharedUnifiedSource7.cpp */; };
@@ -187,10 +189,12 @@
 		47FE76A644CAEF83FD5A9649 /* InspectorExtensionTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 99BE3B1625433B9400C6551C /* InspectorExtensionTypes.h */; };
 		4B25FBA99FA0B33024A96737 /* WebExtensionSQLiteStatement.h in Headers */ = {isa = PBXBuildFile; fileRef = 7D49D1252D1AA1AE00C6855E /* WebExtensionSQLiteStatement.h */; };
 		4D30FFC75784DBB394B5CFD8 /* NetworkSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = FA5AAE9A2E6A217A00FE693D /* NetworkSoftLink.mm */; };
+		4DFAEBF8C672EC5F55A36F6B /* TCCSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 44C51843266BE8C3006DD522 /* TCCSoftLink.mm */; };
 		4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */; };
 		530E45BB8CA04B6AA5561F8B /* SharedUnifiedSource15-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B3DA0C8409F0F2E0C9B9E /* SharedUnifiedSource15-nonARC.mm */; };
 		53FD993F11854D7D5BEC7376 /* SharedUnifiedSource2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */; };
 		54C243AC3A1028EA7525CD1F /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
+		5796FA4E9FE74CF6C05F564A /* WebKitSwiftSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDF1B91A267021D60007EC10 /* WebKitSwiftSoftLink.mm */; };
 		57DCD5B67BF318CF4C40D7DF /* SharedVideoFrame.h in Headers */ = {isa = PBXBuildFile; fileRef = 41DC04F827A816BB008CF968 /* SharedVideoFrame.h */; };
 		5C2F5BED7323235DC7DE1A79 /* AuthenticationChallengeDispositionCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 41A5F7B9226ECF7C00671764 /* AuthenticationChallengeDispositionCocoa.h */; };
 		5CC3EFC1F9FECAE751CD7FD7 /* DefaultWebBrowserChecks.h in Headers */ = {isa = PBXBuildFile; fileRef = 49DAA38D24CBA1BD00793D75 /* DefaultWebBrowserChecks.h */; };
@@ -208,6 +212,7 @@
 		6CE529181C93E344B4A3F312 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BCF5068412431861005955AE /* Security.framework */; };
 		6E938F6F2903F0792B0643E8 /* GPUProcessUnifiedSource19.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ABBCFEE3099BF9D5327E438C /* GPUProcessUnifiedSource19.cpp */; };
 		6F238F005E0F908C9B8E5D25 /* SharedUnifiedSource7-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 05937E3C2CB8068658BB75C8 /* SharedUnifiedSource7-nonARC.mm */; };
+		6F7F881C4F29E4BEC2E80A82 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1AA1CC5C100FA1A10078DEBC /* QuartzCore.framework */; };
 		7022402CD2938D23531F7844 /* MediaPlaybackTargetContextSerialized.h in Headers */ = {isa = PBXBuildFile; fileRef = 516E092C2B953EDC00A8C5B0 /* MediaPlaybackTargetContextSerialized.h */; };
 		708080430E1047DDA7BF500B /* GPUProcessUnifiedSource1-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = E00E3490594680E2885E1AC3 /* GPUProcessUnifiedSource1-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		70A26A8B61C1F3C39753018F /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
@@ -256,6 +261,8 @@
 		BC4E602DB7E0844B6B93D1D3 /* SharedUnifiedSource10.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8EADB6009AA9EBB21F980199 /* SharedUnifiedSource10.cpp */; };
 		BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CB930C8E612DC7B66B8B0DA9 /* GPUProcessUnifiedSource7.cpp */; };
 		C0CEDAD76CCDEDF6F5841206 /* EnhancedSecurityLinkUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 5630659F2F2A2E92000BF1BF /* EnhancedSecurityLinkUtilities.h */; };
+		C6B9FD43CAFFEEB815E9B7B4 /* GPUServiceEntryPoint.h in Headers */ = {isa = PBXBuildFile; fileRef = F81B413D21482209194343D4 /* GPUServiceEntryPoint.h */; };
+		C75505138367BF5218B1BFCF /* LLVMProfileFilename.mm in Sources */ = {isa = PBXBuildFile; fileRef = 45157D7B7E9C9FF4160AE8B0 /* LLVMProfileFilename.mm */; };
 		C91BAD3F863A9BABD58FE397 /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		CAFE0C0E2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0A2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h */; };
 		CAFE0C0F2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0B2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -315,6 +322,7 @@
 		2AB0AD37D6D841CB80BC6A27 /* WKAppKitGestureController+Arbitration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF5045C5214A10AD83C0AF /* WKAppKitGestureController+Arbitration.swift */; };
 		D5F278912CCEC3E2443F1F5B /* RemoteScrollingUIState.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FCD094F24C79F5B000C6D39 /* RemoteScrollingUIState.h */; };
 		D640AE3AA159BCFED1B0A1EF /* TCCSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 44C51843266BE8C3006DD522 /* TCCSoftLink.mm */; };
+		D69314B9885A7135A31D985E /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		D7DF41E9653CB94E6ADDB5DF /* SharedUnifiedSource19.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 72FEE2244CB777F3F6A0BB37 /* SharedUnifiedSource19.cpp */; };
 		D832ED09842109861D2090BA /* WebKitShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EEA37C31252369F1D43A581 /* WebKitShared.framework */; };
 		D9AB413F6088A21C0CCEA8D4 /* WebWheelEventCoalescer.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F5403012531006E00082BB9 /* WebWheelEventCoalescer.h */; };
@@ -1102,7 +1110,6 @@
 		2D9FB21C237523830049F936 /* AuxiliaryProcessMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120F2293C25F005BEC78 /* AuxiliaryProcessMain.cpp */; };
 		2D9FB21D237523830049F936 /* XPCServiceMain.mm in Sources */ = {isa = PBXBuildFile; fileRef = BC82839616B47EC400A278FE /* XPCServiceMain.mm */; };
 		2D9FB21F237523830049F936 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BC3DE46815A91763008D26FC /* Foundation.framework */; };
-		2D9FB220237523830049F936 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
 		2DA049B4180CCCD300AAFA9E /* PlatformCALayerRemote.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DA049B2180CCCD300AAFA9E /* PlatformCALayerRemote.h */; };
 		2DA049B8180CCD0A00AAFA9E /* GraphicsLayerCARemote.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DA049B6180CCD0A00AAFA9E /* GraphicsLayerCARemote.h */; };
 		2DA6731A20C754B1003CB401 /* DynamicViewportSizeUpdate.h in Headers */ = {isa = PBXBuildFile; fileRef = 2DA6731920C754B1003CB401 /* DynamicViewportSizeUpdate.h */; };
@@ -1801,7 +1808,6 @@
 		5CE3491228E2396900196304 /* WKFrameMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CE3491028E238E400196304 /* WKFrameMac.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5CE4B60029CE548D0038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
 		5CE4B60D29CF87680038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
-		5CE4B61A29CF877F0038F565 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DC2EF5B0486A6940098B216 /* WebKit.framework */; };
 		5CE9120D2293C219005BEC78 /* WKMain.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120C2293C1E0005BEC78 /* WKMain.mm */; };
 		5CE912102293C277005BEC78 /* AuxiliaryProcessMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120F2293C25F005BEC78 /* AuxiliaryProcessMain.cpp */; };
 		5CE912112293C278005BEC78 /* AuxiliaryProcessMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CE9120F2293C25F005BEC78 /* AuxiliaryProcessMain.cpp */; };
@@ -3147,6 +3153,13 @@
 			remoteGlobalIDString = 2D56C1BA28A367A00081BD25;
 			remoteInfo = Model;
 		};
+		32E83DA8D2D9A15647E4C9B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 28F05DB1886129175B60A546;
+			remoteInfo = WebKitGPUProcess;
+		};
 		372EBB3A2017E64300085064 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3181,6 +3194,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = C0CE72851247E66800BC0EC4;
 			remoteInfo = "Derived Sources";
+		};
+		38831B4B18723BAD4A9577BE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0CE72851247E66800BC0EC4;
+			remoteInfo = "Derived Sources";
+		};
+		471904920705C648FE5E2460 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 28F05DB1886129175B60A546;
+			remoteInfo = WebKitGPUProcess;
 		};
 		517B5F6C275B07C3002DC22D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -3301,6 +3328,13 @@
 			remoteGlobalIDString = 5CE4B60829CF87680038F565;
 			remoteInfo = NetworkingExtension;
 		};
+		74BBC7AB6C85ADDEB67CA255 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 471A341F067F742878F93F54;
+			remoteInfo = WebKitShared;
+		};
 		7A7E8DE32748392500DCC97A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
@@ -3342,6 +3376,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 7B9FC59C28A28F87007570E7;
 			remoteInfo = WebKitPlatform;
+		};
+		B1A2BAFF4474F5F9A8FE7846 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0867D690FE84028FC02AAC07 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2D7DEBD821269C6B00B9F73C;
+			remoteInfo = "Generate Unified Sources";
 		};
 		BC8283D416B4C01F00A278FE /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -3664,6 +3705,7 @@
 		B009E2E1E7C15877EAC43A35 /* SharedUnifiedSource16-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource16-nonARC.mm"; sourceTree = "<group>"; };
 		B206D3A1C80FE6559382B9EE /* SharedUnifiedSource9.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource9.cpp; sourceTree = "<group>"; };
 		B673207105958B9AE4E97B7A /* GPUProcessUnifiedSource18.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource18.cpp; sourceTree = "<group>"; };
+		BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = WebKitGPUProcess.xcconfig; sourceTree = "<group>"; };
 		BBDD8A8BBDD28377C861FD60 /* SharedUnifiedSource15.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource15.cpp; sourceTree = "<group>"; };
 		BDFEB55811CA36A98B8C8ADF /* SharedUnifiedSource11-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource11-nonARC.mm"; sourceTree = "<group>"; };
 		C13E15A8129E54258A324D62 /* SharedUnifiedSource9-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource9-nonARC.mm"; sourceTree = "<group>"; };
@@ -3829,6 +3871,7 @@
 		DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource2.cpp; sourceTree = "<group>"; };
 		DF6E28F0032226ACB9B51DB0 /* SharedUnifiedSource8.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource8.cpp; sourceTree = "<group>"; };
 		E00E3490594680E2885E1AC3 /* GPUProcessUnifiedSource1-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource1-ARC.mm"; sourceTree = "<group>"; };
+		E1C469ADB2430FA0B97781C0 /* WebKitGPUProcess.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = WebKitGPUProcess.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		E53D044B57FD27F219FC3156 /* SharedUnifiedSource2-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource2-ARC.mm"; sourceTree = "<group>"; };
 		E7160B45B9C8478B911787C5 /* WKAppKitGestureController+PositionInformation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WKAppKitGestureController+PositionInformation.swift"; sourceTree = "<group>"; };
 		C755B029BD60416BB54B4781 /* WKAppKitGestureController+Scrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WKAppKitGestureController+Scrolling.swift"; sourceTree = "<group>"; };
@@ -3840,6 +3883,7 @@
 		F162960A6C0879CE58917A59 /* GPUProcessUnifiedSource3-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource3-ARC.mm"; sourceTree = "<group>"; };
 		F3F0D4DA8C2394037A9B666F /* GPUProcessUnifiedSource1-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource1-nonARC.mm"; sourceTree = "<group>"; };
 		F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = WebKitShared.xcconfig; sourceTree = "<group>"; };
+		F81B413D21482209194343D4 /* GPUServiceEntryPoint.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUServiceEntryPoint.h; sourceTree = "<group>"; };
 		FB246B1F219447D5337EB888 /* GPUProcessUnifiedSource17.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource17.cpp; sourceTree = "<group>"; };
 		FCCBE67844AC4C0529B766FC /* GPUProcessUnifiedSource16.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource16.cpp; sourceTree = "<group>"; };
 		FCDF4A6A4A5EE63B46AA71A6 /* SharedUnifiedSource2-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource2-nonARC.mm"; sourceTree = "<group>"; };
@@ -9784,7 +9828,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				2D9FB21F237523830049F936 /* Foundation.framework in Frameworks */,
-				2D9FB220237523830049F936 /* WebKit.framework in Frameworks */,
 				54C243AC3A1028EA7525CD1F /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -9871,7 +9914,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5CE4B61A29CF877F0038F565 /* WebKit.framework in Frameworks */,
 				8C8459B17FC18759B9978629 /* WebKitShared.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -9936,6 +9978,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F062ABF214B161F797490784 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0018BF68127952BABB8F005C /* JavaScriptCore.framework in Frameworks */,
+				6F7F881C4F29E4BEC2E80A82 /* QuartzCore.framework in Frameworks */,
+				2E8ACB585C6F39E905673391 /* WebCore.framework in Frameworks */,
+				D69314B9885A7135A31D985E /* WebKitShared.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -9963,6 +10016,7 @@
 				58E7CD752E78561D00338ED0 /* WebContentEnhancedSecurityExtension.appex */,
 				58E7CD902E7862A100338ED0 /* com.apple.WebKit.WebContent.EnhancedSecurity.xpc */,
 				1EEA37C31252369F1D43A581 /* WebKitShared.framework */,
+				E1C469ADB2430FA0B97781C0 /* WebKitGPUProcess.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -10671,6 +10725,7 @@
 				58E7CD7A2E7861B500338ED0 /* WebContentService.EnhancedSecurity.xcconfig */,
 				BCACC40E16B0B8A800B6E092 /* WebContentService.xcconfig */,
 				BCB86F4B116AAACD00CE20B7 /* WebKit.xcconfig */,
+				BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */,
 				7B9FC5A228A2A0B5007570E7 /* WebKitPlatform.xcconfig */,
 				F5CDDEAF66D10B6468BC7272 /* WebKitShared.xcconfig */,
 				CD09FD0A26152E2300E4ACF1 /* WebKitSwift.xcconfig */,
@@ -13012,6 +13067,7 @@
 			isa = PBXGroup;
 			children = (
 				2D9FB2112375209D0049F936 /* GPUService */,
+				F81B413D21482209194343D4 /* GPUServiceEntryPoint.h */,
 				2D9FB2102375209D0049F936 /* GPUServiceEntryPoint.mm */,
 			);
 			path = XPCService;
@@ -19422,7 +19478,6 @@
 				0F59479D187B3B6000437857 /* RemoteScrollingTree.h in Headers */,
 				1AF572312D69081B008266F2 /* RemoteScrollingTreeCocoa.h in Headers */,
 				A76EFA9B2E7258010022429C /* RemoteSnapshotRecorderMessages.h in Headers */,
-				460A4BA22AFEC9EF00240DB8 /* RemoteVideoFrameProxyProperties.h in Headers */,
 				A55BA8171BA23E12007CD33D /* RemoteWebInspectorUI.h in Headers */,
 				A55BA81F1BA25B27007CD33D /* RemoteWebInspectorUIProxy.h in Headers */,
 				A55BA8251BA25CFB007CD33D /* RemoteWebInspectorUIProxyMessages.h in Headers */,
@@ -20440,6 +20495,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A5E8E0B04FCDC0827FFF9A1D /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C6B9FD43CAFFEEB815E9B7B4 /* GPUServiceEntryPoint.h in Headers */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CD95493126159004008372D9 /* Headers */ = {
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
@@ -20582,6 +20645,7 @@
 				1AC1338018590AE400F3EC05 /* RemoteObjectRegistry.h in Headers */,
 				0F5947A4187B3B7D00437857 /* RemoteScrollingCoordinatorTransaction.h in Headers */,
 				D5F278912CCEC3E2443F1F5B /* RemoteScrollingUIState.h in Headers */,
+				460A4BA22AFEC9EF00240DB8 /* RemoteVideoFrameProxyProperties.h in Headers */,
 				6BE969CD1E54E054008B7483 /* ResourceLoadStatisticsClassifier.h in Headers */,
 				6BE969CB1E54D4CF008B7483 /* ResourceLoadStatisticsClassifierCocoa.h in Headers */,
 				442E7BEB27B4586900C69AC1 /* RevealItem.h in Headers */,
@@ -20691,6 +20755,30 @@
 			productReference = 07275C4F2D00C934002315A5 /* _WebKit_SwiftUI.framework */;
 			productType = "com.apple.product-type.framework";
 		};
+		28F05DB1886129175B60A546 /* WebKitGPUProcess */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE96B7468F2656A689AA0434 /* Build configuration list for PBXNativeTarget "WebKitGPUProcess" */;
+			buildPhases = (
+				A5E8E0B04FCDC0827FFF9A1D /* Headers */,
+				F6E8470DEEC28748A63313DC /* Sources */,
+				F062ABF214B161F797490784 /* Frameworks */,
+				E17DF8DC762A0EC7DCF19D9A /* Check For Weak VTables and Externals */,
+				FF24F3C1CBA1EB8C40B8A71D /* Check For Inappropriate Objective-C Class Names */,
+				E9B239E61647617830D5D1C4 /* Work around 109484516 */,
+				66F766529D59BDB61A7FFE1A /* Create Symlink to Cryptex Path */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				76569989F59F4787C4666505 /* PBXTargetDependency */,
+				E22BF2B9249C884DC00450EA /* PBXTargetDependency */,
+				06D07A078EEC19F8956EBD3C /* PBXTargetDependency */,
+			);
+			name = WebKitGPUProcess;
+			productName = WebKitGPUProcess;
+			productReference = E1C469ADB2430FA0B97781C0 /* WebKitGPUProcess.framework */;
+			productType = "com.apple.product-type.framework";
+		};
 		2D56C1BA28A367A00081BD25 /* Model */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 2D56C1CE28A367A00081BD25 /* Build configuration list for PBXNativeTarget "Model" */;
@@ -20728,6 +20816,7 @@
 			dependencies = (
 				2D9FB217237523830049F936 /* PBXTargetDependency */,
 				2D9FB219237523830049F936 /* PBXTargetDependency */,
+				E957977ABCDB8E82DF94F9E9 /* PBXTargetDependency */,
 			);
 			name = GPU;
 			productName = GPU;
@@ -20956,6 +21045,7 @@
 			);
 			dependencies = (
 				E3B746A52A9E58660024BFAE /* PBXTargetDependency */,
+				8DDA932B0BFFBD701E29CCEB /* PBXTargetDependency */,
 			);
 			name = GPUExtension;
 			productName = GPUExtension;
@@ -21216,6 +21306,7 @@
 				58E7CD662E78561D00338ED0 /* WebContentEnhancedSecurityExtension */,
 				07275C4E2D00C934002315A5 /* _WebKit_SwiftUI */,
 				471A341F067F742878F93F54 /* WebKitShared */,
+				28F05DB1886129175B60A546 /* WebKitGPUProcess */,
 			);
 		};
 /* End PBXProject section */
@@ -22080,6 +22171,26 @@
 			shellPath = /bin/zsh;
 			shellScript = "\"${SRCROOT}/Scripts/create-symlink-to-cryptex.sh\"\n";
 		};
+		66F766529D59BDB61A7FFE1A /* Create Symlink to Cryptex Path */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 8;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/create-symlink-to-cryptex.sh",
+			);
+			name = "Create Symlink to Cryptex Path";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(OUTPUT_CRYPTEX_SYMLINK_PATH)",
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/zsh;
+			shellScript = "\"${SRCROOT}/Scripts/create-symlink-to-cryptex.sh\"\n";
+		};
 		7A7E8DF22748392500DCC97A /* Process WebContent entitlements */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -22372,7 +22483,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "if [ -f \"${SCRIPT_INPUT_FILE_0}\" ]\nthen \"${SCRIPT_INPUT_FILE_0}\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/WebKit\" \"${BUILT_PRODUCTS_DIR}/WebKitShared.framework/WebKitShared\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks/libWebKitSwift.dylib\" \"${BUILT_PRODUCTS_DIR}/_WebKit_SwiftUI.framework/_WebKit_SwiftUI\" -L \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks\" -framework WebKit -framework WebKitShared -framework WebCore -framework WebGPU -framework JavaScriptCore -lwebrtc -lWebKitSwift\nfi && touch \"${DERIVED_FILES_DIR}/audit-spi.d\"\n";
+			shellScript = "if [ -f \"${SCRIPT_INPUT_FILE_0}\" ]\nthen \"${SCRIPT_INPUT_FILE_0}\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/WebKit\" \"${BUILT_PRODUCTS_DIR}/WebKitShared.framework/WebKitShared\" \"${BUILT_PRODUCTS_DIR}/WebKitGPUProcess.framework/WebKitGPUProcess\" \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks/libWebKitSwift.dylib\" \"${BUILT_PRODUCTS_DIR}/_WebKit_SwiftUI.framework/_WebKit_SwiftUI\" -L \"${BUILT_PRODUCTS_DIR}/WebKit.framework/${WK_FRAMEWORK_VERSION_PREFIX}Frameworks\" -framework WebKit -framework WebKitShared -framework WebKitGPUProcess -framework WebCore -framework WebGPU -framework JavaScriptCore -lwebrtc -lWebKitSwift\nfi && touch \"${DERIVED_FILES_DIR}/audit-spi.d\"\n";
 		};
 		DDC907B5298B2DE800ECA4D6 /* Migrate WebCore and WebKitLegacy Headers */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -22460,6 +22571,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
 			shellScript = "exec \"${SCRIPT_INPUT_FILE_0}\"\n";
+		};
+		E17DF8DC762A0EC7DCF19D9A /* Check For Weak VTables and Externals */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(SRCROOT)/../../Tools/Scripts/check-for-weak-vtables-and-externals",
+			);
+			name = "Check For Weak VTables and Externals";
+			outputPaths = (
+				"$(TARGET_TEMP_DIR)/check-for-weak-vtables-and-externals.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-weak-vtables-and-externals ]; then\n    ../../Tools/Scripts/check-for-weak-vtables-and-externals || exit $?\nfi\n";
 		};
 		E3067ED02B758FEA007C7A03 /* Create symlinks for extensions */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -22679,6 +22807,25 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-inappropriate-objc-class-names ]; then\n    ../../Tools/Scripts/check-for-inappropriate-objc-class-names WK _WK _TtC12WebKitShared _TtCC12WebKitShared || exit $?\nfi\n";
 		};
+		E9B239E61647617830D5D1C4 /* Work around 109484516 */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Work around 109484516";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/worked_around_109484516",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "rm -vf \"${OBJROOT}/EagerLinkingTBDs/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/${CONTENTS_FOLDER_PATH}/${EXECUTABLE_PREFIX}${PRODUCT_NAME}${EXECUTABLE_VARIANT_SUFFIX}.tbd\" &&\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
 		EBE4D2AD28A2F3BD00C0FAE7 /* Copy Signpost Plists */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 8;
@@ -22741,6 +22888,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0\nfi\n\"${SCRIPT_INPUT_FILE_2}\" \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_INPUT_FILE_1}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		FF24F3C1CBA1EB8C40B8A71D /* Check For Inappropriate Objective-C Class Names */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+				"$(SRCROOT)/../../Tools/Scripts/check-for-inappropriate-objc-class-names",
+			);
+			name = "Check For Inappropriate Objective-C Class Names";
+			outputPaths = (
+				"$(TARGET_TEMP_DIR)/check-for-inappropriate-objc-class-names.timestamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ] || [ \"${ACTION}\" = \"installapi\" ]; then\n    exit 0;\nfi\n\nif [ -f ../../Tools/Scripts/check-for-inappropriate-objc-class-names ]; then\n    ../../Tools/Scripts/check-for-inappropriate-objc-class-names WK _WK || exit $?\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -23127,41 +23291,10 @@
 				E7BCD4E520EC5A36E4664EC1 /* FloatSizeCG.swift in Sources */,
 				579CDB136F4C4E745FB1189F /* Foundation+Extras.swift in Sources */,
 				CDA93DB122F8BCF400490A69 /* FullscreenTouchSecheuristicParameters.cpp in Sources */,
-				A56341427AAAFB5315B5ACCC /* GeneratedSerializersGPUProcess.mm in Sources */,
 				6736FC1C09C562C35389E3A5 /* GeneratedSerializersModelProcess.mm in Sources */,
 				D207D24EE184C36F71B22D8D /* GeneratedSerializersNetworkProcess.mm in Sources */,
 				ABCC0C21BBF7F90D362ECEB4 /* GeneratedSerializersUIProcess.mm in Sources */,
 				B0447A843DDAFA1CEF0B3F50 /* GeneratedSerializersWebProcess.mm in Sources */,
-				708080430E1047DDA7BF500B /* GPUProcessUnifiedSource1-ARC.mm in Sources */,
-				A740E8E20C22FD8F9FFA6B2A /* GPUProcessUnifiedSource1-nonARC.mm in Sources */,
-				1CCE2D7A92BF6DB2226126E9 /* GPUProcessUnifiedSource1.cpp in Sources */,
-				E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */,
-				37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */,
-				7DC24AC4EBE278318800E5DA /* GPUProcessUnifiedSource12.cpp in Sources */,
-				0E69E4EF7810DADD17AA0E3C /* GPUProcessUnifiedSource13.cpp in Sources */,
-				1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */,
-				1C3F6E45DC328A39C0F9DB20 /* GPUProcessUnifiedSource15.cpp in Sources */,
-				F2265E4DCF4AC0B479C34817 /* GPUProcessUnifiedSource16.cpp in Sources */,
-				65CC8E8A45AABE161785A9F0 /* GPUProcessUnifiedSource17.cpp in Sources */,
-				74FDED3F50A0F8DE4B628F06 /* GPUProcessUnifiedSource18.cpp in Sources */,
-				6E938F6F2903F0792B0643E8 /* GPUProcessUnifiedSource19.cpp in Sources */,
-				1C78261863E1C4BB0D1E6D4B /* GPUProcessUnifiedSource2-ARC.mm in Sources */,
-				84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */,
-				B11A8548264A5FB3494FF004 /* GPUProcessUnifiedSource2.cpp in Sources */,
-				F253673AC9D96049406CE308 /* GPUProcessUnifiedSource20.cpp in Sources */,
-				458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */,
-				74F2E9B419FE96E9F7D0B9EC /* GPUProcessUnifiedSource22.cpp in Sources */,
-				0CEE1E2AF19AE8DDF1BEF092 /* GPUProcessUnifiedSource23.cpp in Sources */,
-				7D69E5F4EF9112B507B7D0D9 /* GPUProcessUnifiedSource3-ARC.mm in Sources */,
-				7D38DC60B17454DEFFBD3D27 /* GPUProcessUnifiedSource3-nonARC.mm in Sources */,
-				7B1C8739E540B334EB7B41D3 /* GPUProcessUnifiedSource3.cpp in Sources */,
-				D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */,
-				118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */,
-				67F800E0CB9A548BF2E8C053 /* GPUProcessUnifiedSource5.cpp in Sources */,
-				469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */,
-				BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */,
-				64B22F47B35F0C8E0077125B /* GPUProcessUnifiedSource8.cpp in Sources */,
-				8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */,
 				522F792A28D50EC60069B45B /* HidConnection.mm in Sources */,
 				522F792928D50EBB0069B45B /* HidService.mm in Sources */,
 				2749F6442146561B008380BF /* InjectedBundleNodeHandle.cpp in Sources */,
@@ -23173,7 +23306,6 @@
 				1C0F05BE2CFA5D2E007D1F62 /* JSWebExtensionAPIUnified.mm in Sources */,
 				C1710CF724AA643200D7C112 /* LaunchServicesDatabaseObserver.mm in Sources */,
 				308440FE035322A468AA38A1 /* LibAccessibilitySoftLink.mm in Sources */,
-				41A0EB142641714900794471 /* LibWebRTCCodecsProxy.mm in Sources */,
 				97B0E1D22F843BDAAAEBC8D1 /* LLVMProfileFilename.mm in Sources */,
 				449D90DA21FDC30B00F677C0 /* LocalAuthenticationSoftLink.mm in Sources */,
 				0715310D2F3036F400B56C0E /* Logger+Extras.swift in Sources */,
@@ -23198,12 +23330,10 @@
 				EB36B16927A7B4500050E00D /* PushService.mm in Sources */,
 				EBA8D3B727A5E33F00CB7900 /* PushServiceConnection.mm in Sources */,
 				DD5697CE2DC06F7700050321 /* rdar150228472.swift in Sources */,
-				9B1229CE23FF25F2008CA751 /* RemoteAudioDestinationManager.cpp in Sources */,
 				2D72A1FA212BF46E00517A20 /* RemoteLayerTreeDrawingArea.mm in Sources */,
 				2DC18FB4218A6E9E0025A88D /* RemoteLayerTreeViews.mm in Sources */,
 				0701789E23BE9CFC005F0FAA /* RemoteMediaPlayerMIMETypeCache.cpp in Sources */,
 				1AF572302D690813008266F2 /* RemoteScrollingTreeCocoa.mm in Sources */,
-				7BCF70DE2615D06E00E4FB70 /* ScopedRenderingResourcesRequestCocoa.mm in Sources */,
 				FA745C49302FC7FF007231F3 /* SecuritySoftLink.mm in Sources */,
 				E3D0A9422D62B1C90094538A /* ServiceWorkerDebuggableFrontendChannel.cpp in Sources */,
 				E3E6297F2D5FA8F200DAE50C /* ServiceWorkerDebuggableProxy.cpp in Sources */,
@@ -23596,9 +23726,58 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F6E8470DEEC28748A63313DC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A56341427AAAFB5315B5ACCC /* GeneratedSerializersGPUProcess.mm in Sources */,
+				708080430E1047DDA7BF500B /* GPUProcessUnifiedSource1-ARC.mm in Sources */,
+				A740E8E20C22FD8F9FFA6B2A /* GPUProcessUnifiedSource1-nonARC.mm in Sources */,
+				1CCE2D7A92BF6DB2226126E9 /* GPUProcessUnifiedSource1.cpp in Sources */,
+				E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */,
+				37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */,
+				7DC24AC4EBE278318800E5DA /* GPUProcessUnifiedSource12.cpp in Sources */,
+				0E69E4EF7810DADD17AA0E3C /* GPUProcessUnifiedSource13.cpp in Sources */,
+				1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */,
+				1C3F6E45DC328A39C0F9DB20 /* GPUProcessUnifiedSource15.cpp in Sources */,
+				F2265E4DCF4AC0B479C34817 /* GPUProcessUnifiedSource16.cpp in Sources */,
+				65CC8E8A45AABE161785A9F0 /* GPUProcessUnifiedSource17.cpp in Sources */,
+				74FDED3F50A0F8DE4B628F06 /* GPUProcessUnifiedSource18.cpp in Sources */,
+				6E938F6F2903F0792B0643E8 /* GPUProcessUnifiedSource19.cpp in Sources */,
+				1C78261863E1C4BB0D1E6D4B /* GPUProcessUnifiedSource2-ARC.mm in Sources */,
+				84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */,
+				B11A8548264A5FB3494FF004 /* GPUProcessUnifiedSource2.cpp in Sources */,
+				F253673AC9D96049406CE308 /* GPUProcessUnifiedSource20.cpp in Sources */,
+				458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */,
+				74F2E9B419FE96E9F7D0B9EC /* GPUProcessUnifiedSource22.cpp in Sources */,
+				0CEE1E2AF19AE8DDF1BEF092 /* GPUProcessUnifiedSource23.cpp in Sources */,
+				7D69E5F4EF9112B507B7D0D9 /* GPUProcessUnifiedSource3-ARC.mm in Sources */,
+				7D38DC60B17454DEFFBD3D27 /* GPUProcessUnifiedSource3-nonARC.mm in Sources */,
+				7B1C8739E540B334EB7B41D3 /* GPUProcessUnifiedSource3.cpp in Sources */,
+				D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */,
+				118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */,
+				67F800E0CB9A548BF2E8C053 /* GPUProcessUnifiedSource5.cpp in Sources */,
+				469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */,
+				BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */,
+				64B22F47B35F0C8E0077125B /* GPUProcessUnifiedSource8.cpp in Sources */,
+				8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */,
+				41A0EB142641714900794471 /* LibWebRTCCodecsProxy.mm in Sources */,
+				C75505138367BF5218B1BFCF /* LLVMProfileFilename.mm in Sources */,
+				9B1229CE23FF25F2008CA751 /* RemoteAudioDestinationManager.cpp in Sources */,
+				7BCF70DE2615D06E00E4FB70 /* ScopedRenderingResourcesRequestCocoa.mm in Sources */,
+				4DFAEBF8C672EC5F55A36F6B /* TCCSoftLink.mm in Sources */,
+				5796FA4E9FE74CF6C05F564A /* WebKitSwiftSoftLink.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		06D07A078EEC19F8956EBD3C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 471A341F067F742878F93F54 /* WebKitShared */;
+			targetProxy = 74BBC7AB6C85ADDEB67CA255 /* PBXContainerItemProxy */;
+		};
 		07438C862D4DA1D400BD1E68 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 07275C4E2D00C934002315A5 /* _WebKit_SwiftUI */;
@@ -23769,6 +23948,11 @@
 			target = 5CE4B60829CF87680038F565 /* NetworkingExtension */;
 			targetProxy = 5CE4B62429CF880B0038F565 /* PBXContainerItemProxy */;
 		};
+		76569989F59F4787C4666505 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0CE72851247E66800BC0EC4 /* Derived Sources */;
+			targetProxy = 38831B4B18723BAD4A9577BE /* PBXContainerItemProxy */;
+		};
 		7882DD50B5D514EA18B7C5B4 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 7B9FC59C28A28F87007570E7 /* WebKitPlatform */;
@@ -23803,6 +23987,11 @@
 			isa = PBXTargetDependency;
 			target = 7B9FC59C28A28F87007570E7 /* WebKitPlatform */;
 			targetProxy = 7B9FC5BC28A5233B007570E7 /* PBXContainerItemProxy */;
+		};
+		8DDA932B0BFFBD701E29CCEB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 28F05DB1886129175B60A546 /* WebKitGPUProcess */;
+			targetProxy = 471904920705C648FE5E2460 /* PBXContainerItemProxy */;
 		};
 		8FC9E90A95A40982BDBA17FF /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -23874,6 +24063,11 @@
 			target = E1AC2E2720F7B94C00B0897D /* Unlock Keychain */;
 			targetProxy = E1AC2E3D20F7B9C000B0897D /* PBXContainerItemProxy */;
 		};
+		E22BF2B9249C884DC00450EA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2D7DEBD821269C6B00B9F73C /* Generate Unified Sources */;
+			targetProxy = B1A2BAFF4474F5F9A8FE7846 /* PBXContainerItemProxy */;
+		};
 		E3B7469F2A9E584E0024BFAE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 8DC2EF4F0486A6940098B216 /* WebKit */;
@@ -23893,6 +24087,11 @@
 			isa = PBXTargetDependency;
 			target = 8DC2EF4F0486A6940098B216 /* WebKit */;
 			targetProxy = E3B746A62A9E586C0024BFAE /* PBXContainerItemProxy */;
+		};
+		E957977ABCDB8E82DF94F9E9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 28F05DB1886129175B60A546 /* WebKitGPUProcess */;
+			targetProxy = 32E83DA8D2D9A15647E4C9B8 /* PBXContainerItemProxy */;
 		};
 		E96A17A61129681910FF862C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -24314,6 +24513,13 @@
 			};
 			name = Production;
 		};
+		5F5FB366C3A6D289C74FC8BD /* Production */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */;
+			buildSettings = {
+			};
+			name = Production;
+		};
 		7A7E8DF52748392500DCC97A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7A7E8DFA2748399300DCC97A /* WebContentService.CaptivePortal.xcconfig */;
@@ -24565,6 +24771,20 @@
 			};
 			name = Production;
 		};
+		F3C8DE2840A7EE34BFB07C55 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		F9D6849C95D7782B6A079BD9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BA656F935DD469BE7A23028B /* WebKitGPUProcess.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -24794,6 +25014,16 @@
 				A7AADA1119395CA9003EA1C7 /* Debug */,
 				A7AADA1219395CA9003EA1C7 /* Release */,
 				A7AADA1319395CA9003EA1C7 /* Production */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Production;
+		};
+		AE96B7468F2656A689AA0434 /* Build configuration list for PBXNativeTarget "WebKitGPUProcess" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F3C8DE2840A7EE34BFB07C55 /* Debug */,
+				F9D6849C95D7782B6A079BD9 /* Release */,
+				5F5FB366C3A6D289C74FC8BD /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Production;

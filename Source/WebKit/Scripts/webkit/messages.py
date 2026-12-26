@@ -2412,8 +2412,8 @@ def generate_message_handler(receiver):
     result += generate_header_includes_from_conditions(header_conditions)
     result.append('\n')
 
-    # MessageArgumentJSValues.cpp, in WebKit, converts the messages of receivers in WebKitShared.
-    if not receiver.in_webkit_shared:
+    # MessageArgumentJSValues.cpp, in WebKit, converts the messages of receivers in WebKitShared and WebKitGPUProcess.
+    if not receiver.outside_webkit_image:
         result.append('#if ENABLE(IPC_TESTING_API)\n')
         result.append('#include "JSIPCBinding.h"\n')
         result.append("#endif\n\n")
@@ -2556,7 +2556,7 @@ def generate_message_handler(receiver):
     if_swift_enabled(receiver, result, append_complete_with_default_reply_definitions, None)
 
     result.append('\n')
-    if not receiver.in_webkit_shared:
+    if not receiver.outside_webkit_image:
         append_js_value_for_decoded_message_specializations(receiver, result)
 
     if receiver.condition:
@@ -3123,7 +3123,7 @@ def generate_js_value_conversion_function(result, receivers, function_name, deco
                     result.append('#if %s' % message.condition)
             previous_message_condition = message.condition
             result.append('    case MessageName::%s_%s:' % (receiver.name, message.name))
-            if receiver.in_webkit_shared:
+            if receiver.outside_webkit_image:
                 result.append('        return jsValueForDecodedArguments<Messages::%s::%s::%s>(globalObject, decoder);' % (receiver.name, message.name, argument_type))
             else:
                 result.append('        return %s<MessageName::%s_%s>(globalObject, decoder);' % (decoder_function_name, receiver.name, message.name))
@@ -3226,11 +3226,11 @@ def generate_message_argument_description_implementation(receivers, receiver_hea
     return '\n'.join(result)
 
 
-# This file converts the messages of receivers in WebKitShared itself, so it needs what their own files would include.
-def webkit_shared_receiver_includes(receivers):
+# This file converts the messages of receivers outside WebKit's image itself, so it needs what their own files would include.
+def outside_webkit_receiver_includes(receivers):
     result = []
     for receiver in receivers:
-        if not receiver.in_webkit_shared:
+        if not receiver.outside_webkit_image:
             continue
         if not result:
             result.append('#include "Decoder.h" // NOLINT')
@@ -3258,9 +3258,9 @@ def generate_message_argument_js_value_implementation(receivers):
     result.append('')
     result.append('#if ENABLE(IPC_TESTING_API)')
     result.append('')
-    webkit_shared_includes = webkit_shared_receiver_includes(receivers)
-    if webkit_shared_includes:
-        result += webkit_shared_includes
+    outside_webkit_includes = outside_webkit_receiver_includes(receivers)
+    if outside_webkit_includes:
+        result += outside_webkit_includes
         result.append('')
     result.append('namespace IPC {')
     result.append('')

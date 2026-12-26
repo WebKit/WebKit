@@ -47,7 +47,7 @@ WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE = 'WantsAsyncDispatchMessage'
 _SWIFT_TYPES_RESERVED_PARAMETER_NAMES = frozenset(['connection', 'decoder', 'replyEncoder', 'reply', 'target'])
 
 class MessageReceiver(object):
-    def __init__(self, name, superclass, attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, condition, namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types=False, swift_module='WebKit', in_webkit_shared=False):
+    def __init__(self, name, superclass, attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, condition, namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types=False, swift_module='WebKit', outside_webkit_image=False):
         self.name = name
         self.superclass = superclass
         self.attributes = frozenset(attributes or [])
@@ -68,8 +68,8 @@ class MessageReceiver(object):
         self.swift_types = swift_types
         # The Swift module, and so the generated header, that the receiver's Swift belongs to.
         self.swift_module = swift_module
-        # Whether the receiver builds into WebKitShared, which leaves its IPC testing JS converters to WebKit.
-        self.in_webkit_shared = in_webkit_shared
+        # Whether the receiver builds into WebKitShared or WebKitGPUProcess, which leaves its IPC testing JS converters to WebKit.
+        self.outside_webkit_image = outside_webkit_image
 
     def iterparameters(self):
         return itertools.chain((parameter for message in self.messages for parameter in message.parameters),

@@ -76,8 +76,8 @@ _test_receiver_names = [
     'TestWithWantsDispatchNoSyncMessages',
 ]
 
-# Receivers whose .messages.in would be under Shared/ or Platform/.
-_webkit_shared_test_receiver_names = [
+# Receivers whose .messages.in would be under Shared/, Platform/ or GPUProcess/.
+_outside_webkit_test_receiver_names = [
     'TestWithSwiftConditionally',
 ]
 
@@ -92,7 +92,7 @@ def receiver_implementation_file_name(receiver_name):
 
 def parse_receiver(receiver_name):
     with open(os.path.join(tests_directory, '{}.messages.in'.format(receiver_name))) as in_file:
-        return parser.parse(in_file, in_webkit_shared=receiver_name in _webkit_shared_test_receiver_names)
+        return parser.parse(in_file, outside_webkit_image=receiver_name in _outside_webkit_test_receiver_names)
     assert(False)
 
 
