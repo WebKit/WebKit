@@ -26,6 +26,8 @@ struct WebKit::WebExtensionControllerParameters {
     WebKit::WebExtensionControllerIdentifier identifier;
 
     bool testingMode;
+    bool hasWebRequestListeners;
+    bool hasWebNavigationListeners;
 
     Vector<WebKit::WebExtensionContextParameters> contextParameters;
 }

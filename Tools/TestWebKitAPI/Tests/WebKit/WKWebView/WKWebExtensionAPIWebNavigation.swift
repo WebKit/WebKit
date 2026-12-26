@@ -25,6 +25,7 @@
 
 import Foundation
 private import TestWebKitAPILibrary
+private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
 import Testing
 import WebKit
@@ -440,6 +441,80 @@ struct WKWebExtensionAPIWebNavigationTests {
 
             let webView = try requireNonNil(manager.defaultTab?.webView)
             webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func readdListenerAfterRemovingLastListener() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<iframe src='/subframe'></iframe>"
+            }
+
+            Route("/second", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<iframe src='/subframe'></iframe>"
+            }
+
+            Route("/third", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<iframe src='/subframe'></iframe>"
+            }
+
+            Route("/subframe", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<body>subframe</body>"
+            }
+        }
+
+        let backgroundScript = """
+            let phase = 1
+
+            function onCompleted(details) {
+              if (!details.url.endsWith('/subframe'))
+                return
+
+              if (phase === 1) {
+                browser.webNavigation.onCompleted.removeListener(onCompleted)
+                phase = 2
+                browser.test.sendMessage('Load Second')
+              } else if (phase === 2) {
+                browser.test.notifyFail('Listener should not fire after being removed')
+              } else if (phase === 3) {
+                browser.test.notifyPass()
+              }
+            }
+
+            browser.test.onMessage.addListener((message) => {
+              if (message === 'Readd Listener') {
+                phase = 3
+                browser.webNavigation.onCompleted.addListener(onCompleted)
+                browser.test.sendMessage('Load Third')
+              }
+            })
+
+            browser.webNavigation.onCompleted.addListener(onCompleted)
+            browser.test.sendMessage('Load First')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webNavigationManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+
+            try await manager.waitForTestMessage("Load First")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+
+            try await manager.waitForTestMessage("Load Second")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "second")))
+            try await webView._test_waitForDidFinishNavigation()
+
+            manager.sendTestMessage("Readd Listener")
+            try await manager.waitForTestMessage("Load Third")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "third")))
 
             try await manager.run()
         }

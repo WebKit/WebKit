@@ -5650,6 +5650,10 @@ void WebPage::runJavaScript(WebFrame* frame, RunJavaScriptParameters&& parameter
     };
 
     JSC::JSLockHolder lock(commonVM());
+#if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
+    if (RefPtr extensionControllerProxy = webExtensionControllerProxy())
+        extensionControllerProxy->globalObjectIsAvailableForFrame(*this, *frame, protect(world->coreWorld()), WebExtensionControllerProxy::CreateGlobalObject::Yes);
+#endif
     protect(protect(frame->coreLocalFrame())->script())->executeAsynchronousUserAgentScriptInWorld(protect(world->coreWorld()), WTF::move(coreParameters), WTF::move(resolveFunction));
 }
 

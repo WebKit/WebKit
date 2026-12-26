@@ -33,6 +33,7 @@
 #import "MessageSenderInlines.h"
 #import "ResourceLoadInfo.h"
 #import "WebExtensionContextMessages.h"
+#import "WebExtensionControllerProxy.h"
 #import "WebExtensionTabIdentifier.h"
 #import "WebExtensionWindowIdentifier.h"
 #import "WebFrame.h"
@@ -88,6 +89,9 @@ void WebExtensionAPIWebRequestEvent::addListener(WebCore::FrameIdentifier frameI
 
     m_frameIdentifier = frameIdentifier;
     m_listeners.append({ listener, parsedFilter, WTF::move(extraInfo) });
+
+    if (RefPtr controllerProxy = extensionContext().extensionControllerProxy(); controllerProxy && extensionContext().hasPermission("webRequest"_s))
+        controllerProxy->setHasWebRequestListeners(true);
 
     WebProcess::singleton().send(Messages::WebExtensionContext::AddListener(*m_frameIdentifier, m_type, contentWorldType()), extensionContext().identifier());
 }

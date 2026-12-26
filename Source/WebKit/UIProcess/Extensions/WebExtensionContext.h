@@ -736,6 +736,10 @@ public:
     void wakeUpBackgroundContentIfNecessary(Function<void()>&&);
     void wakeUpBackgroundContentIfNecessaryToFireEvents(EventListenerTypeSet&&, Function<void()>&&);
 
+    bool hasEventListeners(std::initializer_list<WebExtensionEventListenerType>, WebExtensionContentWorldType = WebExtensionContentWorldType::Main) const;
+    bool hasWebRequestEventListeners();
+    bool hasWebNavigationEventListeners();
+
     HashSet<Ref<WebProcessProxy>> processes(WebExtensionEventListenerType type, WebExtensionContentWorldType contentWorldType) const
     {
         return processes(EventListenerTypeSet { type }, contentWorldType);
@@ -1340,6 +1344,7 @@ private:
     mutable std::optional<WebExtensionWindowIdentifier> m_focusedWindowIdentifier;
 
     mutable TabIdentifierMap m_tabMap;
+    mutable HashMap<WebPageProxyIdentifier, WeakPtr<WebExtensionTab>> m_pageToTabCache;
     PageTabIdentifierMap m_extensionPageTabMap;
     PopupPageActionMap m_popupPageActionMap;
 

@@ -433,8 +433,11 @@ static void addParametersShared(const LocalFrame* frame, NetworkResourceLoadPara
             parameters.userContentControllerIdentifier = webPage->userContentControllerIdentifier();
 #endif
 #if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
-            if (auto* extensionControllerProxy = webPage->webExtensionControllerProxy())
-                parameters.pageHasLoadedWebExtensions = extensionControllerProxy->hasLoadedContexts();
+            if (auto* extensionControllerProxy = webPage->webExtensionControllerProxy()) {
+                parameters.pageHasLoadedWebExtensions = extensionControllerProxy->hasWebRequestListeners()
+                    || extensionControllerProxy->extensionContext(parameters.frameURL)
+                    || extensionControllerProxy->extensionContext(page->mainFrameURL());
+            }
 #endif
         }
     }
