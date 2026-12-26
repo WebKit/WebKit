@@ -91,6 +91,21 @@ if (self.testRunner) {
         // Truncate decimal values from output in webaudio tests to avoid test flakiness due to floating point precision issues.
         const isWebAudioTest = document.URL.indexOf('/webaudio') >= 0;
 
+        // The failure messages of these tests contain random numbers or timing values, replace them to get stable results.
+        const hasRandomValuesInMessages = [
+            "/cookies/samesite/iframe.document.https.html",
+            "/cookies/samesite/sandbox-iframe-nested.https.html",
+            "/cookies/samesite/sandbox-iframe-subresource.https.html",
+            "/cookies/samesite/setcookie-lax.https.html",
+            "/cookies/samesite/setcookie-navigation.https.html",
+            "/cookies/schemeful-same-site/schemeful-iframe-subresource.tentative.html",
+            "/cookies/schemeful-same-site/schemeful-navigation.tentative.html",
+            "/cookies/schemeful-same-site/schemeful-subresource.tentative.html",
+            "/resource-timing/content-type.html",
+            "/resource-timing/nested-nav-fallback-timing.html",
+            "/service-workers/service-worker/navigation-timing-extended.https.html",
+        ].includes(location.pathname);
+
         for (var i = 0; i < tests.length; i++) {
             var message = sanitize(tests[i].message);
             if (tests[i].status == 1 && !tests[i].dumpStack) {
@@ -110,6 +125,12 @@ if (self.testRunner) {
                   testName = testName.replace(/ \(contains [0-9]+ different values\)./, ".");
                   testName = testName.replace(/ \(contains 1 different value\)./, ".");
                   testName = testName.replace(/: Actual Tail Frame [0-9]+ is greater than or equal to [0-9]+./, ".");
+            }
+
+            if (hasRandomValuesInMessages) {
+                message = message.replace(/\b0\.\d{6,}/g, "0.[random]");
+                message = message.replace(/unique=\d+/g, "unique=[random]");
+                message = message.replace(/a number greater than \d+ but got \d+/g, "a number greater than [time] but got [time]");
             }
 
             resultStr += convertResult(tests[i].status) + " " + sanitize(testName) + " " + message + "\n";
