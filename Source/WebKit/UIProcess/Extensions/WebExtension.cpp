@@ -314,8 +314,10 @@ bool WebExtension::parseManifest(StringView manifestString)
     if (String defaultLocale = manifestObject->getString(defaultLocaleManifestKey); !defaultLocale.isNull()) {
         auto parsedLocale = parseLocale(manifestObject->getString(defaultLocaleManifestKey).get());
         if (!isEmpty(parsedLocale.languageCode)) {
-            if (supportedLocales().contains(defaultLocale))
-                m_defaultLocale = defaultLocale;
+            // The `_locales` folder can use either "_" or "-" between subtags, regardless of what the manifest uses.
+            auto matchingLocale = matchingSupportedLocale(defaultLocale);
+            if (!matchingLocale.isNull())
+                m_defaultLocale = matchingLocale;
             else
                 recordError(createError(Error::InvalidDefaultLocale, WEB_UI_STRING("Unable to find `default_locale` in “_locales” folder.", "Error description for missing default_locale")));
         } else
@@ -957,6 +959,23 @@ static String languageTagForLocaleFolderName(const String& folderName)
     }
 
     return languageTag.toString();
+}
+
+String WebExtension::matchingSupportedLocale(const String& locale)
+{
+    const auto& supportedLocales = this->supportedLocales();
+    if (supportedLocales.contains(locale))
+        return locale;
+
+    auto languageTag = languageTagForLocaleFolderName(locale);
+    if (languageTag.isNull())
+        return nullString();
+
+    auto matchingIndex = supportedLocales.findIf([&](const auto& supportedLocale) {
+        return languageTagForLocaleFolderName(supportedLocale) == languageTag;
+    });
+
+    return matchingIndex != notFound ? supportedLocales[matchingIndex] : nullString();
 }
 
 Vector<String> WebExtension::availableLanguages()
