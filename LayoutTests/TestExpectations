@@ -8865,5 +8865,3 @@ webkit.org/b/335732 [ Debug ] webaudio/audioworklet-exception-handling.html [ Pa
 
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/floats-143.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-134.xht [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/CSS2/floats-clear/no-clearance-adjoining-opposite-float.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/CSS2/floats-clear/no-clearance-due-to-large-margin-after-left-right.html [ ImageOnlyFailure ]
