@@ -36,6 +36,7 @@
 #include "Decimal.h"
 #include "ElementInlines.h"
 #include "ElementRareData.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "HTMLCollection.h"
 #include "HTMLDataListElement.h"
@@ -50,7 +51,6 @@
 #include "RenderObjectInlines.h"
 #include "RenderSlider.h"
 #include "ScopedEventQueue.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "SliderThumbElement.h"
@@ -261,7 +261,7 @@ void RangeInputType::createShadowSubtree()
     Ref document = element->document();
 
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
 
     Ref track = HTMLDivElement::create(document);
     Ref container = SliderContainerElement::create(document);

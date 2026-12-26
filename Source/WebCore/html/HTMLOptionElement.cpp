@@ -32,6 +32,7 @@
 #include "Document.h"
 #include "ElementAncestorIteratorInlines.h"
 #include "ElementTraversal.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "HTMLDataListElement.h"
 #include "HTMLEmbedElement.h"
@@ -50,7 +51,6 @@
 #include "NodeName.h"
 #include "NodeRenderStyle.h"
 #include "PseudoClassChangeInvalidation.h"
-#include "ScriptDisallowedScope.h"
 #include "ScriptElement.h"
 #include "SelectPopoverElement.h"
 #include "Settings.h"
@@ -105,7 +105,7 @@ ExceptionOr<Ref<HTMLOptionElement>> HTMLOptionElement::createForLegacyFactoryFun
 void HTMLOptionElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
     Ref document = this->document();
-    ScriptDisallowedScope::EventAllowedScope rootScope { root };
+    EventAllowedScope rootScope { root };
 
     Ref labelContainer = HTMLSpanElement::create(document);
     root.appendChild(labelContainer);
@@ -150,8 +150,8 @@ void HTMLOptionElement::updateUserAgentShadowTree()
     Ref slot = *m_slot;
     auto labelValue = attributeWithoutSynchronization(labelAttr);
 
-    ScriptDisallowedScope::EventAllowedScope labelContainerScope { labelContainer };
-    ScriptDisallowedScope::EventAllowedScope slotScope { slot };
+    EventAllowedScope labelContainerScope { labelContainer };
+    EventAllowedScope slotScope { slot };
 
     labelContainer->setTextContent(String { labelValue });
     if (m_ownerSelect && !labelValue.isNull()) {

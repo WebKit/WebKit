@@ -34,6 +34,7 @@
 
 #include "AbortSignal.h"
 #include "DOMWrapperWorld.h"
+#include "EventAllowedScope.h"
 #include "EventDispatcher.h"
 #include "EventNames.h"
 #include "EventTargetConcrete.h"
@@ -314,7 +315,7 @@ void EventTarget::fireEventListeners(Event& event, EventInvokePhase phase)
 {
 #if !ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
     if (RefPtr node = dynamicDowncast<Node>(*this))
-        ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(*node));
+        ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(*node));
     else
         ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::isScriptAllowedInMainThread());
 #endif

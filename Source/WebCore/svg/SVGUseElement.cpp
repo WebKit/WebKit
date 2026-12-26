@@ -33,6 +33,7 @@
 #include "ElementAncestorIteratorInlines.h"
 #include "ElementChildIteratorInlines.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGTransformableContainer.h"
@@ -268,7 +269,7 @@ void SVGUseElement::clearShadowTree()
 {
     if (RefPtr root = userAgentShadowRoot()) {
         // Safe because SVG use element's shadow tree is never used to fire synchronous events during layout or DOM mutations.
-        ScriptDisallowedScope::EventAllowedScope scope(*root);
+        EventAllowedScope scope(*root);
         root->removeChildren();
     }
 }
@@ -299,7 +300,7 @@ void SVGUseElement::updateUserAgentShadowTree()
     RELEASE_ASSERT(!isDescendantOf(target.get()));
     {
         Ref shadowRoot = ensureUserAgentShadowRoot();
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+        EventAllowedScope eventAllowedScope { shadowRoot };
         cloneTarget(shadowRoot, *target);
         expandUseElementsInShadowTree();
         expandSymbolElementsInShadowTree();
@@ -502,7 +503,7 @@ RefPtr<SVGElement> SVGUseElement::findTarget(AtomString* targetID) const
 void SVGUseElement::cloneTarget(ContainerNode& container, SVGElement& target) const
 {
     Ref targetClone = downcast<SVGElement>(target.cloneElementWithoutChildren(protect(document()), nullptr));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { targetClone };
+    EventAllowedScope eventAllowedScope { targetClone };
     target.cloneChildNodes(protect(document()), targetClone, shouldCloneChild);
     associateClonesWithOriginals(targetClone.get(), target);
     transferSizeAttributesToTargetClone(targetClone.get());
@@ -533,7 +534,7 @@ void SVGUseElement::expandUseElementsInShadowTree() const
         // 'use' element except for x, y, width, height and xlink:href are transferred to the generated 'g' element.
 
         Ref replacementClone = SVGGElement::create(protect(document()));
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScope { replacementClone };
+        EventAllowedScope eventAllowedScope { replacementClone };
 
         cloneDataAndChildren(replacementClone.get(), originalClone);
 
@@ -569,7 +570,7 @@ void SVGUseElement::expandSymbolElementsInShadowTree() const
         // 'svg' element will use values of 100% for these attributes.
 
         Ref replacementClone = SVGSVGElement::create(protect(document()));
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScope { replacementClone };
+        EventAllowedScope eventAllowedScope { replacementClone };
 
         cloneDataAndChildren(replacementClone.get(), originalClone);
 

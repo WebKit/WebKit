@@ -60,6 +60,7 @@
 #include "ElementChildIteratorInlines.h"
 #include "ElementRareData.h"
 #include "ElementTextDirection.h"
+#include "EventAllowedScope.h"
 #include "EventDispatcher.h"
 #include "EventHandler.h"
 #include "EventNames.h"
@@ -726,7 +727,7 @@ Ref<Node> Element::cloneNodeInternal(Document& document, CloningOperation type, 
     switch (type) {
     case CloningOperation::SelfWithShadowTree: {
         Ref clone = cloneElementWithoutChildren(document, fallbackRegistry);
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScope { clone };
+        EventAllowedScope eventAllowedScope { clone };
         cloneShadowTreeIfPossible(clone);
         return clone;
     }
@@ -803,7 +804,7 @@ void Element::cloneShadowTreeIfPossible(Element& newHost, ShouldCloneChild shoul
 Ref<Element> Element::cloneElementWithChildren(Document& document, CustomElementRegistry* fallbackRegistry) const
 {
     Ref clone = cloneElementWithoutChildren(document, fallbackRegistry);
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { clone };
+    EventAllowedScope eventAllowedScope { clone };
     cloneShadowTreeIfPossible(clone);
     cloneChildNodes(document, fallbackRegistry, clone);
     return clone;

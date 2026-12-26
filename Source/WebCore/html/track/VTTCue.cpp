@@ -42,6 +42,7 @@
 #include "DocumentPage.h"
 #include "ElementInlines.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "HTMLDivElement.h"
 #include "HTMLSpanElement.h"
 #include "HTMLStyleElement.h"
@@ -49,7 +50,6 @@
 #include "Logging.h"
 #include "NodeTraversal.h"
 #include "RenderVTTCue.h"
-#include "ScriptDisallowedScope.h"
 #include "SpeechSynthesis.h"
 #include "Text.h"
 #include "TextTrack.h"
@@ -541,7 +541,7 @@ RefPtr<DocumentFragment> VTTCue::createCueRenderingTree()
     auto clonedFragment = DocumentFragment::create(*document);
 
     // The cloned fragment is never exposed to author scripts so it's safe to dispatch events here.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(clonedFragment);
+    EventAllowedScope allowedScope(clonedFragment);
 
     webVTTNodeTree->cloneChildNodes(*document, nullptr, clonedFragment);
     return clonedFragment;
@@ -1031,7 +1031,7 @@ void VTTCue::updateDisplayTree(const MediaTime& movieTime)
         return;
 
     // Mutating the VTT contents is safe because it's never exposed to author scripts.
-    ScriptDisallowedScope::EventAllowedScope allowedScopeForCueHighlightBox(m_cueHighlightBox);
+    EventAllowedScope allowedScopeForCueHighlightBox(m_cueHighlightBox);
 
     // Clear the contents of the set.
     m_cueHighlightBox->removeChildren();
@@ -1041,7 +1041,7 @@ void VTTCue::updateDisplayTree(const MediaTime& movieTime)
     if (!referenceTree)
         return;
 
-    ScriptDisallowedScope::EventAllowedScope allowedScopeForReferenceTree(*referenceTree);
+    EventAllowedScope allowedScopeForReferenceTree(*referenceTree);
 
     markFutureAndPastNodes(referenceTree.get(), startMediaTime(), movieTime);
     m_cueHighlightBox->appendChild(*referenceTree);
@@ -1088,7 +1088,7 @@ void VTTCue::removeDisplayTree()
         return;
 
     // The display tree is never exposed to author scripts so it's safe to dispatch events here.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(*displayTree);
+    EventAllowedScope allowedScope(*displayTree);
     displayTree->remove();
 }
 

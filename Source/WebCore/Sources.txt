@@ -1404,6 +1404,7 @@ dom/ElementTextDirection.cpp
 dom/ElementVolumetricScene.cpp
 dom/ErrorEvent.cpp
 dom/Event.cpp
+dom/EventAllowedScope.cpp
 dom/EventContext.cpp
 dom/EventDispatcher.cpp
 dom/EventListenerMap.cpp
@@ -1494,7 +1495,6 @@ dom/Range.cpp
 dom/RejectedPromiseTracker.cpp
 dom/Scheduler.cpp
 dom/ScopedEventQueue.cpp
-dom/ScriptDisallowedScope.cpp
 dom/ScriptElement.cpp
 dom/ScriptElementCachedScriptFetcher.cpp
 dom/ScriptExecutionContext.cpp
@@ -2571,6 +2571,7 @@ platform/ReferrerPolicy.cpp
 platform/RemoteCommandListener.cpp
 platform/RunLoopObserver.cpp
 platform/ScreenOrientationManager.cpp
+platform/ScriptDisallowedScope.cpp
 platform/ScrollAlignment.cpp
 platform/ScrollAnimation.cpp
 platform/ScrollAnimationKeyboard.cpp

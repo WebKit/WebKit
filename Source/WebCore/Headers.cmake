@@ -1305,7 +1305,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/RegisteredEventListener.h
     dom/RenderedDocumentMarker.h
     dom/SandboxFlags.h
-    dom/ScriptDisallowedScope.h
     dom/ScriptElement.h
     dom/ScriptElementCachedScriptFetcher.h
     dom/ScriptExecutionContext.h
@@ -2239,6 +2238,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/RunLoopObserver.h
     platform/ScreenOrientationManager.h
     platform/ScreenProperties.h
+    platform/ScriptDisallowedScope.h
     platform/ScriptExecutionContextIdentifier.h
     platform/ScrollAlignment.h
     platform/ScrollAnimation.h

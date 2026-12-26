@@ -38,6 +38,7 @@
 #include "CSSValueKeywords.h"
 #include "DocumentPage.h"
 #include "ElementInlines.h"
+#include "EventAllowedScope.h"
 #include "HTMLBRElement.h"
 #include "HTMLDivElement.h"
 #include "HTMLFormControlElement.h"
@@ -210,7 +211,7 @@ void ValidationMessage::buildBubbleTree()
     Ref shadowRoot = protect(m_element)->ensureUserAgentShadowRoot();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
+    EventAllowedScope allowedScope(shadowRoot);
 
     Ref document = m_element->document();
     m_bubble = HTMLDivElement::create(document.get());
@@ -273,7 +274,7 @@ void ValidationMessage::deleteBubbleTree()
     ASSERT(!validationMessageClient());
     if (RefPtr bubble = m_bubble) {
         Ref shadowRoot = *m_element->userAgentShadowRoot();
-        ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
+        EventAllowedScope allowedScope(shadowRoot);
         m_messageHeading = nullptr;
         m_messageBody = nullptr;
         shadowRoot->removeChild(*bubble);

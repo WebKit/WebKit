@@ -36,6 +36,7 @@
 #include "Editor.h"
 #include "ElementInlines.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "FormController.h"
 #include "FrameSelection.h"
@@ -46,7 +47,6 @@
 #include "NodeName.h"
 #include "RenderObjectInlines.h"
 #include "RenderTextControlMultiLine.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "StyleAppearance.h"
 #include "StyleComputedStyle+SettersInlines.h"
@@ -96,7 +96,7 @@ Ref<HTMLTextAreaElement> HTMLTextAreaElement::create(Document& document)
 
 void HTMLTextAreaElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
-    ScriptDisallowedScope::EventAllowedScope rootScope { root };
+    EventAllowedScope rootScope { root };
     root.appendChild(TextControlInnerTextElement::create(protect(document()), isInnerTextElementEditable()));
 }
 

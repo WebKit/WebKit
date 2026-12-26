@@ -23,7 +23,6 @@
 
 #pragma once
 
-#include <WebCore/ContainerNode.h>
 #include <wtf/MainThread.h>
 #include <wtf/Platform.h>
 #include <wtf/RuntimeApplicationChecks.h>
@@ -83,18 +82,6 @@ public:
             --count();
         }
 
-        // Don't enable this assertion in release since it's O(n).
-        // Release asserts in canExecuteScript should be sufficient for security defense purposes.
-        static bool isEventDispatchAllowedInSubtree(Node& node)
-        {
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-            return isScriptAllowed() || EventAllowedScope::isAllowedNode(node);
-#else
-            UNUSED_PARAM(node);
-            return true;
-#endif
-        }
-
         static bool hasDisallowedScope()
         {
             ASSERT(isMainThread());
@@ -111,45 +98,6 @@ public:
 #endif
         }
     };
-
-#if ASSERT_ENABLED
-    class EventAllowedScope {
-    public:
-        explicit EventAllowedScope(ContainerNode& userAgentContentRoot)
-            : m_eventAllowedTreeRoot(userAgentContentRoot)
-            , m_previousScope(s_currentScope)
-        {
-            s_currentScope = this;
-        }
-
-        ~EventAllowedScope()
-        {
-            s_currentScope = m_previousScope;
-        }
-
-        static bool isAllowedNode(Node& node)
-        {
-            return s_currentScope && s_currentScope->isAllowedNodeInternal(node);
-        }
-
-    private:
-        bool isAllowedNodeInternal(Node& node)
-        {
-            return m_eventAllowedTreeRoot->contains(&node) || (m_previousScope && m_previousScope->isAllowedNodeInternal(node));
-        }
-
-        const Ref<ContainerNode> m_eventAllowedTreeRoot;
-
-        EventAllowedScope* m_previousScope;
-        static EventAllowedScope* s_currentScope;
-    };
-#else // not ASSERT_ENABLED
-    class EventAllowedScope {
-    public:
-        explicit EventAllowedScope(ContainerNode&) { }
-        static bool isAllowedNode(Node&) { return true; }
-    };
-#endif // not ASSERT_ENABLED
 
     // FIXME: Remove this class once the sync layout inside SVGImage::draw is removed,
     // CachedSVGFont::ensureCustomFontData no longer synchronously creates a document during style resolution,

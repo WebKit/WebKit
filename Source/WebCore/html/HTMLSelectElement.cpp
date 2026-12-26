@@ -42,6 +42,7 @@
 #include "DocumentView.h"
 #include "ElementChildIteratorInlines.h"
 #include "ElementTraversal.h"
+#include "EventAllowedScope.h"
 #include "EventHandler.h"
 #include "EventLoop.h"
 #include "EventNames.h"
@@ -248,10 +249,10 @@ void HTMLSelectElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
     Ref document = this->document();
 
-    ScriptDisallowedScope::EventAllowedScope rootScope { root };
+    EventAllowedScope rootScope { root };
 
     Ref buttonSlot = HTMLSlotElement::create(slotTag, document);
-    ScriptDisallowedScope::EventAllowedScope buttonSlotScope { buttonSlot };
+    EventAllowedScope buttonSlotScope { buttonSlot };
     buttonSlot->setAttributeWithoutSynchronization(inertAttr, emptyAtom());
     buttonSlot->setAttributeWithoutSynchronization(nameAttr, buttonSlotName());
     buttonSlot->setUserAgentPart(UserAgentParts::internalSelectButtonSlot());
@@ -259,7 +260,7 @@ void HTMLSelectElement::didAddUserAgentShadowRoot(ShadowRoot& root)
     m_buttonSlot = WTF::move(buttonSlot);
 
     Ref fallbackButton = SelectFallbackButtonElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope fallbackButtonScope { fallbackButton };
+    EventAllowedScope fallbackButtonScope { fallbackButton };
     fallbackButton->setAttributeWithoutSynchronization(inertAttr, emptyAtom());
     root.appendChild(fallbackButton);
     m_fallbackButton = WTF::move(fallbackButton);
@@ -270,7 +271,7 @@ void HTMLSelectElement::didAddUserAgentShadowRoot(ShadowRoot& root)
     }
 
     Ref popover = SelectPopoverElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope popoverScope { popover };
+    EventAllowedScope popoverScope { popover };
     popover->setAttributeWithoutSynchronization(popoverAttr, autoAtom());
     popover->setUserAgentPart(pickerSelectAtom());
 
@@ -283,7 +284,7 @@ void HTMLSelectElement::didAddUserAgentShadowRoot(ShadowRoot& root)
         return;
 
     Ref listBoxSlot = HTMLSlotElement::create(slotTag, document);
-    ScriptDisallowedScope::EventAllowedScope listBoxSlotScope { listBoxSlot };
+    EventAllowedScope listBoxSlotScope { listBoxSlot };
     listBoxSlot->setAttributeWithoutSynchronization(nameAttr, listBoxSlotName());
     // Options in the picker inherit read-only from its user agent part. Match that here.
     listBoxSlot->setInlineStyleProperty(CSSPropertyID::WebkitUserModify, CSSValueID::ReadOnly);

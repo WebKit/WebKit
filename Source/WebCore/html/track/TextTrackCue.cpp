@@ -41,12 +41,12 @@
 #include "DocumentPage.h"
 #include "ElementInlines.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "HTMLDivElement.h"
 #include "HTMLStyleElement.h"
 #include "Logging.h"
 #include "NodeTraversal.h"
-#include "ScriptDisallowedScope.h"
 #include "Text.h"
 #include "TextTrack.h"
 #include "TextTrackCueList.h"
@@ -393,7 +393,7 @@ void TextTrackCue::setIsActive(bool active)
         return;
 
     // The display tree is never exposed to author scripts so it's safe to dispatch events here.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(*m_displayTree);
+    EventAllowedScope allowedScope(*m_displayTree);
     m_displayTree->remove();
 }
 
@@ -527,7 +527,7 @@ void TextTrackCue::removeDisplayTree()
         return;
 
     // The display tree is never exposed to author scripts so it's safe to dispatch events here.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(*m_displayTree);
+    EventAllowedScope allowedScope(*m_displayTree);
     m_displayTree->remove();
 }
 
@@ -550,7 +550,7 @@ void TextTrackCue::rebuildDisplayTree()
     if (!document)
         return;
 
-    ScriptDisallowedScope::EventAllowedScope allowedScopeForReferenceTree(*m_cueNode);
+    EventAllowedScope allowedScopeForReferenceTree(*m_cueNode);
 
     if (!m_displayTree) {
         lazyInitialize(m_displayTree, TextTrackCueBox::create(*document, *this));

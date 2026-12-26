@@ -34,6 +34,7 @@
 
 #include "CheckboxSwitch.h"
 #include "ContainerNodeInlines.h"
+#include "EventAllowedScope.h"
 #include "HTMLDivElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLInputElementInlines.h"
@@ -45,7 +46,6 @@
 #include "NodeDocument.h"
 #include "NodeInlines.h"
 #include "ScopedEventQueue.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "UserAgentParts.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -90,18 +90,18 @@ void CheckboxInputType::createShadowSubtree()
     Ref element = *this->element();
     ASSERT(element->userAgentShadowRoot());
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
 
     Ref document = element->document();
     Ref track = HTMLDivElement::create(document);
     {
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { track };
+        EventAllowedScope eventAllowedScopeBeforeAppend { track };
         track->setUserAgentPart(UserAgentParts::sliderTrack());
     }
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, track);
     Ref thumb = HTMLDivElement::create(document);
     {
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { thumb };
+        EventAllowedScope eventAllowedScopeBeforeAppend { thumb };
         thumb->setUserAgentPart(UserAgentParts::sliderThumb());
     }
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, thumb);
