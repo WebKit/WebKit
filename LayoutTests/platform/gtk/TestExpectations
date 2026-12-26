@@ -376,7 +376,6 @@ webkit.org/b/304101 [ Release ] imported/w3c/web-platform-tests/selection/crasht
 
 webkit.org/b/309201 [ Release ] fast/css/getComputedStyle-font-variant-shorthand-crash.html [ Pass Crash ]
 webkit.org/b/311928 [ Release ] fast/css/user-drag-none.html [ Failure Pass ]
-fast/css/view-transitions-webgl.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/333426 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.shadow-from-outside-canvas.short-distance-with-clipping.layer-filter.tentative.w.html [ ImageOnlyFailure Crash ]
 
@@ -1002,7 +1001,6 @@ imported/w3c/web-platform-tests/html/semantics/popovers/popover-focus-2.html [ F
 webkit.org/b/273196 imported/w3c/web-platform-tests/html/semantics/popovers/popover-top-layer-combinations.html [ Failure ]
 
 fast/scrolling/gtk/repeated-mouse-wheel-smooth.html [ Pass Timeout ]
-compositing/repaint/copy-forward-dirty-region.html [ Pass ImageOnlyFailure ]
 
 # Video's contents/clipping GraphicsLayers aren't represented in layerTreeAsText() output, same as WPE.
 webkit.org/b/309572 compositing/video/video-object-view-box-dynamic-change.html [ Failure ]
@@ -1340,7 +1338,6 @@ webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/d
 webkit.org/b/308630 fast/css/sticky/sticky-left-percentage.html [ ImageOnlyFailure Pass Timeout ]
 
 webkit.org/b/337062 imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-composited-scrolling-paint-001.html [ ImageOnlyFailure Pass ]
-webkit.org/b/337065 fast/repaint/border-shape-change-inner-repaint.html [ ImageOnlyFailure Pass ]
 webkit.org/b/306384 fast/sub-pixel/file-upload-control-at-fractional-offset.html [ ImageOnlyFailure ]
 webkit.org/b/287572 imported/w3c/web-platform-tests/css/css-scrollbars/textarea-scrollbar-width-none.html [ ImageOnlyFailure ]
 

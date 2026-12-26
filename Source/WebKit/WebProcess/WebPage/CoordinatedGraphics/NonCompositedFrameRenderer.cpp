@@ -28,9 +28,11 @@
 
 #if USE(COORDINATED_GRAPHICS)
 #include "DrawingArea.h"
+#include "DrawingAreaProxyMessages.h"
 #include "RenderProcessInfo.h"
 #include "WebPage.h"
 #include "WebPageInlines.h"
+#include "WebProcess.h"
 #include <WebCore/GLContext.h>
 #include <WebCore/GraphicsContextSkia.h>
 #include <WebCore/Page.h>
@@ -54,6 +56,7 @@ std::unique_ptr<NonCompositedFrameRenderer> NonCompositedFrameRenderer::create(W
 
 NonCompositedFrameRenderer::NonCompositedFrameRenderer(WebPage& webPage)
     : m_webPage(webPage)
+    , m_drawingAreaIdentifier(protect(webPage.drawingArea())->identifier())
     , m_surface(AcceleratedSurface::create(m_webPage, [this] {
         frameComplete();
     }, AcceleratedSurface::RenderingPurpose::NonComposited))
@@ -76,6 +79,7 @@ bool NonCompositedFrameRenderer::initialize()
 
 NonCompositedFrameRenderer::~NonCompositedFrameRenderer()
 {
+    dispatchPresentationCallbacks();
     if (m_forcedRepaintAsyncCallback)
         m_forcedRepaintAsyncCallback();
     if (m_context)
@@ -272,7 +276,7 @@ void NonCompositedFrameRenderer::updateRendering()
 
     if (drawingArea) {
         drawingArea->didCompleteRenderingUpdateDisplay();
-        drawingArea->dispatchPendingCallbacksAfterEnsuringDrawing();
+        m_presentationCallbackIDs = drawingArea->takePendingCallbacksAfterEnsuringDrawing();
     }
 
     WTFEndSignpost(this, NonCompositedRenderingUpdate);
@@ -286,10 +290,25 @@ void NonCompositedFrameRenderer::updateRendering()
 void NonCompositedFrameRenderer::finishRenderingUpdate()
 {
     m_isWaitingForFrameComplete = true;
+    dispatchPresentationCallbacks();
     m_surface->sendFrame();
 
     if (m_forcedRepaintAsyncCallback)
         m_forcedRepaintAsyncCallback();
+}
+
+void NonCompositedFrameRenderer::dispatchPresentationCallbacks()
+{
+    if (m_presentationCallbackIDs.isEmpty())
+        return;
+
+    WebProcess::singleton().parentProcessConnection()->send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(std::exchange(m_presentationCallbackIDs, { })), m_drawingAreaIdentifier);
+}
+
+void NonCompositedFrameRenderer::suspend()
+{
+    FrameRenderer::suspend();
+    dispatchPresentationCallbacks();
 }
 
 void NonCompositedFrameRenderer::frameComplete()

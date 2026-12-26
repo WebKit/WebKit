@@ -29,6 +29,8 @@
 #if USE(COORDINATED_GRAPHICS)
 #include "AcceleratedSurface.h"
 #include "CoordinatedSceneState.h"
+#include "DrawingArea.h"
+#include "DrawingAreaProxyMessages.h"
 #include "LayerTreeHost.h"
 #include "RenderProcessInfo.h"
 #include "WebPage.h"
@@ -76,6 +78,7 @@ Ref<ThreadedCompositor> ThreadedCompositor::create(WebPage& webPage, LayerTreeHo
 
 ThreadedCompositor::ThreadedCompositor(WebPage& webPage, LayerTreeHost& layerTreeHost, CoordinatedSceneState& sceneState)
     : m_workQueue(WorkQueue::create("org.webkit.ThreadedCompositor"_s))
+    , m_drawingAreaIdentifier(protect(webPage.drawingArea())->identifier())
     , m_layerTreeHost(&layerTreeHost)
     , m_surface(AcceleratedSurface::create(webPage, [this] { frameComplete(); }, AcceleratedSurface::RenderingPurpose::Composited))
     , m_sceneState(&sceneState)
@@ -138,6 +141,7 @@ void ThreadedCompositor::invalidate()
         Locker locker { m_state.lock };
         stopRenderTimer();
         m_state.state = State::Invalidated;
+        dispatchPendingPresentationCallbacks();
     }
 
     m_didCompositeRunLoopObserver->invalidate();
@@ -210,6 +214,7 @@ void ThreadedCompositor::suspend()
 
     Locker locker { m_state.lock };
     stopRenderTimer();
+    dispatchPendingPresentationCallbacks();
 }
 
 void ThreadedCompositor::resume()
@@ -252,7 +257,7 @@ void ThreadedCompositor::pendingTilesDidChange()
     if (!m_state.isWaitingForTiles || m_state.renderingUpdates.isEmpty())
         return;
 
-    if (m_sceneState->hasPendingTiles(m_state.renderingUpdates.first()))
+    if (m_sceneState->hasPendingTiles(m_state.renderingUpdates.first().id))
         return;
 
     m_state.isWaitingForTiles = false;
@@ -438,6 +443,7 @@ void ThreadedCompositor::renderLayerTree()
 
     OptionSet<CompositionReason> reasons;
     std::optional<uint64_t> renderingUpdateID;
+    Vector<IPC::AsyncReplyID> presentationCallbackIDs;
     {
         Locker locker { m_state.lock };
 
@@ -456,10 +462,12 @@ void ThreadedCompositor::renderLayerTree()
                 m_state.reasons.add(CompositionReason::RenderingUpdate);
             } else {
                 auto index = m_state.renderingUpdates.reverseFindIf([&](const auto& item) {
-                    return !m_sceneState->hasPendingTiles(item);
+                    return !m_sceneState->hasPendingTiles(item.id);
                 });
                 ASSERT(index != notFound);
-                renderingUpdateID = m_state.renderingUpdates[index];
+                renderingUpdateID = m_state.renderingUpdates[index].id;
+                for (size_t i = 0; i <= index; ++i)
+                    presentationCallbackIDs.appendVector(m_state.renderingUpdates[i].presentationCallbackIDs);
                 m_state.renderingUpdates.removeAt(0, index + 1);
                 if (!m_state.renderingUpdates.isEmpty()) {
                     m_state.reasons.add(CompositionReason::RenderingUpdate);
@@ -507,6 +515,7 @@ void ThreadedCompositor::renderLayerTree()
         // not called for this composition: call it here to leave the InProgress state.
         flushCompositingState();
         scheduleDidCompositeRenderingUpdateIfNeeded();
+        dispatchPresentationCallbacks(presentationCallbackIDs);
         frameComplete();
         return;
     }
@@ -533,6 +542,9 @@ void ThreadedCompositor::renderLayerTree()
     PlatformDisplay::sharedDisplay().skiaGLContext()->swapBuffers();
 
     m_surface->didRenderFrame(targetContents);
+
+    // The UI process runs these callbacks when it presents the next frame it receives.
+    dispatchPresentationCallbacks(presentationCallbackIDs);
     m_surface->sendFrame();
 
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }] {
@@ -541,14 +553,16 @@ void ThreadedCompositor::renderLayerTree()
     });
 }
 
-void ThreadedCompositor::requestCompositionForRenderingUpdate(uint64_t renderingUpdateID)
+void ThreadedCompositor::requestCompositionForRenderingUpdate(uint64_t renderingUpdateID, Vector<IPC::AsyncReplyID>&& presentationCallbackIDs)
 {
     ASSERT(RunLoop::isMain());
     Locker locker { m_state.lock };
+    if (m_state.state == State::Invalidated)
+        dispatchPresentationCallbacks(std::exchange(presentationCallbackIDs, { }));
     m_state.reasons.add(CompositionReason::RenderingUpdate);
     ASSERT(m_state.renderingUpdates.size() < 2);
-    m_state.renderingUpdates.append(renderingUpdateID);
-    m_state.isWaitingForTiles = m_sceneState->hasPendingTiles(m_state.renderingUpdates.first());
+    m_state.renderingUpdates.append({ renderingUpdateID, WTF::move(presentationCallbackIDs) });
+    m_state.isWaitingForTiles = m_sceneState->hasPendingTiles(m_state.renderingUpdates.first().id);
     scheduleUpdateLocked();
 }
 
@@ -629,6 +643,21 @@ void ThreadedCompositor::frameComplete()
 RunLoop* ThreadedCompositor::runLoop()
 {
     return m_surface ? &m_workQueue->runLoop() : nullptr;
+}
+
+void ThreadedCompositor::dispatchPresentationCallbacks(const Vector<IPC::AsyncReplyID>& callbackIDs)
+{
+    if (callbackIDs.isEmpty())
+        return;
+
+    WebProcess::singleton().parentProcessConnection()->send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(callbackIDs), m_drawingAreaIdentifier);
+}
+
+void ThreadedCompositor::dispatchPendingPresentationCallbacks()
+{
+    assertIsHeld(m_state.lock);
+    for (auto& renderingUpdate : m_state.renderingUpdates)
+        dispatchPresentationCallbacks(std::exchange(renderingUpdate.presentationCallbackIDs, { }));
 }
 
 void ThreadedCompositor::didCompositeRunLoopObserverFired()

@@ -100,7 +100,8 @@ private:
     void updateGeometry(const WebCore::IntSize&, CompletionHandler<void()>&&) override;
     void setDeviceScaleFactor(float, CompletionHandler<void()>&&) override;
     void dispatchAfterEnsuringDrawing(IPC::AsyncReplyID) override;
-    void dispatchPendingCallbacksAfterEnsuringDrawing() override;
+    void dispatchPendingCallbacksAfterEnsuringDrawing();
+    Vector<IPC::AsyncReplyID> takePendingCallbacksAfterEnsuringDrawing() override;
 
 #if ENABLE(DAMAGE_TESTING)
     void resetDamageHistoryForTesting() override;

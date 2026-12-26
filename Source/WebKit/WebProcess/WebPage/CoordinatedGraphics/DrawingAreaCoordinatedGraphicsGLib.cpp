@@ -314,8 +314,12 @@ void DrawingAreaCoordinatedGraphics::dispatchPendingCallbacksAfterEnsuringDrawin
     if (m_pendingAfterDrawCallbackIDs.isEmpty())
         return;
 
-    send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(m_pendingAfterDrawCallbackIDs));
-    m_pendingAfterDrawCallbackIDs.clear();
+    send(Messages::DrawingAreaProxy::DispatchPresentationCallbacksAfterFlushingLayers(takePendingCallbacksAfterEnsuringDrawing()));
+}
+
+Vector<IPC::AsyncReplyID> DrawingAreaCoordinatedGraphics::takePendingCallbacksAfterEnsuringDrawing()
+{
+    return std::exchange(m_pendingAfterDrawCallbackIDs, { });
 }
 
 #if PLATFORM(GTK)
@@ -370,6 +374,7 @@ void DrawingAreaCoordinatedGraphics::suspendPainting()
         m_renderer->suspend();
 
     m_isPaintingSuspended = true;
+    dispatchPendingCallbacksAfterEnsuringDrawing();
 }
 
 void DrawingAreaCoordinatedGraphics::resumePainting()
