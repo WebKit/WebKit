@@ -1,8 +1,14 @@
 
-PASS Same domain basic usage
-PASS Cross domain basic usage
-PASS Same domain different port
-PASS Cross domain different port
-PASS Cross domain different protocol
-PASS Same domain different protocol different port
+PASS Same domain basic usage, origin: none
+PASS Same domain basic usage, origin: echo
+PASS Cross domain basic usage, origin: none
+PASS Cross domain basic usage, origin: echo
+PASS Same domain different port, origin: none
+PASS Same domain different port, origin: echo
+PASS Cross domain different port, origin: none
+PASS Cross domain different port, origin: echo
+PASS Cross domain different protocol, origin: none
+PASS Cross domain different protocol, origin: echo
+PASS Same domain different protocol different port, origin: none
+PASS Same domain different protocol different port, origin: echo
 

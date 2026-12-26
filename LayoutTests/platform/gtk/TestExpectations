@@ -66,6 +66,8 @@ imported/w3c/web-platform-tests/webvtt/rendering/cues-with-video/processing-mode
 
 webkit.org/b/320062 imported/w3c/web-platform-tests/web-animations/responsive/toggle-animated-iframe-visibility.html [ ImageOnlyFailure Pass ]
 
+imported/w3c/web-platform-tests/html/user-activation/consumption-crossorigin.sub.html [ Pass ]
+
 # Passing since at least 325332@main.
 
 #////////////////////////////////////////////////////////////////////////////////////////
@@ -262,8 +264,6 @@ fast/forms/validation-message-on-textarea.html [ Skip ]
 
 webkit.org/b/301556 transforms/2d/zoom-menulist.html [ Skip ]
 
-# Since r200320 resource-timing feature is a runtime flag.
-webkit.org/b/158617 fast/dom/Window/window-properties-performance-resource-timing.html [ Failure ]
 webkit.org/b/315934 [ Release ] fast/dom/lazy-image-loading-document-leak.html [ Failure Pass ]
 
 # Resource timing tests are flaky due to redirect timing variability
@@ -411,7 +411,6 @@ webkit.org/b/188042 imported/w3c/web-platform-tests/infrastructure/assumptions/a
 webkit.org/b/190703 [ Release ] inspector/worker/debugger-pause.html [ Failure Pass Timeout ]
 
 webkit.org/b/194382 mathml/presentation/stretchy-depth-height-symmetric.html [ Failure ]
-imported/w3c/web-platform-tests/mathml/presentation-markup/tables/table-002.html [ Pass ]
 
 webkit.org/b/170484 swipe/main-frame-pinning-requirement.html [ Timeout ]
 
@@ -459,8 +458,6 @@ webkit.org/b/208809 imported/w3c/web-platform-tests/css/WOFF2/tabledata-transfor
 webkit.org/b/208809 imported/w3c/web-platform-tests/css/WOFF2/tabledata-transform-hmtx-004.xht [ ImageOnlyFailure Pass ]
 
 webkit.org/b/262852 fast/forms/datalist/datalist-show-picker.html [ Failure ]
-
-imported/w3c/web-platform-tests/html/dom/render-blocking/remove-element-unblocks-rendering.optional.html [ Failure ]
 
 # Flaky tests detected from 29Jan2023 to 23Feb2023
 webkit.org/b/252878 [ Debug ] fast/frames/exponential-frames.html [ Pass Timeout ]
@@ -807,8 +804,6 @@ webkit.org/b/124349 fast/hidpi/image-srcset-relative-svg-canvas.html [ Pass ]
 
 webkit.org/b/132910 editing/pasteboard/drag-drop-paragraph-crasher.html [ Failure ]
 
-webkit.org/b/133146 fast/sub-pixel/inline-block-with-padding.html [ Failure ]
-
 webkit.org/b/135533 editing/pasteboard/img-srcset-copy-paste-canonicalization.html [ Failure ]
 
 # Smooth scrolling causes failure of scrolling tests
@@ -841,8 +836,6 @@ webkit.org/b/172270 fast/text/font-interstitial-invisible-width-while-loading.ht
 
 webkit.org/b/174460 fast/canvas/canvas-blend-image.html [ Failure ]
 webkit.org/b/174460 fast/canvas/canvas-blend-solid.html [ Failure ]
-
-webkit.org/b/175421 printing/width-overflow.html [ Failure ]
 
 webkit.org/b/285785 printing/background-clip-text.html [ ImageOnlyFailure ]
 webkit.org/b/285785 printing/light-text-dark-background-economy.html [ ImageOnlyFailure ]
