@@ -5072,17 +5072,32 @@ bool RenderBox::shouldComputeLogicalWidthFromAspectRatio() const
             return false;
     }
 
-    auto isResolvablePercentageHeight = [&] {
-        return style().logicalHeight().isPercentOrCalculated() && (isOutOfFlowPositioned() || percentageLogicalHeightIsResolvable());
+    if (overridingBorderBoxLogicalHeight() || shouldComputeLogicalWidthFromAspectRatioAndInsets(*this))
+        return true;
+
+    auto isDefinite = [&](const Style::PreferredSize& logicalHeight) {
+        if (logicalHeight.isPercentOrCalculated())
+            return isOutOfFlowPositioned() || percentageLogicalHeightIsResolvable();
+        return logicalHeight.isFixed() || isResolveableStretchSize(logicalHeight);
     };
-    return overridingBorderBoxLogicalHeight() || shouldComputeLogicalWidthFromAspectRatioAndInsets(*this) || style().logicalHeight().isFixed() || isResolvablePercentageHeight() || isResolveableStretchSize(style().logicalHeight());
+    if (!isDefinite(style().logicalHeight()))
+        return false;
+    // While a flex item's flex base size is computed, computeLogicalHeight() resolves the flex basis in place of the
+    // height property, and a flex basis such as content leaves the height indefinite.
+    auto flexBasis = overridingLogicalHeightForFlexBasisComputation();
+    return !flexBasis || isDefinite(*flexBasis);
 }
 
 LayoutUnit RenderBox::computeLogicalWidthFromAspectRatio() const
 {
     ASSERT(preferredAspectRatio());
 
-    auto computedValues = computeLogicalHeight(logicalHeight(), logicalTop());
+    // The width is computed before the content is laid out, so there is no content height yet (LayoutUnit::max() is
+    // indefinite). logicalHeight() is still the height of the previous layout, which a minimum height that resolves to
+    // the content height (min-content, or min-height: auto on a column flex item) would turn into the height the ratio
+    // applies to. Tables and out-of-flow boxes read the passed-in height as their used or content height, so they keep it.
+    auto logicalHeightFromLayout = is<RenderTable>(*this) || isOutOfFlowPositioned() ? logicalHeight() : LayoutUnit::max();
+    auto computedValues = computeLogicalHeight(logicalHeightFromLayout, logicalTop());
     auto logicalHeightforAspectRatio = computedValues.extent;
     return inlineSizeFromAspectRatio(horizontalBorderAndPaddingExtent(), verticalBorderAndPaddingExtent(), preferredAspectRatio().value_or(0.f), style().boxSizingForAspectRatio(), logicalHeightforAspectRatio, style().aspectRatio(), isRenderReplaced());
 }
