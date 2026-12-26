@@ -92,7 +92,7 @@ public:
     bool isEmpty();
     DataTypeSizeMap fetchDataTypesInList(OptionSet<WebsiteDataType>, bool shouldComputeSize);
     void deleteData(OptionSet<WebsiteDataType>, WallTime);
-    void moveData(OptionSet<WebsiteDataType>, const String& localStoragePath, const String& idbStoragePath);
+    void moveData(OptionSet<WebsiteDataType>, const String& localStoragePath, const String& idbStoragePath, const String& fileSystemStoragePath);
     void deleteEmptyDirectory();
     String resolvedLocalStoragePath();
     String resolvedIDBStoragePath();
@@ -468,9 +468,9 @@ void OriginStorageManager::StorageBucket::deleteCacheStorageData(WallTime time)
     FileSystem::deleteAllFilesModifiedSince(resolvedCacheStoragePath().impl(), time);
 }
 
-void OriginStorageManager::StorageBucket::moveData(OptionSet<WebsiteDataType> types, const String& localStoragePath, const String& idbStoragePath)
+void OriginStorageManager::StorageBucket::moveData(OptionSet<WebsiteDataType> types, const String& localStoragePath, const String& idbStoragePath, const String& fileSystemStoragePath)
 {
-    // This is only supported for IndexedDB and LocalStorage now.
+    // This is only supported for FileSystem, IndexedDB and LocalStorage now.
     if (types.contains(WebsiteDataType::LocalStorage) && !localStoragePath.isEmpty()) {
         if (m_localStorageManager)
             m_localStorageManager->close();
@@ -490,6 +490,16 @@ void OriginStorageManager::StorageBucket::moveData(OptionSet<WebsiteDataType> ty
         if (!currentIDBStoragePath.isEmpty()) {
             FileSystem::makeAllDirectories(FileSystem::parentPath(idbStoragePath.impl()));
             FileSystem::moveFile(currentIDBStoragePath.impl(), idbStoragePath.impl());
+        }
+    }
+
+    if (types.contains(WebsiteDataType::FileSystem) && !fileSystemStoragePath.isEmpty()) {
+        m_fileSystemStorageManager = nullptr;
+
+        auto currentFileSystemStoragePath = typeStoragePath(StorageType::FileSystem);
+        if (FileSystem::fileExists(currentFileSystemStoragePath.impl())) {
+            FileSystem::makeAllDirectories(FileSystem::parentPath(fileSystemStoragePath.impl()));
+            FileSystem::moveFile(currentFileSystemStoragePath.impl(), fileSystemStoragePath.impl());
         }
     }
 }
@@ -819,11 +829,11 @@ void OriginStorageManager::deleteData(OptionSet<WebsiteDataType> types, WallTime
     defaultBucket().deleteData(types, modifiedSince);
 }
 
-void OriginStorageManager::moveData(OptionSet<WebsiteDataType> types, const String& localStoragePath, const String& idbStoragePath)
+void OriginStorageManager::moveData(OptionSet<WebsiteDataType> types, const String& localStoragePath, const String& idbStoragePath, const String& fileSystemStoragePath)
 {
     assertIsCurrent(m_ownerQueue);
 
-    defaultBucket().moveData(types, localStoragePath, idbStoragePath);
+    defaultBucket().moveData(types, localStoragePath, idbStoragePath, fileSystemStoragePath);
 }
 
 void OriginStorageManager::deleteEmptyDirectory()
