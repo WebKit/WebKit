@@ -942,7 +942,7 @@ void WebFrame::convertMainResourceLoadToDownload(DocumentLoader* documentLoader,
     // This can happen if there is no loader because the main resource is in the WebCore memory cache,
     // or because the conversion was attempted when not calling SubresourceLoader::didReceiveResponse().
     std::optional<WebCore::ResourceLoaderIdentifier> mainResourceLoadIdentifier;
-    if (mainResourceLoader)
+    if (mainResourceLoader && response.source() != WebCore::ResourceResponse::Source::MemoryCache && response.source() != WebCore::ResourceResponse::Source::MemoryCacheAfterValidation)
         mainResourceLoadIdentifier = mainResourceLoader->identifier();
 
     std::optional<NavigatingToAppBoundDomain> isAppBound = NavigatingToAppBoundDomain::No;
