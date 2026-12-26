@@ -274,7 +274,6 @@ Modules/mediasource/MediaSourceHandle.cpp
 Modules/mediasource/MediaSourceInterfaceMainThread.cpp
 Modules/mediasource/MediaSourceInterfaceWorker.cpp
 Modules/mediasource/MediaSourceRegistry.cpp
-Modules/mediasource/SampleMap.cpp
 Modules/mediasource/SourceBuffer.cpp @cost:6
 Modules/mediasource/SourceBufferList.cpp
 Modules/mediasource/VideoPlaybackQuality.cpp
@@ -2828,6 +2827,7 @@ platform/graphics/RasterDrawingOptions.cpp
 platform/graphics/Region.cpp
 platform/graphics/RenderingMode.cpp
 platform/graphics/RotationDirection.cpp
+platform/graphics/SampleMap.cpp
 platform/graphics/ShadowBlur.cpp
 platform/graphics/ShapedText.cpp
 platform/graphics/ShareableBitmap.cpp

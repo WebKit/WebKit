@@ -30,7 +30,6 @@
 // only need a build-verification pass.
 
 Modules/encryptedmedia/CDM.cpp
-Modules/encryptedmedia/InitDataRegistry.cpp
 Modules/encryptedmedia/MediaKeyMessageEvent.cpp
 Modules/encryptedmedia/MediaKeySession.cpp
 Modules/encryptedmedia/MediaKeyStatusMap.cpp
@@ -40,10 +39,6 @@ Modules/encryptedmedia/MediaKeySystemRequest.cpp
 Modules/encryptedmedia/MediaKeys.cpp
 Modules/encryptedmedia/NavigatorEME.cpp
 
-Modules/encryptedmedia/legacy/LegacyCDM.cpp
-Modules/encryptedmedia/legacy/LegacyCDMPrivateClearKey.cpp
-Modules/encryptedmedia/legacy/LegacyCDMPrivateMediaPlayer.cpp
-Modules/encryptedmedia/legacy/LegacyCDMSessionClearKey.cpp
 Modules/encryptedmedia/legacy/WebKitMediaKeyMessageEvent.cpp
 Modules/encryptedmedia/legacy/WebKitMediaKeyNeededEvent.cpp
 Modules/encryptedmedia/legacy/WebKitMediaKeySession.cpp
@@ -87,6 +82,12 @@ platform/cocoa/SharedVideoFrameInfo.mm @nonARC
 platform/cocoa/SystemBattery.mm @nonARC
 platform/cocoa/VideoFullscreenCaptions.mm @nonARC
 platform/cocoa/WebAVPlayerLayer.mm @nonARC
+
+platform/encryptedmedia/InitDataRegistry.cpp
+platform/encryptedmedia/LegacyCDM.cpp
+platform/encryptedmedia/LegacyCDMPrivateClearKey.cpp
+platform/encryptedmedia/LegacyCDMPrivateMediaPlayer.cpp
+platform/encryptedmedia/LegacyCDMSessionClearKey.cpp
 
 platform/gamepad/cocoa/CoreHapticsSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
 platform/gamepad/cocoa/GameControllerHapticEffect.mm @nonARC

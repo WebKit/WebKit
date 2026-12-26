@@ -2367,15 +2367,15 @@ set(WebCoreTestSupport_PRIVATE_HEADERS
 
 if (ENABLE_LEGACY_ENCRYPTED_MEDIA)
     list(APPEND WebCore_SOURCES
-        Modules/encryptedmedia/legacy/LegacyCDM.cpp
-        Modules/encryptedmedia/legacy/LegacyCDMPrivateClearKey.cpp
-        Modules/encryptedmedia/legacy/LegacyCDMPrivateMediaPlayer.cpp
-        Modules/encryptedmedia/legacy/LegacyCDMSessionClearKey.cpp
-
         Modules/encryptedmedia/legacy/WebKitMediaKeyMessageEvent.cpp
         Modules/encryptedmedia/legacy/WebKitMediaKeyNeededEvent.cpp
         Modules/encryptedmedia/legacy/WebKitMediaKeySession.cpp
         Modules/encryptedmedia/legacy/WebKitMediaKeys.cpp
+
+        platform/encryptedmedia/LegacyCDM.cpp
+        platform/encryptedmedia/LegacyCDMPrivateClearKey.cpp
+        platform/encryptedmedia/LegacyCDMPrivateMediaPlayer.cpp
+        platform/encryptedmedia/LegacyCDMSessionClearKey.cpp
     )
     list(APPEND WebCoreTestSupport_SOURCES
         testing/LegacyMockCDM.cpp
@@ -2394,7 +2394,6 @@ list(APPEND WebCore_IDL_FILES
 if (ENABLE_ENCRYPTED_MEDIA)
     list(APPEND WebCore_SOURCES
         Modules/encryptedmedia/CDM.cpp
-        Modules/encryptedmedia/InitDataRegistry.cpp
         Modules/encryptedmedia/MediaKeyMessageEvent.cpp
         Modules/encryptedmedia/MediaKeySession.cpp
         Modules/encryptedmedia/MediaKeyStatusMap.cpp
@@ -2405,6 +2404,8 @@ if (ENABLE_ENCRYPTED_MEDIA)
         Modules/encryptedmedia/NavigatorEME.cpp
 
         html/MediaEncryptedEvent.cpp
+
+        platform/encryptedmedia/InitDataRegistry.cpp
     )
 
     list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
