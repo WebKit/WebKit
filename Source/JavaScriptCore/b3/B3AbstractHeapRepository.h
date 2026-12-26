@@ -125,6 +125,7 @@ namespace JSC::B3 {
     macro(JSWebAssemblyArray_size, JSWebAssemblyArray::offsetOfSize(), Mutability::Immutable) \
     macro(JSWebAssemblyInstance_cachedTable0Buffer, JSWebAssemblyInstance::offsetOfCachedTable0Buffer(), Mutability::Mutable) \
     macro(JSWebAssemblyInstance_cachedTable0Length, JSWebAssemblyInstance::offsetOfCachedTable0Length(), Mutability::Mutable) \
+    macro(JSWebAssemblyInstance_table0InitialSlotsMutated, JSWebAssemblyInstance::offsetOfTable0InitialSlotsMutated(), Mutability::Mutable) \
     macro(JSWebAssemblyInstance_moduleRecord, JSWebAssemblyInstance::offsetOfModuleRecord(), Mutability::Mutable) \
     macro(JSWebAssemblyInstance_vm, JSWebAssemblyInstance::offsetOfVM(), Mutability::Immutable) \
     macro(JSWebAssemblyInstance_cachedMemory0Size, JSWebAssemblyInstance::offsetOfCachedMemory0Size(), Mutability::Mutable) \

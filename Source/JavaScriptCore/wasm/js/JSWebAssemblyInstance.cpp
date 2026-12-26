@@ -833,6 +833,18 @@ void JSWebAssemblyInstance::updateCachedTable0()
     m_cachedTable0Length = funcTable->length();
 }
 
+void JSWebAssemblyInstance::sealTable0InitialSlots()
+{
+    RefPtr table0 = this->table(0);
+    if (!table0)
+        return;
+    RefPtr funcTable = table0->asFuncrefTable();
+    if (!funcTable)
+        return;
+    funcTable->sealInitialSlots(funcTable->length());
+    m_table0InitialSlotsMutated = 0;
+}
+
 void JSWebAssemblyInstance::linkGlobal(unsigned i, Ref<Global>&& global)
 {
     m_globals[i].m_pointer = global->valuePointer();

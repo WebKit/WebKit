@@ -954,6 +954,9 @@ JSValue WebAssemblyModuleRecord::evaluate(JSGlobalObject* globalObject)
     if (exception) [[unlikely]]
         return exception.value();
 
+    if (moduleInformation.tableCount() && !moduleInformation.table(0).isImport())
+        m_instance->sealTable0InitialSlots();
+
     // Validation of all segment ranges comes before all Table and Memory initialization.
     forEachActiveDataSegment([&](uint8_t* memory, uint64_t sizeInBytes, const std::unique_ptr<Wasm::Segment>& segment, uint64_t offset) {
         if (sizeInBytes < segment->sizeInBytes()) [[unlikely]] {

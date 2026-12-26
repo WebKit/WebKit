@@ -255,6 +255,8 @@ public:
     Wasm::FuncRefTable::Function* cachedTable0Buffer() const { return m_cachedTable0Buffer; }
 
     void updateCachedTable0();
+    void sealTable0InitialSlots();
+    void markTable0InitialSlotsMutated() { m_table0InitialSlotsMutated = 1; }
 
     int32_t loadI32Global(unsigned i) const
     {
@@ -327,6 +329,7 @@ public:
 
     static constexpr ptrdiff_t offsetOfCachedTable0Buffer() { return OBJECT_OFFSETOF(JSWebAssemblyInstance, m_cachedTable0Buffer); }
     static constexpr ptrdiff_t offsetOfCachedTable0Length() { return OBJECT_OFFSETOF(JSWebAssemblyInstance, m_cachedTable0Length); }
+    static constexpr ptrdiff_t offsetOfTable0InitialSlotsMutated() { return OBJECT_OFFSETOF(JSWebAssemblyInstance, m_table0InitialSlotsMutated); }
     static constexpr ptrdiff_t offsetOfBuiltinCalleeBits() { return OBJECT_OFFSETOF(JSWebAssemblyInstance, m_builtinCalleeBits); }
     using MemoryIsMemory64BitSet = WTF::BitSet<Wasm::maxMemories>;
 #if CPU(REGISTER64)
@@ -505,6 +508,7 @@ private:
     StackManager::Mirror m_stackMirror;
     Wasm::FuncRefTable::Function* m_cachedTable0Buffer { nullptr };
     uint32_t m_cachedTable0Length { 0 };
+    uint8_t m_table0InitialSlotsMutated { 1 };
     const Ref<Wasm::Module> m_module;
     const Ref<const Wasm::ModuleInformation> m_moduleInformation;
     RefPtr<Wasm::InstanceAnchor> m_anchor;

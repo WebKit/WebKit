@@ -175,6 +175,25 @@ std::unique_ptr<MergedProfile> Module::createMergedProfile(const IPIntCallee& ca
     return result;
 }
 
+void Module::ensureFixedTable0Slots()
+{
+    if (m_fixedTable0SlotsComputed.load())
+        return;
+    Locker locker { m_fixedTable0SlotsLock };
+    if (m_fixedTable0SlotsComputed.loadRelaxed())
+        return;
+    if (auto contents = m_moduleInformation->fixedTable0Contents()) {
+        uint32_t importFunctionCount = m_moduleInformation->importFunctionCount();
+        for (unsigned slot = 0; slot < contents->size(); ++slot) {
+            uint32_t functionIndex = contents->at(slot);
+            if (functionIndex == ModuleInformation::emptyTable0Slot || functionIndex < importFunctionCount)
+                continue;
+            m_ipintCallees->at(functionIndex - importFunctionCount)->addFixedTable0Slot(slot);
+        }
+    }
+    m_fixedTable0SlotsComputed.store(true);
+}
+
 } // namespace JSC::Wasm
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

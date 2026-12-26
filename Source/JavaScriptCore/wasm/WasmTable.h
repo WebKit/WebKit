@@ -173,9 +173,17 @@ public:
     WebAssemblyFunctionBase* get(uint32_t index);
 
     void registerInstance(JSWebAssemblyInstance&);
+    void sealInitialSlots(uint32_t count);
 
 private:
     FuncRefTable(VM&, uint32_t initial, std::optional<uint64_t> maximum, Type wasmType, Wasm::AddressType);
+
+    void noteSlotMutation(uint32_t index)
+    {
+        if (!m_initialSlotsMutated && index < m_sealedInitialSlotCount)
+            markInitialSlotsMutated();
+    }
+    void markInitialSlotsMutated();
 
     Function* tailPointer() { return std::bit_cast<Function*>(std::bit_cast<uint8_t*>(this) + offsetOfTail()); }
 
@@ -186,6 +194,8 @@ private:
     // wrapped functions. WasmToJSCallee's are currently a singleton, which would have to change.
     MallocPtr<WriteBarrier<WebAssemblyFunctionBase>, VMMalloc> m_wrappers;
     JSWebAssemblyInstanceWeakCGSet m_instances;
+    uint32_t m_sealedInitialSlotCount { 0 };
+    bool m_initialSlotsMutated { false };
 };
 
 static_assert(sizeof(FuncRefTable::Function) == sizeof(void*) * 4);
