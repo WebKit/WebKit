@@ -594,15 +594,16 @@ void SubresourceLoader::didReceiveResponse(ResourceResponse&& response, Completi
             cancel();
         }
 
-        if (m_inAsyncResponsePolicyCheck)
+        if (m_asyncResponsePolicyCheckCount)
             m_policyForResponseCompletionHandler = completionHandlerCaller.release();
     });
 }
 
 void SubresourceLoader::didReceiveResponsePolicy()
 {
-    ASSERT(m_inAsyncResponsePolicyCheck);
-    m_inAsyncResponsePolicyCheck = false;
+    ASSERT(m_asyncResponsePolicyCheckCount);
+    if (--m_asyncResponsePolicyCheckCount)
+        return;
     if (auto completionHandler = WTF::move(m_policyForResponseCompletionHandler))
         completionHandler();
 }
