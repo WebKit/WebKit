@@ -53,7 +53,8 @@ public:
         float expansion { 0 };
         ExpansionBehavior expansionBehavior { };
         TextSpacing::SpacingState textSpacingState { };
-        bool isDisabled { false }; // Ignores letter-spacing, word-spacing and expansion.
+        bool ignoresLetterSpacing : 1 { false };
+        bool ignoresWordSpacing : 1 { false };
 
         bool operator==(const Spacing&) const = default;
     };

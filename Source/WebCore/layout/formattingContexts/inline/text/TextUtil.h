@@ -116,6 +116,8 @@ public:
 
     static InlineLayoutUnit hyphenWidth(const Style::ComputedStyle&);
 
+    static TextRun textRunForShapingAcrossInlineBoxes(StringView, const Style::ComputedStyle&);
+
     static size_t firstUserPerceivedCharacterLength(const InlineTextItem&);
     static size_t firstUserPerceivedCharacterLength(const InlineTextBox&, size_t startPosition, size_t length);
     static size_t firstUserPerceivedCharacterLength(StringView);

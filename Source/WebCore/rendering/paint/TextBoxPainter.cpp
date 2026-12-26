@@ -61,6 +61,7 @@
 #include "StyleTextDecorationThickness.h"
 #include "StyledMarkedText.h"
 #include "TextPainter.h"
+#include "TextUtil.h"
 #include <numeric>
 #include <ranges>
 
@@ -878,17 +879,7 @@ bool TextBoxPainter::paintForegroundForShapeRange(TextPainter& textPainter)
     auto paintRect = m_paintRect;
     paintRect.shiftXEdgeTo(m_paintOffset.x() + shapedContent.visualLeft);
 
-    auto expansion = m_textBox.displayBox().expansion();
-    auto run = TextRun { shapedContent.text, {
-        .direction = m_textBox.direction(),
-        .directionalOverride = m_style->rtlOrdering() == Order::Visual,
-        .spacing = {
-            .xPos = paintRect.x(),
-            .expansion = expansion.horizontalExpansion,
-            .expansionBehavior = expansion.behavior,
-            .isDisabled = true,
-        },
-    } };
+    auto run = Layout::TextUtil::textRunForShapingAcrossInlineBoxes(shapedContent.text, m_style);
 
     textPainter.paintRange(run, paintRect, textOriginFromPaintRect(paintRect), 0, shapedContent.text.length());
     return true;

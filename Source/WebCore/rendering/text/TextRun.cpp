@@ -52,7 +52,8 @@ TextStream& operator<<(TextStream& ts, const TextRun& textRun)
     ts.dumpProperty("expansion"_s, spacing.expansion);
     ts.dumpProperty("expansion-behavior"_s, spacing.expansionBehavior);
     ts.dumpProperty("horizontal-glyph-stretch"_s, spacing.horizontalGlyphStretch);
-    ts.dumpProperty("spacing-disabled"_s, spacing.isDisabled);
+    ts.dumpProperty("ignores-letter-spacing"_s, spacing.ignoresLetterSpacing);
+    ts.dumpProperty("ignores-word-spacing"_s, spacing.ignoresWordSpacing);
     ts.dumpProperty("direction"_s, textRun.direction());
     ts.dumpProperty("directional-override"_s, textRun.directionalOverride());
     ts.dumpProperty("character-scan-for-code-path"_s, textRun.characterScanForCodePath());

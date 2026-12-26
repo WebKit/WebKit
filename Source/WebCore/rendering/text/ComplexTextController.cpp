@@ -386,7 +386,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 // If we're a glyph with an advance, add in letter-spacing.
                 // That way we weed out zero width lurkers. This behavior matches the fast text code path.
                 if (advance.width())
-                    advance.expand(m_fontCascade.letterSpacing(), 0);
+                    advance.expand(m_fontCascade.letterSpacing(m_run), 0);
 
                 unsigned characterIndexInRun = characterIndex + complexTextRun->stringLocation();
                 bool isFirstCharacter = !(characterIndex + complexTextRun->stringLocation());
@@ -416,8 +416,8 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 advance.expand(expansion.right, 0);
 
                 // Account for word-spacing. Test for it first: it is rare, and the rest of these checks are not free.
-                if (m_fontCascade.wordSpacing() && treatAsSpace && (character != '\t' || !m_run.spacing().tabSize) && (characterIndex > 0 || runIndex > 0 || character == noBreakSpace))
-                    advance.expand(m_fontCascade.wordSpacing(), 0);
+                if (m_fontCascade.wordSpacing(m_run) && treatAsSpace && (character != '\t' || !m_run.spacing().tabSize) && (characterIndex > 0 || runIndex > 0 || character == noBreakSpace))
+                    advance.expand(m_fontCascade.wordSpacing(m_run), 0);
             }
 
             const auto& textAutoSpace =  m_fontCascade.fontDescription().textAutospace();

@@ -648,8 +648,8 @@ TextRun constructTextRun(StringView text, TextDirection direction, const Style::
     return TextRun { text, {
         .direction = direction,
         .directionalOverride = style.rtlOrdering() == Order::Visual,
-        // We handle letter & word spacing ourselves.
-        .spacing = { .isDisabled = true },
+        // SVG text layout adds letter-spacing and word-spacing itself when it positions each character.
+        .spacing = { .ignoresLetterSpacing = true, .ignoresWordSpacing = true },
     } };
 }
 

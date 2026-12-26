@@ -775,6 +775,21 @@ InlineLayoutUnit TextUtil::hyphenWidth(const Style::ComputedStyle& style)
     return std::max(0.f, style.fontCascade().width(StringView { style.hyphenString() }));
 }
 
+TextRun TextUtil::textRunForShapingAcrossInlineBoxes(StringView text, const Style::ComputedStyle& style)
+{
+    return TextRun { text, {
+        .direction = TextDirection::RTL,
+        .directionalOverride = style.rtlOrdering() == Order::Visual,
+        .spacing = {
+            // In scripts like Arabic, letters connect to their neighbors, and letter-spacing would put gaps in those connections.
+            // FIXME: Letters don't connect in every script that gets here (e.g. Hebrew with vowel points), so this should depend on the script.
+            .ignoresLetterSpacing = true,
+            // FIXME: This should be false. The text has no ordinary spaces, but it can have no-break spaces, which word-spacing applies to.
+            .ignoresWordSpacing = true,
+        },
+    } };
+}
+
 NODELETE static bool isASCIIHangableQuote(char32_t character)
 {
     return character == quotationMark || character == apostrophe;

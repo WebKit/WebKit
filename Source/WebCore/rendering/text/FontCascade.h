@@ -107,7 +107,9 @@ public:
     float wordSpacing() const { return m_spacing.word; }
     void setLetterSpacing(float spacing) { m_spacing.letter = spacing; }
     void setWordSpacing(float spacing) { m_spacing.word = spacing; }
-    bool hasExtraSpacing(const TextRun& run, float expansion) const { return (letterSpacing() || wordSpacing() || expansion) && !run.spacing().isDisabled; }
+    float letterSpacing(const TextRun& run) const { return run.spacing().ignoresLetterSpacing ? 0 : letterSpacing(); }
+    float wordSpacing(const TextRun& run) const { return run.spacing().ignoresWordSpacing ? 0 : wordSpacing(); }
+    bool hasExtraSpacing(const TextRun& run, float expansion) const { return letterSpacing(run) || wordSpacing(run) || expansion; }
     inline bool isFixedPitch() const; // Defined in FontCascadeInlines.h
     inline bool canTakeFixedPitchFastContentMeasuring() const; // Defined in FontCascadeInlines.h
 

@@ -434,6 +434,32 @@ TEST(FontCascadeTest, CachedWidthsDependOnRunSpacing)
     }
 }
 
+TEST(FontCascadeTest, RunsCanIgnoreLetterSpacingAndWordSpacing)
+{
+    auto fontCascade = createFontCascadeWithFamily("Times"_s);
+    fontCascade.setLetterSpacing(5);
+    fontCascade.setWordSpacing(20);
+
+    auto test = [&](const String& text, TextDirection direction) {
+        auto width = [&](TextRun::Spacing spacing) {
+            return fontCascade.layoutText(TextRun { text, { .direction = direction, .spacing = spacing } }, 0, text.length()).width;
+        };
+        auto widthWithoutSpacing = width({ .ignoresLetterSpacing = true, .ignoresWordSpacing = true });
+        auto widthWithLetterSpacing = width({ .ignoresWordSpacing = true });
+        EXPECT_GT(widthWithLetterSpacing, widthWithoutSpacing + 5);
+        EXPECT_NEAR(width({ .ignoresLetterSpacing = true }), widthWithoutSpacing + 20, 0.01);
+        EXPECT_NEAR(width({ }), widthWithLetterSpacing + 20, 0.01);
+    };
+
+    auto latin = "quick fox"_str;
+    test(latin, TextDirection::LTR);
+
+    static constexpr std::array<char16_t, 7> arabicCharacters { 0x0633, 0x0644, 0x0645, ' ', 0x0639, 0x0644, 0x0645 };
+    String arabic { std::span<const char16_t> { arabicCharacters } };
+    ASSERT_EQ(fontCascade.codePathForShaping(TextRun { arabic }), CodePath::Complex);
+    test(arabic, TextDirection::RTL);
+}
+
 #if PLATFORM(COCOA)
 // Synthetic bold smears ink at paint time and must not change how wide text measures. The simplified
 // measuring fast path reads Font::widthForGlyph() directly, while the general simple path goes through

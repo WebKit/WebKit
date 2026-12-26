@@ -997,11 +997,7 @@ void LineBuilder::applyShapingOnRunRange(LineCandidate& lineCandidate, std::pair
 
     ASSERT(!textContent.isEmpty());
     CheckedRef style = isFirstFormattedLineCandidate() ? runs[range.first].inlineItem.firstLineStyle() : runs[range.first].inlineItem.style();
-    auto textRun = TextRun { textContent, {
-        .direction = TextDirection::RTL,
-        .directionalOverride = style->rtlOrdering() == Order::Visual,
-        .spacing = { .xPos = m_lineLogicalRect.left(), .isDisabled = true },
-    } };
+    auto textRun = TextUtil::textRunForShapingAcrossInlineBoxes(textContent, style);
     auto glyphAdvancesByCharacter = style->fontCascade().glyphAdvancesByCharacter(textRun);
 
     if (glyphAdvancesByCharacter.size() != textRun.length()) {

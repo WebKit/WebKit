@@ -327,10 +327,10 @@ auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBuff
         for (unsigned i = leadingGlyphIndex; i <= trailingGlyphIndex; ++i)
             baseWidth += width(glyphBuffer.advanceAt(i));
         if (baseWidth)
-            rightAdditionalWidth += m_fontCascade.letterSpacing();
+            rightAdditionalWidth += m_fontCascade.letterSpacing(m_run);
 
-        if (treatAsSpace && (character != tabCharacter || !m_run.spacing().tabSize) && (currentCharacterIndex || character == noBreakSpace) && m_fontCascade.wordSpacing())
-            rightAdditionalWidth += m_fontCascade.wordSpacing();
+        if (treatAsSpace && (character != tabCharacter || !m_run.spacing().tabSize) && (currentCharacterIndex || character == noBreakSpace) && m_fontCascade.wordSpacing(m_run))
+            rightAdditionalWidth += m_fontCascade.wordSpacing(m_run);
 
         bool isLeftmostCharacter = !currentCharacterIndex;
         bool isRightmostCharacter = m_lastCharacterIndex && currentCharacterIndex == static_cast<GlyphBufferStringOffset>(*m_lastCharacterIndex);

@@ -44,7 +44,7 @@ inline void add(Hasher& hasher, const TabSize& tabSize)
 
 inline void add(Hasher& hasher, const TextRun::Spacing& spacing)
 {
-    add(hasher, spacing.xPos, spacing.tabSize, spacing.expansion, spacing.expansionBehavior, spacing.textSpacingState.lastCharacterClassFromPreviousRun, spacing.horizontalGlyphStretch, spacing.isDisabled);
+    add(hasher, spacing.xPos, spacing.tabSize, spacing.expansion, spacing.expansionBehavior, spacing.textSpacingState.lastCharacterClassFromPreviousRun, spacing.horizontalGlyphStretch, spacing.ignoresLetterSpacing, spacing.ignoresWordSpacing);
 }
 
 inline void add(Hasher& hasher, const TextRun& textRun)
