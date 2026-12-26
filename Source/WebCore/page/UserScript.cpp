@@ -81,6 +81,10 @@ static String internedSourceString(const String& string)
 
 static void removeSourceString(const String& string)
 {
+    // Empty sources, including moved-from ones, are never added.
+    if (string.isEmpty())
+        return;
+
 #if PLATFORM(COCOA)
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::EnableUserScriptAndUserStyleInterning))
         return;
@@ -101,9 +105,53 @@ UserScript::UserScript(String&& source, URL&& url, Vector<String>&& allowlist, V
 {
 }
 
+UserScript::UserScript(const UserScript& other)
+    : m_source(internedSourceString(other.m_source))
+    , m_url(other.m_url)
+    , m_allowlist(other.m_allowlist)
+    , m_blocklist(other.m_blocklist)
+    , m_injectionTime(other.m_injectionTime)
+    , m_injectedFrames(other.m_injectedFrames)
+    , m_matchParentFrame(other.m_matchParentFrame)
+    , m_pageID(other.m_pageID)
+    , m_parsedPatterns(other.m_parsedPatterns)
+{
+}
+
+UserScript::UserScript(UserScript&&) = default;
+
+UserScript& UserScript::operator=(const UserScript& other)
+{
+    return *this = UserScript { other };
+}
+
+UserScript& UserScript::operator=(UserScript&& other)
+{
+    if (this == &other)
+        return *this;
+
+    removeSourceString(std::exchange(m_source, std::exchange(other.m_source, { })));
+    m_url = WTF::move(other.m_url);
+    m_allowlist = WTF::move(other.m_allowlist);
+    m_blocklist = WTF::move(other.m_blocklist);
+    m_injectionTime = other.m_injectionTime;
+    m_injectedFrames = other.m_injectedFrames;
+    m_matchParentFrame = other.m_matchParentFrame;
+    m_pageID = other.m_pageID;
+    m_parsedPatterns = WTF::move(other.m_parsedPatterns);
+    return *this;
+}
+
 UserScript::~UserScript()
 {
     removeSourceString(m_source);
+}
+
+bool UserScript::matchesURL(const URL& url) const
+{
+    if (!m_parsedPatterns)
+        m_parsedPatterns = ParsedUserContentURLPatterns::create(m_allowlist, m_blocklist);
+    return UserContentURLPattern::matchesPatterns(url, m_parsedPatterns->allowlist(), m_parsedPatterns->blocklist());
 }
 
 String UserScript::debugDescription() const

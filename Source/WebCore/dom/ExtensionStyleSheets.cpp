@@ -151,8 +151,7 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
         if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && frame && !frame->isMainFrame())
             return false;
 
-        auto url = UserContentURLPattern::urlForMatching(document, userStyleSheet.matchParentFrame());
-        return UserContentURLPattern::matchesPatterns(url, userStyleSheet.allowlist(), userStyleSheet.blocklist());
+        return userStyleSheet.matchesURL(UserContentURLPattern::urlForMatching(document, userStyleSheet.matchParentFrame()));
     };
 
     for (const auto& userStyleSheet : m_pageSpecificStyleSheets) {
@@ -174,7 +173,7 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
         });
     };
 
-    userContentProvider->forEachUserStyleSheet([&](const UserStyleSheet& userStyleSheet) {
+    userContentProvider->forEachUserStyleSheetForDocument(document, [&](const UserStyleSheet& userStyleSheet) {
         if (userStyleSheet.pageID() && !shouldApplyPageScopedStyleSheet(userStyleSheet))
             return;
 

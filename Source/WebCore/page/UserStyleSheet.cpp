@@ -81,6 +81,10 @@ static String internedStyleString(const String& string)
 
 static void removeStyleString(const String& string)
 {
+    // Empty sources, including moved-from ones, are never added.
+    if (string.isEmpty())
+        return;
+
 #if PLATFORM(COCOA)
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::EnableUserScriptAndUserStyleInterning))
         return;
@@ -102,9 +106,55 @@ UserStyleSheet::UserStyleSheet(const String& source, const URL& url, Vector<Stri
 {
 }
 
+UserStyleSheet::UserStyleSheet(const UserStyleSheet& other)
+    : m_source(internedStyleString(other.m_source))
+    , m_url(other.m_url)
+    , m_allowlist(other.m_allowlist)
+    , m_blocklist(other.m_blocklist)
+    , m_injectedFrames(other.m_injectedFrames)
+    , m_matchParentFrame(other.m_matchParentFrame)
+    , m_level(other.m_level)
+    , m_pageID(other.m_pageID)
+    , m_persistsAcrossDocuments(other.m_persistsAcrossDocuments)
+    , m_parsedPatterns(other.m_parsedPatterns)
+{
+}
+
+UserStyleSheet::UserStyleSheet(UserStyleSheet&&) = default;
+
+UserStyleSheet& UserStyleSheet::operator=(const UserStyleSheet& other)
+{
+    return *this = UserStyleSheet { other };
+}
+
+UserStyleSheet& UserStyleSheet::operator=(UserStyleSheet&& other)
+{
+    if (this == &other)
+        return *this;
+
+    removeStyleString(std::exchange(m_source, std::exchange(other.m_source, { })));
+    m_url = WTF::move(other.m_url);
+    m_allowlist = WTF::move(other.m_allowlist);
+    m_blocklist = WTF::move(other.m_blocklist);
+    m_injectedFrames = other.m_injectedFrames;
+    m_matchParentFrame = other.m_matchParentFrame;
+    m_level = other.m_level;
+    m_pageID = other.m_pageID;
+    m_persistsAcrossDocuments = other.m_persistsAcrossDocuments;
+    m_parsedPatterns = WTF::move(other.m_parsedPatterns);
+    return *this;
+}
+
 UserStyleSheet::~UserStyleSheet()
 {
     removeStyleString(m_source);
+}
+
+bool UserStyleSheet::matchesURL(const URL& url) const
+{
+    if (!m_parsedPatterns)
+        m_parsedPatterns = ParsedUserContentURLPatterns::create(m_allowlist, m_blocklist);
+    return UserContentURLPattern::matchesPatterns(url, m_parsedPatterns->allowlist(), m_parsedPatterns->blocklist());
 }
 
 } // namespace WebCore

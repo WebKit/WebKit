@@ -25,6 +25,7 @@
  
 #pragma once
 
+#include <wtf/Box.h>
 #include <wtf/HashMap.h>
 #include <wtf/Vector.h>
 
@@ -35,7 +36,7 @@ enum class UserScriptInjectionTime : bool { DocumentStart, DocumentEnd };
 class DOMWrapperWorld;
 class UserScript;
 
-using UserScriptVector = Vector<std::unique_ptr<UserScript>>;
+using UserScriptVector = Vector<Box<UserScript>>;
 using UserScriptMap = HashMap<Ref<DOMWrapperWorld>, std::unique_ptr<UserScriptVector>>;
 
 } // namespace WebCore

@@ -1058,6 +1058,7 @@
 				WebCore/U2fCommandConstructorTest.cpp,
 				WebCore/URLParserTextEncoding.cpp,
 				WebCore/UserAgentStringParser.cpp,
+				WebCore/UserContentURLPattern.cpp,
 				WebCore/WebCodecsBufferTransfer.cpp,
 				WebCore/WebGPUFramePacer.cpp,
 				WebCore/WebTransportHeaderValidation.cpp,
