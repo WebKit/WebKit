@@ -482,11 +482,11 @@ struct WKWebExtensionAPIActionTests {
     #endif // WTF_PLATFORM_MAC
 
     @Test
-    func getCurrentTabAndWindowFromPopupPage() async throws {
+    func getAssociatedTabAndCurrentWindowFromPopupPage() async throws {
         let popupScript = """
-            const tab = await browser.tabs.getCurrent()
+            const tab = await browser.tabs.get(browser.tabs.TAB_ID_ASSOCIATED)
             browser.test.assertEq(typeof tab, 'object', 'The tab should be')
-            browser.test.assertTrue(tab.active, 'The current tab should be active')
+            browser.test.assertTrue(tab.active, 'The associated tab should be active')
 
             const window = await browser.windows.getCurrent()
             browser.test.assertEq(typeof window, 'object', 'The window should be')
@@ -517,11 +517,45 @@ struct WKWebExtensionAPIActionTests {
     }
 
     @Test
+    func getCurrentTabIsUndefinedFromPopupPage() async throws {
+        let popupScript = """
+            const currentTab = await browser.tabs.getCurrent()
+            browser.test.assertEq(currentTab, undefined, 'tabs.getCurrent() should not return a tab for a popup')
+
+            const associatedTab = await browser.tabs.get(browser.tabs.TAB_ID_ASSOCIATED)
+            browser.test.assertEq(typeof associatedTab, 'object', 'The associated tab should be an object')
+            browser.test.assertTrue(associatedTab.active, 'The associated tab should be active')
+
+            browser.test.notifyPass()
+            """
+
+        let resources: [String: Any] = [
+            "background.js": "browser.test.sendMessage('Test Popup Action')",
+            "popup.html": "<script type='module' src='popup.js'></script>",
+            "popup.js": popupScript,
+        ]
+
+        let manager = try loadWebExtension(manifest: actionPopupManifest, resources: resources)
+        let context = try #require(manager.context)
+
+        try await manager.waitForTestMessage("Test Popup Action")
+
+        let action = try await manager.nextPresentedAction {
+            context.performAction(for: manager.defaultTab)
+        }
+
+        #expect(action.presentsPopup)
+        #expect(action.popupWebView != nil)
+
+        try await manager.run()
+    }
+
+    @Test
     func updateTabFromPopupPage() async throws {
         let popupScript = """
-            const tab = await browser.tabs.getCurrent()
+            const tab = await browser.tabs.get(browser.tabs.TAB_ID_ASSOCIATED)
             browser.test.assertEq(typeof tab, 'object', 'The tab should be')
-            browser.test.assertTrue(tab.active, 'The current tab should be active')
+            browser.test.assertTrue(tab.active, 'The associated tab should be active')
 
             browser.test.assertFalse(tab.mutedInfo.muted, 'The tab should not be initially muted')
 

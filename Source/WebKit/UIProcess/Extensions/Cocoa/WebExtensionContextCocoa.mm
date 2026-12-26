@@ -2833,6 +2833,27 @@ bool WebExtensionContext::isBackgroundPage(WebPageProxyIdentifier pageProxyIdent
     return page && page->identifier() == pageProxyIdentifier;
 }
 
+// Background pages, popups and sidebars act on a tab without being contained in one.
+bool WebExtensionContext::isPageActingOnTab(WebPageProxyIdentifier pageProxyIdentifier) const
+{
+    if (isBackgroundPage(pageProxyIdentifier))
+        return true;
+
+    for (auto entry : m_popupPageActionMap) {
+        if (entry.key.identifier() == pageProxyIdentifier)
+            return true;
+    }
+
+#if ENABLE(WK_WEB_EXTENSIONS_SIDEBAR)
+    for (auto entry : m_sidebarPageMap) {
+        if (entry.key.identifier() == pageProxyIdentifier)
+            return true;
+    }
+#endif
+
+    return false;
+}
+
 bool WebExtensionContext::isOffscreenPage(WebPageProxyIdentifier pageProxyIdentifier) const
 {
 #if ENABLE(WK_WEB_EXTENSIONS_OFFSCREEN)
