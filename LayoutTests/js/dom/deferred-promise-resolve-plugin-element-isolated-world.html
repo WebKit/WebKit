@@ -1,0 +1,43 @@
+<!DOCTYPE html><!-- webkit-test-runner [ PromiseThenableCurtailmentEnabled=true ] -->
+<html>
+<head>
+<title>Resolving a promise from WebIDL in an isolated world does not consult a plugin element's prototype chain synchronously</title>
+<link rel="help" href="https://tc39.es/proposal-thenable-curtailment/">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+
+function isolatedWorldScript()
+{
+    const log = [];
+    Object.setPrototypeOf(HTMLEmbedElement.prototype, new Proxy(HTMLElement.prototype, {
+        has(target, key) {
+            if (key === "then")
+                log.push("has then");
+            return Reflect.has(target, key);
+        }
+    }));
+    Object.setPrototypeOf(Animation.prototype, document.createElement("embed"));
+
+    const animation = document.body.animate(null, 100000);
+    animation.finished.then(() => {
+        document.body.dataset.log = log.join();
+        document.dispatchEvent(new Event("isolated-world-done"));
+    });
+    animation.finish();
+    log.push("finish returned");
+}
+
+promise_test(async () => {
+    assert_implements(window.testRunner, "This test requires testRunner.evaluateScriptInIsolatedWorld");
+    const done = new Promise((resolve) => document.addEventListener("isolated-world-done", resolve, { once: true }));
+    testRunner.evaluateScriptInIsolatedWorld(1, `(${isolatedWorldScript})();`);
+    await done;
+    assert_equals(document.body.dataset.log, "finish returned,has then");
+}, "Animation.finish() in an isolated world resolving the finished promise with an object inheriting from a plugin element");
+
+</script>
+</body>
+</html>

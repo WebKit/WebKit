@@ -1,0 +1,3 @@
+
+PASS Animation.finish() in an isolated world resolving the finished promise with an object inheriting from a plugin element
+

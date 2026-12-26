@@ -87,15 +87,15 @@ bool pluginElementCustomGetOwnPropertySlot(JSHTMLElement* element, JSGlobalObjec
     if (propertyName.uid() == JSC::Identifiers::toPrimitiveSymbol().impl())
         return false;
 
+    if (slot.isVMInquiry()) {
+        slot.setValue(element, std::to_underlying(JSC::PropertyAttribute::None), jsUndefined());
+        return false; // Can't execute stuff below because they can call back into JS.
+    }
+
     if (!element->realm()->world().isNormal()) {
         JSValue proto = element->getPrototypeDirect();
         if (proto.isObject() && asObject(proto)->hasProperty(lexicalGlobalObject, propertyName))
             return false;
-    }
-
-    if (slot.isVMInquiry()) {
-        slot.setValue(element, std::to_underlying(JSC::PropertyAttribute::None), jsUndefined());
-        return false; // Can't execute stuff below because they can call back into JS.
     }
 
     JSObject* scriptObject = pluginScriptObject(lexicalGlobalObject, element);

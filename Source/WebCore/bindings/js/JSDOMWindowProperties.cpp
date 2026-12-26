@@ -98,7 +98,17 @@ bool JSDOMWindowProperties::getOwnPropertySlot(JSObject* object, JSGlobalObject*
     if (Base::getOwnPropertySlot(thisObject, lexicalGlobalObject, propertyName, slot))
         return true;
     JSObject* proto = asObject(thisObject->getPrototypeDirect());
-    if (proto->hasProperty(lexicalGlobalObject, propertyName))
+    if (slot.isVMInquiry()) {
+        // A VMInquiry lookup must not run script, which HasProperty can do through a Proxy on the prototype chain.
+        PropertySlot prototypeSlot(proto, PropertySlot::InternalMethodType::VMInquiry, &lexicalGlobalObject->vm());
+        bool foundOnPrototypeChain = proto->getPropertySlot(lexicalGlobalObject, propertyName, prototypeSlot);
+        if (prototypeSlot.isTaintedByOpaqueObject()) {
+            slot.setIsTaintedByOpaqueObject();
+            return false;
+        }
+        if (foundOnPrototypeChain)
+            return false;
+    } else if (proto->hasProperty(lexicalGlobalObject, propertyName))
         return false;
 
     auto* jsWindow = dynamicDowncast<JSDOMWindowBase>(thisObject->realm());

@@ -1,0 +1,6 @@
+
+PASS Animation.finish() resolving the finished promise with the animation
+PASS customElements.define() resolving the whenDefined() promise with the constructor
+PASS A callable "then" is still honored, from a microtask
+PASS A Proxy behind the named properties object is not consulted synchronously
+
