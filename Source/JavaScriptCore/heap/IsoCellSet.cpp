@@ -34,7 +34,7 @@ IsoCellSet::IsoCellSet(IsoSubspace& subspace)
     : m_subspace(subspace)
 {
     ASSERT_WITH_MESSAGE(!subspace.isPreciseOnly(), "IsoSubspaces with precise-only allocations are not supported by IsoCellSet");
-    size_t size = subspace.m_directory.m_blocks.size();
+    size_t size = subspace.m_directory.bitsCapacity();
     m_blocksWithBits.resize(size);
     m_bits.grow(size);
     subspace.m_cellSets.append(this);
@@ -62,19 +62,19 @@ Ref<SharedTask<MarkedBlock::Handle*()>> IsoCellSet::parallelNotEmptyMarkedBlockS
                 return nullptr;
             m_directory.assertMayAccessBitsUnlocked();
             Locker locker { m_lock };
-            auto bits = m_directory.markingNotEmptyBitsView() & m_set.m_blocksWithBits;
-            m_index = bits.findBit(m_index, true);
-            if (m_index >= m_directory.m_blocks.size()) {
+            auto iter = (m_directory.markingNotEmptyBitsView() & m_set.m_blocksWithBits).findFrom(m_index);
+            if (!iter) {
                 m_done = true;
                 return nullptr;
             }
-            return m_directory.m_blocks[m_index++].first;
+            m_index = iter.index() + 1;
+            return iter.handle();
         }
         
     private:
         IsoCellSet& m_set;
         BlockDirectory& m_directory;
-        size_t m_index { 0 };
+        unsigned m_index { 0 };
         Lock m_lock;
         bool m_done { false };
     };

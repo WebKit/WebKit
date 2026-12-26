@@ -115,11 +115,10 @@ void MarkedBlock::Handle::unsweepWithNoNewlyAllocated()
 {
     RELEASE_ASSERT(m_isFreeListed);
     m_isFreeListed = false;
-    Locker bitLocker { m_directory->bitvectorLock().mutate() };
-    m_directory->assertInUse(index());
-    ASSERT(!m_directory->isEmpty(index()));
-    ASSERT(!m_directory->isCanAllocate(index()));
-    m_directory->didFinishUsingBlock(bitLocker, this);
+    m_directory->assertHasExclusiveAccess(this);
+    ASSERT(!m_directory->isEmpty(this));
+    ASSERT(!m_directory->isCanAllocate(this));
+    m_directory->didFinishUsingBlock(this);
 }
 
 void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatingMode mode)
@@ -128,12 +127,7 @@ void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatin
     
     if (MarkedBlockInternal::verbose)
         dataLog(RawPointer(this), ": MarkedBlock::Handle::stopAllocating!\n");
-#if ASSERT_ENABLED
-    {
-        Locker bitLocker { m_directory->bitvectorLock().mutate() };
-        ASSERT(!m_directory->isAllocated(this));
-    }
-#endif
+    ASSERT(!m_directory->isAllocated(this));
 
     if (!isFreeListed()) {
         if (MarkedBlockInternal::verbose)
@@ -194,10 +188,10 @@ void MarkedBlock::Handle::lastChanceToFinalize()
 {
     m_directory->assertMayAccessBitsUnlocked();
     // Nothing else can be holding this block at shutdown.
-    m_directory->claimInUseOrCrash(index());
-    m_directory->setIsAllocated(index(), false);
-    m_directory->setIsDestructible(index(), true);
-    m_directory->setIsUnswept(index(), true);
+    m_directory->acquireExclusiveAccessOrCrash(this);
+    m_directory->setIsAllocated(this, false);
+    m_directory->setIsDestructible(this, true);
+    m_directory->setIsUnswept(this, true);
     blockHeader().m_marks.clearAll();
     block().clearHasAnyMarked();
     blockHeader().m_markingVersion = heap()->objectSpace().markingVersion();
@@ -230,7 +224,7 @@ void MarkedBlock::Handle::resumeAllocating(FreeList& freeList)
         }
     }
 
-    directory->claimInUseOrCrash(index());
+    directory->acquireExclusiveAccessOrCrash(this);
 
     // Re-create our free list from before stopping allocation. Note that this may return an empty
     // freelist, in which case the block will still be Marked!
@@ -298,13 +292,9 @@ void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
         analyzeInvalidHandleAndCrash(locker, cell);
 
     BlockDirectory* directory = handle->directory();
-    bool isAllocated;
-    {
-        // Read without claiming the block's inUse bit. That's fine because the only write to the allocated
-        // bit while marking is in didConsumeFreeList(), which holds header().m_lock too.
-        Locker bitLocker { directory->bitvectorLock().mutate() };
-        isAllocated = directory->isAllocated(handle->index());
-    }
+    // Read without acquiring exclusive access to the block. That's fine because the only write to the allocated
+    // bit while marking is in didConsumeFreeList(), which holds header().m_lock too.
+    bool isAllocated = directory->isAllocated(handle);
 
     if (isAllocated || !staleMarksStillRecordSurvivors(markingVersion)) {
         if (MarkedBlockInternal::verbose)
@@ -346,8 +336,7 @@ void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
     header().m_markingVersion = markingVersion;
 
     // This means we're the first ones to mark any object in this block.
-    Locker bitLocker { directory->bitvectorLock().mutate() };
-    directory->setIsMarkingNotEmpty(handle->index(), true);
+    directory->setIsMarkingNotEmpty(handle, true);
 }
 
 // Called when the heap's newly-allocated version is about to wrap, at a collection's End,
@@ -402,10 +391,9 @@ void MarkedBlock::Handle::didConsumeFreeList()
         dataLog(RawPointer(this), ": MarkedBlock::Handle::didConsumeFreeList!\n");
     ASSERT(isFreeListed());
     m_isFreeListed = false;
-    Locker bitLocker { m_directory->bitvectorLock().mutate() };
-    m_directory->assertInUse(index());
-    m_directory->setIsAllocated(index(), true);
-    m_directory->didFinishUsingBlock(bitLocker, this);
+    m_directory->assertHasExclusiveAccess(this);
+    m_directory->setIsAllocated(this, true);
+    m_directory->didFinishUsingBlock(this);
 }
 
 size_t MarkedBlock::markCount()
@@ -421,8 +409,7 @@ void MarkedBlock::clearHasAnyMarked()
 void MarkedBlock::noteMarkedSlow()
 {
     BlockDirectory* directory = handle().directory();
-    Locker locker { directory->bitvectorLock().mutate() };
-    directory->setIsMarkingRetired(handle().index(), true);
+    directory->setIsMarkingRetired(&handle(), true);
 }
 
 void MarkedBlock::Handle::removeFromDirectory()
@@ -433,15 +420,17 @@ void MarkedBlock::Handle::removeFromDirectory()
     m_directory->removeBlock(this);
 }
 
-void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned index)
+void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned index, BlockDirectoryDetail::Chunk* chunk)
 {
     ASSERT(m_index == std::numeric_limits<unsigned>::max());
     ASSERT(!m_directory);
+    ASSERT(!m_directoryChunk);
     
     RELEASE_ASSERT(directory->subspace()->alignedMemoryAllocator() == m_alignedMemoryAllocator);
     
     m_index = index;
     m_directory = directory;
+    m_directoryChunk = chunk;
     blockHeader().m_subspace = directory->subspace();
     
     size_t cellSize = directory->cellSize();
@@ -477,6 +466,7 @@ void MarkedBlock::Handle::didRemoveFromDirectory()
     
     m_index = std::numeric_limits<unsigned>::max();
     m_directory = nullptr;
+    m_directoryChunk = nullptr;
     blockHeader().m_subspace = nullptr;
 }
 
@@ -491,11 +481,10 @@ void MarkedBlock::assertValidCell(VM& vm, HeapCell* cell) const
 void MarkedBlock::Handle::dumpState(PrintStream& out)
 {
     CommaPrinter comma;
-    // A diagnostic, so it may be reached from any thread.
-    Locker locker { directory()->bitvectorLock().mutate() };
+    auto slot = directory()->slotFor(this);
     directory()->forEachBitVectorWithName(
         [&](auto vectorRef, const char* name) {
-            out.print(comma, name, ":"_s, vectorRef[index()] ? "YES"_s : "no"_s);
+            out.print(comma, name, ":"_s, vectorRef[slot] ? "YES"_s : "no"_s);
         });
 }
 
@@ -510,11 +499,9 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     bool needsDestruction = false;
     bool isUnswept = false;
     if (sweepMode == SweepOnly || m_attributes.destruction != DoesNotNeedDestruction) {
-        // Not held across the sweep, which takes the mutate side again (e.g. in setBits()).
-        Locker locker { m_directory->bitvectorLock().mutate() };
-        m_directory->assertInUse(index());
-        needsDestruction = m_attributes.destruction != DoesNotNeedDestruction && m_directory->isDestructible(index());
-        isUnswept = m_directory->isUnswept(index());
+        m_directory->assertHasExclusiveAccess(this);
+        needsDestruction = m_attributes.destruction != DoesNotNeedDestruction && m_directory->isDestructible(this);
+        isUnswept = m_directory->isUnswept(this);
     }
 
     // Nothing has been allocated into a block that is still swept, so no weak handle into it can have
@@ -528,9 +515,8 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     m_weakSet.sweep();
 
     if (sweepMode == SweepOnly && !needsDestruction) {
-        Locker locker { m_directory->bitvectorLock().mutate() };
-        m_directory->assertInUse(index());
-        m_directory->setIsUnswept(index(), false);
+        m_directory->assertHasExclusiveAccess(this);
+        m_directory->setIsUnswept(this, false);
         return;
     }
 

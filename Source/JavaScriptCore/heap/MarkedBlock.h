@@ -46,6 +46,9 @@ class FreeList;
 class Heap;
 class JSCell;
 class BlockDirectory;
+namespace BlockDirectoryDetail {
+struct Chunk;
+}
 class MarkedSpace;
 class SlotVisitor;
 class Subspace;
@@ -153,7 +156,6 @@ public:
         // and the block is freshly created, then we'll make the mistake of running destructors in
         // the block. If it's not set and the block has nothing marked, then we'll make the
         // mistake of making a pop freelist rather than a bump freelist.
-        // Takes bitvectorLock().mutate() itself, so callers must not hold it.
         void sweep(FreeList*);
         
         // This is to be called by Subspace.
@@ -208,10 +210,11 @@ public:
         bool isFreeListed() const { return m_isFreeListed; }
         
         unsigned index() const { return m_index; }
+        BlockDirectoryDetail::Chunk* directoryChunk() const { return m_directoryChunk; }
         
         void removeFromDirectory();
         
-        NODELETE void didAddToDirectory(BlockDirectory*, unsigned index);
+        NODELETE void didAddToDirectory(BlockDirectory*, unsigned index, BlockDirectoryDetail::Chunk*);
         NODELETE void didRemoveFromDirectory();
         
         void* start() const LIFETIME_BOUND { return &m_block->atoms()[m_startAtom]; }
@@ -249,6 +252,7 @@ public:
 
         AlignedMemoryAllocator* m_alignedMemoryAllocator { nullptr };
         BlockDirectory* m_directory { nullptr };
+        BlockDirectoryDetail::Chunk* m_directoryChunk { nullptr };
         MarkedBlock* const m_block { nullptr };
 
         // WeakSet is rarely accessed so keep it after the other members.

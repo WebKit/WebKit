@@ -276,19 +276,18 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
     };
 
     auto setBits = [&] (bool isEmpty) ALWAYS_INLINE_LAMBDA {
-        Locker locker { m_directory->bitvectorLock().mutate() };
-        m_directory->assertInUse(index());
-        m_directory->setIsEmpty(index(), sweepMode != SweepToFreeList && isEmpty);
-        ASSERT_IMPLIES(destructionMode == BlockHasDestructors, m_directory->isDestructible(index()));
+        m_directory->assertHasExclusiveAccess(this);
+        m_directory->setIsEmpty(this, sweepMode != SweepToFreeList && isEmpty);
+        ASSERT_IMPLIES(destructionMode == BlockHasDestructors, m_directory->isDestructible(this));
         if (destructionMode == BlockHasDestructors) {
             bool mayStillNeedDestruction = m_attributes.destruction == DestructionMode::MayNeedDestruction && !isEmpty;
             if (!mayStillNeedDestruction)
-                m_directory->setIsDestructible(index(), false);
+                m_directory->setIsDestructible(this, false);
         }
-        bool wasUnswept = m_directory->testAndClearIsUnswept(index());
+        bool wasUnswept = m_directory->testAndClearIsUnswept(this);
         if (sweepMode == SweepToFreeList) {
             m_isFreeListed = true;
-            m_directory->setIsEden(index(), true);
+            m_directory->setIsEden(this, true);
         }
         return wasUnswept;
     };
@@ -494,14 +493,13 @@ inline MarkedBlock::Handle::SweepDestructionMode MarkedBlock::Handle::sweepDestr
 inline bool MarkedBlock::Handle::isEmpty()
 {
     m_directory->assertMayAccessBitsUnlocked();
-    return m_directory->isEmpty(index());
+    return m_directory->isEmpty(this);
 }
 
 inline void MarkedBlock::Handle::noteNeedsDestruction()
 {
-    Locker locker { m_directory->bitvectorLock().mutate() };
     m_directory->assertMayNotifyNeedsDestruction();
-    m_directory->setIsDestructible(index(), true);
+    m_directory->setIsDestructible(this, true);
 }
 
 inline MarkedBlock::Handle::EmptyMode MarkedBlock::Handle::emptyMode()

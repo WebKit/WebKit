@@ -302,7 +302,7 @@
 #include <JavaScriptCore/ArrayStorage.h>
 #include <JavaScriptCore/AuxiliaryBarrier.h>
 #include <JavaScriptCore/BlockDirectory.h>
-#include <JavaScriptCore/BlockDirectoryBits.h>
+#include <JavaScriptCore/BlockDirectoryBitsAndBlocks.h>
 #include <JavaScriptCore/Butterfly.h>
 #include <JavaScriptCore/BytecodeIndex.h>
 #include <JavaScriptCore/CacheableIdentifier.h>
