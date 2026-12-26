@@ -36,6 +36,9 @@
 
 namespace WebCore::ContentExtensions {
 
+// Creating, mapping and deleting a temporary file costs more than converting a small NFA to a DFA.
+static constexpr size_t maxInMemoryNFASize = 512 * KB;
+
 template<typename T>
 bool writeAllToFile(FileSystem::FileHandle& file, const T& container)
 {
@@ -50,8 +53,32 @@ bool writeAllToFile(FileSystem::FileHandle& file, const T& container)
     return true;
 }
 
+template<typename T>
+static std::span<const T> consumeElements(std::span<const uint8_t>& bytes, const Vector<T, 0, ContentExtensionsOverflowHandler>& writtenVector)
+{
+    return spanReinterpretCast<const T>(consumeSpan(bytes, writtenVector.size() * sizeof(T)));
+}
+
+template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
+static constexpr bool hasZeroInlineCapacity(const Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>&)
+{
+    return !inlineCapacity;
+}
+
 std::optional<SerializedNFA> SerializedNFA::serialize(NFA&& nfa)
 {
+    static_assert(hasZeroInlineCapacity(nfa.nodes)
+        && hasZeroInlineCapacity(nfa.transitions)
+        && hasZeroInlineCapacity(nfa.targets)
+        && hasZeroInlineCapacity(nfa.epsilonTransitionsTargets)
+        && hasZeroInlineCapacity(nfa.actions),
+        "SerializedNFA stores spans into m_storage, which requires zero inline capacity so moving NFA preserves element addresses.");
+
+    if (nfa.memoryUsed() <= maxInMemoryNFASize) {
+        Spans spans { nfa.nodes.span(), nfa.transitions.span(), nfa.targets.span(), nfa.epsilonTransitionsTargets.span(), nfa.actions.span() };
+        return SerializedNFA { WTF::move(nfa), spans };
+    }
+
     auto [filename, fileHandle] = FileSystem::openTemporaryFile("SerializedNFA"_s);
     if (!fileHandle)
         return std::nullopt;
@@ -73,65 +100,25 @@ std::optional<SerializedNFA> SerializedNFA::serialize(NFA&& nfa)
     if (!mappedFile)
         return std::nullopt;
 
-    Metadata metadata {
-        nfa.nodes.size(),
-        nfa.transitions.size(),
-        nfa.targets.size(),
-        nfa.epsilonTransitionsTargets.size(),
-        nfa.actions.size(),
-        0,
-        nfa.nodes.size() * sizeof(nfa.nodes[0]),
-        nfa.nodes.size() * sizeof(nfa.nodes[0])
-            + nfa.transitions.size() * sizeof(nfa.transitions[0]),
-        nfa.nodes.size() * sizeof(nfa.nodes[0])
-            + nfa.transitions.size() * sizeof(nfa.transitions[0])
-            + nfa.targets.size() * sizeof(nfa.targets[0]),
-        nfa.nodes.size() * sizeof(nfa.nodes[0])
-            + nfa.transitions.size() * sizeof(nfa.transitions[0])
-            + nfa.targets.size() * sizeof(nfa.targets[0])
-            + nfa.epsilonTransitionsTargets.size() * sizeof(nfa.epsilonTransitionsTargets[0])
+    auto remainingBytes = mappedFile->span();
+    Spans spans {
+        consumeElements(remainingBytes, nfa.nodes),
+        consumeElements(remainingBytes, nfa.transitions),
+        consumeElements(remainingBytes, nfa.targets),
+        consumeElements(remainingBytes, nfa.epsilonTransitionsTargets),
+        consumeElements(remainingBytes, nfa.actions)
     };
+    ASSERT(remainingBytes.empty());
 
     nfa.clear();
 
-    return { { WTF::move(*mappedFile), WTF::move(metadata) } };
+    return SerializedNFA { WTF::move(*mappedFile), spans };
 }
 
-SerializedNFA::SerializedNFA(FileSystem::MappedFileData&& file, Metadata&& metadata)
-    : m_file(WTF::move(file))
-    , m_metadata(WTF::move(metadata))
+SerializedNFA::SerializedNFA(Storage&& storage, const Spans& spans)
+    : m_storage(WTF::move(storage))
+    , m_spans(spans)
 {
-}
-
-template<typename T>
-NODELETE std::span<const T> SerializedNFA::spanAtOffsetInFile(size_t offset, size_t length) const
-{
-    return spanReinterpretCast<const T>(m_file.span().subspan(offset).first(length * sizeof(T)));
-}
-
-auto SerializedNFA::nodes() const -> const Range<ImmutableNFANode>
-{
-    return spanAtOffsetInFile<ImmutableNFANode>(m_metadata.nodesOffset, m_metadata.nodesSize);
-}
-
-auto SerializedNFA::transitions() const -> const Range<ImmutableRange<char>>
-{
-    return spanAtOffsetInFile<ImmutableRange<char>>(m_metadata.transitionsOffset, m_metadata.transitionsSize);
-}
-
-auto SerializedNFA::targets() const -> const Range<uint32_t>
-{
-    return spanAtOffsetInFile<uint32_t>(m_metadata.targetsOffset, m_metadata.targetsSize);
-}
-
-auto SerializedNFA::epsilonTransitionsTargets() const -> const Range<uint32_t>
-{
-    return spanAtOffsetInFile<uint32_t>(m_metadata.epsilonTransitionsTargetsOffset, m_metadata.epsilonTransitionsTargetsSize);
-}
-
-auto SerializedNFA::actions() const -> const Range<uint64_t>
-{
-    return spanAtOffsetInFile<uint64_t>(m_metadata.actionsOffset, m_metadata.actionsSize);
 }
 
 } // namespace WebCore::ContentExtensions
