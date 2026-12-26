@@ -178,7 +178,8 @@ void InlineContentPainter::paint()
             paintEllipsis(*lastBoxLineIndex);
     };
 
-    for (auto& box : m_inlineContent->boxesForRect(m_damageRect)) {
+    auto boxes = m_inlineBoxWithLayer ? m_inlineContent->boxesForInlineBoxInRect(m_inlineBoxWithLayer->layoutBox(), m_damageRect) : m_inlineContent->boxesForRect(m_damageRect);
+    for (auto& box : boxes) {
         if (!box.layoutBox().rendererForIntegration()) {
             // No renderer means damaged content, and we should have bailed out earlier at LineLayout::paint.
             ASSERT_NOT_REACHED();

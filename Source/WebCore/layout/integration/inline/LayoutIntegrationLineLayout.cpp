@@ -1574,7 +1574,7 @@ bool LineLayout::hitTest(const HitTestRequest& request, HitTestResult& result, c
 
     auto hitTestBoundingBox = locationInContainer.boundingBox();
     hitTestBoundingBox.moveBy(-accumulatedOffset);
-    auto boxRange = protect(m_inlineContent)->boxesForRect(hitTestBoundingBox);
+    auto boxRange = layerRenderer ? protect(m_inlineContent)->boxesForInlineBoxInRect(layerRenderer->layoutBox(), hitTestBoundingBox) : protect(m_inlineContent)->boxesForRect(hitTestBoundingBox);
 
     LayerPaintScope layerPaintScope(layerRenderer);
 
