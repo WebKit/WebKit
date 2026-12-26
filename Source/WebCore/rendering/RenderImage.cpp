@@ -316,7 +316,7 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     if (&image != m_styleImage.get())
         return;
 
-    auto paintedSize = hasDecodedImage() ? ReplacedElementIntrinsicSizing { }.resolve(imageNaturalDimensions()).size() : FloatSize { };
+    auto paintedSize = hasDecodedImage() ? ReplacedElementIntrinsicSizing { }.resolve(imageNaturalDimensionsInImagePixels()).size() : FloatSize { };
     incrementVisuallyNonEmptyPixelCountIfNeeded(flooredIntSize(paintedSize));
 
     ImageSizeChangeType imageSizeChange = ImageSizeChangeNone;
@@ -349,11 +349,7 @@ IntSize RenderImage::imageContainerSize() const
 
 NaturalDimensions RenderImage::zoomedImageNaturalDimensions() const
 {
-    // https://html.spec.whatwg.org/multipage/images.html#density-corrected-intrinsic-width-and-height
-    auto density = m_currentPixelDensity;
-    if (RefPtr styleImage = m_styleImage)
-        density *= narrowPrecisionToFloat(styleImage->imageResolution().value);
-    return imageNaturalDimensions().densityCorrected(density).zoomed(style().usedZoom());
+    return imageNaturalDimensions().zoomed(style().usedZoom());
 }
 
 bool RenderImage::updateZoomedNaturalDimensions()
@@ -377,7 +373,7 @@ std::optional<FloatSize> RenderImage::usedImageSize() const
     if (!hasDecodedImage())
         return std::nullopt;
 
-    auto naturalDimensions = imageNaturalDimensions();
+    auto naturalDimensions = imageNaturalDimensionsInImagePixels();
     if (naturalDimensions.width && naturalDimensions.height)
         return FloatSize { *naturalDimensions.width, *naturalDimensions.height };
 
@@ -420,6 +416,18 @@ NaturalDimensions RenderImage::imageNaturalDimensions() const
     if (!styleImage)
         return NaturalDimensions::none();
     return styleImage->naturalDimensions(*this, ReplacedElementIntrinsicSizing { });
+}
+
+NaturalDimensions RenderImage::imageNaturalDimensionsInImagePixels() const
+{
+#if ENABLE(MULTI_REPRESENTATION_HEIC)
+    if (isMultiRepresentationHEIC())
+        return imageNaturalDimensions();
+#endif
+
+    if (RefPtr cachedImage = this->cachedImage())
+        return cachedImage->naturalDimensions(protect(m_styleImage)->renditionOptionsForRenderer(*this), cachedImage->allowsOrientationOverride() ? imageOrientation() : ImageOrientation { ImageOrientation::Orientation::FromImage });
+    return imageNaturalDimensions();
 }
 
 ConcreteObjectSize RenderImage::concreteObjectSizeForPainting() const
@@ -501,7 +509,7 @@ std::optional<DrawableImage> RenderImage::drawableImageForAccessibility() const
 
 ConcreteObjectSize RenderImage::defaultConcreteObjectSize() const
 {
-    return defaultConcreteObjectSize(imageNaturalDimensions());
+    return defaultConcreteObjectSize(imageNaturalDimensionsInImagePixels());
 }
 
 ConcreteObjectSize RenderImage::defaultConcreteObjectSize(NaturalDimensions naturalDimensions) const
@@ -550,7 +558,7 @@ RefPtr<ShareableBitmap> RenderImage::createShareableBitmap(const CreateShareable
     if (options.allowAnimatedImages == CreateShareableBitmapFromImageOptions::AllowAnimatedImages::No && styleImage->isAnimated())
         return { };
 
-    auto naturalDimensions = imageNaturalDimensions();
+    auto naturalDimensions = imageNaturalDimensionsInImagePixels();
     if ((naturalDimensions.width && *naturalDimensions.width <= 1) || (naturalDimensions.height && *naturalDimensions.height <= 1))
         return { };
 
@@ -682,18 +690,6 @@ void RenderImage::naturalSizeChanged()
     }
     if (!renderTreeBeingDestroyed() && imageRepresentsNothing())
         setNeedsLayout();
-}
-
-void RenderImage::setCurrentPixelDensity(float density)
-{
-    if (m_currentPixelDensity == density)
-        return;
-
-    m_currentPixelDensity = density;
-    if (parent())
-        naturalSizeChanged();
-    else
-        updateZoomedNaturalDimensions();
 }
 
 bool RenderImage::isShowingMissingOrImageError() const

@@ -98,7 +98,9 @@ public:
     virtual void removeAllClientsWaitingForAsyncDecoding() { }
 
     // Size / scale.
-    virtual Resolution<> imageResolution() const { return 1; }
+    // https://drafts.csswg.org/css-images-4/#--natural-resolution
+    // The number of image pixels per CSS pixel. naturalDimensions() is already in CSS pixels.
+    virtual Resolution<> naturalResolution() const { return 1; }
     virtual NaturalDimensions naturalDimensions(const RenderElement&, const ImageSizingContext&) const = 0;
 
     // https://drafts.csswg.org/css-images-3/#object-negotiation

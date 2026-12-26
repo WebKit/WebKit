@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The resolution of an image-set() option is applied to the natural size of its image wherever that is used</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#image-set-notation">
+<link rel="help" href="https://drafts.csswg.org/css-shapes-1/#shapes-from-image">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#image-markers">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+    #shape-container { width: 300px; font: 10px/10px monospace; }
+    #float { float: left; width: 150px; height: 150px; }
+    ul { margin: 0; width: 300px; font: 10px/10px monospace; }
+</style>
+<div id="shape-container"><div id="float"></div><span id="text">x</span></div>
+<ul><li id="item">x</li></ul>
+<script>
+const canvas = document.createElement("canvas");
+canvas.width = canvas.height = 100;
+canvas.getContext("2d").fillRect(0, 0, 100, 100);
+const url = canvas.toDataURL();
+
+async function load() {
+    const image = new Image;
+    image.src = url;
+    await image.decode();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+promise_test(async () => {
+    const float = document.getElementById("float");
+    const left = () => document.getElementById("text").getBoundingClientRect().left - float.getBoundingClientRect().left;
+
+    float.style.shapeOutside = `image-set("${url}" 1x)`;
+    await load();
+    assert_equals(left(), 100, "1x");
+    float.style.shapeOutside = `image-set("${url}" 2x)`;
+    await load();
+    assert_equals(left(), 50, "2x");
+}, "shape-outside");
+
+promise_test(async () => {
+    const item = document.getElementById("item");
+    item.style.listStyleImage = `image-set("${url}" 1x)`;
+    await load();
+    const height = item.getBoundingClientRect().height;
+    item.style.listStyleImage = `image-set("${url}" 2x)`;
+    await load();
+    assert_equals(height - item.getBoundingClientRect().height, 50);
+}, "list-style-image with an outside marker");
+</script>

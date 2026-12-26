@@ -37,19 +37,16 @@ namespace WebCore {
 //   Algorithm:           the default sizing algorithm
 class DefaultSizing : public ImageSizingContext {
 public:
-    explicit DefaultSizing(std::optional<FloatSize> box = std::nullopt, float density = 1)
+    explicit DefaultSizing(std::optional<FloatSize> box = std::nullopt)
         : m_box(box)
-        , m_density(density)
     {
     }
 
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }
     FloatSize defaultObjectSize() const final { return m_box && !m_box->isEmpty() ? *m_box : ObjectSizeNegotiation::defaultObjectSize; }
-    float density() const final { return m_density; }
 
     std::optional<FloatSize> m_box;
-    float m_density { 1 };
 };
 
 } // namespace WebCore

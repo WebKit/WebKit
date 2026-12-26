@@ -73,7 +73,7 @@ void Serialize<ImageWrapper>::operator()(StringBuilder& builder, const CSS::Seri
 
 // MARK: - Blending
 
-static ImageWrapper crossfadeBlend(Ref<CachedImage>&& fromImage, Ref<CachedImage>&& toImage, const BlendingContext& context)
+static ImageWrapper crossfadeBlend(Ref<Image>&& fromImage, Ref<Image>&& toImage, const BlendingContext& context)
 {
     // If progress is at one of the extremes, we want getComputedStyle to show the image,
     // not a completed cross-fade, so we hand back one of the existing images.
@@ -110,9 +110,9 @@ auto Blending<ImageWrapper>::blend(const ImageWrapper& a, const ImageWrapper& b,
 
     if (!aSelectedUnchecked || !bSelectedUnchecked) {
         if (aSelectedUnchecked)
-            return ImageWrapper { aSelectedUnchecked.releaseNonNull() };
+            return a;
         if (bSelectedUnchecked)
-            return ImageWrapper { bSelectedUnchecked.releaseNonNull() };
+            return b;
         return context.progress > 0.5 ? b : a;
     }
 
@@ -142,10 +142,8 @@ auto Blending<ImageWrapper>::blend(const ImageWrapper& a, const ImageWrapper& b,
             return filterBlend(bFilterInputImage.releaseNonNull(), Filter { CSS::Keyword::None { } }, bFilter->filter(), aStyle, bStyle, context);
     }
 
-    RefPtr aCachedImage = dynamicDowncast<CachedImage>(aSelected);
-    RefPtr bCachedImage = dynamicDowncast<CachedImage>(bSelected);
-    if (aCachedImage && bCachedImage)
-        return crossfadeBlend(aCachedImage.releaseNonNull(), bCachedImage.releaseNonNull(), context);
+    if (is<CachedImage>(aSelected) && is<CachedImage>(bSelected))
+        return crossfadeBlend(WTF::move(aImage), WTF::move(bImage), context);
 
     // FIXME: Add support for interpolation between two *gradient() functions.
     // https://bugs.webkit.org/show_bug.cgi?id=119956
@@ -153,7 +151,7 @@ auto Blending<ImageWrapper>::blend(const ImageWrapper& a, const ImageWrapper& b,
     // FIXME: Add support cross fade between cached and generated images.
     // https://bugs.webkit.org/show_bug.cgi?id=78293
 
-    return ImageWrapper { WTF::move(bSelected) };
+    return b;
 }
 
 // MARK: - Logging

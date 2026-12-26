@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>border-image slices and auto widths with an image-set() resolution: reference</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<style>
+    div { display: inline-block; width: 90px; height: 90px; border: 20px solid transparent; }
+</style>
+<div style="border-image: url('../support/nine-colors-60x60.png') 20 / 20px stretch"></div>
+<div style="border-image: url('../support/nine-colors-60x60.png') 20 fill / 20px round"></div>
+<div style="border-image: url('../support/nine-colors-60x60.png') 20 / 10px stretch"></div>
+<div style="border-image: url('../support/nine-colors-60x60.png') 15 / 20px stretch"></div>

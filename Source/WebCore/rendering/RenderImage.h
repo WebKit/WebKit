@@ -166,6 +166,7 @@ protected:
     virtual bool shouldBeSizedByNaturalDimensions() const;
     bool updateZoomedNaturalDimensions();
 
+    NaturalDimensions imageNaturalDimensionsInImagePixels() const;
     ConcreteObjectSize defaultConcreteObjectSize() const;
     ConcreteObjectSize defaultConcreteObjectSize(NaturalDimensions) const;
     std::optional<DrawableImage> drawableImage(ConcreteObjectSize) const;
@@ -176,7 +177,6 @@ protected:
 private:
     // A null element alt text falls back to the alt text in the content property.
     void setAltText(const String& elementAltText, bool hasImageElementAltAttribute);
-    void setCurrentPixelDensity(float);
     void setImageMap(RefPtr<ImageMap>&&, std::optional<ImageMapFocusRing>);
 
     ASCIILiteral renderName() const override { return "RenderImage"_s; }
@@ -219,7 +219,6 @@ private:
     bool m_hasImageElementAltAttribute { false };
     bool m_hasShadowControls { false };
     bool m_hasImageOverlay { false };
-    float m_currentPixelDensity { 1 };
     std::optional<NaturalDimensions> m_zoomedNaturalDimensions;
 };
 

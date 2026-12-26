@@ -36,19 +36,11 @@ namespace WebCore::Style {
 //   Algorithm:           the default sizing algorithm
 class CursorSizing final : public ImageSizingContext {
 public:
-    explicit CursorSizing(float density)
-        : m_density(density)
-    {
-    }
-
     static constexpr FloatSize uaDefinedDefaultCursorSize { 32, 32 };
 
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }
     FloatSize defaultObjectSize() const final { return uaDefinedDefaultCursorSize; }
-    float density() const final { return m_density; }
-
-    float m_density;
 };
 
 } // namespace WebCore::Style

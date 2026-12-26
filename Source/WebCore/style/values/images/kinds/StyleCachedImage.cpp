@@ -53,40 +53,33 @@ namespace WebCore::Style {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CachedImage);
 
-Ref<CachedImage> CachedImage::create(URL&& url, Ref<CSSImageValue>&& cssValue, Resolution<> resolution)
+Ref<CachedImage> CachedImage::create(URL&& url, Ref<CSSImageValue>&& cssValue)
 {
-    return adoptRef(*new CachedImage(WTF::move(url), WTF::move(cssValue), resolution));
+    return adoptRef(*new CachedImage(WTF::move(url), WTF::move(cssValue)));
 }
 
-Ref<CachedImage> CachedImage::create(const URL& url, const Ref<CSSImageValue>& cssValue, Resolution<> resolution)
+Ref<CachedImage> CachedImage::create(const URL& url, const Ref<CSSImageValue>& cssValue)
 {
-    return CachedImage::create(URL { url }, cssValue.copyRef(), resolution);
+    return CachedImage::create(URL { url }, cssValue.copyRef());
 }
 
-Ref<CachedImage> CachedImage::create(WebCore::CachedImage& cachedImage, WTF::URL&& authoredURL, OptionSet<SVGReferencingMode> referencingModes, Resolution<> resolution)
+Ref<CachedImage> CachedImage::create(WebCore::CachedImage& cachedImage, WTF::URL&& authoredURL, OptionSet<SVGReferencingMode> referencingModes, float pixelDensity)
 {
     auto url = authoredURL.isNull() ? cachedImage.url() : WTF::move(authoredURL);
-    return adoptRef(*new CachedImage(URL { .resolved = WTF::move(url), .modifiers = { } }, CSSImageValue::create(cachedImage), resolution, referencingModes));
+    return adoptRef(*new CachedImage(URL { .resolved = WTF::move(url), .modifiers = { } }, CSSImageValue::create(cachedImage), referencingModes, pixelDensity));
 }
 
-Ref<CachedImage> CachedImage::copyOverridingResolution(CachedImage& other, Resolution<> resolution)
-{
-    if (other.m_resolution == resolution)
-        return other;
-    return adoptRef(*new CachedImage(URL { other.m_url }, other.m_cssValue.copyRef(), resolution, other.m_referencingModes));
-}
-
-CachedImage::CachedImage(URL&& url, Ref<CSSImageValue>&& cssValue, Resolution<> resolution)
-    : CachedImage { WTF::move(url), WTF::move(cssValue), resolution, { SVGReferencingMode::AnimatedImageDocument, SVGReferencingMode::ResourceDocument } }
+CachedImage::CachedImage(URL&& url, Ref<CSSImageValue>&& cssValue)
+    : CachedImage { WTF::move(url), WTF::move(cssValue), { SVGReferencingMode::AnimatedImageDocument, SVGReferencingMode::ResourceDocument }, 1 }
 {
 }
 
-CachedImage::CachedImage(URL&& url, Ref<CSSImageValue>&& cssValue, Resolution<> resolution, OptionSet<SVGReferencingMode> referencingModes)
+CachedImage::CachedImage(URL&& url, Ref<CSSImageValue>&& cssValue, OptionSet<SVGReferencingMode> referencingModes, float pixelDensity)
     : Image { Type::CachedImage }
     , m_url { WTF::move(url) }
     , m_cssValue { WTF::move(cssValue) }
     , m_referencingModes { referencingModes }
-    , m_resolution { resolution }
+    , m_pixelDensity { pixelDensity }
 {
     m_cachedImage = m_cssValue->cachedImage();
     if (m_cachedImage)
@@ -109,7 +102,7 @@ bool CachedImage::equals(const CachedImage& other) const
 {
     if (&other == this)
         return true;
-    if (m_resolution != other.m_resolution)
+    if (m_pixelDensity != other.m_pixelDensity)
         return false;
     if (m_cssValue.ptr() == other.m_cssValue.ptr() || m_cssValue->equals(other.m_cssValue.get()))
         return true;
@@ -275,7 +268,7 @@ NaturalDimensions CachedImage::naturalDimensions(const RenderElement& renderer, 
     if (!cachedImage)
         return NaturalDimensions::none();
 
-    return cachedImage->naturalDimensions(renditionOptionsForRenderer(renderer), usedOrientation(renderer.imageOrientation()));
+    return cachedImage->naturalDimensions(renditionOptionsForRenderer(renderer), usedOrientation(renderer.imageOrientation())).densityCorrected(m_pixelDensity);
 }
 
 WebCore::ImageOrientation CachedImage::usedOrientation(WebCore::ImageOrientation orientation) const
@@ -552,15 +545,6 @@ ImageDrawResult CachedImage::drawNinePiece(GraphicsContext& context, const Rende
 bool CachedImage::currentFrameIsComplete(const RenderElement*) const
 {
     return m_cachedImage && protect(m_cachedImage)->currentFrameIsComplete();
-}
-
-Resolution<> CachedImage::imageResolution() const
-{
-    // "If the image reference is for a raster image, it also specifies the image's natural resolution".
-    // https://drafts.csswg.org/css-images-4/#image-set-notation
-    if (drawsSVGImage())
-        return 1;
-    return m_resolution;
 }
 
 bool CachedImage::knownToBeOpaque(const RenderElement&) const

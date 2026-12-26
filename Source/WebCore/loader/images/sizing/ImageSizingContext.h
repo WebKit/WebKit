@@ -44,7 +44,6 @@ protected:
 
     virtual ObjectSizeNegotiation::SpecifiedSize specifiedSize() const = 0;
     virtual FloatSize defaultObjectSize() const = 0;
-    virtual float density() const;
 };
 
 } // namespace WebCore

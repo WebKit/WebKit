@@ -34,9 +34,9 @@ ConcreteObjectSize BackgroundImageSizing::resolve(NaturalDimensions naturalDimen
 
     switch (m_constraint) {
     case ObjectSizeNegotiation::SizingConstraint::Contain:
-        return ObjectSizeNegotiation::resolveContainConstraint(naturalDimensions.densityCorrected(density()), m_positioningArea);
+        return ObjectSizeNegotiation::resolveContainConstraint(naturalDimensions, m_positioningArea);
     case ObjectSizeNegotiation::SizingConstraint::Cover:
-        return ObjectSizeNegotiation::resolveCoverConstraint(naturalDimensions.densityCorrected(density()), m_positioningArea);
+        return ObjectSizeNegotiation::resolveCoverConstraint(naturalDimensions, m_positioningArea);
     case ObjectSizeNegotiation::SizingConstraint::None:
         break;
     }

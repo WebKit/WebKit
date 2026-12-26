@@ -313,7 +313,6 @@ void RenderTreeUpdater::ElementState::updateImage(const Element& element, Render
 {
     if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
         image.setAltText(imageElement->altText(), imageElement->hasAttributeWithoutSynchronization(HTMLNames::altAttr));
-        image.setCurrentPixelDensity(imageElement->currentPixelDensity());
         RefPtr mapElement = imageElement->associatedMapElement();
         RefPtr imageMap = mapElement ? &mapElement->imageMap() : nullptr;
         auto focusRing = imageMapFocusRing(*imageElement, imageMap.get());

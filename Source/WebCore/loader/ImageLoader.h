@@ -147,6 +147,7 @@ private:
     WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
     CachedResourceHandle<CachedImage> m_image;
     RefPtr<Style::Image> m_styleImage;
+    float m_pixelDensity { 1 };
     Timer m_derefElementTimer;
     RefPtr<Element> m_protectedElement;
     String m_failedLoadURL;

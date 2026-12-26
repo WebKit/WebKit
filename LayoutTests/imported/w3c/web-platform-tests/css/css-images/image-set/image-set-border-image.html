@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>border-image slices and auto widths with an image-set() resolution</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#image-set-notation">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#border-image-slice">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#border-image-width">
+<link rel="match" href="image-set-border-image-ref.html">
+<meta name="assert" content="A percentage slice is the same part of the image at any resolution, and a slice's auto width is its natural size with the resolution applied.">
+<style>
+    div { display: inline-block; width: 90px; height: 90px; border: 20px solid transparent; }
+</style>
+<div style="border-image: image-set('../support/nine-colors-60x60.png' 2x) 33.3333% / 20px stretch"></div>
+<div style="border-image: image-set('../support/nine-colors-60x60.png' 2x) 33.3333% fill / 20px round"></div>
+<div style="border-image: image-set('../support/nine-colors-60x60.png' 2x) 33.3333% / auto stretch"></div>
+<!-- 25% is 15 image pixels, which is not a whole number of CSS pixels at 2x. -->
+<div style="border-image: image-set('../support/nine-colors-60x60.png' 2x) 25% / 20px stretch"></div>

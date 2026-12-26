@@ -977,11 +977,9 @@ template<typename Layer> LayoutSize BackgroundPainter::calculateFillTileSize(con
     };
 
     LayoutSize imageIntrinsicSize;
-    if (image) {
+    if (image)
         imageIntrinsicSize = renderer.calculateImageIntrinsicDimensions(*image, layerSizing, RenderBoxModelObject::ScaleByUsedZoom::Yes);
-        auto inverseResolution = narrowPrecisionToFloat(1 / image->imageResolution().value);
-        imageIntrinsicSize.scale(inverseResolution, inverseResolution);
-    } else
+    else
         imageIntrinsicSize = positioningAreaSize;
 
     auto handleKeyword = [&](auto keyword) -> LayoutSize {
