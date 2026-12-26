@@ -33,18 +33,32 @@
 #include "WebExtensionAPIEvent.h"
 #include "WebExtensionAPIObject.h"
 #include "WebPageProxyIdentifier.h"
+#include <wtf/WeakHashSet.h>
+#include <wtf/WeakPtr.h>
+
+namespace WebCore {
+class LocalDOMWindow;
+}
 
 namespace WebKit {
 
 class WebExtensionAPIPort;
 class WebExtensionAPIRuntime;
+class WebExtensionGlobalObjectObserver;
 
-class WebExtensionAPIRuntimeBase : public JSWebExtensionWrappable {
+class WebExtensionAPIRuntimeBase : public JSWebExtensionWrappable, public CanMakeWeakPtr<WebExtensionAPIRuntimeBase> {
 public:
+    WebExtensionAPIRuntimeBase();
+    ~WebExtensionAPIRuntimeBase() override;
+
     JSValueRef reportError(const String& errorMessage, JSGlobalContextRef, NOESCAPE const Function<void()>& = nullptr);
     JSValueRef reportError(const String& errorMessage, WebExtensionCallbackHandler&);
 
     JSValueRef messageSerialization(JSContextRef);
+
+    void addEventWithListeners(WebExtensionAPIEvent&);
+    void removeAllEventListeners();
+    void removeAllEventListenersWhenDestroyed(WebCore::LocalDOMWindow&);
 
 private:
     friend class WebExtensionAPIRuntime;
@@ -52,6 +66,9 @@ private:
     bool m_lastErrorAccessed = false;
 
     Protected<JSValueRef> m_lastError;
+
+    WeakHashSet<WebExtensionAPIEvent> m_eventsWithListeners;
+    RefPtr<WebExtensionGlobalObjectObserver> m_globalObjectObserver;
 };
 
 class WebExtensionAPIRuntime : public WebExtensionAPIObject, public WebExtensionAPIRuntimeBase {
