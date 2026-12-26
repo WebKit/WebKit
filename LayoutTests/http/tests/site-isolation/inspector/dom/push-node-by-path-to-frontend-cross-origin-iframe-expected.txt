@@ -1,0 +1,31 @@
+Test that DOMManager.pushNodeByPathToFrontend resolves paths across cross-origin and nested frame targets.
+
+
+
+== Running test suite: SiteIsolation.DOM.PushNodeByPathToFrontend
+-- Running test case: SiteIsolation.DOM.PushNodeByPathToFrontend.Setup
+PASS: Should find the cross-origin frame target.
+PASS: Should find the nested frame target.
+
+-- Running test case: SiteIsolation.DOM.PushNodeByPathToFrontend.UnsplicedCrossOriginNode
+PASS: Cross-origin frame document should start unspliced.
+PASS: Should resolve the path to a node id.
+PASS: Resolved node should belong to the cross-origin frame target.
+PASS: Resolved node should be #attribute-target.
+PASS: Resolved node should have the full page-rooted path.
+
+-- Running test case: SiteIsolation.DOM.PushNodeByPathToFrontend.CrossOriginDocumentNode
+PASS: Should resolve the document path to a node id.
+PASS: Resolved node should be the cross-origin frame target's document.
+PASS: Document node should have the expected path.
+
+-- Running test case: SiteIsolation.DOM.PushNodeByPathToFrontend.NestedFrameTargetNode
+PASS: Should resolve the nested path to a node id.
+PASS: Resolved node should belong to the nested frame target.
+PASS: Resolved node should be #nested-target.
+PASS: Resolved node should have the full page-rooted path.
+
+-- Running test case: SiteIsolation.DOM.PushNodeByPathToFrontend.MissingNode
+PASS: Missing path inside cross-origin iframe should return null.
+PASS: Missing path should not report an internal error.
+

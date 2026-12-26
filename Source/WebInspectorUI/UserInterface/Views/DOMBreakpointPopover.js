@@ -64,6 +64,7 @@ WI.DOMBreakpointPopover = class DOMBreakpointPopover extends WI.BreakpointPopove
         let domNodeOrInfo = {
             domNode: this.breakpoint.domNode,
             url: this.breakpoint.url,
+            frameURL: this.breakpoint.frameURL,
             path: this.breakpoint.path,
         };
         return new WI.DOMBreakpoint(domNodeOrInfo, this._typeSelectElement.value, options);

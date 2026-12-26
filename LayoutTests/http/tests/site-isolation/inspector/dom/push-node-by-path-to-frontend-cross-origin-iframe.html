@@ -1,0 +1,100 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.DOM.PushNodeByPathToFrontend");
+
+    let crossOriginTarget = null;
+    let nestedTarget = null;
+
+    suite.addTestCase({
+        name: "SiteIsolation.DOM.PushNodeByPathToFrontend.Setup",
+        description: "Wait for the cross-origin frame target and its nested srcdoc frame target to have documents.",
+        async test() {
+            crossOriginTarget = await waitForFrameTargetForURLContaining("dom-breakpoint-frame.html");
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin frame target.");
+            while (!WI.domManager.frameTargetDocumentForTarget(crossOriginTarget))
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+
+            nestedTarget = await waitForFrameTargetForURLContaining("about:srcdoc");
+            InspectorTest.expectThat(nestedTarget && nestedTarget !== crossOriginTarget, "Should find the nested frame target.");
+            while (!WI.domManager.frameTargetDocumentForTarget(nestedTarget))
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.DOM.PushNodeByPathToFrontend.UnsplicedCrossOriginNode",
+        description: "pushNodeByPathToFrontend should splice an unspliced cross-origin iframe document and resolve a node inside it.",
+        async test() {
+            let frameDocument = WI.domManager.frameTargetDocumentForTarget(crossOriginTarget);
+            InspectorTest.expectNull(frameDocument.parentNode, "Cross-origin frame document should start unspliced.");
+
+            let path = "1,HTML,1,BODY,1,IFRAME,0,#document,1,HTML,1,BODY,0,DIV";
+            let nodeId = await WI.domManager.pushNodeByPathToFrontend(path);
+            InspectorTest.expectNotNull(nodeId, "Should resolve the path to a node id.");
+
+            let node = WI.domManager.nodeForId(nodeId);
+            InspectorTest.expectThat(node?.owningTarget === crossOriginTarget, "Resolved node should belong to the cross-origin frame target.");
+            InspectorTest.expectEqual(node?.getAttribute("id"), "attribute-target", "Resolved node should be #attribute-target.");
+            InspectorTest.expectEqual(node?.path(), path, "Resolved node should have the full page-rooted path.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.DOM.PushNodeByPathToFrontend.CrossOriginDocumentNode",
+        description: "pushNodeByPathToFrontend should resolve a path ending at a cross-origin iframe's #document node.",
+        async test() {
+            let path = "1,HTML,1,BODY,1,IFRAME,0,#document";
+            let nodeId = await new Promise((resolve) => WI.domManager.pushNodeByPathToFrontend(path, resolve));
+            InspectorTest.expectNotNull(nodeId, "Should resolve the document path to a node id.");
+
+            let node = WI.domManager.nodeForId(nodeId);
+            InspectorTest.expectEqual(node, WI.domManager.frameTargetDocumentForTarget(crossOriginTarget), "Resolved node should be the cross-origin frame target's document.");
+            InspectorTest.expectEqual(node?.path(), path, "Document node should have the expected path.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.DOM.PushNodeByPathToFrontend.NestedFrameTargetNode",
+        description: "pushNodeByPathToFrontend should traverse two frame-target hops to resolve a node inside a nested srcdoc iframe.",
+        async test() {
+            let path = "1,HTML,1,BODY,1,IFRAME,0,#document,1,HTML,1,BODY,5,IFRAME,0,#document,0,HTML,1,BODY,0,DIV";
+            let nodeId = await WI.domManager.pushNodeByPathToFrontend(path);
+            InspectorTest.expectNotNull(nodeId, "Should resolve the nested path to a node id.");
+
+            let node = WI.domManager.nodeForId(nodeId);
+            InspectorTest.expectThat(node?.owningTarget === nestedTarget, "Resolved node should belong to the nested frame target.");
+            InspectorTest.expectEqual(node?.getAttribute("id"), "nested-target", "Resolved node should be #nested-target.");
+            InspectorTest.expectEqual(node?.path(), path, "Resolved node should have the full page-rooted path.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.DOM.PushNodeByPathToFrontend.MissingNode",
+        description: "pushNodeByPathToFrontend should return null without reporting an internal error when a path does not match.",
+        async test() {
+            let reportedErrors = [];
+            let reportInternalError = WI.reportInternalError;
+            WI.reportInternalError = function(error) {
+                reportedErrors.push(error);
+            };
+
+            try {
+                let nodeId = await WI.domManager.pushNodeByPathToFrontend("1,HTML,1,BODY,1,IFRAME,0,#document,1,HTML,1,BODY,99,SPAN");
+                InspectorTest.expectNull(nodeId, "Missing path inside cross-origin iframe should return null.");
+                InspectorTest.expectEqual(reportedErrors.length, 0, "Missing path should not report an internal error.");
+            } finally {
+                WI.reportInternalError = reportInternalError;
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that DOMManager.pushNodeByPathToFrontend resolves paths across cross-origin and nested frame targets.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html"></iframe>
+</body>

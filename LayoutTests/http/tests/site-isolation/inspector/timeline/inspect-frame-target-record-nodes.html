@@ -112,11 +112,11 @@ function test() {
 
     async function expectRevealedInPageTree(recordNode, target, {id, pageTargetExpression}) {
         InspectorTest.expectEqual(recordNode.owningTarget, target, `The record's node should belong to the ${targetDescription(target)}.`);
-        InspectorTest.expectFalse(WI.domManager._isInPageTree(recordNode), "The record's node should not be in the page tree.");
+        InspectorTest.expectFalse(WI.domManager.isNodeInPageTree(recordNode), "The record's node should not be in the page tree.");
 
         let {node, initiatorHint} = await inspect(recordNode);
         InspectorTest.expectNull(node.owningTarget, "The inspected node should not belong to a frame target.");
-        InspectorTest.expectThat(WI.domManager._isInPageTree(node), "The inspected node should be in the page tree.");
+        InspectorTest.expectThat(WI.domManager.isNodeInPageTree(node), "The inspected node should be in the page tree.");
         InspectorTest.expectEqual(node.getAttribute("id"), id, `The inspected node should be #${id}.`);
         InspectorTest.expectEqual(initiatorHint, testInitiatorHint, "The inspection should keep its initiator.");
         InspectorTest.expectThat(node === await pageTargetNodeForExpression(pageTargetExpression), "The inspected node should be the node that the page target pushes.");
@@ -216,12 +216,12 @@ function test() {
             InspectorTest.pass("Capturing stopped.");
 
             InspectorTest.expectEqual(recordNode.owningTarget, crossOriginFrameTarget, "The record's node should belong to the cross-origin iframe target.");
-            InspectorTest.expectFalse(WI.domManager._isInPageTree(WI.domManager.frameTargetDocumentForTarget(crossOriginFrameTarget)), "The cross-origin iframe's document should not be in the page tree yet.");
+            InspectorTest.expectFalse(WI.domManager.isNodeInPageTree(WI.domManager.frameTargetDocumentForTarget(crossOriginFrameTarget)), "The cross-origin iframe's document should not be in the page tree yet.");
 
             let {node, initiatorHint} = await inspect(recordNode);
             InspectorTest.expectThat(node === recordNode, "The inspected node should be the record's node.");
             InspectorTest.expectEqual(node.owningTarget, crossOriginFrameTarget, "The inspected node should belong to the cross-origin iframe target.");
-            InspectorTest.expectThat(WI.domManager._isInPageTree(node), "The inspected node should be in the page tree.");
+            InspectorTest.expectThat(WI.domManager.isNodeInPageTree(node), "The inspected node should be in the page tree.");
             InspectorTest.expectEqual(node.getAttribute("id"), "box", "The inspected node should be #box.");
             InspectorTest.expectEqual(initiatorHint, testInitiatorHint, "The inspection should keep its initiator.");
             InspectorTest.expectEqual(ownerFrameElement(node)?.getAttribute("id"), "cross-origin-frame", "The inspected node should be under the cross-origin <iframe>.");
