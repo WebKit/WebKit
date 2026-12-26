@@ -64,6 +64,9 @@ public:
     double maxNumberOfEnabledRulesets() const { return webExtensionDeclarativeNetRequestMaximumNumberOfEnabledRulesets; }
     double maxNumberOfDynamicAndSessionRules() const { return webExtensionDeclarativeNetRequestMaximumNumberOfDynamicAndSessionRules; }
 
+    NSString *dynamicRulesetIdentifier() const;
+    NSString *sessionRulesetIdentifier() const;
+
     NODELETE NSDictionary *resourceType();
     NODELETE NSDictionary *unsupportedRegexReason();
 

@@ -102,6 +102,16 @@ bool WebExtensionAPIDeclarativeNetRequest::isPropertyAllowed(const ASCIILiteral&
 }
 #endif
 
+NSString *WebExtensionAPIDeclarativeNetRequest::dynamicRulesetIdentifier() const
+{
+    return dynamicRulesetID;
+}
+
+NSString *WebExtensionAPIDeclarativeNetRequest::sessionRulesetIdentifier() const
+{
+    return sessionRulesetID;
+}
+
 SUPPRESS_NODELETE NSDictionary *WebExtensionAPIDeclarativeNetRequest::resourceType()
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/declarativeNetRequest/ResourceType

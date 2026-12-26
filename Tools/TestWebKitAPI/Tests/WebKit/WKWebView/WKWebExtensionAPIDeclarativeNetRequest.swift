@@ -109,6 +109,29 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
     }
 
     @Test
+    func rulesetIDConstants() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(browser.declarativeNetRequest.DYNAMIC_RULESET_ID, '_dynamic', 'DYNAMIC_RULESET_ID should be defined')
+            browser.test.assertEq(browser.declarativeNetRequest.SESSION_RULESET_ID, '_session', 'SESSION_RULESET_ID should be defined')
+
+            browser.test.notifyPass()
+            """
+
+        let declarativeNetRequestManifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let manager = try loadWebExtension(manifest: declarativeNetRequestManifest, resources: ["background.js": backgroundScript])
+        try await manager.run()
+    }
+
+    @Test
     func blockedLoadTest() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
