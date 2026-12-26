@@ -1,0 +1,107 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAriaLiveRegionManagementEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<script>
+var output = "This tests that building a live region's snapshot does not keep using the region's children after they have been freed. A descendant of the region's aria-owned subtree is made to aria-own the region itself, so rebuilding that descendant while the snapshot walk iterates the region's children clears them mid-walk.\n\n";
+
+var buildCount = 0;
+
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// Builds, inside the body:
+//     <div id=regionN aria-live=polite aria-owns="ownedN outerN"><span id=textN>hello</span></div>
+//     <div id=outerN role=group><div id=ownedN role=group><div id=innerN role=group></div></div></div>
+// role=group keeps the owned elements unignored, so they are real entries in the region's children.
+function build(i)
+{
+    const region = document.createElement("div");
+    region.id = "region" + i;
+    region.setAttribute("aria-live", "polite");
+    region.setAttribute("aria-owns", "owned" + i + " outer" + i);
+    const text = document.createElement("span");
+    text.id = "text" + i;
+    text.textContent = "hello";
+    region.appendChild(text);
+
+    const outer = document.createElement("div");
+    outer.id = "outer" + i;
+    outer.setAttribute("role", "group");
+    const owned = document.createElement("div");
+    owned.id = "owned" + i;
+    owned.setAttribute("role", "group");
+    const inner = document.createElement("div");
+    inner.id = "inner" + i;
+    inner.setAttribute("role", "group");
+    owned.appendChild(inner);
+    outer.appendChild(owned);
+
+    document.body.appendChild(region);
+    document.body.appendChild(outer);
+    return { region, text, outer, inner };
+}
+
+async function attempt(i)
+{
+    const { region, text, outer, inner } = build(i);
+
+    // Let the cache update build the region's children (the text, then its two aria-owned elements) and
+    // register it as a live region.
+    await sleep(80);
+    // A harmless text change rebuilds the snapshot once more, leaving the region clean and initialized.
+    text.firstChild.data = "hello " + i;
+    await sleep(80);
+
+    // Make a descendant of the region's owned subtree own the region. When the relations are rebuilt,
+    // "inner owns region" can be accepted first, in which case the region's own aria-owns is rejected as
+    // a cycle: the region keeps its stale children, with nothing dirtying it, while `inner` becomes its
+    // dirty owner.
+    inner.setAttribute("aria-owns", region.id);
+    const filler = document.createElement("div");
+    document.body.appendChild(filler); // Dirties the body, so the relations are rebuilt.
+    await sleep(120);
+
+    // A text change inside the region schedules a snapshot rebuild on the cache update timer without
+    // dirtying the region, so the walk iterates the region's stale children. Reaching `inner` rebuilds
+    // it, which re-inserts the region as its owned child and clears the region's children, freeing the
+    // vector the walk is iterating.
+    text.firstChild.data = "changed " + i;
+    await sleep(120);
+
+    buildCount += internals.liveRegionSnapshotBuildCount();
+    internals.resetLiveRegionSnapshotBuildCount();
+
+    // Clean up so the next attempt starts from fresh elements, and thus a fresh hash order.
+    region.remove();
+    outer.remove();
+    filler.remove();
+    await sleep(40);
+}
+
+async function runTest()
+{
+    // Make sure the accessibility tree exists, so that live regions are managed from here on.
+    accessibilityController.accessibleElementById("console");
+    await sleep(80);
+    internals.resetLiveRegionSnapshotBuildCount();
+
+    // The relations rebuild is hash-order dependent, so retry with fresh elements.
+    for (let i = 1; i <= 16; i++)
+        await attempt(i);
+
+    debug(output);
+    shouldBeTrue("buildCount > 0");
+    debug("PASS if no crash.");
+    finishJSTest();
+}
+
+if (window.accessibilityController && window.internals) {
+    window.jsTestIsAsync = true;
+    runTest();
+}
+</script>
+</body>
+</html>

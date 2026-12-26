@@ -1190,7 +1190,8 @@ void AXCoreObject::ariaTreeRows(OrderedHashSet<Ref<AXCoreObject>>& rows, HashSet
 
     // The ordering of rows is first DOM children *not* in aria-owns, followed by all specified
     // in aria-owns.
-    for (const auto& child : unignoredChildren()) {
+    auto childrenCopy = unignoredChildren();
+    for (const auto& child : childrenCopy) {
         // Add tree items as the rows.
         if (child->role() == AccessibilityRole::TreeItem) {
             // Child appears both as a direct child and aria-owns, we should use the ordering as
