@@ -37,6 +37,7 @@
 #include <wtf/ThreadGroup.h>
 #include <wtf/ThreadingPrimitives.h>
 #include <wtf/WTFConfig.h>
+#include <wtf/text/StringImpl.h>
 #include <wtf/threads/Signals.h>
 
 #if USE(OPENSSL)
@@ -516,6 +517,9 @@ void initialize()
 #endif
         initializeDates();
         Thread::initializePlatformThreading();
+#if ENABLE(SWIFT_STRING_STORAGE)
+        StringImpl::installFunctionsForSwift();
+#endif
 #if PLATFORM(COCOA)
         initializeLibraryPathDiagnostics();
 #endif

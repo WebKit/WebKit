@@ -24,3 +24,8 @@
  */
 
 #import "TestWebKitAPISupport.h"
+
+#ifdef __cplusplus
+// Unless this header declares WTF, Swift 6.4 can silently drop wtf declarations that mention it, depending on the order of the source files.
+namespace WTF { }
+#endif

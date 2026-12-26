@@ -1254,6 +1254,14 @@
 #define ENABLE_SWIFT_BASE_CLASS_ANNOTATIONS 1
 #endif
 
+// StringStorage.swift is a Swift implementation of StringImpl that shares StringImpl's objects. C++ calls a
+// function in it, so this is on wherever WTF builds its Swift files: on Cocoa ports, and on other ports that
+// enable a feature written in Swift.
+#if !defined(ENABLE_SWIFT_STRING_STORAGE) \
+    && (PLATFORM(COCOA) || ENABLE(BACK_FORWARD_LIST_SWIFT) || ENABLE(IPC_TESTING_SWIFT))
+#define ENABLE_SWIFT_STRING_STORAGE 1
+#endif
+
 #if !defined(ENABLE_DOCUMENT_PIP) \
     && PLATFORM(MAC)
 #define ENABLE_DOCUMENT_PIP 1

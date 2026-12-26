@@ -58,6 +58,29 @@ using namespace Unicode;
 
 static_assert(sizeof(StringImpl) == STRING_IMPL_SIZE(2 * sizeof(int) + 2 * sizeof(void*)), "StringImpl should stay small");
 
+#if ENABLE(SWIFT_STRING_STORAGE)
+// StringStorage.swift, which C++ can't see, is a Swift implementation of StringImpl on this layout with these values.
+static_assert(!StringImpl::stateOffset());
+static_assert(StringImpl::dataOffset() == sizeof(uint64_t));
+static_assert(static_cast<size_t>(StringImpl::lengthMemoryOffset()) == sizeof(uint64_t) + sizeof(void*));
+static_assert(StringImpl::headerSize<Latin1Character>() == sizeof(uint64_t) + sizeof(void*) + sizeof(unsigned));
+static_assert(StringImpl::headerSize<char16_t>() == StringImpl::headerSize<Latin1Character>());
+static_assert(alignof(StringImpl) <= 16 && sizeof(StringImpl) <= 32);
+static_assert(StringImpl::MaxLength == std::numeric_limits<int32_t>::max());
+static_assert(sizeof(String) == sizeof(void*));
+static_assert(StringImpl::State(0, 1).bits() == 1 && StringImpl::State(1, 0).bits() == 1ull << 32);
+static_assert(StringImpl::State(2, 0).hasOneRef() && StringImpl::State(1, 0).isStatic());
+static_assert(StringImpl::State(0, 1u << 2).is8Bit() && StringImpl::State(0, 1u << 3).didReportCost());
+static_assert(!StringImpl::State(0, 1u << 2 | 1u << 3).isAtom() && !StringImpl::State(0, 1u << 2 | 1u << 3).isSymbol());
+static_assert(StringImpl::State(0, 1u << 2 | 1u << 3).bufferOwnership() == StringImpl::BufferInternal);
+static_assert(StringImpl::State(0, 0).bufferOwnership() == StringImpl::BufferInternal);
+static_assert(StringImpl::State(0, 1u << 8).rawHash() == 1);
+static_assert(StringHasher::computeLiteralHashAndMaskTop8Bits(""_s) == 0xEEC5A2);
+
+// Implemented in StringStorage.swift.
+extern "C" void WTFStringStorageSetForeignFunctions(void* (*allocate)(size_t), void (*destroy)(void*));
+#endif
+
 #if STRING_STATS
 StringStats StringImpl::m_stringStats;
 
@@ -169,6 +192,17 @@ void StringImpl::destroy(StringImpl* stringImpl)
     stringImpl->~StringImpl();
     StringImplMalloc::free(stringImpl);
 }
+
+#if ENABLE(SWIFT_STRING_STORAGE)
+void StringImpl::installFunctionsForSwift()
+{
+    WTFStringStorageSetForeignFunctions([](size_t size) {
+        return StringImplMalloc::malloc(size);
+    }, [](void* stringImpl) {
+        StringImpl::destroy(static_cast<StringImpl*>(stringImpl));
+    });
+}
+#endif
 
 Ref<StringImpl> StringImpl::createWithoutCopyingNonEmpty(std::span<const char16_t> characters)
 {

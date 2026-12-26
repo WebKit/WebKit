@@ -15,6 +15,8 @@
 		07E5C1A82F43000100A1B2C3 /* WTFFunction+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A72F43000100A1B2C3 /* WTFFunction+Extras.swift */; };
 		07E5C1A42F43000100A1B2C3 /* WTFMainThread+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */; };
 		07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */; };
+		07D5A2022F9E000100C3D4E5 /* StringStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D5A2012F9E000100C3D4E5 /* StringStorage.swift */; };
+		07D5A2042F9E000100C3D4E5 /* StringStorage+WTFString.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D5A2032F9E000100C3D4E5 /* StringStorage+WTFString.swift */; };
 		07E5C1B42F43000100A1B2C3 /* rdar150228472.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */; };
 		07E5C1C22F43000100A1B2C3 /* WTFVector+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1C12F43000100A1B2C3 /* WTFVector+Extras.swift */; };
 		07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */ = {isa = PBXBuildFile; fileRef = DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1194,6 +1196,8 @@
 		07E5C1A72F43000100A1B2C3 /* WTFFunction+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFFunction+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFMainThread+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFString+Extras.swift"; sourceTree = "<group>"; };
+		07D5A2012F9E000100C3D4E5 /* StringStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StringStorage.swift; sourceTree = "<group>"; };
+		07D5A2032F9E000100C3D4E5 /* StringStorage+WTFString.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StringStorage+WTFString.swift"; sourceTree = "<group>"; };
 		07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = rdar150228472.swift; sourceTree = "<group>"; };
 		07E5C1C12F43000100A1B2C3 /* WTFVector+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFVector+Extras.swift"; sourceTree = "<group>"; };
 		0F0C03CF29981BEB0064230A /* EmbeddedFixedVector.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EmbeddedFixedVector.cpp; sourceTree = "<group>"; };
@@ -3116,6 +3120,8 @@
 				3DE3ADCE64AB44B5A01CCDD5 /* StringImplMallocWithBackgroundPrefault.h */,
 				7C3B06E824A116E600FD26C7 /* StringParsingBuffer.h */,
 				E324FAA228C9ADBA007089DF /* StringSearch.h */,
+				07D5A2032F9E000100C3D4E5 /* StringStorage+WTFString.swift */,
+				07D5A2012F9E000100C3D4E5 /* StringStorage.swift */,
 				CD00360D21501F7800F4ED4C /* StringToIntegerConversion.h */,
 				93F1993D19D7958D00C2390B /* StringView.cpp */,
 				1A6EB1DF187D0BD30030126F /* StringView.h */,
@@ -4824,6 +4830,8 @@
 				A5BA15F51824348000A82E69 /* StringImplCocoa.mm in Sources */,
 				8AAC9E2E9F56BC5F5E64C186 /* StringImplFunctions.cpp in Sources */,
 				0FDDBFA71666DFA300C55FEF /* StringPrintStream.cpp in Sources */,
+				07D5A2042F9E000100C3D4E5 /* StringStorage+WTFString.swift in Sources */,
+				07D5A2022F9E000100C3D4E5 /* StringStorage.swift in Sources */,
 				93F1993E19D7958D00C2390B /* StringView.cpp in Sources */,
 				93934BD518A1F16900D0D6A1 /* StringViewCF.cpp in Sources */,
 				93934BD318A1E8C300D0D6A1 /* StringViewCocoa.mm in Sources */,

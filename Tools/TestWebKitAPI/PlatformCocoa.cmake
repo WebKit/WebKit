@@ -748,6 +748,7 @@ add_library(TestWTFLibrary OBJECT
 WEBKIT_TEST_SWIFT_HELPER_LIBRARY(TestWTFLibrary TestWTF)
 
 list(APPEND TestWTF_SOURCES
+    Tests/WTF/cocoa/StringStorageTests.swift
     Tests/WTF/cocoa/SwiftCxxInteropTests.swift
 )
 
