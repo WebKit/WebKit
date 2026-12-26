@@ -26,8 +26,11 @@
 
 #pragma once
 
+#include <JavaScriptCore/ArrayIteratorPrototypeInlines.h>
 #include <JavaScriptCore/CachedCallInlines.h>
 #include <JavaScriptCore/IterationModeMetadata.h>
+#include <JavaScriptCore/JSArray.h>
+#include <JavaScriptCore/JSArrayIterator.h>
 #include <JavaScriptCore/JSArrayIteratorInlines.h>
 #include <JavaScriptCore/JSCJSValue.h>
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
@@ -422,6 +425,24 @@ void forEachInIteratorProtocol(JSGlobalObject* globalObject, JSValue iterable, N
                     if (scope.exception()) [[unlikely]] {
                         scope.release();
                         iteratorClose(globalObject, setIterator);
+                        return;
+                    }
+                }
+                RETURN_IF_EXCEPTION(scope, void());
+                return;
+            }
+        }
+    } else if (auto* arrayIterator = dynamicDowncast<JSArrayIterator>(iterable)) {
+        if (arrayIteratorProtocolIsFastAndNonObservable(vm, arrayIterator)) {
+            // FIXME: we may elminate this `isJSArray` guard when we fix https://bugs.webkit.org/show_bug.cgi?id=336734
+            if (auto array = arrayIterator->iteratedObject(); isJSArray(array)) {
+                JSValue value;
+                while (arrayIterator->next(globalObject, value)) {
+                    RETURN_IF_EXCEPTION(scope, void());
+                    callback(vm, globalObject, value);
+                    if (scope.exception()) [[unlikely]] {
+                        scope.release();
+                        iteratorClose(globalObject, arrayIterator);
                         return;
                     }
                 }
