@@ -2904,7 +2904,6 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
     ASSERT(!regExp->globalOrSticky());
 
     SpeculateCellOperand globalObject(this, node->child1());
-    SpeculateCellOperand base(this, node->child2());
 
     GPRTemporary stringImpl(this);
     GPRTemporary stringData(this);
@@ -2914,7 +2913,6 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
     std::optional<GPRTemporary> temp1;
 
     GPRReg globalObjectGPR = globalObject.gpr();
-    GPRReg baseGPR = base.gpr();
     GPRReg stringImplGPR = stringImpl.gpr();
     GPRReg stringDataGPR = stringData.gpr();
     GPRReg outputGPR = output.gpr();
@@ -2927,11 +2925,9 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
         temp1GPR = temp1->gpr();
     }
 
-    speculateRegExpObject(node->child2(), baseGPR);
-
     JumpList slowCases;
 
-    auto regExpTestInlineCase = [&](GPRReg argumentGPR, JumpList& slowCases) {
+    auto regExpTestInlineCase = [&](GPRReg argumentGPR, GPRReg scratchGPR, JumpList& slowCases) {
         loadPtr(Address(argumentGPR, JSString::offsetOfValue()), stringImplGPR);
         // If the string is a rope or 16 bit, we call the operation.
         slowCases.append(branchIfRopeStringImpl(stringImplGPR));
@@ -2945,7 +2941,7 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
 
         // Clobbering input registers is OK since we already called flushRegisters.
         // All slowCases jumps, except the JIT failure check below are already done.
-        // The JIT failure is generated in the inlined code before we trash/reuse baseGPR (regT1).
+        // The JIT failure is generated in the inlined code before we trash scratchGPR (regT1), so it can hold a value for the slow path.
         // The other registers needed for the slow paths are globalObjectGPR and argumentGPR, which are preserved for the inlined result.
         Yarr::YarrJITRegisters yarrRegisters;
         yarrRegisters.input = stringDataGPR;
@@ -2953,7 +2949,7 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
         yarrRegisters.length = strLengthGPR;
         yarrRegisters.output = outputGPR;
         yarrRegisters.regT0 = temp0GPR;
-        yarrRegisters.regT1 = baseGPR;
+        yarrRegisters.regT1 = scratchGPR;
         if (inlineCodeStats8Bit.needsTemp2())
             yarrRegisters.regT2 = temp1GPR;
 
@@ -2990,32 +2986,37 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
         return doneCases;
     };
 
-    if (node->child3().useKind() == StringUse) {
-        SpeculateCellOperand argument(this, node->child3());
+    if (node->child2().useKind() == StringUse) {
+        SpeculateCellOperand argument(this, node->child2());
+        GPRTemporary scratch(this);
         GPRReg argumentGPR = argument.gpr();
-        speculateString(node->child3(), argumentGPR);
+        GPRReg scratchGPR = scratch.gpr();
+        speculateString(node->child2(), argumentGPR);
 
         flushRegisters();
 
-        auto doneCases = regExpTestInlineCase(argumentGPR, slowCases);
+        auto doneCases = regExpTestInlineCase(argumentGPR, scratchGPR, slowCases);
 
         slowCases.link(this);
-        callOperation(operationRegExpTestString, temp0GPR, globalObjectGPR, baseGPR, argumentGPR);
+        callOperation(operationRegExpTestNonGlobalOrSticky, temp0GPR, globalObjectGPR, LinkableConstant(*this, regExp), argumentGPR);
 
         doneCases.link(this);
         unblessedBooleanResult(temp0GPR, node);
         return;
     }
 
-    JSValueOperand argument(this, node->child3());
+    JSValueOperand argument(this, node->child2());
+    SpeculateCellOperand base(this, node->child3());
     GPRReg argumentGPR = argument.gpr();
+    GPRReg baseGPR = base.gpr();
+    speculateRegExpObject(node->child3(), baseGPR);
 
     flushRegisters();
 
     slowCases.append(branchIfNotCell(argumentGPR));
     slowCases.append(branchIfNotString(argumentGPR));
 
-    auto doneCases = regExpTestInlineCase(argumentGPR, slowCases);
+    auto doneCases = regExpTestInlineCase(argumentGPR, baseGPR, slowCases);
 
     slowCases.link(this);
     callOperation(operationRegExpTest, temp0GPR, globalObjectGPR, baseGPR, argumentGPR);

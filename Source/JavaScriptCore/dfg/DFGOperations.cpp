@@ -2344,6 +2344,23 @@ JSC_DEFINE_JIT_OPERATION(operationRegExpTestGeneric, size_t, (JSGlobalObject* gl
     OPERATION_RETURN(scope, regexp->test(globalObject, input));
 }
 
+JSC_DEFINE_JIT_OPERATION(operationRegExpTestNonGlobalOrSticky, size_t, (JSGlobalObject* globalObject, RegExp* regExp, JSString* string))
+{
+    SuperSamplerScope superSamplerScope(false);
+
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    ASSERT(!regExp->globalOrSticky());
+
+    auto input = string->view(globalObject);
+    OPERATION_RETURN_IF_EXCEPTION(scope, false);
+
+    OPERATION_RETURN(scope, !!globalObject->regExpGlobalData().performMatch(globalObject, regExp, string, input, 0));
+}
+
 JSC_DEFINE_JIT_OPERATION(operationRegExpSearchString, UCPUStrictInt32, (JSGlobalObject* globalObject, RegExpObject* regExpObject, JSString* string))
 {
     SuperSamplerScope superSamplerScope(false);
