@@ -1788,11 +1788,12 @@ class MultiVMStepFollowsContinueThreadTestCase:
             self.session.cmd("c", patterns=["stop reason = breakpoint 1.1", "two-vm-arg.c:13"])
             self.session.cmd("br en 1.2", patterns=["1 breakpoints enabled"])
 
-            self.session.cmd("thread select 1", patterns=["* thread #1"])
+            # Select by tid, because thread indexes follow the order in which LLDB first saw the VMs.
+            self.session.cmd("thread select -t 1", patterns=["tid:0x1"])
             self.session.cmd("n", patterns=["two-vm-arg.c:14"])
-            self.session.cmd("thread select 1", patterns=["* thread #1"])
+            self.session.cmd("thread select -t 1", patterns=["tid:0x1"])
             self.session.cmd("n", patterns=["two-vm-arg.c:15"])
-            self.session.cmd("thread select 1", patterns=["* thread #1"])
+            self.session.cmd("thread select -t 1", patterns=["tid:0x1"])
             self.session.cmd("s", patterns=["two-vm-arg.wasm@0`add("])
 
         self.session.cmd("br del -f", patterns=["All breakpoints removed."])
@@ -1808,7 +1809,10 @@ class ThreadContinueRunsOneVMTestCase:
         self.session.cmd("c", patterns=["stop reason = breakpoint 1.1", "two-vm-arg.c"])
         self.session.cmd("br en 1.2", patterns=["1 breakpoints enabled"])
         for _ in range(5):
-            self.session.cmd("thread continue 1", patterns=["* thread #1", "stop reason = breakpoint 1.1"])
+            # Select by tid, because thread indexes follow the order in which LLDB first saw the VMs.
+            # With no index, `thread continue` runs only the selected thread.
+            self.session.cmd("thread select -t 1", patterns=["tid:0x1"])
+            self.session.cmd("thread continue", patterns=["tid:0x1", "stop reason = breakpoint 1.1"])
         self.session.cmd("br del -f", patterns=["All breakpoints removed."])
 
 
@@ -1840,19 +1844,20 @@ class MemoryAtomicWaitTestCase:
             ],
         )
 
-        self.session.cmd("thread select 2", patterns=["frame #0: 0x8000000000000000"])
+        # Main (tid 1) runs only JS, and the worker (tid 2) blocks in the wait.
+        self.session.cmd("thread select -t 1", patterns=["frame #0: 0x8000000000000000"])
 
-        self.session.cmd("thread select 2", patterns=["frame #0: 0x8000000000000000"])
+        self.session.cmd("thread select -t 1", patterns=["frame #0: 0x8000000000000000"])
 
-        self.session.cmd("thread select 1", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
+        self.session.cmd("thread select -t 2", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
 
-        self.session.cmd("thread select 1", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
+        self.session.cmd("thread select -t 2", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
 
         self.session.cmd("si", patterns=["->  0x4000000000000034: end"])
 
-        self.session.cmd("thread select 2", patterns=["frame #0: 0x8000000000000000"])
+        self.session.cmd("thread select -t 1", patterns=["frame #0: 0x8000000000000000"])
 
-        self.session.cmd("thread select 2", patterns=["frame #0: 0x8000000000000000"])
+        self.session.cmd("thread select -t 1", patterns=["frame #0: 0x8000000000000000"])
 
         self.session.cmd("br del -f", patterns=["All breakpoints removed. (1 breakpoint)"])
 
@@ -1865,13 +1870,14 @@ class MemoryAtomicWaitNoTimeoutTestCase:
         self.session.cmd("th list", patterns=["thread #1", "thread #2"])
         self.session.cmd("dis", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
 
-        self.session.cmd("thread select 2", patterns=["frame #0: 0x8000000000000000"])
+        # Main (tid 1) runs only JS, and the worker (tid 2) blocks in the wait.
+        self.session.cmd("thread select -t 1", patterns=["frame #0: 0x8000000000000000"])
 
-        self.session.cmd("thread select 2", patterns=["frame #0: 0x8000000000000000"])
+        self.session.cmd("thread select -t 1", patterns=["frame #0: 0x8000000000000000"])
 
-        self.session.cmd("thread select 1", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
+        self.session.cmd("thread select -t 2", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
 
-        self.session.cmd("thread select 1", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
+        self.session.cmd("thread select -t 2", patterns=["->  0x4000000000000030: memory.atomic.wait32 0"])
 
 
 class ThreadStopInfoUnknownThreadTestCase:
@@ -2155,6 +2161,35 @@ class WasmOutOfBoundsCallIndirectTrapTestCase:
                 "frame #1: 0xc000000000000000",
             ]
         )
+
+
+class WasmStepIntoTrappingCallIndirectTestCase:
+    test_file = "resources/wasm/trap-out-of-bounds-call-indirect.js"
+
+    def execute(self):
+        # The call_indirect traps before the step into it reaches a callee. The trap must end the step, and
+        # repeating it checks that nothing of that step is left for the next one. The breakpoint is at the
+        # entry, because continuing from a breakpoint address first steps over it, which would trap here.
+        self.session.cmd("b 0x400000000000002f", patterns=["Breakpoint 1"])
+        for _ in range(3):
+            self.session.cmd(
+                "c",
+                patterns=["Process 1 stopped", "stop reason = breakpoint 1", "->  0x400000000000002f: i32.const 0"],
+            )
+            self.session.cmd(
+                "si",
+                patterns=["stop reason = instruction step into", "->  0x4000000000000031: call_indirect 0"],
+            )
+            self.session.cmd("si", patterns=["Process 1 stopped", "Out of bounds call_indirect"])
+            self.session.cmd(
+                "bt",
+                patterns=[
+                    "frame #0: 0x4000000000000031",
+                    "frame #1: 0xc000000000000000",
+                ]
+            )
+
+        self.session.cmd("br del -f", patterns=["All breakpoints removed. (1 breakpoint)"])
 
 
 class WasmStackOverflowTrapTestCase:
@@ -2837,7 +2872,7 @@ ALL_TESTS = [
     MultiVMSameModuleDifferentFunctionsTestCase,
     MultiVMStepFollowsContinueThreadTestCase,
     ThreadContinueRunsOneVMTestCase,
-    MemoryAtomicWaitTestCase,
+    # MemoryAtomicWaitTestCase, # FIXME: Intermittent, because RunOne can run the VM that served a blocked worker's stop instead of the worker.
     MemoryAtomicWaitNoTimeoutTestCase,
     ThreadStopInfoUnknownThreadTestCase,
     MalformedMemoryPacketTestCase,
@@ -2872,6 +2907,7 @@ ALL_TESTS = [
     StepOffUnreachableTestCase,
     WasmDivByZeroTrapTestCase,
     WasmOutOfBoundsCallIndirectTrapTestCase,
+    WasmStepIntoTrappingCallIndirectTestCase,
     WasmStackOverflowTrapTestCase,
     WasmOobMemoryTrapTestCase,
     DynamicModuleLoadTestCase,

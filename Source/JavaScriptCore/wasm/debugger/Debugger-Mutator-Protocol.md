@@ -37,11 +37,12 @@ This document describes the thread communication protocol used in `WasmExecution
 
 ```cpp
 m_debuggeeContinue            // Debugger signals debuggee to continue
-m_debuggerContinue            // Debuggee signals debugger to continue
+m_debuggerContinue            // Debuggee signals debugger: resume done, or stop
 
 m_debuggerState               // Current debugger operation state
-m_debuggee                    // VM being debugged
-m_awaitingResumeNotification  // Resume barrier flag
+m_debuggee                    // VM being debugged; set when a VM requests a stop or is selected, cleared when every VM resumes
+m_codeIsStopped               // A VM is parked in stopCode(); its stop reply, if any, has been sent
+m_awaitingResumeNotification  // Resume barrier flag; also wakes the debugger after the resume
 ```
 
 ### Debugger States
@@ -50,7 +51,8 @@ m_awaitingResumeNotification  // Resume barrier flag
 enum class DebuggerState {
     Replied,              // Idle, ready for next command
     InterruptRequested,   // Async interrupt in progress
-    ContinueRequested,    // Resume all VMs
+    ResetRequested,       // Stop for reset(), without a stop reply
+    ContinueRequested,    // Resume all VMs (only the debuggee after Hc<thread>)
     StepRequested,        // Single-step with breakpoints
     SwitchRequested       // VM context switch
 };
@@ -93,6 +95,7 @@ resumeImpl()                       │   │                                    
 - Debugger waits for **post-resume** confirmation to prevent interrupt() race
 - `m_awaitingResumeNotification` acts as resume barrier
 - VMManager ensures all VMs actually resumed before callback
+- Resuming every VM clears `m_debuggee`. A VM that runs alone (a step, or `c` after `Hc<thread>`) stays the debuggee, so an interrupt reports it
 
 ---
 
@@ -103,30 +106,34 @@ Debugger Thread                                               All Thread(s)
 ==================         ===========================================================================================
                                                             [Running Wasm]
 interrupt()
-  ├─ Set state = InterruptRequested
-  ├─ VMManager::requestStopAll() ──────────────────-----───> VMTraps fire
-  ├─ wait(debuggerCV) <──┐              notifyVMStop()                    notifyVMStop()
-  │                      │               ├─ One VM picked as debuggee      └─ Other VMs wait(worldCV)
-  │                      │               ├─ On stop callback
-  │                      │               ├─ stopCode()
-  │                      │               ├─ setStopped()
-  │                      │               ├─ Check state -> InterruptRequested
-  │                      └───────────────┼─ notifyOne(debuggerCV)
-  │                                      └─ wait(debuggeeCV)
-  │
-  └─ sendStopReply()
+  ├─ m_codeIsStopped? -> return (a VM is parked, and its stop reply was sent)
+  └─ requestStopAllAndWait<InterruptRequested>()
+      ├─ Set state = InterruptRequested
+      ├─ VMManager::requestStopAll() ─────────────────────> VMTraps fire
+      ├─ wait(debuggerCV) <──┐              notifyVMStop()                    notifyVMStop()
+      │                      │               ├─ One VM picked as debuggee      └─ Other VMs wait(worldCV)
+      │                      │               ├─ On stop callback
+      │                      │               ├─ stopCode()
+      │                      │               ├─ setStopped()
+      │                      │               ├─ Check state -> InterruptRequested
+      │                      │               ├─ sendStopReply()
+      │                      └───────────────┼─ notifyOne(debuggerCV)
+      │                                      └─ wait(debuggeeCV)
+      └─ Return
 ```
 
 **Key Points:**
 
 - **Asynchronous**: Debugger initiates trap via VMManager
 - All VMs stopped via trap mechanism (no direct wait/notify initially)
-- Once debuggee VM stops, it notifies debugger
+- Once debuggee VM stops, it sends the stop reply and notifies debugger
 - Multiple VMs coordinate through VMManager stop-the-world
+- An interrupt that arrives while a stop is under way (e.g. a breakpoint hit) joins it and gets that stop's reply. It sends none of its own
+- `?` while stopped gets no reply. LLDB sends `?` only when it connects
 
 ---
 
-### 3. **Single Step Operation**
+### 3. **Step Operation** (Including Step-Into at a Call or Throw)
 
 ```
 Debugger Thread                         Mutator Thread (Debuggee)                                  Other Thread(s)
@@ -134,81 +141,46 @@ Debugger Thread                         Mutator Thread (Debuggee)               
                                       ExecutionHandler::stopCode()                            VMManager::notifyVMStop()
                                    ┌──>├─ wait(debuggeeCV)                                      └─ wait(worldCV)
 step()                             │   │
-  ├─ stepAtBreakpoint()            │   │
-  │   └─ Set one-time breakpoints  │   │
+  ├─ stepAtBytecode()              │   │
+  │   ├─ Set one-time breakpoints  │   │
+  │   └─ At a call or throw, set the step-into event
   ├─ Set state = StepRequested     │   │
   ├─ notifyOne(debuggeeCV) ────────┘   │
   ├─ wait(debuggerCV) <──┐             │
   │                      │             ├─ Check state -> StepRequested
+  │                      │             ├─ Set m_awaitingResumeNotification = true
   │                      │             └─ Return ResumeMode::One
   │                      │                └─ VMManager::resumeOne(debuggee)
   │                      │                    └─ Debuggee VM exiting notifyVMStop() (others stay stopped)
-  │                      │                        ├─ Debuggee VM executes
-  │                      │                        ├─ Hits one-time breakpoint
-  │                      │                        └─ stopTheWorld()
-  │                      │                            └─ notifyVMStop()
-  │                      │                                └─ stopCode()
-  │                      │                                    ├─ setStopped()
-  │                      │                                    ├─ Check state -> StepRequested
-  │                      └────────────────────────────────────┼─ notifyOne(debuggerCV)
-  │                                                           └─ wait(debuggeeCV)
-  └─ sendStopReply()
+  │                      │                        └─ wasmDebuggerOnResume() -> handlePostResume()
+  │                      └────────────────────────────├─ notifyOne(debuggerCV)
+  └─ Return; keeps reading packets                    ├─ Debuggee VM executes
+                                                      ├─ At the call or throw, if the event is set: setStepIntoBreakpointForCall/Throw()
+                                                      │   └─ Take the event, set a breakpoint at the callee entry or exception handler
+                                                      ├─ Hits one-time breakpoint
+                                                      └─ stopTheWorld()
+                                                          └─ notifyVMStop()
+                                                              └─ stopCode()
+                                                                  ├─ setStopped()
+                                                                  ├─ Check state -> StepRequested
+                                                                  ├─ sendStopReply()
+                                                                  ├─ Clear the step-into event
+                                                                  └─ wait(debuggeeCV)
 ```
 
 **Key Points:**
 
-- One-time breakpoints set before resume
-- Only debuggee VM runs (RunOne mode)
+- One-time breakpoints set before resume: the next instruction, or the caller for a return or a tail call
+- At a call or throw, the step-into hook adds a breakpoint at the callee entry or exception handler while the debuggee runs. A throw has no breakpoint until then
+- Only debuggee VM runs (RunOne mode), even when a throw has no breakpoint yet
 - All other VMs remain stopped
-- Breakpoint hit triggers another stop-the-world
+- `step()` waits for the resume, not the stop, so a step that never finishes can't block Ctrl-C or detach
+- Breakpoint hit triggers another stop-the-world, whose `stopCode()` sends the stop reply
+- Every stop that parks the debuggee clears the step-into event. A stop before the call or throw, such as a `call_indirect` trap, ends the step there, and a later call or throw doesn't act on the event
 
 ---
 
-### 4. **Step-Into (Call/Throw)** - Two-Phase Protocol
-
-```
-Debugger Thread                         Mutator Thread (Debuggee)                                  Other Thread(s)
-==================       ==========================================================================================================================
-                                      ExecutionHandler::stopCode()                            VMManager::notifyVMStop()
-                                   ┌──>├─ wait(debuggeeCV)                                      └─ wait(worldCV)
-step()                             │   │
-  └─ stepAtBreakpoint()            │   │
-      ├─ Detect call/throw         │   │
-      ├─ Set hasStepIntoEvent flag │   │
-      ├─ notifyOne(debuggeeCV) ────┘   │
-      ├─ wait(debuggerCV) <──┐         │                                 
-      │                      │         ├─ Wakes up, executes call/throw  
-      │                      │         └─ setStepIntoBreakpointForCall/Throw()             
-      │                      │             ├─ Set breakpoint at callee or exception handler   
-      │                      │             └─ stopTheWorld()           
-      │                      │                 └─ notifyVMStop()
-      │                      │                     ├─ stopCode(WasmStepIntoSiteReached)
-      │                      │                     ├─ Check state -> StepRequested                 
-      │                      └─────────────────────┼─ notifyOne(debuggerCV)
-      │                           ┌──────────────> ├─ wait(debuggeeCV)
-      │                           │                │
-      │                           │                │
-      ├─ notifyOne(debuggeeCV) ───┘                │
-      ├─ wait(debuggerCV) <┐                       │
-      │                    │                       ├─ Wakes up, runs to step-into breakpoint
-      │                    │                       ├─ Breakpoint hit -> stopCode()
-      │                    │                       ├─ setStopped()
-      │                    │                       ├─ Check state -> StepRequested
-      │                    └───────────────────────┼─ notifyOne(debuggerCV)
-      │                                            └─ wait(debuggeeCV)
-      └─ sendStopReply()
-```
-
-**Key Points:**
-
-- **Two-phase handshake**:
-  1. Execute call/throw and register breakpoint
-  2. Resume and hit step-into breakpoint
-- Breakpoint set dynamically at call/throw site
-
----
-
-### 5. **VM Context Switch**
+### 4. **VM Context Switch**
 
 ```
 Debugger Thread                    Old Mutator Thread (Old Debuggee)       New Mutator Thread (New Debuggee)            Other Thread(s)
@@ -230,7 +202,7 @@ switchTarget(threadId)    │      │                                      │ 
   │                        │                                                        ├─ Check state -> SwitchRequested
   │                        └────────────────────────────────────────────────────────┼─ notifyOne(debuggerCV)
   │                                                                                 └─ wait(debuggeeCV)
-  └── sendStopReply()
+  └── Return; Hc<thread> replies OK
 ```
 
 **Key Points:**

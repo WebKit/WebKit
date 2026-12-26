@@ -130,6 +130,36 @@ static constexpr uint8_t wasmMultiFunctionModuleBytes[] = {
     0x0b // [0x7a] end
 };
 
+// One function, triggerTrap: () -> i32, whose call_indirect into an empty table always traps with
+// OutOfBoundsCallIndirect, before the call reaches its callee.
+static constexpr uint8_t wasmTrappingCallIndirectModuleBytes[] = {
+    // [0x00] WASM header
+    0x00, 0x61, 0x73, 0x6d, // magic
+    0x01, 0x00, 0x00, 0x00, // version
+
+    // [0x08] Type section: (func [] -> [i32])
+    0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7f,
+
+    // [0x0f] Function section: 1 function (type 0)
+    0x03, 0x02, 0x01, 0x00,
+
+    // [0x13] Table section: 1 funcref table, min 0
+    0x04, 0x04, 0x01, 0x70, 0x00, 0x00,
+
+    // [0x19] Export section: export function 0 as "triggerTrap"
+    0x07, 0x0f, 0x01, 0x0b, 0x74, 0x72, 0x69, 0x67, 0x67, 0x65, 0x72, 0x54, 0x72, 0x61, 0x70, 0x00, 0x00,
+
+    // [0x2a] Code section
+    0x0a, 0x0c, 0x01,
+    0x0a, // [0x2d] body size
+    0x00, // [0x2e] 0 local declarations
+    0x41, 0x00, // [0x2f] i32.const 0
+    0x11, 0x00, 0x00, // [0x31] call_indirect type 0, table 0
+    0x1a, // [0x34] drop
+    0x41, 0x00, // [0x35] i32.const 0
+    0x0b // [0x37] end
+};
+
 // Helper to convert bytes to JavaScript array string
 static String wasmBytesToJSArray(std::span<const uint8_t> bytes)
 {
@@ -287,6 +317,25 @@ String multiVMWorkerDestroyedWithInstance()
 
             while (!$.shouldExit())
                 instance.exports.func1();
+        )script"_s));
+
+    return cachedScript;
+}
+
+// Single-VM test script: the main thread calls triggerTrap in a loop and catches each trap.
+String singleVMTrappingCallIndirect()
+{
+    static NeverDestroyed<String> cachedScript(makeString(R"script(
+            const wasm = new Uint8Array([)script"_s,
+                wasmBytesToJSArray(wasmTrappingCallIndirectModuleBytes),
+            R"script(]);
+
+            const instance = new WebAssembly.Instance(new WebAssembly.Module(wasm), { });
+            while (!$.shouldExit()) {
+                try {
+                    instance.exports.triggerTrap();
+                } catch { }
+            }
         )script"_s));
 
     return cachedScript;

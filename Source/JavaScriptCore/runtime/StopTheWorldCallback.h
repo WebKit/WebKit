@@ -69,10 +69,6 @@ enum class StopTheWorldEvent : uint8_t {
     // participating in STW. Unlike WasmProgramStop, clearStop() is skipped on resume so the
     // stop data persists across multiple STW cycles while the wait is still in progress.
     AtomicsWaitBlocked,
-    // Not a real stop: fired when the mutator reaches a call/throw site during step-into.
-    // Signals the debugger thread to check whether a callee entry breakpoint was installed;
-    // the mutator does not pause and wait for a debugger command.
-    WasmStepIntoSiteReached,
 };
 
 // The VMManager Stop the World (STW) mechanism will call handlers of this shape once the world
