@@ -200,7 +200,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/applepay/ApplePayInstallmentRetailChannel.h
     Modules/applepay/ApplePayLaterAvailability.h
     Modules/applepay/ApplePayLineItem.h
-    Modules/applepay/ApplePayLogoSystemImage.h
     Modules/applepay/ApplePayPaymentAuthorizationResult.h
     Modules/applepay/ApplePayPaymentMethodUpdate.h
     Modules/applepay/ApplePayPaymentOrderDetails.h
@@ -274,9 +273,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/encryptedmedia/MediaKeySystemController.h
     Modules/encryptedmedia/MediaKeySystemRequest.h
     Modules/encryptedmedia/MediaKeySystemRequestIdentifier.h
-    Modules/encryptedmedia/legacy/LegacyCDM.h
-    Modules/encryptedmedia/legacy/LegacyCDMPrivate.h
-    Modules/encryptedmedia/legacy/LegacyCDMPrivateClearKey.h
 
     Modules/fetch/DeferredFetchIdentifier.h
     Modules/fetch/FetchBodyConsumer.h
@@ -448,7 +444,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/mediasession/NavigatorMediaSession.h
 
     Modules/mediasource/MediaSourceHandle.h
-    Modules/mediasource/SampleMap.h
 
     Modules/mediastream/DetachedRTCDataChannel.h
     Modules/mediastream/DoubleRange.h
@@ -2379,6 +2374,9 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/encryptedmedia/CDMSessionType.h
     platform/encryptedmedia/CDMTypesForward.h
     platform/encryptedmedia/CDMUtilities.h
+    platform/encryptedmedia/LegacyCDM.h
+    platform/encryptedmedia/LegacyCDMPrivate.h
+    platform/encryptedmedia/LegacyCDMPrivateClearKey.h
 
     platform/gamepad/GamepadProvider.h
     platform/gamepad/GamepadProviderClient.h
@@ -2611,6 +2609,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/RenderingResource.h
     platform/graphics/RenderingResourceIdentifier.h
     platform/graphics/RotationDirection.h
+    platform/graphics/SampleMap.h
     platform/graphics/ScreenDataOverrides.h
     platform/graphics/ShapedText.h
     platform/graphics/ShapedTextAndDisplayList.h
@@ -2650,6 +2649,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/angle/ANGLEHeaders.h
     platform/graphics/angle/ANGLEUtilities.h
     platform/graphics/angle/GraphicsContextGLANGLE.h
+
+    platform/graphics/cocoa/ApplePayLogoSystemImage.h
 
     platform/graphics/controls/ApplePayButtonPart.h
     platform/graphics/controls/ButtonPart.h
