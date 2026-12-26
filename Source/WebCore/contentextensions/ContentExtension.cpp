@@ -32,6 +32,7 @@
 #include "ContentExtensionsBackend.h"
 #include "ProcessWarming.h"
 #include "StyleSheetContents.h"
+#include <algorithm>
 #include <wtf/text/StringBuilder.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -47,19 +48,124 @@ ContentExtension::ContentExtension(const String& identifier, Ref<CompiledContent
     : m_identifier(identifier)
     , m_compiledExtension(WTF::move(compiledExtension))
     , m_extensionBaseURL(WTF::move(extensionBaseURL))
-    , m_urlFiltersInterpreter(m_compiledExtension->urlFiltersBytecode(), DFABytecodeInterpreter::EnableResumeCache::Yes)
+    , m_urlFiltersInterpreter(m_compiledExtension->urlFiltersBytecode(), DFABytecodeInterpreter::EnableResumeCache::Yes, DFABytecodeInterpreter::SkipRootActions::Yes)
 {
-    DFABytecodeInterpreter interpreter(m_compiledExtension->urlFiltersBytecode());
-    m_universalActions = copyToVector(interpreter.actionsMatchingEverything());
+    auto rootActions = DFABytecodeInterpreter(m_compiledExtension->urlFiltersBytecode()).rootActions();
+    m_universalActions = rootActions.withoutFlags.map([](uint64_t actionLocation) {
+        return static_cast<uint32_t>(actionLocation);
+    });
+
+    for (uint64_t actionAndFlags : rootActions.withFlags) {
+        ResourceFlags flags = actionAndFlags >> 32;
+        switch (static_cast<ActionCondition>(flags & ActionConditionMask)) {
+        case ActionCondition::None: {
+            auto index = m_rootActionsWithoutConditionByFlags.findIf([&](auto& entry) {
+                return entry.first == flags;
+            });
+            if (index == notFound) {
+                index = m_rootActionsWithoutConditionByFlags.size();
+                m_rootActionsWithoutConditionByFlags.append({ flags, { } });
+            }
+            m_rootActionsWithoutConditionByFlags[index].second.append(static_cast<uint32_t>(actionAndFlags));
+            break;
+        }
+        case ActionCondition::IfTopURL:
+            m_rootTopURLActions.ifActions.add(actionAndFlags);
+            break;
+        case ActionCondition::UnlessTopURL:
+            m_rootTopURLActions.unlessActions.append(actionAndFlags);
+            break;
+        case ActionCondition::IfFrameURL:
+            m_rootFrameURLActions.ifActions.add(actionAndFlags);
+            break;
+        case ActionCondition::UnlessFrameURL:
+            m_rootFrameURLActions.unlessActions.append(actionAndFlags);
+            break;
+        }
+    }
+    for (auto& entry : m_rootActionsWithoutConditionByFlags)
+        entry.second.shrinkToFit();
+    m_rootActionsWithoutConditionByFlags.shrinkToFit();
+    m_rootTopURLActions.unlessActions.shrinkToFit();
+    m_rootFrameURLActions.unlessActions.shrinkToFit();
 
     if (shouldCompileCSS == ShouldCompileCSS::Yes)
         compileGlobalDisplayNoneStyleSheet();
+    else {
+        // Without CSS, css-display-none actions do nothing, so there is no need to deserialize them on every load.
+        auto serializedActions = m_compiledExtension->serializedActions();
+        m_universalActions.removeAllMatching([&](uint32_t location) {
+            auto serializedActionSize = serializedActions.size();
+            RELEASE_ASSERT(location < serializedActionSize, location, serializedActionSize);
+            return serializedActions[location] == WTF::alternativeIndexV<CSSDisplayNoneSelectorAction, ActionData>;
+        });
+    }
     m_universalActions.shrinkToFit();
 }
 
-DFABytecodeInterpreter::Actions ContentExtension::interpretURLFilters(const String& url, ResourceFlags flags) const
+Vector<uint32_t> ContentExtension::matchingActionLocations(const String& url, const URL& topURL, const URL& frameURL, ResourceFlags flags) const
 {
-    return m_urlFiltersInterpreter.interpret(url, flags);
+    auto actions = m_urlFiltersInterpreter.interpret(url, flags);
+
+    const CachedURLActions* topURLActions = nullptr;
+    auto topURLActionsForLoad = [&] -> const CachedURLActions& {
+        if (!topURLActions)
+            topURLActions = &cachedURLActions(m_topURLActionsCache, m_compiledExtension->topURLFiltersBytecode(), m_rootTopURLActions, topURL);
+        return *topURLActions;
+    };
+    const CachedURLActions* frameURLActions = nullptr;
+    auto frameURLActionsForLoad = [&] -> const CachedURLActions& {
+        if (!frameURLActions)
+            frameURLActions = &cachedURLActions(m_frameURLActionsCache, m_compiledExtension->frameURLFiltersBytecode(), m_rootFrameURLActions, frameURL);
+        return *frameURLActions;
+    };
+
+    Vector<uint32_t> locations;
+    locations.reserveInitialCapacity(actions.size() + m_universalActions.size());
+
+    for (uint64_t actionAndFlags : actions) {
+        bool conditionHolds = [&] {
+            switch (static_cast<ActionCondition>((actionAndFlags >> 32) & ActionConditionMask)) {
+            case ActionCondition::None:
+                return true;
+            case ActionCondition::IfTopURL:
+                return topURLActionsForLoad().actions.contains(actionAndFlags);
+            case ActionCondition::UnlessTopURL:
+                return !topURLActionsForLoad().actions.contains(actionAndFlags);
+            case ActionCondition::IfFrameURL:
+                return frameURLActionsForLoad().actions.contains(actionAndFlags);
+            case ActionCondition::UnlessFrameURL:
+                return !frameURLActionsForLoad().actions.contains(actionAndFlags);
+            }
+            ASSERT_NOT_REACHED();
+            return false;
+        }();
+        if (conditionHolds)
+            locations.append(static_cast<uint32_t>(actionAndFlags));
+    }
+
+    for (auto& [flagsToCheck, actionLocations] : m_rootActionsWithoutConditionByFlags) {
+        if (DFABytecodeInterpreter::flagsMatch(flagsToCheck, flags))
+            locations.appendVector(actionLocations);
+    }
+
+    auto appendRootConditionActions = [&](const CachedURLActions& cachedActions) {
+        for (uint64_t actionAndFlags : cachedActions.rootActions) {
+            if (DFABytecodeInterpreter::flagsMatch(actionAndFlags >> 32, flags))
+                locations.append(static_cast<uint32_t>(actionAndFlags));
+        }
+    };
+    if (!m_rootTopURLActions.isEmpty())
+        appendRootConditionActions(topURLActionsForLoad());
+    if (!m_rootFrameURLActions.isEmpty())
+        appendRootConditionActions(frameURLActionsForLoad());
+
+    locations.appendVector(m_universalActions);
+
+    // Rules that share an action can reach it through more than one path, for example a universal rule and a URL-specific one.
+    std::ranges::sort(locations);
+    removeRepeatedElements(locations);
+    return locations;
 }
 
 uint32_t ContentExtension::findFirstIgnoreRule() const
@@ -94,7 +200,7 @@ void ContentExtension::compileGlobalDisplayNoneStyleSheet()
     };
 
     StringBuilder css;
-    for (uint64_t universalActionLocation : m_universalActions) {
+    for (uint32_t universalActionLocation : m_universalActions) {
         if (inGlobalDisplayNoneStyleSheet(universalActionLocation)) {
             if (!css.isEmpty())
                 css.append(',');
@@ -119,50 +225,52 @@ void ContentExtension::compileGlobalDisplayNoneStyleSheet()
     m_universalActions.removeAllMatching(inGlobalDisplayNoneStyleSheet);
 }
 
-void ContentExtension::populateTopURLActionCacheIfNeeded(const URL& topURL) const
+auto ContentExtension::cachedURLActions(URLActionsCache& cache, std::span<const uint8_t> bytecode, const RootConditionActions& rootConditionActions, const URL& url) const -> const CachedURLActions&
 {
-    if (m_cachedTopURL == topURL)
-        return;
+    auto index = cache.findIf([&](auto& entry) {
+        return entry.url == url;
+    });
+    if (index != notFound) {
+        // Keep the most recently used entry first.
+        if (index) {
+            auto entry = WTF::move(cache[index]);
+            cache.removeAt(index);
+            cache.insert(0, WTF::move(entry));
+        }
+        return cache[0];
+    }
 
-    DFABytecodeInterpreter interpreter(m_compiledExtension->topURLFiltersBytecode());
-    auto topURLActions = interpreter.interpret(topURL.string(), AllResourceFlags);
+    // Every rule with a top URL or frame URL condition has flags, so these DFAs only have
+    // TestFlagsAndAppendAction instructions, and interpreting with all flags finds all matches.
+    // A null URL matches no condition.
+    DFABytecodeInterpreter::Actions actions;
+    if (!url.isNull()) {
+        DFABytecodeInterpreter interpreter(bytecode);
+        actions = interpreter.interpret(url.string(), AllResourceFlags);
+        ASSERT(interpreter.rootActions().withoutFlags.isEmpty());
+    }
 
-    m_cachedTopURLActions.clear();
-    for (uint64_t action : topURLActions)
-        m_cachedTopURLActions.add(action);
-    for (uint64_t action : interpreter.actionsMatchingEverything())
-        m_cachedTopURLActions.add(action);
+    Vector<uint64_t> rootActions;
+    if (actions.size() < rootConditionActions.ifActions.size()) {
+        for (uint64_t action : actions) {
+            if (rootConditionActions.ifActions.contains(action))
+                rootActions.append(action);
+        }
+    } else {
+        for (uint64_t action : rootConditionActions.ifActions) {
+            if (actions.contains(action))
+                rootActions.append(action);
+        }
+    }
+    for (uint64_t action : rootConditionActions.unlessActions) {
+        if (!actions.contains(action))
+            rootActions.append(action);
+    }
 
-    m_cachedTopURL = topURL;
-}
-
-void ContentExtension::populateFrameURLActionCacheIfNeeded(const URL& frameURL) const
-{
-    if (m_cachedFrameURL == frameURL)
-        return;
-
-    DFABytecodeInterpreter interpreter(m_compiledExtension->frameURLFiltersBytecode());
-    auto frameURLActions = interpreter.interpret(frameURL.string(), AllResourceFlags);
-
-    m_cachedFrameURLActions.clear();
-    for (uint64_t action : frameURLActions)
-        m_cachedFrameURLActions.add(action);
-    for (uint64_t action : interpreter.actionsMatchingEverything())
-        m_cachedFrameURLActions.add(action);
-
-    m_cachedFrameURL = frameURL;
-}
-
-const DFABytecodeInterpreter::Actions& ContentExtension::topURLActions(const URL& topURL) const
-{
-    populateTopURLActionCacheIfNeeded(topURL);
-    return m_cachedTopURLActions;
-}
-
-const DFABytecodeInterpreter::Actions& ContentExtension::frameURLActions(const URL& frameURL) const
-{
-    populateFrameURLActionCacheIfNeeded(frameURL);
-    return m_cachedFrameURLActions;
+    if (cache.size() == urlActionsCacheSize)
+        cache.removeLast();
+    cache.insert(0, { url, WTF::move(actions), WTF::move(rootActions) });
+    return cache[0];
 }
 
 } // namespace WebCore::ContentExtensions

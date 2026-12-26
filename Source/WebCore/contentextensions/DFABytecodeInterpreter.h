@@ -39,7 +39,10 @@ class DFABytecodeInterpreter {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(DFABytecodeInterpreter, WEBCORE_EXPORT);
 public:
     enum class EnableResumeCache : bool { No, Yes };
-    WEBCORE_EXPORT DFABytecodeInterpreter(std::span<const uint8_t> bytecode, EnableResumeCache = EnableResumeCache::No);
+    // With SkipRootActions::Yes, interpret() leaves out every action on the first DFA's root.
+    // The caller gets them once from rootActions() and applies them itself.
+    enum class SkipRootActions : bool { No, Yes };
+    WEBCORE_EXPORT DFABytecodeInterpreter(std::span<const uint8_t> bytecode, EnableResumeCache = EnableResumeCache::No, SkipRootActions = SkipRootActions::No);
 
     using Actions = HashSet<uint64_t>;
 
@@ -55,10 +58,33 @@ public:
     };
     using ResumeSlots = Vector<ResumeSlot, 4>;
 
+    // The actions on the first DFA's root come from rules whose url-filter matches every URL.
+    struct RootActions {
+        Vector<uint64_t> withoutFlags;
+        Vector<uint64_t> withFlags; // (flags << 32) | action location
+    };
+
     WEBCORE_EXPORT Actions interpret(const String&, ResourceFlags);
-    WEBCORE_EXPORT Actions actionsMatchingEverything();
+    WEBCORE_EXPORT RootActions rootActions() const;
+
+    NODELETE static bool flagsMatch(ResourceFlags flagsToCheck, ResourceFlags loadFlags)
+    {
+        ResourceFlags loadTypeFlags = flagsToCheck & LoadTypeMask;
+        ResourceFlags loadContextFlags = flagsToCheck & LoadContextMask;
+        ResourceFlags resourceTypeFlags = flagsToCheck & ResourceTypeMask;
+        ResourceFlags requestMethodFlags = flagsToCheck & RequestMethodMask;
+
+        bool loadTypeMatches = loadTypeFlags ? (loadTypeFlags & loadFlags) : true;
+        bool loadContextMatches = loadContextFlags ? (loadContextFlags & loadFlags) : true;
+        bool resourceTypeMatches = resourceTypeFlags ? (resourceTypeFlags & loadFlags) : true;
+        ResourceFlags requestMethod = loadFlags & RequestMethodMask;
+        bool requestMethodMatches = requestMethodFlags ? (requestMethodFlags == requestMethod || requestMethod == RequestMethodMask) : true;
+
+        return loadTypeMatches && loadContextMatches && resourceTypeMatches && requestMethodMatches;
+    }
 
 private:
+    uint32_t endOfRootActions() const;
     void interpretAppendAction(unsigned& programCounter, Actions&);
     void interpretTestFlagsAndAppendAction(unsigned& programCounter, ResourceFlags, Actions&);
 
@@ -67,6 +93,7 @@ private:
 
     const std::span<const uint8_t> m_bytecode;
     const std::unique_ptr<ResumeSlots> m_resumeCache;
+    const std::optional<uint32_t> m_endOfRootActions;
 };
 
 } // namespace WebCore::ContentExtensions

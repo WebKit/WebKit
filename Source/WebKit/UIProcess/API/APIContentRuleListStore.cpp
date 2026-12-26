@@ -271,12 +271,13 @@ static bool validateContentRuleListActionsMatchingEverything(const WTF::String& 
         return false;
 
     WebCore::ContentExtensions::DFABytecodeInterpreter interpreter(fileData.span().subspan(urlFiltersOffset, metaData.urlFiltersBytecodeSize));
-    auto universalActions = copyToVector(interpreter.actionsMatchingEverything());
-    for (uint64_t universalActionLocation : universalActions) {
-        if (universalActionLocation >= metaData.actionsSize) {
-            LOG_WITH_STREAM(ContentRuleLists, stream << "Universal action has location outside range of serialized actions. The compiled extension may be corrupted: "_s << path);
-            return false;
-        }
+    auto rootActions = interpreter.rootActions();
+    auto isOutOfRange = [&](uint64_t actionAndFlags) {
+        return static_cast<uint32_t>(actionAndFlags) >= metaData.actionsSize;
+    };
+    if (std::ranges::any_of(rootActions.withoutFlags, isOutOfRange) || std::ranges::any_of(rootActions.withFlags, isOutOfRange)) {
+        LOG_WITH_STREAM(ContentRuleLists, stream << "Universal action has location outside range of serialized actions. The compiled extension may be corrupted: "_s << path);
+        return false;
     }
     return true;
 }
