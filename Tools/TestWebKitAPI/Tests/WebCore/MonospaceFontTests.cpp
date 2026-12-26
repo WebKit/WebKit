@@ -26,7 +26,7 @@
 #include "config.h"
 
 #include <JavaScriptCore/InitializeThreading.h>
-#include <WebCore/ComplexTextController.h>
+#include <WebCore/FontCascade.h>
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>

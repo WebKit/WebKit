@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include <WebCore/TextShaper.h>
+#include "TextShaper.h"
 #include <span>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/RefPtr.h>

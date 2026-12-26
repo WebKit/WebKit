@@ -24,7 +24,7 @@
 #include "config.h"
 #include "FontCascade.h"
 
-#include "ComplexTextController.h"
+#include "ComplexTextBuilder.h"
 #include "FloatRect.h"
 #include "FontCache.h"
 #include "FontCascadeCache.h"
@@ -203,7 +203,7 @@ ShapedText FontCascade::layoutText(const TextRun& run, unsigned from, unsigned t
         }
     }
 
-    auto shapedText = codePathForShaping(run) == CodePath::Complex ? layoutComplexText(run, forTextEmphasis) : layoutSimpleText(run, forTextEmphasis);
+    auto shapedText = layoutTextWithoutCache(run, forTextEmphasis);
     if (isWholeRun)
         return shapedText;
     return shapedText.subrange(from, to - from);
@@ -266,12 +266,8 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
 
 float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
-    if (codePathToUse == CodePath::Complex) {
-        ComplexTextController controller(*this, run, true);
-        if (glyphOverflow)
-            controller.expandGlyphOverflow(*glyphOverflow);
-        return controller.totalAdvance().width();
-    }
+    if (codePathToUse == CodePath::Complex)
+        return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Natural, ForTextEmphasis::No, glyphOverflow).width;
 
     WidthIterator it(*this, run, glyphOverflow);
     GlyphBuffer glyphBuffer;
@@ -894,6 +890,13 @@ float FontCascade::floatEmphasisMarkHeight(const AtomString& mark) const
     return { };
 }
 
+ShapedText FontCascade::layoutTextWithoutCache(const TextRun& run, ForTextEmphasis forTextEmphasis) const
+{
+    if (codePathForShaping(run) == CodePath::Complex)
+        return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Run, forTextEmphasis);
+    return layoutSimpleText(run, forTextEmphasis);
+}
+
 ShapedText FontCascade::layoutSimpleText(const TextRun& run, ForTextEmphasis forTextEmphasis) const
 {
     ShapedText result {
@@ -915,38 +918,6 @@ ShapedText FontCascade::layoutSimpleText(const TextRun& run, ForTextEmphasis for
     // but we need to return the results in visual order.
     if (run.rtl())
         result.glyphBuffer.reverse(0, result.glyphBuffer.size());
-
-    return result;
-}
-
-ShapedText FontCascade::layoutComplexText(const TextRun& run, ForTextEmphasis forTextEmphasis) const
-{
-    ShapedText result {
-        .textLength = run.length(),
-        .direction = run.direction(),
-    };
-
-    ComplexTextController controller(*this, run, false, forTextEmphasis == ForTextEmphasis::Yes);
-    controller.advance(run.length(), &result.glyphBuffer, &result.layoutAdvancesIfDifferent);
-
-    if (result.glyphBuffer.isEmpty())
-        return result;
-
-    result.width = controller.runWidthSoFar();
-    if (std::ranges::equal(result.layoutAdvancesIfDifferent, result.glyphBuffer.advances(), { }, { }, [](auto advance) { return WebCore::width(advance); }))
-        result.layoutAdvancesIfDifferent.clear();
-
-    if (run.rtl()) {
-        // Exploit the fact that the sum of the paint advances is equal to
-        // the sum of the layout advances.
-        FloatSize initialAdvance = controller.totalAdvance();
-        for (unsigned i = 0; i < result.glyphBuffer.size(); ++i)
-            initialAdvance -= WebCore::size(result.glyphBuffer.advanceAt(i));
-        // FIXME: Shouldn't we subtract the other initial advance?
-        result.glyphBuffer.reverse(0, result.glyphBuffer.size());
-        result.layoutAdvancesIfDifferent.reverse();
-        result.glyphBuffer.setInitialAdvance(makeGlyphBufferAdvance(initialAdvance));
-    }
 
     return result;
 }

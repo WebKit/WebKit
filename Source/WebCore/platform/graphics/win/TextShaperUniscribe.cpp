@@ -148,7 +148,7 @@ static Vector<unsigned, 64> stringIndicesFromClusters(const Vector<WORD>& cluste
         auto endStringIndex = stringIndex;
         auto endGlyphIterator = !finish ? stringIndicesRange.fromIndex(clusters[endStringIndex]) : stringIndicesRange.end();
 
-        // ComplexTextController::adjustGlyphsAndAdvances replaces glyphs pointing to space characters with space glyphs.
+        // ComplexTextBuilder::buildFromGlyphRuns() replaces glyphs pointing to space characters with space glyphs.
         // stringIndices should point to non-space characters if available.
         auto targetStringIndex = startStringIndex;
         for (auto s = startStringIndex; s < endStringIndex; s++) {

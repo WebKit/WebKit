@@ -942,7 +942,7 @@
 				WebCore/cocoa/WebCoreNSURLSession.mm,
 				WebCore/cocoa/XMLParsing.mm,
 				WebCore/ColorTests.cpp,
-				WebCore/ComplexTextController.cpp,
+				WebCore/ComplexTextBuilder.cpp,
 				WebCore/ContentExtensions.cpp,
 				WebCore/ContextMenuAction.cpp,
 				WebCore/CookieJar.cpp,
