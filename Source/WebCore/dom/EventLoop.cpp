@@ -337,7 +337,7 @@ void EventLoop::run(JSC::VM& vm, std::optional<ApproximateTime> deadline)
         for (auto& task : tasks) {
             {
                 CheckedPtr group = task->group();
-                if (!group || group->isStoppedPermanently())
+                if (!group || group->isStoppedPermanently() || shouldDiscardTasks())
                     continue;
 
                 hasReachedDeadline = hasReachedDeadline || (deadline && ApproximateTime::now() > *deadline);
