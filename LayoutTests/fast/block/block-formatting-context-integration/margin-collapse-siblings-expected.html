@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<style>
+.root { position: relative; width: 300px; background: lightgray; }
+.root div { position: absolute; left: 0; width: 300px; height: 10px; background: rgba(0, 128, 0, 0.3); }
+</style>
+<!-- Collapsed sibling margins as explicit offsets. -->
+<div class="root" style="height: 125px">
+  <div style="top: 0"></div>
+  <div style="top: 40px"></div>
+  <div style="top: 60px"></div>
+  <div style="top: 50px"></div>
+  <div style="top: 90px"></div>
+  <div style="top: 115px"></div>
+</div>
+<div style="height: 20px"></div>
+<div class="root" style="height: 65px">
+  <div style="top: 15px"></div>
+</div>
+<div class="root" style="height: 0; padding: 7px; border: 3px solid">
+  <div style="top: -8px; left: 7px"></div>
+</div>

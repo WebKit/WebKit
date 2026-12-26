@@ -35,6 +35,7 @@ struct RenderTreePageSettings {
     bool animatedImageAsyncDecodingEnabled { false };
     bool appleMailPaginationQuirkEnabled { false };
     bool backgroundShouldExtendBeyondPage { false };
+    bool blockFormattingContextIntegrationEnabled { false };
     bool caretBrowsingEnabled { false };
     bool coreMathMLDeprecateLegacyMathvariant { false };
     bool coreMathMLEnabled { false };

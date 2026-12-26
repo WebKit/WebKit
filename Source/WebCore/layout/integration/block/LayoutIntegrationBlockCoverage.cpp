@@ -1,0 +1,167 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#include "config.h"
+#include "LayoutIntegrationBlockCoverage.h"
+
+#include "HTMLButtonElement.h"
+#include "HTMLInputElement.h"
+#include "HTMLLegendElement.h"
+#include "HTMLSelectElement.h"
+#include "HTMLTextAreaElement.h"
+#include "LocalFrameViewInlines.h"
+#include "LocalFrameViewLayoutContext.h"
+#include "RenderBlockFlow.h"
+#include "RenderElementStyleInlines.h"
+#include "RenderLayoutState.h"
+#include "RenderObjectDocument.h"
+#include "RenderObjectInlines.h"
+#include "RenderView.h"
+#include "StyleComputedStyle+GettersInlines.h"
+
+namespace WebCore {
+namespace LayoutIntegration {
+
+enum class BlockAvoidanceReason : uint8_t {
+    BlockFormattingContextIntegrationDisabled,
+    NotABlockFormattingContextRoot,
+    RootHasUnsupportedRenderer,
+    RootIsFlexOrGridItem,
+    RootHasInlineContent,
+    RootHasUnsupportedWritingMode,
+    RootIsInQuirksModeDocument,
+    RootIsPaginated,
+    RootIsInLineClampContext,
+    RootIsInTextBoxTrimContext,
+    RootHasUnsupportedStyle,
+    ContentHasFloat,
+    ContentHasOutOfFlowBox,
+    ContentHasUnsupportedRenderer,
+    ContentHasFormattingContextRoot,
+    ContentHasLayer,
+    ContentHasInlineContent,
+    ContentHasUnsupportedSize,
+    ContentHasUnsupportedStyle
+};
+
+// The -webkit-left, -webkit-right and -webkit-center values of text-align move block-level children too (RenderBox::computeInlineDirectionMargins).
+static bool alignsBlockLevelChildren(const Style::ComputedStyle& style)
+{
+    auto textAlign = style.textAlign();
+    return textAlign == Style::TextAlign::WebKitLeft || textAlign == Style::TextAlign::WebKitRight || textAlign == Style::TextAlign::WebKitCenter;
+}
+
+static std::optional<BlockAvoidanceReason> rootAvoidanceReason(const RenderBlockFlow& root)
+{
+    if (!root.pageSettings().blockFormattingContextIntegrationEnabled)
+        return BlockAvoidanceReason::BlockFormattingContextIntegrationDisabled;
+    if (!root.createsNewFormattingContext())
+        return BlockAvoidanceReason::NotABlockFormattingContextRoot;
+    // Not the view, list items, table cells and captions, multi-column flows, fieldsets or form controls, which lay out their content their own
+    // way, nor marquees, whose children fit their content (RenderBox::sizesLogicalWidthToFitContent).
+    if (root.type() != RenderObject::Type::BlockFlow || root.isFieldset() || root.isHTMLMarquee())
+        return BlockAvoidanceReason::RootHasUnsupportedRenderer;
+    if (root.isFlexItemIncludingDeprecated() || root.isGridItem())
+        return BlockAvoidanceReason::RootIsFlexOrGridItem;
+    if (root.childrenInline())
+        return BlockAvoidanceReason::RootHasInlineContent;
+    if (!root.writingMode().isHorizontal())
+        return BlockAvoidanceReason::RootHasUnsupportedWritingMode;
+    if (root.documentState().inQuirksMode())
+        return BlockAvoidanceReason::RootIsInQuirksModeDocument;
+    CheckedRef layoutContext = root.view().frameView().layoutContext();
+    if (auto* layoutState = layoutContext->layoutState()) {
+        if (layoutState->isPaginated())
+            return BlockAvoidanceReason::RootIsPaginated;
+        if (layoutState->lineClamp() || layoutState->legacyLineClamp())
+            return BlockAvoidanceReason::RootIsInLineClampContext;
+    }
+    if (root.enclosingFragmentedFlow())
+        return BlockAvoidanceReason::RootIsPaginated;
+    CheckedRef style = root.style();
+    if (layoutContext->textBoxTrim() || style->textBoxTrim() != TextBoxTrim::None)
+        return BlockAvoidanceReason::RootIsInTextBoxTrimContext;
+    if (style->specifiesColumns() || root.multiColumnFlow() || !style->alignContent().isNormal() || !style->marginTrim().isNone()
+        || style->scrollbarGutter().isStableBothEdges() || alignsBlockLevelChildren(style.get()))
+        return BlockAvoidanceReason::RootHasUnsupportedStyle;
+    return { };
+}
+
+static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderElement& renderer)
+{
+    if (renderer.isFloating())
+        return BlockAvoidanceReason::ContentHasFloat;
+    if (renderer.isOutOfFlowPositioned())
+        return BlockAvoidanceReason::ContentHasOutOfFlowBox;
+    CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(renderer);
+    if (!blockContainer || blockContainer->type() != RenderObject::Type::BlockFlow)
+        return BlockAvoidanceReason::ContentHasUnsupportedRenderer;
+    // Form controls and legends treat an auto inline size as fit-content (RenderBox::sizesLogicalWidthToFitContent).
+    if (isAnyOf<HTMLButtonElement, HTMLInputElement, HTMLLegendElement, HTMLSelectElement, HTMLTextAreaElement>(blockContainer->element()))
+        return BlockAvoidanceReason::ContentHasUnsupportedRenderer;
+    if (blockContainer->createsNewFormattingContext())
+        return BlockAvoidanceReason::ContentHasFormattingContextRoot;
+    if (blockContainer->hasLayer())
+        return BlockAvoidanceReason::ContentHasLayer;
+    if (blockContainer->childrenInline() && blockContainer->firstChild())
+        return BlockAvoidanceReason::ContentHasInlineContent;
+
+    CheckedRef style = blockContainer->style();
+    auto isFixedOrAuto = [](auto& size) {
+        return (size.isFixed() || size.isAuto()) && !size.isCalcSize();
+    };
+    if (!isFixedOrAuto(style->logicalWidth()) || !isFixedOrAuto(style->logicalHeight()) || !style->logicalMinWidth().isAuto() || !style->logicalMinHeight().isAuto()
+        || !style->logicalMaxWidth().isNone() || !style->logicalMaxHeight().isNone() || style->aspectRatio().hasRatio() || blockContainer->shouldApplySizeContainment())
+        return BlockAvoidanceReason::ContentHasUnsupportedSize;
+    // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
+    if (style->clear() != Clear::None || !style->marginTrim().isNone() || alignsBlockLevelChildren(style.get()) || blockContainer->hasLineIfEmpty())
+        return BlockAvoidanceReason::ContentHasUnsupportedStyle;
+    CheckedRef parentStyle = blockContainer->parent()->style();
+    if (!style->justifySelf().resolve(parentStyle.ptr()).isNormalStretchOrLegacy())
+        return BlockAvoidanceReason::ContentHasUnsupportedStyle;
+    return { };
+}
+
+static std::optional<BlockAvoidanceReason> blockLayoutAvoidanceReason(const RenderBlockFlow& root)
+{
+    if (auto reason = rootAvoidanceReason(root))
+        return reason;
+    for (CheckedPtr descendant = root.firstChild(); descendant; descendant = descendant->nextInPreOrder(&root)) {
+        CheckedPtr renderer = dynamicDowncast<RenderElement>(*descendant);
+        if (!renderer)
+            continue;
+        if (auto reason = contentAvoidanceReason(*renderer))
+            return reason;
+    }
+    return { };
+}
+
+bool canUseForBlockLayout(const RenderBlockFlow& root)
+{
+    return !blockLayoutAvoidanceReason(root);
+}
+
+} // namespace LayoutIntegration
+} // namespace WebCore

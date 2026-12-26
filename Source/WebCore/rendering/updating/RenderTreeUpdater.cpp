@@ -794,6 +794,7 @@ RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
         .animatedImageAsyncDecodingEnabled = settings.animatedImageAsyncDecodingEnabled(),
         .appleMailPaginationQuirkEnabled = settings.appleMailPaginationQuirkEnabled(),
         .backgroundShouldExtendBeyondPage = settings.backgroundShouldExtendBeyondPage(),
+        .blockFormattingContextIntegrationEnabled = settings.blockFormattingContextIntegrationEnabled(),
         .caretBrowsingEnabled = settings.caretBrowsingEnabled(),
         .coreMathMLDeprecateLegacyMathvariant = settings.coreMathMLDeprecateLegacyMathvariant(),
         .coreMathMLEnabled = settings.coreMathMLEnabled(),
