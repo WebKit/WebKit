@@ -50,6 +50,7 @@ private:
     explicit WorkerEventLoop(WorkerOrWorkletGlobalScope&);
 
     void scheduleToRun() final;
+    bool shouldDiscardTasks() const final;
     bool isContextThread() const;
     MicrotaskQueue& microtaskQueue() final;
 

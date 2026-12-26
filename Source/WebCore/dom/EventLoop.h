@@ -148,6 +148,8 @@ protected:
     bool hasTasksForFullyActiveDocument() const;
 
 private:
+    // Checked before each task, so that a task can keep the ones after it in the same batch from running.
+    virtual bool shouldDiscardTasks() const { return false; }
     virtual void scheduleToRun() = 0;
     virtual bool isContextThread() const = 0;
 

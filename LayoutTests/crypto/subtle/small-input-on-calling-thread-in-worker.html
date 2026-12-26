@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+function startWorker(t, body)
+{
+    const url = URL.createObjectURL(new Blob([`(${body})();`]));
+    const worker = new Worker(url);
+    t.add_cleanup(() => { worker.terminate(); URL.revokeObjectURL(url); });
+    return worker;
+}
+
+promise_test(async t => {
+    const worker = startWorker(t, () => {
+        crypto.subtle.digest("SHA-256", new Uint8Array(64 * 1024 * 1024)).then(() => postMessage("large"));
+        crypto.subtle.digest("SHA-256", new Uint8Array(64)).then(() => postMessage("small"));
+    });
+    const order = [];
+    await new Promise(resolve => { worker.onmessage = event => { order.push(event.data); if (order.length == 2) resolve(); }; });
+    assert_array_equals(order, ["small", "large"]);
+}, "A small digest in a worker does not wait for a large one");
+
+promise_test(async t => {
+    const messages = [];
+    const worker = startWorker(t, () => {
+        crypto.subtle.digest("SHA-256", new Uint8Array(64)).then(() => {
+            postMessage("closing");
+            close();
+            // Fulfilling a promise with an ArrayBuffer looks up its "then" property.
+            Object.defineProperty(ArrayBuffer.prototype, "then", { get() { postMessage("script ran after close()"); } });
+        });
+        crypto.subtle.digest("SHA-256", new Uint8Array(64));
+        new PerformanceObserver(() => postMessage("observer ran after close()")).observe({ type: "mark" });
+        performance.mark("queued after the digests");
+    });
+    await new Promise(resolve => {
+        worker.onmessage = event => {
+            messages.push(event.data);
+            setTimeout(resolve, 100);
+        };
+    });
+    assert_array_equals(messages, ["closing"]);
+}, "Tasks queued behind a digest that calls close() do not run");
+</script>
+</body>
+</html>

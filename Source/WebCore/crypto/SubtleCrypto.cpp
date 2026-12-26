@@ -78,6 +78,7 @@
 #include <JavaScriptCore/JSString.h>
 #include <JavaScriptCore/ObjectConstructor.h>
 #include <wtf/Borrow.h>
+#include <wtf/MainThread.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -609,16 +610,18 @@ void SubtleCrypto::addAuthenticatedEncryptionWarningIfNecessary(CryptoAlgorithmI
 // the pending operations in parallel with the calling thread.
 std::optional<size_t> SubtleCrypto::maximumInputSizeForCallingThread() const
 {
+    // FIXME: A chain of tasks on the main thread starves JavaScriptCore's timers in GTK, and with them promises such as
+    // that of WebAssembly.compile(). Service workers that run on the main thread have the same problem in GTK and WPE.
 #if PLATFORM(GTK)
-    // FIXME: GTK runs JavaScriptCore's timers only while no event loop task is ready. A page that awaits one
-    // operation after another would starve them, and with them promises such as that of WebAssembly.compile().
-    return std::nullopt;
+    if (isMainThread())
+        return std::nullopt;
 #else
-    // FIXME: Allow this in workers too once tasks that queue more tasks no longer starve their timers: https://bugs.webkit.org/show_bug.cgi?id=327531
-    if (!scriptExecutionContext()->isDocument() || m_pendingPromises.size() > 4)
+    if (isMainThread() && !scriptExecutionContext()->isDocument())
+        return std::nullopt;
+#endif
+    if (m_pendingPromises.size() > 4)
         return std::nullopt;
     return m_pendingPromises.size() == 1 ? 16 * KB : 4 * KB;
-#endif
 }
 
 // MARK: - Exposed functions.
