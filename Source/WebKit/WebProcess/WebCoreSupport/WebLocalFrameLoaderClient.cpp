@@ -2126,6 +2126,11 @@ void WebLocalFrameLoaderClient::dispatchDidClearWindowObjectInWorld(DOMWrapperWo
         IPCTestingAPI::inject(*webPage, m_frame.get(), world);
 #endif
 
+#if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
+    if (RefPtr extensionControllerProxy = webPage->webExtensionControllerProxy())
+        extensionControllerProxy->globalObjectIsAvailableForFrame(*webPage, m_frame, world);
+#endif
+
     webPage->injectedBundleLoaderClient().didClearWindowObjectForFrame(*webPage, m_frame, world);
 
     RefPtr automationSessionProxy = WebProcess::singleton().automationSessionProxy();
@@ -2175,7 +2180,7 @@ void WebLocalFrameLoaderClient::willInjectUserScript(DOMWrapperWorld& world)
 
 #if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
     if (RefPtr extensionControllerProxy = webPage->webExtensionControllerProxy())
-        extensionControllerProxy->globalObjectIsAvailableForFrame(*webPage, m_frame, world);
+        extensionControllerProxy->globalObjectIsAvailableForFrame(*webPage, m_frame, world, WebExtensionControllerProxy::CreateGlobalObject::Yes);
 #endif
 
     webPage->injectedBundleLoaderClient().willInjectUserScriptForFrame(*webPage, m_frame, world);

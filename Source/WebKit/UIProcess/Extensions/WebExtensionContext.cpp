@@ -2107,6 +2107,78 @@ void WebExtensionContext::wakeUpBackgroundContentIfNecessaryToFireEvents(EventLi
     wakeUpBackgroundContentIfNecessary(WTF::move(completionHandler));
 }
 
+bool WebExtensionContext::hasEventListeners(std::initializer_list<WebExtensionEventListenerType> types, WebExtensionContentWorldType contentWorldType) const
+{
+    if (!isLoaded())
+        return false;
+
+    RefPtr extension = m_extension;
+    if (extension->hasBackgroundContent()) {
+        if (extension->backgroundContentIsPersistent()) {
+            if (!m_backgroundContentIsLoaded && !m_backgroundContentLoadError)
+                return true;
+        } else {
+            if (m_backgroundContentEventListeners.isEmpty() && !m_backgroundContentHasLoadedOnce && !m_backgroundContentLoadError)
+                return true;
+
+            for (auto type : types) {
+                if (m_backgroundContentEventListeners.contains(type))
+                    return true;
+            }
+        }
+    }
+
+    auto hasLiveListenerInWorld = [&](WebExtensionEventListenerType type, WebExtensionContentWorldType world) {
+        auto iterator = m_eventListenerFrames.find({ type, world });
+        return iterator != m_eventListenerFrames.end() && !iterator->value.computeIsEmpty();
+    };
+
+    for (auto type : types) {
+        if (hasLiveListenerInWorld(type, contentWorldType))
+            return true;
+#if ENABLE(INSPECTOR_EXTENSIONS)
+        if (contentWorldType == WebExtensionContentWorldType::Main && hasLiveListenerInWorld(type, WebExtensionContentWorldType::Inspector))
+            return true;
+        if (contentWorldType == WebExtensionContentWorldType::Inspector && hasLiveListenerInWorld(type, WebExtensionContentWorldType::Main))
+            return true;
+#endif
+    }
+
+    return false;
+}
+
+bool WebExtensionContext::hasWebRequestEventListeners()
+{
+    if (!isLoaded() || !hasPermission(WebExtensionPermission::webRequest()))
+        return false;
+
+    return hasEventListeners({
+        WebExtensionEventListenerType::WebRequestOnAuthRequired,
+        WebExtensionEventListenerType::WebRequestOnBeforeRedirect,
+        WebExtensionEventListenerType::WebRequestOnBeforeRequest,
+        WebExtensionEventListenerType::WebRequestOnBeforeSendHeaders,
+        WebExtensionEventListenerType::WebRequestOnCompleted,
+        WebExtensionEventListenerType::WebRequestOnErrorOccurred,
+        WebExtensionEventListenerType::WebRequestOnHeadersReceived,
+        WebExtensionEventListenerType::WebRequestOnResponseStarted,
+        WebExtensionEventListenerType::WebRequestOnSendHeaders,
+    });
+}
+
+bool WebExtensionContext::hasWebNavigationEventListeners()
+{
+    if (!isLoaded() || !hasPermission(WebExtensionPermission::webNavigation()))
+        return false;
+
+    return hasEventListeners({
+        WebExtensionEventListenerType::WebNavigationOnBeforeNavigate,
+        WebExtensionEventListenerType::WebNavigationOnCommitted,
+        WebExtensionEventListenerType::WebNavigationOnCompleted,
+        WebExtensionEventListenerType::WebNavigationOnDOMContentLoaded,
+        WebExtensionEventListenerType::WebNavigationOnErrorOccurred,
+    });
+}
+
 #if ENABLE(INSPECTOR_EXTENSIONS)
 URL WebExtensionContext::inspectorBackgroundPageURL() const
 {

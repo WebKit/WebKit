@@ -376,19 +376,27 @@ double WebExtension::manifestVersion()
 
 RefPtr<API::Data> WebExtension::serializeManifest()
 {
+    if (m_serializedManifest)
+        return m_serializedManifest;
+
     Ref manifestJSON = m_manifestJSON;
     if (!manifestJSON)
         return nullptr;
 
-    return API::Data::create(utf8Bytes(manifestJSON->toJSONString()));
+    m_serializedManifest = API::Data::create(utf8Bytes(manifestJSON->toJSONString()));
+    return m_serializedManifest;
 }
 
 RefPtr<API::Data> WebExtension::serializeLocalization()
 {
+    if (m_serializedLocalization)
+        return m_serializedLocalization;
+
     if (!m_localization || !m_localization->localizationJSON())
         return nullptr;
 
-    return API::Data::create(utf8Bytes(m_localization->localizationJSON()->toJSONString()));
+    m_serializedLocalization = API::Data::create(utf8Bytes(m_localization->localizationJSON()->toJSONString()));
+    return m_serializedLocalization;
 }
 
 RefPtr<WebExtensionLocalization> WebExtension::localization()

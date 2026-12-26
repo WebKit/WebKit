@@ -126,12 +126,37 @@ WebExtensionControllerParameters WebExtensionController::parameters(const API::P
     return {
         .identifier = identifier(),
         .testingMode = inTestingMode(),
+        .hasWebRequestListeners = m_hasWebRequestListeners,
+        .hasWebNavigationListeners = m_hasWebNavigationListeners,
         .contextParameters = WTF::map(extensionContexts(), [&](auto& context) {
             bool isForThisExtension = context->isURLForThisExtension(pageConfiguration.requiredWebExtensionBaseURL());
             auto includePrivilegedIdentifier = isForThisExtension ? WebExtensionContext::IncludePrivilegedIdentifier::Yes : WebExtensionContext::IncludePrivilegedIdentifier::No;
             return context->parameters(includePrivilegedIdentifier, destinationProcess);
         })
     };
+}
+
+void WebExtensionController::updateEventListenerState()
+{
+    bool hasWebRequestListeners = false;
+    bool hasWebNavigationListeners = false;
+
+    for (Ref context : m_extensionContexts) {
+        if (!hasWebRequestListeners && context->hasWebRequestEventListeners())
+            hasWebRequestListeners = true;
+        if (!hasWebNavigationListeners && context->hasWebNavigationEventListeners())
+            hasWebNavigationListeners = true;
+        if (hasWebRequestListeners && hasWebNavigationListeners)
+            break;
+    }
+
+    if (m_hasWebRequestListeners == hasWebRequestListeners && m_hasWebNavigationListeners == hasWebNavigationListeners)
+        return;
+
+    m_hasWebRequestListeners = hasWebRequestListeners;
+    m_hasWebNavigationListeners = hasWebNavigationListeners;
+
+    sendToAllProcesses(Messages::WebExtensionControllerProxy::UpdateEventListenerState(m_hasWebRequestListeners, m_hasWebNavigationListeners), identifier());
 }
 
 WebExtensionController::WebProcessProxySet WebExtensionController::allProcesses() const
@@ -188,6 +213,8 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::load(WebExtensio
         return makeUnexpected(loadResult.error());
     }
 
+    updateEventListenerState();
+
     return true;
 }
 
@@ -205,6 +232,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::unload(WebExtens
     ASSERT(result);
 
     sendToAllProcesses(Messages::WebExtensionControllerProxy::Unload(extensionContext.identifier()), identifier());
+    updateEventListenerState();
 
     for (Ref processPool : m_processPools)
         removeContextMessageReceivers(processPool, extensionContext);
@@ -231,6 +259,8 @@ void WebExtensionController::dispatchDidLoad(WebExtensionContext& context)
 
         process->send(Messages::WebExtensionControllerProxy::Load(context.parameters(WebExtensionContext::IncludePrivilegedIdentifier::No, process)), identifier());
     }
+
+    updateEventListenerState();
 }
 
 void WebExtensionController::addPage(WebPageProxy& page)
@@ -268,6 +298,8 @@ void WebExtensionController::removePage(WebPageProxy& page)
 
     for (Ref context : m_extensionContexts)
         context->removePage(page);
+
+    updateEventListenerState();
 }
 
 void WebExtensionController::addProcessPool(WebProcessPool& processPool)

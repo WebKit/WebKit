@@ -55,6 +55,18 @@ void WebExtensionContext::addListener(WebCore::FrameIdentifier frameIdentifier, 
     auto result = m_eventListenerFrames.add({ listenerType, contentWorldType }, WeakFrameCountedSet { });
     result.iterator->value.add(*frame);
 
+    if (isWebRequestEventListener(listenerType) || isWebNavigationEventListener(listenerType)) {
+        if (RefPtr controller = extensionController())
+            controller->updateEventListenerState();
+    }
+
+#if PLATFORM(COCOA)
+    if (listenerType == WebExtensionEventListenerType::TabsOnUpdated) {
+        for (Ref tab : m_tabMap.values())
+            tab->seedReportedParametersIfNeeded();
+    }
+#endif
+
     if (!isTestEventListener(listenerType))
         return;
 
@@ -105,6 +117,11 @@ void WebExtensionContext::removeListener(WebCore::FrameIdentifier frameIdentifie
         return;
 
     m_eventListenerFrames.remove(iterator);
+
+    if (isWebRequestEventListener(listenerType) || isWebNavigationEventListener(listenerType)) {
+        if (RefPtr controller = extensionController())
+            controller->updateEventListenerState();
+    }
 
     if (!isTestEventListener(listenerType) || !hasTestEventListeners(listenerType))
         return;

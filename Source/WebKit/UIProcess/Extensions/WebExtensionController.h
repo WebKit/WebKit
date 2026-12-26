@@ -120,6 +120,10 @@ public:
     bool inTestingMode() const { return m_testingMode; }
     void setTestingMode(bool testingMode) { m_testingMode = testingMode; }
 
+    bool hasWebRequestListeners() const { return m_hasWebRequestListeners; }
+    bool hasWebNavigationListeners() const { return m_hasWebNavigationListeners; }
+    void updateEventListenerState();
+
     bool storageIsPersistent() const { return m_configuration->storageIsPersistent(); }
 
     void getDataRecords(OptionSet<WebExtensionDataType>, CompletionHandler<void(Vector<Ref<WebExtensionDataRecord>>)>&&);
@@ -296,6 +300,8 @@ private:
 #else
     bool m_testingMode : 1 { true };
 #endif
+    bool m_hasWebRequestListeners : 1 { false };
+    bool m_hasWebNavigationListeners : 1 { false };
     bool m_showingActionPopup { false };
 
     std::unique_ptr<RunLoop::Timer> m_purgeOldMatchedRulesTimer;
