@@ -51,7 +51,6 @@ public:
     static URL createInternalURL();
 
     WEBCORE_EXPORT static URL getOriginURL(const URL&);
-    static bool isSecureBlobURL(const URL&);
     WEBCORE_EXPORT static bool isInternalURL(const URL&);
 
 private:

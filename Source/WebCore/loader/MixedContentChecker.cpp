@@ -30,7 +30,10 @@
 #include "config.h"
 #include "MixedContentChecker.h"
 
+#include "BlobURL.h"
+#include "BlobURLOriginCache.h"
 #include "ContentFilter.h"
+#include "Document.h"
 #include "DocumentQuirks.h"
 #include "FrameLoader.h"
 #include "IPAddressSpace.h"
@@ -39,6 +42,7 @@
 #include "LocalFrameLoaderClient.h"
 #include "SecurityOrigin.h"
 #include "Settings.h"
+#include <wtf/MainThread.h>
 #include <wtf/URL.h>
 
 namespace WebCore {
@@ -76,6 +80,35 @@ static bool isDataContextSecure(const Frame& frame)
     return false;
 }
 
+static const Document* blobOwner(const SecurityOrigin& blobOrigin)
+{
+    if (!isMainThread())
+        return nullptr;
+
+    for (auto& document : Document::allDocuments()) {
+        if (protect(document->securityOrigin())->isSameOriginAs(blobOrigin))
+            return document.ptr();
+    }
+    return nullptr;
+}
+
+bool MixedContentChecker::isSecure(const URL& url)
+{
+    // Invalid URLs are secure, as are URLs which have a secure protocol.
+    if (!url.isValid() || LegacySchemeRegistry::shouldTreatURLSchemeAsSecure(url.protocol()))
+        return true;
+
+    if (!url.protocolIsBlob())
+        return false;
+
+    // As per https://github.com/w3c/webappsec-mixed-content/issues/41, Blob URL is secure if the document that created it is secure.
+    if (auto origin = BlobURLOriginCache::get(url)) {
+        if (RefPtr document = blobOwner(*origin))
+            return document->isSecureContext();
+    }
+    return isSecure(BlobURL::getOriginURL(url));
+}
+
 static bool isMixedContent(const Frame& frame, const URL& url)
 {
     // Schemes handled by a scheme handler are authenticated by the embedder, so they are potentially
@@ -85,7 +118,7 @@ static bool isMixedContent(const Frame& frame, const URL& url)
         return false;
 
     if (isDocumentSecure(frame) || (frame.frameURLProtocol() == "data"_s && isDataContextSecure(frame)))
-        return !SecurityOrigin::isSecure(url);
+        return !MixedContentChecker::isSecure(url);
 
     return false;
 }

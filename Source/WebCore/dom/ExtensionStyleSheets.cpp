@@ -151,7 +151,7 @@ void ExtensionStyleSheets::updateInjectedStyleSheetCache() const
         if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && frame && !frame->isMainFrame())
             return false;
 
-        auto url = UserContentURLPattern::urlForMatching(document, userStyleSheet.matchParentFrame());
+        auto url = document->urlForUserContentMatching(userStyleSheet.matchParentFrame());
         return UserContentURLPattern::matchesPatterns(url, userStyleSheet.allowlist(), userStyleSheet.blocklist());
     };
 

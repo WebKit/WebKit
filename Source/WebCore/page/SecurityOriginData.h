@@ -33,8 +33,6 @@
 
 namespace WebCore {
 
-class Frame;
-class LocalFrame;
 class SecurityOrigin;
 
 enum class OpaqueOriginIdentifierType { };
@@ -62,9 +60,7 @@ public:
         : m_data(WTF::move(data)) { }
     SecurityOriginData(WTF::HashTableDeletedValueType)
         : m_data { Tuple { WTF::HashTableDeletedValue, { }, { } } } { }
-    
-    WEBCORE_EXPORT static SecurityOriginData fromLocalFrame(LocalFrame*);
-    WEBCORE_EXPORT static SecurityOriginData fromFrame(const Frame&);
+
     WEBCORE_EXPORT static SecurityOriginData fromURL(const URL&);
     WEBCORE_EXPORT static SecurityOriginData fromURLWithoutStrictOpaqueness(const URL&);
 

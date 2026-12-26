@@ -31,9 +31,7 @@
 #include "config.h"
 #include "BlobURL.h"
 
-#include "DocumentSecurityOrigin.h"
 #include "SecurityOrigin.h"
-#include "ThreadableBlobRegistry.h"
 #include <wtf/URL.h>
 #include <wtf/UUID.h>
 #include <wtf/text/MakeString.h>
@@ -52,35 +50,11 @@ URL BlobURL::createInternalURL()
     return createBlobURL("blobinternal://"_s);
 }
 
-static const Document* blobOwner(const SecurityOrigin& blobOrigin)
-{
-    if (!isMainThread())
-        return nullptr;
-
-    for (auto& document : Document::allDocuments()) {
-        if (protect(document->securityOrigin())->isSameOriginAs(blobOrigin))
-            return document.ptr();
-    }
-    return nullptr;
-}
-
 URL BlobURL::getOriginURL(const URL& url)
 {
     ASSERT(url.protocolIsBlob());
 
     return URL(SecurityOrigin::createForBlobURL(url)->toString().releaseImpl());
-}
-
-bool BlobURL::isSecureBlobURL(const URL& url)
-{
-    ASSERT(url.protocolIsBlob());
-
-    // As per https://github.com/w3c/webappsec-mixed-content/issues/41, Blob URL is secure if the document that created it is secure.
-    if (auto origin = ThreadableBlobRegistry::getCachedOrigin(url)) {
-        if (RefPtr document = blobOwner(*origin))
-            return document->isSecureContext();
-    }
-    return SecurityOrigin::isSecure(getOriginURL(url));
 }
 
 URL BlobURL::createBlobURL(StringView originString)

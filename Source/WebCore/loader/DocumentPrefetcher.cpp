@@ -41,6 +41,7 @@
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "MemoryCache.h"
+#include "MixedContentChecker.h"
 #include "OriginAccessPatterns.h"
 #include "ReferrerPolicy.h"
 #include "ResourceRequest.h"
@@ -85,7 +86,7 @@ static bool isPassingSecurityChecks(const URL& url, Document& document)
         return false;
     }
 
-    if (!SecurityOrigin::isSecure(url)) {
+    if (!MixedContentChecker::isSecure(url)) {
         document.addConsoleMessage(MessageSource::Security, MessageLevel::Error,
             "Prefetch request denied: URL must be secure (HTTPS)"_s);
         return false;

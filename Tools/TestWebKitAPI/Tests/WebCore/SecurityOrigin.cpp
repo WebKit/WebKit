@@ -27,6 +27,7 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <WebCore/MixedContentChecker.h>
 #include <WebCore/SecurityOrigin.h>
 #include <wtf/FileSystem.h>
 #include <wtf/HashSet.h>
@@ -308,7 +309,7 @@ TEST_F(SecurityOriginTest, SecurityOriginHash)
 
 TEST_F(SecurityOriginTest, IsSecureBlobURL)
 {
-    EXPECT_TRUE(SecurityOrigin::isSecure(URL { "blob:"_s }));
+    EXPECT_TRUE(MixedContentChecker::isSecure(URL { "blob:"_s }));
 }
 
 } // namespace TestWebKitAPI

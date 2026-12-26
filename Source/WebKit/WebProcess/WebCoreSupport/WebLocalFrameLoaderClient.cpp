@@ -802,7 +802,7 @@ void WebLocalFrameLoaderClient::dispatchDidCommitLoad(const std::optional<BackFo
     // Notify the UIProcess.
     auto frameInfo = frame->info();
     // The UI process only uses this to adopt the opaque origin identifier generated here, and for web archive main frame loads.
-    auto reportedOrigin = backForwardCacheData ? backForwardCacheData->documentOrigin : SecurityOriginData::fromFrame(protect(m_localFrame));
+    auto reportedOrigin = backForwardCacheData ? backForwardCacheData->documentOrigin : protect(m_localFrame)->frameDocumentSecurityOriginData();
     if (backForwardCacheData) {
         // A page enters the back/forward cache whole, so the restored document is the main frame's.
         ASSERT(frame->isMainFrame());
