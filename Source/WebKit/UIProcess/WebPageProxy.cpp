@@ -12529,6 +12529,14 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
     if (protect(preferences())->siteIsolationEnabled() && !frame->provisionalLoadProcess().hasConnection(connection))
         return;
 
+    // When a provisional load continues in another process and we stop it in the originating process,
+    // it might complete its main frame.
+    Ref process = WebProcessProxy::fromConnection(connection);
+    if (m_provisionalPage && frame->isMainFrame() && m_provisionalPage->process() != process.get()) {
+        WEBPAGEPROXY_RELEASE_LOG(Loading, "didFinishLoadForFrame: Ignoring because a provisional load is continuing in another process, frameID=%" PRIu64 ", provisionalPID=%i", frameID.toUInt64(), m_provisionalPage->process().processID());
+        return;
+    }
+
     WEBPAGEPROXY_RELEASE_LOG(Loading, "didFinishLoadForFrame: frameID=%" PRIu64 ", isMainFrame=%d", frameID.toUInt64(), frame->isMainFrame());
 
     // FIXME: We should message check that navigationID is not zero here, but it's currently zero for some navigations through the back/forward cache.
@@ -12563,7 +12571,6 @@ void WebPageProxy::didFinishLoadForFrame(IPC::Connection& connection, FrameIdent
     if (protect(preferences())->siteIsolationEnabled())
         frame->broadcastFrameTreeSyncData(frame->calculateFrameTreeSyncData());
 
-    Ref process = WebProcessProxy::fromConnection(connection);
     if (isMainFrame && isAlternateHTMLNavigationForFailingProvisionalLoad(navigationID, process))
         m_alternateHTMLNavigationIDForFailingProvisionalLoad = std::nullopt;
 

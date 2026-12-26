@@ -3425,6 +3425,7 @@ TEST(ProcessSwap, NavigateCrossSiteBeforePageLoadEnd)
     [webView configuration].preferences.fraudulentWebsiteWarningEnabled = NO;
 
     failed = false;
+    done = false;
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
 
@@ -3433,6 +3434,64 @@ TEST(ProcessSwap, NavigateCrossSiteBeforePageLoadEnd)
 
     EXPECT_FALSE(failed);
     EXPECT_WK_STREQ(@"pson://www.apple.com/main.html", [[webView URL] absoluteString]);
+}
+
+TEST(ProcessSwap, NavigateCrossSiteWhileSubframeIsLoading)
+{
+    auto processPoolConfiguration = psonProcessPoolConfiguration();
+    RetainPtr processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]);
+
+    RetainPtr webViewConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [webViewConfiguration setProcessPool:processPool.get()];
+    TestWebKitAPI::setFeatureEnabled(webViewConfiguration.get(), @"SiteIsolationEnabled", false);
+
+    __block bool subframeLoadStarted = false;
+    RetainPtr handler = adoptNS([[TestURLSchemeHandler alloc] init]);
+    [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        NSString *urlString = task.request.URL.absoluteString;
+        if ([urlString isEqualToString:@"pson://www.webkit.org/main.html"])
+            respond(task, "<a id='testLink' href='pson://www.apple.com/main.html'>Link</a><script>testLink.click();</script><iframe src='subframe.html'></iframe>");
+        else if ([urlString isEqualToString:@"pson://www.webkit.org/subframe.html"])
+            subframeLoadStarted = true;
+        else
+            respond(task, "Hello");
+    }];
+    [webViewConfiguration setURLSchemeHandler:handler.get() forURLScheme:@"PSON"];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webViewConfiguration.get()]);
+    RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
+    __block BlockPtr<void(WKNavigationActionPolicy)> crossSiteDecisionHandler;
+    navigationDelegate.get().decidePolicyForNavigationAction = ^(WKNavigationAction *action, void (^decisionHandler)(WKNavigationActionPolicy)) {
+        if ([action.request.URL.host isEqualToString:@"www.apple.com"]) {
+            crossSiteDecisionHandler = makeBlockPtr(decisionHandler);
+            return;
+        }
+        decisionHandler(WKNavigationActionPolicyAllow);
+    };
+    RetainPtr<NSMutableArray<NSString *>> finishedNavigationURLs = adoptNS([[NSMutableArray alloc] init]);
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *webView, WKNavigation *) {
+        [finishedNavigationURLs addObject:webView.URL.absoluteString];
+    };
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
+
+    // The subframe load never gets a response, so it is the only thing keeping the main frame from completing.
+    TestWebKitAPI::Util::run(&subframeLoadStarted);
+    ASSERT_TRUE(!!crossSiteDecisionHandler);
+    EXPECT_WK_STREQ(@"interactive", [webView stringByEvaluatingJavaScript:@"document.readyState"]);
+    EXPECT_EQ(0U, [finishedNavigationURLs count]);
+    auto webkitPID = [webView _webProcessIdentifier];
+
+    crossSiteDecisionHandler(WKNavigationActionPolicyAllow);
+    TestWebKitAPI::Util::waitFor([&] {
+        return [finishedNavigationURLs count];
+    });
+
+    EXPECT_EQ(1U, [finishedNavigationURLs count]);
+    EXPECT_WK_STREQ(@"pson://www.apple.com/main.html", [finishedNavigationURLs firstObject]);
+    EXPECT_WK_STREQ(@"pson://www.apple.com/main.html", [[webView URL] absoluteString]);
+    EXPECT_NE(webkitPID, [webView _webProcessIdentifier]);
 }
 
 static void runCancelCrossSiteProvisionalLoadTest(ShouldEnablePSON shouldEnablePSON)
