@@ -28,6 +28,7 @@
 #include "config.h"
 #include "JSIteratorPrototype.h"
 
+#include "ArrayConstructor.h"
 #include "BuiltinNames.h"
 #include "CachedCallInlines.h"
 #include "CallData.h"
@@ -157,6 +158,21 @@ JSC_DEFINE_HOST_FUNCTION(iteratorProtoFuncToArray, (JSGlobalObject* globalObject
     JSValue thisValue = callFrame->thisValue();
     if (!thisValue.isObject())
         return throwVMTypeError(globalObject, scope, "Iterator.prototype.toArray requires that |this| be an Object."_s);
+
+    JSArray* result = nullptr;
+    if (auto* mapIterator = dynamicDowncast<JSMapIterator>(thisValue)) {
+        if (mapIterator->kind() != IterationKind::Entries && mapIteratorProtocolIsFastAndNonObservable(vm, mapIterator)) {
+            result = tryCreateArrayFromMapIterator(globalObject, mapIterator);
+            RETURN_IF_EXCEPTION(scope, { });
+        }
+    } else if (auto* setIterator = dynamicDowncast<JSSetIterator>(thisValue)) {
+        if (setIterator->kind() != IterationKind::Entries && setIteratorProtocolIsFastAndNonObservable(vm, setIterator)) {
+            result = tryCreateArrayFromSetIterator(globalObject, setIterator);
+            RETURN_IF_EXCEPTION(scope, { });
+        }
+    }
+    if (result)
+        return JSValue::encode(result);
 
     MarkedArgumentBuffer value;
     forEachInIteratorProtocol(globalObject, thisValue, [&value, &scope](VM&, JSGlobalObject* globalObject, JSValue nextItem) {

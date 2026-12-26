@@ -28,6 +28,8 @@ namespace JSC {
 class ArrayAllocationProfile;
 class ArrayPrototype;
 class JSArray;
+class JSMapIterator;
+class JSSetIterator;
 class GetterSetter;
 
 inline constexpr ASCIILiteral ArrayInvalidLengthError { "Array length must be a positive integer of safe magnitude."_s };
@@ -55,6 +57,9 @@ private:
 STATIC_ASSERT_ISO_SUBSPACE_SHARABLE(ArrayConstructor, InternalFunction);
 
 JSArray* constructArrayWithSizeQuirk(JSGlobalObject*, ArrayAllocationProfile*, JSValue length, JSValue prototype = JSValue());
+
+JSArray* tryCreateArrayFromMapIterator(JSGlobalObject*, JSMapIterator*);
+JSArray* tryCreateArrayFromSetIterator(JSGlobalObject*, JSSetIterator*);
 
 JSC_DECLARE_HOST_FUNCTION(arrayConstructorIsArray);
 JSC_DECLARE_HOST_FUNCTION(arrayConstructorPrivateFromFastWithoutMapFn);

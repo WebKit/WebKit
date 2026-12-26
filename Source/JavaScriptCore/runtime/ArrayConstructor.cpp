@@ -470,10 +470,13 @@ static JSArray* tryCreateArrayFromSet(JSGlobalObject* globalObject, JSSet* set)
     return JSArray::createWithButterfly(vm, nullptr, resultStructure, resultButterfly);
 }
 
-static JSArray* tryCreateArrayFromMapIterator(JSGlobalObject* globalObject, JSMapIterator* mapIterator)
+JSArray* tryCreateArrayFromMapIterator(JSGlobalObject* globalObject, JSMapIterator* mapIterator)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (globalObject->isHavingABadTime()) [[unlikely]]
+        return nullptr;
 
     JSMap* map = mapIterator->iteratedObject();
     if (!map) [[unlikely]]
@@ -487,8 +490,10 @@ static JSArray* tryCreateArrayFromMapIterator(JSGlobalObject* globalObject, JSMa
         RELEASE_AND_RETURN(scope, constructEmptyArray(globalObject, nullptr));
     if (!storageCell) {
         storageCell = map->storageOrSentinel(vm);
-        if (storageCell == vm.orderedHashTableSentinel())
+        if (storageCell == vm.orderedHashTableSentinel()) {
+            mapIterator->close(vm);
             RELEASE_AND_RETURN(scope, constructEmptyArray(globalObject, nullptr));
+        }
     }
 
     JSMap::Helper::Entry startEntry = mapIterator->entry();
@@ -517,16 +522,14 @@ static JSArray* tryCreateArrayFromMapIterator(JSGlobalObject* globalObject, JSMa
         storage = currentStorage;
     }
 
-    if (!length)
+    if (!length) {
+        mapIterator->close(vm);
         RELEASE_AND_RETURN(scope, constructEmptyArray(globalObject, nullptr));
+    }
 
     Structure* resultStructure = globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType);
     IndexingType resultIndexingType = resultStructure->indexingType();
-
-    if (hasAnyArrayStorage(resultIndexingType)) [[unlikely]]
-        return nullptr;
-
-    ASSERT(!globalObject->isHavingABadTime());
+    ASSERT(!hasAnyArrayStorage(resultIndexingType));
 
     auto vectorLength = Butterfly::optimalContiguousVectorLength(resultStructure, length);
     void* memory = vm.auxiliarySpace().allocate(
@@ -595,10 +598,13 @@ static JSArray* tryCreateArrayFromMapIterator(JSGlobalObject* globalObject, JSMa
     return JSArray::createWithButterfly(vm, nullptr, resultStructure, resultButterfly);
 }
 
-static JSArray* tryCreateArrayFromSetIterator(JSGlobalObject* globalObject, JSSetIterator* setIterator)
+JSArray* tryCreateArrayFromSetIterator(JSGlobalObject* globalObject, JSSetIterator* setIterator)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (globalObject->isHavingABadTime()) [[unlikely]]
+        return nullptr;
 
     JSSet* set = setIterator->iteratedObject();
     if (!set) [[unlikely]]
@@ -611,8 +617,10 @@ static JSArray* tryCreateArrayFromSetIterator(JSGlobalObject* globalObject, JSSe
         RELEASE_AND_RETURN(scope, constructEmptyArray(globalObject, nullptr));
     if (!storageCell) {
         storageCell = set->storageOrSentinel(vm);
-        if (storageCell == vm.orderedHashTableSentinel())
+        if (storageCell == vm.orderedHashTableSentinel()) {
+            setIterator->close(vm);
             RELEASE_AND_RETURN(scope, constructEmptyArray(globalObject, nullptr));
+        }
     }
 
     JSSet::Helper::Entry startEntry = setIterator->entry();
@@ -636,16 +644,14 @@ static JSArray* tryCreateArrayFromSetIterator(JSGlobalObject* globalObject, JSSe
         storage = currentStorage;
     }
 
-    if (!length)
+    if (!length) {
+        setIterator->close(vm);
         RELEASE_AND_RETURN(scope, constructEmptyArray(globalObject, nullptr));
+    }
 
     Structure* resultStructure = globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType);
     IndexingType resultIndexingType = resultStructure->indexingType();
-
-    if (hasAnyArrayStorage(resultIndexingType)) [[unlikely]]
-        return nullptr;
-
-    ASSERT(!globalObject->isHavingABadTime());
+    ASSERT(!hasAnyArrayStorage(resultIndexingType));
 
     auto vectorLength = Butterfly::optimalContiguousVectorLength(resultStructure, length);
     void* memory = vm.auxiliarySpace().allocate(
