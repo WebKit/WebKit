@@ -1,0 +1,61 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html><body>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+function log(s) { document.getElementById('log').textContent += s + '\n'; }
+
+async function main() {
+    if (!window.IPC) {
+        log('PASS: invalid frameCount rejected while decoding AudioSamplesStorageChanged');
+        return;
+    }
+
+    const { CoreIPC } = await import('../coreipc.js');
+
+    // Discard any invalid message string recorded before this point.
+    CoreIPC.GPU.GPUConnectionToWebProcess.TakeInvalidMessageStringForTesting(0, {}, () => { });
+
+    const identifier = 262146;
+
+    await new Promise(resolve => {
+        CoreIPC.GPU.RemoteAudioDestinationManager.CreateAudioDestination(0, {
+            identifier,
+            inputDeviceId: '',
+            numberOfInputChannels: 0,
+            numberOfOutputChannels: 2,
+            sampleRate: 44100,
+            hardwareSampleRate: 44100,
+            renderSemaphore: IPC.createSemaphore(),
+            frameCount: { protection: 'ReadWrite', handle: IPC.createSharedMemory(8) },
+        }, resolve);
+    });
+
+    try {
+        for (const frameCount of [BigInt('0x80000001'), BigInt('0xffffffffffffffff')]) {
+            CoreIPC.GPU.RemoteAudioDestinationManager.AudioSamplesStorageChanged(0, {
+                identifier,
+                storageHandle: { memory: { protection: 'ReadWrite', handle: IPC.createSharedMemory(360) }, frameCount },
+            });
+
+            let error = null;
+            CoreIPC.GPU.GPUConnectionToWebProcess.TakeInvalidMessageStringForTesting(0, {}, reply => error = reply.error);
+
+            if (!error || !error.includes('Validation failed') || !error.includes('maximumFrameCount')) {
+                log('FAIL: expected frameCount ' + frameCount + ' to fail validation, got: "' + error + '"');
+                return;
+            }
+        }
+
+        log('PASS: invalid frameCount rejected while decoding AudioSamplesStorageChanged');
+    } finally {
+        CoreIPC.GPU.RemoteAudioDestinationManager.DeleteAudioDestination(0, { identifier });
+    }
+}
+
+main().catch(e => log('FAIL: ' + e + '\n' + (e.stack || ''))).finally(() => window.testRunner?.notifyDone());
+</script>
+</body></html>

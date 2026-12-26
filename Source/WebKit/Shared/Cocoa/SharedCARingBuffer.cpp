@@ -30,7 +30,6 @@
 
 #include "Logging.h"
 #include <WebCore/CARingBuffer.h>
-#include <utility>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -47,11 +46,7 @@ SharedCARingBufferBase::SharedCARingBufferBase(size_t bytesPerFrame, size_t fram
 
 std::unique_ptr<ConsumerSharedCARingBuffer> ConsumerSharedCARingBuffer::map(uint32_t bytesPerFrame, uint32_t numChannelStreams, ConsumerSharedCARingBuffer::Handle&& handle)
 {
-    if (!std::in_range<size_t>(handle.frameCount)) {
-        RELEASE_LOG_FAULT(Media, "ConsumerSharedCARingBuffer::map: handle.frameCount doesn't fit in a size_t");
-        return nullptr;
-    }
-
+    ASSERT(handle.frameCount <= Handle::maximumFrameCount);
     auto frameCount = roundUpToPowerOfTwo(static_cast<size_t>(handle.frameCount));
 
     // Validate the parameters as they may be coming from an untrusted process.
