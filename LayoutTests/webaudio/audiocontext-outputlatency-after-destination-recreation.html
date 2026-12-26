@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("AudioContext.outputLatency should not expose uninitialized memory after the audio destination has been recreated.");
+jsTestIsAsync = true;
+
+const maxPlausibleOutputLatency = 1; // seconds
+
+function sleep(milliseconds)
+{
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+async function test()
+{
+    context = new AudioContext();
+    let oscillator = context.createOscillator();
+    let gain = context.createGain();
+    gain.gain.value = 0;
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    await context.resume();
+
+    try {
+        context.destination.channelCount = context.destination.channelCount == 1 ? 2 : 1;
+    } catch (e) { }
+
+    outputLatency = context.outputLatency;
+    shouldBeTrue("outputLatency >= 0 && outputLatency < maxPlausibleOutputLatency");
+
+    await context.close();
+    finishJSTest();
+}
+
+test();
+</script>
+</body>
+</html>
