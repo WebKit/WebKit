@@ -55,7 +55,7 @@ public:
     NODELETE LayoutUnit logicalWidth() const;
     NODELETE LayoutUnit logicalHeight() const;
     LayoutUnit borderAndPaddingLogicalHeight() const;
-    LayoutSize intrinsicSize() const;
+    LayoutSize naturalSizeWithDefaultObjectSizeFallback() const;
 #if ASSERT_ENABLED
     bool needsLayout() const;
 #endif

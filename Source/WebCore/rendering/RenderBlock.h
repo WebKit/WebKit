@@ -305,7 +305,7 @@ protected:
     NODELETE RenderBlockRareData* blockRareData() const LIFETIME_BOUND;
     bool recomputeLogicalWidth();
 
-    LayoutSize intrinsicSize() const override;
+    LayoutSize naturalSizeWithDefaultObjectSizeFallback() const override;
 
     // Hit-tests a fieldset's legend, which is excluded from normal layout and placed in the border,
     // so it is positioned against the unscrolled offset rather than the scrolled content.

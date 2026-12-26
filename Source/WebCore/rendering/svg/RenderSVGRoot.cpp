@@ -73,13 +73,13 @@ RenderSVGRoot::RenderSVGRoot(SVGSVGElement& element, UniqueRef<Style::ComputedSt
     : RenderReplaced(Type::SVGRoot, element, WTF::move(style))
 {
     ASSERT(isRenderSVGRoot());
-    LayoutSize intrinsicSize(computeIntrinsicSize());
+    LayoutSize naturalSize(computeNaturalSize());
     Ref svgElement = svgSVGElement();
     if (!svgElement->hasIntrinsicWidth())
-        intrinsicSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
+        naturalSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
     if (!svgElement->hasIntrinsicHeight())
-        intrinsicSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
-    setIntrinsicSize(intrinsicSize);
+        naturalSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
+    setNaturalSize(naturalSize);
 }
 
 RenderSVGRoot::~RenderSVGRoot() = default;
@@ -97,25 +97,25 @@ RenderSVGViewportContainer* RenderSVGRoot::viewportContainer() const
     return dynamicDowncast<RenderSVGViewportContainer>(child);
 }
 
-bool RenderSVGRoot::hasIntrinsicAspectRatio() const
+bool RenderSVGRoot::hasNaturalAspectRatio() const
 {
     // Dividing the two components would give NaN for an absent ratio, and NaN converts to true.
     return !preferredAspectRatioAsSize().isEmpty();
 }
 
-FloatSize RenderSVGRoot::computeIntrinsicSize() const
+FloatSize RenderSVGRoot::computeNaturalSize() const
 {
     // Size containment suppresses intrinsic dimensions from content.
     // The base class returns values from the cache / contain-intrinsic-size without querying image data.
     if (shouldApplySizeOrInlineSizeContainment())
-        return { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
+        return { naturalLogicalWidthWithDefaultObjectSizeFallback(), naturalLogicalHeightWithDefaultObjectSizeFallback() };
     // https://www.w3.org/TR/SVG/coords.html#IntrinsicSizing
     Ref element = svgSVGElement();
-    FloatSize intrinsicSize = { element->intrinsicWidth(), element->intrinsicHeight() };
+    FloatSize naturalSize = { element->intrinsicWidth(), element->intrinsicHeight() };
     // Transpose for vertical writing mode
     if (!isHorizontalWritingMode())
-        return intrinsicSize.transposedSize();
-    return intrinsicSize;
+        return naturalSize.transposedSize();
+    return naturalSize;
 }
 
 FloatSize RenderSVGRoot::preferredAspectRatioAsSize() const
@@ -129,10 +129,10 @@ FloatSize RenderSVGRoot::preferredAspectRatioAsSize() const
     if (style().aspectRatio().isRatio())
         return FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
 
-    auto intrinsicSize = computeIntrinsicSize();
+    auto naturalSize = computeNaturalSize();
     std::optional<LayoutSize> intrinsicRatioValue;
-    if (!intrinsicSize.isEmpty())
-        intrinsicRatioValue = { intrinsicSize.width(), intrinsicSize.height() }; 
+    if (!naturalSize.isEmpty())
+        intrinsicRatioValue = { naturalSize.width(), naturalSize.height() };
     else {
         FloatSize viewBoxSize = protect(svgSVGElement())->currentViewBoxRect().size();
         if (!viewBoxSize.isEmpty()) {

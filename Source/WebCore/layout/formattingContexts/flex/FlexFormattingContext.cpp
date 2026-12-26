@@ -1131,7 +1131,7 @@ LayoutUnit FlexFormattingContext::computeMainSizeFromAspectRatioUsing(const Flex
     auto crossSize = *crossSizeOptional;
     auto preferredAspectRatio = flexFormattingUtils().preferredAspectRatioForFlexItem(flexLayoutItem);
 
-    auto useCSSAspectRatio = style->aspectRatio().isRatio() || (style->aspectRatio().isAutoAndRatio() && flexLayoutItem.intrinsicSize().isEmpty());
+    auto useCSSAspectRatio = style->aspectRatio().isRatio() || (style->aspectRatio().isAutoAndRatio() && flexLayoutItem.naturalSizeWithDefaultObjectSizeFallback().isEmpty());
     if (!useCSSAspectRatio || style->boxSizingForAspectRatio() == BoxSizing::ContentBox) {
         // The ratio applies to content dimensions, so convert the border-box cross size to content-box. For an
         // intrinsic aspect ratio (e.g. from <img>), the sizing calculations that floor the content box size at zero
@@ -1361,10 +1361,10 @@ LayoutUnit FlexLayoutItem::borderAndPaddingLogicalHeight() const
     return flexItem->borderAndPaddingLogicalHeight();
 }
 
-LayoutSize FlexLayoutItem::intrinsicSize() const
+LayoutSize FlexLayoutItem::naturalSizeWithDefaultObjectSizeFallback() const
 {
     CheckedRef flexItem = renderer;
-    return flexItem->intrinsicSize();
+    return flexItem->naturalSizeWithDefaultObjectSizeFallback();
 }
 
 #if ASSERT_ENABLED

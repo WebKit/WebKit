@@ -274,10 +274,10 @@ ImageSizeChangeType RenderImage::setImageSizeForAltText(CachedImage* newImage /*
         imageSize = imageSize.expandedTo(paddedTextSize);
     }
 
-    if (imageSize == intrinsicSize())
+    if (imageSize == naturalSizeWithDefaultObjectSizeFallback())
         return ImageSizeChangeNone;
 
-    setIntrinsicSize(imageSize);
+    setNaturalSize(imageSize);
     return ImageSizeChangeForAltText;
 }
 
@@ -325,7 +325,7 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     if (imageErrorOccurred()) {
         if (element() && !altText().isEmpty() && document().hasPendingStyleRecalc()) {
             if (updateZoomedNaturalDimensions() && containingBlock())
-                setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
+                setNeedsLayoutIfNeededAfterNaturalSizeChange();
             m_needsToSetSizeForAltText = true;
             protect(element())->invalidateStyle();
             return;
@@ -406,7 +406,7 @@ void RenderImage::setImage(RefPtr<Style::Image>&& image)
     if (removesImage && !isRenderMedia() && setImageSizeForAltText() != ImageSizeChangeNone)
         sizeChanged = true;
     if (sizeChanged && containingBlock())
-        setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
+        setNeedsLayoutIfNeededAfterNaturalSizeChange();
 }
 
 NaturalDimensions RenderImage::imageNaturalDimensions() const
@@ -621,21 +621,21 @@ Ref<NativePromise<Ref<ShareableBitmap>, void>> RenderImage::createShareableBitma
 
 void RenderImage::repaintOrMarkForLayout(ImageSizeChangeType imageSizeChange, const IntRect* rect)
 {
-    LayoutSize oldIntrinsicSize = intrinsicSize();
+    LayoutSize oldNaturalSize = naturalSizeWithDefaultObjectSizeFallback();
     bool naturalDimensionsChanged = updateZoomedNaturalDimensions();
     if (cachedImage() && !imageErrorOccurred() && !protect(m_styleImage)->canDraw(*this))
-        setIntrinsicSize({ });
+        setNaturalSize({ });
 
     // In the case of generated image content using :before/:after/content, we might not be
-    // in the render tree yet. In that case, we just need to update our intrinsic size.
+    // in the render tree yet. In that case, we just need to update our natural size.
     // layout() will be called after we are inserted in the tree which will take care of
     // what we are doing here.
     if (!containingBlock())
         return;
 
-    bool imageSourceHasChangedSize = naturalDimensionsChanged || oldIntrinsicSize != intrinsicSize() || imageSizeChange != ImageSizeChangeNone;
+    bool imageSourceHasChangedSize = naturalDimensionsChanged || oldNaturalSize != naturalSizeWithDefaultObjectSizeFallback() || imageSizeChange != ImageSizeChangeNone;
 
-    if (imageSourceHasChangedSize && setNeedsLayoutIfNeededAfterIntrinsicSizeChange())
+    if (imageSourceHasChangedSize && setNeedsLayoutIfNeededAfterNaturalSizeChange())
         return;
 
     if (parent()) {
@@ -674,7 +674,7 @@ void RenderImage::imageFinishedLoading(const Style::Image& image)
     RenderReplaced::imageFinishedLoading(image);
 }
 
-void RenderImage::intrinsicSizeChanged()
+void RenderImage::naturalSizeChanged()
 {
     if (RefPtr image = m_styleImage) {
         imageChanged(*image);
@@ -691,7 +691,7 @@ void RenderImage::setCurrentPixelDensity(float density)
 
     m_currentPixelDensity = density;
     if (parent())
-        intrinsicSizeChanged();
+        naturalSizeChanged();
     else
         updateZoomedNaturalDimensions();
 }
@@ -1139,7 +1139,7 @@ bool RenderImage::computeBackgroundIsKnownToBeObscured(const LayoutPoint& paintO
 
 LayoutUnit RenderImage::minimumReplacedHeight() const
 {
-    return imageErrorOccurred() ? intrinsicSize().height() : 0_lu;
+    return imageErrorOccurred() ? naturalSizeWithDefaultObjectSizeFallback().height() : 0_lu;
 }
 
 void RenderImage::setAltText(const String& elementAltText, bool hasImageElementAltAttribute)

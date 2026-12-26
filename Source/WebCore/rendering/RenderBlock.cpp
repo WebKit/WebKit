@@ -2908,7 +2908,7 @@ LayoutUnit RenderBlock::adjustIntrinsicLogicalHeightForBoxSizing(LayoutUnit heig
     return height + intrinsicBorderForFieldset();
 }
 
-LayoutSize RenderBlock::intrinsicSize() const
+LayoutSize RenderBlock::naturalSizeWithDefaultObjectSizeFallback() const
 {
     if (!style().hasUsedAppearance())
         return { };

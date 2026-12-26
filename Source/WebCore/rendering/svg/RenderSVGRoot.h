@@ -52,9 +52,9 @@ public:
     bool isEmbeddedThroughSVGImage() const;
     NODELETE bool isEmbeddedThroughFrameContainingSVGDocument() const;
 
-    FloatSize computeIntrinsicSize() const;
+    FloatSize computeNaturalSize() const;
     FloatSize preferredAspectRatioAsSize() const final;
-    bool hasIntrinsicAspectRatio() const final;
+    bool hasNaturalAspectRatio() const final;
 
     bool isLayoutSizeChanged() const { return m_isLayoutSizeChanged; }
     bool isInLayout() const { return m_inLayout; }

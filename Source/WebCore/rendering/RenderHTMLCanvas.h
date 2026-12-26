@@ -80,7 +80,7 @@ private:
     void layout() override;
     void paintReplaced(PaintInfo&, const LayoutPoint&) const override;
 
-    void intrinsicSizeChanged() override { canvasSizeChanged(); }
+    void naturalSizeChanged() override { canvasSizeChanged(); }
 
     SingleThreadWeakPtr<RenderBlock> m_innerRenderer;
     mutable HashMap<SingleThreadWeakRef<RenderBox>, Ref<DisplayList::RecorderImpl>> m_canvasDrawableRecorderMap;

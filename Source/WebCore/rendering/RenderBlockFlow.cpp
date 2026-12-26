@@ -819,7 +819,7 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendant(RenderBox& de
             // If the width of an image is affected by the height of a child (e.g., an image with an aspect ratio),
             // then we have to dirty preferred widths, since even enclosing blocks can become dirty as a result.
             // (A horizontal flexbox that contains an inline image wrapped in an anonymous block for example.)
-            if (renderBox->hasIntrinsicAspectRatio() || renderBox->style().aspectRatio().hasRatio())
+            if (renderBox->hasNaturalAspectRatio() || renderBox->style().aspectRatio().hasRatio())
                 renderBox->invalidateContentLogicalWidths();
             // Also propagate into nested percent-height descendants: a block whose percent-height
             // children themselves have percent-height replaced elements with aspect ratios (e.g.

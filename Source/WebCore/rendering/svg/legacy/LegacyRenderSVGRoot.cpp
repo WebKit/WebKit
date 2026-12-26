@@ -66,12 +66,12 @@ LegacyRenderSVGRoot::LegacyRenderSVGRoot(SVGSVGElement& element, UniqueRef<Style
     : RenderReplaced(Type::LegacySVGRoot, element, WTF::move(style), ReplacedFlag::UsesBoundaryCaching)
 {
     ASSERT(isLegacyRenderSVGRoot());
-    LayoutSize intrinsicSize(computeIntrinsicSize());
+    LayoutSize naturalSize(computeNaturalSize());
     if (!element.hasIntrinsicWidth())
-        intrinsicSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
+        naturalSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
     if (!element.hasIntrinsicHeight())
-        intrinsicSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
-    setIntrinsicSize(intrinsicSize);
+        naturalSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
+    setNaturalSize(naturalSize);
 }
 
 LegacyRenderSVGRoot::~LegacyRenderSVGRoot() = default;
@@ -81,23 +81,23 @@ SVGSVGElement& LegacyRenderSVGRoot::svgSVGElement() const
     return downcast<SVGSVGElement>(nodeForNonAnonymous());
 }
 
-bool LegacyRenderSVGRoot::hasIntrinsicAspectRatio() const
+bool LegacyRenderSVGRoot::hasNaturalAspectRatio() const
 {
     // Dividing the two components would give NaN for an absent ratio, and NaN converts to true.
     return !preferredAspectRatioAsSize().isEmpty();
 }
 
-FloatSize LegacyRenderSVGRoot::computeIntrinsicSize() const
+FloatSize LegacyRenderSVGRoot::computeNaturalSize() const
 {
     // Size containment suppresses intrinsic dimensions from content.
     // The base class returns values from the cache / contain-intrinsic-size without querying image data.
     if (shouldApplySizeOrInlineSizeContainment())
-        return { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
-    FloatSize intrinsicSize = { protect(svgSVGElement())->intrinsicWidth(), protect(svgSVGElement())->intrinsicHeight() };
+        return { naturalLogicalWidthWithDefaultObjectSizeFallback(), naturalLogicalHeightWithDefaultObjectSizeFallback() };
+    FloatSize naturalSize = { protect(svgSVGElement())->intrinsicWidth(), protect(svgSVGElement())->intrinsicHeight() };
     // Transpose for vertical writing mode
     if (!isHorizontalWritingMode())
-        return intrinsicSize.transposedSize();
-    return intrinsicSize;
+        return naturalSize.transposedSize();
+    return naturalSize;
 }
 
 FloatSize LegacyRenderSVGRoot::preferredAspectRatioAsSize() const
@@ -111,11 +111,11 @@ FloatSize LegacyRenderSVGRoot::preferredAspectRatioAsSize() const
     if (style().aspectRatio().isRatio())
         return FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
 
-    auto intrinsicSize = computeIntrinsicSize();
+    auto naturalSize = computeNaturalSize();
     std::optional<FloatSize> intrinsicRatioValue;
     FloatSize preferredAspectRatio;
-    if (!intrinsicSize.isEmpty())
-        preferredAspectRatio = { intrinsicSize.width(), intrinsicSize.height() };
+    if (!naturalSize.isEmpty())
+        preferredAspectRatio = { naturalSize.width(), naturalSize.height() };
     else {
         FloatSize viewBoxSize = protect(svgSVGElement())->currentViewBoxRect().size();
         if (!viewBoxSize.isEmpty()) {

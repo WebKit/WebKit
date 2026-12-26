@@ -81,26 +81,26 @@ LayoutSize RenderAttachment::layoutWideLayoutAttachmentOnly()
 void RenderAttachment::layout()
 {
     if (auto size = layoutWideLayoutAttachmentOnly(); !size.isEmpty()) {
-        setIntrinsicSize(size);
+        setNaturalSize(size);
         RenderReplaced::layout();
         if (hasShadowContent())
-            layoutShadowContent(intrinsicSize());
+            layoutShadowContent(naturalSizeWithDefaultObjectSizeFallback());
         return;
     }
 
-    LayoutSize newIntrinsicSize = theme().attachmentIntrinsicSize(*this);
+    LayoutSize newNaturalSize = theme().attachmentIntrinsicSize(*this);
 
     if (!theme().attachmentShouldAllowWidthToShrink(*this)) {
-        m_minimumIntrinsicWidth = std::max(m_minimumIntrinsicWidth, newIntrinsicSize.width());
-        newIntrinsicSize.setWidth(m_minimumIntrinsicWidth);
+        m_minimumIntrinsicWidth = std::max(m_minimumIntrinsicWidth, newNaturalSize.width());
+        newNaturalSize.setWidth(m_minimumIntrinsicWidth);
     }
 
-    setIntrinsicSize(newIntrinsicSize);
+    setNaturalSize(newNaturalSize);
 
     RenderReplaced::layout();
     
     if (hasShadowContent())
-        layoutShadowContent(newIntrinsicSize);
+        layoutShadowContent(newNaturalSize);
 }
 
 bool RenderAttachment::shouldDrawBorder() const
@@ -171,7 +171,7 @@ bool RenderAttachment::paintWideLayoutAttachmentOnly(const PaintInfo& paintInfo,
 
 NaturalDimensions RenderAttachment::zoomedNaturalDimensions() const
 {
-    return NaturalDimensions::fixed(FloatSize { intrinsicSize() });
+    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
 }
 
 } // namespace WebCore

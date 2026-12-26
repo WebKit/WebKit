@@ -1300,7 +1300,7 @@ void StyleChangeInvalidation::invalidateNaturalSizeForZoomChange(const Style::Co
     CheckedRef replaced = downcast<RenderReplaced>(m_renderer);
     auto previousUsedZoom = oldStyle ? oldStyle->usedZoom() : Style::evaluate<float>(Style::ComputedStyle::initialZoom());
     if (previousUsedZoom != replaced->style().usedZoom())
-        replaced->intrinsicSizeChanged();
+        replaced->naturalSizeChanged();
 }
 
 void StyleChangeInvalidation::invalidateEnclosingScrollSnapContainer(const Style::ComputedStyle& oldStyle)

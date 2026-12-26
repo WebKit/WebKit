@@ -343,9 +343,9 @@ public:
     std::pair<LayoutUnit, LayoutUnit> intrinsicLogicalWidthContributionsIgnoringMinMax() const;
     virtual std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidths() const = 0;
 
-    virtual LayoutSize intrinsicSize() const { return LayoutSize(); }
-    LayoutUnit intrinsicLogicalWidth() const;
-    inline LayoutUnit intrinsicLogicalHeight() const;
+    virtual LayoutSize naturalSizeWithDefaultObjectSizeFallback() const { return LayoutSize(); }
+    LayoutUnit naturalLogicalWidthWithDefaultObjectSizeFallback() const;
+    inline LayoutUnit naturalLogicalHeightWithDefaultObjectSizeFallback() const;
 
     // Whether or not the element shrinks to its intrinsic width (rather than filling the width
     // of a containing block).  HTML4 buttons, <select>s, <input>s, legends, and floating/compact elements do this.
@@ -458,7 +458,7 @@ public:
     inline std::optional<LayoutUnit> explicitIntrinsicInnerLogicalWidth() const;
     inline std::optional<LayoutUnit> explicitIntrinsicInnerLogicalHeight() const;
 
-    virtual bool hasIntrinsicAspectRatio() const { return isBlockLevelReplacedOrAtomicInline() && (isImage() || isRenderVideo() || isRenderHTMLCanvas() || isRenderViewTransitionCapture()); }
+    virtual bool hasNaturalAspectRatio() const { return isBlockLevelReplacedOrAtomicInline() && (isImage() || isRenderVideo() || isRenderHTMLCanvas() || isRenderViewTransitionCapture()); }
     virtual std::optional<double> preferredAspectRatio() const;
     virtual FloatSize preferredAspectRatioAsSize() const;
 

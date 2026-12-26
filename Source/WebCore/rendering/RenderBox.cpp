@@ -3584,8 +3584,8 @@ std::optional<LayoutUnit> RenderBox::computePercentageLogicalHeight(const Style:
     if (style().hasUsedAppearance()) {
         // CSS Sizing 3: an unresolvable percentage behaves as auto.
         // CSS UI 4: widgets are laid out like replaced elements, so auto means intrinsic size.
-        if (auto intrinsicHeight = intrinsicLogicalHeight())
-            return intrinsicHeight;
+        if (auto naturalHeight = naturalLogicalHeightWithDefaultObjectSizeFallback())
+            return naturalHeight;
     }
     return { };
 }
@@ -4943,7 +4943,7 @@ static inline bool shouldComputeLogicalWidthFromAspectRatioAndInsets(const Rende
         return false;
     }
     // When both left and right are set, the out-of-flow positioned box is horizontally constrained and aspect ratio for the logical width is not applicable.
-    auto hasConstrainedWidth = style->insetsConstrainLogicalWidth() || renderer.intrinsicLogicalWidth();
+    auto hasConstrainedWidth = style->insetsConstrainLogicalWidth() || renderer.naturalLogicalWidthWithDefaultObjectSizeFallback();
     if (hasConstrainedWidth)
         return false;
 
@@ -5226,9 +5226,9 @@ LayoutBoxExtent RenderBox::scrollPaddingForViewportRect(const LayoutRect& viewpo
     return Style::extentForRect(style().scrollPaddingBox(), viewportRect, style().usedZoomForLength());
 }
 
-LayoutUnit RenderBox::intrinsicLogicalWidth() const
+LayoutUnit RenderBox::naturalLogicalWidthWithDefaultObjectSizeFallback() const
 {
-    return writingMode().isHorizontal() ? intrinsicSize().width() : intrinsicSize().height();
+    return writingMode().isHorizontal() ? naturalSizeWithDefaultObjectSizeFallback().width() : naturalSizeWithDefaultObjectSizeFallback().height();
 }
 
 bool RenderBox::shouldIgnoreLogicalMinMaxHeightSizes() const

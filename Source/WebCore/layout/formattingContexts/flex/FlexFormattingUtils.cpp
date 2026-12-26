@@ -341,16 +341,16 @@ double FlexFormattingUtils::preferredAspectRatioForFlexItem(const FlexLayoutItem
 {
     CheckedRef flexItem = flexLayoutItem.renderer;
     auto flexItemAspectRatio = [&] {
-        auto flexItemIntrinsicSize = LayoutSize { flexItem->intrinsicLogicalWidth(), flexItem->intrinsicLogicalHeight() };
+        auto flexItemNaturalSize = LayoutSize { flexItem->naturalLogicalWidthWithDefaultObjectSizeFallback(), flexItem->naturalLogicalHeightWithDefaultObjectSizeFallback() };
         if (flexItem->isRenderOrLegacyRenderSVGRoot())
             return flexItem->preferredAspectRatioAsSize().aspectRatioDouble();
-        if (flexItem->style().aspectRatio().isRatio() || (flexItem->style().aspectRatio().isAutoAndRatio() && flexItemIntrinsicSize.isEmpty()))
+        if (flexItem->style().aspectRatio().isRatio() || (flexItem->style().aspectRatio().isAutoAndRatio() && flexItemNaturalSize.isEmpty()))
             return flexItem->style().logicalAspectRatio();
         if (is<RenderReplaced>(flexItem))
             return flexItem->preferredAspectRatioAsSize().aspectRatioDouble();
 
-        ASSERT(flexItem->intrinsicLogicalHeight());
-        return flexItem->intrinsicLogicalWidth().toDouble() / flexItem->intrinsicLogicalHeight().toDouble();
+        ASSERT(flexItem->naturalLogicalHeightWithDefaultObjectSizeFallback());
+        return flexItem->naturalLogicalWidthWithDefaultObjectSizeFallback().toDouble() / flexItem->naturalLogicalHeightWithDefaultObjectSizeFallback().toDouble();
     };
 
     if (flexLayoutItem.mainAxisIsInlineAxis)
@@ -360,7 +360,7 @@ double FlexFormattingUtils::preferredAspectRatioForFlexItem(const FlexLayoutItem
 
 bool FlexFormattingUtils::flexItemHasAspectRatio(const RenderBox& flexItem)
 {
-    return flexItem.hasIntrinsicAspectRatio()
+    return flexItem.hasNaturalAspectRatio()
         || flexItem.style().aspectRatio().hasRatio()
         || isSVGRootWithIntrinsicAspectRatio(flexItem);
 }

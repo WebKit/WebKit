@@ -284,7 +284,7 @@ void SVGSVGElement::svgAttributeChanged(const QualifiedName& attrName)
             if (CheckedPtr svgRoot = dynamicDowncast<RenderSVGRoot>(renderer())) {
                 ASSERT(svgRoot->viewportContainer());
                 protect(svgRoot->viewportContainer())->updateHasSVGTransformFlags();
-                svgRoot->setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
+                svgRoot->setNeedsLayoutIfNeededAfterNaturalSizeChange();
             } else if (CheckedPtr viewportContainer = dynamicDowncast<RenderSVGViewportContainer>(renderer()))
                 viewportContainer->updateHasSVGTransformFlags();
 
@@ -294,7 +294,7 @@ void SVGSVGElement::svgAttributeChanged(const QualifiedName& attrName)
             if (CheckedPtr renderer = this->renderer()) {
                 renderer->setNeedsTransformUpdate();
                 if (CheckedPtr svgRoot = dynamicDowncast<LegacyRenderSVGRoot>(*renderer))
-                    svgRoot->setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
+                    svgRoot->setNeedsLayoutIfNeededAfterNaturalSizeChange();
             }
 
             invalidateResourceImageBuffersIfNeeded();

@@ -38,8 +38,8 @@ class RenderReplaced : public RenderBox {
 public:
     virtual ~RenderReplaced();
 
-    bool shouldRespectZeroIntrinsicWidth() const;
-    bool shouldRespectZeroIntrinsicHeight() const;
+    bool shouldRespectZeroNaturalWidth() const;
+    bool shouldRespectZeroNaturalHeight() const;
 
     void computeReplacedOutOfFlowPositionedLogicalHeight(LogicalExtentComputedValues&) const;
     void computeReplacedOutOfFlowPositionedLogicalWidth(LogicalExtentComputedValues&) const;
@@ -49,7 +49,7 @@ public:
     LayoutRect replacedContentPaintRect() const;
     LayoutRect replacedContentPaintRect(const LayoutRect& replacedContentRect, NaturalDimensions zoomedNaturalDimensions) const;
 
-    std::optional<FloatRect> resolvedObjectViewBox(const FloatSize& physicalIntrinsicSize) const;
+    std::optional<FloatRect> resolvedObjectViewBox(const FloatSize& physicalNaturalSize) const;
 
     // Out-of-line so callers outside style/rendering/layout code don't need to pull in
     // the (compile-time-expensive) computed style getter headers just to check this.
@@ -58,15 +58,15 @@ public:
     // Returns the full content rect scaled so the view-box sub-region maps onto destRect,
     // or destRect itself when object-view-box is not set.
     LayoutRect computePaintRectForObjectViewBox(const LayoutRect& destRect) const;
-    LayoutRect computePaintRectForObjectViewBox(const LayoutRect& destRect, const LayoutSize& intrinsicSize) const;
+    LayoutRect computePaintRectForObjectViewBox(const LayoutRect& destRect, const LayoutSize& naturalSize) const;
 
     // False only when object-view-box has a negative inset, making the view box a superset
     // of the natural size; in that case the painted content doesn't fully cover destRect.
     bool objectViewBoxIsContainedWithinNaturalSize() const;
 
-    bool setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
+    bool setNeedsLayoutIfNeededAfterNaturalSizeChange();
 
-    LayoutSize intrinsicSize() const final;
+    LayoutSize naturalSizeWithDefaultObjectSizeFallback() const final;
 
     bool isContentLikelyVisibleInViewport();
     bool shouldInvalidateContentWidths() const override;
@@ -83,7 +83,7 @@ public:
     bool replacedMinLogicalHeightComputesAsNone() const;
     bool replacedMaxLogicalHeightComputesAsNone() const;
 
-    virtual void intrinsicSizeChanged();
+    virtual void naturalSizeChanged();
 
     std::optional<double> preferredAspectRatio() const override;
     FloatSize preferredAspectRatioAsSize() const override;
@@ -94,8 +94,8 @@ public:
 
 protected:
     RenderReplaced(Type, Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ReplacedFlag> = { });
-    RenderReplaced(Type, Element&, UniqueRef<Style::ComputedStyle>&&, const LayoutSize& intrinsicSize, OptionSet<ReplacedFlag> = { });
-    RenderReplaced(Type, Document&, UniqueRef<Style::ComputedStyle>&&, const LayoutSize& intrinsicSize, OptionSet<ReplacedFlag> = { });
+    RenderReplaced(Type, Element&, UniqueRef<Style::ComputedStyle>&&, const LayoutSize& naturalSize, OptionSet<ReplacedFlag> = { });
+    RenderReplaced(Type, Document&, UniqueRef<Style::ComputedStyle>&&, const LayoutSize& naturalSize, OptionSet<ReplacedFlag> = { });
 
     void layout() override;
 
@@ -108,7 +108,7 @@ protected:
     NODELETE bool isSelected() const;
 
 
-    void setIntrinsicSize(const LayoutSize& intrinsicSize) { m_intrinsicSize = intrinsicSize; }
+    void setNaturalSize(const LayoutSize& naturalSize) { m_naturalSize = naturalSize; }
 
     NODELETE LayoutRect localSelectionRect(bool checkWhetherSelected = true) const; // This is in local coordinates, but it's a physical rect (so the top left corner is physical top left).
 
@@ -148,7 +148,7 @@ private:
     bool canBeSelectionLeaf() const override { return true; }
 
     LayoutRect selectionRectForRepaint(const RenderLayerModelObject* repaintContainer, bool clipToVisibleContent = true) final;
-    void computeIntrinsicSizesConstrainedByTransferredMinMaxSizes(FloatSize& constrainedSize, FloatSize& intrinsicRatio) const;
+    void computeNaturalSizeConstrainedByTransferredMinMaxSizes(FloatSize& constrainedSize, FloatSize& preferredAspectRatio) const;
 
     virtual bool shouldDrawSelectionTint() const;
     
@@ -157,7 +157,7 @@ private:
 
     bool hasReplacedLogicalHeight() const;
 
-    mutable LayoutSize m_intrinsicSize;
+    mutable LayoutSize m_naturalSize;
 };
 
 } // namespace WebCore

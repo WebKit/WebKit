@@ -1139,7 +1139,7 @@ void RenderTreeBuilder::reportVisuallyNonEmptyContent(const RenderElement& paren
     }
     if (isAnyOf<RenderHTMLCanvas, RenderEmbeddedObject>(child)) {
         // Actual size is not known yet, report the default intrinsic size for replaced elements.
-        m_view->frameView().incrementVisuallyNonEmptyPixelCount(roundedIntSize(downcast<RenderReplaced>(child).intrinsicSize()));
+        m_view->frameView().incrementVisuallyNonEmptyPixelCount(roundedIntSize(downcast<RenderReplaced>(child).naturalSizeWithDefaultObjectSizeFallback()));
         return;
     }
     if (child.isRenderOrLegacyRenderSVGRoot()) {

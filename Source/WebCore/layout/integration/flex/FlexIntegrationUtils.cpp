@@ -375,7 +375,7 @@ LayoutUnit FlexIntegrationUtils::flexItemContentLogicalHeight(const FlexLayoutIt
 {
     CheckedRef renderer = flexLayoutItem.renderer;
     if (CheckedPtr renderReplaced = dynamicDowncast<RenderReplaced>(renderer))
-        return renderReplaced->intrinsicLogicalHeight();
+        return renderReplaced->naturalLogicalHeightWithDefaultObjectSizeFallback();
 
     if (auto logicalHeight = m_flexItemContentCache.contentLogicalHeight(renderer))
         return *logicalHeight;

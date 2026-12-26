@@ -132,7 +132,7 @@ bool RenderEmbeddedObject::isSizedByNaturalDimensions() const
     return embeddedSVGElement(*this);
 }
 
-bool RenderEmbeddedObject::hasIntrinsicAspectRatio() const
+bool RenderEmbeddedObject::hasNaturalAspectRatio() const
 {
     return isSizedByNaturalDimensions() && !preferredAspectRatioAsSize().isEmpty();
 }

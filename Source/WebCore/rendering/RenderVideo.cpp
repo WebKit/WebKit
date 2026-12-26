@@ -60,7 +60,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderVideo);
 RenderVideo::RenderVideo(HTMLVideoElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderMedia(Type::Video, element, WTF::move(style))
 {
-    setIntrinsicSize(calculateIntrinsicSize());
+    setNaturalSize(calculateNaturalSize());
     ASSERT(isRenderVideo());
 }
 
@@ -87,26 +87,26 @@ IntSize RenderVideo::defaultSize()
     return flooredIntSize(ObjectSizeNegotiation::defaultObjectSize);
 }
 
-void RenderVideo::intrinsicSizeChanged()
+void RenderVideo::naturalSizeChanged()
 {
     if (protect(videoElement())->shouldDisplayPosterImage()) {
-        RenderMedia::intrinsicSizeChanged();
+        RenderMedia::naturalSizeChanged();
         if (!styleImage()) {
-            m_cachedImageSize = intrinsicSize();
-            if (updateIntrinsicSize() || selfNeedsLayout())
+            m_cachedImageSize = naturalSizeWithDefaultObjectSizeFallback();
+            if (updateNaturalSize() || selfNeedsLayout())
                 invalidateLineLayout();
         }
         return;
     }
-    if (updateIntrinsicSize())
+    if (updateNaturalSize())
         invalidateLineLayout();
 }
 
-bool RenderVideo::updateIntrinsicSize()
+bool RenderVideo::updateNaturalSize()
 {
     bool naturalDimensionsChanged = updateZoomedNaturalDimensions();
 
-    LayoutSize size = calculateIntrinsicSize();
+    LayoutSize size = calculateNaturalSize();
     // Never set the element size to zero when in a media document.
     if (size.isEmpty() && documentState().isMediaDocument())
         return false;
@@ -115,16 +115,16 @@ bool RenderVideo::updateIntrinsicSize()
     if (protect(videoElement())->readyState() >= HTMLMediaElementEnums::HAVE_METADATA)
         incrementVisuallyNonEmptyPixelCountIfNeeded(roundedIntSize(size));
 
-    if (!naturalDimensionsChanged && (isSizedByNaturalDimensions() || size == intrinsicSize()))
+    if (!naturalDimensionsChanged && (isSizedByNaturalDimensions() || size == naturalSizeWithDefaultObjectSizeFallback()))
         return false;
 
-    setIntrinsicSize(size);
+    setNaturalSize(size);
     invalidateContentLogicalWidths();
     setNeedsLayout();
     return true;
 }
 
-LayoutSize RenderVideo::calculateIntrinsicSizeInternal()
+LayoutSize RenderVideo::calculateNaturalSizeInternal()
 {
     // This implements the intrinsic width/height calculation from:
     // https://html.spec.whatwg.org/#the-video-element:dimension-attributes:~:text=The%20intrinsic%20width%20of%20a%20video%20element's%20playback%20area
@@ -150,10 +150,10 @@ LayoutSize RenderVideo::calculateIntrinsicSizeInternal()
     return defaultSize();
 }
 
-LayoutSize RenderVideo::calculateIntrinsicSize()
+LayoutSize RenderVideo::calculateNaturalSize()
 {
     if (shouldApplySizeContainment())
-        return intrinsicSize();
+        return naturalSizeWithDefaultObjectSizeFallback();
 
     // Return cached poster size directly if we're using it, since it's already scaled.
     // Determine what we should display: poster or video.
@@ -167,53 +167,53 @@ LayoutSize RenderVideo::calculateIntrinsicSize()
         auto cachedSize = m_cachedImageSize;
         if (shouldApplyInlineSizeContainment()) {
             if (isHorizontalWritingMode())
-                cachedSize.setWidth(intrinsicSize().width());
+                cachedSize.setWidth(naturalSizeWithDefaultObjectSizeFallback().width());
             else
-                cachedSize.setHeight(intrinsicSize().height());
+                cachedSize.setHeight(naturalSizeWithDefaultObjectSizeFallback().height());
         }
         return cachedSize;
     }
 
-    auto calculatedIntrinsicSize = calculateIntrinsicSizeInternal();
-    calculatedIntrinsicSize.scale(style().usedZoom());
+    auto calculatedNaturalSize = calculateNaturalSizeInternal();
+    calculatedNaturalSize.scale(style().usedZoom());
 
     if (shouldApplyInlineSizeContainment()) {
         if (isHorizontalWritingMode())
-            calculatedIntrinsicSize.setWidth(intrinsicSize().width());
+            calculatedNaturalSize.setWidth(naturalSizeWithDefaultObjectSizeFallback().width());
         else
-            calculatedIntrinsicSize.setHeight(intrinsicSize().height());
+            calculatedNaturalSize.setHeight(naturalSizeWithDefaultObjectSizeFallback().height());
     }
-    return calculatedIntrinsicSize;
+    return calculatedNaturalSize;
 }
 
 void RenderVideo::imageChanged(const Style::Image& image, const IntRect* rect)
 {
     RenderMedia::imageChanged(image, rect);
 
-    // Cache the image intrinsic size so we can continue to use it to draw the image correctly
-    // even if we know the video intrinsic size but aren't able to draw video frames yet
+    // Cache the image natural size so we can continue to use it to draw the image correctly
+    // even if we know the video natural size but aren't able to draw video frames yet
     // (we don't want to scale the poster to the video size without keeping aspect ratio).
     if (protect(videoElement())->shouldDisplayPosterImage())
-        m_cachedImageSize = intrinsicSize();
+        m_cachedImageSize = naturalSizeWithDefaultObjectSizeFallback();
 
-    // The intrinsic size is now that of the image, but in case we already had the
-    // intrinsic size of the video we call this here to restore the video size.
-    if (updateIntrinsicSize() || selfNeedsLayout())
+    // The natural size is now that of the image, but in case we already had the
+    // natural size of the video we call this here to restore the video size.
+    if (updateNaturalSize() || selfNeedsLayout())
         invalidateLineLayout();
 }
 
-LayoutSize RenderVideo::posterAwareIntrinsicSize() const
+LayoutSize RenderVideo::posterAwareNaturalSize() const
 {
     if (protect(videoElement())->shouldDisplayPosterImage())
         return m_cachedImageSize;
-    return intrinsicSize();
+    return naturalSizeWithDefaultObjectSizeFallback();
 }
 
 NaturalDimensions RenderVideo::zoomedNaturalDimensions() const
 {
     if (isSizedByNaturalDimensions() || protect(videoElement())->shouldDisplayPosterImage())
         return RenderImage::zoomedNaturalDimensions();
-    return NaturalDimensions::fixed(FloatSize { intrinsicSize() });
+    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
 }
 
 bool RenderVideo::shouldBeSizedByNaturalDimensions() const
@@ -228,14 +228,14 @@ IntRect RenderVideo::videoBox() const
     if (mediaPlayer && mediaPlayer->shouldIgnoreIntrinsicSize())
         return snappedIntRect(contentBoxRect());
 
-    LayoutSize intrinsicSize = posterAwareIntrinsicSize();
+    LayoutSize naturalSize = posterAwareNaturalSize();
 
     // Only bypass the view-box crop once the fullscreen/PiP transition has genuinely settled
     // (isChangingVideoFullscreenMode() false): fullscreenMode() flips synchronously on request,
     // well before the async transition animation finishes, so bypassing immediately would show
     // full/natural content while the animation still anchors on the cropped inline geometry.
     if (isBypassingObjectViewBoxForPictureInPicture())
-        return snappedIntRect(LayoutRect(LayoutPoint(), intrinsicSize));
+        return snappedIntRect(LayoutRect(LayoutPoint(), naturalSize));
     if (!style().objectViewBox().isNone() && videoElement->isFullscreen() && !videoElement->isChangingVideoFullscreenMode())
         return snappedIntRect(contentBoxRect());
 
@@ -271,7 +271,7 @@ std::optional<LayoutRect> RenderVideo::objectFitContentsRectForFullscreenComposi
     if (objectFit != ObjectFit::Cover && objectFit != ObjectFit::Contain)
         return std::nullopt;
 
-    auto naturalSize = FloatSize(posterAwareIntrinsicSize());
+    auto naturalSize = FloatSize(posterAwareNaturalSize());
     auto subrect = resolvedObjectViewBox(naturalSize);
     if (!subrect)
         return std::nullopt;
@@ -320,7 +320,7 @@ LayoutRect RenderVideo::croppedVideoBoxForCompositing() const
         return dest;
     if (auto objectFitRect = objectFitContentsRectForFullscreenCompositing(dest))
         return *objectFitRect;
-    return computePaintRectForObjectViewBox(dest, posterAwareIntrinsicSize());
+    return computePaintRectForObjectViewBox(dest, posterAwareNaturalSize());
 }
 
 LayoutRect RenderVideo::inlineVideoBox() const
@@ -403,7 +403,7 @@ void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     LayoutRect contentRect = contentBoxRect();
     contentRect.moveBy(paintOffset);
 
-    LayoutRect paintRect = computePaintRectForObjectViewBox(rect, posterAwareIntrinsicSize());
+    LayoutRect paintRect = computePaintRectForObjectViewBox(rect, posterAwareNaturalSize());
 
     bool clip = !contentRect.contains(paintRect);
     GraphicsContextStateSaver stateSaver(context, clip);
@@ -449,7 +449,7 @@ void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 void RenderVideo::layout()
 {
     StackStats::LayoutCheckPoint layoutCheckPoint;
-    updateIntrinsicSize();
+    updateNaturalSize();
     RenderMedia::layout();
     updatePlayer();
 }
@@ -480,13 +480,13 @@ bool RenderVideo::updatePlayer()
     if (renderTreeBeingDestroyed())
         return false;
 
-    auto intrinsicSizeChanged = updateIntrinsicSize();
-    ASSERT(!intrinsicSizeChanged || !view().frameView().layoutContext().isInRenderTreeLayout());
+    auto naturalSizeChanged = updateNaturalSize();
+    ASSERT(!naturalSizeChanged || !view().frameView().layoutContext().isInRenderTreeLayout());
 
     Ref videoElement = this->videoElement();
     RefPtr mediaPlayer = videoElement->player();
     if (!mediaPlayer)
-        return intrinsicSizeChanged;
+        return naturalSizeChanged;
 
     if (videoElement->inActiveDocument())
         contentChanged(ContentChangeType::Video);
@@ -500,7 +500,7 @@ bool RenderVideo::updatePlayer()
     // briefly override, the correct Resize gravity for any non-Fill object-fit value.
     bool shouldMaintainAspectRatio = style().objectViewBox().isNone() && style().objectFit() != ObjectFit::Fill;
     videoElement->updateMediaPlayer(videoBox().size(), shouldMaintainAspectRatio);
-    return intrinsicSizeChanged;
+    return naturalSizeChanged;
 }
 
 LayoutUnit RenderVideo::computeReplacedLogicalWidth(IsComputingIntrinsicSize isComputingIntrinsicSize) const

@@ -251,19 +251,19 @@ void RenderHTMLCanvas::canvasSizeChanged()
     IntSize canvasSize = canvasElement().size();
     LayoutSize zoomedSize(canvasSize.width() * style().usedZoom(), canvasSize.height() * style().usedZoom());
 
-    if (zoomedSize == intrinsicSize())
+    if (zoomedSize == naturalSizeWithDefaultObjectSizeFallback())
         return;
 
-    setIntrinsicSize(zoomedSize);
+    setNaturalSize(zoomedSize);
 
     if (!parent())
         return;
-    setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
+    setNeedsLayoutIfNeededAfterNaturalSizeChange();
 }
 
 NaturalDimensions RenderHTMLCanvas::zoomedNaturalDimensions() const
 {
-    return NaturalDimensions::fixed(FloatSize { intrinsicSize() });
+    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
 }
 
 } // namespace WebCore

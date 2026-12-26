@@ -142,7 +142,7 @@ bool isOrthogonalParent(const RenderGrid& grid, const RenderElement& parent)
 
 bool isAspectRatioBlockSizeDependentGridItem(const RenderBox& gridItem)
 {
-    return (gridItem.style().aspectRatio().hasRatio() || gridItem.hasIntrinsicAspectRatio())
+    return (gridItem.style().aspectRatio().hasRatio() || gridItem.hasNaturalAspectRatio())
         && (gridItem.hasRelativeLogicalHeight() || gridItem.hasStretchedLogicalHeight());
 }
 
@@ -169,7 +169,7 @@ bool isGridItemInlineSizeDependentOnBlockConstraints(const RenderBox& gridItem, 
 
     auto hasAspectRatioAndInlineSizeDependsOnBlockSize = [](const RenderBox& renderer) {
         CheckedRef rendererStyle = renderer.style();
-        bool rendererHasAspectRatio = renderer.hasIntrinsicAspectRatio() || rendererStyle->aspectRatio().hasRatio();
+        bool rendererHasAspectRatio = renderer.hasNaturalAspectRatio() || rendererStyle->aspectRatio().hasRatio();
 
         return rendererHasAspectRatio && rendererStyle->logicalWidth().isAuto() && !rendererStyle->logicalHeight().isSizingKeywordOrAuto();
     };

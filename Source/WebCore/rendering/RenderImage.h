@@ -158,7 +158,7 @@ protected:
     ImageDrawResult paintIntoRect(PaintInfo&, const FloatRect&, const ConcreteObjectSize&) const;
     void layout() override;
 
-    void intrinsicSizeChanged() override;
+    void naturalSizeChanged() override;
 
     NaturalDimensions zoomedNaturalDimensions() const override;
     bool isSizedByNaturalDimensions() const final { return !!m_zoomedNaturalDimensions; }
