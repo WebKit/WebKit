@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>document.open() makes later requests from the document send its new URL as the referrer</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#document-open-steps">
+<link rel="help" href="https://w3c.github.io/webappsec-referrer-policy/#determine-requests-referrer">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// document.open() gives the document the entry document's URL, and that URL is the referrer source for requests
+// the document makes afterwards. An iframe without a src starts as about:blank, which sends no referrer.
+const expectedReferrer = location.href;
+
+function writeIntoNewFrame(markup)
+{
+    const frame = document.createElement("iframe");
+    document.body.appendChild(frame);
+    const frameDocument = frame.contentDocument;
+    frameDocument.open();
+    frameDocument.write(markup);
+    frameDocument.close();
+    return frame;
+}
+
+promise_test(async () => {
+    const referrer = new Promise(resolve => window.reportScriptReferrer = resolve);
+    const frame = writeIntoNewFrame(
+        "<script>function checkReferrer(referrer) { parent.reportScriptReferrer(referrer); }<\/script>" +
+        "<script src='/referrer-policy/resources/script.py?document-open'><\/script>");
+    assert_equals(frame.contentDocument.URL, expectedReferrer, "document URL after document.open()");
+    assert_equals(await referrer, expectedReferrer);
+}, "A script requested by a document written with document.open() is sent the document's new URL as the referrer");
+
+promise_test(async () => {
+    const loaded = new Promise(resolve => window.reportFrameLoaded = resolve);
+    const frame = writeIntoNewFrame(
+        "<iframe src='/security/resources/echo-referrer.py' onload='parent.reportFrameLoaded(this)'></iframe>");
+    const subframe = await loaded;
+    assert_equals(subframe.contentDocument.body.textContent, expectedReferrer);
+}, "A subframe of a document written with document.open() is sent the document's new URL as the referrer");
+</script>
+</body>
