@@ -1191,6 +1191,15 @@ op(wasm_to_js_wrapper_entry, macro()
     call t5, JSEntryPtrTag
 
 .postcall:
+    # A tail call in the callee can return with a different sp. Point sp back at the register
+    # save area, which holds the results below; the outgoing call area under it is dead now.
+    # sp must never point above the save area, even for one instruction, so x86 goes through t2.
+    if ARM64 or ARM64E
+        subp cfr, (WasmToJSScratchSpaceSize + RegisterSpaceScratchSize), sp
+    else
+        subp cfr, (WasmToJSScratchSpaceSize + RegisterSpaceScratchSize), t2
+        move t2, sp
+    end
     storep r0, [sp]
 
     move sp, a0
