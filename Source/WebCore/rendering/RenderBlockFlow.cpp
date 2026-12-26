@@ -1985,36 +1985,46 @@ void RenderBlockFlow::marginBeforeEstimateForChild(RenderBox& child, LayoutUnit&
     if (childBlock->childrenInline() || childBlock->isWritingModeRoot())
         return;
 
-    if (!MarginInfo { *childBlock }.canCollapseMarginBeforeWithChildren())
+    MarginInfo childBlockMarginInfo { *childBlock };
+    if (!childBlockMarginInfo.canCollapseMarginBeforeWithChildren())
         return;
 
-    CheckedPtr grandchildBox = childBlock->firstChildBox();
-    for (; grandchildBox; grandchildBox = grandchildBox->nextSiblingBox()) {
-        if (!grandchildBox->isFloatingOrOutOfFlowPositioned())
-            break;
-    }
-    
-    if (!grandchildBox)
-        return;
+    for (CheckedPtr grandchildBox = childBlock->firstChildBox(); grandchildBox; grandchildBox = grandchildBox->nextSiblingBox()) {
+        if (grandchildBox->isFloatingOrOutOfFlowPositioned())
+            continue;
 
-    // Make sure to update the block margins now for the grandchild box so that we're looking at current values.
-    if (grandchildBox->needsLayout()) {
-        grandchildBox->computeAndSetBlockDirectionMargins(*this);
-        if (auto* grandchildBlock = dynamicDowncast<RenderBlock>(*grandchildBox)) {
-            grandchildBlock->setHasMarginBeforeQuirk(grandchildBox->style().marginBefore().hasQuirk());
-            grandchildBlock->setHasMarginAfterQuirk(grandchildBox->style().marginAfter().hasQuirk());
+        // Make sure to update the block margins now for the grandchild box so that we're looking at current values.
+        if (grandchildBox->needsLayout()) {
+            grandchildBox->computeAndSetBlockDirectionMargins(*this);
+            if (auto* grandchildBlock = dynamicDowncast<RenderBlock>(*grandchildBox)) {
+                grandchildBlock->setHasMarginBeforeQuirk(grandchildBox->style().marginBefore().hasQuirk());
+                grandchildBlock->setHasMarginAfterQuirk(grandchildBox->style().marginAfter().hasQuirk());
+            }
         }
+
+        // Collapse the margin of the grandchild box with our own to produce an estimate. A grandchild with 'clear' is
+        // estimated at its hypothetical position, which is "where the actual top border edge would have been if the
+        // element's 'clear' property had been 'none'".
+        childBlock->marginBeforeEstimateForChild(*grandchildBox, positiveMarginBefore, negativeMarginBefore);
+
+        auto marginsCollapseThroughGrandchild = [&] {
+            // "top and bottom margins of a box that does not establish a new block formatting context and that has zero
+            // computed 'min-height', zero or 'auto' computed 'height', and no in-flow children" are adjoining.
+            if (grandchildBox->firstInFlowChild() || !grandchildBox->isSelfCollapsingBlock())
+                return false;
+            // These can give a box height without in-flow children, which isSelfCollapsingBlock() only sees after layout.
+            if (grandchildBox->needsLayout() && (grandchildBox->shouldComputeLogicalHeightFromAspectRatio() || grandchildBox->shouldApplySizeContainment()))
+                return false;
+            if (childBlock->shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, *grandchildBox) || childBlock->shouldTrimChildMargin(Style::MarginTrimSide::BlockEnd, *grandchildBox))
+                return false;
+            return !documentState().inQuirksMode() || !childBlockMarginInfo.quirkContainer() || !childBlock->hasMarginBeforeQuirk(*grandchildBox);
+        };
+        if (!marginsCollapseThroughGrandchild())
+            return;
+        auto grandchildMarginAfter = childBlock->marginAfterForChild(*grandchildBox);
+        positiveMarginBefore = std::max(positiveMarginBefore, grandchildMarginAfter);
+        negativeMarginBefore = std::max(negativeMarginBefore, -grandchildMarginAfter);
     }
-
-    // If we have a 'clear' value but also have a margin we may not actually require clearance to move past any floats.
-    // If that's the case we want to be sure we estimate the correct position including margins after any floats rather
-    // than use 'clearance' later which could give us the wrong position.
-    auto grandchildMarginBefore = childBlock->shouldTrimChildMargin(Style::MarginTrimSide::BlockStart, *grandchildBox) ? 0_lu : childBlock->marginBeforeForChild(*grandchildBox);
-    if (grandchildBox->usedStyle().clear() != UsedClear::None && !grandchildMarginBefore)
-        return;
-
-    // Collapse the margin of the grandchild box with our own to produce an estimate.
-    childBlock->marginBeforeEstimateForChild(*grandchildBox, positiveMarginBefore, negativeMarginBefore);
 }
 
 LayoutUnit RenderBlockFlow::estimateLogicalTopPosition(RenderBox& child, const MarginInfo& marginInfo, LayoutUnit& estimateWithoutPagination)
