@@ -46,13 +46,6 @@ enum class WebCore::FontWidthVariant : uint8_t {
     QuarterWidth,
 };
 
-enum class WebCore::TextRenderingMode : uint8_t {
-    Auto,
-    OptimizeSpeed,
-    OptimizeLegibility,
-    GeometricPrecision
-};
-
 header: <WebCore/FontMetricsOverrides.h>
 [CustomHeader] struct WebCore::FontMetricsOverride {
     Markable<float> value;
@@ -69,7 +62,6 @@ header: <WebCore/FontPlatformData.h>
     float pointSize;
     WebCore::FontOrientation orientation;
     WebCore::FontWidthVariant widthVariant;
-    WebCore::TextRenderingMode textRenderingMode;
     bool isSyntheticBold;
     bool isSyntheticOblique;
     WebCore::FontMetricsOverrides metricsOverrides;

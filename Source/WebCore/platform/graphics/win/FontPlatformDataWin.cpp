@@ -37,7 +37,7 @@
 namespace WebCore {
 
 FontPlatformData::FontPlatformData(GDIObject<HFONT> font, float size, bool bold, bool oblique, const FontMetricsOverrides& metricsOverrides, const FontCustomPlatformData* customPlatformData)
-    : FontPlatformData(size, bold, oblique, FontOrientation::Horizontal, FontWidthVariant::RegularWidth, TextRenderingMode::Auto, metricsOverrides, customPlatformData)
+    : FontPlatformData(size, bold, oblique, FontOrientation::Horizontal, FontWidthVariant::RegularWidth, metricsOverrides, customPlatformData)
 {
     m_hfont = SharedGDIObject<HFONT>::create(WTF::move(font));
     platformDataInit(m_hfont->get(), size);

@@ -117,7 +117,7 @@ static void setCairoFontOptionsFromFontConfigPattern(cairo_font_options_t* optio
 }
 
 FontPlatformData::FontPlatformData(cairo_font_face_t* fontFace, RefPtr<FcPattern>&& pattern, float size, bool fixedWidth, bool syntheticBold, bool syntheticOblique, FontOrientation orientation, const FontMetricsOverrides& metricsOverrides, const FontCustomPlatformData* customPlatformData)
-    : FontPlatformData(size, syntheticBold, syntheticOblique, orientation, FontWidthVariant::RegularWidth, TextRenderingMode::Auto, metricsOverrides, customPlatformData)
+    : FontPlatformData(size, syntheticBold, syntheticOblique, orientation, FontWidthVariant::RegularWidth, metricsOverrides, customPlatformData)
 {
     m_pattern = WTF::move(pattern);
     m_fixedWidth = fixedWidth;

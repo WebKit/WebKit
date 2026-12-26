@@ -96,7 +96,6 @@ struct FontMetadata {
     float pointSize = { 0.0 };
     FontOrientation orientation = FontOrientation::Horizontal;
     FontWidthVariant widthVariant = FontWidthVariant::RegularWidth;
-    TextRenderingMode textRenderingMode = TextRenderingMode::Auto;
     bool isSyntheticBold = false;
     bool isSyntheticOblique = false;
     FontMetricsOverrides metricsOverrides { };
@@ -312,11 +311,11 @@ public:
     NODELETE FontPlatformData(WTF::HashTableDeletedValueType);
     NODELETE FontPlatformData();
 
-    NODELETE FontPlatformData(float size, bool syntheticBold, bool syntheticOblique, FontOrientation = FontOrientation::Horizontal, FontWidthVariant = FontWidthVariant::RegularWidth, TextRenderingMode = TextRenderingMode::Auto, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
+    NODELETE FontPlatformData(float size, bool syntheticBold, bool syntheticOblique, FontOrientation = FontOrientation::Horizontal, FontWidthVariant = FontWidthVariant::RegularWidth, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
     NODELETE FontPlatformData(const FontMetadata&, const FontCustomPlatformData* = nullptr);
 
 #if USE(CORE_TEXT)
-    WEBCORE_EXPORT FontPlatformData(RetainPtr<CTFontRef>&&, float size, bool syntheticBold = false, bool syntheticOblique = false, FontOrientation = FontOrientation::Horizontal, FontWidthVariant = FontWidthVariant::RegularWidth, TextRenderingMode = TextRenderingMode::Auto, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
+    WEBCORE_EXPORT FontPlatformData(RetainPtr<CTFontRef>&&, float size, bool syntheticBold = false, bool syntheticOblique = false, FontOrientation = FontOrientation::Horizontal, FontWidthVariant = FontWidthVariant::RegularWidth, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
     WEBCORE_EXPORT FontPlatformData(RetainPtr<CTFontRef>&&, const FontMetadata&, const FontCustomPlatformData* = nullptr);
 #endif
 
@@ -328,7 +327,7 @@ public:
 #if USE(FREETYPE) && USE(CAIRO)
     FontPlatformData(cairo_font_face_t*, RefPtr<FcPattern>&&, float size, bool fixedWidth, bool syntheticBold, bool syntheticOblique, FontOrientation, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
 #elif USE(SKIA)
-    WEBCORE_EXPORT FontPlatformData(sk_sp<SkTypeface>&&, float size, bool syntheticBold, bool syntheticOblique, FontOrientation, FontWidthVariant, TextRenderingMode, Vector<hb_feature_t>&&, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
+    WEBCORE_EXPORT FontPlatformData(sk_sp<SkTypeface>&&, float size, bool syntheticBold, bool syntheticOblique, FontOrientation, FontWidthVariant, Vector<hb_feature_t>&&, const FontMetricsOverrides& = { }, const FontCustomPlatformData* = nullptr);
     WEBCORE_EXPORT FontPlatformData(sk_sp<SkTypeface>&&, const FontMetadata&, Vector<hb_feature_t>&&, const FontCustomPlatformData* = nullptr);
 #endif
 
@@ -390,7 +389,6 @@ public:
     bool isColorBitmapFont() const { return m_isColorBitmapFont; }
     FontOrientation orientation() const { return m_metadata.orientation; }
     FontWidthVariant widthVariant() const { return m_metadata.widthVariant; }
-    TextRenderingMode textRenderingMode() const { return m_metadata.textRenderingMode; }
     const FontMetricsOverrides& metricsOverrides() const LIFETIME_BOUND { return m_metadata.metricsOverrides; }
     const FontMetadata& metadata() const LIFETIME_BOUND { return m_metadata; }
     bool isForTextCombine() const { return widthVariant() != FontWidthVariant::RegularWidth; } // Keep in sync with callers of FontDescription::setWidthVariant().

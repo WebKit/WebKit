@@ -356,7 +356,7 @@ static DisplayList::DrawGlyphs drawGlyphs(const FontBase& font, const String& te
 static Ref<SharedFont> createFont(RetainPtr<CTFontRef>&& ctFont, const FontCustomPlatformData* customPlatformData = nullptr)
 {
     float size = CTFontGetSize(ctFont.get());
-    FontPlatformData platformData { WTF::move(ctFont), size, false, false, FontOrientation::Horizontal, FontWidthVariant::RegularWidth, TextRenderingMode::Auto, { }, customPlatformData };
+    FontPlatformData platformData { WTF::move(ctFont), size, false, false, FontOrientation::Horizontal, FontWidthVariant::RegularWidth, { }, customPlatformData };
     return SharedFont::create(platformData, customPlatformData ? FontOrigin::Remote : FontOrigin::Local, FontIsInterstitial::No, FontVisibility::Visible, FontIsOrientationFallback::No, FontIsSmallCapsFace::No, std::nullopt);
 }
 
