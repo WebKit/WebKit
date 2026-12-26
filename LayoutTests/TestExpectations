@@ -8350,6 +8350,15 @@ webkit.org/b/286884 imported/w3c/web-platform-tests/css/CSS2/floats/zero-width-f
 imported/w3c/web-platform-tests/css/CSS2/floats/float-nowrap-hyphen-rewind-1.html [ ImageOnlyFailure ]
 [ Debug ] imported/w3c/web-platform-tests/css/CSS2/floats/line-pushed-by-floats-crash.html [ Skip ]
 
+# CSS2/margin-padding-clear failures
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-auto-on-block-box.html [ ImageOnlyFailure ]
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-bottom-applies-to-012.xht [ ImageOnlyFailure ]
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-bottom-applies-to-013.xht [ ImageOnlyFailure ]
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-bottom-applies-to-014.xht [ ImageOnlyFailure ]
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-bottom-applies-to-015.xht [ ImageOnlyFailure ]
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-collapse-020.xht [ ImageOnlyFailure ]
+webkit.org/b/337592 imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/margin-collapse-038.xht [ ImageOnlyFailure ]
+
 imported/w3c/web-platform-tests/css/css-align/abspos/align-items-static-position.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-align/abspos/align-self-static-position-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-align/abspos/align-self-static-position-002.html [ ImageOnlyFailure ]
