@@ -134,7 +134,6 @@ Modules/plugins/YouTubePluginReplacement.cpp
 Modules/speech/cocoa/SpeechRecognizerCocoa.mm @nonARC
 Modules/speech/cocoa/WebSpeechRecognizerTask.mm @nonARC
 Modules/speech/cocoa/WebSpeechRecognizerTaskMock.mm @nonARC
-Modules/system-preview/ARKitBadgeSystemImage.mm @nonARC
 Modules/webdatabase/cocoa/DatabaseManagerCocoa.mm @nonARC
 accessibility/cocoa/AXCoreObjectCocoa.mm @nonARC
 accessibility/cocoa/AXObjectCacheCocoa.mm @nonARC
@@ -464,6 +463,7 @@ platform/graphics/cg/ShareableBitmapCG.mm @nonARC @no-unify-when(bundle<=8)
 platform/graphics/cg/ShareableSpatialImage.cpp @no-unify-when(bundle<=8)
 platform/graphics/cg/TransformationMatrixCG.cpp
 platform/graphics/cg/UTIRegistry.mm @nonARC
+platform/graphics/cocoa/ARKitBadgeSystemImage.mm @nonARC
 platform/graphics/cocoa/AV1UtilitiesCocoa.mm @nonARC @no-unify-when(bundle<=8)
 platform/graphics/cocoa/AudioTrackPrivateWebM.cpp
 platform/graphics/cocoa/CMUtilities.mm @nonARC @no-unify-when(bundle<=8)

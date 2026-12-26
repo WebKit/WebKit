@@ -588,8 +588,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/streams/WritableStream.h
     Modules/streams/WritableStreamSink.h
 
-    Modules/system-preview/ARKitBadgeSystemImage.h
-
     Modules/url-pattern/URLPattern.h
     Modules/url-pattern/URLPatternComponent.h
     Modules/url-pattern/URLPatternInit.h
@@ -1422,7 +1420,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     fileapi/AsyncFileStream.h
     fileapi/Blob.h
     fileapi/BlobPropertyBag.h
-    fileapi/BlobURL.h
     fileapi/EndingType.h
     fileapi/File.h
     fileapi/FileList.h
@@ -1908,7 +1905,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/DatabaseProvider.h
     page/DebugOverlayRegions.h
     page/DebugPageOverlays.h
-    page/DeprecatedGlobalSettings.h
     page/DeviceClient.h
     page/DiagnosticLoggingClient.h
     page/DiagnosticLoggingDomain.h
@@ -1974,7 +1970,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/NavigatorLoginStatus.h
     page/NavigatorUAData.h
     page/NetworkLoadPolicy.h
-    page/OriginAccessPatterns.h
     page/Page.h
     page/PageColorSampler.h
     page/PageConfiguration.h
@@ -2016,10 +2011,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/ScrollIntoViewOptions.h
     page/ScrollLogicalPosition.h
     page/ScrollOptions.h
-    page/SecurityOrigin.h
-    page/SecurityOriginData.h
-    page/SecurityOriginHash.h
-    page/SecurityPolicy.h
     page/SettingsBase.h
     page/ShareData.h
     page/SocketProvider.h
@@ -2041,7 +2032,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/UserContentController.h
     page/UserContentProvider.h
     page/UserContentTypes.h
-    page/UserContentURLPattern.h
     page/UserGestureTokenIdentifier.h
     page/UserInterfaceDirectionPolicy.h
     page/UserMediaRequestIdentifier.h
@@ -2146,6 +2136,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/DateTimeChooserParameters.h
     platform/Decimal.h
     platform/DeferrableTask.h
+    platform/DeprecatedGlobalSettings.h
     platform/DragData.h
     platform/DragEventTargetData.h
     platform/DragImage.h
@@ -2859,6 +2850,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/network/BlobRegistryImpl.h
     platform/network/BlobResourceHandle.h
     platform/network/BlobResourceHandleBase.h
+    platform/network/BlobURL.h
     platform/network/CacheValidation.h
     platform/network/CertificateSummary.h
     platform/network/CookieChangeObserver.h
@@ -2934,6 +2926,13 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     platform/video-codecs/BitReader.h
     platform/video-codecs/VideoCodecType.h
+
+    platform/weborigin/OriginAccessPatterns.h
+    platform/weborigin/SecurityOrigin.h
+    platform/weborigin/SecurityOriginData.h
+    platform/weborigin/SecurityOriginHash.h
+    platform/weborigin/SecurityPolicy.h
+    platform/weborigin/UserContentURLPattern.h
 
     platform/xr/PlatformXR.h
     platform/xr/XRAnchorIdentifier.h
