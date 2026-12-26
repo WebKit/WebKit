@@ -2318,8 +2318,29 @@ class YarrGenerator final : public YarrJITInfo {
 
         static void linkBacktrackRecords(LinkBuffer& linkBuffer, const BacktrackRecords& backtrackRecords)
         {
+#if CPU(ARM64)
+            // Resolve tagged targets before entering JITWriteScope because signing a JIT-caller
+            // PtrTag under unrelaxed JIT cage executes the jitCagePtr thunk in JIT memory.
+            struct Patch {
+                void* location;
+                void* target;
+            };
+            Vector<Patch, 16> patches;
+            patches.reserveInitialCapacity(backtrackRecords.size());
+            for (auto& record : backtrackRecords) {
+                auto target = linkBuffer.locationOf<YarrBacktrackPtrTag>(record.m_backtrackLocation);
+                patches.append({ linkBuffer.locationOf<NoPtrTag>(record.m_dataLabel).dataLocation(), target.taggedPtr() });
+            }
+
+            // A pattern with many alternatives has hundreds of these, and each patch would otherwise switch the
+            // JIT write permission on and off by itself. The final cache flush of the LinkBuffer covers them.
+            JITWriteScope writeScope;
+            for (auto& patch : patches)
+                ARM64Assembler::repatchPointer<jitMemcpyRepatchWritable>(patch.location, patch.target);
+#else
             for (unsigned i = 0; i < backtrackRecords.size(); ++i)
                 linkBuffer.patch(backtrackRecords[i].m_dataLabel, linkBuffer.locationOf<YarrBacktrackPtrTag>(backtrackRecords[i].m_backtrackLocation));
+#endif
         }
 
         // Called at the end of code generation to link all return addresses.
