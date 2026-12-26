@@ -1296,6 +1296,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
 
     if (RefPtr select = dynamicDowncast<HTMLSelectElement>(element)) {
         SelectData selectData;
+        bool shouldIdentifyOptions = context.nodeIdentifierInclusion != NodeIdentifierInclusion::None;
         for (WeakPtr weakItem : select->listItems()) {
             RefPtr item = weakItem.get();
             if (!item)
@@ -1306,10 +1307,13 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
                     .value = option->value(),
                     .label = option->label(),
                     .isSelected = option->selected(),
+                    .nodeIdentifier = shouldIdentifyOptions ? std::optional { option->nodeIdentifier() } : std::nullopt,
                 });
             }
         }
         selectData.isMultiple = select->multiple();
+        if (RefPtr page = select->document().page())
+            selectData.isShowingOptions = page->selectElementShowingOptionsForTextExtraction() == select.get();
         return selectData;
     }
 
@@ -3263,6 +3267,21 @@ static RefPtr<HTMLOptionElement> findOptionMatchingText(const HTMLSelectElement&
     return firstOptionWhere(valueMatchesIgnoringCase);
 }
 
+static SelectOptionResult chooseOption(HTMLSelectElement& select, HTMLOptionElement& option, bool allowMultipleSelection)
+{
+    if (select.isDisabledFormControl())
+        return { true, "Select is disabled"_s };
+
+    if (option.isDisabledFormControl())
+        return { true, "Option is disabled"_s };
+
+    addBoxShadowIfNeeded(select, "#34c759"_s);
+
+    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, protect(select.document()).ptr() };
+    select.optionSelectedByUser(option.index(), true, allowMultipleSelection);
+    return { true, { } };
+}
+
 static SelectOptionResult selectOptionMatchingText(NodeIdentifier identifier, const String& optionText)
 {
     RefPtr foundNode = Node::fromIdentifier(identifier);
@@ -3280,17 +3299,29 @@ static SelectOptionResult selectOptionMatchingText(NodeIdentifier identifier, co
         if (!option)
             return { true, makeString("No option matching "_s, wrapWithDoubleQuotes(normalizeText(optionText)), " in select (selection is unchanged)"_s) };
 
-        if (option->isDisabledFormControl())
-            return { true, "Option is disabled"_s };
-
-        addBoxShadowIfNeeded(*select, "#34c759"_s);
-
-        UserGestureIndicator indicator { IsProcessingUserGesture::Yes, protect(select->document()).ptr() };
-        select->optionSelectedByUser(option->index(), true);
-        return { true, { } };
+        return chooseOption(*select, *option, false);
     }
 
     return { };
+}
+
+static SelectOptionResult chooseClickedOption(NodeIdentifier identifier)
+{
+    RefPtr option = dynamicDowncast<HTMLOptionElement>(Node::fromIdentifier(identifier));
+    if (!option)
+        return { };
+
+    RefPtr select = option->ownerSelectElement();
+    if (!select)
+        return { true, "Option does not belong to a select element"_s };
+
+    bool isMultiple = select->multiple();
+    auto result = chooseOption(*select, *option, isMultiple);
+    if (isMultiple && result.failureReason.isEmpty()) {
+        if (RefPtr page = select->document().page())
+            page->setSelectElementShowingOptionsForTextExtraction(select.get());
+    }
+    return result;
 }
 
 NODELETE static Element* bodyOrDocumentElement(const LocalFrame& frame)
@@ -4137,7 +4168,7 @@ static void focusAndInsertText(NodeIdentifier identifier, String&& text, bool re
         return completion(false, invalidNodeIdentifierDescription(identifier));
 
     if (is<HTMLSelectElement>(*foundNode))
-        return completion(false, "Target is a select element, which cannot be typed into (use SelectMenuItem with the option's text instead)"_s);
+        return completion(false, "Target is a select element; enter the text of one of its options to choose it"_s);
 
     if (!canBeEdited(*foundNode))
         return completion(false, "Target is readonly"_s);
@@ -4204,8 +4235,16 @@ static void dispatchInteraction(Interaction&& interaction, LocalFrame& frame, Ve
         if (auto location = interaction.locationInRootView)
             return dispatchSimulatedClick(frame, roundedIntPoint(*location), WTF::move(completion));
 
-        if (auto identifier = interaction.nodeIdentifier)
+        if (auto identifier = interaction.nodeIdentifier) {
+            if (auto [handled, failureReason] = chooseClickedOption(*identifier); handled) {
+                if (failureReason.isEmpty())
+                    return completion(true, interactedWithSelectElementDescription);
+
+                return completion(false, WTF::move(failureReason));
+            }
+
             return dispatchSimulatedClick(*identifier, WTF::move(interaction.text), WTF::move(completion));
+        }
 
         if (RefPtr body = bodyOrDocumentElement(frame); body && !interaction.text.isEmpty())
             return dispatchSimulatedClick(*body, WTF::move(interaction.text), WTF::move(completion));
@@ -4242,8 +4281,16 @@ static void dispatchInteraction(Interaction&& interaction, LocalFrame& frame, Ve
         return selectText(frame, WTF::move(interaction.nodeIdentifier), WTF::move(interaction.text), interaction.scrollToVisible, WTF::move(completion));
     }
     case Action::TextInput: {
-        if (auto identifier = interaction.nodeIdentifier)
+        if (auto identifier = interaction.nodeIdentifier) {
+            if (auto [handled, failureReason] = selectOptionMatchingText(*identifier, interaction.text); handled) {
+                if (failureReason.isEmpty())
+                    return completion(true, interactedWithSelectElementDescription);
+
+                return completion(false, WTF::move(failureReason));
+            }
+
             return focusAndInsertText(*identifier, WTF::move(interaction.text), interaction.replaceAll, WTF::move(completion));
+        }
 
         return completion(false, "Missing nodeIdentifier"_s);
     }
@@ -4282,8 +4329,66 @@ static void dispatchInteraction(Interaction&& interaction, LocalFrame& frame, Ve
     completion(false, "Invalid action"_s);
 }
 
+static constexpr unsigned maximumNumberOfOptionsToDescribe = 50;
+
+static String descriptionOfOptionsShownInSelect(HTMLSelectElement& select, Vector<String>& stringsToValidate)
+{
+    Vector<String> optionDescriptions;
+    unsigned numberOfOptions = 0;
+    for (WeakPtr weakItem : select.listItems()) {
+        RefPtr option = dynamicDowncast<HTMLOptionElement>(weakItem);
+        if (!option)
+            continue;
+
+        auto label = normalizeText(option->label());
+        if (label.isEmpty())
+            continue;
+
+        if (++numberOfOptions > maximumNumberOfOptionsToDescribe)
+            continue;
+
+        optionDescriptions.append(makeString(wrapWithDoubleQuotes(label), option->selected() ? " (selected)"_s : ""_s));
+        stringsToValidate.append(WTF::move(label));
+    }
+
+    StringBuilder description;
+    description.append("Showing the options in "_s, textDescription(select, stringsToValidate), ": "_s, makeStringByJoining(borrow(optionDescriptions)->span(), ", "_s));
+    if (numberOfOptions > maximumNumberOfOptionsToDescribe)
+        description.append(", and "_s, numberOfOptions - maximumNumberOfOptionsToDescribe, " more"_s);
+    description.append(". Click an option's uid, or enter the option's text into the select element, to choose it."_s);
+    return description.toString();
+}
+
+static bool interactionKeepsSelectOptionsShown(Action action)
+{
+    return action == Action::Scroll || action == Action::Hover;
+}
+
+static RefPtr<HTMLSelectElement> dropdownSelectOpenedByClick(Node* clickedNode)
+{
+    if (!clickedNode)
+        return nullptr;
+
+    RefPtr select = dynamicDowncast<HTMLSelectElement>(*clickedNode);
+    if (!select)
+        select = dynamicDowncast<HTMLSelectElement>(clickedNode->shadowHost());
+
+    if (!select || select->isDisabledFormControl() || !select->isDropdownBox() || select->usesBaseAppearancePicker())
+        return nullptr;
+
+    // The select only gains focus if the page didn't prevent the default handling of the click.
+    if (protect(select->document())->activeElement() != select)
+        return nullptr;
+
+    return select;
+}
+
 void handleInteraction(Interaction&& interaction, LocalFrame& frame, CompletionHandler<void(bool, String&&, Vector<String>&&, FloatRect)>&& completion)
 {
+    RefPtr page = frame.page();
+    if (!page)
+        return completion(false, String { nullFrameDescription }, { }, { });
+
     RefPtr<Node> targetNode;
     if (auto location = interaction.locationInRootView) {
         if (RefPtr view = frame.view()) {
@@ -4293,8 +4398,30 @@ void handleInteraction(Interaction&& interaction, LocalFrame& frame, CompletionH
     } else if (auto identifier = interaction.nodeIdentifier)
         targetNode = Node::fromIdentifier(*identifier);
 
+    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(targetNode)) {
+        if (RefPtr select = option->ownerSelectElement())
+            targetNode = WTF::move(select);
+    }
+
+    auto action = interaction.action;
+    if (!interactionKeepsSelectOptionsShown(action))
+        page->setSelectElementShowingOptionsForTextExtraction(nullptr);
+
     auto stringsToValidate = Box<Vector<String>>::create();
-    dispatchInteraction(WTF::move(interaction), frame, *stringsToValidate, [completion = WTF::move(completion), targetNode = WTF::move(targetNode), stringsToValidate](bool success, String&& message) mutable {
+    bool wasHandlingTextExtractionInteraction = page->isHandlingTextExtractionInteraction();
+    page->setIsHandlingTextExtractionInteraction(true);
+    auto interactionScope = makeScopeExit([page, wasHandlingTextExtractionInteraction] {
+        page->setIsHandlingTextExtractionInteraction(wasHandlingTextExtractionInteraction);
+    });
+
+    dispatchInteraction(WTF::move(interaction), frame, *stringsToValidate, [completion = WTF::move(completion), targetNode = WTF::move(targetNode), stringsToValidate, page, action](bool success, String&& message) mutable {
+        if (success && action == Action::Click && message.isEmpty()) {
+            if (RefPtr select = dropdownSelectOpenedByClick(targetNode.get())) {
+                page->setSelectElementShowingOptionsForTextExtraction(select.get());
+                message = descriptionOfOptionsShownInSelect(*select, *stringsToValidate);
+            }
+        }
+
         FloatRect bounds;
         if (targetNode)
             bounds = mainFrameViewBounds(*targetNode);
@@ -4302,11 +4429,35 @@ void handleInteraction(Interaction&& interaction, LocalFrame& frame, CompletionH
     });
 }
 
+static InteractionDescription descriptionOfChoosingOption(HTMLOptionElement& option, HTMLSelectElement& select, Tense tense)
+{
+    Vector<String> stringsToValidate;
+    StringBuilder description;
+    description.append(tense == Tense::Past ? "Chose option"_s : "Choose option"_s);
+
+    if (auto label = normalizeText(option.label()); !label.isEmpty()) {
+        description.append(' ', wrapWithDoubleQuotes(label));
+        stringsToValidate.append(WTF::move(label));
+    }
+
+    if (auto selectDescription = textDescription(select, stringsToValidate); !selectDescription.isEmpty())
+        description.append(" in "_s, selectDescription);
+
+    return { description.toString(), WTF::move(stringsToValidate), option.isConnected(), true };
+}
+
 InteractionDescription interactionDescription(const Interaction& interaction, LocalFrame& frame, Tense tense)
 {
     auto action = interaction.action;
     bool pastTense = tense == Tense::Past;
     bool isSingleKeyPress = action == Action::KeyPress && PlatformKeyboardEvent::syntheticEventFromText(PlatformEvent::Type::KeyUp, interaction.text);
+
+    if (action == Action::Click && !interaction.locationInRootView && interaction.nodeIdentifier) {
+        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(Node::fromIdentifier(*interaction.nodeIdentifier))) {
+            if (RefPtr select = option->ownerSelectElement())
+                return descriptionOfChoosingOption(*option, *select, tense);
+        }
+    }
 
     StringBuilder description;
     description.append([&] -> String {

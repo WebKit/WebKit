@@ -8715,6 +8715,8 @@ void WebPage::elementDidFocus(Element& element, const FocusOptions& options)
             .activityStateChanges = m_lastActivityStateChanges,
             .userData = WTF::move(userData),
         };
+        if (is<HTMLSelectElement>(element) && protect(corePage())->isHandlingTextExtractionInteraction())
+            m_pendingFocusedElementUpdate->options.preventInputViewPresentation = true;
         if (RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(element))
             m_pendingFocusedElementUpdate->isFocusingWithValidationMessage = formControlElement->isFocusingWithValidationMessage();
         scheduleFullEditorStateUpdate();

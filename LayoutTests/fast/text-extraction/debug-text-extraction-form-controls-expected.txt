@@ -44,13 +44,13 @@ root
             form label='Delete account' autocomplete=on
                 button 'Delete'
             select uid=…
-                option value=one 'Number 1'
-                option value=two 'Number 2'
-                option selected value=three 'Number 3'
+                option uid=… value=one 'Number 1'
+                option uid=… value=two 'Number 2'
+                option uid=… selected value=three 'Number 3'
             select uid=… multiple
-                option selected value=banana
-                option selected value=pear
-                option value=apple
+                option uid=… selected value=banana
+                option uid=… selected value=pear
+                option uid=… value=apple
     'Footer content with'
     image label='copyright symbol' '©'
     '2024'
@@ -124,14 +124,14 @@ root
                 <button>Delete</button>
             </form>
             <select uid=…>
-                <option value='one'>Number 1</option>
-                <option value='two'>Number 2</option>
-                <option value='three' selected>Number 3</option>
+                <option uid=… value='one'>Number 1</option>
+                <option uid=… value='two'>Number 2</option>
+                <option uid=… value='three' selected>Number 3</option>
             </select>
             <select uid=…>
-                <option value='banana' selected>Banana</option>
-                <option value='pear' selected>Pear</option>
-                <option value='apple'>Apple</option>
+                <option uid=… value='banana' selected>Banana</option>
+                <option uid=… value='pear' selected>Pear</option>
+                <option uid=… value='apple'>Apple</option>
             </select>
         </section>
     </main>
@@ -549,16 +549,19 @@ root
               "uid": "…",
               "options": [
                 {
+                  "uid": "…",
                   "value": "one",
                   "label": "Number 1",
                   "selected": false
                 },
                 {
+                  "uid": "…",
                   "value": "two",
                   "label": "Number 2",
                   "selected": false
                 },
                 {
+                  "uid": "…",
                   "value": "three",
                   "label": "Number 3",
                   "selected": true
@@ -571,16 +574,19 @@ root
               "uid": "…",
               "options": [
                 {
+                  "uid": "…",
                   "value": "banana",
                   "label": "Banana",
                   "selected": true
                 },
                 {
+                  "uid": "…",
                   "value": "pear",
                   "label": "Pear",
                   "selected": true
                 },
                 {
+                  "uid": "…",
                   "value": "apple",
                   "label": "Apple",
                   "selected": false

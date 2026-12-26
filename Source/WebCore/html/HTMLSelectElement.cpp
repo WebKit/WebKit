@@ -69,6 +69,7 @@
 #include "NodeName.h"
 #include "NodeRareData.h"
 #include "NodeTraversal.h"
+#include "Page.h"
 #include "PlatformRenderTheme.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderElementInlines.h"
@@ -2715,6 +2716,8 @@ void HTMLSelectElement::showPickerInternal()
 {
     if (!usesBaseAppearancePicker()) {
 #if !PLATFORM(IOS_FAMILY)
+        if (RefPtr page = document().page(); page && page->isHandlingTextExtractionInteraction())
+            return;
         showPopup();
 #endif
         return;
