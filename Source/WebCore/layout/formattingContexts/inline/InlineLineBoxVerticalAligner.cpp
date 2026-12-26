@@ -150,7 +150,7 @@ AlignmentBaseline LineBoxVerticalAligner::usedAlignmentBaseline(const InlineLeve
     if (!layoutState().shouldUseAlignmentBaseline() || inlineLevelBox.isRootInlineBox())
         return AlignmentBaseline::Baseline;
     // FIXME: Atomic inline boxes with baselines of their own (e.g. inline-blocks with text) should align them too.
-    if (inlineLevelBox.isAtomicInlineBox() && !formattingContext().geometryForBox(inlineLevelBox.layoutBox()).hasSynthesizedBaseline())
+    if (inlineLevelBox.isAtomicInlineBox() && !formattingContext().geometryForBox(protect(inlineLevelBox.layoutBox())).hasSynthesizedBaseline())
         return AlignmentBaseline::Baseline;
     return alignmentBaseline;
 }
