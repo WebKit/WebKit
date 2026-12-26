@@ -284,11 +284,15 @@ class Tester(object):
                     expected=Upload.Expectations.FAIL, actual=Upload.Expectations.PASS)
 
             _host.initialize_scm()
+            if _host.platform.is_linux():
+                version = '{}.{}'.format(sys.version_info.major, sys.version_info.minor)
+            else:
+                version = str(_host.platform.os_version)
             upload = Upload(
                 suite=self._options.suite or 'webkitpy-tests',
                 configuration=Upload.create_configuration(
                     platform=_host.platform.os_name,
-                    version=str(_host.platform.os_version),
+                    version=version,
                     version_name=_host.platform.os_version_name(),
                     style=self.upload_style,
                     sdk=_host.platform.build_version(),
