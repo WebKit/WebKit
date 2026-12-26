@@ -43,6 +43,7 @@
 #include <WebCore/NFAToDFA.h>
 #include <WebCore/ResourceLoadInfo.h>
 #include <WebCore/URLFilterParser.h>
+#include <algorithm>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 #include <wtf/URL.h>
@@ -1809,6 +1810,37 @@ TEST_F(ContentExtensionTest, SplittingLargeNFAs)
         EXPECT_EQ(interpreter.interpret("ACCX"_s, 0).size(), 0ull);
         EXPECT_EQ(interpreter.interpret("ADDX"_s, 0).size(), 0ull);
     }
+}
+
+TEST_F(ContentExtensionTest, SmallAndLargeNFAs)
+{
+    ContentExtensions::CombinedURLFilters combinedURLFilters;
+    ContentExtensions::URLFilterParser parser(combinedURLFilters);
+    StringBuilder ruleList;
+    auto addBlockRule = [&](const String& urlFilter) {
+        ruleList.append(ruleList.isEmpty() ? '[' : ',', "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\""_s, urlFilter, "\"}}"_s);
+        EXPECT_EQ(ContentExtensions::URLFilterParser::ParseStatus::Ok, parser.addPattern(urlFilter, false, 0));
+    };
+    for (unsigned i = 0; i < 1000; ++i)
+        addBlockRule(makeString("^https://domain"_s, i, "[.]test/path"_s, i, "/file"_s, i));
+    for (unsigned i = 0; i < 100; ++i)
+        addBlockRule(makeString("^https://wildcard"_s, i, "[.]test/.*ad[.]js"_s));
+    ruleList.append(']');
+
+    // SerializedNFA writes a large NFA to a file and keeps a small one in memory.
+    auto nfas = createNFAs(combinedURLFilters);
+    auto [smallest, largest] = std::ranges::minmax_element(nfas, { }, &ContentExtensions::NFA::memoryUsed);
+    EXPECT_LT(smallest->memoryUsed(), 64 * KB);
+    EXPECT_GT(largest->memoryUsed(), MB);
+
+    auto backend = makeBackend(String { ruleList.toString() });
+    testRequest(backend, mainDocumentRequest("https://domain0.test/path0/file0"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+    testRequest(backend, mainDocumentRequest("https://domain999.test/path999/file999"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+    testRequest(backend, mainDocumentRequest("https://domain1.test/path2/file1"_s), { });
+    testRequest(backend, mainDocumentRequest("https://wildcard0.test/ad.js"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+    testRequest(backend, mainDocumentRequest("https://wildcard99.test/scripts/ad.js"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+    testRequest(backend, mainDocumentRequest("https://wildcard99.test/scripts/app.js"_s), { });
+    testRequest(backend, mainDocumentRequest("https://wildcard100.test/ad.js"_s), { });
 }
     
 TEST_F(ContentExtensionTest, QuantifierInGroup)
