@@ -605,6 +605,22 @@ void SubtleCrypto::addAuthenticatedEncryptionWarningIfNecessary(CryptoAlgorithmI
     }
 }
 
+// The largest input for which skipping the round trip to the work queue saves more time than running
+// the pending operations in parallel with the calling thread.
+std::optional<size_t> SubtleCrypto::maximumInputSizeForCallingThread() const
+{
+#if PLATFORM(GTK)
+    // FIXME: GTK runs JavaScriptCore's timers only while no event loop task is ready. A page that awaits one
+    // operation after another would starve them, and with them promises such as that of WebAssembly.compile().
+    return std::nullopt;
+#else
+    // FIXME: Allow this in workers too once tasks that queue more tasks no longer starve their timers: https://bugs.webkit.org/show_bug.cgi?id=327531
+    if (!scriptExecutionContext()->isDocument() || m_pendingPromises.size() > 4)
+        return std::nullopt;
+    return m_pendingPromises.size() == 1 ? 16 * KB : 4 * KB;
+#endif
+}
+
 // MARK: - Exposed functions.
 
 void SubtleCrypto::encrypt(JSC::JSGlobalObject& state, AlgorithmIdentifier&& algorithmIdentifier, CryptoKey& key, BufferSource&& dataBufferSource, Ref<DeferredPromise>&& promiseMoveIn)
@@ -725,6 +741,7 @@ void SubtleCrypto::sign(JSC::JSGlobalObject& state, AlgorithmIdentifier&& algori
             rejectWithException(promise.releaseNonNull(), ec);
     };
 
+    algorithm->setMaximumInputSizeForCallingThread(maximumInputSizeForCallingThread());
     algorithm->sign(*params, key, WTF::move(data), WTF::move(callback), WTF::move(exceptionCallback), *protect(scriptExecutionContext()), m_workQueue);
 }
 
@@ -765,6 +782,7 @@ void SubtleCrypto::doVerify(JSC::JSGlobalObject& state, AlgorithmIdentifier&& al
             rejectWithException(promise.releaseNonNull(), ec);
     };
 
+    algorithm->setMaximumInputSizeForCallingThread(maximumInputSizeForCallingThread());
     algorithm->doVerify(*params, key, WTF::move(signature), WTF::move(data), WTF::move(callback), WTF::move(exceptionCallback), *protect(scriptExecutionContext()), m_workQueue);
 }
 
@@ -794,6 +812,7 @@ void SubtleCrypto::digest(JSC::JSGlobalObject& state, AlgorithmIdentifier&& algo
             rejectWithException(promise.releaseNonNull(), ec);
     };
 
+    algorithm->setMaximumInputSizeForCallingThread(maximumInputSizeForCallingThread());
     algorithm->digest(WTF::move(data), WTF::move(callback), WTF::move(exceptionCallback), *protect(scriptExecutionContext()), m_workQueue);
 }
 

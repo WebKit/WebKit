@@ -1,0 +1,6 @@
+
+PASS A timer finishes while small digests are awaited one after another
+PASS A timer finishes in a worker while small digests are awaited one after another
+PASS WebAssembly.compile() finishes while small digests are awaited one after another
+PASS WebAssembly.compile() finishes in a worker while small digests are awaited one after another
+
