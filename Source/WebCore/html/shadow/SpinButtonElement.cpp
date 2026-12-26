@@ -30,6 +30,7 @@
 #include "Chrome.h"
 #include "ContainerNodeInlines.h"
 #include "DocumentPage.h"
+#include "EventAllowedScope.h"
 #include "EventHandler.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
@@ -40,7 +41,6 @@
 #include "Page.h"
 #include "RenderBox.h"
 #include "RenderTheme.h"
-#include "ScriptDisallowedScope.h"
 #include "ScrollbarTheme.h"
 #include "UserAgentParts.h"
 #include <wtf/Ref.h>
@@ -65,7 +65,7 @@ inline SpinButtonElement::SpinButtonElement(Document& document, SpinButtonOwner&
 Ref<SpinButtonElement> SpinButtonElement::create(Document& document, SpinButtonOwner& spinButtonOwner)
 {
     auto element = adoptRef(*new SpinButtonElement(document, spinButtonOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitInnerSpinButton());
     return element;
 }

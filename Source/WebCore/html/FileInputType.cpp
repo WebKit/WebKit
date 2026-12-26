@@ -31,6 +31,7 @@
 #include "ElementInlines.h"
 #include "ElementRareData.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "FrameDestructionObserverInlines.h"
 #include "File.h"
 #include "FileChooser.h"
@@ -46,7 +47,6 @@
 #include "LocalizedStrings.h"
 #include "MIMETypeRegistry.h"
 #include "RenderFileUploadControl.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "UserAgentParts.h"
@@ -244,13 +244,13 @@ void FileInputType::createShadowSubtree()
     Ref element = *this->element();
     Ref button = HTMLInputElement::create(inputTag, protect(element->document()), false);
     {
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { button };
+        EventAllowedScope eventAllowedScopeBeforeAppend { button };
         button->setAttributeWithoutSynchronization(typeAttr, InputTypeNames::button());
         button->setUserAgentPart(UserAgentParts::fileSelectorButton());
         button->setValue(element->multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
     }
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, button);
     disabledStateChanged();
     if (element->canReceiveDroppedFiles())

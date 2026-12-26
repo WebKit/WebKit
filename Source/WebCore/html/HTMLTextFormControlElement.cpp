@@ -38,6 +38,7 @@
 #include "ElementInlines.h"
 #include "ElementTextDirection.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "FrameSelection.h"
 #include "HTMLBRElement.h"
@@ -58,7 +59,6 @@
 #include "RenderObjectInlines.h"
 #include "RenderTextControlSingleLine.h"
 #include "RenderTheme.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "StyleAdjuster.h"
 #include "StyleChange.h"
@@ -757,7 +757,7 @@ void HTMLTextFormControlElement::setInnerTextValue(String&& value)
 
         {
             // Events dispatched on the inner text element cannot execute arbitrary author scripts.
-            ScriptDisallowedScope::EventAllowedScope allowedScope(*protect(userAgentShadowRoot()));
+            EventAllowedScope allowedScope(*protect(userAgentShadowRoot()));
 
             bool endsWithNewLine = value.endsWith('\n') || value.endsWith('\r');
             innerText->setInnerText(WTF::move(value));

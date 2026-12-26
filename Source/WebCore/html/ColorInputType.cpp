@@ -43,6 +43,7 @@
 #include "DocumentView.h"
 #include "ElementRareData.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "HTMLDataListElement.h"
 #include "HTMLDivElement.h"
 #include "HTMLInputElement.h"
@@ -53,7 +54,6 @@
 #include "RenderTheme.h"
 #include "RenderView.h"
 #include "ScopedEventQueue.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UserAgentParts.h"
@@ -187,7 +187,7 @@ void ColorInputType::createShadowSubtree()
     Ref colorSwatch = HTMLDivElement::create(document);
 
     Ref shadowRoot = *element()->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, wrapperElement);
 
     wrapperElement->appendChild(ContainerNode::ChildChange::Source::Parser, colorSwatch);
