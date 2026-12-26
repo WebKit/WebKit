@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>CSS aspect-ratio: the width of a column flex item follows its height when the height decreases</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#min-size-auto">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=337462">
+<link rel="match" href="flex-aspect-ratio-column-item-height-decrease-ref.html">
+<meta name="assert" content="
+    A column flex item with an auto width, a fixed height and an aspect ratio gets its width from its current height
+    after its height decreases, not from the height it had in the previous layout.">
+
+<style>
+.flex {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+#item {
+  height: 200px;
+  aspect-ratio: 1 / 1;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall.</p>
+<div class="flex">
+  <div id="item"></div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("item").style.height = "100px";
+</script>
