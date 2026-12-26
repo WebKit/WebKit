@@ -36,6 +36,9 @@
 
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
+#if PLATFORM(MAC)
+@class NSEvent;
+#endif
 @class TestWebExtensionTab;
 @class TestWebExtensionWindow;
 @class TestWebExtensionsDelegate;
@@ -102,6 +105,11 @@ NS_SWIFT_UI_ACTOR
 - (void)waitForContextErrorWithCompletionHandler:(void (^)(NSError * _Nullable error))completionHandler NS_SWIFT_NAME(waitForContextError(completionHandler:));
 
 - (void)done;
+
+#if PLATFORM(MAC)
+// Performs the context's action while the event is the application's current event, as a toolbar click would.
+- (void)performActionForTab:(nullable id <WKWebExtensionTab>)tab withCurrentEvent:(NSEvent *)event NS_SWIFT_NAME(performAction(for:currentEvent:));
+#endif
 
 // The paths of this process's open files whose path contains the given string.
 + (NSArray<NSString *> *)pathsOfOpenFilesContaining:(NSString *)substring NS_SWIFT_NAME(pathsOfOpenFiles(containing:));

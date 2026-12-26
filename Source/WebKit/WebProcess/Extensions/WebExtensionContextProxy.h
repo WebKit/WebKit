@@ -28,6 +28,7 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #include "MessageReceiver.h"
+#include "WebExtension.h"
 #include "WebExtensionContentWorldType.h"
 #include "WebExtensionContextParameters.h"
 #include "WebExtensionLocalization.h"
@@ -189,7 +190,7 @@ private:
     void dispatchRuntimeMessageEventOnceBackgroundServiceWorkerIsActive(WebExtensionContentWorldType, WebExtensionMessage, std::optional<WebExtensionMessageTargetParameters>, WebExtensionMessageSenderParameters, bool userGesture, CompletionHandler<void(std::optional<WebExtensionMessage>&& reply)>&&, unsigned remainingActivationPollAttempts);
 
     // Action
-    void dispatchActionClickedEvent(const std::optional<WebExtensionTabParameters>&);
+    void dispatchActionClickedEvent(const std::optional<WebExtensionTabParameters>&, OptionSet<WebExtensionClickModifier> modifiers, WebExtensionClickButton);
 
     // Alarms
     void dispatchAlarmsEvent(const WebExtensionAlarmParameters&);
