@@ -192,20 +192,8 @@ void DFABytecodeInterpreter::interpretTestFlagsAndAppendAction(uint32_t& program
 {
     auto instructionLocation = programCounter;
     auto flagsToCheck = consumeResourceFlagsAndInstruction(m_bytecode, programCounter);
-
-    ResourceFlags loadTypeFlags = flagsToCheck & LoadTypeMask;
-    ResourceFlags loadContextFlags = flagsToCheck & LoadContextMask;
-    ResourceFlags resourceTypeFlags = flagsToCheck & ResourceTypeMask;
-    ResourceFlags requestMethodFlags = flagsToCheck & RequestMethodMask;
-
-    bool loadTypeMatches = loadTypeFlags ? (loadTypeFlags & flags) : true;
-    bool loadContextMatches = loadContextFlags ? (loadContextFlags & flags) : true;
-    bool resourceTypeMatches = resourceTypeFlags ? (resourceTypeFlags & flags) : true;
-    ResourceFlags requestMethod = flags & RequestMethodMask;
-    bool requestMethodMatches = requestMethodFlags ? (requestMethodFlags == requestMethod || requestMethod == RequestMethodMask) : true;
-
     auto actionWithoutFlags = consumeAction(m_bytecode, programCounter, instructionLocation);
-    if (loadTypeMatches && loadContextMatches && resourceTypeMatches && requestMethodMatches) {
+    if (flagsMatch(flagsToCheck, flags)) {
         uint64_t actionAndFlags = (static_cast<uint64_t>(flagsToCheck) << 32) | static_cast<uint64_t>(actionWithoutFlags);
         actions.add(actionAndFlags);
     }
@@ -229,31 +217,53 @@ NODELETE inline void DFABytecodeInterpreter::interpretJumpTable(std::span<const 
         programCounter += sizeof(DFABytecodeInstruction) + 2 * sizeof(uint8_t) + jumpSizeInBytes(jumpSize) * (lastCharacter - firstCharacter + 1);
 }
 
-auto DFABytecodeInterpreter::actionsMatchingEverything() -> Actions
+template<typename Functor>
+static uint32_t forEachRootAction(std::span<const uint8_t> bytecode, NOESCAPE const Functor& functor)
 {
-    Actions actions;
+    if (bytecode.size() < sizeof(DFAHeader))
+        return 0;
 
     // DFA header.
-    uint32_t dfaBytecodeLength = getBits<uint32_t>(m_bytecode, 0);
+    size_t dfaBytecodeLength = std::min<size_t>(getBits<uint32_t>(bytecode, 0), bytecode.size());
     uint32_t programCounter = sizeof(DFAHeader);
 
     while (programCounter < dfaBytecodeLength) {
-        DFABytecodeInstruction instruction = getInstruction(m_bytecode, programCounter);
-        if (instruction == DFABytecodeInstruction::AppendAction)
-            interpretAppendAction(programCounter, actions);
-        else if (instruction == DFABytecodeInstruction::TestFlagsAndAppendAction) {
-            auto programCounterAtInstruction = programCounter;
-            consumeResourceFlagsAndInstruction(m_bytecode, programCounter);
-            consumeAction(m_bytecode, programCounter, programCounterAtInstruction);
+        auto instructionLocation = programCounter;
+        auto instruction = getInstruction(bytecode, programCounter);
+        if (instruction == DFABytecodeInstruction::AppendAction) {
+            ++programCounter;
+            functor(consumeAction(bytecode, programCounter, instructionLocation));
+        } else if (instruction == DFABytecodeInstruction::TestFlagsAndAppendAction) {
+            auto flags = consumeResourceFlagsAndInstruction(bytecode, programCounter);
+            auto action = consumeAction(bytecode, programCounter, instructionLocation);
+            functor((static_cast<uint64_t>(flags) << 32) | static_cast<uint64_t>(action));
         } else
             break;
     }
+    return programCounter;
+}
+
+auto DFABytecodeInterpreter::rootActions() const -> RootActions
+{
+    RootActions actions;
+    forEachRootAction(m_bytecode, [&](uint64_t actionAndFlags) {
+        if (actionAndFlags & ActionFlagMask)
+            actions.withFlags.append(actionAndFlags);
+        else
+            actions.withoutFlags.append(actionAndFlags);
+    });
     return actions;
 }
 
-DFABytecodeInterpreter::DFABytecodeInterpreter(std::span<const uint8_t> bytecode, EnableResumeCache enableCache)
+uint32_t DFABytecodeInterpreter::endOfRootActions() const
+{
+    return forEachRootAction(m_bytecode, [](uint64_t) { });
+}
+
+DFABytecodeInterpreter::DFABytecodeInterpreter(std::span<const uint8_t> bytecode, EnableResumeCache enableCache, SkipRootActions skipRootActions)
     : m_bytecode(bytecode)
     , m_resumeCache(enableCache == EnableResumeCache::Yes ? makeUnique<ResumeSlots>() : nullptr)
+    , m_endOfRootActions(skipRootActions == SkipRootActions::Yes ? std::optional { endOfRootActions() } : std::nullopt)
 {
 }
 
@@ -331,16 +341,20 @@ auto DFABytecodeInterpreter::interpret(const String& urlString, ResourceFlags fl
             urlIndex = checkpointURLIndex;
             snapshottedThisDFA = true;
         } else if (!dfaStart) {
-            // Skip the actions without flags on the DFA root. These are accessed via actionsMatchingEverything.
-            while (programCounter < dfaBytecodeLength) {
-                DFABytecodeInstruction instruction = getInstruction(m_bytecode, programCounter);
-                if (instruction == DFABytecodeInstruction::AppendAction) {
-                    auto instructionLocation = programCounter++;
-                    consumeAction(m_bytecode, programCounter, instructionLocation);
-                } else if (instruction == DFABytecodeInstruction::TestFlagsAndAppendAction)
-                    interpretTestFlagsAndAppendAction(programCounter, flags, dfaDelta);
-                else
-                    break;
+            if (m_endOfRootActions)
+                programCounter = *m_endOfRootActions;
+            else {
+                // Skip the actions without flags on the DFA root. These are accessed via rootActions().
+                while (programCounter < dfaBytecodeLength) {
+                    DFABytecodeInstruction instruction = getInstruction(m_bytecode, programCounter);
+                    if (instruction == DFABytecodeInstruction::AppendAction) {
+                        auto instructionLocation = programCounter++;
+                        consumeAction(m_bytecode, programCounter, instructionLocation);
+                    } else if (instruction == DFABytecodeInstruction::TestFlagsAndAppendAction)
+                        interpretTestFlagsAndAppendAction(programCounter, flags, dfaDelta);
+                    else
+                        break;
+                }
             }
             if (programCounter >= m_bytecode.size()) {
                 recordCheckpoint(DFACheckpoint::terminatedBeforeCheckpoint);

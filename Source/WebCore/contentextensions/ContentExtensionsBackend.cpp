@@ -104,67 +104,45 @@ void ContentExtensionsBackend::removeAllContentExtensions()
     m_contentExtensions.clear();
 }
 
+// Drops the actions after the first IgnoreFollowingRules action, then the ones up to and including the last IgnorePreviousRules action.
+// This only reads the action types, so the dropped actions are never deserialized.
+static std::span<const uint32_t> applicableActionLocations(std::span<const uint8_t> serializedActions, std::span<const uint32_t> sortedLocations, bool& sawIgnorePreviousRules)
+{
+    auto actionType = [&](uint32_t location) {
+        auto serializedActionSize = serializedActions.size();
+        RELEASE_ASSERT(location < serializedActionSize, location, serializedActionSize);
+        return serializedActions[location];
+    };
+
+    auto locations = sortedLocations;
+    for (size_t i = 0; i < locations.size(); ++i) {
+        if (actionType(locations[i]) == WTF::alternativeIndexV<IgnoreFollowingRulesAction, ActionData>) {
+            locations = locations.first(i);
+            break;
+        }
+    }
+
+    for (size_t i = locations.size(); i; --i) {
+        if (actionType(locations[i - 1]) == WTF::alternativeIndexV<IgnorePreviousRulesAction, ActionData>) {
+            sawIgnorePreviousRules = true;
+            return locations.subspan(i);
+        }
+    }
+    return locations;
+}
+
 auto ContentExtensionsBackend::actionsFromContentRuleList(const ContentExtension& contentExtension, const String& urlString, const ResourceLoadInfo& resourceLoadInfo, ResourceFlags flags) const -> ActionsFromContentRuleList
 {
     ActionsFromContentRuleList actionsStruct;
     actionsStruct.contentRuleListIdentifier = contentExtension.identifier();
 
-    const auto& compiledExtension = contentExtension.compiledExtension();
+    auto serializedActions = contentExtension.compiledExtension().serializedActions();
+    auto locations = contentExtension.matchingActionLocations(urlString, resourceLoadInfo.mainDocumentURL, resourceLoadInfo.frameURL, flags);
+    auto applicableLocations = applicableActionLocations(serializedActions, locations.span(), actionsStruct.sawIgnorePreviousRules);
 
-    auto actionLocations = contentExtension.interpretURLFilters(urlString, flags);
-    auto& topURLActions = contentExtension.topURLActions(resourceLoadInfo.mainDocumentURL);
-    auto& frameURLActions = contentExtension.frameURLActions(resourceLoadInfo.frameURL);
-
-    actionLocations.removeIf([&](uint64_t actionAndFlags) {
-        ResourceFlags flags = actionAndFlags >> 32;
-        auto actionCondition = static_cast<ActionCondition>(flags & ActionConditionMask);
-        switch (actionCondition) {
-        case ActionCondition::None:
-            return false;
-        case ActionCondition::IfTopURL:
-            return !topURLActions.contains(actionAndFlags);
-        case ActionCondition::UnlessTopURL:
-            return topURLActions.contains(actionAndFlags);
-        case ActionCondition::IfFrameURL:
-            return !frameURLActions.contains(actionAndFlags);
-        case ActionCondition::UnlessFrameURL:
-            return frameURLActions.contains(actionAndFlags);
-        }
-        ASSERT_NOT_REACHED();
-        return false;
+    actionsStruct.actions = WTF::map(applicableLocations, [&](uint32_t location) {
+        return DeserializedAction::deserialize(serializedActions, location);
     });
-
-    auto serializedActions = compiledExtension.serializedActions();
-
-    const auto& universalActions = contentExtension.universalActions();
-    if (auto totalActionCount = actionLocations.size() + universalActions.size()) {
-        Vector<uint32_t> vector(ReserveCapacityTag { }, totalActionCount);
-        vector.appendContainerWithMapping(actionLocations, [](uint64_t actionLocation) {
-            return static_cast<uint32_t>(actionLocation);
-        });
-        vector.appendContainerWithMapping(universalActions, [](uint64_t actionLocation) {
-            return static_cast<uint32_t>(actionLocation);
-        });
-        std::ranges::sort(vector);
-
-        // We need to handle IgnoreFollowingRules...
-        for (size_t i = 0; i < vector.size(); i++) {
-            auto action = DeserializedAction::deserialize(serializedActions, vector[i]);
-            if (std::holds_alternative<IgnoreFollowingRulesAction>(action.data()))
-                break;
-            actionsStruct.actions.append(WTF::move(action));
-        }
-
-        // ...and iterate in reverse order to properly deal with IgnorePreviousRules.
-        for (auto i = actionsStruct.actions.size(); i; i--) {
-            auto action = copy(actionsStruct.actions[i - 1]);
-            if (std::holds_alternative<IgnorePreviousRulesAction>(action.data())) {
-                actionsStruct.sawIgnorePreviousRules = true;
-                actionsStruct.actions.removeAt(0, i);
-                break;
-            }
-        }
-    }
     return actionsStruct;
 }
 
@@ -246,9 +224,9 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
     URL frameURL;
     bool mainFrameContext = false;
     RequestMethod requestMethod = readRequestMethod(initiatingDocumentLoader.request().httpMethod()).value_or(RequestMethod::None);
-    String requestId = WTF::UUID::createVersion4Weak().toString();
-    double frameId;
-    double parentFrameId;
+    String requestId;
+    double frameId = -1;
+    double parentFrameId = -1;
 
     if (RefPtr frame = initiatingDocumentLoader.frame()) {
         mainFrameContext = frame->isMainFrame();
@@ -355,6 +333,8 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
                 // We set the tabId to -1 because it will be filled in by the web extension context.
                 // We create a requestId here since ResourceRequest objects don't have one, and it's a non-optional parameter.
                 // We set documentLifecycle to null because that will require Safari API to be implemented.
+                if (requestId.isNull())
+                    requestId = WTF::UUID::createVersion4Weak().toString();
                 page.chrome().client().contentRuleListMatchedRule({ { reportIdentifierAction.identifier, reportIdentifierAction.string, contentRuleListIdentifier }, { frameId, parentFrameId, initiatingDocumentLoader.request().httpMethod(), requestId, -1, resourceTypeToStringForMatchedRule(resourceType), url.string(), initiator, documentId, std::nullopt, frameType, std::nullopt } });
             });
         }
@@ -439,19 +419,26 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForPingL
 
 bool ContentExtensionsBackend::shouldBlockLoad(const ResourceLoadInfo& resourceLoadInfo) const
 {
-    return std::ranges::any_of(actionsForResourceLoad(resourceLoadInfo), [](const auto& actionsFromContentRuleList) {
-        return std::ranges::any_of(actionsFromContentRuleList.actions, [](const auto& action) {
-            return WTF::switchOn(action.data(), [](const BlockLoadAction&) {
+    if (m_contentExtensions.isEmpty()
+        || !resourceLoadInfo.resourceURL.isValid()
+        || resourceLoadInfo.resourceURL.protocolIsData())
+        return false;
+
+    const String& urlString = resourceLoadInfo.resourceURL.string();
+    ASSERT_WITH_MESSAGE(urlString.containsOnlyASCII(), "A decoded URL should only contain ASCII characters. The matching algorithm assumes the input is ASCII.");
+    ASSERT(!(resourceLoadInfo.getResourceFlags() & ActionConditionMask));
+    const ResourceFlags flags = resourceLoadInfo.getResourceFlags() | ActionConditionMask;
+    for (auto& entry : m_contentExtensions) {
+        Ref contentExtension = entry.value;
+        auto serializedActions = contentExtension->compiledExtension().serializedActions();
+        auto locations = contentExtension->matchingActionLocations(urlString, resourceLoadInfo.mainDocumentURL, resourceLoadInfo.frameURL, flags);
+        bool sawIgnorePreviousRules = false;
+        for (uint32_t location : applicableActionLocations(serializedActions, locations.span(), sawIgnorePreviousRules)) {
+            if (serializedActions[location] == WTF::alternativeIndexV<BlockLoadAction, ActionData>)
                 return true;
-            }, [](const IgnorePreviousRulesAction&) -> bool {
-                RELEASE_ASSERT_NOT_REACHED();
-            }, [](const IgnoreFollowingRulesAction&) -> bool {
-                RELEASE_ASSERT_NOT_REACHED();
-            }, [](const auto&) {
-                return false;
-            });
-        });
-    });
+        }
+    }
+    return false;
 }
 
 bool ContentExtensionsBackend::processContentRuleListsForResourceMonitoring(const URL& url, const URL& mainDocumentURL, const URL& frameURL, OptionSet<ResourceType> resourceType)

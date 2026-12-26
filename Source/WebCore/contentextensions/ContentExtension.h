@@ -46,15 +46,32 @@ public:
     const URL& extensionBaseURL() const LIFETIME_BOUND { return m_extensionBaseURL; }
     const CompiledContentExtension& compiledExtension() const LIFETIME_BOUND { return m_compiledExtension.get(); }
     NODELETE StyleSheetContents* globalDisplayNoneStyleSheet();
-    const DFABytecodeInterpreter::Actions& topURLActions(const URL& topURL) const LIFETIME_BOUND;
-    const DFABytecodeInterpreter::Actions& frameURLActions(const URL& frameURL) const LIFETIME_BOUND;
-    const Vector<uint64_t>& universalActions() const LIFETIME_BOUND { return m_universalActions; }
-    DFABytecodeInterpreter::Actions interpretURLFilters(const String& url, ResourceFlags) const;
+
+    // Returns the sorted, unique locations of the actions that match the load, before IgnorePreviousRules and IgnoreFollowingRules are applied.
+    Vector<uint32_t> matchingActionLocations(const String& url, const URL& topURL, const URL& frameURL, ResourceFlags) const;
 
 private:
     ContentExtension(const String& identifier, Ref<CompiledContentExtension>&&, URL&&, ShouldCompileCSS);
     uint32_t findFirstIgnoreRule() const;
-    
+
+    struct CachedURLActions {
+        URL url;
+        // Actions whose top URL or frame URL condition matches url.
+        DFABytecodeInterpreter::Actions actions;
+        // Root actions whose condition holds for url: the "if" ones that match it and the "unless" ones that don't.
+        Vector<uint64_t> rootActions;
+    };
+    static constexpr size_t urlActionsCacheSize = 8;
+    using URLActionsCache = Vector<CachedURLActions, urlActionsCacheSize>;
+
+    struct RootConditionActions {
+        HashSet<uint64_t> ifActions;
+        Vector<uint64_t> unlessActions;
+        bool isEmpty() const { return ifActions.isEmpty() && unlessActions.isEmpty(); }
+    };
+
+    const CachedURLActions& cachedURLActions(URLActionsCache&, std::span<const uint8_t> bytecode, const RootConditionActions&, const URL&) const LIFETIME_BOUND;
+
     String m_identifier;
     const Ref<CompiledContentExtension> m_compiledExtension;
     URL m_extensionBaseURL;
@@ -62,15 +79,16 @@ private:
     const RefPtr<StyleSheetContents> m_globalDisplayNoneStyleSheet;
     void compileGlobalDisplayNoneStyleSheet();
 
-    void populateTopURLActionCacheIfNeeded(const URL& topURL) const;
-    mutable URL m_cachedTopURL;
-    mutable DFABytecodeInterpreter::Actions m_cachedTopURLActions;
+    mutable URLActionsCache m_topURLActionsCache;
+    mutable URLActionsCache m_frameURLActionsCache;
 
-    void populateFrameURLActionCacheIfNeeded(const URL& frameURL) const;
-    mutable URL m_cachedFrameURL;
-    mutable DFABytecodeInterpreter::Actions m_cachedFrameURLActions;
+    // Actions of rules whose url-filter matches every URL, split once by flags and condition.
+    // The URL filter interpreter skips them, so a load does not test each of them again.
+    Vector<uint32_t> m_universalActions;
+    Vector<std::pair<ResourceFlags, Vector<uint32_t>>> m_rootActionsWithoutConditionByFlags;
+    RootConditionActions m_rootTopURLActions;
+    RootConditionActions m_rootFrameURLActions;
 
-    Vector<uint64_t> m_universalActions;
     mutable DFABytecodeInterpreter m_urlFiltersInterpreter;
 };
 

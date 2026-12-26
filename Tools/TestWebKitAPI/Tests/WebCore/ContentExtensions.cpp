@@ -3563,6 +3563,108 @@ TEST_F(ContentExtensionTest, ReportIdentifierAction)
     ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://example.com/image.jpg?tracking=123"_s)), Vector<Action>::from(Action { ContentExtensions::BlockLoadAction() }, Action { ContentExtensions::ReportIdentifierAction { "Test Ruleset"_s, 2 } })));
 }
 
+TEST_F(ContentExtensionTest, ConditionalRulesMatchingEveryURL)
+{
+    auto backend = makeBackend("["_s
+        "{\"action\":{\"type\":\"css-display-none\",\"selector\":\".a\"},\"trigger\":{\"url-filter\":\".*\",\"if-domain\":[\"a.example\"]}},"_s
+        "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"image\"],\"if-top-url\":[\"^https://b\\\\.example/\"]}},"_s
+        "{\"action\":{\"type\":\"block-cookies\"},\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"script\"],\"unless-domain\":[\"c.example\"]}},"_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"in-frame\"},\"trigger\":{\"url-filter\":\".*\",\"if-frame-url\":[\"^https://frame\\\\.example/\"]}},"_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"not-in-frame\"},\"trigger\":{\"url-filter\":\".*\",\"load-type\":[\"third-party\"],\"unless-frame-url\":[\"^https://frame\\\\.example/\"]}},"_s
+        "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"tracker\",\"if-domain\":[\"a.example\"]}},"_s
+        "{\"action\":{\"type\":\"make-https\"},\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"image\"]}}"_s
+    "]"_s);
+
+    auto css = variantIndex<ContentExtensions::CSSDisplayNoneSelectorAction>;
+    auto block = variantIndex<ContentExtensions::BlockLoadAction>;
+    auto blockCookies = variantIndex<ContentExtensions::BlockCookiesAction>;
+    auto notify = variantIndex<ContentExtensions::NotifyAction>;
+    auto makeHTTPS = variantIndex<ContentExtensions::MakeHTTPSAction>;
+
+    // Run everything twice: the first pass fills the top URL and frame URL caches, the second one hits them.
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        testRequest(backend, requestInTopAndFrameURLs("https://x.example/1.png"_s, "https://a.example/"_s, "https://frame.example/"_s, ResourceType::Image), { css, notify, makeHTTPS });
+        testRequest(backend, requestInTopAndFrameURLs("https://x.example/1.js"_s, "https://b.example/"_s, "https://other.example/"_s, ResourceType::Script), { blockCookies, notify });
+        testRequest(backend, requestInTopAndFrameURLs("https://x.example/1.png"_s, "https://b.example/"_s, "https://other.example/"_s, ResourceType::Image), { block, notify, makeHTTPS });
+        testRequest(backend, requestInTopAndFrameURLs("https://c.example/1.js"_s, "https://c.example/"_s, "https://c.example/"_s, ResourceType::Script), { });
+        testRequest(backend, requestInTopAndFrameURLs("https://x.example/tracker.js"_s, "https://a.example/"_s, "https://frame.example/"_s, ResourceType::Script), { css, blockCookies, notify, block });
+        testRequest(backend, requestInTopAndFrameURLs("https://x.example/tracker.js"_s, "https://c.example/"_s, "https://other.example/"_s, ResourceType::Script), { notify });
+    }
+
+    // Use more top URLs and frame URLs than the caches hold, then go back to the first ones.
+    static constexpr ASCIILiteral otherURLs[] = {
+        "https://u1.example/"_s, "https://u2.example/"_s, "https://u3.example/"_s, "https://u4.example/"_s, "https://u5.example/"_s,
+        "https://u6.example/"_s, "https://u7.example/"_s, "https://u8.example/"_s, "https://u9.example/"_s, "https://u10.example/"_s,
+    };
+    for (auto url : otherURLs)
+        testRequest(backend, requestInTopAndFrameURLs("https://x.example/1.png"_s, url, url, ResourceType::Image), { notify, makeHTTPS });
+    testRequest(backend, requestInTopAndFrameURLs("https://x.example/1.png"_s, "https://a.example/"_s, "https://frame.example/"_s, ResourceType::Image), { css, notify, makeHTTPS });
+    testRequest(backend, requestInTopAndFrameURLs("https://x.example/1.png"_s, "https://b.example/"_s, "https://other.example/"_s, ResourceType::Image), { block, notify, makeHTTPS });
+}
+
+TEST_F(ContentExtensionTest, SharedActionIsReturnedOnce)
+{
+    // A rule matching every URL and a URL-specific rule with the same action and flags share one serialized action.
+    auto backend = makeBackend("["_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"shared\"},\"trigger\":{\"url-filter\":\".*\"}},"_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"shared\"},\"trigger\":{\"url-filter\":\"foo\"}},"_s
+        "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"image\"]}},"_s
+        "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"foo\",\"resource-type\":[\"image\"]}}"_s
+    "]"_s);
+
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/foo"_s)), Vector<Action>::from(Action { ContentExtensions::NotifyAction { { "shared"_s } } })));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/bar"_s)), Vector<Action>::from(Action { ContentExtensions::NotifyAction { { "shared"_s } } })));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/foo.png"_s, ResourceType::Image)), Vector<Action>::from(Action { ContentExtensions::NotifyAction { { "shared"_s } } }, Action { ContentExtensions::BlockLoadAction() })));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/bar.png"_s, ResourceType::Image)), Vector<Action>::from(Action { ContentExtensions::NotifyAction { { "shared"_s } } }, Action { ContentExtensions::BlockLoadAction() })));
+}
+
+TEST_F(ContentExtensionTest, IgnoreRulesWithActionsMatchingEveryURL)
+{
+    auto backend = makeBackend("["_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"first\"},\"trigger\":{\"url-filter\":\".*\"}},"_s
+        "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"tracker\"}},"_s
+        "{\"action\":{\"type\":\"block-cookies\"},\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"script\"]}},"_s
+        "{\"action\":{\"type\":\"ignore-previous-rules\"},\"trigger\":{\"url-filter\":\"allowed\"}},"_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"second\"},\"trigger\":{\"url-filter\":\".*\"}},"_s
+        "{\"action\":{\"type\":\"ignore-following-rules\"},\"trigger\":{\"url-filter\":\"stop\"}},"_s
+        "{\"action\":{\"type\":\"notify\",\"notification\":\"third\"},\"trigger\":{\"url-filter\":\".*\"}}"_s
+    "]"_s);
+
+    Action first { ContentExtensions::NotifyAction { { "first"_s } } };
+    Action second { ContentExtensions::NotifyAction { { "second"_s } } };
+    Action third { ContentExtensions::NotifyAction { { "third"_s } } };
+    Action block { ContentExtensions::BlockLoadAction() };
+    Action blockCookies { ContentExtensions::BlockCookiesAction() };
+
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/"_s)), Vector<Action>::from(first, second, third)));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/tracker.js"_s, ResourceType::Script)), Vector<Action>::from(first, block, blockCookies, second, third)));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/tracker/allowed.js"_s, ResourceType::Script)), Vector<Action>::from(second, third), true));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/tracker/stop"_s)), Vector<Action>::from(first, block, second)));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/allowed/stop"_s)), Vector<Action>::from(second), true));
+
+    ASSERT_TRUE(backend.shouldBlockLoad(mainDocumentRequest("https://webkit.org/tracker.js"_s, ResourceType::Script)));
+    ASSERT_TRUE(backend.shouldBlockLoad(mainDocumentRequest("https://webkit.org/tracker/stop"_s)));
+    ASSERT_FALSE(backend.shouldBlockLoad(mainDocumentRequest("https://webkit.org/tracker/allowed.js"_s, ResourceType::Script)));
+    ASSERT_FALSE(backend.shouldBlockLoad(mainDocumentRequest("https://webkit.org/"_s)));
+}
+
+TEST_F(ContentExtensionTest, CSSActionsMatchingEveryURLWithoutCSS)
+{
+    auto json = "["_s
+        "{\"action\":{\"type\":\"css-display-none\",\"selector\":\".everywhere\"},\"trigger\":{\"url-filter\":\".*\"}},"_s
+        "{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"tracker\"}},"_s
+        "{\"action\":{\"type\":\"css-display-none\",\"selector\":\".tracker\"},\"trigger\":{\"url-filter\":\"tracker\"}}"_s
+    "]"_s;
+    ContentExtensions::ContentExtensionsBackend backend;
+    backend.addContentExtension("testFilter"_s, InMemoryCompiledContentExtension::create(json), { }, ContentExtension::ShouldCompileCSS::No);
+
+    // Only the CSS action matching every URL is dropped. Without CSS, it would be deserialized on every load and never applied.
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/"_s)), { }));
+    ASSERT_TRUE(actionsEqual(allActionsForResourceLoad(backend, mainDocumentRequest("https://webkit.org/tracker"_s)), Vector<Action>::from(Action { ContentExtensions::BlockLoadAction() }, Action { ContentExtensions::CSSDisplayNoneSelectorAction { { ".tracker"_s } } })));
+    ASSERT_TRUE(backend.shouldBlockLoad(mainDocumentRequest("https://webkit.org/tracker"_s)));
+    ASSERT_FALSE(backend.shouldBlockLoad(mainDocumentRequest("https://webkit.org/"_s)));
+}
+
 } // namespace TestWebKitAPI
 
 #endif // ENABLE(CONTENT_EXTENSIONS)
