@@ -354,6 +354,9 @@ webkit.org/b/213293 fast/images/hidpi-image-position-on-device-pixels-with-borde
 
 webkit.org/b/131934 fast/dom/Window/mozilla-focus-blur.html [ Failure ]
 
+# GTK runs small operations in the work queue too.
+webkit.org/b/337355 crypto/subtle/small-input-on-calling-thread.html [ Failure ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Expected failures.
 #////////////////////////////////////////////////////////////////////////////////////////

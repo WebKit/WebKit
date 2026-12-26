@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+const operations = {
+    "A timer": () => new Promise(resolve => setTimeout(resolve, 10)),
+    "WebAssembly.compile()": () => WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])),
+};
+
+// Awaits small digests one after another until the operation finishes. Returns whether it did.
+async function finishesDuringDigests(operation)
+{
+    let finished = false;
+    operation().then(() => { finished = true; });
+    const deadline = performance.now() + 5000;
+    while (!finished && performance.now() < deadline) {
+        // Nothing awaits the second digest.
+        const digest = crypto.subtle.digest("SHA-256", new Uint8Array(64));
+        crypto.subtle.digest("SHA-256", new Uint8Array(64));
+        await digest;
+    }
+    return finished;
+}
+
+for (const [name, operation] of Object.entries(operations)) {
+    promise_test(async () => {
+        assert_true(await finishesDuringDigests(operation));
+    }, `${name} finishes while small digests are awaited one after another`);
+
+    promise_test(async () => {
+        const source = `(${finishesDuringDigests})(${operation}).then(finished => postMessage(finished));`;
+        const worker = new Worker(URL.createObjectURL(new Blob([source])));
+        assert_true(await new Promise(resolve => { worker.onmessage = event => resolve(event.data); }));
+        worker.terminate();
+    }, `${name} finishes in a worker while small digests are awaited one after another`);
+}
+</script>
+</body>
+</html>

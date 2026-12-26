@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+const small = new Uint8Array(64);
+const large = new Uint8Array(64 * 1024 * 1024);
+const hmac = { name: "HMAC", hash: "SHA-256" };
+
+// Starts a large digest, then the small operation, and returns the order in which they finish.
+async function finishOrder(startSmallOperation)
+{
+    const order = [];
+    await Promise.all([
+        crypto.subtle.digest("SHA-256", large).then(() => order.push("large")),
+        startSmallOperation().then(() => order.push("small")),
+    ]);
+    return order;
+}
+
+promise_test(async () => {
+    assert_array_equals(await finishOrder(() => crypto.subtle.digest("SHA-256", small)), ["small", "large"]);
+}, "A small digest does not wait for a large one");
+
+promise_test(async () => {
+    const key = await crypto.subtle.importKey("raw", small, hmac, false, ["sign"]);
+    assert_array_equals(await finishOrder(() => crypto.subtle.sign("HMAC", key, small)), ["small", "large"]);
+}, "Signing a small message with HMAC does not wait for a large digest");
+
+promise_test(async () => {
+    const key = await crypto.subtle.importKey("raw", small, hmac, false, ["sign", "verify"]);
+    const signature = await crypto.subtle.sign("HMAC", key, small);
+    assert_array_equals(await finishOrder(() => crypto.subtle.verify("HMAC", key, signature, small)), ["small", "large"]);
+}, "Verifying a small message with HMAC does not wait for a large digest");
+
+promise_test(async () => {
+    let settled = false;
+    const digest = crypto.subtle.digest("SHA-256", small).then(() => { settled = true; });
+    for (let i = 0; i < 100; ++i)
+        await null;
+    assert_false(settled);
+    await digest;
+}, "A small digest settles in a later task, not in a microtask of the current one");
+</script>
+</body>
+</html>

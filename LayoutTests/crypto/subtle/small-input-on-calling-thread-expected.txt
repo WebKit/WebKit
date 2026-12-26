@@ -1,0 +1,6 @@
+
+PASS A small digest does not wait for a large one
+PASS Signing a small message with HMAC does not wait for a large digest
+PASS Verifying a small message with HMAC does not wait for a large digest
+PASS A small digest settles in a later task, not in a microtask of the current one
+
