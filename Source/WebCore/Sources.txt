@@ -300,6 +300,7 @@ Modules/mediastream/RTCDTMFSender.cpp
 Modules/mediastream/RTCDTMFToneChangeEvent.cpp
 Modules/mediastream/RTCDataChannel.cpp
 Modules/mediastream/RTCDataChannelEvent.cpp
+Modules/mediastream/RTCDataChannelHandlerClient.cpp
 Modules/mediastream/RTCDataChannelRemoteHandler.cpp
 Modules/mediastream/RTCDataChannelRemoteSource.cpp
 Modules/mediastream/RTCDtlsTransport.cpp @cost:3
@@ -1379,6 +1380,7 @@ dom/DeviceMotionController.cpp
 dom/DeviceMotionData.cpp
 dom/DeviceMotionEvent.cpp
 dom/DeviceOrientationAndMotionAccessController.cpp
+dom/DeviceOrientationClientMock.cpp
 dom/DeviceOrientationController.cpp
 dom/DeviceOrientationData.cpp
 dom/DeviceOrientationEvent.cpp
@@ -1576,6 +1578,7 @@ editing/ApplyBlockPresentationIntentCommand.cpp
 editing/ApplyStyleCommand.cpp @header:RenderStyleGetters
 editing/BreakBlockquoteCommand.cpp
 editing/CachedMatchFinder.cpp
+editing/CaretAnimator.cpp
 editing/ChangeListTypeCommand.cpp
 editing/CharacterRange.cpp
 editing/CompositeEditCommand.cpp @header:RenderStyleGetters
@@ -1617,6 +1620,7 @@ editing/ReplaceRangeWithTextCommand.cpp
 editing/ReplaceSelectionCommand.cpp @header:RenderStyleGetters
 editing/SetNodeAttributeCommand.cpp
 editing/SetSelectionCommand.cpp
+editing/SimpleCaretAnimator.cpp @header:RenderStyleGetters
 editing/SimplifyMarkupCommand.cpp @cost:5
 editing/SmartReplace.cpp
 editing/SpellChecker.cpp
@@ -2449,6 +2453,7 @@ page/ViewportProximityInfo.cpp
 page/VisitedLinkStore.cpp
 page/Viewport.cpp
 page/VisualViewport.cpp
+page/WebCoreMainThread.cpp
 page/WebKitJSHandle.cpp
 page/WebKitNodeSnapshot.cpp
 page/WebKitBuffer.cpp
@@ -2515,7 +2520,6 @@ page/text-extraction/TextExtractionTypes.cpp
 platform/AudioDecoder.cpp
 platform/AudioEncoder.cpp
 platform/BoxExtents.cpp
-platform/CaretAnimator.cpp
 platform/ContextMenu.cpp
 platform/ContextMenuItem.cpp
 platform/Cursor.cpp
@@ -2595,7 +2599,6 @@ platform/SharedBufferChunkReader.cpp
 platform/SharedMemory.cpp
 platform/SharedStringHash.cpp
 platform/SharedTimebase.cpp
-platform/SimpleCaretAnimator.cpp @header:RenderStyleGetters
 platform/Site.cpp
 platform/SleepDisabler.cpp
 platform/SleepDisablerClient.cpp
@@ -2614,7 +2617,6 @@ platform/VideoDecoder.cpp
 platform/VideoEncoder.cpp
 platform/VideoFrame.cpp
 platform/VideoPixelFormat.cpp
-platform/WebCoreMainThread.cpp
 platform/WebCorePersistentCoders.cpp
 platform/Widget.cpp
 platform/animation/AcceleratedEffect.cpp @cost:3
@@ -2954,7 +2956,6 @@ platform/mediastream/MediaEndpointConfiguration.cpp
 platform/mediastream/MediaStreamPrivate.cpp
 platform/mediastream/MediaStreamTrackDataHolder.cpp
 platform/mediastream/MediaStreamTrackPrivate.cpp
-platform/mediastream/RTCDataChannelHandlerClient.cpp
 platform/mediastream/RealtimeIncomingAudioSource.cpp
 platform/mediastream/RealtimeIncomingVideoSource.cpp
 platform/mediastream/RealtimeMediaSource.cpp
@@ -2965,7 +2966,6 @@ platform/mediastream/RealtimeOutgoingAudioSource.cpp
 platform/mediastream/RealtimeOutgoingVideoSource.cpp
 platform/mediastream/RealtimeVideoCaptureSource.cpp
 platform/mediastream/WebRTCProvider.cpp
-platform/mock/DeviceOrientationClientMock.cpp
 platform/mock/MockRealtimeAudioSource.cpp
 platform/mock/MockRealtimeMediaSourceCenter.cpp
 platform/mock/MockRealtimeVideoSource.cpp
