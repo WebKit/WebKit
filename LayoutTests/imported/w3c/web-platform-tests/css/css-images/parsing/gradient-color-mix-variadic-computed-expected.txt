@@ -1,0 +1,6 @@
+
+PASS Property background-image value 'linear-gradient(color-mix(in srgb, red, lime, blue), blue)'
+PASS Property background-image value 'radial-gradient(color-mix(in srgb, red, lime, blue) 10%, blue)'
+PASS Property background-image value 'conic-gradient(color-mix(in srgb, red 50%, lime, blue), blue)'
+PASS Property background-image value 'linear-gradient(color-mix(in srgb, rgb(85 85 85)), blue)'
+

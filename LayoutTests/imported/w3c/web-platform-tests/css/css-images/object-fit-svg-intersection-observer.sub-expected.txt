@@ -1,0 +1,5 @@
+
+PASS intersectionRect is in the coordinates of the fitted SVG document, in a same-origin iframe
+PASS intersectionRatio follows the position of the fitted SVG document, in a cross-origin iframe
+FAIL intersectionRatio follows the clipping by the content box of the object, in a cross-origin iframe assert_approx_equals: expected 0.5 +/- 0.02 but got 0.75
+
