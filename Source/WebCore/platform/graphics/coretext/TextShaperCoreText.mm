@@ -32,6 +32,7 @@
 #import <CoreText/CoreText.h>
 #import <mutex>
 #import <pal/spi/cf/CoreTextSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/SoftLinking.h>
 
@@ -242,7 +243,7 @@ static Vector<unsigned, 64> replacePrecomposedClusters(std::span<const char16_t>
     return originalIndices;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> originalCharacters, bool allowsPlatformFontFallback, std::span<const PrecomposedCluster> precomposedClusters, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> originalCharacters, bool allowsPlatformFontFallback, std::span<const PrecomposedCluster> precomposedClusters, ShapedGlyphRuns& runs, NOESCAPE const ScopedLambda<void(ShapedGlyphRun&, const SubstitutedFont&)>& didSubstituteFont) const
 {
     auto characters = originalCharacters;
     Vector<char16_t, 64> charactersToShape;
@@ -308,7 +309,9 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> originalChara
 
         LOG_WITH_STREAM(TextShaping, stream << "Run " << r << ":");
 
-        auto& run = client.createRun();
+        runs.constructAndAppend();
+        auto borrowedRuns = borrow(runs);
+        auto& run = borrowedRuns->last();
         fillShapedGlyphRun(run, ctRun.get(), originalIndices.span());
 
         // Without platform fallback, CoreText's font fallback is disabled, so every run uses the font.
@@ -319,12 +322,12 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> originalChara
             auto runFontEqualityObject = FontPlatformData::objectForEqualityCheck(runCTFont.get());
             if (!safeCFEqual(runFontEqualityObject.get(), font.platformData().objectForEqualityCheck().get())) {
                 CoreTextSubstitutedFont substitutedFont { runCTFont.get(), WTF::move(runFontEqualityObject) };
-                client.didShapeRun(run, &substitutedFont);
+                didSubstituteFont(run, substitutedFont);
                 continue;
             }
         }
 
-        client.didShapeRun(run, nullptr);
+        run.font = &font;
     }
 }
 

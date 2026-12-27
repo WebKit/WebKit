@@ -160,7 +160,7 @@ static hb_script_t findScriptForVerticalGlyphSubstitution(hb_face_t* face)
     return HB_SCRIPT_INVALID;
 }
 
-void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster>, Client& client) const
+void TextShaper::shape(const Font& font, std::span<const char16_t> characters, bool, std::span<const PrecomposedCluster>, ShapedGlyphRuns& runs, NOESCAPE const ScopedLambda<void(ShapedGlyphRun&, const SubstitutedFont&)>&) const
 {
     // HarfBuzz composes a cluster when it shapes, so the precomposed clusters are not needed.
     ASSERT(!characters.empty());
@@ -228,9 +228,10 @@ void TextShaper::shape(const Font& font, std::span<const char16_t> characters, b
         hb_buffer_add_utf16(buffer.get(), reinterpret_cast<const uint16_t*>(characters.data()), characters.size(), run->startIndex, run->endIndex - run->startIndex);
 
         hb_shape(hbFont, buffer.get(), featuresData, featuresSize);
-        auto& shapedRun = client.createRun();
+        runs.constructAndAppend();
+        auto& shapedRun = runs.last();
+        shapedRun.font = &font;
         fillShapedGlyphRun(shapedRun, buffer.get(), font, run->startIndex, run->endIndex);
-        client.didShapeRun(shapedRun, nullptr);
         hb_buffer_reset(buffer.get());
     }
 }

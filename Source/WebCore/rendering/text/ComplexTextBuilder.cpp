@@ -83,69 +83,20 @@ static ShapedGlyphRun missingGlyphRun(const Font& primaryFont, std::span<const c
     return glyphRun;
 }
 
-class ComplexTextBuilder::ShapingClient final : public TextShaper::Client {
-public:
-    ShapingClient(ShapedGlyphRuns& glyphRuns, const FontCascade& fontCascade, const Font& font, std::span<const char16_t> characters, char32_t firstCharacter, bool isLTR)
-        : m_glyphRuns(glyphRuns)
-        , m_fontCascade(fontCascade)
-        , m_font(font)
-        , m_characters(characters)
-        , m_firstCharacter(firstCharacter)
-        , m_isLTR(isLTR)
-    {
+static RefPtr<const Font> fontInFallbackList(const FontCascade& fontCascade, char32_t firstCharacter, const TextShaper::SubstitutedFont& substitutedFont)
+{
+    Ref fonts = *fontCascade.fonts();
+    for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
+        auto& fontRanges = fontCascade.fallbackRangesAt(fonts, fallbackIndex);
+        if (fontRanges.isNull())
+            return nullptr;
+        RefPtr font = fontRanges.fontForCharacter(firstCharacter);
+        if (font && substitutedFont.isSameFont(font->platformData()))
+            return font;
     }
+}
 
-    ShapedGlyphRun& createRun() final
-    {
-        m_glyphRuns.constructAndAppend();
-        return m_glyphRuns.last();
-    }
-
-    void didShapeRun(ShapedGlyphRun& glyphRun, const TextShaper::SubstitutedFont* substitutedFont) final
-    {
-        if (!substitutedFont) {
-            glyphRun.font = m_font.ptr();
-            return;
-        }
-
-        glyphRun.font = fontInFallbackList(*substitutedFont);
-        if (glyphRun.font)
-            return;
-
-        if (substitutedFont->isLastResort()) {
-            glyphRun = missingGlyphRun(protect(m_fontCascade.primaryFont()), m_characters, glyphRun.stringBegin, glyphRun.stringEnd, m_isLTR);
-            return;
-        }
-
-        Ref systemFallbackFont = protect(FontCache::forCurrentThread())->fontForPlatformData(substitutedFont->platformData());
-        // Keep this system fallback alive. The cached glyph buffer references it only weakly.
-        protect(m_fontCascade.fonts())->addSystemFallbackFont(systemFallbackFont.copyRef());
-        glyphRun.font = WTF::move(systemFallbackFont);
-    }
-
-private:
-    RefPtr<const Font> fontInFallbackList(const TextShaper::SubstitutedFont& substitutedFont) const
-    {
-        Ref fonts = *m_fontCascade.fonts();
-        for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-            auto& fontRanges = m_fontCascade.fallbackRangesAt(fonts, fallbackIndex);
-            if (fontRanges.isNull())
-                return nullptr;
-            RefPtr font = fontRanges.fontForCharacter(m_firstCharacter);
-            if (font && substitutedFont.isSameFont(font->platformData()))
-                return font;
-        }
-    }
-
-    ShapedGlyphRuns& m_glyphRuns;
-    const FontCascade& m_fontCascade;
-    const Ref<const Font> m_font;
-    std::span<const char16_t> m_characters;
-    char32_t m_firstCharacter;
-    bool m_isLTR;
-};
-
-auto ComplexTextBuilder::shape(const FontCascade& fontCascade, const TextRun& run, WritingDirection writingDirection) -> ShapedGlyphRuns
+ShapedGlyphRuns ComplexTextBuilder::shape(const FontCascade& fontCascade, const TextRun& run, WritingDirection writingDirection)
 {
     if (!run.length() || !fontCascade.size())
         return { };
@@ -176,8 +127,21 @@ auto ComplexTextBuilder::shape(const FontCascade& fontCascade, const TextRun& ru
                 if (!font)
                     font = &fontCascade.fallbackRangesAt(fonts, 0).fontForFirstRange();
             }
-            ShapingClient client(glyphRuns, fontCascade, *font, characters, firstCharacter, run.ltr());
-            shaper.shape(*font, characters, allowsPlatformFontFallback, borrow(fontRun.precomposedClusters)->span(), client);
+            shaper.shape(*font, characters, allowsPlatformFontFallback, borrow(fontRun.precomposedClusters)->span(), glyphRuns, [&](ShapedGlyphRun& glyphRun, const TextShaper::SubstitutedFont& substitutedFont) {
+                glyphRun.font = fontInFallbackList(fontCascade, firstCharacter, substitutedFont);
+                if (glyphRun.font)
+                    return;
+
+                if (substitutedFont.isLastResort()) {
+                    glyphRun = missingGlyphRun(protect(fontCascade.primaryFont()), characters, glyphRun.stringBegin, glyphRun.stringEnd, run.ltr());
+                    return;
+                }
+
+                Ref systemFallbackFont = protect(FontCache::forCurrentThread())->fontForPlatformData(substitutedFont.platformData());
+                // Keep this system fallback alive. The cached glyph buffer references it only weakly.
+                protect(fontCascade.fonts())->addSystemFallbackFont(systemFallbackFont.copyRef());
+                glyphRun.font = WTF::move(systemFallbackFont);
+            });
         } else
             glyphRuns.append(missingGlyphRun(protect(fontCascade.primaryFont()), characters, 0, characters.size(), run.ltr()));
 
