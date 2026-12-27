@@ -465,7 +465,7 @@ void Navigator::setAppBadge(ScriptExecutionContext& callingContext, std::optiona
         return;
     }
 
-    page->badgeClient().setAppBadge(frame.get(), SecurityOriginData::fromFrame(*frame), badge);
+    page->badgeClient().setAppBadge(frame.get(), frame->frameDocumentSecurityOriginData(), badge);
     promise->resolve();
 }
 

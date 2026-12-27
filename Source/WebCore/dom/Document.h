@@ -375,6 +375,7 @@ enum class ScheduleLocationChangeResult : uint8_t;
 enum class ScrollEventType : bool;
 enum class ShouldOpenExternalURLsPolicy : uint8_t;
 enum class StyleColorOptions : uint8_t;
+enum class UserContentMatchParentFrame : uint8_t;
 enum class ViolationReportType : uint8_t;
 enum class VisibilityState : bool;
 
@@ -790,6 +791,8 @@ public:
     // Returns true the first time a user script with this world, URL and source is recorded for this document.
     // The match patterns and page ID are not part of the identity, so a page-scoped copy and a wider copy of the same script count as one.
     bool recordInjectedUserScript(const DOMWrapperWorld&, const UserScript&);
+    // The URL to match user content patterns against for the document, which is the parent frame's URL for some documents.
+    URL urlForUserContentMatching(UserContentMatchParentFrame) const;
 
     WEBCORE_EXPORT const CSSParserContext& cssParserContext() const LIFETIME_BOUND;
     void invalidateCachedCSSParserContext();

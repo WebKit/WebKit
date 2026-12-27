@@ -6329,6 +6329,7 @@
 		D92FD76128A32AB8008BB050 /* WorkerNavigatorPermissions.h in Headers */ = {isa = PBXBuildFile; fileRef = D92FD76028A32AB8008BB050 /* WorkerNavigatorPermissions.h */; };
 		D98DB1B228CFEE6A00369DDE /* MainThreadPermissionObserverIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = D98DB1B128CFEE3D00369DDE /* MainThreadPermissionObserverIdentifier.h */; };
 		D98DB1B328CFEE6F00369DDE /* MainThreadPermissionObserver.h in Headers */ = {isa = PBXBuildFile; fileRef = D98DB1AF28CFEE3C00369DDE /* MainThreadPermissionObserver.h */; };
+		DA201758C8D96CF1E7FB3198 /* BlobURLOriginCache.h in Headers */ = {isa = PBXBuildFile; fileRef = DA201756C8D96CF1E7FB3198 /* BlobURLOriginCache.h */; };
 		DAED203116F244480070EC0F /* FrameConsoleClient.h in Headers */ = {isa = PBXBuildFile; fileRef = DAACB3DA16F2416400666135 /* FrameConsoleClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DB23C2CC0A508D29002489EB /* IndentOutdentCommand.h in Headers */ = {isa = PBXBuildFile; fileRef = DB23C2CA0A508D29002489EB /* IndentOutdentCommand.h */; };
 		DB51863CE0109E78B0C3ED83 /* AVCaptureDeviceManager.mm in Sources */ = {isa = PBXBuildFile; fileRef = 070363DB181A1CDC00C074A5 /* AVCaptureDeviceManager.mm */; };
@@ -22183,6 +22184,8 @@
 		D98DB1B028CFEE3C00369DDE /* MainThreadPermissionObserver.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MainThreadPermissionObserver.cpp; sourceTree = "<group>"; };
 		D98DB1B128CFEE3D00369DDE /* MainThreadPermissionObserverIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MainThreadPermissionObserverIdentifier.h; sourceTree = "<group>"; };
 		DA1F1A26CC1A22F7F9E51921 /* OpenID4VPSignature.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = OpenID4VPSignature.idl; sourceTree = "<group>"; };
+		DA201756C8D96CF1E7FB3198 /* BlobURLOriginCache.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlobURLOriginCache.h; sourceTree = "<group>"; };
+		DA201757C8D96CF1E7FB3198 /* BlobURLOriginCache.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlobURLOriginCache.cpp; sourceTree = "<group>"; };
 		DAACB3D916F2416400666135 /* FrameConsoleClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FrameConsoleClient.cpp; sourceTree = "<group>"; };
 		DAACB3DA16F2416400666135 /* FrameConsoleClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FrameConsoleClient.h; sourceTree = "<group>"; };
 		DAB3846BBE7BFE58A1725740 /* Volume3.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Volume3.svg; sourceTree = "<group>"; };
@@ -27313,6 +27316,26 @@
 			path = compression;
 			sourceTree = "<group>";
 		};
+		2C0D3642BEFE7CE7D37BADF2 /* weborigin */ = {
+			isa = PBXGroup;
+			children = (
+				00146288103CD1DE000B20DB /* OriginAccessEntry.cpp */,
+				00146289103CD1DE000B20DB /* OriginAccessEntry.h */,
+				FA9CD6302A0186BC00EA5CAC /* OriginAccessPatterns.cpp */,
+				FA9CD6312A0186BC00EA5CAC /* OriginAccessPatterns.h */,
+				BCD0E0F70E972C3500265DEA /* SecurityOrigin.cpp */,
+				BCD0E0F80E972C3500265DEA /* SecurityOrigin.h */,
+				51E3AA081B98BC9A0036AD81 /* SecurityOriginData.cpp */,
+				51E3AA091B98BC9A0036AD81 /* SecurityOriginData.h */,
+				BCD0E0F90E972C3500265DEA /* SecurityOriginHash.h */,
+				974D2DA2146A535D00D51F8B /* SecurityPolicy.cpp */,
+				974D2DA3146A535D00D51F8B /* SecurityPolicy.h */,
+				BCACF3BA1072921A00C0C8A3 /* UserContentURLPattern.cpp */,
+				BCACF3BB1072921A00C0C8A3 /* UserContentURLPattern.h */,
+			);
+			path = weborigin;
+			sourceTree = "<group>";
+		};
 		2CE1189824C2402C003770E9 /* coreimage */ = {
 			isa = PBXGroup;
 			children = (
@@ -31362,6 +31385,10 @@
 				2EB4BCD1121F03E300EC4885 /* BlobResourceHandle.h */,
 				46E3E4B32EA71551006D0735 /* BlobResourceHandleBase.cpp */,
 				46E3E4B22EA71551006D0735 /* BlobResourceHandleBase.h */,
+				976D6C5F122B8A3D001FD1F7 /* BlobURL.cpp */,
+				976D6C60122B8A3D001FD1F7 /* BlobURL.h */,
+				DA201757C8D96CF1E7FB3198 /* BlobURLOriginCache.cpp */,
+				DA201756C8D96CF1E7FB3198 /* BlobURLOriginCache.h */,
 				E43AF8E41AC5B7DD00CA717E /* CacheValidation.cpp */,
 				E43AF8E51AC5B7DD00CA717E /* CacheValidation.h */,
 				91B8F0B321953D65000C2B00 /* CertificateSummary.h */,
@@ -31590,8 +31617,6 @@
 				BC4A532C256056D50028C592 /* DebugOverlayRegions.h */,
 				0F6A12BB1A00923700C6DE72 /* DebugPageOverlays.cpp */,
 				0F6A12BC1A00923700C6DE72 /* DebugPageOverlays.h */,
-				7CBD129C1F98B5FF00127D29 /* DeprecatedGlobalSettings.cpp */,
-				7CBD129A1F98B5FE00127D29 /* DeprecatedGlobalSettings.h */,
 				CCC2B51015F613060048CDD6 /* DeviceClient.h */,
 				CCC2B51115F613060048CDD6 /* DeviceController.cpp */,
 				CCC2B51215F613060048CDD6 /* DeviceController.h */,
@@ -31806,10 +31831,6 @@
 				02357438619C3D1E3719E438 /* NetworkLoadPolicy.h */,
 				F4E9E2462A23C5D000A5B134 /* OpportunisticTaskScheduler.cpp */,
 				F4E9E2452A23C5D000A5B134 /* OpportunisticTaskScheduler.h */,
-				00146288103CD1DE000B20DB /* OriginAccessEntry.cpp */,
-				00146289103CD1DE000B20DB /* OriginAccessEntry.h */,
-				FA9CD6302A0186BC00EA5CAC /* OriginAccessPatterns.cpp */,
-				FA9CD6312A0186BC00EA5CAC /* OriginAccessPatterns.h */,
 				65FEA86809833ADE00BED4AB /* Page.cpp */,
 				65A21467097A329100B9050A /* Page.h */,
 				95F45D24264DFBEB00D0B8B8 /* PageColorSampler.cpp */,
@@ -31968,13 +31989,6 @@
 				8350C3E81DA59B6200356435 /* ScrollOptions.idl */,
 				8350C3E71DA59B6200356446 /* ScrollToOptions.h */,
 				8350C3E81DA59B6200356446 /* ScrollToOptions.idl */,
-				BCD0E0F70E972C3500265DEA /* SecurityOrigin.cpp */,
-				BCD0E0F80E972C3500265DEA /* SecurityOrigin.h */,
-				51E3AA081B98BC9A0036AD81 /* SecurityOriginData.cpp */,
-				51E3AA091B98BC9A0036AD81 /* SecurityOriginData.h */,
-				BCD0E0F90E972C3500265DEA /* SecurityOriginHash.h */,
-				974D2DA2146A535D00D51F8B /* SecurityPolicy.cpp */,
-				974D2DA3146A535D00D51F8B /* SecurityPolicy.h */,
 				7A7946642978815C00750A1B /* Settings.yaml */,
 				7CC6609B1F93057900D500E9 /* SettingsBase.cpp */,
 				7CC660991F93057800D500E9 /* SettingsBase.h */,
@@ -32015,8 +32029,6 @@
 				7C3F01BF1C8E5AB100ADD962 /* UserContentProvider.cpp */,
 				7C3F01C01C8E5AB100ADD962 /* UserContentProvider.h */,
 				003F1FE911E6AB43008258D9 /* UserContentTypes.h */,
-				BCACF3BA1072921A00C0C8A3 /* UserContentURLPattern.cpp */,
-				BCACF3BB1072921A00C0C8A3 /* UserContentURLPattern.h */,
 				029D57A92C506F5900AD086B /* UserGestureTokenIdentifier.h */,
 				BC4A5326256055D30028C592 /* UserInterfaceDirectionPolicy.h */,
 				0F768C2B26D03841008DBE0B /* UserMediaRequestIdentifier.h */,
@@ -32352,15 +32364,6 @@
 				7132444F20109D9B00AE7FB2 /* WebAnimationUtilities.h */,
 			);
 			path = animation;
-			sourceTree = "<group>";
-		};
-		716C4C3327EB608E00531467 /* system-preview */ = {
-			isa = PBXGroup;
-			children = (
-				716C4C3527EB608E00531467 /* ARKitBadgeSystemImage.h */,
-				716C4C3427EB608E00531467 /* ARKitBadgeSystemImage.mm */,
-			);
-			path = "system-preview";
 			sourceTree = "<group>";
 		};
 		716FA0D71DB26591007323CC /* controls */ = {
@@ -34451,7 +34454,6 @@
 				AA2A5AB716A485A400975A25 /* speech */,
 				93085DB326E0068E000EC6A7 /* storage */,
 				41A023EA1A39DB7900F722CF /* streams */,
-				716C4C3327EB608E00531467 /* system-preview */,
 				900C20832CAF8225002C79C5 /* url-pattern */,
 				4644F7EA272A1C160055599E /* web-locks */,
 				FD315FA212B025B100C1A359 /* webaudio */,
@@ -34604,8 +34606,6 @@
 				41E9DCE4231973FE00F35949 /* BlobLoader.h */,
 				7C77C3D01DEE472400A50BFA /* BlobPropertyBag.h */,
 				7C77C3CF1DEE471800A50BFA /* BlobPropertyBag.idl */,
-				976D6C5F122B8A3D001FD1F7 /* BlobURL.cpp */,
-				976D6C60122B8A3D001FD1F7 /* BlobURL.h */,
 				7C77C3D61DEF850A00A50BFA /* EndingType.h */,
 				41E9DCE62319742300F35949 /* EndingType.idl */,
 				976D6C61122B8A3D001FD1F7 /* File.cpp */,
@@ -37723,6 +37723,8 @@
 				72F8898D298887C500A6E07A /* controls */,
 				7BCD42DC2705C94900EB2127 /* ANGLEUtilitiesCocoa.h */,
 				7BCD42DA2705C94900EB2127 /* ANGLEUtilitiesCocoa.mm */,
+				716C4C3527EB608E00531467 /* ARKitBadgeSystemImage.h */,
+				716C4C3427EB608E00531467 /* ARKitBadgeSystemImage.mm */,
 				CDF9950124C28149002EA062 /* AudioTrackPrivateWebM.cpp */,
 				CDF9950024C28149002EA062 /* AudioTrackPrivateWebM.h */,
 				CD1A225B2B075A6D0038923E /* AV1UtilitiesCocoa.h */,
@@ -40203,6 +40205,7 @@
 				1A2E6E560CC551E0004A2062 /* sql */,
 				B2C3D9EC0D006C1D00EF6F26 /* text */,
 				41763D0B2ACAFA3600283035 /* video-codecs */,
+				2C0D3642BEFE7CE7D37BADF2 /* weborigin */,
 				E1EE8B6B2412B2A700E794D6 /* xr */,
 				DFDB912CF8E88A6DA1AD264F /* AbortableTaskQueue.h */,
 				419321592CBD1DBE0049AA57 /* AudioDecoder.cpp */,
@@ -40244,6 +40247,8 @@
 				45FEA5CD156DDE8C00654101 /* Decimal.cpp */,
 				45FEA5CE156DDE8C00654101 /* Decimal.h */,
 				CD83D35A211110820076E11C /* DeferrableTask.h */,
+				7CBD129C1F98B5FF00127D29 /* DeprecatedGlobalSettings.cpp */,
+				7CBD129A1F98B5FE00127D29 /* DeprecatedGlobalSettings.h */,
 				07E4BDBD2A3A5FAB000D5509 /* DictationCaretAnimator.cpp */,
 				07E4BDBE2A3A5FAB000D5509 /* DictationCaretAnimator.h */,
 				A79546420B5C4CB4007B438F /* DragData.cpp */,
@@ -45321,6 +45326,7 @@
 				2EB4BCD3121F03E300EC4885 /* BlobResourceHandle.h in Headers */,
 				46E3E4B42EA71559006D0735 /* BlobResourceHandleBase.h in Headers */,
 				976D6C7F122B8A3D001FD1F7 /* BlobURL.h in Headers */,
+				DA201758C8D96CF1E7FB3198 /* BlobURLOriginCache.h in Headers */,
 				115CFA7A208B8D9D001E6991 /* BlockFormattingState.h in Headers */,
 				EAFC07D2A3474D9770485DDB /* BlockHitTester.h in Headers */,
 				DD8A30B4291DFC8F00AD537C /* BlockLayoutState.h in Headers */,

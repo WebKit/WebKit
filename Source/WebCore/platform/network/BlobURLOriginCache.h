@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2010 Google Inc. All rights reserved.
+ * Copyright (C) 2013, 2014, 2016 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -30,33 +31,22 @@
 
 #pragma once
 
-#include <wtf/URL.h>
+#include <wtf/Forward.h>
 
 namespace WebCore {
 
 class SecurityOrigin;
 
-// Blob URLs are of the form
-//     blob:%escaped_origin%/%UUID%
-// For public urls, the origin of the host page is encoded in the URL value to
-// allow easy lookup of the origin when security checks need to be performed.
-// When loading blobs via ResourceHandle or when reading blobs via FileReader
-// the loader conducts security checks that examine the origin of host page
-// encoded in the public blob url. The origin baked into internal blob urls
-// is a simple constant value, "blobinternal://", internal urls should not
-// be used with ResourceHandle or FileReader.
-class BlobURL {
+class BlobURLOriginCache {
 public:
-    static URL createPublicURL(SecurityOrigin*);
-    static URL createInternalURL();
+    // The origin is kept until every reference to the URL is removed. Main thread only.
+    static void add(const URL&, RefPtr<SecurityOrigin>&&);
+    static void addReference(const URL&);
+    static void removeReference(const URL&);
 
-    WEBCORE_EXPORT static URL getOriginURL(const URL&);
-    static bool isSecureBlobURL(const URL&);
-    WEBCORE_EXPORT static bool isInternalURL(const URL&);
-
-private:
-    static URL createBlobURL(StringView originString);
-    BlobURL() { }
+    // Returns the origin for the given blob URL. This is because we are not able to embed the unique security origin or the origin of file URL
+    // in the blob URL.
+    static RefPtr<SecurityOrigin> get(const URL&);
 };
 
 } // namespace WebCore

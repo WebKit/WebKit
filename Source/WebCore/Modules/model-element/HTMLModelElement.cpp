@@ -29,7 +29,6 @@
 
 #if ENABLE(MODEL_ELEMENT)
 
-#include "ARKitBadgeSystemImage.h"
 #include "AbortSignal.h"
 #include "CSSPropertyParserConsumer+ColorInlines.h"
 #include "CommonAtomStrings.h"
@@ -125,6 +124,10 @@
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
 #include "EnvironmentMapLoader.h"
+#endif
+
+#if USE(SYSTEM_PREVIEW)
+#include "ARKitBadgeSystemImage.h"
 #endif
 
 namespace WebCore {

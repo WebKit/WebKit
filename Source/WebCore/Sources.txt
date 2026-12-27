@@ -1642,7 +1642,6 @@ fileapi/AsyncFileStream.cpp
 fileapi/Blob.cpp
 fileapi/BlobBuilder.cpp
 fileapi/BlobCallback.cpp
-fileapi/BlobURL.cpp
 fileapi/File.cpp
 fileapi/FileList.cpp
 fileapi/FileReader.cpp
@@ -2330,7 +2329,6 @@ page/DOMWindow.cpp
 page/DOMWindowExtension.cpp
 page/DatabaseProvider.cpp
 page/DebugPageOverlays.cpp @header:RenderStyleGetters @cost:6
-page/DeprecatedGlobalSettings.cpp
 page/DeviceController.cpp
 page/DiagnosticLoggingKeys.cpp
 page/DisabledAdaptations.cpp
@@ -2383,8 +2381,6 @@ page/NavigatorLoginStatus.cpp
 page/NavigatorUAData.cpp
 page/NetworkLoadPolicy.cpp
 page/OpportunisticTaskScheduler.cpp
-page/OriginAccessEntry.cpp
-page/OriginAccessPatterns.cpp
 page/Page.cpp @header:RenderStyleGetters @cost:16
 page/PageColorSampler.cpp @header:RenderStyleGetters @cost:6
 page/PageConfiguration.cpp
@@ -2431,9 +2427,6 @@ page/Screen.cpp
 page/ScreenOrientation.cpp
 page/ScriptTrackingPrivacyCategory.cpp
 page/ScrollBehavior.cpp @header:RenderStyleGetters @cost:4
-page/SecurityOrigin.cpp
-page/SecurityOriginData.cpp
-page/SecurityPolicy.cpp
 page/SettingsBase.cpp @header:RenderStyleGetters @cost:6
 page/ShareDataReader.cpp
 page/SpatialNavigation.cpp @header:RenderStyleGetters @cost:6
@@ -2442,7 +2435,6 @@ page/UndoItem.cpp
 page/UndoManager.cpp
 page/UserContentController.cpp
 page/UserContentProvider.cpp
-page/UserContentURLPattern.cpp
 page/UserAgentStringParser.cpp
 page/UserScript.cpp
 page/UserStyleSheet.cpp
@@ -2522,6 +2514,7 @@ platform/ContextMenuItem.cpp
 platform/Cursor.cpp
 platform/DateComponents.cpp
 platform/Decimal.cpp
+platform/DeprecatedGlobalSettings.cpp
 platform/DragData.cpp
 platform/DragImage.cpp @cost:3
 platform/EventTrackingRegions.cpp
@@ -2985,6 +2978,8 @@ platform/network/BlobRegistry.cpp
 platform/network/BlobRegistryImpl.cpp
 platform/network/BlobResourceHandle.cpp
 platform/network/BlobResourceHandleBase.cpp
+platform/network/BlobURL.cpp
+platform/network/BlobURLOriginCache.cpp
 platform/network/CacheValidation.cpp
 platform/network/Cookie.cpp
 platform/network/CookieStorageSession.cpp
@@ -3035,6 +3030,12 @@ platform/text/TextSpacing.cpp
 platform/text/UnicodeBidi.cpp
 platform/text/UnicodeHelpers.cpp
 platform/video-codecs/BitReader.cpp
+platform/weborigin/OriginAccessEntry.cpp
+platform/weborigin/OriginAccessPatterns.cpp
+platform/weborigin/SecurityOrigin.cpp
+platform/weborigin/SecurityOriginData.cpp
+platform/weborigin/SecurityPolicy.cpp
+platform/weborigin/UserContentURLPattern.cpp
 plugins/DOMMimeType.cpp
 plugins/DOMMimeTypeArray.cpp
 plugins/DOMPlugin.cpp

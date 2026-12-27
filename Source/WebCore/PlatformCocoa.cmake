@@ -322,7 +322,6 @@ list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
     "${WEBCORE_DIR}/editing/ios"
     "${WEBCORE_DIR}/editing/mac"
     "${WEBCORE_DIR}/loader/ios"
-    "${WEBCORE_DIR}/Modules/system-preview"
     "${WEBCORE_DIR}/page/ios"
     "${WEBCORE_DIR}/page/mac"
     "${WEBCORE_DIR}/page/scrolling/mac"
@@ -1356,6 +1355,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/cg/SpatialImageTypes.h
     platform/graphics/cg/UTIRegistry.h
 
+    platform/graphics/cocoa/ARKitBadgeSystemImage.h
     platform/graphics/cocoa/AV1UtilitiesCocoa.h
     platform/graphics/cocoa/CMUtilities.h
     platform/graphics/cocoa/CVPixelBufferUtilities.h

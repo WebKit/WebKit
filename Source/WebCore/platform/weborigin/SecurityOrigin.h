@@ -80,10 +80,6 @@ public:
 
     static bool shouldIgnoreHost(const URL&);
 
-    // Returns true if a given URL is secure, based either directly on its
-    // own protocol, or, for blob:, on the protocol of its "inner URL"
-    WEBCORE_EXPORT static bool isSecure(const URL&);
-
     // This method implements the "same origin-domain" algorithm from the HTML Standard:
     // https://html.spec.whatwg.org/#same-origin-domain
     // Returns true if this SecurityOrigin can script objects in the given
