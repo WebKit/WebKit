@@ -210,7 +210,7 @@ void CSSFontFaceSource::load(DownloadableBinaryFontTrustedTypes trustedTypes, Do
     }
 }
 
-RefPtr<Font> CSSFontFaceSource::font(const FontDescription& fontDescription, bool syntheticBold, bool syntheticItalic, const FontCreationContext& fontCreationContext)
+RefPtr<Font> CSSFontFaceSource::font(const FontDescription& fontDescription, const FontCreationContext& fontCreationContext)
 {
     ASSERT(status() == Status::Success);
 
@@ -226,9 +226,9 @@ RefPtr<Font> CSSFontFaceSource::font(const FontDescription& fontDescription, boo
         // We're local. Just return a Font from the normal cache.
         // We don't want to check alternate font family names here, so pass true as the exactFamilyNameMatch parameter.
         OptionSet<FontLookupOptions> options(FontLookupOptions::ExactFamilyNameMatch);
-        if (!syntheticBold)
+        if (fontCreationContext.synthesisValues().bold == FontSynthesis::No)
             options.add(FontLookupOptions::DisallowBoldSynthesis);
-        if (!syntheticItalic)
+        if (fontCreationContext.synthesisValues().italic == FontSynthesis::No)
             options.add(FontLookupOptions::DisallowObliqueSynthesis);
         return protect(FontCache::forCurrentThread())->fontForFamily(fontDescription, m_fontFaceName, fontCreationContext, options);
     }

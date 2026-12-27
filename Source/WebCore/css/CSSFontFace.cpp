@@ -836,7 +836,30 @@ static FontAxisValues resolveAxisValues(const FontDescription& fontDescription, 
     };
 }
 
-RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, bool syntheticBold, bool syntheticItalic, ExternalResourceDownloadPolicy policy, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
+// Without an explicit descriptor (auto), a variable font's own axis provides the style, so only synthesize it for fonts without one.
+static FontSynthesis resolveSyntheticBold(const FontDescription& fontDescription, const FontSelectionSpecifiedCapabilities& capabilities)
+{
+    if (!fontDescription.hasAutoFontSynthesisWeight() || !isFontWeightBold(fontDescription.weight()) || isFontWeightBold(capabilities.computeWeight().maximum))
+        return FontSynthesis::No;
+    return capabilities.weight ? FontSynthesis::Yes : FontSynthesis::IfNoAxis;
+}
+
+static FontSynthesis resolveSyntheticItalic(const FontDescription& fontDescription, const FontSelectionSpecifiedCapabilities& capabilities)
+{
+    if (!fontDescription.allowsItalicOrObliqueFontSynthesisStyle() || !isItalic(fontDescription.fontStyleSlope()) || isItalic(capabilities.computeSlope().maximum))
+        return FontSynthesis::No;
+    return capabilities.slope ? FontSynthesis::Yes : FontSynthesis::IfNoAxis;
+}
+
+static FontSynthesisValues resolveSynthesisValues(const FontDescription& fontDescription, const FontSelectionSpecifiedCapabilities& capabilities)
+{
+    return {
+        .bold = resolveSyntheticBold(fontDescription, capabilities),
+        .italic = resolveSyntheticItalic(fontDescription, capabilities),
+    };
+}
+
+RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, ExternalResourceDownloadPolicy policy, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
 {
     if (computeFailureState())
         return nullptr;
@@ -868,8 +891,15 @@ RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, bool synt
             auto features = m_featureSettings;
             features.insert(alternatesFeatures);
             // FIXME: Implement the font-named-instance and font-variation-settings descriptors.
-            FontCreationContext fontCreationContext { WTF::move(features), resolveAxisValues(fontDescription, m_fontSelectionCapabilities), m_fontSelectionCapabilities, fontPaletteValues, m_sizeAdjust, m_metricsOverrides };
-            if (auto result = source->font(fontDescription, syntheticBold, syntheticItalic, fontCreationContext))
+            FontCreationContext fontCreationContext {
+                WTF::move(features),
+                resolveAxisValues(fontDescription, m_fontSelectionCapabilities),
+                resolveSynthesisValues(fontDescription, m_fontSelectionCapabilities),
+                fontPaletteValues,
+                m_sizeAdjust,
+                m_metricsOverrides,
+            };
+            if (auto result = source->font(fontDescription, fontCreationContext))
                 return result;
             break;
         }

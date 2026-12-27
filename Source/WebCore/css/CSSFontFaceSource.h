@@ -75,7 +75,7 @@ public:
     void opportunisticallyStartFontDataURLLoading(DownloadableBinaryFontTrustedTypes);
 
     void load(DownloadableBinaryFontTrustedTypes, Document* = nullptr);
-    RefPtr<Font> font(const FontDescription&, bool syntheticBold, bool syntheticItalic, const FontCreationContext&);
+    RefPtr<Font> font(const FontDescription&, const FontCreationContext&);
 
     FontLoadRequest* fontLoadRequest() const LIFETIME_BOUND { return m_fontRequest.get(); }
     bool requiresExternalResource() const { return m_fontRequest.get(); }

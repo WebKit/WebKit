@@ -99,8 +99,8 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
     bool hasWeightVariationAxis = false;
     bool hasSlopeVariationAxis = false;
 #endif
-    bool syntheticBold = computeSyntheticBold(hasWeightVariationAxis, description, fontCreationContext);
-    bool syntheticItalic = computeSyntheticItalic(hasSlopeVariationAxis, description, fontCreationContext);
+    bool syntheticBold = shouldSynthesize(fontCreationContext.synthesisValues().bold, hasWeightVariationAxis);
+    bool syntheticItalic = shouldSynthesize(fontCreationContext.synthesisValues().italic, hasSlopeVariationAxis);
 
     auto size = description.adjustedSizeForFontFace(fontCreationContext.sizeAdjust());
     FontPlatformData platformData(m_fontFace.get(), WTF::move(pattern), size, freeTypeFace->face_flags & FT_FACE_FLAG_FIXED_WIDTH, syntheticBold, syntheticItalic, description.orientation(), fontCreationContext.metricsOverrides(), this);

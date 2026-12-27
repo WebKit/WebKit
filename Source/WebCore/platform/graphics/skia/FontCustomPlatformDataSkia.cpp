@@ -113,7 +113,7 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
     if (!variationsToBeApplied.isEmpty() || !paletteOverrides.isEmpty())
         typeface = retrieveOrAddCachedTypeface(variationsToBeApplied, paletteOverrides);
 
-    FontPlatformData platformData(WTF::move(typeface), size, computeSyntheticBold(hasWeightVariationAxis, description, fontCreationContext), computeSyntheticItalic(hasSlopeVariationAxis, description, fontCreationContext), description.orientation(), description.widthVariant(), WTF::move(features), fontCreationContext.metricsOverrides(), this);
+    FontPlatformData platformData(WTF::move(typeface), size, shouldSynthesize(fontCreationContext.synthesisValues().bold, hasWeightVariationAxis), shouldSynthesize(fontCreationContext.synthesisValues().italic, hasSlopeVariationAxis), description.orientation(), description.widthVariant(), WTF::move(features), fontCreationContext.metricsOverrides(), this);
     platformData.updateSizeWithFontSizeAdjust(description.fontSizeAdjust(), description.usedSize());
     return platformData;
 }

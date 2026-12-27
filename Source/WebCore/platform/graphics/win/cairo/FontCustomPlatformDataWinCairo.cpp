@@ -35,8 +35,8 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
 {
     auto size = fontDescription.usedSize();
 
-    bool syntheticBold = computeSyntheticBold(false, fontDescription, fontCreationContext);
-    bool syntheticItalic = computeSyntheticItalic(false, fontDescription, fontCreationContext);
+    bool syntheticBold = shouldSynthesize(fontCreationContext.synthesisValues().bold, false);
+    bool syntheticItalic = shouldSynthesize(fontCreationContext.synthesisValues().italic, false);
 
     LOGFONT logFont;
     memset(&logFont, 0, sizeof(LOGFONT));

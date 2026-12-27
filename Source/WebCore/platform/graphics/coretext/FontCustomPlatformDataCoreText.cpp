@@ -57,8 +57,8 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
     auto variationAxes = defaultVariationValues(font.get(), ShouldLocalizeAxisNames::No);
     bool hasWeightVariationAxis = variationAxes.contains(FontVariationAxisTag::wght);
     bool hasSlopeVariationAxis = variationAxes.contains(FontVariationAxisTag::slnt) || variationAxes.contains(FontVariationAxisTag::ital);
-    bool syntheticBold = computeSyntheticBold(hasWeightVariationAxis, fontDescription, fontCreationContext);
-    bool syntheticItalic = computeSyntheticItalic(hasSlopeVariationAxis, fontDescription, fontCreationContext);
+    bool syntheticBold = shouldSynthesize(fontCreationContext.synthesisValues().bold, hasWeightVariationAxis);
+    bool syntheticItalic = shouldSynthesize(fontCreationContext.synthesisValues().italic, hasSlopeVariationAxis);
     FontPlatformData platformData(font.get(), size, syntheticBold, syntheticItalic, orientation, widthVariant, fontCreationContext.metricsOverrides(), this);
 
     platformData.updateSizeWithFontSizeAdjust(fontDescription.fontSizeAdjust(), fontDescription.usedSize());
