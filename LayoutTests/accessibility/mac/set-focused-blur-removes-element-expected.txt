@@ -1,0 +1,10 @@
+This test ensures we don't crash when setting AXFocused on a focused element whose blur handler removes it.
+
+PASS: axField.isFocused === true
+PASS: document.getElementById('field') === null
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

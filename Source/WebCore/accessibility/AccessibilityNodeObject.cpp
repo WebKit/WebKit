@@ -4931,17 +4931,22 @@ void AccessibilityNodeObject::setFocused(bool on)
     // anything else inside this object will crash. To fix this, we added a RefPtr to protect this object
     // long enough for duration.
     RefPtr<AccessibilityObject> protectedThis(this);
+    Ref element = downcast<Element>(*node());
 
     // If this node is already the currently focused node, then calling focus() won't do anything.
     // That is a problem when focus is removed from the webpage to chrome, and then returns.
     // In these cases, we need to do what keyboard and mouse focus do, which is reset focus first.
-    if (document->focusedElement() == node())
+    if (document->focusedElement() == element.ptr()) {
         document->setFocusedElement(nullptr);
+        // A blur event handler may have removed the element.
+        if (!element->isConnected())
+            return;
+    }
 
     // If we return from setFocusedElement and our element has been removed from a tree, axObjectCache() may be null.
     if (CheckedPtr cache = axObjectCache()) {
         cache->setIsSynchronizingSelection(true);
-        protect(downcast<Element>(*m_node))->focus({ .preventInputViewPresentation = true });
+        element->focus({ .preventInputViewPresentation = true });
         cache->setIsSynchronizingSelection(false);
     }
 }
