@@ -277,6 +277,27 @@ TEST(WTF, StringViewIterators)
         StringView(b.span<char16_t>().subspan(3, 3)) }));
 }
 
+TEST(WTF, StringViewCodePointsWithIndices)
+{
+    auto test = [](StringView view, std::initializer_list<StringView::CodePointsWithIndices::CodePointWithIndex> expected) {
+        EXPECT_TRUE(std::ranges::equal(view.codePointsWithIndices(), expected));
+    };
+
+    test({ }, { });
+    test(emptyStringView(), { });
+    test("helo"_s, { { 0, 'h' }, { 1, 'e' }, { 2, 'l' }, { 3, 'o' } });
+
+    // U+10155 takes two code units.
+    static constexpr std::array<char16_t, 4> surrogatePair { 'a', 0xD800, 0xDD55, 'b' };
+    test(StringView { std::span { surrogatePair } }, { { 0, 'a' }, { 1, 0x10155 }, { 3, 'b' } });
+
+    // The indices are relative to the view, not the string it came from.
+    test(StringView { std::span { surrogatePair } }.substring(1), { { 0, 0x10155 }, { 2, 'b' } });
+
+    static constexpr std::array<char16_t, 4> unpairedSurrogates { 0xDD55, 0xD800, 'a', 0xD800 };
+    test(StringView { std::span { unpairedSurrogates } }, { { 0, 0xDD55 }, { 1, 0xD800 }, { 2, 'a' }, { 3, 0xD800 } });
+}
+
 TEST(WTF, StringViewCodePointCount)
 {
     EXPECT_EQ(StringView().codePointCount(), 0u);

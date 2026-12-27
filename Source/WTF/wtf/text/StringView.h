@@ -119,6 +119,9 @@ public:
     class CodePoints;
     CodePoints codePoints() const;
 
+    class CodePointsWithIndices;
+    CodePointsWithIndices codePointsWithIndices() const;
+
     class GraphemeClusters;
     GraphemeClusters graphemeClusters() const;
 
@@ -967,6 +970,26 @@ private:
     StringView m_stringView;
 };
 
+class WTF_VIEW_TYPE StringView::CodePointsWithIndices {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CodePointsWithIndices);
+public:
+    explicit CodePointsWithIndices(StringView view LIFETIME_BOUND);
+
+    struct CodePointWithIndex {
+        unsigned index;
+        char32_t codePoint;
+
+        bool operator==(const CodePointWithIndex&) const = default;
+    };
+
+    class Iterator;
+    Iterator begin() const LIFETIME_BOUND;
+    Iterator end() const LIFETIME_BOUND;
+
+private:
+    CodePoints m_codePoints;
+};
+
 class WTF_VIEW_TYPE StringView::CodeUnits {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CodeUnits);
 public:
@@ -1051,6 +1074,10 @@ public:
     bool operator==(const Iterator&) const;
 
 private:
+    friend class CodePointsWithIndices;
+
+    unsigned index() const;
+
     const void* m_begin { nullptr };
     const void* m_current { nullptr };
     const void* m_end { nullptr };
@@ -1058,6 +1085,25 @@ private:
 #if CHECK_STRINGVIEW_LIFETIME
     StringView m_stringView;
 #endif
+};
+
+class WTF_VIEW_TYPE StringView::CodePointsWithIndices::Iterator {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Iterator);
+public:
+    using iterator_category = std::forward_iterator_tag;
+    using value_type = CodePointWithIndex;
+    using difference_type = ptrdiff_t;
+    Iterator() = default;
+    explicit Iterator(CodePoints::Iterator iterator LIFETIME_BOUND);
+
+    CodePointWithIndex operator*() const;
+    Iterator& operator++();
+    Iterator operator++(int);
+
+    bool operator==(const Iterator&) const = default;
+
+private:
+    CodePoints::Iterator m_iterator;
 };
 
 class WTF_VIEW_TYPE StringView::CodeUnits::Iterator {
@@ -1083,6 +1129,11 @@ inline auto StringView::graphemeClusters() const -> GraphemeClusters
 inline auto StringView::codePoints() const -> CodePoints
 {
     return CodePoints(*this);
+}
+
+inline auto StringView::codePointsWithIndices() const -> CodePointsWithIndices
+{
+    return CodePointsWithIndices(*this);
 }
 
 inline auto StringView::codeUnits() const -> CodeUnits
@@ -1192,6 +1243,13 @@ inline char32_t StringView::CodePoints::Iterator::operator*() const
     U16_GET(static_cast<const char16_t*>(m_current), 0, 0, length, codePoint);
     return codePoint;
 }
+
+inline unsigned StringView::CodePoints::Iterator::index() const
+{
+    if (m_is8Bit)
+        return static_cast<const Latin1Character*>(m_current) - static_cast<const Latin1Character*>(m_begin);
+    return static_cast<const char16_t*>(m_current) - static_cast<const char16_t*>(m_begin);
+}
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
 inline bool StringView::CodePoints::Iterator::operator==(const Iterator& other) const
@@ -1217,6 +1275,44 @@ inline auto StringView::CodePoints::end() const LIFETIME_BOUND -> Iterator
 inline auto StringView::CodePoints::codePointAt(unsigned index) const LIFETIME_BOUND -> Iterator
 {
     return Iterator(m_stringView, index);
+}
+
+inline StringView::CodePointsWithIndices::CodePointsWithIndices(StringView stringView LIFETIME_BOUND)
+    : m_codePoints(stringView)
+{
+}
+
+inline StringView::CodePointsWithIndices::Iterator::Iterator(CodePoints::Iterator iterator LIFETIME_BOUND)
+    : m_iterator(iterator)
+{
+}
+
+inline auto StringView::CodePointsWithIndices::Iterator::operator*() const -> CodePointWithIndex
+{
+    return { m_iterator.index(), *m_iterator };
+}
+
+inline auto StringView::CodePointsWithIndices::Iterator::operator++() -> Iterator&
+{
+    ++m_iterator;
+    return *this;
+}
+
+inline auto StringView::CodePointsWithIndices::Iterator::operator++(int) -> Iterator
+{
+    auto result = *this;
+    ++*this;
+    return result;
+}
+
+inline auto StringView::CodePointsWithIndices::begin() const LIFETIME_BOUND -> Iterator
+{
+    return Iterator(m_codePoints.begin());
+}
+
+inline auto StringView::CodePointsWithIndices::end() const LIFETIME_BOUND -> Iterator
+{
+    return Iterator(m_codePoints.end());
 }
 
 inline StringView::CodeUnits::CodeUnits(StringView stringView LIFETIME_BOUND)

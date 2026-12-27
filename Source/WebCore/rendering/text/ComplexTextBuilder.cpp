@@ -64,16 +64,14 @@ static ShapedGlyphRun missingGlyphRun(const Font& primaryFont, std::span<const c
     advances.reserveInitialCapacity(end - begin);
     stringIndices.reserveInitialCapacity(end - begin);
     FloatSize missingGlyphAdvance { primaryFont.widthForGlyph(missingGlyph), 0 };
-    unsigned characterIndex = begin;
-    for (auto character : StringView { characters.subspan(begin, end - begin) }.codePoints()) {
+    for (auto [index, character] : StringView { characters.subspan(begin, end - begin) }.codePointsWithIndices()) {
         // https://drafts.csswg.org/css-text-3/#white-space-processing
         // "Unsupported Default_ignorable characters must be ignored for text rendering."
         // They still need a glyph, so that they aren't treated as part of the previous character's glyph.
         bool isIgnored = isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character);
         glyphs.append(isIgnored ? deletedGlyph : missingGlyph);
         advances.append(isIgnored ? FloatSize { } : missingGlyphAdvance);
-        stringIndices.append(characterIndex);
-        characterIndex += U16_LENGTH(character);
+        stringIndices.append(begin + index);
     }
     if (!isLTR) {
         glyphs.reverse();
