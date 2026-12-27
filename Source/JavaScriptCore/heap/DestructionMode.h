@@ -41,6 +41,11 @@ enum class DestructionMode : uint8_t {
 
 using enum DestructionMode;
 
+constexpr bool canDestroyConcurrently(DestructionMode mode)
+{
+    return mode == NeedsDestructionCanBeConcurrent || mode == MayNeedDestructionCanBeConcurrent;
+}
+
 } // namespace JSC
 
 namespace WTF {

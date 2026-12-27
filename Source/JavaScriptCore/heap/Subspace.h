@@ -98,6 +98,7 @@ public:
     SubspaceKind kind() const { return m_kind; }
     bool isIsoSubspace() const { return kind() == SubspaceKind::IsoSubspace; }
     bool isPreciseOnly() const { return kind() == SubspaceKind::PreciseSubspace; }
+    JS_EXPORT_PRIVATE bool canDestroyConcurrently() const;
     bool hasCellSets() const { return m_hasCellSets; }
 
 protected:

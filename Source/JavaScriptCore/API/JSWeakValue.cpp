@@ -54,6 +54,22 @@ void JSWeakValue::clear()
     RELEASE_ASSERT_NOT_REACHED();
 }
 
+WeakImpl* JSWeakValue::leakImpl()
+{
+    switch (std::exchange(m_tag, WeakTypeTag::NotSet)) {
+    case WeakTypeTag::NotSet:
+        return nullptr;
+    case WeakTypeTag::Primitive:
+        m_value.primitive = JSValue();
+        return nullptr;
+    case WeakTypeTag::Object:
+        return m_value.object.leakImpl();
+    case WeakTypeTag::String:
+        return m_value.string.leakImpl();
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
 bool JSWeakValue::isClear() const
 {
     switch (m_tag) {

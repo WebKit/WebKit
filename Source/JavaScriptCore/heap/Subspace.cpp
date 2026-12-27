@@ -117,6 +117,11 @@ void Subspace::sweepBlocks()
         });
 }
 
+bool Subspace::canDestroyConcurrently() const
+{
+    return JSC::canDestroyConcurrently(attributes().destruction);
+}
+
 void Subspace::didResizeBits(unsigned)
 {
 }
