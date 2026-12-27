@@ -10,13 +10,9 @@ from webdriver.error import (
     StaleElementReferenceException,
 )
 
-from tests.classic.perform_actions.support.mouse import (
-    get_inview_center,
-    get_viewport_rect,
-)
 from tests.classic.perform_actions.support.refine import get_events
 from tests.support.asserts import assert_move_to_coordinates
-from tests.support.classic.helpers import center_point
+from tests.support.classic.helpers import center_point, get_inview_center
 from tests.support.helpers import filter_dict
 from tests.support.sync import Poll
 
@@ -46,7 +42,7 @@ def test_down_closes_browsing_context(
     # for the script to be able to close it.
     new_window = session.execute_script(f"return window.open()")
     session.window_handle = new_window.id
-    session.url = inline("""<input onmousedown="window.close()">close</input>""")
+    session.url = inline("""<input onmousedown="window.close()">close""")
 
     origin = session.find.css("input", all=False)
 
@@ -173,7 +169,7 @@ def test_middle_click(session, test_actions_page, mouse_chain):
 
 def test_click_element_center(session, test_actions_page, mouse_chain):
     outer = session.find.css("#outer", all=False)
-    center = get_inview_center(outer.rect, get_viewport_rect(session))
+    center = get_inview_center(outer)
     mouse_chain.click(element=outer).perform()
 
     events = get_events(session)

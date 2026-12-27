@@ -301,6 +301,15 @@
         });
     }
 
+    window.test_driver_internal.bidi.bluetooth.simulate_gatt_mtu_change =
+        function(params) {
+        return create_action('bidi.bluetooth.simulate_gatt_mtu_change', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    }
+
     window.test_driver_internal.bidi.bluetooth.simulate_service =
         function(params) {
         return create_action('bidi.bluetooth.simulate_service', {
@@ -414,6 +423,34 @@
                     'bluetooth.descriptorEventGenerated', on_event);
     };
 
+    window.test_driver_internal.bidi.browser.set_file_dialog_behavior =
+        function (params) {
+            return create_action(
+                "bidi.browser.set_file_dialog_behavior",
+                params ?? {});
+        };
+
+    window.test_driver_internal.bidi.browsing_context = {
+        set_viewport: function(params) {
+            const actionParams = {...(params ?? {})};
+            const hasContext = "context" in actionParams &&
+                actionParams.context !== undefined;
+            const hasUserContexts = "userContexts" in actionParams &&
+                actionParams.userContexts !== undefined;
+
+            if (hasContext && hasUserContexts) {
+                throw new Error(
+                    "`context` and `userContexts` are mutually exclusive in set_viewport");
+            }
+            if (!hasContext && !hasUserContexts) {
+                // browsingContext.setViewport requires exactly one of `context`
+                // or `userContexts`. Default to the current window if neither was provided.
+                actionParams.context = window;
+            }
+            return create_action("bidi.browsing_context.set_viewport", actionParams);
+        }
+    };
+
     window.test_driver_internal.bidi.emulation.set_geolocation_override =
         function (params) {
             if ('coordinates' in params && 'error' in params) {
@@ -469,6 +506,16 @@
         function (params) {
             return create_action(
                 "bidi.emulation.set_scrollbar_type_override", {
+                    // Default to the current window.
+                    contexts: [window],
+                    ...(params ?? {})
+                });
+        }
+
+    window.test_driver_internal.bidi.emulation.set_text_layout_mode_override =
+        function (params) {
+            return create_action(
+                "bidi.emulation.set_text_layout_mode_override", {
                     // Default to the current window.
                     contexts: [window],
                     ...(params ?? {})
@@ -581,6 +628,10 @@
 
     window.test_driver_internal.navigate = function(url, context=null) {
         return create_context_action("navigate", context, {url});
+    };
+
+    window.test_driver_internal.refresh = function(context=null) {
+        return create_context_action("refresh", context, {});
     };
 
     window.test_driver_internal.minimize_window = function(context=null) {

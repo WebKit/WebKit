@@ -135,7 +135,8 @@ async def test_prompt_without_user_text(
     # Wait for prompt to appear.
     await wait_for_future_safe(on_entry)
 
-    # Without userText, the prompt is answered with the empty string, not the prompt's default.
+    # Without userText, the prompt is answered with the empty string, not with
+    # the default value passed to prompt().
     await bidi_session.browsing_context.handle_user_prompt(
         context=new_tab["context"], accept=True
     )

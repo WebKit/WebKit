@@ -17,6 +17,8 @@ from ..executors.executormarionette import (MarionetteTestharnessExecutor,  # no
 from .base import (Browser,
                    ExecutorBrowser)
 from .firefox import (get_timeout_multiplier,  # noqa: F401
+                      get_async_input_prefs,
+                      get_async_input_sources,
                       run_info_browser_version,
                       run_info_extras as fx_run_info_extras,
                       update_properties,  # noqa: F401
@@ -52,7 +54,11 @@ def browser_kwargs(logger, test_type, run_info_data, config, **kwargs):
                       "package_name": kwargs["package_name"],
                       "device_serial": kwargs["device_serial"],
                       "prefs_root": kwargs["prefs_root"],
-                      "extra_prefs": kwargs["extra_prefs"].copy(),
+                      "extra_prefs": get_async_input_prefs(get_async_input_sources(
+                          logger,
+                          kwargs["enable_async_input"],
+                          [test_type],
+                          ProfileCreator.async_input_default)) + kwargs["extra_prefs"],
                       "debug_info": kwargs["debug_info"],
                       "symbols_path": kwargs["symbols_path"],
                       "stackwalk_binary": kwargs["stackwalk_binary"],
@@ -102,7 +108,10 @@ def env_extras(**kwargs):
 
 
 def run_info_extras(logger, **kwargs):
-    rv = fx_run_info_extras(logger, default_prefs=ProfileCreator.default_prefs(), **kwargs)
+    rv = fx_run_info_extras(logger,
+                            default_prefs=ProfileCreator.default_prefs(),
+                            async_input_default=ProfileCreator.async_input_default,
+                            **kwargs)
     rv.update({"headless": False})
 
     if kwargs["browser_version"] is None:
@@ -160,6 +169,8 @@ def get_environ(chaos_mode_flags, isolated_process=False, env_extras=None):
 
 
 class ProfileCreator(FirefoxProfileCreator):
+    async_input_default = ("wheel",)
+
     def __init__(self, logger, prefs_root, config, test_type, extra_prefs,
                  disable_fission, debug_test, browser_channel, binary,
                  package_name, certutil_binary, ca_certificate_path,
@@ -224,10 +235,6 @@ class ProfileCreator(FirefoxProfileCreator):
                         "https://web-platform.test:8444/webdriver/tests/support/http_handlers/geolocation_override.py",
                 }
             )
-        else:
-            # Dispatch wheel scroll as widget event by default. It stays
-            # disabled for wdspec until it can be enabled for all input sources.
-            prefs["remote.events.async.wheel.enabled"] = True
 
         return prefs
 
@@ -395,6 +402,7 @@ class FirefoxAndroidBrowser(Browser):
 
     def cleanup(self, force=False):
         self.stop(force)
+        self.runner.device.device.pull_ccov()
 
     def executor_browser(self):
         return ExecutorBrowser, {"marionette_port": self.marionette_port,
@@ -429,7 +437,8 @@ class FirefoxAndroidWdSpecBrowser(FirefoxPytestBrowser):
         self.device_serial = device_serial[self.manager_number]
         # This is just to support the same adb lookup as for other test types
         context = get_app_context("fennec")(adb_path=adb_binary, device_serial=self.device_serial)
-        self.device = context.get_device(context.adb, self.device_serial)
+        self.adb_binary = context.adb
+        self.device = context.get_device(self.adb_binary, self.device_serial)
 
     def start(self, group_metadata, **kwargs):
         for ports in self.config.ports.values():
@@ -455,6 +464,7 @@ class FirefoxAndroidWdSpecBrowser(FirefoxPytestBrowser):
         cls, args = super().executor_browser()
         args["androidPackage"] = self.package_name
         args["androidDeviceSerial"] = self.device_serial
+        args["adb_binary"] = self.adb_binary
         args["env"] = self.env
         args["supports_devtools"] = False
         return cls, args

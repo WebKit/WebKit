@@ -1,3 +1,8 @@
+# META: timeout=long
+
+# Longer timeout, so that a browser that waits for a navigation timeout in each
+# subtest still reports each subtest's result.
+
 import time
 
 import pytest

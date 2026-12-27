@@ -10,6 +10,7 @@ import tempfile
 import time
 from abc import ABCMeta, abstractmethod
 from http.client import HTTPConnection
+from typing import Tuple
 
 import mozinfo
 import mozleak
@@ -110,7 +111,11 @@ def browser_kwargs(logger, test_type, run_info_data, config, subsuite, **kwargs)
     browser_kwargs = {"binary": kwargs["binary"],
                       "package_name": None,
                       "prefs_root": kwargs["prefs_root"],
-                      "extra_prefs": kwargs["extra_prefs"].copy(),
+                      "extra_prefs": get_async_input_prefs(get_async_input_sources(
+                          logger,
+                          kwargs["enable_async_input"],
+                          [test_type],
+                          ProfileCreator.async_input_default)) + kwargs["extra_prefs"],
                       "debug_info": kwargs["debug_info"],
                       "symbols_path": kwargs["symbols_path"],
                       "stackwalk_binary": kwargs["stackwalk_binary"],
@@ -268,9 +273,43 @@ def has_vmp_signature(binary):
     ))
 
 
-def run_info_extras(logger, default_prefs=None, **kwargs):
+def get_async_input_sources(logger, enable_async_input, test_types, default):
+    """Input sources that dispatch async widget events.
+
+    :param logger: Logger to report when the default input sources are ignored.
+    :param enable_async_input: List of input sources from --enable-async-input,
+                               or None to use the default for the test types.
+    :param test_types: List of test types, or None for all test types.
+    :param default: Input sources that dispatch async widget events by default.
+    """
+    if enable_async_input is not None:
+        return set(enable_async_input) - {"none"}
+
+    # Async widget events stay disabled for wdspec until they can be
+    # enabled for all input sources.
+    if test_types is not None and all(
+            test_type in ("wdspec", "aamtest") for test_type in test_types):
+        logger.info("Async widget events are disabled by default for wdspec and aamtest "
+                    "tests, use --enable-async-input to enable them")
+        return set()
+
+    return set(default)
+
+
+def get_async_input_prefs(sources):
+    return [(f"remote.events.async.{source}.enabled", source in sources)
+            for source in ("mouse", "touch", "wheel")]
+
+
+def run_info_extras(logger, default_prefs=None, async_input_default=None, **kwargs):
     extra_prefs = kwargs.get("extra_prefs", [])
     default_prefs = list(default_prefs.items()) if default_prefs is not None else []
+    if async_input_default is None:
+        async_input_default = ProfileCreator.async_input_default
+    async_input = get_async_input_sources(logger,
+                                          kwargs.get("enable_async_input"),
+                                          kwargs.get("test_types"),
+                                          async_input_default)
 
     def bool_pref(pref):
         return get_bool_pref(default_prefs, extra_prefs, pref)
@@ -294,14 +333,16 @@ def run_info_extras(logger, default_prefs=None, **kwargs):
           "nativePrinter": any(key == "remote.print.printer_name" and value
                                for key, value in extra_prefs + default_prefs),
           "privateBrowsing": bool_pref("browser.privatebrowsing.autostart"),
-          "remoteAsyncMouseEvents": bool_pref("remote.events.async.mouse.enabled"),
-          "remoteAsyncTouchEvents": bool_pref("remote.events.async.touch.enabled"),
-          "remoteAsyncWheelEvents": bool_pref("remote.events.async.wheel.enabled"),
+          "remoteAsyncMouseEvents": "mouse" in async_input,
+          "remoteAsyncTouchEvents": "touch" in async_input,
+          "remoteAsyncWheelEvents": "wheel" in async_input,
           "incOriginInit": os.environ.get("MOZ_ENABLE_INC_ORIGIN_INIT") == "1",
           "openh264": prefers_openh264(),
           "isolated_process": kwargs.get("isolated_process"),
           "vmpSigned": has_vmp_signature(kwargs.get("binary")),
           "playready": bool_pref("media.eme.playready.enabled"),
+          "csp_url_hashes": bool_pref("security.csp.url-hashes.enabled"),
+          "csp_strict_dynamic_url": bool_pref("security.csp.strict-dynamic-url.enabled"),
           }
     rv.update(run_info_browser_version(**kwargs))
 
@@ -341,6 +382,8 @@ def update_properties():
             "openh264",
             "playready",
             "subsuite",
+            "csp_url_hashes",
+            "csp_strict_dynamic_url",
         ],
         {"os": ["display", "version", "os_version"], "processor": ["bits"]},
     )
@@ -647,6 +690,7 @@ class FirefoxOutputHandler(OutputHandler):
 
         # These are filled in after configure_handlers() is called
         self.lsan_handler = None
+        self.asan_handler = None
         self.mozleak_allowed = None
         self.mozleak_thresholds = None
         self.group_metadata = None
@@ -665,12 +709,22 @@ class FirefoxOutputHandler(OutputHandler):
                                                   allowed=lsan_allowed,
                                                   maxNumRecordedFrames=lsan_max_stack_depth,
                                                   allowAll=lsan_disabled)
+            # mozleak < 2.1 has no AddressSanitizer report parser, and the
+            # action it logs needs a mozlog that knows it.
+            asan_parser = getattr(mozleak, "ASanErrorParser", None)
+            if asan_parser and hasattr(self.logger, "asan_error"):
+                self.asan_handler = asan_parser(self.logger, scope=group_metadata.scope)
+            else:
+                self.asan_handler = None
         else:
             self.lsan_handler = None
+            self.asan_handler = None
         super().start()
 
     def after_process_stop(self, clean_shutdown=True):
         super().after_process_stop(clean_shutdown)
+        if self.asan_handler:
+            self.asan_handler.flush()
         if self.lsan_handler:
             self.lsan_handler.process()
         if self.leak_report_file is not None:
@@ -710,6 +764,8 @@ class FirefoxOutputHandler(OutputHandler):
             data = line.decode("utf8", "replace")
             if self.stack_fixer:
                 data = self.stack_fixer(data)
+            if self.asan_handler:
+                self.asan_handler.log(data, pid=self.pid)
             if self.lsan_handler:
                 data = self.lsan_handler.log(data)
             if data is not None:
@@ -745,6 +801,9 @@ class GeckodriverOutputHandler(FirefoxOutputHandler):
 
 
 class ProfileCreator:
+    # Input sources that dispatch async widget events by default.
+    async_input_default: Tuple[str, ...] = ("touch", "wheel")
+
     def __init__(self, logger, prefs_root, config, test_type, extra_prefs,
                  disable_fission, debug_test, browser_channel, binary,
                  package_name, certutil_binary, ca_certificate_path,
@@ -854,10 +913,6 @@ class ProfileCreator:
                         "https://web-platform.test:8444/webdriver/tests/support/http_handlers/geolocation_override.py",
                 }
             )
-        else:
-            # Dispatch wheel scroll as widget event by default. It stays
-            # disabled for wdspec until it can be enabled for all input sources.
-            prefs["remote.events.async.wheel.enabled"] = True
 
         if self.debug_test:
             prefs["devtools.console.stdout.content"] = True
@@ -1050,6 +1105,9 @@ class FirefoxBrowser(Browser):
                                  "testdriver": self._settings["testdriver"]}
 
     def check_crash(self, process, test):
+        asan_handler = self.instance.output_handler.asan_handler
+        if asan_handler is not None:
+            asan_handler.attribute(test)
         return log_gecko_crashes(self.logger,
                                  process,
                                  test,

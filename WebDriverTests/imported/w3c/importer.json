@@ -1,6 +1,6 @@
 {
     "repository": "https://github.com/w3c/web-platform-tests.git",
-    "revision": "711c4c6a69eff1e5c0e6b534f2776cafb7796338",
+    "revision": "2a34bc4097b344a32dc006ce0cf3932e97ea7712",
     "paths_to_import": [
         "tools/webdriver",
         "tools/wptrunner",
