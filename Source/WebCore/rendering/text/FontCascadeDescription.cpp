@@ -47,7 +47,7 @@ struct SameSizeAsFontCascadeDescription {
     AtomString string;
     FontSelectionRequest fontSelectionRequest;
     float size;
-    unsigned bitfields1 : 20;
+    unsigned bitfields1 : 9;
     void* array;
     AtomString string2;
     Vector<void*> vector3;
@@ -55,7 +55,7 @@ struct SameSizeAsFontCascadeDescription {
     float zoom;
     float size2;
     unsigned bitfields2;
-    unsigned bitfields3 : 9;
+    unsigned bitfields3 : 20;
     TextSpacingTrim textSpacingTrim;
     TextAutospace textAutospace;
 };
@@ -86,6 +86,10 @@ FontCascadeDescription::FontCascadeDescription()
     , m_hasAuthorSpecifiedNonGenericPrimaryFont(false)
     , m_textRendering(std::to_underlying(TextRenderingMode::Auto))
     , m_opticalSizing(std::to_underlying(FontOpticalSizing::Auto))
+    , m_nonCJKGlyphOrientation(std::to_underlying(NonCJKGlyphOrientation::Mixed))
+    , m_script(USCRIPT_COMMON)
+    , m_fontSynthesisCaps(std::to_underlying(FontSynthesisLonghandValue::Auto))
+    , m_variantEmoji(std::to_underlying(FontVariantEmoji::Normal))
 {
 }
 
@@ -192,7 +196,7 @@ void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)
     m_computedLocale = computedLocale;
 
     auto script = localeToScriptCode(m_computedLocale);
-    setScript(script);
+    m_script = script;
     setUsedLocale(script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale);
 }
 

@@ -77,6 +77,8 @@ public:
     bool useFixedDefaultSize() const { return familyCount() == 1 && firstFamily().name == monospaceFamily; }
 
     const AtomString& computedLocale() const LIFETIME_BOUND { return m_computedLocale; } // This is what you should be using for web-exposed things like -webkit-locale
+    UScriptCode script() const { return static_cast<UScriptCode>(m_script); }
+    NonCJKGlyphOrientation nonCJKGlyphOrientation() const { return static_cast<NonCJKGlyphOrientation>(m_nonCJKGlyphOrientation); }
     TextRenderingMode textRenderingMode() const { return static_cast<TextRenderingMode>(m_textRendering); }
     FontOpticalSizing opticalSizing() const { return static_cast<FontOpticalSizing>(m_opticalSizing); }
     TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
@@ -97,10 +99,13 @@ public:
     FontVariantEastAsianVariant variantEastAsianVariant() const { return static_cast<FontVariantEastAsianVariant>(m_variantEastAsianVariant); }
     FontVariantEastAsianWidth variantEastAsianWidth() const { return static_cast<FontVariantEastAsianWidth>(m_variantEastAsianWidth); }
     FontVariantEastAsianRuby variantEastAsianRuby() const { return static_cast<FontVariantEastAsianRuby>(m_variantEastAsianRuby); }
+    FontVariantEmoji variantEmoji() const { return static_cast<FontVariantEmoji>(m_variantEmoji); }
     NODELETE FontVariantEastAsianValues variantEastAsian() const;
     NODELETE FontVariantNumericValues variantNumeric() const;
     NODELETE FontVariantLigaturesValues variantLigatures() const;
     FontVariantSettings variantSettings() const;
+    FontSynthesisLonghandValue fontSynthesisSmallCaps() const { return static_cast<FontSynthesisLonghandValue>(m_fontSynthesisCaps); }
+    bool hasAutoFontSynthesisSmallCaps() const { return fontSynthesisSmallCaps() == FontSynthesisLonghandValue::Auto; }
     bool shouldDisableLigaturesForSpacing() const { return m_shouldDisableLigaturesForSpacing; }
     bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isEmpty() || !variantSettings().isAllNormal(); }
     Kerning kerning() const { return static_cast<Kerning>(m_kerning); }
@@ -131,6 +136,7 @@ public:
     void setComputedSize(float s) { m_computedSize = clampToFloat(s); }
     void setIsAbsoluteSize(bool s) { m_isAbsoluteSize = s; }
     void setComputedLocale(const AtomString&);
+    void setNonCJKGlyphOrientation(NonCJKGlyphOrientation orientation) { m_nonCJKGlyphOrientation = std::to_underlying(orientation); }
     void setTextRenderingMode(TextRenderingMode rendering) { m_textRendering = std::to_underlying(rendering); updateResolvedOpticalSizing(); }
     void setOpticalSizing(FontOpticalSizing sizing) { m_opticalSizing = std::to_underlying(sizing); updateResolvedOpticalSizing(); }
     void setTextSpacingTrim(TextSpacingTrim v) { m_textSpacingTrim = v; }
@@ -152,9 +158,11 @@ public:
     void setVariantEastAsianVariant(FontVariantEastAsianVariant variant) { m_variantEastAsianVariant = std::to_underlying(variant); }
     void setVariantEastAsianWidth(FontVariantEastAsianWidth variant) { m_variantEastAsianWidth = std::to_underlying(variant); }
     void setVariantEastAsianRuby(FontVariantEastAsianRuby variant) { m_variantEastAsianRuby = std::to_underlying(variant); }
+    void setVariantEmoji(FontVariantEmoji variant) { m_variantEmoji = std::to_underlying(variant); }
     NODELETE void setVariantEastAsian(FontVariantEastAsianValues);
     NODELETE void setVariantNumeric(FontVariantNumericValues);
     NODELETE void setVariantLigatures(FontVariantLigaturesValues);
+    void setFontSynthesisSmallCaps(FontSynthesisLonghandValue value) { m_fontSynthesisCaps = std::to_underlying(value); }
     void setShouldDisableLigaturesForSpacing(bool shouldDisableLigaturesForSpacing) { m_shouldDisableLigaturesForSpacing = shouldDisableLigaturesForSpacing; }
     void setKerning(Kerning kerning) { m_kerning = static_cast<unsigned>(kerning); }
     void setKeywordSize(unsigned size)
@@ -222,6 +230,10 @@ private:
     unsigned m_hasAuthorSpecifiedNonGenericPrimaryFont : 1;
     PREFERRED_TYPE(TextRenderingMode) unsigned m_textRendering : 2;
     PREFERRED_TYPE(FontOpticalSizing) unsigned m_opticalSizing : 1;
+    PREFERRED_TYPE(NonCJKGlyphOrientation) unsigned m_nonCJKGlyphOrientation : 1; // Only used by vertical text. Determines the default orientation for non-ideograph glyphs.
+    unsigned m_script : 7; // UScriptCode - Used to help choose an appropriate font for generic font families.
+    PREFERRED_TYPE(FontSynthesisLonghandValue) unsigned m_fontSynthesisCaps : 1;
+    PREFERRED_TYPE(FontVariantEmoji) unsigned m_variantEmoji : 2;
 
     TextSpacingTrim m_textSpacingTrim;
     TextAutospace m_textAutospace;
@@ -258,6 +270,10 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_hasAuthorSpecifiedNonGenericPrimaryFont == other.m_hasAuthorSpecifiedNonGenericPrimaryFont
         && m_textRendering == other.m_textRendering
         && m_opticalSizing == other.m_opticalSizing
+        && m_nonCJKGlyphOrientation == other.m_nonCJKGlyphOrientation
+        && m_script == other.m_script
+        && m_fontSynthesisCaps == other.m_fontSynthesisCaps
+        && m_variantEmoji == other.m_variantEmoji
         && m_textSpacingTrim == other.m_textSpacingTrim
         && m_textAutospace == other.m_textAutospace;
 }

@@ -37,13 +37,9 @@ FontDescription::FontDescription()
     : m_fontPalette(FontPalette::Keyword::Normal)
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_orientation(std::to_underlying(FontOrientation::Horizontal))
-    , m_nonCJKGlyphOrientation(std::to_underlying(NonCJKGlyphOrientation::Mixed))
     , m_widthVariant(std::to_underlying(FontWidthVariant::RegularWidth))
-    , m_script(USCRIPT_COMMON)
     , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
     , m_fontSynthesisStyle(std::to_underlying(FontSynthesisStyleLonghandValue::Auto))
-    , m_fontSynthesisCaps(std::to_underlying(FontSynthesisLonghandValue::Auto))
-    , m_variantEmoji(std::to_underlying(FontVariantEmoji::Normal))
     , m_resolvedOpticalSizing(std::to_underlying(ResolvedOpticalSizing::JustVariation))
     , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
 {

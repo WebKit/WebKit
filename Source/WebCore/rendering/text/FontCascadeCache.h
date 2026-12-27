@@ -51,6 +51,10 @@ struct FontCascadeCacheKey {
     Kerning kerning { Kerning::Auto };
     TextRenderingMode textRenderingMode { TextRenderingMode::Auto };
     TextSpacingTrim textSpacingTrim { TextSpacingTrim::TrimType::SpaceAll };
+    UScriptCode script { USCRIPT_COMMON };
+    NonCJKGlyphOrientation nonCJKGlyphOrientation { NonCJKGlyphOrientation::Mixed };
+    FontSynthesisLonghandValue fontSynthesisSmallCaps { FontSynthesisLonghandValue::Auto };
+    FontVariantEmoji variantEmoji { FontVariantEmoji::Normal };
     FontVariantCaps variantCaps { FontVariantCaps::Normal };
     FontVariantAlternates variantAlternates { FontVariantAlternates::Normal() };
     bool hasFontVariantOrFeatureSettings { false };
@@ -60,7 +64,7 @@ struct FontCascadeCacheKey {
 
 inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
 {
-    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
+    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.script, key.nonCJKGlyphOrientation, key.fontSynthesisSmallCaps, key.variantEmoji, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
 }
 
 FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, FontSelector*);
