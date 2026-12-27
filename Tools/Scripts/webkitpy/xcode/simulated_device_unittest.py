@@ -20,14 +20,20 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import contextlib
 import json
+import os
 import plistlib
 import re
+import time
 import unittest
 from unittest import mock
 
-from webkitcorepy import Version
+from webkitcorepy import Timeout, Version
+from webkitcorepy.timeout import ORIGINAL_SLEEP
 
+from webkitpy.common import hang_diagnostics
+from webkitpy.common.system.executive import ScriptError
 from webkitpy.common.system.executive_mock import MockExecutive2
 from webkitpy.common.system.filesystem import FileSystem
 from webkitpy.common.system.filesystem_mock import MockFileSystem
@@ -711,6 +717,371 @@ class LaunchAppTest(unittest.TestCase):
         device = SimulatedDevice('iPhone 12', 'UDID-1', MockSystemHost(executive=executive), DeviceType.from_string('iPhone 12', Version(15)), '19A1', '/runtime')
         self.assertEqual(1234, device.launch_app('com.apple.test', [], env={'SIMCTL_CHILD_TSAN_OPTIONS': 'halt_on_error=1', 'TSAN_OPTIONS': 'suppressions=/a.txt', 'FOO': 'bar'}))
         self.assertEqual({'SIMCTL_CHILD_TSAN_OPTIONS': 'halt_on_error=1', 'SIMCTL_CHILD_FOO': 'bar'}, executive.env)
+
+    class ScriptedExecutive(MockExecutive2):
+        def __init__(self, responder):
+            super().__init__()
+            self.responder = responder
+            self.subcommands = []
+
+        def run_command(self, args, **kwargs):
+            self.subcommands.append(args[2])
+            return self.responder(args)
+
+        def check_running_pid(self, pid):
+            return True
+
+    @staticmethod
+    def _device(executive):
+        return SimulatedDevice('iPhone 12', 'UDID-1', MockSystemHost(executive=executive), DeviceType.from_string('iPhone 12', Version(15)), '19A1', '/runtime')
+
+    @staticmethod
+    def _hang(args):
+        ORIGINAL_SLEEP(10)
+        return ''
+
+    def test_each_launch_attempt_may_take_as_long_as_before_with_time_left_to_retry(self):
+        limits = []
+
+        def respond(args):
+            limits.append([data.alarm_time - time.time() for data in Timeout._process_to_timeout_map[os.getpid()]])
+            return 'com.apple.test: 1234\n'
+
+        self.assertEqual(1234, self._device(self.ScriptedExecutive(respond)).launch_app('com.apple.test', []))
+        attempt, total = limits[0]
+        self.assertAlmostEqual(300, attempt, delta=5)
+        self.assertAlmostEqual(600, total, delta=5)
+
+    def test_hung_launch_is_terminated_and_retried(self):
+        launches = []
+
+        def respond(args):
+            if args[2] == 'terminate':
+                return 0
+            launches.append(args)
+            if len(launches) == 1:
+                return self._hang(args)
+            return 'com.apple.test: 1234\n'
+
+        executive = self.ScriptedExecutive(respond)
+        with mock.patch('time.sleep') as sleep:
+            self.assertEqual(1234, self._device(executive).launch_app('com.apple.test', [], timeout=10, attempt_timeout=1))
+        self.assertEqual(['launch', 'terminate', 'launch'], executive.subcommands)
+        sleep.assert_called_once_with(5)
+
+    def test_launch_that_keeps_hanging_raises_the_same_error_at_the_total_budget(self):
+        executive = self.ScriptedExecutive(lambda args: 0 if args[2] == 'terminate' else self._hang(args))
+        with mock.patch('time.sleep'):
+            with self.assertRaisesRegex(RuntimeError, r'^Timed out waiting for process to open com\.apple\.test on UDID-1$'):
+                self._device(executive).launch_app('com.apple.test', [], timeout=3, attempt_timeout=1)
+        self.assertIn('terminate', executive.subcommands)
+
+    def test_giving_up_on_a_hung_launch_leaves_no_timeout_behind(self):
+        def respond(args):
+            if args[2] == 'launch':
+                ORIGINAL_SLEEP(Timeout.difference())
+            return ''
+
+        with mock.patch('time.sleep', side_effect=lambda seconds: ORIGINAL_SLEEP(0.6)):
+            with self.assertRaisesRegex(RuntimeError, r'^Timed out waiting for process to open com\.apple\.test on UDID-1$'):
+                self._device(self.ScriptedExecutive(respond)).launch_app('com.apple.test', [], timeout=1.5, attempt_timeout=1)
+        self.assertIsNone(Timeout.current())
+
+    def test_launch_without_a_pid_is_retried_at_once(self):
+        outputs = ['', 'com.apple.test: 1234\n']
+        executive = self.ScriptedExecutive(lambda args: outputs.pop(0))
+        with mock.patch('time.sleep') as sleep:
+            self.assertEqual(1234, self._device(executive).launch_app('com.apple.test', []))
+        self.assertEqual(['launch', 'launch'], executive.subcommands)
+        sleep.assert_not_called()
+
+    def test_before_retry_runs_after_the_back_off_and_before_each_relaunch(self):
+        outputs = [self._hang, lambda args: '', lambda args: 'com.apple.test: 1234\n']
+        executive = self.ScriptedExecutive(lambda args: 0 if args[2] == 'terminate' else outputs.pop(0)(args))
+        with mock.patch('time.sleep', side_effect=lambda seconds: executive.subcommands.append('sleep')):
+            self.assertEqual(1234, self._device(executive).launch_app('com.apple.test', [], timeout=10, attempt_timeout=1, before_retry=lambda: executive.subcommands.append('before_retry')))
+        self.assertEqual(['launch', 'terminate', 'sleep', 'before_retry', 'launch', 'before_retry', 'launch'], executive.subcommands)
+
+    def test_an_enclosing_timeout_that_expires_first_is_not_swallowed(self):
+        device = self._device(self.ScriptedExecutive(self._hang))
+        with self.assertRaises(Timeout.Exception):
+            with Timeout(1, patch=False):
+                device._run_command_with_time_limit(['xcrun', 'simctl', 'launch'], 5)
+
+
+class BootDeviceTest(unittest.TestCase):
+
+    class FakeDevice(object):
+        udid = 'UDID-1'
+        launchd_configuration = None
+
+        def __init__(self, *states):
+            self.platform_device = self
+            self.booted_by_script = False
+            self._states = list(states)
+
+        def state(self, force_update=False):
+            return self._states.pop(0) if len(self._states) > 1 else self._states[0]
+
+    def setUp(self):
+        SimulatedDeviceManager.INITIALIZED_DEVICES = []
+
+    def tearDown(self):
+        SimulatedDeviceManager.INITIALIZED_DEVICES = None
+
+    def _boot(self, device, results):
+        self.boot_time_limits = []
+
+        def run_command(args):
+            if args[1:3] != ['simctl', 'boot']:
+                return ''
+            self.boot_time_limits.append(Timeout.difference())
+            result = results.pop(0)
+            if isinstance(result, BaseException):
+                raise result
+            return result
+
+        with mock.patch('time.sleep'):
+            SimulatedDeviceManager._boot_device(device, MockSystemHost(executive=MockExecutive2(run_command_fn=run_command)))
+
+    def test_boot_timeout_on_a_booting_device_waits_for_it_to_become_usable(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.BOOTING)
+        self._boot(device, [ScriptError(exit_code=255)])
+        self.assertEqual(1, len(self.boot_time_limits))
+        self.assertEqual([device], SimulatedDeviceManager.INITIALIZED_DEVICES)
+        self.assertTrue(device.booted_by_script)
+
+    def test_boot_alarm_on_a_booted_device_waits_for_it_to_become_usable(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.BOOTED)
+        self._boot(device, [Timeout.Exception('Timeout alarm was triggered')])
+        self.assertEqual(1, len(self.boot_time_limits))
+        self.assertEqual([device], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_timeout_on_a_shut_down_device_retries_once_with_a_longer_limit(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.SHUT_DOWN)
+        self._boot(device, [ScriptError(exit_code=255), ''])
+        self.assertEqual(2, len(self.boot_time_limits))
+        self.assertGreater(self.boot_time_limits[1], 30)
+        self.assertEqual([device], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_retry_that_finds_the_device_booted_succeeds(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.SHUT_DOWN, SimulatedDevice.DeviceState.BOOTED)
+        already_booted = ScriptError(exit_code=149, output='An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):\nUnable to boot device in current state: Booted\n')
+        self._boot(device, [ScriptError(exit_code=255), already_booted])
+        self.assertEqual([device], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_retry_that_finds_the_device_booting_waits_for_it_to_become_usable(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.SHUT_DOWN, SimulatedDevice.DeviceState.BOOTING)
+        already_booting = ScriptError(exit_code=149, output='An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):\nUnable to boot device in current state: Booting\n')
+        self._boot(device, [ScriptError(exit_code=255), already_booting])
+        self.assertEqual(2, len(self.boot_time_limits))
+        self.assertEqual([device], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_retry_alarm_on_a_device_that_started_booting_waits_for_it_to_become_usable(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.SHUT_DOWN, SimulatedDevice.DeviceState.BOOTING)
+        self._boot(device, [ScriptError(exit_code=255), Timeout.Exception('Timeout alarm was triggered')])
+        self.assertEqual([device], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_retry_that_times_out_raises(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.SHUT_DOWN)
+        with self.assertRaises(ScriptError):
+            self._boot(device, [ScriptError(exit_code=255), ScriptError(exit_code=255)])
+        self.assertEqual(2, len(self.boot_time_limits))
+        self.assertEqual([], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_timeout_on_a_device_shutting_down_raises(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.SHUTTING_DOWN)
+        with self.assertRaises(ScriptError):
+            self._boot(device, [ScriptError(exit_code=255)])
+        self.assertEqual(1, len(self.boot_time_limits))
+        self.assertEqual([], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+    def test_boot_failure_still_raises(self):
+        device = self.FakeDevice(SimulatedDevice.DeviceState.BOOTED)
+        with self.assertRaises(ScriptError):
+            self._boot(device, [ScriptError(exit_code=164, output='Invalid device')])
+        self.assertEqual(1, len(self.boot_time_limits))
+        self.assertEqual([], SimulatedDeviceManager.INITIALIZED_DEVICES)
+
+
+class EligibilityBoostTest(unittest.TestCase):
+
+    def _device(self, run_command):
+        self.commands = []
+
+        def record(args):
+            self.commands.append(args)
+            return run_command(args)
+
+        device = SimulatedDevice('iPhone 12', 'UDID-1', MockSystemHost(executive=MockExecutive2(run_command_fn=record)), DeviceType.from_string('iPhone 12', Version(15)), '19A1', '/runtime')
+        return device
+
+    @staticmethod
+    def _spawn(args):
+        return args[2] == 'spawn'
+
+    def test_eligibility_util_runs_under_a_time_limit(self):
+        remaining = []
+
+        def run_command(args):
+            if self._spawn(args):
+                remaining.append(Timeout.difference())
+            return 0
+
+        self.assertTrue(self._device(run_command).install_app('/build/WebKitTestRunnerApp.app'))
+        self.assertIsNotNone(remaining[0])
+
+    def test_install_goes_ahead_when_eligibility_util_times_out(self):
+        def run_command(args):
+            if self._spawn(args):
+                ORIGINAL_SLEEP(Timeout.difference() + 1)
+            return 0
+
+        device = self._device(run_command)
+        device.ELIGIBILITY_BOOST_TIMEOUT = 1
+        self.assertTrue(device.install_app('/build/WebKitTestRunnerApp.app'))
+        self.assertEqual(['spawn', 'install'], [command[2] for command in self.commands])
+
+    def test_environment_extras_run_under_a_time_limit(self):
+        remaining = []
+
+        def run_command(args):
+            remaining.append(Timeout.difference())
+            return ''
+
+        device = self._device(run_command)
+        device.environment_extras = [['xcrun', 'simctl', 'spawn', 'UDID-1', 'eligibility_util', 'dumpState']]
+        device.set_up_environment_extras()
+        self.assertIsNotNone(remaining[0])
+
+    def test_environment_extra_that_times_out_does_not_stop_setup(self):
+        def run_command(args):
+            if args[0] == 'xcrun':
+                ORIGINAL_SLEEP(Timeout.difference())
+                raise ScriptError(exit_code=255)
+            if args[0] == 'first-extra':
+                ORIGINAL_SLEEP(Timeout.difference() + 1)
+            return ''
+
+        device = self._device(run_command)
+        device.ELIGIBILITY_BOOST_TIMEOUT = 1
+        device.environment_extras = [['xcrun', 'simctl', 'spawn', 'UDID-1', 'eligibility_util', 'dumpState'], ['first-extra'], ['second-extra']]
+        device.set_up_environment_extras()
+        self.assertEqual(3, len(self.commands))
+
+    def test_environment_extra_that_fails_still_raises(self):
+        def run_command(args):
+            raise ScriptError(exit_code=1)
+
+        device = self._device(run_command)
+        device.environment_extras = [['xcrun', 'simctl', 'spawn', 'UDID-1', 'eligibility_util', 'dumpState']]
+        with self.assertRaises(ScriptError):
+            device.set_up_environment_extras()
+
+
+class HangDiagnosticsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.watches = []
+        self.watched_commands = {}
+        patcher = mock.patch.object(hang_diagnostics, 'watch', self._watch)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @contextlib.contextmanager
+    def _watch(self, description, at, udid=None, pids=()):
+        self.watches.append((at, udid))
+        try:
+            yield
+        finally:
+            self.watches.pop()
+
+    def _run_command(self, args, **kwargs):
+        if args[1:2] == ['simctl']:
+            self.watched_commands.setdefault(args[2], []).append((Timeout.difference(), [watch for watch in self.watches if watch[0]]))
+        if args[2] == 'launch' and args[4] != 'com.apple.Preferences':
+            return 'com.apple.test: 1234\n'
+        if args[2] == 'list':
+            return json.dumps({'devicetypes': [], 'runtimes': [], 'devices': {'iOS': [{'udid': 'UDID-1', 'state': 'Booted'}]}})
+        return 0
+
+    def _device(self):
+        executive = MockExecutive2(run_command_fn=self._run_command)
+        executive.check_running_pid = lambda pid: True
+        executive.run_command = self._run_command
+        return SimulatedDevice('iPhone 12', 'UDID-1', MockSystemHost(executive=executive), DeviceType.from_string('iPhone 12', Version(15)), '19A1', '/runtime')
+
+    def _assert_watched_within_the_limit(self, command):
+        for limit, watches in self.watched_commands[command]:
+            (at, udid), = watches
+            self.assertEqual('UDID-1', udid)
+            self.assertEqual(sorted(at), list(at))
+            if limit is not None:
+                self.assertLess(at[-1], limit - 3)
+
+    def test_launch_is_watched(self):
+        self._device().launch_app('com.apple.test', [])
+        self._assert_watched_within_the_limit('launch')
+
+    def test_eligibility_util_and_install_are_watched(self):
+        self._device().install_app('/build/WebKitTestRunnerApp.app')
+        self._assert_watched_within_the_limit('spawn')
+        self._assert_watched_within_the_limit('install')
+
+    def test_environment_extras_are_watched(self):
+        device = self._device()
+        device.environment_extras = [['xcrun', 'simctl', 'spawn', 'UDID-1', 'eligibility_util', 'dumpState']]
+        device.set_up_environment_extras()
+        self._assert_watched_within_the_limit('spawn')
+
+    def test_boot_and_its_retry_are_watched(self):
+        device = BootDeviceTest.FakeDevice(SimulatedDevice.DeviceState.SHUT_DOWN)
+
+        def run_command(args, **kwargs):
+            if args[2] == 'boot' and not self.watched_commands.get('boot'):
+                self._run_command(args)
+                raise ScriptError(exit_code=255)
+            return self._run_command(args)
+
+        executive = MockExecutive2()
+        executive.run_command = run_command
+        with mock.patch('time.sleep'), mock.patch.object(SimulatedDeviceManager, 'INITIALIZED_DEVICES', []):
+            SimulatedDeviceManager._boot_device(device, MockSystemHost(executive=executive))
+        self.assertEqual(2, len(self.watched_commands['boot']))
+        self._assert_watched_within_the_limit('boot')
+
+    def test_waiting_until_usable_is_watched_as_a_whole(self):
+        device = mock.Mock(udid='UDID-1', platform_device=self._device())
+        with mock.patch('time.sleep'), mock.patch.object(SimulatedDeviceManager, 'AVAILABLE_DEVICES', [device]):
+            SimulatedDeviceManager._wait_until_device_is_usable(device, time.time() + 600)
+        for command in ('list', 'launch', 'terminate'):
+            (_, watches), = self.watched_commands[command]
+            self.assertEqual(((120, 300), 'UDID-1'), watches[0])
+
+    def test_commands_without_a_limit_or_a_device_are_watched(self):
+        device_type = DeviceType.from_string('iPhone 12', Version(15))
+        with mock.patch.object(SimulatedDeviceManager, 'AVAILABLE_DEVICES', []), mock.patch.object(SimulatedDeviceManager, 'INITIALIZED_DEVICES', []), \
+             mock.patch.object(SimulatedDeviceManager, '_disambiguate_device_type', return_value=device_type), \
+             mock.patch.object(SimulatedDeviceManager, 'get_runtime_for_device_type'), \
+             mock.patch.object(SimulatedDeviceManager, '_get_device_identifier_for_type', return_value='iPhone-12'), \
+             mock.patch.object(SimulatedDeviceManager, '_create_runtimes', return_value=[]):
+            host = MockSystemHost(executive=MockExecutive2())
+            host.executive.run_command = self._run_command
+            SimulatedDeviceManager._create_or_find_device_for_request(DeviceRequest(device_type), host)
+        for command in ('create', 'list'):
+            for _, watches in self.watched_commands[command]:
+                self.assertEqual(1, len(watches))
+        with mock.patch.object(SimulatedDeviceManager, 'AVAILABLE_DEVICES', []):
+            self._device().state(force_update=True)
+        self.assertEqual('UDID-1', self.watched_commands['list'][-1][1][0][1])
+
+    def test_tear_down_is_watched(self):
+        device = self._device()
+        device.booted_by_script = True
+        with mock.patch('time.sleep'), mock.patch.object(device, 'state', return_value=SimulatedDevice.DeviceState.SHUT_DOWN), \
+             mock.patch.object(SimulatedDeviceManager, 'INITIALIZED_DEVICES', []):
+            device._tear_down()
+        self._assert_watched_within_the_limit('shutdown')
 
 
 class LaunchdConfigurationBeforeBootTest(unittest.TestCase):

@@ -21,18 +21,26 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+import logging
 import os
 import sys
 import time
 
 from webkitcorepy import Timeout
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.port.server_process import ServerProcess
+
+_log = logging.getLogger(__name__)
 
 
 class SimulatorProcess(ServerProcess):
+    # FIXME <rdar://problem/128904125>: This timeout should be 30 seconds or less
+    CONNECT_TIMEOUT = 150
 
     class Popen(object):
+        # A killed app exists until its simulator's launchd reaps it, which a stalled simulator never does.
+        EXIT_TIMEOUT = 60
 
         def __init__(self, pid, stdin, stdout, stderr, device):
             self.stdin = stdin
@@ -52,8 +60,14 @@ class SimulatorProcess(ServerProcess):
             return self.returncode
 
         def wait(self):
-            while not self.poll():
-                time.sleep(0.01)  # In seconds
+            deadline = time.monotonic() + self.EXIT_TIMEOUT
+            with hang_diagnostics.watch('Waiting for pid {} to exit'.format(self.pid), at=(20,), udid=self._device.udid, pids=[self.pid]):
+                while not self.poll():
+                    if time.monotonic() >= deadline:
+                        _log.warning('pid {} on {} did not exit within {}s, continuing without waiting for it'.format(self.pid, self._device.udid, self.EXIT_TIMEOUT))
+                        self.returncode = 1
+                        break
+                    time.sleep(0.01)  # In seconds
             return self.returncode
 
     # Python 2's implementation of makefile does not return a non-blocking file.
@@ -95,6 +109,18 @@ class SimulatorProcess(ServerProcess):
         assert address[0] == '127.0.0.1'
         return SimulatorProcess.NonBlockingFileFromSocket(connection, type)
 
+    @staticmethod
+    def _discard_pending_connections(server):
+        timeout = server.gettimeout()
+        server.settimeout(0)
+        try:
+            while True:
+                server.accept()[0].close()
+        except OSError:
+            pass
+        finally:
+            server.settimeout(timeout)
+
     def _start(self):
         if self._proc:
             raise ValueError('{} already running'.format(self._name))
@@ -103,11 +129,29 @@ class SimulatorProcess(ServerProcess):
         # Each device has a listening socket intitilaized during the port's setup_test_run.
         # 3 client connections will be accepted for stdin, stdout and stderr in that order.
         self._target_host.listening_socket.listen(3)
-        self._pid = self._target_host.launch_app(self._bundle_id, self._cmd[1:], env=self._env)
-        self._system_pid = self._pid
+        launch_options = {}
+        if self._port.is_simulator():
+            launch_options['before_retry'] = lambda: SimulatorProcess._discard_pending_connections(self._target_host.listening_socket)
+        attempts = 2 if self._port.is_simulator() else 1
+        while True:
+            attempts -= 1
+            self._pid = self._target_host.launch_app(self._bundle_id, self._cmd[1:], env=self._env, **launch_options)
+            self._system_pid = self._pid
+            try:
+                self._connect()
+                return
+            except Exception as error:
+                if not attempts:
+                    raise
+                _log.warning('{} on {}, launching it again'.format(error, self._target_host.udid))
+                SimulatorProcess._discard_pending_connections(self._target_host.listening_socket)
 
-        # FIXME <rdar://problem/128904125>: This timeout should be 30 seconds or less
-        with Timeout(150, handler=RuntimeError('Timed out waiting for pid {} to connect at port {}'.format(self._pid, self._target_host.listening_port())), patch=False):
+    def _connect(self):
+        watch = hang_diagnostics.watch(
+            'Waiting for pid {} to connect'.format(self._pid),
+            at=(90,) if self._port.is_simulator() else (), udid=self._target_host.udid, pids=[self._pid],
+        )
+        with watch, Timeout(self.CONNECT_TIMEOUT, handler=RuntimeError('Timed out waiting for pid {} to connect at port {}'.format(self._pid, self._target_host.listening_port())), patch=False):
             stdin = None
             stdout = None
             stderr = None

@@ -41,8 +41,8 @@ class Device(object):
             return self.platform_device.install_dylibs(path_to_dylibs=path_to_dylibs)
         return True
 
-    def launch_app(self, bundle_id, args, env=None):
-        return self.platform_device.launch_app(bundle_id, args, env)
+    def launch_app(self, bundle_id, args, env=None, **kwargs):
+        return self.platform_device.launch_app(bundle_id, args, env, **kwargs)
 
     def prepare_for_testing(self, ports_to_forward, test_app_bundle_id, layout_test_directory):
         if not self.listening_socket:

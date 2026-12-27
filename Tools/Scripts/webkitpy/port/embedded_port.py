@@ -28,6 +28,7 @@ from abc import abstractmethod
 
 from webkitcorepy import Version
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.system.executive import ScriptError
 from webkitpy.common.version_name_map import VersionNameMap, PUBLIC_TABLE, INTERNAL_TABLE
 from webkitpy.layout_tests.models.test_configuration import TestConfiguration
@@ -172,11 +173,12 @@ class EmbeddedPort(DarwinPort):
 
         os_name = self.DEVICE_TYPE.software_variant
         try:
-            runtimes = json.loads(
-                self.host.executive.run_command(
-                    [SimulatedDeviceManager.xcrun, 'simctl', 'list', 'runtimes', os_name, '-j']
-                )
-            )['runtimes']
+            with hang_diagnostics.watch('simctl list runtimes', at=(90, 300)):
+                runtimes = json.loads(
+                    self.host.executive.run_command(
+                        [SimulatedDeviceManager.xcrun, 'simctl', 'list', 'runtimes', os_name, '-j']
+                    )
+                )['runtimes']
         except (ValueError, ScriptError):
             _log.error('Failed to decode json output')
             return []
