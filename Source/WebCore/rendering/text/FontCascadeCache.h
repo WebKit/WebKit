@@ -49,6 +49,7 @@ struct FontCascadeCacheKey {
     unsigned fontSelectorVersion { 0 };
     bool hasComplexFontSelector { true };
     Kerning kerning { Kerning::Auto };
+    TextRenderingMode textRenderingMode { TextRenderingMode::Auto };
     TextSpacingTrim textSpacingTrim { TextSpacingTrim::TrimType::SpaceAll };
     FontVariantCaps variantCaps { FontVariantCaps::Normal };
     FontVariantAlternates variantAlternates { FontVariantAlternates::Normal() };
@@ -59,7 +60,7 @@ struct FontCascadeCacheKey {
 
 inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
 {
-    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textSpacingTrim, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
+    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
 }
 
 FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, FontSelector*);

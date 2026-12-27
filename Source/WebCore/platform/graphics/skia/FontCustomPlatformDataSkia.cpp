@@ -101,7 +101,7 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
             applyVariation(FontVariationAxisTag::slnt, -axisValues.slope);
         }
 
-        if (description.opticalSizing() == FontOpticalSizing::Auto)
+        if (description.resolvedOpticalSizing() != ResolvedOpticalSizing::None)
             applyVariation(FontVariationAxisTag::opsz, size);
 
         const auto& variations = description.variationSettings();

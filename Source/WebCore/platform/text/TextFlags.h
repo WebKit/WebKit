@@ -396,6 +396,12 @@ enum class FontStyleAxis : uint8_t {
 
 enum class AllowUserInstalledFonts : bool { No, Yes };
 
+enum class ResolvedOpticalSizing : uint8_t {
+    None,
+    JustVariation,
+    Everything,
+};
+
 enum class ResolvedEmojiPolicy : uint8_t {
     NoPreference,
     RequireText,

@@ -47,7 +47,7 @@ struct SameSizeAsFontCascadeDescription {
     AtomString string;
     FontSelectionRequest fontSelectionRequest;
     float size;
-    unsigned bitfields1 : 21;
+    unsigned bitfields1 : 20;
     void* array;
     AtomString string2;
     Vector<void*> vector3;
@@ -55,7 +55,7 @@ struct SameSizeAsFontCascadeDescription {
     float zoom;
     float size2;
     unsigned bitfields2;
-    unsigned bitfields3 : 6;
+    unsigned bitfields3 : 9;
     TextSpacingTrim textSpacingTrim;
     TextAutospace textAutospace;
 };
@@ -84,6 +84,8 @@ FontCascadeDescription::FontCascadeDescription()
     , m_keywordSize(0)
     , m_fontSmoothing(std::to_underlying(FontSmoothingMode::Auto))
     , m_hasAuthorSpecifiedNonGenericPrimaryFont(false)
+    , m_textRendering(std::to_underlying(TextRenderingMode::Auto))
+    , m_opticalSizing(std::to_underlying(FontOpticalSizing::Auto))
 {
 }
 
@@ -192,6 +194,16 @@ void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)
     auto script = localeToScriptCode(m_computedLocale);
     setScript(script);
     setUsedLocale(script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale);
+}
+
+void FontCascadeDescription::updateResolvedOpticalSizing()
+{
+    if (opticalSizing() == FontOpticalSizing::None)
+        setResolvedOpticalSizing(ResolvedOpticalSizing::None);
+    else if (textRenderingMode() == TextRenderingMode::OptimizeLegibility)
+        setResolvedOpticalSizing(ResolvedOpticalSizing::Everything);
+    else
+        setResolvedOpticalSizing(ResolvedOpticalSizing::JustVariation);
 }
 
 bool FontCascadeDescription::familiesEqualForTextAutoSizing(const FontCascadeDescription& other) const

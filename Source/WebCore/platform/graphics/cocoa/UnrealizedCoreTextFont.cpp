@@ -81,18 +81,18 @@ UnrealizedCoreTextFont::operator bool() const
     });
 }
 
-void UnrealizedCoreTextFont::addAttributesForOpticalSizing(CFMutableDictionaryRef attributes, VariationsMap& variationsToBeApplied, const OpticalSizingType& opticalSizingType, CGFloat size)
+void UnrealizedCoreTextFont::addAttributesForOpticalSizing(CFMutableDictionaryRef attributes, VariationsMap& variationsToBeApplied, ResolvedOpticalSizing resolvedOpticalSizing, CGFloat size)
 {
-    switch (opticalSizingType) {
-    case OpticalSizingType::None:
+    switch (resolvedOpticalSizing) {
+    case ResolvedOpticalSizing::None:
         CFDictionarySetValue(attributes, kCTFontOpticalSizeAttribute, CFSTR("none"));
         break;
-    case OpticalSizingType::JustVariation:
+    case ResolvedOpticalSizing::JustVariation:
         // FIXME: https://bugs.webkit.org/show_bug.cgi?id=252592 We should never be enabling just the opsz variation without also enabling trak.
-        // We should delete this and use the OpticalSizingType::Everything path instead.
+        // We should delete this and use the ResolvedOpticalSizing::Everything path instead.
         variationsToBeApplied.set(FontVariationAxisTag::opsz, size);
         break;
-    case OpticalSizingType::Everything:
+    case ResolvedOpticalSizing::Everything:
         CFDictionarySetValue(attributes, kCTFontOpticalSizeAttribute, CFSTR("auto"));
         break;
     }
@@ -253,7 +253,7 @@ void UnrealizedCoreTextFont::applyVariations(CFMutableDictionaryRef attributes, 
     CFDictionarySetValue(attributes, kCTFontVariationAttribute, variationDictionary.get());
 }
 
-void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes, const FontDescription& fontDescription, const FontCreationContext& fontCreationContext, ApplyTraitsVariations applyTraitsVariations, float weight, float width, float slope, FontStyleAxis fontStyleAxis, CGFloat size, const OpticalSizingType& opticalSizingType) const
+void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes, const FontDescription& fontDescription, const FontCreationContext& fontCreationContext, ApplyTraitsVariations applyTraitsVariations, float weight, float width, float slope, FontStyleAxis fontStyleAxis, CGFloat size, ResolvedOpticalSizing resolvedOpticalSizing) const
 {
     const auto& variations = fontDescription.variationSettings();
 
@@ -274,7 +274,7 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
     if (auto* features = fontCreationContext.features())
         featuresToBeApplied.insert(*features);
 
-    addAttributesForOpticalSizing(attributes, variationsToBeApplied, opticalSizingType, size);
+    addAttributesForOpticalSizing(attributes, variationsToBeApplied, resolvedOpticalSizing, size);
 
     featuresToBeApplied.insert(fontDescription.features());
 
@@ -310,15 +310,10 @@ void UnrealizedCoreTextFont::modifyFromContext(const FontDescription& fontDescri
 
     m_variationSettings = fontDescription.variationSettings();
 
-    if (fontDescription.opticalSizing() == FontOpticalSizing::None)
-        m_opticalSizingType = OpticalSizingType::None;
-    else if (fontDescription.textRenderingMode() == TextRenderingMode::OptimizeLegibility)
-        m_opticalSizingType = OpticalSizingType::Everything;
-    else
-        m_opticalSizingType = OpticalSizingType::JustVariation;
+    m_resolvedOpticalSizing = fontDescription.resolvedOpticalSizing();
 
     modify([&](CFMutableDictionaryRef attributes) {
-        modifyFromContext(attributes, fontDescription, fontCreationContext, m_applyTraitsVariations, m_weight, m_width, m_slope, m_fontStyleAxis, m_size, m_opticalSizingType);
+        modifyFromContext(attributes, fontDescription, fontCreationContext, m_applyTraitsVariations, m_weight, m_width, m_slope, m_fontStyleAxis, m_size, m_resolvedOpticalSizing);
     });
 }
 
@@ -376,7 +371,7 @@ RetainPtr<CTFontRef> UnrealizedCoreTextFont::realize() const
 
             RetainPtr attributes = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
 
-            addAttributesForOpticalSizing(attributes.get(), variationsToBeApplied, m_opticalSizingType, m_size);
+            addAttributesForOpticalSizing(attributes.get(), variationsToBeApplied, m_resolvedOpticalSizing, m_size);
 
             for (auto& newVariation : m_variationSettings)
                 variationsToBeApplied.set(newVariation.tag(), newVariation.value());

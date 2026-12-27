@@ -77,6 +77,8 @@ public:
     bool useFixedDefaultSize() const { return familyCount() == 1 && firstFamily().name == monospaceFamily; }
 
     const AtomString& computedLocale() const LIFETIME_BOUND { return m_computedLocale; } // This is what you should be using for web-exposed things like -webkit-locale
+    TextRenderingMode textRenderingMode() const { return static_cast<TextRenderingMode>(m_textRendering); }
+    FontOpticalSizing opticalSizing() const { return static_cast<FontOpticalSizing>(m_opticalSizing); }
     TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
     TextAutospace textAutospace() const { return m_textAutospace; }
     const FontFeatureSettings& featureSettings() const LIFETIME_BOUND { return m_featureSettings; }
@@ -129,6 +131,8 @@ public:
     void setComputedSize(float s) { m_computedSize = clampToFloat(s); }
     void setIsAbsoluteSize(bool s) { m_isAbsoluteSize = s; }
     void setComputedLocale(const AtomString&);
+    void setTextRenderingMode(TextRenderingMode rendering) { m_textRendering = std::to_underlying(rendering); updateResolvedOpticalSizing(); }
+    void setOpticalSizing(FontOpticalSizing sizing) { m_opticalSizing = std::to_underlying(sizing); updateResolvedOpticalSizing(); }
     void setTextSpacingTrim(TextSpacingTrim v) { m_textSpacingTrim = v; }
     void setTextAutospace(TextAutospace v) { m_textAutospace = v; }
     void setFeatureSettings(FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
@@ -181,6 +185,8 @@ public:
     NODELETE WEBCORE_EXPORT void resolveFontSizeAdjustFromFontIfNeeded(const Font&);
 
 private:
+    NODELETE void updateResolvedOpticalSizing();
+
     Ref<RefCountedFixedVector<FontFamily>> m_families;
     AtomString m_computedLocale;
     FontFeatureSettings m_featureSettings;
@@ -214,6 +220,8 @@ private:
     unsigned m_fontSmoothing : 2; // FontSmoothingMode
     // True if a web page specifies a non-generic font family as the first font family.
     unsigned m_hasAuthorSpecifiedNonGenericPrimaryFont : 1;
+    PREFERRED_TYPE(TextRenderingMode) unsigned m_textRendering : 2;
+    PREFERRED_TYPE(FontOpticalSizing) unsigned m_opticalSizing : 1;
 
     TextSpacingTrim m_textSpacingTrim;
     TextAutospace m_textAutospace;
@@ -248,6 +256,8 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_keywordSize == other.m_keywordSize
         && m_fontSmoothing == other.m_fontSmoothing
         && m_hasAuthorSpecifiedNonGenericPrimaryFont == other.m_hasAuthorSpecifiedNonGenericPrimaryFont
+        && m_textRendering == other.m_textRendering
+        && m_opticalSizing == other.m_opticalSizing
         && m_textSpacingTrim == other.m_textSpacingTrim
         && m_textAutospace == other.m_textAutospace;
 }
