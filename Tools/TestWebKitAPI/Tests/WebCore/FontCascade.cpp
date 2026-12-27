@@ -317,7 +317,7 @@ TEST(FontCascadeTest, ShapedTextOffsetForPositionInLigatureWithMark)
 
 TEST(FontCascadeTest, ShapedTextDividesLigatures)
 {
-    auto fontCascade = createFontCascadeWithFamily("Times"_s);
+    auto fontCascade = createFontCascadeWithFamily("Helvetica"_s);
     auto text = "wfla"_str;
     TextRun run { text };
 #if PLATFORM(COCOA)
