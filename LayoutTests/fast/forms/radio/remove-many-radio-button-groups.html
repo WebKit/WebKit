@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This test passes if looking up and removing many radio button groups finishes without timing out.</p>
+<div id="container" style="display: none"></div>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+const count = 50000;
+const buttons = [];
+for (let i = 0; i < count; ++i) {
+    const button = document.createElement("input");
+    button.type = "radio";
+    button.name = `r${i}`;
+    button.required = true;
+    button.checked = true;
+    container.appendChild(button);
+    buttons.push(button);
+}
+
+const valid = buttons.filter(button => !button.validity.valueMissing).length;
+for (const button of buttons)
+    button.remove();
+
+const passed = valid === count && !container.firstChild;
+document.body.appendChild(document.createTextNode(passed ? "PASS" : "FAIL"));
+</script>
+</body>
+</html>
