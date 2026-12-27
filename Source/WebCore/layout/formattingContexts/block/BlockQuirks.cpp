@@ -56,10 +56,8 @@ LayoutUnit BlockQuirks::bodyFillingContentBoxBlockSize(const BoxGeometry& geomet
     return std::max(geometry.contentBoxHeight(), borderBoxBlockSize - geometry.verticalBorderAndPadding());
 }
 
-std::optional<LayoutUnit> BlockQuirks::contentBoxBlockSizeForPercentages(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
+std::optional<LayoutUnit> BlockQuirks::contentBoxBlockSizeForPercentages(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints)
 {
-    if (!box.style().logicalHeight(writingMode).isAuto())
-        return { };
     if (!box.isBody() && !box.isDocumentElementRenderer())
         return constraints.contentBoxBlockSizeForPercentages();
     return constraints.contentBoxBlockSizeForPercentages().transform([&](auto blockSize) {

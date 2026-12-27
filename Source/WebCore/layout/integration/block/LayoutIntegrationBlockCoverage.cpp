@@ -106,6 +106,12 @@ static std::optional<BlockAvoidanceReason> rootAvoidanceReason(const RenderBlock
     return { };
 }
 
+// "If either number in the <ratio> is 0 or infinite, it represents a degenerate ratio" (css-values-4 §5.7), which makes the logical aspect ratio zero, infinite or NaN.
+static bool isDegenerateRatio(double ratio)
+{
+    return !std::isfinite(ratio) || ratio <= 0;
+}
+
 static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderElement& renderer)
 {
     if (renderer.isFloating())
@@ -137,13 +143,21 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderEl
     auto isSupportedBlockSize = [&](const auto& size) {
         return isSupportedSize(size) || (size.isIntrinsic() && !size.isCalcSize() && !size.isFitContentFunction());
     };
+    // A preferred aspect ratio gives the block size from the inline size, not the inline size from a block size, and leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax).
+    auto hasSupportedAspectRatio = [&] {
+        if (!style->aspectRatio().hasRatio())
+            return true;
+        auto ratio = style->logicalAspectRatio();
+        auto& blockSize = style->logicalHeight();
+        return !isDegenerateRatio(ratio) && (isAuto(blockSize) || blockSize.isIntrinsic()) && !style->logicalMinHeight().isIntrinsic() && !style->logicalMaxHeight().isIntrinsic();
+    };
     if ((!isAuto(style->logicalWidth()) && !isSupportedSize(style->logicalWidth()))
         || (!isAuto(style->logicalMinWidth()) && !isSupportedSize(style->logicalMinWidth()))
         || (!style->logicalMaxWidth().isNone() && !isSupportedSize(style->logicalMaxWidth()))
         || (!isAuto(style->logicalHeight()) && !isSupportedBlockSize(style->logicalHeight()))
         || (!isAuto(style->logicalMinHeight()) && !isSupportedBlockSize(style->logicalMinHeight()))
         || (!style->logicalMaxHeight().isNone() && !isSupportedBlockSize(style->logicalMaxHeight()))
-        || style->aspectRatio().hasRatio() || blockContainer->shouldApplySizeContainment())
+        || !hasSupportedAspectRatio() || blockContainer->shouldApplySizeContainment())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
     if (style->clear() != Clear::None || !style->marginTrim().isNone() || alignsBlockLevelChildren(style.get()) || blockContainer->hasLineIfEmpty())

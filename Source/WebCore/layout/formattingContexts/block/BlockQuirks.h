@@ -27,7 +27,6 @@
 
 #include "AdjoiningMargins.h"
 #include "LayoutUnit.h"
-#include "WritingMode.h"
 #include <optional>
 #include <wtf/CheckedRef.h>
 #include <wtf/Vector.h>
@@ -51,7 +50,7 @@ public:
     // The block-end margins of its children that collapse with its own count too.
     static LayoutUnit bodyFillingContentBoxBlockSize(const BoxGeometry&, const AdjoiningMargins& collapsedBlockStartMargins, AdjoiningMargins childrenBlockEndMargins, const ConstraintsForBlockContent&);
     // "The percentage height calculation quirk" (Quirks Mode Standard §3.5): the percentage block sizes of the children of a box with an auto block size resolve against its containing block's, less its margins, border and padding when it is the body or the root element.
-    static std::optional<LayoutUnit> contentBoxBlockSizeForPercentages(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);
+    static std::optional<LayoutUnit> contentBoxBlockSizeForPercentages(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&);
 };
 
 // Quirks mode margin collapsing: at the block-start side of a quirk container, until content in it separates margins, the margins of its children are kept here, apart from the adjoining margins.
