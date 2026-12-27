@@ -1,0 +1,39 @@
+Asserts that text whose line changes when other content on its block changes reports its new line.
+
+remove a line break before the text, before:
+PASS: lineOfText("bar") === 1
+grow the text before so the checked text wraps, before:
+PASS: lineOfText("bbb") === 0
+shrink the text before so the checked text unwraps, before:
+PASS: lineOfText("bbb") === 1
+pad the inline box before so the checked text wraps, before:
+PASS: lineOfText("bbb") === 0
+unpad the inline box before so the checked text unwraps, before:
+PASS: lineOfText("bbb") === 1
+remove a line above the text, before:
+PASS: lineOfText("three") === 2
+
+remove a line break before the text, after:
+PASS: lineOfText("bar") === 0
+grow the text before so the checked text wraps, after:
+PASS: lineOfText("bbb") === 1
+shrink the text before so the checked text unwraps, after:
+PASS: lineOfText("bbb") === 0
+pad the inline box before so the checked text wraps, after:
+PASS: lineOfText("bbb") === 1
+unpad the inline box before so the checked text unwraps, after:
+PASS: lineOfText("bbb") === 0
+remove a line above the text, after:
+PASS: lineOfText("three") === 1
+
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+foobar
+aaaaa aaa bbb
+aaa bbb
+aaa bbb
+aaa bbb
+one
+three

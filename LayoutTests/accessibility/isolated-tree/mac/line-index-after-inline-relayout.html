@@ -1,0 +1,82 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+div { display: flex; width: 10ch; }
+p { flex: 1; margin: 0; font-family: monospace; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<div><p id="join">foo<br>bar</p></div>
+<div><p id="wrap">aaa <span>bbb</span></p></div>
+<div><p id="unwrap">aaaaaaa <span>bbb</span></p></div>
+<div><p id="padding-wrap"><span>aaa</span> <span>bbb</span></p></div>
+<div><p id="padding-unwrap"><span style="padding-inline-end: 5ch">aaa</span> <span>bbb</span></p></div>
+<div><p id="remove-line">one<br><span id="removed">two<br></span>three</p></div>
+
+<script>
+var output = "Asserts that text whose line changes when other content on its block changes reports its new line.\n\n";
+
+// Each case changes content other than the text it checks, so the checked text needs no layout of its own.
+var cases = [
+    { id: "join", label: "remove a line break before the text", text: "bar", lineBefore: 1, lineAfter: 0,
+      change: () => document.querySelector("#join br").remove() },
+    { id: "wrap", label: "grow the text before so the checked text wraps", text: "bbb", lineBefore: 0, lineAfter: 1,
+      change: () => document.getElementById("wrap").firstChild.insertData(0, "aaaaa ") },
+    { id: "unwrap", label: "shrink the text before so the checked text unwraps", text: "bbb", lineBefore: 1, lineAfter: 0,
+      change: () => document.getElementById("unwrap").firstChild.deleteData(0, 4) },
+    { id: "padding-wrap", label: "pad the inline box before so the checked text wraps", text: "bbb", lineBefore: 0, lineAfter: 1,
+      change: () => document.querySelector("#padding-wrap span").style.paddingInlineEnd = "5ch" },
+    { id: "padding-unwrap", label: "unpad the inline box before so the checked text unwraps", text: "bbb", lineBefore: 1, lineAfter: 0,
+      change: () => document.querySelector("#padding-unwrap span").style.paddingInlineEnd = "0" },
+    { id: "remove-line", label: "remove a line above the text", text: "three", lineBefore: 2, lineAfter: 1,
+      change: () => document.getElementById("removed").remove() },
+];
+
+var axContainer;
+
+// lineIndexForTextMarker counts lines across the web area, so this reports the line of the character after
+// the first one of |text| relative to the first line of |axContainer|. Using the second character keeps the
+// marker inside |text| rather than at the boundary it shares with the text before it.
+function lineOfText(text) {
+    var range = axContainer.textMarkerRangeForElement(axContainer);
+    var start = axContainer.startTextMarkerForTextMarkerRange(range);
+    var marker = start;
+    var offset = axContainer.stringForTextMarkerRange(range).indexOf(text) + 1;
+    for (var i = 0; i < offset; i++)
+        marker = axContainer.nextTextMarker(marker);
+    return axContainer.lineIndexForTextMarker(marker) - axContainer.lineIndexForTextMarker(start);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        for (var testCase of cases) {
+            axContainer = await waitForElementById(testCase.id);
+            output += `${testCase.label}, before:\n`;
+            output += await expectAsync(`lineOfText("${testCase.text}")`, `${testCase.lineBefore}`);
+        }
+        output += "\n";
+
+        // Changing everything at once makes one layout for all of the cases.
+        for (var testCase of cases)
+            testCase.change();
+
+        for (var testCase of cases) {
+            axContainer = await waitForElementById(testCase.id);
+            output += `${testCase.label}, after:\n`;
+            output += await expectAsync(`lineOfText("${testCase.text}")`, `${testCase.lineAfter}`);
+        }
+        output += "\n";
+
+        debugEscaped(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

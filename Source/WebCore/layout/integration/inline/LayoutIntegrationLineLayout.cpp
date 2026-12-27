@@ -26,6 +26,7 @@
 #include "config.h"
 #include "LayoutIntegrationLineLayout.h"
 
+#include "AXObjectCache.h"
 #include "BlockFormattingState.h"
 #include "BlockLayoutState.h"
 #include "BlockPainter.h"
@@ -800,8 +801,23 @@ void LineLayout::updateRenderTreePositions(const Layout::BlockFormattingState& p
         return LayoutSize { 0_lu, lineAdjustments[lineIndex].offset };
     };
 
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    CheckedPtr axObjectCache = protect(blockFlow->document())->existingAXObjectCache();
+    CheckedPtr<const Layout::Box> lastBoxWithUpdatedTextRuns;
+    auto updateAccessibilityTextRuns = [&](auto& box) {
+        if (!axObjectCache || box.isInlineBox() || box.lineIndex() < layoutStartLineIndex || &box.layoutBox() == lastBoxWithUpdatedTextRuns.get())
+            return;
+        lastBoxWithUpdatedTextRuns = &box.layoutBox();
+        CheckedRef renderer = *box.layoutBox().rendererForIntegration();
+        axObjectCache->onTextRunsChanged(renderer);
+    };
+#endif
+
     if (m_inlineContent) {
         for (auto& box : m_inlineContent->displayContent().boxes) {
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+            updateAccessibilityTextRuns(box);
+#endif
             if (box.isInlineBox() || box.isText() || box.isLineBreak())
                 continue;
 
