@@ -27,10 +27,7 @@
 #include "SecurityOriginData.h"
 
 #include "BlobURL.h"
-#include "Document.h"
 #include "LegacySchemeRegistry.h"
-#include "LocalFrame.h"
-#include "LocalFrameInlines.h"
 #include "SecurityOrigin.h"
 #include <wtf/FileSystem.h>
 #include <wtf/text/CString.h>
@@ -62,22 +59,6 @@ String SecurityOriginData::toString() const
 URL SecurityOriginData::toURL() const
 {
     return URL { toString().releaseImpl() };
-}
-
-SecurityOriginData SecurityOriginData::fromLocalFrame(LocalFrame* frame)
-{
-    if (!frame)
-        return SecurityOriginData { };
-
-    return fromFrame(*frame);
-}
-
-SecurityOriginData SecurityOriginData::fromFrame(const Frame& frame)
-{
-    if (RefPtr securityOrigin = frame.frameDocumentSecurityOrigin())
-        return securityOrigin->data();
-
-    return SecurityOriginData { };
 }
 
 SecurityOriginData SecurityOriginData::fromURL(const URL& url)

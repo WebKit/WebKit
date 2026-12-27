@@ -359,6 +359,7 @@
 #include "TrustedType.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UndoManager.h"
+#include "UserContentTypes.h"
 #include "UserGestureIndicator.h"
 #include "UserMediaController.h"
 #include "UserScript.h"
@@ -1150,6 +1151,43 @@ bool Document::recordInjectedUserScript(const DOMWrapperWorld& world, const User
     return m_injectedUserScripts->ensure(world, [] {
         return HashSet<std::pair<String, String>> { };
     }).iterator->value.add({ script.url().string(), WTF::move(source) }).isNewEntry;
+}
+
+URL Document::urlForUserContentMatching(UserContentMatchParentFrame matchParentFrame) const
+{
+    auto url = this->url();
+
+    bool shouldMatchParentFrame = false;
+    switch (matchParentFrame) {
+    case UserContentMatchParentFrame::ForOpaqueOrigins:
+        shouldMatchParentFrame = url.protocolIsAbout() || url.protocolIsBlob() || url.protocolIsData();
+        break;
+    case UserContentMatchParentFrame::ForAboutBlank:
+        shouldMatchParentFrame = url.isAboutBlank();
+        break;
+    case UserContentMatchParentFrame::Never:
+        break;
+    }
+
+    if (!shouldMatchParentFrame)
+        return url;
+
+    RefPtr frame = this->frame();
+    RefPtr parentFrame = frame ? frame->tree().parent() : nullptr;
+    if (!parentFrame)
+        return url;
+
+    if (RefPtr localParentFrame = dynamicDowncast<LocalFrame>(*parentFrame)) {
+        if (RefPtr parentDocument = localParentFrame->document())
+            return parentDocument->url();
+        return url;
+    }
+
+    // The parent's document is in another process, so match against its origin, the only part of its URL known here.
+    RefPtr parentOrigin = parentFrame->frameDocumentSecurityOrigin();
+    if (!parentOrigin || parentOrigin->isOpaque())
+        return url;
+    return parentOrigin->toURL();
 }
 
 ExtensionStyleSheets& Document::ensureExtensionStyleSheets()

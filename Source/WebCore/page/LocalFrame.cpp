@@ -863,7 +863,7 @@ void LocalFrame::injectUserScriptImmediately(DOMWrapperWorld& world, const UserS
     if (script.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && !isMainFrame())
         return;
 
-    auto url = UserContentURLPattern::urlForMatching(*document, script.matchParentFrame());
+    auto url = document->urlForUserContentMatching(script.matchParentFrame());
     if (!UserContentURLPattern::matchesPatterns(url, script.allowlist(), script.blocklist()))
         return;
 

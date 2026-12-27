@@ -489,6 +489,14 @@ SecurityOrigin& Frame::topOrigin() const
     return SecurityOrigin::opaqueOrigin();
 }
 
+SecurityOriginData Frame::frameDocumentSecurityOriginData() const
+{
+    if (RefPtr securityOrigin = frameDocumentSecurityOrigin())
+        return securityOrigin->data();
+
+    return SecurityOriginData { };
+}
+
 float Frame::frameScaleFactor() const
 {
     RefPtr page = this->page();

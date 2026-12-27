@@ -161,6 +161,7 @@ public:
     virtual bool frameCanCreatePaymentSession() const;
     FrameTreeSyncData& frameTreeSyncData() const LIFETIME_BOUND { return m_frameTreeSyncData.get(); }
     WEBCORE_EXPORT virtual SecurityOrigin* frameDocumentSecurityOrigin() const = 0;
+    WEBCORE_EXPORT SecurityOriginData frameDocumentSecurityOriginData() const;
     WEBCORE_EXPORT virtual std::optional<DocumentSecurityPolicy> frameDocumentSecurityPolicy() const = 0;
     virtual std::optional<AgentClusterIdentifier> frameAgentClusterIdentifier() const = 0;
     WEBCORE_EXPORT virtual String frameURLProtocol() const = 0;
