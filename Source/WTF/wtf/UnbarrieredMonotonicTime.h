@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <wtf/Atomics.h>
 #include <wtf/ClockType.h>
 #include <wtf/Forward.h>
 #include <wtf/GenericTimeMixin.h>
@@ -54,6 +55,10 @@ class PrintStream;
 // other ports, UnbarrieredMonotonicTime will just forward to MonotonicTime.
 // UnbarrieredMonotonicTime is expected to have the same timer resolution as
 // MonotonicTime (unlike the coarse ApproximateTime).
+//
+// On Darwin ARM64, the timer keeps ticking through system sleep (like ContinuousTime /
+// mach_continuous_time, unlike MonotonicTime / mach_absolute_time).
+// FIXME: Rename this to UnbarrieredContinuousTime.
 
 #if OS(DARWIN) && CPU(ARM64)
 #define USE_HARDWARE_UNBARRIERED_MONOTONIC_TIME 1
@@ -91,9 +96,9 @@ private:
 
 #if USE(HARDWARE_UNBARRIERED_MONOTONIC_TIME)
     struct Calibration {
-        uint64_t startCounter;
-        double startNanoseconds;
-        double nanosecondsPerTick;
+        uint64_t startCounter { 0 };
+        double startSeconds { 0 };
+        Atomic<double> secondsPerTick { 0 };
     };
 
     WTF_EXPORT_PRIVATE static void calibrate();
@@ -114,12 +119,14 @@ ALWAYS_INLINE uint64_t UnbarrieredMonotonicTime::readCounter()
 
 inline UnbarrieredMonotonicTime UnbarrieredMonotonicTime::now()
 {
-    if (!s_calibration.nanosecondsPerTick) [[unlikely]]
+    double secondsPerTick = s_calibration.secondsPerTick.load<MemoryOrder::Acquire>();
+    if (!secondsPerTick) [[unlikely]] {
         calibrate();
+        secondsPerTick = s_calibration.secondsPerTick.load<MemoryOrder::Acquire>();
+    }
 
-    constexpr double nanosecondsPerSecond = 1000'000'000;
-    double nanoseconds = (readCounter() - s_calibration.startCounter) * s_calibration.nanosecondsPerTick + s_calibration.startNanoseconds;
-    return UnbarrieredMonotonicTime::fromRawSeconds(nanoseconds / nanosecondsPerSecond);
+    double seconds = static_cast<int64_t>(readCounter() - s_calibration.startCounter) * secondsPerTick + s_calibration.startSeconds;
+    return UnbarrieredMonotonicTime::fromRawSeconds(seconds);
 }
 #endif // USE(HARDWARE_UNBARRIERED_MONOTONIC_TIME)
 

@@ -110,6 +110,15 @@ public:
         });
     }
 
+    void setUnsynchronized(uint32_t value)
+    {
+        auto field = std::bit_cast<Snapshot>(m_field.loadRelaxed());
+        field.value = value;
+        field.version = (field.version | isWatchedBit) + 1;
+        ASSERT(!field.isWatched());
+        m_field.storeRelaxed(std::bit_cast<uint64_t>(field));
+    }
+
 private:
     static constexpr uint32_t isWatchedBit = 1;
     static constexpr uint32_t softVersionStep = 2;

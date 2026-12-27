@@ -47,7 +47,7 @@ void UnbarrieredMonotonicTime::calibrate()
     static Lock lock;
 
     Locker locker { lock };
-    if (s_calibration.nanosecondsPerTick)
+    if (s_calibration.secondsPerTick.loadRelaxed())
         return; // Already calibrated.
 
     auto readCounterFrequency = [] -> uint64_t {
@@ -88,10 +88,10 @@ void UnbarrieredMonotonicTime::calibrate()
     kern_return_t kr = mach_timebase_info(&info);
     ASSERT_UNUSED(kr, kr == KERN_SUCCESS);
     s_calibration.startCounter = counter;
-    s_calibration.startNanoseconds = absTime * info.numer / (double)info.denom;
+    s_calibration.startSeconds = absTime * (info.numer / (static_cast<double>(info.denom) * nanosecondsPerSecond));
 
     uint64_t ticksPerSecond = readCounterFrequency();
-    s_calibration.nanosecondsPerTick = nanosecondsPerSecond / ticksPerSecond;
+    s_calibration.secondsPerTick.store<MemoryOrder::Release>(1.0 / ticksPerSecond);
 }
 #endif
 

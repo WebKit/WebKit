@@ -49,6 +49,7 @@ enum NoLockingNecessaryTag { NoLockingNecessary };
 
 class WTF_CAPABILITY_LOCK WordLock;
 class WTF_CAPABILITY_LOCK UnfairLock;
+class WTF_CAPABILITY_LOCK CountingLock;
 class WTF_CAPABILITY_LOCK ReadWriteLock;
 class WTF_CAPABILITY_LOCK ReadLockView;
 class WTF_CAPABILITY_LOCK WriteLockView;
@@ -77,9 +78,9 @@ constexpr AdoptLockTag AdoptLock;
 // Example: Locker locker { m_lock };
 template<typename T>
 #if ENABLE(UNFAIR_LOCK)
-    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, UnfairLock> || std::same_as<T, WriteLockView>)
+    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, UnfairLock> || std::same_as<T, CountingLock> || std::same_as<T, WriteLockView>)
 #else
-    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, WriteLockView>)
+    requires (std::same_as<T, Lock> || std::same_as<T, WordLock> || std::same_as<T, CountingLock> || std::same_as<T, WriteLockView>)
 #endif
 class WTF_CAPABILITY_SCOPED_LOCK Locker<T> : public AbstractLocker {
 public:
@@ -361,6 +362,9 @@ Locker(AdoptLockTag, Lock&) -> Locker<Lock>;
 
 Locker(WordLock&) -> Locker<WordLock>;
 Locker(AdoptLockTag, WordLock&) -> Locker<WordLock>;
+
+Locker(CountingLock&) -> Locker<CountingLock>;
+Locker(AdoptLockTag, CountingLock&) -> Locker<CountingLock>;
 
 #if ENABLE(UNFAIR_LOCK)
 Locker(UnfairLock&) -> Locker<UnfairLock>;

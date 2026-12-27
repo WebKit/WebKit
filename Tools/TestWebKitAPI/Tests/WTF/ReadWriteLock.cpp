@@ -317,6 +317,117 @@ TEST(WTF_ReadWriteLock, ReadersRunConcurrently)
     EXPECT_TRUE(lock.isQuiescentForTesting());
 }
 
+TEST(WTF_ReadWriteLock, TryReadLockUncontended)
+{
+    ReadWriteLock lock;
+
+    lock.writeLock();
+    EXPECT_FALSE(lock.tryReadLock());
+    lock.writeUnlock();
+    EXPECT_TRUE(lock.isQuiescentForTesting());
+
+    bool firstAcquired = lock.tryReadLock();
+    bool secondAcquired = lock.read().tryLock();
+    EXPECT_TRUE(firstAcquired);
+    EXPECT_TRUE(secondAcquired);
+    if (secondAcquired)
+        lock.readUnlock();
+    if (firstAcquired)
+        lock.readUnlock();
+    EXPECT_TRUE(lock.isQuiescentForTesting());
+}
+
+TEST(WTF_ReadWriteLock, TryReadLockYieldsToWaitingWriter)
+{
+    ReadWriteLock lock;
+    DeadlineGuard deadline;
+    Atomic<bool> writerHasLock { false };
+
+    lock.readLock();
+
+    auto writer = spawn(1, [&](unsigned) {
+        Locker locker { lock.write() };
+        writerHasLock.store<MemoryOrder::Relaxed>(true);
+    });
+
+    while (!lock.hasWriterPresentForTesting() && !deadline.expired())
+        Thread::yield();
+
+    EXPECT_TRUE(lock.hasWriterPresentForTesting());
+    EXPECT_FALSE([&]() WTF_IGNORES_THREAD_SAFETY_ANALYSIS {
+        bool acquired = lock.tryReadLock();
+        if (acquired)
+            lock.readUnlock();
+        return acquired;
+    }());
+    EXPECT_FALSE(writerHasLock.load<MemoryOrder::Relaxed>());
+
+    lock.readUnlock();
+    join(writer);
+
+    EXPECT_TRUE(writerHasLock.load<MemoryOrder::Relaxed>());
+    EXPECT_TRUE(lock.isQuiescentForTesting());
+
+    bool afterWriter = lock.tryReadLock();
+    EXPECT_TRUE(afterWriter);
+    if (afterWriter)
+        lock.readUnlock();
+    EXPECT_TRUE(lock.isQuiescentForTesting());
+}
+
+TEST(WTF_ReadWriteLock, TryReadLockMutualExclusion)
+{
+    constexpr unsigned writerCount = 3;
+    constexpr unsigned readerCount = 4;
+    constexpr unsigned iterations = 500;
+
+    ReadWriteLock lock;
+    DeadlineGuard deadline;
+    Atomic<int> readersInside { 0 };
+    Atomic<int> writersInside { 0 };
+    Atomic<unsigned> violations { 0 };
+
+    auto writers = spawn(writerCount, [&](unsigned) {
+        for (unsigned i = 0; i < iterations && !deadline.expired(); ++i) {
+            Locker locker { lock.write() };
+            writersInside.exchangeAdd(1);
+            if (writersInside.load() != 1 || readersInside.load())
+                violations.exchangeAdd(1);
+            Thread::yield();
+            if (writersInside.load() != 1 || readersInside.load())
+                violations.exchangeAdd(1);
+            writersInside.exchangeAdd(-1);
+        }
+    });
+
+    auto readers = spawn(readerCount, [&](unsigned id) {
+        for (unsigned i = 0; i < iterations && !deadline.expired(); ++i) {
+            bool useTry = (i + id) & 1;
+            if (useTry) {
+                if (!lock.tryReadLock()) {
+                    Thread::yield();
+                    continue;
+                }
+            } else
+                lock.readLock();
+            readersInside.exchangeAdd(1);
+            if (writersInside.load())
+                violations.exchangeAdd(1);
+            Thread::yield();
+            if (writersInside.load())
+                violations.exchangeAdd(1);
+            readersInside.exchangeAdd(-1);
+            lock.readUnlock();
+        }
+    });
+
+    join(writers);
+    join(readers);
+
+    EXPECT_EQ(0u, violations.load());
+    EXPECT_TRUE(lock.isQuiescentForTesting());
+}
+
 // A writer must announce itself before it blocks, not only once it holds the lock. That announcement
 // is what holds new readers out, and without it a stream of readers could starve writers.
 TEST(WTF_ReadWriteLock, WriterAnnouncesItselfBeforeBlocking)

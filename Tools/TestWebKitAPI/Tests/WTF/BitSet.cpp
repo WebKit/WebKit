@@ -25,6 +25,8 @@
 
 #include "config.h"
 #include <wtf/BitSet.h>
+#include <wtf/RawHex.h>
+#include <wtf/StringPrintStream.h>
 
 #include "Helpers/Test.h"
 
@@ -1696,6 +1698,31 @@ TEST(WTF_BitSet, NextPossiblyUnset_uint64_t) { testBitSetNextPossiblyUnset<uint6
 static_assert(testBitSetConstexprStorage<uint64_t>());
 
 #endif // CPU(REGISTER64)
+
+TEST(WTF_BitSet, DumpHexAndRawHex)
+{
+    WTF::BitSet<32, uint32_t> singleWord;
+    singleWord.set(0);
+    singleWord.set(31);
+    StringPrintStream singleWordOut;
+    singleWord.dumpHex(singleWordOut);
+    EXPECT_EQ(singleWordOut.toString(), "0x80000001"_s);
+
+    WTF::BitSet<128, uint64_t> wide;
+    wide.set(0);
+    wide.set(65);
+    StringPrintStream wideOut;
+    wide.dumpHex(wideOut);
+    EXPECT_EQ(wideOut.toString(), "0x0000000000000001, 0x0000000000000002"_s);
+
+    enum class SignedByte : int8_t { MinusOne = -1 };
+    EXPECT_EQ(toString(RawHex()), "0x0"_s);
+    EXPECT_EQ(toString(RawHex(int8_t(-1))), "0xff"_s);
+    EXPECT_EQ(toString(RawHex(int32_t(-1))), "0xffffffff"_s);
+    EXPECT_EQ(toString(RawHex(SignedByte::MinusOne)), "0xff"_s);
+    EXPECT_EQ(toString(RawHex::withLeadingZeros(uint32_t(0x1f))), "0x0000001f"_s);
+    EXPECT_EQ(toString(RawHex::withLeadingZeros(uint64_t(0x1f))), "0x000000000000001f"_s);
+}
 
 TEST(WTF_BitSetDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(SetEachNthBitZero))
 {
