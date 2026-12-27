@@ -928,6 +928,116 @@ struct WKWebExtensionAPIPermissionsTests {
         #expect(!promptedForPermissions)
     }
 
+    // Calls permissions.request() after applying the denials, and grants whatever the delegate is asked for.
+    private func requestPermissions(
+        _ details: String,
+        expecting result: Bool,
+        afterDenying deny: (WKWebExtensionContext) throws -> Void
+    ) async throws -> (permissions: Set<String>, matchPatterns: Set<WKWebExtension.MatchPattern>) {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "optional_permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "optional_host_permissions": ["*://*/*"],
+        ]
+
+        let backgroundScript = """
+            browser.test.onMessage.addListener(async (message) => {
+              if (message != 'Run test') return
+
+              const details = \(details)
+              browser.test.assertEq(await browser.test.runWithUserGesture(() => browser.permissions.request(details)), \(result), 'permissions.request()')
+              browser.test.assertEq(await browser.permissions.contains(details), \(result), 'permissions.contains()')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Loaded')
+            """
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+        let context = try #require(manager.context)
+
+        try deny(context)
+
+        let requestDelegate = TestWebExtensionsDelegate()
+
+        var promptedPermissions: Set<String> = []
+        var promptedMatchPatterns: Set<WKWebExtension.MatchPattern> = []
+
+        requestDelegate.promptForPermissions = { _, requestedPermissions, callback in
+            promptedPermissions = requestedPermissions
+            callback(Set(requestedPermissions.map { WKWebExtension.Permission($0) }), nil)
+        }
+
+        requestDelegate.promptForPermissionMatchPatterns = { _, requestedMatchPatterns, callback in
+            promptedMatchPatterns = requestedMatchPatterns
+            callback(requestedMatchPatterns, nil)
+        }
+
+        manager.controllerDelegate = requestDelegate
+
+        try await manager.waitForTestMessage("Loaded")
+
+        manager.sendTestMessage("Run test")
+        try await manager.run()
+
+        return (promptedPermissions, promptedMatchPatterns)
+    }
+
+    @Test
+    func requestDeniedPermission() async throws {
+        let prompted = try await requestPermissions("{ permissions: ['declarativeNetRequest'] }", expecting: false) { context in
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+        }
+
+        #expect(prompted.permissions.isEmpty)
+    }
+
+    @Test
+    func requestDeniedMatchPattern() async throws {
+        let prompted = try await requestPermissions("{ origins: ['*://*.apple.com/*'] }", expecting: false) { context in
+            context.setPermissionStatus(.deniedExplicitly, for: try WKWebExtension.MatchPattern(string: "*://*.apple.com/*"))
+        }
+
+        #expect(prompted.matchPatterns.isEmpty)
+    }
+
+    @Test
+    func requestPermissionAlongsideDeniedMatchPattern() async throws {
+        let prompted = try await requestPermissions(
+            "{ permissions: ['declarativeNetRequest'], origins: ['*://*.apple.com/*'] }",
+            expecting: false
+        ) { context in
+            context.setPermissionStatus(.deniedExplicitly, for: try WKWebExtension.MatchPattern(string: "*://*.apple.com/*"))
+        }
+
+        #expect(prompted.permissions.isEmpty)
+        #expect(prompted.matchPatterns.isEmpty)
+    }
+
+    @Test
+    func requestDeniedAllHostsMatchPattern() async throws {
+        let prompted = try await requestPermissions("{ origins: ['*://*/*'] }", expecting: false) { context in
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.MatchPattern.allHostsAndSchemes())
+        }
+
+        #expect(prompted.matchPatterns.isEmpty)
+    }
+
+    @Test
+    func requestMatchPatternWithAllHostsDenied() async throws {
+        let prompted = try await requestPermissions("{ origins: ['*://*.apple.com/*'] }", expecting: true) { context in
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.MatchPattern.allHostsAndSchemes())
+        }
+
+        #expect(prompted.matchPatterns == [try WKWebExtension.MatchPattern(string: "*://*.apple.com/*")])
+    }
+
     @Test
     func validMatchPatterns() async throws {
         let manifest: [String: Any] = [
