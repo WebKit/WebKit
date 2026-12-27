@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Largest Contentful Paint: the renderTime of an image is not before its loadTime</title>
+<link rel="help" href="https://w3c.github.io/largest-contentful-paint/#sec-report-largest-contentful-paint">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<div id="container"></div>
+<script>
+setup({ hide_test_state: true });
+
+const imageCount = 20;
+
+const entryForID = id => new Promise(resolve => {
+    new PerformanceObserver((entryList, observer) => {
+        const entry = entryList.getEntries().find(entry => entry.id === id);
+        if (!entry)
+            return;
+        observer.disconnect();
+        resolve(entry);
+    }).observe({ type: "largest-contentful-paint" });
+});
+
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+const spinFor = milliseconds => {
+    const start = performance.now();
+    while (performance.now() - start < milliseconds) { }
+};
+
+promise_test(async () => {
+    for (let i = 0; i < imageCount; ++i) {
+        const size = 100 + 10 * i;
+        const image = new Image();
+        image.id = `image${i}`;
+        image.src = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect fill="lime" width="100%25" height="100%25"/></svg>`;
+        await image.decode();
+
+        const entryPromise = entryForID(image.id);
+        await nextFrame();
+        const timeBeforeInsertion = performance.now();
+        container.replaceChildren(image);
+        // A long frame makes the next rendering update follow the paint immediately.
+        spinFor(20);
+
+        const entry = await entryPromise;
+        assert_greater_than_equal(entry.loadTime, timeBeforeInsertion, `loadTime of ${image.id} is not before the insertion`);
+        assert_greater_than_equal(entry.renderTime, entry.loadTime, `renderTime of ${image.id} is not before its loadTime`);
+    }
+    container.remove();
+}, "The renderTime of an image is not before its loadTime");
+</script>
+</body>

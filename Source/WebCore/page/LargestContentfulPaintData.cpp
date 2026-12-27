@@ -209,7 +209,8 @@ void LargestContentfulPaintData::potentiallyAddLargestContentfulPaintEntry(Eleme
 
         // https://w3c.github.io/largest-contentful-paint/#sec-report-largest-contentful-paint coarsens renderTime to 4ms for images.
         static constexpr auto renderTimeSecondsResolution = 4_ms;
-        pendingEntry->setRenderTime(reduceResolution(Seconds::fromMilliseconds(paintTimestamp), renderTimeSecondsResolution).milliseconds());
+        auto coarsenedRenderTime = reduceResolution(Seconds::fromMilliseconds(paintTimestamp), renderTimeSecondsResolution).milliseconds();
+        pendingEntry->setRenderTime(std::max(coarsenedRenderTime, loadTimestamp));
     } else
         pendingEntry->setRenderTime(paintTimestamp);
 
