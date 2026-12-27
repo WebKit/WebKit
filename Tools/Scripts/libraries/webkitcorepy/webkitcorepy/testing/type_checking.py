@@ -32,7 +32,7 @@ from webkitcorepy.version import Version
 AutoInstall.register(Package('mypy', Version(1, 16, 1)))
 AutoInstall.register(Package('mypy_extensions', Version(1, 1, 0)))
 AutoInstall.register(Package('pathspec', Version(0, 12, 1)))
-AutoInstall.register(Package('typing_extensions', Version(4, 13, 2), wheel=True))
+AutoInstall.register(Package('typing_extensions', Version(4, 14, 1), wheel=True))
 
 
 def run_mypy(config_file: str | os.PathLike[str], package: str) -> tuple[int, str]:
