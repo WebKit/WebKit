@@ -28,6 +28,7 @@
 #include "FontFaceLoadStatus.h"
 #include "FontMetricsOverrides.h"
 #include "FontSelectionAlgorithm.h"
+#include "FontSelectionSpecifiedCapabilities.h"
 #include "FontTaggedSettings.h"
 #include "RenderStyleConstants.h"
 #include "Settings.h"

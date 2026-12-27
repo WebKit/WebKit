@@ -38,7 +38,6 @@ class Font;
 class FontCreationContext;
 class FontDescription;
 class FontLoadRequest;
-struct FontSelectionSpecifiedCapabilities;
 
 class FontLoadRequestClient : public AbstractRefCountedAndCanMakeWeakPtr<FontLoadRequestClient> {
     WTF_FORBID_HEAP_ALLOCATION_WITH_VALIDATION(FontLoadRequestClient);

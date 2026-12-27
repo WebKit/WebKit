@@ -5885,6 +5885,7 @@
 		C280833F1C6DC26F001451B6 /* JSFontFace.h in Headers */ = {isa = PBXBuildFile; fileRef = C280833E1C6DC22C001451B6 /* JSFontFace.h */; };
 		DE71566F6850A405A4412FC9 /* JSFontFaceLoadStatus.h in Headers */ = {isa = PBXBuildFile; fileRef = 3E19DA82260509718C994137 /* JSFontFaceLoadStatus.h */; };
 		C2AB0AF71E6B3C6C001348C5 /* FontSelectionAlgorithm.h in Headers */ = {isa = PBXBuildFile; fileRef = C2AB0AF51E6B3C6C001348C5 /* FontSelectionAlgorithm.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		C2AB0B0534F2A1C0001348C5 /* FontSelectionSpecifiedCapabilities.h in Headers */ = {isa = PBXBuildFile; fileRef = C2AB0B0434F2A1C0001348C5 /* FontSelectionSpecifiedCapabilities.h */; };
 		C2E1C286D0E15968C7E2B657 /* Volume2.svg in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 565E7E6449095E4933B5F978 /* Volume2.svg */; platformFilters = (macos, ); };
 		C2E1F43F1D6254E10094625C /* BreakablePositions.h in Headers */ = {isa = PBXBuildFile; fileRef = BCEA4816097D93020094C9E4 /* BreakablePositions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C2E38EFE1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h in Headers */ = {isa = PBXBuildFile; fileRef = C2E38EFC1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h */; };
@@ -21253,6 +21254,7 @@
 		C2AB0AF41E6B3C6C001348C5 /* FontSelectionAlgorithm.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FontSelectionAlgorithm.cpp; sourceTree = "<group>"; };
 		C2AB0AF51E6B3C6C001348C5 /* FontSelectionAlgorithm.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FontSelectionAlgorithm.h; sourceTree = "<group>"; };
 		C2AB0B031E6DE92C001348C5 /* FontSelectionValueInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FontSelectionValueInlines.h; sourceTree = "<group>"; };
+		C2AB0B0434F2A1C0001348C5 /* FontSelectionSpecifiedCapabilities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FontSelectionSpecifiedCapabilities.h; sourceTree = "<group>"; };
 		C2C2CF551EF3761A004281A8 /* FontFamilySpecificationNull.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FontFamilySpecificationNull.h; sourceTree = "<group>"; };
 		C2E38EFB1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CSSFontStyleWithAngleValue.cpp; sourceTree = "<group>"; };
 		C2E38EFC1E8396FD00CA3ADF /* CSSFontStyleWithAngleValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSFontStyleWithAngleValue.h; sourceTree = "<group>"; };
@@ -42831,6 +42833,7 @@
 				7C3A8ABC2509A256008C477F /* FontFaceSource.idl */,
 				BE4662C128F853D10050A5D3 /* FontFeatureValues.h */,
 				BC4A532E256057CD0028C592 /* FontLoadTimingOverride.h */,
+				C2AB0B0434F2A1C0001348C5 /* FontSelectionSpecifiedCapabilities.h */,
 				C2AB0B031E6DE92C001348C5 /* FontSelectionValueInlines.h */,
 				CD4E0AFA11F7BC27009D3811 /* fullscreen.css */,
 				93CA4C9909DF93FA00DF8677 /* html.css */,
@@ -46578,6 +46581,7 @@
 				B5320D6B122A24E9002D1440 /* FontPlatformData.h in Headers */,
 				371F4FFC0D25E7F300ECE0D5 /* FontRanges.h in Headers */,
 				C2AB0AF71E6B3C6C001348C5 /* FontSelectionAlgorithm.h in Headers */,
+				C2AB0B0534F2A1C0001348C5 /* FontSelectionSpecifiedCapabilities.h in Headers */,
 				B2C3DA6B0D006CD600EF6F26 /* FontSelector.h in Headers */,
 				E419041F1CC6486B00C35F5D /* FontSelectorClient.h in Headers */,
 				F48D2A6C215623B400C6752B /* FontShadow.h in Headers */,

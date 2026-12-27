@@ -360,53 +360,6 @@ struct FontSelectionCapabilities {
     FontStyleAxis faceAxis { FontStyleAxis::normal };
 };
 
-struct FontSelectionSpecifiedCapabilities {
-    using Capabilities = FontSelectionCapabilities;
-    using Range = FontSelectionRange;
-    using OptionalRange = std::optional<Range>;
-
-    constexpr Capabilities computeFontSelectionCapabilities() const
-    {
-        return { computeWeight(), computeWidth(), computeSlope(), faceAxis };
-    }
-
-    friend constexpr bool operator==(const FontSelectionSpecifiedCapabilities&, const FontSelectionSpecifiedCapabilities&) = default;
-
-    FontSelectionSpecifiedCapabilities& operator=(const Capabilities& other)
-    {
-        weight = other.weight;
-        width = other.width;
-        slope = other.slope;
-        faceAxis = other.faceAxis;
-        return *this;
-    }
-
-    constexpr Range computeWeight() const
-    {
-        return weight.value_or(Range { normalWeightValue() });
-    }
-
-    constexpr Range computeWidth() const
-    {
-        return width.value_or(Range { normalWidthValue() });
-    }
-
-    constexpr Range computeSlope() const
-    {
-        return slope.value_or(Range { normalItalicValue() });
-    }
-
-    OptionalRange weight;
-    OptionalRange width;
-    OptionalRange slope;
-    FontStyleAxis faceAxis { FontStyleAxis::normal };
-};
-
-inline void add(Hasher& hasher, const FontSelectionSpecifiedCapabilities& capabilities)
-{
-    add(hasher, capabilities.weight, capabilities.width, capabilities.slope, std::to_underlying(capabilities.faceAxis));
-}
-
 class FontSelectionAlgorithm {
 public:
     using Capabilities = FontSelectionCapabilities;

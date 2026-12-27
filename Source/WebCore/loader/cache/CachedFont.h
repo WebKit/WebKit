@@ -39,7 +39,6 @@ class CachedResourceLoader;
 class FontCreationContext;
 class FontDescription;
 class FontPlatformData;
-struct FontSelectionSpecifiedCapabilities;
 class SVGDocument;
 class SVGFontElement;
 struct FontCustomPlatformData;
