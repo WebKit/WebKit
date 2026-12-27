@@ -188,7 +188,7 @@ PASS input[type="button"] expecting name from 2 labels
 PASS input[type="button"] expecting name from 1 label
 PASS input[type="button"] expecting name from encapsulating label
 PASS input[type="button"] expecting name from value
-FAIL input[type="button"] expecting name from title assert_equals: <input type="button" id="el-8" class="ex-label" data-testname="input[type=&quot;button&quot;] expecting name from title" title="input title attribute value" data-expectedlabel="input title attribute value"> expected "input title attribute value" but got ""
+PASS input[type="button"] expecting name from title
 PASS input[type="button"] expecting name to be empty
 PASS input[type="submit"] expecting name from 2 aria-labelledby refs
 PASS input[type="submit"] expecting name from 1 aria-labelledby ref
