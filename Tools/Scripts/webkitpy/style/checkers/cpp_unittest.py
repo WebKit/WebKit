@@ -7283,7 +7283,7 @@ class WebKitStyleTest(CppStyleTestBase):
             'foo.cpp')
 
         self.assert_lint(
-            'LOG(Network, "Loading %s", makeUTF8CString(url.string(), ConversionMode::Strict));',
+            'LOG(Network, "Loading %s", makeUTF8CStringWithConversionMode(ConversionMode::Strict, url.string()));',
             '',
             'foo.cpp')
 

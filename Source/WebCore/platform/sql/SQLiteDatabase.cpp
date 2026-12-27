@@ -56,7 +56,7 @@ static constexpr auto notOpenErrorMessage = "database is not open"_s;
 static void unauthorizedSQLFunction(sqlite3_context *context, int, sqlite3_value **)
 {
     auto* functionName = static_cast<const char*>(sqlite3_user_data(context));
-    sqliteResultError(context, makeUTF8CString(makeString("Function "_s, unsafeSpan(functionName), " is unauthorized"_s)));
+    sqliteResultError(context, makeUTF8CString("Function "_s, unsafeSpan(functionName), " is unauthorized"_s));
 }
 
 static void initializeSQLiteIfNecessary()

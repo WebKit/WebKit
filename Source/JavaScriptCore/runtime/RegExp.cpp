@@ -627,7 +627,7 @@ void RegExp::printTraceData()
     appendRawPatternBuffer(dstIdx);
 
     if (WTF::length(rawPattern) + Yarr::flagsString(flags()).span().size() + 2 <= SameLineFormatedRegExpnWidth)
-        formattedRegExp = makeUTF8CString(makeString('/', rawPattern, '/', Yarr::flagsString(flags()).span()));
+        formattedRegExp = makeUTF8CString('/', rawPattern, '/', Yarr::flagsString(flags()).span());
     else
         SAFE_DATALOGF("/%s/%s\n", rawPattern, Yarr::flagsString(flags()));
 

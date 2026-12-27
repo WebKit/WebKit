@@ -69,7 +69,7 @@ DragSource::DragSource(GtkWidget* webView)
         }
         case DragTargetType::NetscapeURL: {
             String urlString = drag.m_selectionData->url().string();
-            auto url = makeUTF8CString(makeString(urlString, '\n', drag.m_selectionData->hasText() ? drag.m_selectionData->text() : urlString));
+            auto url = makeUTF8CString(urlString, '\n', drag.m_selectionData->hasText() ? drag.m_selectionData->text() : urlString);
             gtk_selection_data_set(data, gdk_atom_intern_static_string("_NETSCAPE_URL"), 8, reinterpret_cast<const guchar*>(url.data()), url.length());
             break;
         }

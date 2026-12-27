@@ -3941,7 +3941,7 @@ def check_log_string_conversions(clean_lines, line_number, file_state, error):
             continue
         rest = clean_lines.elided[end.row][end.column:]
         if pointer_call.group(1) == 'makeUTF8CString':
-            # A conversion mode, a span, or a use of the result, other than as an argument or a conditional operand, is
+            # More than 1 argument, a span, or a use of the result, other than as an argument or a conditional operand, is
             # not something the macro can do itself.
             if end.row != line_number or not re.match(r'\s*[,):]', rest) or not _format_string_precedes(clean_lines, line_number, pointer_call.start()):
                 continue

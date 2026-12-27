@@ -225,7 +225,7 @@ void WebInspectorUIProxy::platformInspectedURLChanged(const String& url)
     if (!m_inspectorWindow)
         return;
 
-    auto title = makeUTF8CString(makeString(u8"Web Inspector — "_span, url));
+    auto title = makeUTF8CString(u8"Web Inspector — "_span, url);
     wpe_toplevel_set_title(m_inspectorWindow.get(), title.legacyCStringPointer());
 }
 
@@ -269,7 +269,7 @@ void WebInspectorUIProxy::platformSave(WebCore::InspectorFrontendClient::SaveMod
 
     auto hash = computeContentHash(saveDatas[0].content, saveDatas[0].base64Encoded);
 
-    auto updatedFilename = makeUTF8CString(makeString(filename, "-"_s, hash.left(8)));
+    auto updatedFilename = makeUTF8CString(filename, "-"_s, hash.left(8));
 
     GRefPtr<GFile> file = adoptGRef(g_file_new_build_filename(downloadsDir, updatedFilename.legacyCStringPointer(), nullptr));
 

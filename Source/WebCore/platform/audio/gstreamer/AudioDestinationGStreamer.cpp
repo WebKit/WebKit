@@ -156,7 +156,7 @@ void AudioDestinationGStreamer::initializePipeline()
         return;
 
     static Atomic<uint32_t> pipelineId;
-    m_pipeline = gst_pipeline_new(makeUTF8CString(makeString("audio-destination-"_s, pipelineId.exchangeAdd(1))).legacyCStringPointer());
+    m_pipeline = gst_pipeline_new(makeUTF8CString("audio-destination-"_s, pipelineId.exchangeAdd(1)).legacyCStringPointer());
     registerActivePipeline(m_pipeline);
     connectSimpleBusMessageCallback(m_pipeline.get(), [weakThis = ThreadSafeWeakPtr { *this }](GstMessage* message) {
         RefPtr destination = weakThis.get();

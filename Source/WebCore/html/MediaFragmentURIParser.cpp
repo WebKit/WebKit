@@ -140,11 +140,11 @@ void MediaFragmentURIParser::parseFragments()
         //     name or value are not valid UTF-8 strings, then remove the name-value pair from the list.
         bool validUTF8 = false;
         if (!name.isEmpty() && !value.isEmpty()) {
-            name = makeUTF8CString(name, ConversionMode::Strict);
+            name = makeUTF8CStringWithConversionMode(ConversionMode::Strict, name);
             validUTF8 = !name.isEmpty();
 
             if (validUTF8) {
-                value = makeUTF8CString(value, ConversionMode::Strict);
+                value = makeUTF8CStringWithConversionMode(ConversionMode::Strict, value);
                 validUTF8 = !value.isEmpty();
             }
         }

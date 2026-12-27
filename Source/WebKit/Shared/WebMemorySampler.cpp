@@ -141,7 +141,7 @@ void WebMemorySampler::initializeSandboxedLogFile(SandboxExtension::Handle&& sam
 
 void WebMemorySampler::writeHeaders()
 {
-    auto processDetails = makeUTF8CString(makeString("Process: "_s, processName(), " Pid: "_s, getCurrentProcessID(), '\n'));
+    auto processDetails = makeUTF8CString("Process: "_s, processName(), " Pid: "_s, getCurrentProcessID(), '\n');
     m_sampleLogFile.write(byteCast<uint8_t>(processDetails.span()));
 }
 

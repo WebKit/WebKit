@@ -233,7 +233,7 @@ std::optional<String> SessionHost::launchBrowser()
             envp.append(*variable);
     }
     auto dyldPaths = WTF::map(dyldPathAssignments, [&](auto assignment) {
-        return makeUTF8CString(makeString(assignment, *buildDirectory));
+        return makeUTF8CString(assignment, *buildDirectory);
     });
     for (auto& variable : dyldPaths)
         envp.append(const_cast<char*>(variable.legacyCStringPointer()));

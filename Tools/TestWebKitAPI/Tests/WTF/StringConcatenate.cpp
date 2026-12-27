@@ -390,4 +390,86 @@ TEST(WTF, StringConcatenate_InterleaveNoCopies)
     }
 }
 
+TEST(WTF, StringConcatenate_MakeUTF8CString)
+{
+    EXPECT_EQ(UTF8CString { "hello 42 world"_s }, makeUTF8CString("hello"_s, ' ', 42, ' ', String { "world"_s }));
+    EXPECT_EQ(UTF8CString { "[1, 2, 3]"_s }, makeUTF8CString('[', interleave(std::array { 1, 2, 3 }, ", "_s), ']'));
+
+    // The result is never null.
+    auto empty = makeUTF8CString(""_s, String { });
+    EXPECT_FALSE(empty.isNull());
+    EXPECT_EQ(0u, empty.length());
+    EXPECT_EQ('\0', *empty.legacyCStringPointer());
+
+    // Latin-1.
+    EXPECT_EQ(UTF8CString { u8"caf\u00E9!"_span }, makeUTF8CString("caf"_s, static_cast<char16_t>(0x00E9), '!'));
+
+    // 16-bit, alone and mixed with Latin-1.
+    char16_t checkmark = 0x2713;
+    EXPECT_EQ(UTF8CString { u8"hello \u2713"_span }, makeUTF8CString("hello "_s, checkmark));
+    EXPECT_EQ(UTF8CString { u8"\u00E9\u2713"_span }, makeUTF8CString(static_cast<char16_t>(0x00E9), checkmark));
+
+    // UTF-8.
+    EXPECT_EQ(UTF8CString { u8"\u2713 \u2713"_span }, makeUTF8CString(u8"\u2713 "_span, UTF8CString { u8"\u2713"_span }));
+
+    // Longer than the inline buffer used for 16-bit characters.
+    auto longString = makeString(pad('a', 1000, checkmark));
+    EXPECT_EQ(makeUTF8CString(makeString(longString, '!')), makeUTF8CString(longString, '!'));
+}
+
+TEST(WTF, StringConcatenate_MakeUTF8CStringSurrogates)
+{
+    char16_t lead = 0xD83D;
+    char16_t trail = 0xDE00;
+
+    // A pair split between two arguments is still a pair.
+    EXPECT_EQ(UTF8CString { u8"\U0001F600"_span }, makeUTF8CString(lead, trail));
+    EXPECT_EQ(UTF8CString { u8"a\U0001F600b"_span }, makeUTF8CString('a', lead, trail, 'b'));
+
+    // Unpaired surrogates become replacement characters.
+    EXPECT_EQ(UTF8CString { u8"a\uFFFD"_span }, makeUTF8CString('a', lead));
+    EXPECT_EQ(UTF8CString { u8"\uFFFDa"_span }, makeUTF8CString(trail, 'a'));
+    EXPECT_EQ(UTF8CString { u8"\uFFFD\uFFFD"_span }, makeUTF8CString(trail, lead));
+}
+
+TEST(WTF, StringConcatenate_MakeUTF8CStringWithConversionMode)
+{
+    char16_t lead = 0xD83D;
+    char16_t trail = 0xDE00;
+    String unpaired { std::span<const char16_t> { &lead, 1 } };
+
+    EXPECT_EQ(UTF8CString { "a"_s }, makeUTF8CStringWithConversionMode(ConversionMode::Strict, "a"_s));
+    EXPECT_EQ(UTF8CString { "ab"_s }, makeUTF8CStringWithConversionMode(ConversionMode::Strict, "a"_s, 'b'));
+    EXPECT_EQ(UTF8CString { u8"\u2713b"_span }, makeUTF8CStringWithConversionMode(ConversionMode::Strict, static_cast<char16_t>(0x2713), 'b'));
+    EXPECT_EQ(UTF8CString { u8"\uFFFD"_span }, makeUTF8CStringWithConversionMode(ConversionMode::Lenient, unpaired));
+    EXPECT_EQ(UTF8CString { u8"\uFFFDb"_span }, makeUTF8CStringWithConversionMode(ConversionMode::Lenient, unpaired, 'b'));
+
+    // The mode applies to the concatenated string, so a pair split between two arguments is not an error.
+    EXPECT_EQ(UTF8CString { u8"\U0001F600"_span }, makeUTF8CStringWithConversionMode(ConversionMode::Strict, unpaired, trail));
+
+    for (auto& result : {
+        tryMakeUTF8CStringWithConversionMode(ConversionMode::Strict, unpaired),
+        tryMakeUTF8CStringWithConversionMode(ConversionMode::Strict, 'a', unpaired),
+        tryMakeUTF8CStringWithConversionMode(ConversionMode::Strict, unpaired, 'a', trail),
+        tryMakeUTF8CStringWithConversionMode(ConversionMode::Strict, interleave(std::array { unpaired, unpaired }, ","_s), 'a'),
+    }) {
+        ASSERT_FALSE(result);
+        EXPECT_EQ(UTF8ConversionError::Invalid, result.error());
+    }
+}
+
+TEST(WTF, StringConcatenate_MakeUTF8CStringOverflow)
+{
+    // Padding gives a huge length without needing a huge argument.
+    unsigned maxLength = String::MaxLength;
+    auto result = tryMakeUTF8CString(pad(' ', maxLength, 'a'), 'b');
+    ASSERT_FALSE(result);
+    EXPECT_EQ(UTF8ConversionError::OutOfMemory, result.error());
+
+    char16_t checkmark = 0x2713;
+    result = tryMakeUTF8CString(pad(' ', maxLength - 1, 'a'), checkmark);
+    ASSERT_FALSE(result);
+    EXPECT_EQ(UTF8ConversionError::OutOfMemory, result.error());
+}
+
 }

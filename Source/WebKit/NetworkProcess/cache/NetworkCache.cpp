@@ -964,7 +964,7 @@ void Cache::dumpContentsToFile()
     size_t capacity = m_storage->capacity();
     traverseRecordsOfTypes({ RecordType::Resource, RecordType::CompressionDictionary }, std::nullopt, flags, [fileHandle = WTF::move(fileHandle), totals, capacity](const TraversalRecord* traversalRecord) mutable {
         if (!traversalRecord) {
-            auto writeData = makeUTF8CString(makeString(
+            auto writeData = makeUTF8CString(
                 "{}\n"
                 "],\n"
                 "\"totals\": {\n"
@@ -973,7 +973,7 @@ void Cache::dumpContentsToFile()
                 "\"bodySize\": "_s, totals.bodySize, ",\n"
                 "\"averageWorth\": "_s, totals.count ? totals.worth / totals.count : 0, "\n"
                 "}\n}\n"_s
-            ));
+            );
             fileHandle.write(byteCast<uint8_t>(writeData.span()));
             fileHandle = { };
             return;

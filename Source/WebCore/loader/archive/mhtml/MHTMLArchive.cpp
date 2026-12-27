@@ -196,7 +196,7 @@ Ref<FragmentedSharedBuffer> MHTMLArchive::generateMHTMLData(Page* page)
         }
     }
 
-    asciiString = makeUTF8CString(makeString("--"_s, boundary, "--\r\n"_s));
+    asciiString = makeUTF8CString("--"_s, boundary, "--\r\n"_s);
     mhtmlData.append(asciiString.span());
 
     return mhtmlData.takeBuffer();

@@ -585,7 +585,7 @@ TEST(WTF, StringUTF8ConversionLongStrings)
                 EXPECT_EQ(bytes.size(), bytes.capacity());
                 EXPECT_EQ(expected, String::fromUTF8(bytes.span()));
                 EXPECT_EQ(expected, String::fromUTF8(makeUTF8CString(string).span()));
-                EXPECT_FALSE(tryMakeUTF8CString(string, ConversionMode::Strict).has_value());
+                EXPECT_FALSE(tryMakeUTF8CStringWithConversionMode(ConversionMode::Strict, string).has_value());
             }
         }
     }

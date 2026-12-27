@@ -35,7 +35,7 @@ namespace JSC {
 GigacageAlignedMemoryAllocator::GigacageAlignedMemoryAllocator(Gigacage::Kind kind)
     : m_kind(kind)
 #if ENABLE(MALLOC_HEAP_BREAKDOWN)
-    , m_heap(makeUTF8CString(makeString("GigacageAlignedMemoryAllocator "_s, m_kind)).legacyCStringPointer())
+    , m_heap(makeUTF8CString("GigacageAlignedMemoryAllocator "_s, m_kind).legacyCStringPointer())
 #endif
 {
 }

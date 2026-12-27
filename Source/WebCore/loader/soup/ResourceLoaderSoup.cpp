@@ -115,7 +115,7 @@ void ResourceLoader::loadGResource()
     g_task_run_in_thread(task.get(), [](GTask* task, gpointer, gpointer taskData, GCancellable*) {
         URL url({ }, String::fromUTF8(static_cast<const char*>(taskData)).impl());
         GError* error = nullptr;
-        GBytes* bytes = g_resources_lookup_data(url.protocolIs("webkit-pdfjs-viewer"_s) ? makeUTF8CString(makeString("/org/webkit/pdfjs"_s, url.path())).legacyCStringPointer() : makeUTF8CString(url.path()).legacyCStringPointer(),
+        GBytes* bytes = g_resources_lookup_data(url.protocolIs("webkit-pdfjs-viewer"_s) ? makeUTF8CString("/org/webkit/pdfjs"_s, url.path()).legacyCStringPointer() : makeUTF8CString(url.path()).legacyCStringPointer(),
             G_RESOURCE_LOOKUP_FLAGS_NONE, &error);
         if (!bytes)
             g_task_return_error(task, error);

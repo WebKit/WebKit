@@ -239,7 +239,7 @@ static void bindDBusSession(Vector<UTF8CString>& args, XDGDBusProxy& dbusProxy, 
     auto sandboxedSessionBusPath = FileSystem::pathByAppendingComponent(String { sandboxedUserRuntimeDirectory() }, "bus"_s);
     args.appendList<UTF8CString>({
         "--ro-bind"_s, *dbusSessionProxyPath, makeUTF8CString(sandboxedSessionBusPath),
-        "--setenv"_s, "DBUS_SESSION_BUS_ADDRESS"_s, makeUTF8CString(makeString("unix:path="_s, sandboxedSessionBusPath))
+        "--setenv"_s, "DBUS_SESSION_BUS_ADDRESS"_s, makeUTF8CString("unix:path="_s, sandboxedSessionBusPath)
     });
 }
 

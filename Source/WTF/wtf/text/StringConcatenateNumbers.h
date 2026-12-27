@@ -71,6 +71,12 @@ private:
     Enum m_enum;
 };
 
+// Without this, makeUTF8CString(string, ConversionMode::Strict) would append the mode as a number. Use makeUTF8CStringWithConversionMode().
+template<> class StringTypeAdapter<ConversionMode> {
+public:
+    StringTypeAdapter(ConversionMode) = delete;
+};
+
 template<std::floating_point FloatingPoint>
 class StringTypeAdapter<FloatingPoint> {
 public:

@@ -137,7 +137,7 @@ void WebSocketTask::didOpen(WebCore::CurlStreamID)
 
     UTF8CString cookieHeader;
     if (!cookieHeaderField.isEmpty())
-        cookieHeader = makeUTF8CString(makeString("Cookie: "_s, cookieHeaderField, "\r\n"_s));
+        cookieHeader = makeUTF8CString("Cookie: "_s, cookieHeaderField, "\r\n"_s);
 
     auto originalMessage = m_handshake->clientHandshakeMessage();
     auto handshakeMessageLength = originalMessage.length() + cookieHeader.length();

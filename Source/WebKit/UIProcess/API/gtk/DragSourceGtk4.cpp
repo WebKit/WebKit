@@ -95,7 +95,7 @@ void DragSource::begin(SelectionData&& selectionData, OptionSet<DragOperation> o
 
     if (m_selectionData->hasURL()) {
         String urlString = m_selectionData->url().string();
-        auto url = makeUTF8CString(makeString(urlString, '\n', m_selectionData->hasText() ? m_selectionData->text() : urlString));
+        auto url = makeUTF8CString(urlString, '\n', m_selectionData->hasText() ? m_selectionData->text() : urlString);
         GRefPtr bytes = gBytesNew(url.span());
         providers.append(gdk_content_provider_new_for_bytes("_NETSCAPE_URL", bytes.get()));
     }

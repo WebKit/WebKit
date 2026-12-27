@@ -3632,7 +3632,7 @@ void webkitWebViewBaseSetPlugID(WebKitWebViewBase* webViewBase, const String& pl
     auto plugBusName = makeUTF8CString(tokens[0]);
     RELEASE_ASSERT(g_dbus_is_name(plugBusName.legacyCStringPointer()));
 
-    auto busName = makeUTF8CString(makeString(g_dbus_is_unique_name(plugBusName.legacyCStringPointer()) ? ":"_s : ""_s, tokens[0]));
+    auto busName = makeUTF8CString(g_dbus_is_unique_name(plugBusName.legacyCStringPointer()) ? ":"_s : ""_s, tokens[0]);
 
     priv->socketAccessible = adoptGRef(gtk_at_spi_socket_new(busName.legacyCStringPointer(), makeUTF8CString(tokens[1]).legacyCStringPointer(), &error.outPtr()));
 

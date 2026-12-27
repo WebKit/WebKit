@@ -480,7 +480,7 @@ GRefPtr<JSCClass> jscClassCreate(JSCContext* context, const char* name, JSCClass
 
     priv->jsClass = JSClassCreate(&definition);
 
-    auto prototypeName = makeUTF8CString(makeString(priv->name.span(), "Prototype"_s));
+    auto prototypeName = makeUTF8CString(priv->name.span(), "Prototype"_s);
     JSClassDefinition prototypeDefinition = kJSClassDefinitionEmpty;
     prototypeDefinition.className = prototypeName.legacyCStringPointer();
     RefPtr prototypeClass = JSClassCreate(&prototypeDefinition);

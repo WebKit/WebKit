@@ -330,12 +330,15 @@ WTF_EXPORT_PRIVATE size_t utf8Length(StringView);
 // Needs a buffer of exactly utf8Length(). Unpaired surrogates become replacement characters.
 WTF_EXPORT_PRIVATE void convertToUTF8(StringView, std::span<char8_t>);
 
-WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView, ConversionMode = ConversionMode::Lenient);
+WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView);
 WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const Latin1Character>);
-WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const char16_t>, ConversionMode = ConversionMode::Lenient);
-WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(StringView, ConversionMode = ConversionMode::Lenient);
+WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const char16_t>);
+WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(StringView);
 WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const Latin1Character>);
-WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const char16_t>, ConversionMode = ConversionMode::Lenient);
+WTF_EXPORT_PRIVATE UTF8CString makeUTF8CString(std::span<const char16_t>);
+
+WTF_EXPORT_PRIVATE std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CStringWithConversionMode(ConversionMode, StringView);
+WTF_EXPORT_PRIVATE UTF8CString makeUTF8CStringWithConversionMode(ConversionMode, StringView);
 
 WTF_EXPORT_PRIVATE ASCIICString makeASCIICString(StringView);
 
@@ -1685,9 +1688,9 @@ inline std::expected<std::invoke_result_t<Func, std::span<const char8_t>>, UTF8C
 
 #ifdef __swift__
 // Swift does not convert a String to a StringView.
-inline UTF8CString makeUTF8CString(const String& string, ConversionMode mode = ConversionMode::Lenient)
+inline UTF8CString makeUTF8CString(const String& string)
 {
-    return makeUTF8CString(StringView { string }, mode);
+    return makeUTF8CString(StringView { string });
 }
 
 // Swift can't call tryGetUTF8(), which takes a C++ callable. Returns std::nullopt if the string has an unpaired
@@ -1733,6 +1736,8 @@ using WTF::convertToUTF8;
 using WTF::tryGetUTF8;
 using WTF::makeUTF8CString;
 using WTF::tryMakeUTF8CString;
+using WTF::makeUTF8CStringWithConversionMode;
+using WTF::tryMakeUTF8CStringWithConversionMode;
 using WTF::makeASCIICString;
 using WTF::makeLatin1CString;
 using WTF::nullStringView;

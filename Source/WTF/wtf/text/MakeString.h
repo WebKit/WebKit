@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/AtomString.h>
@@ -107,6 +108,74 @@ String makeString(StringTypes... strings)
 }
 
 template<typename... StringTypeAdapters>
+std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CStringFromAdapters(ConversionMode mode, const StringTypeAdapters&... adapters)
+{
+    static_assert(String::MaxLength == std::numeric_limits<int32_t>::max());
+
+    if constexpr (makeStringSlowPathRequired<StringTypeAdapters...>) {
+        StringBuilder builder;
+        builder.appendFromAdapters(adapters...);
+        if (builder.hasOverflowed())
+            return makeUnexpected(UTF8ConversionError::OutOfMemory);
+        return tryMakeUTF8CStringWithConversionMode(mode, StringView { builder });
+    } else {
+        auto sum = checkedSum<int32_t>(adapters.length()...);
+        if (sum.hasOverflowed())
+            return makeUnexpected(UTF8ConversionError::OutOfMemory);
+
+        size_t length = sum.value();
+        if (are8Bit(adapters...)) {
+            // ASCII is the same in Latin-1 and UTF-8, so it can be written directly into the result.
+            std::span<char8_t> buffer;
+            auto result = UTF8CString::newUninitialized(length, buffer);
+            auto characters = byteCast<Latin1Character>(buffer);
+            stringTypeAdapterAccumulator(characters, adapters...);
+            if (charactersAreAllASCII(std::span<const Latin1Character> { characters }))
+                return result;
+            return tryMakeUTF8CString(std::span<const Latin1Character> { characters });
+        }
+
+        if (!isValidCapacityForVector<char16_t>(length))
+            return makeUnexpected(UTF8ConversionError::OutOfMemory);
+
+        // Concatenate before converting to UTF-8. One argument can end with the first half of a surrogate pair and the next
+        // can start with the second half. Converted separately, each half would become a replacement character.
+        Vector<char16_t, 256> characters(length);
+        stringTypeAdapterAccumulator(borrow(characters)->mutableSpan(), adapters...);
+        return tryMakeUTF8CStringWithConversionMode(mode, StringView { borrow(characters)->span() });
+    }
+}
+
+// Equivalent to makeUTF8CStringWithConversionMode(mode, makeString(...)), without creating the intermediate String.
+template<StringTypeAdaptable First, StringTypeAdaptable Second, StringTypeAdaptable... Rest>
+std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CStringWithConversionMode(ConversionMode mode, const First& first, const Second& second, const Rest&... rest)
+{
+    return tryMakeUTF8CStringFromAdapters(mode, StringTypeAdapter<First>(first), StringTypeAdapter<Second>(second), StringTypeAdapter<Rest>(rest)...);
+}
+
+template<StringTypeAdaptable First, StringTypeAdaptable Second, StringTypeAdaptable... Rest>
+UTF8CString makeUTF8CStringWithConversionMode(ConversionMode mode, First first, Second second, Rest... rest)
+{
+    auto result = tryMakeUTF8CStringWithConversionMode(mode, first, second, rest...);
+    RELEASE_ASSERT(result);
+    return WTF::move(*result);
+}
+
+template<StringTypeAdaptable First, StringTypeAdaptable Second, StringTypeAdaptable... Rest>
+std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(const First& first, const Second& second, const Rest&... rest)
+{
+    return tryMakeUTF8CStringWithConversionMode(ConversionMode::Lenient, first, second, rest...);
+}
+
+template<StringTypeAdaptable First, StringTypeAdaptable Second, StringTypeAdaptable... Rest>
+UTF8CString makeUTF8CString(First first, Second second, Rest... rest)
+{
+    auto result = tryMakeUTF8CString(first, second, rest...);
+    RELEASE_ASSERT(result);
+    return WTF::move(*result);
+}
+
+template<typename... StringTypeAdapters>
 AtomString tryMakeAtomStringFromAdapters(StringTypeAdapters ...adapters)
 {
     static_assert(String::MaxLength == std::numeric_limits<int32_t>::max());
@@ -178,6 +247,10 @@ struct SerializeUsingMakeString {
 using WTF::makeAtomString;
 using WTF::makeString;
 using WTF::makeStringByInserting;
+using WTF::makeUTF8CString;
+using WTF::makeUTF8CStringWithConversionMode;
 using WTF::tryMakeAtomString;
 using WTF::tryMakeString;
+using WTF::tryMakeUTF8CString;
+using WTF::tryMakeUTF8CStringWithConversionMode;
 using WTF::SerializeUsingMakeString;

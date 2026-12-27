@@ -234,9 +234,9 @@ TEST(WTF_StringImplFunctions, CStrings)
         if (containsOnlyLatin1(pointer))
             EXPECT_EQ(expected.latin1, cStringView(makeLatin1CString(pointer)));
         EXPECT_EQ(expected.utf8, cStringView(makeUTF8CString(pointer)));
-        EXPECT_EQ(expected.utf8Strict, cStringView(makeUTF8CString(pointer, ConversionMode::Strict)));
+        EXPECT_EQ(expected.utf8Strict, cStringView(makeUTF8CStringWithConversionMode(ConversionMode::Strict, pointer)));
         EXPECT_EQ(expected.utf8, cStringView(tryMakeUTF8CString(pointer).value()));
-        EXPECT_EQ(expected.utf8Strict, cStringView(tryMakeUTF8CString(pointer, ConversionMode::Strict).value()));
+        EXPECT_EQ(expected.utf8Strict, cStringView(tryMakeUTF8CStringWithConversionMode(ConversionMode::Strict, pointer).value()));
         auto sizeFunction = [](std::span<const char8_t> span) {
             return span.size();
         };

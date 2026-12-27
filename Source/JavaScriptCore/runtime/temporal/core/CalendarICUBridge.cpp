@@ -62,7 +62,7 @@ static UTF8CString buildICULocale(StringView calendarId)
     RefPtr<StringImpl> bcp47 = calendarId.toString().releaseImpl();
     auto mapped = mapBCP47ToICUCalendarKeyword(bcp47);
     auto icuKeyword = mapped ? mapped : bcp47;
-    return makeUTF8CString(makeString("und@calendar="_s, icuKeyword));
+    return makeUTF8CString("und@calendar="_s, icuKeyword);
 }
 
 // buildCalendarTemplate — internal: opens ICU UCalendar for the given CalendarID, set to UTC.

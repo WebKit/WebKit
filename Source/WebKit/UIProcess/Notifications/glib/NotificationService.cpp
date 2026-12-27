@@ -338,7 +338,7 @@ static const char* applicationIcon()
             }
 #endif
 
-            auto desktopFileID = makeUTF8CString(makeString(applicationID.span(), ".desktop"_s));
+            auto desktopFileID = makeUTF8CString(applicationID.span(), ".desktop"_s);
             GRefPtr<GDesktopAppInfo> appInfo = adoptGRef(g_desktop_app_info_new(desktopFileID.legacyCStringPointer()));
             if (!appInfo)
                 return { };

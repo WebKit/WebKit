@@ -132,13 +132,13 @@ Latin1CString makeLatin1CString(StringView string)
     return result;
 }
 
-std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView string, ConversionMode mode)
+std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(StringView string)
 {
     if (string.isNull())
         return UTF8CString { u8""_span };
     if (string.is8Bit())
         return tryMakeUTF8CString(string.span8());
-    return tryMakeUTF8CString(string.span16(), mode);
+    return tryMakeUTF8CString(string.span16());
 }
 
 std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const Latin1Character> source)
@@ -148,16 +148,23 @@ std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<con
     }, source);
 }
 
-std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const char16_t> characters, ConversionMode mode)
+std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CString(std::span<const char16_t> characters)
 {
     return tryGetUTF8([](std::span<const char8_t> converted) {
         return UTF8CString { converted };
-    }, characters, mode);
+    }, characters);
 }
 
-UTF8CString makeUTF8CString(StringView string, ConversionMode mode)
+std::expected<UTF8CString, UTF8ConversionError> tryMakeUTF8CStringWithConversionMode(ConversionMode mode, StringView string)
 {
-    auto expectedString = tryMakeUTF8CString(string, mode);
+    return tryGetUTF8([](std::span<const char8_t> converted) {
+        return UTF8CString { converted };
+    }, string, mode);
+}
+
+UTF8CString makeUTF8CString(StringView string)
+{
+    auto expectedString = tryMakeUTF8CString(string);
     RELEASE_ASSERT(expectedString);
     return expectedString.value();
 }
@@ -169,9 +176,16 @@ UTF8CString makeUTF8CString(std::span<const Latin1Character> characters)
     return expectedString.value();
 }
 
-UTF8CString makeUTF8CString(std::span<const char16_t> characters, ConversionMode mode)
+UTF8CString makeUTF8CString(std::span<const char16_t> characters)
 {
-    auto expectedString = tryMakeUTF8CString(characters, mode);
+    auto expectedString = tryMakeUTF8CString(characters);
+    RELEASE_ASSERT(expectedString);
+    return expectedString.value();
+}
+
+UTF8CString makeUTF8CStringWithConversionMode(ConversionMode mode, StringView string)
+{
+    auto expectedString = tryMakeUTF8CStringWithConversionMode(mode, string);
     RELEASE_ASSERT(expectedString);
     return expectedString.value();
 }

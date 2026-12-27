@@ -98,7 +98,7 @@ bool CredentialBase::compare(const Credential& a, const Credential& b)
 
 String CredentialBase::serializationForBasicAuthorizationHeader() const
 {
-    auto credentialStringData = makeUTF8CString(makeString(m_user, ':', m_password));
+    auto credentialStringData = makeUTF8CString(m_user, ':', m_password);
     return makeString("Basic "_s, base64Encoded(byteCast<uint8_t>(credentialStringData.span())));
 }
 

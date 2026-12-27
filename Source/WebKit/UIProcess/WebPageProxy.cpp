@@ -23393,9 +23393,9 @@ void WebPageProxy::loadServiceWorker(const URL& url, bool usingModules, Completi
 
     UTF8CString html;
     if (usingModules)
-        html = makeUTF8CString(makeString("<script>navigator.serviceWorker.register('"_s, protect(url.string()), "', { type: 'module' });</script>"_s));
+        html = makeUTF8CString("<script>navigator.serviceWorker.register('"_s, protect(url.string()), "', { type: 'module' });</script>"_s);
     else
-        html = makeUTF8CString(makeString("<script>navigator.serviceWorker.register('"_s, protect(url.string()), "');</script>"_s));
+        html = makeUTF8CString("<script>navigator.serviceWorker.register('"_s, protect(url.string()), "');</script>"_s);
 
     loadData(SharedBuffer::create(byteCast<uint8_t>(html.span())), "text/html"_s, "UTF-8"_s, url.protocolHostAndPort());
 }

@@ -1320,7 +1320,7 @@ void NetworkDataTaskSoup::download()
         return;
     }
 
-    auto intermediatePath = makeUTF8CString(makeString(m_pendingDownloadLocation, ".wkdownload"_s));
+    auto intermediatePath = makeUTF8CString(m_pendingDownloadLocation, ".wkdownload"_s);
     m_downloadIntermediateFile = gFileNewForPath(intermediatePath);
     outputStream = adoptGRef(g_file_replace(m_downloadIntermediateFile.get(), nullptr, TRUE, G_FILE_CREATE_NONE, nullptr, &error.outPtr()));
     if (!outputStream) {

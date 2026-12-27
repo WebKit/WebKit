@@ -185,7 +185,7 @@ void XDGDBusProxy::launch(const ProcessLaunchOptions& webProcessLaunchOptions)
         g_error("Failed to make syncfds for dbus-proxy: %s", g_strerror(errno));
     setCloseOnExec(syncFds[0]);
 
-    Vector<UTF8CString> proxyArgs = { makeUTF8CString(makeString("--fd="_s, syncFds[1])) };
+    Vector<UTF8CString> proxyArgs = { makeUTF8CString("--fd="_s, syncFds[1]) };
     proxyArgs.appendVector(WTF::move(m_args));
 
     // We have to run xdg-dbus-proxy under bubblewrap because we need /.flatpak-info to exist in
@@ -194,7 +194,7 @@ void XDGDBusProxy::launch(const ProcessLaunchOptions& webProcessLaunchOptions)
     int proxyFd = argumentsToFileDescriptor(proxyArgs, "dbus-proxy");
     Vector<UTF8CString> args = {
         ASCIILiteral { DBUS_PROXY_EXECUTABLE },
-        makeUTF8CString(makeString("--args="_s, proxyFd)),
+        makeUTF8CString("--args="_s, proxyFd),
     };
     auto argv = args.map([](auto& arg) {
         return const_cast<char*>(arg.legacyCStringPointer());

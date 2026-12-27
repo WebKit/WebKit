@@ -2938,7 +2938,7 @@ std::optional<RefPtr<StringImpl>> URLParser::formURLDecode(StringView input)
     if (input.containsOnlyASCII() && input.find('%') == notFound)
         return input.toString().releaseImpl();
 
-    auto utf8 = makeUTF8CString(input, ConversionMode::Strict);
+    auto utf8 = makeUTF8CStringWithConversionMode(ConversionMode::Strict, input);
     if (utf8.isNull())
         return std::nullopt;
     auto percentDecoded = percentDecode(byteCast<Latin1Character>(utf8.span()));
@@ -2974,7 +2974,7 @@ std::optional<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> URLParser::p
 
 static void serializeURLEncodedForm(StringImpl* input, Vector<Latin1Character>& output)
 {
-    auto utf8 = makeUTF8CString(input, ConversionMode::Strict);
+    auto utf8 = makeUTF8CStringWithConversionMode(ConversionMode::Strict, input);
     for (char byte : utf8.span()) {
         if (byte == 0x20)
             output.append(0x2B);
