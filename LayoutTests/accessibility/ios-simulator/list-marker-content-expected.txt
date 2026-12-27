@@ -1,0 +1,14 @@
+This test ensures list items in a list whose markers come from ::marker content expose their position in the list.
+
+Apples: {0, 2}
+Oranges: {1, 2}
+Layout one: {9223372036854775807, 0}
+Layout two: {9223372036854775807, 0}
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Apples
+Oranges
+Layout one
+Layout two

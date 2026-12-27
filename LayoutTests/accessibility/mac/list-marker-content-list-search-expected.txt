@@ -1,0 +1,14 @@
+This test ensures VoiceOver can find a list whose markers come from ::marker content by searching for lists.
+
+PASS: fruit.role === 'AXRole: AXList'
+PASS: fruit.subrole === 'AXSubrole: AXContentList'
+PASS: searchResult ? searchResult.isEqual(fruit) : false === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Fruit
+
+Apples
+Oranges
+Pears
