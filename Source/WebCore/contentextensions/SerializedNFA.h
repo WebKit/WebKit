@@ -27,13 +27,12 @@
 
 #if ENABLE(CONTENT_EXTENSIONS)
 
-#include "ImmutableNFA.h"
+#include "NFA.h"
 #include <wtf/MappedFileData.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/Variant.h>
 
 namespace WebCore::ContentExtensions {
-
-struct NFA;
 
 class SerializedNFA {
 public:
@@ -60,11 +59,11 @@ public:
         std::span<const T> m_span;
     };
 
-    NODELETE const Range<ImmutableNFANode> nodes() const;
-    NODELETE const Range<ImmutableRange<char>> transitions() const;
-    NODELETE const Range<uint32_t> targets() const;
-    NODELETE const Range<uint32_t> epsilonTransitionsTargets() const;
-    NODELETE const Range<uint64_t> actions() const;
+    const Range<ImmutableNFANode> nodes() const { return m_spans.nodes; }
+    const Range<ImmutableRange<char>> transitions() const { return m_spans.transitions; }
+    const Range<uint32_t> targets() const { return m_spans.targets; }
+    const Range<uint32_t> epsilonTransitionsTargets() const { return m_spans.epsilonTransitionsTargets; }
+    const Range<uint64_t> actions() const { return m_spans.actions; }
 
     uint32_t root() const
     {
@@ -164,26 +163,21 @@ public:
     }
 
 private:
-    struct Metadata {
-        size_t nodesSize { 0 };
-        size_t transitionsSize { 0 };
-        size_t targetsSize { 0 };
-        size_t epsilonTransitionsTargetsSize { 0 };
-        size_t actionsSize { 0 };
-
-        size_t nodesOffset { 0 };
-        size_t transitionsOffset { 0 };
-        size_t targetsOffset { 0 };
-        size_t epsilonTransitionsTargetsOffset { 0 };
-        size_t actionsOffset { 0 };
+    struct Spans {
+        std::span<const ImmutableNFANode> nodes;
+        std::span<const ImmutableRange<char>> transitions;
+        std::span<const uint32_t> targets;
+        std::span<const uint32_t> epsilonTransitionsTargets;
+        std::span<const uint64_t> actions;
     };
-    SerializedNFA(FileSystem::MappedFileData&&, Metadata&&);
 
-    template<typename T>
-    NODELETE std::span<const T> spanAtOffsetInFile(size_t offset, size_t length) const;
-    
-    FileSystem::MappedFileData m_file;
-    Metadata m_metadata;
+    // Small NFAs stay in memory. Large ones are written to a file and mapped, to limit dirty memory.
+    using Storage = Variant<NFA, FileSystem::MappedFileData>;
+    SerializedNFA(Storage&&, const Spans&);
+
+    // m_spans points into m_storage. Moving m_storage does not move the data.
+    Storage m_storage;
+    Spans m_spans;
 };
 
 } // namespace WebCore::ContentExtensions
