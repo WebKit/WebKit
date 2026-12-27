@@ -68,7 +68,7 @@ struct _WPEDisplayHeadlessPrivate {
     struct gbm_device* gbmDevice;
 #endif
 };
-WEBKIT_DEFINE_FINAL_TYPE_WITH_CODE(WPEDisplayHeadless, wpe_display_headless, WPE_TYPE_DISPLAY, WPEDisplay,
+WEBKIT_DEFINE_TYPE_WITH_CODE(WPEDisplayHeadless, wpe_display_headless, WPE_TYPE_DISPLAY,
     wpeEnsureExtensionPointsRegistered();
     g_io_extension_point_implement(WPE_DISPLAY_EXTENSION_POINT_NAME, g_define_type_id, "headless", -100))
 

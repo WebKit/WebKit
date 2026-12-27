@@ -27,8 +27,10 @@
 #include "PlatformWebViewClientWPE.h"
 
 #if ENABLE(WPE_PLATFORM)
+#include "WPEDisplayTesting.h"
 #include <drm_fourcc.h>
 #include <wpe/wpe-platform.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GSpanExtras.h>
 #include <wtf/glib/GUniquePtr.h>
@@ -40,9 +42,21 @@ IGNORE_CLANG_WARNINGS_END
 
 namespace WTR {
 
+static WPEDisplay* displayForTesting()
+{
+#if ENABLE(WPE_PLATFORM_HEADLESS)
+    const char* platform = g_getenv("WPE_PLATFORM");
+    if (!platform || !g_strcmp0(platform, "headless")) {
+        static NeverDestroyed<GRefPtr<WPEDisplay>> display = createTestingDisplay();
+        return display->get();
+    }
+#endif
+    return wpe_display_get_default();
+}
+
 PlatformWebViewClientWPE::PlatformWebViewClientWPE(WKPageConfigurationRef configuration)
 {
-    WPEDisplay* display = wpe_display_get_default();
+    WPEDisplay* display = displayForTesting();
     if (!display)
         g_error("Failed to get the default WPE display\n");
     m_view = WKViewCreate(display, configuration);

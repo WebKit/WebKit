@@ -16,6 +16,7 @@ list(APPEND WebKitTestRunner_SOURCES
     wpe/PlatformWebViewClientWPE.cpp
     wpe/TestControllerWPE.cpp
     wpe/UIScriptControllerWPE.cpp
+    wpe/WPEDisplayTesting.cpp
     wpe/main.cpp
 )
 
