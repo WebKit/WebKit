@@ -1,0 +1,32 @@
+Tests that Tab and Shift-Tab move through and out of a cross-origin iframe that has no focusable elements.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS document.activeElement.id is "before"
+
+Tab into the frame without focusable elements:
+PASS document.activeElement.id is "emptyFrame"
+
+Tab into the next frame:
+PASS document.activeElement.id is "targetFrame"
+PASS innerTargetFocusCount is 1
+
+Tab out of the frames:
+PASS document.activeElement.id is "after"
+
+Shift-Tab back into the frame with a focusable element:
+PASS document.activeElement.id is "targetFrame"
+PASS innerTargetFocusCount is 2
+
+Shift-Tab back to the frame without focusable elements:
+PASS document.activeElement.id is "emptyFrame"
+
+Shift-Tab out of the frames:
+PASS document.activeElement.id is "before"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Before the frames
+
+After the frames
