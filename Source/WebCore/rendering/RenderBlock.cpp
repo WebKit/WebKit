@@ -88,8 +88,6 @@
 #include "StyleDocumentScope.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
-#include "StyleTabSize.h"
-#include "TextUtil.h"
 #include <wtf/HexNumber.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SetForScope.h>
@@ -2423,72 +2421,6 @@ String RenderBlock::debugDescription() const
     return RenderObject::debugDescription();
 }
 
-static TextRun constructTextRunFromString(String&& string, const Style::ComputedStyle& style, TextRunFlags flags)
-{
-    auto textDirection = TextDirection::LTR;
-    bool directionalOverride = style.rtlOrdering() == Order::Visual;
-    if (flags != DefaultTextRunFlags) {
-        if (flags & RespectDirection)
-            textDirection = style.writingMode().bidiDirection();
-        if (flags & RespectDirectionOverride)
-            directionalOverride |= isOverride(style.unicodeBidi());
-    }
-
-    // This replacement doesn't affect string indices. We're replacing a single Unicode code unit with another Unicode code unit.
-    auto updatedString = RenderBlock::updateSecurityDiscCharacters(style, WTF::move(string));
-    return TextRun { WTF::move(updatedString), {
-        .direction = textDirection,
-        .directionalOverride = directionalOverride,
-        .spacing = {
-            .tabSize = style.collapseWhiteSpace() ? std::nullopt : std::make_optional(Style::toPlatform(style.tabSize(), style.usedZoomForLength())),
-        },
-    } };
-}
-
-TextRun RenderBlock::constructTextRun(StringView stringView, const Style::ComputedStyle& style, TextRunFlags flags)
-{
-    // The TextRun does not own the characters, the caller must keep them alive while the TextRun is used.
-    return constructTextRunFromString(stringView.toStringWithoutCopying(), style, flags);
-}
-
-TextRun RenderBlock::constructTextRun(const String& string, const Style::ComputedStyle& style, TextRunFlags flags)
-{
-    return constructTextRunFromString(String { string.isNull() ? emptyString() : string }, style, flags);
-}
-
-TextRun RenderBlock::constructTextRun(const AtomString& atomString, const Style::ComputedStyle& style, TextRunFlags flags)
-{
-    return constructTextRun(atomString.string(), style, flags);
-}
-
-TextRun RenderBlock::constructTextRun(const RenderText& text, const Style::ComputedStyle& style)
-{
-    return constructTextRun(text.stringView(), style);
-}
-
-TextRun RenderBlock::constructTextRun(const RenderText& text, unsigned offset, unsigned length, const Style::ComputedStyle& style)
-{
-    unsigned stop = offset + length;
-    ASSERT(stop <= text.text().length());
-    auto run = constructTextRun(text.stringView(offset, stop), style);
-    // Measure with the same direction and override as inline layout, see Layout::TextUtil::width().
-    if (auto direction = Layout::TextUtil::overridingDirection(text)) {
-        run.setDirection(*direction);
-        run.setDirectionalOverride(true);
-    }
-    return run;
-}
-
-TextRun RenderBlock::constructTextRun(std::span<const Latin1Character> characters, const Style::ComputedStyle& style)
-{
-    return constructTextRun(StringView { characters }, style);
-}
-
-TextRun RenderBlock::constructTextRun(std::span<const char16_t> characters, const Style::ComputedStyle& style)
-{
-    return constructTextRun(StringView { characters }, style);
-}
-
 bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() const
 {
     // Whether a percentage or stretch block-size on a descendant resolves to a definite value against this
@@ -2926,32 +2858,6 @@ LayoutSize RenderBlock::naturalSizeWithDefaultObjectSizeFallback() const
         height = LayoutUnit { fixedHeight->resolveZoom(style().usedZoomForLength()) };
 
     return { width, height };
-}
-
-String RenderBlock::updateSecurityDiscCharacters(const Style::ComputedStyle& style, String&& string)
-{
-#if !PLATFORM(COCOA)
-    UNUSED_PARAM(style);
-    return WTF::move(string);
-#else
-    if (style.textSecurity() == TextSecurity::None)
-        return WTF::move(string);
-    // This PUA character in the system font is used to render password field dots on Cocoa platforms.
-    constexpr char16_t textSecurityDiscPUACodePoint = 0xF79A;
-    GlyphData glyphData = style.fontCascade().glyphDataForCharacter(textSecurityDiscPUACodePoint, false);
-    RefPtr font = glyphData.font;
-    if (!glyphData.glyph || !font || !font->platformData().isSystemFont())
-        return WTF::move(string);
-
-    // See RenderText::setRenderedText()
-#if PLATFORM(IOS_FAMILY)
-    constexpr char16_t discCharacterToReplace = blackCircle;
-#else
-    constexpr char16_t discCharacterToReplace = bullet;
-#endif
-
-    return makeStringByReplacingAll(string, discCharacterToReplace, textSecurityDiscPUACodePoint);
-#endif
 }
 
 void RenderBlock::updateInFlowDescendantTransformsAfterLayout()

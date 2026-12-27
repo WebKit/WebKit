@@ -77,6 +77,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
 #include "TextPainter.h"
+#include "TextUtil.h"
 #include <wtf/NativePromise.h>
 #include <wtf/ScopedLambda.h>
 #include <wtf/StackStats.h>
@@ -270,7 +271,7 @@ ImageSizeChangeType RenderImage::setImageSizeForAltText(CachedImage* newImage /*
     if (auto alt = altText(); !alt.isEmpty()) {
         CheckedRef style = this->style();
         auto& font = style->fontCascade();
-        IntSize paddedTextSize(paddingWidth + std::min(ceilf(font.width(RenderBlock::constructTextRun(alt, style))), maxAltTextWidth), paddingHeight + std::min(font.metricsOfPrimaryFont().intHeight(), maxAltTextHeight));
+        IntSize paddedTextSize(paddingWidth + std::min(ceilf(font.width(Layout::TextUtil::textRunForMeasuring(alt, style))), maxAltTextWidth), paddingHeight + std::min(font.metricsOfPrimaryFont().intHeight(), maxAltTextHeight));
         imageSize = imageSize.expandedTo(paddedTextSize);
     }
 
@@ -821,7 +822,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
     CheckedRef fontMetrics = fontCascade.metricsOfPrimaryFont();
     auto isHorizontal = writingMode().isHorizontal();
     auto encodedDisplayString = protect(document())->displayStringModifiedByEncoding(altText);
-    auto textRun = RenderBlock::constructTextRun(encodedDisplayString, style, RespectDirection | RespectDirectionOverride);
+    auto textRun = Layout::TextUtil::textRunForPainting(encodedDisplayString, style);
     auto textWidth = LayoutUnit { fontCascade.width(textRun) };
 
     auto hasRoomForAltText = [&] {

@@ -49,14 +49,6 @@ enum CaretType { CursorCaret, DragCaret };
 enum class RelayoutChildren : bool { No, Yes };
 enum class FixedPositionObjectsOnly : bool { No, Yes };
 
-enum TextRunFlag {
-    DefaultTextRunFlags = 0,
-    RespectDirection = 1 << 0,
-    RespectDirectionOverride = 1 << 1
-};
-
-typedef unsigned TextRunFlags;
-
 class RenderBlock : public RenderBox {
     WTF_MAKE_TZONE_ALLOCATED(RenderBlock);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderBlock);
@@ -133,14 +125,6 @@ public:
     static bool establishesIndependentFormattingContext(const RenderBlock&, const Style::ComputedStyle&);
     bool createsNewFormattingContext() const;
     static bool createsNewFormattingContext(const RenderBlock&, const Style::ComputedStyle&);
-
-    static TextRun constructTextRun(StringView, const Style::ComputedStyle&, TextRunFlags = DefaultTextRunFlags);
-    static TextRun constructTextRun(const String&, const Style::ComputedStyle&, TextRunFlags = DefaultTextRunFlags);
-    static TextRun constructTextRun(const AtomString&, const Style::ComputedStyle&, TextRunFlags = DefaultTextRunFlags);
-    static TextRun constructTextRun(const RenderText&, const Style::ComputedStyle&);
-    static TextRun constructTextRun(const RenderText&, unsigned offset, unsigned length, const Style::ComputedStyle&);
-    static TextRun constructTextRun(std::span<const Latin1Character> characters, const Style::ComputedStyle&);
-    static TextRun constructTextRun(std::span<const char16_t> characters, const Style::ComputedStyle&);
 
     NODELETE LayoutUnit paginationStrut() const;
     void setPaginationStrut(LayoutUnit);
@@ -220,8 +204,6 @@ public:
 
     std::optional<LayoutUnit> availableLogicalHeightForPercentageComputation() const final;
     bool hasDefiniteLogicalHeightForPercentageResolutionFromStyle() const final;
-
-    static String updateSecurityDiscCharacters(const Style::ComputedStyle&, String&&);
 
     virtual bool hasLineIfEmpty() const;
 

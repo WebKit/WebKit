@@ -46,8 +46,8 @@ struct SpacingState;
 
 struct GlyphOverflow;
 class FontCascade;
-class RenderText;
 class TextRun;
+enum class TextSecurity : uint8_t;
 
 namespace Layout {
 
@@ -108,7 +108,6 @@ public:
     static bool containsStrongDirectionalityText(StringView);
 
     static std::optional<TextDirection> overridingDirection(const InlineTextBox&);
-    static std::optional<TextDirection> overridingDirection(const RenderText&);
 
     static AtomString ellipsisText();
     // For the <string> values of text-overflow and block-ellipsis.
@@ -116,7 +115,12 @@ public:
 
     static InlineLayoutUnit hyphenWidth(const Style::ComputedStyle&);
 
-    static TextRun textRunForShapingAcrossInlineBoxes(StringView, const Style::ComputedStyle&);
+    NODELETE static std::optional<char16_t> maskingCharacter(TextSecurity);
+    static String updateSecurityDiscCharacters(const Style::ComputedStyle&, String&&);
+
+    static TextRun textRunForShapingAcrossInlineBoxes(StringView text LIFETIME_BOUND, const Style::ComputedStyle&);
+    static TextRun textRunForMeasuring(StringView text LIFETIME_BOUND, const Style::ComputedStyle&);
+    static TextRun textRunForPainting(StringView text LIFETIME_BOUND, const Style::ComputedStyle&);
 
     static size_t firstUserPerceivedCharacterLength(const InlineTextItem&);
     static size_t firstUserPerceivedCharacterLength(const InlineTextBox&, size_t startPosition, size_t length);

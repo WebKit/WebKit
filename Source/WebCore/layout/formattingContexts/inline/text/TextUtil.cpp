@@ -38,9 +38,8 @@
 #include "Latin1TextIterator.h"
 #include "LayoutElementBox.h"
 #include "LayoutInlineTextBox.h"
-#include "RenderBox.h"
-#include "RenderText.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "StyleTabSize.h"
 #include "SurrogatePairAwareTextIterator.h"
 #include "TextRun.h"
 #include "TextSpacing.h"
@@ -61,34 +60,15 @@ InlineLayoutUnit TextUtil::singleSpaceWidth(const FontCascade& fontCascade, bool
     return width;
 }
 
-static std::optional<TextDirection> overridingDirectionFrom(auto ancestor, NOESCAPE const auto& isInlineBox, NOESCAPE const auto& parentOf)
+std::optional<TextDirection> TextUtil::overridingDirection(const InlineTextBox& inlineTextBox)
 {
     // Mirrors InlineItemsBuilder::buildBidiParagraph(): visual ordering, or else the closest ancestor with a unicode-bidi other than normal, decides.
-    for (; ancestor; ancestor = parentOf(*ancestor)) {
+    for (CheckedPtr ancestor = &inlineTextBox.parent();; ancestor = &ancestor->parent()) {
         CheckedRef style = ancestor->style();
-        if (isInlineBox(*ancestor) && (style->rtlOrdering() == Order::Visual || style->unicodeBidi() == UnicodeBidi::Normal))
+        if (ancestor->isInlineBox() && (style->rtlOrdering() == Order::Visual || style->unicodeBidi() == UnicodeBidi::Normal))
             continue;
         return isOverride(style->unicodeBidi()) || style->rtlOrdering() == Order::Visual ? std::optional { style->writingMode().bidiDirection() } : std::nullopt;
     }
-    return std::nullopt;
-}
-
-std::optional<TextDirection> TextUtil::overridingDirection(const InlineTextBox& inlineTextBox)
-{
-    return overridingDirectionFrom(CheckedPtr { &inlineTextBox.parent() }, [](const auto& box) {
-        return box.isInlineBox();
-    }, [](const auto& box) {
-        return &box.parent();
-    });
-}
-
-std::optional<TextDirection> TextUtil::overridingDirection(const RenderText& renderText)
-{
-    return overridingDirectionFrom(CheckedPtr { renderText.parent() }, [](const auto& renderer) {
-        return renderer.isInlineBox();
-    }, [](const auto& renderer) {
-        return renderer.parent();
-    });
 }
 
 InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontCascade& fontCascade, unsigned from, unsigned to, InlineLayoutUnit contentLogicalLeft, UseTrailingWhitespaceMeasuringOptimization useTrailingWhitespaceMeasuringOptimization, TextSpacing::SpacingState spacingState, GlyphOverflow* glyphOverflow)
@@ -775,7 +755,7 @@ InlineLayoutUnit TextUtil::hyphenWidth(const Style::ComputedStyle& style)
     return std::max(0.f, style.fontCascade().width(StringView { style.hyphenString() }));
 }
 
-TextRun TextUtil::textRunForShapingAcrossInlineBoxes(StringView text, const Style::ComputedStyle& style)
+TextRun TextUtil::textRunForShapingAcrossInlineBoxes(StringView text LIFETIME_BOUND, const Style::ComputedStyle& style)
 {
     return TextRun { text, {
         .direction = TextDirection::RTL,
@@ -788,6 +768,72 @@ TextRun TextUtil::textRunForShapingAcrossInlineBoxes(StringView text, const Styl
             .ignoresWordSpacing = true,
         },
     } };
+}
+
+std::optional<char16_t> TextUtil::maskingCharacter(TextSecurity textSecurity)
+{
+    switch (textSecurity) {
+    case TextSecurity::None:
+        return std::nullopt;
+#if ENABLE(TEXT_SECURITY_ALWAYS_BLACK_CIRCLE)
+    // FIXME: Why this quirk on iOS?
+    case TextSecurity::Circle:
+    case TextSecurity::Disc:
+    case TextSecurity::Square:
+        return blackCircle;
+#else
+    // These match the list markers in counterStyles.css.
+    case TextSecurity::Circle:
+        return whiteBullet;
+    case TextSecurity::Disc:
+        return bullet;
+    case TextSecurity::Square:
+        return blackSquare;
+#endif
+    }
+    ASSERT_NOT_REACHED();
+    return std::nullopt;
+}
+
+String TextUtil::updateSecurityDiscCharacters(const Style::ComputedStyle& style, String&& string)
+{
+#if HAVE(SYSTEM_FONT_TEXT_SECURITY_DISC)
+    if (style.textSecurity() == TextSecurity::None)
+        return WTF::move(string);
+    // This PUA character in the system font is used to render password field dots.
+    constexpr char16_t textSecurityDiscPUACodePoint = 0xF79A;
+    GlyphData glyphData = style.fontCascade().glyphDataForCharacter(textSecurityDiscPUACodePoint, false);
+    RefPtr font = glyphData.font;
+    if (!glyphData.glyph || !font || !font->platformData().isSystemFont())
+        return WTF::move(string);
+
+    return makeStringByReplacingAll(string, *maskingCharacter(TextSecurity::Disc), textSecurityDiscPUACodePoint);
+#else
+    UNUSED_PARAM(style);
+    return WTF::move(string);
+#endif
+}
+
+static TextRun makeTextRun(StringView text LIFETIME_BOUND, const Style::ComputedStyle& style, TextDirection direction, bool directionalOverride)
+{
+    // This replacement doesn't affect string indices. We're replacing a single Unicode code unit with another Unicode code unit.
+    return TextRun { TextUtil::updateSecurityDiscCharacters(style, text.toStringWithoutCopying()), {
+        .direction = direction,
+        .directionalOverride = directionalOverride,
+        .spacing = {
+            .tabSize = style.collapseWhiteSpace() ? std::nullopt : std::make_optional(Style::toPlatform(style.tabSize(), style.usedZoomForLength())),
+        },
+    } };
+}
+
+TextRun TextUtil::textRunForMeasuring(StringView text LIFETIME_BOUND, const Style::ComputedStyle& style)
+{
+    return makeTextRun(text, style, TextDirection::LTR, style.rtlOrdering() == Order::Visual);
+}
+
+TextRun TextUtil::textRunForPainting(StringView text LIFETIME_BOUND, const Style::ComputedStyle& style)
+{
+    return makeTextRun(text, style, style.writingMode().bidiDirection(), style.rtlOrdering() == Order::Visual || isOverride(style.unicodeBidi()));
 }
 
 NODELETE static bool isASCIIHangableQuote(char32_t character)

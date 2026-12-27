@@ -30,9 +30,10 @@
 #include "EventNames.h"
 #include "FontCascade.h"
 #include "KeyboardEvent.h"
-#include "RenderBlock.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
+#include "TextRun.h"
+#include "TextUtil.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/TextBreakIterator.h>
@@ -56,7 +57,7 @@ void DateTimeSymbolicFieldElement::adjustMinInlineSize(Style::ComputedStyle& sty
 
     float inlineSize = 0;
     for (auto& symbol : m_symbols) {
-        auto textRun = RenderBlock::constructTextRun(symbol, style);
+        auto textRun = Layout::TextUtil::textRunForMeasuring(symbol, style);
         inlineSize = std::max(inlineSize, font.width(textRun));
     }
     style.setLogicalMinWidth(Style::MinimumSize::Fixed { inlineSize / style.usedZoomForLength().value });

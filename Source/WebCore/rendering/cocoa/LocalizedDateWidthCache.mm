@@ -27,9 +27,9 @@
 #import "LocalizedDateWidthCache.h"
 
 #import "LocalizedDateCache.h"
-#import "RenderBlock.h"
 #import "StyleComputedStyle+GettersInlines.h"
 #import "TextRun.h"
+#import "TextUtil.h"
 #import <CoreFoundation/CFNotificationCenter.h>
 #import <wtf/cf/NotificationCenterCF.h>
 
@@ -68,7 +68,7 @@ float LocalizedDateWidthCache::estimatedMaximumWidthForDateType(DateComponentsTy
     }
 
     float estimatedMaximum = localizedDateCache().estimateMaximumWidth(type, [style = CheckedRef { style }](StringView string) {
-        return style->fontCascade().width(RenderBlock::constructTextRun(string, style));
+        return style->fontCascade().width(Layout::TextUtil::textRunForMeasuring(string, style));
     });
     m_maxWidthMap.set(type, estimatedMaximum);
     return estimatedMaximum;

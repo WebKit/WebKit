@@ -43,6 +43,7 @@
 #include "RenderTreeUpdaterElementState.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "TextRun.h"
+#include "TextUtil.h"
 #include <math.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -86,7 +87,7 @@ void RenderMenuList::updateOptionsWidth()
         auto transformed = applyTextTransform(style, label);
         if (transformed.isEmpty())
             return 0;
-        auto run = RenderBlock::constructTextRun(transformed, style);
+        auto run = Layout::TextUtil::textRunForMeasuring(transformed, style);
         return style->fontCascade().width(run);
     };
 

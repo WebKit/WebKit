@@ -55,6 +55,7 @@
 #include "RenderTheme.h"
 #include "Scrollbar.h"
 #include "TextRun.h"
+#include "TextUtil.h"
 #include "UnicodeBidi.h"
 #include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
@@ -267,7 +268,7 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
         const String& displayedFilename = control->fileTextValue();
         CheckedRef style = control->style();
         auto& font = style->fontCascade();
-        TextRun textRun = RenderBlock::constructTextRun(displayedFilename, style, RespectDirection | RespectDirectionOverride);
+        auto textRun = Layout::TextUtil::textRunForPainting(displayedFilename, style);
 #if PLATFORM(COCOA)
         int iconLogicalHeight = RenderFileUploadControl::nodeLogicalHeight(control->uploadButton());
         int iconLogicalWidth = iconLogicalHeight;

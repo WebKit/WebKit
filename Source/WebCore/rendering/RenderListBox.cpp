@@ -68,6 +68,7 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleResolver.h"
 #include "StyleTreeResolver.h"
+#include "TextUtil.h"
 #include "WheelEventTestMonitor.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <math.h>
@@ -141,7 +142,7 @@ void RenderListBox::updateOptionsWidth()
         }
         auto& font = isGroupLabel ? *boldFont : style->fontCascade();
         text = applyTextTransform(style, text);
-        auto textRun = constructTextRun(text, style);
+        auto textRun = Layout::TextUtil::textRunForMeasuring(text, style);
         logicalWidth = std::max(logicalWidth, font.width(textRun));
     }
     // FIXME: Is ceiling right here, or should we be doing some kind of rounding instead?

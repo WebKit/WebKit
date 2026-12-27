@@ -33,8 +33,9 @@
 #include "KeyboardEvent.h"
 #include "PathOperation.h"
 #include "PlatformLocale.h"
-#include "RenderBlock.h"
 #include "StyleComputedStyle+SettersInlines.h"
+#include "TextRun.h"
+#include "TextUtil.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringToIntegerConversion.h>
@@ -78,7 +79,7 @@ void DateTimeNumericFieldElement::adjustMinInlineSize(Style::ComputedStyle& styl
     float inlineSize = 0;
     for (char c = '0'; c <= '9'; ++c) {
         auto numberString = locale->convertToLocalizedNumber(makeString(pad(c, length, makeString(c))));
-        auto textRun = RenderBlock::constructTextRun(numberString, style);
+        auto textRun = Layout::TextUtil::textRunForMeasuring(numberString, style);
         inlineSize = std::max(inlineSize, font.width(textRun));
     }
 

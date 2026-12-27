@@ -137,7 +137,7 @@ static std::unique_ptr<Layout::InlineTextBox::CombinedText> computeCombinedText(
         glyphOverflow.left = glyphOverflow.top = glyphOverflow.right = glyphOverflow.bottom = 0;
         if (content.length() == 1 && content[0] == space)
             return font.widthOfSpaceString();
-        auto run = RenderBlock::constructTextRun(content, style);
+        auto run = Layout::TextUtil::textRunForMeasuring(content, style);
         run.setCharacterScanForCodePath(!textRenderer.canUseSimpleFontCodePath());
         return font.width(run, &glyphOverflow);
     };
@@ -200,7 +200,7 @@ void updateContent(RenderText& textRenderer)
     CheckedRef style = textRenderer.style();
     auto content = textRenderer.text();
     if (style->textSecurity() != TextSecurity::None)
-        content = RenderBlock::updateSecurityDiscCharacters(style, WTF::move(content));
+        content = Layout::TextUtil::updateSecurityDiscCharacters(style, WTF::move(content));
 
     using ContentCharacteristic = Layout::InlineTextBox::ContentCharacteristic;
     auto contentCharacteristics = EnumSet<ContentCharacteristic> { };

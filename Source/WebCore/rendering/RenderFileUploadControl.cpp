@@ -36,6 +36,7 @@
 #include "StringTruncator.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TextRun.h"
+#include "TextUtil.h"
 #include <math.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -93,12 +94,11 @@ std::pair<LayoutUnit, LayoutUnit> RenderFileUploadControl::computeIntrinsicLogic
     const String characterAsString = span(character);
     CheckedRef style = this->style();
     auto& font = style->fontCascade();
-    // FIXME: Remove the need for this const_cast by making constructTextRun take a const RenderObject*.
-    auto characterTextRun = constructTextRun(characterAsString, style);
+    auto characterTextRun = Layout::TextUtil::textRunForMeasuring(characterAsString, style);
     float minDefaultLabelWidth = defaultWidthNumChars * font.width(characterTextRun);
 
     const String label = theme().fileListDefaultLabel(inputElement().multiple());
-    auto labelTextRun = constructTextRun(label, style);
+    auto labelTextRun = Layout::TextUtil::textRunForMeasuring(label, style);
     float defaultLabelWidth = font.width(labelTextRun);
     if (RefPtr button = uploadButton()) {
         if (CheckedPtr buttonRenderer = dynamicDowncast<RenderBox>(button->renderer()))
