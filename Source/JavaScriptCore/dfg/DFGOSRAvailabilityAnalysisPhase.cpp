@@ -28,6 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
+#include "DFGBlockSet.h"
 #include "DFGMayExit.h"
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
@@ -82,12 +83,48 @@ public:
             dataLogLn("");
         };
 
+        BlockSet headWasMerged;
+        auto mergeIntoHead = [&](BasicBlock* block, const AvailabilityMap& incoming) {
+            // The root has no predecessors, and every other head is still clear at its first merge.
+            ASSERT(block != root);
+            bool isFirstMerge = headWasMerged.add(block);
+
+            AvailabilityMap& head = availabilityAtHead(block);
+            const CodeOrigin& origin = block->at(0)->origin.forExit;
+            if (!head.m_heap.isEmpty() || !incoming.m_heap.isEmpty()) {
+                head.merge(incoming);
+                head.pruneByLiveness(m_graph, origin);
+                return;
+            }
+
+#if ASSERT_ENABLED
+            AvailabilityMap expected = head;
+            expected.merge(incoming);
+            expected.pruneByLiveness(m_graph, origin);
+#endif
+
+            // Without heap entries, pruneByLiveness() would only make the operands that are not live in bytecode
+            // unavailable. Those are the same for every merge, so set them once and merge just the live ones.
+            if (isFirstMerge)
+                head.m_locals.fill(Availability::unavailable());
+            m_graph.forAllLiveInBytecode(origin, [&](Operand operand) {
+                size_t index = head.m_locals.operandIndex(operand);
+                Availability availability = incoming.m_locals[index];
+                head.m_locals[index] = isFirstMerge ? availability : availability.merge(head.m_locals[index]);
+            });
+            ASSERT(head == expected);
+        };
+
         LocalOSRAvailabilityCalculator calculator(m_graph);
+        BlockSet tailIsCurrent;
         bool changed;
         do {
             changed = false;
             
             for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
+                if (!tailIsCurrent.add(block))
+                    continue;
+
                 if (verbose) {
                     dataLogLn("Before changing Block #", block->index());
                     dumpAvailability(block);
@@ -116,13 +153,8 @@ public:
 
                 for (unsigned successorIndex = block->numSuccessors(); successorIndex--;) {
                     BasicBlock* successor = block->successor(successorIndex);
-                    availabilityAtHead(successor).merge(calculator.m_availability);
-                }
-
-                for (unsigned successorIndex = block->numSuccessors(); successorIndex--;) {
-                    BasicBlock* successor = block->successor(successorIndex);
-                    availabilityAtHead(successor).pruneByLiveness(
-                        m_graph, successor->at(0)->origin.forExit);
+                    mergeIntoHead(successor, calculator.m_availability);
+                    tailIsCurrent.remove(successor);
                     if (verbose) {
                         dataLogLn("After pruning Block #", successor->index());
                         dumpAvailability(successor);
