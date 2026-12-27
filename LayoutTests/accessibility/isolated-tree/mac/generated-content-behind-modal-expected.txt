@@ -1,0 +1,10 @@
+This test ensures generated content behind a modal dialog, like the quotes of a q element, can't be reached.
+
+PASS: reachesGeneratedContent() === true
+PASS: reachesGeneratedContent() === false
+PASS: reachesGeneratedContent() === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Ada said hello and left.
