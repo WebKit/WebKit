@@ -35,7 +35,8 @@ namespace JSC {
 enum class DestructionMode : uint8_t {
     DoesNotNeedDestruction,
     NeedsDestruction,
-    MayNeedDestruction,
+    NeedsDestructionCanBeConcurrent,
+    MayNeedDestructionCanBeConcurrent,
 };
 
 using enum DestructionMode;

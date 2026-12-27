@@ -38,11 +38,14 @@ void printInternal(PrintStream& out, DestructionMode mode)
     case NeedsDestruction:
         out.print("NeedsDestruction");
         return;
+    case NeedsDestructionCanBeConcurrent:
+        out.print("NeedsDestructionCanBeConcurrent");
+        return;
     case DoesNotNeedDestruction:
         out.print("DoesNotNeedDestruction");
         return;
-    case MayNeedDestruction:
-        out.print("MayNeedDestruction");
+    case MayNeedDestructionCanBeConcurrent:
+        out.print("MayNeedDestructionCanBeConcurrent");
         return;
     }
     

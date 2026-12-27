@@ -1,7 +1,7 @@
 /*
  *  Copyright (C) 1999-2001 Harri Porten (porten@kde.org)
  *  Copyright (C) 2001 Peter Kelly (pmk@post.com)
- *  Copyright (C) 2003-2023 Apple Inc. All rights reserved.
+ *  Copyright (C) 2003-2023, 2026 Apple Inc. All rights reserved.
  *
  *  This library is free software; you can redistribute it and/or
  *  modify it under the terms of the GNU Library General Public
@@ -113,7 +113,7 @@ public:
     static constexpr unsigned StructureFlags = Base::StructureFlags | OverridesGetOwnPropertySlot | InterceptsGetOwnPropertySlotByIndexEvenWhenLengthIsNotZero | StructureIsImmortal | OverridesPut;
     static constexpr uint8_t numberOfLowerTierPreciseCells = 0;
 
-    static constexpr DestructionMode needsDestruction = NeedsDestruction;
+    static constexpr DestructionMode needsDestruction = NeedsDestructionCanBeConcurrent;
     static void destroy(JSCell*);
 
     // We specialize the string subspace to get the fastest possible sweep. This wouldn't be
@@ -367,7 +367,7 @@ class JSRopeString final : public JSString {
     friend class RegExpObject;
     friend class RegExpSubstringGlobalAtomCache;
 public:
-    static constexpr DestructionMode needsDestruction = MayNeedDestruction;
+    static constexpr DestructionMode needsDestruction = MayNeedDestructionCanBeConcurrent;
     static constexpr uint8_t numberOfLowerTierPreciseCells = 0;
     static void destroy(JSCell*);
 

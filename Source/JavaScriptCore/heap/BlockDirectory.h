@@ -106,7 +106,7 @@ public:
 #endif
 
     // HeapCell::notifyNeedsDestruction() may set a block's destructible bit without holding exclusive access.
-    // It's only used in MayNeedDestruction subspaces, where the owner clears the bit only when it sweeps an
+    // It's only used in MayNeedDestructionCanBeConcurrent subspaces, where the owner clears the bit only when it sweeps an
     // empty block. A cell being notified is live, so its block isn't empty and the two can't race.
     void assertMayNotifyNeedsDestruction() const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { }
 

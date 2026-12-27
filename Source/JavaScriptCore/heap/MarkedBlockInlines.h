@@ -230,7 +230,7 @@ inline bool MarkedBlock::Handle::areMarksStaleForSweep()
 //     destructionMode = DoesNotNeedDestruction
 //         marksMode = MarksNotStale (3)
 //         marksMode = MarksStale (4)
-//     destructionMode = NeedsDestruction
+//     destructionMode = NeedsDestruction || NeedsDestructionCanBeConcurrent
 //         marksMode = MarksNotStale (5)
 //         marksMode = MarksStale (6)
 //
@@ -290,7 +290,7 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
         m_directory->setIsEmpty(this, sweepMode != SweepToFreeList && isEmpty);
         ASSERT_IMPLIES(destructionMode == BlockHasDestructors, m_directory->isDestructible(this));
         if (destructionMode == BlockHasDestructors) {
-            bool mayStillNeedDestruction = m_attributes.destruction == DestructionMode::MayNeedDestruction && !isEmpty;
+            bool mayStillNeedDestruction = m_attributes.destruction == DestructionMode::MayNeedDestructionCanBeConcurrent && !isEmpty;
             if (!mayStillNeedDestruction)
                 m_directory->setIsDestructible(this, false);
         }

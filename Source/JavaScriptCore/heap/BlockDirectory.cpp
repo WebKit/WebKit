@@ -356,7 +356,8 @@ void BlockDirectory::endMarking()
     // vectors.
     
     switch (m_attributes.destruction) {
-    case NeedsDestruction: {
+    case NeedsDestruction:
+    case NeedsDestructionCanBeConcurrent: {
         // Already-swept empty blocks must keep destructible clear because empty-block sweeps do not
         // zap cells and would otherwise run destructors a second time. This saves reading all the
         // dead cells when sweeping to a free list later.
@@ -365,7 +366,7 @@ void BlockDirectory::endMarking()
         break;
     }
 
-    case MayNeedDestruction: {
+    case MayNeedDestructionCanBeConcurrent: {
         // When this destruction mode is specified, each cell notifies whether this MarkedBlock needs destructor runs conservatively.
         // The bit will be set from the mutator and we use this bit to decide whether we run a destructor.
         // Until we clear the MarkedBlock completely, once this bit is set, this bit is stickily set to the MarkedBlock.
