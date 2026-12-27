@@ -1,0 +1,39 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; position: absolute; top: 10px; width: 300px; background: lightgray; }
+.box { background: lightblue; border: 3px solid blue; padding: 0 5px; margin: 0 0 4px; }
+.leaf { height: 4px; background: orange; }
+</style>
+<div class="root" style="left: 10px">
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 120px"></div><div class="leaf" style="width: 80px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 120px; margin: 0 10px"></div></div>
+  <div class="box" style="width: fit-content"><div class="box" style="width: max-content"><div class="leaf" style="width: 150px"></div></div></div>
+  <div class="box" style="width: max-content"><div style="width: 50%; border-bottom: 2px solid green"><div class="leaf" style="width: 100px"></div></div></div>
+  <div class="box" style="width: max-content"><div style="width: 30px; min-width: max-content"><div class="leaf" style="width: 70px"></div></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; max-width: 60px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 50px; min-width: 90px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; margin-left: -20px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; margin: 0 auto"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; margin: 0 10%"></div></div>
+  <div class="box" style="width: max-content"><div style="contain: inline-size; contain-intrinsic-inline-size: 70px; border-bottom: 2px solid green"><div class="leaf" style="width: 200px"></div></div></div>
+  <div class="box" style="width: max-content"><div style="contain: inline-size"><div class="leaf" style="width: 200px"></div></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: calc(100px + 10%)"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; max-width: 50%"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; box-sizing: border-box; padding: 0 60px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; padding: 0 10%"></div></div>
+  <div class="box" style="width: max-content"><div style="margin: 0 -30px"><div class="leaf" style="width: 100px"></div></div></div>
+  <div class="box" style="width: max-content"><div style="aspect-ratio: 2"><div class="leaf" style="width: 90px"></div></div></div>
+  <div class="box" style="width: max-content"><div style="border-left: 7px solid green; padding-right: 9px"><div class="leaf" style="width: 50px"></div></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 50px; zoom: 2"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: max-content; max-width: 40px; padding: 0 4px"></div></div>
+  <div class="box" style="width: max-content"><div><div class="leaf" id="margin" style="width: 100px"></div></div></div>
+  <div class="box" style="width: max-content"><div id="padding"><div class="leaf" style="width: 100px"></div></div></div>
+</div>
+<div class="root" style="left: 450px">
+  <div class="box" style="width: max-content"><div style="aspect-ratio: 2; min-height: 50px; background: green"></div></div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("margin").style.marginLeft = "40px";
+document.getElementById("padding").style.paddingRight = "25px";
+</script>

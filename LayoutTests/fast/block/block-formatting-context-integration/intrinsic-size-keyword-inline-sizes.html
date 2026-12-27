@@ -1,0 +1,37 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; position: absolute; top: 10px; width: 300px; background: lightgray; }
+.box { background: lightblue; border: 3px solid blue; padding: 0 5px; margin: 0 0 4px; }
+.leaf { height: 4px; background: orange; }
+</style>
+<div class="root" style="left: 10px">
+  <div class="box" style="width: min-content"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: fit-content"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: fit-content"><div class="leaf" style="width: 400px"></div></div>
+  <div class="box" style="width: fit-content; margin: 0 auto 4px"><div class="leaf" style="width: 100px"></div></div>
+  <div class="box" style="width: max-content; margin-left: auto"><div class="leaf" style="width: 100px"></div></div>
+  <div class="box" style="width: max-content; box-sizing: border-box; padding: 0 20px"><div class="leaf" style="width: 100px"></div></div>
+  <div class="box" style="max-width: min-content"><div class="leaf" style="width: 110px"></div></div>
+  <div class="box" style="width: 40px; min-width: max-content"><div class="leaf" style="width: 90px"></div></div>
+  <div class="box" style="width: 500px; max-width: fit-content"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="min-width: max-content; max-width: 50px"><div class="leaf" style="width: 100px"></div></div>
+  <div class="box" style="width: max-content; max-width: 70px"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: min-content; min-width: 200px"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: fit-content; margin-left: 10%"><div class="leaf" style="width: 400px"></div></div>
+  <div class="box" style="width: max-content; padding: 0 12px"></div>
+  <div class="box" style="width: max-content; aspect-ratio: 4"><div class="leaf" style="width: 80px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" id="growing" style="width: 100px"></div></div>
+  <div class="box" style="width: max-content"><div class="leaf" id="shrinking" style="width: 200px"></div></div>
+  <div class="box" id="keyword"><div class="leaf" style="width: 100px"></div></div>
+</div>
+<div class="root" style="left: 450px; direction: rtl">
+  <div class="box" style="width: max-content"><div class="leaf" style="width: 100px; margin-left: 20px"></div></div>
+  <div class="box" style="width: fit-content; margin-right: auto"><div class="leaf" style="width: 100px"></div></div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("growing").style.width = "150px";
+document.getElementById("shrinking").style.width = "60px";
+document.getElementById("keyword").style.width = "fit-content";
+</script>

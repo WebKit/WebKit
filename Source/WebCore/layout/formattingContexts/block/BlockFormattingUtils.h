@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/FormattingConstraints.h>
 #include <WebCore/LayoutUnit.h>
 #include <WebCore/WritingMode.h>
 #include <optional>
@@ -50,8 +51,11 @@ public:
         LayoutUnit marginStart;
         LayoutUnit marginEnd;
     };
-    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4) and the ones a preferred aspect ratio transfers from min/max-height.
-    static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, const Style::ComputedStyle& containingBlockStyle);
+    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4) and the ones a preferred aspect ratio transfers from min/max-height. Needs the intrinsic inline sizes when inlineSizeUsesIntrinsicSizing().
+    static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, const Style::ComputedStyle& containingBlockStyle, std::optional<IntrinsicWidthConstraints> intrinsicInlineSizes);
+    static bool inlineSizeUsesIntrinsicSizing(const RenderBox&, WritingMode);
+    // The outer min-content and max-content contributions of a box (css-sizing-3 §5.2) from its intrinsic inline sizes and its border and padding, where percentages are cyclic (§5.2.1).
+    static IntrinsicWidthConstraints intrinsicInlineSizeContributions(const RenderBox&, IntrinsicWidthConstraints intrinsicInlineSizes, LayoutUnit borderAndPaddingInlineSize, WritingMode);
     // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7), or the block size a preferred aspect ratio gives the inline size. The geometry has the border, padding and inline size. Without the max-content block size, before the content is laid out, min-content, max-content and fit-content minimum and maximum block sizes and the automatic minimum of an aspect ratio do not apply.
     static LayoutUnit borderBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode);
     static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent&);

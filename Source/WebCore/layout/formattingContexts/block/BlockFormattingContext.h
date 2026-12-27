@@ -101,6 +101,7 @@ private:
     ConstraintsForBlockContent computeConstraintsForContent(const BoxState&, const ConstraintsForBlockContent&) const;
     BoxGeometry computeBorderAndPadding(const RenderBox&, LayoutUnit containingBlockInlineSize) const;
     void computeInlineSizeAndMargins(const RenderBox&, const ConstraintsForBlockContent&, const Style::ComputedStyle& parentStyle, BoxGeometry&) const;
+    IntrinsicWidthConstraints computeIntrinsicInlineSizes(const RenderBlockFlow&) const;
     void computeBlockSize(const RenderBox&, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent&, BoxGeometry&) const;
 
     const RenderBlockFlow& root() const { return m_root; }
