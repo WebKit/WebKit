@@ -604,6 +604,8 @@ VM::~VM()
     m_isInService = false;
     WTF::storeStoreFence();
 
+    heap.stopConcurrentSweeper();
+
     if (m_hasSideData)
         sideDataRepository().deleteAll(this);
 

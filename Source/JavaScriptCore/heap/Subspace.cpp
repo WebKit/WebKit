@@ -59,6 +59,11 @@ void Subspace::finishSweep(MarkedBlock::Handle& block, FreeList* freeList)
     m_heapCellType->finishSweep(block, freeList);
 }
 
+void Subspace::finishSweepConcurrently(MarkedBlock::Handle& block, MarkedBlock::Handle::EmptyMode emptyMode)
+{
+    m_heapCellType->finishSweepConcurrently(block, emptyMode);
+}
+
 void Subspace::destroy(VM& vm, JSCell* cell)
 {
     m_heapCellType->destroy(vm, cell);
@@ -109,7 +114,7 @@ Ref<SharedTask<MarkedBlock::Handle*()>> Subspace::parallelNotEmptyMarkedBlockSou
         });
 }
 
-void Subspace::sweepBlocks()
+void Subspace::sweepBlocksSynchronously()
 {
     forEachDirectory(
         [&] (BlockDirectory& directory) {

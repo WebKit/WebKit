@@ -52,7 +52,6 @@ void LocalAllocator::reset()
     m_freeList.clear();
     m_currentBlock = nullptr;
     m_lastActiveBlock = nullptr;
-    m_allocationCursor = 0;
 }
 
 bool LocalAllocator::isFreeListedCell(const void* target) const
@@ -101,6 +100,8 @@ void LocalAllocator::stopAllocating(MarkedBlock::Handle::StopAllocatingMode mode
     }
     
     m_currentBlock->stopAllocating(m_freeList, mode);
+    m_directory->assertMayAccessBitsUnlocked();
+    ASSERT(m_directory->isAvailable(m_currentBlock));
     m_lastActiveBlock = m_currentBlock;
     m_currentBlock = nullptr;
     m_freeList.clear();
@@ -111,9 +112,12 @@ void LocalAllocator::resumeAllocating()
     if (!m_lastActiveBlock)
         return;
 
+    m_directory->assertMayAccessBitsUnlocked();
+    ASSERT(m_directory->isAvailable(m_lastActiveBlock));
     m_lastActiveBlock->resumeAllocating(m_freeList);
     m_currentBlock = m_lastActiveBlock;
     m_lastActiveBlock = nullptr;
+    ASSERT(!m_directory->isAvailable(m_currentBlock));
 }
 
 void LocalAllocator::prepareForAllocation()
@@ -205,7 +209,7 @@ void* LocalAllocator::tryAllocateWithoutCollecting(size_t cellSize)
     ASSERT(m_freeList.allocationWillFail());
     
     for (;;) {
-        MarkedBlock::Handle* block = m_directory->findBlockForAllocation(*this);
+        MarkedBlock::Handle* block = m_directory->findBlockForAllocation();
         if (!block)
             break;
 
@@ -218,7 +222,7 @@ void* LocalAllocator::tryAllocateWithoutCollecting(size_t cellSize)
         if (MarkedBlock::Handle* block = allocator->findEmptyBlockToSteal()) {
             RELEASE_ASSERT(block->alignedMemoryAllocator() == allocator);
 
-            block->sweep(nullptr);
+            block->sweepWeakSetIfNeeded();
             // A block must own no WeakBlock before it changes cell size and owner: a survivor would
             // go on reading mark bits for cells that no longer exist at those addresses. Sweeping an
             // empty block leaves it that way, since every handle in it is reaped dead and finalized.
@@ -226,7 +230,7 @@ void* LocalAllocator::tryAllocateWithoutCollecting(size_t cellSize)
             RELEASE_ASSERT([&]() WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return !block->weakSet().head(); }());
             ASSERT(!block->weakSet().isOnList());
 
-            block->removeFromDirectory();
+            block->directory()->removeBlock(block, BlockDirectory::RemoveBlockMode::Reassign);
             m_directory->addBlock(block);
             return allocateIn(block, cellSize);
         }
@@ -246,15 +250,19 @@ void* LocalAllocator::tryAllocateIn(MarkedBlock::Handle* block, size_t cellSize)
 {
     ASSERT(block);
     ASSERT(!block->isFreeListed());
-    
+    ASSERT(!m_directory->isAvailable(block));
+
     block->sweep(&m_freeList);
-    
+
     // It's possible to stumble on a completely full block. Marking tries to retire these, but
     // that algorithm is racy and may forget to do it sometimes.
     if (m_freeList.allocationWillFail()) {
         ASSERT(block->isFreeListed());
         block->unsweepWithNoNewlyAllocated();
         ASSERT(!block->isFreeListed());
+        ASSERT(!m_directory->isEmpty(block));
+        ASSERT(!m_directory->isCanAllocate(block));
+        ASSERT(m_directory->isAvailable(block));
         return nullptr;
     }
     

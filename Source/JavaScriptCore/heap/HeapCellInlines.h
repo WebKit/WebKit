@@ -101,7 +101,7 @@ ALWAYS_INLINE void HeapCell::notifyNeedsDestruction() const
 {
     ASSERT(!isPreciseAllocation());
     ASSERT(destructionMode() == MayNeedDestructionCanBeConcurrent);
-    markedBlock().handle().noteNeedsDestruction();
+    markedBlock().noteNeedsDestruction();
 }
 
 } // namespace JSC

@@ -31,7 +31,7 @@ namespace JSC {
 
 // Empty-block sweeps do not zap cells so they stay read-only on payload cache lines. Blocks
 // swept while empty must therefore keep their destructible bit clear until reallocated, and
-// destructors (e.g. JSString::destroy) may avoid writing back to dead cells.
+// concurrent destructors (e.g. JSString::destroy) may avoid writing back to dead cells.
 enum class DestructionMode : uint8_t {
     DoesNotNeedDestruction,
     NeedsDestruction,
@@ -44,6 +44,11 @@ using enum DestructionMode;
 constexpr bool canDestroyConcurrently(DestructionMode mode)
 {
     return mode == NeedsDestructionCanBeConcurrent || mode == MayNeedDestructionCanBeConcurrent;
+}
+
+constexpr bool alwaysNeedsDestruction(DestructionMode mode)
+{
+    return mode == NeedsDestruction || mode == NeedsDestructionCanBeConcurrent;
 }
 
 } // namespace JSC

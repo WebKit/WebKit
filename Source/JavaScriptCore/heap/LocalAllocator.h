@@ -77,10 +77,6 @@ private:
     MarkedBlock::Handle* m_lastActiveBlock { nullptr };
     FreeList m_freeList;
     unsigned m_cellSize { 0 };
-    
-    // After you do something to a block based on one of these cursors, you clear the bit in the
-    // corresponding bitvector and leave the cursor where it was.
-    unsigned m_allocationCursor { 0 }; // Points to the next block that is a candidate for allocation.
 };
 
 inline constexpr ptrdiff_t LocalAllocator::offsetOfFreeList()

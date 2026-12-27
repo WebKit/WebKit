@@ -67,8 +67,8 @@ public:
     void resumeAllocating();
     NODELETE void beginMarkingForFullCollection();
     void endMarking();
-    NODELETE void snapshotUnsweptForEdenCollection();
-    NODELETE void snapshotUnsweptForFullCollection();
+    void snapshotUnsweptForEdenCollection();
+    void snapshotUnsweptForFullCollection();
     void sweepAll();
     void shrink();
     void assertNoUnswept();
@@ -86,14 +86,21 @@ public:
     RefPtr<SharedTask<MarkedBlock::Handle*()>> parallelNotEmptyBlockSource();
     
     void addBlock(MarkedBlock::Handle*);
-    enum class WillDeleteBlock : bool { No, Yes };
-    // If WillDeleteBlock::Yes is passed then the block will be left in an invalid state. We do this, however, to avoid potentially paging in / decompressing old blocks to update their handle just before freeing them.
-    void removeBlock(MarkedBlock::Handle*, WillDeleteBlock = WillDeleteBlock::No);
+    enum class RemoveBlockMode : bool {
+        // Leaves MarkedBlock::Header untouched; the caller must immediately add the block to another directory.
+        Reassign,
+        // Leaves the block in an invalid state to avoid potentially paging in / decompressing old
+        // blocks to update their handle just before freeing them.
+        Delete,
+    };
+    void removeBlock(MarkedBlock::Handle*, RemoveBlockMode);
 
 #if ASSERT_ENABLED
     JS_EXPORT_PRIVATE void assertMayAccessBitsUnlocked() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess);
+    JS_EXPORT_PRIVATE void assertSweeperIsSuspended() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess);
 #else
     ALWAYS_INLINE void assertMayAccessBitsUnlocked() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess) { }
+    ALWAYS_INLINE void assertSweeperIsSuspended() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess) { }
 #endif
 
     ALWAYS_INLINE void assertHasExclusiveAccess(const MarkedBlock::Handle* block) const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { ASSERT_UNUSED(block, !isAvailable(block)); }
@@ -159,6 +166,7 @@ public:
     // says the destructors have run.
     ALWAYS_INLINE auto stealableBits() const WTF_REQUIRES_SHARED_CAPABILITY(m_bulkBitAccess) { return emptyBitsView() & ~destructibleBitsView(); }
     ALWAYS_INLINE bool isStealable(Slot slot) const { return isEmpty(slot) && !isDestructible(slot); }
+    ALWAYS_INLINE bool isStealable(const MarkedBlock::Handle* block) const { return isStealable(slotFor(block)); }
 
     void clearBitsForRemovedBlock(Slot slot) WTF_REQUIRES_LOCK(m_blockOwnership)
     {
@@ -187,13 +195,23 @@ public:
 
     void releaseAndNoteIfStealable(Slot);
 
+    struct BlockToSweep {
+        MarkedBlock::Handle* handle { nullptr };
+        MarkedBlock::Handle::EmptyMode emptyMode { MarkedBlock::Handle::NotEmpty };
+        bool needsDestruction { false };
+        explicit operator bool() const { return !!handle; }
+    };
+
     inline MarkedBlock::Handle* findBlockToSweep();
-    MarkedBlock::Handle* findBlockToSweep(unsigned& unsweptCursor);
+    MarkedBlock::Handle* findBlockToSweep(VersionedField& unsweptCursor);
+    inline BlockToSweep findBlockToEagerlySweep();
+    BlockToSweep findBlockToEagerlySweep(VersionedField& unsweptCursor);
 
     // FIXME: rdar://139998916
     NODELETE MarkedBlock::Handle* findMarkedBlockHandleDebug(MarkedBlock*);
 
     void didFinishUsingBlock(MarkedBlock::Handle*);
+    void didFinishUsingUnstealableBlock(MarkedBlock::Handle*);
 
     Subspace* subspace() const { return m_subspace; }
     NODELETE MarkedSpace& markedSpace() const;
@@ -203,6 +221,10 @@ public:
 
     unsigned bitsCapacity() const { return m_bitsAndBlocks.capacity(); }
 
+    unsigned concurrentSweeperIndex() const { return m_concurrentSweeperIndex; }
+    void setConcurrentSweeperIndex(unsigned index) { m_concurrentSweeperIndex = index; }
+    bool canDestroyConcurrently() const { return JSC::canDestroyConcurrently(m_attributes.destruction); }
+
 private:
     friend class AlignedMemoryAllocator;
     friend class IsoCellSet;
@@ -210,15 +232,25 @@ private:
     friend class LocalSideAllocator;
     friend class MarkedBlock;
 
-    MarkedBlock::Handle* findBlockForAllocation(LocalAllocator&);
+#if ASSERT_ENABLED
+    void assertMaySweepConcurrently() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess);
+#else
+    ALWAYS_INLINE void assertMaySweepConcurrently() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess) { }
+#endif
+
+    MarkedBlock::Handle* findBlockForAllocation();
+    template<typename Result, typename Functor>
+    Result findUnsweptBlock(VersionedField&, NOESCAPE const Functor&) WTF_REQUIRES_SHARED_CAPABILITY(m_bulkBitAccess);
 
     MarkedBlock::Handle* tryAllocateBlock(Heap&);
 
+    unsigned m_concurrentSweeperIndex { 0 };
     unsigned m_cellSize;
     CellAttributes m_attributes;
     NO_UNIQUE_ADDRESS BlockDirectoryDetail::BlockOwnership m_blockOwnership;
     NO_UNIQUE_ADDRESS BlockDirectoryDetail::BulkBitAccess m_bulkBitAccess;
 
+    VersionedField m_allocationCursor { 0 };
     VersionedField m_emptyCursor { 0 };
 
     // FIXME: All of these should probably be references.
@@ -232,9 +264,14 @@ private:
     // BlockOwned bits.
     BitsAndBlocks m_bitsAndBlocks;
 
+    // Use a sentinel instead of m_bitsAndBlocks.numBlocks() so newly added blocks do not trigger
+    // concurrent sweeper demand.
+    static constexpr uint32_t noUnsweptBlocks = std::numeric_limits<uint32_t>::max();
+    static_assert(BitsAndBlocks::blockCapacityForSegmentCount(BitsAndBlocks::maxSegments) < noUnsweptBlocks);
+
     // Placed after m_bitsAndBlocks so the cold tail of m_bitsAndBlocks.m_spine separates sweeper writes from
     // mutator-hot fields and avoids false sharing.
-    VersionedField m_unsweptCursor { 0 };
+    VersionedField m_unsweptCursor { noUnsweptBlocks };
     BlockDirectory* m_nextDirectoryWithEmptyBlocks { nullptr };
     Atomic<bool> m_isOnEmptyBlocksList { false };
     Lock m_localAllocatorsLock;

@@ -22,6 +22,7 @@
 #include "MarkedSpace.h"
 
 #include "BlockDirectoryInlines.h"
+#include "ConcurrentSweeper.h"
 #include "HeapInlines.h"
 #include "IncrementalSweeper.h"
 #include "MarkedBlockInlines.h"
@@ -563,6 +564,7 @@ void MarkedSpace::didAllocateInBlock(MarkedBlock::Handle* block)
 void MarkedSpace::snapshotUnswept()
 {
     ASSERT(heap().isInPhase(CollectorPhase::End));
+
     if (heap().collectionScope() == CollectionScope::Eden) {
         forEachDirectory(
             [&] (BlockDirectory& directory) -> IterationStatus {
@@ -606,6 +608,11 @@ void MarkedSpace::addBlockDirectory(const AbstractLocker&, BlockDirectory* direc
     WTF::storeStoreFence();
 
     m_directories.append(std::mem_fn(&BlockDirectory::setNextDirectory), directory);
+
+    if (directory->canDestroyConcurrently()) {
+        if (ConcurrentSweeper* sweeper = heap().concurrentSweeper())
+            sweeper->addDirectoryToSweep(*directory);
+    }
 }
 
 } // namespace JSC

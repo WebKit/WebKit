@@ -34,6 +34,7 @@ IsoCellSet::IsoCellSet(IsoSubspace& subspace)
     : m_subspace(subspace)
 {
     ASSERT_WITH_MESSAGE(!subspace.isPreciseOnly(), "IsoSubspaces with precise-only allocations are not supported by IsoCellSet");
+    RELEASE_ASSERT_WITH_MESSAGE(!subspace.canDestroyConcurrently(), "IsoCellSets are not supported with concurrent sweeping");
     size_t size = subspace.m_directory.bitsCapacity();
     m_blocksWithBits.resize(size);
     m_bits.grow(size);
@@ -121,6 +122,8 @@ void IsoCellSet::didRemoveBlock(unsigned blockIndex)
 
 void IsoCellSet::sweepToFreeList(MarkedBlock::Handle* block)
 {
+    block->directory()->assertMayAccessBitsUnlocked();
+    block->blockHeader().m_lock.assertIsHeldWhen(block->space()->isMarking());
     RELEASE_ASSERT(!block->isAllocated());
     
     if (!m_blocksWithBits[block->index()])
@@ -137,7 +140,7 @@ void IsoCellSet::sweepToFreeList(MarkedBlock::Handle* block)
     
     if (block->block().hasAnyNewlyAllocated()) {
         // The newlyAllocated() bits are a superset of the marks() bits.
-        m_bits[block->index()]->concurrentFilter(block->block().newlyAllocated());
+        m_bits[block->index()]->concurrentFilter(block->blockHeader().m_newlyAllocated);
         return;
     }
 
@@ -148,7 +151,7 @@ void IsoCellSet::sweepToFreeList(MarkedBlock::Handle* block)
         return;
     }
     
-    m_bits[block->index()]->concurrentFilter(block->block().marks());
+    m_bits[block->index()]->concurrentFilter(block->blockHeader().m_marks);
 }
 
 } // namespace JSC

@@ -59,6 +59,12 @@ void HeapCellType::finishSweep(MarkedBlock::Handle& block, FreeList* freeList) c
     block.finishSweepKnowingHeapCellType(freeList, DefaultDestroyFunc());
 }
 
+void HeapCellType::finishSweepConcurrently(MarkedBlock::Handle& block, MarkedBlock::Handle::EmptyMode emptyMode) const
+{
+    block.finishSweepConcurrentlyKnowingHeapCellType(emptyMode, DefaultDestroyFunc());
+}
+
+
 void HeapCellType::destroy(VM& vm, JSCell* cell) const
 {
     DefaultDestroyFunc()(vm, cell);

@@ -27,13 +27,15 @@
 #include "MarkedBlock.h"
 
 #include "AlignedMemoryAllocator.h"
-#include "FreeListInlines.h"
+#include "FreeList.h"
+#include "IsoCellSetInlines.h"
 #include "JSCJSValueInlines.h"
 #include "MarkedBlockInlines.h"
 #include "SweepingScope.h"
 #include "VMManager.h"
 #include "WeakSetInlines.h"
 #include <wtf/CommaPrinter.h>
+#include <wtf/Scope.h>
 
 #if PLATFORM(COCOA)
 #include <wtf/cocoa/CrashReporter.h>
@@ -83,7 +85,7 @@ MarkedBlock::Handle::~Handle()
         if (!(balance % 10))
             dataLog("MarkedBlock Balance: ", balance, "\n");
     }
-    m_directory->removeBlock(this, BlockDirectory::WillDeleteBlock::Yes);
+    m_directory->removeBlock(this, BlockDirectory::RemoveBlockMode::Delete);
     m_block->~MarkedBlock();
     m_alignedMemoryAllocator->freeAlignedMemory(m_block);
     heap.didFreeBlock(blockSize);
@@ -92,20 +94,18 @@ MarkedBlock::Handle::~Handle()
 MarkedBlock::MarkedBlock(VM& vm, Handle& handle)
 {
     new (&header()) Header(vm, handle);
-    if (MarkedBlockInternal::verbose)
-        dataLog(RawPointer(this), ": Allocated.\n");
+    dataLogLnIf(MarkedBlockInternal::verbose, RawPointer(this), ": Allocated.");
 }
 
 MarkedBlock::~MarkedBlock()
 {
+    dataLogLnIf(MarkedBlockInternal::verbose, RawPointer(this), ": Deallocated.");
     header().~Header();
 }
 
 MarkedBlock::Header::Header(VM& vm, Handle& handle)
     : m_handle(handle)
     , m_vm(&vm)
-    , m_markingVersion(MarkedSpace::nullVersion)
-    , m_newlyAllocatedVersion(MarkedSpace::nullVersion)
 {
 }
 
@@ -113,34 +113,41 @@ MarkedBlock::Header::~Header() = default;
 
 void MarkedBlock::Handle::unsweepWithNoNewlyAllocated()
 {
+    dataLogLnIf(MarkedBlockInternal::verbose, RawPointer(this), "/", RawPointer(&blockHeader()), ": unsweepWithNoNewlyAllocated");
     RELEASE_ASSERT(m_isFreeListed);
     m_isFreeListed = false;
     m_directory->assertHasExclusiveAccess(this);
     ASSERT(!m_directory->isEmpty(this));
     ASSERT(!m_directory->isCanAllocate(this));
-    m_directory->didFinishUsingBlock(this);
+    m_directory->didFinishUsingUnstealableBlock(this);
 }
 
 void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatingMode mode)
 {
     Locker locker { blockHeader().m_lock };
     
-    if (MarkedBlockInternal::verbose)
-        dataLog(RawPointer(this), ": MarkedBlock::Handle::stopAllocating!\n");
+    dataLogLnIf(MarkedBlockInternal::verbose, RawPointer(this), "/", RawPointer(&blockHeader()), ": MarkedBlock::Handle::stopAllocating! Heap: (", space()->markingVersion(), ", ", space()->newlyAllocatedVersion(), ") Block: (", m_isFreeListed, ", ", blockHeader().m_newlyAllocatedVersion, ")");
     ASSERT(!m_directory->isAllocated(this));
+    ASSERT(!m_directory->isEmpty(this));
 
-    if (!isFreeListed()) {
+    if (!m_isFreeListed) {
         if (MarkedBlockInternal::verbose)
             dataLog("There ain't no newly allocated.\n");
-        // This means that we either didn't use this block at all for allocation since last GC,
-        // or someone had already done stopAllocating() before.
+        // This means that we either didn't use this block at all for allocation since last GC, we
+        // stopped right after consuming the last cell of the free list, or someone had already
+        // done stopAllocating() before.
         ASSERT(freeList.allocationWillFail());
+        directory()->didFinishUsingBlock(this);
         return;
     }
     
-    if (MarkedBlockInternal::verbose)
-        dataLog("Free list: ", freeList, "\n");
-    
+    if constexpr (MarkedBlockInternal::verbose) {
+        WTF::dataFile().atomically([&] (PrintStream& out) {
+            out.println(RawPointer(this), "/", RawPointer(&blockHeader()), ": Free list: ", freeList);
+            block().dumpBits(out);
+        });
+    }
+
     if (mode == StopAllocatingMode::ForGood) {
         // MarkedSpace::lastChanceToFinalize() runs next and clears the newly-allocated bitmap before
         // sweeping, so computing it here would be wasted work. The free list still has to be zapped:
@@ -155,14 +162,12 @@ void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatin
         return;
     }
 
-    // Roll back to a coherent state for Heap introspection. Cells newly
-    // allocated from our free list are not currently marked, so we need another
-    // way to tell what's live vs dead. 
-    
+    // Roll back to a coherent state for heap introspection. Cells newly allocated from our free list
+    // are not currently marked, so we need another way to tell what's live vs dead. Since we swept
+    // this cycle we know every cell not on the free list is live so we just update that information.
+    HeapVersion newlyAllocatedVersion = space()->newlyAllocatedVersion();
     blockHeader().m_newlyAllocated.clearAll();
-    blockHeader().m_newlyAllocatedVersion = heap()->objectSpace().newlyAllocatedVersion();
     blockHeader().m_newlyAllocated.setEachNthBit(m_atomsPerCell, m_startAtom, endAtom);
-
     bool needsZapping = m_attributes.destruction != DoesNotNeedDestruction;
     freeList.forEachInterval(
         [&](char* intervalStart, char* intervalEnd) {
@@ -174,25 +179,36 @@ void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatin
                         std::bit_cast<HeapCell*>(cell)->zap(HeapCell::StopAllocating);
                 }
             }
+            locker.assertIsHolding(blockHeader().m_lock);
             blockHeader().m_newlyAllocated.clearEachNthBit(m_atomsPerCell, block().candidateAtomNumber(intervalStart), block().candidateAtomNumber(intervalEnd));
         });
-    
+    blockHeader().m_newlyAllocatedVersion = newlyAllocatedVersion;
+
+    if constexpr (MarkedBlockInternal::verbose) {
+        WTF::dataFile().atomically([&] (PrintStream& out) {
+            out.println(RawPointer(this), "/", RawPointer(&blockHeader()), ": MarkedBlock::Handle::stopAllocating! now");
+            block().dumpBits(out);
+        });
+    }
+
     m_isFreeListed = false;
     directory()->didFinishUsingBlock(this);
 }
 
 void MarkedBlock::Handle::lastChanceToFinalize()
 {
-    m_directory->assertMayAccessBitsUnlocked();
-    // Nothing else can be holding this block at shutdown.
+    m_directory->assertSweeperIsSuspended();
     m_directory->acquireExclusiveAccessOrCrash(this);
     m_directory->setIsAllocated(this, false);
     m_weakSet.lastChanceToFinalize();
     if (m_directory->isEmpty(this) && !m_directory->isDestructible(this))
         return;
-    if (m_attributes.destruction != DoesNotNeedDestruction)
+    if (m_attributes.destruction != DoesNotNeedDestruction) {
         m_directory->setIsDestructible(this, true);
+        blockHeader().m_needsDestruction.storeRelaxed(true);
+    }
     m_directory->setIsUnswept(this, true);
+    blockHeader().assertConcurrentWriteAccess();
     blockHeader().m_marks.clearAll();
     block().clearHasAnyMarked();
     blockHeader().m_markingVersion = heap()->objectSpace().markingVersion();
@@ -204,27 +220,16 @@ void MarkedBlock::Handle::lastChanceToFinalize()
 void MarkedBlock::Handle::resumeAllocating(FreeList& freeList)
 {
     BlockDirectory* directory = this->directory();
-    directory->assertMayAccessBitsUnlocked();
+    directory->assertSweeperIsSuspended();
+    directory->acquireExclusiveAccessOrCrash(this);
+    dataLogLnIf(MarkedBlockInternal::verbose, RawPointer(this), "/", RawPointer(&blockHeader()), ": MarkedBlock::Handle::resumeAllocating! (", space()->markingVersion(), ", ", space()->newlyAllocatedVersion(), ")");
+
     {
         Locker locker { blockHeader().m_lock };
         
-        if (MarkedBlockInternal::verbose)
-            dataLog(RawPointer(this), ": MarkedBlock::Handle::resumeAllocating!\n");
-
-
         ASSERT(!directory->isAllocated(this));
         ASSERT(!isFreeListed());
-        
-        if (!block().hasAnyNewlyAllocated()) {
-            if (MarkedBlockInternal::verbose)
-                dataLog("There ain't no newly allocated.\n");
-            // This means we had already exhausted the block when we stopped allocation.
-            freeList.clear();
-            return;
-        }
     }
-
-    directory->acquireExclusiveAccessOrCrash(this);
 
     // Re-create our free list from before stopping allocation. Note that this may return an empty
     // freelist, in which case the block will still be Marked!
@@ -261,7 +266,8 @@ inline void MarkedBlock::setupTestForDumpInfoAndCrash()
         case 5: // Test already freed block (test this case with --useConcurrentGC=0)
             dataLogLn("Simulating freed MarkedBlock");
             space()->blocks().remove(this);
-            handle().removeFromDirectory();
+            if (auto* directory = handle().directory())
+                directory->removeBlock(&handle(), BlockDirectory::RemoveBlockMode::Delete);
             break;
         }
         *reinterpret_cast<uintptr_t*>(&header()) = 0;
@@ -278,6 +284,7 @@ inline void MarkedBlock::setupTestForDumpInfoAndCrash() { }
 // Resets the marks for this collection without losing the survivors they may still record.
 void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
 {
+    constexpr bool verbose = MarkedBlockInternal::verbose;
     ASSERT(vm().heap.objectSpace().isMarking());
     setupTestForDumpInfoAndCrash();
 
@@ -296,9 +303,9 @@ void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
     // bit while marking is in didConsumeFreeList(), which holds header().m_lock too.
     bool isAllocated = directory->isAllocated(handle);
 
+    HeapVersion newlyAllocatedVersion = space()->newlyAllocatedVersion();
     if (isAllocated || !staleMarksStillRecordSurvivors(markingVersion)) {
-        if (MarkedBlockInternal::verbose)
-            dataLog(RawPointer(this), ": Clearing marks without doing anything else.\n");
+        dataLogLnIf(verbose, RawPointer(handle), "/", RawPointer(this), ": MarkedBlock::resetStaleMarks! Clearing marks without doing anything else. (Marking: ", markingVersion, ", NA: ", newlyAllocatedVersion, ")");
         // When the block is full, its directory's allocated bit says every cell is live
         // until this collection's End, so the marks are not needed. Otherwise, the
         // block's marking version indicated that nothing in it was marked as of the last
@@ -309,13 +316,19 @@ void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
     } else {
         // The stale marks record the survivors, which must stay live: make sure
         // m_newlyAllocated holds them before the marks are cleared.
-        if (MarkedBlockInternal::verbose)
-            dataLog(RawPointer(this), ": Doing things.\n");
-        HeapVersion newlyAllocatedVersion = space()->newlyAllocatedVersion();
+        ASSERT(heap()->collectionScope() == CollectionScope::Full);
         if (header().m_newlyAllocatedVersion == newlyAllocatedVersion) {
             // stopAllocating() rebuilt m_newlyAllocated during this collection by setting
             // every cell not on the free list. Survivors are never on a free list, so
             // m_newlyAllocated already holds them.
+            if constexpr (verbose) {
+                WTF::dataFile().atomically([&] (PrintStream& out) {
+                    locker.assertIsHolding(header().m_lock);
+                    out.println(RawPointer(handle), "/", RawPointer(this), ": MarkedBlock::resetStaleMarks! newlyAllocated version (", header().m_newlyAllocatedVersion, ") up to date.");
+                    dumpBits(out);
+                    out.println();
+                });
+            }
             ASSERT(header().m_newlyAllocated.subsumes(header().m_marks));
             header().m_marks.clearAll();
         } else {
@@ -326,10 +339,20 @@ void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
             // m_newlyAllocated to include both the survivors and the cells allocated from
             // the free list. Either way, move the survivors into m_newlyAllocated, which
             // isLive() consults for the rest of this collection.
+            if constexpr (verbose) {
+                WTF::dataFile().atomically([&] (PrintStream& out) {
+                    locker.assertIsHolding(header().m_lock);
+                    out.println(RawPointer(handle), "/", RawPointer(this), ": MarkedBlock::resetStaleMarks! newlyAllocated version (", newlyAllocatedVersion, ", ", header().m_newlyAllocatedVersion, ") stale, setting.");
+                    dumpBits(out);
+                    out.println();
+                });
+            }
             header().m_newlyAllocated.setAndClear(header().m_marks);
-            header().m_newlyAllocatedVersion = newlyAllocatedVersion;
         }
+        header().m_newlyAllocatedVersion = newlyAllocatedVersion;
     }
+
+    ASSERT(header().m_marks.isEmpty());
     clearHasAnyMarked();
     // Store the new version last, so that a racing reader never pairs it with the old bits.
     WTF::storeStoreFence();
@@ -340,32 +363,42 @@ void MarkedBlock::resetStaleMarks(HeapVersion markingVersion, HeapCell* cell)
 }
 
 // Called when the heap's newly-allocated version is about to wrap, at a collection's End,
-// when these bits are retired anyway. Clears them and sets the version to nullVersion, so
+// when these bits are retired anyway. Clears them and sets the version to nullHeapVersion, so
 // they can never look current by accident.
 void MarkedBlock::resetNewlyAllocatedForVersionWrap()
 {
+    header().assertConcurrentWriteAccess();
     header().m_newlyAllocated.clearAll();
-    header().m_newlyAllocatedVersion = MarkedSpace::nullVersion;
+    header().m_newlyAllocatedVersion = nullHeapVersion;
 }
 
 // Called when the heap's marking version is about to wrap, at a collection's Begin. Keeps the marks of the
 // survivors, those from the version about to be replaced, clears any older stale marks,
-// and sets the version to nullVersion, one behind initialVersion, the version this collection moves to.
+// and sets the version to nullHeapVersion, one behind initialVersion, the version this collection moves to.
 void MarkedBlock::resetMarksForVersionWrap()
 {
+    header().assertConcurrentWriteAccess();
     if (areMarksStale())
         header().m_marks.clearAll();
-    header().m_markingVersion = MarkedSpace::nullVersion;
+    header().m_markingVersion = nullHeapVersion;
 }
 
 // staleMarksStillRecordSurvivors() relies on this to find the survivors of the blocks resetMarksForVersionWrap()
-// leaves at nullVersion.
-static_assert(MarkedSpace::nextVersion(MarkedSpace::nullVersion) == MarkedSpace::initialVersion);
+// leaves at nullHeapVersion.
+static_assert(MarkedSpace::nextVersion(nullHeapVersion) == MarkedSpace::initialVersion);
 
 #if ASSERT_ENABLED
-void MarkedBlock::assertMarksNotStale()
+void MarkedBlock::assertMarksNotStale() const
 {
+    header().assertConcurrentReadAccess();
     ASSERT(header().m_markingVersion == vm().heap.objectSpace().markingVersion());
+}
+
+void MarkedBlock::Header::assertConcurrentWriteAccess() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS
+{
+    if (m_vm->heap.objectSpace().markingVersion() == m_markingVersion)
+        return;
+    ASSERT(!m_lock.isLocked());
 }
 #endif // ASSERT_ENABLED
 
@@ -379,7 +412,7 @@ bool MarkedBlock::Handle::areMarksStale()
     return m_block->areMarksStale();
 }
 
-bool MarkedBlock::isMarked(const void* p)
+bool MarkedBlock::isMarked(const void* p) const
 {
     return isMarked(vm().heap.objectSpace().markingVersion(), p);
 }
@@ -387,17 +420,18 @@ bool MarkedBlock::isMarked(const void* p)
 void MarkedBlock::Handle::didConsumeFreeList()
 {
     Locker locker { blockHeader().m_lock };
-    if (MarkedBlockInternal::verbose)
-        dataLog(RawPointer(this), ": MarkedBlock::Handle::didConsumeFreeList!\n");
+    dataLogLnIf(MarkedBlockInternal::verbose, RawPointer(this), "/", RawPointer(&blockHeader()), ": MarkedBlock::Handle::didConsumeFreeList!");
     ASSERT(isFreeListed());
     m_isFreeListed = false;
     m_directory->assertHasExclusiveAccess(this);
+    ASSERT(!m_directory->isAllocated(this));
     m_directory->setIsAllocated(this, true);
-    m_directory->didFinishUsingBlock(this);
+    m_directory->didFinishUsingUnstealableBlock(this);
 }
 
 size_t MarkedBlock::markCount()
 {
+    header().assertConcurrentReadAccess();
     return areMarksStale() ? 0 : header().m_marks.count();
 }
 
@@ -410,14 +444,6 @@ void MarkedBlock::noteMarkedSlow()
 {
     BlockDirectory* directory = handle().directory();
     directory->setIsMarkingRetired(&handle(), true);
-}
-
-void MarkedBlock::Handle::removeFromDirectory()
-{
-    if (!m_directory)
-        return;
-    
-    m_directory->removeBlock(this);
 }
 
 void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned index, BlockDirectoryDetail::Chunk* chunk)
@@ -435,8 +461,8 @@ void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned 
     
     m_atomsPerCell = atomsPerCellForCellSize(directory->cellSize());
     m_startAtom = startAtomForAtomsPerCell(m_atomsPerCell);
-
     m_attributes = directory->attributes();
+    blockHeader().m_needsDestruction.storeRelaxed(alwaysNeedsDestruction(m_attributes.destruction));
 
     if (!isJSCellKind(m_attributes.cellKind))
         RELEASE_ASSERT(m_attributes.destruction == DoesNotNeedDestruction);
@@ -456,10 +482,17 @@ void MarkedBlock::Handle::didRemoveFromDirectory()
     ASSERT(m_index != std::numeric_limits<unsigned>::max());
     ASSERT(m_directory);
     
+    ASSERT_IMPLIES(m_attributes.destruction == MayNeedDestructionCanBeConcurrent, !blockHeader().m_needsDestruction.loadRelaxed());
     m_index = std::numeric_limits<unsigned>::max();
     m_directory = nullptr;
     m_directoryChunk = nullptr;
-    blockHeader().m_subspace = nullptr;
+}
+
+void MarkedBlock::Handle::noteNeedsDestructionSlow()
+{
+    m_directory->assertMayNotifyNeedsDestruction();
+    m_directory->setIsDestructible(this, true);
+    blockHeader().m_needsDestruction.storeRelaxed(true);
 }
 
 #if ASSERT_ENABLED
@@ -470,7 +503,18 @@ void MarkedBlock::assertValidCell(VM& vm, HeapCell* cell) const
 }
 #endif // ASSERT_ENABLED
 
-void MarkedBlock::Handle::dumpState(PrintStream& out)
+void MarkedBlock::dumpBits(PrintStream& out) const WTF_IGNORES_THREAD_SAFETY_ANALYSIS
+{
+    handle().dumpState(out);
+    out.println("\n\tHeap MarkingVersion: ", heap()->objectSpace().markingVersion(), " NewlyAllocatedVersion: ", heap()->objectSpace().newlyAllocatedVersion());
+    out.print("\tmarks (", header().m_markingVersion, "):\t\t\t[");
+    header().m_marks.dumpHex(out);
+    out.print("]\n\tnewlyAllocated (", header().m_newlyAllocatedVersion, "):\t\t[");
+    header().m_newlyAllocated.dumpHex(out);
+    out.println("]\n\tfree listed: ", handle().m_isFreeListed);
+}
+
+void MarkedBlock::Handle::dumpState(PrintStream& out) const WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 {
     CommaPrinter comma;
     auto slot = directory()->slotFor(this);
@@ -487,7 +531,7 @@ Subspace* MarkedBlock::Handle::subspace() const
 
 void MarkedBlock::Handle::sweep(FreeList* freeList)
 {
-    SweepMode sweepMode = freeList ? SweepToFreeList : SweepOnly;
+    SweepMode sweepMode = this->sweepMode(freeList);
     bool needsDestruction = false;
     bool isUnswept = false;
     if (sweepMode == SweepOnly || m_attributes.destruction != DoesNotNeedDestruction) {
@@ -497,12 +541,27 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     }
 
     // Nothing has been allocated into a block that is still swept, so no weak handle into it can have
-    // been created and died since; re-sweeping its weak set would find nothing.
-    if (sweepMode == SweepOnly && !needsDestruction && !isUnswept)
+    // been created and died since; re-sweeping its weak set would find nothing, except a concurrent
+    // sweep can only finalize dead handles and leaves releaseBlocks() to the mutator.
+    if (sweepMode == SweepOnly && !needsDestruction && !isUnswept && !m_weakSet.isOnList())
         return;
 
     heap()->assertIsExclusiveAccessHolderOrConductorWithWorldStopped();
     SweepingScope sweepingScope(*heap());
+
+    if (isAllocated()) [[unlikely]] {
+        WTF::dataFile().atomically([&] (PrintStream& out) {
+            out.println("FATAL: ", RawPointer(this), "->sweep: block is allocated.");
+            dumpState(out);
+            out.println();
+        });
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+
+    if (m_isFreeListed) [[unlikely]] {
+        dataLogLn("FATAL: ", RawPointer(this), "->sweep: block is free-listed.");
+        RELEASE_ASSERT_NOT_REACHED();
+    }
 
     m_weakSet.sweep();
 
@@ -512,22 +571,31 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
         return;
     }
 
-    if (m_isFreeListed) [[unlikely]] {
-        dataLog("FATAL: ", RawPointer(this), "->sweep: block is free-listed.\n");
-        RELEASE_ASSERT_NOT_REACHED();
-    }
-    
-    if (isAllocated()) [[unlikely]] {
-        dataLog("FATAL: ", RawPointer(this), "->sweep: block is allocated.\n");
-        RELEASE_ASSERT_NOT_REACHED();
-    }
-    
     if (space()->isMarking())
-        blockHeader().m_lock.lock();
+        blockHeader().m_lock.lockWithoutAnalysis();
     
     if (subspace()->hasCellSets()) [[unlikely]]
         subspace()->didBeginSweepingToFreeList(this);
     
+#if ASSERT_ENABLED
+    auto validateSweep = makeScopeExit([&] {
+        if (subspace()->isIsoSubspace() && freeList) {
+            static_cast<IsoSubspace*>(subspace())->m_cellSets.forEach([&] (IsoCellSet* set) {
+                freeList->forEach([&] (HeapCell* cell) {
+                    ASSERT(!set->contains(cell));
+                }, cellSize());
+            });
+        }
+
+        if (freeList) {
+            Locker locker { m_weakSet.weakBlockLock() };
+            m_weakSet.forEachBlock([&](WeakBlock& block) {
+                block.validate(locker, freeList);
+            });
+        }
+    });
+#endif
+
     if (needsDestruction) {
         subspace()->finishSweep(*this, freeList);
         return;
@@ -540,7 +608,7 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     ScribbleMode scribbleMode = this->scribbleMode();
     NewlyAllocatedMode newlyAllocatedMode = this->newlyAllocatedMode();
     MarksMode marksMode = this->marksMode();
-    
+
     if (sweepMode == SweepToFreeList && scribbleMode == DontScribble && newlyAllocatedMode == DoesNotHaveNewlyAllocated) {
         dispatchSpecializedSweep<SweepToFreeList, BlockHasNoDestructors, 0>(freeList, emptyMode, marksMode, [] (VM&, JSCell*) { });
         return;
@@ -548,6 +616,30 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
 
     // The template arguments don't matter because the first one is false.
     specializedSweep<false, SpecializedSweepData { }>(freeList, emptyMode, sweepMode, BlockHasNoDestructors, scribbleMode, newlyAllocatedMode, marksMode, [] (VM&, JSCell*) { });
+}
+
+void MarkedBlock::Handle::sweepConcurrently(EmptyMode emptyMode, bool needsDestruction)
+{
+    if (m_isFreeListed) [[unlikely]] {
+        dataLogLn("FATAL: ", RawPointer(this), "->sweepConcurrently: block is free-listed.");
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+
+    // Must run before cell destructors because a weak handle's finalizer may still read its referent.
+    if (m_weakSet.hasBlocksLockFree())
+        m_weakSet.finalizeDeadHandles();
+
+    if (!needsDestruction) {
+        m_directory->assertHasExclusiveAccess(this);
+        m_directory->setIsUnswept(this, false);
+        m_directory->didFinishUsingBlock(this);
+        return;
+    }
+
+    ASSERT(!space()->isMarking());
+
+    ASSERT(!subspace()->hasCellSets());
+    subspace()->finishSweepConcurrently(*this, emptyMode);
 }
 
 NO_RETURN_DUE_TO_CRASH NEVER_INLINE static void crashDueToGarbageCollectorClientDanglingReference_CheckRootsAndBarriers(HeapCell* heapCell, uint64_t cellFirst8Bytes, uint64_t zeroCounts, uint64_t bitfield, uint64_t subspaceHash, VM* blockVM, VM* actualVM)
@@ -689,22 +781,5 @@ NO_RETURN_DUE_TO_CRASH NEVER_INLINE void MarkedBlock::analyzeInvalidHandleAndCra
 }
 
 } // namespace JSC
-
-namespace WTF {
-
-void printInternal(PrintStream& out, JSC::MarkedBlock::Handle::SweepMode mode)
-{
-    switch (mode) {
-    case JSC::MarkedBlock::Handle::SweepToFreeList:
-        out.print("SweepToFreeList");
-        return;
-    case JSC::MarkedBlock::Handle::SweepOnly:
-        out.print("SweepOnly");
-        return;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-} // namespace WTF
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

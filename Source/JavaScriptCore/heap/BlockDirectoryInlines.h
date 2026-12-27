@@ -49,11 +49,12 @@ inline void BlockDirectory::forEachNotEmptyBlock(NOESCAPE const WTF::Invocable<v
 
 inline MarkedBlock::Handle* BlockDirectory::findBlockToSweep()
 {
-    auto watched = m_unsweptCursor.watch<MemoryOrder::FullyFenced>();
-    unsigned cursor = watched.value;
-    MarkedBlock::Handle* block = findBlockToSweep(cursor);
-    m_unsweptCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, cursor);
-    return block;
+    return findBlockToSweep(m_unsweptCursor);
+}
+
+inline BlockDirectory::BlockToSweep BlockDirectory::findBlockToEagerlySweep()
+{
+    return findBlockToEagerlySweep(m_unsweptCursor);
 }
 
 } // namespace JSC

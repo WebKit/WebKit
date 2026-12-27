@@ -47,13 +47,9 @@ void AlignedMemoryAllocator::addDirectoryWithEmptyBlocks(BlockDirectory* directo
 {
     ASSERT(directory->subspace()->alignedMemoryAllocator() == this);
 
-    // Sweeping announces every block it finishes with, so the already-listed case is the common one
-    // and skips the lock. Reading the flag unlocked is sound because directories join and leave this
-    // list on the mutator, or on a sweeper holding the API lock, never from two threads at once. A
-    // wrong read would cost reuse rather than correctness anyway: a directory left off the list is
-    // simply not stealable from until its next empty block or the next prepareForAllocation re-adds
-    // it. See the concurrency FIXME in LocalAllocator::tryAllocateWithoutCollecting before allocating
-    // from a second thread.
+    // Unlocked fast path for directories already on the list. Racing with takeDirectoryWithEmptyBlocks()
+    // can miss re-adding this directory, which is benign: it won't be stolen from until another block
+    // empties or the next prepareForAllocation().
     if (directory->m_isOnEmptyBlocksList.loadRelaxed())
         return;
 

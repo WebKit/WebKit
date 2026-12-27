@@ -830,6 +830,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     heap/CollectorPhase.h
     heap/CompleteSubspace.h
     heap/CompleteSubspaceInlines.h
+    heap/ConcurrentSweeper.h
     heap/ConstraintConcurrency.h
     heap/ConstraintParallelism.h
     heap/ConstraintVolatility.h

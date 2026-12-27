@@ -25,12 +25,14 @@
 
 #pragma once
 
+#include <JavaScriptCore/ConcurrentSweeper.h>
 #include <JavaScriptCore/Heap.h>
 #include <wtf/Noncopyable.h>
 
 namespace JSC {
 
 class HeapIterationScope {
+    WTF_FORBID_HEAP_ALLOCATION;
     WTF_MAKE_NONCOPYABLE(HeapIterationScope);
 public:
     HeapIterationScope(Heap&);
@@ -38,15 +40,18 @@ public:
 
 private:
     JSC::Heap& m_heap;
+    ConcurrentSweeper::SuspensionScope m_sweeperSuspensionScope;
 };
 
 inline HeapIterationScope::HeapIterationScope(JSC::Heap& heap)
     : m_heap(heap)
+    , m_sweeperSuspensionScope(heap.concurrentSweeper())
 {
     // FIXME: It would be nice to assert we're holding the API lock when iterating the heap so we know no other thread is mutating the heap
     // but adding `ASSERT_WITH_MESSAGE(heap.vm().currentThreadIsHoldingAPILock(), "Trying to iterate the JS heap without the API lock");`
     // causes spurious crashes since the only thing technically needed is just heap.hasAccess() but that doesn't verify this thread is
     // the one with access only that *some* thread has access.
+
     m_heap.willStartIterating();
 }
 

@@ -47,6 +47,11 @@ void IsoHeapCellType::finishSweep(MarkedBlock::Handle& handle, FreeList* freeLis
     handle.finishSweepKnowingHeapCellType(freeList, *this);
 }
 
+void IsoHeapCellType::finishSweepConcurrently(MarkedBlock::Handle& handle, MarkedBlock::Handle::EmptyMode emptyMode) const
+{
+    handle.finishSweepConcurrentlyKnowingHeapCellType(emptyMode, *this);
+}
+
 void IsoHeapCellType::destroy(VM&, JSCell* cell) const
 {
     m_destroy(cell);

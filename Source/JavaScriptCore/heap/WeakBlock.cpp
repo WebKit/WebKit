@@ -27,6 +27,9 @@
 #include "WeakBlock.h"
 
 #include "CellContainerInlines.h"
+#if ASSERT_ENABLED
+#include "FreeListInlines.h"
+#endif
 #include "Heap.h"
 #include "HeapAnalyzer.h"
 #include "JSCInlines.h"
@@ -215,6 +218,29 @@ void WeakBlock::sweep()
         }
     });
 }
+
+#if ASSERT_ENABLED
+void WeakBlock::validate(Locker<Lock>& locker, FreeList* freeList)
+{
+    locker.assertIsHolding(weakBlockLock());
+    if (isEmpty())
+        return;
+
+    ASSERT(m_container);
+    if (m_container.isPreciseAllocation() || !freeList)
+        return;
+
+    for (size_t i = 0; i < weakImplCount(); ++i) {
+        WeakImpl* weakImpl = &weakImpls()[i];
+        if (weakImpl->state() == WeakImpl::Live) {
+            HeapCell* cell = weakImpl->jsValue().asCell();
+            freeList->forEachInterval([&](void* start, void* end) {
+                ASSERT(cell < start || end <= cell);
+            });
+        }
+    }
+}
+#endif
 
 template<typename ContainerType, typename Visitor>
 void WeakBlock::specializedVisit(ContainerType& container, Visitor& visitor)

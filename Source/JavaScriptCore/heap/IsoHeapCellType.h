@@ -55,6 +55,7 @@ public:
     { }
 
     void finishSweep(MarkedBlock::Handle&, FreeList*) const final;
+    void finishSweepConcurrently(MarkedBlock::Handle&, MarkedBlock::Handle::EmptyMode) const final;
     void destroy(VM&, JSCell*) const final;
 
     ALWAYS_INLINE void operator()(VM&, JSCell* cell) const

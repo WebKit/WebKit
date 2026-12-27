@@ -218,7 +218,7 @@ bool Analyzer::analyzeVM(VM& vm, Analyzer::Action action)
 
 #endif // !VA_OPT_SUPPORTED
 
-bool Analyzer::analyzeCell(VM& vm, JSCell* cell, Analyzer::Action action)
+bool Analyzer::analyzeCell(VM& vm, JSCell* cell, Analyzer::Action action) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 {
     AUDIT_VERIFY(isSanePointer(cell), "cell %p cell.type %d", cell, cell->type());
 

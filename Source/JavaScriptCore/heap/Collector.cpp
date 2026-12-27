@@ -514,7 +514,7 @@ void Collector::beginCollectionInEachHeap(GCConductor conn, CollectionScope scop
         assertIsConductorWithWorldStopped(conn);
         // SlotVisitor caches one marking version and uses it for every heap, so they must all have the
         // same one. A heap that joined after the others have collected can take their version. That is
-        // safe only because it has never been collected: all of its blocks are still at nullVersion,
+        // safe only because it has never been collected: all of its blocks are still at nullHeapVersion,
         // which no heap's marking version ever equals.
         // Note: This will need to change if we ever have alternating local and global collections.
         if (heap.objectSpace().markingVersion() != markingVersion)
