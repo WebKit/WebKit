@@ -27,7 +27,7 @@
 namespace WebCore {
 
 class HTMLOListElement;
-class RenderImage;
+class RenderListMarkerImage;
 
 enum class ListMarkerIncludeSuffix : bool { No, Yes };
 
@@ -82,7 +82,7 @@ public:
     // Fills in what the marker shows, in whichever shape it was built.
     void updateMarkerContent();
     // The image an image marker shows.
-    RenderImage* markerImage() const;
+    RenderListMarkerImage* markerImage() const;
 
     bool isInReversedOrderedList() const;
 
@@ -113,7 +113,6 @@ private:
     void layoutExcludedChildren(RelayoutChildren) final;
 
     void placeOutsideMarker(RenderBlockFlow&);
-    LayoutSize markerImageSize(const Style::Image&) const;
 
     void willBeDestroyed() final;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override final;

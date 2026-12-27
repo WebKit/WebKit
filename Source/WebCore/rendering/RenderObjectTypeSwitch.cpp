@@ -76,6 +76,7 @@
 #include "RenderLineBreak.h"
 #include "RenderListBox.h"
 #include "RenderListItem.h"
+#include "RenderListMarkerImage.h"
 #if ENABLE(MATHML)
 #include "RenderMathMLBlock.h"
 #endif

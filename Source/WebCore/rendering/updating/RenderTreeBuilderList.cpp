@@ -29,6 +29,7 @@
 #include "RenderElementInlines.h"
 #include "RenderImage.h"
 #include "RenderListItem.h"
+#include "RenderListMarkerImage.h"
 #include "RenderMenuList.h"
 #include "RenderObjectDocument.h"
 #include "RenderObjectStyle.h"
@@ -244,7 +245,7 @@ void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderBlockFlow& marke
         // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
         if (RefPtr styleImage = markerStyle->listStyleImage().tryStyleImage(); styleImage && !styleImage->errorOccurred()) {
             auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(markerStyle);
-            auto imageRenderer = WebCore::createRenderer<RenderImage>(RenderObject::Type::Image, document, WTF::move(imageStyle), styleImage.get());
+            auto imageRenderer = WebCore::createRenderer<RenderListMarkerImage>(document, WTF::move(imageStyle), *styleImage);
             imageRenderer->initializeStyle();
             m_builder.attach(marker, WTF::move(imageRenderer));
             return;

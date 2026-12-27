@@ -99,6 +99,7 @@ namespace WebCore {
     macro(LegacyRenderSVGRoot, RenderReplaced, LegacySVGRoot) \
     macro(RenderHTMLCanvas, RenderReplaced, HTMLCanvas) \
     macro(RenderImage, RenderReplaced, Image) \
+    macro(RenderListMarkerImage, RenderImage, ListMarkerImage) \
     macro(RenderMedia, RenderImage, Media) \
     macro(RenderVideo, RenderMedia, Video) \
     macro(RenderSVGRoot, RenderReplaced, SVGRoot) \

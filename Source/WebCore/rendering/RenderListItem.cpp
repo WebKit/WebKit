@@ -46,6 +46,7 @@
 #include "RenderDescendantIterator.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderImage.h"
+#include "RenderListMarkerImage.h"
 #include "RenderMenuList.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderMultiColumnSet.h"
@@ -58,7 +59,6 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleContent.h"
-#include "StyleListStyleImageSizing.h"
 #include "StyleListStyleType.h"
 #include "TextUtil.h"
 #include "UnicodeBidi.h"
@@ -414,28 +414,18 @@ void RenderListItem::updateValue()
     }
 }
 
-static RenderImage* imageForMarker(const RenderBlockFlow& marker)
+static RenderListMarkerImage* imageForMarker(const RenderBlockFlow& marker)
 {
     ASSERT(marker.isOutsideListMarker());
     if (listMarkerUsesContentProperty(marker.style(), marker.pageSettings()) || !listMarkerImage(protect(marker.style())))
         return nullptr;
-    return dynamicDowncast<RenderImage>(marker.firstChild());
+    return dynamicDowncast<RenderListMarkerImage>(marker.firstChild());
 }
 
-RenderImage* RenderListItem::markerImage() const
+RenderListMarkerImage* RenderListItem::markerImage() const
 {
     CheckedPtr marker = outsideMarker();
     return marker ? imageForMarker(*marker) : nullptr;
-}
-
-LayoutSize RenderListItem::markerImageSize(const Style::Image& image) const
-{
-    CheckedPtr marker = outsideMarker();
-    if (!marker)
-        return { };
-    // FIXME: The spec says this should be 1em - https://drafts.csswg.org/css-lists-3/#valdef-list-style-image-image
-    LayoutUnit bulletWidth = protect(marker->style())->metricsOfPrimaryFont().intAscent() / 2_lu;
-    return marker->calculateImageIntrinsicDimensions(image, Style::ListStyleImageSizing { bulletWidth }, ScaleByUsedZoom::Yes);
 }
 
 void RenderListItem::updateMarkerContent()
@@ -444,21 +434,6 @@ void RenderListItem::updateMarkerContent()
         // css-lists-3 §3.3: with a non-normal `content` the marker's contents are the author's, not ours to fill in.
         if (listMarkerUsesContentProperty(markerBox->style(), pageSettings()))
             return;
-
-        if (CheckedPtr imageRenderer = markerImage()) {
-            RefPtr image = listMarkerImage(protect(markerBox->style()));
-            auto imageSize = markerImageSize(*image);
-            auto usedZoom = imageRenderer->style().usedZoomForLength();
-            auto logicalWidth = Style::PreferredSize { Style::PreferredSize::Fixed { imageSize.width() / usedZoom.value } };
-            auto logicalHeight = Style::PreferredSize { Style::PreferredSize::Fixed { imageSize.height() / usedZoom.value } };
-            if (imageRenderer->style().width() == logicalWidth && imageRenderer->style().height() == logicalHeight)
-                return;
-            CheckedRef imageStyle = imageRenderer->mutableStyle();
-            imageStyle->setWidth(WTF::move(logicalWidth));
-            imageStyle->setHeight(WTF::move(logicalHeight));
-            imageRenderer->setNeedsLayout();
-            return;
-        }
 
         // The marker text is only known here (counter values resolve at layout), while the renderer holding it was
         // created from style. Push the text down so the inline formatting context has something to lay out.
@@ -552,9 +527,6 @@ void RenderListItem::imageChanged(const Style::Image& changedImage, const IntRec
                 element = pseudoElement->hostElement();
             if (element)
                 element->invalidateStyleAndRenderersForSubtree();
-            marker->setNeedsLayoutAndInvalidateContentLogicalWidths();
-        } else if (CheckedPtr imageRenderer = markerImage(); imageRenderer && imageRenderer->borderBoxSize() != markerImageSize(*image)) {
-            updateMarkerContent();
             marker->setNeedsLayoutAndInvalidateContentLogicalWidths();
         } else
             marker->repaint();

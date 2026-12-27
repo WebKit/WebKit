@@ -470,6 +470,11 @@ std::optional<LayoutSize> RenderReplaced::zoomedNaturalSize() const
     return LayoutSize { FloatSize { *naturalDimensions.width, *naturalDimensions.height } };
 }
 
+ConcreteObjectSize RenderReplaced::concreteObjectSize(NaturalDimensions zoomedNaturalDimensions) const
+{
+    return ReplacedElementSizing { contentBoxRect().size(), style().objectFit() }.resolve(zoomedNaturalDimensions);
+}
+
 LayoutRect RenderReplaced::replacedContentRect() const
 {
     return replacedContentRect(zoomedNaturalDimensions());
@@ -487,9 +492,7 @@ LayoutRect RenderReplaced::replacedContentRect(NaturalDimensions zoomedNaturalDi
             return contentRect;
     }
 
-    auto concreteObjectSize = ReplacedElementSizing { contentRect.size(), style().objectFit() }.resolve(zoomedNaturalDimensions);
-
-    return placeConcreteObject(protect(style()), contentRect, LayoutSize { concreteObjectSize.size() });
+    return placeConcreteObject(protect(style()), contentRect, LayoutSize { concreteObjectSize(zoomedNaturalDimensions).size() });
 }
 
 LayoutRect RenderReplaced::replacedContentPaintRect() const

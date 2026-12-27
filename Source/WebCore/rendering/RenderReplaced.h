@@ -25,6 +25,8 @@
 
 namespace WebCore {
 
+class ConcreteObjectSize;
+
 struct NaturalDimensions;
 
 namespace Paint {
@@ -123,6 +125,9 @@ protected:
 
     virtual NaturalDimensions zoomedNaturalDimensions() const = 0;
     virtual bool isSizedByNaturalDimensions() const { return false; }
+
+    // https://drafts.csswg.org/css-images-3/#concrete-object-size
+    virtual ConcreteObjectSize concreteObjectSize(NaturalDimensions zoomedNaturalDimensions) const;
 
 private:
     std::optional<LayoutSize> zoomedNaturalSize() const;
