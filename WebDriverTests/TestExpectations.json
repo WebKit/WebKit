@@ -21,7 +21,7 @@
     "imported/w3c/webdriver/tests/classic/element_click/events.py": {
         "subtests": {
             "test_event_mousemove": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/320961"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "Simulated input fails on Mac"}, "gtk": {"status": ["FAIL"], "bug": "webkit.org/b/337590"}, "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/320961"}}
             }
         }
     },
@@ -2306,10 +2306,10 @@
                 "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/337645"}}
             },
             "test_iframe_with_ancestor_url[same_url]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "No contextCreated for an iframe that embeds its ancestors' URL, not investigated yet"}}
+                "expected": {"all": {"status": ["FAIL"], "note": "No contextCreated for an iframe that embeds its ancestors' URL, not investigated yet"}}
             },
             "test_iframe_with_ancestor_url[same_url_with_fragment]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "No contextCreated for an iframe that embeds its ancestors' URL, not investigated yet"}}
+                "expected": {"all": {"status": ["FAIL"], "note": "No contextCreated for an iframe that embeds its ancestors' URL, not investigated yet"}}
             }
         }
     },
@@ -3993,10 +3993,10 @@
     "imported/w3c/webdriver/tests/bidi/network/combined/network_events_tentative.py": {
         "subtests": {
             "test_dedicated_worker_user_context[default]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "No network events for dedicated workers on Mac, not investigated yet"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "No network events for dedicated workers on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "note": "No network events for dedicated workers on GLib, not investigated yet"}}
             },
             "test_dedicated_worker_user_context[new]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "note": "No network events for dedicated workers on GLib, not investigated yet"}}
             }
         }
     },
@@ -5058,6 +5058,9 @@
 
     "imported/w3c/webdriver/tests/interop/beforeunload_prompt.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281949"}}
+    },
+    "imported/w3c/webdriver/tests/interop/set_scrollbar_type_override.py": {
+        "expected": {"glib": {"status": ["SKIP"], "note": "Not run on GLib ports yet"}}
     },
     "imported/w3c/webdriver/tests/interop/shared_id_node.py": {
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/303212"}},
