@@ -74,12 +74,6 @@ public:
     // specified.
     WTF_EXPORT_PRIVATE static void* reserveAndCommit(size_t reserveSize, size_t commitSize, Usage = UnknownUsage, void* address = nullptr, bool writable = true, bool executable = false, bool jitCageEnabled = false);
 
-    // Reallocate an existing, committed allocation.
-    // The prior allocation must be fully comitted, and the new size will also be fully committed.
-    // This interface is provided since it may be possible to optimize this operation on some platforms.
-    template<typename T>
-    static T* reallocateCommitted(T*, size_t oldSize, size_t newSize, Usage = UnknownUsage, bool writable = true, bool executable = false, bool jitCageEnabled = false);
-
     // Hint to the OS that an address range is not expected to be accessed anytime soon.
     WTF_EXPORT_PRIVATE static void hintMemoryNotNeededSoon(void*, size_t);
 
@@ -102,15 +96,6 @@ inline void* OSAllocator::reserveAndCommit(size_t reserveSize, size_t commitSize
 inline void OSAllocator::decommitAndRelease(void* releaseBase, size_t releaseSize)
 {
     releaseDecommitted(releaseBase, releaseSize, 0);
-}
-
-template<typename T>
-inline T* OSAllocator::reallocateCommitted(T* oldBase, size_t oldSize, size_t newSize, Usage usage, bool writable, bool executable, bool jitCageEnabled)
-{
-    void* newBase = reserveAndCommit(newSize, usage, nullptr, writable, executable, jitCageEnabled);
-    memcpy(newBase, oldBase, std::min(oldSize, newSize));
-    decommitAndRelease(oldBase, oldSize);
-    return static_cast<T*>(newBase);
 }
 
 } // namespace WTF

@@ -52,7 +52,8 @@ public:
     RefPtr<StringImpl> displayName(VM&);
     RefPtr<StringImpl> calculatedDisplayName(VM&);
 
-    inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
+    // Subclasses must declare their own, so that they don't silently inherit JSNonFinalObject's.
+    static Structure* createStructure(VM&, JSGlobalObject*, JSValue) = delete;
 
     JS_EXPORT_PRIVATE static Structure* createSubclassStructure(JSGlobalObject*, JSObject* newTarget, Structure*);
     JS_EXPORT_PRIVATE static InternalFunction* createFunctionThatMasqueradesAsUndefined(VM&, JSGlobalObject*, unsigned length, StringImpl* name, NativeFunction);

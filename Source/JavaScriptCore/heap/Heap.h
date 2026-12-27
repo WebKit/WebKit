@@ -93,7 +93,6 @@ class BlockDirectory;
 class MarkedVectorBase;
 class MarkingConstraint;
 class MutatorScheduler;
-class RunningScope;
 class SlotVisitor;
 class SpaceTimeMutatorScheduler;
 class StopIfNecessaryTimer;
@@ -660,7 +659,6 @@ private:
     friend class DeferGCForAWhile;
     friend class MarkStackMergingConstraint;
     friend class MarkedSpace;
-    friend class RunningScope;
     friend class SlotVisitor;
     friend class SweepingScope;
     friend class VM;
