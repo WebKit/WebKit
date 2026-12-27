@@ -112,6 +112,20 @@ class GLibPort(Port):
         if self.get_option("leaks"):
             self._leakdetector.clean_leaks_files_from_results_directory()
 
+    def prepare_test_driver_cache_directory(self, environment):
+        # GStreamer keeps its registry in XDG_CACHE_HOME, which is empty for every driver, so the first web
+        # process of every driver would scan all the GStreamer plugins. That can take several seconds, making
+        # the first test of the driver time out, so scan them here, before the driver starts.
+        if 'GST_REGISTRY' in environment or self._filesystem.exists(self._filesystem.join(environment['XDG_CACHE_HOME'], 'gstreamer-1.0')):
+            return
+        command = ['gst-inspect-1.0', '--version']
+        if self._should_use_jhbuild():
+            command = self._jhbuild_wrapper + command
+        try:
+            self._executive.run_command(command, env=environment, return_exit_code=True)
+        except OSError as error:
+            _log.debug('Could not create the GStreamer registry: %s' % error)
+
     def setup_environ_for_server(self, server_name=None):
         environment = super(GLibPort, self).setup_environ_for_server(server_name)
         self._copy_value_from_environ_if_set(environment, 'G_DEBUG')
