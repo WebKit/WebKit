@@ -1017,29 +1017,29 @@ void InlineItemsBuilder::breakAndComputeBidiLevels(InlineItemList& inlineItemLis
     setBidiLevelForOpaqueInlineItems();
 }
 
-static inline bool canCacheWidthOnInlineTextItem(const InlineTextBox& inlineTextBox, bool isWhitespace)
+static inline bool widthDependsOnPlacement(const InlineTextBox& inlineTextBox, bool isWhitespace)
 {
-    // Do not cache when:
+    // The width depends on placement when:
     // 1. first-line style's unique font properties may produce non-matching width values.
     // 2. position dependent content is present (preserved tab character atm).
     if (&inlineTextBox.style() != &inlineTextBox.firstLineStyle() && !protect(inlineTextBox.style())->fontCascadeEqual(protect(inlineTextBox.firstLineStyle())))
-        return false;
-    if (!isWhitespace || !TextUtil::shouldPreserveSpacesAndTabs(inlineTextBox))
         return true;
-    return !inlineTextBox.hasPositionDependentContentWidth();
+    if (!isWhitespace || !TextUtil::shouldPreserveSpacesAndTabs(inlineTextBox))
+        return false;
+    return inlineTextBox.textAnalysis().mayHavePositionDependentWidth();
 }
 
 static bool textBoxMayHaveGlyphOverflow(const InlineTextBox& inlineTextBox)
 {
     auto& fontCascade = inlineTextBox.style().fontCascade();
-    return !inlineTextBox.canUseSimpleFontCodePath() || fontCascade.primaryFont().origin() == FontOrigin::Remote;
+    return inlineTextBox.textAnalysis().mayHaveGlyphOverflow() || fontCascade.primaryFont().origin() == FontOrigin::Remote;
 }
 
-static bool inlineTextBoxWidthsAreCacheable(const InlineTextBox& inlineTextBox, bool contentMayAdjustWidths, bool mayHaveGlyphOverflow)
+static bool canUseTextBreakingPositionCacheForWidths(const InlineTextBox& inlineTextBox, bool contentMayAdjustWidths, bool mayHaveGlyphOverflow)
 {
-    if (contentMayAdjustWidths || mayHaveGlyphOverflow || !canCacheWidthOnInlineTextItem(inlineTextBox, false))
+    if (contentMayAdjustWidths || mayHaveGlyphOverflow || widthDependsOnPlacement(inlineTextBox, false))
         return false;
-    return inlineTextBox.canUseSimplifiedContentMeasuring();
+    return inlineTextBox.style().fontCascade().widthsDependOnlyOnTextAndFonts(inlineTextBox.textAnalysis());
 }
 
 static FontCascadeCacheKey fontCascadeIdentifier(const FontCascade& fontCascade)
@@ -1080,7 +1080,7 @@ void InlineItemsBuilder::computeInlineTextItemWidthsAndTextSpacing(InlineItemLis
         auto& inlineItem = inlineItemList[inlineItemIndex];
 
         if (auto* inlineTextItem = dynamicDowncast<InlineTextItem>(inlineItem)) {
-            auto needsMeasuring = inlineTextItem->length() && !inlineTextItem->isZeroWidthSpaceSeparator() && canCacheWidthOnInlineTextItem(protect(inlineTextItem->inlineTextBox()), inlineTextItem->isWhitespace());
+            auto needsMeasuring = inlineTextItem->length() && !inlineTextItem->isZeroWidthSpaceSeparator() && !widthDependsOnPlacement(protect(inlineTextItem->inlineTextBox()), inlineTextItem->isWhitespace());
             if (needsMeasuring) {
                 auto start = inlineTextItem->start();
                 if (inlineItemIndex) {
@@ -1135,14 +1135,14 @@ bool InlineItemsBuilder::buildInlineItemListForTextFromBreakingPositionsCache(co
 
     auto& fontCascade = style->fontCascade();
     auto [ deferNonWhitespaceMeasurement, deferWhitespaceMeasurement ] = shouldDeferTextMeasurement(inlineTextBox);
-    auto singleSpaceWidth = !deferWhitespaceMeasurement ? std::optional(std::max(0.f, TextUtil::singleSpaceWidth(fontCascade, inlineTextBox.canUseSimplifiedContentMeasuring()))) : std::nullopt;
+    auto singleSpaceWidth = !deferWhitespaceMeasurement ? std::optional(std::max(0.0f, TextUtil::singleSpaceWidth(fontCascade, inlineTextBox.textAnalysis()))) : std::nullopt;
     auto mayHaveGlyphOverflow = textBoxMayHaveGlyphOverflow(inlineTextBox);
 
-    auto widthCacheEligible = inlineTextBoxWidthsAreCacheable(inlineTextBox, contentRequiresVisualReordering() || m_hasTextAutospace, mayHaveGlyphOverflow);
+    auto canUseWidthCache = canUseTextBreakingPositionCacheForWidths(inlineTextBox, contentRequiresVisualReordering() || m_hasTextAutospace, mayHaveGlyphOverflow);
     std::optional<FontCascadeCacheKey> widthCacheFontCascadeIdentifier;
     const TextBreakingPositionCache::WidthList* cachedWidths = nullptr;
     TextBreakingPositionCache::WidthList measuredWidths;
-    if (widthCacheEligible) {
+    if (canUseWidthCache) {
         widthCacheFontCascadeIdentifier = fontCascadeIdentifier(fontCascade);
         cachedWidths = TextBreakingPositionCache::singleton().widths(*cacheEntry, *widthCacheFontCascadeIdentifier);
     }
@@ -1156,7 +1156,7 @@ bool InlineItemsBuilder::buildInlineItemListForTextFromBreakingPositionsCache(co
             return { cachedWidth, { } };
         }
         auto measured = nonWhitespaceContentWidth(inlineTextBox, startPosition, endPosition, mayHaveGlyphOverflow);
-        if (widthCacheEligible && !cachedWidths)
+        if (canUseWidthCache && !cachedWidths)
             measuredWidths.append(measured.width);
         return measured;
     };
@@ -1205,7 +1205,7 @@ bool InlineItemsBuilder::buildInlineItemListForTextFromBreakingPositionsCache(co
         ++nonWhitespaceIndex;
     }
 
-    if (widthCacheEligible && !cachedWidths && !measuredWidths.isEmpty())
+    if (canUseWidthCache && !cachedWidths && !measuredWidths.isEmpty())
         TextBreakingPositionCache::singleton().addWidths(cacheKey, *widthCacheFontCascadeIdentifier, WTF::move(measuredWidths));
 
     return true;
@@ -1248,7 +1248,7 @@ void InlineItemsBuilder::handleTextContent(const InlineTextBox& inlineTextBox, I
     auto& fontCascade = style->fontCascade();
     auto [ deferNonWhitespaceMeasurement, deferWhitespaceMeasurement ] = shouldDeferTextMeasurement(inlineTextBox);
     auto mayHaveGlyphOverflow = textBoxMayHaveGlyphOverflow(inlineTextBox);
-    auto singleSpaceWidth = !deferWhitespaceMeasurement ? std::optional(std::max(0.f, TextUtil::singleSpaceWidth(fontCascade, inlineTextBox.canUseSimplifiedContentMeasuring()))) : std::nullopt;
+    auto singleSpaceWidth = !deferWhitespaceMeasurement ? std::optional(std::max(0.0f, TextUtil::singleSpaceWidth(fontCascade, inlineTextBox.textAnalysis()))) : std::nullopt;
     auto shouldPreserveSpacesAndTabs = TextUtil::shouldPreserveSpacesAndTabs(inlineTextBox);
     auto shouldPreserveNewline = TextUtil::shouldPreserveNewline(inlineTextBox);
     auto lineBreakIteratorFactory = CachedLineBreakIteratorFactory { text, Style::toPlatform(style->usedLocale()).impl(), TextUtil::lineBreakIteratorMode(style->lineBreak()), TextUtil::contentAnalysis(style->wordBreak()) };
@@ -1391,7 +1391,7 @@ void InlineItemsBuilder::handleInlineLevelBox(const Box& layoutBox, InlineItemLi
 
 static TextBreakingPositionCache::WidthList collectWidthsFromBuiltItems(const InlineTextBox& inlineTextBox, std::span<const InlineItem> span, bool contentMayAdjustWidths)
 {
-    if (!inlineTextBoxWidthsAreCacheable(inlineTextBox, contentMayAdjustWidths, textBoxMayHaveGlyphOverflow(inlineTextBox)))
+    if (!canUseTextBreakingPositionCacheForWidths(inlineTextBox, contentMayAdjustWidths, textBoxMayHaveGlyphOverflow(inlineTextBox)))
         return { };
 
     TextBreakingPositionCache::WidthList widths;
@@ -1484,7 +1484,7 @@ void InlineItemsBuilder::populateBreakingPositionCache(const InlineItemList& inl
 std::pair<bool, bool> InlineItemsBuilder::shouldDeferTextMeasurement(const InlineTextBox& inlineTextBox) const
 {
     auto shouldDefer = contentRequiresVisualReordering() || m_hasTextAutospace;
-    return { shouldDefer || !canCacheWidthOnInlineTextItem(inlineTextBox, false), shouldDefer || !canCacheWidthOnInlineTextItem(inlineTextBox, true) };
+    return { shouldDefer || widthDependsOnPlacement(inlineTextBox, false), shouldDefer || widthDependsOnPlacement(inlineTextBox, true) };
 }
 
 }

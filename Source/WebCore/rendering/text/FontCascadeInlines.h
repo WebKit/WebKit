@@ -118,8 +118,10 @@ inline const FontMetrics& FontCascade::metricsOfPrimaryFont() const
     return primaryFont().fontMetrics();
 }
 
-inline float FontCascade::widthOfSpaceString() const
+inline float FontCascade::widthOfSpaceString(TextAnalysis analysis) const
 {
+    if (analysis.canUseSimplifiedMeasuring())
+        return primaryFont().spaceWidth();
     return width(StringView(WTF::span(space)));
 }
 

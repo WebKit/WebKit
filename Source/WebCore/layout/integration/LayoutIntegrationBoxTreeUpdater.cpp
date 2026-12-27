@@ -93,12 +93,6 @@ void tearDown(RenderBlock& rootRenderer)
         rootLayoutBox->clearFormattingContextData();
 }
 
-static bool canUseSimplifiedMeasuring(const RenderText& renderer, StringView content)
-{
-    CheckedRef style = renderer.style();
-    return Layout::TextUtil::canUseSimplifiedTextMeasuring(content, style->fontCascade(), protect(&renderer.firstLineStyle()));
-}
-
 static bool synthesizesGlyph(const RenderText& textRenderer)
 {
     if (textRenderer.layoutBox().contentGlyph())
@@ -138,7 +132,6 @@ static std::unique_ptr<Layout::InlineTextBox::CombinedText> computeCombinedText(
         if (content.length() == 1 && content[0] == space)
             return font.widthOfSpaceString();
         auto run = Layout::TextUtil::textRunForMeasuring(content, style);
-        run.setCharacterScanForCodePath(!textRenderer.canUseSimpleFontCodePath());
         return font.width(run, &glyphOverflow);
     };
     auto combinedText = [&](FontCascade&& font, float width) {
@@ -204,15 +197,6 @@ void updateContent(RenderText& textRenderer)
 
     using ContentCharacteristic = Layout::InlineTextBox::ContentCharacteristic;
     auto contentCharacteristics = EnumSet<ContentCharacteristic> { };
-    if (textRenderer.canUseSimpleFontCodePath()) {
-        contentCharacteristics.add(ContentCharacteristic::CanUseSimpleFontCodepath);
-        if (canUseSimplifiedMeasuring(textRenderer, content))
-            contentCharacteristics.add(ContentCharacteristic::CanUseSimplifiedContentMeasuring);
-    }
-    if (textRenderer.shouldUseSimpleGlyphOverflowCodePath())
-        contentCharacteristics.add(ContentCharacteristic::ShouldUseSimpleGlyphOverflowCodePath);
-    if (Layout::TextUtil::hasPositionDependentContentWidth(content))
-        contentCharacteristics.add(ContentCharacteristic::HasPositionDependentContentWidth);
     if (Layout::TextUtil::containsStrongDirectionalityText(content))
         contentCharacteristics.add(ContentCharacteristic::HasStrongDirectionalityContent);
     if (synthesizesGlyph(textRenderer))
@@ -220,13 +204,18 @@ void updateContent(RenderText& textRenderer)
 
     CheckedRef inlineTextBox = textRenderer.layoutBox();
     inlineTextBox->setContent(WTF::move(content), contentCharacteristics);
+    updateTextAnalysis(textRenderer);
     inlineTextBox->setCombinedText(computeCombinedText(textRenderer, inlineTextBox->content()));
 }
 
-void updateSimplifiedMeasuring(RenderText& textRenderer)
+void updateTextAnalysis(RenderText& textRenderer)
 {
     CheckedRef inlineTextBox = textRenderer.layoutBox();
-    inlineTextBox->setCanUseSimplifiedContentMeasuring(inlineTextBox->canUseSimpleFontCodePath() && canUseSimplifiedMeasuring(textRenderer, inlineTextBox->content()));
+    CheckedRef style = textRenderer.style();
+    CheckedRef firstLineStyle = textRenderer.firstLineStyle();
+    // The first line can have a different font, so only keep what is true for any font if they differ.
+    bool allLinesHaveSameFont = style->fontCascade() == firstLineStyle->fontCascade();
+    inlineTextBox->setTextAnalysis(allLinesHaveSameFont ? style->fontCascade().analyze(inlineTextBox->content()) : FontCascade::analyzeExcludingFontSpecificChecks(inlineTextBox->content()));
 }
 
 Layout::Box::ElementAttributes elementAttributes(const RenderObject& renderer)

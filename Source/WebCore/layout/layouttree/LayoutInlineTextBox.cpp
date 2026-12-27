@@ -40,7 +40,8 @@ static HashMap<const InlineTextBox*, std::unique_ptr<InlineTextBox::CombinedText
     return map;
 }
 
-static_assert(std::to_underlying(InlineTextBox::ContentCharacteristic::HighestEnumValue) < 6, "Content characteristics must fit in Box::m_textContentCharacteristics");
+static_assert(std::to_underlying(InlineTextBox::ContentCharacteristic::HighestEnumValue) < 2, "Content characteristics must fit in Box::m_textContentCharacteristics");
+static_assert(TextAnalysis::bitCount <= 4, "Text analysis must fit in Box::m_textAnalysis");
 static_assert(std::to_underlying(SynthesizedGlyph::PickerDown) + 1 < 4, "Content glyph must fit in Box::m_textContentGlyph");
 
 InlineTextBox::InlineTextBox(const Style::ComputedStyle& style, std::optional<SynthesizedGlyph> contentGlyph)

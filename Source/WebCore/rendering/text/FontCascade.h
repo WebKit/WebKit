@@ -29,6 +29,7 @@
 #include <WebCore/FontCascadeEnums.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/ShapedText.h>
+#include <WebCore/TextAnalysis.h>
 #include <WebCore/TextRenderingPolicies.h>
 #include <WebCore/TextRun.h>
 #include <optional>
@@ -91,17 +92,15 @@ public:
     float widthOfTextRange(const TextRun&, unsigned from, unsigned to, float& outWidthBeforeRange, float& outWidthAfterRange) const;
     WEBCORE_EXPORT float width(const TextRun&, GlyphOverflow* = nullptr) const;
     WEBCORE_EXPORT float width(StringView) const;
-    float widthForTextUsingSimplifiedMeasuring(StringView text, TextDirection = TextDirection::LTR, DirectionalOverride = DirectionalOverride::No) const;
-    WEBCORE_EXPORT float widthForSimpleTextWithFixedPitch(StringView text, bool whitespaceIsCollapsed) const;
+    WEBCORE_EXPORT float width(StringView, const TextRun::Parameters&, TextAnalysis, GlyphOverflow* = nullptr) const;
+    WEBCORE_EXPORT bool widthsDependOnlyOnTextAndFonts(TextAnalysis) const;
 
-    inline float widthOfSpaceString() const; // Defined in FontCascadeInlines.h
+    inline float widthOfSpaceString(TextAnalysis = { }) const; // Defined in FontCascadeInlines.h
 
     int offsetForPosition(const TextRun&, float position, bool includePartialGlyphs) const;
-    void adjustSelectionRectForText(bool canUseSimplifiedTextMeasuring, const TextRun&, LayoutRect& selectionRect, unsigned from = 0, std::optional<unsigned> to = std::nullopt) const;
+    void adjustSelectionRectForText(const TextRun&, TextAnalysis, LayoutRect& selectionRect, unsigned from = 0, std::optional<unsigned> to = std::nullopt) const;
 
     Vector<LayoutRect> characterSelectionRectsForText(const TextRun&, const LayoutRect& selectionRect, unsigned from, std::optional<unsigned> to) const;
-
-    std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t) const;
 
     float letterSpacing() const { return m_spacing.letter; }
     float wordSpacing() const { return m_spacing.word; }
@@ -134,7 +133,9 @@ public:
     NODELETE inline const Font* cachedPrimaryFont() const; // Defined in FontCascadeInlines.h
     inline const FontRanges& fallbackRangesAt(FontCascadeFonts&, unsigned) const; // Defined in FontCascadeInlines.h
     WEBCORE_EXPORT GlyphData glyphDataForCharacter(char32_t, bool mirror, FontVariant = FontVariant::Auto, std::optional<ResolvedEmojiPolicy> = std::nullopt) const;
-    WEBCORE_EXPORT bool canUseSimplifiedTextMeasuring(char32_t, FontVariant, const Font&) const;
+
+    WEBCORE_EXPORT TextAnalysis analyze(StringView) const;
+    WEBCORE_EXPORT static TextAnalysis analyzeExcludingFontSpecificChecks(StringView);
 
     // Sets matchedPrecomposedCharacter when the font was chosen for the precomposed character that the sequence is canonically equivalent to.
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
@@ -142,12 +143,11 @@ public:
     using CodePath = FontCascadeCodePath;
     WEBCORE_EXPORT CodePath codePathForShaping(const TextRun&) const;
 
-    static CodePath characterRangeCodePath(std::span<const Latin1Character>) { return CodePath::Simple; }
     WEBCORE_EXPORT static CodePath characterRangeCodePath(std::span<const char16_t>);
 
     unsigned generation() const { return m_generation; }
 
-    std::pair<float, float> verticalGlyphBounds(const TextRun&) const;
+    std::pair<float, float> verticalGlyphBounds(const TextRun&, TextAnalysis) const;
     Vector<float> glyphAdvancesByCharacter(const TextRun&) const;
 
     WEBCORE_EXPORT ShapedText layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
@@ -156,11 +156,18 @@ private:
     ShapedText layoutTextWithoutCache(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
     float width(CodePath, const TextRun&, GlyphOverflow* = nullptr) const;
-    WEBCORE_EXPORT float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
+    float cachedWidth(CodePath minimumCodePath, const TextRun&, GlyphOverflow*) const;
+    inline float widthForTextUsingSimplifiedMeasuring(StringView, TextDirection, DirectionalOverride) const; // Defined in FontCascadeInlines.h
+    float widthForSimpleTextWithFixedPitch(StringView text, bool whitespaceIsCollapsed) const;
+    float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
     // The primary font or the range can still require the complex path.
-    WEBCORE_EXPORT CodePath minimumCodePathForCharacters(const TextRun&) const;
+    CodePath minimumCodePathForCharacters(const TextRun&, TextAnalysis = { }) const;
     CodePath codePathForPrimaryFont(CodePath minimumCodePath) const;
     bool primaryFontCanApplyTransforms() const;
+    bool canUseSimplifiedTextMeasuring(StringView) const;
+    bool canUseSimplifiedTextMeasuring(char32_t, const Font& primaryFont) const;
+
+    std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t) const;
 
     const Font* fontForEmphasisMark(const AtomString&) const;
 
@@ -175,8 +182,6 @@ public:
 
     // Useful for debugging the different font rendering code paths.
     NODELETE WEBCORE_EXPORT static void setForcedCodePath(Markable<CodePath>);
-    NODELETE static Markable<CodePath> forcedCodePath();
-    static Markable<CodePath> s_forcedCodePath;
 
     bool hasFontSelector() const { return !!m_fontSelector; }
     inline FontSelector* fontSelector() const; // Defined in FontCascadeInlines.h
@@ -221,6 +226,7 @@ private:
         constexpr bool operator==(const Spacing&) const = default;
     };
 
+    static Markable<CodePath> s_forcedCodePath;
     static constexpr unsigned bitsPerCharacterInCanUseSimplifiedTextMeasuringForAutoVariantCache = 2;
 
     mutable FontCascadeDescription m_fontDescription;

@@ -552,7 +552,7 @@ bool TextOnlySimpleLineBuilder::isEligibleForSimplifiedDisplayBuild(const Elemen
     auto isSingleTextBox = is<InlineTextBox>(rootBlockContainer.firstChild()) && rootBlockContainer.firstChild() == rootBlockContainer.lastChild();
     if (!isSingleTextBox)
         return false;
-    if (!downcast<InlineTextBox>(*rootBlockContainer.firstChild()).canUseSimplifiedContentMeasuring())
+    if (downcast<InlineTextBox>(*rootBlockContainer.firstChild()).textAnalysis().mayUseFallbackFonts())
         return false;
 
     auto& rootStyle = rootBlockContainer.style();

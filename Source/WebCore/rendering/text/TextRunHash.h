@@ -49,7 +49,7 @@ inline void add(Hasher& hasher, const TextRun::Spacing& spacing)
 
 inline void add(Hasher& hasher, const TextRun& textRun)
 {
-    add(hasher, textRun.m_text, textRun.m_spacing, textRun.m_direction, textRun.m_directionalOverride, textRun.m_characterScanForCodePath);
+    add(hasher, textRun.m_text, textRun.m_spacing, textRun.m_direction, textRun.m_directionalOverride);
 }
 
 } // namespace WebCore

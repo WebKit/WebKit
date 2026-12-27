@@ -80,7 +80,7 @@ FloatRect selectionRectForTextFragment(const RenderSVGInlineText& renderer, Text
 
     LayoutRect selectionRect { textOrigin, LayoutSize(0, LayoutUnit(fragment.height * scalingFactor)) };
     TextRun run = constructTextRun(renderer.text(), direction, style, fragment);
-    scaledFont.adjustSelectionRectForText(false, run, selectionRect, startPosition, endPosition);
+    scaledFont.adjustSelectionRectForText(run, { }, selectionRect, startPosition, endPosition);
     FloatRect snappedSelectionRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, renderer.documentState().deviceScaleFactor, run.ltr());
     if (scalingFactor == 1)
         return snappedSelectionRect;

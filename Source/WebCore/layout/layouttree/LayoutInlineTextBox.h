@@ -27,6 +27,7 @@
 
 #include <WebCore/FontCascade.h>
 #include <WebCore/LayoutBox.h>
+#include <WebCore/TextAnalysis.h>
 #include <wtf/OptionSet.h>
 
 namespace WebCore {
@@ -38,10 +39,6 @@ namespace Layout {
 class InlineTextBox : public Box {
 public:
     enum class ContentCharacteristic : uint8_t {
-        CanUseSimplifiedContentMeasuring,
-        CanUseSimpleFontCodepath,
-        ShouldUseSimpleGlyphOverflowCodePath,
-        HasPositionDependentContentWidth,
         HasStrongDirectionalityContent,
         HasSynthesizedGlyph, // A list marker's disc, circle or square: the text is the character the counter style produced.
         HighestEnumValue = HasSynthesizedGlyph
@@ -62,10 +59,7 @@ public:
     // Text in a display: contents element has a style of its own instead of inheriting from the parent box.
     bool inheritsStyleFromDisplayContentsParent() const { return m_textInheritsStyleFromDisplayContentsParent; }
     // FIXME: This should not be a box's property.
-    bool canUseSimplifiedContentMeasuring() const { return contentCharacteristics().contains(ContentCharacteristic::CanUseSimplifiedContentMeasuring); }
-    bool canUseSimpleFontCodePath() const { return contentCharacteristics().contains(ContentCharacteristic::CanUseSimpleFontCodepath); }
-    bool shouldUseSimpleGlyphOverflowCodePath() const { return contentCharacteristics().contains(ContentCharacteristic::ShouldUseSimpleGlyphOverflowCodePath); }
-    bool hasPositionDependentContentWidth() const { return contentCharacteristics().contains(ContentCharacteristic::HasPositionDependentContentWidth); }
+    TextAnalysis textAnalysis() const { return TextAnalysis::fromRaw(m_textAnalysis); }
     bool hasStrongDirectionalityContent() const { return contentCharacteristics().contains(ContentCharacteristic::HasStrongDirectionalityContent); }
     bool hasSynthesizedGlyph() const { return contentCharacteristics().contains(ContentCharacteristic::HasSynthesizedGlyph); }
     // A glyph from 'content' (e.g. ::picker-icon) that the UA draws itself rather than rendering the text.
@@ -75,7 +69,7 @@ public:
 
     // BoxTreeUpdater sets these from the renderer.
     void setContent(String&& newContent, EnumSet<ContentCharacteristic>);
-    void setCanUseSimplifiedContentMeasuring(bool);
+    void setTextAnalysis(TextAnalysis analysis) { m_textAnalysis = analysis.toRaw(); }
     void setCombinedText(std::unique_ptr<CombinedText>&&);
 
 protected:
@@ -101,13 +95,6 @@ inline std::optional<SynthesizedGlyph> InlineTextBox::contentGlyph() const
 inline void InlineTextBox::setContent(String&& newContent, EnumSet<ContentCharacteristic> contentCharacteristicSet)
 {
     m_content = WTF::move(newContent);
-    m_textContentCharacteristics = contentCharacteristicSet.toRaw();
-}
-
-inline void InlineTextBox::setCanUseSimplifiedContentMeasuring(bool value)
-{
-    auto contentCharacteristicSet = contentCharacteristics();
-    contentCharacteristicSet.set(ContentCharacteristic::CanUseSimplifiedContentMeasuring, value);
     m_textContentCharacteristics = contentCharacteristicSet.toRaw();
 }
 

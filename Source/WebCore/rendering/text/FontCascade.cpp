@@ -36,6 +36,7 @@
 #include "GraphicsContext.h"
 #include "LayoutRect.h"
 #include "SimpleTextBuilder.h"
+#include "SurrogatePairAwareTextIterator.h"
 #include "TextRun.h"
 #include <unicode/uchar.h>
 #include <wtf/MainThread.h>
@@ -231,12 +232,36 @@ float FontCascade::width(StringView text) const
     return width (run);
 }
 
+float FontCascade::width(StringView text, const TextRun::Parameters& parameters, TextAnalysis analysis, GlyphOverflow* glyphOverflow) const
+{
+    if (!analysis.canUseSimplifiedMeasuring()) {
+        TextRun run { text, parameters };
+        return cachedWidth(minimumCodePathForCharacters(run, analysis), run, glyphOverflow);
+    }
+
+    // FIXME: Compute the glyph overflow.
+    ASSERT(!parameters.spacing.expansion);
+    ASSERT(parameters.spacing.horizontalGlyphStretch == 1);
+    if (canTakeFixedPitchFastContentMeasuring())
+        return widthForSimpleTextWithFixedPitch(text, !parameters.spacing.tabSize);
+    return widthForTextUsingSimplifiedMeasuring(text, parameters.direction, parameters.directionalOverride ? DirectionalOverride::Yes : DirectionalOverride::No);
+}
+
 float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
+{
+    return cachedWidth(minimumCodePathForCharacters(run), run, glyphOverflow);
+}
+
+bool FontCascade::widthsDependOnlyOnTextAndFonts(TextAnalysis analysis) const
+{
+    return !letterSpacing() && !wordSpacing() && !analysis.mayUseFallbackFonts();
+}
+
+float FontCascade::cachedWidth(CodePath minimumCodePath, const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
     if (!run.length())
         return 0;
 
-    auto minimumCodePath = minimumCodePathForCharacters(run);
     if (minimumCodePath != CodePath::Complex) {
         // The simple path can optimize the case where glyph overflow is not observable.
         if (minimumCodePath != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && !glyphOverflow->computeBounds))
@@ -279,7 +304,6 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
         TextRun run { text, {
             .direction = textDirection,
             .directionalOverride = directionalOverride == DirectionalOverride::Yes,
-            .characterScanForCodePath = false,
         } };
         result = width(CodePath::Complex, run);
     } else {
@@ -371,6 +395,55 @@ std::optional<char32_t> FontCascade::capitalForSynthesizedSmallCaps(char32_t cha
     return protect(m_fonts)->capitalForSynthesizedSmallCaps(character, m_fontDescription, protect(fontSelector()));
 }
 
+TextAnalysis FontCascade::analyze(StringView text) const
+{
+    auto analysis = analyzeExcludingFontSpecificChecks(text);
+    if (analysis.hasOnlySimpleCharacters() && canUseSimplifiedTextMeasuring(text))
+        analysis.m_facts.add(TextAnalysis::Fact::CanUseSimplifiedMeasuring);
+    return analysis;
+}
+
+TextAnalysis FontCascade::analyzeExcludingFontSpecificChecks(StringView text)
+{
+    EnumSet<TextAnalysis::Fact> facts;
+    switch (text.is8Bit() ? CodePath::Simple : characterRangeCodePath(text.span16())) {
+    case CodePath::Simple:
+        facts.add(TextAnalysis::Fact::HasOnlySimpleCharacters);
+        break;
+    case CodePath::SimpleWithGlyphOverflow:
+        facts.add(TextAnalysis::Fact::CanMeasureVerticalBoundsByCharacter);
+        break;
+    case CodePath::Complex:
+        break;
+    }
+    if (!text.contains(tabCharacter))
+        facts.add(TextAnalysis::Fact::HasNoTabs);
+    return TextAnalysis { facts };
+}
+
+bool FontCascade::canUseSimplifiedTextMeasuring(StringView text) const
+{
+    if (wordSpacing() || letterSpacing())
+        return false;
+
+#if USE(FONT_VARIANT_VIA_FEATURES)
+    auto fontVariantCaps = fontDescription().variantCaps();
+    if (fontVariantCaps == FontVariantCaps::Small || fontVariantCaps == FontVariantCaps::AllSmall || fontVariantCaps == FontVariantCaps::Petite || fontVariantCaps == FontVariantCaps::AllPetite)
+        return false;
+#endif
+
+    if (s_forcedCodePath && *s_forcedCodePath != CodePath::Simple)
+        return false;
+
+    Ref primaryFont = this->primaryFont();
+    auto canUseSimplifiedMeasuring = [&](auto characters) {
+        return std::ranges::all_of(characters, [&](auto character) {
+            return canUseSimplifiedTextMeasuring(character, primaryFont);
+        });
+    };
+    return text.is8Bit() ? canUseSimplifiedMeasuring(text.span8()) : canUseSimplifiedMeasuring(text.span16());
+}
+
 static bool canMeasureUsingOnlyGlyphWidth(char32_t character)
 {
     switch (controlCharacterDisplay(character)) {
@@ -386,9 +459,9 @@ static bool canMeasureUsingOnlyGlyphWidth(char32_t character)
     return character != noBreakSpace && character != mediumShade && character < HiraganaLetterSmallA;
 }
 
-bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant fontVariant, const Font& primaryFont) const
+bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, const Font& primaryFont) const
 {
-    bool isCacheable = fontVariant == FontVariant::Auto && isLatin1(character);
+    bool isCacheable = isLatin1(character);
     size_t baseIndex = static_cast<size_t>(character) * bitsPerCharacterInCanUseSimplifiedTextMeasuringForAutoVariantCache;
     if (isCacheable) {
         static_assert(0 < bitsPerCharacterInCanUseSimplifiedTextMeasuringForAutoVariantCache);
@@ -400,7 +473,7 @@ bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant 
     bool result = canMeasureUsingOnlyGlyphWidth(character);
     if (result) {
         constexpr bool mirror = false;
-        auto glyphData = glyphDataForCharacter(character, mirror, fontVariant);
+        auto glyphData = glyphDataForCharacter(character, mirror);
         result = glyphData.isValid() && glyphData.font == &primaryFont;
     }
 
@@ -492,11 +565,11 @@ Vector<LayoutRect> FontCascade::characterSelectionRectsForText(const TextRun& ru
     });
 }
 
-void FontCascade::adjustSelectionRectForText(bool canUseSimplifiedTextMeasuring, const TextRun& run, LayoutRect& selectionRect, unsigned from, std::optional<unsigned> to) const
+void FontCascade::adjustSelectionRectForText(const TextRun& run, TextAnalysis analysis, LayoutRect& selectionRect, unsigned from, std::optional<unsigned> to) const
 {
     unsigned destination = to.value_or(run.length());
 
-    if (canUseSimplifiedTextMeasuring && canTakeFixedPitchFastContentMeasuring() && minimumCodePathForCharacters(run) != CodePath::Complex)
+    if (analysis.canUseSimplifiedMeasuring() && canTakeFixedPitchFastContentMeasuring() && minimumCodePathForCharacters(run, analysis) != CodePath::Complex)
         return adjustSelectionRectForSimpleTextWithFixedPitch(run, selectionRect, from, destination);
 
     auto shapedText = layoutText(run, 0, run.length());
@@ -526,11 +599,6 @@ void FontCascade::setForcedCodePath(Markable<CodePath> p)
     s_forcedCodePath = p;
 }
 
-Markable<FontCascade::CodePath> FontCascade::forcedCodePath()
-{
-    return s_forcedCodePath;
-}
-
 FontCascade::CodePath FontCascade::codePathForShaping(const TextRun& run) const
 {
     if (s_forcedCodePath)
@@ -546,17 +614,14 @@ FontCascade::CodePath FontCascade::codePathForPrimaryFont(CodePath minimumCodePa
     return CodePath::Complex;
 }
 
-FontCascade::CodePath FontCascade::minimumCodePathForCharacters(const TextRun& run) const
+FontCascade::CodePath FontCascade::minimumCodePathForCharacters(const TextRun& run, TextAnalysis analysis) const
 {
     if (s_forcedCodePath)
         return *s_forcedCodePath;
 
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=150791: @font-face features should also cause this to be complex.
 
-    if (!run.characterScanForCodePath())
-        return CodePath::Simple;
-
-    if (run.is8Bit())
+    if (run.is8Bit() || analysis.hasOnlySimpleCharacters())
         return CodePath::Simple;
 
     // Start from 0 since drawing and highlighting also measure the characters before run->from.
@@ -906,9 +971,31 @@ ShapedText FontCascade::layoutTextWithoutCache(const TextRun& run, ForTextEmphas
     return SimpleTextBuilder::build(*this, run, forTextEmphasis);
 }
 
-std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run) const
+std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run, TextAnalysis analysis) const
 {
-    return layoutText(run, 0, run.length()).verticalGlyphBounds();
+    if (!analysis.canMeasureVerticalBoundsByCharacter())
+        return layoutText(run, 0, run.length()).verticalGlyphBounds();
+
+    std::optional<float> top;
+    std::optional<float> bottom;
+    bool isSmallCaps = fontDescription().variantCaps() == FontVariantCaps::Small;
+    Ref primaryFont = this->primaryFont();
+
+    char32_t character = 0;
+    unsigned clusterLength = 0;
+    SurrogatePairAwareTextIterator textIterator { run.span16(), 0, run.length() };
+    while (textIterator.consume(character, clusterLength)) {
+        if (isSmallCaps)
+            character = capitalForSynthesizedSmallCaps(character).value_or(character);
+
+        auto glyphData = glyphDataForCharacter(character, run.rtl());
+        Ref font = glyphData.font ? Ref { *glyphData.font } : primaryFont;
+        auto bounds = font->boundsForGlyph(glyphData.glyph);
+        top = std::min(top.value_or(bounds.y()), bounds.y());
+        bottom = std::max(bottom.value_or(bounds.maxY()), bounds.maxY());
+        textIterator.advance(clusterLength);
+    }
+    return { top.value_or(0), bottom.value_or(0) };
 }
 
 Vector<float> FontCascade::glyphAdvancesByCharacter(const TextRun& run) const

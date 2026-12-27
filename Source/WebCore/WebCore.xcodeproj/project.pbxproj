@@ -4632,6 +4632,7 @@
 		A81872200977D3C0005826D9 /* ChildNodeList.h in Headers */ = {isa = PBXBuildFile; fileRef = A81872150977D3C0005826D9 /* ChildNodeList.h */; };
 		A81872230977D3C0005826D9 /* NamedNodeMap.h in Headers */ = {isa = PBXBuildFile; fileRef = A81872180977D3C0005826D9 /* NamedNodeMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		A8239E0109B3CF8A00B60641 /* Logging.h in Headers */ = {isa = PBXBuildFile; fileRef = A8239DFF09B3CF8A00B60641 /* Logging.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		DC3046C03954E85E330EEF56 /* TextAnalysis.h in Headers */ = {isa = PBXBuildFile; fileRef = 322250B0EE3EA8D4CDB76AA4 /* TextAnalysis.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		A824B4650E2EF2EA0081A7B7 /* TextRun.h in Headers */ = {isa = PBXBuildFile; fileRef = A824B4640E2EF2EA0081A7B7 /* TextRun.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		C9DF207884CBD8FE956F3E44 /* DebugText.h in Headers */ = {isa = PBXBuildFile; fileRef = 53B7D115B874689DA3D9DD16 /* DebugText.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		48F4D98779CBF395C8B1A1ED /* TextShaper.h in Headers */ = {isa = PBXBuildFile; fileRef = 097FAF72C5375C251BA9D114 /* TextShaper.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -18194,6 +18195,7 @@
 		A818721A0977D3C0005826D9 /* ChildNodeList.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = ChildNodeList.cpp; sourceTree = "<group>"; };
 		A8239DFE09B3CF8A00B60641 /* Logging.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = Logging.cpp; sourceTree = "<group>"; };
 		A8239DFF09B3CF8A00B60641 /* Logging.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = Logging.h; sourceTree = "<group>"; };
+		322250B0EE3EA8D4CDB76AA4 /* TextAnalysis.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextAnalysis.h; sourceTree = "<group>"; };
 		A824B4640E2EF2EA0081A7B7 /* TextRun.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TextRun.h; sourceTree = "<group>"; };
 		53B7D115B874689DA3D9DD16 /* DebugText.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DebugText.h; sourceTree = "<group>"; };
 		A1C33A58D2F6B1277002B14A /* DebugText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DebugText.cpp; sourceTree = "<group>"; };
@@ -44817,6 +44819,7 @@
 				7C5E100A2F9A4D1100E3B0A1 /* SmallCapsSynthesis.h */,
 				B23540F00D00782E002382FA /* StringTruncator.cpp */,
 				B23540F10D00782E002382FA /* StringTruncator.h */,
+				322250B0EE3EA8D4CDB76AA4 /* TextAnalysis.h */,
 				7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */,
 				7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */,
 				1411DCB0164C39A800D49BC1 /* TextMeasurementCache.h */,
@@ -50633,6 +50636,7 @@
 				448DF9DC2F60EFA700F068C3 /* TextEffectController.h in Headers */,
 				933A14300B7D188600A53FFD /* TextEvent.h in Headers */,
 				A77B41A012E675A90054343D /* TextEventInputType.h in Headers */,
+				DC3046C03954E85E330EEF56 /* TextAnalysis.h in Headers */,
 				7C5E10032F9A4D1100E3B0A1 /* TextExpansion.h in Headers */,
 				F457F4C32F156C5D00E97771 /* TextExtraction.h in Headers */,
 				F457F4D22F156C5D00E97771 /* TextExtractionScriptFiltering.h in Headers */,

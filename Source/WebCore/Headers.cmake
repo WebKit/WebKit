@@ -3074,6 +3074,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/text/GlyphBoundsAccumulator.h
     rendering/text/GlyphPainter.h
     rendering/text/StringTruncator.h
+    rendering/text/TextAnalysis.h
     rendering/text/TextExpansion.h
     rendering/text/TextMeasurementCache.h
     rendering/text/TextRun.h

@@ -64,7 +64,6 @@ TextRun TextBox::textRun(TextRunMode mode) const
     return TextRun { mode == TextRunMode::Editing ? originalText() : displayBox().text().renderedContent(), {
         .direction = direction(),
         .directionalOverride = style->rtlOrdering() == Order::Visual,
-        .characterScanForCodePath = isText() && !renderer().canUseSimpleFontCodePath(),
         .spacing = {
             .xPos = logicalLeft(),
             .tabSize = style->collapseWhiteSpace() ? std::nullopt : std::make_optional(Style::toPlatform(style->tabSize(), style->usedZoomForLength())),

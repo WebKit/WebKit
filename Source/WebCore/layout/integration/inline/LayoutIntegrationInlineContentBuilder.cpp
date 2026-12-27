@@ -80,7 +80,7 @@ static std::tuple<float, float> glyphOverflowInInlineDirection(size_t firstTextB
     auto leadingOverflow = [&] {
         auto& firstTextBox = boxes[firstTextBoxIndex];
         ASSERT(firstTextBox.isText());
-        if (downcast<Layout::InlineTextBox>(firstTextBox.layoutBox()).canUseSimpleFontCodePath())
+        if (!downcast<Layout::InlineTextBox>(firstTextBox.layoutBox()).textAnalysis().mayHaveGlyphOverflow())
             return 0.f;
         if (auto boundsX = bounds(firstTextBox, true).x(); boundsX < 0)
             return std::max(0.f, inkOverflowRect.x() - (firstTextBox.left() + boundsX));
@@ -90,7 +90,7 @@ static std::tuple<float, float> glyphOverflowInInlineDirection(size_t firstTextB
     auto trailingOverflow = [&] {
         auto& lastTextBox = boxes[lastTextBoxIndex];
         ASSERT(lastTextBox.isText());
-        if (downcast<Layout::InlineTextBox>(lastTextBox.layoutBox()).canUseSimpleFontCodePath())
+        if (!downcast<Layout::InlineTextBox>(lastTextBox.layoutBox()).textAnalysis().mayHaveGlyphOverflow())
             return 0.f;
         if (auto boundsMaxX = bounds(lastTextBox, false).maxX(); boundsMaxX > lastTextBox.width())
             return std::max(0.f, (lastTextBox.left() + boundsMaxX) - inkOverflowRect.maxX());

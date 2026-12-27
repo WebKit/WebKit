@@ -50,8 +50,8 @@ void remove(RenderObject& child);
 
 // The text content of the box and the flags derived from it.
 void updateContent(RenderText&);
-// Simplified measuring also depends on the style.
-void updateSimplifiedMeasuring(RenderText&);
+// The analysis also depends on the style.
+void updateTextAnalysis(RenderText&);
 // So does the text-combine-upright font. Returns whether the text became combined or stopped being combined.
 bool updateCombinedText(RenderText&);
 

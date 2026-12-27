@@ -62,7 +62,6 @@ public:
     struct Parameters {
         TextDirection direction { TextDirection::LTR };
         bool directionalOverride { false }; // Set by an override character or property.
-        bool characterScanForCodePath { true };
         Spacing spacing { };
     };
 
@@ -81,7 +80,6 @@ public:
         , m_spacing(parameters.spacing)
         , m_direction(parameters.direction)
         , m_directionalOverride(parameters.directionalOverride)
-        , m_characterScanForCodePath(parameters.characterScanForCodePath)
     {
         ASSERT(!m_text.isNull());
     }
@@ -141,11 +139,9 @@ public:
     bool rtl() const { return m_direction == TextDirection::RTL; }
     bool ltr() const { return m_direction == TextDirection::LTR; }
     bool directionalOverride() const { return m_directionalOverride; }
-    bool characterScanForCodePath() const { return m_characterScanForCodePath; }
 
     void setDirection(TextDirection direction) { m_direction = direction; }
     void setDirectionalOverride(bool override) { m_directionalOverride = override; }
-    void setCharacterScanForCodePath(bool scan) { m_characterScanForCodePath = scan; }
     StringView text() const LIFETIME_BOUND { return m_text; }
 
     TextRun clone() const;
@@ -157,7 +153,6 @@ private:
     Spacing m_spacing;
     TextDirection m_direction { TextDirection::LTR };
     bool m_directionalOverride { false };
-    bool m_characterScanForCodePath { true };
 };
 
 inline TextRun TextRun::clone() const

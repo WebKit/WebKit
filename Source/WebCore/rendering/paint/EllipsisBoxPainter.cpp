@@ -151,8 +151,7 @@ void EllipsisBoxPainter::paintSelection()
     visualRect.move(m_paintOffset.x(), m_paintOffset.y());
 
     auto ellipsisText = m_lineBox.ellipsisText();
-    constexpr bool canUseSimplifiedTextMeasuring = false;
-    rootStyle->fontCascade().adjustSelectionRectForText(canUseSimplifiedTextMeasuring, ellipsisText, visualRect);
+    rootStyle->fontCascade().adjustSelectionRectForText(ellipsisText, { }, visualRect);
     context.fillRect(snapRectToDevicePixelsWithWritingDirection(visualRect, m_lineBox.formattingContextRoot().documentState().deviceScaleFactor, ellipsisText.ltr()), backgroundColor);
 }
 

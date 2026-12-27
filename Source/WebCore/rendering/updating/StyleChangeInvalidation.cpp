@@ -564,7 +564,7 @@ void StyleChangeInvalidation::invalidateTextAfterChange(RenderText& text, Style:
         // Measuring depends on the font and white-space collapsing, and on the first-line font. It follows them even while live
         // content waits for its inline items to change. With a first-line style, inheritStyleFromParent() already updated it.
         if ((fontChanged || oldStyle.collapseWhiteSpace() != newStyle->collapseWhiteSpace()) && !text.mayHaveFirstLineStyle())
-            LayoutIntegration::BoxTreeUpdater::updateSimplifiedMeasuring(text);
+            LayoutIntegration::BoxTreeUpdater::updateTextAnalysis(text);
         // The secure text disc depends on the font.
         if (fontChanged && newStyle->textSecurity() != TextSecurity::None)
             text.layoutBoxContentDidChange();

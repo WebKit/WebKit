@@ -177,7 +177,7 @@ void InlineDisplayContentBuilder::appendTextDisplayBox(const Line::Run& lineRun,
     constexpr size_t maximumAscent = 31;
     constexpr size_t maximumDescent = 7;
     if (glyphOverflowTop == maximumAscent || glyphOverflowBottom == maximumDescent) {
-        auto enclosingAscentAndDescent = TextUtil::enclosingGlyphBoundsForText(StringView(content).substring(text.start, text.length), style, inlineTextBox->shouldUseSimpleGlyphOverflowCodePath() ? TextUtil::ShouldUseSimpleGlyphOverflowCodePath::Yes : TextUtil::ShouldUseSimpleGlyphOverflowCodePath::No);
+        auto enclosingAscentAndDescent = TextUtil::enclosingGlyphBoundsForText(StringView(content).substring(text.start, text.length), style, inlineTextBox->textAnalysis());
         CheckedRef fontMetrics = style->metricsOfPrimaryFont();
         glyphOverflowTop = std::max(0.f, -enclosingAscentAndDescent.ascent - fontMetrics->ascent(FontBaseline::Alphabetic));
         glyphOverflowBottom = std::max(0.f, enclosingAscentAndDescent.descent - fontMetrics->descent(FontBaseline::Alphabetic));

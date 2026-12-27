@@ -46,6 +46,7 @@ struct SpacingState;
 
 struct GlyphOverflow;
 class FontCascade;
+class TextAnalysis;
 class TextRun;
 enum class TextSecurity : uint8_t;
 
@@ -72,7 +73,7 @@ public:
     static InlineLayoutUnit width(const InlineTextBox&, const FontCascade&, unsigned from, unsigned to, InlineLayoutUnit contentLogicalLeft, UseTrailingWhitespaceMeasuringOptimization = UseTrailingWhitespaceMeasuringOptimization::Yes, TextSpacing::SpacingState spacingState = { }, GlyphOverflow* = nullptr);
 
     static InlineLayoutUnit trailingWhitespaceWidth(const InlineTextBox&, const FontCascade&, size_t startPosition, size_t endPosition);
-    static InlineLayoutUnit singleSpaceWidth(const FontCascade&, bool canUseSimplifiedContentMeasuring);
+    static InlineLayoutUnit singleSpaceWidth(const FontCascade&, TextAnalysis);
 
     using FallbackFontList = SingleThreadWeakHashSet<const Font>;
     enum class IncludeHyphen : bool { No, Yes };
@@ -82,8 +83,7 @@ public:
         InlineLayoutUnit ascent { 0.f };
         InlineLayoutUnit descent { 0.f };
     };
-    enum class ShouldUseSimpleGlyphOverflowCodePath : bool { No, Yes };
-    static EnclosingAscentDescent enclosingGlyphBoundsForText(StringView, const Style::ComputedStyle&, ShouldUseSimpleGlyphOverflowCodePath);
+    static EnclosingAscentDescent enclosingGlyphBoundsForText(StringView, const Style::ComputedStyle&, TextAnalysis);
 
     struct WordBreakLeft {
         size_t length { 0 };
@@ -137,9 +137,6 @@ public:
 
     static bool hasHangableStopOrCommaEnd(const InlineTextItem&, const Style::ComputedStyle&);
     static float hangableStopOrCommaEndWidth(const InlineTextItem&, const Style::ComputedStyle&);
-
-    static bool canUseSimplifiedTextMeasuring(StringView, const FontCascade&, const Style::ComputedStyle* firstLineStyle);
-    static bool hasPositionDependentContentWidth(StringView);
 
     NODELETE static char32_t lastBaseCharacterFromText(StringView);
 };

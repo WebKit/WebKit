@@ -283,7 +283,8 @@ private:
     bool m_isCombinedText : 1 { false };
     bool m_textInheritsStyleFromDisplayContentsParent : 1 { false };
     uint8_t m_textContentGlyph : 2 { 0 }; // std::optional<SynthesizedGlyph>, 0 is none.
-    uint8_t m_textContentCharacteristics : 6 { 0 }; // EnumSet<InlineTextBox::ContentCharacteristic>
+    uint8_t m_textContentCharacteristics : 2 { 0 }; // EnumSet<InlineTextBox::ContentCharacteristic>
+    uint8_t m_textAnalysis : 4 { 0 }; // TextAnalysis
 
     PREFERRED_TYPE(FormControlKind) uint8_t m_formControlKind : 2 { 0 };
 

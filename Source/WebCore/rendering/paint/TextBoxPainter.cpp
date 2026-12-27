@@ -528,7 +528,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
                 auto snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(LayoutRect { m_paintRect }, m_renderer->documentState().deviceScaleFactor, m_visibleContent.textRun.ltr());
                 if (startOffset || endOffset != m_visibleContent.textRun.length()) {
                     LayoutRect selectionRect = { m_paintRect.x(), m_paintRect.y(), m_paintRect.width(), m_paintRect.height() };
-                    fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, selectionRect, startOffset, endOffset);
+                    fontCascade().adjustSelectionRectForText(m_visibleContent.textRun, m_renderer->layoutBox().textAnalysis(), selectionRect, startOffset, endOffset);
                     snappedPaintRect = snapRectToDevicePixelsWithWritingDirection(selectionRect, m_renderer->documentState().deviceScaleFactor, m_visibleContent.textRun.ltr());
                 }
                 auto decorationPaintRect = writingMode().isHorizontal() ? FloatRect { snappedPaintRect.x(), m_paintRect.y(), snappedPaintRect.width(), snappedPaintRect.height() } : snappedPaintRect;
@@ -648,7 +648,7 @@ LayoutRect TextBoxPainter::measuredSelectionRectForRange(unsigned startOffset, u
 
         buildTextForShaping(shapedContent, makeIterator(), true);
         if (shapedContent.text.isEmpty()) {
-            fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, rect, startOffset, endOffset);
+            fontCascade().adjustSelectionRectForText(m_visibleContent.textRun, m_renderer->layoutBox().textAnalysis(), rect, startOffset, endOffset);
             return rect;
         }
         rect.setX(rect.x() - shapedContent.textBoxVisualLeft);
@@ -668,11 +668,11 @@ LayoutRect TextBoxPainter::measuredSelectionRectForRange(unsigned startOffset, u
             },
         } };
 
-        fontCascade().adjustSelectionRectForText(false, run, rect, adjustedStartOffset, adjustedStartOffset + rangeLength);
+        fontCascade().adjustSelectionRectForText(run, { }, rect, adjustedStartOffset, adjustedStartOffset + rangeLength);
         return rect;
     }
 
-    fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, rect, startOffset, endOffset);
+    fontCascade().adjustSelectionRectForText(m_visibleContent.textRun, m_renderer->layoutBox().textAnalysis(), rect, startOffset, endOffset);
     return rect;
 }
 
@@ -826,7 +826,7 @@ void TextBoxPainter::paintForeground(const StyledMarkedText& markedText)
     GraphicsContextStateSaver clipStateSaver(context, false);
     if (markedText.style.textStyles.strokeWidth > 0 && markedText.endOffset < m_visibleContent.textRun.length()) {
         LayoutRect segmentRect { m_paintRect };
-        fontCascade().adjustSelectionRectForText(m_renderer->canUseSimplifiedTextMeasuring(), m_visibleContent.textRun, segmentRect, markedText.startOffset, markedText.endOffset);
+        fontCascade().adjustSelectionRectForText(m_visibleContent.textRun, m_renderer->layoutBox().textAnalysis(), segmentRect, markedText.startOffset, markedText.endOffset);
         auto snapped = snapRectToDevicePixelsWithWritingDirection(segmentRect, m_renderer->documentState().deviceScaleFactor, m_visibleContent.textRun.ltr());
         static constexpr float overflowSlack = 4096;
         bool ltr = m_visibleContent.textRun.ltr();
@@ -1753,7 +1753,7 @@ FloatRect calculateDocumentMarkerBounds(const InlineIterator::TextBoxIterator& t
     auto visibleContent = textBox->visibleContent();
     if (markedText.startOffset || markedText.endOffset != visibleContent.selectableRange.clamp(textBox->end())) {
         auto selectionRect = LayoutRect { 0_lu, y, 0_lu, height };
-        font.adjustSelectionRectForText(textBox->renderer().canUseSimplifiedTextMeasuring(), visibleContent.textRun, selectionRect, markedText.startOffset, markedText.endOffset);
+        font.adjustSelectionRectForText(visibleContent.textRun, textBox->renderer().layoutBox().textAnalysis(), selectionRect, markedText.startOffset, markedText.endOffset);
         return selectionRect;
     }
 

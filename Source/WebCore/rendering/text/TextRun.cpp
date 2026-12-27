@@ -56,7 +56,6 @@ TextStream& operator<<(TextStream& ts, const TextRun& textRun)
     ts.dumpProperty("ignores-word-spacing"_s, spacing.ignoresWordSpacing);
     ts.dumpProperty("direction"_s, textRun.direction());
     ts.dumpProperty("directional-override"_s, textRun.directionalOverride());
-    ts.dumpProperty("character-scan-for-code-path"_s, textRun.characterScanForCodePath());
     return ts;
 }
 

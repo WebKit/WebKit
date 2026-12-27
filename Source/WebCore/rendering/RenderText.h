@@ -160,19 +160,12 @@ public:
 
     NODELETE bool containsOnlyCollapsibleWhitespace() const;
 
-    FontCascade::CodePath fontCodePath() const { return static_cast<FontCascade::CodePath>(m_fontCodePath); }
-    bool canUseSimpleFontCodePath() const { return fontCodePath() == FontCascade::CodePath::Simple; }
-    bool shouldUseSimpleGlyphOverflowCodePath() const { return fontCodePath() == FontCascade::CodePath::SimpleWithGlyphOverflow; }
-
-
     float candidateComputedTextSize() const { return m_candidateComputedTextSize; }
     void setCandidateComputedTextSize(float size) { m_candidateComputedTextSize = size; }
 
     NODELETE StringView stringView(unsigned start = 0, std::optional<unsigned> stop = std::nullopt) const;
     
     Vector<std::pair<unsigned, unsigned>> contentRangesBetweenOffsetsForType(const DocumentMarkerType, unsigned startOffset, unsigned endOffset) const;
-
-    bool canUseSimplifiedTextMeasuring() const { return layoutBox().canUseSimplifiedContentMeasuring(); }
 
     // The layout box content is the rendered text, with the secure text disc swapped on Cocoa platforms. In a live inline
     // formatting context it changes only together with the inline items.
@@ -231,7 +224,6 @@ private:
     unsigned m_originalTextDiffersFromRendered : 1 { false };
     unsigned m_layoutBoxContentNeedsUpdate : 1 { false };
     unsigned m_hasSecureTextTimer : 1 { false };
-    unsigned m_fontCodePath : 2; // FontCascade::CodePath. Same type as the other bits so MSVC packs them together.
 
     // FIXME: This should probably be part of the text sizing structures in Document instead. That would save some memory.
     float m_candidateComputedTextSize { 0 };

@@ -950,7 +950,7 @@ Vector<std::pair<size_t, size_t>> LineBuilder::collectShapeRanges(const LineCand
             auto& inlineTextItem = downcast<InlineTextItem>(runs[entry.index].inlineItem);
             CheckedRef styleToUse = isFirstFormattedLineCandidate ? inlineTextItem.firstLineStyle() : inlineTextItem.style();
             CheckedRef inlineTextBox = inlineTextItem.inlineTextBox();
-            auto isEligibleText = !inlineTextBox->canUseSimpleFontCodePath() && !inlineTextBox->isCombined() && inlineTextItem.direction() == TextDirection::RTL;
+            auto isEligibleText = inlineTextBox->textAnalysis().mayJoinAcrossBoxes() && !inlineTextBox->isCombined() && inlineTextItem.direction() == TextDirection::RTL;
 
             if (!leadingContentRunIndex) {
                 if (isEligibleText)

@@ -460,13 +460,93 @@ TEST(FontCascadeTest, RunsCanIgnoreLetterSpacingAndWordSpacing)
     test(arabic, TextDirection::RTL);
 }
 
+TEST(FontCascadeTest, AnalyzedTextHasTheSameWidth)
+{
+    auto testFont = [](ASCIILiteral family) {
+        FontCascadeDescription description;
+        description.setOneFamily(AtomString { family });
+        description.setUsedSize(20);
+        FontCascade fontCascade(WTF::move(description));
+        fontCascade.update();
+
+        auto analysis = fontCascade.analyze("AV fox jumps"_s);
+#if PLATFORM(COCOA)
+        EXPECT_FALSE(analysis.mayUseFallbackFonts());
+#endif
+        for (auto text : { "AV"_s, "fox"_s, "fox jumps"_s, "AV fox jumps"_s }) {
+            auto width = fontCascade.width(TextRun { StringView { text } });
+            EXPECT_NEAR(fontCascade.width(text, { }, { }), width, 0.001);
+            EXPECT_NEAR(fontCascade.width(text, { }, analysis), width, 0.001);
+        }
+        EXPECT_NEAR(fontCascade.widthOfSpaceString(analysis), fontCascade.widthOfSpaceString(), 0.001);
+    };
+    testFont("Helvetica"_s);
+    testFont("Courier"_s);
+}
+
+TEST(FontCascadeTest, AnalyzeText)
+{
+    auto createFontCascade = [](FontVariantCaps caps = FontVariantCaps::Normal) {
+        FontCascadeDescription description;
+        description.setOneFamily("Times"_s);
+        description.setUsedSize(16);
+        description.setVariantCaps(caps);
+        FontCascade fontCascade(WTF::move(description));
+        fontCascade.update();
+        return fontCascade;
+    };
+
+    auto fontCascade = createFontCascade();
+    EXPECT_FALSE(fontCascade.analyze("the quick brown fox"_s).mayUseFallbackFonts());
+    EXPECT_TRUE(fontCascade.widthsDependOnlyOnTextAndFonts(fontCascade.analyze("fox"_s)));
+    std::array<char16_t, 1> ideograph { 0x4E00 };
+    EXPECT_TRUE(fontCascade.analyze(std::span<const char16_t> { ideograph }).mayUseFallbackFonts());
+
+    auto expectSameWidth = [](const FontCascade& fontCascade) {
+        auto text = "the fox"_s;
+        EXPECT_NEAR(fontCascade.width(text, { }, fontCascade.analyze(text)), fontCascade.width(TextRun { StringView { text } }), 0.001);
+    };
+    fontCascade.setLetterSpacing(1);
+    expectSameWidth(fontCascade);
+    EXPECT_FALSE(fontCascade.widthsDependOnlyOnTextAndFonts(fontCascade.analyze("fox"_s)));
+    fontCascade.setLetterSpacing(0);
+    fontCascade.setWordSpacing(1);
+    expectSameWidth(fontCascade);
+    EXPECT_FALSE(fontCascade.widthsDependOnlyOnTextAndFonts(fontCascade.analyze("fox"_s)));
+    expectSameWidth(createFontCascade(FontVariantCaps::Small));
+}
+
+TEST(FontCascadeTest, AnalyzeTextExcludingFontSpecificChecks)
+{
+    auto unknown = TextAnalysis { };
+    EXPECT_TRUE(unknown.mayHaveMultiCodePointClusters());
+    EXPECT_TRUE(unknown.mayHaveGlyphOverflow());
+    EXPECT_TRUE(unknown.mayJoinAcrossBoxes());
+    EXPECT_TRUE(unknown.mayHavePositionDependentWidth());
+    EXPECT_TRUE(unknown.mayUseFallbackFonts());
+
+    auto simple = FontCascade::analyzeExcludingFontSpecificChecks("fox"_s);
+    EXPECT_FALSE(simple.mayHaveMultiCodePointClusters());
+    EXPECT_FALSE(simple.mayHaveGlyphOverflow());
+    EXPECT_FALSE(simple.mayJoinAcrossBoxes());
+    EXPECT_FALSE(simple.mayHavePositionDependentWidth());
+    EXPECT_TRUE(simple.mayUseFallbackFonts());
+
+    EXPECT_TRUE(FontCascade::analyzeExcludingFontSpecificChecks("the\tfox"_s).mayHavePositionDependentWidth());
+
+    std::array<char16_t, 2> combiningMark { 'e', 0x0301 };
+    EXPECT_TRUE(FontCascade::analyzeExcludingFontSpecificChecks(std::span<const char16_t> { combiningMark }).mayHaveMultiCodePointClusters());
+    std::array<char16_t, 2> arabic { 0x0628, 0x0628 };
+    EXPECT_TRUE(FontCascade::analyzeExcludingFontSpecificChecks(std::span<const char16_t> { arabic }).mayJoinAcrossBoxes());
+}
+
 #if PLATFORM(COCOA)
 // Synthetic bold smears ink at paint time and must not change how wide text measures. The simplified
 // measuring fast path reads Font::widthForGlyph() directly, while the general simple path goes through
 // SimpleTextBuilder, so the two only agree as long as neither folds the synthetic bold offset into advances.
-// RenderText::computeCanUseSimplifiedTextMeasuring() and TextUtil::canUseSimplifiedTextMeasuring() rely
-// on that to let synthetically bolded text take the fast path at all; if the offset is ever added back
-// to advances, those guards have to come back and this is what should fail first. rdar://187588326
+// FontCascade::analyze() relies on that to let synthetically bolded text take the fast path at all; if the
+// offset is ever added back to advances, that guard has to come back and this is what should fail first.
+// rdar://187588326
 TEST(FontCascadeTest, SyntheticBoldMeasuresTheSameOnBothSimpleTextPaths)
 {
     constexpr float fontSize = 16;
@@ -487,10 +567,11 @@ TEST(FontCascadeTest, SyntheticBoldMeasuresTheSameOnBothSimpleTextPaths)
     String text = "the quick brown fox"_str;
     TextRun run { text };
     ASSERT_NE(fontCascade.codePathForShaping(run), CodePath::Complex);
+    ASSERT_FALSE(fontCascade.analyze(text).mayUseFallbackFonts());
 
     // Both measuring functions memoize into the same cache, so it has to be cleared between them.
     fontCascade.fonts()->glyphGeometryCache().clear();
-    auto simplifiedWidth = fontCascade.widthForTextUsingSimplifiedMeasuring(text);
+    auto simplifiedWidth = fontCascade.width(text, { }, fontCascade.analyze(text));
     fontCascade.fonts()->glyphGeometryCache().clear();
     auto generalWidth = fontCascade.width(run);
     EXPECT_NEAR(simplifiedWidth, generalWidth, 0.0001);
