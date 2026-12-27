@@ -1388,9 +1388,16 @@ RefPtr<WebCore::WebGPUIntegration> WebChromeClient::createGPUForWebGPU() const
         return nullptr;
     return RemoteGPUProxy::create(page.releaseNonNull());
 #else
+    std::optional<bool> useSwift;
+#if ENABLE(WEBGPU_SWIFT)
+    if (RefPtr page = m_page) {
+        if (RefPtr corePage = page->corePage())
+            useSwift = corePage->settings().webGPUSwiftEnabled();
+    }
+#endif
     return WebCore::createWebGPUIntegration([](Function<void()>&& workItem) {
         callOnMainRunLoop(WTF::move(workItem));
-    }, nullptr);
+    }, nullptr, useSwift);
 #endif
 }
 #endif

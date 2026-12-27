@@ -28,8 +28,15 @@
 
 #import "APIConversions.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "MetalSPI.h"
 #import "XRSubImage.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <algorithm>
 #import <tuple>
 #import <wtf/CheckedArithmetic.h>
@@ -124,6 +131,12 @@ void XRProjectionLayer::clearDepthTexture()
     double clearDepth = WebCore::canLoad_CompositorServices_cp_layer_renderer_configuration_set_far_plane_discarded() ? 0.0 : FLT_MIN;
 #else
     double clearDepth = FLT_MIN;
+#endif
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::xrProjectionLayerClearDepthTexture(depthTexture, commandBuffer, clearDepth, queue.ptr());
+        return;
+    }
 #endif
 
     bool hasStencilAspect = depthTexture.pixelFormat == MTLPixelFormatDepth32Float_Stencil8;

@@ -40,6 +40,7 @@
 #import <wtf/HashSet.h>
 #import <wtf/Ref.h>
 #import <wtf/RefPtr.h>
+#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakPtr.h>
 #import <wtf/WeakPtr.h>
@@ -67,6 +68,8 @@ public:
 
     Vector<WebGPU::FeatureName> features() const final;
     const WebGPU::Limits& limits() const LIFETIME_BOUND final { return m_capabilities.limits; }
+    const WebGPU::Limits limitsCopy() const { return m_capabilities.limits; }
+    bool capabilitiesContainFeature(WebGPU::FeatureName feature) const { return m_capabilities.features.contains(feature); }
     WebGPU::AdapterInfo info() final;
     // The C API adapter info, which has members that WebGPU::AdapterInfo does not have.
     bool hasFeature(WebGPU::FeatureName);
@@ -92,6 +95,18 @@ private:
     const HardwareCapabilities m_capabilities { };
     bool m_deviceRequested { false };
     bool m_xrCompatible { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refAdapter, derefAdapter) SWIFT_PRIVATE_FILEID("WebGPU/Adapter.swift");
 
 } // namespace WebGPU::Metal
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refAdapter(WebGPU::Metal::Adapter* obj)
+{
+    obj->ref();
+}
+
+inline void derefAdapter(WebGPU::Metal::Adapter* obj)
+{
+    obj->deref();
+}
+#endif

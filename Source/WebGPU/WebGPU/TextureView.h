@@ -114,6 +114,9 @@ public:
     NODELETE bool isDestroyed() const;
     void destroy();
     void setCommandEncoder(CommandEncoder&) const;
+    void invalidateCommandEncoders() const;
+    void clearCommandEncoders() const { m_commandEncoders.clear(); }
+    bool trackInCommandEncoder(CommandEncoder&) const;
     const Texture& apiParentTexture() const { return m_parentTexture; }
     Texture& apiParentTexture() { return m_parentTexture; }
     uint32_t parentRelativeSlice() const;
@@ -144,7 +147,7 @@ private:
 
     const Ref<Device> m_device;
     const Ref<Texture> m_parentTexture;
-} SWIFT_SHARED_REFERENCE(refTextureView, derefTextureView) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+} SWIFT_SHARED_REFERENCE(refTextureView, derefTextureView) SWIFT_PRIVATE_FILEID("WebGPU/TextureView.swift") SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebGPU::Metal
 
