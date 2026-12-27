@@ -1,0 +1,11 @@
+This test ensures that an image is ignored when its natural height is one CSS pixel, after applying its pixel density.
+
+PASS: isIgnored('height-1-density-1') === true
+PASS: isIgnored('height-2-density-1') === false
+PASS: isIgnored('height-2-density-2') === true
+PASS: isIgnored('height-4-density-2') === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Largest Contentful Paint: the size of an upscaled image uses its density-corrected natural size.</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://w3c.github.io/largest-contentful-paint/#sec-effective-visual-size">
+<body>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/largest-contentful-paint-helpers.js"></script>
+<script>
+  async_test(function (t) {
+    assert_implements(window.LargestContentfulPaint, "LargestContentfulPaint is not implemented");
+    const beforeLoad = performance.now();
+    const observer = new PerformanceObserver(
+      t.step_func_done(function(entryList) {
+        assert_equals(entryList.getEntries().length, 1);
+        const entry = entryList.getEntries()[0];
+        const url = window.location.origin + '/images/lcp-256x256.png';
+        // At 2x, the natural size of lcp-256x256.png is 128 by 128.
+        const size = 128 * 128;
+        checkImage(entry, url, 'image_id', size, beforeLoad);
+      })
+    );
+    observer.observe({type: 'largest-contentful-paint', buffered: true});
+  }, 'An image with a pixel density of 2, upscaled to twice its natural size.');
+</script>
+
+<img srcset='/images/lcp-256x256.png 2x' width='256' height='256' id='image_id'/>
+</body>

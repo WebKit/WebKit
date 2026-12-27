@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The natural size of cross-fade() uses the resolution of an image-set() option</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#cross-fade-sizing">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#image-set-notation">
+<link rel="match" href="cross-fade-image-set-natural-size-ref.html">
+<style>
+    div { width: 120px; height: 120px; background-repeat: no-repeat; }
+    #same { background-image: cross-fade(50% image-set(url(/images/green-100x100.png) 2x), 50% image-set(url(/images/green-100x100.png) 2x)); }
+    #different { background-image: cross-fade(50% url(/images/green-100x100.png), 50% image-set(url(/images/green-100x100.png) 2x)); }
+</style>
+<div id="same"></div>
+<div id="different"></div>

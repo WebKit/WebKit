@@ -1,0 +1,4 @@
+
+
+PASS An image with a pixel density of 2, upscaled to twice its natural size.
+

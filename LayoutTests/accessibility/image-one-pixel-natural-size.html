@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<img id="height-1-density-1">
+<img id="height-2-density-1">
+<img id="height-2-density-2">
+<img id="height-4-density-2">
+
+<script>
+var output = "This test ensures that an image is ignored when its natural height is one CSS pixel, after applying its pixel density.\n\n";
+
+async function loadImage(id, height, density) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 100;
+    canvas.height = height;
+    canvas.getContext("2d").fillRect(0, 0, 100, height);
+
+    const image = document.getElementById(id);
+    image.width = image.height = 50;
+    image.srcset = `${canvas.toDataURL()} ${density}x`;
+    await image.decode();
+}
+
+function isIgnored(id) {
+    const element = accessibilityController.accessibleElementById(id);
+    return !element || element.isIgnored;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        await loadImage("height-1-density-1", 1, 1);
+        await loadImage("height-2-density-1", 2, 1);
+        await loadImage("height-2-density-2", 2, 2);
+        await loadImage("height-4-density-2", 4, 2);
+
+        output += await expectAsync("isIgnored('height-1-density-1')", "true");
+        output += await expectAsync("isIgnored('height-2-density-1')", "false");
+        output += await expectAsync("isIgnored('height-2-density-2')", "true");
+        output += await expectAsync("isIgnored('height-4-density-2')", "false");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
