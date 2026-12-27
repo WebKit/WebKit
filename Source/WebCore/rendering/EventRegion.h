@@ -54,6 +54,10 @@ class RenderElement;
 class RenderObject;
 enum class TrackingType : uint8_t;
 
+namespace Paint {
+class BorderShapePainter;
+}
+
 namespace Style {
 class ComputedStyle;
 }
@@ -69,6 +73,8 @@ public:
 
     enum class ContributeToInteractionRegions : bool { No, Yes };
     WEBCORE_EXPORT void unite(const FloatRoundedRect&, const RenderObject&, const Style::ComputedStyle&, bool overrideUserModifyIsEditable = false, ContributeToInteractionRegions = ContributeToInteractionRegions::Yes);
+    // Uses the outer edge of the shape, following its corner-shape rather than just its radii.
+    WEBCORE_EXPORT void unite(const Paint::BorderShapePainter&, float deviceScaleFactor, const RenderObject&, const Style::ComputedStyle&, bool overrideUserModifyIsEditable = false, ContributeToInteractionRegions = ContributeToInteractionRegions::Yes);
     bool contains(const IntRect&) const;
     // True if unite() with any rect inside this one is a no-op. Callers must inflate for LayoutUnit
     // precision.
@@ -93,6 +99,10 @@ public:
 
 private:
     Region transformAndClip(Region&&) const;
+    // shapeRegion and shapeBounds are in the same coordinates, with no offset between them: shapeBounds
+    // is the bounding rect of shapeRegion. the region goes into the event region, and the bounds are
+    // only used to place interaction regions.
+    void uniteShapeRegion(Region&& shapeRegion, const FloatRect& shapeBounds, const RenderObject&, const Style::ComputedStyle&, bool overrideUserModifyIsEditable, ContributeToInteractionRegions);
 
     EventRegion& m_eventRegion;
 

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>corner-shape: the event region follows the corner contour and costs no more rects than a round corner</title>
+<style>
+    body { margin: 0; }
+
+    .box {
+        background-color: green;
+        border-radius: 60px;
+        transform: translateZ(0);
+    }
+
+    #roundBox { width: 200px; height: 200px; corner-shape: round; }
+    #notchBox { width: 240px; height: 240px; corner-shape: notch; }
+    #scoopBox { width: 201px; height: 201px; corner-shape: scoop; }
+    #superellipseBox { width: 202px; height: 202px; corner-shape: superellipse(-2); }
+    #squircleBox { width: 203px; height: 203px; corner-shape: squircle; }
+    #largeRoundBox { width: 900px; height: 900px; border-radius: 400px; corner-shape: round; }
+    #largeScoopBox { width: 901px; height: 901px; border-radius: 400px; corner-shape: scoop; }
+</style>
+<script>
+    if (window.testRunner)
+        testRunner.dumpAsText();
+
+    const PROBE_X = 30;
+    const PROBE_Y = 30;
+
+    function eventRegionRectsByBounds(tree) {
+        const byBounds = {};
+        const layers = tree.split('(GraphicsLayer');
+        for (const layer of layers) {
+            const bounds = layer.match(/\(bounds (\d+)\.\d+ (\d+)\.\d+\)/);
+            if (!bounds)
+                continue;
+            const regionStart = layer.indexOf('(event region');
+            if (regionStart < 0)
+                continue;
+            const rects = [];
+            const re = /\(rect \((-?\d+),(-?\d+)\) width=(\d+) height=(\d+)\)/g;
+            let match;
+            const regionText = layer.slice(regionStart);
+            while ((match = re.exec(regionText)) !== null) {
+                rects.push({
+                    x: +match[1], y: +match[2],
+                    width: +match[3], height: +match[4],
+                });
+            }
+            byBounds[bounds[1] + 'x' + bounds[2]] = rects;
+        }
+        return byBounds;
+    }
+
+    function covers(rects, x, y) {
+        return rects.some(r => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height);
+    }
+
+    function runTest() {
+        const results = document.getElementById('results');
+        if (!window.internals) {
+            results.textContent = 'This test requires window.internals.';
+            return;
+        }
+
+        const byBounds = eventRegionRectsByBounds(
+            internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_EVENT_REGION));
+
+        const roundRects = byBounds['200x200'] || [];
+        const notchRects = byBounds['240x240'] || [];
+
+        const lines = [];
+        const roundCovers = covers(roundRects, PROBE_X, PROBE_Y);
+        lines.push(`round: (${PROBE_X},${PROBE_Y}) in event region: ${roundCovers}, expected true - `
+            + (roundCovers ? 'PASS' : 'FAIL'));
+
+        const notchCovers = covers(notchRects, PROBE_X, PROBE_Y);
+        lines.push(`notch: (${PROBE_X},${PROBE_Y}) in event region: ${notchCovers}, expected false - `
+            + (notchCovers ? 'FAIL' : 'PASS'));
+
+        const costComparisons = [
+            ['scoop', '201x201', 'round', '200x200'],
+            ['superellipse(-2)', '202x202', 'round', '200x200'],
+            ['squircle', '203x203', 'round', '200x200'],
+            ['scoop (400px radius)', '901x901', 'round (400px radius)', '900x900'],
+        ];
+        for (const [shape, shapeBounds, baseline, baselineBounds] of costComparisons) {
+            const shapeCount = (byBounds[shapeBounds] || []).length;
+            const baselineCount = (byBounds[baselineBounds] || []).length;
+            const passes = shapeCount && baselineCount && shapeCount <= baselineCount;
+            lines.push(`${shape}: event region rects no more than ${baseline} - `
+                + (passes ? 'PASS' : `FAIL (${shapeCount} vs ${baselineCount})`));
+        }
+
+        results.textContent = lines.join('\n');
+    }
+</script>
+</head>
+<body onload="runTest()">
+    <div class="box" id="roundBox" onwheel="void 0"></div>
+    <div class="box" id="notchBox" onwheel="void 0"></div>
+    <div class="box" id="scoopBox" onwheel="void 0"></div>
+    <div class="box" id="superellipseBox" onwheel="void 0"></div>
+    <div class="box" id="squircleBox" onwheel="void 0"></div>
+    <div class="box" id="largeRoundBox" onwheel="void 0"></div>
+    <div class="box" id="largeScoopBox" onwheel="void 0"></div>
+    <pre id="results"></pre>
+</body>
+</html>
