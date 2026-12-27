@@ -1,0 +1,3 @@
+This test passes if looking up and removing many elements with different ids finishes without timing out.
+
+PASS

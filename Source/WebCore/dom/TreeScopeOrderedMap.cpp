@@ -78,7 +78,6 @@ void TreeScopeOrderedMap::add(const AtomString& key, Element& element, const Tre
 void TreeScopeOrderedMap::remove(const AtomString& key, Element& element)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!key.isNull());
-    m_map.checkConsistency();
     auto it = m_map.find(key);
 
     RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(it != m_map.end());
@@ -101,7 +100,6 @@ template <typename KeyMatchingFunction>
 inline RefPtr<Element> TreeScopeOrderedMap::get(const AtomString& key, const TreeScope& scope, NOESCAPE const KeyMatchingFunction& keyMatches) const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!key.isNull());
-    m_map.checkConsistency();
 
     auto it = m_map.find(key);
     if (it == m_map.end())
@@ -150,7 +148,6 @@ template <typename KeyMatchingFunction>
 inline Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScopeOrderedMap::getAll(const AtomString& key, const TreeScope& scope, NOESCAPE const KeyMatchingFunction& keyMatches) const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!key.isNull());
-    m_map.checkConsistency();
 
     Borrow map { m_map };
     auto mapIterator = map->find(key);

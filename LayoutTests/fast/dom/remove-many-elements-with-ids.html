@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This test passes if looking up and removing many elements with different ids finishes without timing out.</p>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+const count = 100000;
+let markup = "";
+for (let i = 0; i < count; ++i)
+    markup += `<div id="d${i}"></div>`;
+
+const container = document.createElement("div");
+container.style.display = "none";
+container.innerHTML = markup;
+document.body.appendChild(container);
+
+let found = 0;
+for (let i = 0; i < count; ++i) {
+    if (document.getElementById(`d${i}`))
+        ++found;
+}
+
+container.remove();
+
+const passed = found === count && !document.getElementById("d0");
+document.body.appendChild(document.createTextNode(passed ? "PASS" : "FAIL"));
+</script>
+</body>
+</html>

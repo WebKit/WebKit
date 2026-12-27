@@ -4811,9 +4811,6 @@ media/media-visible-in-viewport-in-fullscreen.html [ Skip ]
 webkit.org/b/316712 fast/forms/validation-message-clone.html [ Failure ]
 webkit.org/b/292843 fast/dom/Window/open-window-min-size.html [ Failure ]
 
-webkit.org/b/316573 fast/parser/empty-text-resource.html [ Pass Timeout ]
-webkit.org/b/325854 fast/parser/entity-comment-in-iframe.html [ Pass Timeout ]
-webkit.org/b/325854 fast/parser/entity-end-script-tag.html [ Pass Timeout ]
 webkit.org/b/316575 [ x86_64 ] http/tests/IndexedDB/collect-IDB-objects.https.html [ Pass Crash Timeout ]
 
 webkit.org/b/317007 fast/replaced/replaced-percentage-size-in-aspect-ratio-shrink-to-fit.html [ ImageOnlyFailure ]
