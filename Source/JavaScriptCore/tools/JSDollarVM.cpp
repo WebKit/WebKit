@@ -4199,6 +4199,7 @@ JSC_DEFINE_HOST_FUNCTION(functionHelperThreadPoolStatistics, (JSGlobalObject* gl
     };
     JSObject* result = constructEmptyObject(globalObject);
     put(result, "capacity"_s, statistics.capacity);
+    put(result, "idleCapacity"_s, statistics.idleCapacity);
     put(result, "maxThreads"_s, statistics.maxThreads);
     put(result, "liveThreads"_s, statistics.liveThreads);
     put(result, "peakLiveThreads"_s, statistics.peakLiveThreads);
@@ -4216,6 +4217,12 @@ JSC_DEFINE_HOST_FUNCTION(functionHelperThreadPoolStatistics, (JSGlobalObject* gl
         put(classResult, "migrations"_s, classStatistics.migrations);
         result->putDirect(vm, Identifier::fromString(vm, helperThreadClassName(static_cast<HelperThreadClass>(i))), classResult);
     }
+    JSObject* idleResult = constructEmptyObject(globalObject);
+    put(idleResult, "running"_s, statistics.idle.running);
+    put(idleResult, "peakRunning"_s, statistics.idle.peakRunning);
+    put(idleResult, "tasks"_s, statistics.idle.tasks);
+    put(idleResult, "wakes"_s, statistics.idle.wakes);
+    result->putDirect(vm, Identifier::fromString(vm, "idle"_s), idleResult);
     return JSValue::encode(result);
 }
 

@@ -228,6 +228,7 @@ if (ENABLE_JAVASCRIPTCORE)
         Tests/JavaScriptCore/StaticIdentifiers.cpp
         Tests/JavaScriptCore/BytecodeIndex.cpp
         Tests/JavaScriptCore/DisallowVMEntry.cpp
+        Tests/JavaScriptCore/HelperThreadPool.cpp
         Tests/JavaScriptCore/InspectorConsoleMessage.cpp
         Tests/JavaScriptCore/MarkedVector.cpp
         Tests/JavaScriptCore/PropertySlot.cpp

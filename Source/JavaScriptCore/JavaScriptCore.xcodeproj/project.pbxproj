@@ -1412,7 +1412,7 @@
 		79DAE27A1E03C82200B526AA /* WasmExceptionType.h in Headers */ = {isa = PBXBuildFile; fileRef = 79DAE2791E03C82200B526AA /* WasmExceptionType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		79DFCBDB1D88C59600527D03 /* HasOwnPropertyCache.h in Headers */ = {isa = PBXBuildFile; fileRef = 79DFCBDA1D88C59600527D03 /* HasOwnPropertyCache.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E843EDF4DD134DE686F2F670 /* HasOwnPropertyCacheInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = E05F9756C1DF4EE9859CBB3A /* HasOwnPropertyCacheInlines.h */; };
-		A7DB32394C3E1CC8AD3614B1 /* HelperThreadPool.h in Headers */ = {isa = PBXBuildFile; fileRef = BDBB396248DD5FB527B266C1 /* HelperThreadPool.h */; };
+		A7DB32394C3E1CC8AD3614B1 /* HelperThreadPool.h in Headers */ = {isa = PBXBuildFile; fileRef = BDBB396248DD5FB527B266C1 /* HelperThreadPool.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		79EE0C001B4AFB85000385C9 /* VariableEnvironment.h in Headers */ = {isa = PBXBuildFile; fileRef = 79EE0BFE1B4AFB85000385C9 /* VariableEnvironment.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		529A28C6401D36A330D2F209 /* VariableEnvironmentInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 06BA6208BFD351FE575209D7 /* VariableEnvironmentInlines.h */; };
 		79FC8A081E32E9F000D88F0E /* DFGRegisteredStructure.h in Headers */ = {isa = PBXBuildFile; fileRef = 79FC8A071E32E9F000D88F0E /* DFGRegisteredStructure.h */; };

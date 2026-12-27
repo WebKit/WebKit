@@ -560,7 +560,7 @@ static void scaleJITPolicy()
 static void disableAllSignalHandlerBasedOptions();
 
 #if OS(DARWIN) && CPU(ARM64)
-static unsigned numberOfSuperAndPerformanceCores()
+unsigned Options::numberOfSuperAndPerformanceCores()
 {
     if (int32_t coresOverride = Options::numberOfSuperAndPerformanceCoresOverride(); coresOverride > 0)
         return coresOverride;
@@ -604,7 +604,7 @@ static void overrideDefaults()
         // M5 Pro      5-6        10-12           0    7
         // M5 Max        6           12           0    7
         // A18           0            2           4    4
-        unsigned performanceCores = numberOfSuperAndPerformanceCores();
+        unsigned performanceCores = Options::numberOfSuperAndPerformanceCores();
         unsigned efficiencyCores = hwNumberOfCores(CoreCategory::Efficiency);
         unsigned gcMarkers = 0;
         if (performanceCores < 3)
@@ -630,7 +630,7 @@ static void overrideDefaults()
 #if PLATFORM(MAC) && CPU(ARM64)
     // JIT compilation can contribute to thermal load on Apple silicon Macs with few fast cores.
     constexpr unsigned maxPerformanceCoresForThresholdScaling = 2;
-    if (numberOfSuperAndPerformanceCores() <= maxPerformanceCoresForThresholdScaling) {
+    if (Options::numberOfSuperAndPerformanceCores() <= maxPerformanceCoresForThresholdScaling) {
         Options::thresholdForOptimizeAfterWarmUp() *= Options::dfgThresholdScaleForFewPerformanceCores();
         Options::thresholdForOptimizeAfterLongWarmUp() *= Options::dfgThresholdScaleForFewPerformanceCores();
         Options::thresholdForOptimizeSoon() *= Options::dfgThresholdScaleForFewPerformanceCores();

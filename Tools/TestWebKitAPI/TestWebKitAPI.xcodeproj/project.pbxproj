@@ -871,6 +871,7 @@
 			membershipExceptions = (
 				JavaScriptCore/BytecodeIndex.cpp,
 				JavaScriptCore/DisallowVMEntry.cpp,
+				JavaScriptCore/HelperThreadPool.cpp,
 				JavaScriptCore/InspectorConsoleMessage.cpp,
 				JavaScriptCore/JSRunLoopTimer.mm,
 				JavaScriptCore/MarkedVector.cpp,

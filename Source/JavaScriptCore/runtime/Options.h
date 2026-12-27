@@ -155,6 +155,9 @@ public:
 
     JS_EXPORT_PRIVATE static void assertOptionsAreCoherent();
     JS_EXPORT_PRIVATE static void notifyOptionsChanged();
+#if OS(DARWIN) && CPU(ARM64)
+    static unsigned numberOfSuperAndPerformanceCores();
+#endif
 
 #define DECLARE_OPTION_ACCESSORS(type_, name_, defaultValue_, availability_, description_) \
 public: \
