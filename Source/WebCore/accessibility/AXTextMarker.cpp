@@ -175,6 +175,13 @@ AXTextMarker::operator CharacterOffset() const
     if (!object)
         return { };
 
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (RefPtr node = object->node(); !node || node->isPseudoElement()) {
+        if (auto characterOffset = cache->characterOffsetForGeneratedContent(m_data); !characterOffset.isNull())
+            return characterOffset;
+    }
+#endif
+
     CharacterOffset result(object->node(), m_data.characterStart, m_data.characterOffset);
     // When we are at a line wrap and the VisiblePosition is upstream, it means the text marker is at the end of the previous line.
     // We use the previous CharacterOffset so that it will match the Range.

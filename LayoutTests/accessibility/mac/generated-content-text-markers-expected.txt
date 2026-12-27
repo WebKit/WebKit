@@ -1,0 +1,42 @@
+This tests text-marker navigation into and out of ::before and ::after text. Off the main-thread, generated text is walkable like DOM text; converting a marker inside it back to a DOM position (e.g. to set the selection) resolves to the nearest DOM position.
+
+Heading children: AXRole: AXStaticText "Select me ", AXRole: AXStaticText "if you", AXRole: AXStaticText "can!"
+Heading text-marker string: "if you"
+::before text-marker string: "null"
+::after text-marker string: "null"
+Next character: i f [space] y o u
+
+Elements for those markers: AXRole: AXStaticText "if you", AXRole: AXStaticText "Next paragraph."
+Previous character: u o y [space] f i
+Words: "if", " ", "you", "Next", " ", "paragraph"
+Line: "if you"
+Paragraph: "if you"
+Element for a marker inside ::before: null
+Element for a marker inside ::after: null
+::before has bounds: false
+::after has bounds: false
+Collapsed in ::before: setSelectedTextMarkerRange returned false
+Collapsed in ::before: DOM selection no selection
+Collapsed in ::after: setSelectedTextMarkerRange returned false
+Collapsed in ::after: DOM selection no selection
+From ::before to ::after: setSelectedTextMarkerRange returned false
+From ::before to ::after: DOM selection no selection
+After selecting the next paragraph in the DOM, AX selection: "Next paragraph."
+Icon paragraph string: "Text  after icon."
+Collapsed in icon ::before: setSelectedTextMarkerRange returned false
+Collapsed in icon ::before: DOM selection no selection
+Starred item string: "Item"
+Empty editable string: ""
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+if you
+
+Next paragraph.
+
+Text  after icon.
+
+Item
+
+

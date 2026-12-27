@@ -618,6 +618,11 @@ void AXObjectCache::postTextSelectionChangePlatformNotification(AccessibilityObj
     auto intent = inferDirectionFromIntent(*axObject, originalIntent, selection);
 
     RetainPtr<AXTextMarkerRangeRef> textMarkerRange;
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (m_selectionInGeneratedContentBeingSet)
+        textMarkerRange = m_selectionInGeneratedContentBeingSet->platformData();
+    else
+#endif
     if (!selection.isNone())
         textMarkerRange = textMarkerRangeFromVisiblePositions(this, selection.visibleStart(), selection.visibleEnd());
 

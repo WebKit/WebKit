@@ -1359,12 +1359,26 @@ void AXIsolatedTree::updateRelations(HashMap<AXID, AXRelations>&& relations)
     markDirtyAndGetWorkingChanges().relations = WTF::move(relations);
 }
 
+AXTextMarkerRange AXIsolatedTree::selectedTextMarkerRange()
+{
+    if (m_selectionInGeneratedContent && m_selectionInGeneratedContent->second == m_selectedTextMarkerRange)
+        return m_selectionInGeneratedContent->first;
+    return m_selectedTextMarkerRange;
+}
+
 void AXIsolatedTree::setSelectedTextMarkerRange(AXTextMarkerRange&& range)
 {
     AXTRACE("AXIsolatedTree::setSelectedTextMarkerRange"_s);
     assertIsMainThread();
 
     markDirtyAndGetWorkingChanges().selectedTextMarkerRange = WTF::move(range);
+}
+
+void AXIsolatedTree::setSelectedTextMarkerRangeInGeneratedContent(AXTextMarkerRange&& requestedRange, AXTextMarkerRange&& domSelection)
+{
+    assertIsMainThread();
+
+    markDirtyAndGetWorkingChanges().selectionInGeneratedContent = { { WTF::move(requestedRange), WTF::move(domSelection) } };
 }
 
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
@@ -1830,6 +1844,7 @@ void AXIsolatedTree::PendingChanges::merge(PendingChanges&& source)
     mergeIfSet(focusedNodeID, WTF::move(source.focusedNodeID));
     mergeIfSet(rootNodeID, WTF::move(source.rootNodeID));
     mergeIfSet(selectedTextMarkerRange, WTF::move(source.selectedTextMarkerRange));
+    mergeIfSet(selectionInGeneratedContent, WTF::move(source.selectionInGeneratedContent));
     mergeIfSet(sortedLiveRegionIDs, WTF::move(source.sortedLiveRegionIDs));
     mergeIfSet(sortedNonRootWebAreaIDs, WTF::move(source.sortedNonRootWebAreaIDs));
     mergeIfSet(mostRecentlyPaintedText, WTF::move(source.mostRecentlyPaintedText));
@@ -2045,8 +2060,20 @@ void AXIsolatedTree::applyCommittedChanges(PendingChanges&& committedChanges)
     if (committedChanges.relations)
         m_relations = WTF::move(*committedChanges.relations);
 
-    if (committedChanges.selectedTextMarkerRange)
+    if (committedChanges.selectedTextMarkerRange) {
         m_selectedTextMarkerRange = WTF::move(*committedChanges.selectedTextMarkerRange);
+        // The DOM selection moved away from where a selection in generated content put it.
+        if (m_selectionInGeneratedContent && m_selectionInGeneratedContent->second != m_selectedTextMarkerRange)
+            m_selectionInGeneratedContent = std::nullopt;
+    }
+
+    if (committedChanges.selectionInGeneratedContent) {
+        auto& [requestedRange, domSelection] = *committedChanges.selectionInGeneratedContent;
+        if (requestedRange)
+            m_selectionInGeneratedContent = { { WTF::move(requestedRange), WTF::move(domSelection) } };
+        else
+            m_selectionInGeneratedContent = std::nullopt;
+    }
 
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     if (committedChanges.frameGeometry) {

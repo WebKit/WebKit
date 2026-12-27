@@ -1,0 +1,179 @@
+<!DOCTYPE html><!-- webkit-test-runner [ runSingly=true IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=false ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+#heading::before { content: "Select me "; }
+#heading::after { content: "can!"; }
+#icon::before { content: "Icon"; }
+#starred::before { content: "\2605" / "Starred"; }
+#editable:empty::before { content: attr(data-placeholder); }
+</style>
+</head>
+<body>
+
+<h1 id="heading">if you</h1>
+<p id="paragraph">Next paragraph.</p>
+<p id="icon-container">Text <span id="icon"></span> after icon.</p>
+<p id="starred">Item</p>
+<div id="editable" contenteditable="true" data-placeholder="Type here"></div>
+
+<script>
+var output = "This tests text-marker navigation into and out of ::before and ::after text. Off the main-thread, generated text is walkable like DOM text; converting a marker inside it back to a DOM position (e.g. to set the selection) resolves to the nearest DOM position.\n\n";
+
+function describeElement(element) {
+    if (!element)
+        return "null";
+    return `${element.role} "${stripAXPrefix(element.stringValue)}"`;
+}
+
+function stringBetween(element, start, end) {
+    return element.stringForTextMarkerRange(element.textMarkerRangeForMarkers(start, end));
+}
+
+function hasSize(boundsDescription) {
+    let match = /\{\{[^}]*\}, \{([-0-9.]+), ([-0-9.]+)\}\}/.exec(boundsDescription);
+    return !!match && parseFloat(match[1]) > 0 && parseFloat(match[2]) > 0;
+}
+
+function selectionDescription() {
+    let selection = window.getSelection();
+    if (!selection.rangeCount)
+        return "no selection";
+    let describe = (node, offset) => `${node.nodeType === Node.TEXT_NODE ? `"${node.data}"` : node.nodeName}:${offset}`;
+    return `${describe(selection.anchorNode, selection.anchorOffset)} - ${describe(selection.focusNode, selection.focusOffset)} "${selection.toString()}"`;
+}
+
+function hasAXSelection() {
+    let range = webArea.selectedTextMarkerRange();
+    return !!range && webArea.isTextMarkerRangeValid(range);
+}
+
+async function selectAndDescribe(label, range) {
+    window.getSelection().removeAllRanges();
+    await waitFor(() => !hasAXSelection());
+    let didSet = webArea.setSelectedTextMarkerRange(range);
+    output += `${label}: setSelectedTextMarkerRange returned ${didSet}\n`;
+    if (didSet) {
+        await waitFor(() => window.getSelection().rangeCount > 0);
+        await waitFor(hasAXSelection);
+    }
+    output += `${label}: DOM selection ${selectionDescription()}\n`;
+    if (hasAXSelection()) {
+        // Reading the selection back gives the range that was set, even though the DOM can't represent it.
+        let selected = webArea.selectedTextMarkerRange();
+        let start = webArea.startTextMarkerForTextMarkerRange(selected);
+        output += `${label}: AX selection "${webArea.stringForTextMarkerRange(selected)}", starting in ${describeElement(webArea.accessibilityElementForTextMarker(start))}\n`;
+    }
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    var heading = accessibilityController.accessibleElementById("heading");
+    var paragraph = accessibilityController.accessibleElementById("paragraph");
+    var beforeText = heading.childAtIndex(0);
+    var domText = heading.childAtIndex(1);
+    var afterText = heading.childAtIndex(2);
+
+    setTimeout(async function() {
+        output += `Heading children: ${describeElement(beforeText)}, ${describeElement(domText)}, ${describeElement(afterText)}\n`;
+
+        var headingRange = heading.textMarkerRangeForElement(heading);
+        output += `Heading text-marker string: "${heading.stringForTextMarkerRange(headingRange)}"\n`;
+        output += `::before text-marker string: "${textMarkerRangeStringForElement(beforeText)}"\n`;
+        output += `::after text-marker string: "${textMarkerRangeStringForElement(afterText)}"\n`;
+
+        // Character by character from the start of the heading into the next paragraph.
+        var headingStart = heading.startTextMarkerForTextMarkerRange(headingRange);
+        var characters = [];
+        var elements = [];
+        var current = headingStart;
+        for (let i = 0; i < 40; i++) {
+            let next = heading.nextTextMarker(current);
+            if (!next || heading.isTextMarkerNull(next))
+                break;
+            let element = heading.accessibilityElementForTextMarker(next);
+            let character = stringBetween(heading, current, next);
+            characters.push(character === " " ? "[space]" : character);
+            let description = describeElement(element);
+            if (!elements.length || elements[elements.length - 1] !== description)
+                elements.push(description);
+            current = next;
+            if (element && element.isEqual(paragraph.childAtIndex(0)))
+                break;
+        }
+        output += `Next character: ${characters.join(" ")}\n`;
+        output += `Elements for those markers: ${elements.join(", ")}\n`;
+
+        // And back from the end of the heading.
+        var headingEnd = heading.endTextMarkerForTextMarkerRange(headingRange);
+        characters = [];
+        current = headingEnd;
+        for (let i = 0; i < 30; i++) {
+            let previous = heading.previousTextMarker(current);
+            if (!previous || heading.isTextMarkerNull(previous))
+                break;
+            let character = stringBetween(heading, previous, current);
+            characters.push(character === " " ? "[space]" : character);
+            current = previous;
+            if (current.isEqual(headingStart))
+                break;
+        }
+        output += `Previous character: ${characters.join(" ")}\n`;
+
+        // Word by word.
+        var words = [];
+        current = headingStart;
+        for (let i = 0; i < 6; i++) {
+            let wordEnd = heading.nextWordEndTextMarkerForTextMarker(current);
+            if (!wordEnd || heading.isTextMarkerNull(wordEnd) || wordEnd.isEqual(current))
+                break;
+            words.push(`"${stringBetween(heading, heading.previousWordStartTextMarkerForTextMarker(wordEnd), wordEnd)}"`);
+            current = wordEnd;
+        }
+        output += `Words: ${words.join(", ")}\n`;
+
+        output += `Line: "${heading.stringForTextMarkerRange(heading.lineTextMarkerRangeForTextMarker(headingStart))}"\n`;
+        output += `Paragraph: "${heading.stringForTextMarkerRange(heading.paragraphTextMarkerRangeForTextMarker(headingStart))}"\n`;
+
+        // Markers inside the generated text.
+        var beforeRange = beforeText.textMarkerRangeForElement(beforeText);
+        var afterRange = afterText.textMarkerRangeForElement(afterText);
+        var insideBefore = beforeText.nextTextMarker(beforeText.nextTextMarker(beforeText.startTextMarkerForTextMarkerRange(beforeRange)));
+        var insideAfter = afterText.nextTextMarker(afterText.startTextMarkerForTextMarkerRange(afterRange));
+        output += `Element for a marker inside ::before: ${describeElement(heading.accessibilityElementForTextMarker(insideBefore))}\n`;
+        output += `Element for a marker inside ::after: ${describeElement(heading.accessibilityElementForTextMarker(insideAfter))}\n`;
+        output += `::before has bounds: ${hasSize(beforeText.boundsForRange(0, 6))}\n`;
+        output += `::after has bounds: ${hasSize(afterText.boundsForRange(0, 4))}\n`;
+
+        // Converting markers inside generated text to DOM positions.
+        await selectAndDescribe("Collapsed in ::before", heading.textMarkerRangeForMarkers(insideBefore, insideBefore));
+        await selectAndDescribe("Collapsed in ::after", heading.textMarkerRangeForMarkers(insideAfter, insideAfter));
+        await selectAndDescribe("From ::before to ::after", heading.textMarkerRangeForMarkers(insideBefore, insideAfter));
+        // Once the DOM selection changes, the AX selection follows it again.
+        window.getSelection().selectAllChildren(document.getElementById("paragraph"));
+        await waitFor(() => hasAXSelection() && webArea.stringForTextMarkerRange(webArea.selectedTextMarkerRange()) === "Next paragraph.");
+        output += `After selecting the next paragraph in the DOM, AX selection: "${webArea.stringForTextMarkerRange(webArea.selectedTextMarkerRange())}"\n`;
+
+        // ::before content on an element with no DOM text of its own.
+        var icon = accessibilityController.accessibleElementById("icon-container");
+        output += `Icon paragraph string: "${textMarkerRangeStringForElement(icon)}"\n`;
+        var iconText = icon.childAtIndex(1);
+        var iconRange = iconText.textMarkerRangeForElement(iconText);
+        await selectAndDescribe("Collapsed in icon ::before", iconText.textMarkerRangeForMarkers(iconText.endTextMarkerForTextMarkerRange(iconRange), iconText.endTextMarkerForTextMarkerRange(iconRange)));
+
+        // Content with CSS alternative text and content in an editable region stay out of the text.
+        output += `Starred item string: "${textMarkerRangeStringForElement(accessibilityController.accessibleElementById("starred"))}"\n`;
+        output += `Empty editable string: "${textMarkerRangeStringForElement(accessibilityController.accessibleElementById("editable"))}"\n`;
+
+        window.getSelection().removeAllRanges();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -544,7 +544,9 @@ std::optional<unsigned> AXCoreObject::relativeIndexForTextMarker(const AXTextMar
     // Fast path: when `target` is anchored to this object and this object
     // carries text runs, the marker's own offset is already relative to this.
     // O(1) — no walk.
-    if (textTarget.objectID() == objectID() && textTarget.treeID() == treeID() && hasTextRuns())
+    // A stitch representative's text can start before its own text runs (e.g. with ::before text), so
+    // it takes the walk below.
+    if (textTarget.objectID() == objectID() && textTarget.treeID() == treeID() && hasTextRuns() && !stitchGroupIfRepresentative())
         return textTarget.offset();
 
     auto start = textMarkerRange().start();
@@ -722,7 +724,12 @@ PlatformRoleMap createPlatformRoleMap()
 std::optional<AXTextMarkerRange> markerRangeFrom(NSRange range, const AXCoreObject& object)
 {
     std::optional stopAtID = object.idOfNextSiblingIncludingIgnoredOrParent();
+    auto startMarker = AXTextMarker { object, 0 };
     if (object.stitchGroupIfRepresentative()) {
+        // The stitched text can start before the representative's own text (e.g. with ::before text).
+        if (auto stitchedStart = object.textMarkerRange().start(); stitchedStart.isValid())
+            startMarker = WTF::move(stitchedStart);
+
         // The range can span every member, and members may be nested in inline wrappers (e.g. <strong>),
         // so neither the representative's nor the last member's sibling is a safe stop. A stitch group
         // never crosses its block flow, so stop past the block-flow ancestor.
@@ -737,7 +744,7 @@ std::optional<AXTextMarkerRange> markerRangeFrom(NSRange range, const AXCoreObje
         range.length = std::min<NSUInteger>(range.length, stitchedLength - range.location);
     }
 
-    auto markerToLocation = AXTextMarker { object, 0 }.nextMarkerFromOffset(range.location, ForceSingleOffsetMovement::Yes, stopAtID);
+    auto markerToLocation = startMarker.nextMarkerFromOffset(range.location, ForceSingleOffsetMovement::Yes, stopAtID);
     if (!markerToLocation.isValid())
         return std::nullopt;
 

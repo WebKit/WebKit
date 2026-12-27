@@ -1,0 +1,25 @@
+<!doctype html><!-- webkit-test-runner [ runSingly=true IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=false ] -->
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/accessibility-helper.js"></script>
+<style>
+    #target::before { content: "before-"; }
+    #target::after { content: "-after"; }
+</style>
+</head>
+<body>
+
+<p id="target">middle</p>
+
+<script>
+    description("In the isolated tree, ::before / ::after generated content has text runs, so it is part of the text-marker string of a containing range and can be navigated by text markers. The live tree (accessibility/mac/text-marker-string-excludes-generated-content.html) excludes it, matching TextIterator.");
+
+    if (window.accessibilityController) {
+        var target = accessibilityController.accessibleElementById("target");
+        var range = target.textMarkerRangeForElement(target);
+        shouldBe("target.stringForTextMarkerRange(range)", "'before-middle-after'");
+    }
+</script>
+</body>
+</html>

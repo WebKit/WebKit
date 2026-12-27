@@ -1,0 +1,98 @@
+<!DOCTYPE html><!-- webkit-test-runner [ runSingly=true IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+#heading::before { content: "Select me "; }
+#heading::after { content: "can!"; }
+#icon::before { content: "Icon"; }
+#cell::before { content: "Cost: "; }
+#starred::before { content: "\2605" / "Starred"; }
+#editable:empty::before { content: attr(data-placeholder); }
+</style>
+</head>
+<body>
+
+<h1 id="heading">if you</h1>
+<p id="icon-container">Text <span id="icon"></span> after icon.</p>
+<table><tr><td id="cell">Price</td></tr></table>
+<p id="starred">Item</p>
+<div id="editable" contenteditable="true" data-placeholder="Type here"></div>
+
+<script>
+var output = "This tests that ::before and ::after text is stitched with the text around it into one static text when the isolated tree is on, and that indices into that text cover the generated text. Generated content with CSS alternative text, and placeholder content in an editable region, stay out.\n\n";
+
+function describeChildren(id) {
+    let element = accessibilityController.accessibleElementById(id);
+    let children = [];
+    for (let i = 0; i < element.childrenCount; i++)
+        children.push(`${element.childAtIndex(i).role} "${stripAXPrefix(element.childAtIndex(i).stringValue)}"`);
+    return `${id}: ${children.join(", ")}\n`;
+}
+
+function hasAXSelection() {
+    let range = webArea.selectedTextMarkerRange();
+    return !!range && webArea.isTextMarkerRangeValid(range);
+}
+
+function selectionStart() {
+    return webArea.startTextMarkerForTextMarkerRange(webArea.selectedTextMarkerRange());
+}
+
+function setDOMSelection(node, offset) {
+    let range = document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    var text = accessibilityController.accessibleElementById("heading").childAtIndex(0);
+
+    setTimeout(async function() {
+        output += describeChildren("heading");
+        output += describeChildren("icon-container");
+        output += describeChildren("cell");
+        output += describeChildren("starred");
+        output += describeChildren("editable");
+
+        // VoiceOver moves by character with indices into the static text it's on.
+        let length = stripAXPrefix(text.stringValue).length;
+        let characters = [];
+        for (let i = 0; i < length; i++)
+            characters.push(text.stringForRange(i, 1));
+        output += `\nCharacters by index: ${characters.join("|")}\n`;
+        output += `stringForRange(10, 6): "${text.stringForRange(10, 6)}"\n`;
+        output += `Text-marker string: "${text.stringForTextMarkerRange(text.textMarkerRangeForElement(text))}"\n`;
+
+        let markerAtIndex = text.textMarkerForRelativeIndex(12);
+        output += `relativeIndexForTextMarker(textMarkerForRelativeIndex(12)): ${text.relativeIndexForTextMarker(markerAtIndex)}\n`;
+
+        // A selection in the DOM text, which comes after the ::before text.
+        setDOMSelection(document.getElementById("heading").firstChild, 2);
+        await waitFor(hasAXSelection);
+        output += `relativeIndexForTextMarker of the DOM selection after "if": ${text.relativeIndexForTextMarker(selectionStart())}\n`;
+
+        // VoiceOver puts the selection at the start of the text it starts reading, which is in the ::before text.
+        window.getSelection().removeAllRanges();
+        await waitFor(() => !hasAXSelection());
+        let start = text.startTextMarkerForTextMarkerRange(text.textMarkerRangeForElement(text));
+        if (webArea.setSelectedTextMarkerRange(text.textMarkerRangeForMarkers(start, start))) {
+            await waitFor(hasAXSelection);
+            output += `relativeIndexForTextMarker of the selection set at the start of the text: ${text.relativeIndexForTextMarker(selectionStart())}\n`;
+        } else
+            output += "Couldn't set the selection at the start of the text.\n";
+
+        window.getSelection().removeAllRanges();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

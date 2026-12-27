@@ -4347,7 +4347,12 @@ void AXObjectCache::onSelectedTextChanged(const VisiblePositionRange& selection,
                 if (RefPtr endObject = get(protect(endPosition.anchorNode())))
                     createIsolatedObjectIfNeeded(*endObject);
 
-                tree->setSelectedTextMarkerRange({ selection });
+                AXTextMarkerRange selectedRange { selection };
+                if (m_selectionInGeneratedContentBeingSet) {
+                    tree->setSelectedTextMarkerRangeInGeneratedContent(AXTextMarkerRange { *m_selectionInGeneratedContentBeingSet }, AXTextMarkerRange { selectedRange });
+                    m_didRecordSelectionInGeneratedContent = true;
+                }
+                tree->setSelectedTextMarkerRange(WTF::move(selectedRange));
             }
         }
     }
@@ -5290,9 +5295,92 @@ void AXObjectCache::stopCachingComputedObjectAttributes()
     m_computedObjectAttributeCache = nullptr;
 }
 
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+VisiblePosition AXObjectCache::visiblePositionForGeneratedContent(const TextMarkerData& textMarkerData)
+{
+    // Only AX-thread markers can be anchored in generated content (the main-thread never creates text
+    // positions inside it).
+    if (!shouldCreateAXThreadCompatibleMarkers() || textMarkerData.isRedacted)
+        return { };
+
+    RefPtr object = textMarkerData.axObjectID() ? objectForID(*textMarkerData.axObjectID()) : nullptr;
+    if (!object)
+        return { };
+
+    for (CheckedPtr renderer = object->renderer(); renderer; renderer = renderer->parent()) {
+        // Skip the anonymous renderers (e.g. the RenderText) generated content is made of.
+        if (!renderer->node())
+            continue;
+
+        CheckedPtr pseudoRenderer = dynamicDowncast<RenderElement>(*renderer);
+        if (!pseudoRenderer || !pseudoRenderer->isPseudoElement())
+            return { };
+
+        RefPtr host = pseudoRenderer->generatingElement();
+        if (!host || !host->isConnected())
+            return { };
+
+        auto pseudoElementType = pseudoRenderer->style().pseudoElementType();
+        if (pseudoElementType == PseudoElementType::Before)
+            return VisiblePosition { firstPositionInOrBeforeNode(host.get()) };
+        if (pseudoElementType == PseudoElementType::After)
+            return VisiblePosition { lastPositionInOrAfterNode(host.get()) };
+        return { };
+    }
+    return { };
+}
+
+CharacterOffset AXObjectCache::characterOffsetForGeneratedContent(const TextMarkerData& textMarkerData)
+{
+    auto visiblePosition = visiblePositionForGeneratedContent(textMarkerData);
+    if (visiblePosition.isNull())
+        return { };
+    return characterOffsetFromVisiblePosition(visiblePosition);
+}
+
+void AXObjectCache::willSetSelectedTextMarkerRangeForAccessibility(const AXTextMarkerRange& requestedRange)
+{
+    m_didRecordSelectionInGeneratedContent = false;
+    auto isInGeneratedContent = [&](const AXTextMarker& marker) {
+        return !visiblePositionForGeneratedContent({ marker.treeID(), marker.objectID() }).isNull();
+    };
+    if (isInGeneratedContent(requestedRange.start()) || isInGeneratedContent(requestedRange.end())) {
+        m_selectionInGeneratedContentBeingSet = makeUnique<AXTextMarkerRange>(requestedRange);
+        return;
+    }
+
+    m_selectionInGeneratedContentBeingSet = nullptr;
+    if (RefPtr tree = AXIsolatedTree::treeForFrameID(m_frameID))
+        tree->setSelectedTextMarkerRangeInGeneratedContent({ }, { });
+}
+
+void AXObjectCache::didSetSelectedTextMarkerRangeForAccessibility()
+{
+    auto requestedRange = std::exchange(m_selectionInGeneratedContentBeingSet, nullptr);
+    if (!requestedRange || std::exchange(m_didRecordSelectionInGeneratedContent, false))
+        return;
+
+    // The DOM selection didn't change (it was already the nearest DOM position), so onSelectedTextChanged
+    // didn't record the requested range.
+    RefPtr tree = AXIsolatedTree::treeForFrameID(m_frameID);
+    RefPtr document = this->document();
+    if (!tree || !document)
+        return;
+    VisiblePositionRange domSelection = document->selection().selection();
+    tree->setSelectedTextMarkerRangeInGeneratedContent(WTF::move(*requestedRange), AXTextMarkerRange { domSelection });
+}
+#endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+
 VisiblePosition AXObjectCache::visiblePositionForTextMarkerData(const TextMarkerData& textMarkerData)
 {
     RefPtr node = nodeForID(textMarkerData.axObjectID());
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (!node || node->isPseudoElement()) {
+        if (auto visiblePosition = visiblePositionForGeneratedContent(textMarkerData); !visiblePosition.isNull())
+            return visiblePosition;
+    }
+#endif
+
     if (!node)
         return { };
 
@@ -5329,6 +5417,12 @@ CharacterOffset AXObjectCache::characterOffsetForTextMarkerData(const TextMarker
         return { };
 
     RefPtr node = nodeForID(textMarkerData.axObjectID());
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (!node || node->isPseudoElement()) {
+        if (auto characterOffset = characterOffsetForGeneratedContent(textMarkerData); !characterOffset.isNull())
+            return characterOffset;
+    }
+#endif
     if (!node)
         return { };
 

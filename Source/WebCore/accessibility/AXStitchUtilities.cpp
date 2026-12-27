@@ -26,6 +26,7 @@
 #include "config.h"
 #include "AXStitchUtilities.h"
 
+#include "AXObjectCache.h"
 #include "AXUtilities.h"
 #include "AccessibilityNodeObject.h"
 #include "ContainerNodeInlines.h"
@@ -135,16 +136,21 @@ StitchAction stitchActionFor(const RenderObject& renderer, const AccessibilityOb
         return StitchAction::BreakAndSkip;
     }
 
-    if (renderer.parent() && (renderer.parent()->isBeforeOrAfterContent() || renderer.parent()->isFirstLetter() || renderer.parent()->style().isListMarkerStyle())) {
-        // Stitching generated content will cause incorrect behavior because
-        // some of our code that handles stitched text (e.g. stringValue) assumes
-        // the presence of a Node. For now, stop stitching at generated content.
-        // Ideally we remove this restriction in the future.
+    bool isStitchableGeneratedContent = false;
+    if (CheckedPtr parent = renderer.parent(); parent && (parent->isBeforeOrAfterContent() || parent->isFirstLetter() || parent->style().isListMarkerStyle())) {
+        // Generated content has no node, and stitched text is mostly built from its members' nodes, so stop
+        // stitching at it. The exception is ::before and ::after text when the isolated tree is on: it has
+        // text runs, which the isolated tree builds stitched text from (see AXIsolatedObject::stringValue()).
+        // It never becomes the representative, which needs a node (see AccessibilityNodeObject::stitchGroups()).
         // The text of an inside list marker is generated content too. If it started a group it would be the
         // group's representative, and the list item's own text would then be stitched into an object that
         // has no node to build a value from. (An outside marker is stitched as the marker box, see
         // AccessibilityNodeObject::stitchGroups().)
-        return StitchAction::BreakAndSkip;
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+        isStitchableGeneratedContent = AXObjectCache::isIsolatedTreeEnabled() && generatedContentHasTextRuns(*parent);
+#endif
+        if (!isStitchableGeneratedContent)
+            return StitchAction::BreakAndSkip;
     }
 
     if (hasEnclosingInputElement(renderer.node())) {
@@ -155,14 +161,17 @@ StitchAction stitchActionFor(const RenderObject& renderer, const AccessibilityOb
     }
 
     RefPtr node = renderer.node();
+    RefPtr<ContainerNode> stitchBreakingAncestor = nullptr;
     if (!node) {
         // |renderer| may be generated content. Let's get the element that generated it.
         if (renderer.parent())
             node = renderer.parent()->generatingElement();
+        // Generated content is inside the element that generated it, so that element is one of its ancestors.
+        if (RefPtr element = dynamicDowncast<Element>(node); element && isStitchableGeneratedContent && isStitchBreakingElement(*element))
+            stitchBreakingAncestor = element;
     }
 
-    RefPtr<ContainerNode> stitchBreakingAncestor = nullptr;
-    while (node) {
+    while (node && !stitchBreakingAncestor) {
         RefPtr ancestor = composedParentIgnoringDocumentFragments(*node);
         if (!ancestor)
             break;

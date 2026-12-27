@@ -3258,15 +3258,30 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
 #if PLATFORM(MAC)
 
     RetainPtr retainedValue = value;
+    std::optional<AXTextMarkerRange> requestedSelection;
     if (AXObjectCache::useAXThreadTextApis()) {
-        if (AXObjectIsTextMarkerRange(value))
-            retainedValue = AXTextMarkerRange { (AXTextMarkerRangeRef)value }.convertToDomOffsetRange().platformData().bridgingAutorelease();
+        if (AXObjectIsTextMarkerRange(value)) {
+            AXTextMarkerRange range { (AXTextMarkerRangeRef)value };
+            retainedValue = range.convertToDomOffsetRange().platformData().bridgingAutorelease();
+            if ([attributeName isEqualToString:NSAccessibilitySelectedTextMarkerRangeAttribute])
+                requestedSelection = WTF::move(range);
+        }
     }
 
     // In case anything we do by changing values causes an alert or other modal
     // behaviors, we need to return now, so that VoiceOver doesn't hang indefinitely.
-    callOnMainThread([retainedValue = WTF::move(retainedValue), attributeName = retainPtr(attributeName), protectedSelf = retainPtr(self)] {
+    callOnMainThread([retainedValue = WTF::move(retainedValue), attributeName = retainPtr(attributeName), protectedSelf = retainPtr(self), requestedSelection = WTF::move(requestedSelection)] {
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+        RefPtr backingObject = requestedSelection ? dynamicDowncast<AccessibilityObject>(protectedSelf.get().axBackingObject) : nullptr;
+        CheckedPtr cache = backingObject ? backingObject->axObjectCache() : nullptr;
+        if (cache)
+            cache->willSetSelectedTextMarkerRangeForAccessibility(*requestedSelection);
+#endif
         [protectedSelf _accessibilitySetValue:retainedValue.get() forAttribute:attributeName.get()];
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+        if (cache)
+            cache->didSetSelectedTextMarkerRangeForAccessibility();
+#endif
     });
 #else
     // dispatch_async on earlier versions can cause focus not to track.

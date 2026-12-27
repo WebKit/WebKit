@@ -1,0 +1,26 @@
+This tests that ::before and ::after text is stitched with the text around it into one static text when the isolated tree is on, and that indices into that text cover the generated text. Generated content with CSS alternative text, and placeholder content in an editable region, stay out.
+
+heading: AXRole: AXStaticText "Select me ", AXRole: AXStaticText "if you", AXRole: AXStaticText "can!"
+icon-container: AXRole: AXStaticText "Text ", AXRole: AXStaticText "Icon", AXRole: AXStaticText "after icon."
+cell: AXRole: AXStaticText "Cost: ", AXRole: AXStaticText "Price"
+starred: AXRole: AXStaticText "Starred", AXRole: AXStaticText "Item"
+editable: AXRole: AXStaticText "Type here"
+
+Characters by index: |||||||||
+stringForRange(10, 6): ""
+Text-marker string: "null"
+relativeIndexForTextMarker(textMarkerForRelativeIndex(12)): 0
+relativeIndexForTextMarker of the DOM selection after "if": -1
+Couldn't set the selection at the start of the text.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+if you
+
+Text  after icon.
+
+Price
+Item
+
+
