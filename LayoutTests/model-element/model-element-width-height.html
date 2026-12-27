@@ -63,4 +63,24 @@ test(() => {
     assert_equals(getComputedStyle(model).height, "400px", "aspect-ratio influences size");
     model.remove();
 }, "<model> size computation takes aspect-ratio property into account");
+
+function testSizeInContainer(style, expectedWidth, expectedHeight, description)
+{
+    test(() => {
+        const container = document.createElement("div");
+        container.style.width = "400px";
+        const model = document.createElement("model");
+        model.style = style;
+        container.append(model);
+        document.body.append(container);
+        assert_equals(getComputedStyle(model).width, expectedWidth, "width");
+        assert_equals(getComputedStyle(model).height, expectedHeight, "height");
+        container.remove();
+    }, description);
+}
+
+testSizeInContainer("aspect-ratio: 1 / 1", "400px", "400px", "<model> with only an aspect-ratio fills its containing block");
+testSizeInContainer("aspect-ratio: 1 / 1; display: block", "400px", "400px", "Block <model> with only an aspect-ratio fills its containing block");
+testSizeInContainer("aspect-ratio: 1 / 1; height: 100px", "100px", "100px", "<model> with an aspect-ratio and a height gets its width from the ratio");
+testSizeInContainer("width: 200px", "200px", "150px", "<model> with only a width has the default height");
 </script>

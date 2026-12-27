@@ -6,4 +6,8 @@ PASS <model> has default CSS size when no width or height attribute is used
 PASS <model> width and height attributes influence automatic size
 PASS <model> width and height attributes do not win over non-auto width and height property values
 PASS <model> size computation takes aspect-ratio property into account
+PASS <model> with only an aspect-ratio fills its containing block
+PASS Block <model> with only an aspect-ratio fills its containing block
+PASS <model> with an aspect-ratio and a height gets its width from the ratio
+PASS <model> with only a width has the default height
 

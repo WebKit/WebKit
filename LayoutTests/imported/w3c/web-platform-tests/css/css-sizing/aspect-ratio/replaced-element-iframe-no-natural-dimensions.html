@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS aspect-ratio: iframe with no natural dimensions</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<meta name="assert" content="An iframe has no natural dimensions, so one with only a preferred aspect ratio is sized to the stretch fit.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.container { width: 400px; height: 200px; position: relative; }
+iframe { border: 0; vertical-align: top; }
+.ratio { aspect-ratio: 1 / 1; }
+</style>
+<body onload="checkLayout('iframe')">
+<div class="container"><iframe data-expected-width="300" data-expected-height="150"></iframe></div>
+<div class="container"><iframe style="width: 200px" data-expected-width="200" data-expected-height="150"></iframe></div>
+<div class="container"><iframe class="ratio" data-expected-width="400" data-expected-height="400"></iframe></div>
+<div class="container"><iframe class="ratio" style="display: block" data-expected-width="400" data-expected-height="400"></iframe></div>
+<div class="container"><iframe class="ratio" style="height: 100px" data-expected-width="100" data-expected-height="100"></iframe></div>
+<div class="container" style="display: flex; align-items: start"><iframe class="ratio" data-expected-width="400" data-expected-height="400"></iframe></div>
+<div class="container" style="width: max-content"><iframe class="ratio" data-expected-width="0" data-expected-height="0"></iframe></div>
+</body>

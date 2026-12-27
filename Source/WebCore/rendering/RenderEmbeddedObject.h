@@ -83,7 +83,6 @@ private:
     ASCIILiteral renderName() const final { return "RenderEmbeddedObject"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
-    bool isSizedByNaturalDimensions() const final;
     bool hasNaturalAspectRatio() const final;
 
 

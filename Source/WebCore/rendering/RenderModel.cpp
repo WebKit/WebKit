@@ -111,8 +111,8 @@ void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 
 NaturalDimensions RenderModel::zoomedNaturalDimensions() const
 {
-    // FIXME: Decide what natural dimensions a <model> has.
-    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
+    // https://immersive-web.github.io/model-element/#determine-model-natural-dimensions
+    return NaturalDimensions::none();
 }
 
 } // namespace WebCore

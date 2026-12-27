@@ -127,14 +127,9 @@ NaturalDimensions RenderEmbeddedObject::zoomedNaturalDimensions() const
     return RenderWidget::zoomedNaturalDimensions();
 }
 
-bool RenderEmbeddedObject::isSizedByNaturalDimensions() const
-{
-    return embeddedSVGElement(*this);
-}
-
 bool RenderEmbeddedObject::hasNaturalAspectRatio() const
 {
-    return isSizedByNaturalDimensions() && !preferredAspectRatioAsSize().isEmpty();
+    return embeddedSVGElement(*this) && !preferredAspectRatioAsSize().isEmpty();
 }
 
 ScrollableArea* RenderEmbeddedObject::scrollableArea() const

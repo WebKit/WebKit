@@ -1012,7 +1012,7 @@ bool RenderReplaced::shouldInvalidateContentWidths() const
     if (!isSizedByNaturalDimensions())
         return false;
     auto naturalDimensions = zoomedNaturalDimensions();
-    return !naturalDimensions.width || !naturalDimensions.height;
+    return (!naturalDimensions.width || !naturalDimensions.height) && !preferredAspectRatioAsSize().isEmpty();
 }
 
 LayoutSize RenderReplaced::naturalSizeWithDefaultObjectSizeFallback() const
