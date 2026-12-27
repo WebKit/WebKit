@@ -28,6 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
+#include "DFGBlockSet.h"
 #include "DFGGraph.h"
 #include "DFGInsertionSet.h"
 #include "DFGMayExit.h"
@@ -82,12 +83,16 @@ public:
             liveAtTail[block] = Operands<Liveness>(OperandsLike, block->variablesAtHead, Liveness::Dead);
         }
 
+        BlockSet upToDateBlocks;
         bool changed;
         do {
             changed = false;
             for (BlockIndex blockIndex = m_graph.numBlocks(); blockIndex--;) {
                 BasicBlock* block = m_graph.block(blockIndex);
                 if (!block)
+                    continue;
+
+                if (!upToDateBlocks.add(block))
                     continue;
 
                 Operands<Liveness> live = liveAtTail[block];
@@ -106,6 +111,7 @@ public:
                 changed = true;
 
                 for (BasicBlock* predecessor : block->predecessors) {
+                    upToDateBlocks.remove(predecessor);
                     for (size_t i = live.size(); i--;)
                         liveAtTail[predecessor][i] = std::max(liveAtTail[predecessor][i], live[i]);
                 }
