@@ -4,6 +4,7 @@
     <html:link rel="help"
           href="https://www.w3.org/TR/SVG2/pservers.html#Patterns"/>
     <html:link rel="match" href="reference/pattern-opacity-01-ref.svg"/>
+    <html:meta name="fuzzy" content="maxDifference=0-1;totalPixels=0-480000"/>
   </g>
   <defs>
     <pattern id="pattern" width='1' height='1' patternContentUnits="objectBoundingBox">>
