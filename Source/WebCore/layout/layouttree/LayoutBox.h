@@ -65,12 +65,12 @@ public:
 
     enum class IsAnonymous : bool { No, Yes };
 
-    // Input type identity the theme and layout need. A type change creates a new box.
+    // Form control type identity the theme needs. A type change creates a new box.
     enum class FormControlKind : uint8_t {
         None,
         TextField, // A text field other than a search field.
         DateOrTimeInput,
-        SubmitInput,
+        SubmitButton, // A submit or image input, or a button explicitly of type submit.
     };
 
     struct ElementAttributes {

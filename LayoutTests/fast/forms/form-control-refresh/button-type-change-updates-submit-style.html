@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<button id="implicit">Button</button>
+<button id="explicit" type="submit">Button</button>
+<script>
+document.body.offsetWidth;
+document.getElementById("implicit").setAttribute("type", "submit");
+document.getElementById("explicit").removeAttribute("type");
+</script>
