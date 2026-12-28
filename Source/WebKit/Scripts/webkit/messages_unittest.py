@@ -26,6 +26,7 @@
 # cd Source/WebKit/Scripts && python3 -m unittest discover -p '*_unittest.py'
 
 from __future__ import print_function
+import copy
 import os
 import re
 import sys
@@ -151,6 +152,28 @@ class GeneratedFileContentsTest(unittest.TestCase):
     def test_message_argument_js_value(self):
         implementation_contents = messages.generate_message_argument_js_value_implementation(self.receivers)
         self.assertGeneratedFileContentsEqual(implementation_contents, os.path.join(tests_directory, 'MessageArgumentJSValues.cpp'))
+
+
+class MessageNumberTest(unittest.TestCase):
+    def setUp(self):
+        self.receivers = model.generate_global_model([parse_receiver(name) for name in _test_receiver_names])
+
+    def test_every_message_has_an_explicit_number(self):
+        numbers = messages.get_message_numbers(self.receivers)
+        self.assertEqual(sorted(numbers.values()), list(range(len(numbers))))
+        header = messages.generate_message_names_header(self.receivers)
+        for name, number in numbers.items():
+            self.assertIn('    %s = %d,\n' % (name, number), header)
+        self.assertIn('    Count = %d,\n' % len(numbers), header)
+
+    def test_numbers_do_not_depend_on_conditions(self):
+        numbers = messages.get_message_numbers(self.receivers)
+        receivers = copy.deepcopy(self.receivers)
+        for receiver in receivers:
+            receiver.condition = None
+            for message in receiver.messages:
+                message.condition = None
+        self.assertEqual(numbers, messages.get_message_numbers(receivers))
 
 
 def parse_sys_argv():

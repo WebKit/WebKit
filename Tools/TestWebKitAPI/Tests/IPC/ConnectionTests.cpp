@@ -3233,4 +3233,98 @@ TEST(IPCMessageTables, ProcessTablesMatchCompleteTable)
     EXPECT_EQ(IPC::receiverName(IPC::MessageName::WebPageProxy_ShowPage), IPC::ReceiverName::WebPageProxy);
 }
 
+TEST(IPCMessageTables, CompleteTableKeepsAPlaceForCompiledOutMessages)
+{
+    IPC::setMessageTable(IPC::completeMessageTable());
+    auto& table = IPC::completeMessageTable();
+    static constexpr auto messageCount = static_cast<size_t>(IPC::MessageName::Count);
+    EXPECT_TRUE(table.indices.empty());
+    EXPECT_EQ(table.descriptions.size(), messageCount + 1);
+
+    size_t compiledOut = 0;
+    for (size_t i = 0; i < messageCount; ++i) {
+        auto name = static_cast<IPC::MessageName>(i);
+        if (IPC::receiverName(name) != IPC::ReceiverName::Invalid) {
+            EXPECT_EQ(table.descriptions[i].name, name);
+            continue;
+        }
+        ++compiledOut;
+        EXPECT_STREQ(IPC::description(name).characters(), "<invalid message name>");
+        EXPECT_FALSE(IPC::messageIsReplyToAsyncWithReply(name));
+    }
+    // Every port compiles out the messages of the other ports.
+    EXPECT_GT(compiledOut, 0u);
+    EXPECT_EQ(table.descriptions.back().receiverName, IPC::ReceiverName::Invalid);
+}
+
+static std::optional<IPC::MessageName> compiledOutMessageWithoutReply()
+{
+    auto& descriptions = IPC::completeMessageTable().descriptions;
+    // Before the messages with replies, so that the receiver expects no reply identifier.
+    for (size_t i = 0; i < static_cast<size_t>(IPC::MessageName::FirstAsyncWithReply); ++i) {
+        if (descriptions[i].receiverName == IPC::ReceiverName::Invalid)
+            return static_cast<IPC::MessageName>(i);
+    }
+    return std::nullopt;
+}
+
+// The unhandled message's reply is cancelled after the receiver dispatches all before it; an invalid message doesn't end the wait.
+static void sendMessageAndWaitForCancelledReply(IPC::Connection& sender)
+{
+    std::optional<uint64_t> reply;
+    sender.sendWithAsyncReply(MockTestMessageWithAsyncReply1 { }, [&](uint64_t value) {
+        reply = value;
+    }, 77);
+    while (!reply)
+        RunLoop::currentSingleton().cycle();
+    EXPECT_EQ(*reply, 0u);
+}
+
+TEST_F(ConnectionTest, CompiledOutMessageIsRejectedAtDispatch)
+{
+    IPC::setMessageTable(IPC::completeMessageTable());
+    auto compiledOut = compiledOutMessageWithoutReply();
+    ASSERT_TRUE(!!compiledOut);
+
+    // Stored session state is decoded without a connection, so the decoder itself accepts the name.
+    auto encoder = makeUniqueRef<IPC::Encoder>(*compiledOut, 0);
+    EXPECT_TRUE(!!IPC::Decoder::create(encoder->span(), { }));
+
+    serverClient().setAsyncMessageHandler([compiledOut = *compiledOut](IPC::Connection&, IPC::Decoder& decoder) {
+        if (decoder.messageName() != compiledOut)
+            return false;
+        // No receiver handles the name, and a generated receiver marks a message that it doesn't handle as invalid.
+        decoder.markInvalid();
+        return true;
+    });
+    ASSERT_TRUE(openBoth());
+    client()->sendMessage(WTF::move(encoder), { });
+    sendMessageAndWaitForCancelledReply(*client());
+
+    auto invalidMessages = serverClient().takeInvalidMessages();
+    auto messages = serverClient().takeMessages();
+    ASSERT_EQ(invalidMessages.size(), 1u);
+    EXPECT_EQ(invalidMessages[0], *compiledOut);
+    ASSERT_EQ(messages.size(), 1u);
+    EXPECT_EQ(messages[0].messageName, MockTestMessageWithAsyncReply1::name());
+}
+
+TEST_F(ConnectionTest, CompiledOutMessageReachesDispatch)
+{
+    IPC::setMessageTable(IPC::completeMessageTable());
+    auto compiledOut = compiledOutMessageWithoutReply();
+    ASSERT_TRUE(!!compiledOut);
+
+    ASSERT_TRUE(openBoth());
+    client()->sendMessage(makeUniqueRef<IPC::Encoder>(*compiledOut, 0), { });
+    sendMessageAndWaitForCancelledReply(*client());
+
+    auto invalidMessages = serverClient().takeInvalidMessages();
+    auto messages = serverClient().takeMessages();
+    EXPECT_EQ(invalidMessages.size(), 0u);
+    ASSERT_EQ(messages.size(), 2u);
+    EXPECT_EQ(messages[0].messageName, *compiledOut);
+    EXPECT_EQ(messages[1].messageName, MockTestMessageWithAsyncReply1::name());
+}
+
 }

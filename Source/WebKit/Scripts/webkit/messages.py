@@ -141,6 +141,14 @@ def get_message_enumerators(receivers):
     return sorted(enumerators, key=MessageEnumerator.sort_key)
 
 
+def get_message_numbers(receivers):
+    """The value of each MessageName enumerator. It does not depend on the #if conditions in .messages.in files."""
+    enumerators = get_message_enumerators(receivers)
+    numbers = {str(enumerator): number for number, enumerator in enumerate(enumerators)}
+    assert len(numbers) == len(enumerators), 'Two messages have the same name'
+    return numbers
+
+
 def get_receiver_enumerators(receivers):
     return sorted((r.name for r in receivers), key=lambda n: (receiver_enumerator_order_key(n), n))
 
@@ -2796,25 +2804,27 @@ def generate_message_names_header(receivers):
 
     result.append('enum class MessageName : uint16_t {\n')
     message_enumerators = get_message_enumerators(receivers)
+    numbers = get_message_numbers(receivers)
     has_any_async_reply = any(e.has_async_reply() for e in message_enumerators)
     seen_synchronous = False
     seen_async_reply = False
     for (condition, synchronous, has_async_reply), enumerators in itertools.groupby(message_enumerators, lambda e: (e.condition(), e.synchronous(), e.has_async_reply())):
+        enumerators = list(enumerators)
         if not synchronous and has_async_reply and not seen_async_reply:
-            result.append('    FirstAsyncWithReply,\n')
+            result.append('    FirstAsyncWithReply = %d,\n' % numbers[str(enumerators[0])])
             result.append('    LastAsyncWithoutReply = FirstAsyncWithReply - 1,\n')
             seen_async_reply = True
         if synchronous and not seen_synchronous:
-            result.append('    FirstSynchronous,\n')
+            result.append('    FirstSynchronous = %d,\n' % numbers[str(enumerators[0])])
             result.append('    LastAsynchronous = FirstSynchronous - 1,\n')
             seen_synchronous = True
         if condition:
             result.append('#if %s\n' % condition)
         for enumerator in enumerators:
-            result.append('    %s,\n' % enumerator)
+            result.append('    %s = %d,\n' % (enumerator, numbers[str(enumerator)]))
         if condition:
             result.append('#endif\n')
-    result.append('    Count,\n')
+    result.append('    Count = %d,\n' % len(numbers))
     result.append('    Invalid = Count,\n')
     result.append('    Last = Count - 1\n')
     result.append('};\n')
@@ -2942,12 +2952,16 @@ def invalid_message_description_initializer():
     return '    Detail::MessageDescription { "<invalid message name>", MessageName::Invalid, ReceiverName::Invalid%s, false, ProcessName::Unknown, ProcessName::Unknown }\n' % (", false" * len(attributes_to_generate_validators))
 
 
-def generate_message_descriptions(result, enumerators):
+def generate_message_descriptions(result, enumerators, fill_compiled_out=False):
     for condition, grouped in itertools.groupby(enumerators, lambda e: e.condition()):
+        grouped = list(grouped)
         if condition:
             result.append('#if %s\n' % condition)
         for enumerator in grouped:
             result.append(message_description_initializer(enumerator))
+        if condition and fill_compiled_out:
+            result.append('#else\n')
+            result.append((invalid_message_description_initializer().rstrip('\n') + ',\n') * len(grouped))
         if condition:
             result.append('#endif\n')
     result.append(invalid_message_description_initializer())
@@ -2963,15 +2977,20 @@ def generate_message_names_implementation(receivers):
     result.append('namespace IPC {\n')
     result.append('\n')
     result.append('static constexpr std::array<Detail::MessageDescription, static_cast<size_t>(MessageName::Count) + 1> completeMessageDescriptions {\n')
-    generate_message_descriptions(result, get_message_enumerators(receivers))
+    generate_message_descriptions(result, get_message_enumerators(receivers), fill_compiled_out=True)
     result.append('};\n')
     result.append('\n')
+    result.append('// A message that this build compiles out keeps its place, with an entry like the one for MessageName::Invalid.\n')
     result.append('static_assert([] {\n')
     result.append('    for (size_t i = 0; i < completeMessageDescriptions.size(); ++i) {\n')
-    result.append('        if (static_cast<size_t>(completeMessageDescriptions[i].name) != i)\n')
+    result.append('        auto& description = completeMessageDescriptions[i];\n')
+    result.append('        if (description.name == MessageName::Invalid) {\n')
+    result.append('            if (description.receiverName != ReceiverName::Invalid)\n')
+    result.append('                return false;\n')
+    result.append('        } else if (static_cast<size_t>(description.name) != i)\n')
     result.append('            return false;\n')
     result.append('    }\n')
-    result.append('    return true;\n')
+    result.append('    return completeMessageDescriptions.back().name == MessageName::Invalid;\n')
     result.append('}());\n')
     result.append('\n')
     result.append('static constexpr MessageTable completeTable { std::span { completeMessageDescriptions }, { } };\n')

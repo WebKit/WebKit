@@ -1,0 +1,17 @@
+<!doctype html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<title>IPC.messages does not list the messages that this build compiles out</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<script>
+
+test(() => {
+    if (!window.IPC)
+        return;
+
+    assert_equals(typeof IPC.messages, "object");
+    assert_false("<invalid message name>" in IPC.messages, "a message that this build compiles out is not listed");
+}, "IPC.messages does not list the messages that this build compiles out");
+
+</script>
+</body>

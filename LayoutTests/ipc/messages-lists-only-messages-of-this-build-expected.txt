@@ -1,0 +1,3 @@
+
+PASS IPC.messages does not list the messages that this build compiles out
+
