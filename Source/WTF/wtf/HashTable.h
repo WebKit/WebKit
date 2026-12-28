@@ -1073,11 +1073,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     ALWAYS_INLINE auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::add(T&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND -> AddResult
     {
-        if (!isAllocated()) [[unlikely]] {
-            crashIfBorrowed();
-            invalidateIterators(this);
+        if (!isAllocated()) [[unlikely]]
             expand();
-        }
 
         internalCheckTableConsistency();
 
@@ -1109,11 +1106,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     inline auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::addPassingHashCode(T&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND -> AddResult
     {
-        if (!isAllocated()) [[unlikely]] {
-            crashIfBorrowed();
-            invalidateIterators(this);
+        if (!isAllocated()) [[unlikely]]
             expand();
-        }
 
         internalCheckTableConsistency();
 
@@ -1469,6 +1463,10 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::expand(ValueType* entry) -> ValueType*
     {
+        // Checked here rather than at each inlined add() call site, to limit code size.
+        crashIfBorrowed();
+        invalidateIterators(this);
+
         if constexpr (KeyTraits::hasIsWeakNullValueFunction)
             deleteWeakNullEntries();
 
