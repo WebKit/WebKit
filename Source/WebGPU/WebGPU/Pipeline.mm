@@ -53,18 +53,18 @@ namespace WebGPU::Metal {
 static bool enablePsoLogging();
 #endif
 
-std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, PipelineLayout* pipelineLayout, const String& entryPoint, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline& mininumBufferSizes, NSError **error, ApplySampleMask applySampleMask)
+std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, PipelineLayout* pipelineLayout, StringImpl* entryPoint, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline& mininumBufferSizes, NSError **error, ApplySampleMask applySampleMask)
 {
     HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> wgslConstantValues;
 
-    if (!entryPoint.length() || !shaderModule.isValid())
+    if (!length(entryPoint) || !shaderModule.isValid())
         return std::nullopt;
 
     if (applySampleMask == ApplySampleMask::No && shaderModule.library() && pipelineLayout) {
         if (const RefPtr pipelineLayoutHint = shaderModule.pipelineLayoutHint(entryPoint)) {
             if (*pipelineLayoutHint == *pipelineLayout) {
                 if (const auto* entryPointInformation = shaderModule.entryPointInformation(entryPoint))
-                    return { { shaderModule.library(), { }, label, { }, *entryPointInformation, wgslConstantValues } };
+                    return { { shaderModule.library(), { }, StringImpl::create(label), { }, *entryPointInformation, wgslConstantValues } };
             }
         }
     }
@@ -77,7 +77,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     if (pipelineLayout && pipelineLayout->describesBindGroupLayouts())
         wgslPipelineLayout = ShaderModule::convertPipelineLayout(*pipelineLayout);
 
-    auto prepareResult = WGSL::prepare(*ast, entryPoint.impl(), wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);
+    auto prepareResult = WGSL::prepare(*ast, entryPoint, wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);
     if (std::holds_alternative<WGSL::Error>(prepareResult)) {
         auto wgslError = std::get<WGSL::Error>(prepareResult);
         *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: createNSString(wgslError.message()).get() }];
@@ -85,7 +85,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     }
 
     auto& result = std::get<WGSL::PrepareResult>(prepareResult);
-    auto iterator = result.entryPoints.find(entryPoint.impl());
+    auto iterator = result.entryPoints.find(entryPoint);
     if (iterator == result.entryPoints.end())
         return std::nullopt;
 
@@ -175,7 +175,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     }
     auto& msl = std::get<RefPtr<StringImpl>>(generationResult);
 
-    return { { nil, msl.get(), label, WGSL::DeviceState {
+    return { { nil, msl, StringImpl::create(label), WGSL::DeviceState {
         .appleGPUFamily = shaderModule.device().appleGPUFamily(),
         .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled(),
         .usesInvariant = entryPointInformation.usesInvariant
@@ -391,7 +391,7 @@ static LibraryCacheKey makeLibraryCacheKey(id<MTLDevice> device, const LibraryCo
         .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
         .appleGPUFamily = request.deviceState.appleGPUFamily,
         .flags = flags,
-        .msl = request.mslKey,
+        .msl = request.mslKey.get(),
     };
 }
 
@@ -402,7 +402,7 @@ static LibraryCacheKey makeLibraryLookupKey(id<MTLDevice> device, const LibraryC
         .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
         .appleGPUFamily = request.deviceState.appleGPUFamily,
         .flags = flags,
-        .msl = request.mslKey,
+        .msl = request.mslKey.get(),
     };
 }
 
@@ -410,7 +410,7 @@ id<MTLLibrary> lookupCachedLibrary(id<MTLDevice> device, const LibraryCompileReq
 {
     if (request.cachedLibrary)
         return request.cachedLibrary;
-    if (!device || request.mslKey.isEmpty())
+    if (!device || isEmpty(request.mslKey))
         return nil;
 
     LibraryCacheMap evicted;
@@ -426,7 +426,7 @@ id<MTLLibrary> lookupCachedLibrary(id<MTLDevice> device, const LibraryCompileReq
 
 void cacheCompiledLibrary(id<MTLDevice> device, const LibraryCompileRequest& request, id<MTLLibrary> library)
 {
-    if (!device || !library || request.mslKey.isEmpty())
+    if (!device || !library || isEmpty(request.mslKey))
         return;
 
     LibraryCacheMap evicted;
@@ -459,9 +459,9 @@ id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> libr
     return found.get();
 }
 
-void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState> pso)
+void cacheComputePipelineState(id<MTLLibrary> library, StringImpl* mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState> pso)
 {
-    if (!library || !pso || mangledName.isEmpty())
+    if (!library || !pso || isEmpty(mangledName))
         return;
 
     ComputePSOCacheMap evicted;
@@ -478,9 +478,9 @@ void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName
     }
 }
 
-std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature)
+std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, StringImpl* vertexMangledName, StringImpl* fragmentMangledName, const RenderPSODescriptorSignature& signature)
 {
-    if (!vertexLibrary || vertexMangledName.isEmpty())
+    if (!vertexLibrary || isEmpty(vertexMangledName))
         return std::nullopt;
 
     RenderPSOCacheMap evicted;
@@ -501,9 +501,9 @@ std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLL
     return found;
 }
 
-void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState> pso)
+void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, StringImpl* vertexMangledName, StringImpl* fragmentMangledName, const RenderPSODescriptorSignature& signature, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState> pso)
 {
-    if (!vertexLibrary || !vertexFunction || !pso || vertexMangledName.isEmpty())
+    if (!vertexLibrary || !vertexFunction || !pso || isEmpty(vertexMangledName))
         return;
 
     RenderPSOCacheMap evicted;
@@ -570,7 +570,7 @@ void compileOrCoalesceLibraryAsync(id<MTLDevice> device, const LibraryCompileReq
         callback(request.cachedLibrary, nil);
         return;
     }
-    if (!device || request.mslKey.isEmpty()) {
+    if (!device || isEmpty(request.mslKey)) {
         callback(nil, nil);
         return;
     }
@@ -606,9 +606,9 @@ void compileOrCoalesceLibraryAsync(id<MTLDevice> device, const LibraryCompileReq
     }, CompletionHandlerCallThread::AnyThread });
 }
 
-void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> library, const String& mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationStateRaw, Function<void(id<MTLComputePipelineState>, NSString *, bool)>&& callback)
+void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> library, StringImpl* mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationStateRaw, Function<void(id<MTLComputePipelineState>, NSString *, bool)>&& callback)
 {
-    if (!device || !library || mangledName.isEmpty()) {
+    if (!device || !library || isEmpty(mangledName)) {
         callback(nil, @"createComputePipeline failed", false);
         return;
     }
@@ -652,7 +652,7 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
     RetainPtr<id<MTLDevice>> retainedDevice = device;
     RetainPtr<id<MTLLibrary>> retainedLibrary = library;
     RetainPtr<NSString> retainedLabel = adoptNS([label copy]);
-    RetainPtr<NSString> functionName = mangledName.createNSString();
+    RetainPtr<NSString> functionName = createNSString(mangledName);
     @autoreleasepool {
         dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([retainedDevice = WTF::move(retainedDevice), retainedLibrary = WTF::move(retainedLibrary), retainedLabel = WTF::move(retainedLabel), functionName = WTF::move(functionName), bindGroupCount, validationStateRaw, ownedKey = WTF::move(ownedKey), inFlight = WTF::move(inFlight)] mutable {
             auto completeAll = [](const ComputePSOCacheKey& key, const std::shared_ptr<InFlightComputePSOCompilation>& state, id<MTLLibrary> lib, id<MTLComputePipelineState> pso, NSString *errMsg, bool isCompileFailure) {
@@ -708,9 +708,9 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
     }
 }
 
-void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, MTLRenderPipelineDescriptor *descriptor, NSString *label, Function<void(id<MTLFunction>, id<MTLFunction>, id<MTLRenderPipelineState>, NSString *)>&& callback)
+void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, StringImpl* vertexMangledName, StringImpl* fragmentMangledName, const RenderPSODescriptorSignature& signature, MTLRenderPipelineDescriptor *descriptor, NSString *label, Function<void(id<MTLFunction>, id<MTLFunction>, id<MTLRenderPipelineState>, NSString *)>&& callback)
 {
-    if (!device || !vertexLibrary || vertexMangledName.isEmpty()) {
+    if (!device || !vertexLibrary || isEmpty(vertexMangledName)) {
         callback(nil, nil, nil, @"Vertex function could not be created");
         return;
     }
@@ -758,8 +758,8 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
     RetainPtr<id<MTLLibrary>> retainedFLib = fragmentLibrary;
     RetainPtr<MTLRenderPipelineDescriptor> bgDescriptor = adoptNS([descriptor copy]);
     RetainPtr<NSString> retainedLabel = adoptNS([label copy]);
-    RetainPtr<NSString> vertexFunctionName = vertexMangledName.createNSString();
-    RetainPtr<NSString> fragmentFunctionName = fragmentLibrary ? fragmentMangledName.createNSString() : nil;
+    RetainPtr<NSString> vertexFunctionName = createNSString(vertexMangledName);
+    RetainPtr<NSString> fragmentFunctionName = fragmentLibrary ? createNSString(fragmentMangledName) : nil;
 
     @autoreleasepool {
         dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([retainedDevice = WTF::move(retainedDevice), retainedVLib = WTF::move(retainedVLib), retainedFLib = WTF::move(retainedFLib), bgDescriptor = WTF::move(bgDescriptor), retainedLabel = WTF::move(retainedLabel), vertexFunctionName = WTF::move(vertexFunctionName), fragmentFunctionName = WTF::move(fragmentFunctionName), ownedKey = WTF::move(ownedKey), inFlight = WTF::move(inFlight)] mutable {
@@ -837,7 +837,7 @@ id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest&
 {
     if (request.cachedLibrary)
         return request.cachedLibrary;
-    if (!device || request.mslKey.isEmpty())
+    if (!device || isEmpty(request.mslKey))
         return nil;
 
     LibraryCacheMap evicted;
@@ -986,7 +986,7 @@ void Device::compileLibrary(const LibraryCompileRequest& request, LibraryCompila
     callback(library, error);
 }
 
-void Device::createComputePipelineState(MTLComputePipelineDescriptor *descriptor, String&& shaderSource, LibraryCompilation libraryCompilation, CompletionHandler<void(id<MTLComputePipelineState>)>&& callback)
+void Device::createComputePipelineState(MTLComputePipelineDescriptor *descriptor, RefPtr<StringImpl>&& shaderSource, LibraryCompilation libraryCompilation, CompletionHandler<void(id<MTLComputePipelineState>)>&& callback)
 {
     auto reportError = [](NSError *error) {
         if (error)
@@ -1005,7 +1005,7 @@ void Device::createComputePipelineState(MTLComputePipelineDescriptor *descriptor
 
     NSError *error = nil;
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
-    dumpMetalReproCaseComputePSO(WTF::move(shaderSource), descriptor.computeFunction.name);
+    dumpMetalReproCaseComputePSO(WTF::move(shaderSource), StringImpl::create(descriptor.computeFunction.name));
 #else
     UNUSED_PARAM(shaderSource);
 #endif
@@ -1182,7 +1182,7 @@ static void printToFileForPsoRepro()
         WTFLogAlways("Error saving repro to %@ - %@", outputURL, error); // NOLINT
 }
 
-void dumpMetalReproCaseComputePSO(String&& shaderSource, String&& functionName)
+void dumpMetalReproCaseComputePSO(RefPtr<StringImpl>&& shaderSource, RefPtr<StringImpl>&& functionName)
 {
     if (!enablePsoLogging())
         return;
@@ -1252,7 +1252,7 @@ void dumpMetalReproCaseComputePSO(String&& shaderSource, String&& functionName)
         printToFileForPsoRepro();
 }
 
-bool dumpMetalReproCaseRenderPSO(String&& vertexShaderSource, String&& vertexFunctionName, String&& fragmentShaderSource, String&& fragmentFunctionName, MTLRenderPipelineDescriptor* descriptor, ShaderModule::VertexStageIn& shaderLocations, const Device& device)
+bool dumpMetalReproCaseRenderPSO(RefPtr<StringImpl>&& vertexShaderSource, RefPtr<StringImpl>&& vertexFunctionName, RefPtr<StringImpl>&& fragmentShaderSource, RefPtr<StringImpl>&& fragmentFunctionName, MTLRenderPipelineDescriptor* descriptor, ShaderModule::VertexStageIn& shaderLocations, const Device& device)
 {
     if (!enablePsoLogging())
         return false;

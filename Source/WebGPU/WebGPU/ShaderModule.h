@@ -68,13 +68,13 @@ class ShaderModule final : public WebGPU::ShaderModule {
 public:
     struct PendingCheck;
     struct PendingValidationState;
-    static Ref<ShaderModule> create(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
+    static Ref<ShaderModule> create(WGSL::SuccessfulCheck&& successfulCheck, RefPtr<StringImpl>&& source, WGSL::Configuration&& configuration, HashMap<RefPtr<StringImpl>, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
     {
         Ref shaderModule = adoptRef(*new ShaderModule(WTF::move(successfulCheck), WTF::move(source), WTF::move(configuration), WTF::move(pipelineLayoutHints), WTF::move(entryPointInformation), library, device));
         shaderModule->retainASTRecently();
         return shaderModule;
     }
-    static Ref<ShaderModule> createPending(String&& source, WGSL::Configuration&& configuration, Ref<PendingCheck>&& pendingCheck, std::unique_ptr<PendingValidationState>&& pendingValidationState, Device& device)
+    static Ref<ShaderModule> createPending(RefPtr<StringImpl>&& source, WGSL::Configuration&& configuration, Ref<PendingCheck>&& pendingCheck, std::unique_ptr<PendingValidationState>&& pendingValidationState, Device& device)
     {
         return adoptRef(*new ShaderModule(WTF::move(source), WTF::move(configuration), WTF::move(pendingCheck), WTF::move(pendingValidationState), device));
     }
@@ -93,7 +93,7 @@ public:
     NODELETE bool hasCompletedPendingCheck() const;
 
     static WGSL::PipelineLayout convertPipelineLayout(const PipelineLayout&);
-    static id<MTLLibrary> createLibrary(id<MTLDevice>, StringImpl* msl, String&& label, NSError **, WGSL::DeviceState&&);
+    static id<MTLLibrary> createLibrary(id<MTLDevice>, StringImpl* msl, StringImpl* label, NSError **, WGSL::DeviceState&&);
     static id<MTLLibrary> createLibrary(id<MTLDevice>, NSString *msl, NSString *label, NSError **, const WGSL::DeviceState&);
     static void createLibraryAsync(id<MTLDevice>, NSString *msl, NSString *label, const WGSL::DeviceState&, CompletionHandler<void(id<MTLLibrary>, NSError *)>&&);
 
@@ -123,14 +123,14 @@ public:
     void evictAST() const;
     static void purgeAllCachedASTs();
 
-    const PipelineLayout* pipelineLayoutHint(const String&) const;
-    const WGSL::Reflection::EntryPointInformation* entryPointInformation(const String&) const;
+    const PipelineLayout* pipelineLayoutHint(StringImpl*) const;
+    const WGSL::Reflection::EntryPointInformation* entryPointInformation(StringImpl*) const;
     id<MTLLibrary> library() const { return m_library; }
 
     NODELETE Device& device() const final { return m_device; }
-    NODELETE const String& defaultVertexEntryPoint() const;
-    NODELETE const String& defaultFragmentEntryPoint() const;
-    NODELETE const String& defaultComputeEntryPoint() const;
+    NODELETE StringImpl* defaultVertexEntryPoint() const;
+    NODELETE StringImpl* defaultFragmentEntryPoint() const;
+    NODELETE StringImpl* defaultComputeEntryPoint() const;
 
     using VertexStageIn = HashMap<uint32_t, WebGPU::VertexFormat>;
     using FragmentOutputs = HashMap<uint32_t, MTLDataType>;
@@ -140,24 +140,24 @@ public:
     };
     using VertexOutputs = HashMap<uint32_t, VertexOutputFragmentInput>;
     using FragmentInputs = VertexOutputs;
-    const FragmentOutputs* fragmentReturnTypeForEntryPoint(const String&) const;
-    const FragmentInputs* fragmentInputsForEntryPoint(const String&) const;
-    const VertexStageIn* stageInTypesForEntryPoint(const String&) const;
-    const VertexOutputs* vertexReturnTypeForEntryPoint(const String&) const;
-    bool usesFrontFacingInInput(const String&) const;
-    bool usesSampleIndexInInput(const String&) const;
-    bool usesSampleMaskInInput(const String&) const;
-    bool usesSampleMaskInOutput(const String&) const;
-    bool usesFragDepth(const String&) const;
-    bool usesDualSourceBlending(const String&) const;
-    bool usesPrimitiveIndexInInput(const String&) const;
-    bool usesSubgroupInvocationIdInInput(const String&) const;
-    bool usesSubgroupSizeInInput(const String&) const;
-    uint32_t clipDistancesCount(const String&) const;
+    const FragmentOutputs* fragmentReturnTypeForEntryPoint(StringImpl*) const;
+    const FragmentInputs* fragmentInputsForEntryPoint(StringImpl*) const;
+    const VertexStageIn* stageInTypesForEntryPoint(StringImpl*) const;
+    const VertexOutputs* vertexReturnTypeForEntryPoint(StringImpl*) const;
+    bool usesFrontFacingInInput(StringImpl*) const;
+    bool usesSampleIndexInInput(StringImpl*) const;
+    bool usesSampleMaskInInput(StringImpl*) const;
+    bool usesSampleMaskInOutput(StringImpl*) const;
+    bool usesFragDepth(StringImpl*) const;
+    bool usesDualSourceBlending(StringImpl*) const;
+    bool usesPrimitiveIndexInInput(StringImpl*) const;
+    bool usesSubgroupInvocationIdInInput(StringImpl*) const;
+    bool usesSubgroupSizeInInput(StringImpl*) const;
+    uint32_t clipDistancesCount(StringImpl*) const;
 
 private:
-    ShaderModule(WGSL::SuccessfulCheck&&, String&& source, WGSL::Configuration&&, HashMap<String, Ref<PipelineLayout>>&&, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&&, id<MTLLibrary>, Device&);
-    ShaderModule(String&& source, WGSL::Configuration&&, Ref<PendingCheck>&&, std::unique_ptr<PendingValidationState>&&, Device&);
+    ShaderModule(WGSL::SuccessfulCheck&&, RefPtr<StringImpl>&& source, WGSL::Configuration&&, HashMap<RefPtr<StringImpl>, Ref<PipelineLayout>>&&, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&&, id<MTLLibrary>, Device&);
+    ShaderModule(RefPtr<StringImpl>&& source, WGSL::Configuration&&, Ref<PendingCheck>&&, std::unique_ptr<PendingValidationState>&&, Device&);
     ShaderModule(Device&, CheckResult&&);
 
     friend struct ASTCacheState;
@@ -167,7 +167,7 @@ private:
 
     CheckResult m_checkResult { std::monostate { } };
     // AST is many times the size of its source, so retained ASTs are bounded by a byte budget.
-    const String m_source;
+    const RefPtr<StringImpl> m_source;
     const std::optional<WGSL::Configuration> m_configuration;
     RefPtr<PendingCheck> m_pendingCheck;
     std::unique_ptr<PendingValidationState> m_pendingValidationState;
@@ -179,24 +179,24 @@ private:
     mutable unsigned m_astHandleCount { 0 };
     mutable bool m_astEvicted { false };
     mutable bool m_inASTCache { false };
-    const HashMap<String, Ref<PipelineLayout>> m_pipelineLayoutHints;
+    const HashMap<RefPtr<StringImpl>, Ref<PipelineLayout>> m_pipelineLayoutHints;
     const HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation> m_entryPointInformation;
     const id<MTLLibrary> m_library { nil }; // This is only non-null if we could compile the module early.
-    void populateFragmentInputs(const WGSL::Type&, ShaderModule::FragmentInputs&, const String&);
-    FragmentInputs parseFragmentInputs(const WGSL::AST::Function&, const String& entryPointName);
-    void populateOutputState(const String&, WGSL::Builtin);
+    void populateFragmentInputs(const WGSL::Type&, ShaderModule::FragmentInputs&, StringImpl*);
+    FragmentInputs parseFragmentInputs(const WGSL::AST::Function&, StringImpl* entryPointName);
+    void populateOutputState(StringImpl*, WGSL::Builtin);
 
-    ShaderModule::FragmentOutputs parseFragmentReturnType(const WGSL::Type&, const WGSL::CallGraph::EntryPoint&, const String& entryPointName);
+    ShaderModule::FragmentOutputs parseFragmentReturnType(const WGSL::Type&, const WGSL::CallGraph::EntryPoint&, StringImpl* entryPointName);
 
     const Ref<Device> m_device;
-    HashMap<String, FragmentOutputs> m_fragmentReturnTypeForEntryPoint;
-    HashMap<String, FragmentInputs> m_fragmentInputsForEntryPoint;
-    HashMap<String, VertexOutputs> m_vertexReturnTypeForEntryPoint;
-    HashMap<String, VertexStageIn> m_stageInTypesForEntryPoint;
+    HashMap<RefPtr<StringImpl>, FragmentOutputs> m_fragmentReturnTypeForEntryPoint;
+    HashMap<RefPtr<StringImpl>, FragmentInputs> m_fragmentInputsForEntryPoint;
+    HashMap<RefPtr<StringImpl>, VertexOutputs> m_vertexReturnTypeForEntryPoint;
+    HashMap<RefPtr<StringImpl>, VertexStageIn> m_stageInTypesForEntryPoint;
 
-    String m_defaultVertexEntryPoint;
-    String m_defaultFragmentEntryPoint;
-    String m_defaultComputeEntryPoint;
+    RefPtr<StringImpl> m_defaultVertexEntryPoint;
+    RefPtr<StringImpl> m_defaultFragmentEntryPoint;
+    RefPtr<StringImpl> m_defaultComputeEntryPoint;
 
     struct ShaderModuleState {
         bool usesFrontFacingInInput { false };
@@ -210,9 +210,9 @@ private:
         bool usesSubgroupSizeInInput { false };
         uint32_t clipDistancesCount { 0 }; // Number of clip distances (0 if not used)
     };
-    const ShaderModuleState* shaderModuleState(const String&) const;
-    ShaderModuleState& populateShaderModuleState(const String&);
-    HashMap<String, ShaderModuleState> m_usageInformationPerEntryPoint;
+    const ShaderModuleState* shaderModuleState(StringImpl*) const;
+    ShaderModuleState& populateShaderModuleState(StringImpl*);
+    HashMap<RefPtr<StringImpl>, ShaderModuleState> m_usageInformationPerEntryPoint;
 };
 
 } // namespace WebGPU::Metal

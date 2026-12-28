@@ -107,10 +107,10 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
     auto& deviceLimits = limits();
     auto label = descriptor.label.createNSString();
-    auto entryPointName = descriptor.compute.entryPoint.isNull() ? shaderModule->defaultComputeEntryPoint() : descriptor.compute.entryPoint;
+    RefPtr entryPointName = descriptor.compute.entryPoint.isNull() ? shaderModule->defaultComputeEntryPoint() : descriptor.compute.entryPoint.impl();
     NSError *error;
     BufferBindingSizesForPipeline minimumBufferSizes;
-    auto preparedLibrary = prepareLibrary(shaderModule.get(), pipelineLayout.get(), entryPointName, label.get(), descriptor.compute.constants, minimumBufferSizes, &error);
+    auto preparedLibrary = prepareLibrary(shaderModule.get(), pipelineLayout.get(), entryPointName.get(), label.get(), descriptor.compute.constants, minimumBufferSizes, &error);
     if (!preparedLibrary || &pipelineLayout->device() != this)
         return callback(returnInvalidComputePipeline(*this, isAsync, error.localizedDescription ?: @"Compute library failed creation"));
 
@@ -205,7 +205,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
             RetainPtr<id<MTLDevice>> retainedDevice = m_device;
             RetainPtr<NSString> retainedLabel = label;
-            String mangledName = preparedLibrary->entryPointInformation.mangledName.get();
+            RefPtr mangledName = preparedLibrary->entryPointInformation.mangledName;
 
             compileOrCoalesceLibraryAsync(m_device, compileRequest, [pending = WTF::move(pending), retainedDevice = WTF::move(retainedDevice), retainedLabel = WTF::move(retainedLabel), mangledName = WTF::move(mangledName), bindGroupCount, validationStateRaw, notifyWebGPUThread = WTF::move(notifyWebGPUThread)](id<MTLLibrary> library, NSError *libraryError) mutable {
                 if (!library) {
@@ -215,7 +215,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
                     notifyWebGPUThread();
                     return;
                 }
-                compileOrCoalesceComputePSOAsync(retainedDevice.get(), library, mangledName, retainedLabel.get(), bindGroupCount, validationStateRaw, [pending = WTF::move(pending), notifyWebGPUThread = WTF::move(notifyWebGPUThread)](id<MTLComputePipelineState> pso, NSString *errMsg, bool isCompileFailure) mutable {
+                compileOrCoalesceComputePSOAsync(retainedDevice.get(), library, mangledName.get(), retainedLabel.get(), bindGroupCount, validationStateRaw, [pending = WTF::move(pending), notifyWebGPUThread = WTF::move(notifyWebGPUThread)](id<MTLComputePipelineState> pso, NSString *errMsg, bool isCompileFailure) mutable {
                     if (!pso && !isCompileFailure) {
                         pending->hadLibraryError = true;
                         pending->libraryErrorMessage = errMsg ?: @"createComputePipeline failed";
@@ -259,14 +259,14 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
             RetainPtr<id<MTLDevice>> retainedDevice = m_device;
             RetainPtr<NSString> retainedLabel = label;
-            String mangledName = preparedLibrary->entryPointInformation.mangledName.get();
+            RefPtr mangledName = preparedLibrary->entryPointInformation.mangledName;
 
             compileOrCoalesceLibraryAsync(m_device, compileRequest, [retainedDevice = WTF::move(retainedDevice), retainedLabel = WTF::move(retainedLabel), mangledName = WTF::move(mangledName), bindGroupCount, validationStateRaw, finishHop = WTF::move(finishHop)](id<MTLLibrary> library, NSError *libraryError) mutable {
                 if (!library) {
                     finishHop(nil, libraryError.localizedDescription ?: @"Compute library failed creation", false);
                     return;
                 }
-                compileOrCoalesceComputePSOAsync(retainedDevice.get(), library, mangledName, retainedLabel.get(), bindGroupCount, validationStateRaw, [finishHop = WTF::move(finishHop)](id<MTLComputePipelineState> pso, NSString *errMsg, bool isCompileFailure) mutable {
+                compileOrCoalesceComputePSOAsync(retainedDevice.get(), library, mangledName.get(), retainedLabel.get(), bindGroupCount, validationStateRaw, [finishHop = WTF::move(finishHop)](id<MTLComputePipelineState> pso, NSString *errMsg, bool isCompileFailure) mutable {
                     if (pso)
                         finishHop(pso, nil, false);
                     else
@@ -278,16 +278,16 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
     }
 
     // Nothing below this point reads `descriptor`, so it may run after the MSL compile finishes.
-    String asyncMangledName = preparedLibrary->entryPointInformation.mangledName.get();
-    RetainPtr<NSString> asyncFunctionName = asyncMangledName.createNSString();
-    String asyncMSL = preparedLibrary->msl;
+    RefPtr asyncMangledName = preparedLibrary->entryPointInformation.mangledName;
+    RetainPtr<NSString> asyncFunctionName = createNSString(asyncMangledName);
+    RefPtr asyncMSL = preparedLibrary->msl;
     CompletionHandler<void(id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), pipelineLayout = WTF::move(finalPipelineLayout), mangledName = WTF::move(asyncMangledName), functionName = WTF::move(asyncFunctionName), msl = WTF::move(asyncMSL), minimumBufferSizes = WTF::move(minimumBufferSizes), size, pipelineId, maxLinearIndexingWorkgroups, requiredImmediateSlots, usesImmediates, bindGroupCount, validationStateRaw, callback = WTF::move(callback)](id<MTLLibrary> library, NSError *libraryError) mutable {
         auto errorReporting = scopedErrorReporting(protectedThis, suppressErrors);
 
         if (!library)
             return callback(returnInvalidComputePipeline(protectedThis, isAsync, libraryError.localizedDescription ?: @"Compute library failed creation"));
 
-        if (id<MTLComputePipelineState> cachedPSO = lookupCachedComputePipelineState(library, mangledName.impl(), bindGroupCount, validationStateRaw)) {
+        if (id<MTLComputePipelineState> cachedPSO = lookupCachedComputePipelineState(library, mangledName.get(), bindGroupCount, validationStateRaw)) {
             Ref pipeline = ComputePipeline::create(cachedPSO, WTF::move(pipelineLayout), size, WTF::move(minimumBufferSizes), pipelineId, maxLinearIndexingWorkgroups, protectedThis);
             pipeline->setImmediateInfo(requiredImmediateSlots, usesImmediates);
             return callback(std::make_pair(WTF::move(pipeline), nil));
@@ -309,7 +309,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
                 return callback(returnInvalidComputePipeline(protectedThis, isAsync, @"GPUCompuePipeline could not compile"));
             }
 
-            cacheComputePipelineState(retainedLibrary.get(), mangledName, bindGroupCount, validationStateRaw, computePipelineState);
+            cacheComputePipelineState(retainedLibrary.get(), mangledName.get(), bindGroupCount, validationStateRaw, computePipelineState);
             Ref pipeline = ComputePipeline::create(computePipelineState, WTF::move(pipelineLayout), size, WTF::move(minimumBufferSizes), pipelineId, maxLinearIndexingWorkgroups, protectedThis);
             pipeline->setImmediateInfo(requiredImmediateSlots, usesImmediates);
             callback(std::make_pair(WTF::move(pipeline), nil));

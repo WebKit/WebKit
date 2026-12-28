@@ -157,7 +157,7 @@ void Adapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, Completi
         m_capabilities.baseCapabilities,
     };
 
-    auto label = descriptor.label;
+    RefPtr label = descriptor.label.impl();
     m_deviceRequested = true;
     // FIXME: this should be asynchronous - https://bugs.webkit.org/show_bug.cgi?id=233621
     callback(Device::create(this->m_device, WTF::move(label), WTF::move(capabilities), *this));

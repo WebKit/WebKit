@@ -1401,18 +1401,18 @@ static NSString* errorValidatingInterstageShaderInterfaces(WebGPU::Metal::Device
             unsignedValue -= componentsPerVariable;
             return true;
         };
-        const auto& fragmentEntryPoint = (fragmentDescriptor && !fragmentDescriptor->stage.entryPoint.isNull()) ? fragmentDescriptor->stage.entryPoint : fragmentModule->defaultFragmentEntryPoint();
-        if (fragmentModule->usesFrontFacingInInput(fragmentEntryPoint) && !decrementByVariable(maxFragmentShaderInputComponents))
+        RefPtr fragmentEntryPoint = (fragmentDescriptor && !fragmentDescriptor->stage.entryPoint.isNull()) ? fragmentDescriptor->stage.entryPoint.impl() : fragmentModule->defaultFragmentEntryPoint();
+        if (fragmentModule->usesFrontFacingInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to front facing";
-        if (fragmentModule->usesSampleIndexInInput(fragmentEntryPoint) && !decrementByVariable(maxFragmentShaderInputComponents))
+        if (fragmentModule->usesSampleIndexInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to sample index";
-        if (fragmentModule->usesSampleMaskInInput(fragmentEntryPoint) && !decrementByVariable(maxFragmentShaderInputComponents))
+        if (fragmentModule->usesSampleMaskInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to sample mask";
-        if (fragmentModule->usesPrimitiveIndexInInput(fragmentEntryPoint) && !decrementByVariable(maxFragmentShaderInputComponents))
+        if (fragmentModule->usesPrimitiveIndexInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to primitive index";
-        if (fragmentModule->usesSubgroupInvocationIdInInput(fragmentEntryPoint) && !decrementByVariable(maxFragmentShaderInputComponents))
+        if (fragmentModule->usesSubgroupInvocationIdInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to subgroup invocation id";
-        if (fragmentModule->usesSubgroupSizeInInput(fragmentEntryPoint) && !decrementByVariable(maxFragmentShaderInputComponents))
+        if (fragmentModule->usesSubgroupSizeInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to subgroup size";
 
         if (fragmentInputs) {
@@ -1534,12 +1534,12 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         if (&vertexModule->device() != this)
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Vertex module was created with a different device"_s));
 
-        const auto& vertexEntryPoint = descriptor.vertex.stage.entryPoint.isNull() ? vertexModule->defaultVertexEntryPoint() : descriptor.vertex.stage.entryPoint;
-        vertexStageIn = vertexModule->stageInTypesForEntryPoint(vertexEntryPoint);
+        RefPtr vertexEntryPoint = descriptor.vertex.stage.entryPoint.isNull() ? vertexModule->defaultVertexEntryPoint() : descriptor.vertex.stage.entryPoint.impl();
+        vertexStageIn = vertexModule->stageInTypesForEntryPoint(vertexEntryPoint.get());
         if (NSString* error = errorValidatingVertexStageIn(vertexStageIn, *this))
             return callback(returnInvalidRenderPipeline(*this, isAsync, error));
         NSError *error = nil;
-        preparedVertexLibrary = prepareLibrary(vertexModule, pipelineLayout.get(), vertexEntryPoint, label.get(), descriptor.vertex.stage.constants, minimumBufferSizes, &error);
+        preparedVertexLibrary = prepareLibrary(vertexModule, pipelineLayout.get(), vertexEntryPoint.get(), label.get(), descriptor.vertex.stage.constants, minimumBufferSizes, &error);
         if (!preparedVertexLibrary)
             return callback(returnInvalidRenderPipeline(*this, isAsync, error.localizedDescription ?: @"Vertex library failed creation"));
 
@@ -1553,8 +1553,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         }
         if (entryPointInformation.specializationConstants.size() != preparedVertexLibrary->wgslConstantValues.size())
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Vertex function could not be created"_s));
-        vertexOutputs = vertexModule->vertexReturnTypeForEntryPoint(vertexEntryPoint);
-        vertexClipDistancesCount = vertexModule->clipDistancesCount(vertexEntryPoint);
+        vertexOutputs = vertexModule->vertexReturnTypeForEntryPoint(vertexEntryPoint.get());
+        vertexClipDistancesCount = vertexModule->clipDistancesCount(vertexEntryPoint.get());
     }
 
     bool usesFragDepth = false;
@@ -1576,13 +1576,13 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         if (&fragmentModule->device() != this)
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Fragment module was created with a different device"_s));
 
-        const auto& fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint;
-        usesFragDepth = fragmentModule->usesFragDepth(fragmentEntryPoint);
-        usesSampleMask = fragmentModule->usesSampleMaskInOutput(fragmentEntryPoint);
-        usesDualSourceBlending = fragmentModule->usesDualSourceBlending(fragmentEntryPoint);
+        RefPtr fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint.impl();
+        usesFragDepth = fragmentModule->usesFragDepth(fragmentEntryPoint.get());
+        usesSampleMask = fragmentModule->usesSampleMaskInOutput(fragmentEntryPoint.get());
+        usesDualSourceBlending = fragmentModule->usesDualSourceBlending(fragmentEntryPoint.get());
 
-        fragmentInputs = fragmentModule->fragmentInputsForEntryPoint(fragmentEntryPoint);
-        fragmentReturnTypes = fragmentModule->fragmentReturnTypeForEntryPoint(fragmentEntryPoint);
+        fragmentInputs = fragmentModule->fragmentInputsForEntryPoint(fragmentEntryPoint.get());
+        fragmentReturnTypes = fragmentModule->fragmentReturnTypeForEntryPoint(fragmentEntryPoint.get());
         colorAttachmentCount = fragmentDescriptor.targets.size();
     }
 
@@ -1669,8 +1669,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(returnInvalidRenderPipeline(*this, isAsync, [NSString stringWithFormat:@"Bytes per sample(%u) exceeded maximum allowed limit(%u)", bytesPerSample, deviceLimits.maxColorAttachmentBytesPerSample]));
 
         NSError *error = nil;
-        const auto& fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint;
-        preparedFragmentLibrary = prepareLibrary(*fragmentModule, pipelineLayout.get(), fragmentEntryPoint, label.get(), fragmentDescriptor.stage.constants, minimumBufferSizes, &error, needsSampleMask ? ApplySampleMask::Yes : ApplySampleMask::No);
+        RefPtr fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint.impl();
+        preparedFragmentLibrary = prepareLibrary(*fragmentModule, pipelineLayout.get(), fragmentEntryPoint.get(), label.get(), fragmentDescriptor.stage.constants, minimumBufferSizes, &error, needsSampleMask ? ApplySampleMask::Yes : ApplySampleMask::No);
         if (!preparedFragmentLibrary)
             return callback(returnInvalidRenderPipeline(*this, isAsync, error.localizedDescription ?: @"Fragment library could not be created"));
 
@@ -1857,13 +1857,13 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
     auto vertexCompileRequest = libraryCompileRequest(*preparedVertexLibrary);
     std::optional<LibraryCompileRequest> fragmentCompileRequest;
-    String vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName.get();
-    String fragmentMangledName;
+    RefPtr vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName;
+    RefPtr<StringImpl> fragmentMangledName;
     if (preparedFragmentLibrary) {
         fragmentCompileRequest = libraryCompileRequest(*preparedFragmentLibrary);
-        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName.get();
+        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName;
     } else if (needsSampleMask) {
-        fragmentMangledName = "__wgslSampleMaskFragment"_s;
+        fragmentMangledName = "__wgslSampleMaskFragment"_si;
         fragmentCompileRequest = LibraryCompileRequest {
             nil,
             makeString(
@@ -1877,8 +1877,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
                 ")]])\n"
                 "{\n"
                 "    return __wgslSampleMaskFragmentOutput { __DynamicOffsets[2] };\n"
-                "}\n"_s),
-            label ? String(label.get()) : String { },
+                "}\n"_s).releaseImpl(),
+            label ? StringImpl::create(label.get()) : nullptr,
             WGSL::DeviceState {
                 .appleGPUFamily = appleGPUFamily(),
                 .shaderValidationEnabled = isShaderValidationEnabled()
@@ -1890,7 +1890,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     if (id<MTLLibrary> cachedVertexLib = lookupCachedLibrary(m_device, vertexCompileRequest)) {
         id<MTLLibrary> cachedFragmentLib = hasFragmentStage ? lookupCachedLibrary(m_device, *fragmentCompileRequest) : nil;
         if (!hasFragmentStage || cachedFragmentLib) {
-            if (auto cachedRenderPSO = lookupCachedRenderPipelineState(cachedVertexLib, cachedFragmentLib, vertexMangledName, fragmentMangledName, psoSignature)) {
+            if (auto cachedRenderPSO = lookupCachedRenderPipelineState(cachedVertexLib, cachedFragmentLib, vertexMangledName.get(), fragmentMangledName.get(), psoSignature)) {
                 mtlRenderPipelineDescriptor.vertexFunction = cachedRenderPSO->vertexFunction.get();
                 if (cachedRenderPSO->fragmentFunction)
                     mtlRenderPipelineDescriptor.fragmentFunction = cachedRenderPSO->fragmentFunction.get();
@@ -1919,8 +1919,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
                 RetainPtr<id<MTLDevice>> device;
                 RetainPtr<NSString> label;
                 RetainPtr<MTLRenderPipelineDescriptor> descriptor;
-                String vertexMangledName;
-                String fragmentMangledName;
+                RefPtr<StringImpl> vertexMangledName;
+                RefPtr<StringImpl> fragmentMangledName;
                 RenderPSODescriptorSignature psoSignature;
                 Function<void()> notifyWebGPUThread;
                 bool hasFragmentStage { false };
@@ -1937,7 +1937,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
                         return;
                     }
                     auto pendingCopy = pending;
-                    compileOrCoalesceRenderPSOAsync(device.get(), vLib, fLib, vertexMangledName, fragmentMangledName, psoSignature, descriptor.get(), label.get(), [pending = WTF::move(pendingCopy), notifyWebGPUThread = WTF::move(notifyWebGPUThread)](id<MTLFunction> vFunc, id<MTLFunction> fFunc, id<MTLRenderPipelineState> pso, NSString *funcErr) mutable {
+                    compileOrCoalesceRenderPSOAsync(device.get(), vLib, fLib, protect(vertexMangledName).get(), protect(fragmentMangledName).get(), psoSignature, descriptor.get(), label.get(), [pending = WTF::move(pendingCopy), notifyWebGPUThread = WTF::move(notifyWebGPUThread)](id<MTLFunction> vFunc, id<MTLFunction> fFunc, id<MTLRenderPipelineState> pso, NSString *funcErr) mutable {
                         if (funcErr) {
                             pending->hadLibraryError = true;
                             pending->errorMessage = funcErr;
@@ -2004,11 +2004,11 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         }
     }
 
-    String vertexMSL;
-    String fragmentMSL;
+    RefPtr<StringImpl> vertexMSL;
+    RefPtr<StringImpl> fragmentMSL;
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
     vertexMSL = preparedVertexLibrary->msl;
-    fragmentMSL = fragmentCompileRequest ? fragmentCompileRequest->mslKey : String { };
+    fragmentMSL = fragmentCompileRequest ? fragmentCompileRequest->mslKey : RefPtr<StringImpl> { };
 #endif
 
     CompletionHandler<void(id<MTLLibrary>, id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), renderPipelineDescriptor = RetainPtr { mtlRenderPipelineDescriptor }, pipeline = WTF::move(pipeline), vertexMangledName = WTF::move(vertexMangledName), fragmentMangledName = WTF::move(fragmentMangledName), psoSignature = WTF::move(psoSignature), hasFragmentStage, vertexMSL = WTF::move(vertexMSL), fragmentMSL = WTF::move(fragmentMSL), shaderLocations = WTF::move(shaderLocations), callback = WTF::move(callback)](id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, NSError *libraryError) mutable {
@@ -2017,7 +2017,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         if (!vertexLibrary || (hasFragmentStage && !fragmentLibrary))
             return callback(returnInvalidRenderPipeline(protectedThis, isAsync, libraryError.localizedDescription ?: @"Render library failed creation"));
 
-        if (auto cachedRenderPSO = lookupCachedRenderPipelineState(vertexLibrary, fragmentLibrary, vertexMangledName, fragmentMangledName, psoSignature)) {
+        if (auto cachedRenderPSO = lookupCachedRenderPipelineState(vertexLibrary, fragmentLibrary, vertexMangledName.get(), fragmentMangledName.get(), psoSignature)) {
             renderPipelineDescriptor.get().vertexFunction = cachedRenderPSO->vertexFunction.get();
             if (cachedRenderPSO->fragmentFunction)
                 renderPipelineDescriptor.get().fragmentFunction = cachedRenderPSO->fragmentFunction.get();
@@ -2025,14 +2025,14 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(std::make_pair(WTF::move(pipeline), nil));
         }
 
-        auto vertexFunction = createFunction(vertexLibrary, vertexMangledName.createNSString().get(), label.get());
+        auto vertexFunction = createFunction(vertexLibrary, createNSString(vertexMangledName).get(), label.get());
         if (!vertexFunction || vertexFunction.functionType != MTLFunctionTypeVertex)
             return callback(returnInvalidRenderPipeline(protectedThis, isAsync, "Vertex function could not be created"_s));
         renderPipelineDescriptor.get().vertexFunction = vertexFunction;
 
         id<MTLFunction> fragmentFunction = nil;
         if (hasFragmentStage) {
-            fragmentFunction = createFunction(fragmentLibrary, fragmentMangledName.createNSString().get(), label.get());
+            fragmentFunction = createFunction(fragmentLibrary, createNSString(fragmentMangledName).get(), label.get());
             if (!fragmentFunction || fragmentFunction.functionType != MTLFunctionTypeFragment)
                 return callback(returnInvalidRenderPipeline(protectedThis, isAsync, "Fragment function failed creation"_s));
             renderPipelineDescriptor.get().fragmentFunction = fragmentFunction;
@@ -2040,7 +2040,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
         NSError *error = nil;
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
-        if (dumpMetalReproCaseRenderPSO(WTF::move(vertexMSL), renderPipelineDescriptor.get().vertexFunction.name, WTF::move(fragmentMSL), renderPipelineDescriptor.get().fragmentFunction.name, renderPipelineDescriptor.get(), shaderLocations, protectedThis)) {
+        if (dumpMetalReproCaseRenderPSO(WTF::move(vertexMSL), StringImpl::create(renderPipelineDescriptor.get().vertexFunction.name), WTF::move(fragmentMSL), StringImpl::create(renderPipelineDescriptor.get().fragmentFunction.name), renderPipelineDescriptor.get(), shaderLocations, protectedThis)) {
             renderPipelineDescriptor.get().supportIndirectCommandBuffers = YES;
             id<MTLRenderPipelineState> renderPipelineState = [protectedThis->m_device newRenderPipelineStateWithDescriptor:renderPipelineDescriptor.get() error:&error];
             UNUSED_PARAM(renderPipelineState);
@@ -2063,7 +2063,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         // renderPipelineState() path still runs, and reports the failure, at first use.
         using AsyncFinishCallback = CompletionHandler<void(std::pair<Ref<RenderPipeline>, NSString*>&&)>;
         auto* ownedCallback = new AsyncFinishCallback(WTF::move(callback));
-        compileOrCoalesceRenderPSOAsync(protectedThis->m_device, vertexLibrary, fragmentLibrary, vertexMangledName, fragmentMangledName, psoSignature, renderPipelineDescriptor.get(), label.get(), [asyncCompileInstance = AsyncCompileInstance { *protectedInstance }, renderPipelineDescriptor, pipeline = WTF::move(pipeline), ownedCallback](id<MTLFunction> vFunc, id<MTLFunction> fFunc, id<MTLRenderPipelineState> renderPipelineState, NSString *) mutable {
+        compileOrCoalesceRenderPSOAsync(protectedThis->m_device, vertexLibrary, fragmentLibrary, vertexMangledName.get(), fragmentMangledName.get(), psoSignature, renderPipelineDescriptor.get(), label.get(), [asyncCompileInstance = AsyncCompileInstance { *protectedInstance }, renderPipelineDescriptor, pipeline = WTF::move(pipeline), ownedCallback](id<MTLFunction> vFunc, id<MTLFunction> fFunc, id<MTLRenderPipelineState> renderPipelineState, NSString *) mutable {
             RetainPtr<id<MTLFunction>> retainedVFunc = vFunc;
             RetainPtr<id<MTLFunction>> retainedFFunc = fFunc;
             RetainPtr<id<MTLRenderPipelineState>> retainedPSO = renderPipelineState;
