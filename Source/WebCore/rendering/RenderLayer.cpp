@@ -4127,10 +4127,6 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
 
         auto* filterContext = setupFilters(context, localPaintingInfo, localPaintFlags, svgFilterOffset, backgroundRect);
 
-        auto svgFilterContentOffset = svgFilterOffset;
-        if (filterContext && filtersInSVGUserSpace)
-            svgFilterContentOffset += renderer().objectBoundingBoxLocation() - renderer().nominalSVGLayoutLocation();
-
         // A failed filter does not paint its descendants, so a rootLayer with hasFilter() set up a buffer.
         CheckedPtr currentRootLayer = localPaintingInfo.rootLayer;
         bool rootLayerShiftedFilterBuffer = currentRootLayer && currentRootLayer != this
@@ -4209,9 +4205,8 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
             auto clipRectOptions = isPaintingOverflowContents ? clipRectOptionsForPaintingOverflowContents : clipRectDefaultOptions;
             if (localPaintFlags & PaintLayerFlag::TemporaryClipRects)
                 clipRectOptions.add(ClipRectsOption::Temporary);
-            // Inside a filter buffer, collect fragments at svgFilterContentOffset (computed above) so
-            // in-buffer content matches the buffer's transform-aware coordinate system.
-            auto fragmentOffset = filterContext ? svgFilterContentOffset : offsetFromRoot;
+            // Inside a filter buffer, collect fragments at svgFilterOffset, the buffer origin.
+            auto fragmentOffset = filterContext ? svgFilterOffset : offsetFromRoot;
             collectFragments(layerFragments, currentRootLayer.get(), paintDirtyRect, ExcludeCompositedPaginatedLayers, PaintingClipRects, clipRectOptions, fragmentOffset);
             updatePaintingInfoForFragments(layerFragments, localPaintingInfo, localPaintFlags, shouldPaintContent, fragmentOffset);
         }
