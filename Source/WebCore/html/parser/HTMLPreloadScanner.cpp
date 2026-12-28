@@ -333,6 +333,8 @@ private:
                 m_crossOriginMode = attributeValue.trim(isASCIIWhitespace<char16_t>).toString();
             else if (match(attributeName, nonceAttr))
                 m_nonceAttribute = attributeValue.toString();
+            else if (match(attributeName, integrityAttr))
+                m_integrityAttribute = attributeValue.toString();
             else if (match(attributeName, asAttr))
                 m_asAttribute = attributeValue.toString();
             else if (match(attributeName, typeAttr))

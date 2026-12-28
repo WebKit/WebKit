@@ -34,6 +34,7 @@
 #import <WebKit/WKUserContentControllerPrivate.h>
 #import <WebKit/_WKUserStyleSheet.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
@@ -109,6 +110,70 @@ TEST(MemoryCache, LazyImageUsesPartitionedCachedImage)
         return [[webView objectByEvaluatingJavaScript:@"!!window.secondEagerLoaded"] boolValue];
     }));
     EXPECT_EQ(server.totalRequests(), 2u);
+}
+
+TEST(MemoryCache, PreloadStylesheetWithIntegrityDownloadsOnce)
+{
+    constexpr auto cssBody = "body { color: rgb(1, 2, 3); }"_s;
+    constexpr auto htmlBody = "<!DOCTYPE html><head><script src='/slow.js'></script><link rel='stylesheet' href='/style.css' integrity='sha256-ejiE9OnAFff74Dn7oq2G3hxQfAnn/ZhxieW+ZoBogbo='></head><body>ok</body>"_s;
+
+    size_t styleRequestCount = 0;
+    std::optional<Connection> pendingSlowScriptConnection;
+    std::optional<Connection> pendingFirstStyleConnection;
+
+    auto sendCSS = [&](Connection connection) {
+        connection.send(HTTPResponse({ { "Content-Type"_s, "text/css"_s }, { "Cache-Control"_s, "no-store"_s }, { "Connection"_s, "close"_s } }, cssBody).serialize());
+    };
+    auto sendSlowJS = [&](Connection connection) {
+        connection.send(HTTPResponse({ { "Content-Type"_s, "text/javascript"_s }, { "Cache-Control"_s, "no-store"_s }, { "Connection"_s, "close"_s } }, "window.slowLoaded = true;"_s).serialize());
+    };
+
+    HTTPServer server([&](Connection connection) {
+        connection.receiveHTTPRequest([&, connection](Vector<char>&& request) mutable {
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/index.html"_s) {
+                connection.send(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s }, { "Connection"_s, "close"_s } }, htmlBody).serialize());
+                return;
+            }
+            if (path == "/slow.js"_s) {
+                if (styleRequestCount > 0)
+                    sendSlowJS(connection);
+                else
+                    pendingSlowScriptConnection = connection;
+                return;
+            }
+            if (path == "/style.css"_s) {
+                ++styleRequestCount;
+                if (styleRequestCount == 1) {
+                    // Keep the preload request in-flight while unblocking the parser-blocking script
+                    // so HTMLLinkElement hits CachedResourceLoader::determineRevalidationPolicy while
+                    // the preloaded resource is still loading.
+                    pendingFirstStyleConnection = connection;
+                    if (auto slowConnection = std::exchange(pendingSlowScriptConnection, std::nullopt))
+                        sendSlowJS(*slowConnection);
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC), mainDispatchQueueSingleton(), ^{
+                        if (auto firstStyle = std::exchange(pendingFirstStyleConnection, std::nullopt))
+                            sendCSS(*firstStyle);
+                    });
+                } else {
+                    if (auto firstStyle = std::exchange(pendingFirstStyleConnection, std::nullopt))
+                        sendCSS(*firstStyle);
+                    sendCSS(connection);
+                }
+                return;
+            }
+            connection.send(HTTPResponse(404, { { "Connection"_s, "close"_s } }).serialize());
+        });
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+
+    [webView synchronouslyLoadRequest:server.request("/index.html"_s)];
+    EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"!!window.slowLoaded"] boolValue]);
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"getComputedStyle(document.body).color"], "rgb(1, 2, 3)");
+    EXPECT_EQ(styleRequestCount, 1u);
 }
 
 } // namespace TestWebKitAPI
