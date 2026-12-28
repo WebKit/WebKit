@@ -1,0 +1,15 @@
+This test ensures dir is a list and an li outside a list is not exposed as a list item.
+
+PASS: accessibilityController.accessibleElementById('dir-item').role === 'ListItem'
+PASS: accessibilityController.accessibleElementById('plain-li').role === 'ListItem'
+PASS: accessibilityController.accessibleElementById('orphan') === null
+PASS: accessibilityController.accessibleElementById('owned')?.role === 'ListItem'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Dir item one
+Dir item two
+Orphaned item
+Owned item
+Plain item

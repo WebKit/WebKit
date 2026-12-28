@@ -1,0 +1,23 @@
+This test ensures the dir element is a list, and an li that isn't in a list is generic.
+
+PASS: computedRole('dir') === 'list'
+PASS: roleAndSubrole('dir') === 'AXRole: AXList AXSubrole: AXContentList'
+PASS: computedRole('dir-item') === 'listitem'
+PASS: accessibilityController.accessibleElementById('dir').childrenCount === 2
+PASS: computedRole('orphan') === 'generic'
+PASS: roleAndSubrole('orphan') === 'not exposed'
+PASS: computedRole('owned') === 'listitem'
+PASS: computedRole('in-aria-list') === 'listitem'
+PASS: computedRole('in-div-in-list') === 'listitem'
+PASS: computedRole('slotted') === 'listitem'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Dir item one
+Dir item two
+Orphaned item
+Owned item
+Item in ARIA list
+Item in div in list
+Slotted item

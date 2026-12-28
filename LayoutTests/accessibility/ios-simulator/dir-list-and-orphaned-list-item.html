@@ -1,0 +1,34 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<dir id="dir"><li id="dir-item">Dir item one</li><li>Dir item two</li></dir>
+
+<li id="orphan">Orphaned item</li>
+<ul aria-owns="owned"></ul>
+<li id="owned">Owned item</li>
+<ul><li id="plain-li">Plain item</li></ul>
+
+<script>
+var output = "This test ensures dir is a list and an li outside a list is not exposed as a list item.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        output += expect("accessibilityController.accessibleElementById('dir-item').role", "'ListItem'");
+        output += expect("accessibilityController.accessibleElementById('plain-li').role", "'ListItem'");
+        output += expect("accessibilityController.accessibleElementById('orphan')", "null");
+        output += await expectAsync("accessibilityController.accessibleElementById('owned')?.role", "'ListItem'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

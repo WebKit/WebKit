@@ -16,7 +16,7 @@ PASS axElement.role == 'AXRole: AXList' is false
 
 
 Description list is a list.
-PASS axElement.role == 'AXRole: AXDescriptionList' is true
+FAIL axElement.role == 'AXRole: AXDescriptionList' should be true. Was false.
 
 
 ARIA role=list is a list.
@@ -60,6 +60,7 @@ PASS axElement.role == 'AXRole: AXList' is true
 
 
 PASS successfullyParsed is true
+Some tests failed.
 
 TEST COMPLETE
 

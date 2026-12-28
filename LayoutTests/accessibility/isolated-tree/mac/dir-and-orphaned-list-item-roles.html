@@ -1,0 +1,55 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<dir id="dir"><li id="dir-item">Dir item one</li><li>Dir item two</li></dir>
+
+<li id="orphan">Orphaned item</li>
+<ul aria-owns="owned"></ul>
+<li id="owned">Owned item</li>
+<div role="list"><li id="in-aria-list">Item in ARIA list</li></div>
+<ul><div><li id="in-div-in-list">Item in div in list</li></div></ul>
+<div id="host"><li id="slotted">Slotted item</li></div>
+
+
+<script>
+var output = "This test ensures the dir element is a list, and an li that isn't in a list is generic.\n\n";
+
+document.getElementById("host").attachShadow({ mode: "open" }).innerHTML = "<ul><slot></slot></ul>";
+
+function roleAndSubrole(id) {
+    var element = accessibilityController.accessibleElementById(id);
+    return element ? `${element.role} ${element.subrole}` : "not exposed";
+}
+
+function computedRole(id) {
+    return internals.getComputedRole(document.getElementById(id));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        output += await expectAsync("computedRole('dir')", "'list'");
+        output += expect("roleAndSubrole('dir')", "'AXRole: AXList AXSubrole: AXContentList'");
+        output += expect("computedRole('dir-item')", "'listitem'");
+        output += expect("accessibilityController.accessibleElementById('dir').childrenCount", "2");
+
+        output += expect("computedRole('orphan')", "'generic'");
+        output += expect("roleAndSubrole('orphan')", "'not exposed'");
+        output += await expectAsync("computedRole('owned')", "'listitem'");
+        output += expect("computedRole('in-aria-list')", "'listitem'");
+        output += expect("computedRole('in-div-in-list')", "'listitem'");
+        output += expect("computedRole('slotted')", "'listitem'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

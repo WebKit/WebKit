@@ -1376,8 +1376,8 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         return false;
 #endif
 
-    // An li whose list container was given a non-list role is a generic wrapper that adds nothing.
-    if (RefPtr element = this->element(); element && isListItemInNonListContainer(*element) && !canSetFocusAttribute())
+    // An li that isn't in a list (or whose list container was given a non-list role) is a generic wrapper that adds nothing.
+    if (isListItemInNonListContainer() && !canSetFocusAttribute())
         return true;
 
     // This logic, originally added in:
@@ -2573,8 +2573,7 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
         // but we want to return `AccessibilityRole::Summary` there, so skip them here.
         RefPtr summary = dynamicDowncast<HTMLSummaryElement>(node);
         if (!summary || !summary->isActiveSummary()) {
-            RefPtr element = dynamicDowncast<Element>(node);
-            if (!element || !isListItemInNonListContainer(*element))
+            if (!isListItemInNonListContainer())
                 return AccessibilityRole::ListItem;
         }
     }
@@ -2742,7 +2741,7 @@ bool AccessibilityRenderObject::inheritsPresentationalRole() const
     switch (role()) {
     case AccessibilityRole::ListItem:
     case AccessibilityRole::ListMarker: {
-        static constexpr std::array listItemParents { &dlTag, &menuTag, &olTag, &ulTag };
+        static constexpr std::array listItemParents { &dirTag, &dlTag, &menuTag, &olTag, &ulTag };
         parentTags = listItemParents;
         break;
     }

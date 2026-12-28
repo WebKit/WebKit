@@ -7999,6 +7999,9 @@ bool AXObjectCache::addRelation(AccessibilityObject* origin, AccessibilityObject
     } else if (relation == AXRelation::OwnedBy) {
         if (RefPtr parentObject = origin->parentObjectUnignored())
             childrenChanged(parentObject.get());
+        // Whether an li is a list item depends on its owner.
+        if (origin->elementName() == ElementName::HTML_li)
+            origin->updateRole();
     }
 
     if (addSymmetricRelation == AddSymmetricRelation::Yes
