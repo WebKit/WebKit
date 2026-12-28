@@ -929,6 +929,74 @@ struct WKWebExtensionAPIPermissionsTests {
     }
 
     @Test
+    func requestMatchPatternWithPathScopedContentScript() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "content_scripts": [["matches": ["https://github.com/*/pull/*"], "js": ["content.js"]]],
+        ]
+
+        let backgroundScript = """
+            browser.test.assertTrue(await browser.test.runWithUserGesture(() => browser.permissions.request({ origins: [ 'https://github.com/*' ] })))
+            browser.test.assertTrue(await browser.permissions.contains({ origins: [ 'https://github.com/*' ] }))
+
+            browser.test.notifyPass()
+            """
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript, "content.js": ""])
+
+        let matchPatterns: Set<WKWebExtension.MatchPattern> = try [WKWebExtension.MatchPattern(string: "https://github.com/*")]
+        var receivedMatchPatterns: Set<WKWebExtension.MatchPattern> = []
+
+        // The manager holds its own delegate strongly, unlike controllerDelegate.
+        manager.internalDelegate.promptForPermissionMatchPatterns = { _, requestedMatchPatterns, callback in
+            receivedMatchPatterns = requestedMatchPatterns
+            callback(requestedMatchPatterns, nil)
+        }
+
+        try await manager.run()
+
+        #expect(receivedMatchPatterns == matchPatterns)
+    }
+
+    @Test
+    func requestAllURLsWithAllHostsGranted() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "optional_host_permissions": ["<all_urls>"],
+        ]
+
+        let backgroundScript = """
+            browser.test.assertTrue(await browser.test.runWithUserGesture(() => browser.permissions.request({ origins: [ '<all_urls>' ] })))
+
+            browser.test.notifyPass()
+            """
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+        let context = try #require(manager.context)
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.MatchPattern.allHostsAndSchemes())
+
+        var promptedForMatchPatterns = false
+        manager.internalDelegate.promptForPermissionMatchPatterns = { _, requestedMatchPatterns, callback in
+            promptedForMatchPatterns = true
+            callback(requestedMatchPatterns, nil)
+        }
+
+        try await manager.run()
+
+        #expect(!promptedForMatchPatterns)
+    }
+
+    @Test
     func validMatchPatterns() async throws {
         let manifest: [String: Any] = [
             "manifest_version": 3,

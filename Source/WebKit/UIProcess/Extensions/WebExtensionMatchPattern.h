@@ -86,7 +86,7 @@ public:
 
     NODELETE static bool patternsMatchAllHosts(const MatchPatternSet&);
     static bool patternsMatchURL(const MatchPatternSet&, const URL&);
-    static bool patternsMatchPattern(const MatchPatternSet&, const WebExtensionMatchPattern&);
+    static bool patternsMatchPattern(const MatchPatternSet&, const WebExtensionMatchPattern&, OptionSet<Options> = { });
 
     explicit WebExtensionMatchPattern() = default;
     explicit WebExtensionMatchPattern(const String& pattern, RefPtr<API::Error>&);

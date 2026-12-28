@@ -76,10 +76,10 @@ bool WebExtensionMatchPattern::patternsMatchURL(const MatchPatternSet& matchPatt
     return false;
 }
 
-bool WebExtensionMatchPattern::patternsMatchPattern(const MatchPatternSet& matchPatterns, const WebExtensionMatchPattern& otherPattern)
+bool WebExtensionMatchPattern::patternsMatchPattern(const MatchPatternSet& matchPatterns, const WebExtensionMatchPattern& otherPattern, OptionSet<Options> options)
 {
     for (Ref matchPattern : matchPatterns) {
-        if (matchPattern->matchesPattern(otherPattern))
+        if (matchPattern->matchesPattern(otherPattern, options))
             return true;
     }
 
