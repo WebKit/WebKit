@@ -1,0 +1,12 @@
+
+PASS about:blank: import()
+PASS about:blank: the referrer is the script's base URL
+PASS about:blank: changing the parent's base URL later has no effect
+PASS about:srcdoc: import()
+PASS about:srcdoc: the referrer is the script's base URL
+PASS about:srcdoc: changing the parent's base URL later has no effect
+PASS about:srcdoc with its own <base>: import() in a classic script
+PASS about:srcdoc with its own <base>: import() in a module script
+PASS sandboxed about:srcdoc with its own <base>: import() in a classic script
+PASS sandboxed about:srcdoc with its own <base>: import() in a module script
+

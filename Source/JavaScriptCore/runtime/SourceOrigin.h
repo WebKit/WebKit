@@ -43,10 +43,19 @@ public:
     {
     }
 
+    explicit SourceOrigin(const URL& url, Ref<ScriptFetcher>&& fetcher, const URL& baseURL)
+        : m_url(url)
+        , m_baseURL(baseURL)
+        , m_fetcher(WTF::move(fetcher))
+    {
+    }
+
     SourceOrigin() = default;
 
     const URL& url() const LIFETIME_BOUND { return m_url; }
     StringImpl* string() const LIFETIME_BOUND { return m_url.string(); }
+    // https://html.spec.whatwg.org/multipage/webappapis.html#concept-script-base-url
+    const URL& baseURL() const LIFETIME_BOUND { return m_baseURL.isNull() ? m_url : m_baseURL; }
     bool isNull() const { return url().isNull(); }
 
     ScriptFetcher* fetcher() const { return m_fetcher.get(); }
@@ -55,6 +64,7 @@ public:
 
 private:
     URL m_url;
+    URL m_baseURL;
     RefPtr<ScriptFetcher> m_fetcher;
 };
 

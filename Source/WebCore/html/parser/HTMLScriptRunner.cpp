@@ -265,7 +265,7 @@ void HTMLScriptRunner::runScript(ScriptElement& scriptElement, const TextPositio
             m_parserBlockingScript = PendingScript::create(scriptElement, scriptStartPosition);
         else {
             if (scriptElement.scriptType() == ScriptType::Classic)
-                scriptElement.executeClassicScript(ScriptSourceCode(protect(scriptElement.element())->textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(protect(m_document.get())), scriptStartPosition, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(scriptElement)));
+                scriptElement.executeClassicScript(ScriptSourceCode(protect(scriptElement.element())->textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(protect(m_document.get())), scriptStartPosition, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(scriptElement), scriptElement.preparationTimeBaseURL()));
             else
                 scriptElement.registerImportMap(ScriptSourceCode(protect(scriptElement.element())->textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(protect(m_document.get())), scriptStartPosition, JSC::SourceProviderSourceType::ImportMap));
         }

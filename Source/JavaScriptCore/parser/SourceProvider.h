@@ -127,7 +127,7 @@ public:
 
     const SourceOrigin& sourceOrigin() const LIFETIME_BOUND { return m_sourceOrigin; }
 
-    // This is NOT the path that should be used for computing relative paths from a script. Use SourceOrigin's URL for that, the values may or may not be the same...
+    // This is NOT the path that should be used for computing relative paths from a script. Use SourceOrigin's baseURL() for that, the values may or may not be the same...
     StringImpl* sourceURL() const LIFETIME_BOUND { return m_sourceURL.get(); }
     StringImpl* sourceURLStripped() LIFETIME_BOUND;
     StringImpl* preRedirectURL() const LIFETIME_BOUND { return m_preRedirectURL.get(); }

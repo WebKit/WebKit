@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>import() in an inline script that waits for a stylesheet uses the base URL from before the wait</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<base href="resources/">
+<script>
+let baseURLChanged = false;
+const interval = setInterval(() => {
+    if (!document.getElementById("waiting")?.textContent)
+        return;
+    clearInterval(interval);
+    setTimeout(() => {
+        document.querySelector("base").setAttribute("href", "does-not-exist/");
+        baseURLChanged = true;
+    }, 100);
+}, 10);
+</script>
+<link rel="stylesheet" href="empty.css?pipe=trickle(d1)">
+<script id="waiting">
+const baseURLChangedBeforeExecution = baseURLChanged;
+promise_test(async () => {
+    assert_true(baseURLChangedBeforeExecution, "The base URL changed before the script ran");
+    assert_equals((await import("./module.js")).value, 42);
+}, "Inline classic script waiting for a stylesheet");
+</script>

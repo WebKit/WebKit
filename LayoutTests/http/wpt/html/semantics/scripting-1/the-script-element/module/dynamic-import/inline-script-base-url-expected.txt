@@ -1,0 +1,17 @@
+
+PASS Classic script: import()
+PASS Classic script: the referrer is the script's base URL
+PASS Classic script: import() in an imported module uses that module's URL
+PASS eval in a classic script: import()
+PASS eval in a classic script: the referrer is the script's base URL
+PASS eval in a classic script: import() in an imported module uses that module's URL
+PASS Function in a classic script: import()
+PASS Function in a classic script: the referrer is the script's base URL
+PASS Function in a classic script: import() in an imported module uses that module's URL
+PASS Classic script: changing the document's base URL later has no effect
+PASS Module script: import()
+PASS Module script: the referrer is the script's base URL
+PASS Module script: import() in an imported module uses that module's URL
+PASS Module script: a static import has the same referrer
+PASS Module script: import() in a statically imported module uses that module's URL
+

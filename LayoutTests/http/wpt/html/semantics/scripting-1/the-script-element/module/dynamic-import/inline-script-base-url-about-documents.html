@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>import() in an inline script of an about:blank or about:srcdoc document uses the base URL inherited from the parent</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/urls-and-fetching.html#fallback-base-url">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/webappapis.html#hostloadimportedmodule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<base href="resources/">
+<body>
+<script>
+const baseURL = document.baseURI;
+const scriptText = "window.load = specifier => import(specifier);";
+
+function createAboutBlankFrame() {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const script = frame.contentDocument.createElement("script");
+    script.textContent = scriptText;
+    frame.contentDocument.body.append(script);
+    return frame;
+}
+
+async function createSrcdocFrame() {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = `<script>${scriptText}<\/script>`;
+    const loaded = new Promise(resolve => frame.onload = resolve);
+    document.body.append(frame);
+    await loaded;
+    return frame;
+}
+
+for (const [url, createFrame] of [["about:blank", createAboutBlankFrame], ["about:srcdoc", createSrcdocFrame]]) {
+    async function createTestFrame(t) {
+        const frame = await createFrame();
+        t.add_cleanup(() => frame.remove());
+        assert_equals(frame.contentDocument.URL, url);
+        return frame.contentWindow;
+    }
+
+    promise_test(async t => {
+        const frameWindow = await createTestFrame(t);
+        assert_equals((await frameWindow.load("./module.js")).value, 42);
+    }, `${url}: import()`);
+
+    promise_test(async t => {
+        const frameWindow = await createTestFrame(t);
+        const { referrer } = await frameWindow.load(`./referrer.py?${encodeURIComponent(url)}`);
+        assert_equals(referrer, baseURL);
+    }, `${url}: the referrer is the script's base URL`);
+
+    promise_test(async t => {
+        const frameWindow = await createTestFrame(t);
+        const base = document.querySelector("base");
+        t.add_cleanup(() => base.setAttribute("href", "resources/"));
+        base.setAttribute("href", "does-not-exist/");
+        assert_equals((await frameWindow.load("./module.js")).value, 42);
+    }, `${url}: changing the parent's base URL later has no effect`);
+}
+
+for (const sandbox of [null, "allow-scripts"]) {
+    for (const type of ["text/javascript", "module"]) {
+        const name = `${sandbox ? "sandboxed " : ""}about:srcdoc with its own <base>: import() in a ${type === "module" ? "module" : "classic"} script`;
+        promise_test(async t => {
+            const frame = document.createElement("iframe");
+            if (sandbox)
+                frame.sandbox = sandbox;
+            frame.srcdoc = `<base href="nested/"><script type="${type}">
+                import("./module.js?pipe=header(Access-Control-Allow-Origin,*)")
+                    .then(module => module.value, error => String(error))
+                    .then(result => parent.postMessage({ type: "${type}", result }, "*"));
+            <\/script>`;
+            t.add_cleanup(() => frame.remove());
+            const result = new Promise(resolve => {
+                window.addEventListener("message", event => {
+                    if (event.data.type === type)
+                        resolve(event.data.result);
+                });
+            });
+            document.body.append(frame);
+            assert_equals(await result, "nested");
+        }, name);
+    }
+}
+</script>
