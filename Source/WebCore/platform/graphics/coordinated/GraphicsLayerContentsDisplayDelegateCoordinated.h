@@ -44,9 +44,13 @@ private:
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) final;
 #else
     void setDisplayBuffer(RefPtr<CoordinatedPlatformLayerBuffer>&&) final;
-    RefPtr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer() final;
+    RefPtr<CoordinatedPlatformLayerBuffer> displayBuffer() final;
 #endif
     void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) final;
+
+#if USE(SKIA)
+    void setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>&) final;
+#endif
 
 protected:
     GraphicsLayerContentsDisplayDelegateCoordinated();

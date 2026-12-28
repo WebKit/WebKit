@@ -58,6 +58,10 @@ private:
 #endif
     void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) override;
 
+#if USE(SKIA)
+    void setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>&) override;
+#endif
+
     bool tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect) override;
     bool needsFrame() override;
 
@@ -68,7 +72,6 @@ private:
     RefPtr<CoordinatedPlatformLayerBuffer> m_displayBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
 #endif
     RefPtr<CoordinatedPlatformLayer> m_targetLayer WTF_GUARDED_BY_LOCK(m_displayBufferLock);
-    bool m_targetLayerHasBuffer WTF_GUARDED_BY_LOCK(m_displayBufferLock) { false };
 };
 
 } // namespace WebCore

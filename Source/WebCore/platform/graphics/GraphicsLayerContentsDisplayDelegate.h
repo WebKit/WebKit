@@ -80,10 +80,10 @@ public:
     virtual void setTargetLayer(CoordinatedPlatformLayer&);
     virtual void clearTargetLayer(CoordinatedPlatformLayer&);
 #if !USE(TEXTURE_MAPPER)
-    virtual RefPtr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer();
+    virtual RefPtr<CoordinatedPlatformLayerBuffer> displayBuffer();
 #endif
 #if USE(SKIA)
-    void setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>&);
+    virtual void setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>&);
     const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext() const;
 #endif
 

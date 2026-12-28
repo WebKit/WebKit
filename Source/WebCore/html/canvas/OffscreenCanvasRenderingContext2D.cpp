@@ -178,7 +178,7 @@ bool OffscreenCanvasRenderingContext2D::commitToPlaceholder(PlaceholderRendering
     imageBuffer->prepareForDisplay();
     updateMemoryCost(imageBuffer->memoryCost());
 
-    auto buffer = delegate->takeDisplayBuffer();
+    auto buffer = delegate->displayBuffer();
     if (!buffer)
         return false;
 
