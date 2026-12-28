@@ -6200,7 +6200,7 @@ void Element::willModifyAttribute(const QualifiedName& name, const AtomString& o
         setStateFlag(StateFlag::ShouldNotifyTextManipulationControllerIfDisplayed);
 
     if (auto recipients = MutationObserverInterestGroup::createForAttributesMutation(*this, name))
-        recipients->enqueueMutationRecord(MutationRecord::createAttributes(*this, name, oldValue));
+        recipients->enqueueMutationRecord(MutationRecord::createAttributes(*this, name, recipients->isOldValueRequested() ? oldValue : nullAtom()));
 
     InspectorInstrumentation::willModifyDOMAttr(protect(document()), *this, oldValue, newValue);
 }

@@ -210,6 +210,7 @@
 #include "MessageEvent.h"
 #include "MouseEventWithHitTestResults.h"
 #include "MutationEvent.h"
+#include "MutationObserver.h"
 #include "NameNodeList.h"
 #include "NameValidation.h"
 #include "Navigation.h"
@@ -394,6 +395,7 @@
 #include <JavaScriptCore/VM.h>
 #include <JavaScriptCore/WeakInlines.h>
 #include <algorithm>
+#include <bit>
 #include <ctime>
 #include <ranges>
 #include <wtf/ASCIICType.h>
@@ -7888,6 +7890,28 @@ void Document::addListenerTypeIfNeeded(const AtomString& eventType)
     default:
         if (typeInfo.isInCategory(EventCategory::CSSAnimation))
             addListenerType(ListenerType::CSSAnimation);
+    }
+}
+
+void Document::addMutationObserverTypes(MutationObserverOptions types)
+{
+    static_assert(std::to_underlying(MutationObserverOptionType::ChildList) == 1 << 0);
+    static_assert(std::to_underlying(MutationObserverOptionType::Attributes) == 1 << 1);
+    static_assert(std::to_underlying(MutationObserverOptionType::CharacterData) == 1 << 2);
+    ASSERT(MutationObserver::AllMutationTypes.containsAll(types));
+    for (auto type : types)
+        ++m_mutationObserverTypeCounts[std::countr_zero(std::to_underlying(type))];
+    m_mutationObserverTypes.add(types);
+}
+
+void Document::removeMutationObserverTypes(MutationObserverOptions types)
+{
+    ASSERT(MutationObserver::AllMutationTypes.containsAll(types));
+    for (auto type : types) {
+        auto& count = m_mutationObserverTypeCounts[std::countr_zero(std::to_underlying(type))];
+        ASSERT(count);
+        if (!--count)
+            m_mutationObserverTypes.remove(type);
     }
 }
 

@@ -2418,8 +2418,8 @@ void Node::moveNodeToNewDocumentFastCase(Document& oldDocument, Document& newDoc
     ASSERT(!oldDocument.textManipulationControllerIfExists());
     ASSERT(!oldDocument.hasNodeWithEventListeners());
     ASSERT(!hasEventListeners());
-    ASSERT(!mutationObserverRegistry());
-    ASSERT(!transientMutationObserverRegistry());
+    ASSERT(!mutationObserverRegistry() || mutationObserverRegistry()->isEmpty());
+    ASSERT(!transientMutationObserverRegistry() || transientMutationObserverRegistry()->computeIsEmpty());
     ASSERT(!oldDocument.numberOfIntersectionObservers());
 
     if (hasValidQuerySelectorResults()) [[unlikely]]
@@ -2457,12 +2457,14 @@ void Node::moveNodeToNewDocumentSlowCase(Document& oldDocument, Document& newDoc
         if (auto* nodeLists = rareData()->nodeLists())
             nodeLists->adoptDocument(oldDocument, newDocument);
         if (auto* registry = mutationObserverRegistry()) {
-            for (auto& registration : *registry)
-                newDocument.addMutationObserverTypes(registration->mutationTypes());
+            for (Ref registration : *registry)
+                registration->setCountedDocument(&newDocument);
         }
         if (auto* transientRegistry = transientMutationObserverRegistry()) {
-            for (auto& registration : *transientRegistry)
+            for (auto& registration : *transientRegistry) {
+                oldDocument.removeMutationObserverTypes(registration.mutationTypes());
                 newDocument.addMutationObserverTypes(registration.mutationTypes());
+            }
         }
     } else {
         ASSERT(!mutationObserverRegistry());
@@ -2761,21 +2763,16 @@ HashMap<Ref<MutationObserver>, MutationRecordDeliveryOptions> Node::registeredMu
 
 void Node::registerMutationObserver(MutationObserver& observer, MutationObserverOptions options, const MemoryCompactLookupOnlyRobinHoodHashSet<AtomString>& attributeFilter)
 {
-    RefPtr<MutationObserverRegistration> registration;
     auto& registry = ensureRareData().mutationObserverData().registry;
 
     auto index = registry.findIf([&observer](auto& candidateRegistration) {
         return &candidateRegistration->observer() == &observer;
     });
     if (index != notFound) {
-        registration = registry[index].copyRef();
+        Ref registration = registry[index];
         registration->resetObservation(options, attributeFilter);
-    } else {
+    } else
         registry.append(MutationObserverRegistration::create(observer, *this, options, attributeFilter));
-        registration = registry.last().ptr();
-    }
-
-    document().addMutationObserverTypes(registration->mutationTypes());
 }
 
 void Node::unregisterMutationObserver(MutationObserverRegistration& registration)
@@ -2785,14 +2782,17 @@ void Node::unregisterMutationObserver(MutationObserverRegistration& registration
     if (!registry)
         return;
 
-    registry->removeFirstMatching([&registration] (auto& current) {
-        return current.ptr() == &registration;
-    });
+    Ref protectedRegistration { registration };
+    if (registry->removeFirstMatching([&registration](auto& current) { return current.ptr() == &registration; })) {
+        protectedRegistration->takeTransientRegistrations();
+        protectedRegistration->setCountedDocument(nullptr);
+    }
 }
 
 void Node::registerTransientMutationObserver(MutationObserverRegistration& registration)
 {
-    ensureRareData().mutationObserverData().transientRegistry.add(registration);
+    if (ensureRareData().mutationObserverData().transientRegistry.add(registration).isNewEntry)
+        document().addMutationObserverTypes(registration.mutationTypes());
 }
 
 void Node::unregisterTransientMutationObserver(MutationObserverRegistration& registration)
@@ -2803,7 +2803,8 @@ void Node::unregisterTransientMutationObserver(MutationObserverRegistration& reg
         return;
 
     ASSERT(transientRegistry->contains(registration));
-    transientRegistry->remove(registration);
+    if (transientRegistry->remove(registration))
+        document().removeMutationObserverTypes(registration.mutationTypes());
 }
 
 void Node::notifyMutationObserversNodeWillDetach()

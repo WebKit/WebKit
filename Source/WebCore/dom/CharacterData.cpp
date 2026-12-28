@@ -124,9 +124,10 @@ void CharacterData::parserAppendData(StringView string, StringBuilder& buffer)
 
     notifyParentAfterChange(childChange);
 
-    auto mutationRecipients = MutationObserverInterestGroup::createForCharacterDataMutation(*this);
-    if (mutationRecipients) [[unlikely]]
-        mutationRecipients->enqueueMutationRecord(MutationRecord::createCharacterData(*this, m_data.left(oldLength)));
+    if (auto mutationRecipients = MutationObserverInterestGroup::createForCharacterDataMutation(*this)) [[unlikely]] {
+        auto oldValue = mutationRecipients->isOldValueRequested() ? m_data.left(oldLength) : String();
+        mutationRecipients->enqueueMutationRecord(MutationRecord::createCharacterData(*this, oldValue));
+    }
 }
 
 void CharacterData::appendData(const String& data)
@@ -239,8 +240,10 @@ void CharacterData::notifyParentAfterChange(const ContainerNode::ChildChange& ch
 
 void CharacterData::dispatchModifiedEvent(const String& oldData)
 {
-    if (auto mutationRecipients = MutationObserverInterestGroup::createForCharacterDataMutation(*this))
-        mutationRecipients->enqueueMutationRecord(MutationRecord::createCharacterData(*this, oldData));
+    if (auto mutationRecipients = MutationObserverInterestGroup::createForCharacterDataMutation(*this)) {
+        auto oldValue = mutationRecipients->isOldValueRequested() ? oldData : String();
+        mutationRecipients->enqueueMutationRecord(MutationRecord::createCharacterData(*this, oldValue));
+    }
 
     if (!isInShadowTree() && !document().shouldNotFireMutationEvents()) {
         if (document().hasListenerType(Document::ListenerType::DOMCharacterDataModified))

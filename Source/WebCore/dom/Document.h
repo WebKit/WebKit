@@ -63,6 +63,7 @@
 #include <WebCore/URLKeepingBlobAlive.h>
 #include <WebCore/UserActionElementSet.h>
 #include <WebCore/ViewportArguments.h>
+#include <array>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Deque.h>
 #include <wtf/HashCountedSet.h>
@@ -1232,7 +1233,8 @@ public:
 
     bool hasMutationObserversOfType(MutationObserverOptionType type) const { return m_mutationObserverTypes.containsAny(type); }
     bool hasMutationObservers() const { return !m_mutationObserverTypes.isEmpty(); }
-    void addMutationObserverTypes(MutationObserverOptions types) { m_mutationObserverTypes.add(types); }
+    NODELETE void addMutationObserverTypes(MutationObserverOptions);
+    NODELETE void removeMutationObserverTypes(MutationObserverOptions);
 
     // Handles an HTTP header equivalent set by a meta tag using <meta http-equiv="..." content="...">. This is called
     // when a meta tag is encountered during document parsing, and also when a script dynamically changes or adds a meta
@@ -2949,6 +2951,7 @@ private:
     ReadyState m_readyState { ReadyState::Complete };
 
     MutationObserverOptions m_mutationObserverTypes;
+    std::array<unsigned, 3> m_mutationObserverTypeCounts { };
 
     OptionSet<DisabledAdaptations> m_disabledAdaptations;
 

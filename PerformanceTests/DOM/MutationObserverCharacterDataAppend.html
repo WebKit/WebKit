@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MutationObserver CharacterData appendData without characterDataOldValue</title>
+</head>
+<body>
+<div id="host" style="display:none"></div>
+<script src="../resources/runner.js"></script>
+<script>
+const host = document.getElementById('host');
+const observer = new MutationObserver(() => {});
+observer.observe(host, { characterData: true, subtree: true });
+
+PerfTestRunner.measureTime({
+    description: "Streaming CharacterData.appendData() under a subtree MutationObserver that does not request characterDataOldValue.",
+    run: function() {
+        const text = document.createTextNode('');
+        host.replaceChildren(text);
+        for (let i = 0; i < 4000; ++i)
+            text.appendData('chunk-text-');
+        observer.takeRecords();
+        host.replaceChildren();
+    }
+});
+</script>
+</body>
+</html>

@@ -82,7 +82,7 @@ public:
             return;
 
         if (m_mutationRecipients) {
-            auto mutation = MutationRecord::createAttributes(*m_element, HTMLNames::styleAttr, m_oldValue);
+            auto mutation = MutationRecord::createAttributes(*m_element, HTMLNames::styleAttr, m_mutationRecipients->isOldValueRequested() ? m_oldValue : nullAtom());
             m_mutationRecipients->enqueueMutationRecord(WTF::move(mutation));
         }
 

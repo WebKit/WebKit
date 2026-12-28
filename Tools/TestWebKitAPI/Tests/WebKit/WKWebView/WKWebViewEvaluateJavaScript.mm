@@ -1401,3 +1401,185 @@ TEST(EvaluateJavaScript, Serialization)
     EXPECT_TRUE([result isEqual:expectedDictionary]);
 }
 
+TEST(DOMObservers, MutationObserverOldValueAndMixedObservers)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><body></body>"];
+
+    NSError *error = nil;
+    id result = [webView objectByCallingAsyncFunction:
+        @"const results = {};"
+        // 1. Streaming parserAppendData with mixed observers (one without oldValue, one with oldValue).
+        "const iframe = document.createElement('iframe'); document.body.appendChild(iframe);"
+        "const doc = iframe.contentDocument;"
+        "doc.open(); doc.write('<!DOCTYPE html><body><div id=\"p\">');"
+        "const obsNoOld = new MutationObserver(() => { });"
+        "const obsWithOld = new MutationObserver(() => { });"
+        "obsNoOld.observe(doc, { characterData: true, subtree: true });"
+        "obsWithOld.observe(doc, { characterData: true, characterDataOldValue: true, subtree: true });"
+        "doc.write('alpha'); doc.write('beta'); doc.write('gamma');"
+        "const rNoOld = obsNoOld.takeRecords();"
+        "const rWithOld = obsWithOld.takeRecords();"
+        "obsNoOld.disconnect(); obsWithOld.disconnect(); doc.close(); iframe.remove();"
+        "results.streamSameCount = rNoOld.length === rWithOld.length && rNoOld.length >= 2;"
+        "results.streamNoOldAllNull = rNoOld.every(r => r.oldValue === null);"
+        "results.streamWithOldValues = rWithOld.map(r => r.oldValue);"
+        // 2. Streaming parserAppendData with ONLY an observer that does NOT request oldValue.
+        "const iframe2 = document.createElement('iframe'); document.body.appendChild(iframe2);"
+        "const doc2 = iframe2.contentDocument;"
+        "doc2.open(); doc2.write('<!DOCTYPE html><body><div id=\"p2\">');"
+        "const obsOnlyNoOld = new MutationObserver(() => { });"
+        "obsOnlyNoOld.observe(doc2, { characterData: true, subtree: true });"
+        "for (let i = 0; i < 20; ++i) doc2.write('chunk');"
+        "const rOnlyNoOld = obsOnlyNoOld.takeRecords();"
+        "const text2 = doc2.getElementById('p2').textContent;"
+        "obsOnlyNoOld.disconnect(); doc2.close(); iframe2.remove();"
+        "results.streamOnlyNoOldAllNull = rOnlyNoOld.length >= 19 && rOnlyNoOld.every(r => r.oldValue === null);"
+        "results.streamOnlyNoOldLength = text2.length;"
+        // 3. CharacterData appendData / setData with no-oldValue and mixed observers.
+        "const text = document.createTextNode(''); document.body.appendChild(text);"
+        "obsNoOld.observe(text, { characterData: true });"
+        "text.appendData('one'); text.data = 'two';"
+        "const cdOnlyNoOld = obsNoOld.takeRecords();"
+        "results.cdOnlyNoOldAllNull = cdOnlyNoOld.length === 2 && cdOnlyNoOld.every(r => r.oldValue === null);"
+        "obsWithOld.observe(text, { characterData: true, characterDataOldValue: true });"
+        "text.appendData('three'); text.data = '';"
+        "const cdMixedNo = obsNoOld.takeRecords();"
+        "const cdMixedYes = obsWithOld.takeRecords();"
+        "results.cdMixedNoNull = cdMixedNo.length === 2 && cdMixedNo.every(r => r.oldValue === null);"
+        "results.cdMixedYesValues = cdMixedYes.map(r => r.oldValue);"
+        "obsNoOld.disconnect(); obsWithOld.disconnect(); text.remove();"
+        // 4. Element attributes (add, modify, remove, inline style) with no-oldValue and mixed observers.
+        "const el = document.createElement('div'); document.body.appendChild(el);"
+        "obsNoOld.observe(el, { attributes: true });"
+        "el.setAttribute('data-a', '1'); el.setAttribute('data-a', '2'); el.removeAttribute('data-a'); el.style.color = 'red';"
+        "const attrOnlyNoOld = obsNoOld.takeRecords();"
+        "results.attrOnlyNoOldAllNull = attrOnlyNoOld.length === 4 && attrOnlyNoOld.every(r => r.oldValue === null);"
+        "obsWithOld.observe(el, { attributes: true, attributeOldValue: true });"
+        "el.setAttribute('data-b', 'x'); el.setAttribute('data-b', 'y'); el.removeAttribute('data-b');"
+        "const attrMixedNo = obsNoOld.takeRecords();"
+        "const attrMixedYes = obsWithOld.takeRecords();"
+        "results.attrMixedNoNull = attrMixedNo.length === 3 && attrMixedNo.every(r => r.oldValue === null);"
+        "results.attrMixedYesValues = attrMixedYes.map(r => r.oldValue === null ? '<null>' : r.oldValue);"
+        "obsNoOld.disconnect(); obsWithOld.disconnect(); el.remove();"
+        "return results;"
+        withArguments:@{ } error:&error];
+
+    EXPECT_NULL(error);
+    EXPECT_TRUE([result[@"streamSameCount"] boolValue]);
+    EXPECT_TRUE([result[@"streamNoOldAllNull"] boolValue]);
+    NSArray *streamWithOldValues = result[@"streamWithOldValues"];
+    EXPECT_GT(streamWithOldValues.count, 1u);
+    EXPECT_WK_STREQ(streamWithOldValues.lastObject, @"alphabeta");
+    EXPECT_TRUE([result[@"streamOnlyNoOldAllNull"] boolValue]);
+    EXPECT_EQ([result[@"streamOnlyNoOldLength"] integerValue], 100);
+    EXPECT_TRUE([result[@"cdOnlyNoOldAllNull"] boolValue]);
+    EXPECT_TRUE([result[@"cdMixedNoNull"] boolValue]);
+    NSArray *expectedCDMixedYesValues = @[ @"two", @"twothree" ];
+    EXPECT_TRUE([result[@"cdMixedYesValues"] isEqual:expectedCDMixedYesValues]);
+    EXPECT_TRUE([result[@"attrOnlyNoOldAllNull"] boolValue]);
+    EXPECT_TRUE([result[@"attrMixedNoNull"] boolValue]);
+    NSArray *expectedAttrMixedYesValues = @[ @"<null>", @"x", @"y" ];
+    EXPECT_TRUE([result[@"attrMixedYesValues"] isEqual:expectedAttrMixedYesValues]);
+}
+
+TEST(DOMObservers, MutationObserverDisconnectResetAndAdoptNode)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><body></body>"];
+
+    NSError *error = nil;
+    id result = [webView objectByCallingAsyncFunction:
+        @"const flush = () => Promise.resolve();"
+        "const el = document.createElement('div'); document.body.appendChild(el);"
+        "const text = document.createTextNode('a'); el.appendChild(text);"
+        // 1. Observe all types, disconnect, re-observe subset, resetObservation, overlapping observers.
+        "let log = [];"
+        "const o1 = new MutationObserver(rs => log.push(...rs.map(r => 'o1:' + r.type)));"
+        "const o2 = new MutationObserver(rs => log.push(...rs.map(r => 'o2:' + r.type)));"
+        "o1.observe(el, { childList: true, attributes: true, characterData: true, subtree: true });"
+        "o1.disconnect();"
+        "el.setAttribute('data-x', '1'); text.data = 'b'; el.appendChild(document.createElement('span'));"
+        "await flush();"
+        "const afterDisconnectCount = log.length;"
+        // Re-observe only attributes, then reset to characterData, then overlap o1 + o2 on attributes.
+        "o1.observe(el, { attributes: true });"
+        "el.setAttribute('data-x', '2');"
+        "o1.observe(el, { characterData: true, subtree: true });"
+        "el.setAttribute('data-x', '3'); text.data = 'c';"
+        "await flush();"
+        "const afterResetLog = log.slice(); log = [];"
+        "o1.observe(el, { attributes: true });"
+        "o2.observe(el, { attributes: true });"
+        "o1.disconnect();"
+        "el.setAttribute('data-x', '4');"
+        "await flush();"
+        "const afterOverlapDisconnect = log.slice(); log = [];"
+        "o2.disconnect();"
+        // 2. Disconnect inside callback, then re-observe.
+        "let cbRecords = 0;"
+        "const oSelf = new MutationObserver((rs, obs) => { cbRecords += rs.length; obs.disconnect(); });"
+        "oSelf.observe(el, { attributes: true });"
+        "el.setAttribute('data-x', '5');"
+        "await flush();"
+        "el.setAttribute('data-x', '6');"
+        "await flush();"
+        "const oAfterSelf = new MutationObserver(rs => log.push(...rs.map(r => 'after:' + r.type)));"
+        "oAfterSelf.observe(el, { attributes: true });"
+        "el.setAttribute('data-x', '7');"
+        "await flush();"
+        "const afterSelfLog = log.slice(); log = [];"
+        "oAfterSelf.disconnect();"
+        // 3. adoptNode with primary registration (including ShadowRoot) into a fresh document.
+        "const doc2 = document.implementation.createHTMLDocument('d2');"
+        "const host = document.createElement('div');"
+        "const sr = host.attachShadow({ mode: 'open' });"
+        "const shadowChild = document.createElement('span'); sr.appendChild(shadowChild);"
+        "const oPrimary = new MutationObserver(rs => log.push(...rs.map(r => 'p:' + r.attributeName)));"
+        "oPrimary.observe(host, { attributes: true });"
+        "oPrimary.observe(sr, { attributes: true, subtree: true });"
+        "doc2.adoptNode(host);"
+        "host.setAttribute('data-h', '1');"
+        "shadowChild.setAttribute('data-s', '1');"
+        "await flush();"
+        "const primaryAdoptLog = log.slice(); log = [];"
+        "oPrimary.disconnect();"
+        // 4. adoptNode with transient registration (including duplicate detach before microtask) into fresh doc3.
+        "const doc3 = document.implementation.createHTMLDocument('d3');"
+        "const parent = document.createElement('div'); document.body.appendChild(parent);"
+        "const child = document.createElement('div'); parent.appendChild(child);"
+        "const oTransient = new MutationObserver(rs => log.push(...rs.map(r => 't:' + r.type + ':' + (r.attributeName || ''))));"
+        "oTransient.observe(parent, { attributes: true, subtree: true });"
+        "child.remove(); parent.appendChild(child); child.remove();"
+        "doc3.adoptNode(child);"
+        "child.setAttribute('data-tr', '1');"
+        "await flush();"
+        "const transientAdoptLog = log.slice(); log = [];"
+        // After microtask checkpoint, transient registration is cleared; mutating child in doc3 must not fire.
+        "child.setAttribute('data-tr', '2');"
+        "await flush();"
+        "const afterTransientCleared = log.length;"
+        "oTransient.disconnect(); parent.remove(); el.remove();"
+        // Verify doc3 can still observe freshly after transient cleanup.
+        "const oDoc3 = new MutationObserver(rs => log.push(...rs.map(r => 'd3:' + r.attributeName)));"
+        "oDoc3.observe(child, { attributes: true });"
+        "child.setAttribute('data-tr', '3');"
+        "await flush();"
+        "const doc3FreshLog = log.slice();"
+        "oDoc3.disconnect();"
+        "return { afterDisconnectCount, afterResetLog, afterOverlapDisconnect, cbRecords, afterSelfLog, primaryAdoptLog, transientAdoptLog, afterTransientCleared, doc3FreshLog };"
+        withArguments:@{ } error:&error];
+
+    EXPECT_NULL(error);
+    EXPECT_EQ([result[@"afterDisconnectCount"] integerValue], 0);
+    NSArray *expectedAfterResetLog = @[ @"o1:attributes", @"o1:characterData" ];
+    EXPECT_TRUE([result[@"afterResetLog"] isEqual:expectedAfterResetLog]);
+    EXPECT_TRUE([result[@"afterOverlapDisconnect"] isEqual:@[ @"o2:attributes" ]]);
+    EXPECT_EQ([result[@"cbRecords"] integerValue], 1);
+    EXPECT_TRUE([result[@"afterSelfLog"] isEqual:@[ @"after:attributes" ]]);
+    NSArray *expectedPrimaryAdoptLog = @[ @"p:data-h", @"p:data-s" ];
+    EXPECT_TRUE([result[@"primaryAdoptLog"] isEqual:expectedPrimaryAdoptLog]);
+    EXPECT_TRUE([result[@"transientAdoptLog"] isEqual:@[ @"t:attributes:data-tr" ]]);
+    EXPECT_EQ([result[@"afterTransientCleared"] integerValue], 0);
+    EXPECT_TRUE([result[@"doc3FreshLog"] isEqual:@[ @"d3:data-tr" ]]);
+}
