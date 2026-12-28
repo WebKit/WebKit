@@ -47,6 +47,66 @@ namespace JSC::Yarr {
 struct YarrPattern;
 struct PatternDisjunction;
 
+struct YarrPatternMetadata {
+    void resetMetadata()
+    {
+        m_atom = nullptr;
+        m_specificPattern = SpecificPattern::None;
+        m_numSubpatterns = 0;
+        m_numDuplicateNamedCaptureGroups = 0;
+        m_captureGroupNames.clear();
+        m_namedGroupToParenIndices.clear();
+    }
+
+    void addCaptureGroupForName(StringImpl* groupName, unsigned subpatternId)
+    {
+        ASSERT(subpatternId);
+
+        auto addResult = m_namedGroupToParenIndices.add(groupName, Vector<unsigned>());
+        auto& thisGroupNameSubpatternIds = addResult.iterator->value;
+        if (addResult.isNewEntry) {
+            if (m_captureGroupNames.size() < subpatternId)
+                m_captureGroupNames.grow(subpatternId);
+            m_captureGroupNames.append(groupName);
+            thisGroupNameSubpatternIds.append(subpatternId);
+        } else if (thisGroupNameSubpatternIds.size() == 2)
+            thisGroupNameSubpatternIds[0] = ++m_numDuplicateNamedCaptureGroups;
+
+        thisGroupNameSubpatternIds.append(subpatternId);
+    }
+
+    void finalizeNamedCaptures()
+    {
+        if (m_namedGroupToParenIndices.isEmpty())
+            return;
+
+        if (m_captureGroupNames.size() <= m_numSubpatterns)
+            m_captureGroupNames.grow(m_numSubpatterns + 1);
+
+        for (auto& namedGroupIndices : m_namedGroupToParenIndices.values()) {
+            if (namedGroupIndices.size() == 2) {
+                ASSERT(namedGroupIndices[0] == namedGroupIndices[1]);
+                namedGroupIndices.takeLast();
+            }
+        }
+    }
+
+    RefPtr<StringImpl> m_atom;
+    SpecificPattern m_specificPattern { SpecificPattern::None };
+    unsigned m_numSubpatterns { 0 };
+    unsigned m_numDuplicateNamedCaptureGroups { 0 };
+    Vector<RefPtr<StringImpl>> m_captureGroupNames;
+    // The contents of the RHS Vector of m_namedGroupToParenIndices depends on whether the String is a
+    // duplicate named group or not.
+    // For a named group that is only used once in the pattern, the vector size is one and the only entry
+    // is the subpatternId for a non-duplicate named group.
+    // For a duplicate named group, the size will be greater than 2. The first vector entry is the
+    // duplicateNamedGroupId. Subsequent vector entries are the subpatternId's for that duplicateNamedGroupId.
+    HashMap<RefPtr<StringImpl>, Vector<unsigned>> m_namedGroupToParenIndices;
+};
+
+ErrorCode parseMetadata(const RefPtr<StringImpl>& patternString, OptionSet<Flags>, YarrPatternMetadata&);
+
 // Superset of the Latin-1 bytes that can begin a match (a clear bit guarantees no match begins
 // there), or nullopt when no sound filter exists. The filter position is selected from the flags:
 // sticky filters at lastIndex; a non-global non-sticky pattern filters at position 0 (only when
@@ -647,14 +707,13 @@ struct TermChain {
 };
 
 
-struct YarrPattern {
+struct YarrPattern : YarrPatternMetadata {
     JS_EXPORT_PRIVATE YarrPattern(StringView pattern, OptionSet<Flags>, ErrorCode&, ExecutionMode = ExecutionMode::IncludeSubpatterns);
 
     void resetForReparsing()
     {
-        m_numSubpatterns = 0;
+        resetMetadata();
         m_initialStartValueFrameLocation = 0;
-        m_numDuplicateNamedCaptureGroups = 0;
         m_maxParenContextFrameSize = 0;
 
         m_containsBackreferences = false;
@@ -669,8 +728,6 @@ struct YarrPattern {
 
         m_disjunctions.clear();
         m_userCharacterClasses.clear();
-        m_captureGroupNames.clear();
-        m_namedGroupToParenIndices.clear();
         m_duplicateNamedGroupForSubpatternId.clear();
     }
 
@@ -751,27 +808,15 @@ public:
     bool m_saveInitialStartValue : 1;
     ExecutionMode m_executionMode { ExecutionMode::IncludeSubpatterns };
     OptionSet<Flags> m_flags;
-    SpecificPattern m_specificPattern { SpecificPattern::None };
     unsigned m_endAnchoredFixedSize { endAnchoredFixedSizeNotSet };
-    unsigned m_numSubpatterns { 0 };
     unsigned m_initialStartValueFrameLocation { 0 };
-    unsigned m_numDuplicateNamedCaptureGroups { 0 };
     // Maximum interior frame size (m_callFrameSize - (base+4)) of any repeating
     // ParenthesesSubpattern term.
     unsigned m_maxParenContextFrameSize { 0 };
     PatternDisjunction* m_body;
     Vector<std::unique_ptr<PatternDisjunction>, 4> m_disjunctions;
     Vector<std::unique_ptr<CharacterClass>> m_userCharacterClasses;
-    Vector<RefPtr<StringImpl>> m_captureGroupNames;
-    // The contents of the RHS Vector of m_namedGroupToParenIndices depends on whether the String is a
-    // duplicate named group or not.
-    // For a named group that is only used once in the pattern, the vector size is one and the only entry
-    // is the subpatterenId for a non-duplicate named group.
-    // For a duplicate named group, the size will be greater than 2. The first vector entry it is the
-    // duplicateNamedGroupId. Subsequent vector entries are the subpatternId's for that duplicateNamedGroupId.
-    HashMap<RefPtr<StringImpl>, Vector<unsigned>> m_namedGroupToParenIndices;
     Vector<unsigned> m_duplicateNamedGroupForSubpatternId;
-    RefPtr<StringImpl> m_atom;
 
 private:
     ErrorCode compile(StringView patternString);

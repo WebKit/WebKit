@@ -309,6 +309,10 @@ public:
         if (!m_isCaseInsensitive)
             return;
 
+        constexpr char16_t minNonASCIICanonicalizedChar = 0x00b5;
+        if (lo <= minNonASCIICanonicalizedChar && hi == 0xffff)
+            return;
+
         addCanonicalizedRange(lo, hi, ucs2CanonicalRangeInfoFor(lo), ucs2CharacterSetInfo);
     }
 
@@ -558,6 +562,7 @@ private:
     // Should not be used directly - only via putUCS2Range() or putUnicodeRange().
     void addCanonicalizedRange(char32_t lo, char32_t hi, const CanonicalizationRange* info, const char32_t* const* characterSetInfo)
     {
+        char32_t origLo = lo;
         while (true) {
             // Handle the range [lo .. end]
             char32_t end = std::min<char32_t>(info->end, hi);
@@ -567,28 +572,38 @@ private:
                 // Nothing to do - no canonical equivalents.
                 break;
             case CanonicalizeSet: {
-                for (auto* set = characterSetInfo[info->value]; *set; ++set)
-                    addSorted(*set);
+                for (auto* set = characterSetInfo[info->value]; *set; ++set) {
+                    if (*set < origLo || *set > hi)
+                        addSorted(*set);
+                }
                 break;
             }
-            case CanonicalizeRangeLo:
-                addSortedRange(lo + info->value, end + info->value);
+            case CanonicalizeRangeLo: {
+                char32_t targetLo = lo + info->value;
+                char32_t targetHi = end + info->value;
+                if (targetLo < origLo || targetHi > hi)
+                    addSortedRange(targetLo, targetHi);
                 break;
-            case CanonicalizeRangeHi:
-                addSortedRange(lo - info->value, end - info->value);
+            }
+            case CanonicalizeRangeHi: {
+                char32_t targetLo = lo - info->value;
+                char32_t targetHi = end - info->value;
+                if (targetLo < origLo || targetHi > hi)
+                    addSortedRange(targetLo, targetHi);
                 break;
+            }
             case CanonicalizeAlternatingAligned:
                 // Use addSortedRange since there is likely an abutting range to combine with.
-                if (lo & 1)
+                if ((lo & 1) && lo - 1 < origLo)
                     addSortedRange(lo - 1, lo - 1);
-                if (!(end & 1))
+                if (!(end & 1) && end + 1 > hi)
                     addSortedRange(end + 1, end + 1);
                 break;
             case CanonicalizeAlternatingUnaligned:
                 // Use addSortedRange since there is likely an abutting range to combine with.
-                if (!(lo & 1))
+                if (!(lo & 1) && lo - 1 < origLo)
                     addSortedRange(lo - 1, lo - 1);
-                if (end & 1)
+                if ((end & 1) && end + 1 > hi)
                     addSortedRange(end + 1, end + 1);
                 break;
             }
@@ -1273,6 +1288,16 @@ const CharacterClass* YarrPattern::unicodeCharacterClassFor(BuiltInCharacterClas
     }).iterator->value;
 }
 
+static inline bool flagsDisqualifySpecificPattern(OptionSet<Flags> flags)
+{
+    return flags.containsAny({ Flags::Multiline, Flags::Sticky, Flags::IgnoreCase });
+}
+
+static inline bool isValidSpecificAtomCharacter(char32_t ch, bool eitherUnicode)
+{
+    return U16_LENGTH(ch) == 1 && (!eitherUnicode || !U_IS_SURROGATE(ch));
+}
+
 class YarrPatternConstructor {
     class UnresolvedForwardReference {
     public:
@@ -1351,24 +1376,8 @@ public:
 
     void addCaptureGroupForName(StringImpl* groupName, unsigned subpatternId)
     {
-        ASSERT(subpatternId);
-
         m_pattern.m_hasNamedCaptureGroups = true;
-
-        auto addResult = m_pattern.m_namedGroupToParenIndices.add(groupName, Vector<unsigned>());
-        auto& thisGroupNameSubpatternIds = addResult.iterator->value;
-        if (addResult.isNewEntry) {
-            while (m_pattern.m_captureGroupNames.size() < subpatternId)
-                m_pattern.m_captureGroupNames.append(nullptr);
-            m_pattern.m_captureGroupNames.append(groupName);
-
-            thisGroupNameSubpatternIds.append(subpatternId);
-        } else if (thisGroupNameSubpatternIds.size() == 2) {
-            // This named group is now a duplicate.
-            thisGroupNameSubpatternIds[0] = ++m_pattern.m_numDuplicateNamedCaptureGroups;
-        }
-
-        thisGroupNameSubpatternIds.append(subpatternId);
+        m_pattern.addCaptureGroupForName(groupName, subpatternId);
     }
 
     void tryConvertingForwardReferencesToBackreferences()
@@ -2742,18 +2751,7 @@ public:
         if (!m_pattern.m_hasNamedCaptureGroups)
             return;
 
-        // Finish padding out m_captureGroupNames vector.
-        while (m_pattern.m_captureGroupNames.size() <= m_pattern.m_numSubpatterns)
-            m_pattern.m_captureGroupNames.append(nullptr);
-
-        for (auto& namedGroupIndicies : m_pattern.m_namedGroupToParenIndices.values()) {
-            if (namedGroupIndicies.size() == 2) {
-                // Since this named group is only used in one place, i.e. not a duplicate name,
-                // make that subpatternId as the only value in the vector.
-                ASSERT(namedGroupIndicies[0] == namedGroupIndicies[1]);
-                namedGroupIndicies.takeLast();
-            }
-        }
+        m_pattern.finalizeNamedCaptures();
 
         if (m_pattern.m_numDuplicateNamedCaptureGroups) {
             m_pattern.m_duplicateNamedGroupForSubpatternId.fill(0, m_pattern.m_numSubpatterns + 1);
@@ -2788,6 +2786,9 @@ public:
         m_pattern.m_endAnchoredFixedSize = maximumSize;
     }
 
+    // YarrMetadataConstructor depends on the exact set of non-atom SpecificPattern token shapes
+    // recognized here (Anchor/Space and CR/LF) to decide when parseMetadata() must fall back
+    // to a full YarrPattern build.
     void extractSpecificPattern()
     {
         if (m_pattern.m_containsBackreferences)
@@ -2806,11 +2807,7 @@ public:
             return;
         if (m_pattern.m_numSubpatterns)
             return;
-        if (m_pattern.multiline())
-            return;
-        if (m_pattern.sticky())
-            return;
-        if (m_pattern.ignoreCase())
+        if (flagsDisqualifySpecificPattern(m_pattern.m_flags))
             return;
 
         auto tryExtractAtom = [&]() -> bool {
@@ -2834,9 +2831,7 @@ public:
                     return false;
                 if (term.inputPosition != index)
                     return false;
-                if (U16_LENGTH(term.patternCharacter) != 1)
-                    return false;
-                if (m_pattern.eitherUnicode() && U_IS_SURROGATE(term.patternCharacter))
+                if (!isValidSpecificAtomCharacter(term.patternCharacter, m_pattern.eitherUnicode()))
                     return false;
                 if (term.m_matchDirection != MatchDirection::Forward)
                     return false;
@@ -3275,6 +3270,245 @@ YarrPattern::YarrPattern(StringView pattern, OptionSet<Flags> flags, ErrorCode& 
 {
     ASSERT(m_flags != Flags::DeletedValue);
     error = compile(pattern);
+}
+
+class YarrMetadataConstructor {
+public:
+    static constexpr unsigned maxFastPatternLength = 65536;
+    static constexpr unsigned maxFastParenDepth = 64;
+    static constexpr unsigned maxFastQuantifier = 1024;
+    static constexpr unsigned maxSpecificOtherTerms = 8;
+
+    enum SpecificToken : uint8_t {
+        Anchor = 1 << 0,
+        Space = 1 << 1,
+        CR = 1 << 2,
+        LF = 1 << 3,
+    };
+
+    YarrMetadataConstructor(YarrPatternMetadata& metadata, const RefPtr<StringImpl>& patternString, OptionSet<Flags> flags)
+        : m_metadata(metadata)
+        , m_patternString(patternString)
+        , m_isUnicode(flags.contains(Flags::Unicode))
+        , m_flagsDisqualifySpecific(flagsDisqualifySpecificPattern(flags))
+    {
+        ASSERT(!flags.contains(Flags::UnicodeSets));
+        resetForReparsing();
+    }
+
+    void resetForReparsing()
+    {
+        m_metadata.resetMetadata();
+        m_atomChars.clear();
+        m_parenDepth = 0;
+        m_specificOtherTerms = 0;
+        m_specificOtherTokens = 0;
+        m_atomIs8Bit = true;
+        m_lastTopLevelTermWasAssertion = false;
+        m_canBeAtom = !m_flagsDisqualifySpecific;
+        m_canBeSpecificOther = !m_flagsDisqualifySpecific && !m_isUnicode;
+        m_needsFullParse = false;
+    }
+
+    NODELETE void assertionBOL() { noteSpecificOtherTopLevelTerm(Anchor); }
+    NODELETE void assertionEOL() { noteSpecificOtherTopLevelTerm(Anchor); }
+    NODELETE void assertionBOI() { noteNonSpecificTopLevelTerm(false); }
+    NODELETE void assertionEOI(bool) { noteNonSpecificTopLevelTerm(false); }
+    NODELETE void assertionWordBoundary(bool) { noteNonSpecificTopLevelTerm(false); }
+
+    void atomPatternCharacter(char32_t ch, bool)
+    {
+        if (m_parenDepth)
+            return;
+
+        m_lastTopLevelTermWasAssertion = false;
+        if (m_canBeSpecificOther) {
+            if (ch == '\r')
+                noteSpecificOtherToken(CR);
+            else if (ch == '\n')
+                noteSpecificOtherToken(LF);
+            else
+                m_canBeSpecificOther = false;
+        }
+
+        if (!m_canBeAtom)
+            return;
+
+        if (!isValidSpecificAtomCharacter(ch, m_isUnicode)) {
+            m_canBeAtom = false;
+            return;
+        }
+
+        if (!isLatin1(ch))
+            m_atomIs8Bit = false;
+        m_atomChars.append(static_cast<char16_t>(ch));
+    }
+
+    NODELETE void atomBuiltInCharacterClass(BuiltInCharacterClassID classID, bool invert)
+    {
+        if (classID == BuiltInCharacterClassID::SpaceClassID && !invert)
+            noteSpecificOtherTopLevelTerm(Space);
+        else
+            noteNonSpecificTopLevelTerm(false);
+    }
+
+    NODELETE void atomCharacterClassBegin(bool = false) { noteNonSpecificTopLevelTerm(false); }
+    NODELETE void atomCharacterClassAtom(char32_t) { }
+    NODELETE void atomCharacterClassRange(char32_t, char32_t) { }
+    NODELETE void atomCharacterClassBuiltIn(BuiltInCharacterClassID, bool) { }
+    NODELETE void atomClassStringDisjunction(Vector<Vector<char32_t>>&) { }
+    NODELETE void atomCharacterClassSetOp(CharacterClassSetOp) { }
+    NODELETE void atomCharacterClassPushNested(bool) { }
+    NODELETE void atomCharacterClassPopNested(bool) { }
+    NODELETE void atomCharacterClassEnd() { }
+
+    void atomParenthesesSubpatternBegin(bool capture, std::optional<RefPtr<StringImpl>> optGroupName = std::nullopt)
+    {
+        if (capture) {
+            unsigned subpatternId = ++m_metadata.m_numSubpatterns;
+            if (optGroupName)
+                m_metadata.addCaptureGroupForName(optGroupName->get(), subpatternId);
+        } else
+            ASSERT(!optGroupName);
+        enterParentheses(false);
+    }
+
+    NODELETE void atomParentheticalAssertionBegin(bool, MatchDirection) { enterParentheses(true); }
+    NODELETE void atomParentheticalModifierBegin(OptionSet<Flags>, OptionSet<Flags>) { enterParentheses(false); }
+
+    NODELETE void atomParenthesesEnd()
+    {
+        ASSERT(m_parenDepth);
+        --m_parenDepth;
+    }
+
+    NODELETE void atomBackReference(unsigned) { noteNonSpecificTopLevelTerm(false); }
+    NODELETE void atomNamedBackReference(StringImpl*) { noteNonSpecificTopLevelTerm(false); }
+    NODELETE void atomNamedForwardReference(StringImpl*) { noteNonSpecificTopLevelTerm(false); }
+
+    void quantifyAtom(unsigned min, unsigned max, bool greedy)
+    {
+        if (min > maxFastQuantifier || (max != quantifyInfinite && max > maxFastQuantifier))
+            m_needsFullParse = true;
+
+        if (m_parenDepth)
+            return;
+
+        if (!max || (m_lastTopLevelTermWasAssertion && !min)) {
+            if (!m_flagsDisqualifySpecific && !m_metadata.m_numSubpatterns)
+                m_needsFullParse = true;
+            m_lastTopLevelTermWasAssertion = false;
+            return;
+        }
+
+        m_lastTopLevelTermWasAssertion = false;
+        if (min != 1 || max != 1)
+            m_canBeAtom = false;
+        if ((min != max && !greedy) || min > 1 || (max != 1 && max != quantifyInfinite))
+            m_canBeSpecificOther = false;
+    }
+
+    NODELETE void disjunction(CreateDisjunctionPurpose) { noteSpecificOtherTopLevelTerm(0); }
+
+    NODELETE constexpr static bool abortedDueToError() { return false; }
+    NODELETE constexpr static ErrorCode abortErrorCode() { return ErrorCode::NoError; }
+
+    bool needsFullParse() const
+    {
+        if (m_needsFullParse)
+            return true;
+        return !m_canBeAtom && m_canBeSpecificOther && (m_specificOtherTokens == (Anchor | Space) || m_specificOtherTokens == (CR | LF));
+    }
+
+    void finalize()
+    {
+        m_metadata.finalizeNamedCaptures();
+
+        if (m_canBeAtom && !m_atomChars.isEmpty()) {
+            if (m_patternString && m_atomChars.size() == m_patternString->length() && (m_patternString->is8Bit() || !m_atomIs8Bit)) {
+                ASSERT(StringView(m_patternString.get()) == StringView(m_atomChars.span()));
+                m_metadata.m_atom = m_patternString;
+            } else
+                m_metadata.m_atom = StringImpl::create8BitIfPossible(m_atomChars.span());
+            m_metadata.m_specificPattern = SpecificPattern::Atom;
+        }
+    }
+
+private:
+    ALWAYS_INLINE void noteNonSpecificTopLevelTerm(bool isAssertion)
+    {
+        if (!m_parenDepth) {
+            m_canBeAtom = false;
+            m_canBeSpecificOther = false;
+            m_lastTopLevelTermWasAssertion = isAssertion;
+        }
+    }
+
+    ALWAYS_INLINE void noteSpecificOtherTopLevelTerm(uint8_t token)
+    {
+        if (!m_parenDepth) {
+            m_canBeAtom = false;
+            m_lastTopLevelTermWasAssertion = false;
+            if (m_canBeSpecificOther)
+                noteSpecificOtherToken(token);
+        }
+    }
+
+    ALWAYS_INLINE void noteSpecificOtherToken(uint8_t token)
+    {
+        m_specificOtherTokens |= token;
+        if (++m_specificOtherTerms > maxSpecificOtherTerms)
+            m_canBeSpecificOther = false;
+    }
+
+    ALWAYS_INLINE void enterParentheses(bool isAssertion)
+    {
+        noteNonSpecificTopLevelTerm(isAssertion);
+        if (++m_parenDepth > maxFastParenDepth)
+            m_needsFullParse = true;
+    }
+
+    YarrPatternMetadata& m_metadata;
+    const RefPtr<StringImpl>& m_patternString;
+    Vector<char16_t, 32> m_atomChars;
+    unsigned m_parenDepth { 0 };
+    unsigned m_specificOtherTerms { 0 };
+    uint8_t m_specificOtherTokens { 0 };
+    bool m_isUnicode;
+    bool m_flagsDisqualifySpecific;
+    bool m_atomIs8Bit { true };
+    bool m_lastTopLevelTermWasAssertion { false };
+    bool m_canBeAtom { false };
+    bool m_canBeSpecificOther { false };
+    bool m_needsFullParse { false };
+};
+static_assert(YarrSyntaxCheckable<YarrMetadataConstructor>);
+
+ErrorCode parseMetadata(const RefPtr<StringImpl>& patternString, OptionSet<Flags> flags, YarrPatternMetadata& metadata)
+{
+    StringView patternView(patternString.get());
+    auto compileFullPattern = [&] -> ErrorCode {
+        ErrorCode error = ErrorCode::NoError;
+        YarrPattern pattern(patternView, flags, error);
+        if (hasError(error))
+            return error;
+        metadata = WTF::move(static_cast<YarrPatternMetadata&>(pattern));
+        return ErrorCode::NoError;
+    };
+
+    if (flags.contains(Flags::UnicodeSets) || patternView.length() > YarrMetadataConstructor::maxFastPatternLength)
+        return compileFullPattern();
+
+    YarrMetadataConstructor constructor(metadata, patternString, flags);
+    ErrorCode error = parse(constructor, patternView, compileMode(flags), quantifyInfinite, true, Options::useRegExpBufferBoundaries());
+    if (hasError(error))
+        return error;
+
+    if (constructor.needsFullParse())
+        return compileFullPattern();
+
+    constructor.finalize();
+    return ErrorCode::NoError;
 }
 
 void indentForNestingLevel(PrintStream& out, unsigned nestingDepth)
