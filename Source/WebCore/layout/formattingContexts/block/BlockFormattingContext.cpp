@@ -47,7 +47,7 @@ BlockFormattingContext::BlockFormattingContext(const RenderBlockFlow& root)
 {
 }
 
-BlockLayoutResult BlockFormattingContext::layout(const ConstraintsForInFlowContent& constraints)
+BlockLayoutResult BlockFormattingContext::layout(const ConstraintsForBlockContent& constraints)
 {
     ASSERT(m_containingBlockStates.isEmpty());
     auto result = BlockLayoutResult { };
@@ -58,6 +58,7 @@ BlockLayoutResult BlockFormattingContext::layout(const ConstraintsForInFlowConte
         .inlineRange = { horizontalConstraints.logicalLeft, horizontalConstraints.logicalWidth },
         .borderBoxBlockStart = 0_lu,
         .blockStartBorderAndPadding = constraints.logicalTop(),
+        .contentBoxBlockSize = constraints.contentBoxBlockSize(),
         .margins = { }
     });
     // "Margins of elements that establish new block formatting contexts [...] do not collapse with their in-flow children." (CSS 2.2 §8.3.1)
@@ -108,6 +109,7 @@ ContainingBlockState BlockFormattingContext::computeBlockContainerState(const Re
         .inlineRange = { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() },
         .borderBoxBlockStart = { },
         .blockStartBorderAndPadding = geometry.borderAndPaddingBefore(),
+        .contentBoxBlockSize = BlockFormattingUtils::definiteContentBoxBlockSize(blockContainer, geometry, containingBlockState.contentBoxBlockSize, root().writingMode()),
         .margins = { }
     };
 }
@@ -116,10 +118,12 @@ void BlockFormattingContext::handleBlockContainerEnd(const RenderBox& blockConta
 {
     auto blockContainerState = m_containingBlockStates.takeLast();
     ASSERT(blockContainerState.blockContainer.ptr() == &blockContainer);
-    m_marginCollapse.endBlockContainer(blockContainerState, borrow(m_containingBlockStates)->last());
+    Borrow containingBlockStates = m_containingBlockStates;
+    auto& containingBlockState = containingBlockStates->last();
+    m_marginCollapse.endBlockContainer(blockContainerState, containingBlockState);
     // Nothing in its content separated its block-start margin from its block-end margin. Unless its own block size, block-end border or padding
     // does, the margins collapse through it.
-    if (!blockContainerState.borderBoxBlockStart && !BlockMarginCollapse::marginsCollapseThrough(blockContainer, blockContainerState.geometry, root().writingMode()))
+    if (!blockContainerState.borderBoxBlockStart && !BlockMarginCollapse::marginsCollapseThrough(blockContainer, blockContainerState.geometry, containingBlockState.contentBoxBlockSize, root().writingMode()))
         resolveBorderBoxBlockStarts(blockContainerState);
     placeInContainingBlock(blockContainer, WTF::move(blockContainerState), result);
 }
@@ -133,7 +137,7 @@ void BlockFormattingContext::placeInContainingBlock(const RenderBox& box, Contai
     auto& collapsedBlockStartMargins = blockContainerState.margins.collapsedBlockStartMargins();
 
     if (!blockContainerState.borderBoxBlockStart) {
-        computeBlockSize(box, { }, geometry);
+        computeBlockSize(box, { }, containingBlockState, geometry);
         ASSERT(!geometry.borderBoxHeight());
         // "If the element's margins are collapsed with its parent's top margin, the top border edge of the box is defined to be the same as
         // the parent's. Otherwise, [...] The position of the element's top border edge is the same as it would have been if the element had
@@ -149,15 +153,21 @@ void BlockFormattingContext::placeInContainingBlock(const RenderBox& box, Contai
         return;
     }
 
-    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && box.style().logicalHeight(root().writingMode()).isAuto();
+    CheckedRef style = box.style();
+    auto writingMode = root().writingMode();
+    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), containingBlockState.contentBoxBlockSize);
     // "the bottom edge of the bottom (possibly collapsed) margin of its last in-flow child, if the child's bottom margin does not collapse
     // with the element's bottom margin", "the bottom border edge of the last in-flow child whose top margin doesn't collapse with the
     // element's bottom margin" (CSS 2.2 §10.6.3). Negative margins may pull that above the content box top.
     auto contentBoxBlockEnd = blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMarginsStart() : m_marginCollapse.collapsedMarginEnd();
     auto maxContentBlockSize = std::max(0_lu, contentBoxBlockEnd - blockContainerState.contentBoxBlockStart());
-    computeBlockSize(box, maxContentBlockSize, geometry);
+    computeBlockSize(box, maxContentBlockSize, containingBlockState, geometry);
+    // "The bottom margin of an in-flow block box with a 'height' of 'auto' and a 'min-height' of zero collapses with its last in-flow
+    // block-level child's bottom margin" (CSS 2.2 §8.3.1). Like RenderBlockFlow::layoutBlock, any min-height or max-height that changes
+    // the auto block size separates them.
+    auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.contentBoxHeight() != maxContentBlockSize;
     auto borderBoxBlockStart = *blockContainerState.borderBoxBlockStart;
-    m_marginCollapse.addBlockEndMargin(geometry.marginAfter(), blockEndMarginCollapsesWithChildren, borderBoxBlockStart + geometry.borderBoxHeight());
+    m_marginCollapse.addBlockEndMargin(geometry.marginAfter(), blockEndMarginCollapsesWithChildren && !minimumOrMaximumBlockSizeSeparatesMargins, borderBoxBlockStart + geometry.borderBoxHeight());
     geometry.setTop(borderBoxBlockStart - *containingBlockState.borderBoxBlockStart);
     result.boxes.append({ box, WTF::move(geometry), maxContentBlockSize, collapsedBlockStartMargins, m_marginCollapse.adjoiningMargins() });
 }
@@ -213,10 +223,10 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
     geometry.setHorizontalMargin({ marginStart, marginEnd });
 }
 
-void BlockFormattingContext::computeBlockSize(const RenderBox& box, LayoutUnit maxContentBlockSize, BoxGeometry& geometry) const
+void BlockFormattingContext::computeBlockSize(const RenderBox& box, LayoutUnit maxContentBlockSize, const ContainingBlockState& containingBlockState, BoxGeometry& geometry) const
 {
     auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
-    auto blockSize = BlockFormattingUtils::borderBoxBlockSize(box, borderAndPaddingBlockSize, maxContentBlockSize, root().writingMode());
+    auto blockSize = BlockFormattingUtils::borderBoxBlockSize(box, borderAndPaddingBlockSize, maxContentBlockSize, containingBlockState.contentBoxBlockSize, root().writingMode());
     geometry.setContentBoxHeight(blockSize - borderAndPaddingBlockSize);
 }
 

@@ -45,14 +45,16 @@ BlockLayout::BlockLayout(RenderBlockFlow& root)
 {
 }
 
-static Layout::ConstraintsForInFlowContent constraintsForContent(const RenderBlockFlow& root)
+static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBlockFlow& root)
 {
     auto contentBoxInlineStart = root.borderAndPaddingStart();
     // The vertical scrollbar sits between the border and the padding, so it counts when it is on the inline-start side
     // (RenderBlockFlow::determineLogicalLeftPositionForChild).
     if (root.shouldPlaceVerticalScrollbarOnLeft() == root.writingMode().isLogicalLeftInlineStart())
         contentBoxInlineStart += std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth()));
-    return { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() };
+    // What RenderBox::computePercentageLogicalHeight resolves the percentage block sizes of the root's children against.
+    auto contentBoxBlockSize = root.availableLogicalHeightForPercentageComputation();
+    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize };
 }
 
 void BlockLayout::layout()

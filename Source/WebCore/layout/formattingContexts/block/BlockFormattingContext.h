@@ -25,9 +25,9 @@
 
 #pragma once
 
+#include "BlockFormattingConstraints.h"
 #include "BlockItem.h"
 #include "BlockMarginCollapse.h"
-#include "FormattingConstraints.h"
 #include "LayoutBoxGeometry.h"
 #include "LayoutRange.h"
 #include <wtf/CheckedRef.h>
@@ -68,6 +68,8 @@ struct ContainingBlockState {
     // follow it (CSS 2.2 §8.3.1).
     std::optional<LayoutUnit> borderBoxBlockStart;
     LayoutUnit blockStartBorderAndPadding;
+    // What the percentage block sizes of its children resolve against. They behave as auto without it (CSS 2.2 §10.5).
+    std::optional<LayoutUnit> contentBoxBlockSize;
     BlockMarginCollapse::BlockContainer margins;
 
     LayoutUnit contentBoxBlockStart() const { return *borderBoxBlockStart + blockStartBorderAndPadding; }
@@ -78,7 +80,7 @@ class BlockFormattingContext {
 public:
     explicit BlockFormattingContext(const RenderBlockFlow& root);
 
-    BlockLayoutResult layout(const ConstraintsForInFlowContent&);
+    BlockLayoutResult layout(const ConstraintsForBlockContent&);
 
 private:
     void layoutBlockItems(const BlockItemList&, BlockLayoutResult&);
@@ -90,7 +92,7 @@ private:
     ContainingBlockState computeBlockContainerState(const RenderBox&, const ContainingBlockState&) const;
     BoxGeometry computeBorderAndPadding(const RenderBox&, LayoutUnit containingBlockInlineSize) const;
     void computeInlineSizeAndMargins(const RenderBox&, const ContainingBlockState&, BoxGeometry&) const;
-    void computeBlockSize(const RenderBox&, LayoutUnit maxContentBlockSize, BoxGeometry&) const;
+    void computeBlockSize(const RenderBox&, LayoutUnit maxContentBlockSize, const ContainingBlockState&, BoxGeometry&) const;
 
     const RenderBlockFlow& root() const { return m_root; }
 

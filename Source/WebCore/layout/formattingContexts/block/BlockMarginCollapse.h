@@ -28,6 +28,7 @@
 #include "AdjoiningMargins.h"
 #include "LayoutUnit.h"
 #include "WritingMode.h"
+#include <optional>
 
 namespace WebCore {
 
@@ -43,7 +44,7 @@ class BlockMarginCollapse {
 public:
     // "top and bottom margins of a box that does not establish a new block formatting context and that has zero computed 'min-height', zero
     // or 'auto' computed 'height', and no in-flow children" (CSS 2.2 §8.3.1), once its content did not separate them.
-    static bool marginsCollapseThrough(const RenderBox&, const BoxGeometry&, WritingMode);
+    static bool marginsCollapseThrough(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);
 
     class BlockContainer {
     public:

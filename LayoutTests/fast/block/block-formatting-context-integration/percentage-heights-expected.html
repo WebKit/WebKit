@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+.root { width: 200px; }
+.root div { background: rgba(255, 0, 0, 0.2); }
+</style>
+<!-- Percentage heights resolved to fixed pixel heights. -->
+<div class="root">
+  <div style="height: 60px"></div>
+  <div style="height: 100px">
+    <div style="height: 50px"></div>
+    <div style="height: 15px; padding: 5px"></div>
+  </div>
+  <div>
+    <div style="height: 0"></div>
+    <div style="height: 10px"></div>
+  </div>
+  <div style="height: 40px"></div>
+</div>

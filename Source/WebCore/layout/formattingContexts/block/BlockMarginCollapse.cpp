@@ -27,6 +27,7 @@
 #include "BlockMarginCollapse.h"
 
 #include "BlockFormattingContext.h"
+#include "BlockFormattingUtils.h"
 #include "LayoutBoxGeometry.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
@@ -35,14 +36,17 @@
 namespace WebCore {
 namespace Layout {
 
-bool BlockMarginCollapse::marginsCollapseThrough(const RenderBox& box, const BoxGeometry& geometry, WritingMode writingMode)
+bool BlockMarginCollapse::marginsCollapseThrough(const RenderBox& box, const BoxGeometry& geometry, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode writingMode)
 {
     if (geometry.borderAndPaddingAfter())
         return false;
     CheckedRef style = box.style();
-    ASSERT(style->logicalMinHeight(writingMode).isAuto());
+    // Like RenderBlock::isSelfCollapsingBlock, a calc() min-height counts as not zero.
+    auto& minimumBlockSize = style->logicalMinHeight(writingMode);
+    if (minimumBlockSize.isKnownPositive() || minimumBlockSize.isCalculated())
+        return false;
     auto& blockSize = style->logicalHeight(writingMode);
-    return blockSize.isAuto() || blockSize.isKnownZero();
+    return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, containingBlockContentBoxBlockSize);
 }
 
 void BlockMarginCollapse::resetAdjoiningMargins(LayoutUnit adjoiningMarginsStart)

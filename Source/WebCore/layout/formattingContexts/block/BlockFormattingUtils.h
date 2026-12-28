@@ -27,6 +27,7 @@
 
 #include <WebCore/LayoutUnit.h>
 #include <WebCore/WritingMode.h>
+#include <optional>
 
 namespace WebCore {
 
@@ -34,9 +35,12 @@ class RenderBox;
 
 namespace Style {
 class ComputedStyle;
+struct PreferredSize;
 }
 
 namespace Layout {
+
+class BoxGeometry;
 
 class BlockFormattingUtils {
 public:
@@ -45,11 +49,13 @@ public:
         LayoutUnit marginStart;
         LayoutUnit marginEnd;
     };
-    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow). Auto margins resolve the way RenderBox::computeInlineDirectionMargins
-    // resolves them.
+    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4). Auto margins resolve the way
+    // RenderBox::computeInlineDirectionMargins resolves them.
     static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, LayoutUnit borderAndPaddingInlineSize, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle);
-    // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow).
-    static LayoutUnit borderBoxBlockSize(const RenderBox&, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, WritingMode);
+    // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7).
+    static LayoutUnit borderBoxBlockSize(const RenderBox&, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);
+    static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize);
+    static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);
 };
 
 }

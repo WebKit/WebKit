@@ -78,6 +78,7 @@
 		D93A5C8E2B10F46A7C05E8D3 /* ReplacedElementIntrinsicSizing.h in Headers */ = {isa = PBXBuildFile; fileRef = E4B7A2C10F63D5948A1E2B70 /* ReplacedElementIntrinsicSizing.h */; };
 		76D7972340A3FCE2F2F9583B /* LayoutIntegrationBlockLayout.h in Headers */ = {isa = PBXBuildFile; fileRef = 1D773E49CBB6D47AD7609060 /* LayoutIntegrationBlockLayout.h */; };
 		DD8E85B12E22AAEEB4CCAF7A /* LayoutIntegrationBlockCoverage.h in Headers */ = {isa = PBXBuildFile; fileRef = 09657D1504E7B6E17FC99F8A /* LayoutIntegrationBlockCoverage.h */; };
+		DDD8A3807FD3133EB3BAD25A /* BlockFormattingConstraints.h in Headers */ = {isa = PBXBuildFile; fileRef = 9FD87532C35570597E30DC1D /* BlockFormattingConstraints.h */; };
 		D5AF72DFEB19D26E22C9FD3E /* BlockFormattingContext.h in Headers */ = {isa = PBXBuildFile; fileRef = 94222E3E56832D50C0E3B3F2 /* BlockFormattingContext.h */; };
 		D9E5FC1472A06DBE8F314C5D /* BlockFormattingUtils.h in Headers */ = {isa = PBXBuildFile; fileRef = EAF60D2583B17ECF904A5D6E /* BlockFormattingUtils.h */; };
 		6377971123C53E49B9D1A77E /* AdjoiningMargins.h in Headers */ = {isa = PBXBuildFile; fileRef = 43A24E7CB7325B9D1455AD03 /* AdjoiningMargins.h */; };
@@ -7919,6 +7920,7 @@
 		E096CAD4B82ABA7405F84633 /* WorkerInternals.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = WorkerInternals.idl; sourceTree = "<group>"; };
 		E1A913390A05F72D5FF13A0B /* JSWorkerInternals.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSWorkerInternals.h; sourceTree = "<group>"; };
 		7B2938433F063553A6BF70A8 /* BlockItem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlockItem.h; sourceTree = "<group>"; };
+		9FD87532C35570597E30DC1D /* BlockFormattingConstraints.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlockFormattingConstraints.h; sourceTree = "<group>"; };
 		94222E3E56832D50C0E3B3F2 /* BlockFormattingContext.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlockFormattingContext.h; sourceTree = "<group>"; };
 		FB071E3694C28FD0A15B6E7F /* BlockFormattingUtils.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlockFormattingUtils.cpp; sourceTree = "<group>"; };
 		EAF60D2583B17ECF904A5D6E /* BlockFormattingUtils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlockFormattingUtils.h; sourceTree = "<group>"; };
@@ -25523,6 +25525,7 @@
 			isa = PBXGroup;
 			children = (
 				43A24E7CB7325B9D1455AD03 /* AdjoiningMargins.h */,
+				9FD87532C35570597E30DC1D /* BlockFormattingConstraints.h */,
 				DF51DB3A199F5F4143E13F7F /* BlockFormattingContext.cpp */,
 				94222E3E56832D50C0E3B3F2 /* BlockFormattingContext.h */,
 				115CFA79208B8D9D001E6991 /* BlockFormattingState.cpp */,
@@ -45373,6 +45376,7 @@
 				2EB4BCD3121F03E300EC4885 /* BlobResourceHandle.h in Headers */,
 				46E3E4B42EA71559006D0735 /* BlobResourceHandleBase.h in Headers */,
 				976D6C7F122B8A3D001FD1F7 /* BlobURL.h in Headers */,
+				DDD8A3807FD3133EB3BAD25A /* BlockFormattingConstraints.h in Headers */,
 				D5AF72DFEB19D26E22C9FD3E /* BlockFormattingContext.h in Headers */,
 				115CFA7A208B8D9D001E6991 /* BlockFormattingState.h in Headers */,
 				D9E5FC1472A06DBE8F314C5D /* BlockFormattingUtils.h in Headers */,

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "BlockFormattingUtils.h"
 
+#include "LayoutBoxGeometry.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -35,12 +36,56 @@
 namespace WebCore {
 namespace Layout {
 
-static LayoutUnit borderBoxSizeFor(const auto& size, const Style::ComputedStyle& style, LayoutUnit borderAndPadding)
+static LayoutUnit borderBoxSizeFor(const Style::PreferredSize::Numeric& size, const Style::ComputedStyle& style, LayoutUnit borderAndPadding, LayoutUnit percentageBasis)
 {
-    auto value = Style::evaluate<LayoutUnit>(size, 0_lu, style.usedZoomForLength());
+    auto value = Style::evaluate<LayoutUnit>(size, percentageBasis, style.usedZoomForLength());
     if (style.boxSizing() == BoxSizing::BorderBox)
         return std::max(value, borderAndPadding);
     return value + borderAndPadding;
+}
+
+// None for auto and none.
+template<typename SizeType>
+static std::optional<LayoutUnit> borderBoxInlineSizeFor(const SizeType& size, const Style::ComputedStyle& style, LayoutUnit borderAndPaddingInlineSize, LayoutUnit containingBlockInlineSize)
+{
+    return size.switchOnUsingNumeric(
+        [&](const typename SizeType::Numeric& numeric) -> std::optional<LayoutUnit> {
+            return borderBoxSizeFor(numeric, style, borderAndPaddingInlineSize, containingBlockInlineSize);
+        },
+        [](const CSS::Keyword::Auto&) -> std::optional<LayoutUnit> {
+            return { };
+        },
+        [](const CSS::Keyword::None&) -> std::optional<LayoutUnit> {
+            return { };
+        },
+        [](const auto&) -> std::optional<LayoutUnit> {
+            // The coverage check leaves the sizing keywords, calc-size(), stretch() and fit-content() to render tree layout.
+            ASSERT_NOT_REACHED();
+            return { };
+        });
+}
+
+// None for auto and none, and for a percentage when the containing block's block size is not definite: "If the height of the containing block is not specified explicitly (i.e., it depends on content height), and this element is not absolutely positioned, the value computes to 'auto'." (CSS 2.2 §10.5)
+template<typename SizeType>
+static std::optional<LayoutUnit> borderBoxBlockSizeFor(const SizeType& size, const Style::ComputedStyle& style, LayoutUnit borderAndPaddingBlockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize)
+{
+    return size.switchOnUsingNumeric(
+        [&](const typename SizeType::Numeric& numeric) -> std::optional<LayoutUnit> {
+            if (numeric.isPercentOrCalculated() && !containingBlockContentBoxBlockSize)
+                return { };
+            return borderBoxSizeFor(numeric, style, borderAndPaddingBlockSize, containingBlockContentBoxBlockSize.value_or(0_lu));
+        },
+        [](const CSS::Keyword::Auto&) -> std::optional<LayoutUnit> {
+            return { };
+        },
+        [](const CSS::Keyword::None&) -> std::optional<LayoutUnit> {
+            return { };
+        },
+        [](const auto&) -> std::optional<LayoutUnit> {
+            // The coverage check leaves the sizing keywords, calc-size(), stretch() and fit-content() to render tree layout.
+            ASSERT_NOT_REACHED();
+            return { };
+        });
 }
 
 // Like RenderBox::computeLogicalWidth, the inline-end margin of an over-constrained box keeps its value in a scroll container, where it adds
@@ -64,8 +109,11 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, LayoutUnit
     auto marginEnd = usedMarginEnd.valueOrZero();
 
     // An auto inline size is the stretch-fit inline size, auto margins as zero (css-sizing-3 §4.2).
-    auto& inlineSize = style->logicalWidth(writingMode);
-    auto borderBoxInlineSize = inlineSize.isAuto() ? std::max(borderAndPaddingInlineSize, containingBlockInlineSize - marginStart - marginEnd) : borderBoxSizeFor(inlineSize, style.get(), borderAndPaddingInlineSize);
+    auto borderBoxInlineSize = borderBoxInlineSizeFor(style->logicalWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize).value_or(std::max(borderAndPaddingInlineSize, containingBlockInlineSize - marginStart - marginEnd));
+    if (auto maximumInlineSize = borderBoxInlineSizeFor(style->logicalMaxWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize))
+        borderBoxInlineSize = std::min(borderBoxInlineSize, *maximumInlineSize);
+    if (auto minimumInlineSize = borderBoxInlineSizeFor(style->logicalMinWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize))
+        borderBoxInlineSize = std::max(borderBoxInlineSize, *minimumInlineSize);
 
     if (borderBoxInlineSize < containingBlockInlineSize) {
         if (usedMarginStart.isAuto() && usedMarginEnd.isAuto()) {
@@ -81,13 +129,32 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, LayoutUnit
     return { borderBoxInlineSize, marginStart, marginEnd };
 }
 
-LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, WritingMode writingMode)
+LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode writingMode)
 {
     CheckedRef style = box.style();
-    auto& blockSize = style->logicalHeight(writingMode);
-    if (blockSize.isAuto())
-        return maxContentBlockSize + borderAndPaddingBlockSize;
-    return borderBoxSizeFor(blockSize, style.get(), borderAndPaddingBlockSize);
+    auto blockSize = borderBoxBlockSizeFor(style->logicalHeight(writingMode), style.get(), borderAndPaddingBlockSize, containingBlockContentBoxBlockSize).value_or(maxContentBlockSize + borderAndPaddingBlockSize);
+    if (auto maximumBlockSize = borderBoxBlockSizeFor(style->logicalMaxHeight(writingMode), style.get(), borderAndPaddingBlockSize, containingBlockContentBoxBlockSize))
+        blockSize = std::min(blockSize, *maximumBlockSize);
+    if (auto minimumBlockSize = borderBoxBlockSizeFor(style->logicalMinHeight(writingMode), style.get(), borderAndPaddingBlockSize, containingBlockContentBoxBlockSize))
+        blockSize = std::max(blockSize, *minimumBlockSize);
+    return blockSize;
+}
+
+bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize)
+{
+    return blockSize.isAuto() || (blockSize.isPercentOrCalculated() && !containingBlockContentBoxBlockSize);
+}
+
+std::optional<LayoutUnit> BlockFormattingUtils::definiteContentBoxBlockSize(const RenderBox& box, const BoxGeometry& geometry, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode writingMode)
+{
+    // "Anonymous block boxes are ignored when resolving percentage values that would refer to it: the closest non-anonymous ancestor box is
+    // used instead." (CSS 2.2 §9.2.1.1)
+    if (box.isAnonymousBlock())
+        return containingBlockContentBoxBlockSize;
+    if (blockSizeBehavesAsAuto(box.style().logicalHeight(writingMode), containingBlockContentBoxBlockSize))
+        return { };
+    auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
+    return std::max(0_lu, borderBoxBlockSize(box, borderAndPaddingBlockSize, { }, containingBlockContentBoxBlockSize, writingMode) - borderAndPaddingBlockSize);
 }
 
 }
