@@ -100,6 +100,7 @@ public:
         , m_entriesLength(std::exchange(other.m_entriesLength, 0))
         , m_liveCount(std::exchange(other.m_liveCount, 0))
     {
+        other.crashIfBorrowed();
     }
 
     OrderedHashTable& operator=(const OrderedHashTable& other)
@@ -120,11 +121,14 @@ public:
 
     ~OrderedHashTable()
     {
+        crashIfBorrowed();
         deallocateAll();
     }
 
     void swap(OrderedHashTable& other)
     {
+        crashIfBorrowed();
+        other.crashIfBorrowed();
         std::swap(m_buckets, other.m_buckets);
         std::swap(m_entries, other.m_entries);
         std::swap(m_bucketCount, other.m_bucketCount);
@@ -310,6 +314,7 @@ public:
     template<typename HashTranslator, typename K>
     AddResult add(K&& key, NOESCAPE const auto& valueFunctor) LIFETIME_BOUND
     {
+        crashIfBorrowed();
         if (!m_buckets) {
             initializeBuckets(initialBucketCount);
             allocateEntries(entriesCapacityFromBucketCount(initialBucketCount));
@@ -358,6 +363,7 @@ public:
 
     void remove(iterator it)
     {
+        crashIfBorrowed();
         ASSERT(it.m_table == this);
         ASSERT_WITH_SECURITY_IMPLICATION(it.m_index < m_entriesLength);
         removeEntryAtIndex(it.m_index);
@@ -365,6 +371,7 @@ public:
 
     void remove(const_iterator it)
     {
+        crashIfBorrowed();
         ASSERT(it.m_table == this);
         ASSERT_WITH_SECURITY_IMPLICATION(it.m_index < m_entriesLength);
         removeEntryAtIndex(it.m_index);
@@ -372,6 +379,7 @@ public:
 
     void remove(const KeyType& key)
     {
+        crashIfBorrowed();
         auto it = find(key);
         if (it != end())
             remove(it);
@@ -379,6 +387,7 @@ public:
 
     bool removeIf(NOESCAPE const auto& functor)
     {
+        crashIfBorrowed();
         // Defer shrinkIfNeeded until after the loop. Shrinking reallocates m_entries
         // and resets m_entriesLength, which would invalidate iteration.
         bool changed = false;
@@ -396,6 +405,7 @@ public:
 
     void clear()
     {
+        crashIfBorrowed();
         deallocateAll();
         m_buckets = nullptr;
         m_entries = nullptr;
@@ -407,6 +417,7 @@ public:
 
     void reserveInitialCapacity(unsigned keyCount)
     {
+        crashIfBorrowed();
         ASSERT(isEmpty());
         ASSERT(!m_entriesLength);
         if (!keyCount)
@@ -432,6 +443,12 @@ public:
     }
 
 private:
+    template<typename, typename, typename, typename, typename, typename> friend class OrderedHashMap;
+    template<typename, typename, typename, typename> friend class OrderedHashSet;
+
+    bool setIsBorrowed(bool isBorrowed) const { return std::exchange(m_isBorrowed, isBorrowed); }
+    void crashIfBorrowed() const { RELEASE_ASSERT(!m_isBorrowed); }
+
     static constexpr uint32_t emptyBucket = UINT32_MAX;
     static constexpr unsigned initialBucketCount = 8;
 
@@ -505,6 +522,7 @@ private:
     template<typename K>
     AddResult internalAdd(K&& key, NOESCAPE const auto& valueFunctor)
     {
+        crashIfBorrowed();
         if (!m_buckets) {
             initializeBuckets(initialBucketCount);
             allocateEntries(entriesCapacityFromBucketCount(initialBucketCount));
@@ -632,6 +650,7 @@ private:
     uint32_t m_entriesCapacity { 0 };
     uint32_t m_entriesLength { 0 };
     uint32_t m_liveCount { 0 };
+    mutable bool m_isBorrowed { false };
 };
 
 template<typename TableType, typename ValueType>

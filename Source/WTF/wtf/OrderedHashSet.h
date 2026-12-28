@@ -206,6 +206,7 @@ public:
 
     bool remove(iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return false;
         m_impl.remove(it);
@@ -226,6 +227,7 @@ public:
 
     TakeType take(iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return ValueTraits::take(ValueTraits::emptyValue());
         auto result = ValueTraits::take(WTF::move(const_cast<ValueType&>(*it)));
@@ -253,6 +255,11 @@ public:
     }
 
 private:
+    // Private for now to hide from the SaferCPP checker until we've finished adoption.
+    template<typename> friend class Borrow;
+    bool setIsBorrowed(bool isBorrowed) const { return m_impl.setIsBorrowed(isBorrowed); }
+    void crashIfBorrowed() const { m_impl.crashIfBorrowed(); }
+
     HashTableType m_impl;
 };
 
