@@ -186,7 +186,7 @@ public:
 
     bool isNaN() const
     {
-        return isNaNConstExpr(m_matrix[0][0]);
+        return std::isnan(m_matrix[0][0]);
     }
 
     // This form preserves the double math from input to output.
