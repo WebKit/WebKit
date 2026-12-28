@@ -747,6 +747,13 @@ GlyphBufferAdvance Font::applyTransforms(GlyphBuffer& glyphBuffer, unsigned begi
     for (unsigned i = 0; i < glyphBuffer.size() - beginningGlyphIndex; ++i)
         glyphBuffer.offsetsInString(beginningGlyphIndex)[i] += beginningStringIndex;
 
+    // GlyphBuffer's y-axis needs to be the opposite of Core Text's, so flip it here.
+    for (auto& advance : glyphBuffer.advances(beginningGlyphIndex))
+        setHeight(advance, -height(advance));
+    for (auto& origin : glyphBuffer.origins(beginningGlyphIndex))
+        setY(origin, -y(origin));
+    setHeight(initialAdvance, -height(initialAdvance));
+
     if (textDirection == TextDirection::RTL)
         glyphBuffer.reverse(beginningGlyphIndex, glyphBuffer.size() - beginningGlyphIndex);
 

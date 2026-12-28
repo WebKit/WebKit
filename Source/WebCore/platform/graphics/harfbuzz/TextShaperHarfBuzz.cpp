@@ -162,8 +162,8 @@ static void fillShapedGlyphRun(ShapedGlyphRun& run, hb_buffer_t* buffer, const F
         if (font.isZeroWidthSpaceGlyph(glyph) || !font.platformData().size())
             continue;
 
-        run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
-        run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
+        run.advances[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_advance), -harfBuzzPositionToFloat(glyphPositions[i].y_advance) };
+        run.origins[i] = { harfBuzzPositionToFloat(glyphPositions[i].x_offset), -harfBuzzPositionToFloat(glyphPositions[i].y_offset) };
     }
     run.initialAdvance = toFloatSize(run.origins[0]);
 }

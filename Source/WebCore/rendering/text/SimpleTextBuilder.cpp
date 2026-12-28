@@ -102,11 +102,7 @@ void SimpleTextBuilder::transformFontRange(unsigned nextCharacterIndex)
     auto initialAdvance = Ref { *m_rangeFont }->applyTransforms(m_glyphBuffer, m_rangeFirstGlyph, m_rangeFirstCharacter, m_fontCascade.enableKerning(), m_fontCascade.requiresShaping(), m_fontCascade.fontDescription().usedLocale(), m_run.text(), m_run.direction());
 
     auto advances = m_glyphBuffer.advances();
-    auto origins = m_glyphBuffer.origins();
     for (unsigned i = m_rangeFirstGlyph; i < m_glyphBuffer.size(); ++i) {
-        setHeight(advances[i], -height(advances[i]));
-        setY(origins[i], -y(origins[i]));
-
         auto characterIndex = m_glyphBuffer.uncheckedStringOffsetAt(i);
         auto iterator = std::ranges::lower_bound(m_rangeCharactersTreatedAsSpace, characterIndex, { }, &CharacterTreatedAsSpace::index);
         if (iterator != m_rangeCharactersTreatedAsSpace.end() && iterator->index == characterIndex)
