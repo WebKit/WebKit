@@ -27,11 +27,13 @@
 
 #include <WebCore/StyleCustomIdent.h>
 #include <WebCore/StyleValueTypes.h>
+#include <wtf/ScopedLambda.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/Variant.h>
 
 namespace WebCore {
 
+struct CustomFontPalette;
 struct FontPalette;
 
 namespace CSS {
@@ -90,11 +92,16 @@ template<typename... F> decltype(auto) FontPalette::switchOn(NOESCAPE F&&... f) 
     );
 }
 
+void add(Hasher&, const FontPalette&);
+
 // MARK: - Conversion
 
 template<> struct ToCSS<FontPalette> { auto operator()(const FontPalette&, const ComputedStyle&) -> CSS::FontPalette; };
 template<> struct ToStyle<CSS::FontPalette> { auto operator()(const CSS::FontPalette&, const BuilderState&) -> FontPalette; };
-template<> struct ToPlatform<FontPalette> { WebCore::FontPalette operator()(const FontPalette&); };
+
+// Names that `lookup` returns null for resolve to normal.
+template<> struct ToPlatform<FontPalette> { WebCore::FontPalette operator()(const FontPalette&, NOESCAPE const ScopedLambda<const CustomFontPalette*(const AtomString&)>& lookup); };
+
 template<> struct CSSValueConversion<FontPalette> { auto operator()(BuilderState&, const CSSValue&) -> FontPalette; };
 template<> struct CSSValueCreation<FontPalette> { Ref<CSSValue> operator()(CSSValuePool&, const ComputedStyle&, const FontPalette&); };
 

@@ -72,6 +72,7 @@ struct FontCascadeCacheKey {
     Style::FontVariantEmoji variantEmoji { Style::FontVariantEmoji::Normal };
     Style::FontVariantCaps variantCaps { Style::FontVariantCaps::Normal };
     Style::FontVariantAlternates variantAlternates { CSS::Keyword::Normal { } };
+    Style::FontPalette fontPalette { CSS::Keyword::Normal { } };
     bool hasFontVariantOrFeatureSettings { false };
 
     friend bool operator==(const FontCascadeCacheKey&, const FontCascadeCacheKey&) = default;
@@ -84,7 +85,7 @@ inline void add(Hasher& hasher, const FontCascadeCacheKey::Family& family)
 
 inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
 {
-    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.script, key.nonCJKGlyphOrientation, key.fontSynthesisSmallCaps, key.variantEmoji, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
+    add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.script, key.nonCJKGlyphOrientation, key.fontSynthesisSmallCaps, key.variantEmoji, key.variantCaps, key.variantAlternates, key.fontPalette, key.hasFontVariantOrFeatureSettings);
 }
 
 FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, const FontDescription&, CSSFontSelector*);

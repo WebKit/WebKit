@@ -31,7 +31,6 @@
 #include "FontCache.h"
 #include "FontCreationContext.h"
 #include "FontDescription.h"
-#include "FontPaletteValues.h"
 #include "FontRanges.h"
 
 namespace WebCore {
@@ -60,16 +59,16 @@ void CSSSegmentedFontFace::fontLoaded(CSSFontFace&)
 
 class CSSFontAccessor final : public FontAccessor {
 public:
-    static Ref<CSSFontAccessor> create(CSSFontFace& fontFace, const FontDescription& fontDescription, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
+    static Ref<CSSFontAccessor> create(CSSFontFace& fontFace, const FontDescription& fontDescription, const FontFeatureSettings& alternatesFeatures)
     {
-        return adoptRef(*new CSSFontAccessor(fontFace, fontDescription, fontPaletteValues, alternatesFeatures));
+        return adoptRef(*new CSSFontAccessor(fontFace, fontDescription, alternatesFeatures));
     }
 
     const Font* font(ExternalResourceDownloadPolicy policy) const final
     {
         if (!m_result || (policy == ExternalResourceDownloadPolicy::Allow
             && (m_fontFace->status() == CSSFontFace::Status::Pending || m_fontFace->status() == CSSFontFace::Status::Loading || m_fontFace->status() == CSSFontFace::Status::TimedOut))) {
-            const auto result = protect(m_fontFace)->font(m_fontDescription, policy, m_fontPaletteValues, m_alternatesFeatures);
+            const auto result = protect(m_fontFace)->font(m_fontDescription, policy, m_alternatesFeatures);
             if (!m_result)
                 m_result = result;
         }
@@ -82,10 +81,9 @@ public:
     }
 
 private:
-    CSSFontAccessor(CSSFontFace& fontFace, const FontDescription& fontDescription, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
+    CSSFontAccessor(CSSFontFace& fontFace, const FontDescription& fontDescription, const FontFeatureSettings& alternatesFeatures)
         : m_fontFace(fontFace)
         , m_fontDescription(fontDescription)
-        , m_fontPaletteValues(fontPaletteValues)
         , m_alternatesFeatures(alternatesFeatures)
     {
     }
@@ -98,7 +96,6 @@ private:
     mutable std::optional<RefPtr<Font>> m_result; // Caches nullptr too
     mutable Ref<CSSFontFace> m_fontFace;
     FontDescription m_fontDescription;
-    FontPaletteValues m_fontPaletteValues;
     FontFeatureSettings m_alternatesFeatures;
 };
 
@@ -113,9 +110,9 @@ static void appendFont(FontRanges& ranges, Ref<FontAccessor>&& fontAccessor, con
         ranges.appendRange({ range.from, range.to, fontAccessor.copyRef() });
 }
 
-UniqueRef<FontRanges> CSSSegmentedFontFace::fontRanges(const FontDescription& fontDescription, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
+UniqueRef<FontRanges> CSSSegmentedFontFace::fontRanges(const FontDescription& fontDescription, const FontFeatureSettings& alternatesFeatures)
 {
-    auto key = std::make_tuple(FontDescriptionKey(fontDescription), fontPaletteValues, alternatesFeatures);
+    auto key = std::make_tuple(FontDescriptionKey(fontDescription), alternatesFeatures);
 
     if (auto entry = m_cache.find(key); entry != m_cache.end())
         return makeUniqueRef<FontRanges>(entry->value.get());
@@ -131,7 +128,7 @@ UniqueRef<FontRanges> CSSSegmentedFontFace::fontRanges(const FontDescription& fo
             continue;
 
         // Metrics used for layout come from FontRanges::fontForFirstRange(), which assumes that the first font is non-null.
-        auto fontAccessor = CSSFontAccessor::create(face, fontDescription, fontPaletteValues, alternatesFeatures);
+        auto fontAccessor = CSSFontAccessor::create(face, fontDescription, alternatesFeatures);
         if (ranges->isNull() && !fontAccessor->font(ExternalResourceDownloadPolicy::Forbid))
             continue;
         

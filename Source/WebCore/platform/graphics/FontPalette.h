@@ -25,14 +25,77 @@
 
 #pragma once
 
+#include <WebCore/Color.h>
 #include <wtf/Forward.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/Variant.h>
-#include <wtf/text/AtomString.h>
+#include <wtf/Vector.h>
 
 namespace WebCore {
 
-struct FontPaletteMixFunction;
+struct FontPaletteMix;
+
+struct FontPaletteIndex {
+    enum class Type : uint8_t;
+
+    FontPaletteIndex() = default;
+
+    FontPaletteIndex(Type type)
+        : type(type)
+    {
+        ASSERT(type == Type::Light || type == Type::Dark);
+    }
+
+    FontPaletteIndex(unsigned integer)
+        : type(Type::Integer)
+        , integer(integer)
+    {
+    }
+
+    operator bool() const
+    {
+        return type != Type::Integer || integer;
+    }
+
+    bool operator==(const FontPaletteIndex& other) const
+    {
+        if (type != other.type)
+            return false;
+        if (type == Type::Integer)
+            return integer == other.integer;
+        return true;
+    }
+
+    enum class Type : uint8_t {
+        Light,
+        Dark,
+        Integer
+    };
+    Type type { Type::Integer };
+
+    unsigned integer { 0 };
+};
+
+inline void add(Hasher& hasher, const FontPaletteIndex& paletteIndex)
+{
+    add(hasher, paletteIndex.type);
+    if (paletteIndex.type == FontPaletteIndex::Type::Integer)
+        add(hasher, paletteIndex.integer);
+}
+
+struct CustomFontPalette {
+    using OverriddenColor = std::pair<unsigned, Color>;
+
+    std::optional<FontPaletteIndex> basePalette;
+    Vector<OverriddenColor> overrideColors;
+
+    bool operator==(const CustomFontPalette&) const = default;
+};
+
+inline void add(Hasher& hasher, const CustomFontPalette& palette)
+{
+    add(hasher, palette.basePalette, palette.overrideColors);
+}
 
 struct FontPalette {
     enum class Keyword : uint8_t {
@@ -42,8 +105,8 @@ struct FontPalette {
     };
 
     FontPalette(Keyword);
-    FontPalette(AtomString&&);
-    FontPalette(FontPaletteMixFunction&&);
+    FontPalette(CustomFontPalette&&);
+    FontPalette(FontPaletteMix&&);
 
     FontPalette(FontPalette&&);
     FontPalette& operator=(FontPalette&&);
@@ -53,11 +116,6 @@ struct FontPalette {
     WEBCORE_EXPORT ~FontPalette();
 
     NODELETE bool isNormal() const;
-    NODELETE bool isLight() const;
-    NODELETE bool isDark() const;
-    NODELETE std::optional<AtomString> ident() const;
-
-    OrderedHashSet<AtomString> referencedIdentifiers() const;
 
     template<typename... F> decltype(auto) switchOn(F&&...) const;
 
@@ -66,8 +124,8 @@ struct FontPalette {
 private:
     using Kind = Variant<
         Keyword,
-        AtomString,
-        UniqueRef<FontPaletteMixFunction>
+        CustomFontPalette,
+        UniqueRef<FontPaletteMix>
     >;
     Kind copy(const Kind&);
 
@@ -83,17 +141,15 @@ template<typename... F> decltype(auto) FontPalette::switchOn(F&&... f) const
         [&](const Keyword& keyword) -> ResultType {
             return visitor(keyword);
         },
-        [&](const AtomString& ident) -> ResultType {
-            return visitor(ident);
+        [&](const CustomFontPalette& palette) -> ResultType {
+            return visitor(palette);
         },
-        [&](const UniqueRef<FontPaletteMixFunction>& mix) -> ResultType {
+        [&](const UniqueRef<FontPaletteMix>& mix) -> ResultType {
             return visitor(mix.get());
         }
     );
 }
 
 void add(Hasher&, const FontPalette&);
-
-TextStream& operator<<(TextStream&, const FontPalette&);
 
 } // namespace WebCore

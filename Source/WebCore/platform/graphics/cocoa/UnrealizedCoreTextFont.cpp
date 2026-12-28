@@ -123,7 +123,7 @@ static void addDarkPalette(CFMutableDictionaryRef attributes)
     CFDictionarySetValue(attributes, PAL::kCTFontPaletteAttribute, number.get());
 }
 
-static void addAttributesForCustomFontPalettes(CFMutableDictionaryRef attributes, std::optional<FontPaletteIndex> basePalette, const Vector<FontPaletteValues::OverriddenColor>& overrideColors)
+static void addAttributesForCustomFontPalettes(CFMutableDictionaryRef attributes, std::optional<FontPaletteIndex> basePalette, const Vector<CustomFontPalette::OverriddenColor>& overrideColors)
 {
     if (basePalette) {
         switch (basePalette->type) {
@@ -173,7 +173,7 @@ RetainPtr<CFDataRef> UnrealizedCoreTextFont::copyColorPaletteTable() const
     return adoptCF(CTFontCopyTable(font.get(), kCTFontTableCPAL, kCTFontTableOptionNoOptions));
 }
 
-void UnrealizedCoreTextFont::addAttributesForFontPalettes(CFMutableDictionaryRef attributes, const FontPalette& fontPalette, const FontPaletteValues* fontPaletteValues) const
+void UnrealizedCoreTextFont::addAttributesForFontPalettes(CFMutableDictionaryRef attributes, const FontPalette& fontPalette) const
 {
     WTF::switchOn(fontPalette,
         [&](const FontPalette::Keyword& keyword) {
@@ -188,11 +188,10 @@ void UnrealizedCoreTextFont::addAttributesForFontPalettes(CFMutableDictionaryRef
                 break;
             }
         },
-        [&](const AtomString& ident) {
-            if (auto* customPalette = fontPaletteValues ? fontPaletteValues->customPalette(ident) : nullptr)
-                addAttributesForCustomFontPalettes(attributes, customPalette->basePalette, customPalette->overrideColors);
+        [&](const CustomFontPalette& customPalette) {
+            addAttributesForCustomFontPalettes(attributes, customPalette.basePalette, customPalette.overrideColors);
         },
-        [&](const FontPaletteMixFunction& mix) {
+        [&](const FontPaletteMix& mix) {
             // CoreText doesn't support mixed palettes directly, so we have to compute it
             // manually using the color palette table (CPAL) from the font.
 
@@ -204,9 +203,9 @@ void UnrealizedCoreTextFont::addAttributesForFontPalettes(CFMutableDictionaryRef
             if (!colorPalettes)
                 return;
 
-            auto mixedColors = mixedPaletteColors(mix, *colorPalettes, fontPaletteValues);
+            auto mixedColors = mixedPaletteColors(mix, *colorPalettes);
 
-            Vector<FontPaletteValues::OverriddenColor> overrideColors(mixedColors.size(), [&](size_t index) -> FontPaletteValues::OverriddenColor {
+            Vector<CustomFontPalette::OverriddenColor> overrideColors(mixedColors.size(), [&](size_t index) -> CustomFontPalette::OverriddenColor {
                 return { index, WTF::move(mixedColors[index]) };
             });
 
@@ -284,7 +283,7 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
     applyFeatures(attributes, featuresToBeApplied);
     applyVariations(attributes, variationsToBeApplied);
 
-    addAttributesForFontPalettes(attributes, fontDescription.fontPalette(), fontCreationContext.fontPaletteValues());
+    addAttributesForFontPalettes(attributes, fontDescription.fontPalette());
 
     addAttributesForInstalledFonts(attributes, fontDescription.shouldAllowUserInstalledFonts());
 }

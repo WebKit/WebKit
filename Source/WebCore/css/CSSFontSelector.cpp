@@ -53,7 +53,6 @@
 #include "StyleResolver.h"
 #include "StyleRule.h"
 #include <wtf/Borrow.h>
-#include <wtf/OrderedHashSet.h>
 #include <wtf/Ref.h>
 #include <wtf/SetForScope.h>
 #include <wtf/text/AtomString.h>
@@ -346,18 +345,12 @@ std::optional<AtomString> CSSFontSelector::resolveGenericFamily(const FontCascad
     return std::nullopt;
 }
 
-FontPaletteValues CSSFontSelector::lookupFontPaletteValues(const AtomString& familyName, const FontDescription& fontDescription) const
+FontPalette CSSFontSelector::lookupFontPalette(const AtomString& familyName, const Style::FontPalette& palette) const
 {
-    Vector<FontPaletteValues::CustomPalette> customPalettes;
-    for (auto& paletteName : fontDescription.fontPalette().referencedIdentifiers()) {
-        auto iterator = m_paletteMap.find(std::make_pair(familyName, paletteName));
-        if (iterator == m_paletteMap.end())
-            continue;
-        auto& customPalette = iterator->value;
-        if (customPalette.basePalette || !customPalette.overrideColors.isEmpty())
-            customPalettes.append(customPalette);
-    }
-    return FontPaletteValues { WTF::move(customPalettes) };
+    return Style::toPlatform(palette, [&](const AtomString& name) -> const CustomFontPalette* {
+        auto iterator = m_paletteMap.find(std::make_pair(familyName, name));
+        return iterator == m_paletteMap.end() ? nullptr : &iterator->value;
+    });
 }
 
 FontFeatureSettings CSSFontSelector::lookupAlternatesFeatures(const AtomString& familyName, const Style::FontVariantAlternates& alternates) const
@@ -445,7 +438,6 @@ UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDesc
         }
     };
 
-    auto fontPaletteValues = lookupFontPaletteValues(familyName, fontDescription);
     auto alternatesFeatures = lookupAlternatesFeatures(familyName, description.variantAlternates());
 
     // Handle the generic math font family a bit differently.
@@ -471,13 +463,21 @@ UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDesc
         }
     }
 
+    // fontDescription is shared by all the families, so it can't have named palettes, which are defined per family.
+    std::optional<FontDescription> descriptionWithPalette;
+    if (auto palette = lookupFontPalette(familyName, description.fontPalette()); palette != fontDescription.fontPalette()) {
+        descriptionWithPalette = fontDescription;
+        descriptionWithPalette->setFontPalette(WTF::move(palette));
+    }
+    const auto& descriptionForFamily = descriptionWithPalette ? *descriptionWithPalette : fontDescription;
+
     if (resolveGenericFamilyFirst)
         resolveAndAssignGenericFamily();
     RefPtr document = dynamicDowncast<Document>(m_context.get());
-    if (RefPtr face = m_cssFontFaceSet->fontFace(fontDescription.fontSelectionRequest(), description.variantCaps(), familyForLookup)) {
+    if (RefPtr face = m_cssFontFaceSet->fontFace(descriptionForFamily.fontSelectionRequest(), description.variantCaps(), familyForLookup)) {
         if (document && document->settings().webAPIStatisticsEnabled())
             ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), true);
-        UniqueRef ranges = face->fontRanges(fontDescription, fontPaletteValues, alternatesFeatures);
+        UniqueRef ranges = face->fontRanges(descriptionForFamily, alternatesFeatures);
         ranges->setIsGenericFontFamily(isGenericFontFamily);
         return ranges;
     }
@@ -485,7 +485,7 @@ UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDesc
     if (!resolveGenericFamilyFirst)
         resolveAndAssignGenericFamily();
 
-    auto font = protect(FontCache::forCurrentThread())->fontForFamily(fontDescription, familyForLookup, { WTF::move(alternatesFeatures), fontPaletteValues });
+    auto font = protect(FontCache::forCurrentThread())->fontForFamily(descriptionForFamily, familyForLookup, FontCreationContext { WTF::move(alternatesFeatures) });
     if (document && document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), !!font);
     UniqueRef ranges = makeUniqueRef<FontRanges>(WTF::move(font));

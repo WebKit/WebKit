@@ -36,7 +36,6 @@ namespace WebCore {
 class CSSFontSelector;
 class FontCreationContext;
 class FontDescription;
-class FontPaletteValues;
 class FontRanges;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CSSSegmentedFontFace);
@@ -54,7 +53,7 @@ public:
 
     void appendFontFace(Ref<CSSFontFace>&&);
 
-    UniqueRef<FontRanges> fontRanges(const FontDescription&, const FontPaletteValues&, const FontFeatureSettings& alternatesFeatures);
+    UniqueRef<FontRanges> fontRanges(const FontDescription&, const FontFeatureSettings& alternatesFeatures);
 
     Vector<Ref<CSSFontFace>, 1>& constituentFaces() LIFETIME_BOUND { return m_fontFaces; }
 
@@ -62,7 +61,7 @@ private:
     CSSSegmentedFontFace();
     void fontLoaded(CSSFontFace&) final;
 
-    HashMap<std::tuple<FontDescriptionKey, FontPaletteValues, FontFeatureSettings>, UniqueRef<FontRanges>> m_cache;
+    HashMap<std::tuple<FontDescriptionKey, FontFeatureSettings>, UniqueRef<FontRanges>> m_cache;
     Vector<Ref<CSSFontFace>, 1> m_fontFaces;
 };
 

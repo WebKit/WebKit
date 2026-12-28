@@ -203,7 +203,9 @@ FontDescription resolveFontDescription(const FontCascadeDescription& description
     result.setAllowsSyntheticOblique(allowsSyntheticOblique(description));
     result.setResolvedOpticalSizing(resolveOpticalSizing(description));
     result.setShouldAllowUserInstalledFonts(description.shouldAllowUserInstalledFonts());
-    result.setFontPalette(Style::toPlatform(description.fontPalette()));
+    result.setFontPalette(Style::toPlatform(description.fontPalette(), [](const AtomString&) -> const CustomFontPalette* {
+        return nullptr;
+    }));
     result.setFontSizeAdjust(description.fontSizeAdjust());
     return result;
 }
