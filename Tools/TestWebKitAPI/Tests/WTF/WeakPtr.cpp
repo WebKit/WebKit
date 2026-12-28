@@ -63,10 +63,11 @@ public:
     static void decrement() { --s_baseWeakReferences; }
 };
 
-// WeakPtr requires RefPtr or CheckedPtr member functions, which these tests do not exercise.
+// WeakPtr requires RefPtr or CheckedPtr member functions. These tests don't rely on the count, but WTF::map() does create CheckedRefs.
 struct FakeCheckedPtrCounter {
     void incrementCheckedPtrCount() const { }
     void decrementCheckedPtrCount() const { }
+    uint32_t checkedPtrCountWithoutThreadCheck() const { return 1; }
 };
 
 template<typename T> using CanMakeWeakPtr = WTF::CanMakeWeakPtr<T, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithCounter>;

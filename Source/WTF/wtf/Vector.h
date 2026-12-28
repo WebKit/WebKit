@@ -41,6 +41,7 @@
 #include <wtf/RangeAdaptors.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/SwiftBridging.h>
+#include <wtf/TypeTraits.h>
 #include <wtf/ValueCheck.h>
 #include <wtf/VectorTraits.h>
 
@@ -2095,8 +2096,18 @@ struct Mapper {
     static void map(DestinationVectorType& result, SourceType&& source, NOESCAPE const MapFunction& mapFunction)
     {
         result.reserveInitialCapacity(containerSize(source));
-        for (auto&& item : std::forward<SourceType>(source))
-            result.unsafeAppendWithoutCapacityCheck(mapFunction(WTF::forward_like_preserving_const<SourceType>(item)));
+
+        // Keep items that are references to ref-counted or CheckedPtr-capable objects alive while mapping them.
+        using ItemReference = decltype(*std::begin(source));
+        using Item = std::remove_reference_t<ItemReference>;
+        if constexpr (std::is_lvalue_reference_v<ItemReference> && (HasRefPtrMemberFunctions<Item> || HasCheckedPtrMemberFunctions<Item>)) {
+            using ProtectedItem = std::conditional_t<HasRefPtrMemberFunctions<Item>, Ref<Item>, CheckedRef<Item>>;
+            for (ProtectedItem item : std::forward<SourceType>(source))
+                result.unsafeAppendWithoutCapacityCheck(mapFunction(WTF::forward_like_preserving_const<SourceType>(item.get())));
+        } else {
+            for (auto&& item : std::forward<SourceType>(source))
+                result.unsafeAppendWithoutCapacityCheck(mapFunction(WTF::forward_like_preserving_const<SourceType>(item)));
+        }
     }
 };
 
@@ -2267,9 +2278,18 @@ inline auto copyToVectorSpecialization(const Collection& collection) -> Destinat
 template<typename DestinationItemType, typename Collection>
 inline auto copyToVectorOf(const Collection& collection) -> Vector<DestinationItemType>
 {
-    return WTF::map(collection, [] (auto&& v) -> DestinationItemType {
-        return v;
-    });
+    if constexpr (SmartPtr<DestinationItemType>) {
+        // Each item is converted to a smart pointer right away, so it doesn't need protecting while it is mapped.
+        Vector<DestinationItemType> result;
+        result.reserveInitialCapacity(containerSize(collection));
+        for (DestinationItemType item : collection)
+            result.unsafeAppendWithoutCapacityCheck(WTF::move(item));
+        return result;
+    } else {
+        return WTF::map(collection, [](auto&& v) -> DestinationItemType {
+            return v;
+        });
+    }
 }
 
 template<typename Collection>

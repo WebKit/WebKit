@@ -441,10 +441,9 @@ template<typename T, typename WeakPtrImplType>
 size_t containerSize(const WeakListHashSet<T, WeakPtrImplType>& container) { return container.computeSize(); }
 
 template<typename T, typename WeakPtrImplType>
-inline auto copyToVector(const WeakListHashSet<T, WeakPtrImplType>& collection) -> Vector<typename WeakListHashSet<T, WeakPtrImplType>::KeyType> {
-    return WTF::map(collection, [](auto& v) -> typename WeakListHashSet<T, WeakPtrImplType>::KeyType {
-        return typename WeakListHashSet<T, WeakPtrImplType>::KeyType { v };
-    });
+inline auto copyToVector(const WeakListHashSet<T, WeakPtrImplType>& collection) -> Vector<typename WeakListHashSet<T, WeakPtrImplType>::KeyType>
+{
+    return copyToVectorOf<typename WeakListHashSet<T, WeakPtrImplType>::KeyType>(collection);
 }
 
 }

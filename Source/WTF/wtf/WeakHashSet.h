@@ -268,9 +268,7 @@ size_t containerSize(const WeakHashSet<T, U>& container) { return container.comp
 template<typename T, typename U>
 inline auto copyToVector(const WeakHashSet<T, U>& collection) -> Vector<typename WeakHashSet<T, U>::KeyType>
 {
-    return map(collection, [](auto& v) -> typename WeakHashSet<T, U>::KeyType {
-        return typename WeakHashSet<T, U>::KeyType { v };
-    });
+    return copyToVectorOf<typename WeakHashSet<T, U>::KeyType>(collection);
 }
 
 } // namespace WTF
