@@ -28,7 +28,6 @@
 #if PLATFORM(IOS_FAMILY)
 
 #import "CommonAtomStrings.h"
-#import "DeprecatedGlobalSettings.h"
 #import "DragData.h"
 #import "NotImplemented.h"
 #import "PasteboardStrategy.h"
@@ -344,7 +343,7 @@ void Pasteboard::read(PasteboardWebContentReader& reader, WebContentReadingPolic
         return;
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    bool canReadAttachment = policy == WebContentReadingPolicy::AnyType && DeprecatedGlobalSettings::attachmentElementEnabled();
+    bool canReadAttachment = policy == WebContentReadingPolicy::AnyType && reader.canReadAttachments();
 #else
     bool canReadAttachment = false;
 #endif
@@ -412,7 +411,7 @@ void Pasteboard::readRespectingUTIFidelities(PasteboardWebContentReader& reader,
             return;
 
         auto attachmentFilePath = info->pathForHighestFidelityItem();
-        bool canReadAttachment = policy == WebContentReadingPolicy::AnyType && DeprecatedGlobalSettings::attachmentElementEnabled() && !attachmentFilePath.isEmpty();
+        bool canReadAttachment = policy == WebContentReadingPolicy::AnyType && reader.canReadAttachments() && !attachmentFilePath.isEmpty();
         auto contentType = info->contentTypeForHighestFidelityItem();
         if (canReadAttachment && prefersAttachmentRepresentation(*info)) {
             readURLAlongsideAttachmentIfNecessary(reader, *strategy, contentType, m_pasteboardName, index, context());

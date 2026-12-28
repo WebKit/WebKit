@@ -8978,6 +8978,11 @@ bool WebPage::canShowMIMEType(const String& mimeType, NOESCAPE const Function<bo
     if (MIMETypeRegistry::canShowMIMEType(mimeType))
         return true;
 
+#if ENABLE(MODEL_ELEMENT)
+    if (DeprecatedGlobalSettings::modelDocumentEnabled() && MIMETypeRegistry::isSupportedModelMIMEType(mimeType))
+        return true;
+#endif
+
     if (!mimeType.isNull() && m_mimeTypesWithCustomContentProviders.contains(mimeType))
         return true;
 

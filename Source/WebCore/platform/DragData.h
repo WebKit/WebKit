@@ -111,7 +111,7 @@ public:
     OptionSet<DragOperation> draggingSourceOperationMask() const { return m_draggingSourceOperationMask; }
     bool containsURL(FilenameConversionPolicy = ConvertFilenames) const;
     bool containsPlainText() const;
-    bool containsCompatibleContent(DraggingPurpose = DraggingPurpose::ForEditing) const;
+    bool containsCompatibleContent(DraggingPurpose) const;
     String asURL(FilenameConversionPolicy = ConvertFilenames, String* title = nullptr) const;
     String asPlainText() const;
     Vector<String> asFilenames() const;

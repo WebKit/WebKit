@@ -49,6 +49,7 @@
 #include "ConcreteObjectSize.h"
 #include "ContainerNodeInlines.h"
 #include "DataTransfer.h"
+#include "DeprecatedGlobalSettings.h"
 #include "DocumentEventLoop.h"
 #include "DocumentFragment.h"
 #include "DocumentPage.h"
@@ -167,11 +168,20 @@ DragController::DragController(Page& page, std::unique_ptr<DragClient>&& client)
 
 DragController::~DragController() = default;
 
+static bool containsCompatibleContent(const DragData& dragData, DragData::DraggingPurpose purpose)
+{
+#if ENABLE(ATTACHMENT_ELEMENT) && PLATFORM(COCOA)
+    if (purpose == DragData::DraggingPurpose::ForEditing && DeprecatedGlobalSettings::attachmentElementEnabled() && dragData.containsFiles())
+        return true;
+#endif
+    return dragData.containsCompatibleContent(purpose);
+}
+
 static RefPtr<DocumentFragment> documentFragmentFromDragData(const DragData& dragData, LocalFrame& frame, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
 {
     chosePlainText = false;
 
-    if (dragData.containsCompatibleContent()) {
+    if (containsCompatibleContent(dragData, DragData::DraggingPurpose::ForEditing)) {
         if (RefPtr fragment = protect(frame.editor())->webContentFromPasteboard(*Pasteboard::create(dragData), context, allowPlainText, chosePlainText))
             return fragment;
 
@@ -722,7 +732,7 @@ bool DragController::canProcessDrag(LocalFrame& frame, const DragData& dragData)
     else if (isEnabledColorInput(*dragNode) || isInShadowTreeOfEnabledColorInput(*dragNode))
         dragPurpose = DragData::DraggingPurpose::ForColorControl;
 
-    if (!dragData.containsCompatibleContent(dragPurpose))
+    if (!containsCompatibleContent(dragData, dragPurpose))
         return false;
 
     if (dragPurpose == DragData::DraggingPurpose::ForFileUpload)
