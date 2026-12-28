@@ -688,6 +688,16 @@ void AccessibilityObjectAtspi::setSelectedRange(unsigned utf16Offset, unsigned l
     axObject->setSelectedVisiblePositionRange(range);
 }
 
+bool AccessibilityObjectAtspi::replaceTextInRange(const String& replacementString, unsigned utf16Offset, unsigned length) const
+{
+    return m_coreObject && protect(m_coreObject)->replaceTextInRange(replacementString, CharacterRange(utf16Offset, length));
+}
+
+bool AccessibilityObjectAtspi::insertText(const String& text) const
+{
+    return m_coreObject && protect(m_coreObject)->insertText(text);
+}
+
 bool AccessibilityObjectAtspi::selectRange(int startOffset, int endOffset)
 {
     auto utf16Text = text();

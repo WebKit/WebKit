@@ -118,21 +118,24 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::childAtIndex(unsigne
     return nullptr;
 }
 
+static RefPtr<AccessibilityUIElement> elementAtIndex(const Vector<Ref<WebCore::AccessibilityObjectAtspi>>& elements, unsigned index)
+{
+    if (index >= elements.size())
+        return nullptr;
+
+    return AccessibilityUIElementAtspi::create(elements[index].ptr());
+}
+
 static RefPtr<AccessibilityUIElement> elementForRelationAtIndex(WebCore::AccessibilityObjectAtspi* element, WebCore::Atspi::Relation relation, unsigned index)
 {
     element->updateBackingStore();
-    auto relationMap = element->relationMap();
-    auto targets = relationMap.get(relation);
-    if (targets.isEmpty() || index >= targets.size())
-        return nullptr;
-
-    Ref target = targets[index];
-    return AccessibilityUIElementAtspi::create(target.ptr());
+    return elementAtIndex(element->relationMap().get(relation), index);
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::linkedUIElementAtIndex(unsigned index)
 {
-    return nullptr;
+    m_element->updateBackingStore();
+    return elementAtIndex(m_element->linkedObjects(), index);
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::ariaOwnsElementAtIndex(unsigned index)
@@ -157,7 +160,14 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::flowFromElementAtInd
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::ariaActionsElementAtIndex(unsigned index)
 {
-    return nullptr;
+    m_element->updateBackingStore();
+    return elementAtIndex(m_element->associatedActionElements(), index);
+}
+
+bool AccessibilityUIElementAtspi::invokeCustomActionAtIndex(unsigned index)
+{
+    m_element->updateBackingStore();
+    return m_element->performCustomAction(index);
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::ariaControlsElementAtIndex(unsigned index)
@@ -221,11 +231,7 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::rowAtIndex(unsigned 
         return nullptr;
 
     m_element->updateBackingStore();
-    auto rows = m_element->rows();
-    if (index >= rows.size())
-        return nullptr;
-
-    return AccessibilityUIElementAtspi::create(rows[index].ptr());
+    return elementAtIndex(m_element->rows(), index);
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::selectedChildAtIndex(unsigned index) const
@@ -437,6 +443,21 @@ RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::stringAttributeValue(JSStrin
     if (attributeName == "AXKeyShortcutsValue"_s)
         return OpaqueJSString::tryCreate(attributes.get("keyshortcuts"_s).releaseImpl());
 
+    if (attributeName == "AXBrailleLabel"_s)
+        return OpaqueJSString::tryCreate(attributes.get("braillelabel"_s).releaseImpl());
+
+    if (attributeName == "AXBrailleRoleDescription"_s)
+        return OpaqueJSString::tryCreate(attributes.get("brailleroledescription"_s).releaseImpl());
+
+    if (attributeName == "AXDateTimeValue"_s)
+        return OpaqueJSString::tryCreate(attributes.get("datetime"_s).releaseImpl());
+
+    if (attributeName == "AXColumnIndexDescription"_s)
+        return OpaqueJSString::tryCreate(attributes.get("colindextext"_s).releaseImpl());
+
+    if (attributeName == "AXRowIndexDescription"_s)
+        return OpaqueJSString::tryCreate(attributes.get("rowindextext"_s).releaseImpl());
+
     return adoptRef(JSStringCreateWithCharacters(nullptr, 0));
 }
 
@@ -470,6 +491,34 @@ RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::currentStateValue() const
     m_element->updateBackingStore();
     auto value = m_element->attributes().get("current"_s);
     return OpaqueJSString::tryCreate((!value.isNull() ? value : "false"_s).releaseImpl());
+}
+
+RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::brailleLabel() const
+{
+    m_element->updateBackingStore();
+    return OpaqueJSString::tryCreate(makeString("AXBrailleLabel: "_s, m_element->attributes().get("braillelabel"_s)).releaseImpl());
+}
+
+RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::brailleRoleDescription() const
+{
+    m_element->updateBackingStore();
+    return OpaqueJSString::tryCreate(makeString("AXBrailleRoleDescription: "_s, m_element->attributes().get("brailleroledescription"_s)).releaseImpl());
+}
+
+RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::customContent() const
+{
+    m_element->updateBackingStore();
+    auto description = m_element->extendedDescription();
+    if (description.isEmpty())
+        return adoptRef(JSStringCreateWithCharacters(nullptr, 0));
+
+    return OpaqueJSString::tryCreate(makeString("description: "_s, description).releaseImpl());
+}
+
+RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::dateTimeValue() const
+{
+    m_element->updateBackingStore();
+    return OpaqueJSString::tryCreate(m_element->attributes().get("datetime"_s).releaseImpl());
 }
 
 RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::sortDirection() const
@@ -656,6 +705,10 @@ bool AccessibilityUIElementAtspi::isAttributeSupported(JSStringRef attribute)
         return attributes.contains("relevant"_s);
     if (attributeName == "AXARIAAtomic"_s)
         return attributes.contains("atomic"_s);
+    if (attributeName == "AXARIACurrent"_s) {
+        auto value = attributes.get("current"_s);
+        return !value.isEmpty() && value != "false"_s;
+    }
     if (attributeName == "AXElementBusy"_s)
         return true;
 
@@ -1071,6 +1124,12 @@ double AccessibilityUIElementAtspi::intValue() const
     if (m_element->role() == WebCore::Atspi::Role::Heading)
         return m_element->attributes().get("level"_s).toDouble();
 
+    if (checkElementState(m_element.get(), WebCore::Atspi::State::Indeterminate))
+        return 2;
+
+    if (checkElementState(m_element.get(), WebCore::Atspi::State::Checked))
+        return 1;
+
     return 0;
 }
 
@@ -1393,7 +1452,9 @@ int AccessibilityUIElementAtspi::columnCount()
 
 int AccessibilityUIElementAtspi::indexInTable()
 {
-    return -1;
+    m_element->updateBackingStore();
+    auto rowIndex = m_element->rowIndex();
+    return rowIndex ? static_cast<int>(*rowIndex) : -1;
 }
 
 RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::rowIndexRange()
@@ -1918,19 +1979,26 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::highestEditableAnces
     return nullptr;
 }
 
-bool AccessibilityUIElementAtspi::replaceTextInRange(JSStringRef, int, int)
+bool AccessibilityUIElementAtspi::replaceTextInRange(JSStringRef string, int position, int length)
 {
-    return false;
+    if (position < 0 || length < 0)
+        return false;
+
+    m_element->updateBackingStore();
+    return m_element->replaceTextInRange(toWTFString(string), position, length);
 }
 
-bool AccessibilityUIElementAtspi::insertText(JSStringRef)
+bool AccessibilityUIElementAtspi::insertText(JSStringRef text)
 {
-    return false;
+    m_element->updateBackingStore();
+    return m_element->insertText(toWTFString(text));
 }
 
 RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::popupValue() const
 {
-    return nullptr;
+    m_element->updateBackingStore();
+    auto value = m_element->attributes().get("haspopup"_s);
+    return OpaqueJSString::tryCreate((!value.isNull() ? value : "false"_s).releaseImpl());
 }
 
 bool AccessibilityUIElementAtspi::isInsertion() const

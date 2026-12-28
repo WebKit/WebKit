@@ -1058,15 +1058,6 @@ accessibility/table-ancestry.html [ Skip ]
 # AccessibilityUIElement::speakAs is not implemented.
 accessibility/dynamic-speak-as.html [ Failure ]
 
-# Missing AccessibilityUIElement::{ariaActionsElementAtIndex, invokeCustomActionAtIndex} implementations.
-accessibility/aria-actions.html [ Skip ]
-accessibility/aria-actions-ignored-target.html [ Skip ]
-accessibility/aria-actions-preserves-focus.html [ Skip ]
-accessibility/aria-actions-focus-author-override.html [ Skip ]
-accessibility/aria-actions-focus-restore-fallback.html [ Skip ]
-accessibility/aria-actions-focus-no-origin.html [ Skip ]
-accessibility/aria-actions-focus-in-other-frame.html [ Skip ]
-
 # Missing AccessibilityUIElement::showMenu implementation.
 accessibility/show-menu-fires-contextmenu-event.html [ Skip ]
 
@@ -1076,21 +1067,9 @@ accessibility/link-becomes-visited.html [ Failure ]
 accessibility/search-misspellings.html [ Skip ]
 accessibility/shadow-dom-hit-test.html [ Skip ]
 
-# Missing AccessibilityUIElement::dateTimeValue() implementation.
-accessibility/dynamic-datetime-attribute.html [ Failure ]
-
 # AccessibilityUIElement::isAttributeSupported doesn't handle AXExpanded.
 accessibility/aria-expanded-links.html [ Skip ]
 
-accessibility/dialog-focus-on-open.html [ Failure ]
-
-# AccessibilityUIElement::customContent is not implemented.
-accessibility/aria-describedby-text-change-in-place.html [ Skip ]
-accessibility/dynamic-aria-describedby-subtree.html [ Failure ]
-accessibility/dynamic-aria-describedby-text.html [ Failure ]
-
-# Timing out since added in https://bugs.webkit.org/show_bug.cgi?id=263715
-accessibility/focus-inside-modal.html [ Skip ]
 # Timing out since added in https://bugs.webkit.org/show_bug.cgi?id=249283.
 accessibility/progress-element-value-changes.html [ Skip ]
 
@@ -1101,9 +1080,6 @@ accessibility/aria-labelledby-text.html [ Skip ]
 # Skipped because text marker APIs not implemented.
 accessibility/display-contents/end-text-marker.html [ Skip ]
 accessibility/select-whitespace-collapsed-text.html [ Failure ]
-
-# Need to implement AccessibilityUIElement::insertText.
-accessibility/insert-text-into-password-field.html [ Skip ]
 
 # Need to implement AccessibilityUIElement::{pageX, pageY}.
 accessibility/canvas-drawFocusIfNeeded-bounds.html [ Skip ]
@@ -1121,10 +1097,6 @@ accessibility/visible-character-range-ruby-line-start-hang.html [ Skip ]
 # These test Cocoa-only CVPixelBuffer initialization (createCVPixelBufferFromImage() and ImageTransferSessionVT).
 fast/webcodecs/image-decoder-rotated-transparent-uninitialized-memory.html [ Skip ]
 fast/webcodecs/video-frame-from-transparent-image-is-initialized.html [ Skip ]
-
-# Missing AccessibilityUIElement::brailleLabel and AccessibilityUIElement::brailleRoleDescription implementations.
-accessibility/aria-braillelabel.html [ Failure ]
-accessibility/aria-brailleroledescription.html [ Failure ]
 
 # May need some hierarchy-specific tweaks for glib platforms (or maybe the test can be written in a more platform-agnostic way).
 accessibility/loading-iframe-updates-axtree.html [ Skip ]
@@ -1193,16 +1165,10 @@ accessibility/large-text-area.html [ Failure ]
 accessibility/line-requests-starting-after-first-line.html [ Failure ]
 accessibility/list-marker-content-text.html [ Failure ]
 accessibility/listmarker-suffix.html [ Failure ]
-accessibility/mixed-checkbox.html [ Failure ]
 accessibility/native-vs-nonnative-checkboxes.html [ Failure ]
 accessibility/offset-from-root-outside-text-run.html [ Failure ]
 accessibility/range-from-webarea.html [ Failure ]
-accessibility/replace-text-in-password-field.html [ Failure ]
-accessibility/replace-text-with-empty-range.html [ Failure ]
-accessibility/replace-text-with-range-on-webarea-element.html [ Failure ]
-accessibility/replace-text-with-range.html [ Failure ]
 accessibility/search-predicate-visited-links.html [ Failure Timeout ]
-accessibility/shadow-dom/reference-target/aria-describedby.html [ Failure ]
 accessibility/stitched-text-marker-range-for-ui-element.html [ Failure ]
 accessibility/string-range-contains-listmarker.html [ Failure ]
 accessibility/text-marker-emitted-newlines.html [ Failure ]
@@ -1219,14 +1185,10 @@ accessibility/datetime [ Skip ]
 # Different roles
 accessibility/contenteditable-values.html [ Skip ]
 
-# Exposing aria-{row,col}indextext needs to be implemented on glib platforms.
-accessibility/aria-table-indextext.html [ Failure ]
-
 # Started failing on [313982@main..313983@main].
 webkit.org/b/315858 [ Release ] accessibility/aria-owns-deep-chain-no-timeout.html [ Timeout Pass ]
 
 webkit.org/b/199860 accessibility/button-with-aria-haspopup-role.html [ Failure ]
-webkit.org/b/199860 accessibility/datalist.html [ Failure ]
 
 webkit.org/b/133148 accessibility/content-editable-set-inner-text-generates-axvalue-notification.html [ Timeout ]
 
@@ -1255,13 +1217,8 @@ webkit.org/b/217801 accessibility/text-element-path.html [ Failure ]
 accessibility/label-static-text-path.html [ Failure ]
 accessibility/statictext-path.html [ Failure ]
 
-# aria-braille* attributes are not implemented:
-webkit.org/b/220719 accessibility/braille-label-role.html [ Failure ]
-
 # Test requires WebKitTestRunner property 'standaloneWebApplicationURL', which is only implemented for Cocoa platforms.
 http/tests/resourceLoadStatistics/standalone-web-application-exempt-from-website-data-deletion.html [ Skip ]
-
-webkit.org/b/221447 accessibility/aria-current-state-changed-notification.html [ Failure ]
 
 webkit.org/b/221645 accessibility/aria-sort.html [ Failure ]
 webkit.org/b/221645 accessibility/aria-sort-changed-notification.html [ Skip ]
@@ -1273,7 +1230,6 @@ accessibility/embedded-image-description.html [ Skip ]
 accessibility/image-data.html [ Skip ]
 accessibility/image-data-svg.html [ Skip ]
 accessibility/aria-keyshortcuts.html [ Skip ]
-accessibility/radio-button-group-dynamic-changes.html [ Failure ]
 
 # Not supported. Skipped also in mac-wk1 and win ports.
 accessibility/nested-textareas-value-changed-notifications.html [ Skip ]
@@ -1292,11 +1248,8 @@ webkit.org/b/232255 accessibility/math-has-non-presentational-children.html [ Fa
 
 webkit.org/b/232256 accessibility/auto-fill-crash.html [ Failure ]
 
-# Times out due to missing AccessibilityUIElement::linkedUIElementAtIndex() implementation.
-accessibility/combobox/combobox-linked-listbox-destroyed.html [ Skip ]
-
-# Fails due to missing AccessibilityUIElement::indexInTable() implementation.
-accessibility/table-insert-second-thead.html [ Failure ]
+# Expects the AXList role for a listbox, but ATSPI reports AXListBox.
+accessibility/combobox/combobox-linked-listbox-destroyed.html [ Failure ]
 
 # Fails due to missing AccessibilityUIElement::columns() implementation.
 accessibility/dynamic-table-row-column-indices.html [ Skip ]
@@ -3426,15 +3379,12 @@ accessibility/spinbutton-increment-decrement.html [ Skip ]
 
 # GTK already has its own version of this test (accessibility/gtk/aria-roles-unignored.html).
 accessibility/aria-roles-unignored.html [ Skip ]
-accessibility/radio-position-across-shadow-roots.html [ Skip ]
 
 # Accessibility tests that should never be run for GTK/WPE due to being
 # written in a platform-specific way. They should either be moved to
 # the right platform or re-written in a more platform-agnostic way.
 webkit.org/b/98348 accessibility/internal-link-anchors2.html [ Skip ]
 # Things specific to AX API (at least at the moment)
-webkit.org/b/98348 accessibility/radio-button-group-members.html [ Skip ]
-accessibility/nested-radiogroup-position.html [ Skip ]
 webkit.org/b/156045 accessibility/attachment-element.html [ Skip ]
 webkit.org/b/193623 accessibility/set-selected-editable.html [ Skip ]
 accessibility/modal-dialog-hides-control-parts.html [ Skip ]
@@ -3841,9 +3791,6 @@ webkit.org/b/194606 accessibility/set-value-not-work-for-disabled-sliders.html [
 webkit.org/b/196201 fast/text/ja-sans-serif.html [ ImageOnlyFailure ]
 webkit.org/b/197708 http/wpt/beacon/cors/cors-preflight-cookie.html [ Failure ]
 
-# Timeout since https://commits.webkit.org/295725@main.
-webkit.org/b/199001 accessibility/set-selected-text-range-after-newline.html [ Failure ]
-
 # Test expects a timeout of 20s.
 imported/w3c/web-platform-tests/websockets/keeping-connection-open/001.html?wss [ Slow ]
 
@@ -3855,7 +3802,6 @@ webkit.org/b/252878 imported/w3c/web-platform-tests/websockets/constructor/016.h
 webkit.org/b/252878 imported/w3c/web-platform-tests/websockets/opening-handshake/003-sets-origin.worker.html?wss [ Failure Pass ]
 
 webkit.org/b/201259 http/wpt/beacon/cors/crossorigin-arraybufferview-no-preflight.html [ Failure ]
-webkit.org/b/201268 accessibility/insert-newline.html [ Failure ]
 webkit.org/b/201982 fast/images/exif-orientation-border-image.html [ ImageOnlyFailure ]
 webkit.org/b/202225 accessibility/misspelling-range.html [ Failure Timeout ]
 

@@ -123,6 +123,8 @@ public:
     WEBCORE_EXPORT TextAttributes textAttributes(std::optional<unsigned> = std::nullopt, bool = false) const;
     WEBCORE_EXPORT IntPoint selectedRange() const;
     WEBCORE_EXPORT void setSelectedRange(unsigned, unsigned);
+    WEBCORE_EXPORT bool replaceTextInRange(const String&, unsigned utf16Offset, unsigned length) const;
+    WEBCORE_EXPORT bool insertText(const String&) const;
     void textInserted(const String&, const VisiblePosition&);
     void textDeleted(const String&, const VisiblePosition&);
     void textAttributesChanged();
@@ -142,6 +144,8 @@ public:
 
     WEBCORE_EXPORT String actionName() const;
     WEBCORE_EXPORT bool doAction() const;
+    WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> associatedActionElements() const;
+    WEBCORE_EXPORT bool performCustomAction(unsigned) const;
 
     WEBCORE_EXPORT String documentAttribute(const String&) const;
     void loadEvent(ASCIILiteral);
@@ -161,6 +165,7 @@ public:
     WEBCORE_EXPORT unsigned columnCount() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> cells() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> rows() const;
+    WEBCORE_EXPORT std::optional<unsigned> rowIndex() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> rowHeaders() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> columnHeaders() const;
 
@@ -175,6 +180,9 @@ public:
     WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> focusableAncestor() const;
     WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> editableAncestor() const;
     WEBCORE_EXPORT RefPtr<AccessibilityObjectAtspi> highestEditableAncestor() const;
+
+    WEBCORE_EXPORT String extendedDescription() const;
+    WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> linkedObjects() const;
 
 private:
     AccessibilityObjectAtspi(AXCoreObject*, AccessibilityRootAtspi*);

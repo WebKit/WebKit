@@ -8,8 +8,8 @@ PASS item2.currentStateValue is 'page'
 PASS item3.currentStateValue is 'false'
 Setting aria-current to false on item2.
 Setting aria-current to page on item3.
-ActiveStateChanged: AXTitle:  AXRole: AXListItem
-ActiveStateChanged: AXTitle:  AXRole: AXListItem
+AXCurrentStateChanged: AXTitle:  AXRole: AXListItem
+AXCurrentStateChanged: AXTitle:  AXRole: AXListItem
 PASS item1.currentStateValue is 'false'
 PASS item2.currentStateValue is 'false'
 PASS item3.currentStateValue is 'page'

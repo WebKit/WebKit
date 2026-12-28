@@ -752,6 +752,48 @@ RefPtr<AccessibilityObjectAtspi> AccessibilityObjectAtspi::highestEditableAncest
     return ancestor ? ancestor->wrapper() : nullptr;
 }
 
+String AccessibilityObjectAtspi::extendedDescription() const
+{
+    return m_coreObject ? m_coreObject->extendedDescription() : String();
+}
+
+Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::associatedActionElements() const
+{
+    if (!m_coreObject)
+        return { };
+
+    return wrapperVector(m_coreObject->associatedActionElements());
+}
+
+bool AccessibilityObjectAtspi::performCustomAction(unsigned index) const
+{
+    if (!m_coreObject)
+        return false;
+
+    unsigned currentIndex = 0;
+    for (const auto& element : m_coreObject->associatedActionElements()) {
+        // Per the spec, action targets must have an accessible name.
+        if (element->title().isEmpty() && element->description().isEmpty())
+            continue;
+
+        if (currentIndex++ != index)
+            continue;
+
+        RefPtr target = dynamicDowncast<AccessibilityObject>(element.ptr());
+        return target && target->pressPreservingFocus();
+    }
+
+    return false;
+}
+
+Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::linkedObjects() const
+{
+    if (!m_coreObject)
+        return { };
+
+    return wrapperVector(m_coreObject->linkedObjects());
+}
+
 OptionSet<Atspi::State> AccessibilityObjectAtspi::states() const
 {
     OptionSet<Atspi::State> states;
@@ -921,7 +963,17 @@ HashMap<String, String> AccessibilityObjectAtspi::attributes() const
     if (std::optional columnIndex = m_coreObject->axColumnIndex())
         map.add("colindex"_s, String::number(*columnIndex));
 
+    if (m_coreObject->hasCellOrRowRole()) {
+        String rowIndexText = m_coreObject->axRowIndexText();
+        if (!rowIndexText.isEmpty())
+            map.add("rowindextext"_s, rowIndexText);
+    }
+
     if (auto* cell = dynamicDowncast<AccessibilityNodeObject>(m_coreObject.get()); cell && cell->isTableCell()) {
+        String columnIndexText = cell->axColumnIndexText();
+        if (!columnIndexText.isEmpty())
+            map.add("colindextext"_s, columnIndexText);
+
         int rowSpan = cell->axRowSpan();
         if (rowSpan != -1)
             map.add("rowspan"_s, String::number(rowSpan));
@@ -938,7 +990,7 @@ HashMap<String, String> AccessibilityObjectAtspi::attributes() const
     if (liveObject && liveObject->supportsAutoComplete())
         map.add("autocomplete"_s, m_coreObject->autoCompleteValue());
 
-    if (m_coreObject->supportsHasPopup())
+    if (m_coreObject->supportsHasPopup() || m_coreObject->hasPopup())
         map.add("haspopup"_s, m_coreObject->popupValueString());
 
     if (m_coreObject->supportsCurrent())
@@ -1002,6 +1054,20 @@ HashMap<String, String> AccessibilityObjectAtspi::attributes() const
     String roleDescription = m_coreObject->roleDescription();
     if (!roleDescription.isEmpty())
         map.add("roledescription"_s, roleDescription);
+
+    String brailleLabel = m_coreObject->brailleLabel();
+    if (!brailleLabel.isEmpty())
+        map.add("braillelabel"_s, brailleLabel);
+
+    String brailleRoleDescription = m_coreObject->brailleRoleDescription();
+    if (!brailleRoleDescription.isEmpty())
+        map.add("brailleroledescription"_s, brailleRoleDescription);
+
+    if (m_coreObject->supportsDatetimeAttribute()) {
+        String datetime = m_coreObject->datetimeAttributeValue();
+        if (!datetime.isEmpty())
+            map.add("datetime"_s, datetime);
+    }
 
     String dropEffect = static_cast<AccessibilityObject*>(m_coreObject.get())->getAttribute(HTMLNames::aria_dropeffectAttr);
     if (!dropEffect.isEmpty())

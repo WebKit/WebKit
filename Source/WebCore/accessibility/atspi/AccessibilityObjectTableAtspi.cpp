@@ -348,6 +348,14 @@ Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::rows() const
     return wrapperVector(m_coreObject->rows());
 }
 
+std::optional<unsigned> AccessibilityObjectAtspi::rowIndex() const
+{
+    if (!m_coreObject || !m_coreObject->isExposedTableRow())
+        return std::nullopt;
+
+    return m_coreObject->rowIndex();
+}
+
 Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::rowHeaders() const
 {
     if (!m_coreObject)

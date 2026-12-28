@@ -19,7 +19,7 @@ description("This tests that changing the aria-current value results in a state-
 if (window.testRunner && window.accessibilityController) {
     var notificationCount = 0;
     accessibilityController.addNotificationListener(function(element, notification) {
-        if (notification != "ActiveStateChanged")
+        if (notification != "AXCurrentStateChanged")
             return;
         debug(notification + ": " + element.title + " " + element.role);
         ++notificationCount;

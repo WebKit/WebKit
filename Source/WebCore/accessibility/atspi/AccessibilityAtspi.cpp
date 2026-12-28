@@ -917,7 +917,7 @@ void AccessibilityAtspi::notifyStateChanged(AccessibilityObjectAtspi& atspiObjec
         if (!g_strcmp0(name, "invalid-entry"))
             return "AXInvalidStatusChanged";
         if (!g_strcmp0(name, "active"))
-            return "ActiveStateChanged";
+            return "AXCurrentStateChanged";
         if (!g_strcmp0(name, "busy"))
             return "AXElementBusyChanged";
         if (!g_strcmp0(name, "enabled"))
@@ -943,6 +943,9 @@ void AccessibilityAtspi::notifyStateChanged(AccessibilityObjectAtspi& atspiObjec
         return;
 
     notify(atspiObject, notification, value);
+
+    if (!g_strcmp0(notification, "AXFocusedUIElementChanged"))
+        notify(atspiObject, "AXFocusChanged", value);
 }
 
 void AccessibilityAtspi::notifyActiveDescendantChanged(AccessibilityObjectAtspi& atspiObject) const

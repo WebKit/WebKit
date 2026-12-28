@@ -75,6 +75,7 @@ public:
     void showMenu() override;
     void press() override;
     bool dismiss() override;
+    bool invokeCustomActionAtIndex(unsigned) override;
 
     RefPtr<OpaqueJSString> stringDescriptionOfAttributeValue(JSStringRef attribute) override;
     RefPtr<OpaqueJSString> stringAttributeValue(JSStringRef attribute) override;
@@ -141,6 +142,10 @@ public:
     bool isExpanded() const override;
     bool isChecked() const override;
     RefPtr<OpaqueJSString> currentStateValue() const override;
+    RefPtr<OpaqueJSString> brailleLabel() const override;
+    RefPtr<OpaqueJSString> brailleRoleDescription() const override;
+    RefPtr<OpaqueJSString> customContent() const override;
+    RefPtr<OpaqueJSString> dateTimeValue() const override;
     RefPtr<OpaqueJSString> sortDirection() const override;
     bool isIndeterminate() const override;
     bool isVisible() const override;
