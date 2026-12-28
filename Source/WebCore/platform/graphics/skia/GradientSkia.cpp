@@ -136,18 +136,26 @@ sk_sp<SkShader> Gradient::shader(float globalAlpha, const AffineTransform& gradi
 
     Vector<SkColor4f, 8> colors(ReserveCapacityTag { }, stops().size());
     Vector<SkScalar, 8> positions(ReserveCapacityTag { }, stops().size());
+    auto stopColor = [&](const GradientColorStop& stop) -> SkColor4f {
+        auto color = stop.color.colorWithAlphaMultipliedBy(globalAlpha);
+        // FIXME: Do not clip to sRGB once Skia adjusts the hue for a negative HSL saturation.
+        if (interpolation.fColorSpace == SkGradient::Interpolation::ColorSpace::kHSL)
+            return color;
+        auto [r, g, b, a] = color.toColorTypeLossy<ExtendedSRGBA<float>>().resolved();
+        return { r, g, b, a };
+    };
     auto fillStops = [&](const GradientColorStops::StopVector& stops) {
         if (stops.isEmpty()) {
             positions.append(webCoreDoubleToSkScalar(0));
             colors.append(SkColors::kTransparent);
         } else if (stops.begin()->offset > 0 && interpolation.fHueMethod != SkGradient::Interpolation::HueMethod::kLonger) {
             positions.append(webCoreDoubleToSkScalar(0));
-            colors.append(stops.begin()->color.colorWithAlphaMultipliedBy(globalAlpha));
+            colors.append(stopColor(*stops.begin()));
         }
 
         for (size_t i = 0; i < stops.size(); i++) {
             positions.append(webCoreDoubleToSkScalar(stops[i].offset));
-            colors.append(stops[i].color.colorWithAlphaMultipliedBy(globalAlpha));
+            colors.append(stopColor(stops[i]));
         }
 
         if (positions.last() < 1 && interpolation.fHueMethod != SkGradient::Interpolation::HueMethod::kLonger) {
