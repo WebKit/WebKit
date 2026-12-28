@@ -804,7 +804,7 @@ struct LiveResizeSnapshotState {
 @interface WKWebView (WKTextExtraction)
 
 #if ENABLE(SYSTEM_TEXT_EXTRACTION)
-@property (nonatomic, readonly, copy, nullable) NSUUID *_textExtractionIdentifier;
+@property (nonatomic, readonly, copy) NSUUID *_textExtractionIdentifier;
 #endif
 
 - (void)_requestJSHandleForNodeIdentifier:(NSString *)nodeIdentifier searchText:(NSString *)searchText completionHandler:(void (^)(_WKJSHandle * _Nullable))completionHandler;
