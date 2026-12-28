@@ -798,6 +798,7 @@ RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
         .caretBrowsingEnabled = settings.caretBrowsingEnabled(),
         .coreMathMLDeprecateLegacyMathvariant = settings.coreMathMLDeprecateLegacyMathvariant(),
         .coreMathMLEnabled = settings.coreMathMLEnabled(),
+        .css3DTransformBackfaceVisibilityInteroperabilityEnabled = settings.css3DTransformBackfaceVisibilityInteroperabilityEnabled(),
         .cssAlignmentBaselineOnInlineBoxesEnabled = settings.cssAlignmentBaselineOnInlineBoxesEnabled(),
         .cssContentReplacementForBeforeAfterEnabled = settings.cssContentReplacementForBeforeAfterEnabled(),
         .cssMarkerContentEnabled = settings.cssMarkerContentEnabled(),
@@ -807,16 +808,27 @@ RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
         .formControlRefreshEnabled = settings.formControlRefreshEnabled(),
 #endif
         .gridFormattingContextIntegrationEnabled = settings.gridFormattingContextIntegrationEnabled(),
+        .hdrAcceleratedApplyGainMapEnabled = settings.hdrAcceleratedApplyGainMapEnabled(),
         .imageSubsamplingEnabled = settings.imageSubsamplingEnabled(),
         .incompleteImageBorderEnabled = settings.incompleteImageBorderEnabled(),
         .largeImageAsyncDecodingEnabled = settings.largeImageAsyncDecodingEnabled(),
         .layerBasedSVGEngineEnabled = settings.layerBasedSVGEngineEnabled(),
         .layerBasedSVGEngineForceLayerCreationEnabled = settings.layerBasedSVGEngineForceLayerCreationEnabled(),
         .legacyLineLayoutVisualCoverageEnabled = settings.legacyLineLayoutVisualCoverageEnabled(),
+        .multiLineTextMultiplierCoefficient = settings.multiLineTextMultiplierCoefficient(),
+        .oneLineTextMultiplierCoefficient = settings.oneLineTextMultiplierCoefficient(),
+        .passwordEchoDurationInSeconds = settings.passwordEchoDurationInSeconds(),
         .punchOutWhiteBackgroundsInDarkMode = settings.punchOutWhiteBackgroundsInDarkMode(),
+        .scrollToTextFragmentEnabled = settings.scrollToTextFragmentEnabled(),
         .selectionPaintWithoutOverlapEnabled = settings.selectionPaintWithoutOverlapEnabled(),
         .shouldPrintBackgrounds = settings.shouldPrintBackgrounds(),
+        .showDebugBorders = settings.showDebugBorders(),
+#if USE(SYSTEM_PREVIEW)
+        .systemPreviewEnabled = settings.systemPreviewEnabled(),
+#endif
         .textShapingAcrossInlineBoxes = settings.textShapingAcrossInlineBoxes(),
+        .useSystemAppearance = settings.useSystemAppearance(),
+        .visualViewportEnabled = settings.visualViewportEnabled(),
     };
 }
 

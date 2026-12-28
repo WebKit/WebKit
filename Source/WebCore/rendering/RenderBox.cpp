@@ -370,7 +370,7 @@ bool RenderBox::computeHasTransformRelatedProperty(const RenderBox& box, const S
 
 bool RenderBox::needsTransformForHiddenBackface(const RenderBox& box, const Style::ComputedStyle& styleToUse)
 {
-    if (!box.settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled())
+    if (!box.pageSettings().css3DTransformBackfaceVisibilityInteroperabilityEnabled)
         return false;
 
     if (styleToUse.backfaceVisibility() != BackfaceVisibility::Hidden)

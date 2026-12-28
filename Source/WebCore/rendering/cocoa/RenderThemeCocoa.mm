@@ -741,7 +741,7 @@ static bool renderThemePaintLiquidGlassSwitchTrack(OptionSet<ControlStyle::State
 static bool renderThemePaintSwitchThumb(OptionSet<ControlStyle::State> states, const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect, const Color& outlineColor, float switchCornerRadiusFraction)
 {
 #if ENABLE(FORM_CONTROL_REFRESH) && (!PLATFORM(VISION) || ENABLE(AX_ZOOM_ADJUSTMENTS))
-    if (renderer.document().settings().formControlRefreshEnabled())
+    if (renderer.pageSettings().formControlRefreshEnabled)
         return renderThemePaintLiquidGlassSwitchThumb(states, renderer, paintInfo, rect, switchCornerRadiusFraction);
 #endif
 
@@ -803,7 +803,7 @@ static bool renderThemePaintSwitchThumb(OptionSet<ControlStyle::State> states, c
 static bool renderThemePaintSwitchTrack(OptionSet<ControlStyle::State> states, const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect, float switchCornerRadiusFraction)
 {
 #if ENABLE(FORM_CONTROL_REFRESH) && (!PLATFORM(VISION) || ENABLE(AX_ZOOM_ADJUSTMENTS))
-    if (renderer.document().settings().formControlRefreshEnabled())
+    if (renderer.pageSettings().formControlRefreshEnabled)
         return renderThemePaintLiquidGlassSwitchTrack(states, renderer, paintInfo, rect, switchCornerRadiusFraction);
 #endif
 

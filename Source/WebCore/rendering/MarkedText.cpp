@@ -175,7 +175,7 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
         }
     };
 
-    if (renderer.document().settings().scrollToTextFragmentEnabled()) {
+    if (renderer.pageSettings().scrollToTextFragmentEnabled) {
         if (RefPtr registry = renderer.document().fragmentHighlightRegistryIfExists())
             appendMarkedTextHighlights(*registry, MarkedText::Type::FragmentHighlight);
     }

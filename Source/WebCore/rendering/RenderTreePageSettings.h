@@ -39,6 +39,7 @@ struct RenderTreePageSettings {
     bool caretBrowsingEnabled { false };
     bool coreMathMLDeprecateLegacyMathvariant { false };
     bool coreMathMLEnabled { false };
+    bool css3DTransformBackfaceVisibilityInteroperabilityEnabled { false };
     bool cssAlignmentBaselineOnInlineBoxesEnabled { false };
     bool cssContentReplacementForBeforeAfterEnabled { false };
     bool cssMarkerContentEnabled { false };
@@ -46,16 +47,27 @@ struct RenderTreePageSettings {
     bool fixedBackgroundsPaintRelativeToDocument { false };
     bool formControlRefreshEnabled { false };
     bool gridFormattingContextIntegrationEnabled { false };
+    bool hdrAcceleratedApplyGainMapEnabled { false };
     bool imageSubsamplingEnabled { false };
     bool incompleteImageBorderEnabled { false };
     bool largeImageAsyncDecodingEnabled { false };
     bool layerBasedSVGEngineEnabled { false };
     bool layerBasedSVGEngineForceLayerCreationEnabled { false };
     bool legacyLineLayoutVisualCoverageEnabled { false };
+    float multiLineTextMultiplierCoefficient { 0 };
+    float oneLineTextMultiplierCoefficient { 0 };
+    double passwordEchoDurationInSeconds { 0 };
     bool punchOutWhiteBackgroundsInDarkMode { false };
+    bool scrollToTextFragmentEnabled { false };
     bool selectionPaintWithoutOverlapEnabled { false };
     bool shouldPrintBackgrounds { false };
+    bool showDebugBorders { false };
+#if USE(SYSTEM_PREVIEW)
+    bool systemPreviewEnabled { false };
+#endif
     bool textShapingAcrossInlineBoxes { false };
+    bool useSystemAppearance { false };
+    bool visualViewportEnabled { false };
 
     bool operator==(const RenderTreePageSettings&) const = default;
 };

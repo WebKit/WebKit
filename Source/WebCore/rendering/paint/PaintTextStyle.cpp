@@ -147,7 +147,7 @@ TextStyle computeTextStyle(const RenderText& renderer, const Style::ComputedStyl
         RefPtr page = renderer.frame().page();
         if (page && page->focusController().isActive()) {
             OptionSet<StyleColorOptions> options;
-            if (page->settings().useSystemAppearance())
+            if (renderer.pageSettings().useSystemAppearance)
                 options.add(StyleColorOptions::UseSystemAppearance);
             paintStyle.fillColor = RenderTheme::singleton().defaultButtonTextColor(options);
             return paintStyle;

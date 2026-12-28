@@ -277,7 +277,7 @@ LayoutUnit RenderView::clientLogicalWidthForFixedPosition() const
         return isHorizontalWritingMode() ? frameView->customFixedPositionLayoutRect().width() : frameView->customFixedPositionLayoutRect().height();
 #endif
 
-    if (settings().visualViewportEnabled())
+    if (pageSettings().visualViewportEnabled)
         return isHorizontalWritingMode() ? frameView->layoutViewportRect().width() : frameView->layoutViewportRect().height();
 
     return paddingBoxLogicalWidth();
@@ -294,7 +294,7 @@ LayoutUnit RenderView::clientLogicalHeightForFixedPosition() const
         return isHorizontalWritingMode() ? frameView->customFixedPositionLayoutRect().height() : frameView->customFixedPositionLayoutRect().width();
 #endif
 
-    if (settings().visualViewportEnabled())
+    if (pageSettings().visualViewportEnabled)
         return isHorizontalWritingMode() ? frameView->layoutViewportRect().height() : frameView->layoutViewportRect().width();
 
     return paddingBoxLogicalHeight();

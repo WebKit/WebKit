@@ -221,7 +221,7 @@ Color RenderReplaced::calculateHighlightColor() const
         }
     }
 
-    if (document().settings().scrollToTextFragmentEnabled()) {
+    if (pageSettings().scrollToTextFragmentEnabled) {
         if (auto highlightRegistry = document().fragmentHighlightRegistryIfExists()) {
             for (auto& highlight : highlightRegistry->map()) {
                 Ref highlightValue = highlight.value;

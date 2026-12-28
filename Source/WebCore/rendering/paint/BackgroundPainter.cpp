@@ -678,8 +678,8 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
 #if ENABLE(ADAPTIVE_DARK_MODE)
                 invertContent(),
 #endif
-                document().settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
-                document().settings().hdrAcceleratedApplyGainMapEnabled() ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
+                m_renderer->pageSettings().showDebugBorders ? ShowDebugBackground::Yes : ShowDebugBackground::No,
+                m_renderer->pageSettings().hdrAcceleratedApplyGainMapEnabled ? AllowAcceleratedApplyGainMap::Yes : AllowAcceleratedApplyGainMap::No,
                 m_paintInfo.paintBehavior.contains(PaintBehavior::DrawsHDRContent) ? DrawsHDRContent::Yes : DrawsHDRContent::No,
                 style->dynamicRangeLimit().toPlatformDynamicRangeLimit()
             };

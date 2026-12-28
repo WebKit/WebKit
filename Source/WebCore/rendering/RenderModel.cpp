@@ -90,7 +90,7 @@ void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     }
 
 #if USE(SYSTEM_PREVIEW)
-    if (!modelElement().document().settings().systemPreviewEnabled())
+    if (!pageSettings().systemPreviewEnabled)
         return;
 
     RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(modelElement().parentElement());

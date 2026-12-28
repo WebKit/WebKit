@@ -132,7 +132,7 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     ImageBuffer::sizeNeedsClamping(sourceImageRect.size(), filterScale);
 
     auto preferredFilterModes = protect(renderer.page())->preferredFilterRenderingModes(*context, IsRenderingSVGFilter::Yes);
-    auto renderingOptions(renderer.settings().showDebugBorders() ? std::make_optional(FilterRenderingOption::ShowDebugOverlay) : std::nullopt);
+    auto renderingOptions(renderer.pageSettings().showDebugBorders ? std::make_optional(FilterRenderingOption::ShowDebugOverlay) : std::nullopt);
 
     // Create the SVGFilterRenderer object.
     filterData->setFilter(SVGFilterRenderer::create(contextElement.get(), filterElement, FilterGeometry {

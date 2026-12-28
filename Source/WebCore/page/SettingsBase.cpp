@@ -329,9 +329,12 @@ void SettingsBase::resetToConsistentState()
     setAllowedMediaAudioCodecIDs(std::nullopt);
     setAllowedMediaCaptionFormatTypes(std::nullopt);
 
+    bool textMultiplierCoefficientsChanged = m_oneLineTextMultiplierCoefficient != defaultOneLineTextMultiplierCoefficient || m_multiLineTextMultiplierCoefficient != defaultMultiLineTextMultiplierCoefficient;
     m_oneLineTextMultiplierCoefficient = defaultOneLineTextMultiplierCoefficient;
     m_multiLineTextMultiplierCoefficient = defaultMultiLineTextMultiplierCoefficient;
     m_maxTextAutosizingScaleIncrease = defaultMaxTextAutosizingScaleIncrease;
+    if (textMultiplierCoefficientsChanged)
+        renderTreeSettingChanged();
 }
 
 // MARK - onChange handlers
@@ -354,6 +357,7 @@ void SettingsBase::setNeedsRelayoutAllFrames()
         if (CheckedPtr ownerRenderer = localFrame->ownerRenderer())
             ownerRenderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
     }
+    renderTreeSettingChanged();
 }
 
 void SettingsBase::updateDisplayEDRHeadroom()
@@ -556,6 +560,7 @@ void SettingsBase::useSystemAppearanceChanged()
 {
     if (m_page)
         protect(m_page)->useSystemAppearanceChanged();
+    renderTreeSettingChanged();
 }
 
 void SettingsBase::fontFallbackPrefersPictographsChanged()

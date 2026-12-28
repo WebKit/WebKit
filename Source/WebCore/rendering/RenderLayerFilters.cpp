@@ -196,7 +196,7 @@ GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, 
         || m_preferredFilterRenderingModes != preferredFilterRenderingModes) {
         // FIXME: This rebuilds the entire effects chain even if the filter style didn't change.
         OptionSet<FilterRenderingOption> renderingOptions;
-        if (renderer.settings().showDebugBorders())
+        if (renderer.pageSettings().showDebugBorders)
             renderingOptions.add(FilterRenderingOption::ShowDebugOverlay);
         if (paintBehavior.contains(PaintBehavior::FastAndLowQualityFilters))
             renderingOptions.add(FilterRenderingOption::FastAndLowQuality);
