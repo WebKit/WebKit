@@ -1033,8 +1033,8 @@ PASS q expecting name from title
 PASS q expecting name to be empty
 PASS rp expecting name from 2 aria-labelledby refs
 PASS rp expecting name from 1 aria-labelledby ref
-FAIL rp expecting name from aria-label assert_equals: <rp id="el-78" class="ex-label" data-testname="rp expecting name from aria-label" aria-label="rp aria-label attribute value" title="rp title attribute value" data-expectedlabel="rp aria-label attribute value">rp #1</rp> expected "rp aria-label attribute value" but got ""
-FAIL rp expecting name from title assert_equals: <rp id="el-79" class="ex-label" data-testname="rp expecting name from title" title="rp title attribute value" data-expectedlabel="rp title attribute value">rp #1</rp> expected "rp title attribute value" but got ""
+PASS rp expecting name from aria-label
+PASS rp expecting name from title
 PASS rp expecting name to be empty
 PASS rt expecting name from 2 aria-labelledby refs
 PASS rt expecting name from 1 aria-labelledby ref

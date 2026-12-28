@@ -1,0 +1,34 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container" role="group" aria-label="Container">
+    <button id="visible">Visible</button>
+    <div id="hidden" style="display: none" aria-label="Hidden label"><button id="hidden-inner">Inner</button></div>
+    <dialog id="closed" aria-label="Closed dialog"></dialog>
+    <audio id="audio" title="Audio title"></audio>
+</div>
+
+<script>
+var output = "This test ensures the computed label and role of elements that aren't rendered can be queried, without exposing them in the accessibility tree.\n\n";
+
+if (window.accessibilityController && window.internals) {
+    window.axContainer = accessibilityController.accessibleElementById("container");
+    output += expect("axContainer.childrenCount", "1");
+
+    output += expect("internals.getComputedLabel(document.getElementById('hidden'))", "'Hidden label'");
+    output += expect("internals.getComputedLabel(document.getElementById('closed'))", "'Closed dialog'");
+    output += expect("internals.getComputedLabel(document.getElementById('audio'))", "'Audio title'");
+    output += expect("internals.getComputedRole(document.getElementById('hidden'))", "'none'");
+
+    output += expect("axContainer.childrenCount", "1");
+    output += expect("axContainer.childAtIndex(0).title.includes('Visible')", "true");
+    debug(output);
+}
+</script>
+</body>
+</html>

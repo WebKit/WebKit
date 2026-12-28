@@ -287,6 +287,8 @@ public:
     // implementations (important for performance inside WebCore) cannot be exported.
     WEBCORE_EXPORT AccessibilityObject* exportedGetOrCreate(Node&);
     WEBCORE_EXPORT AccessibilityObject* exportedGetOrCreate(Node*);
+    // Also creates an object for an element that isn't rendered (e.g. display: none), so that its computed role and label can be queried.
+    WEBCORE_EXPORT AccessibilityObject* exportedGetOrCreateEvenIfUnrendered(Element&);
 
     // used for objects without backing elements
     AccessibilityObject* create(AccessibilityRole);

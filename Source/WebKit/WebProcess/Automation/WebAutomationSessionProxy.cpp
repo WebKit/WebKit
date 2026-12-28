@@ -486,7 +486,7 @@ WebCore::AccessibilityObject* WebAutomationSessionProxy::getAccessibilityObjectF
         // the accessibility object for this element will not be created (because it doesn't yet have its renderer).
         axObjectCache->performDeferredCacheUpdate(ForceLayout::Yes);
 
-        if (auto* axObject = axObjectCache->exportedGetOrCreate(coreElement.get()))
+        if (auto* axObject = axObjectCache->exportedGetOrCreateEvenIfUnrendered(coreElement.get()))
             return axObject;
     }
 
