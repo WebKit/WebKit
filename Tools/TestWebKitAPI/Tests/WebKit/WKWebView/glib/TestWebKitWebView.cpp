@@ -2217,6 +2217,37 @@ static void testWebViewIsPlayingAudio(IsPlayingAudioWebViewTest* test, gconstpoi
     g_assert_false(webkit_web_view_is_playing_audio(test->webView()));
 }
 
+static void testWebViewHiddenMutedVideoLoad(WebViewTest* test, gconstpointer)
+{
+    test->showInWindow();
+
+    auto resourcePath = gBuildFilename(Test::getResourcesDir(Test::WebKit2Resources), "file-with-video.html");
+    GUniquePtr<char> resourceURL(g_filename_to_uri(resourcePath.utf8(), nullptr, nullptr));
+    webkit_web_view_load_uri(test->webView(), resourceURL.get());
+    test->waitUntilLoadFinished();
+
+    test->runJavaScriptAndWaitUntilFinished(
+        "var video = document.createElement('video');"
+        "video.muted = true;"
+        "video.onloadstart = () => { video.style.display = 'none'; };"
+        "video.onloadedmetadata = () => { document.title = `loaded ${video.videoWidth > 0} ${video.duration > 0}`; };"
+        "video.onerror = () => { document.title = 'error'; };"
+        "video.src = 'test.mp4';"
+        "document.body.prepend(video);", nullptr);
+    test->waitUntilTitleChangedTo("loaded true true");
+
+    test->runJavaScriptAndWaitUntilFinished(
+        "video.onseeked = () => { document.title = 'seeked'; };"
+        "video.currentTime = 1;", nullptr);
+    test->waitUntilTitleChangedTo("seeked");
+
+    test->runJavaScriptAndWaitUntilFinished(
+        "video.ontimeupdate = () => { if (video.currentTime > 1) document.title = 'played'; };"
+        "video.style.display = '';"
+        "video.play();", nullptr);
+    test->waitUntilTitleChangedTo("played");
+}
+
 static void testWebViewIsAudioMuted(WebViewTest* test, gconstpointer)
 {
     g_assert_false(webkit_web_view_get_is_muted(test->webView()));
@@ -2867,6 +2898,9 @@ static void serverCallback(SoupServer* server, SoupServerMessage* message, const
 
 void beforeAll()
 {
+    // The test runner disables the suspension of invisible videos, but hidden-muted-video-load needs it.
+    g_unsetenv("WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS");
+
     gServer = new WebKitTestServer();
     gServer->run(serverCallback);
 
@@ -2924,6 +2958,7 @@ void beforeAll()
 #endif
     IsPlayingAudioWebViewTest::add("WebKitWebView", "is-playing-audio", testWebViewIsPlayingAudio);
     HasProtectedMediaWebViewTest::add("WebKitWebView", "has-protected-media", testWebViewHasProtectedMedia);
+    WebViewTest::add("WebKitWebView", "hidden-muted-video-load", testWebViewHiddenMutedVideoLoad);
     WebViewTest::add("WebKitWebView", "background-color", testWebViewBackgroundColor);
     ThemeColorWebViewTest::add("WebKitWebView", "theme-color", testWebViewThemeColor);
 #if PLATFORM(GTK)
