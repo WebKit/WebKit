@@ -756,7 +756,6 @@ private:
     using MessageIdentifier = AtomicObjectIdentifier<MessageIdentifierType>;
 
     // Called on the connection run loop.
-    void dispatchSyncStateMessages();
     void dispatchOneIncomingMessage();
     void dispatchIncomingMessages();
     void dispatchMessage(UniqueRef<Decoder>, std::optional<MessageIdentifier> syncStateIdentifier = std::nullopt);
