@@ -154,7 +154,7 @@ RefPtr<StringImpl> StringImpl::create(CFStringRef str)
     // CFIndex can hold.  (<rdar://problem/6806478>)
     size_t size = CFStringGetLength(str);
     if (!size)
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
 
     // Fast path: check if CF exposes its internal buffer directly.
     if (auto span = CFStringGetLatin1CStringSpan(str); span.data())

@@ -536,7 +536,7 @@ static JSC_DECLARE_CUSTOM_SETTER(testCustomValueSetter);
 JSC_DEFINE_CUSTOM_GETTER(accessorMakeMasquerader, (JSGlobalObject* globalObject, EncodedJSValue, PropertyName))
 {
     VM& vm = globalObject->vm();
-    return JSValue::encode(InternalFunction::createFunctionThatMasqueradesAsUndefined(vm, globalObject, 0, "IsHTMLDDA"_s, functionCallMasquerader));
+    return JSValue::encode(InternalFunction::createFunctionThatMasqueradesAsUndefined(vm, globalObject, 0, "IsHTMLDDA"_si, functionCallMasquerader));
 }
 
 int propertyFilterSideDataKey;
@@ -606,7 +606,7 @@ private:
         NODELETE const HashSet<UniquedStringImpl*>& names() const { return m_names; }
 
     private:
-        Vector<AtomString> m_strings; // To keep the UniqueStringImpls alive.
+        Vector<RefPtr<UniquedStringImpl>> m_strings; // To keep the UniqueStringImpls alive.
         HashSet<UniquedStringImpl*> m_names;
     };
 
@@ -919,7 +919,7 @@ private:
     void addFunctionToObjectImpl(PropertyFilter& filter, VM& vm, JSObject* owner, ASCIILiteral name, NativeFunction function, unsigned arguments, unsigned attributes = static_cast<unsigned>(PropertyAttribute::DontEnum))
     {
         Identifier identifier = Identifier::fromString(vm, name);
-        owner->putDirect(vm, identifier, JSFunction::create(vm, this, arguments, identifier.string(), function, ImplementationVisibility::Public), attributes);
+        owner->putDirect(vm, identifier, JSFunction::create(vm, this, arguments, identifier.impl(), function, ImplementationVisibility::Public), attributes);
 
         // addFunctionToObjectImpl is also used as a utility function for adding to other objects.
         // We only need to call rememberDontEnumProperty on GlobalObject properties.
@@ -1138,7 +1138,7 @@ JSPromise* GlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObject, 
         return promise;
     }
 
-    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, String { specifier->get() }), Identifier::fromString(vm, String { referrer.string() }), WTF::move(fetchParams), nullptr, deferred);
+    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, specifier->get()), Identifier::fromString(vm, protect(referrer.string()).get()), WTF::move(fetchParams), nullptr, deferred);
     if (scope.exception()) [[unlikely]]
         return rejectWithCaughtException();
 
@@ -1181,7 +1181,7 @@ Identifier GlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSMod
         }
         ASSERT(resolvedURL.protocolIsFile());
 
-        return Identifier::fromString(vm, String { resolvedURL.string() });
+        return Identifier::fromString(vm, protect(resolvedURL.string()).get());
     };
 
     if (referrerValue.isUndefined())
@@ -3166,7 +3166,7 @@ JSC_DEFINE_HOST_FUNCTION(functionEffectful42, (JSGlobalObject*, CallFrame*))
 JSC_DEFINE_HOST_FUNCTION(functionMakeMasquerader, (JSGlobalObject* globalObject, CallFrame*))
 {
     VM& vm = globalObject->vm();
-    return JSValue::encode(InternalFunction::createFunctionThatMasqueradesAsUndefined(vm, globalObject, 0, "IsHTMLDDA"_s, functionCallMasquerader));
+    return JSValue::encode(InternalFunction::createFunctionThatMasqueradesAsUndefined(vm, globalObject, 0, "IsHTMLDDA"_si, functionCallMasquerader));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionCallMasquerader, (JSGlobalObject*, CallFrame*))
@@ -3975,7 +3975,7 @@ static bool checkUncaughtException(VM& vm, GlobalObject* globalObject, JSValue e
         return false;
     }
 
-    JSValue exceptionClass = globalObject->get(globalObject, Identifier::fromString(vm, expectedExceptionName));
+    JSValue exceptionClass = globalObject->get(globalObject, Identifier::fromString(vm, expectedExceptionName.impl()));
     if (!exceptionClass.isObject() || scope.exception()) {
         SAFE_PRINTF("Expected uncaught exception with name '%s' but given exception class is not defined\n", expectedExceptionName);
         return false;

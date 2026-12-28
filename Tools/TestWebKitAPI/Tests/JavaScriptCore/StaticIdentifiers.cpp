@@ -76,8 +76,8 @@ static bool isStaticAtomInTable()
 TEST(JavaScriptCore_StaticIdentifiers, ExistWithoutAnyVM)
 {
     EXPECT_TRUE(isStaticAtomInTable());
-    EXPECT_EQ(&JSC::Identifiers::lengthAtom().string(), &WTF::AtomStrings::lengthAtom());
-    EXPECT_EQ(JSC::BuiltinNames::singleton().lookUpWellKnownSymbol(String("iterator"_s)), JSC::Identifiers::iteratorSymbol().impl());
+    EXPECT_EQ(static_cast<const void*>(&JSC::Identifiers::lengthAtom()), static_cast<const void*>(&WTF::StaticAtomStrings::lengthAtom()));
+    EXPECT_EQ(JSC::BuiltinNames::singleton().lookUpWellKnownSymbol("iterator"_si.get()), JSC::Identifiers::iteratorSymbol().impl());
 }
 
 TEST(JavaScriptCore_StaticIdentifiers, SharedByAllVMs)

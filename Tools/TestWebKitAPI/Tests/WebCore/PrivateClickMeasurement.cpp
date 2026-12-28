@@ -294,7 +294,7 @@ TEST(PrivateClickMeasurement, InvalidSourceNonce)
     ephemeralNonce = PCM::EphemeralNonce { String::fromLatin1("ABCDEFabcdeå0123456789") };
     ASSERT_FALSE(ephemeralNonce.isValid());
     // Empty string.
-    ephemeralNonce = PCM::EphemeralNonce { StringImpl::empty() };
+    ephemeralNonce = PCM::EphemeralNonce { StringImpl::emptySingleton() };
     ASSERT_FALSE(ephemeralNonce.isValid());
 }
 

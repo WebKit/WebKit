@@ -30,6 +30,7 @@
 #include "BuiltinNames.h"
 #include "BytecodeCacheError.h"
 #include "BytecodeLivenessAnalysis.h"
+#include "Identifiers.h"
 #include "JSCBytecodeCacheVersion.h"
 #include "JSCInlines.h"
 #include "JSCellButterfly.h"
@@ -783,11 +784,11 @@ public:
             SymbolImpl* symbol;
             VM& vm = decoder.vm();
             if (m_isRegistered) {
-                String str(buffer);
+                Ref key = StringImpl::create(buffer);
                 if (m_isPrivate)
-                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::privateSymbolForKey(*str.impl()).leakRef());
+                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::privateSymbolForKey(key.get()).leakRef());
                 else
-                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::symbolForKey(*str.impl()).leakRef());
+                    symbol = static_cast<SymbolImpl*>(&SymbolRegistry::symbolForKey(key.get()).leakRef());
             } else if (m_isWellKnownSymbol)
                 symbol = BuiltinNames::singleton().lookUpWellKnownSymbol(buffer);
             else
@@ -805,7 +806,7 @@ public:
         if (!m_length) {
             if (m_isSymbol)
                 return &SymbolImpl::createNullSymbol().leakRef();
-            return RefPtr { emptyAtom().impl() }.leakRef();
+            return RefPtr { Identifiers::emptyIdentifier().impl() }.leakRef();
         }
 
         return m_is8Bit ? create(span8()) : create(span16());

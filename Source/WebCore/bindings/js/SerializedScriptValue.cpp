@@ -495,7 +495,7 @@ Ref<SerializedScriptValue> SerializedScriptValue::createFromWireBytes(Vector<uin
 
 class CloneSerializer;
 #if ASSERT_ENABLED
-static void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>& result, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>&, const Vector<AtomString>* sharedStrings);
+static void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>& result, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>&, const Vector<RefPtr<AtomStringImpl>>* sharedStrings);
 #endif
 
 class CloneSerializer : public JSC::CloneSerializerBase<CloneSerializer> {
@@ -590,7 +590,7 @@ public:
 #endif
         Vector<URLKeepingBlobAlive>& blobHandles, Vector<uint8_t>& out, SerializationContext context, ArrayBufferContentsArray& sharedBuffers,
         SerializationForStorage forStorage,
-        Vector<FileSystemHandleKeepAlive>& fileSystemHandleKeepAlives, Vector<AtomString>* sharedStrings)
+        Vector<FileSystemHandleKeepAlive>& fileSystemHandleKeepAlives, Vector<RefPtr<AtomStringImpl>>* sharedStrings)
     {
 #if ASSERT_ENABLED
         auto& vm = lexicalGlobalObject->vm();
@@ -1895,7 +1895,7 @@ public:
         , Vector<std::unique_ptr<MediaStreamTrackHandle::DataHolder>>&& detachedMediaStreamTrackHandles
 #endif
         , uint64_t exposedMessagePortCount
-        , const Vector<AtomString>* sharedStrings
+        , const Vector<RefPtr<AtomStringImpl>>* sharedStrings
         )
     {
         ASSERT_WITH_SECURITY_IMPLICATION(!isInAuxiliaryProcess() || isInWebProcess()); // NOLINT
@@ -2083,7 +2083,7 @@ private:
         , Vector<std::unique_ptr<MediaStreamTrackDataHolder>>&& detachedMediaStreamTracks = { }
         , Vector<std::unique_ptr<MediaStreamTrackHandle::DataHolder>>&& detachedMediaStreamTrackHandles = { }
 #endif
-        , const Vector<AtomString>* sharedStrings = nullptr
+        , const Vector<RefPtr<AtomStringImpl>>* sharedStrings = nullptr
         )
         : JSC::CloneDeserializerBase<CloneDeserializer>(lexicalGlobalObject, globalObject, buffer.span(), { arrayBufferContents, sharedBuffers
 #if ENABLE(WEBASSEMBLY)
@@ -3725,13 +3725,13 @@ private:
     }
 
 #if ASSERT_ENABLED
-    friend void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>&, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray&, Vector<Ref<MessagePort>>&, const Vector<AtomString>*);
+    friend void validateSerializedResult(CloneSerializer&, SerializationReturnCode, Vector<uint8_t>&, JSGlobalObject*, Vector<Ref<MessagePort>>&, ArrayBufferContentsArray&, ArrayBufferContentsArray&, Vector<Ref<MessagePort>>&, const Vector<RefPtr<AtomStringImpl>>*);
 #endif
 };
 static_assert(JSC::StructuredCloneDeserializerHandler<CloneDeserializer>);
 
 #if ASSERT_ENABLED
-void validateSerializedResult(CloneSerializer& serializer, SerializationReturnCode code, Vector<uint8_t>& result, JSGlobalObject* lexicalGlobalObject, Vector<Ref<MessagePort>>& messagePorts, ArrayBufferContentsArray& arrayBufferContentsArray, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>& inMemoryMessagePorts, const Vector<AtomString>* sharedStrings)
+void validateSerializedResult(CloneSerializer& serializer, SerializationReturnCode code, Vector<uint8_t>& result, JSGlobalObject* lexicalGlobalObject, Vector<Ref<MessagePort>>& messagePorts, ArrayBufferContentsArray& arrayBufferContentsArray, ArrayBufferContentsArray& sharedBuffers, Vector<Ref<MessagePort>>& inMemoryMessagePorts, const Vector<RefPtr<AtomStringImpl>>* sharedStrings)
 {
     if (!JSC::Options::validateSerializedValue())
         return;
@@ -4004,7 +4004,7 @@ size_t SerializedScriptValue::computeMemoryCost() const
     size_t cost = m_internals->data.size();
 
     for (auto& string : m_internals->sharedStrings)
-        cost += string.string().sizeInBytes();
+        cost += string->sizeInBytes();
 
     if (m_internals->arrayBufferContentsArray) {
         for (auto& content : *m_internals->arrayBufferContentsArray)
@@ -4347,7 +4347,7 @@ ExceptionOr<Ref<SerializedScriptValue>> SerializedScriptValue::create(JSGlobalOb
 #endif
 
     Vector<FileSystemHandleKeepAlive> fileSystemHandleKeepAlives;
-    Vector<AtomString> sharedStrings;
+    Vector<RefPtr<AtomStringImpl>> sharedStrings;
     auto exposedMessagePortsCount = messagePorts.size();
     auto code = CloneSerializer::serialize(&lexicalGlobalObject, value, messagePorts, arrayBuffers, imageBitmaps,
 #if ENABLE(OFFSCREEN_CANVAS_IN_WORKERS)

@@ -63,7 +63,7 @@ public:
 
 private:
     bool validateBuiltinSetNames() const;
-    bool validateImportForBuiltinSetNames(const Wasm::Import&, StringImpl* importModuleName, const Wasm::ModuleInformation&) const;
+    bool validateImportForBuiltinSetNames(const Wasm::Import&, const Wasm::ModuleInformation&) const;
 
     std::optional<RefPtr<StringImpl>> m_importedStringConstants;
     Vector<RefPtr<StringImpl>> m_qualifiedBuiltinSetNames;

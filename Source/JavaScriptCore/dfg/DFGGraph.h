@@ -48,7 +48,6 @@
 #include <wtf/StackCheck.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
-#include <wtf/text/AtomStringHash.h>
 #include <wtf/text/UTF8CStringView.h>
 
 namespace WTF {
@@ -1665,7 +1664,7 @@ public:
     HashMap<unsigned, BytecodeIndex> m_entrypointIndexToCatchBytecodeIndex;
     Vector<CatchEntrypointData> m_catchEntrypoints;
 
-    HashSet<AtomString> m_localStrings;
+    HashSet<RefPtr<AtomStringImpl>> m_localStrings;
 
     Vector<LinkerIR::Value> m_constantPool;
     HashMap<LinkerIR::Value, LinkerIR::Constant, LinkerIR::ValueHash, LinkerIR::ValueTraits> m_constantPoolMap;

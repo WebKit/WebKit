@@ -336,7 +336,7 @@ void TestAPI::staticIdentifiers()
 #undef CHECK_PRIVATE_NAME
 
     check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), "$vm"_si) == JSC::Identifiers::dollarVMPrivateName().impl(), "@$vm finds Identifiers::dollarVMPrivateName()");
-    check(static_cast<const void*>(&JSC::Identifiers::lengthAtom().string()) == static_cast<const void*>(&WTF::AtomStrings::lengthAtom()), "Identifiers::lengthAtom() views WTF::AtomStrings::lengthAtom()");
+    check(static_cast<const void*>(&JSC::Identifiers::lengthAtom()) == static_cast<const void*>(&WTF::StaticAtomStrings::lengthAtom()), "Identifiers::lengthAtom() views WTF::StaticAtomStrings::lengthAtom()");
     check("length"_atom.get() == JSC::Identifiers::lengthAtom().impl(), "\"length\" atomizes to the static atom");
     check(JSC::Identifiers::emptyIdentifier().isEmpty() && !JSC::Identifiers::emptyIdentifier().isNull(), "emptyIdentifier() is empty");
     check(JSC::Identifiers::nullIdentifier().isNull(), "nullIdentifier() is null");

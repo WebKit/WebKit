@@ -80,7 +80,7 @@ private:
     OpaqueJSScript(VM& vm, const SourceOrigin& sourceOrigin, String&& filename, int startingLineNumber, const String& source)
         : SourceProvider(sourceOrigin, WTF::move(filename), String(), SourceTaintedOrigin::Untainted, TextPosition(OrdinalNumber::fromOneBasedInt(startingLineNumber), OrdinalNumber()), SourceProviderSourceType::Program)
         , m_vm(vm)
-        , m_source(source.isNull() ? *StringImpl::empty() : *source.impl())
+        , m_source(source.isNull() ? *StringImpl::emptySingleton() : *source.impl())
     {
     }
 

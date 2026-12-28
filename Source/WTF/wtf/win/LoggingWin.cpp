@@ -41,12 +41,12 @@ RefPtr<StringImpl> logLevelString()
     static constexpr const char* loggingEnvironmentVariable = "WTFLogging";
     DWORD length = GetEnvironmentVariableA(loggingEnvironmentVariable, 0, 0);
     if (!length)
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
 
     Vector<char> buffer(length);
 
     if (!GetEnvironmentVariableA(loggingEnvironmentVariable, buffer.mutableSpan().data(), length))
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
 
     return StringImpl::fromLatin1(buffer.span().data());
 #else

@@ -333,7 +333,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncCompile, (JSGlobalObject* globalObject, 
             return throwVMTypeError(globalObject, scope, "Cannot supply flags when constructing one RegExp from another."_s);
         regExp = regExpObject->regExp();
     } else {
-        RefPtr<StringImpl> pattern = arg0.isUndefined() ? RefPtr { StringImpl::empty() } : arg0.toWTFString(globalObject);
+        RefPtr<StringImpl> pattern = arg0.isUndefined() ? RefPtr { StringImpl::emptySingleton() } : arg0.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
         auto flags = arg1.isUndefined() ? std::make_optional(OptionSet<Yarr::Flags> { }) : Yarr::parseFlags(arg1.toWTFString(globalObject));
@@ -844,7 +844,7 @@ static NEVER_INLINE JSArray* tryAddToRegExpSplitCache(JSGlobalObject* globalObje
 
                 DeferGC defer(vm);
                 string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
-                    return jsString(vm, identifier.string().impl());
+                    return jsString(vm, identifier.impl());
                 });
             }
         } else {
@@ -1411,7 +1411,7 @@ static inline RefPtr<StringImpl> getSubstitution(JSGlobalObject* globalObject, S
                 size_t groupNameEndIndex = find(replacement, '>', groupNameStartIndex);
                 if (groupNameEndIndex != notFound) {
                     RefPtr<StringImpl> groupName = substring(replacement, groupNameStartIndex, groupNameEndIndex - groupNameStartIndex);
-                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, String { groupName.get() }));
+                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, groupName.get()));
                     RETURN_IF_EXCEPTION(scope, nullptr);
                     if (!capture.isUndefined()) {
                         RefPtr<StringImpl> captureString = capture.toWTFString(globalObject);

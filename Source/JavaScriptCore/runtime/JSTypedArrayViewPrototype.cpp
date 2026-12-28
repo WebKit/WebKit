@@ -215,7 +215,7 @@ void JSTypedArrayViewPrototype::finishCreation(VM& vm, JSGlobalObject* globalObj
     GetterSetter* toStringTagAccessor = GetterSetter::create(vm, globalObject, toStringTagFunction, nullptr);
     putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::toStringTagSymbol(), toStringTagAccessor, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly | PropertyAttribute::Accessor);
 
-    JSFunction* valuesFunction = JSFunction::create(vm, globalObject, 0, Identifiers::valuesAtom().string(), typedArrayViewProtoFuncValues, ImplementationVisibility::Public, TypedArrayValuesIntrinsic);
+    JSFunction* valuesFunction = JSFunction::create(vm, globalObject, 0, Identifiers::valuesAtom().impl(), typedArrayViewProtoFuncValues, ImplementationVisibility::Public, TypedArrayValuesIntrinsic);
 
     putDirectWithoutTransition(vm, Identifiers::valuesAtom(), valuesFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), valuesFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));

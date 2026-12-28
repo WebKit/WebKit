@@ -84,7 +84,7 @@ public:
 protected:
     ScriptFunctionCallHandler m_callHandler;
     JSC::Strong<JSC::JSObject> m_thisObject;
-    RefPtr<StringImpl> m_name;
+    const RefPtr<StringImpl> m_name;
 };
 
 } // namespace Inspector

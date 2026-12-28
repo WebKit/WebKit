@@ -253,7 +253,7 @@ public:
 protected:
     StringSourceProvider(const String& source, const SourceOrigin& sourceOrigin, SourceTaintedness taintedness, String&& sourceURL, const TextPosition& startPosition, SourceProviderSourceType sourceType)
         : SourceProvider(sourceOrigin, WTF::move(sourceURL), String(), taintedness, startPosition, sourceType)
-        , m_source(source.isNull() ? *StringImpl::empty() : *source.impl())
+        , m_source(source.isNull() ? *StringImpl::emptySingleton() : *source.impl())
     {
     }
 

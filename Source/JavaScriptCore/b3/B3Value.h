@@ -951,7 +951,7 @@ private:
     NO_RETURN_DUE_TO_CRASH static void badKind(Kind, unsigned);
 
 #if ASSERT_ENABLED
-    RefPtr<StringImpl> m_compilerConstructionSite { StringImpl::empty() };
+    RefPtr<StringImpl> m_compilerConstructionSite { StringImpl::emptySingleton() };
 
 public:
     static RefPtr<StringImpl> generateCompilerConstructionSite();

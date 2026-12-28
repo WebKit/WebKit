@@ -120,7 +120,7 @@ std::expected<JSValue, NakedPtr<Exception>> ScriptFunctionCall::call()
         return { };
     };
 
-    JSValue function = thisObject->get(m_globalObject, Identifier::fromString(vm, String { m_name.get() }));
+    JSValue function = thisObject->get(m_globalObject, Identifier::fromString(vm, m_name.get()));
     Exception* exception = scope.exception();
     if (exception) [[unlikely]] {
         scope.clearException();

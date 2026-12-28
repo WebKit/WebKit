@@ -118,7 +118,7 @@ StringImpl* SelectionData::urlLabel() const
     if (hasURL())
         return url().string();
 
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 void SelectionData::clearAllExceptFilenames()

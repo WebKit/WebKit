@@ -146,7 +146,7 @@ static int runWGSL(const CommandLine& options)
         return EXIT_FAILURE;
     }
 
-    RefPtr<StringImpl> source = StringImpl::empty();
+    RefPtr<StringImpl> source = StringImpl::emptySingleton();
     if (readResult.has_value())
         source = StringImpl::fromUTF8WithLatin1Fallback(borrow(*readResult)->span());
 

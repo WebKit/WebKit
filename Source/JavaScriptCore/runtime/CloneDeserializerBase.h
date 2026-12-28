@@ -56,7 +56,7 @@
 #include <JavaScriptCore/YarrFlags.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
-#include <wtf/text/AtomString.h>
+#include <wtf/text/AtomStringImpl.h>
 #include <wtf/text/WTFString.h>
 
 #if ENABLE(WEBASSEMBLY)
@@ -275,7 +275,7 @@ protected:
             if (span.size() < length)
                 return false;
             if (shouldAtomize == ShouldAtomize::Yes)
-                str = AtomString(byteCast<Latin1Character>(consumeSpan(span, length)));
+                str = AtomStringImpl::add(byteCast<Latin1Character>(consumeSpan(span, length)));
             else
                 str = String(byteCast<Latin1Character>(consumeSpan(span, length)));
             return true;
@@ -287,7 +287,7 @@ protected:
 
         auto stringSpan = consumeSpan(span, size);
         if (shouldAtomize == ShouldAtomize::Yes)
-            str = AtomString(spanReinterpretCast<const char16_t>(stringSpan));
+            str = AtomStringImpl::add(spanReinterpretCast<const char16_t>(stringSpan));
         else
             str = String(spanReinterpretCast<const char16_t>(stringSpan));
         return true;
@@ -326,7 +326,7 @@ protected:
                 fail();
                 return false;
             }
-            m_constantPool.append(String { m_sideChannels.sharedStrings->at(m_constantPool.size()).string() });
+            m_constantPool.append(String { m_sideChannels.sharedStrings->at(m_constantPool.size()).get() });
             cachedString = CachedStringRef(&m_constantPool, m_constantPool.size() - 1);
             return true;
         }
@@ -937,7 +937,7 @@ protected:
             return VisitNamedMemberResult::Break;
         }
 
-        Identifier identifier = Identifier::fromString(vm, cachedString->string());
+        Identifier identifier = Identifier::fromString(vm, cachedString->string().impl());
         if constexpr (endState == WalkerState::ArrayEndVisitNamedMember)
             RELEASE_ASSERT(identifier != Identifiers::lengthAtom());
 

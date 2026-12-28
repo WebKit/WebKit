@@ -601,7 +601,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertySymbols(JSGlobalObject* globa
             continue;
 
         // Authored private properties are indistinguishable from internal private properties except for their use of the `#` prefix.
-        if (!propertyName.string().startsWith('#'))
+        if (!propertyName.string()->startsWith('#'))
             continue;
 
         result->putDirectIndex(globalObject, index++, Symbol::create(vm, *static_cast<SymbolImpl*>(propertyName.impl())));
@@ -667,7 +667,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
             RETURN_IF_EXCEPTION(scope, void());
 
             JSObject* descriptor = constructEmptyObject(globalObject);
-            descriptor->putDirect(vm, nameIdentifier, jsString(vm, memberIdentifier.string().impl()));
+            descriptor->putDirect(vm, nameIdentifier, jsString(vm, memberIdentifier.impl()));
             if (entry.isMethod())
                 descriptor->putDirect(vm, valueIdentifier, memberValue);
             else {

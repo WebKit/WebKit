@@ -26,6 +26,7 @@
 #include "config.h"
 #include "SmallStrings.h"
 
+#include "Identifiers.h"
 #include "JSCJSValueInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomStrings.h>
@@ -51,14 +52,14 @@ void SmallStrings::initializeCommonStrings(VM& vm)
 
     for (unsigned i = 0; i < singleCharacterStringCount; ++i) {
         ASSERT(!m_singleCharacterStrings[i]);
-        m_singleCharacterStrings[i] = JSString::createHasOtherOwner(vm, *WTF::AtomStrings::singleCharacterAtom(i).impl());
+        m_singleCharacterStrings[i] = JSString::createHasOtherOwner(vm, *WTF::StaticAtomStrings::singleCharacterAtom(i).get());
         ASSERT(m_needsToBeVisited);
     }
 
-#define JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE(name, atomName) initialize(&vm, m_##name, *WTF::AtomStrings::atomName##Atom().impl());
+#define JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE(name, atomName) initialize(&vm, m_##name, *Identifiers::atomName##Atom().impl());
     JSC_COMMON_STRINGS_EACH_NAME(JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE)
 #undef JSC_COMMON_STRINGS_ATTRIBUTE_INITIALIZE
-#define JSC_OTHER_SMALL_STRINGS_INITIALIZE(name, atomName) initialize(&vm, m_##name, *WTF::AtomStrings::atomName##Atom().impl());
+#define JSC_OTHER_SMALL_STRINGS_INITIALIZE(name, atomName) initialize(&vm, m_##name, *Identifiers::atomName##Atom().impl());
     JSC_OTHER_SMALL_STRINGS_EACH_NAME(JSC_OTHER_SMALL_STRINGS_INITIALIZE)
 #undef JSC_OTHER_SMALL_STRINGS_INITIALIZE
 
@@ -104,15 +105,15 @@ SmallStrings::~SmallStrings() = default;
 
 Ref<AtomStringImpl> SmallStrings::singleCharacterStringRep(unsigned char character)
 {
-    return *WTF::AtomStrings::singleCharacterAtom(character).impl();
+    return *WTF::StaticAtomStrings::singleCharacterAtom(character).get();
 }
 
 AtomStringImpl* SmallStrings::existingSingleCharacterStringRep(unsigned char character)
 {
-    return WTF::AtomStrings::singleCharacterAtom(character).impl();
+    return WTF::StaticAtomStrings::singleCharacterAtom(character).get();
 }
 
-void SmallStrings::initialize(VM* vm, JSString*& string, AtomStringImpl& value)
+void SmallStrings::initialize(VM* vm, JSString*& string, StringImpl& value)
 {
     string = JSString::createHasOtherOwner(*vm, value);
     ASSERT(m_needsToBeVisited);

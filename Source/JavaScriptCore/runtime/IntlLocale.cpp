@@ -241,7 +241,7 @@ RefPtr<StringImpl> IntlLocale::keywordValue(ASCIILiteral key, bool isBoolean) co
         return nullptr;
     auto result = StringImpl::fromLatin1(value);
     if (equal(result, "true"_s))
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
     return result;
 }
 
@@ -731,7 +731,7 @@ StringImpl* IntlLocale::variants()
             }
             m_variants = builder.releaseStringImpl();
         } else
-            m_variants = StringImpl::empty();
+            m_variants = StringImpl::emptySingleton();
     }
     return m_variants.get();
 }

@@ -61,7 +61,7 @@ String CSSFontPaletteValuesRule::fontFamily() const
 String CSSFontPaletteValuesRule::basePalette() const
 {
     if (!m_fontPaletteValuesRule->basePalette())
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
 
     switch (m_fontPaletteValuesRule->basePalette()->type) {
     case FontPaletteIndex::Type::Light:

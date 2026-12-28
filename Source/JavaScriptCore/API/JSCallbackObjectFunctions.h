@@ -600,7 +600,7 @@ void JSCallbackObject<Parent>::getOwnSpecialPropertyNames(JSObject* object, JSGl
             StringImpl* name = key.get();
             if (entry->getProperty && (mode == DontEnumPropertiesMode::Include || !(entry->attributes & kJSPropertyAttributeDontEnum))) {
                 ASSERT(!name->isSymbol());
-                propertyNames.add(Identifier::fromString(vm, String(name)));
+                propertyNames.add(Identifier::fromString(vm, name));
             }
         }
         
@@ -608,7 +608,7 @@ void JSCallbackObject<Parent>::getOwnSpecialPropertyNames(JSObject* object, JSGl
             StringImpl* name = key.get();
             if (mode == DontEnumPropertiesMode::Include || !(entry->attributes & kJSPropertyAttributeDontEnum)) {
                 ASSERT(!name->isSymbol());
-                propertyNames.add(Identifier::fromString(vm, String(name)));
+                propertyNames.add(Identifier::fromString(vm, name));
             }
         }
     }

@@ -95,7 +95,7 @@ private:
     {
     }
 
-    RefPtr<StringImpl> m_string;
+    const RefPtr<StringImpl> m_string;
 
     // This will be initialized on demand when characters() is called if the string needs up-conversion.
     std::atomic<char16_t*> m_characters;

@@ -434,7 +434,7 @@ bool ScriptElement::requestModuleScript(const String& sourceText, const TextPosi
         m_isExternalScript = true;
         AtomString integrity = element->attributeWithoutSynchronization(HTMLNames::integrityAttr);
         if (integrity.isNull())
-            integrity = AtomString { protect(document->globalObject()->importMap())->integrityForURL(moduleScriptRootURL) };
+            integrity = AtomString { String { protect(document->globalObject()->importMap())->integrityForURL(moduleScriptRootURL) } };
         Ref script = LoadableModuleScript::create(LoadableModuleScript::IsInline::No, nonce, integrity, referrerPolicy(), fetchPriority(), crossOriginMode,
             scriptCharset(), element->localName(), element->isInUserAgentShadowTree());
 

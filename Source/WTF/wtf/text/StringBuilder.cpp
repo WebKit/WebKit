@@ -59,7 +59,7 @@ void StringBuilder::reifyString() const
 
     // Check for empty.
     if (!m_length) {
-        m_string = StringImpl::empty();
+        m_string = StringImpl::emptySingleton();
         return;
     }
 

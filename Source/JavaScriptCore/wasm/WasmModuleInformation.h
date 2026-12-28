@@ -39,6 +39,7 @@
 
 namespace JSC {
 
+class WebAssemblyBuiltin;
 class WebAssemblyCompileOptions;
 
 namespace Wasm {
@@ -206,6 +207,7 @@ struct ModuleInformation final : public ThreadSafeRefCounted<ModuleInformation> 
     void applyCompileOptions(const WebAssemblyCompileOptions&);
     bool importedStringConstantsEquals(StringImpl* moduleName) const { return m_importedStringConstants && equal(m_importedStringConstants->get(), moduleName); }
     bool builtinSetsInclude(StringImpl* moduleName) const { return m_qualifiedBuiltinSetNames.containsIf([&](auto& name) { return equal(name.get(), moduleName); }); }
+    const WebAssemblyBuiltin* findEnabledBuiltin(const Import&) const;
 
     // nameSection is read from compiler threads (lock-free via atomic pointer)
     // and written from the main thread when the custom "name" section is parsed.

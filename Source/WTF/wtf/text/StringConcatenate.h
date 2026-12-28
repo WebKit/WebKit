@@ -219,7 +219,15 @@ private:
 template<> class StringTypeAdapter<AtomStringImpl*> : public StringTypeAdapter<StringImpl*> {
 public:
     StringTypeAdapter(AtomStringImpl* string)
-        : StringTypeAdapter<StringImpl*> { static_cast<StringImpl*>(string) }
+        : StringTypeAdapter<StringImpl*> { string }
+    {
+    }
+};
+
+template<> class StringTypeAdapter<UniquedStringImpl*> : public StringTypeAdapter<StringImpl*> {
+public:
+    StringTypeAdapter(UniquedStringImpl* string)
+        : StringTypeAdapter<StringImpl*> { string }
     {
     }
 };

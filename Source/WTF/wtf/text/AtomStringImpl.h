@@ -61,7 +61,12 @@ public:
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> fromUTF8(const char*);
 
 #if USE(CF)
+    // Null CFStringRef results in a null RefPtr.
     WTF_EXPORT_PRIVATE static RefPtr<AtomStringImpl> add(CFStringRef);
+#endif
+#ifdef __OBJC__
+    // Null NSString results in a null RefPtr.
+    static RefPtr<AtomStringImpl> add(NSString *string) { return add((__bridge CFStringRef)string); }
 #endif
 
 #if ASSERT_ENABLED
@@ -203,7 +208,7 @@ inline ASCIILiteral::operator RefPtr<AtomStringImpl>() const
     if (isNull())
         return nullptr;
     if (!length())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
     return AtomStringImpl::add(*this);
 }
 

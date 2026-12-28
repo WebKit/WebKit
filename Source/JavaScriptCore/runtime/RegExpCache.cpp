@@ -104,7 +104,7 @@ RegExp* RegExpCache::lookupOrCreate(VM& vm, StringImpl* patternString, OptionSet
 
 RegExp* RegExpCache::ensureEmptyRegExpSlow(VM& vm)
 {
-    RegExp* regExp = RegExp::create(vm, protect(StringImpl::empty()), { });
+    RegExp* regExp = RegExp::create(vm, protect(StringImpl::emptySingleton()), { });
     m_emptyRegExp = regExp;
     return regExp;
 }

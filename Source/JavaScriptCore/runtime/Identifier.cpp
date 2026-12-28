@@ -33,10 +33,10 @@ Ref<AtomStringImpl> Identifier::add8(std::span<const char16_t> s)
         char16_t c = s.front();
         ASSERT(isLatin1(c));
         if (canUseSingleCharacterString(c))
-            return *WTF::AtomStrings::singleCharacterAtom(static_cast<Latin1Character>(c)).impl();
+            return *WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(c)).get();
     }
     if (s.empty())
-        return *static_cast<AtomStringImpl*>(StringImpl::empty());
+        return *static_cast<AtomStringImpl*>(StringImpl::emptySingleton());
     return AtomStringImpl::add(s).releaseNonNull();
 }
 

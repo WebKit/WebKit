@@ -419,7 +419,7 @@ static StringImpl* stringForQuoteCharacter(char16_t character)
         }
     }
     ASSERT_NOT_REACHED();
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 static inline StringImpl* quotationMarkString()

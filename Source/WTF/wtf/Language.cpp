@@ -107,7 +107,7 @@ RefPtr<StringImpl> defaultLanguage(ShouldMinimizeLanguages shouldMinimizeLanguag
     }
 
     LOG(Language, "defaultLanguage() is returning the empty string.");
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 // This returns a reference to a Vector<String> protected by languagesLock.

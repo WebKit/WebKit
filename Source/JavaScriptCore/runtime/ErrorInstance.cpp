@@ -299,7 +299,7 @@ RefPtr<StringImpl> ErrorInstance::tryGetMessageForDebugging()
 
     if (JSString* string = dynamicDowncast<JSString>(messageValue))
         return RefPtr<StringImpl> { string->tryGetValue() };
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 static bool hasUnmarkedFrame(VM& vm, const Vector<StackFrame>& frames)

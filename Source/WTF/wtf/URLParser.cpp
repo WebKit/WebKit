@@ -2962,7 +2962,7 @@ std::optional<KeyValuePair<RefPtr<StringImpl>, RefPtr<StringImpl>>> URLParser::p
     if (equalIndex == notFound) {
         auto name = formURLDecode(makeStringByReplacingAll(bytes, '+', ' '));
         if (name)
-            return { { WTF::move(*name), StringImpl::empty() } };
+            return { { WTF::move(*name), StringImpl::emptySingleton() } };
     } else {
         auto name = formURLDecode(makeStringByReplacingAll(bytes.left(equalIndex), '+', ' '));
         auto value = formURLDecode(makeStringByReplacingAll(bytes.substring(equalIndex + 1), '+', ' '));

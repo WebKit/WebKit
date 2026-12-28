@@ -65,7 +65,7 @@ static Vector<RefPtr<StringImpl>> sampleStrings()
 {
     return {
         nullptr,
-        StringImpl::empty(),
+        StringImpl::emptySingleton(),
         "Hello, World"_s,
         StringImpl::fromLatin1("Caf\xE9 cr\xE8me \xC9t\xE9"),
         u"Строка Hello é World"_str.releaseImpl(),
@@ -590,7 +590,7 @@ TEST(WTF_StringImplFunctions, Equality)
 
     // Nullity is respected.
     RefPtr<StringImpl> null;
-    RefPtr<StringImpl> empty = StringImpl::empty();
+    RefPtr<StringImpl> empty = StringImpl::emptySingleton();
     EXPECT_FALSE(equal(null, empty));
     EXPECT_TRUE(equal(null, RefPtr<StringImpl> { }));
     EXPECT_TRUE(equalIgnoringNullity(null, empty));
@@ -806,7 +806,7 @@ TEST(WTF_StringImplFunctions, ASCIILiteralConversions)
 TEST(WTF_StringImplFunctions, Joining)
 {
     RefPtr<StringImpl> sixteenBit = u"é"_str.releaseImpl();
-    Vector<RefPtr<StringImpl>> pieces { "a"_si, nullptr, sixteenBit, StringImpl::empty(), "z"_si };
+    Vector<RefPtr<StringImpl>> pieces { "a"_si, nullptr, sixteenBit, StringImpl::emptySingleton(), "z"_si };
     expectString(u"a, , \x00E9, , z"sv, makeStringByJoining(pieces.span(), ", "_si.get()));
     expectString(u"a\x00E9z"sv, makeStringByJoining(pieces.span(), nullptr));
     expectString(u""sv, makeStringByJoining(std::span<const RefPtr<StringImpl>> { }, ","_si.get()));
@@ -1018,7 +1018,7 @@ TEST(WTF_StringImplFunctions, ContentEquals)
     RefPtr<StringImpl> null;
     EXPECT_TRUE(contentEquals(a1, a2));
     EXPECT_FALSE(contentEquals(a1, b));
-    EXPECT_FALSE(contentEquals(null, RefPtr<StringImpl> { StringImpl::empty() }));
+    EXPECT_FALSE(contentEquals(null, RefPtr<StringImpl> { StringImpl::emptySingleton() }));
     EXPECT_TRUE(contentEquals(null, RefPtr<StringImpl> { }));
     EXPECT_TRUE(contentEquals(a1.get(), a2.get()));
     EXPECT_TRUE(contentEquals(Ref { *a1 }, Ref { *a2 }));
@@ -1093,7 +1093,7 @@ TEST(WTF_StringImplFunctions, GTestComparesStringContents)
     EXPECT_EQ(a1, StringView { "a"_s });
     EXPECT_NE(a1, "b"_s);
     EXPECT_NE(a1, RefPtr<StringImpl> { });
-    EXPECT_NE(RefPtr<StringImpl> { StringImpl::empty() }, RefPtr<StringImpl> { });
+    EXPECT_NE(RefPtr<StringImpl> { StringImpl::emptySingleton() }, RefPtr<StringImpl> { });
     EXPECT_EQ((Vector<RefPtr<StringImpl>> { a1, nullptr }), (Vector<RefPtr<StringImpl>> { a2, nullptr }));
     EXPECT_NE((Vector<RefPtr<StringImpl>> { a1 }), (Vector<RefPtr<StringImpl>> { a2, nullptr }));
     // Raw pointers keep comparing by identity.

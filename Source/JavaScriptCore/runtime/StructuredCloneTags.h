@@ -31,7 +31,7 @@
 #include <JavaScriptCore/TypedArrayType.h>
 #include <wtf/PrintStream.h>
 #include <wtf/text/ASCIILiteral.h>
-#include <wtf/text/AtomString.h>
+#include <wtf/text/AtomStringImpl.h>
 #include <wtf/text/StringCommon.h>
 
 namespace JSC {
@@ -386,7 +386,7 @@ struct CloneSerializationSideChannels {
     WasmModuleArray wasmModules;
     WasmMemoryHandleArray wasmMemoryHandles;
 #endif
-    Vector<AtomString> sharedStrings;
+    Vector<RefPtr<AtomStringImpl>> sharedStrings;
 };
 
 // Caller-owned side arrays threaded through the deserializer. Unlike the serializer's, these
@@ -399,7 +399,7 @@ struct CloneDeserializationSideChannels {
     const WasmModuleArray* wasmModules { nullptr };
     const WasmMemoryHandleArray* wasmMemoryHandles { nullptr };
 #endif
-    const Vector<AtomString>* sharedStrings { nullptr };
+    const Vector<RefPtr<AtomStringImpl>>* sharedStrings { nullptr };
 };
 
 enum class SerializationReturnCode {

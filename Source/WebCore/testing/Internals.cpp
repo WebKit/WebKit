@@ -9436,7 +9436,7 @@ JSC::JSValue Internals::dumpJSNodeStatistics()
     };
     result->putDirect(vm, JSC::Identifiers::nodesAtom(), makeEntry(totals));
     for (auto& [key, entry] : borrow(stats))
-        result->putDirect(vm, JSC::Identifier::fromString(vm, key), makeEntry(entry));
+        result->putDirect(vm, JSC::Identifier::fromString(vm, key.impl()), makeEntry(entry));
 
     return result;
 }

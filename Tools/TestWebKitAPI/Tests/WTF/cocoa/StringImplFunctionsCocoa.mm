@@ -44,7 +44,7 @@ TEST(WTF_StringImplFunctions, CreateNSString)
     };
     Expectation expectations[] {
         { nullptr, @"", nil, nil },
-        { StringImpl::empty(), @"", nil, @"" },
+        { StringImpl::emptySingleton(), @"", nil, @"" },
         { "ASCII"_s, @"ASCII", @"ASCII", @"ASCII" },
         { StringImpl::fromLatin1("caf\xE9"), @"café", @"café", @"café" },
         { u"Строка"_str.releaseImpl(), @"Строка", @"Строка", @"Строка" },
@@ -68,8 +68,8 @@ TEST(WTF_StringImplFunctions, CreateNSString)
     EXPECT_NOT_NULL(createNSString(null).get());
     EXPECT_EQ(0u, [createNSString(null).get() length]);
     EXPECT_NULL(nsStringNilIfNull(null).get());
-    EXPECT_NULL(nsStringNilIfEmpty(RefPtr<StringImpl> { StringImpl::empty() }).get());
-    EXPECT_NOT_NULL(nsStringNilIfNull(RefPtr<StringImpl> { StringImpl::empty() }).get());
+    EXPECT_NULL(nsStringNilIfEmpty(RefPtr<StringImpl> { StringImpl::emptySingleton() }).get());
+    EXPECT_NOT_NULL(nsStringNilIfNull(RefPtr<StringImpl> { StringImpl::emptySingleton() }).get());
 }
 
 TEST(WTF_StringImplFunctions, CreateFromNSString)

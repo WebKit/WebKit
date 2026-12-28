@@ -55,7 +55,7 @@ RuntimeMethod::RuntimeMethod(VM& vm, Structure* structure, Method* method)
 
 void RuntimeMethod::finishCreation(VM& vm, const String& ident)
 {
-    Base::finishCreation(vm, 0, ident);
+    Base::finishCreation(vm, 0, ident.impl());
     ASSERT(inherits(info()));
 }
 

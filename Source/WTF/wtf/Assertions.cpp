@@ -109,7 +109,7 @@ ALLOW_NONLITERAL_FORMAT_BEGIN
 
     if (!result) {
         va_end(argsCopy);
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
     }
     if (result < 0) {
         va_end(argsCopy);

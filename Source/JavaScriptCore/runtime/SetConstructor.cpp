@@ -38,7 +38,7 @@ const ClassInfo SetConstructor::s_info = { "Function"_s, &Base::s_info, nullptr,
 
 void SetConstructor::finishCreation(VM& vm, SetPrototype* setPrototype)
 {
-    Base::finishCreation(vm, 0, Identifiers::SetAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 0, Identifiers::SetAtom().impl(), PropertyAdditionMode::WithoutStructureTransition);
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), setPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     JSGlobalObject* globalObject = setPrototype->realm();
     GetterSetter* speciesGetterSetter = GetterSetter::create(vm, globalObject, JSFunction::create(vm, globalObject, 0, "get [Symbol.species]"_s, globalFuncSpeciesGetter, ImplementationVisibility::Public, SpeciesGetterIntrinsic), nullptr);

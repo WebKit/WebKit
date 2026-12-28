@@ -639,7 +639,7 @@ TEST(WTF, StringImplNullSymbolToAtomString)
     ASSERT_FALSE(atomic->isSymbol());
     ASSERT_TRUE(reference->isSymbol());
     ASSERT_FALSE(reference->isAtom());
-    ASSERT_EQ(atomic.get(), StringImpl::empty());
+    ASSERT_EQ(atomic.get(), StringImpl::emptySingleton());
 
     auto result2 = AtomStringImpl::lookUp(reference.ptr());
     ASSERT_TRUE(result2);
@@ -684,7 +684,7 @@ TEST(WTF, StringImplConstexprHasher)
 
 TEST(WTF, StringImplEmpty)
 {
-    ASSERT_FALSE(StringImpl::empty()->length());
+    ASSERT_FALSE(StringImpl::emptySingleton()->length());
 }
 
 static const String& neverDestroyedString()

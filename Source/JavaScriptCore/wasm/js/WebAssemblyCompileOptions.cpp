@@ -145,14 +145,14 @@ static std::optional<RefPtr<StringImpl>> validateImportedStringConstant(const Wa
  *  - the builtin set contains a builtin matching the function name, and
  *  - the builtin type does not match the import type.
  */
-bool WebAssemblyCompileOptions::validateImportForBuiltinSetNames(const Wasm::Import& import, StringImpl* importModuleName, const Wasm::ModuleInformation& moduleInfo) const
+bool WebAssemblyCompileOptions::validateImportForBuiltinSetNames(const Wasm::Import& import, const Wasm::ModuleInformation& moduleInfo) const
 {
-    if (!namesInclude(importModuleName, m_qualifiedBuiltinSetNames))
+    if (!namesInclude(import.module.get(), m_qualifiedBuiltinSetNames))
         return true;
-    const WebAssemblyBuiltinSet* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(importModuleName);
+    const WebAssemblyBuiltinSet* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module.get());
     if (!builtinSet)
         return true;
-    const WebAssemblyBuiltin* builtin = builtinSet->findBuiltin(import.field.impl());
+    const WebAssemblyBuiltin* builtin = builtinSet->findBuiltin(import.field.get());
     if (!builtin)
         return true;
     auto& builtinSig = builtin->signature();
@@ -179,12 +179,12 @@ std::optional<RefPtr<StringImpl>> WebAssemblyCompileOptions::validateBuiltinsAnd
         return StringImpl::fromLatin1("the list of builtin set names contains duplicates");
     auto moduleInfo = Ref(module.moduleInformation());
     for (const auto& import : moduleInfo.get().imports) {
-        if (m_importedStringConstants && equal(m_importedStringConstants->get(), import.module.impl())) {
+        if (m_importedStringConstants && equal(m_importedStringConstants->get(), import.module.get())) {
             auto errorMessage = validateImportedStringConstant(import, moduleInfo.get());
             if (errorMessage)
                 return errorMessage;
         } else {
-            if (!validateImportForBuiltinSetNames(import, import.module.impl(), moduleInfo.get()))
+            if (!validateImportForBuiltinSetNames(import, moduleInfo.get()))
                 return makeString("builtin import "_s, makeQualifiedName(import), " has an unexpected signature"_s).releaseImpl();
         }
     }

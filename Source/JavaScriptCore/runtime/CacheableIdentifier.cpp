@@ -34,7 +34,7 @@ namespace JSC {
 void CacheableIdentifier::dump(PrintStream& out) const
 {
     if (!m_bits) {
-        out.print(StringImpl::empty());
+        out.print(StringImpl::emptySingleton());
         return;
     }
     out.print("uid:(", uid(), ")");

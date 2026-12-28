@@ -240,7 +240,7 @@ static inline RefPtr<StringImpl> joinStrings(JSGlobalObject* globalObject, const
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     if (!joinedLength)
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
 
     std::span<OutputCharacterType> data;
     RefPtr<StringImpl> result = StringImpl::tryCreateUninitialized(joinedLength, data);

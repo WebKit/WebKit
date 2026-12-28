@@ -286,7 +286,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
                     for (unsigned i = 0; i < m_arguments->argumentCount(); ++i) {
                         RefPtr<StringImpl> descriptionHint;
                         if (i == 0 && m_messageIsFirstArgument)
-                            descriptionHint = !m_message ? RefPtr { StringImpl::empty() } : m_message;
+                            descriptionHint = !m_message ? RefPtr { StringImpl::emptySingleton() } : m_message;
 
                         auto inspectorValue = injectedScript.wrapObject(m_arguments->argumentAt(i), "console"_s, generatePreview, descriptionHint);
                         if (!inspectorValue) {

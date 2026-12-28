@@ -100,7 +100,7 @@ ObjectConstructor::ObjectConstructor(VM& vm, Structure* structure)
 
 void ObjectConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, ObjectPrototype* objectPrototype)
 {
-    Base::finishCreation(vm, 1, Identifiers::ObjectAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
+    Base::finishCreation(vm, 1, Identifiers::ObjectAtom().impl(), PropertyAdditionMode::WithoutStructureTransition);
 
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), objectPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
@@ -506,7 +506,7 @@ JSC_DEFINE_HOST_FUNCTION(objectConstructorEntries, (JSGlobalObject* globalObject
     forEachEnumerableOwnProperty(globalObject, target, PropertyNameMode::Strings, [&](VM& vm, JSGlobalObject* globalObject, const Identifier& propertyName, JSValue value) {
         auto scope = DECLARE_THROW_SCOPE(vm);
 
-        JSString* key = jsOwnedString(vm, propertyName.string().impl());
+        JSString* key = jsOwnedString(vm, propertyName.impl());
         JSArray* entry = constructArrayPair(globalObject, key, value);
         RETURN_IF_EXCEPTION(scope, void());
 
@@ -1235,7 +1235,7 @@ JSArray* ownPropertyKeys(JSGlobalObject* globalObject, JSObject* object, Propert
                     ASSERT(!identifier.isPrivateName());
                     buffer[i].set(vm, owner, Symbol::create(vm, static_cast<SymbolImpl&>(*identifier.impl())));
                 } else
-                    buffer[i].set(vm, owner, jsOwnedString(vm, identifier.string().impl()));
+                    buffer[i].set(vm, owner, jsOwnedString(vm, identifier.impl()));
             }
         };
 
@@ -1272,7 +1272,7 @@ JSArray* ownPropertyKeys(JSGlobalObject* globalObject, JSObject* object, Propert
         for (size_t i = 0; i < numProperties; i++) {
             const auto& identifier = properties[i];
             ASSERT(!identifier.isSymbol());
-            pushDirect(globalObject, keys, jsOwnedString(vm, identifier.string().impl()));
+            pushDirect(globalObject, keys, jsOwnedString(vm, identifier.impl()));
             RETURN_IF_EXCEPTION(scope, nullptr);
         }
         break;
@@ -1296,7 +1296,7 @@ JSArray* ownPropertyKeys(JSGlobalObject* globalObject, JSObject* object, Propert
                 ASSERT(!identifier.isPrivateName());
                 pushDirect(globalObject, keys, Symbol::create(vm, static_cast<SymbolImpl&>(*identifier.impl())));
             } else
-                pushDirect(globalObject, keys, jsOwnedString(vm, identifier.string().impl()));
+                pushDirect(globalObject, keys, jsOwnedString(vm, identifier.impl()));
             RETURN_IF_EXCEPTION(scope, nullptr);
         }
         break;

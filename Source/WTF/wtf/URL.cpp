@@ -1063,7 +1063,7 @@ RefPtr<StringImpl> mimeTypeFromDataURL(StringView dataURL)
     if (index == notFound) {
         // FIXME: There was an old comment here that made it sound like this should be returning text/plain.
         // But we have been returning empty string here for some time, so not changing its behavior at this time.
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
     }
     if (index == 5)
         return "text/plain"_si;

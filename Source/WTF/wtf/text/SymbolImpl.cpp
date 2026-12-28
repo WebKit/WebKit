@@ -50,7 +50,7 @@ SymbolImpl::SymbolImpl(std::span<const char16_t> characters, Ref<StringImpl>&& b
 
 SymbolImpl::SymbolImpl(Flags flags)
     : UniquedStringImpl(CreateSymbol)
-    , m_owner(StringImpl::empty())
+    , m_owner(StringImpl::emptySingleton())
     , m_hashForSymbolShiftedWithFlagCount(nextHashForSymbol())
     , m_flags(flags | s_flagIsNullSymbol)
 {

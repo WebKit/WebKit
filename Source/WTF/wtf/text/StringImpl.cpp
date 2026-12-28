@@ -186,7 +186,7 @@ template<typename CharacterType> inline Ref<StringImpl> StringImpl::createUninit
 {
     if (!length) {
         data = { };
-        return *empty();
+        return *emptySingleton();
     }
 
     return createUninitializedInternalNonEmpty(length, data);
@@ -214,7 +214,7 @@ template<typename CharacterType> inline std::expected<Ref<StringImpl>, UTF8Conve
 
     if (!length) {
         data = nullptr;
-        return Ref<StringImpl>(*empty());
+        return Ref<StringImpl>(*emptySingleton());
     }
 
     // Same as createUninitialized() except here we use fastRealloc.
@@ -262,7 +262,7 @@ std::expected<Ref<StringImpl>, UTF8ConversionError> StringImpl::tryReallocate(Re
 template<typename CharacterType> inline Ref<StringImpl> StringImpl::createInternal(std::span<const CharacterType> characters)
 {
     if (characters.empty())
-        return *empty();
+        return *emptySingleton();
     std::span<CharacterType> data;
     auto string = createUninitializedInternalNonEmpty(characters.size(), data);
     copyCharacters(data, characters);
@@ -298,7 +298,7 @@ template<ConversionMode mode> static RefPtr<StringImpl> createFromUTF8(std::span
     if (!codeUnits.data())
         return nullptr;
     if (codeUnits.empty())
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
 
     if (charactersAreAllASCII(codeUnits))
         return StringImpl::create(byteCast<Latin1Character>(codeUnits));
@@ -395,7 +395,7 @@ RefPtr<StringImpl> StringImpl::numberToStringFixedWidth(double number, unsigned 
 Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const Latin1Character> characters)
 {
     if (characters.empty())
-        return *empty();
+        return *emptySingleton();
     Ref<StringImpl> result = createInternal(characters);
     result->makeStatic();
     return result;
@@ -404,7 +404,7 @@ Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const Latin1Charact
 Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const char16_t> characters)
 {
     if (characters.empty())
-        return *empty();
+        return *emptySingleton();
     Ref<StringImpl> result = create8BitIfPossible(characters);
     result->makeStatic();
     return result;
@@ -413,7 +413,7 @@ Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const char16_t> cha
 Ref<StringImpl> StringImpl::create8BitIfPossible(std::span<const char16_t> characters)
 {
     if (characters.empty())
-        return *empty();
+        return *emptySingleton();
 
     if (charactersAreAllLatin1(characters)) {
         std::span<Latin1Character> data;
@@ -428,7 +428,7 @@ Ref<StringImpl> StringImpl::create8BitIfPossible(std::span<const char16_t> chara
 Ref<StringImpl> StringImpl::create8BitUnconditionally(std::span<const char16_t> characters)
 {
     if (characters.empty())
-        return *empty();
+        return *emptySingleton();
 
     std::span<Latin1Character> data;
     auto string = createUninitializedInternalNonEmpty(characters.size(), data);
@@ -439,7 +439,7 @@ Ref<StringImpl> StringImpl::create8BitUnconditionally(std::span<const char16_t> 
 Ref<StringImpl> StringImpl::substring(unsigned start, unsigned length)
 {
     if (start >= m_length)
-        return *empty();
+        return *emptySingleton();
     unsigned maxLength = m_length - start;
     if (length >= maxLength) {
         if (!start)
@@ -948,7 +948,7 @@ template<typename CharacterType, typename CodeUnitPredicate> inline Ref<StringIm
 
     // only matched characters
     if (start > end) 
-        return *empty();
+        return *emptySingleton();
 
     // skip matched characters from end
     while (end && predicate(span[end]))
@@ -1678,14 +1678,14 @@ std::optional<UCharDirection> StringImpl::defaultWritingDirection()
 Ref<StringImpl> StringImpl::adopt(StringBuffer<Latin1Character>&& buffer)
 {
     if (!buffer.length())
-        return *empty();
+        return *emptySingleton();
     return adoptRef(*new StringImpl(buffer.release()));
 }
 
 Ref<StringImpl> StringImpl::adopt(StringBuffer<char16_t>&& buffer)
 {
     if (!buffer.length())
-        return *empty();
+        return *emptySingleton();
     return adoptRef(*new StringImpl(buffer.release()));
 }
 

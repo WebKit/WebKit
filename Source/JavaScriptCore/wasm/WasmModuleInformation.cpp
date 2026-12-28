@@ -159,6 +159,14 @@ void ModuleInformation::applyCompileOptions(const WebAssemblyCompileOptions& opt
  * result of Module.imports() according to
  * https://webassembly.github.io/js-string-builtins/js-api/#dom-module-imports
  */
+const WebAssemblyBuiltin* ModuleInformation::findEnabledBuiltin(const Import& import) const
+{
+    if (!builtinSetsInclude(import.module.get()))
+        return nullptr;
+    auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module.get());
+    return builtinSet ? builtinSet->findBuiltin(import.field.get()) : nullptr;
+}
+
 void ModuleInformation::populateImportShouldBeHidden()
 {
     // The following would theoretically be a strict ==, but an inline FixedBitVector reports a larger size than it was created with.
@@ -166,13 +174,10 @@ void ModuleInformation::populateImportShouldBeHidden()
     for (size_t i = 0; i < imports.size(); ++i) {
         const Import& import = imports[i];
 
-        if (importedStringConstantsEquals(import.module.impl()))
+        if (importedStringConstantsEquals(import.module.get()))
             importShouldBeHidden.testAndSet(i);
-        else if (builtinSetsInclude(import.module.impl())) {
-            auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module.impl());
-            if (builtinSet && builtinSet->findBuiltin(import.field.impl()))
-                importShouldBeHidden.testAndSet(i);
-        }
+        else if (findEnabledBuiltin(import))
+            importShouldBeHidden.testAndSet(i);
     }
 }
 

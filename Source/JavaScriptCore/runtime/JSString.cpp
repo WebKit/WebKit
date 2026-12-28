@@ -44,7 +44,7 @@ Structure* JSString::createStructure(VM& vm, JSGlobalObject* globalObject, JSVal
 
 JSString* JSString::createEmptyString(VM& vm)
 {
-    JSString* newString = new (NotNull, allocateCell<JSString>(vm)) JSString(vm, *StringImpl::empty());
+    JSString* newString = new (NotNull, allocateCell<JSString>(vm)) JSString(vm, *StringImpl::emptySingleton());
     newString->finishCreation(vm);
     return newString;
 }

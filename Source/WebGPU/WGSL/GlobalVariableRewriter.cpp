@@ -2573,7 +2573,7 @@ static RefPtr<StringImpl> errorValidatingTexture(const AST::Variable& variable, 
         if (!result)
             return makeString("viewDimensions don't match: "_s, nameForTextureDepthKind(possibleTextureDepth->kind), ", textureBinding view dimension "_s, nameForTextureViewDimension(textureBinding.viewDimension), ", multisampled = "_s, isMultisampled ? "yes"_s : "no"_s).releaseImpl();
 
-        return StringImpl::empty();
+        return StringImpl::emptySingleton();
     }
 
     if (!textureKindEqualsViewDimension(possibleTexture->kind, textureBinding.viewDimension, isMultisampled, sampleType) || !possibleTexture->element)
@@ -2603,7 +2603,7 @@ static RefPtr<StringImpl> errorValidatingTexture(const AST::Variable& variable, 
     if (!result)
         return makeString("WGSL texture has no elementType: sampleType "_s, nameForTextureSampleType(sampleType)).releaseImpl();
 
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 NODELETE static bool storageTextureKindEqualsViewDimension(Types::TextureStorage::Kind kind, TextureViewDimension viewDimension)
@@ -2652,15 +2652,15 @@ static bool isStorageTexture(const AST::Variable& variable, const StorageTexture
 static RefPtr<StringImpl> errorValidatingTypes(const AST::Variable& variable, const BindGroupLayoutEntry::BindingMember& bindingMember)
 {
     return WTF::switchOn(bindingMember, [&](const BufferBindingLayout&) {
-        return isBuffer(variable) ? RefPtr<StringImpl> { StringImpl::empty() } : "WGSL variable is not a buffer"_si;
+        return isBuffer(variable) ? RefPtr<StringImpl> { StringImpl::emptySingleton() } : "WGSL variable is not a buffer"_si;
     }, [&](const SamplerBindingLayout& samplerBinding) {
-        return isSampler(variable, samplerBinding.type) ? RefPtr<StringImpl> { StringImpl::empty() } : "WGSL variable is not a sampler"_si;
+        return isSampler(variable, samplerBinding.type) ? RefPtr<StringImpl> { StringImpl::emptySingleton() } : "WGSL variable is not a sampler"_si;
     }, [&](const TextureBindingLayout& textureBinding) {
         return errorValidatingTexture(variable, textureBinding);
     }, [&](const StorageTextureBindingLayout& storageTexture) {
-        return isStorageTexture(variable, storageTexture) ? RefPtr<StringImpl> { StringImpl::empty() } : "WGSL variable is not a storage texture"_si;
+        return isStorageTexture(variable, storageTexture) ? RefPtr<StringImpl> { StringImpl::emptySingleton() } : "WGSL variable is not a storage texture"_si;
     }, [&](const ExternalTextureBindingLayout&) {
-        return isExternalTexture(variable) ? RefPtr<StringImpl> { StringImpl::empty() } : "WGSL variable is not an external texture"_si;
+        return isExternalTexture(variable) ? RefPtr<StringImpl> { StringImpl::emptySingleton() } : "WGSL variable is not an external texture"_si;
     });
 }
 
@@ -2679,7 +2679,7 @@ static RefPtr<StringImpl> errorValidatingVariableAndEntryMatch(const AST::Variab
     if (variableAccessMode && *variableAccessMode != entryAccessMode)
         return "variableAccessMode != entryAccessMode"_si;
 
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 // https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-gpuprogrammablestage

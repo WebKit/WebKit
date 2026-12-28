@@ -357,7 +357,7 @@ private:
     UniqueRef<AbstractHeapRepository> m_heaps;
     RefPtr<SharedTask<void(PrintStream&, Origin)>> m_originPrinter;
     const void* m_frontendData;
-    RefPtr<StringImpl> m_name { StringImpl::empty() };
+    RefPtr<StringImpl> m_name { StringImpl::emptySingleton() };
     PCToOriginMap m_pcToOriginMap;
     RefPtr<JSON::Array> m_ionGraphPasses;
     unsigned m_numEntrypoints { 1 };

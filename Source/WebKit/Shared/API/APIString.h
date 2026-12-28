@@ -40,7 +40,7 @@ public:
 
     static Ref<String> create(WTF::String&& string)
     {
-        return adoptRef(*new String(string.isNull() ? WTF::String(StringImpl::empty()) : WTF::move(string)));
+        return adoptRef(*new String(string.isNull() ? WTF::String(StringImpl::emptySingleton()) : WTF::move(string)));
     }
 
     static Ref<String> create(const WTF::String& string)

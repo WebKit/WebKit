@@ -176,7 +176,7 @@ private:
 
     static constexpr unsigned singleCharacterStringCount = maxSingleCharacterString + 1;
 
-    void initialize(VM*, JSString*&, AtomStringImpl&);
+    void initialize(VM*, JSString*&, StringImpl&);
 
     JSString* m_emptyString { nullptr };
 #define JSC_COMMON_STRINGS_ATTRIBUTE_DECLARATION(name, atomName) JSString* m_##name { nullptr };

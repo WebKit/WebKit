@@ -160,7 +160,7 @@ TEST(WTF_StringImplPointerSemantics, AllowedPointerComparisons)
     static_assert(hasEqualityEitherWay<AtomRefPtr, ASCIILiteral>);
     static_assert(!HasLess<StringRefPtr, ASCIILiteral>);
     RefPtr<StringImpl> null;
-    RefPtr<StringImpl> empty = StringImpl::empty();
+    RefPtr<StringImpl> empty = StringImpl::emptySingleton();
     RefPtr<StringImpl> text = create("text"_s);
     EXPECT_TRUE(text == "text"_s);
     EXPECT_TRUE("text"_s == text);
@@ -197,7 +197,7 @@ TEST(WTF_StringImplPointerSemantics, EqualComparesContents)
     auto a2 = create("abc"_s);
     auto b = create("abd"_s);
     RefPtr<StringImpl> null;
-    RefPtr<StringImpl> empty = StringImpl::empty();
+    RefPtr<StringImpl> empty = StringImpl::emptySingleton();
     auto otherEmpty = StringImpl::create(std::span<const char16_t> { });
     Ref<StringImpl> ref = *create("abc"_s);
     auto atom = AtomStringImpl::add("abc"_s);
@@ -259,7 +259,7 @@ TEST(WTF_StringImplPointerSemantics, ContentEqualsOnAggregates)
     // Structs with string members compare contents through contentEquals().
     EXPECT_TRUE((Named { a1, 1 } == Named { a2, 1 }));
     EXPECT_FALSE((Named { a1, 1 } == Named { b, 1 }));
-    EXPECT_FALSE((Named { null, 1 } == Named { StringImpl::empty(), 1 }));
+    EXPECT_FALSE((Named { null, 1 } == Named { StringImpl::emptySingleton(), 1 }));
     EXPECT_TRUE(contentEquals(Named { a1, 1 }, Named { a2, 1 }));
     EXPECT_TRUE((Vector<Named> { { a1, 1 } } == Vector<Named> { { a2, 1 } }));
 
@@ -269,7 +269,7 @@ TEST(WTF_StringImplPointerSemantics, ContentEqualsOnAggregates)
     EXPECT_TRUE(contentEquals(Variant<int, RefPtr<StringImpl>> { a1 }, Variant<int, RefPtr<StringImpl>> { a2 }));
     EXPECT_FALSE(contentEquals(Variant<int, RefPtr<StringImpl>> { a1 }, Variant<int, RefPtr<StringImpl>> { b }));
     EXPECT_TRUE(contentEquals(Vector<RefPtr<StringImpl>> { a1, null, b }, Vector<RefPtr<StringImpl>> { a2, null, create("b"_s) }));
-    EXPECT_FALSE(contentEquals(Vector<RefPtr<StringImpl>> { a1, null }, Vector<RefPtr<StringImpl>> { a2, StringImpl::empty() }));
+    EXPECT_FALSE(contentEquals(Vector<RefPtr<StringImpl>> { a1, null }, Vector<RefPtr<StringImpl>> { a2, StringImpl::emptySingleton() }));
     EXPECT_TRUE(contentEquals(std::pair { a1, b }, std::pair { a2, create("b"_s) }));
     EXPECT_FALSE(contentEquals(std::pair { a1, b }, std::pair { b, a1 }));
     EXPECT_TRUE(contentEquals(Vector<Ref<StringImpl>> { *a1 }, Vector<Ref<StringImpl>> { *a2 }));
@@ -294,7 +294,7 @@ TEST(WTF_StringImplPointerSemantics, HashContainersAreKeyedByContents)
     EXPECT_TRUE(set.contains("key"_si));
     EXPECT_TRUE(set.contains(AtomStringImpl::add("key"_s).get()));
     EXPECT_FALSE(set.contains(create("other"_s)));
-    EXPECT_TRUE(set.add(StringImpl::empty()).isNewEntry);
+    EXPECT_TRUE(set.add(StringImpl::emptySingleton()).isNewEntry);
     EXPECT_TRUE(set.contains(StringImpl::create(std::span<const char16_t> { })));
     EXPECT_TRUE(set.remove(key2.get()));
     EXPECT_FALSE(set.contains(key1));
@@ -351,7 +351,7 @@ TEST(WTF_StringImplPointerSemantics, HashMapGetReturnsOwningPointers)
     EXPECT_NULL(map.get(create("key"_s)));
 
     HashMap<int, RefPtr<StringImpl>> intMap;
-    intMap.add(1, StringImpl::empty());
+    intMap.add(1, StringImpl::emptySingleton());
     EXPECT_NOT_NULL(intMap.get(1));
     EXPECT_TRUE(isEmpty(intMap.get(1)));
     EXPECT_NULL(intMap.get(2));
@@ -383,7 +383,7 @@ TEST(WTF_StringImplPointerSemantics, VectorLookupsCompareContents)
     RefPtr<StringImpl> null;
 
     // Lookups compare contents, also for raw pointer arguments.
-    Vector<RefPtr<StringImpl>> vector { a1, b, nullptr, StringImpl::empty() };
+    Vector<RefPtr<StringImpl>> vector { a1, b, nullptr, StringImpl::emptySingleton() };
     EXPECT_TRUE(vector.contains(a2.get()));
     EXPECT_TRUE(vector.contains(a2));
     EXPECT_TRUE(vector.contains(Ref { *a2 }));

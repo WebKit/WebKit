@@ -55,7 +55,7 @@ FunctionPrototype::FunctionPrototype(VM& vm, Structure* structure)
 {
 }
 
-void FunctionPrototype::finishCreation(VM& vm, const String& name)
+void FunctionPrototype::finishCreation(VM& vm, StringImpl* name)
 {
     Base::finishCreation(vm, 0, name, PropertyAdditionMode::WithoutStructureTransition);
     ASSERT(inherits(info()));

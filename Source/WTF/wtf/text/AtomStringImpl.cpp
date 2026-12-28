@@ -82,7 +82,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(std::span<const char16_t> characters)
         return nullptr;
 
     if (characters.empty())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     UTF16Buffer buffer { characters };
     return addToStringTable<UTF16Buffer, UTF16BufferTranslator>(buffer);
@@ -94,7 +94,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(HashTranslatorCharBuffer<char16_t>& b
         return nullptr;
 
     if (buffer.characters.empty())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     return addToStringTable<UTF16Buffer, UTF16BufferTranslator>(buffer);
 }
@@ -144,7 +144,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(StringImpl* baseString, unsigned star
         return nullptr;
 
     if (!length || start >= baseString->length())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     unsigned maxLength = baseString->length() - start;
     if (length >= maxLength) {
@@ -237,7 +237,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(HashTranslatorCharBuffer<Latin1Charac
         return nullptr;
 
     if (buffer.characters.empty())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     return addToStringTable<Latin1Buffer, Latin1BufferTranslator>(buffer);
 }
@@ -248,7 +248,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(std::span<const Latin1Character> char
         return nullptr;
 
     if (characters.empty())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     Latin1Buffer buffer { characters };
     return addToStringTable<Latin1Buffer, Latin1BufferTranslator>(buffer);
@@ -315,7 +315,7 @@ Ref<AtomStringImpl> AtomStringImpl::addSlowCase(StringImpl& string)
     // This check is necessary for null symbols.
     // Their length is zero, but they are not AtomStringImpl.
     if (!string.length())
-        return *uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return *uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     if (string.isStatic())
         return addStatic(string);
@@ -333,7 +333,7 @@ Ref<AtomStringImpl> AtomStringImpl::addSlowCase(Ref<StringImpl>&& string)
     // This check is necessary for null symbols.
     // Their length is zero, but they are not AtomStringImpl.
     if (!string->length())
-        return *uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return *uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     if (string->isStatic())
         return addStatic(WTF::move(string));
@@ -358,7 +358,7 @@ RefPtr<AtomStringImpl> AtomStringImpl::lookUpSlowCase(StringImpl& string)
     // contains the string itself.
 
     if (!string.length())
-        return uncheckedDowncast<AtomStringImpl>(StringImpl::empty());
+        return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
     return atomStringTable().lookUp(string);
 }

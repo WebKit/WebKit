@@ -583,7 +583,7 @@ RefPtr<StringImpl> ObjCCallbackFunctionImpl::name()
         return StringImpl::fromLatin1(class_getName(m_instanceClass.get()));
     // FIXME: Maybe we could support having the selector as the name of the non-init 
     // functions to make it a bit more user-friendly from the JS side?
-    return StringImpl::empty();
+    return StringImpl::emptySingleton();
 }
 
 JSValueRef ObjCCallbackFunctionImpl::call(JSContext *context, JSObjectRef thisObject, size_t argumentCount, const JSValueRef arguments[], JSValueRef* exception)

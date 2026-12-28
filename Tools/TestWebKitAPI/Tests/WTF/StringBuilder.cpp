@@ -360,7 +360,7 @@ TEST(StringBuilderTest, ToStringOnRvalue)
 TEST(StringBuilderTest, ReleaseStringImpl)
 {
     StringBuilder builder;
-    EXPECT_EQ(StringImpl::empty(), builder.releaseStringImpl().get());
+    EXPECT_EQ(StringImpl::emptySingleton(), builder.releaseStringImpl().get());
 
     builder.append("0123456789"_s);
     RefPtr impl = builder.releaseStringImpl();

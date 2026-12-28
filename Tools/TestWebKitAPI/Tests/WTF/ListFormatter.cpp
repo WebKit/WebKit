@@ -84,7 +84,7 @@ TEST(WTF_ListFormatter, FormatToParts)
     Vector<Range<unsigned>> expectedRanges { { 0, 6 }, { 8, 11 }, { 17, 23 } };
     EXPECT_EQ(formattedList->elementRanges, expectedRanges);
 
-    Vector<RefPtr<StringImpl>> stringsWithEmpty { "Cheese"_si, StringImpl::empty(), "Olives"_si };
+    Vector<RefPtr<StringImpl>> stringsWithEmpty { "Cheese"_si, StringImpl::emptySingleton(), "Olives"_si };
     formattedList = formatter.formatToParts(stringsWithEmpty.span());
     ASSERT_TRUE(!!formattedList);
     EXPECT_EQ(formattedList->string, "Cheese, , and Olives"_s);
