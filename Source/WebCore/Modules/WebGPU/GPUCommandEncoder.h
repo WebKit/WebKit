@@ -41,6 +41,7 @@
 #include <optional>
 #include <wtf/Ref.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
@@ -115,6 +116,11 @@ public:
     const ::WebGPU::CommandEncoder& backing() const LIFETIME_BOUND { return m_backing; }
     void setBacking(::WebGPU::CommandEncoder&);
 
+    // Using an ended pass invalidates its command encoder, so the backing of an ended pass is only
+    // released once the command encoder finishes.
+    void releaseBackingWhenFinished(GPUComputePassEncoder&);
+    void releaseBackingWhenFinished(GPURenderPassEncoder&);
+
     NODELETE GPUDevice* device() const;
 
     bool hasActiveInspectorCanvasCallTracer() const;
@@ -126,6 +132,9 @@ private:
     String m_label;
     WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData> m_device;
     std::optional<String> m_overrideLabel;
+    WeakHashSet<GPUComputePassEncoder> m_endedComputePasses;
+    WeakHashSet<GPURenderPassEncoder> m_endedRenderPasses;
+    bool m_isFinished { false };
 };
 
 }

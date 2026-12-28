@@ -43,6 +43,7 @@ GPUComputePassEncoder::GPUComputePassEncoder(Ref<WebGPU::ComputePassEncoder>&& b
     : m_backing(WTF::move(backing))
     , m_label(WTF::move(label))
     , m_device(commandEncoder.device())
+    , m_commandEncoder(commandEncoder)
 {
 }
 
@@ -86,6 +87,14 @@ void GPUComputePassEncoder::dispatchWorkgroupsIndirect(const GPUBuffer& indirect
 void GPUComputePassEncoder::end()
 {
     protect(backing())->end();
+    if (RefPtr commandEncoder = m_commandEncoder)
+        commandEncoder->releaseBackingWhenFinished(*this);
+    else
+        releaseBacking();
+}
+
+void GPUComputePassEncoder::releaseBacking()
+{
     if (RefPtr device = m_device) {
         m_overrideLabel = label();
         m_backing = device->invalidComputePassEncoder();

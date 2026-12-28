@@ -69,6 +69,17 @@ void CommandEncoder::generateInvalidEncoderStateError()
     GENERATE_INVALID_ENCODER_STATE_ERROR();
 }
 
+// https://gpuweb.github.io/gpuweb/#abstract-opdef-validate-the-encoder-state
+// Called for a command on a pass that has ended, or whose command encoder has finished. While the
+// command encoder can still be finished it is made invalid, so that finish() reports the error.
+void CommandEncoder::generateInvalidPassStateError(NSString* errorString)
+{
+    if (isFinished())
+        protect(m_device)->generateAValidationError(errorString);
+    else
+        makeInvalid(errorString);
+}
+
 RefPtr<WebGPU::CommandEncoder> Device::createCommandEncoder(const WebGPU::CommandEncoderDescriptor& descriptor)
 {
     if (!isValid())

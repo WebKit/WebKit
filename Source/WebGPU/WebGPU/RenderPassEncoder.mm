@@ -190,8 +190,8 @@ struct RenderPassEncoder::DeferredRenderState {
 };
 
 #define RETURN_IF_FINISHED() \
-if (!m_parentEncoder->isLocked() || m_parentEncoder->isFinished()) { \
-    protect(m_device)->generateAValidationError([NSString stringWithFormat:@"%s: failed as encoding has finished", __PRETTY_FUNCTION__]); \
+if (m_passEnded || !m_parentEncoder->isLocked()) { \
+    protect(m_parentEncoder)->generateInvalidPassStateError([NSString stringWithFormat:@"%s: failed as encoding has finished", __PRETTY_FUNCTION__]); \
     m_renderCommandEncoder = nil; \
     m_deferredDescriptor = nil; \
     return; \
@@ -1657,28 +1657,15 @@ void RenderPassEncoder::drawIndirect(Buffer& indirectBuffer, uint64_t indirectOf
 
 void RenderPassEncoder::endPass()
 {
-    if (m_passEnded) {
-        protect(m_device)->generateAValidationError([NSString stringWithFormat:@"%s: failed as pass is already ended", __PRETTY_FUNCTION__]);
-        return;
-    }
-    m_passEnded = true;
-
     // https://gpuweb.github.io/gpuweb/#dom-gpurenderpassencoder-end
-    // A pass begun while the command encoder was already locked by another pass never took the
-    // encoder over. Ending it is a validation error the page can catch, not a silent no-op.
-    if (m_encoderStateWasNotOpen) {
-        protect(m_device)->generateAValidationError([NSString stringWithFormat:@"%s: failed as the command encoder was not open when the pass began", __PRETTY_FUNCTION__]);
-        return;
-    }
-
     Ref parentEncoder = m_parentEncoder;
 
     // Spelled out rather than RETURN_IF_FINISHED() because ending a pass hands the command encoder
     // back and only then looks at whether the pass ended in a good state, so every path from here
     // unlocks the encoder. A pass that ended badly invalidates its encoder instead of leaving it
     // locked: a later pass can still be begun on an invalid encoder.
-    if (!parentEncoder->isLocked() || parentEncoder->isFinished()) {
-        protect(m_device)->generateAValidationError([NSString stringWithFormat:@"%s: failed as encoding has finished", __PRETTY_FUNCTION__]);
+    if (std::exchange(m_passEnded, true) || !parentEncoder->isLocked()) {
+        parentEncoder->generateInvalidPassStateError([NSString stringWithFormat:@"%s: failed as encoding has finished", __PRETTY_FUNCTION__]);
         m_renderCommandEncoder = nil;
         m_deferredDescriptor = nil;
         return;

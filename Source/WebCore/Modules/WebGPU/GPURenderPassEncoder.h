@@ -112,6 +112,8 @@ public:
     ::WebGPU::RenderPassEncoder& backing() LIFETIME_BOUND { return m_backing; }
     const ::WebGPU::RenderPassEncoder& backing() const LIFETIME_BOUND { return m_backing; }
 
+    void releaseBacking();
+
     NODELETE GPUDevice* device() const;
 
     bool hasActiveInspectorCanvasCallTracer() const;
@@ -122,6 +124,7 @@ private:
     Ref<::WebGPU::RenderPassEncoder> m_backing;
     String m_label;
     WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData> m_device;
+    WeakPtr<GPUCommandEncoder> m_commandEncoder;
     WeakPtr<GPURenderPipeline> m_currentPipeline;
 
     GPUColor m_blendConstant { GPUColorDict { } };

@@ -67,6 +67,7 @@ GPURenderPassEncoder::GPURenderPassEncoder(Ref<WebGPU::RenderPassEncoder>&& back
     : m_backing(WTF::move(backing))
     , m_label(WTF::move(label))
     , m_device(commandEncoder.device())
+    , m_commandEncoder(commandEncoder)
     , m_canvasColorAttachmentMask(canvasColorAttachmentMask)
 {
 }
@@ -285,6 +286,14 @@ void GPURenderPassEncoder::end()
 {
     protect(backing())->end();
     m_currentPipeline = nullptr;
+    if (RefPtr commandEncoder = m_commandEncoder)
+        commandEncoder->releaseBackingWhenFinished(*this);
+    else
+        releaseBacking();
+}
+
+void GPURenderPassEncoder::releaseBacking()
+{
     if (RefPtr device = m_device) {
         m_overrideLabel = label();
         m_backing = device->invalidRenderPassEncoder();

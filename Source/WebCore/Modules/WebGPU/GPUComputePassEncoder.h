@@ -82,6 +82,8 @@ public:
     ::WebGPU::ComputePassEncoder& backing() LIFETIME_BOUND { return m_backing; }
     const ::WebGPU::ComputePassEncoder& backing() const LIFETIME_BOUND { return m_backing; }
 
+    void releaseBacking();
+
     NODELETE GPUDevice* device() const;
 
     bool hasActiveInspectorCanvasCallTracer() const;
@@ -92,6 +94,7 @@ private:
     Ref<::WebGPU::ComputePassEncoder> m_backing;
     String m_label;
     WeakPtr<GPUDevice, WeakPtrImplWithEventTargetData> m_device;
+    WeakPtr<GPUCommandEncoder> m_commandEncoder;
     std::optional<String> m_overrideLabel;
 };
 
