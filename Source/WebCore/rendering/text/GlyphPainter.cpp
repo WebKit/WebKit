@@ -98,7 +98,7 @@ static float offsetToMiddleOfGlyphAtIndex(const GlyphBuffer& glyphBuffer, unsign
 void GlyphPainter::drawEmphasisMarks(GraphicsContext& context, const FontCascade& font, const GlyphBuffer& glyphBuffer, const AtomString& mark, const FloatPoint& point)
 {
     ASSERT(glyphBuffer.isFlattened());
-    std::optional<GlyphData> markGlyphData = font.getEmphasisMarkGlyphData(mark);
+    std::optional<GlyphData> markGlyphData = font.emphasisMarkGlyphData(mark);
     if (!markGlyphData)
         return;
 

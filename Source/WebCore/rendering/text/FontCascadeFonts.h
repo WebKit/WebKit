@@ -137,14 +137,12 @@ public:
 
     WEBCORE_EXPORT ~FontCascadeFonts();
 
-    bool isForPlatformFont() const { return m_isForPlatformFont; }
-
     GlyphData glyphDataForCharacter(char32_t, bool mirror, const FontCascadeDescription&, FontSelector*, FontVariant, std::optional<ResolvedEmojiPolicy> = std::nullopt);
     std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t, const FontCascadeDescription&, FontSelector*);
 
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, const FontCascadeDescription&, FontSelector*, std::optional<char32_t>& matchedPrecomposedCharacter);
 
-    std::optional<GlyphData> getEmphasisMarkGlyphData(const AtomString&, const FontCascadeDescription&, FontSelector*);
+    std::optional<GlyphData> emphasisMarkGlyphData(const AtomString&, const FontCascadeDescription&, FontSelector*);
     const Font* fontForEmphasisMark(const AtomString&, const FontCascadeDescription&, FontSelector*);
 
     bool isFixedPitch(const FontCascadeDescription&, FontSelector*);

@@ -501,19 +501,17 @@ void TextBoxPainter::paintForegroundAndDecorations()
         FloatRect textDecorationSelectionClipOutRect;
         if ((m_paintInfo.paintBehavior.contains(PaintBehavior::ExcludeSelection)) && selectionStart < selectionEnd && selectionEnd <= length) {
             textDecorationSelectionClipOutRect = m_paintRect;
-            float logicalWidthBeforeRange;
-            float logicalWidthAfterRange;
-            float logicalSelectionWidth = fontCascade().widthOfTextRange(m_visibleContent.textRun, selectionStart, selectionEnd, logicalWidthBeforeRange, logicalWidthAfterRange);
+            auto widths = fontCascade().subrangeWidths(m_visibleContent.textRun, selectionStart, selectionEnd);
             // FIXME: Do we need to handle vertical bottom to top text?
             if (!textBox().isHorizontal()) {
-                textDecorationSelectionClipOutRect.move(0, logicalWidthBeforeRange);
-                textDecorationSelectionClipOutRect.setHeight(logicalSelectionWidth);
+                textDecorationSelectionClipOutRect.move(0, widths.before);
+                textDecorationSelectionClipOutRect.setHeight(widths.subrange);
             } else if (textBox().direction() == TextDirection::RTL) {
-                textDecorationSelectionClipOutRect.move(logicalWidthAfterRange, 0);
-                textDecorationSelectionClipOutRect.setWidth(logicalSelectionWidth);
+                textDecorationSelectionClipOutRect.move(widths.after, 0);
+                textDecorationSelectionClipOutRect.setWidth(widths.subrange);
             } else {
-                textDecorationSelectionClipOutRect.move(logicalWidthBeforeRange, 0);
-                textDecorationSelectionClipOutRect.setWidth(logicalSelectionWidth);
+                textDecorationSelectionClipOutRect.move(widths.before, 0);
+                textDecorationSelectionClipOutRect.setWidth(widths.subrange);
             }
         }
 
@@ -1533,10 +1531,9 @@ void TextBoxPainter::paintCompositionUnderline(const CompositionUnderline& under
     if (paintEnd <= paintStart)
         return;
     if (!useWholeWidth) {
-        float widthBeforeRange;
-        float widthAfterRange;
-        width = fontCascade().widthOfTextRange(m_visibleContent.textRun, paintStart - m_visibleContent.selectableRange.start, paintEnd - m_visibleContent.selectableRange.start, widthBeforeRange, widthAfterRange);
-        start = m_visibleContent.textRun.ltr() ? widthBeforeRange : widthAfterRange;
+        auto widths = fontCascade().subrangeWidths(m_visibleContent.textRun, paintStart - m_visibleContent.selectableRange.start, paintEnd - m_visibleContent.selectableRange.start);
+        width = widths.subrange;
+        start = m_visibleContent.textRun.ltr() ? widths.before : widths.after;
     }
 
     fillCompositionUnderline(start, width, underline, radii, hasLiveConversion);

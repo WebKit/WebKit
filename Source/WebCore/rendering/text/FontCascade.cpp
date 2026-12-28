@@ -211,19 +211,22 @@ ShapedText FontCascade::layoutText(const TextRun& run, unsigned from, unsigned t
     return shapedText.subrange(from, to - from);
 }
 
-float FontCascade::widthOfTextRange(const TextRun& run, unsigned from, unsigned to, float& outWidthBeforeRange, float& outWidthAfterRange) const
+FontCascade::SubrangeWidths FontCascade::subrangeWidths(const TextRun& run, unsigned from, unsigned to) const
 {
     ASSERT(from <= to);
     ASSERT(to <= run.length());
 
     if (!run.length())
-        return 0;
+        return { };
 
     auto shapedText = layoutText(run, 0, run.length());
+    auto widthBeforeStart = shapedText.widthOfCharactersBefore(from);
     auto widthBeforeEnd = shapedText.widthOfCharactersBefore(to);
-    outWidthBeforeRange = shapedText.widthOfCharactersBefore(from);
-    outWidthAfterRange = shapedText.totalWidth() - widthBeforeEnd;
-    return widthBeforeEnd - outWidthBeforeRange;
+    return {
+        .before = widthBeforeStart,
+        .subrange = widthBeforeEnd - widthBeforeStart,
+        .after = shapedText.totalWidth() - widthBeforeEnd,
+    };
 }
 
 float FontCascade::width(StringView text) const
@@ -295,6 +298,18 @@ float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverfl
     if (codePathToUse == CodePath::Complex)
         return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Natural, ForTextEmphasis::No, glyphOverflow).width;
     return SimpleTextBuilder::build(*this, run, ForTextEmphasis::No, glyphOverflow).totalWidth();
+}
+
+float FontCascade::widthForTextUsingSimplifiedMeasuring(StringView text, TextDirection textDirection, DirectionalOverride directionalOverride) const
+{
+    if (text.isEmpty())
+        return 0;
+    ASSERT(minimumCodePathForCharacters(TextRun(text)) != CodePath::Complex);
+    CheckedPtr cacheEntry = fonts()->glyphGeometryCache().add(text, GlyphGeometryCacheEntry { }, textDirection, directionalOverride);
+    if (cacheEntry && cacheEntry->width)
+        return *cacheEntry->width;
+
+    return widthForSimpleTextSlow(text, textDirection, directionalOverride, cacheEntry);
 }
 
 NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDirection textDirection, DirectionalOverride directionalOverride, GlyphGeometryCacheEntry* cacheEntry) const
@@ -539,12 +554,11 @@ bool FontCascade::hasValidAverageCharWidth() const
     return !set.contains(family);
 }
 
-bool FontCascade::fastAverageCharWidthIfAvailable(float& width) const
+std::optional<float> FontCascade::fastAverageCharWidthIfAvailable() const
 {
-    bool success = hasValidAverageCharWidth();
-    if (success)
-        width = roundf(primaryFont().avgCharWidth()); // FIXME: primaryFont() might not correspond to firstFamily().
-    return success;
+    if (!hasValidAverageCharWidth())
+        return std::nullopt;
+    return roundf(primaryFont().avgCharWidth()); // FIXME: primaryFont() might not correspond to firstFamily().
 }
 
 Vector<LayoutRect> FontCascade::characterSelectionRectsForText(const TextRun& run, const LayoutRect& selectionRect, unsigned from, std::optional<unsigned> toOrEndOfRun) const
@@ -919,14 +933,14 @@ bool FontCascade::computeUseBackslashAsYenSymbol() const
     return protect(FontCache::forCurrentThread())->useBackslashAsYenSignForFamily(m_fontDescription.firstFamily().name);
 }
 
-std::optional<GlyphData> FontCascade::getEmphasisMarkGlyphData(const AtomString& mark) const
+std::optional<GlyphData> FontCascade::emphasisMarkGlyphData(const AtomString& mark) const
 {
-    return protect(m_fonts)->getEmphasisMarkGlyphData(mark, m_fontDescription, protect(fontSelector()));
+    return protect(m_fonts)->emphasisMarkGlyphData(mark, m_fontDescription, protect(fontSelector()));
 }
 
 float FontCascade::emphasisMarkAscent(const AtomString& mark) const
 {
-    std::optional<GlyphData> markGlyphData = getEmphasisMarkGlyphData(mark);
+    std::optional<GlyphData> markGlyphData = emphasisMarkGlyphData(mark);
     if (!markGlyphData)
         return 0;
 
@@ -940,7 +954,7 @@ float FontCascade::emphasisMarkAscent(const AtomString& mark) const
 
 float FontCascade::emphasisMarkDescent(const AtomString& mark) const
 {
-    std::optional<GlyphData> markGlyphData = getEmphasisMarkGlyphData(mark);
+    std::optional<GlyphData> markGlyphData = emphasisMarkGlyphData(mark);
     if (!markGlyphData)
         return 0;
 
@@ -957,7 +971,7 @@ const Font* FontCascade::fontForEmphasisMark(const AtomString& mark) const
     return protect(m_fonts)->fontForEmphasisMark(mark, m_fontDescription, protect(fontSelector()));
 }
 
-float FontCascade::floatEmphasisMarkHeight(const AtomString& mark) const
+float FontCascade::emphasisMarkHeight(const AtomString& mark) const
 {
     if (RefPtr font = fontForEmphasisMark(mark))
         return font->fontMetrics().height();

@@ -643,7 +643,7 @@ std::optional<char32_t> FontCascadeFonts::capitalForSynthesizedSmallCaps(char32_
 
 // FIXME: This function may not work if the emphasis mark uses a complex script, but none of the
 // standard emphasis marks do so.
-std::optional<GlyphData> FontCascadeFonts::getEmphasisMarkGlyphData(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
+std::optional<GlyphData> FontCascadeFonts::emphasisMarkGlyphData(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
 {
     if (mark.isEmpty())
         return std::nullopt;
@@ -663,7 +663,7 @@ std::optional<GlyphData> FontCascadeFonts::getEmphasisMarkGlyphData(const AtomSt
 
 const Font* FontCascadeFonts::fontForEmphasisMark(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
 {
-    auto markGlyphData = getEmphasisMarkGlyphData(mark, description, fontSelector);
+    auto markGlyphData = emphasisMarkGlyphData(mark, description, fontSelector);
     if (!markGlyphData)
         return { };
 

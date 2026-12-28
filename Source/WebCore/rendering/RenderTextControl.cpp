@@ -152,9 +152,8 @@ float RenderTextControl::getAverageCharWidth()
 {
     CheckedRef style = this->style();
     auto& font = style->fontCascade();
-    float width;
-    if (font.fastAverageCharWidthIfAvailable(width))
-        return width;
+    if (auto width = font.fastAverageCharWidthIfAvailable())
+        return *width;
 
     const char16_t ch = '0';
     const String str = span(ch);
