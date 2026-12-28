@@ -270,7 +270,7 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
         [attrString addAttribute:PAL::get_UIKit_UIAccessibilityTextAttributeContextSingleton() value:PAL::get_UIKit_UIAccessibilityTextualContextSourceCodeSingleton() range:range];
 
     bool isHighlighted = Accessibility::findAncestor<AccessibilityObject>(*object, true, [](const auto& axObject) {
-        return axObject.hasMarkTag() || axObject.role() == AccessibilityRole::Mark;
+        return axObject.role() == AccessibilityRole::Mark;
     });
     if (isHighlighted)
         attributedStringSetNumber(attrString, NSAccessibilityHighlightAttribute, @YES, range);

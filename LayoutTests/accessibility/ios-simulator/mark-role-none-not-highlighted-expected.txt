@@ -1,0 +1,14 @@
+This test ensures that on iOS a mark element with role none or presentation is not exposed as highlighted text.
+
+Marked: highlighted "marked text"
+None: highlighted none
+Presentation: highlighted none
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Marked: marked text after.
+
+None: none text after.
+
+Presentation: presentation text after.

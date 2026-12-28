@@ -1,0 +1,12 @@
+This test ensures that a mark element with role none or presentation is not exposed as highlighted text.
+
+#mark: AXHighlight: true
+#none: AXHighlight: false
+#presentation: AXHighlight: false
+#role-mark: AXHighlight: true
+Highlighted search results: AXGroup "", AXStaticText "marked", AXGroup "", AXStaticText "marked"
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

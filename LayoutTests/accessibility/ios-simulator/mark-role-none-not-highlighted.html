@@ -1,0 +1,47 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p>Marked: <mark>marked text</mark> after.</p>
+<p>None: <mark role="none">none text</mark> after.</p>
+<p>Presentation: <mark role="presentation">presentation text</mark> after.</p>
+
+<script>
+var output = "This test ensures that on iOS a mark element with role none or presentation is not exposed as highlighted text.\n\n";
+
+function textElementContaining(text) {
+    var container = accessibilityController.rootElement.childAtIndex(0);
+    var searchResult = null;
+    for (var i = 0; i < 20; ++i) {
+        searchResult = container.uiElementForSearchPredicate(searchResult, true, "AXAnyTypeSearchKey", "", false);
+        if (!searchResult)
+            return null;
+        if (searchResult.description.includes(text))
+            return searchResult;
+    }
+    return null;
+}
+
+function highlightedRuns(text) {
+    // The attributed string's description is a sequence of "text{attributes}" runs.
+    var description = textElementContaining(text).attributedStringForElement();
+    var runs = [];
+    for (const match of description.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+        if (match[2].includes("AXHighlight"))
+            runs.push(`"${match[1].trim()}"`);
+    }
+    return runs.join(", ") || "none";
+}
+
+if (window.accessibilityController) {
+    for (const [label, text] of [["Marked", "marked text"], ["None", "none text"], ["Presentation", "presentation text"]])
+        output += `${label}: highlighted ${highlightedRuns(text)}\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>

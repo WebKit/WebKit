@@ -1,0 +1,42 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content" role="group">
+<div id="mark"><mark>marked</mark></div>
+<div id="none"><mark role="none">plain</mark></div>
+<div id="presentation"><mark role="presentation">plain</mark></div>
+<div id="role-mark"><span role="mark">marked</span></div>
+</div>
+
+<script>
+var output = "This test ensures that a mark element with role none or presentation is not exposed as highlighted text.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["mark", "none", "presentation", "role-mark"]) {
+        const container = accessibilityController.accessibleElementById(id);
+        const range = container.textMarkerRangeForElement(container);
+        output += `#${id}: AXHighlight: ${container.attributedStringForTextMarkerRangeContainsAttribute("AXHighlight", range)}\n`;
+    }
+
+    const content = accessibilityController.accessibleElementById("content");
+    var result = null;
+    const found = [];
+    for (let i = 0; i < 10; ++i) {
+        result = content.uiElementForSearchPredicate(result || "", true, "AXHighlightedSearchKey", "", false);
+        if (!result)
+            break;
+        found.push(`${result.role.replace("AXRole: ", "")} "${result.stringValue.replace("AXValue: ", "")}"`);
+    }
+    output += `Highlighted search results: ${found.join(", ") || "none"}\n`;
+
+    debug(output);
+    document.getElementById("content").style.display = "none";
+}
+</script>
+</body>
+</html>

@@ -206,7 +206,7 @@ bool AXCoreObject::isImageMapLink() const
 bool AXCoreObject::hasHighlighting() const
 {
     for (RefPtr ancestor = this; ancestor; ancestor = ancestor->parentObject()) {
-        if (ancestor->hasMarkTag())
+        if (ancestor->role() == AccessibilityRole::Mark)
             return true;
     }
     return false;
