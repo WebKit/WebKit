@@ -4685,13 +4685,13 @@ NODELETE static bool isNonBlocksOrNonFixedHeightListItems(const RenderObject& re
 // We've been experimenting with low values for single lines of text.
 static inline float oneLineTextMultiplier(RenderObject& renderer, float size)
 {
-    const float coefficient = renderer.pageSettings().oneLineTextMultiplierCoefficient;
+    const float coefficient = textAutoSizingCoefficients(renderer.pageSettings()).oneLineTextMultiplier;
     return std::max((1.0f / log10f(size) * coefficient), 1.0f);
 }
 
 static inline float textMultiplier(RenderObject& renderer, float size)
 {
-    const float coefficient = renderer.pageSettings().multiLineTextMultiplierCoefficient;
+    const float coefficient = textAutoSizingCoefficients(renderer.pageSettings()).multiLineTextMultiplier;
     return std::max((1.0f / log10f(size) * coefficient), 1.0f);
 }
 

@@ -109,10 +109,6 @@ public:
     WEBCORE_EXPORT void setMinimumDOMTimerInterval(Seconds); // Initialized to DOMTimer::defaultMinimumInterval().
     Seconds minimumDOMTimerInterval() const { return m_minimumDOMTimerInterval; }
 
-    float oneLineTextMultiplierCoefficient() const { return m_oneLineTextMultiplierCoefficient; }
-    float multiLineTextMultiplierCoefficient() const { return m_multiLineTextMultiplierCoefficient; }
-    float maxTextAutosizingScaleIncrease() const { return m_maxTextAutosizingScaleIncrease; }
-
     WEBCORE_EXPORT void setMediaContentTypesRequiringHardwareSupport(const Vector<MIMEType>&);
     WEBCORE_EXPORT void setMediaContentTypesRequiringHardwareSupport(const String&);
     const Vector<MIMEType>& mediaContentTypesRequiringHardwareSupport() const LIFETIME_BOUND { return m_mediaContentTypesRequiringHardwareSupport; }
@@ -169,7 +165,6 @@ protected:
     void hiddenPageCSSAnimationSuspensionEnabledChanged();
     void resourceUsageOverlayVisibleChanged();
     void iceCandidateFilteringEnabledChanged();
-    void shouldEnableTextAutosizingBoostChanged();
     void textAutosizingUsesIdempotentModeChanged();
 #if ENABLE(MEDIA_STREAM)
     void mockCaptureDevicesEnabledChanged();
@@ -192,17 +187,6 @@ protected:
     std::optional<Vector<FourCC>> m_allowedMediaVideoCodecIDs;
     std::optional<Vector<FourCC>> m_allowedMediaAudioCodecIDs;
     std::optional<Vector<FourCC>> m_allowedMediaCaptionFormatTypes;
-
-    static constexpr const float boostedOneLineTextMultiplierCoefficient = 2.23125f;
-    static constexpr const float boostedMultiLineTextMultiplierCoefficient = 2.48125f;
-    static constexpr const float boostedMaxTextAutosizingScaleIncrease = 5.0f;
-    static constexpr const float defaultOneLineTextMultiplierCoefficient = 1.7f;
-    static constexpr const float defaultMultiLineTextMultiplierCoefficient = 1.95f;
-    static constexpr const float defaultMaxTextAutosizingScaleIncrease = 1.7f;
-
-    float m_oneLineTextMultiplierCoefficient { defaultOneLineTextMultiplierCoefficient };
-    float m_multiLineTextMultiplierCoefficient { defaultMultiLineTextMultiplierCoefficient };
-    float m_maxTextAutosizingScaleIncrease { defaultMaxTextAutosizingScaleIncrease };
 };
 
 } // namespace WebCore

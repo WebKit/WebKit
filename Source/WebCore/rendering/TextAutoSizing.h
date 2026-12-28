@@ -35,6 +35,15 @@ namespace WebCore {
 
 class Text;
 class TextAutoSizingValue;
+struct RenderTreePageSettings;
+
+struct TextAutoSizingCoefficients {
+    float oneLineTextMultiplier;
+    float multiLineTextMultiplier;
+    float maxScaleIncrease;
+};
+
+const TextAutoSizingCoefficients& textAutoSizingCoefficients(const RenderTreePageSettings&);
 
 // FIXME: We can probably get rid of this class entirely and use std::unique_ptr<Style::ComputedStyle> as key
 // as long as we use the right hash traits.

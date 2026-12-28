@@ -38,7 +38,7 @@
 #include "RenderText.h"
 #include "RenderTextFragment.h"
 #include "RenderTreeBuilder.h"
-#include "Settings.h"
+#include "RenderTreePageSettings.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleResolver.h"
@@ -50,6 +50,23 @@
 #include <wtf/text/StringHash.h>
 
 namespace WebCore {
+
+static constexpr TextAutoSizingCoefficients defaultTextAutoSizingCoefficients {
+    .oneLineTextMultiplier = 1.7f,
+    .multiLineTextMultiplier = 1.95f,
+    .maxScaleIncrease = 1.7f,
+};
+
+static constexpr TextAutoSizingCoefficients boostedTextAutoSizingCoefficients {
+    .oneLineTextMultiplier = 2.23125f,
+    .multiLineTextMultiplier = 2.48125f,
+    .maxScaleIncrease = 5.0f,
+};
+
+const TextAutoSizingCoefficients& textAutoSizingCoefficients(const RenderTreePageSettings& settings)
+{
+    return settings.shouldEnableTextAutosizingBoost ? boostedTextAutoSizingCoefficients : defaultTextAutoSizingCoefficients;
+}
 
 struct TextAutoSizingHashTranslator {
     static unsigned hash(const Style::ComputedStyle&);
@@ -218,7 +235,7 @@ auto TextAutoSizingValue::adjustTextNodeSizes() -> StillHasNodes
             continue;
 
         float computedSize = renderer->style().fontDescription().computedSize();
-        float maxScaleIncrease = renderer->settings().maxTextAutosizingScaleIncrease();
+        float maxScaleIncrease = textAutoSizingCoefficients(renderer->pageSettings()).maxScaleIncrease;
         float scaleChange = averageSize / computedSize;
         if (scaleChange > maxScaleIncrease && firstPass) {
             firstPass = false;

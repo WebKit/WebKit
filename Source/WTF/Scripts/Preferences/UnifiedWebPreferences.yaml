@@ -6333,7 +6333,8 @@ ShouldDropNearSuspendedAssertionAfterDelay:
 ShouldEnableTextAutosizingBoost:
   type: bool
   status: embedder
-  webcoreOnChange: shouldEnableTextAutosizingBoostChanged
+  webcoreOnChange: setNeedsRecalcStyleInAllFrames
+  webcoreRenderTreePageSetting: true
   defaultValue: false
 
 # FIXME: Is this implemented for WebKitLegacy? If not, this should be excluded from WebKitLegacy entirely (though we should still set the default value to false when initializing settings).

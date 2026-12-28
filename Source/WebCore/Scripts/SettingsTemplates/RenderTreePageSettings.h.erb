@@ -40,8 +40,6 @@ struct RenderTreePageSettings {
 <%- for @setting in @allSettingsSet.renderTreePageSettings do -%>
     <%= @setting.type %> <%= @setting.name %> { <%= "false " if @setting.type == "bool" %>};
 <%- end -%>
-    float multiLineTextMultiplierCoefficient { 0 };
-    float oneLineTextMultiplierCoefficient { 0 };
 
     static RenderTreePageSettings fromSettings(const Settings&);
 
