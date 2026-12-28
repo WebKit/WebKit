@@ -661,6 +661,8 @@ class TaskPool(object):
             if inflight[1]:
                 # We're about to terminate all the workers. Ignore any unprocessed jobs.
                 self.queue.outgoing.cancel_join_thread()
+                for group_queue in self._group_queues.values():
+                    group_queue.queue.cancel_join_thread()
 
             for worker in self.workers:
                 if worker.is_alive():
@@ -683,6 +685,19 @@ class TaskPool(object):
 
                 worker.kill()
 
-            self.queue.close()
+            pending = sys.exc_info()[1]
+            queues: list[_BiDirectionalQueue | _Queue] = [self.queue, *self._group_queues.values()]
             self.queue = None
+            self._group_queues = {}
             self.workers = []
+
+            close_error = None
+            for queue in queues:
+                try:
+                    queue.close()
+                except Exception as error:
+                    close_error = close_error or error
+            if close_error:
+                if not pending:
+                    raise close_error
+                log.critical('Failed to close worker queues, but in-flight exception taking precedence')
