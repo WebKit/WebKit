@@ -36,6 +36,7 @@
 #include <WebCore/CookieStoreGetOptions.h>
 #include <WebCore/GUniquePtrSoup.h>
 #include <WebCore/HTTPCookieAcceptPolicy.h>
+#include <WebCore/RegistrableDomain.h>
 #include <WebCore/SameSiteInfo.h>
 #include <WebCore/SoupNetworkSession.h>
 #include <WebCore/URLSoup.h>
@@ -411,6 +412,11 @@ static inline bool httpOnlyCookieExists(const GSList* cookies, const gchar* name
 }
 IGNORE_CLANG_WARNINGS_END
 
+static GRefPtr<GUri> firstPartyURIForSettingCookies(const URL& firstParty, const URL& url)
+{
+    return urlToSoupURI(RegistrableDomain { firstParty } == RegistrableDomain { url } ? url : firstParty);
+}
+
 void NetworkStorageSession::setCookiesFromDOM(const URL& firstParty, const SameSiteInfo&, const URL& url, std::optional<FrameIdentifier> frameID, std::optional<WebPageProxyIdentifier> webPageProxyID, ApplyTrackingPrevention applyTrackingPrevention, RequiresScriptTrackingPrivacy requiresScriptTrackingPrivacy, const String& value, ShouldRelaxThirdPartyCookieBlocking relaxThirdPartyCookieBlocking, IsKnownCrossSiteTracker isKnownCrossSiteTracker) const
 {
     if (applyTrackingPrevention == ApplyTrackingPrevention::Yes && shouldBlockCookies(firstParty, url, frameID, webPageProxyID, relaxThirdPartyCookieBlocking, isKnownCrossSiteTracker))
@@ -420,7 +426,7 @@ void NetworkStorageSession::setCookiesFromDOM(const URL& firstParty, const SameS
     if (!origin)
         return;
 
-    auto firstPartyURI = urlToSoupURI(firstParty);
+    auto firstPartyURI = firstPartyURIForSettingCookies(firstParty, url);
     if (!firstPartyURI)
         return;
 
@@ -476,7 +482,7 @@ bool NetworkStorageSession::setCookieFromDOM(const URL& firstParty, const SameSi
     if (!uri)
         return false;
 
-    auto firstPartyURI = urlToSoupURI(firstParty);
+    auto firstPartyURI = firstPartyURIForSettingCookies(firstParty, url);
     if (!firstPartyURI)
         return false;
 

@@ -73,6 +73,12 @@ static GRefPtr<GUri> soupFirstPartyForCookies(const URL& firstPartyForCookies)
     return adoptGRef(g_uri_build(G_URI_FLAGS_NONE, makeUTF8CString(firstPartyForCookies.protocol()).legacyCStringPointer(), nullptr, nullptr, -1, "", nullptr, nullptr));
 }
 
+// libsoup treats subdomains of unknown public suffixes as third party, but cross-site requests must keep their first party for its SameSite check.
+static bool shouldUseRequestURLAsFirstParty(const ResourceRequest& request)
+{
+    return request.isSameSite() && RegistrableDomain { request.url() } == RegistrableDomain { request.firstPartyForCookies() };
+}
+
 GRefPtr<SoupMessage> ResourceRequest::createSoupMessage(BlobRegistryImpl& blobRegistry) const
 {
     auto uri = createSoupURI();
@@ -89,7 +95,7 @@ GRefPtr<SoupMessage> ResourceRequest::createSoupMessage(BlobRegistryImpl& blobRe
 
     updateSoupMessageHeaders(soup_message_get_request_headers(soupMessage.get()));
 
-    if (GRefPtr firstParty = soupFirstPartyForCookies(firstPartyForCookies()))
+    if (GRefPtr firstParty = shouldUseRequestURLAsFirstParty(*this) ? uri : soupFirstPartyForCookies(firstPartyForCookies()))
         soup_message_set_first_party(soupMessage.get(), firstParty.get());
 
     if (!isSameSiteUnspecified()) {

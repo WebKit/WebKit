@@ -3174,7 +3174,6 @@ imported/w3c/web-platform-tests/html/interaction/focus/sequential-focus-navigati
 http/tests/xmlhttprequest/gzip-content-type.html [ Failure Pass ]
 
 # Tests that fail after unskipping imported/w3c/web-platform-tests/xhr.
-imported/w3c/web-platform-tests/xhr/access-control-preflight-request-must-not-contain-cookie.htm [ Failure ]
 imported/w3c/web-platform-tests/xhr/preserve-ua-header-on-redirect.htm [ Failure ]
 
 # Timing-sensitive tests that fail with a harness timeout under load.
