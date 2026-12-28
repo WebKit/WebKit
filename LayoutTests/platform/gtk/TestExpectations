@@ -371,7 +371,7 @@ webkit.org/b/120839 animations/cross-fade-background-image.html [ ImageOnlyFailu
 webkit.org/b/304101 [ Release ] imported/w3c/web-platform-tests/selection/crashtests/selection-modify-per-word-in-table-header-group.html [ Pass Crash ]
 
 webkit.org/b/309201 [ Release ] fast/css/getComputedStyle-font-variant-shorthand-crash.html [ Pass Crash ]
-webkit.org/b/311928 [ Release ] fast/css/user-drag-none.html [ Failure Pass ]
+webkit.org/b/311928 fast/css/user-drag-none.html [ Failure Pass ]
 fast/css/view-transitions-webgl.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/333426 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.shadow-from-outside-canvas.short-distance-with-clipping.layer-filter.tentative.w.html [ ImageOnlyFailure Crash ]
@@ -1082,7 +1082,7 @@ webkit.org/b/314817 imported/w3c/web-platform-tests/svg/geometry/reftests/circle
 
 fast/css-grid-layout/flex-content-sized-columns-resize.html [ ImageOnlyFailure Pass ]
 
-webkit.org/b/317009 [ Release ] fast/events/mouse-events-on-textarea-resize.html [ Pass Failure ]
+webkit.org/b/317009 fast/events/mouse-events-on-textarea-resize.html [ Pass Failure ]
 
 
 webkit.org/b/315455 fast/dom/Range/detach-range-during-deletecontents.html [ Timeout ]
@@ -1097,7 +1097,7 @@ webkit.org/b/318023 animations/3d/animate-to-transform-perpective-to-none.html [
 webkit.org/b/318024 animations/CSSKeyframesRule-name-null.html [ Pass Timeout ]
 webkit.org/b/318025 animations/font-variations/font-stretch.html [ Pass Timeout ]
 webkit.org/b/318026 [ Release ] fast/canvas/canvas-layer-drawing.html [ Pass ImageOnlyFailure ]
-webkit.org/b/318027 [ Release ] fast/events/mouse-focus-imagemap.html [ Pass Failure ]
+webkit.org/b/318027 fast/events/mouse-focus-imagemap.html [ Pass Failure ]
 webkit.org/b/157179 fast/events/bogus-dropEffect-effectAllowed.html [ Failure Timeout ]
 webkit.org/b/318035 imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-new-main-new-iframe.html [ Pass ImageOnlyFailure ]
 webkit.org/b/318035 imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-new-main-old-iframe.html [ Pass ImageOnlyFailure ]
@@ -1316,3 +1316,9 @@ webkit.org/b/306384 fast/sub-pixel/file-upload-control-at-fractional-offset.html
 webkit.org/b/287572 imported/w3c/web-platform-tests/css/css-scrollbars/textarea-scrollbar-width-none.html [ ImageOnlyFailure ]
 
 webkit.org/b/325931 [ Debug ] media/media-source/media-source-hidden-play-before-data.html [ Pass Timeout ]
+
+webkit.org/b/332136 imported/w3c/web-platform-tests/html/browsers/origin/api/origin-from-extendablemessageevent.any.serviceworker.html [ Failure Pass ]
+webkit.org/b/332136 imported/w3c/web-platform-tests/html/browsers/origin/api/origin-from-global.any.serviceworker.html [ Failure Pass ]
+
+# Minor reftest image differences introduced with skia.
+imported/blink/svg/custom/focus-ring-text.svg [ ImageOnlyFailure ]

@@ -865,7 +865,6 @@ webkit.org/b/287572 svg/animations/animateMotion-accumulate-2a.svg [ ImageOnlyFa
 webkit.org/b/287572 svg/animations/animateMotion-accumulate-2b.svg [ ImageOnlyFailure ]
 webkit.org/b/287572 svg/canvas/canvas-global-alpha-svg.html [ ImageOnlyFailure ]
 webkit.org/b/131347 svg/compositing/hidpi-legacy-svg-compositing-sibling-no-shift.html [ ImageOnlyFailure Pass ]
-webkit.org/b/287572 svg/filters/filter-on-root-tile-boundary.html [ ImageOnlyFailure ]
 
 # The Digital Credentials API is not supported on WPE port.
 http/tests/digital-credentials/ [ Skip ]
@@ -1196,3 +1195,5 @@ webkit.org/b/234352 imported/w3c/web-platform-tests/media-source/mediasource-vid
 webkit.org/b/330503 [ arm64 ] http/tests/workers/service/indexeddb-file-posted-to-message-port-after-release.html [ Pass Timeout ]
 webkit.org/b/337575 [ arm64 ] imported/w3c/web-platform-tests/media-source/mediasource-seek-during-pending-seek.html [ Pass Timeout ]
 [ arm64 ] imported/w3c/web-platform-tests/html/syntax/charset/without-inheritance.html [ Failure ]
+webkit.org/b/337718 [ arm64 ] imported/w3c/web-platform-tests/webrtc/RTCRtpSender-encode-same-track-twice.https.html [ Pass Timeout ]
+webkit.org/b/257624 [ arm64 ] imported/w3c/web-platform-tests/workers/SharedWorker_dataUrl.html [ Failure Pass ]
