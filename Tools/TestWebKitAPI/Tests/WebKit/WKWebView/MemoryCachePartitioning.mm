@@ -32,8 +32,11 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
+#import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKUserStyleSheet.h>
+#import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/text/MakeString.h>
 #import <wtf/text/WTFString.h>
 
 namespace TestWebKitAPI {
@@ -109,6 +112,85 @@ TEST(MemoryCache, LazyImageUsesPartitionedCachedImage)
         return [[webView objectByEvaluatingJavaScript:@"!!window.secondEagerLoaded"] boolValue];
     }));
     EXPECT_EQ(server.totalRequests(), 2u);
+}
+
+TEST(MemoryCache, VaryLowercaseCookieInvalidatesCache)
+{
+    size_t fetchRequestCount = 0;
+    size_t scriptRequestCount = 0;
+
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/index.html"_s) {
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, "<!DOCTYPE html><body>vary test</body>"_s).serialize());
+                continue;
+            }
+            if (path == "/data"_s) {
+                ++fetchRequestCount;
+                auto cookies = HTTPServer::parseCookies(request);
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/plain"_s }, { "Cache-Control"_s, "max-age=3600"_s }, { "Vary"_s, "cookie"_s } }, cookies).serialize());
+                continue;
+            }
+            if (path == "/script.js"_s) {
+                ++scriptRequestCount;
+                auto cookies = HTTPServer::parseCookies(request);
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/javascript"_s }, { "Cache-Control"_s, "max-age=3600"_s }, { "Vary"_s, "cookie"_s } }, makeString("window.scriptCookie = '"_s, cookies, "';"_s)).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(404).serialize());
+        }
+    });
+
+    // Use a temporary persistent data store so NetworkCache (disk cache) is enabled.
+    RetainPtr tempDir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    RetainPtr storeConfig = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithDirectory:tempDir.get()]);
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfig.get()]);
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setWebsiteDataStore:dataStore.get()];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+
+    [webView synchronouslyLoadRequest:server.request("/index.html"_s)];
+
+    auto evalAsync = [&](NSString *script) -> RetainPtr<NSString> {
+        __block bool done = false;
+        __block RetainPtr<NSString> resultString;
+        [webView callAsyncJavaScript:script arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+            EXPECT_FALSE(error);
+            if ([result isKindOfClass:NSString.class])
+                resultString = result;
+            done = true;
+        }];
+        Util::run(&done);
+        return resultString;
+    };
+
+    // Exercise NetworkCache (disk cache) via fetch() with lowercase "Vary: cookie".
+    [webView objectByEvaluatingJavaScript:@"document.cookie = 'v=1; path=/'; true"];
+    EXPECT_WK_STREQ(evalAsync(@"return await (await fetch('/data')).text()").get(), "v=1");
+    EXPECT_EQ(fetchRequestCount, 1u);
+
+    // Same cookie should hit disk cache.
+    EXPECT_WK_STREQ(evalAsync(@"return await (await fetch('/data')).text()").get(), "v=1");
+    EXPECT_EQ(fetchRequestCount, 1u);
+
+    // Changed cookie must bypass disk cache even though Vary header value is lowercase "cookie".
+    [webView objectByEvaluatingJavaScript:@"document.cookie = 'v=2; path=/'; true"];
+    EXPECT_WK_STREQ(evalAsync(@"return await (await fetch('/data')).text()").get(), "v=2");
+    EXPECT_EQ(fetchRequestCount, 2u);
+
+    // Exercise WebCore MemoryCache via CachedScript subresource loads.
+    evalAsync(@"await new Promise(r => { const s = document.createElement('script'); s.src = '/script.js'; s.onload = r; s.onerror = r; document.head.appendChild(s); }); return 'ok';");
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"window.scriptCookie"], "v=2");
+    EXPECT_EQ(scriptRequestCount, 1u);
+
+    [webView objectByEvaluatingJavaScript:@"document.cookie = 'v=3; path=/'; true"];
+    evalAsync(@"await new Promise(r => { const s = document.createElement('script'); s.src = '/script.js'; s.onload = r; s.onerror = r; document.head.appendChild(s); }); return 'ok';");
+    EXPECT_WK_STREQ([webView objectByEvaluatingJavaScript:@"window.scriptCookie"], "v=3");
+    EXPECT_EQ(scriptRequestCount, 2u);
+
+    [[NSFileManager defaultManager] removeItemAtURL:tempDir.get() error:nil];
 }
 
 } // namespace TestWebKitAPI

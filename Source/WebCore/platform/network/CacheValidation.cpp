@@ -405,7 +405,7 @@ String headerValueForVary(const ResourceRequest& request, StringView headerName,
     // FIXME: The value might have changed between making the request and retrieving the cookie here.
     // We could fetch the cookie when making the request but that seems overkill as the case is very rare and it
     // is a blocking operation. This should be sufficient to cover reasonable cases.
-    if (headerName == httpHeaderNameString(HTTPHeaderName::Cookie))
+    if (equalLettersIgnoringASCIICase(headerName, "cookie"_s))
         return cookieRequestHeaderFieldValueFunction();
     return request.httpHeaderField(headerName);
 }
