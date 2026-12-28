@@ -50,7 +50,7 @@ const String& FontChanges::platformFontFamilyNameForCSS() const
 
     FontDescription description;
     description.setIsItalic(m_italic.value_or(false));
-    description.setWeight(FontSelectionValue { m_bold.value_or(false) ? 900 : 500 });
+    description.setWeight(m_bold.value_or(false) ? boldWeightValue() : normalWeightValue());
     if (auto font = protect(FontCache::forCurrentThread())->fontForFamily(description, m_fontFamily))
         fontNameFromDescription = adoptCF(CTFontCopyPostScriptName(protect(font->ctFont())));
 

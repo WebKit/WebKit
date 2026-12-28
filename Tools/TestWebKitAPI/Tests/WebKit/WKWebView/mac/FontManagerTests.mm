@@ -273,6 +273,45 @@ TEST(FontManagerTests, ChangeFontWithPanel)
     expectSameAttributes(largeItalicLightAvenirFont, fontManager.selectedFont);
 }
 
+TEST(FontManagerTests, ChangeFontWithPanelUsesFamilyNameForRegularAndBoldFaces)
+{
+    NSFontManager *fontManager = NSFontManager.sharedFontManager;
+    auto webView = webViewForFontManagerTesting(fontManager);
+    InstanceMethodSwizzler swizzler { NSFontPanel.class, @selector(_selectedFaceName), reinterpret_cast<IMP>(overrideSelectedFaceName) };
+
+    NSFontPanel *fontPanel = [fontManager fontPanel:YES];
+    [fontPanel setIsVisible:YES];
+    [webView waitForNextPresentationUpdate];
+
+    NSFont *regularHelveticaNeueFont = [fontManager fontWithFamily:@"Helvetica Neue" traits:0 weight:5 size:16];
+    EXPECT_WK_STREQ("HelveticaNeue", regularHelveticaNeueFont.fontName);
+    [fontPanel setPanelFont:regularHelveticaNeueFont isMultiple:NO];
+    [webView selectWord:nil];
+    setOverrideSelectedFaceName(fontPanel, @"Regular");
+    [fontManager modifyFontViaPanel:fontPanel];
+    EXPECT_WK_STREQ("foo", [webView selectedText]);
+    EXPECT_WK_STREQ("Helvetica Neue", [webView stringByEvaluatingJavaScript:@"foo.querySelector('font').face"]);
+
+    NSFont *boldAvenirNextFont = [fontManager fontWithFamily:@"Avenir Next" traits:NSBoldFontMask weight:9 size:16];
+    EXPECT_WK_STREQ("AvenirNext-Bold", boldAvenirNextFont.fontName);
+    [fontPanel setPanelFont:boldAvenirNextFont isMultiple:NO];
+    [webView selectNextWord];
+    setOverrideSelectedFaceName(fontPanel, @"Bold");
+    [fontManager modifyFontViaPanel:fontPanel];
+    EXPECT_WK_STREQ("bar", [webView selectedText]);
+    EXPECT_WK_STREQ("Avenir Next", [webView stringByEvaluatingJavaScript:@"bar.querySelector('font').face"]);
+    EXPECT_WK_STREQ("700", [webView stringByEvaluatingJavaScript:@"getComputedStyle(bar.querySelector('b'))['font-weight']"]);
+
+    NSFont *regularAvenirNextFont = [fontManager fontWithFamily:@"Avenir Next" traits:0 weight:5 size:16];
+    EXPECT_WK_STREQ("AvenirNext-Regular", regularAvenirNextFont.fontName);
+    [fontPanel setPanelFont:regularAvenirNextFont isMultiple:NO];
+    [webView selectNextWord];
+    setOverrideSelectedFaceName(fontPanel, @"Regular");
+    [fontManager modifyFontViaPanel:fontPanel];
+    EXPECT_WK_STREQ("baz", [webView selectedText]);
+    EXPECT_WK_STREQ("Avenir Next", [webView stringByEvaluatingJavaScript:@"baz.querySelector('font').face"]);
+}
+
 TEST(FontManagerTests, ChangeAttributesWithFontEffectsBox)
 {
     NSFontManager *fontManager = NSFontManager.sharedFontManager;
