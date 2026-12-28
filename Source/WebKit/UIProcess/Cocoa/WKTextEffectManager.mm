@@ -223,6 +223,7 @@ static RetainPtr<CocoaTextPreview> textPreviewFromIndicator(const RefPtr<WebCore
     RetainPtr animationID = [_writingToolsCoordinator startTextAnimation:cocoaWritingToolsCoordinatorTextAnimationIndicateGrammar forRange:range inContext:context.get() writingDirection:toNSWritingDirection(data.writingDirection)];
     if (!animationID) {
         [self forgetEffectForID:uuid];
+        [self textEffectDidFinish:uuid];
         return;
     }
 
@@ -252,6 +253,17 @@ static RetainPtr<CocoaTextPreview> textPreviewFromIndicator(const RefPtr<WebCore
         [_contextIDToEffectID removeObjectForKey:[context identifier]];
     [_effectIDToAnimationID removeObjectForKey:protectedUUID];
     [_effectIDToContext removeObjectForKey:protectedUUID];
+}
+
+- (void)textEffectDidFinish:(NSUUID *)uuid
+{
+    RetainPtr webView = _webView.get();
+    auto textEffectID = WTF::UUID::fromNSUUID(uuid);
+    if (!webView || !textEffectID)
+        return;
+
+    if (RefPtr page = [webView _page])
+        page->textEffectDidFinish(*textEffectID);
 }
 
 - (NSUUID *)effectIDForContext:(CocoaWritingToolsCoordinatorContext *)context
@@ -320,6 +332,7 @@ static RetainPtr<CocoaTextPreview> textPreviewFromIndicator(const RefPtr<WebCore
 
     [self setUnderlyingTextVisibility:UnderlyingTextVisibility::Visible forEffectID:effectID completion:completion];
     [self forgetEffectForID:effectID];
+    [self textEffectDidFinish:effectID.get()];
 }
 
 - (void)writingToolsCoordinator:(CocoaWritingToolsCoordinator *)writingToolsCoordinator requestsPreviewForTextAnimation:(CocoaWritingToolsCoordinatorTextAnimation)textAnimation ofRange:(NSRange)range inContext:(CocoaWritingToolsCoordinatorContext *)context completion:(void(^)(CocoaTextPreview *))completion

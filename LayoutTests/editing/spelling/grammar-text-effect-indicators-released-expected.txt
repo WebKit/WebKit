@@ -1,0 +1,26 @@
+This test verifies that the UI process releases the text indicators it stores for grammar text effects once the grammar animation finishes, while the grammar marker is still present. This test requires WebKitTestRunner to run.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Grammar marker in the main document:
+PASS internals.hasGrammarMarker(4, 4) became true
+PASS internals.appliedGrammarTextEffectCount() >= 1 became true
+
+After the grammar animation finishes:
+PASS indicatorCount is 0
+PASS internals.hasGrammarMarker(4, 4) is true
+
+After correcting the grammar error:
+PASS internals.hasGrammarMarker(4, 3) became false
+PASS indicatorCount is 0
+
+Grammar marker in a subframe:
+PASS iframe.contentWindow.internals.appliedGrammarTextEffectCount() >= 1 became true
+
+After removing the subframe:
+PASS indicatorCount is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

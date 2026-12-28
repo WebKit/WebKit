@@ -1949,6 +1949,9 @@ void WebPageProxy::removeTextEffectForID(IPC::Connection& connection, const WTF:
 {
     MESSAGE_CHECK(uuid.isValid(), connection);
 
+    internals().textIndicatorForAnimationID.remove(uuid);
+    internals().decorationIndicatorForAnimationID.remove(uuid);
+
     if (RefPtr pageClient = this->pageClient())
         pageClient->removeTextEffectForID(uuid);
 }
@@ -2128,6 +2131,17 @@ void WebPageProxy::decorationIndicatorForTextEffectID(const WTF::UUID& uuid, Com
 
     RefPtr decorationIndicator = internals().decorationIndicatorForAnimationID.get(uuid);
     completionHandler(WTF::move(decorationIndicator));
+}
+
+void WebPageProxy::textEffectDidFinish(const WTF::UUID& uuid)
+{
+    internals().textIndicatorForAnimationID.remove(uuid);
+    internals().decorationIndicatorForAnimationID.remove(uuid);
+
+    if (!hasRunningProcess())
+        return;
+
+    protect(legacyMainFrameProcess())->send(Messages::WebPage::TextEffectDidFinish(uuid), webPageIDInMainFrameProcess());
 }
 #endif // ENABLE(WRITING_TOOLS_TEXT_EFFECTS)
 

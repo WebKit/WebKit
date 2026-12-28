@@ -241,6 +241,7 @@ public:
     virtual void toggleCapsLock(JSValueRef) { notImplemented(); }
     virtual void setContinuousSpellCheckingEnabled(bool) { notImplemented(); }
     virtual void setSpellCheckerResults(JSValueRef) { notImplemented(); }
+    virtual unsigned textAnimationIndicatorCount() const { notImplemented(); return 0; }
     virtual unsigned keyboardWillHideCount() const
     {
         notImplemented();
