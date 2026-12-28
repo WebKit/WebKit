@@ -237,23 +237,6 @@ void Font::platformCharHeightInit()
     m_fontMetrics.setXHeight(xHeight);
 }
 
-bool Font::variantCapsSupportedForSynthesis(FontVariantCaps fontVariantCaps) const
-{
-    switch (fontVariantCaps) {
-    case FontVariantCaps::Small:
-        return supportsSmallCaps();
-    case FontVariantCaps::Petite:
-        return supportsPetiteCaps();
-    case FontVariantCaps::AllSmall:
-        return supportsAllSmallCaps();
-    case FontVariantCaps::AllPetite:
-        return supportsAllPetiteCaps();
-    default:
-        // Synthesis only supports the variant-caps values listed above.
-        return true;
-    }
-}
-
 static RetainPtr<CFDictionaryRef> smallCapsOpenTypeDictionary(CFStringRef key, int rawValue)
 {
     RetainPtr<CFNumberRef> value = adoptCF(CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &rawValue));

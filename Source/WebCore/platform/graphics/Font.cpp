@@ -568,22 +568,6 @@ RefPtr<Font> Font::systemFallbackFontForCharacterCluster(StringView characterClu
     return SystemFallbackFontCache::forCurrentThread().systemFallbackFontForCharacterCluster(this, characterCluster, description, resolvedEmojiPolicy, isForPlatformFont);
 }
 
-#if !PLATFORM(COCOA) && !USE(FREETYPE) && !USE(SKIA)
-bool Font::variantCapsSupportedForSynthesis(FontVariantCaps fontVariantCaps) const
-{
-    switch (fontVariantCaps) {
-    case FontVariantCaps::Small:
-    case FontVariantCaps::Petite:
-    case FontVariantCaps::AllSmall:
-    case FontVariantCaps::AllPetite:
-        return false;
-    default:
-        // Synthesis only supports the variant-caps values listed above.
-        return true;
-    }
-}
-#endif
-
 bool Font::supportsCodePoint(char32_t character) const
 {
     // This is very similar to static_cast<bool>(glyphForCharacter(character))

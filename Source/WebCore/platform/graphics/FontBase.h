@@ -126,11 +126,19 @@ public:
     bool shouldNotBeUsedForArabic() const { return m_shouldNotBeUsedForArabic; };
 
 #if USE(CORE_TEXT)
-    CTFontRef ctFont() const { return m_platformData.ctFont(); }
     bool supportsSmallCaps() const;
     bool supportsAllSmallCaps() const;
     bool supportsPetiteCaps() const;
     bool supportsAllPetiteCaps() const;
+#else
+    bool supportsSmallCaps() const { return false; }
+    bool supportsAllSmallCaps() const { return false; }
+    bool supportsPetiteCaps() const { return false; }
+    bool supportsAllPetiteCaps() const { return false; }
+#endif
+
+#if USE(CORE_TEXT)
+    CTFontRef ctFont() const { return m_platformData.ctFont(); }
     bool supportsOpenTypeAlternateHalfWidths() const;
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
     MultiRepresentationHEICMetrics metricsForMultiRepresentationHEIC() const;

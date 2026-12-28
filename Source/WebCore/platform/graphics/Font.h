@@ -96,8 +96,6 @@ public:
         return const_cast<Font*>(this);
     }
 
-    bool variantCapsSupportedForSynthesis(FontVariantCaps) const;
-
     const Font& verticalRightOrientationFont() const;
     const Font& uprightOrientationFont() const;
     const Font& invisibleFont() const;

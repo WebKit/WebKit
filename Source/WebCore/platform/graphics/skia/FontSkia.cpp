@@ -193,20 +193,6 @@ void Font::determinePitch()
     m_treatAsFixedPitch = m_platformData.isFixedPitch();
 }
 
-bool Font::variantCapsSupportedForSynthesis(FontVariantCaps fontVariantCaps) const
-{
-    switch (fontVariantCaps) {
-    case FontVariantCaps::Small:
-    case FontVariantCaps::Petite:
-    case FontVariantCaps::AllSmall:
-    case FontVariantCaps::AllPetite:
-        return false;
-    default:
-        // Synthesis only supports the variant-caps values listed above.
-        return true;
-    }
-}
-
 bool Font::platformSupportsCodePoint(char32_t character, std::optional<char32_t> variation) const
 {
     if (auto* skiaHarfBuzzFont = m_platformData.skiaHarfBuzzFont())
