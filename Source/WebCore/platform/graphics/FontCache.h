@@ -84,6 +84,7 @@ struct IDWriteFontCollection;
 #if USE(SKIA)
 #include "SkiaHarfBuzzFontCache.h"
 #include <skia/core/SkFontMgr.h>
+#include <skia/core/SkTypeface.h>
 #if !OS(ANDROID) && !PLATFORM(WIN)
 #include "SkiaSystemFallbackFontCache.h"
 #endif
@@ -120,6 +121,32 @@ enum class FontLookupOptions : uint8_t {
     DisallowObliqueSynthesis = 1 << 2,
 };
 
+#if USE(SKIA)
+struct SkiaTypefaceCacheKey {
+    FontFamilyName family;
+    SkFontStyle style;
+
+    friend bool operator==(const SkiaTypefaceCacheKey&, const SkiaTypefaceCacheKey&) = default;
+};
+
+inline void add(Hasher& hasher, const SkiaTypefaceCacheKey& key)
+{
+    add(hasher, key.family, key.style.weight(), key.style.width(), key.style.slant());
+}
+
+struct SkiaTypefaceCacheKeyHashTraits : SimpleClassHashTraits<SkiaTypefaceCacheKey> {
+    static constexpr bool emptyValueIsZero = false;
+    static void constructDeletedValue(SkiaTypefaceCacheKey& slot)
+    {
+        new (NotNull, &slot) SkiaTypefaceCacheKey { AtomString { WTF::HashTableDeletedValue }, { } };
+    }
+    static bool isDeletedValue(const SkiaTypefaceCacheKey& key)
+    {
+        return key.family.string().isHashTableDeletedValue();
+    }
+};
+#endif
+
 class FontCache : public CanMakeCheckedPtr<FontCache> {
     WTF_MAKE_TZONE_ALLOCATED(FontCache);
     WTF_MAKE_NONCOPYABLE(FontCache);
@@ -134,6 +161,15 @@ public:
 
     // These methods are implemented by the platform.
     enum class PreferColoredFont : bool { No, Yes };
+
+    // The invalidation callback runs a style recalc on the page.
+    // If we're invalidating because of memory pressure, we shouldn't run a style recalc.
+    // A style recalc would just allocate a bunch of the memory that we're trying to release.
+    // On the other hand, if we're invalidating because the set of installed fonts changed,
+    // or if some accessibility text settings were altered, we should run a style recalc
+    // so the user can immediately see the effect of the new environment.
+    enum class ShouldRunInvalidationCallback : bool { No, Yes };
+    struct FontDataCaches;
     RefPtr<Font> systemFallbackForCharacterCluster(const FontDescription&, const Font& originalFontData, IsForPlatformFont, PreferColoredFont, StringView);
     Vector<String> systemFontFamilies();
     void platformInit();
@@ -165,14 +201,6 @@ public:
 
     unsigned short generation() const { return m_generation; }
     static void registerFontCacheInvalidationCallback(Function<void()>&&);
-
-    // The invalidation callback runs a style recalc on the page.
-    // If we're invalidating because of memory pressure, we shouldn't run a style recalc.
-    // A style recalc would just allocate a bunch of the memory that we're trying to release.
-    // On the other hand, if we're invalidating because the set of installed fonts changed,
-    // or if some accessibility text settings were altered, we should run a style recalc
-    // so the user can immediately see the effect of the new environment.
-    enum class ShouldRunInvalidationCallback : bool { No, Yes };
     WEBCORE_EXPORT static void invalidateAllFontCaches(ShouldRunInvalidationCallback = ShouldRunInvalidationCallback::Yes);
 
     WEBCORE_EXPORT size_t NODELETE fontCount();
@@ -218,6 +246,8 @@ public:
 
 #if USE(SKIA)
     static Vector<hb_feature_t> computeFeatures(const FontDescription&, const FontCreationContext&);
+    sk_sp<SkTypeface> matchFamilyStyle(const AtomString&, const SkFontStyle&);
+
     WEBCORE_EXPORT SkFontMgr& fontManager() const;
     SkiaHarfBuzzFontCache& harfBuzzFontCache() LIFETIME_BOUND { return m_harfBuzzFontCache; }
 #endif
@@ -249,7 +279,6 @@ private:
     Timer m_purgeTimer;
 
     WeakHashSet<FontSelector> m_clients;
-    struct FontDataCaches;
     const UniqueRef<FontDataCaches> m_fontDataCaches;
     FontCascadeCache m_fontCascadeCache;
     SystemFallbackFontCache m_systemFallbackFontCache;
@@ -290,6 +319,7 @@ private:
 
 #if USE(SKIA)
     mutable sk_sp<SkFontMgr> m_fontManager;
+    HashMap<SkiaTypefaceCacheKey, sk_sp<SkTypeface>, DefaultHash<SkiaTypefaceCacheKey>, SkiaTypefaceCacheKeyHashTraits> m_typefaceCache;
     SkiaHarfBuzzFontCache m_harfBuzzFontCache;
 #if !OS(ANDROID) && !PLATFORM(WIN)
     SkiaSystemFallbackFontCache m_skiaSystemFallbackFontCache;
