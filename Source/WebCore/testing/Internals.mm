@@ -27,7 +27,6 @@
 #import "Internals.h"
 
 #import "DOMURL.h"
-#import "DeprecatedGlobalSettings.h"
 #import "DictionaryLookup.h"
 #import "DocumentView.h"
 #import "EventHandler.h"
@@ -40,6 +39,7 @@
 #import "MediaPlayerPrivate.h"
 #import "NodeHTMLConverter.h"
 #import "Range.h"
+#import "ScrollbarThemeMock.h"
 #import "SharedBuffer.h"
 #import "SimpleRange.h"
 #import "UTIUtilities.h"
@@ -185,7 +185,7 @@ ExceptionOr<RefPtr<Range>> Internals::rangeForDictionaryLookupAtLocation(int x, 
 
 void Internals::setUsesOverlayScrollbars(bool enabled)
 {
-    WebCore::DeprecatedGlobalSettings::setUsesOverlayScrollbars(enabled);
+    ScrollbarThemeMock::setUsesOverlayScrollbars(enabled);
 
     ScrollerStyle::setUseOverlayScrollbars(enabled);
 

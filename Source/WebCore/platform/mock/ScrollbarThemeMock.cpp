@@ -26,11 +26,11 @@
 #include "config.h"
 #include "ScrollbarThemeMock.h"
 
-// FIXME: This is a layering violation.
-#include "DeprecatedGlobalSettings.h"
 #include "Scrollbar.h"
 
 namespace WebCore {
+
+static bool mockThemeUsesOverlayScrollbars;
 
 IntRect ScrollbarThemeMock::trackRect(Scrollbar& scrollbar, bool)
 {
@@ -65,11 +65,15 @@ void ScrollbarThemeMock::paintThumb(GraphicsContext& context, Scrollbar& scrollb
         context.fillRect(thumbRect, Color::darkGray);
 }
 
+void ScrollbarThemeMock::setUsesOverlayScrollbars(bool flag)
+{
+    mockThemeUsesOverlayScrollbars = flag;
+    // FIXME: This should update scroll bars in existing pages.
+}
+
 bool ScrollbarThemeMock::usesOverlayScrollbars() const
 {
-    // FIXME: This is a layering violation, but ScrollbarThemeMock is also created depending on settings in platform layer,
-    // we should fix it in both places.
-    return DeprecatedGlobalSettings::usesOverlayScrollbars();
+    return mockThemeUsesOverlayScrollbars;
 }
 
 }

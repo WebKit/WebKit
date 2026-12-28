@@ -28,7 +28,6 @@
 
 #if PLATFORM(IOS_FAMILY)
 
-#import "DeprecatedGlobalSettings.h"
 #import "WebCoreThreadRun.h"
 #import <wtf/BlockPtr.h>
 
@@ -69,6 +68,13 @@
 
 namespace WebCore {
 
+static bool shouldOptOutOfObservation;
+
+void NetworkStateNotifier::setShouldOptOutOfObservation(bool flag)
+{
+    shouldOptOutOfObservation = flag;
+}
+
 void NetworkStateNotifier::updateStateWithoutNotifying()
 {
     m_isOnLine = [[CPNetworkObserver sharedNetworkObserver] isNetworkReachable];
@@ -76,7 +82,7 @@ void NetworkStateNotifier::updateStateWithoutNotifying()
 
 void NetworkStateNotifier::startObserving()
 {
-    if (DeprecatedGlobalSettings::shouldOptOutOfNetworkStateObservation())
+    if (shouldOptOutOfObservation)
         return;
     lazyInitialize(m_observer, adoptNS([[WebNetworkStateObserver alloc] initWithBlock:^{
         callOnMainThread([] {

@@ -120,6 +120,9 @@ public:
 
     WEBCORE_EXPORT static ScrollbarTheme& theme();
 
+    NODELETE static void setMockScrollbarsEnabled(bool);
+    NODELETE WEBCORE_EXPORT static bool mockScrollbarsEnabled();
+
 private:
     static ScrollbarTheme& nativeTheme(); // Must be implemented to return the correct theme subclass.
 };

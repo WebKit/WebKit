@@ -26,7 +26,6 @@
 #include "config.h"
 #include "ScrollbarTheme.h"
 
-#include "DeprecatedGlobalSettings.h"
 #include "PlatformMouseEvent.h"
 #include "ScrollbarThemeMock.h"
 #include <wtf/NeverDestroyed.h>
@@ -36,9 +35,26 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ScrollbarTheme);
 
+static bool areMockScrollbarsEnabled;
+
+// It's very important that this setting doesn't change in the middle of a document's lifetime.
+// The Mac port uses this flag when registering and deregistering platform-dependent scrollbar
+// objects. Therefore, if this changes at an unexpected time, deregistration may not happen
+// correctly, which may cause the platform to follow dangling pointers.
+void ScrollbarTheme::setMockScrollbarsEnabled(bool flag)
+{
+    areMockScrollbarsEnabled = flag;
+    // FIXME: This should update scroll bars in existing pages.
+}
+
+bool ScrollbarTheme::mockScrollbarsEnabled()
+{
+    return areMockScrollbarsEnabled;
+}
+
 ScrollbarTheme& ScrollbarTheme::theme()
 {
-    if (DeprecatedGlobalSettings::mockScrollbarsEnabled()) {
+    if (mockScrollbarsEnabled()) {
         static NeverDestroyed<ScrollbarThemeMock> mockTheme;
         return mockTheme;
     }

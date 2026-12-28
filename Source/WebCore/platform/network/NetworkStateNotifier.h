@@ -53,6 +53,10 @@ public:
     WEBCORE_EXPORT bool onLine();
     WEBCORE_EXPORT void addListener(Function<void(bool isOnLine)>&&);
 
+#if PLATFORM(IOS_FAMILY)
+    NODELETE WEBCORE_EXPORT static void setShouldOptOutOfObservation(bool);
+#endif
+
 private:
     friend NeverDestroyed<NetworkStateNotifier>;
 

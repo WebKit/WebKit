@@ -26,7 +26,6 @@
 #include "config.h"
 #include "MainThreadSharedTimer.h"
 
-#include "DeprecatedGlobalSettings.h"
 #include "WebCoreInstanceHandle.h"
 #include "Widget.h"
 #include <wtf/Assertions.h>

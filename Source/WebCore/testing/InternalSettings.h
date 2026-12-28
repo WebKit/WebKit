@@ -153,7 +153,6 @@ private:
 
         // DeprecatedGlobalSettings
         bool m_customPasteboardDataEnabled;
-        bool m_originalMockScrollbarsEnabled;
 #if USE(AUDIO_SESSION)
         bool m_shouldManageAudioSessionCategory;
 #endif
