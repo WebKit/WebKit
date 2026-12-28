@@ -125,16 +125,17 @@ NODELETE static inline float dimensionForLengthMode(SVGLengthMode mode, FloatSiz
 template<typename SizeType> float SVGLengthContext::valueForSizeType(const SizeType& size, Style::ZoomFactor usedZoom, SVGLengthMode lengthMode)
 {
     return WTF::switchOn(size,
-        [&](const typename SizeType::Fixed& fixed) -> float {
+        // SVG elements have no margins, so a stretch() is the size of its argument.
+        [&](WTF::IsAnyOf<typename SizeType::Fixed, FunctionNotation<CSSValueID::Stretch, typename SizeType::Fixed>> auto const& fixed) -> float {
             return Style::evaluate<float>(fixed, usedZoom);
         },
-        [&](const typename SizeType::Percentage& percentage) -> float {
-            auto result = convertValueFromPercentageToUserUnits(percentage.value / 100, lengthMode);
+        [&](WTF::IsAnyOf<typename SizeType::Percentage, FunctionNotation<CSSValueID::Stretch, typename SizeType::Percentage>> auto const& percentage) -> float {
+            auto result = convertValueFromPercentageToUserUnits(Style::withoutStretch(percentage).value / 100, lengthMode);
             if (result.hasException())
                 return 0;
             return clampTo<float>(result.releaseReturnValue());
         },
-        [&](const typename SizeType::Calc& calc) -> float {
+        [&](WTF::IsAnyOf<typename SizeType::Calc, FunctionNotation<CSSValueID::Stretch, typename SizeType::Calc>> auto const& calc) -> float {
             auto viewportSize = this->viewportSize().value_or(FloatSize { });
             return Style::evaluate<float>(calc, dimensionForLengthMode(lengthMode, viewportSize), usedZoom);
         },

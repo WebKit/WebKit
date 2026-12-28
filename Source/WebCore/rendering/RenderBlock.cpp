@@ -267,14 +267,14 @@ bool RenderBlock::isSelfCollapsingBlock() const
         return false;
 
     auto minHeightIsPositive = [&] {
-        return WTF::switchOn(style().logicalMinHeight(),
-            [](const Style::MinimumSize::Fixed& fixedValue) {
-                return fixedValue.isPositive();
+        return style().logicalMinHeight().switchOnWithCalcSizeAsKeyword(
+            [](WTF::IsAnyOf<Style::MinimumSize::Dimension, Style::MinimumSize::StretchDimension> auto const& fixedValue) {
+                return Style::withoutStretch(fixedValue).isPositive();
             },
-            [&](const Style::MinimumSize::Percentage& percentageValue) {
-                return percentageValue.isPositive();
+            [&](WTF::IsAnyOf<Style::MinimumSize::Percentage, Style::MinimumSize::StretchPercentage> auto const& percentageValue) {
+                return Style::withoutStretch(percentageValue).isPositive();
             },
-            [&](const Style::PreferredSize::Calc&) {
+            [&](WTF::IsAnyOf<Style::MinimumSize::Calc, Style::MinimumSize::StretchCalc> auto const&) {
                 return true;
             },
             [&](const Style::PreferredSize::CalcSize&) {
@@ -306,20 +306,21 @@ bool RenderBlock::isSelfCollapsingBlock() const
             return is<RenderView>(*containingBlock) || !containingBlock->style().logicalHeight().isFixed();
         };
 
-        return WTF::switchOn(style().logicalHeight(),
-            [&](const Style::PreferredSize::Fixed& fixedValue) {
-                return fixedValue.isZero();
+        return style().logicalHeight().switchOnWithCalcSizeAsKeyword(
+            [&](WTF::IsAnyOf<Style::PreferredSize::Dimension, Style::PreferredSize::StretchDimension> auto const& fixedValue) {
+                return Style::withoutStretch(fixedValue).isZero();
             },
-            [&](const Style::PreferredSize::Percentage& percentageValue) {
-                if (percentageValue.isZero())
-                    return true;
-                return handleNonZeroPercentageOrCalc();
+            [&](WTF::IsAnyOf<Style::PreferredSize::Percentage, Style::PreferredSize::StretchPercentage> auto const& percentageValue) {
+                return Style::withoutStretch(percentageValue).isZero() || handleNonZeroPercentageOrCalc();
             },
-            [&](const Style::PreferredSize::Calc&) {
+            [&](WTF::IsAnyOf<Style::PreferredSize::Calc, Style::PreferredSize::StretchCalc> auto const&) {
                 return handleNonZeroPercentageOrCalc();
             },
             [&](const Style::PreferredSize::CalcSize&) {
                 return handleNonZeroPercentageOrCalc();
+            },
+            [](Style::IsFitContentFunction auto const&) {
+                return false;
             },
             [](const CSS::Keyword::Auto&) {
                 return true;
@@ -1833,9 +1834,9 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlock::logicalWidthContributionsForSize(
         maxContentLogicalWidth = minContentLogicalWidth;
     else if (logicalWidth.isMaxContent())
         minContentLogicalWidth = maxContentLogicalWidth;
-    else if (logicalWidth.isFitContentFunction()) {
+    else if (auto fitContent = logicalWidth.tryGet<Style::PreferredSize::FitContentFunction>()) {
         // For a percentage argument, "For a preferred size property, treat it as fit-content", which contributes the content sizes.
-        if (auto contribution = fitContentFunctionContentLogicalWidthContribution(logicalWidth.fitContentArgument(), minContentLogicalWidth, maxContentLogicalWidth))
+        if (auto contribution = fitContentFunctionContentLogicalWidthContribution(fitContent->parameters, minContentLogicalWidth, maxContentLogicalWidth))
             return { *contribution, *contribution };
     }
 

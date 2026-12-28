@@ -553,7 +553,7 @@ std::optional<BorderBoxSize> minimumSize(const PlacedGridItem& gridItem, Logical
     if (minimumSize.isPercentOrCalculated() && !percentageBasis)
         return { };
 
-    return WTF::switchOn(minimumSize,
+    return minimumSize.switchOnWithCalcSizeAsKeyword(
         [&](const Style::MinimumSize::Fixed& fixed) -> std::optional<BorderBoxSize> {
             return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), Style::evaluate<LayoutUnit>(fixed, gridItem.usedZoom()), borderAndPadding);
         },

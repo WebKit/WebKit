@@ -34,11 +34,6 @@ std::optional<PreferredSize> FlexBasis::tryPreferredSize() const
     if (isContent())
         return { };
 
-    if (isCalcSize())
-        return PreferredSize { get<typename NumericOrKeyword::CalcSize>() };
-    if (isFitContentFunction())
-        return PreferredSize { get<FitContentFunction>() };
-
     return switchOnUsingNumeric(
         [&](const CSS::Keyword::Content&) -> std::optional<PreferredSize> {
             return { };

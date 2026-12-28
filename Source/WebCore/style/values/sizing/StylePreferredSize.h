@@ -38,10 +38,8 @@ struct MinimumSize;
 // <'width'>/<'height'> = auto | <length-percentage [0,∞]> | stretch | min-content | max-content | fit-content | stretch(<length-percentage [0,∞]>) | fit-content(<length-percentage [0,∞]>) | <calc-size()> | intrinsic | min-intrinsic
 //
 // MISSING:
-//    stretch(<length-percentage [0,∞]>)
-//    fit-content(<length-percentage [0,∞]>)
 //    contain
-
+//
 // NON-STANDARD:
 //    intrinsic
 //    min-intrinsic
@@ -57,28 +55,28 @@ struct PreferredSize : SizeOrKeyword<CSS::Keyword::Auto, CSS::Keyword::MinConten
     // `PreferredSize` is a structural subset of `FlexBasis` and therefore can be losslessly converted.
     FlexBasis asFlexBasis() const;
 
-    ALWAYS_INLINE bool isAuto() const { return holdsAlternative<CSS::Keyword::Auto>(); }
-    ALWAYS_INLINE bool isMinContent() const { return holdsAlternative<CSS::Keyword::MinContent>(); }
-    ALWAYS_INLINE bool isMaxContent() const { return holdsAlternative<CSS::Keyword::MaxContent>(); }
-    ALWAYS_INLINE bool isFitContent() const { return holdsAlternative<CSS::Keyword::FitContent>(); }
-    ALWAYS_INLINE bool isStretch() const { return holdsAlternative<CSS::Keyword::Stretch>() || holdsAlternative<CSS::Keyword::WebkitFillAvailable>(); }
-    ALWAYS_INLINE bool isFillAvailable() const { return holdsAlternative<CSS::Keyword::WebkitFillAvailable>(); }
-    ALWAYS_INLINE bool isIntrinsicKeyword() const { return holdsAlternative<CSS::Keyword::Intrinsic>(); }
-    ALWAYS_INLINE bool isMinIntrinsic() const { return holdsAlternative<CSS::Keyword::MinIntrinsic>(); }
+    ALWAYS_INLINE bool isAuto() const { return behavesAs<CSS::Keyword::Auto>(); }
+    ALWAYS_INLINE bool isMinContent() const { return behavesAs<CSS::Keyword::MinContent>(); }
+    ALWAYS_INLINE bool isMaxContent() const { return behavesAs<CSS::Keyword::MaxContent>(); }
+    ALWAYS_INLINE bool isFitContent() const { return behavesAs<CSS::Keyword::FitContent>(); }
+    ALWAYS_INLINE bool isStretch() const { return behavesAs<CSS::Keyword::Stretch>() || behavesAs<CSS::Keyword::WebkitFillAvailable>(); }
+    ALWAYS_INLINE bool isFillAvailable() const { return behavesAs<CSS::Keyword::WebkitFillAvailable>(); }
+    ALWAYS_INLINE bool isIntrinsicKeyword() const { return behavesAs<CSS::Keyword::Intrinsic>(); }
+    ALWAYS_INLINE bool isMinIntrinsic() const { return behavesAs<CSS::Keyword::MinIntrinsic>(); }
 
     ALWAYS_INLINE bool isIntrinsic() const
     {
-        return holdsAlternative<CSS::Keyword::MinContent>()
-            || holdsAlternative<CSS::Keyword::MaxContent>()
-            || holdsAlternative<CSS::Keyword::FitContent>();
+        return behavesAs<CSS::Keyword::MinContent>()
+            || behavesAs<CSS::Keyword::MaxContent>()
+            || behavesAs<CSS::Keyword::FitContent>();
     }
     ALWAYS_INLINE bool isIntrinsicOrStretch() const { return isIntrinsic() || isStretch(); }
     ALWAYS_INLINE bool isSizingKeywordOrAuto() const
     {
         return isIntrinsicOrStretch()
-            || holdsAlternative<CSS::Keyword::Intrinsic>()
-            || holdsAlternative<CSS::Keyword::MinIntrinsic>()
-            || holdsAlternative<CSS::Keyword::Auto>();
+            || behavesAs<CSS::Keyword::Intrinsic>()
+            || behavesAs<CSS::Keyword::MinIntrinsic>()
+            || behavesAs<CSS::Keyword::Auto>();
     }
 
 private:

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<title>stretch() sizes like its argument where there are no margins to take off</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#sizing-values">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+#container { position: relative; width: 401px; height: 301px; }
+.spacer { height: 10px; }
+table { width: 400px; border-spacing: 0; }
+td { padding: 0; height: 10px; }
+</style>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+const lengthPercentages = ["0px", "57px", "29%", "calc(10% + 13px)"];
+
+function measure(markup, size, callback)
+{
+    container.innerHTML = markup.replaceAll("SIZE", size);
+    const result = callback();
+    container.innerHTML = "";
+    return result;
+}
+
+function testMatchesArgument(name, markup, callback)
+{
+    for (const lengthPercentage of lengthPercentages) {
+        test(() => {
+            const expected = measure(markup, lengthPercentage, callback);
+            assert_equals(measure(markup, `stretch(${lengthPercentage})`, callback), expected);
+        }, `${name}: stretch(${lengthPercentage})`);
+    }
+}
+
+const rect = selector => {
+    const { width, height } = container.querySelector(selector).getBoundingClientRect();
+    return `${width}x${height}`;
+};
+
+for (const element of ["rect", "image"]) {
+    testMatchesArgument(`SVG ${element}`, `<svg width="300" height="200"><${element} style="width: SIZE; height: SIZE"/></svg>`, () => {
+        const style = getComputedStyle(container.querySelector(element));
+        return `${style.width} ${style.height}`;
+    });
+}
+
+const cellWidths = () => Array.from(container.querySelectorAll("td"), cell => cell.getBoundingClientRect().width).join(" ");
+
+for (const layout of ["auto", "fixed"]) {
+    testMatchesArgument(`${layout} table column`, `<table style="table-layout: ${layout}"><col style="width: SIZE"><col><tr><td>a<td>b</table>`, cellWidths);
+    testMatchesArgument(`${layout} table column group`, `<table style="table-layout: ${layout}"><colgroup style="width: SIZE"><col></colgroup><col><tr><td>a<td>b</table>`, cellWidths);
+    testMatchesArgument(`${layout} table cell`, `<table style="table-layout: ${layout}"><tr><td style="width: SIZE">a<td>b</table>`, cellWidths);
+    testMatchesArgument(`${layout} table spanned column`, `<table style="table-layout: ${layout}"><col style="width: SIZE"><col><col><tr><td colspan="2">a<td>b<tr><td>c<td>d<td>e</table>`, cellWidths);
+}
+
+// Sibling margins of 20px on each side of the child collapse into one 20px margin only if it is self-collapsing.
+for (const property of ["height", "min-height"]) {
+    for (const lengthPercentage of lengthPercentages) {
+        test(() => {
+            const markup = size => `<div class="spacer"></div><div id="child" style="margin: 20px 0; ${property}: ${size}"></div><div class="spacer" id="after"></div>`;
+            const childIsSelfCollapsing = size => measure(markup(size), "", () => {
+                const top = container.getBoundingClientRect().top;
+                const child = container.querySelector("#child").getBoundingClientRect();
+                return container.querySelector("#after").getBoundingClientRect().top - top - 10 - child.height === 20;
+            });
+            assert_equals(childIsSelfCollapsing(`stretch(${lengthPercentage})`), childIsSelfCollapsing(lengthPercentage));
+        }, `Self-collapsing ${property}: stretch(${lengthPercentage})`);
+    }
+}
+
+testMatchesArgument("Out-of-flow box", `<div id="target" style="position: absolute; width: SIZE; height: SIZE"></div>`, () => rect("#target"));
+testMatchesArgument("Replaced box", `<canvas id="target" style="width: SIZE; height: SIZE"></canvas>`, () => rect("#target"));
+testMatchesArgument("Flex item with an aspect ratio, row", `<div style="display: flex; height: 151px"><div id="target" style="aspect-ratio: 2; height: SIZE"></div></div>`, () => rect("#target"));
+testMatchesArgument("Flex item with an aspect ratio, column", `<div style="display: flex; flex-direction: column; width: 151px"><div id="target" style="aspect-ratio: 2; width: SIZE"></div></div>`, () => rect("#target"));
+
+const columns = () => getComputedStyle(container.querySelector("#target")).gridTemplateColumns;
+for (const property of ["min-width", "max-width"])
+    testMatchesArgument(`Grid auto-repeat ${property}`, `<div style="position: absolute"><div id="target" style="display: grid; ${property}: SIZE; grid-template-columns: repeat(auto-fill, 11px)"></div></div>`, columns);
+
+testMatchesArgument("Serialization of the argument", `<div id="target" style="display: none; width: SIZE; min-width: SIZE; max-height: SIZE"></div>`, () => {
+    const style = getComputedStyle(container.querySelector("#target"));
+    return [style.width, style.minWidth, style.maxHeight].map(value => value.replace(/^stretch\((.*)\)$/, "$1")).join(" ");
+});
+</script>

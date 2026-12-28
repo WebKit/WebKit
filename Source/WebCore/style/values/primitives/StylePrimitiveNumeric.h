@@ -40,7 +40,9 @@ namespace WebCore::Style {
 
 template<typename> struct DimensionPercentageMapping;
 enum class CalcSizeSupport : bool;
-template<Numeric, CalcSizeSupport, WebCore::CSS::SpecificKeyword...> struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
+enum class StretchNumericSupport : bool;
+enum class FitContentNumericSupport : bool;
+template<Numeric, CalcSizeSupport, StretchNumericSupport, FitContentNumericSupport, WebCore::CSS::SpecificKeyword...> struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
 template<typename, typename> struct EvaluationMinimum;
 
 struct PrimitiveNumericEmptyToken { constexpr bool operator==(const PrimitiveNumericEmptyToken&) const = default; };
@@ -419,7 +421,7 @@ template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage
     std::optional<Dimension> tryFixed() const { return tryGet<Dimension>(); }
 
 private:
-    template<Numeric, CalcSizeSupport, WebCore::CSS::SpecificKeyword...> friend struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
+    template<Numeric, CalcSizeSupport, StretchNumericSupport, FitContentNumericSupport, WebCore::CSS::SpecificKeyword...> friend struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
     template<typename> friend struct Blending;
     template<typename, typename> friend struct Evaluation;
     template<typename, typename> friend struct EvaluationMinimum;

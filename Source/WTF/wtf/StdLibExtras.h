@@ -531,6 +531,9 @@ template<typename T> concept HasSwitchOn = requires(T t) {
 template<typename T>
 concept IntegralOrEnum = std::integral<T> || std::is_enum_v<T>;
 
+template<typename T, typename... Types>
+concept IsAnyOf = (std::same_as<T, Types> || ...);
+
 template<typename Derived, typename Base>
 concept DerivedFromOrConvertibleTo = std::is_base_of_v<Base, Derived> || std::is_convertible_v<Derived, Base>;
 

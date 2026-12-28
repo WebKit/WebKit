@@ -1164,23 +1164,27 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidthUsing(const SizeType& logi
         // FIXME: Handle cases when containing block width is calculated or viewport percent.
         // https://bugs.webkit.org/show_bug.cgi?id=91071
         auto borderAndPadding = borderAndPaddingLogicalWidth();
-        if (logicalWidth.isCalcSize() || logicalWidth.isFitContentFunction())
+        if (logicalWidth.isCalcSize())
             return computeSizingKeywordLogicalWidthUsing(logicalWidth, availableLogicalWidth, borderAndPadding) - borderAndPadding;
         return computeSizingKeywordLogicalWidthUsing(keyword, availableLogicalWidth, borderAndPadding) - borderAndPadding;
     };
 
-    return WTF::switchOn(logicalWidth,
-        [&](const typename SizeType::Fixed& fixedLogicalWidth) -> LayoutUnit {
-            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, LayoutUnit { fixedLogicalWidth.resolveZoom(style().usedZoomForLength()) }, containingBlockLogicalWidth);
+    return logicalWidth.switchOnWithCalcSizeAsKeyword(
+        [&](WTF::IsAnyOf<typename SizeType::Dimension, typename SizeType::StretchDimension> auto const& fixedLogicalWidth) -> LayoutUnit {
+            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(fixedLogicalWidth, style().usedZoomForLength()), containingBlockLogicalWidth);
         },
-        [&](const typename SizeType::Percentage& percentageLogicalWidth) -> LayoutUnit {
-            return percentageOrCalc(percentageLogicalWidth);
+        [&](WTF::IsAnyOf<typename SizeType::Percentage, typename SizeType::StretchPercentage> auto const& percentageLogicalWidth) -> LayoutUnit {
+            return percentageOrCalc(Style::withoutStretch(percentageLogicalWidth));
         },
-        [&](const typename SizeType::Calc& calculatedLogicalWidth) -> LayoutUnit {
-            return percentageOrCalc(calculatedLogicalWidth);
+        [&](WTF::IsAnyOf<typename SizeType::Calc, typename SizeType::StretchCalc> auto const& calculatedLogicalWidth) -> LayoutUnit {
+            return percentageOrCalc(Style::withoutStretch(calculatedLogicalWidth));
         },
         [&](const typename SizeType::CalcSize& calcSizeLogicalWidth) -> LayoutUnit {
             return percentageOrCalc(calcSizeLogicalWidth);
+        },
+        [&](Style::IsFitContentFunction auto const&) -> LayoutUnit {
+            auto borderAndPadding = borderAndPaddingLogicalWidth();
+            return computeSizingKeywordLogicalWidthUsing(logicalWidth, calculateContainerWidth(), borderAndPadding) - borderAndPadding;
         },
         [&](const CSS::Keyword::FitContent& keyword) -> LayoutUnit {
             return content(keyword, calculateContainerWidth());
@@ -1385,18 +1389,21 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
         return adjustContentBoxLogicalHeightForBoxSizing(computeSizingKeywordLogicalContentHeightUsing(logicalHeight, naturalLogicalHeightWithDefaultObjectSizeFallback(), borderAndPaddingLogicalHeight()));
     };
 
-    return WTF::switchOn(logicalHeight,
-        [&](const typename SizeType::Fixed& fixedLogicalHeight) -> LayoutUnit {
-            return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, LayoutUnit { fixedLogicalHeight.resolveZoom(style().usedZoomForLength()) }, containingBlockLogicalWidth);
+    return logicalHeight.switchOnWithCalcSizeAsKeyword(
+        [&](WTF::IsAnyOf<typename SizeType::Dimension, typename SizeType::StretchDimension> auto const& fixedLogicalHeight) -> LayoutUnit {
+            return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(fixedLogicalHeight, style().usedZoomForLength()), containingBlockLogicalWidth);
         },
-        [&](const typename SizeType::Percentage& percentageLogicalHeight) -> LayoutUnit {
-            return percentageOrCalculated(percentageLogicalHeight);
+        [&](WTF::IsAnyOf<typename SizeType::Percentage, typename SizeType::StretchPercentage> auto const& percentageLogicalHeight) -> LayoutUnit {
+            return percentageOrCalculated(Style::withoutStretch(percentageLogicalHeight));
         },
-        [&](const typename SizeType::Calc& calculatedLogicalHeight) -> LayoutUnit {
-            return percentageOrCalculated(calculatedLogicalHeight);
+        [&](WTF::IsAnyOf<typename SizeType::Calc, typename SizeType::StretchCalc> auto const& calculatedLogicalHeight) -> LayoutUnit {
+            return percentageOrCalculated(Style::withoutStretch(calculatedLogicalHeight));
         },
         [&](const typename SizeType::CalcSize& calcSizeLogicalHeight) -> LayoutUnit {
             return percentageOrCalculated(calcSizeLogicalHeight);
+        },
+        [&](Style::IsFitContentFunction auto const&) -> LayoutUnit {
+            return content();
         },
         [&](const CSS::Keyword::FitContent&) -> LayoutUnit {
             return content();

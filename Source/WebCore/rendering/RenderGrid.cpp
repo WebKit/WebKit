@@ -967,16 +967,16 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
         };
 
         auto& maxSize = isRowAxis ? style().logicalMaxWidth() : style().logicalMaxHeight();
-        auto availableMaxSize = WTF::switchOn(maxSize,
-            [&](const Style::MaximumSize::Fixed& fixedMaxSize) -> std::optional<LayoutUnit> {
-                auto maxSizeValue = LayoutUnit { fixedMaxSize.resolveZoom(style().usedZoomForLength()) };
+        auto availableMaxSize = maxSize.switchOnWithCalcSizeAsKeyword(
+            [&](WTF::IsAnyOf<Style::MaximumSize::Dimension, Style::MaximumSize::StretchDimension> auto const& fixedMaxSize) -> std::optional<LayoutUnit> {
+                auto maxSizeValue = Style::evaluate<LayoutUnit>(fixedMaxSize, style().usedZoomForLength());
                 return contentBoxSize(maxSize, maxSizeValue);
             },
-            [&](const Style::MaximumSize::Percentage& percentageMaxSize) -> std::optional<LayoutUnit> {
+            [&](WTF::IsAnyOf<Style::MaximumSize::Percentage, Style::MaximumSize::StretchPercentage> auto const& percentageMaxSize) -> std::optional<LayoutUnit> {
                 auto maxSizeValue = Style::evaluate<LayoutUnit>(percentageMaxSize, containingBlockAvailableSize());
                 return contentBoxSize(maxSize, maxSizeValue);
             },
-            [&](const Style::MaximumSize::Calc& calcMaxSize) -> std::optional<LayoutUnit> {
+            [&](WTF::IsAnyOf<Style::MaximumSize::Calc, Style::MaximumSize::StretchCalc> auto const& calcMaxSize) -> std::optional<LayoutUnit> {
                 auto maxSizeValue = Style::evaluate<LayoutUnit>(calcMaxSize, containingBlockAvailableSize(), style().usedZoomForLength());
                 return contentBoxSize(maxSize, maxSizeValue);
             },
@@ -997,16 +997,16 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
         if (!availableMaxSize && !minSize.isSpecified() && !shouldComputeMinSizeFromAspectRatio && !explicitIntrinsicInnerSize)
             return autoRepeatTrackListLength;
 
-        auto availableMinSize = WTF::switchOn(minSize,
-            [&](const Style::MinimumSize::Fixed& fixedMinSize) -> std::optional<LayoutUnit> {
-                auto minSizeValue = LayoutUnit { fixedMinSize.resolveZoom(style().usedZoomForLength()) };
+        auto availableMinSize = minSize.switchOnWithCalcSizeAsKeyword(
+            [&](WTF::IsAnyOf<Style::MinimumSize::Dimension, Style::MinimumSize::StretchDimension> auto const& fixedMinSize) -> std::optional<LayoutUnit> {
+                auto minSizeValue = Style::evaluate<LayoutUnit>(fixedMinSize, style().usedZoomForLength());
                 return contentBoxSize(minSize, minSizeValue);
             },
-            [&](const Style::MinimumSize::Percentage& percentageMinSize) -> std::optional<LayoutUnit> {
+            [&](WTF::IsAnyOf<Style::MinimumSize::Percentage, Style::MinimumSize::StretchPercentage> auto const& percentageMinSize) -> std::optional<LayoutUnit> {
                 auto minSizeValue = Style::evaluate<LayoutUnit>(percentageMinSize, containingBlockAvailableSize());
                 return contentBoxSize(minSize, minSizeValue);
             },
-            [&](const Style::MinimumSize::Calc& calcMinSize) -> std::optional<LayoutUnit> {
+            [&](WTF::IsAnyOf<Style::MinimumSize::Calc, Style::MinimumSize::StretchCalc> auto const& calcMinSize) -> std::optional<LayoutUnit> {
                 auto minSizeValue = Style::evaluate<LayoutUnit>(calcMinSize, containingBlockAvailableSize(), style().usedZoomForLength());
                 return contentBoxSize(minSize, minSizeValue);
             },

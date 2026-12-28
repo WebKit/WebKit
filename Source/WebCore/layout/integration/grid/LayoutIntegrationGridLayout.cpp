@@ -74,16 +74,18 @@ void GridLayout::updateFormattingContextGeometries()
 
 static std::optional<LayoutUnit> minimumSizeConstraint(const Style::MinimumSize& computedMinimumSize, std::optional<LayoutUnit> percentageResolutionSize, BoxSizing boxSizing, LayoutUnit borderAndPadding, const Style::ZoomFactor& gridContainerZoom)
 {
-    auto minimumSize = WTF::switchOn(computedMinimumSize,
-        [&gridContainerZoom](const Style::MinimumSize::Fixed& fixedValue) -> std::optional<LayoutUnit> {
+    auto minimumSize = computedMinimumSize.switchOnWithCalcSizeAsKeyword(
+        // FIXME: This applies box-sizing to a stretch() rather than taking its margins off. inlineAxisMinMaxSizeConstraints
+        // resolves one itself, and GridCoverage keeps out-of-flow grids, whose callers don't, away from GFC.
+        [&gridContainerZoom](WTF::IsAnyOf<Style::MinimumSize::Dimension, Style::MinimumSize::StretchDimension> auto const& fixedValue) -> std::optional<LayoutUnit> {
             return Style::evaluate<LayoutUnit>(fixedValue, gridContainerZoom);
         },
-        [&percentageResolutionSize](const Style::MinimumSize::Percentage& percentageValue) -> std::optional<LayoutUnit> {
+        [&percentageResolutionSize](WTF::IsAnyOf<Style::MinimumSize::Percentage, Style::MinimumSize::StretchPercentage> auto const& percentageValue) -> std::optional<LayoutUnit> {
             if (!percentageResolutionSize)
                 return { };
             return Style::evaluate<LayoutUnit>(percentageValue, *percentageResolutionSize);
         },
-        [&percentageResolutionSize, &gridContainerZoom](const Style::MinimumSize::Calc& calcValue) -> std::optional<LayoutUnit> {
+        [&percentageResolutionSize, &gridContainerZoom](WTF::IsAnyOf<Style::MinimumSize::Calc, Style::MinimumSize::StretchCalc> auto const& calcValue) -> std::optional<LayoutUnit> {
             if (!percentageResolutionSize)
                 return { };
             return Style::evaluate<LayoutUnit>(calcValue, *percentageResolutionSize, gridContainerZoom);
@@ -105,6 +107,7 @@ static std::optional<LayoutUnit> minimumSizeConstraint(const Style::MinimumSize&
         // are resolved by inlineAxisMinMaxSizeConstraints and blockAxisMinMaxSizeConstraints.
         [](const CSS::Keyword::MinContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::MaxContent&) -> std::optional<LayoutUnit> { return { }; },
+        [](Style::IsFitContentFunction auto const&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::FitContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::Intrinsic&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::MinIntrinsic&) -> std::optional<LayoutUnit> { return { }; },
@@ -120,16 +123,18 @@ static std::optional<LayoutUnit> minimumSizeConstraint(const Style::MinimumSize&
 
 static std::optional<LayoutUnit> maximumSizeConstraint(const Style::MaximumSize& computedMaximumSize, std::optional<LayoutUnit> percentageResolutionSize, BoxSizing boxSizing, LayoutUnit borderAndPadding, const Style::ZoomFactor& gridContainerZoom)
 {
-    auto maximumSize = WTF::switchOn(computedMaximumSize,
-        [&gridContainerZoom](const Style::MaximumSize::Fixed& fixedValue) -> std::optional<LayoutUnit> {
+    auto maximumSize = computedMaximumSize.switchOnWithCalcSizeAsKeyword(
+        // FIXME: This applies box-sizing to a stretch() rather than taking its margins off. inlineAxisMinMaxSizeConstraints
+        // resolves one itself, and GridCoverage keeps out-of-flow grids, whose callers don't, away from GFC.
+        [&gridContainerZoom](WTF::IsAnyOf<Style::MaximumSize::Dimension, Style::MaximumSize::StretchDimension> auto const& fixedValue) -> std::optional<LayoutUnit> {
             return Style::evaluate<LayoutUnit>(fixedValue, gridContainerZoom);
         },
-        [&percentageResolutionSize](const Style::MaximumSize::Percentage& percentageValue) -> std::optional<LayoutUnit> {
+        [&percentageResolutionSize](WTF::IsAnyOf<Style::MaximumSize::Percentage, Style::MaximumSize::StretchPercentage> auto const& percentageValue) -> std::optional<LayoutUnit> {
             if (!percentageResolutionSize)
                 return { };
             return Style::evaluate<LayoutUnit>(percentageValue, *percentageResolutionSize);
         },
-        [&percentageResolutionSize, &gridContainerZoom](const Style::MaximumSize::Calc& calcValue) -> std::optional<LayoutUnit> {
+        [&percentageResolutionSize, &gridContainerZoom](WTF::IsAnyOf<Style::MaximumSize::Calc, Style::MaximumSize::StretchCalc> auto const& calcValue) -> std::optional<LayoutUnit> {
             if (!percentageResolutionSize)
                 return { };
             return Style::evaluate<LayoutUnit>(calcValue, *percentageResolutionSize, gridContainerZoom);
@@ -151,6 +156,7 @@ static std::optional<LayoutUnit> maximumSizeConstraint(const Style::MaximumSize&
         // are resolved by inlineAxisMinMaxSizeConstraints and blockAxisMinMaxSizeConstraints.
         [](const CSS::Keyword::MinContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::MaxContent&) -> std::optional<LayoutUnit> { return { }; },
+        [](Style::IsFitContentFunction auto const&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::FitContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::Intrinsic&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::MinIntrinsic&) -> std::optional<LayoutUnit> { return { }; },

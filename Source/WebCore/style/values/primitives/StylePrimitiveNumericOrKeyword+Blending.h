@@ -42,7 +42,7 @@ template<LengthPercentageOrKeywordDerived StyleType> struct NumericOrKeywordBlen
     }
     auto requiresInterpolationForAccumulativeIteration(const StyleType& a, const StyleType& b) -> bool
     {
-        return !a.hasSameType(b) || WTF::holdsAlternative<Calc>(a) || WTF::holdsAlternative<Calc>(b);
+        return !a.hasSameType(b) || a.template behavesAs<Calc>() || b.template behavesAs<Calc>();
     }
     auto blend(const StyleType& a, const StyleType& b, const BlendingContext& context) -> StyleType
     {

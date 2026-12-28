@@ -318,16 +318,11 @@ template<typename SizeType> LayoutUnit RenderTable::convertStyleLogicalHeightToC
     LayoutUnit borderAndPaddingAfter = borderAfter() + (collapseBorders() ? 0_lu : paddingAfter());
     LayoutUnit borderAndPadding = borderAndPaddingBefore + borderAndPaddingAfter;
 
-    if (styleLogicalHeight.isStretchFunction()) {
-        auto marginBoxLogicalHeight = [&] {
-            if (auto fixedStyleLogicalHeight = styleLogicalHeight.tryFixed())
-                return Style::evaluate<LayoutUnit>(*fixedStyleLogicalHeight, style().usedZoomForLength());
-            return computePercentageLogicalHeight(styleLogicalHeight).value_or(0_lu);
-        }();
-        return std::max(0_lu, adjustBorderBoxLogicalHeightForBoxSizing(styleLogicalHeight, marginBoxLogicalHeight, containingBlockLogicalWidthForBoxSizing(styleLogicalHeight)) - borderAndPadding);
-    }
+    auto stretch = [&](LayoutUnit marginBoxLogicalHeight) {
+        return std::max(0_lu, checkedThis->adjustBorderBoxLogicalHeightForBoxSizing(styleLogicalHeight, marginBoxLogicalHeight, checkedThis->containingBlockLogicalWidthForBoxSizing(styleLogicalHeight)) - borderAndPadding);
+    };
 
-    return WTF::switchOn(styleLogicalHeight,
+    return styleLogicalHeight.switchOnWithCalcSizeAsKeyword(
         [&](const typename SizeType::Fixed& fixedStyleLogicalHeight) {
             LayoutUnit borders;
             if (checkedThis->style().boxSizing() == BoxSizing::BorderBox)
@@ -340,8 +335,20 @@ template<typename SizeType> LayoutUnit RenderTable::convertStyleLogicalHeightToC
         [&](const typename SizeType::Calc& calc) {
             return checkedThis->computePercentageLogicalHeight(calc).value_or(0_lu);
         },
+        [&](const typename SizeType::StretchDimension& stretchDimension) {
+            return stretch(Style::evaluate<LayoutUnit>(*stretchDimension, checkedThis->style().usedZoomForLength()));
+        },
+        [&](const typename SizeType::StretchPercentage&) {
+            return stretch(checkedThis->computePercentageLogicalHeight(styleLogicalHeight).value_or(0_lu));
+        },
+        [&](const typename SizeType::StretchCalc&) {
+            return stretch(checkedThis->computePercentageLogicalHeight(styleLogicalHeight).value_or(0_lu));
+        },
         [&](const typename SizeType::CalcSize& calcSize) {
             return checkedThis->computePercentageLogicalHeight(calcSize).value_or(0_lu);
+        },
+        [&](Style::IsFitContentFunction auto const&) {
+            return checkedThis->computeSizingKeywordLogicalContentHeightUsing(styleLogicalHeight, checkedThis->logicalHeight() - borderAndPadding, borderAndPadding).value_or(0_lu);
         },
         [&](Style::IsIntrinsicOrStretchSizeKeyword auto const&) {
             return checkedThis->computeSizingKeywordLogicalContentHeightUsing(styleLogicalHeight, checkedThis->logicalHeight() - borderAndPadding, borderAndPadding).value_or(0_lu);

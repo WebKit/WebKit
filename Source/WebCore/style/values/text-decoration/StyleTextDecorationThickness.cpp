@@ -44,7 +44,7 @@ float TextDecorationThickness::resolve(const Style::ComputedStyle& style) const
         return style.usedFontSize() / textDecorationBaseFontSize;
     if (isFromFont())
         return style.metricsOfPrimaryFont().underlineThickness().value_or(0);
-    return Style::evaluate<float>(*tryNumeric(), style.usedFontSize(), style.usedZoomForLength());
+    return Style::evaluate<float>(get<Numeric>(), style.usedFontSize(), style.usedZoomForLength());
 }
 
 // MARK: - Conversion

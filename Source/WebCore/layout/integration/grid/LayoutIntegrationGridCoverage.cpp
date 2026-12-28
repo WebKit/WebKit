@@ -193,12 +193,10 @@ static bool hasValidEndForSpanStart(const Style::GridPosition& end)
     );
 }
 
-// A stretch() answers to its fixed argument, which GFC would size as the box selected by box-sizing rather than the margin box.
+// GFC does not support stretch() yet. The visitors hand it to the catch-all, even with a fixed argument.
 static bool gridItemHasValidWidth(const Style::PreferredSize& width)
 {
-    if (width.isStretchFunction())
-        return false;
-    return WTF::switchOn(width,
+    return width.switchOnWithCalcSizeAsKeyword(
         [&](const CSS::Keyword::Auto&) {
             return true;
         },
@@ -213,9 +211,7 @@ static bool gridItemHasValidWidth(const Style::PreferredSize& width)
 
 static bool gridItemHasValidHeight(const Style::PreferredSize& height)
 {
-    if (height.isStretchFunction())
-        return false;
-    return WTF::switchOn(height,
+    return height.switchOnWithCalcSizeAsKeyword(
         [](const CSS::Keyword::Auto&) {
             return true;
         },

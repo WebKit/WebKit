@@ -115,10 +115,10 @@ void AutoTableLayout::recalcColumn(unsigned effCol)
                         if (fixedCellLogicalWidth->resolveZoom(cellUsedZoom) > cCellMaxWidth)
                             cellLogicalWidth = Style::PreferredSize::Fixed { cCellMaxWidth };
                     }
-                    WTF::switchOn(cellLogicalWidth,
-                        [&](const Style::PreferredSize::Fixed& fixedCellLogicalWidth) {
-                            if (fixedCellLogicalWidth.isPositiveOrZero() && !columnLayout.logicalWidth.isPercentOrCalculated()) {
-                                float logicalWidth = cell->adjustBorderBoxLogicalWidthForBoxSizing(cellLogicalWidth, LayoutUnit { fixedCellLogicalWidth.resolveZoom(cellUsedZoom) }, 0_lu);
+                    cellLogicalWidth.switchOnWithCalcSizeAsKeyword(
+                        [&](WTF::IsAnyOf<Style::PreferredSize::Dimension, Style::PreferredSize::StretchDimension> auto const& fixedCellLogicalWidth) {
+                            if (Style::withoutStretch(fixedCellLogicalWidth).isPositiveOrZero() && !columnLayout.logicalWidth.isPercentOrCalculated()) {
+                                float logicalWidth = cell->adjustBorderBoxLogicalWidthForBoxSizing(cellLogicalWidth, Style::evaluate<LayoutUnit>(fixedCellLogicalWidth, cellUsedZoom), 0_lu);
                                 // Honor the cell's CSS max-width constraint.
                                 if (auto fixedMaxWidth = cell->style().logicalMaxWidth().tryFixed())
                                     logicalWidth = std::min(logicalWidth, cell->adjustBorderBoxLogicalWidthForBoxSizing(cell->style().logicalMaxWidth(), LayoutUnit { fixedMaxWidth->resolveZoom(cell->style().usedZoomForLength()) }, 0_lu).toFloat());
@@ -137,12 +137,12 @@ void AutoTableLayout::recalcColumn(unsigned effCol)
                                     setColumnLogicalWidth();
                             }
                         },
-                        [&](const Style::PreferredSize::Percentage& percentageCellLogicalWidth) {
+                        [&](WTF::IsAnyOf<Style::PreferredSize::Percentage, Style::PreferredSize::StretchPercentage> auto const& percentageCellLogicalWidth) {
                             m_hasPercent = true;
-                            if (auto percentageColumnLayoutLogicalWidth = columnLayout.logicalWidth.tryPercentage(); percentageCellLogicalWidth.value > 0 && (!percentageColumnLayoutLogicalWidth || percentageCellLogicalWidth.value > percentageColumnLayoutLogicalWidth->value))
-                                columnLayout.logicalWidth = cellLogicalWidth;
+                            if (auto percentageColumnLayoutLogicalWidth = columnLayout.logicalWidth.tryPercentage(); Style::withoutStretch(percentageCellLogicalWidth).value > 0 && (!percentageColumnLayoutLogicalWidth || Style::withoutStretch(percentageCellLogicalWidth).value > percentageColumnLayoutLogicalWidth->value))
+                                columnLayout.logicalWidth = Style::withoutStretch(percentageCellLogicalWidth);
                         },
-                        [&](const Style::PreferredSize::Calc&) {
+                        [&](WTF::IsAnyOf<Style::PreferredSize::Calc, Style::PreferredSize::StretchCalc> auto const&) {
                             columnLayout.logicalWidth = CSS::Keyword::Auto { };
                         },
                         [&](const auto&) { }
@@ -190,6 +190,9 @@ void AutoTableLayout::fullRecalc()
             // FIXME: calc() on tables should be handled consistently with other lengths.
             if (colLogicalWidth.isCalculated() || colLogicalWidth.isAuto())
                 colLogicalWidth = groupLogicalWidth;
+            // Columns have no margins, so a stretch() is the size of its argument.
+            if (auto stretch = colLogicalWidth.tryGet<Style::PreferredSize::StretchFunction>())
+                colLogicalWidth = stretch->parameters;
             if (colLogicalWidth.isSpecified() && colLogicalWidth.isKnownZero())
                 colLogicalWidth = CSS::Keyword::Auto { };
             unsigned span = column->span();
@@ -386,7 +389,7 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
                 allColsAreFixed = false;
             };
 
-            WTF::switchOn(columnLayout.logicalWidth,
+            columnLayout.logicalWidth.switchOnWithCalcSizeAsKeyword(
                 [&](const Style::PreferredSize::Percentage& percentage) {
                     totalPercent += percentage.value;
                     allColsAreFixed = false;
@@ -650,7 +653,7 @@ void AutoTableLayout::layout()
         float cellLogicalWidth = m_layoutStruct[i].effectiveMinLogicalWidth;
         m_layoutStruct[i].computedLogicalWidth = cellLogicalWidth;
         available -= cellLogicalWidth;
-        WTF::switchOn(m_layoutStruct[i].effectiveLogicalWidth,
+        m_layoutStruct[i].effectiveLogicalWidth.switchOnWithCalcSizeAsKeyword(
             [&](const Style::PreferredSize::Fixed&) {
                 numFixed++;
                 totalFixed += m_layoutStruct[i].effectiveMaxLogicalWidth;
@@ -856,14 +859,14 @@ template<typename T> float AutoTableLayout::shrinkCellWidthForType(float availab
     for (unsigned i = nEffCols; i; ) {
         --i;
         auto& logicalWidth = m_layoutStruct[i].effectiveLogicalWidth;
-        if (WTF::holdsAlternative<T>(logicalWidth))
+        if (logicalWidth.template behavesAs<T>())
             logicalWidthBeyondMin += m_layoutStruct[i].computedLogicalWidth - m_layoutStruct[i].effectiveMinLogicalWidth;
     }
 
     for (unsigned i = nEffCols; i && logicalWidthBeyondMin > 0; ) {
         --i;
         auto& logicalWidth = m_layoutStruct[i].effectiveLogicalWidth;
-        if (WTF::holdsAlternative<T>(logicalWidth)) {
+        if (logicalWidth.template behavesAs<T>()) {
             float minMaxDiff = m_layoutStruct[i].computedLogicalWidth - m_layoutStruct[i].effectiveMinLogicalWidth;
             float reduce = available * minMaxDiff / logicalWidthBeyondMin;
             m_layoutStruct[i].computedLogicalWidth += reduce;

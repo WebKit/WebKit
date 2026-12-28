@@ -33,8 +33,8 @@ namespace WebCore::Style {
 // <length-percentage> and their keywords. Being a distinct base keeps the handling of those off the
 // other <length-percentage>-or-keyword types.
 template<CSS::SpecificKeyword... Ks>
-struct SizeOrKeyword : PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercentage<CSS::NonnegativeLayoutUnitClamped>, CalcSizeSupport::Yes, Ks...> {
-    using NumericOrKeyword = PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercentage<CSS::NonnegativeLayoutUnitClamped>, CalcSizeSupport::Yes, Ks...>;
+struct SizeOrKeyword : PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercentage<CSS::NonnegativeLayoutUnitClamped>, CalcSizeSupport::Yes, StretchNumericSupport::Yes, FitContentNumericSupport::Yes, Ks...> {
+    using NumericOrKeyword = PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercentage<CSS::NonnegativeLayoutUnitClamped>, CalcSizeSupport::Yes, StretchNumericSupport::Yes, FitContentNumericSupport::Yes, Ks...>;
     using Base = SizeOrKeyword<Ks...>;
 
     using NumericOrKeyword::NumericOrKeyword;
@@ -42,13 +42,13 @@ struct SizeOrKeyword : PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercent
     ALWAYS_INLINE bool isCalcSize() const { return this->template holdsAlternative<typename NumericOrKeyword::CalcSize>(); }
     ALWAYS_INLINE UnevaluatedCalcSize calcSize() const { return this->template get<typename NumericOrKeyword::CalcSize>(); }
 
-    // A stretch() is its argument with the bit that it sizes the margin box rather than the box selected by box-sizing,
-    // so it answers to its argument as well (isSpecified(), isFixed() and so on): only resolving the size tells them apart.
+    // A stretch() sizes the margin box rather than the box selected by box-sizing, but otherwise behaves as its argument,
+    // so it answers to that as well (isSpecified(), isFixed() and so on): only resolving the size tells them apart.
     ALWAYS_INLINE bool isStretchFunction() const { return this->template holdsAlternative<typename NumericOrKeyword::StretchFunction>(); }
 
-    // A fit-content() answers to isFitContent() as well, since only resolving the size tells it apart.
+    // A fit-content() answers to isFitContent() as well, since only resolving the size tells it apart. switchOn() hands
+    // both functions only to their own cases.
     ALWAYS_INLINE bool isFitContentFunction() const { return this->template holdsAlternative<typename NumericOrKeyword::FitContentFunction>(); }
-    ALWAYS_INLINE typename NumericOrKeyword::Numeric fitContentArgument() const { return NumericOrKeyword::fitContentArgument(); }
 
     // Specified because a calc-size() resolves to a length, unless its basis is a keyword, in which
     // case it behaves as that keyword.

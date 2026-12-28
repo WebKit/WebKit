@@ -129,14 +129,14 @@ template<SizeOrKeywordDerived StyleType> struct CSSValueConversion<StyleType> : 
 
         if (RefPtr argument = sizingFunctionArgument(value, CSSValueID::Stretch)) {
             auto convertedArgument = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(conversionData, *argument, std::forward<Rest>(rest)...);
-            if (auto numeric = convertedArgument ? convertedArgument->tryNumeric() : std::nullopt)
+            if (auto numeric = convertedArgument ? convertedArgument->template tryGet<typename StyleType::Numeric>() : std::nullopt)
                 return StyleType { typename StyleType::StretchFunction { WTF::move(*numeric) } };
             return invalidValue();
         }
 
         if (RefPtr argument = sizingFunctionArgument(value, CSSValueID::FitContent)) {
             auto convertedArgument = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(conversionData, *argument, std::forward<Rest>(rest)...);
-            if (auto numeric = convertedArgument ? convertedArgument->tryNumeric() : std::nullopt)
+            if (auto numeric = convertedArgument ? convertedArgument->template tryGet<typename StyleType::Numeric>() : std::nullopt)
                 return StyleType { typename StyleType::FitContentFunction { WTF::move(*numeric) } };
             return invalidValue();
         }
@@ -154,14 +154,14 @@ template<SizeOrKeywordDerived StyleType> struct CSSValueConversion<StyleType> : 
         }
 
         if (RefPtr argument = sizingFunctionArgument(value, CSSValueID::Stretch)) {
-            if (auto numeric = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(state, *argument, std::forward<Rest>(rest)...).tryNumeric())
+            if (auto numeric = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(state, *argument, std::forward<Rest>(rest)...).template tryGet<typename StyleType::Numeric>())
                 return StyleType { typename StyleType::StretchFunction { WTF::move(*numeric) } };
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return invalidValue();
         }
 
         if (RefPtr argument = sizingFunctionArgument(value, CSSValueID::FitContent)) {
-            if (auto numeric = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(state, *argument, std::forward<Rest>(rest)...).tryNumeric())
+            if (auto numeric = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(state, *argument, std::forward<Rest>(rest)...).template tryGet<typename StyleType::Numeric>())
                 return StyleType { typename StyleType::FitContentFunction { WTF::move(*numeric) } };
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return invalidValue();

@@ -221,8 +221,6 @@ template<CSSValueID C, typename T> struct FunctionNotation {
     T& operator*() { return parameters; }
     const T* operator->() const LIFETIME_BOUND { return &parameters; }
     T* operator->() LIFETIME_BOUND { return &parameters; }
-    operator const T&() const { return parameters; }
-    operator T&() { return parameters; }
 
     bool operator==(const FunctionNotation<C, T>&) const = default;
 };

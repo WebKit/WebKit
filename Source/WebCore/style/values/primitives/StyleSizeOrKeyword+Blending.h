@@ -68,7 +68,7 @@ template<SizeOrKeywordDerived StyleType> struct Blending<StyleType> : NumericOrK
         // Two stretch() interpolate their arguments. A stretch() and anything else size different boxes, so they don't.
         if (a.isStretchFunction() || b.isStretchFunction()) {
             if (a.isStretchFunction() && b.isStretchFunction())
-                return StyleType { typename StyleType::StretchFunction { Style::blend(get<Numeric>(a), get<Numeric>(b), context) } };
+                return StyleType { typename StyleType::StretchFunction { Style::blend(*get<typename StyleType::StretchFunction>(a), *get<typename StyleType::StretchFunction>(b), context) } };
             return context.progress < 0.5 ? a : b;
         }
         if (interpolatesUsingCalcSize(a, b, toStyle.interpolateSize())) {
@@ -83,7 +83,7 @@ private:
     // fit-content() answers to the fit-content keyword, but calc-size(fit-content, size) would drop its argument.
     static bool isBareKeyword(const StyleType& value)
     {
-        return !WTF::holdsAlternative<CalcSize>(value) && !WTF::holdsAlternative<Numeric>(value) && !value.isFitContentFunction();
+        return !WTF::holdsAlternative<CalcSize>(value) && !value.template behavesAs<Numeric>() && !value.isFitContentFunction();
     }
 
     // A calc-size() on either side always interpolates this way. `allow-keywords` extends it to a bare
@@ -94,8 +94,8 @@ private:
             return true;
         if (combining != InterpolateSize::AllowKeywords)
             return false;
-        return (isBareKeyword(a) && WTF::holdsAlternative<Numeric>(b))
-            || (isBareKeyword(b) && WTF::holdsAlternative<Numeric>(a));
+        return (isBareKeyword(a) && b.template behavesAs<Numeric>())
+            || (isBareKeyword(b) && a.template behavesAs<Numeric>());
     }
 
     // Interpolating with a calc-size() makes a <length-percentage> act as calc-size(any, value) and a

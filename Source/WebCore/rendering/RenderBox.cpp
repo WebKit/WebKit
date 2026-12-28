@@ -2495,10 +2495,10 @@ std::optional<LayoutUnit> RenderBox::fitContentFunctionContentLogicalWidthContri
 
 template<typename SizeType> LayoutUnit RenderBox::computeSizingKeywordLogicalWidthUsingGeneric(const SizeType& logicalWidth, LayoutUnit availableLogicalWidth, LayoutUnit borderAndPadding) const
 {
-    if (logicalWidth.isFitContentFunction())
-        return computeFitContentFunctionLogicalWidthUsing(logicalWidth.fitContentArgument(), availableLogicalWidth, borderAndPadding);
-
-    auto keywordLogicalWidth = logicalWidth.switchOnKeyword(
+    auto keywordLogicalWidth = logicalWidth.switchOnWithCalcSizeAsKeyword(
+        [&](Style::IsFitContentFunction auto const& fitContent) -> LayoutUnit {
+            return computeFitContentFunctionLogicalWidthUsing(*fitContent, availableLogicalWidth, borderAndPadding);
+        },
         [&](const Style::IsSizingKeyword auto& keyword) -> LayoutUnit {
             return computeSizingKeywordLogicalWidthUsing(keyword, availableLogicalWidth, borderAndPadding);
         },
@@ -3243,7 +3243,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
         return intrinsic();
     };
 
-    auto keywordLogicalHeight = logicalHeight.switchOnKeyword(
+    auto keywordLogicalHeight = logicalHeight.switchOnWithCalcSizeAsKeyword(
         [&](const CSS::Keyword::MinContent&) -> std::optional<LayoutUnit> {
             return minMaxContent();
         },
@@ -3257,6 +3257,9 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
             return intrinsic();
         },
         [&](const CSS::Keyword::FitContent&) -> std::optional<LayoutUnit> {
+            return intrinsic();
+        },
+        [&](Style::IsFitContentFunction auto const&) -> std::optional<LayoutUnit> {
             return intrinsic();
         },
         [&](const CSS::Keyword::Stretch&) -> std::optional<LayoutUnit> {
@@ -3354,14 +3357,15 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeContentA
         return computeSizingKeywordLogicalContentHeightUsing(logicalHeight, intrinsicContentHeight, borderAndPaddingLogicalHeight());
     };
 
-    return WTF::switchOn(logicalHeight,
-        [&](const typename SizeType::Fixed& fixedLogicalHeight) -> std::optional<LayoutUnit> {
-            return LayoutUnit { fixedLogicalHeight.resolveZoom(style().usedZoomForLength()) };
+    return logicalHeight.switchOnWithCalcSizeAsKeyword(
+        // A stretch() gives the margin box size, which callers convert with the box-sizing functions that take the size.
+        [&](WTF::IsAnyOf<typename SizeType::Dimension, typename SizeType::StretchDimension> auto const& fixedLogicalHeight) -> std::optional<LayoutUnit> {
+            return Style::evaluate<LayoutUnit>(fixedLogicalHeight, style().usedZoomForLength());
         },
-        [&](const typename SizeType::Percentage&) -> std::optional<LayoutUnit> {
+        [&](WTF::IsAnyOf<typename SizeType::Percentage, typename SizeType::StretchPercentage> auto const&) -> std::optional<LayoutUnit> {
             return computePercentageLogicalHeight(logicalHeight);
         },
-        [&](const typename SizeType::Calc&) -> std::optional<LayoutUnit> {
+        [&](WTF::IsAnyOf<typename SizeType::Calc, typename SizeType::StretchCalc> auto const&) -> std::optional<LayoutUnit> {
             return computePercentageLogicalHeight(logicalHeight);
         },
         [&](const typename SizeType::CalcSize& calcSize) -> std::optional<LayoutUnit> {
@@ -3378,6 +3382,9 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeContentA
             return keywordSize();
         },
         [&](const CSS::Keyword::MaxContent&) -> std::optional<LayoutUnit> {
+            return keywordSize();
+        },
+        [&](Style::IsFitContentFunction auto const&) -> std::optional<LayoutUnit> {
             return keywordSize();
         },
         [&](const CSS::Keyword::FitContent&) -> std::optional<LayoutUnit> {
@@ -3645,8 +3652,8 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
     // (A zero-width deprecated flex item still flexes, so its 0 is not a usable fixed width.)
     auto hasFixedLogicalWidth = [&] {
         auto logicalWidth = overridingLogicalWidthForFlexBasisComputation().value_or(style().logicalWidth());
-        if (logicalWidth.isFitContentFunction())
-            return !!logicalWidth.fitContentArgument().tryFixed();
+        if (logicalWidth.holdsAlternative<Style::PreferredSize::FitContentDimension>())
+            return true;
         auto fixedLogicalWidth = logicalWidth.tryFixed();
         return fixedLogicalWidth && fixedLogicalWidth->isPositiveOrZero() && !(isDeprecatedFlexItem() && !static_cast<int>(fixedLogicalWidth->resolveZoom(style().usedZoomForLength())));
     };
@@ -3665,12 +3672,12 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
     // A fit-content() bound clamps its argument between the box's own min-content and max-content sizes. A percentage
     // argument resolves to the initial value here, so "For a maximum size property, treat it as max-content. For a
     // minimum size property, treat it as min-content." (https://drafts.csswg.org/css-sizing-4/#cyclic-percentage-contribution)
-    auto fitContentFunctionBound = [&](const auto& bound) {
+    auto fitContentFunctionBound = [&](const Style::PreferredSize::Numeric& argument, bool isMaximum) {
         auto [minContentLogicalWidth, maxContentLogicalWidth] = hasFixedLogicalWidth()
             ? std::pair { measureKeywordLogicalWidth(false), measureKeywordLogicalWidth(true) }
             : std::pair { minIntrinsicLogicalWidth, maxIntrinsicLogicalWidth };
-        auto initialValueFallback = std::same_as<std::decay_t<decltype(bound)>, Style::MaximumSize> ? maxContentLogicalWidth : minContentLogicalWidth;
-        return fitContentFunctionContentLogicalWidthContribution(bound.fitContentArgument(), minContentLogicalWidth, maxContentLogicalWidth).value_or(initialValueFallback);
+        auto initialValueFallback = isMaximum ? maxContentLogicalWidth : minContentLogicalWidth;
+        return fitContentFunctionContentLogicalWidthContribution(argument, minContentLogicalWidth, maxContentLogicalWidth).value_or(initialValueFallback);
     };
 
     // Otherwise a keyword bound is the box's own min-content/max-content size, which includes the min/max sizes transferred
@@ -3681,8 +3688,8 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
         if (auto fixedMaxLogicalWidth = maxLogicalWidth.tryFixed())
             return adjustContentBoxLogicalWidthForBoxSizing(maxLogicalWidth, LayoutUnit { fixedMaxLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
 
-        if (maxLogicalWidth.isFitContentFunction())
-            return fitContentFunctionBound(maxLogicalWidth);
+        if (auto fitContent = maxLogicalWidth.tryGet<Style::MaximumSize::FitContentFunction>())
+            return fitContentFunctionBound(fitContent->parameters, true);
 
         if (maxLogicalWidth.isMinContent() || maxLogicalWidth.isMaxContent()) {
             auto keywordLogicalWidth = [&] {
@@ -3704,8 +3711,8 @@ void RenderBox::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& 
         if (auto fixedMinLogicalWidth = minLogicalWidth.tryFixed(); fixedMinLogicalWidth && fixedMinLogicalWidth->isPositive())
             return adjustContentBoxLogicalWidthForBoxSizing(minLogicalWidth, LayoutUnit { fixedMinLogicalWidth->resolveZoom(style().usedZoomForLength()) }, 0_lu);
 
-        if (minLogicalWidth.isFitContentFunction())
-            return fitContentFunctionBound(minLogicalWidth);
+        if (auto fitContent = minLogicalWidth.tryGet<Style::MinimumSize::FitContentFunction>())
+            return fitContentFunctionBound(fitContent->parameters, false);
 
         // A min-content minimum floors the contribution at the box's own min-content size,
         // so a smaller max-width cannot clamp it below that (min wins over max).
@@ -3999,26 +4006,27 @@ template<typename SizeType> LayoutUnit RenderBox::computeOutOfFlowPositionedLogi
         return std::max(0_lu, computeSizingKeywordLogicalWidthUsing(keyword, inlineConstraints.insetModifiedContainingSize(), inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
     };
 
-    auto keywordLogicalWidth = WTF::switchOn(logicalWidth,
-        [&](const typename SizeType::Fixed& fixedLogicalWidth) -> LayoutUnit {
-            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, LayoutUnit { fixedLogicalWidth.resolveZoom(style().usedZoomForLength()) }, inlineConstraints.containingInlineSize());
+    auto keywordLogicalWidth = logicalWidth.switchOnWithCalcSizeAsKeyword(
+        [&](WTF::IsAnyOf<typename SizeType::Dimension, typename SizeType::StretchDimension> auto const& fixedLogicalWidth) -> LayoutUnit {
+            return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(fixedLogicalWidth, style().usedZoomForLength()), inlineConstraints.containingInlineSize());
         },
-        [&](const typename SizeType::Percentage& percentageLogicalWidth) -> LayoutUnit {
+        [&](WTF::IsAnyOf<typename SizeType::Percentage, typename SizeType::StretchPercentage> auto const& percentageLogicalWidth) -> LayoutUnit {
             return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(percentageLogicalWidth, inlineConstraints.containingSize()), inlineConstraints.containingInlineSize());
         },
-        [&](const typename SizeType::Calc& calculatedLogicalWidth) -> LayoutUnit {
+        [&](WTF::IsAnyOf<typename SizeType::Calc, typename SizeType::StretchCalc> auto const& calculatedLogicalWidth) -> LayoutUnit {
             return adjustContentBoxLogicalWidthForBoxSizing(logicalWidth, Style::evaluate<LayoutUnit>(calculatedLogicalWidth, inlineConstraints.containingSize(), style().usedZoomForLength()), inlineConstraints.containingInlineSize());
         },
         [&](const typename SizeType::CalcSize& calcSizeLogicalWidth) -> LayoutUnit {
             return adjustContentBoxLogicalWidthForBoxSizing(Style::evaluate<LayoutUnit>(calcSizeLogicalWidth, inlineConstraints.containingSize(), style().usedZoomForLength()));
         },
-        [&](const CSS::Keyword::FitContent& keyword) -> LayoutUnit {
-            if (!logicalWidth.isFitContentFunction())
-                return intrinsic(keyword);
+        [&](Style::IsFitContentFunction auto const& fitContent) -> LayoutUnit {
             // "The <length-percentage> argument is resolved exactly as for <length-percentage> values standing alone",
             // so against the containing block rather than the space the insets leave.
             auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(view().frameView().layoutContext()), *this };
-            return std::max(0_lu, computeFitContentFunctionLogicalWidthUsing(logicalWidth.fitContentArgument(), inlineConstraints.containingSize(), inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
+            return std::max(0_lu, computeFitContentFunctionLogicalWidthUsing(*fitContent, inlineConstraints.containingSize(), inlineConstraints.bordersPlusPadding()) - inlineConstraints.bordersPlusPadding());
+        },
+        [&](const CSS::Keyword::FitContent& keyword) -> LayoutUnit {
+            return intrinsic(keyword);
         },
         [&](const CSS::Keyword::Stretch&) -> LayoutUnit {
             return inlineConstraints.availableContentSpace();
