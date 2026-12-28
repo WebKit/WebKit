@@ -149,7 +149,10 @@ FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& descri
     auto hasComplexFontSelector = fontSelector && !fontSelector->isSimpleFontSelectorForDescription();
     return FontCascadeCacheKey {
         FontDescriptionKey(fontDescription),
-        Vector<FontFamilyName, 3>(familyCount, [&](size_t familyIndex) { return description.familyAt(familyIndex).name; }),
+        Vector<FontCascadeCacheKey::Family, 3>(familyCount, [&](size_t familyIndex) {
+            auto& family = description.familyAt(familyIndex);
+            return FontCascadeCacheKey::Family { family.name, family.kind };
+        }),
         hasComplexFontSelector ? fontSelector->uniqueId() : 0,
         hasComplexFontSelector ? fontSelector->version() : 0,
         hasComplexFontSelector,

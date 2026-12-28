@@ -43,8 +43,15 @@
 namespace WebCore {
 
 struct FontCascadeCacheKey {
+    struct Family {
+        FontFamilyName name;
+        FontFamilyKind kind;
+
+        bool operator==(const Family&) const = default;
+    };
+
     FontDescriptionKey fontDescriptionKey; // Shared with the lower level FontCache (caching Font objects)
-    Vector<FontFamilyName, 3> families;
+    Vector<Family, 3> families;
     unsigned fontSelectorId { 0 };
     unsigned fontSelectorVersion { 0 };
     bool hasComplexFontSelector { true };
@@ -61,6 +68,11 @@ struct FontCascadeCacheKey {
 
     friend bool operator==(const FontCascadeCacheKey&, const FontCascadeCacheKey&) = default;
 };
+
+inline void add(Hasher& hasher, const FontCascadeCacheKey::Family& family)
+{
+    add(hasher, family.name, family.kind);
+}
 
 inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
 {
