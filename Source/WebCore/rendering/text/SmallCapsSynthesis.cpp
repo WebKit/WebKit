@@ -98,7 +98,7 @@ void SmallCapsSynthesis::setCurrentCharacter(const Font* font, char32_t characte
     }
     if (!isSynthesizing() && needsSynthesis(font, character)) {
         m_fullSizeFont = font->noSynthesizableFeaturesFont();
-        m_smallFont = m_fullSizeFont->smallCapsFont(m_fontDescription);
+        m_smallFont = protect(m_fullSizeFont)->smallCapsFont(m_fontDescription);
     }
     m_isSmall = isSynthesizing() && (m_appliesToAllCharacters || capitalIgnoringLanguageAndContext(character));
 }

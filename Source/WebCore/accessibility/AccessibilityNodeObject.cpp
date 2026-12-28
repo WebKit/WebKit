@@ -2278,7 +2278,7 @@ void AccessibilityNodeObject::updateRowDescendantRoles()
     auto tableRows = rareData->tableRows();
     for (Ref row : tableRows) {
         downcast<AccessibilityObject>(row.get()).updateRole();
-        auto rowChildren = row->unignoredChildren();
+        const auto rowChildren = row->unignoredChildren();
         for (const auto& cell : rowChildren)
             downcast<AccessibilityObject>(cell.get()).updateRole();
     }
