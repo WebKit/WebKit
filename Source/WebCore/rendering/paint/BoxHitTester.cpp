@@ -58,7 +58,7 @@ bool BoxHitTester::hitTest(const DisplayIterator::UnfragmentedBox& box, const Hi
     ASSERT(!is<RenderBlock>(renderer));
 
     // Check kids first.
-    for (auto child = DisplayIterator::lastChildFor(renderer); child; child.traversePreviousSibling()) {
+    for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
         if (!child->renderer().hasLayer() && Paint::hitTest(*child, request, result, locationInContainer, origin + child->offsetInParent(), action)) {
             renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
             return true;

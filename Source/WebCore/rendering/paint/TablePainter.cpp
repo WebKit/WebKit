@@ -137,7 +137,7 @@ void TablePainter::paintContentsAndDecorations(const DisplayIterator::TableBox& 
     info.phase = paintPhase;
     info.updateSubtreePaintRootForChildren(table.ptr());
 
-    for (auto child = DisplayIterator::firstChildFor(table); child; child.traverseNextSibling()) {
+    for (auto child = DisplayIterator::firstChildFor(box); child; child.traverseNextSibling()) {
         CheckedRef childRenderer = child->renderer();
         if (!childRenderer->hasSelfPaintingLayer() && (childRenderer->isRenderTableSection() || childRenderer->isRenderTableCaption())) {
             Paint::paint(*child, info, origin + child->offsetInParent());

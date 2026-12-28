@@ -59,7 +59,7 @@ private:
     static bool hitTestBlockOrSubtree(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction);
 
     static bool hitTestBlock(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction);
-    static bool hitTestChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
+    static bool hitTestChildren(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
     static bool hitTestContents(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
     static bool hitTestInlineChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
 
@@ -75,7 +75,7 @@ private:
         bool checkChildren;
     };
 
-    bool hitTestLegendAfterItems(const RenderBlock& container, HitTestAction, const LayoutPoint& adjustedLocation);
+    bool hitTestLegendAfterItems(const DisplayIterator::BlockBox&, HitTestAction, const LayoutPoint& adjustedLocation);
     bool hitTestOutsideListMarker(const RenderBlock&, HitTestAction, const LayoutPoint& adjustedLocation);
 
     // A stacking container being hit tested, one walk per action.

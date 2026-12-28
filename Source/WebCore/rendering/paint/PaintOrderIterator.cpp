@@ -123,13 +123,13 @@ void PaintOrderIterator::beginContents()
     }
     // Forward, the floats come in the second pass, in reverse in the first.
     parent().isFloatsPass = m_floatOrder == FloatOrder::AfterOtherChildren && m_direction == Direction::Reverse;
-    parent().child = firstChild(block);
+    parent().child = firstChild(parent().box);
     advanceToChild();
 }
 
-DisplayIterator::UnfragmentedBoxIterator PaintOrderIterator::firstChild(const RenderBlock& block) const
+DisplayIterator::UnfragmentedBoxIterator PaintOrderIterator::firstChild(const DisplayIterator::UnfragmentedBox& box) const
 {
-    return m_direction == Direction::Forward ? DisplayIterator::firstChildFor(block) : DisplayIterator::lastChildFor(block);
+    return m_direction == Direction::Forward ? DisplayIterator::firstChildFor(box) : DisplayIterator::lastChildFor(box);
 }
 
 void PaintOrderIterator::traverseToNextChild(DisplayIterator::UnfragmentedBoxIterator& child) const
@@ -168,7 +168,7 @@ void PaintOrderIterator::advanceToChild()
         if (parent().isFloatsPass == firstPassWasFloats && parent().hasChildForOtherPass) {
             parent().isFloatsPass = !firstPassWasFloats;
             CheckedRef block = parent().block;
-            parent().child = firstChild(block);
+            parent().child = firstChild(parent().box);
             advanceToChild();
             return;
         }
@@ -191,7 +191,7 @@ void PaintOrderIterator::visitChild()
     // Floats and grid and flex items paint all their phases at once.
     bool isStackingContainer = renderer->isFloating() || !is<RenderBlockFlow>(parent().block);
     // May reallocate the parent stack.
-    m_parentStack.append({ *child, *childBlock, childPaintOffset });
+    m_parentStack.append({ uncheckedDowncast<DisplayIterator::BlockBox>(*child), *childBlock, childPaintOffset });
     parent().isStackingContainer = isStackingContainer;
 }
 

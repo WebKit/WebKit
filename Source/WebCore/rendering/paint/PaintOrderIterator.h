@@ -82,7 +82,7 @@ public:
 
     // The current block and its paint offset (including its location).
     const RenderBlock& block() const { return parent().block; }
-    const DisplayIterator::BlockBox& blockBox() const LIFETIME_BOUND { return downcast<DisplayIterator::BlockBox>(parent().box); }
+    const DisplayIterator::BlockBox& blockBox() const LIFETIME_BOUND { return parent().box; }
     LayoutPoint paintOffset() const { return parent().paintOffset; }
     LayoutPoint scrolledOffset() const;
     // The block whose contents the current block is part of, or null for the root.
@@ -95,6 +95,7 @@ public:
     // The entered blocks, from the root (0) to the current one (depth() - 1).
     size_t depth() const { return m_parentStack.size(); }
     const RenderBlock& blockAt(size_t index) const { return m_parentStack[index].block; }
+    const DisplayIterator::BlockBox& blockBoxAt(size_t index) const LIFETIME_BOUND { return m_parentStack[index].box; }
     LayoutPoint paintOffsetAt(size_t index) const { return m_parentStack[index].paintOffset; }
     bool isStackingContainerAt(size_t index) const { return m_parentStack[index].isStackingContainer; }
 
@@ -115,7 +116,7 @@ private:
     enum class Skip : uint8_t { None, Block, Contents, ToLeave, Reenter };
 
     struct Parent {
-        DisplayIterator::UnfragmentedBox box;
+        DisplayIterator::BlockBox box;
         CheckedRef<const RenderBlock> block;
         LayoutPoint paintOffset;
         // The current child, while walking the children.
@@ -133,7 +134,7 @@ private:
 
     Event firstSelfEvent() const { return m_direction == Direction::Forward ? Event::BeforeContents : Event::AfterContents; }
     Event lastSelfEvent() const { return m_direction == Direction::Forward ? Event::AfterContents : Event::BeforeContents; }
-    DisplayIterator::UnfragmentedBoxIterator firstChild(const RenderBlock&) const;
+    DisplayIterator::UnfragmentedBoxIterator firstChild(const DisplayIterator::UnfragmentedBox&) const;
     void traverseToNextChild(DisplayIterator::UnfragmentedBoxIterator&) const;
     bool isInCurrentPass(const RenderBox&) const;
 

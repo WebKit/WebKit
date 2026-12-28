@@ -50,7 +50,7 @@ bool TableHitTester::hitTestTable(const DisplayIterator::TableBox& box, const Hi
     CheckedRef table = box.renderer();
     // Check kids first.
     if (!clipsContents(box, ContentsClipUse::HitTesting) || locationInContainer.intersects(contentsClipRect(box, origin, ContentsClipUse::HitTesting))) {
-        for (auto child = DisplayIterator::lastChildFor(table); child; child.traversePreviousSibling()) {
+        for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
             CheckedRef box = child->renderer();
             if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
                 auto childOrigin = origin + child->offsetInParent();
@@ -65,7 +65,7 @@ bool TableHitTester::hitTestTable(const DisplayIterator::TableBox& box, const Hi
     // Check our bounds next.
     LayoutRect boundsRect(origin, table->borderBoxSize());
     if (table->visibleToHitTesting(request) && (action == HitTestAction::BlockBackground || action == HitTestAction::ChildBlockBackground) && locationInContainer.intersects(boundsRect)) {
-        table->updateHitTestResult(result, table->physicalToBlockStartRelative(locationInContainer.point() - toLayoutSize(origin)));
+        table->updateHitTestResult(result, box.physicalToBlockStartRelative(locationInContainer.point() - toLayoutSize(origin)));
         if (result.addNodeToListBasedTestResult(protect(table->nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
             return true;
     }
@@ -86,7 +86,7 @@ bool TableHitTester::hitTestSection(const DisplayIterator::TableSectionBox& box,
         return false;
 
     if (section->hasOverflowingCell()) {
-        for (auto child = DisplayIterator::lastChildFor(section); child; child.traversePreviousSibling()) {
+        for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
             CheckedPtr row = dynamicDowncast<RenderTableRow>(child->renderer());
             // FIXME: We have to skip over inline flows, since they can show up inside table rows
             // at the moment (a demoted inline <form> for example). If we ever implement a
@@ -148,7 +148,7 @@ bool TableHitTester::hitTestRow(const DisplayIterator::TableRowBox& box, const H
     if (!row->section())
         return false;
 
-    for (auto child = DisplayIterator::lastChildFor(row); child; child.traversePreviousSibling()) {
+    for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
         CheckedPtr cell = dynamicDowncast<RenderTableCell>(child->renderer());
         // FIXME: We have to skip over inline flows, since they can show up inside table rows
         // at the moment (a demoted inline <form> for example). If we ever implement a

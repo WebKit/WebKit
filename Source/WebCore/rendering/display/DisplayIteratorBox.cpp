@@ -183,6 +183,11 @@ LayoutRect UnfragmentedBox::contentBoxRect() const
     return protect(renderBox())->contentBoxRect();
 }
 
+LayoutPoint UnfragmentedBox::physicalToBlockStartRelative(const LayoutPoint& point) const
+{
+    return protect(renderer())->physicalToBlockStartRelative(point);
+}
+
 LayoutRect UnfragmentedBox::visualOverflowRect() const
 {
     CheckedRef renderer = renderBox();
@@ -246,6 +251,18 @@ UnfragmentedBoxIterator lastChildFor(const RenderBox& parent)
     } else
         iterator.m_box.m_renderer = parent.lastChildBox();
     return iterator;
+}
+
+UnfragmentedBoxIterator firstChildFor(const UnfragmentedBox& box)
+{
+    CheckedRef renderer = box.renderer();
+    return firstChildFor(renderer);
+}
+
+UnfragmentedBoxIterator lastChildFor(const UnfragmentedBox& box)
+{
+    CheckedRef renderer = box.renderer();
+    return lastChildFor(renderer);
 }
 
 UnfragmentedBoxIterator boxFor(const RenderBox& box)

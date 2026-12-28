@@ -116,6 +116,9 @@ public:
     LayoutRect contentBoxRect() const;
     // Physical, relative to the border box origin.
     LayoutRect visualOverflowRect() const;
+    // Maps a point relative to the border box origin to the box's block-start-relative coordinates, which the local point of
+    // a hit test result is in.
+    LayoutPoint physicalToBlockStartRelative(const LayoutPoint&) const;
 };
 
 class BlockBox : public UnfragmentedBox {
@@ -205,6 +208,8 @@ public:
 
 UnfragmentedBoxIterator firstChildFor(const RenderBox&);
 UnfragmentedBoxIterator lastChildFor(const RenderBox&);
+UnfragmentedBoxIterator firstChildFor(const UnfragmentedBox&);
+UnfragmentedBoxIterator lastChildFor(const UnfragmentedBox&);
 // A box as a child of its parent. At end if the parent isn't a box. A child of a grid or flex container that isn't an
 // item, and a box in inline content, have no siblings. Not for out-of-flow boxes.
 UnfragmentedBoxIterator boxFor(const RenderBox&);
