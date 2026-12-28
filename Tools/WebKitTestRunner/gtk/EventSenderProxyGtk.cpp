@@ -303,11 +303,11 @@ void EventSenderProxy::mouseUp(unsigned button, WKEventModifiers wkModifiers, WK
     unsigned gdkButton = eventSenderButtonToGDKButton(button);
     auto modifier = stateModifierForGdkButton(gdkButton);
     m_mouseButtonsCurrentlyDown &= ~modifier;
-    webkitWebViewBaseSynthesizeMouseEvent(toWebKitGLibAPI(m_testController->targetView()->platformView()),
-        MouseEventType::Release, gdkButton, m_mouseButtonsCurrentlyDown, m_position.x, m_position.y, webkitModifiersToGDKModifiers(wkModifiers), 0, toWTFString(pointerType));
-
     m_clickPosition = m_position;
     m_clickTime = m_time;
+
+    webkitWebViewBaseSynthesizeMouseEvent(toWebKitGLibAPI(m_testController->targetView()->platformView()),
+        MouseEventType::Release, gdkButton, m_mouseButtonsCurrentlyDown, m_position.x, m_position.y, webkitModifiersToGDKModifiers(wkModifiers), 0, toWTFString(pointerType));
     if (completionHandler)
         m_testController->doAfterProcessingAllPendingMouseEvents(WTF::move(completionHandler));
 }

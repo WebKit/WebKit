@@ -3711,8 +3711,16 @@ void WKPageClearBackForwardCache(WKPageRef page)
 
 void WKPageDoAfterProcessingAllPendingMouseEvents(WKPageRef page, void* context, WKPageDoAfterProcessingAllPendingMouseEventsFunction completionHandler)
 {
-    protect(toImpl(page))->doAfterProcessingAllPendingMouseEvents([context, completionHandler] {
+    Ref pageProxy = *toImpl(page);
+    pageProxy->doAfterProcessingAllPendingMouseEvents([pageProxy, context, completionHandler] {
+#if ENABLE(DRAG_SUPPORT)
+        // A drop is only sent to the web process after the pending drag updates.
+        pageProxy->doAfterProcessingAllPendingDragUpdates([context, completionHandler] {
+            completionHandler(context);
+        });
+#else
         completionHandler(context);
+#endif
     });
 }
 

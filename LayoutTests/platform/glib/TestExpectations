@@ -490,7 +490,6 @@ imported/w3c/web-platform-tests/html/canvas/offscreen/manual/image-smoothing/ima
 
 imported/w3c/web-platform-tests/html/editing/editing-0/spelling-and-grammar-checking/spelling-markers-008.html [ Pass ]
 
-# Drag-and-drop testdriver automation is not supported on GTK/WPE.
 webkit.org/b/66547 imported/w3c/web-platform-tests/html/editing/dnd/events/dragenter-dragleave-related-target.html [ Skip ]
 webkit.org/b/66547 fast/events/drag-relatedTarget.html [ Skip ]
 imported/w3c/web-platform-tests/html/editing/dnd/drop [ Skip ]
@@ -2201,7 +2200,6 @@ webkit.org/b/164539 http/tests/security/module-crossorigin-error-event-informati
 
 # WebKitTestRunner needs a more-complete implementation of eventSender
 # https://bugs.webkit.org/show_bug.cgi?id=42194
-webkit.org/b/42194 http/tests/security/drag-drop-same-unique-origin.html [ Failure ]
 
 # This test requires Mac ObjC bindings, although it currently passes
 http/tests/security/dataTransfer-set-data-file-url.html [ WontFix Pass ]
@@ -4501,23 +4499,12 @@ webkit.org/b/290133 svg/dom/SVGGeometry-isPointInFill-with-null-path.html [ Skip
 fast/images/embed-image.html [ Failure ]
 fast/images/object-image.html [ Failure ]
 
-
-webkit.org/b/144864 fast/events/clear-drag-state.html [ Failure ]
-
 webkit.org/b/157179 fast/events/before-input-events-prevent-drag-and-drop.html [ Failure ]
 webkit.org/b/157179 fast/events/bogus-dropEffect-effectAllowed.html [ Failure ]
 webkit.org/b/157179 fast/events/drag-and-drop-autoscroll.html [ Failure ]
-webkit.org/b/157179 fast/events/drag-and-drop-effectAllowed-dropEffect.html [ Failure ]
-webkit.org/b/157179 fast/events/drag-and-drop-fire-drag-dragover.html [ Failure ]
-webkit.org/b/157179 fast/events/drag-and-drop.html [ Failure ]
-webkit.org/b/157179 fast/events/draggable-div-customdata.html [ Failure ]
-webkit.org/b/157179 fast/events/draggable-div-nodata.html [ Failure ]
 webkit.org/b/157179 fast/events/drag-in-frames.html [ Failure ]
 webkit.org/b/157179 fast/events/drag-select-when-zoomed.html [ Failure ]
 webkit.org/b/157179 fast/events/drag-select-when-zoomed-with-header.html [ Failure ]
-webkit.org/b/157179 fast/events/dropzone-001.html [ Failure ]
-webkit.org/b/157179 fast/events/ondragenter.html [ Failure ]
-webkit.org/b/157179 fast/events/remove-target-with-shadow-in-drag.html [ Failure ]
 
 webkit.org/b/301856 fast/events/contextmenu-items-match-node-receiving-contextmenu-event.html [ Skip ]
 

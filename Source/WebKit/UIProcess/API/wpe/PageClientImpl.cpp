@@ -79,7 +79,7 @@ PageClientImpl::~PageClientImpl() = default;
 #if ENABLE(DRAG_SUPPORT)
 void PageClientImpl::startDrag(WebCore::SelectionData&& selection, OptionSet<WebCore::DragOperation> dragOperationMask, RefPtr<WebCore::ShareableBitmap>&&, WebCore::IntPoint&&)
 {
-    m_view.setDragData(WTF::move(selection), dragOperationMask);
+    m_view.startDrag(WTF::move(selection), dragOperationMask);
 }
 #endif
 

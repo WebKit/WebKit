@@ -8,8 +8,8 @@ layer at (0,0) size 800x600
           RenderBlock (generated) at (-36,0) size 16x55
             RenderText at (0,0) size 16x55
               text run at (0,0) width 16: "\x{25A0}"
-          RenderText {#text} at (0,0) size 207x55
-            text run at (0,0) width 207: "worldhello"
+          RenderText {#text} at (0,0) size 219x55
+            text run at (0,0) width 219: "world hello"
       RenderBlock {P} at (0,73) size 784x72
         RenderText {#text} at (0,0) size 768x72
           text run at (0,0) width 562: "This is an automated test for elementAtPoint for points over position:outside list markers. "
@@ -20,4 +20,4 @@ layer at (0,0) size 800x600
           text run at (0,54) width 371: "this test drags a bit of text over the list marker and drops it. "
           text run at (371,54) width 386: "It should be pasted into the list item, which is contenteditable."
 selection start: position 0 of child 0 {#text} of child 0 {LI} of child 1 {UL} of body
-selection end:   position 5 of child 0 {#text} of child 0 {LI} of child 1 {UL} of body
+selection end:   position 6 of child 0 {#text} of child 0 {LI} of child 1 {UL} of body

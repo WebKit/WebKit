@@ -544,6 +544,7 @@ private:
     NODELETE void resetMouseState();
     void updateClickCount(MouseButton, const WebCore::IntPoint&, Seconds maxTime = 0.5_s, int maxDistance = 0);
     NODELETE void updateLastPosition(const WebCore::IntPoint&, int maxDistance = 0);
+    void finishMouseInteractionAfterDragUpdates(WebPageProxy&);
     void platformSimulateMouseInteraction(WebPageProxy&, MouseInteraction, MouseButton, const WebCore::IntPoint& locationInViewport, OptionSet<WebEventModifier>, const String& pointerType);
     NODELETE static OptionSet<WebEventModifier> platformWebModifiersFromRaw(WebPageProxy&, unsigned modifiers);
 #endif

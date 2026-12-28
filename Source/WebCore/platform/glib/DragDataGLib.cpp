@@ -25,7 +25,7 @@ namespace WebCore {
 
 bool DragData::canSmartReplace() const
 {
-    return false;
+    return m_platformDragData->canSmartReplace();
 }
 
 bool DragData::containsColor() const

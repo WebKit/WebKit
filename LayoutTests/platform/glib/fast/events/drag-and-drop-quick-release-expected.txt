@@ -1,0 +1,8 @@
+The mouse button is released before the page has started the drag. The drop should still happen where the button was released.
+
+dragstart
+dragenter
+dragover
+drop, data: data
+dragend, dropEffect: copy
+

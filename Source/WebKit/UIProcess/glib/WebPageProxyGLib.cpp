@@ -51,6 +51,13 @@ String WebPageProxy::standardUserAgent(const String& applicationNameForUserAgent
     return WebCore::standardUserAgent(applicationNameForUserAgent);
 }
 
+#if ENABLE(DRAG_SUPPORT)
+const Deque<Ref<NativeWebMouseEvent>>& WebPageProxy::mouseEventQueue() const
+{
+    return internals().mouseEventQueue;
+}
+#endif
+
 void WebPageProxy::saveRecentSearches(IPC::Connection&, const String&, const Vector<WebCore::RecentSearch>&)
 {
     notImplemented();

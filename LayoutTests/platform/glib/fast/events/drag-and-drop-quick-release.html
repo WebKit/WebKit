@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>The mouse button is released before the page has started the drag. The drop should still happen where the button was released.</p>
+<div id="source" draggable="true" style="width: 100px; height: 100px; background-color: green"></div>
+<div id="target" style="width: 100px; height: 100px; background-color: blue"></div>
+<pre id="log"></pre>
+<script>
+function log(message)
+{
+    document.getElementById("log").append(message + "\n");
+}
+
+const source = document.getElementById("source");
+const target = document.getElementById("target");
+
+source.addEventListener("dragstart", event => {
+    log("dragstart");
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData("text/plain", "data");
+});
+source.addEventListener("dragend", event => {
+    log(`dragend, dropEffect: ${event.dataTransfer.dropEffect}`);
+    window.testRunner?.notifyDone();
+});
+target.addEventListener("dragenter", event => {
+    log("dragenter");
+    event.preventDefault();
+});
+target.addEventListener("dragover", event => {
+    log("dragover");
+    event.preventDefault();
+});
+target.addEventListener("drop", event => {
+    log(`drop, data: ${event.dataTransfer.getData("text/plain")}`);
+    event.preventDefault();
+});
+
+window.onload = () => {
+    if (!window.testRunner)
+        return;
+
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    // No await here, so that all events are queued before the page handles the first one.
+    const x = source.offsetLeft + 50;
+    eventSender.asyncMouseMoveTo(x, source.offsetTop + 50);
+    eventSender.asyncMouseDown();
+    eventSender.asyncMouseMoveTo(x, target.offsetTop + 50);
+    eventSender.asyncMouseUp();
+    eventSender.asyncMouseMoveTo(x + 200, target.offsetTop + 50);
+};
+</script>
+</body>
+</html>

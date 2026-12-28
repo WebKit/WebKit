@@ -121,6 +121,7 @@ void DropTarget::accept(GdkDrop* drop, std::optional<WebCore::IntPoint> position
     // data of targets we support. Once all data requests are done we start
     // notifying the web process about the DND events.
     auto* formats = gdk_drop_get_formats(m_drop.get());
+    m_selectionData->setCanSmartReplace(gdk_content_formats_contain_mime_type(formats, "application/vnd.webkitgtk.smartpaste"));
     if (gdk_content_formats_contain_gtype(formats, G_TYPE_STRING)) {
         m_dataRequestCount++;
         gdk_drop_read_value_async(m_drop.get(), G_TYPE_STRING, G_PRIORITY_DEFAULT, m_cancellable.get(), [](GObject* gdkDrop, GAsyncResult* result, gpointer userData) {
@@ -147,7 +148,6 @@ void DropTarget::accept(GdkDrop* drop, std::optional<WebCore::IntPoint> position
         "text/html"_s,
         "_NETSCAPE_URL"_s,
         "text/uri-list"_s,
-        "application/vnd.webkitgtk.smartpaste"_s,
         "org.webkitgtk.WebKit.custom-pasteboard-data"_s,
     };
 
@@ -229,9 +229,7 @@ void DropTarget::accept(GdkDrop* drop, std::optional<WebCore::IntPoint> position
                         m_uriListBuilder.append(line);
                     }
                 }
-            } else if (mimeType == "application/vnd.webkitgtk.smartpaste"_s)
-                m_selectionData->setCanSmartReplace(true);
-            else if (mimeType == PasteboardCustomData::gtkType()) {
+            } else if (mimeType == PasteboardCustomData::gtkType()) {
                 if (g_bytes_get_size(data.get()))
                     m_selectionData->setCustomData(SharedBuffer::create(data.get()));
             }

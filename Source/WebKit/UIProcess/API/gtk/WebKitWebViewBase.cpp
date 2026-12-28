@@ -40,6 +40,7 @@
 #include "GUniquePtrGtk.h"
 #include "GtkUtilities.h"
 #include "GtkVersioning.h"
+#include "InPageDragSession.h"
 #include "InputMethodFilter.h"
 #include "KeyAutoRepeatHandler.h"
 #include "KeyBindingTranslator.h"
@@ -368,6 +369,7 @@ struct _WebKitWebViewBasePrivate {
 #if ENABLE(DRAG_SUPPORT)
     std::unique_ptr<DragSource> dragSource;
     std::unique_ptr<DropTarget> dropTarget;
+    InPageDragSession synthesizedDragSession;
 #endif
 
     GtkGesture* touchGestureGroup;
@@ -2671,16 +2673,23 @@ void webkitWebViewBaseSetMouseIsOverScrollbar(WebKitWebViewBase* webViewBase, We
 void webkitWebViewBaseStartDrag(WebKitWebViewBase* webViewBase, SelectionData&& selectionData, OptionSet<DragOperation> dragOperationMask, RefPtr<ShareableBitmap>&& image, IntPoint&& dragImageHotspot)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
-    if (!priv->dragSource)
-        priv->dragSource = makeUnique<DragSource>(GTK_WIDGET(webViewBase));
-
-    priv->dragSource->begin(WTF::move(selectionData), dragOperationMask, WTF::move(image), WTF::move(dragImageHotspot));
 
 #if !USE(GTK4)
     // A drag starting should prevent a double-click from happening. This might
     // happen if a drag is followed very quickly by another click (like in the WTR).
     priv->clickCounter.reset();
 #endif
+
+    auto& mouseEventQueue = priv->pageProxy->mouseEventQueue();
+    if (!mouseEventQueue.isEmpty() && !mouseEventQueue.first()->nativeEvent()) {
+        priv->synthesizedDragSession.begin(*priv->pageProxy, WTF::move(selectionData), dragOperationMask);
+        return;
+    }
+
+    if (!priv->dragSource)
+        priv->dragSource = makeUnique<DragSource>(GTK_WIDGET(webViewBase));
+
+    priv->dragSource->begin(WTF::move(selectionData), dragOperationMask, WTF::move(image), WTF::move(dragImageHotspot));
 }
 
 void webkitWebViewBaseDidPerformDragControllerAction(WebKitWebViewBase* webViewBase)
@@ -3089,6 +3098,10 @@ RefPtr<WebKit::ViewSnapshot> webkitWebViewBaseTakeViewSnapshot(WebKitWebViewBase
 
 void webkitWebViewBaseDidStartProvisionalLoadForMainFrame(WebKitWebViewBase* webkitWebViewBase)
 {
+#if ENABLE(DRAG_SUPPORT)
+    webkitWebViewBase->priv->synthesizedDragSession.cancel(*webkitWebViewBase->priv->pageProxy);
+#endif
+
     ViewGestureController* controller = webkitWebViewBaseViewGestureController(webkitWebViewBase);
     if (controller && controller->isSwipeGestureEnabled())
         controller->didStartProvisionalLoadForMainFrame();
@@ -3342,9 +3355,14 @@ void webkitWebViewBaseSynthesizeMouseEvent(WebKitWebViewBase* webViewBase, Mouse
         break;
     }
 
-    priv->pageProxy->handleMouseEvent(NativeWebMouseEvent::create(webEventType, webEventButton, webEventButtons, DoublePoint(x, y),
+    Ref event = NativeWebMouseEvent::create(webEventType, webEventButton, webEventButtons, DoublePoint(x, y),
         widgetRootCoords(GTK_WIDGET(webViewBase), x, y), clickCount, toWebKitModifiers(modifiers), movementDelta,
-        primaryPointerForType(pointerType), pointerType.isNull() ? mousePointerEventType() : pointerType, isTouchEvent, static_cast<WebMouseEventSyntheticClickType>(syntheticClickType)));
+        primaryPointerForType(pointerType), pointerType.isNull() ? mousePointerEventType() : pointerType, isTouchEvent, static_cast<WebMouseEventSyntheticClickType>(syntheticClickType));
+#if ENABLE(DRAG_SUPPORT)
+    if (isTouchEvent == PlatformMouseEvent::IsTouch::No && priv->synthesizedDragSession.handleMouseEvent(*priv->pageProxy, event))
+        return;
+#endif
+    priv->pageProxy->handleMouseEvent(WTF::move(event));
 }
 
 void webkitWebViewBaseSynthesizeKeyEvent(WebKitWebViewBase* webViewBase, KeyEventType type, unsigned keyval, unsigned modifiers, ShouldTranslateKeyboardState shouldTranslate)

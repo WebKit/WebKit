@@ -3888,6 +3888,18 @@ void WebAutomationSession::forgetPressedMouseButton(MouseButton button)
     m_mouseButtonsCurrentlyDown.set(button, false);
 }
 
+void WebAutomationSession::finishMouseInteractionAfterDragUpdates(WebPageProxy& page)
+{
+#if ENABLE(DRAG_SUPPORT)
+    page.doAfterProcessingAllPendingDragUpdates([protectedThis = Ref { *this }, page = Ref { page }] {
+        if (!page->isProcessingMouseEvents())
+            protectedThis->mouseEventsFlushedForPage(page);
+    });
+#else
+    mouseEventsFlushedForPage(page);
+#endif
+}
+
 void WebAutomationSession::simulateMouseInteraction(WebPageProxy& page, MouseInteraction interaction, MouseButton mouseButton, const WebCore::IntPoint& locationInViewport, const String& pointerType, CompletionHandler<void(std::optional<AutomationCommandError>)>&& completionHandler)
 {
     page.getWindowFrameWithCallback([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler), page = protect(page), interaction, mouseButton, locationInViewport, pointerType](WebCore::FloatRect windowFrame) mutable {
@@ -3916,10 +3928,8 @@ void WebAutomationSession::simulateMouseInteraction(WebPageProxy& page, MouseInt
         platformSimulateMouseInteraction(page, interaction, mouseButton, locationInViewport, platformWebModifiersFromRaw(page, m_currentModifiers), pointerType);
 
         // If the event does not hit test anything in the window, then it may not have been delivered.
-        if (callbackInMap && !page->isProcessingMouseEvents()) {
-            auto callbackToCancel = m_pendingMouseEventsFlushedCallbacksPerPage.take(page->identifier());
-            callbackToCancel({ });
-        }
+        if (callbackInMap && !page->isProcessingMouseEvents())
+            finishMouseInteractionAfterDragUpdates(page);
 
         // Otherwise, wait for mouseEventsFlushedCallback to run when all events are handled.
     });
@@ -4258,10 +4268,8 @@ void WebAutomationSession::performMouseInteraction(const Inspector::Protocol::Au
         // If the event location was previously clipped and does not hit test anything in the window, then it will not be processed.
         // For compatibility with pre-W3C driver implementations, don't make this a hard error; just do nothing silently.
         // In W3C-only code paths, we can reject any pointer actions whose coordinates are outside the viewport rect.
-        if (callbackInMap && !page->isProcessingMouseEvents()) {
-            auto callbackToCancel = m_pendingMouseEventsFlushedCallbacksPerPage.take(page->identifier());
-            callbackToCancel({ });
-        }
+        if (callbackInMap && !page->isProcessingMouseEvents())
+            finishMouseInteractionAfterDragUpdates(page);
     });
 #endif // ENABLE(WEBDRIVER_MOUSE_INTERACTIONS)
 }

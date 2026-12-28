@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "InPageDragSession.h"
 #include "InputMethodFilter.h"
 #include "KeyAutoRepeatHandler.h"
 #include "PageClientImpl.h"
@@ -90,7 +91,7 @@ public:
     WebKit::WebPageProxy& page() { return *m_pageProxy; }
 
 #if ENABLE(DRAG_SUPPORT)
-    void setDragData(WebCore::SelectionData&&, OptionSet<WebCore::DragOperation>);
+    void startDrag(WebCore::SelectionData&&, OptionSet<WebCore::DragOperation>);
     bool updateDrag(const WebKit::NativeWebMouseEvent&);
 #endif
     API::ViewClient& client() const { return *m_client; }
@@ -120,8 +121,7 @@ protected:
     const std::unique_ptr<WebKit::PageClientImpl> m_pageClient;
     const RefPtr<WebKit::WebPageProxy> m_pageProxy;
 #if ENABLE(DRAG_SUPPORT)
-    std::optional<WebCore::SelectionData> m_dragData;
-    OptionSet<WebCore::DragOperation> m_dragMask;
+    WebKit::InPageDragSession m_dragSession;
 #endif
     WebCore::IntSize m_size;
     OptionSet<WebCore::ActivityState> m_viewStateFlags;
