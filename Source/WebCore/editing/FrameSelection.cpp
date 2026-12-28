@@ -962,14 +962,16 @@ VisiblePosition FrameSelection::nextWordPositionForPlatform(const VisiblePositio
     return positionAfterCurrentWord;
 }
 
-void FrameSelection::adjustSelectionExtentIfNeeded(VisiblePosition& extent, bool isForward, UserTriggered userTriggered)
+void FrameSelection::adjustSelectionExtentIfNeeded(VisiblePosition& extent, bool isForward, SelectionExtentMovement movement, UserTriggered userTriggered)
 {
     if (userTriggered == UserTriggered::Yes) {
 #if PLATFORM(IOS_FAMILY)
         if (RefPtr document = this->document()) {
             if (document->settings().visuallyContiguousBidiTextSelectionEnabled())
-                adjustVisibleExtentPreservingVisualContiguity(m_selection.base(), extent, isForward ? SelectionExtentMovement::Right : SelectionExtentMovement::Left);
+                adjustVisibleExtentPreservingVisualContiguity(m_selection.base(), extent, movement);
         }
+#else
+        UNUSED_PARAM(movement);
 #endif
     }
 
@@ -1018,7 +1020,7 @@ VisiblePosition FrameSelection::modifyExtendingRight(TextGranularity granularity
         ASSERT_NOT_REACHED();
         break;
     }
-    adjustSelectionExtentIfNeeded(pos, directionOfEnclosingBlock() == TextDirection::LTR, userTriggered);
+    adjustSelectionExtentIfNeeded(pos, directionOfEnclosingBlock() == TextDirection::LTR, directionOfEnclosingBlock() == TextDirection::LTR ? SelectionExtentMovement::Right : SelectionExtentMovement::Left, userTriggered);
     return pos;
 }
 
@@ -1061,7 +1063,7 @@ VisiblePosition FrameSelection::modifyExtendingForward(TextGranularity granulari
             pos = endOfDocument(pos);
         break;
     }
-    adjustSelectionExtentIfNeeded(pos, directionOfEnclosingBlock() == TextDirection::LTR, userTriggered);
+    adjustSelectionExtentIfNeeded(pos, true, directionOfEnclosingBlock() == TextDirection::LTR ? SelectionExtentMovement::Right : SelectionExtentMovement::Left, userTriggered);
     return pos;
 }
 
@@ -1230,7 +1232,7 @@ VisiblePosition FrameSelection::modifyExtendingLeft(TextGranularity granularity,
         ASSERT_NOT_REACHED();
         break;
     }
-    adjustSelectionExtentIfNeeded(pos, directionOfEnclosingBlock() == TextDirection::RTL, userTriggered);
+    adjustSelectionExtentIfNeeded(pos, directionOfEnclosingBlock() == TextDirection::RTL, directionOfEnclosingBlock() == TextDirection::RTL ? SelectionExtentMovement::Right : SelectionExtentMovement::Left, userTriggered);
     return pos;
 }
        
@@ -1278,7 +1280,7 @@ VisiblePosition FrameSelection::modifyExtendingBackward(TextGranularity granular
         ASSERT_NOT_REACHED();
         break;
     }
-    adjustSelectionExtentIfNeeded(pos, directionOfEnclosingBlock() == TextDirection::RTL, userTriggered);
+    adjustSelectionExtentIfNeeded(pos, false, directionOfEnclosingBlock() == TextDirection::RTL ? SelectionExtentMovement::Right : SelectionExtentMovement::Left, userTriggered);
     return pos;
 }
 
