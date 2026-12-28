@@ -1,0 +1,12 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+body { margin: 0; }
+.root { display: flow-root; width: 300px; border: 2px solid black; padding: 5px; }
+.root div { border: 1px solid green; }
+</style>
+<div class="root">
+  <div style="height: 20px"></div>
+  <div style="padding: 4px"><div style="height: 10px"></div><div style="height: 15px; border-width: 3px"></div></div>
+  <div style="height: 30px; padding-left: 10%"></div>
+  <div></div>
+</div>

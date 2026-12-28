@@ -865,6 +865,15 @@ BlobFileAccessEnforcementEnabled:
     default: false
   securityOverridableValues: [ true ]
 
+BlockFormattingContextIntegrationEnabled:
+  type: bool
+  webcoreOnChange: renderTreeSettingChanged
+  status: unstable
+  category: css
+  humanReadableName: "Next-generation block layout integration (BFC)"
+  humanReadableDescription: "Enable next-generation block layout integration (BFC)"
+  defaultValue: false
+
 BlockMediaLayerRehostingInWebContentProcess:
   type: bool
   status: internal

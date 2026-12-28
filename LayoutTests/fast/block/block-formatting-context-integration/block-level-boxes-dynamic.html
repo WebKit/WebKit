@@ -1,0 +1,14 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+body { margin: 0; }
+.root { display: flow-root; width: 200px; background: lightgray; }
+</style>
+<div class="root">
+  <div style="height: 20px; background: green"></div>
+  <div><div id="grow" style="height: 10px; background: blue"></div></div>
+  <div style="height: 15px; background: orange"></div>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("grow").style.height = "40px";
+</script>
