@@ -881,7 +881,7 @@ void ShaderModule::populateEntryPointMetadata()
             }
             if (!allowVertexDefault || length(m_defaultVertexEntryPoint)) {
                 allowVertexDefault = false;
-                m_defaultVertexEntryPoint = StringImpl::empty();
+                m_defaultVertexEntryPoint = StringImpl::emptySingleton();
                 continue;
             }
             m_defaultVertexEntryPoint = WTF::move(entryPointName);
@@ -894,7 +894,7 @@ void ShaderModule::populateEntryPointMetadata()
             }
             if (!allowFragmentDefault || length(m_defaultFragmentEntryPoint)) {
                 allowFragmentDefault = false;
-                m_defaultFragmentEntryPoint = StringImpl::empty();
+                m_defaultFragmentEntryPoint = StringImpl::emptySingleton();
                 continue;
             }
             m_defaultFragmentEntryPoint = WTF::move(entryPointName);
@@ -902,7 +902,7 @@ void ShaderModule::populateEntryPointMetadata()
         case WGSL::ShaderStage::Compute: {
             if (!allowComputeDefault || length(m_defaultComputeEntryPoint)) {
                 allowComputeDefault = false;
-                m_defaultComputeEntryPoint = StringImpl::empty();
+                m_defaultComputeEntryPoint = StringImpl::emptySingleton();
                 continue;
             }
             m_defaultComputeEntryPoint = WTF::move(entryPointName);
