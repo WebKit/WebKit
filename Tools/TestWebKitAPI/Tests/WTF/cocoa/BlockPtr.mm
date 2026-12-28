@@ -87,4 +87,49 @@ TEST(BlockPtr, FromLambda)
     EXPECT_EQ(30u, block());
 }
 
+class LiveObjectCounter {
+public:
+    explicit LiveObjectCounter(unsigned& count)
+        : m_count(&count)
+    {
+        ++*m_count;
+    }
+
+    LiveObjectCounter(LiveObjectCounter&& other)
+        : m_count(std::exchange(other.m_count, nullptr))
+    {
+    }
+
+    ~LiveObjectCounter()
+    {
+        if (m_count)
+            --*m_count;
+    }
+
+private:
+    unsigned* m_count;
+};
+
+TEST(BlockPtr, FromCallableLifetime)
+{
+    unsigned liveCount = 0;
+    {
+        auto block = makeBlockPtr([counter = LiveObjectCounter { liveCount }, calls = 0u] mutable {
+            return ++calls;
+        });
+        EXPECT_EQ(1u, liveCount);
+        EXPECT_EQ(1u, block());
+
+        auto copy = block;
+        EXPECT_EQ(2u, copy());
+        EXPECT_EQ(3u, block());
+        EXPECT_EQ(1u, liveCount);
+
+        block = nullptr;
+        EXPECT_EQ(4u, copy());
+        EXPECT_EQ(1u, liveCount);
+    }
+    EXPECT_EQ(0u, liveCount);
+}
+
 }
