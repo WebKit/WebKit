@@ -2833,6 +2833,35 @@ TEST(WTF_Vector, InsertAliasingElementAtPosition)
     EXPECT_EQ("c", v[3]);
 }
 
+TEST(WTF_Vector, InsertAliasingWithReallocation)
+{
+    Vector<String> v = { "a"_s, "b"_s, "c"_s };
+    v.shrinkToFit();
+    ASSERT_EQ(v.size(), v.capacity());
+    v.insert(1, v.first());
+    EXPECT_EQ(4U, v.size());
+    EXPECT_EQ("a"_s, v[0]);
+    EXPECT_EQ("a"_s, v[1]);
+    EXPECT_EQ("b"_s, v[2]);
+    EXPECT_EQ("c"_s, v[3]);
+}
+
+TEST(WTF_Vector, AppendAndInsertReferenceIntoRefVectorWithReallocation)
+{
+    Ref object = RefCountedObject::create(42);
+    Vector<Ref<RefCountedObject>> v;
+    for (unsigned i = 0; i < 20; ++i) {
+        if (i % 2)
+            v.append(object.get());
+        else
+            v.insert(0, object.get());
+    }
+    EXPECT_EQ(20U, v.size());
+    for (auto& item : v)
+        EXPECT_EQ(object.ptr(), item.ptr());
+    EXPECT_EQ(21U, object->refCount());
+}
+
 TEST(WTF_Vector, AppendVectorCopyTrivial)
 {
     Vector<int> dest = { 1, 2, 3 };
