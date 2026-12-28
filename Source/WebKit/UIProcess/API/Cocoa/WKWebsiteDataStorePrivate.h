@@ -178,6 +178,10 @@ typedef NS_OPTIONS(NSUInteger, _WKWebsiteDataStoreFetchOptions) {
 - (void)_restoreData:(NSData *)data completionHandler:(WK_SWIFT_UI_ACTOR void(^)(BOOL))completionHandler WK_API_DEPRECATED_WITH_REPLACEMENT("-restoreData:completionHandler:", macos(15.4, 27.0), ios(18.4, 27.0), visionos(2.4, 27.0));
 
 - (void)_isStorageSuspendedForTesting:(WK_SWIFT_UI_ACTOR void(^)(BOOL))completionHandler WK_API_AVAILABLE(macos(26.4), ios(26.4), visionos(26.4));
+#if TARGET_OS_OSX
+- (void)_simulateSystemProxyChangeForTesting WK_API_AVAILABLE(macos(WK_MAC_TBA));
+#endif
+
 - (void)_canPrefetchDNSForTesting:(void(^)(BOOL))completionHandler WK_API_AVAILABLE(macos(27.0), ios(27.0));
 - (void)_prefetchedDNSHostnameCountForTesting:(void(^)(NSUInteger))completionHandler WK_API_AVAILABLE(macos(27.0), ios(27.0));
 

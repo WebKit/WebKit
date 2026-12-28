@@ -33,6 +33,7 @@
 #import "BaseBoardSPI.h"
 #import "CompletionHandlerCallChecker.h"
 #import "LoginDetectionMethod.h"
+#import "NetworkProcessMessages.h"
 #import "NetworkProcessProxy.h"
 #import "SecurityFlagsController.h"
 #import "ShouldGrandfatherStatistics.h"
@@ -1787,6 +1788,13 @@ struct WKWebsiteData {
         completionHandlerCopy(result);
     });
 }
+
+#if PLATFORM(MAC)
+- (void)_simulateSystemProxyChangeForTesting
+{
+    protect(protect(*_websiteDataStore)->networkProcess())->send(Messages::NetworkProcess::SystemProxySettingsChanged(), 0);
+}
+#endif
 
 - (void)_canPrefetchDNSForTesting:(void(^)(BOOL))completionHandler
 {

@@ -86,6 +86,7 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     FlushNetworkProcessIPC() -> ()
 
 #if PLATFORM(MAC)
+    SystemProxySettingsChanged()
     systemDidWake()
 #endif
 
