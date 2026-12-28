@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<input id="text-field" type="text" value="Ada">
+<textarea id="textarea">Ada</textarea>
+
+<script>
+var output = "This test ensures we don't crash when setting the value of a text control whose input event handler removes it.\n\n";
+
+if (window.internals)
+    internals.setImmediateRendererDestructionEnabled(true);
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    for (const id of ["text-field", "textarea"]) {
+        const element = document.getElementById(id);
+        element.addEventListener("input", () => element.remove());
+        element.addEventListener("beforeinput", () => element.style.display = "none");
+    }
+
+    setTimeout(async function() {
+        for (const id of ["text-field", "textarea"]) {
+            document.getElementById(id).focus();
+            accessibilityController.accessibleElementById(id).setValue("Grace");
+            output += await expectAsync(`!document.getElementById("${id}")`, "true");
+        }
+        output += "PASS: No crash.\n";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

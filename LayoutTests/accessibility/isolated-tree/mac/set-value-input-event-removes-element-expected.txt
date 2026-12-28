@@ -1,0 +1,10 @@
+This test ensures we don't crash when setting the value of a text control whose input event handler removes it.
+
+PASS: !document.getElementById("text-field") === true
+PASS: !document.getElementById("textarea") === true
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
