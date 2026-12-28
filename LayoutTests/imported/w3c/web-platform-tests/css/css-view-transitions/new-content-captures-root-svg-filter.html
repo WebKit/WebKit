@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>View transitions: SVG reference filter applies to ::view-transition-new(root)</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/#::view-transition-new">
+<link rel="match" href="new-content-captures-root-svg-filter-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: red;
+}
+::view-transition-group(root) { animation-duration: 300s; }
+::view-transition-old(root) { animation: unset; opacity: 0; }
+::view-transition-new(root) {
+  animation: unset;
+  opacity: 1;
+  filter: url(#to-lime);
+}
+</style>
+<svg width="0" height="0" style="position: absolute">
+  <filter id="to-lime" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 1  0 0 0 0 0  0 0 0 1 0"/>
+  </filter>
+</svg>
+<script>
+failIfNot(document.startViewTransition, "Missing document.startViewTransition");
+
+onload = async () => {
+  await waitForAtLeastOneFrame();
+  await document.startViewTransition().ready;
+  await waitForAtLeastOneFrame();
+  takeScreenshot();
+};
+</script>
+</html>

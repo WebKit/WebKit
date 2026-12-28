@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 800px;
+    height: 600px;
+    overflow: hidden;
+    font: 9px/1.25 -apple-system, system-ui, sans-serif;
+    background: #e9edf2;
+    color: #1d2733;
+}
+#app {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #f6f8fb, #e1e7ef);
+}
+header {
+    flex: 0 0 40px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    background: linear-gradient(90deg, #243b55, #141e30);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+header .brand {
+    font-weight: 700;
+    font-size: 12px;
+}
+main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap: 6px;
+    padding: 8px;
+}
+.card {
+    min-width: 0;
+    min-height: 0;
+    padding: 4px 5px;
+    border-radius: 7px;
+    border: 1px solid #9db4cc;
+    background: linear-gradient(135deg, #f4f8ff, #d3e2f5);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 4px 10px rgba(20, 30, 60, 0.14);
+    white-space: nowrap;
+}
+.card svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+    float: right;
+}
+.card .title {
+    font-weight: 700;
+    color: #1f3b5c;
+}
+.card .desc {
+    color: #4a5566;
+}
+.card .badge {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 7px;
+}
+html.alt #app {
+    background: linear-gradient(180deg, #fbf7f2, #efe6db);
+}
+html.alt .card {
+    border-color: #d4a373;
+    background: linear-gradient(315deg, #fff8ee, #f3d9b8);
+}
+html.alt .card .title {
+    color: #6b3e11;
+}
+html.alt .card .badge {
+    background: #c2410c;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 300ms;
+}
+</style>
+</head>
+<body>
+<div id="app">
+    <header>
+        <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#5fa8ff"/><path d="M6 12l4 4 8-8" stroke="#fff" stroke-width="2.5" fill="none"/></svg>
+        <span class="brand">Root View Transition Benchmark</span>
+    </header>
+    <main id="grid"></main>
+</div>
+<script>
+const grid = document.getElementById("grid");
+const cardCount = 80;
+const badges = ["NEW", "HOT", "OK", "BETA", "LIVE"];
+const fragment = document.createDocumentFragment();
+for (let i = 0; i < cardCount; ++i) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#3b82f6"/><path d="M4 8h8M8 4v8" stroke="#fff" stroke-width="2"/></svg>'
+        + '<div class="title">Metric ' + (i + 1) + '</div>'
+        + '<div class="desc">7d ' + ((i * 17) % 100) + '%</div>'
+        + '<span class="badge">' + badges[i % badges.length] + '</span>';
+    fragment.appendChild(card);
+}
+grid.appendChild(fragment);
+
+function recordTransitionFrames(transition) {
+    return new Promise((resolve, reject) => {
+        const rafStarts = [];
+        const taskDurations = [];
+        let running = true;
+        let frameIndex = 0;
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (event) => {
+            const idx = event.data;
+            if (typeof rafStarts[idx] === "number")
+                taskDurations.push(PerfTestRunner.now() - rafStarts[idx]);
+        };
+        const tick = () => {
+            if (!running)
+                return;
+            const idx = frameIndex++;
+            rafStarts[idx] = PerfTestRunner.now();
+            channel.port2.postMessage(idx);
+            requestAnimationFrame(tick);
+        };
+
+        transition.ready.then(() => {
+            const vtAnims = document.getAnimations().filter(
+                (a) => a.effect && a.effect.pseudoElement && a.effect.pseudoElement.startsWith("::view-transition")
+            );
+            if (!vtAnims.length) {
+                running = false;
+                reject(new Error("View transition did not produce pseudo-element animations"));
+                return;
+            }
+            requestAnimationFrame(tick);
+        }, reject);
+
+        transition.finished.then(() => {
+            running = false;
+            requestAnimationFrame(() => {
+                if (!taskDurations.length) {
+                    reject(new Error("No animation frames recorded"));
+                    return;
+                }
+                let sum = 0;
+                for (let i = 0; i < taskDurations.length; ++i)
+                    sum += taskDurations[i];
+                resolve(sum / taskDurations.length);
+            });
+        }, reject);
+    });
+}
+
+async function runOneTransition() {
+    const transition = document.startViewTransition(() => {
+        document.documentElement.classList.toggle("alt");
+    });
+    return await recordTransitionFrames(transition);
+}
+
+PerfTestRunner.prepareToMeasureValuesAsync({
+    description: "Mean per-frame main-thread rendering time during a default :root View Transition cross-fade over an 80-card dashboard.",
+    unit: "ms",
+    customIterationCount: 8,
+    done() {
+        document.getElementById("app").remove();
+    },
+});
+
+(async function loop() {
+    try {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        while (true) {
+            const meanFrameMs = await runOneTransition();
+            if (!PerfTestRunner.measureValueAsync(meanFrameMs))
+                break;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        }
+    } catch (error) {
+        PerfTestRunner.log("ERROR: " + error);
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }
+})();
+</script>
+</body>
+</html>

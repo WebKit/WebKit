@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<title>View transitions: resizing ::view-transition-new(root) scales the live root capture (ref)</title>
+<style>
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: yellow;
+}
+#half {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 50%;
+  height: 50%;
+  background: green;
+}
+#corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 50px;
+  height: 50px;
+  background: blue;
+}
+</style>
+<div id="half"><div id="corner"></div></div>
+</html>

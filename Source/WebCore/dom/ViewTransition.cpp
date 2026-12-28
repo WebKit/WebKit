@@ -1305,7 +1305,14 @@ void ViewTransition::setTypes(Ref<ViewTransitionTypeSet>&& newTypes)
 
 RenderViewTransitionCapture* ViewTransition::viewTransitionNewPseudoForCapturedElement(RenderLayerModelObject& renderer)
 {
-    auto styleable = Styleable::fromRenderer(renderer);
+    auto styleable = [&] -> std::optional<Styleable> {
+        if (is<RenderView>(renderer)) {
+            if (RefPtr documentElement = renderer.document().documentElement())
+                return Styleable { *documentElement, std::nullopt };
+            return std::nullopt;
+        }
+        return Styleable::fromRenderer(renderer);
+    }();
     if (!styleable)
         return nullptr;
     auto capturedName = styleable->element->viewTransitionCapturedName(styleable->pseudoElementIdentifier);
