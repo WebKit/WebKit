@@ -7,30 +7,7 @@ a	b	c
 4	5	6
 x	y	z
 
-FAIL el-thead assert_equals: <thead data-testname="el-thead" data-expectedrole="rowgroup" class="ex">
-    <tr>
-      <th>a</th>
-      <th>b</th>
-      <th>c</th>
-    </tr>
-  </thead> expected "rowgroup" but got ""
-FAIL el-tbody assert_equals: <tbody data-testname="el-tbody" data-expectedrole="rowgroup" class="ex">
-    <tr>
-      <th>1</th>
-      <td>2</td>
-      <td>3</td>
-    </tr>
-    <tr>
-      <th>4</th>
-      <td>5</td>
-      <td>6</td>
-    </tr>
-  </tbody> expected "rowgroup" but got ""
-FAIL el-tfoot assert_equals: <tfoot data-testname="el-tfoot" data-expectedrole="rowgroup" class="ex">
-    <tr>
-      <th>x</th>
-      <th>y</th>
-      <th>z</th>
-    </tr>
-  </tfoot> expected "rowgroup" but got ""
+PASS el-thead
+PASS el-tbody
+PASS el-tfoot
 
