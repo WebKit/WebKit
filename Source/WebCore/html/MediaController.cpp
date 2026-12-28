@@ -31,6 +31,7 @@
 
 #include "ContextDestructionObserverInlines.h"
 #include "EventNames.h"
+#include "EventTargetInlines.h"
 #include "ExceptionOr.h"
 #include "HTMLMediaElement.h"
 #include "TimeRanges.h"
@@ -46,11 +47,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaController);
 
 Ref<MediaController> MediaController::create(ScriptExecutionContext& context)
 {
-    return adoptRef(*new MediaController(context));
+    Ref controller = adoptRef(*new MediaController(context));
+    controller->suspendIfNeeded();
+    return controller;
 }
 
 MediaController::MediaController(ScriptExecutionContext& context)
-    : ContextDestructionObserver(&context)
+    : ActiveDOMObject(&context)
     , m_paused(false)
     , m_defaultPlaybackRate(1)
     , m_volume(1)
@@ -106,8 +109,13 @@ bool MediaController::everyElement(NOESCAPE const Function<bool(Ref<HTMLMediaEle
 
 ScriptExecutionContext* MediaController::scriptExecutionContext() const
 {
-    return ContextDestructionObserver::scriptExecutionContext();
+    return ActiveDOMObject::scriptExecutionContext();
 };
+
+bool MediaController::virtualHasPendingActivity() const
+{
+    return hasEventListeners() && (!m_pendingEvents.isEmpty() || !m_mediaElements.isEmpty());
+}
 
 void MediaController::addMediaElement(HTMLMediaElement& element)
 {

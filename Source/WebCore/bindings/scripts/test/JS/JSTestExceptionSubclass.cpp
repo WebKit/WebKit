@@ -127,7 +127,7 @@ JSTestExceptionSubclass::JSTestExceptionSubclass(Structure* structure, JSDOMGlob
 {
 }
 
-static_assert(!std::is_base_of<ActiveDOMObject, TestExceptionSubclass>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
+static_assert(!std::is_base_of<ActiveDOMObject, TestExceptionSubclass>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class derives from ActiveDOMObject.");
 
 JSTestExceptionSubclass* JSTestExceptionSubclass::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestExceptionSubclass>&& impl)
 {

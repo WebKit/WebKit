@@ -48,6 +48,7 @@ ExceptionOr<Ref<ChannelMergerNode>> ChannelMergerNode::create(BaseAudioContext& 
         return Exception { ExceptionCode::IndexSizeError, "Number of inputs is not in the allowed range."_s };
     
     auto merger = adoptRef(*new ChannelMergerNode(context, options.numberOfInputs));
+    merger->suspendIfNeeded();
     
     auto result = merger->handleAudioNodeOptions(options, { 1, ChannelCountMode::Explicit, ChannelInterpretation::Speakers });
     if (result.hasException())

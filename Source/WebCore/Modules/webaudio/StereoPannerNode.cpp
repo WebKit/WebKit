@@ -43,6 +43,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(StereoPannerNode);
 ExceptionOr<Ref<StereoPannerNode>> StereoPannerNode::create(BaseAudioContext& context, const StereoPannerOptions& options)
 {
     auto stereo = adoptRef(*new StereoPannerNode(context, options.pan));
+    stereo->suspendIfNeeded();
     
     auto result = stereo->handleAudioNodeOptions(options, { 2, ChannelCountMode::ClampedMax, ChannelInterpretation::Speakers });
     if (result.hasException())

@@ -52,6 +52,7 @@ OfflineAudioContext::OfflineAudioContext(Document& document, const OfflineAudioC
     , m_destinationNode(makeUniqueRefWithoutRefCountedCheck<OfflineAudioDestinationNode>(*this, options.numberOfChannels, options.sampleRate, AudioBuffer::create(options.numberOfChannels, options.length, options.sampleRate)))
     , m_length(options.length)
 {
+    m_destinationNode->suspendIfNeeded();
     if (!renderTarget())
         document.addConsoleMessage(MessageSource::Media, MessageLevel::Warning, makeString("Failed to construct internal AudioBuffer with "_s, options.numberOfChannels, " channel(s), a sample rate of "_s, options.sampleRate, " and a length of "_s, options.length, '.'));
     else if (noiseInjectionPolicies().contains(NoiseInjectionPolicy::Minimal))

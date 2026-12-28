@@ -40,7 +40,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRSpace);
 
 WebXRSpace::WebXRSpace(Document& document, Ref<WebXRRigidTransform>&& offset)
-    : ContextDestructionObserver(&document)
+    : ActiveDOMObject(document)
     , m_originOffset(WTF::move(offset))
 {
 }
@@ -69,7 +69,7 @@ std::optional<bool> WebXRSpace::isPositionEmulated() const
 
 ScriptExecutionContext* WebXRSpace::scriptExecutionContext() const
 {
-    return ContextDestructionObserver::scriptExecutionContext();
+    return ActiveDOMObject::scriptExecutionContext();
 }
 
 } // namespace WebCore

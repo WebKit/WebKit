@@ -47,12 +47,16 @@ Ref<WebXRReferenceSpace> WebXRReferenceSpace::create(Document& document, WebXRSe
     // The transform from the effective space to the native origin's space is
     // defined by an origin offset, which is an XRRigidTransform initially set
     // to an identity transform.
-    return adoptRef(*new WebXRReferenceSpace(document, session, WebXRRigidTransform::create(), type));
+    Ref space = adoptRef(*new WebXRReferenceSpace(document, session, WebXRRigidTransform::create(), type));
+    space->suspendIfNeeded();
+    return space;
 }
 
 Ref<WebXRReferenceSpace> WebXRReferenceSpace::create(Document& document, WebXRSession& session, Ref<WebXRRigidTransform>&& offset, XRReferenceSpaceType type)
 {
-    return adoptRef(*new WebXRReferenceSpace(document, session, WTF::move(offset), type));
+    Ref space = adoptRef(*new WebXRReferenceSpace(document, session, WTF::move(offset), type));
+    space->suspendIfNeeded();
+    return space;
 }
 
 WebXRReferenceSpace::WebXRReferenceSpace(Document& document, WebXRSession& session, Ref<WebXRRigidTransform>&& offset, XRReferenceSpaceType type)

@@ -125,7 +125,7 @@ JSTestEmbedderArrayLike::JSTestEmbedderArrayLike(Structure* structure, JSDOMGlob
 {
 }
 
-static_assert(!std::is_base_of<ActiveDOMObject, TestEmbedderArrayLike>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
+static_assert(!std::is_base_of<ActiveDOMObject, TestEmbedderArrayLike>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class derives from ActiveDOMObject.");
 
 JSTestEmbedderArrayLike* JSTestEmbedderArrayLike::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestEmbedderArrayLike>&& impl)
 {

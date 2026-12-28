@@ -144,6 +144,7 @@ AudioContext::AudioContext(Document& document, const AudioContextOptions& contex
     , m_mediaSession(PlatformMediaSession::create(*this))
     , m_currentIdentifier(MediaUniqueIdentifier::generate())
 {
+    m_destinationNode->suspendIfNeeded();
     constructCommon();
 
     // Initialize the destination node's muted state to match the page's current muted state.
@@ -292,7 +293,7 @@ void AudioContext::suspendRendering(DOMPromiseDeferred<void>&& promise)
 
         GenericPromise::Producer producer;
         Ref result = producer.promise();
-        protect(destination())->suspend([activity = makePendingActivity(*this), promise = WTF::move(promise), producer = WTF::move(producer)](std::optional<Exception>&& exception) mutable {
+        protect(destination())->suspendRendering([activity = makePendingActivity(*this), promise = WTF::move(promise), producer = WTF::move(producer)](std::optional<Exception>&& exception) mutable {
             activity->object().queueTaskKeepingObjectAlive(activity->object(), TaskSource::InternalAsyncTask, [promise = WTF::move(promise), producer = WTF::move(producer), exception = WTF::move(exception)](auto& context) mutable {
                 if (exception) {
                     promise.reject(WTF::move(*exception));
@@ -354,7 +355,7 @@ void AudioContext::resumeRendering(DOMPromiseDeferred<void>&& promise)
                 return;
             }
 
-            destination->resume([activity = protectedThis->makePendingActivity(*protectedThis), promise = WTF::move(promise), producer = WTF::move(producer)](std::optional<Exception>&& exception) mutable {
+            destination->resumeRendering([activity = protectedThis->makePendingActivity(*protectedThis), promise = WTF::move(promise), producer = WTF::move(producer)](std::optional<Exception>&& exception) mutable {
                 activity->object().queueTaskKeepingObjectAlive(activity->object(), TaskSource::InternalAsyncTask, [promise = WTF::move(promise), producer = WTF::move(producer), exception = WTF::move(exception)](auto& context) mutable {
                     if (exception) {
                         promise.reject(WTF::move(*exception));
@@ -490,7 +491,7 @@ void AudioContext::finishSinkChange(SinkChangeIdentifier identifier, ResolvedSin
         Ref destination = context.destination();
         if (!destination->isInitialized())
             return;
-        destination->resume([activity = context.makePendingActivity(context)](std::optional<Exception>&& exception) {
+        destination->resumeRendering([activity = context.makePendingActivity(context)](std::optional<Exception>&& exception) {
             auto& context = activity->object();
             if (exception || context.isStopped() || context.isClosed() || context.m_wasSuspendedByScript)
                 return;
@@ -567,7 +568,7 @@ void AudioContext::performSinkChange(SinkChangeIdentifier identifier, ResolvedSi
     }
 
     // A running context suspends around the switch, with a statechange event for each transition.
-    protect(destination())->suspend([activity = makePendingActivity(*this), identifier, resolved = WTF::move(resolved)](std::optional<Exception>&& exception) mutable {
+    protect(destination())->suspendRendering([activity = makePendingActivity(*this), identifier, resolved = WTF::move(resolved)](std::optional<Exception>&& exception) mutable {
         auto& context = activity->object();
         if (!context.m_pendingSinkChangePromises.contains(identifier))
             return;
@@ -764,7 +765,7 @@ void AudioContext::mayResumePlayback(bool shouldResume)
         if (!destination->isInitialized())
             return;
 
-        destination->resume([pendingActivity = protectedThis->makePendingActivity(*protectedThis), protectedThis = WTF::move(protectedThis)](std::optional<Exception>&& exception) {
+        destination->resumeRendering([pendingActivity = protectedThis->makePendingActivity(*protectedThis), protectedThis = WTF::move(protectedThis)](std::optional<Exception>&& exception) {
             if (!exception)
                 protectedThis->commitConstructionSinkId();
             protectedThis->setState(exception ? State::Suspended : State::Running);
@@ -840,7 +841,7 @@ void AudioContext::suspendPlayback()
 
     lazyInitialize();
 
-    protect(destination())->suspend([protectedThis = Ref { *this }, pendingActivity = makePendingActivity(*this)](std::optional<Exception>&& exception) {
+    protect(destination())->suspendRendering([protectedThis = Ref { *this }, pendingActivity = makePendingActivity(*this)](std::optional<Exception>&& exception) {
         if (exception)
             return;
 

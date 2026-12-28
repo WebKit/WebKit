@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "ActiveDOMObject.h"
 #include "AudioBus.h"
 #include "ChannelCountMode.h"
 #include "ChannelInterpretation.h"
@@ -55,6 +56,7 @@ enum class NoiseInjectionPolicy : uint8_t;
 
 class AudioNode
     : public EventTarget
+    , public ActiveDOMObject
     , public CanMakeThreadSafeCheckedPtr<AudioNode>
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
@@ -98,8 +100,10 @@ public:
     NodeType nodeType() const { return m_nodeType; }
 
     // Can be called from main thread or context's audio thread.
-    virtual void ref() const;
-    virtual void deref() const;
+    void ref() const override;
+    void deref() const override;
+    USING_CAN_MAKE_WEAKPTR(EventTarget);
+
     void incrementConnectionCount();
     void decrementConnectionCount();
 

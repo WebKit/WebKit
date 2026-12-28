@@ -57,6 +57,7 @@ ExceptionOr<Ref<MediaElementAudioSourceNode>> MediaElementAudioSourceNode::creat
         return Exception { ExceptionCode::InvalidStateError, "Media element is already associated with an audio source node"_s };
 
     Ref node = adoptRef(*new MediaElementAudioSourceNode(context, mediaElement.get()));
+    node->suspendIfNeeded();
 
     mediaElement->setAudioSourceNode(node.ptr());
 
@@ -80,6 +81,9 @@ MediaElementAudioSourceNode::~MediaElementAudioSourceNode()
 {
     m_mediaElement->setAudioSourceNode(nullptr);
     uninitialize();
+
+    // m_mediaElement may hold the last reference to the document.
+    stopObservingContext();
 }
 
 void MediaElementAudioSourceNode::setFormat(size_t numberOfChannels, float sourceSampleRate)

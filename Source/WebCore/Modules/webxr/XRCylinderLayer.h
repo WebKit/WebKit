@@ -43,7 +43,9 @@ class XRCylinderLayer : public XRCompositionLayer {
 public:
     static Ref<XRCylinderLayer> create(ScriptExecutionContext& scriptExecutionContext, WebXRSession& session, Ref<XRLayerBacking>&& backing, const XRCylinderLayerInit& init)
     {
-        return adoptRef(*new XRCylinderLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        Ref layer = adoptRef(*new XRCylinderLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        layer->suspendIfNeeded();
+        return layer;
     }
 
     virtual ~XRCylinderLayer();

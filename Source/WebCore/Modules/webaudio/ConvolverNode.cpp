@@ -61,6 +61,7 @@ NODELETE static unsigned computeNumberOfOutputChannels(unsigned inputChannels, u
 ExceptionOr<Ref<ConvolverNode>> ConvolverNode::create(BaseAudioContext& context, ConvolverOptions&& options)
 {
     auto node = adoptRef(*new ConvolverNode(context));
+    node->suspendIfNeeded();
 
     auto result = node->handleAudioNodeOptions(options, { 2, ChannelCountMode::ClampedMax, ChannelInterpretation::Speakers });
     if (result.hasException())

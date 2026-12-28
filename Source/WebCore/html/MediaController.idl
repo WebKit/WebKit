@@ -24,6 +24,7 @@
  */
 
 [
+    ActiveDOMObject,
     Conditional=VIDEO,
     Exposed=Window
 ] interface MediaController : EventTarget {

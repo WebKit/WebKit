@@ -27,7 +27,7 @@
 
 #if ENABLE(VIDEO)
 
-#include "ContextDestructionObserver.h"
+#include "ActiveDOMObject.h"
 #include "Event.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
@@ -46,14 +46,14 @@ class HTMLMediaElement;
 class MediaController final
     : public RefCounted<MediaController>
     , public MediaControllerInterface
-    , public ContextDestructionObserver
+    , public ActiveDOMObject
     , public EventTarget {
     WTF_MAKE_TZONE_ALLOCATED(MediaController);
 public:
-    NODELETE static Ref<MediaController> create(ScriptExecutionContext&);
+    static Ref<MediaController> create(ScriptExecutionContext&);
     virtual ~MediaController();
 
-    // ContextDestructionObserver.
+    // ActiveDOMObject.
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
@@ -87,6 +87,9 @@ public:
 
 private:
     explicit MediaController(ScriptExecutionContext&);
+
+    // ActiveDOMObject.
+    bool virtualHasPendingActivity() const final;
 
     void reportControllerState();
     void updateReadyState();

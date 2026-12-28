@@ -44,7 +44,9 @@ class XRQuadLayer : public XRCompositionLayer {
 public:
     static Ref<XRQuadLayer> create(ScriptExecutionContext& scriptExecutionContext, WebXRSession& session, Ref<XRLayerBacking>&& backing, const XRQuadLayerInit& init)
     {
-        return adoptRef(*new XRQuadLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        Ref layer = adoptRef(*new XRQuadLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        layer->suspendIfNeeded();
+        return layer;
     }
     virtual ~XRQuadLayer();
 

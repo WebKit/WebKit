@@ -203,7 +203,7 @@ void DefaultAudioDestinationNode::startRendering(CompletionHandler<void(std::opt
     protect(m_destination)->start(dispatchToRenderThreadFunction(), WTF::move(innerCompletionHandler));
 }
 
-void DefaultAudioDestinationNode::resume(CompletionHandler<void(std::optional<Exception>&&)>&& completionHandler)
+void DefaultAudioDestinationNode::resumeRendering(CompletionHandler<void(std::optional<Exception>&&)>&& completionHandler)
 {
     ASSERT(isInitialized());
     if (!isInitialized()) {
@@ -218,7 +218,7 @@ void DefaultAudioDestinationNode::resume(CompletionHandler<void(std::optional<Ex
     });
 }
 
-void DefaultAudioDestinationNode::suspend(CompletionHandler<void(std::optional<Exception>&&)>&& completionHandler)
+void DefaultAudioDestinationNode::suspendRendering(CompletionHandler<void(std::optional<Exception>&&)>&& completionHandler)
 {
     ASSERT(isInitialized());
     if (!isInitialized()) {

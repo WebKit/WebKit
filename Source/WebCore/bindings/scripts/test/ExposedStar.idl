@@ -1,4 +1,5 @@
 [
+    ActiveDOMObject,
     Exposed=*,
     Transferable
 ] interface ExposedStar : EventTarget {

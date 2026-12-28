@@ -47,6 +47,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(DynamicsCompressorNode);
 ExceptionOr<Ref<DynamicsCompressorNode>> DynamicsCompressorNode::create(BaseAudioContext& context, const DynamicsCompressorOptions& options)
 {
     auto node = adoptRef(*new DynamicsCompressorNode(context, options));
+    node->suspendIfNeeded();
 
     auto result = node->handleAudioNodeOptions(options, { 2, ChannelCountMode::ClampedMax, ChannelInterpretation::Speakers });
     if (result.hasException())

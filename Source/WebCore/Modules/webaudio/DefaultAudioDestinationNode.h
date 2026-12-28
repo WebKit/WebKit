@@ -51,8 +51,8 @@ public:
     WTF::MediaTime outputLatency() const;
 
     void startRendering(CompletionHandler<void(std::optional<Exception>&&)>&&) final;
-    void resume(CompletionHandler<void(std::optional<Exception>&&)>&&);
-    void suspend(CompletionHandler<void(std::optional<Exception>&&)>&&);
+    void resumeRendering(CompletionHandler<void(std::optional<Exception>&&)>&&);
+    void suspendRendering(CompletionHandler<void(std::optional<Exception>&&)>&&);
     void close(CompletionHandler<void()>&&);
 
     void setMuted(bool muted) { m_muted = muted; }

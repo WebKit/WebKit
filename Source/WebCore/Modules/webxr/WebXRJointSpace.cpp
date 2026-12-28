@@ -39,7 +39,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRJointSpace);
 
 Ref<WebXRJointSpace> WebXRJointSpace::create(Document& document, WebXRHand& hand, XRHandJoint jointName, std::optional<PlatformXR::FrameData::InputSourceHandJoint>&& joint)
 {
-    return adoptRef(*new WebXRJointSpace(document, hand, jointName, WTF::move(joint)));
+    Ref space = adoptRef(*new WebXRJointSpace(document, hand, jointName, WTF::move(joint)));
+    space->suspendIfNeeded();
+    return space;
 }
 
 WebXRJointSpace::WebXRJointSpace(Document& document, WebXRHand& hand, XRHandJoint jointName, std::optional<PlatformXR::FrameData::InputSourceHandJoint>&& joint)

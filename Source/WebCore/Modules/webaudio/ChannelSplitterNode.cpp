@@ -44,6 +44,7 @@ ExceptionOr<Ref<ChannelSplitterNode>> ChannelSplitterNode::create(BaseAudioConte
         return Exception { ExceptionCode::IndexSizeError, "Number of outputs is not in the allowed range"_s };
     
     auto splitter = adoptRef(*new ChannelSplitterNode(context, options.numberOfOutputs));
+    splitter->suspendIfNeeded();
     
     auto result = splitter->handleAudioNodeOptions(options, { options.numberOfOutputs, ChannelCountMode::Explicit, ChannelInterpretation::Discrete });
     if (result.hasException())

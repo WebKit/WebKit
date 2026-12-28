@@ -27,6 +27,7 @@
  */
 
 [
+    ActiveDOMObject,
     MasqueradesAsUndefined,
     Exposed=TestGlobalObject
 ] interface TestEventTarget : EventTarget {

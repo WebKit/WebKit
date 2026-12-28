@@ -27,7 +27,6 @@
  */
 
 [
-    ActiveDOMObject,
     Conditional=WEB_AUDIO,
     EnabledBySetting=WebAudioEnabled,
     Exposed=Window,

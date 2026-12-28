@@ -51,7 +51,9 @@ class XRProjectionLayer : public XRCompositionLayer {
 public:
     static Ref<XRProjectionLayer> create(ScriptExecutionContext& scriptExecutionContext, WebXRSession& session, Ref<XRLayerBacking>&& backing, const XRProjectionLayerInit& init)
     {
-        return adoptRef(*new XRProjectionLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        Ref layer = adoptRef(*new XRProjectionLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        layer->suspendIfNeeded();
+        return layer;
     }
     virtual ~XRProjectionLayer();
 

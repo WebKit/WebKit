@@ -41,7 +41,7 @@ public:
     static Ref<WebXRPlaneSpace> create(Document&, WebXRSession&, const PlatformXR::Pose&);
     virtual ~WebXRPlaneSpace();
 
-    // ContextDestructionObserver.
+    // ActiveDOMObject.
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 

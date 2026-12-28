@@ -145,6 +145,10 @@ protected:
     NODELETE explicit ActiveDOMObject(Document&);
     virtual ~ActiveDOMObject();
 
+    // Call from the destructor of subclasses whose members may hold the last reference to the context,
+    // so that the context does not ref this object while it is being destroyed.
+    void stopObservingContext();
+
 private:
     enum CheckedScriptExecutionContextType { CheckedScriptExecutionContext };
     NODELETE ActiveDOMObject(ScriptExecutionContext*, CheckedScriptExecutionContextType);

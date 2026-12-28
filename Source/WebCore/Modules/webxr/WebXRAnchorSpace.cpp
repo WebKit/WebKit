@@ -38,7 +38,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRAnchorSpace);
 
 Ref<WebXRAnchorSpace> WebXRAnchorSpace::create(Document& document, WebXRSession& session, PlatformXR::AnchorIdentifier identifier)
 {
-    return adoptRef(*new WebXRAnchorSpace(document, session, identifier));
+    Ref space = adoptRef(*new WebXRAnchorSpace(document, session, identifier));
+    space->suspendIfNeeded();
+    return space;
 }
 
 WebXRAnchorSpace::WebXRAnchorSpace(Document& document, WebXRSession& session, PlatformXR::AnchorIdentifier identifier)

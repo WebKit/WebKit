@@ -41,7 +41,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRInputSpace);
 
 Ref<WebXRInputSpace> WebXRInputSpace::create(Document& document, WebXRSession& session, const PlatformXR::FrameData::InputSourcePose& pose, PlatformXR::InputSourceHandle handle)
 {
-    return adoptRef(*new WebXRInputSpace(document, session, pose, handle));
+    Ref space = adoptRef(*new WebXRInputSpace(document, session, pose, handle));
+    space->suspendIfNeeded();
+    return space;
 }
 
 WebXRInputSpace::WebXRInputSpace(Document& document, WebXRSession& session, const PlatformXR::FrameData::InputSourcePose& pose, PlatformXR::InputSourceHandle handle)

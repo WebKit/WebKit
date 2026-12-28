@@ -26,7 +26,6 @@
 [
     Conditional=WEB_AUDIO,
     EnabledBySetting=WebAudioEnabled,
-    ActiveDOMObject,
     Exposed=Window
 ] interface OscillatorNode : AudioScheduledSourceNode {
     [EnabledBySetting=WebAudioEnabled] constructor (BaseAudioContext context, optional OscillatorOptions options = {});

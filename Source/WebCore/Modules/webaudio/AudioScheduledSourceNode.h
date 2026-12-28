@@ -28,19 +28,14 @@
 
 #pragma once
 
-#include "ActiveDOMObject.h"
 #include "AudioNode.h"
 
 namespace WebCore {
 
-class AudioScheduledSourceNode : public AudioNode, public ActiveDOMObject {
+class AudioScheduledSourceNode : public AudioNode {
     WTF_MAKE_TZONE_ALLOCATED(AudioScheduledSourceNode);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AudioScheduledSourceNode);
 public:
-    // ActiveDOMObject.
-    void ref() const final { AudioNode::ref(); }
-    void deref() const final { AudioNode::deref(); }
-
     // These are the possible states an AudioScheduledSourceNode can be in:
     //
     // UNSCHEDULED_STATE - Initial playback state. Created, but not yet scheduled.

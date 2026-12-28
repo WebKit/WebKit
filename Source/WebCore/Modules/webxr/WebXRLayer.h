@@ -27,7 +27,7 @@
 
 #if ENABLE(WEBXR)
 
-#include "ContextDestructionObserver.h"
+#include "ActiveDOMObject.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
 #include "PlatformXR.h"
@@ -38,12 +38,12 @@ namespace WebCore {
 
 class ScriptExecutionContext;
 
-class WebXRLayer : public RefCounted<WebXRLayer>, public EventTarget, public ContextDestructionObserver {
+class WebXRLayer : public RefCounted<WebXRLayer>, public EventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(WebXRLayer);
 public:
     virtual ~WebXRLayer();
 
-    // ContextDestructionObserver.
+    // ActiveDOMObject.
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 

@@ -26,7 +26,6 @@
 [
     Conditional=WEB_AUDIO,
     JSGenerateToNativeObject,
-    ActiveDOMObject,
     Exposed=Window
 ] interface ScriptProcessorNode : AudioNode {
     // Rendering callback

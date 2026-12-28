@@ -120,6 +120,13 @@ void ActiveDOMObject::didMoveToNewDocument(Document& newDocument)
     newScriptExecutionContext->didCreateActiveDOMObject(*this);
 }
 
+void ActiveDOMObject::stopObservingContext()
+{
+    if (RefPtr context = scriptExecutionContext())
+        context->willDestroyActiveDOMObject(*this);
+    observeContext(nullptr);
+}
+
 void ActiveDOMObject::suspend(ReasonForSuspension)
 {
 }

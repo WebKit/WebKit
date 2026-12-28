@@ -47,7 +47,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(AudioScheduledSourceNode);
 
 AudioScheduledSourceNode::AudioScheduledSourceNode(BaseAudioContext& context, NodeType type)
     : AudioNode(context, type)
-    , ActiveDOMObject(protect(context.scriptExecutionContext()))
 {
 }
 

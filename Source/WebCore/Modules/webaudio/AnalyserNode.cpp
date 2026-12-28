@@ -40,6 +40,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(AnalyserNode);
 ExceptionOr<Ref<AnalyserNode>> AnalyserNode::create(BaseAudioContext& context, const AnalyserOptions& options)
 {
     auto analyser = adoptRef(*new AnalyserNode(context));
+    analyser->suspendIfNeeded();
     
     auto result = analyser->handleAudioNodeOptions(options, { 2, ChannelCountMode::Max, ChannelInterpretation::Speakers });
     if (result.hasException())

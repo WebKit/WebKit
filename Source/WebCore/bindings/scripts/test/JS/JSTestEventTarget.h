@@ -24,6 +24,7 @@
 #include "JSEventTarget.h"
 #include "TestEventTarget.h"
 #include <WebCore/JSDOMWrapper.h>
+#include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
 
@@ -71,6 +72,27 @@ protected:
 
     DECLARE_DEFAULT_FINISH_CREATION;
 };
+
+class JSTestEventTargetOwner final : public JSC::WeakHandleOwner {
+public:
+    JSTestEventTargetOwner() = default;
+    bool isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown>, void* context, JSC::AbstractSlotVisitor&, ASCIILiteral*) final;
+    FinalizeResult finalize(JSC::Handle<JSC::Unknown>, void* context) final;
+
+private:
+    explicit JSTestEventTargetOwner(ClangVTableWorkaroundTag);
+};
+
+inline JSC::WeakHandleOwner* wrapperOwner(DOMWrapperWorld&, TestEventTarget*)
+{
+    static NeverDestroyed<JSTestEventTargetOwner> owner;
+    return &owner.get();
+}
+
+inline void* wrapperKey(TestEventTarget* wrappableObject)
+{
+    return wrappableObject;
+}
 
 JSC::JSValue toJS(JSC::JSGlobalObject*, JSDOMGlobalObject*, TestEventTarget&);
 JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject*, Ref<TestEventTarget>&&);

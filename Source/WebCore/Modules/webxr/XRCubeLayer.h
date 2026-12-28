@@ -44,7 +44,9 @@ class XRCubeLayer : public XRCompositionLayer {
 public:
     static Ref<XRCubeLayer> create(ScriptExecutionContext& scriptExecutionContext, WebXRSession& session, Ref<XRLayerBacking>&& backing, const XRCubeLayerInit& init)
     {
-        return adoptRef(*new XRCubeLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        Ref layer = adoptRef(*new XRCubeLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        layer->suspendIfNeeded();
+        return layer;
     }
 
     virtual ~XRCubeLayer();

@@ -106,6 +106,7 @@ ExceptionOr<Ref<IIRFilterNode>> IIRFilterNode::create(ScriptExecutionContext& sc
         scriptExecutionContext.addConsoleMessage(MessageSource::Media, MessageLevel::Warning, "IIRFilter is unstable with provided feedback coefficients"_s);
 
     auto node = adoptRef(*new IIRFilterNode(context, options.feedforward, options.feedback, isFilterStable));
+    node->suspendIfNeeded();
 
     auto result = node->handleAudioNodeOptions(options, { 2, ChannelCountMode::Max, ChannelInterpretation::Speakers });
     if (result.hasException())

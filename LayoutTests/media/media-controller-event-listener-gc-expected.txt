@@ -1,0 +1,10 @@
+Tests that a MediaController's event listeners keep firing after script drops its references to the controller.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS volumechange event fired.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

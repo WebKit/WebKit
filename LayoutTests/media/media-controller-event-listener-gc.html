@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/js-test.js"></script>
+<script>
+description("Tests that a MediaController's event listeners keep firing after script drops its references to the controller.");
+jsTestIsAsync = true;
+
+const video = document.createElement("video");
+(() => {
+    const controller = new MediaController();
+    video.controller = controller;
+    controller.addEventListener("volumechange", () => {
+        testPassed("volumechange event fired.");
+        finishJSTest();
+    });
+})();
+
+gc();
+setTimeout(() => {
+    gc();
+    video.controller.volume = 0.5;
+}, 0);
+</script>
+</body>
+</html>

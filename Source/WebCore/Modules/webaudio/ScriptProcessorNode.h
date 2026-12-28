@@ -24,7 +24,6 @@
 
 #pragma once
 
-#include "ActiveDOMObject.h"
 #include "AudioBus.h"
 #include "AudioNode.h"
 #include "EventListener.h"
@@ -45,7 +44,7 @@ class AudioProcessingEvent;
 // The "onaudioprocess" attribute is an event listener which will get called periodically with an AudioProcessingEvent which has
 // AudioBuffers for each input and output.
 
-class ScriptProcessorNode final : public AudioNode, public ActiveDOMObject {
+class ScriptProcessorNode final : public AudioNode {
     WTF_MAKE_TZONE_ALLOCATED(ScriptProcessorNode);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ScriptProcessorNode);
 public:
@@ -56,10 +55,6 @@ public:
     static Ref<ScriptProcessorNode> create(BaseAudioContext&, size_t bufferSize, unsigned numberOfInputChannels, unsigned numberOfOutputChannels);
 
     virtual ~ScriptProcessorNode();
-
-    // ActiveDOMObject.
-    void ref() const final { AudioNode::ref(); }
-    void deref() const final { AudioNode::deref(); }
 
     // AudioNode
     void process(size_t framesToProcess) override;

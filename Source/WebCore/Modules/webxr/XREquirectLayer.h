@@ -43,7 +43,9 @@ class XREquirectLayer : public XRCompositionLayer {
 public:
     static Ref<XREquirectLayer> create(ScriptExecutionContext& scriptExecutionContext, WebXRSession& session, Ref<XRLayerBacking>&& backing, const XREquirectLayerInit& init)
     {
-        return adoptRef(*new XREquirectLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        Ref layer = adoptRef(*new XREquirectLayer(scriptExecutionContext, session, WTF::move(backing), init));
+        layer->suspendIfNeeded();
+        return layer;
     }
 
     virtual ~XREquirectLayer();

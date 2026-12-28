@@ -27,7 +27,7 @@
 
 #if ENABLE(WEBXR)
 
-#include "ContextDestructionObserver.h"
+#include "ActiveDOMObject.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
 #include "TransformationMatrix.h"
@@ -40,13 +40,13 @@ class Document;
 class ScriptExecutionContext;
 class WebXRRigidTransform;
 
-class WebXRSpace : public EventTarget, public ContextDestructionObserver {
+class WebXRSpace : public EventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(WebXRSpace);
 public:
     virtual ~WebXRSpace();
 
-    using ContextDestructionObserver::ref;
-    using ContextDestructionObserver::deref;
+    using ActiveDOMObject::ref;
+    using ActiveDOMObject::deref;
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
     virtual WebXRSession* session() const = 0;

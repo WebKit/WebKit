@@ -25,6 +25,7 @@
 
 // https://immersive-web.github.io/webxr/#xrspace
 [
+    ActiveDOMObject,
     Conditional=WEBXR,
     EnabledBySetting=WebXREnabled,
     SecureContext,

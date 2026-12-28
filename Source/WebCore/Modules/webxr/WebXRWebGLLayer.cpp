@@ -155,7 +155,9 @@ ExceptionOr<Ref<WebXRWebGLLayer>> WebXRWebGLLayer::create(WebXRSession& session,
             }
 
             // 10. Return layer.
-            return adoptRef(*new WebXRWebGLLayer(session, WTF::move(context), WTF::move(framebuffer), antialias, ignoreDepthValues, isCompositionEnabled));
+            Ref layer = adoptRef(*new WebXRWebGLLayer(session, WTF::move(context), WTF::move(framebuffer), antialias, ignoreDepthValues, isCompositionEnabled));
+            layer->suspendIfNeeded();
+            return layer;
         }
     );
 }
@@ -179,6 +181,9 @@ WebXRWebGLLayer::~WebXRWebGLLayer()
     RefPtr canvasElement = canvas();
     if (canvasElement)
         canvasElement->removeObserver(*this);
+
+    // m_context keeps the canvas alive, which may hold the last reference to the document.
+    stopObservingContext();
 }
 
 bool WebXRWebGLLayer::antialias() const

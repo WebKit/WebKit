@@ -154,7 +154,7 @@ JSExposedStar::JSExposedStar(Structure* structure, JSDOMGlobalObject& globalObje
 {
 }
 
-static_assert(!std::is_base_of<ActiveDOMObject, ExposedStar>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
+static_assert(std::is_base_of<ActiveDOMObject, ExposedStar>::value, "Interface is marked as [ActiveDOMObject] but implementation class does not derive from ActiveDOMObject.");
 
 JSExposedStar* JSExposedStar::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<ExposedStar>&& impl)
 {
@@ -264,6 +264,30 @@ void JSExposedStar::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
     if (RefPtr context = thisObject->scriptExecutionContext())
         analyzer.setLabelForCell(cell, makeString("url "_s, StringView { context->url().string() }));
     Base::analyzeHeap(cell, analyzer);
+}
+
+JSExposedStarOwner::JSExposedStarOwner(ClangVTableWorkaroundTag) { }
+
+bool JSExposedStarOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)
+{
+    SUPPRESS_UNCOUNTED_LOCAL auto* jsExposedStar = uncheckedDowncast<JSExposedStar>(handle.slot()->asCell());
+    SUPPRESS_UNCOUNTED_LOCAL auto& wrapped = jsExposedStar->wrapped();
+    if (!wrapped.isContextStopped() && wrapped.hasPendingActivity()) {
+        if (reason) [[unlikely]]
+            *reason = "ActiveDOMObject with pending activity"_s;
+        return true;
+     }
+    UNUSED_PARAM(visitor);
+    UNUSED_PARAM(reason);
+    return false;
+}
+
+JSC::WeakHandleOwner::FinalizeResult JSExposedStarOwner::finalize(JSC::Handle<JSC::Unknown> handle, void* context)
+{
+    SUPPRESS_MEMORY_UNSAFE_CAST auto* jsExposedStar = static_cast<JSExposedStar*>(handle.slot()->asCell());
+    auto& world = *static_cast<DOMWrapperWorld*>(context);
+    SUPPRESS_UNCOUNTED_ARG uncacheWrapper(world, &jsExposedStar->wrapped(), jsExposedStar);
+    return FinalizeResult::KeepImpl;
 }
 
 #if ENABLE(BINDING_INTEGRITY)

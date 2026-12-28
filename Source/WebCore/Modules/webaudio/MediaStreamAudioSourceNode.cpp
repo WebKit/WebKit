@@ -64,6 +64,7 @@ ExceptionOr<Ref<MediaStreamAudioSourceNode>> MediaStreamAudioSourceNode::create(
         return Exception { ExceptionCode::InvalidStateError, "Could not find an audio track with an audio source provider"_s };
 
     auto node = adoptRef(*new MediaStreamAudioSourceNode(context, WTF::move(mediaStream), provider.releaseNonNull()));
+    node->suspendIfNeeded();
     node->setFormat(2, context.sampleRate());
 
     // Context keeps reference until node is disconnected.

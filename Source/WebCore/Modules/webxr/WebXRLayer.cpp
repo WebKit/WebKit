@@ -36,7 +36,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRLayer);
 
 WebXRLayer::WebXRLayer(ScriptExecutionContext* context)
-    : ContextDestructionObserver(context)
+    : ActiveDOMObject(context)
 {
     ASSERT(context);
 }
@@ -45,7 +45,7 @@ WebXRLayer::~WebXRLayer() = default;
 
 ScriptExecutionContext* WebXRLayer::scriptExecutionContext() const
 {
-    return ContextDestructionObserver::scriptExecutionContext();
+    return ActiveDOMObject::scriptExecutionContext();
 }
 
 } // namespace WebCore

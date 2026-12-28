@@ -25,7 +25,6 @@
 [
     Conditional=WEB_AUDIO,
     EnabledBySetting=WebAudioEnabled,
-    ActiveDOMObject,
     Exposed=Window
 ] interface AudioScheduledSourceNode : AudioNode {
     attribute EventHandler onended;

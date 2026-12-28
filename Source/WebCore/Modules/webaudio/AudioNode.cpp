@@ -112,7 +112,8 @@ auto AudioNode::toWeakOrStrongContext(BaseAudioContext& context, NodeType nodeTy
 }
 
 AudioNode::AudioNode(BaseAudioContext& context, NodeType type)
-    : m_context(toWeakOrStrongContext(context, type))
+    : ActiveDOMObject(protect(context.scriptExecutionContext()))
+    , m_context(toWeakOrStrongContext(context, type))
 #if !RELEASE_LOG_DISABLED
     , m_logger(context.logger())
     , m_logIdentifier(context.nextAudioNodeLogIdentifier())
@@ -453,7 +454,7 @@ enum EventTargetInterfaceType AudioNode::eventTargetInterface() const
 
 ScriptExecutionContext* AudioNode::scriptExecutionContext() const
 {
-    return static_cast<const ActiveDOMObject&>(context()).scriptExecutionContext();
+    return ActiveDOMObject::scriptExecutionContext();
 }
 
 void AudioNode::processIfNecessary(size_t framesToProcess)

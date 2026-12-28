@@ -55,6 +55,7 @@ NODELETE static void fixNANs(double &x)
 ExceptionOr<Ref<PannerNode>> PannerNode::create(BaseAudioContext& context, const PannerOptions& options)
 {
     auto panner = adoptRef(*new PannerNode(context, options));
+    panner->suspendIfNeeded();
 
     auto result = panner->handleAudioNodeOptions(options, { 2, ChannelCountMode::ClampedMax, ChannelInterpretation::Speakers });
     if (result.hasException())

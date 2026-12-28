@@ -39,7 +39,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebXRPlaneSpace);
 
 Ref<WebXRPlaneSpace> WebXRPlaneSpace::create(Document& document, WebXRSession& session, const PlatformXR::Pose& pose)
 {
-    return adoptRef(*new WebXRPlaneSpace(document, session, pose));
+    Ref space = adoptRef(*new WebXRPlaneSpace(document, session, pose));
+    space->suspendIfNeeded();
+    return space;
 }
 
 WebXRPlaneSpace::WebXRPlaneSpace(Document& document, WebXRSession& session, const PlatformXR::Pose& pose)
