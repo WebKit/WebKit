@@ -413,7 +413,7 @@ class PullRequest(Command):
         ) != 'Yes'
 
     @classmethod
-    def pre_pr_checks(cls, repository, add_edits=True):
+    def pre_pr_checks(cls, repository, branch_point, add_edits=True):
         num_checks = 0
         log.info('Running pre-PR checks...')
         for key, path in repository.config().items():
@@ -423,7 +423,7 @@ class PullRequest(Command):
             name = key.split('.')[-1]
             log.info('    Running {}...'.format(name))
             while True:
-                command_line = path.split(' ')
+                command_line = path.format(base=branch_point.hash, head='HEAD').split(' ')
                 if command_line[0] == 'python3' and os.name == 'nt':
                     command_line[0] = sys.executable
                 command = run(command_line, cwd=repository.root_path)
@@ -535,7 +535,7 @@ class PullRequest(Command):
 
         if args.checks is None:
             args.checks = repository.config().get('webkitscmpy.auto-check', 'false') == 'true'
-        if args.checks and not cls.pre_pr_checks(repository, add_edits=not (args.will_add is False)):
+        if args.checks and not cls.pre_pr_checks(repository, branch_point, add_edits=not (args.will_add is False)):
             sys.stderr.write('Checks have failed, aborting pull request.\n')
             return 1
 
