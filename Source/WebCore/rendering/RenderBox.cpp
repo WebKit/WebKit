@@ -5080,18 +5080,46 @@ bool RenderBox::shouldComputeLogicalWidthFromAspectRatio() const
             return false;
     }
 
-    auto isResolvablePercentageHeight = [&] {
-        return style().logicalHeight().isPercentOrCalculated() && (isOutOfFlowPositioned() || percentageLogicalHeightIsResolvable());
+    if (overridingBorderBoxLogicalHeight() || shouldComputeLogicalWidthFromAspectRatioAndInsets(*this))
+        return true;
+
+    auto isDefinite = [&](const Style::PreferredSize& logicalHeight) {
+        if (logicalHeight.isPercentOrCalculated())
+            return isOutOfFlowPositioned() || percentageLogicalHeightIsResolvable();
+        return logicalHeight.isFixed() || isResolveableStretchSize(logicalHeight);
     };
-    return overridingBorderBoxLogicalHeight() || shouldComputeLogicalWidthFromAspectRatioAndInsets(*this) || style().logicalHeight().isFixed() || isResolvablePercentageHeight() || isResolveableStretchSize(style().logicalHeight());
+    if (!isDefinite(style().logicalHeight()))
+        return false;
+    // While a flex item's flex base size is computed, computeLogicalHeight() resolves the flex basis in place of the
+    // height property, and a flex basis such as content leaves the height indefinite.
+    auto flexBasis = overridingLogicalHeightForFlexBasisComputation();
+    return !flexBasis || isDefinite(*flexBasis);
 }
 
 LayoutUnit RenderBox::computeLogicalWidthFromAspectRatio() const
 {
     ASSERT(preferredAspectRatio());
 
-    auto computedValues = computeLogicalHeight(logicalHeight(), logicalTop());
-    auto logicalHeightforAspectRatio = computedValues.extent;
+    auto logicalHeightforAspectRatio = [&] {
+        // Tables use the height they were laid out to, and out-of-flow boxes resolve theirs against their containing block.
+        if (is<RenderTable>(*this) || isOutOfFlowPositioned())
+            return computeLogicalHeight(logicalHeight(), logicalTop()).extent;
+
+        // The width is computed before the content is laid out, and shouldComputeLogicalWidthFromAspectRatio() only lets
+        // through a height that doesn't depend on it: the height a flex or grid container set, a replaced element's height,
+        // or else the height property (or the flex basis standing in for it) clamped by the min and max heights.
+        // logicalHeight() is still the height of the previous layout, so it is not passed as the content height a
+        // min-height could resolve to.
+        if (auto overridingLogicalHeight = overridingBorderBoxLogicalHeight())
+            return *overridingLogicalHeight;
+        if (CheckedPtr replaced = dynamicDowncast<RenderReplaced>(*this))
+            return replaced->computeReplacedLogicalHeight() + borderAndPaddingLogicalHeight();
+        auto preferredLogicalHeight = overridingLogicalHeightForFlexBasisComputation().value_or(style().logicalHeight());
+        auto definiteLogicalHeight = computeLogicalHeightUsing(preferredLogicalHeight, { });
+        ASSERT(definiteLogicalHeight);
+        auto isComputingIntrinsicSize = view().frameView().layoutContext().isInOrthogonalIntrinsicContributionLayout(*this) ? IsComputingIntrinsicSize::Yes : IsComputingIntrinsicSize::No;
+        return constrainLogicalHeightByMinMax(definiteLogicalHeight.value_or(0_lu), { }, isComputingIntrinsicSize);
+    }();
     return inlineSizeFromAspectRatio(horizontalBorderAndPaddingExtent(), verticalBorderAndPaddingExtent(), preferredAspectRatio().value_or(0.f), style().boxSizingForAspectRatio(), logicalHeightforAspectRatio, style().aspectRatio(), isRenderReplaced());
 }
 
