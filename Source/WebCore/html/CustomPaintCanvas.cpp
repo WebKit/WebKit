@@ -28,6 +28,7 @@
 
 #include "CanvasRenderingContext.h"
 #include "ContextDestructionObserverInlines.h"
+#include "ExceptionOr.h"
 #include "ImageBitmap.h"
 #include "PaintRenderingContext2D.h"
 #include "ScriptExecutionContext.h"
@@ -75,6 +76,16 @@ void CustomPaintCanvas::replayDisplayList(GraphicsContext& target)
     if (m_context)
         m_context->replayDisplayList(imageTarget);
     target.drawImageBuffer(*image, clipBounds);
+}
+
+ExceptionOr<CanvasElementSnapshot> CustomPaintCanvas::drawableSourceSnapshot(const CanvasElementImageSource&) const
+{
+    return Exception { ExceptionCode::NotSupportedError };
+}
+
+ExceptionOr<void> CustomPaintCanvas::updateDrawableSourceGeometry(CanvasElementImageSource&&, const std::optional<TransformationMatrix>&, bool)
+{
+    return Exception { ExceptionCode::NotSupportedError };
 }
 
 std::unique_ptr<CSSParserContext> CustomPaintCanvas::createCSSParserContext() const

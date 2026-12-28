@@ -29,6 +29,7 @@
 #if ENABLE(OFFSCREEN_CANVAS)
 
 #include "CSSValuePool.h"
+#include "CanvasElementGeometryUpdateEvent.h"
 #include "CanvasRenderingContext.h"
 #include "ContextDestructionObserverInlines.h"
 #include "Chrome.h"
@@ -141,6 +142,7 @@ Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecu
 {
     Ref offscreen = adoptRef(*new OffscreenCanvas(scriptExecutionContext, placeholder.size(), PlaceholderRenderingContextSource::create(placeholder)));
     Ref canvas = placeholder.canvas();
+    offscreen->m_placeholderCanvasIdentifier = canvas->nodeIdentifier();
     offscreen->m_inheritedLanguage = canvas->effectiveLang();
     offscreen->m_inheritedDirection = canvas->effectiveTextDirection();
     offscreen->suspendIfNeeded();
@@ -210,14 +212,132 @@ void OffscreenCanvas::didUpdateSizeProperties(bool sizeChanged)
     scheduleCommitToPlaceholderCanvas();
 }
 
-ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>)
+ExceptionOr<CanvasElementSnapshot> OffscreenCanvas::drawableSourceSnapshot(const CanvasElementImageSource& source) const
 {
-    return Exception { ExceptionCode::NotSupportedError };
+    return WTF::switchOn(source,
+        [&](const Ref<Element>&) -> ExceptionOr<CanvasElementSnapshot> {
+            return Exception { ExceptionCode::InvalidStateError, "Element cannot be drawn into an OffscreenCanvas."_s };
+        },
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<CanvasElementSnapshot> {
+            auto canavsElementIdentifier = elementImage->canavsElementIdentifier();
+            if (!canavsElementIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage has been closed."_s };
+            if (canavsElementIdentifier != m_placeholderCanvasIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage was captured from a different canvas."_s };
+            if (auto snapshot = elementImage->snapshot())
+                return WTF::move(*snapshot);
+            return Exception { ExceptionCode::InvalidStateError, "ElementImage has been closed."_s };
+        }
+    );
 }
 
-ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImageSource&)
+void OffscreenCanvas::appendPendingUpdateElementGeometry(NodeIdentifier elementIdentifier, std::optional<PendingUpdateElementGeometryOptions>&& options)
 {
-    return Exception { ExceptionCode::NotSupportedError };
+    m_pendingUpdateElementGeometryList.append({ elementIdentifier, WTF::move(options) });
+    if (m_pendingUpdateElementGeometryList.size() > 1)
+        return;
+
+    queueTaskKeepingObjectAlive(TaskSource::DOMManipulation, [](CanvasBase& canvasBase) {
+        RefPtr offscreenCanvas = dynamicDowncast<OffscreenCanvas>(canvasBase);
+        if (!offscreenCanvas)
+            return;
+
+        const auto pendingUpdateElementGeometryList = std::exchange(offscreenCanvas->m_pendingUpdateElementGeometryList, { });
+
+        if (!offscreenCanvas->m_placeholderCanvasIdentifier)
+            return;
+
+        RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(Node::fromIdentifier(*offscreenCanvas->m_placeholderCanvasIdentifier));
+        if (!canvasElement)
+            return;
+
+        auto performPendingUpdateElementGeometry = [&](Ref<Element>&& element, const std::optional<PendingUpdateElementGeometryOptions>& options) -> ExceptionOr<void> {
+            if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
+                return Exception { ExceptionCode::InvalidStateError };
+            if (options)
+                return canvasElement->updateElementGeometry(WTF::move(element), options->canvasTransform, options->preserveHitTestOrder);
+            return canvasElement->clearElementGeometry(WTF::move(element));
+        };
+
+        auto dispatchElementGeometryUpdateEvent = [&](Vector<Ref<Element>>&& updatedElements) {
+            if (updatedElements.isEmpty())
+                return;
+            CanvasElementGeometryUpdateEvent::Init init;
+            init.elements = WTF::move(updatedElements);
+            canvasElement->dispatchEvent(CanvasElementGeometryUpdateEvent::create(eventNames().elementgeometryupdateEvent, WTF::move(init), Event::IsTrusted::Yes));
+        };
+
+        Vector<Ref<Element>> updatedElements;
+
+        for (auto& [identifier, options] : pendingUpdateElementGeometryList) {
+            RefPtr element = dynamicDowncast<Element>(Node::fromIdentifier(identifier));
+            if (!element)
+                continue;
+
+            auto result = performPendingUpdateElementGeometry(Ref { *element }, options);
+            if (result.hasException())
+                continue;
+
+            updatedElements.appendIfNotContains(element.releaseNonNull());
+        }
+
+        dispatchElementGeometryUpdateEvent(WTF::move(updatedElements));
+    });
+}
+
+ExceptionOr<void> OffscreenCanvas::appendPendingUpdateElementGeometry(const CanvasElementImageSource& source, std::optional<PendingUpdateElementGeometryOptions>&& options)
+{
+    if (!m_placeholderCanvasIdentifier)
+        return Exception { ExceptionCode::InvalidStateError, "OffscreenCanvas has no placeholder canvas element."_s };
+
+    return WTF::switchOn(source,
+        [&](const Ref<Element>& element) -> ExceptionOr<void> {
+            RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(Node::fromIdentifier(*m_placeholderCanvasIdentifier));
+            if (!canvasElement)
+                return Exception { ExceptionCode::InvalidStateError, "Canvas is disconnected."_s };
+            if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
+                return Exception { ExceptionCode::InvalidStateError, "Element is not canvas drawable."_s };
+            appendPendingUpdateElementGeometry(element->nodeIdentifier(), WTF::move(options));
+            return { };
+        },
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
+            auto elementIdentifier = elementImage->elementIdentifier();
+            if (!elementIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage has been closed."_s };
+            auto canavsElementIdentifier = elementImage->canavsElementIdentifier();
+            if (!canavsElementIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage has been closed."_s };
+            if (canavsElementIdentifier != m_placeholderCanvasIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage was captured from a different canvas."_s };
+            appendPendingUpdateElementGeometry(*elementIdentifier, WTF::move(options));
+            return { };
+        }
+    );
+}
+
+ExceptionOr<void> OffscreenCanvas::updateDrawableSourceGeometry(CanvasElementImageSource&& source, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder)
+{
+    return appendPendingUpdateElementGeometry(source, PendingUpdateElementGeometryOptions {
+        .canvasTransform = canvasTransform,
+        .preserveHitTestOrder = preserveHitTestOrder
+    });
+}
+
+ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource& source, const UpdateElementGeometryOptions& options)
+{
+    auto canvasTransform = options.canvasTransformationMatrix();
+    if (canvasTransform.hasException())
+        return canvasTransform.releaseException();
+
+    return appendPendingUpdateElementGeometry(source, PendingUpdateElementGeometryOptions {
+        .canvasTransform = canvasTransform.releaseReturnValue(),
+        .preserveHitTestOrder = options.preserveHitTestOrder
+    });
+}
+
+ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImageSource& source)
+{
+    return appendPendingUpdateElementGeometry(source, std::nullopt);
 }
 
 ExceptionOr<std::optional<OffscreenRenderingContext>> OffscreenCanvas::getContext(JSC::JSGlobalObject& state, RenderingContextType contextType, JSC::JSValue options)
