@@ -167,7 +167,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCSSAgent::disable()
 
 void InspectorCSSAgent::documentDetached(Document& document)
 {
-    Vector<CSSStyleSheet*> emptyList;
+    Vector<Ref<CSSStyleSheet>> emptyList;
     setActiveStyleSheetsForDocument(document, emptyList);
 
     m_documentToKnownCSSStyleSheets.remove(document);
@@ -190,7 +190,7 @@ void InspectorCSSAgent::mediaQueryResultChanged()
 
 void InspectorCSSAgent::activeStyleSheetsUpdated(Document& document)
 {
-    Vector<CSSStyleSheet*> cssStyleSheets;
+    Vector<Ref<CSSStyleSheet>> cssStyleSheets;
     collectAllDocumentStyleSheets(document, cssStyleSheets);
 
     setActiveStyleSheetsForDocument(document, cssStyleSheets);
@@ -202,15 +202,15 @@ void InspectorCSSAgent::didMutateStyleSheet(CSSStyleSheet& styleSheet, StyleShee
         inspectorStyleSheet->pageStyleSheetDidMutate(mutation);
 }
 
-void InspectorCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<CSSStyleSheet*>& activeStyleSheets)
+void InspectorCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<Ref<CSSStyleSheet>>& activeStyleSheets)
 {
     HashSet<CSSStyleSheet*>& previouslyKnownActiveStyleSheets = m_documentToKnownCSSStyleSheets.add(document, HashSet<CSSStyleSheet*>()).iterator->value;
 
     HashSet<CSSStyleSheet*> removedStyleSheets(previouslyKnownActiveStyleSheets);
-    Vector<CSSStyleSheet*> addedStyleSheets;
+    Vector<Ref<CSSStyleSheet>> addedStyleSheets;
     for (auto& activeStyleSheet : borrow(activeStyleSheets)) {
-        if (removedStyleSheets.contains(activeStyleSheet))
-            removedStyleSheets.remove(activeStyleSheet);
+        if (removedStyleSheets.contains(activeStyleSheet.ptr()))
+            removedStyleSheets.remove(activeStyleSheet.ptr());
         else
             addedStyleSheets.append(activeStyleSheet);
     }
@@ -225,10 +225,10 @@ void InspectorCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vect
         }
     }
 
-    for (RefPtr cssStyleSheet : addedStyleSheets) {
-        previouslyKnownActiveStyleSheets.add(cssStyleSheet);
-        if (!m_cssStyleSheetToInspectorStyleSheet.contains(cssStyleSheet)) {
-            Ref inspectorStyleSheet = bindStyleSheet(cssStyleSheet);
+    for (auto& cssStyleSheet : borrow(addedStyleSheets)) {
+        previouslyKnownActiveStyleSheets.add(cssStyleSheet.ptr());
+        if (!m_cssStyleSheetToInspectorStyleSheet.contains(cssStyleSheet.ptr())) {
+            Ref inspectorStyleSheet = bindStyleSheet(cssStyleSheet.ptr());
             if (auto header = inspectorStyleSheet->buildObjectForStyleSheetInfo())
                 m_frontendDispatcher->styleSheetAdded(header.releaseNonNull());
         }
@@ -491,9 +491,9 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::C
 {
     auto headers = JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyleSheetHeader>::create();
 
-    Vector<InspectorStyleSheet*> inspectorStyleSheets;
+    Vector<Ref<InspectorStyleSheet>> inspectorStyleSheets;
     collectAllStyleSheets(inspectorStyleSheets);
-    for (RefPtr inspectorStyleSheet : inspectorStyleSheets) {
+    for (auto& inspectorStyleSheet : borrow(inspectorStyleSheets)) {
         if (auto header = inspectorStyleSheet->buildObjectForStyleSheetInfo())
             headers->addItem(header.releaseNonNull());
     }
@@ -501,28 +501,28 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::C
     return headers;
 }
 
-void InspectorCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& result)
+void InspectorCSSAgent::collectAllStyleSheets(Vector<Ref<InspectorStyleSheet>>& result)
 {
-    Vector<CSSStyleSheet*> cssStyleSheets;
+    Vector<Ref<CSSStyleSheet>> cssStyleSheets;
     if (CheckedPtr domAgent = Ref { m_instrumentingAgents.get() }->persistentDOMAgent()) {
         for (Ref document : domAgent->documents())
             collectAllDocumentStyleSheets(document, cssStyleSheets);
     }
 
-    for (RefPtr cssStyleSheet : cssStyleSheets)
-        result.append(&bindStyleSheet(cssStyleSheet));
+    for (auto& cssStyleSheet : borrow(cssStyleSheets))
+        result.append(Ref { bindStyleSheet(cssStyleSheet.ptr()) });
 }
 
-void InspectorCSSAgent::collectAllDocumentStyleSheets(Document& document, Vector<CSSStyleSheet*>& result)
+void InspectorCSSAgent::collectAllDocumentStyleSheets(Document& document, Vector<Ref<CSSStyleSheet>>& result)
 {
     auto cssStyleSheets = document.styleScope().activeStyleSheetsForInspector();
     for (auto& cssStyleSheet : borrow(cssStyleSheets))
         collectStyleSheets(cssStyleSheet.ptr(), result);
 }
 
-void InspectorCSSAgent::collectStyleSheets(CSSStyleSheet* styleSheet, Vector<CSSStyleSheet*>& result)
+void InspectorCSSAgent::collectStyleSheets(CSSStyleSheet* styleSheet, Vector<Ref<CSSStyleSheet>>& result)
 {
-    result.append(styleSheet);
+    result.append(*styleSheet);
 
     for (unsigned i = 0, size = styleSheet->length(); i < size; ++i) {
         if (RefPtr rule = dynamicDowncast<CSSImportRule>(styleSheet->item(i))) {

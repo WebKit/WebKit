@@ -33,6 +33,7 @@
 #include <WebCore/RenderTreeDocumentState.h>
 #include <WebCore/RenderTreePageSettings.h>
 #include <WebCore/RepaintRectCalculation.h>
+#include <WebCore/SelectionGeometry.h>
 #include <WebCore/StyleImageClient.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/EnumSet.h>
@@ -86,7 +87,6 @@ class RenderTreeBuilder;
 class RenderView;
 class RenderHighlight;
 class ScrollAnchoringController;
-class SelectionGeometry;
 class Settings;
 class TransformState;
 class TreeScope;

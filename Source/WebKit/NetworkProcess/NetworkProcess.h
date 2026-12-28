@@ -58,6 +58,7 @@
 #include <WebCore/ServiceWorkerIdentifier.h>
 #include <WebCore/ServiceWorkerTypes.h>
 #include <WebCore/Site.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <memory>
 #include <wtf/CheckedRef.h>
 #include <wtf/CrossThreadTask.h>
@@ -98,7 +99,6 @@ class CurlProxySettings;
 class ProtectionSpace;
 struct NotificationData;
 class ResourceError;
-class UserContentURLPattern;
 enum class AdvancedPrivacyProtections : uint16_t;
 enum class HTTPCookieAcceptPolicy : uint8_t;
 enum class IncludeHttpOnlyCookies : bool;

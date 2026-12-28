@@ -30,11 +30,10 @@
 
 #include <CoreAudio/CoreAudio.h>
 #include <WebCore/CaptureDeviceManager.h>
+#include <WebCore/CoreAudioCaptureDevice.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
-
-class CoreAudioCaptureDevice;
 
 class CoreAudioCaptureDeviceManager final : public CaptureDeviceManager {
     friend class NeverDestroyed<CoreAudioCaptureDeviceManager>;

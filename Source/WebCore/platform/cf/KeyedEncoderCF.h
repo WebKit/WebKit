@@ -61,8 +61,8 @@ private:
 
     const RetainPtr<CFMutableDictionaryRef> m_rootDictionary;
 
-    Vector<CFMutableDictionaryRef, 16> m_dictionaryStack;
-    Vector<CFMutableArrayRef, 16> m_arrayStack;
+    Vector<RetainPtr<CFMutableDictionaryRef>, 16> m_dictionaryStack;
+    Vector<RetainPtr<CFMutableArrayRef>, 16> m_arrayStack;
 };
 
 } // namespace WebCore

@@ -89,4 +89,7 @@ private:
 
 } // namespace WebCore
 
+// Makes WebCodecsControlMessage a complete type wherever m_controlMessageQueue is visible.
+#include "WebCodecsControlMessage.h"
+
 #endif // ENABLE(WEB_CODECS)

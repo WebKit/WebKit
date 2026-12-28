@@ -59,8 +59,8 @@ private:
 
     const RetainPtr<CFDictionaryRef> m_rootDictionary;
 
-    Vector<CFDictionaryRef, 16> m_dictionaryStack;
-    Vector<CFArrayRef, 16> m_arrayStack;
+    Vector<RetainPtr<CFDictionaryRef>, 16> m_dictionaryStack;
+    Vector<RetainPtr<CFArrayRef>, 16> m_arrayStack;
     Vector<CFIndex> m_arrayIndexStack;
 };
 

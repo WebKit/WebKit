@@ -29,6 +29,7 @@
 
 #include "LegacyCDMPrivate.h"
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeWeakHashSet.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
@@ -66,7 +67,7 @@ private:
     static std::optional<KeySystemParameters> parseKeySystem(const String& keySystem);
 
     WeakRef<LegacyCDM> m_cdm;
-    Vector<CDMSessionAVContentKeySession*> m_sessions;
+    ThreadSafeWeakHashSet<CDMSessionAVContentKeySession> m_sessions;
 };
 
 }

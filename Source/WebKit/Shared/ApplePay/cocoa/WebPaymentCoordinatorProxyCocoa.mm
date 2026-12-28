@@ -114,23 +114,18 @@ void WebPaymentCoordinatorProxy::platformOpenPaymentSetup(const String& merchant
 
 static RetainPtr<NSSet> toPKContactFields(const WebCore::ApplePaySessionPaymentRequest::ContactFields& contactFields)
 {
-    const auto result = [&] {
-        Vector<NSString *> result;
-
-        if (contactFields.postalAddress)
-            result.append(PKContactFieldPostalAddress);
-        if (contactFields.phone)
-            result.append(PKContactFieldPhoneNumber);
-        if (contactFields.email)
-            result.append(PKContactFieldEmailAddress);
-        if (contactFields.name)
-            result.append(PKContactFieldName);
-        if (contactFields.phoneticName)
-            result.append(PKContactFieldPhoneticName);
-        return result;
-    }();
-
-    return adoptNS([[NSSet alloc] initWithObjects:result.span().data() count:result.size()]);
+    RetainPtr result = adoptNS([[NSMutableSet alloc] init]);
+    if (contactFields.postalAddress)
+        [result addObject:PKContactFieldPostalAddress];
+    if (contactFields.phone)
+        [result addObject:PKContactFieldPhoneNumber];
+    if (contactFields.email)
+        [result addObject:PKContactFieldEmailAddress];
+    if (contactFields.name)
+        [result addObject:PKContactFieldName];
+    if (contactFields.phoneticName)
+        [result addObject:PKContactFieldPhoneticName];
+    return result;
 }
 
 PKMerchantCapability toPKMerchantCapabilities(const WebCore::ApplePaySessionPaymentRequest::MerchantCapabilities& merchantCapabilities)

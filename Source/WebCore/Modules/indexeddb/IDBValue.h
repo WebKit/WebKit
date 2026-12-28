@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/FileSystemHandleGlobalIdentifier.h>
+#include <WebCore/FileSystemHandleRecord.h>
 #include <WebCore/ThreadSafeDataBuffer.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -35,7 +36,6 @@ namespace WebCore {
 
 class FileSystemHandleStorageKeepAlive;
 class SerializedScriptValue;
-struct FileSystemHandleRecord;
 
 class IDBValue {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(IDBValue, WEBCORE_EXPORT);

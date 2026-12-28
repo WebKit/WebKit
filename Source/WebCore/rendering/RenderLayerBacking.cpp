@@ -2626,22 +2626,22 @@ void RenderLayerBacking::updateInternalHierarchy()
 #else
     constexpr size_t maxOrderedLayers = 6;
 #endif
-    Vector<GraphicsLayer*, maxOrderedLayers> orderedLayers;
+    Vector<RefPtr<GraphicsLayer>, maxOrderedLayers> orderedLayers;
 
     if (lastClippingLayer)
         orderedLayers.append(lastClippingLayer);
 
     if (m_viewportClippingLayer)
-        orderedLayers.append(m_viewportClippingLayer.get());
+        orderedLayers.append(m_viewportClippingLayer);
 
     if (m_viewportAnchorLayer)
-        orderedLayers.append(m_viewportAnchorLayer.get());
+        orderedLayers.append(m_viewportAnchorLayer);
 
 #if USE(SYSTEM_PREVIEW) && ENABLE(MODEL_PROCESS)
     // Insert the system-preview wrapper above the contents containment so the badge layer (added
     // as a sibling below) composites in front of the model's separated portal subtree.
     if (m_systemPreviewWrapperLayer)
-        orderedLayers.append(m_systemPreviewWrapperLayer.get());
+        orderedLayers.append(m_systemPreviewWrapperLayer);
 #endif
 
     if (RefPtr contentsContainmentLayer = m_contentsContainmentLayer) {
@@ -2651,10 +2651,10 @@ void RenderLayerBacking::updateInternalHierarchy()
             contentsContainmentLayer->addChild(*m_backgroundLayer);
 
         // The loop below will add a second child to the m_contentsContainmentLayer.
-        orderedLayers.append(m_contentsContainmentLayer.get());
+        orderedLayers.append(m_contentsContainmentLayer);
     }
 
-    orderedLayers.append(m_graphicsLayer.get());
+    orderedLayers.append(m_graphicsLayer);
 
     // The transform flattening layer is outside the clipping stack, so we need
     // to make sure we add the first layer in the clipping stack as its child.
@@ -2666,10 +2666,10 @@ void RenderLayerBacking::updateInternalHierarchy()
     }
 
     if (m_childContainmentLayer)
-        orderedLayers.append(m_childContainmentLayer.get());
+        orderedLayers.append(m_childContainmentLayer);
 
     if (m_scrollContainerLayer)
-        orderedLayers.append(m_scrollContainerLayer.get());
+        orderedLayers.append(m_scrollContainerLayer);
 
     RefPtr<GraphicsLayer> previousLayer;
     for (RefPtr layer : orderedLayers) {

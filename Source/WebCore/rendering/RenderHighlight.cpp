@@ -81,7 +81,7 @@ void RenderRangeIterator::checkForSpanner()
     CheckedPtr placeholder = dynamicDowncast<RenderMultiColumnSpannerPlaceholder>(m_current.get());
     if (!placeholder)
         return;
-    m_spannerStack.append(placeholder.get());
+    m_spannerStack.append(placeholder);
     m_current = placeholder->spanner();
 }
 

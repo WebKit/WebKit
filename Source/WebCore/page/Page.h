@@ -47,7 +47,9 @@
 #include <WebCore/SimpleRange.h>
 #include <WebCore/Supplementable.h>
 #include <WebCore/Timer.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <WebCore/UserInterfaceLayoutDirection.h>
+#include <WebCore/UserStyleSheet.h>
 #include <WebCore/ViewportSegments.h>
 #include <pal/SessionID.h>
 #include <wtf/CheckedPtr.h>
@@ -206,9 +208,7 @@ class StringCallback;
 class TextIndicator;
 class ThermalMitigationNotifier;
 class UserContentProvider;
-class UserContentURLPattern;
 class UserScript;
-class UserStyleSheet;
 class ValidatedFormListedElement;
 class ValidationMessageClient;
 class VisibleSelection;

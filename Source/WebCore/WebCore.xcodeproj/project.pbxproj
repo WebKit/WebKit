@@ -240,6 +240,7 @@
 		077AF14318F4B1BB0001ED61 /* SerializedPlatformDataCueCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 077AF14118F4B1BB0001ED61 /* SerializedPlatformDataCueCocoa.h */; };
 		077B64131B94F12E003E9AD5 /* MediaPlaybackTargetPickerMock.h in Headers */ = {isa = PBXBuildFile; fileRef = 077B64111B94F12E003E9AD5 /* MediaPlaybackTargetPickerMock.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		077B64171B95F703003E9AD5 /* MediaPlaybackTargetMock.h in Headers */ = {isa = PBXBuildFile; fileRef = 077B64151B95F703003E9AD5 /* MediaPlaybackTargetMock.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		CDBA1F352F8C58FA00D30314 /* MediaSessionCaptionTrack.h in Headers */ = {isa = PBXBuildFile; fileRef = CDBA1F332F8C58FA00D30314 /* MediaSessionCaptionTrack.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		077BA571260F9F760072F19F /* MediaSessionCoordinator.h in Headers */ = {isa = PBXBuildFile; fileRef = 072DBC0325DC6BD300A1350E /* MediaSessionCoordinator.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		077BA572260FA0140072F19F /* NavigatorMediaSession.h in Headers */ = {isa = PBXBuildFile; fileRef = CDDDEA262538CDAB00A1300C /* NavigatorMediaSession.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		077BA575260FA5FE0072F19F /* MediaSession.h in Headers */ = {isa = PBXBuildFile; fileRef = CDDDEA232538CD8000A1300C /* MediaSession.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1332,7 +1333,7 @@
 		3D4E6A98F12B0C85A2C173D6 /* RenderLayerSVGAdditions.h in Headers */ = {isa = PBXBuildFile; fileRef = 2C7B5F48E0A31D9467FB8C52 /* RenderLayerSVGAdditions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3E326C97BF9F6FDF63B47CAC /* CanvasImageSource.h in Headers */ = {isa = PBXBuildFile; fileRef = DD5AAD1212AE3CBE3022D00C /* CanvasImageSource.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3F42B31D1881191B00278AAC /* WebVideoFullscreenControllerAVKit.h in Headers */ = {isa = PBXBuildFile; fileRef = 3F42B31B1881191B00278AAC /* WebVideoFullscreenControllerAVKit.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		3F8020351E9E47BF00DEC61D /* CoreAudioCaptureDevice.h in Headers */ = {isa = PBXBuildFile; fileRef = 3F8020321E9E381D00DEC61D /* CoreAudioCaptureDevice.h */; };
+		3F8020351E9E47BF00DEC61D /* CoreAudioCaptureDevice.h in Headers */ = {isa = PBXBuildFile; fileRef = 3F8020321E9E381D00DEC61D /* CoreAudioCaptureDevice.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3F8020371E9E47C500DEC61D /* CoreAudioCaptureDeviceManager.h in Headers */ = {isa = PBXBuildFile; fileRef = 3F8020341E9E381D00DEC61D /* CoreAudioCaptureDeviceManager.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3FBC4AF3189881560046EE38 /* VideoPresentationInterfaceIOS.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3FBC4AF1189881560046EE38 /* VideoPresentationInterfaceIOS.mm */; };
 		3FBC4AF4189881560046EE38 /* VideoPresentationInterfaceIOS.h in Headers */ = {isa = PBXBuildFile; fileRef = 3FBC4AF2189881560046EE38 /* VideoPresentationInterfaceIOS.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3680,8 +3681,8 @@
 		900C20862CAF823C002C79C5 /* URLPatternOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 900C207F2CAF8225002C79C5 /* URLPatternOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		900C20872CAF8243002C79C5 /* URLPatternResult.h in Headers */ = {isa = PBXBuildFile; fileRef = 900C20812CAF8225002C79C5 /* URLPatternResult.h */; };
 		9016EA4D2454D8130021D9D1 /* IDBDatabaseNameAndVersion.h in Headers */ = {isa = PBXBuildFile; fileRef = 9016EA4C2454D8130021D9D1 /* IDBDatabaseNameAndVersion.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		9017C9FE2CD007F2002E1DBC /* URLPatternParser.h in Headers */ = {isa = PBXBuildFile; fileRef = 9017C9FD2CD007F2002E1DBC /* URLPatternParser.h */; };
-		903C7E222CC246DA00245C29 /* URLPatternTokenizer.h in Headers */ = {isa = PBXBuildFile; fileRef = 903C7E212CC246D400245C29 /* URLPatternTokenizer.h */; };
+		9017C9FE2CD007F2002E1DBC /* URLPatternParser.h in Headers */ = {isa = PBXBuildFile; fileRef = 9017C9FD2CD007F2002E1DBC /* URLPatternParser.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		903C7E222CC246DA00245C29 /* URLPatternTokenizer.h in Headers */ = {isa = PBXBuildFile; fileRef = 903C7E212CC246D400245C29 /* URLPatternTokenizer.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		909963D02D123679008F4FA0 /* URLPatternConstructorStringParser.h in Headers */ = {isa = PBXBuildFile; fileRef = 909963CF2D123679008F4FA0 /* URLPatternConstructorStringParser.h */; };
 		90ABCDEF2E00000100000C03 /* URLPatternPartListMatcher.h in Headers */ = {isa = PBXBuildFile; fileRef = 90ABCDEF2E00000100000C02 /* URLPatternPartListMatcher.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		90E0A16F2CDEE2CF0074377B /* URLPatternComponent.h in Headers */ = {isa = PBXBuildFile; fileRef = 90E0A16E2CDEE2CF0074377B /* URLPatternComponent.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -48526,6 +48527,7 @@
 				077BA57B260FB1020072F19F /* MediaSessionActionDetails.h in Headers */,
 				077BA578260FAEDB0072F19F /* MediaSessionActionHandler.h in Headers */,
 				C0A11A010000000000000006 /* MediaSessionActionHandlerOptions.h in Headers */,
+				CDBA1F352F8C58FA00D30314 /* MediaSessionCaptionTrack.h in Headers */,
 				077BA571260F9F760072F19F /* MediaSessionCoordinator.h in Headers */,
 				077BA57E260FEF360072F19F /* MediaSessionCoordinatorPrivate.h in Headers */,
 				07C1482E2612A21F00775828 /* MediaSessionCoordinatorState.h in Headers */,

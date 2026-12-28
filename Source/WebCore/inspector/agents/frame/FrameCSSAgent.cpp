@@ -371,9 +371,9 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyleShe
 {
     auto headers = JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyleSheetHeader>::create();
 
-    Vector<InspectorStyleSheet*> inspectorStyleSheets;
+    Vector<Ref<InspectorStyleSheet>> inspectorStyleSheets;
     collectAllStyleSheets(inspectorStyleSheets);
-    for (RefPtr inspectorStyleSheet : inspectorStyleSheets) {
+    for (auto& inspectorStyleSheet : borrow(inspectorStyleSheets)) {
         if (auto header = inspectorStyleSheet->buildObjectForStyleSheetInfo())
             headers->addItem(header.releaseNonNull());
     }
@@ -816,7 +816,7 @@ void FrameCSSAgent::didInvalidateStyleAttr(Element& element)
 
 void FrameCSSAgent::documentDetached(Document& document)
 {
-    Vector<CSSStyleSheet*> emptyList;
+    Vector<Ref<CSSStyleSheet>> emptyList;
     setActiveStyleSheetsForDocument(document, emptyList);
     m_documentToKnownCSSStyleSheets.remove(document);
 }
@@ -842,7 +842,7 @@ void FrameCSSAgent::mediaQueryResultChanged()
 
 void FrameCSSAgent::activeStyleSheetsUpdated(Document& document)
 {
-    Vector<CSSStyleSheet*> cssStyleSheets;
+    Vector<Ref<CSSStyleSheet>> cssStyleSheets;
     collectAllDocumentStyleSheets(document, cssStyleSheets);
     setActiveStyleSheetsForDocument(document, cssStyleSheets);
 }
@@ -1046,26 +1046,26 @@ InspectorStyleSheet* FrameCSSAgent::assertStyleSheetForId(Inspector::Protocol::E
     return it->value.ptr();
 }
 
-void FrameCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& result)
+void FrameCSSAgent::collectAllStyleSheets(Vector<Ref<InspectorStyleSheet>>& result)
 {
-    Vector<CSSStyleSheet*> cssStyleSheets;
+    Vector<Ref<CSSStyleSheet>> cssStyleSheets;
     if (RefPtr document = m_inspectedFrame->document())
         collectAllDocumentStyleSheets(*document, cssStyleSheets);
 
-    for (RefPtr cssStyleSheet : cssStyleSheets)
-        result.append(&bindStyleSheet(cssStyleSheet));
+    for (auto& cssStyleSheet : borrow(cssStyleSheets))
+        result.append(Ref { bindStyleSheet(cssStyleSheet.ptr()) });
 }
 
-void FrameCSSAgent::collectAllDocumentStyleSheets(Document& document, Vector<CSSStyleSheet*>& result)
+void FrameCSSAgent::collectAllDocumentStyleSheets(Document& document, Vector<Ref<CSSStyleSheet>>& result)
 {
     auto cssStyleSheets = document.styleScope().activeStyleSheetsForInspector();
     for (auto& cssStyleSheet : borrow(cssStyleSheets))
         collectStyleSheets(cssStyleSheet.ptr(), result);
 }
 
-void FrameCSSAgent::collectStyleSheets(CSSStyleSheet* styleSheet, Vector<CSSStyleSheet*>& result)
+void FrameCSSAgent::collectStyleSheets(CSSStyleSheet* styleSheet, Vector<Ref<CSSStyleSheet>>& result)
 {
-    result.append(styleSheet);
+    result.append(*styleSheet);
 
     for (unsigned i = 0, size = styleSheet->length(); i < size; ++i) {
         if (RefPtr rule = dynamicDowncast<CSSImportRule>(styleSheet->item(i))) {
@@ -1075,17 +1075,17 @@ void FrameCSSAgent::collectStyleSheets(CSSStyleSheet* styleSheet, Vector<CSSStyl
     }
 }
 
-void FrameCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<CSSStyleSheet*>& activeStyleSheets)
+void FrameCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<Ref<CSSStyleSheet>>& activeStyleSheets)
 {
     bool shouldReport = !documentIsReportedByPageCSSAgent();
 
     HashSet<CSSStyleSheet*>& previouslyKnownActiveStyleSheets = m_documentToKnownCSSStyleSheets.add(document, HashSet<CSSStyleSheet*>()).iterator->value;
 
     HashSet<CSSStyleSheet*> removedStyleSheets(previouslyKnownActiveStyleSheets);
-    Vector<CSSStyleSheet*> addedStyleSheets;
+    Vector<Ref<CSSStyleSheet>> addedStyleSheets;
     for (auto& activeStyleSheet : borrow(activeStyleSheets)) {
-        if (removedStyleSheets.contains(activeStyleSheet))
-            removedStyleSheets.remove(activeStyleSheet);
+        if (removedStyleSheets.contains(activeStyleSheet.ptr()))
+            removedStyleSheets.remove(activeStyleSheet.ptr());
         else
             addedStyleSheets.append(activeStyleSheet);
     }
@@ -1102,10 +1102,10 @@ void FrameCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<C
         }
     }
 
-    for (RefPtr cssStyleSheet : addedStyleSheets) {
-        previouslyKnownActiveStyleSheets.add(cssStyleSheet.get());
-        if (!m_cssStyleSheetToInspectorStyleSheet.contains(cssStyleSheet.get())) {
-            Ref inspectorStyleSheet = bindStyleSheet(cssStyleSheet.get());
+    for (auto& cssStyleSheet : borrow(addedStyleSheets)) {
+        previouslyKnownActiveStyleSheets.add(cssStyleSheet.ptr());
+        if (!m_cssStyleSheetToInspectorStyleSheet.contains(cssStyleSheet.ptr())) {
+            Ref inspectorStyleSheet = bindStyleSheet(cssStyleSheet.ptr());
             // Bind anyway, so the agent can still resolve this style sheet if a command arrives.
             if (!shouldReport)
                 continue;

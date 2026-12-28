@@ -26,6 +26,7 @@
 #pragma once
 
 #include "Color.h"
+#include "FloatQuad.h"
 #include "LayoutRect.h"
 #include "PageOverlay.h"
 #include <wtf/OptionSet.h>
@@ -46,7 +47,6 @@ class GraphicsLayer;
 class GraphicsLayerClient;
 class HTMLElement;
 class IntRect;
-class FloatQuad;
 class LocalFrame;
 class Page;
 class RenderElement;

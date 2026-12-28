@@ -78,19 +78,19 @@ ExceptionOr<Vector<InspectorAuditResourcesObject::Resource>> InspectorAuditResou
     if (!frame)
         return Exception { ExceptionCode::NotAllowedError, "Cannot be called with a detached document"_s };
 
-    for (RefPtr cachedResource : ResourceUtilities::cachedResourcesForFrame(frame)) {
+    for (auto& cachedResource : ResourceUtilities::cachedResourcesForFrame(frame)) {
         Resource resource;
         resource.url = cachedResource->url().string();
         resource.mimeType = cachedResource->mimeType();
 
-        if (auto identifier = m_resourceIdentifiers.getOptional(*cachedResource))
+        if (auto identifier = m_resourceIdentifiers.getOptional(cachedResource.get()))
             resource.id = WTF::move(*identifier);
         else {
-            cachedResource->addClient(clientForResource(*cachedResource));
+            cachedResource->addClient(clientForResource(cachedResource.get()));
 
             resource.id = String::number(m_resources.size() + 1);
             m_resources.add(resource.id, cachedResource);
-            m_resourceIdentifiers.add(*cachedResource, resource.id);
+            m_resourceIdentifiers.add(cachedResource.get(), resource.id);
         }
 
         resources.append(WTF::move(resource));

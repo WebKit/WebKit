@@ -201,7 +201,7 @@ protected:
     mutable Lock m_lock;
     // FIXME: This should be a Vector<Ref<SourceBufferPrivate>>
     Vector<RefPtr<SourceBufferPrivate>> m_sourceBuffers WTF_GUARDED_BY_LOCK(m_lock);
-    Vector<SourceBufferPrivate*> m_activeSourceBuffers WTF_GUARDED_BY_CAPABILITY(m_dispatcher.get());
+    Vector<RefPtr<SourceBufferPrivate>> m_activeSourceBuffers WTF_GUARDED_BY_CAPABILITY(m_dispatcher.get());
     std::atomic<bool> m_isEnded { false }; // Set on MediaSource's dispatcher.
     std::atomic<MediaSourceReadyState> m_readyState; // Set on MediaSource's dispatcher.
     std::atomic<WebCore::MediaPlayer::ReadyState> m_mediaPlayerReadyState { WebCore::MediaPlayer::ReadyState::HaveNothing };

@@ -2540,7 +2540,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
     }
 
     if (gridOverlay.config.showOrderNumbers) {
-        Vector<RenderBox*> gridItemsInDOMOrder;
+        Vector<CheckedPtr<RenderBox>> gridItemsInDOMOrder;
         bool hasCustomOrder = false;
 
         auto& orderIterator = renderGrid->currentGrid().orderIterator();
@@ -2786,8 +2786,8 @@ std::optional<InspectorOverlay::Highlight::FlexHighlightOverlay> InspectorOverla
     float currentLineCrossAxisTrailingEdge = isCrossAxisDirectionReversed ? std::numeric_limits<float>::max() : 0.0f;
     float previousLineCrossAxisTrailingEdge = correctedCrossAxisLeadingEdge(containerRect);
 
-    Vector<RenderBox*> renderChildrenInFlexOrder;
-    Vector<RenderBox*> renderChildrenInDOMOrder;
+    Vector<CheckedPtr<RenderBox>> renderChildrenInFlexOrder;
+    Vector<CheckedPtr<RenderBox>> renderChildrenInDOMOrder;
     bool hasCustomOrder = false;
 
     // The container's in-flow children in order-modified document order, which is the order the flex algorithm laid

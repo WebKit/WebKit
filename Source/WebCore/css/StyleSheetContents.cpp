@@ -695,6 +695,13 @@ StyleSheetContents* StyleSheetContents::parentStyleSheet() const
     return m_ownerRule ? m_ownerRule->parentStyleSheet() : nullptr;
 }
 
+Vector<Ref<CSSStyleSheet>> StyleSheetContents::clients() const
+{
+    return WTF::compactMap(m_clients, [](auto& client) -> RefPtr<CSSStyleSheet> {
+        return client;
+    });
+}
+
 void StyleSheetContents::registerClient(CSSStyleSheet* sheet)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!m_clients.contains(sheet));

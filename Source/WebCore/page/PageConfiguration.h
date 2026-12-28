@@ -30,6 +30,7 @@
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ReferrerPolicy.h>
 #include <WebCore/ShouldRelaxThirdPartyCookieBlocking.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <pal/SessionID.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
@@ -98,7 +99,6 @@ class SpeechSynthesisClient;
 class StorageNamespaceProvider;
 class StorageProvider;
 class UserContentProvider;
-class UserContentURLPattern;
 class ValidationMessageClient;
 class VisitedLinkStore;
 class WebRTCProvider;

@@ -33,6 +33,7 @@
 #include <WebCore/MediaSessionAction.h>
 #include <WebCore/MediaSessionActionHandler.h>
 #include <WebCore/MediaSessionActionHandlerOptions.h>
+#include <WebCore/MediaSessionCaptionTrack.h>
 #include <WebCore/MediaSessionPlaybackState.h>
 #include <WebCore/MediaSessionReadyState.h>
 #include <WebCore/PlatformMediaSessionInterface.h>
@@ -55,7 +56,6 @@ class MediaSessionCoordinatorPrivate;
 class MediaSessionManagerInterface;
 class Navigator;
 class PlatformMediaSession;
-struct MediaSessionCaptionTrack;
 struct NowPlayingInfo;
 template<typename> class DOMPromiseDeferred;
 template<typename> class ExceptionOr;

@@ -722,8 +722,8 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
         if (!localFrame)
             continue;
 
-        for (RefPtr cachedResource : Inspector::ResourceUtilities::cachedResourcesForFrame(localFrame.get())) {
-            auto textContent = Inspector::ResourceUtilities::textContentForCachedResource(*cachedResource);
+        for (auto& cachedResource : Inspector::ResourceUtilities::cachedResourcesForFrame(localFrame.get())) {
+            auto textContent = Inspector::ResourceUtilities::textContentForCachedResource(cachedResource.get());
             if (!textContent)
                 continue;
             String urlString = cachedResource->url().string();

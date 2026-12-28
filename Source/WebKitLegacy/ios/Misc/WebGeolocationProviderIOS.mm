@@ -156,8 +156,8 @@ static inline void abortSendLastPosition(WebGeolocationProviderIOS* provider)
     ASSERT(WebThreadIsCurrent());
 
     if (_lastPosition) {
-        for (auto& webView : copyToVector(_pendingInitialPositionWebView))
-            [webView _geolocationDidChangePosition:_lastPosition.get()];
+        for (auto& webView : copyToVectorOf<RetainPtr<WebView>>(_pendingInitialPositionWebView))
+            [webView.get() _geolocationDidChangePosition:_lastPosition.get()];
     }
     abortSendLastPosition(self);
 }
@@ -286,8 +286,8 @@ static inline void abortSendLastPosition(WebGeolocationProviderIOS* provider)
     abortSendLastPosition(self);
 
     _lastPosition = position;
-    for (auto& webView : copyToVector(_registeredWebViews))
-        [webView _geolocationDidChangePosition:_lastPosition.get()];
+    for (auto& webView : copyToVectorOf<RetainPtr<WebView>>(_registeredWebViews))
+        [webView.get() _geolocationDidChangePosition:_lastPosition.get()];
 }
 
 - (void)errorOccurred:(NSString *)errorMessage
@@ -296,8 +296,8 @@ static inline void abortSendLastPosition(WebGeolocationProviderIOS* provider)
 
     _lastPosition.clear();
 
-    for (auto& webView : copyToVector(_registeredWebViews))
-        [webView _geolocationDidFailWithMessage:errorMessage];
+    for (auto& webView : copyToVectorOf<RetainPtr<WebView>>(_registeredWebViews))
+        [webView.get() _geolocationDidFailWithMessage:errorMessage];
 }
 
 - (void)resetGeolocation
@@ -314,8 +314,8 @@ static inline void abortSendLastPosition(WebGeolocationProviderIOS* provider)
     abortSendLastPosition(self);
 
     // 2) Reset the views, each frame will register back if needed.
-    for (auto& webView : copyToVector(_trackedWebViews))
-        [webView _resetAllGeolocationPermission];
+    for (auto& webView : copyToVectorOf<RetainPtr<WebView>>(_trackedWebViews))
+        [webView.get() _resetAllGeolocationPermission];
 }
 @end
 

@@ -62,8 +62,8 @@ bool ImageFrameWorkQueuePool::isValidPool() const
     });
 
     bool isValidReverseMapper = std::ranges::all_of(m_reverseMapper, [&](auto& pair) {
-        return std::ranges::all_of(pair.value, [&](const auto* source) {
-            return m_mapper.get(source) == pair.key.ptr();
+        return std::ranges::all_of(pair.value, [&](auto& source) {
+            return m_mapper.get(source.get()) == pair.key.ptr();
         });
     });
 
@@ -91,7 +91,7 @@ Ref<ImageFrameWorkQueue> ImageFrameWorkQueuePool::ensureSourceWorkQueue(const Bi
     // Add the bi-directional mapping source <-> sourceWorkQueue.
     m_mapper.set(&source, *sourceWorkQueue);
 
-    auto& sources = m_reverseMapper.ensure(*sourceWorkQueue, [] -> Vector<const BitmapImageSource*> {
+    auto& sources = m_reverseMapper.ensure(*sourceWorkQueue, [] -> Vector<CheckedPtr<const BitmapImageSource>> {
         return { };
     }).iterator->value;
 

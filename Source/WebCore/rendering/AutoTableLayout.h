@@ -25,6 +25,7 @@
 #include "StylePreferredSize.h"
 #include "TableLayout.h"
 #include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -63,7 +64,7 @@ private:
     };
 
     Vector<Layout> m_layoutStruct;
-    Vector<RenderTableCell*> m_spanCells;
+    Vector<SingleThreadWeakPtr<RenderTableCell>> m_spanCells;
     bool m_hasPercent : 1 { false };
     mutable bool m_effectiveLogicalWidthDirty : 1 { true };
     LayoutUnit m_scaledWidthFromPercentColumns;

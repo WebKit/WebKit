@@ -704,8 +704,8 @@ void InspectorPageAgent::searchInResources(const String& text, std::optional<boo
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        for (RefPtr cachedResource : ResourceUtilities::cachedResourcesForFrame(localFrame.get())) {
-            if (auto textContent = ResourceUtilities::textContentForCachedResource(*cachedResource)) {
+        for (auto& cachedResource : ResourceUtilities::cachedResourcesForFrame(localFrame.get())) {
+            if (auto textContent = ResourceUtilities::textContentForCachedResource(cachedResource.get())) {
                 searchedURLs.add(cachedResource->url().string());
                 int matchesCount = ContentSearchUtilities::countRegularExpressionMatches(regex, textContent->impl());
                 if (matchesCount)

@@ -38,6 +38,7 @@
 #include <WebCore/ContentFilterClient.h>
 #include <WebCore/ContentSecurityPolicyClient.h>
 #include <WebCore/CrossOriginOpenerPolicy.h>
+#include <WebCore/CustomHeaderFields.h>
 #include <WebCore/DeviceOrientationOrMotionPermissionState.h>
 #include <WebCore/DocumentEnums.h>
 #include <WebCore/DocumentIsolationPolicy.h>
@@ -65,6 +66,7 @@
 #include <WebCore/StyleSheetContents.h>
 #include <WebCore/SubstituteData.h>
 #include <WebCore/Timer.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <WebCore/WebsitePolicies.h>
 #include <wtf/HashSet.h>
 #include <wtf/OptionSet.h>
@@ -92,7 +94,6 @@ class CachedRawResource;
 class CachedResourceLoader;
 class ContentFilter;
 class SharedBuffer;
-struct CustomHeaderFields;
 class FrameLoader;
 class IconLoader;
 class LocalFrame;
@@ -102,7 +103,6 @@ class FragmentedSharedBuffer;
 class SubresourceLoader;
 class SubstituteResource;
 class UserContentProvider;
-class UserContentURLPattern;
 
 struct IntegrityPolicy;
 

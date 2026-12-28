@@ -25,13 +25,13 @@
 
 #pragma once
 
+#include <WebCore/URLPatternParser.h>
 #include <wtf/Vector.h>
 #include <wtf/text/StringView.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore::URLPatternUtilities {
 
-struct Part;
 struct URLPatternStringOptions;
 
 // Matches a URL component against a parsed URLPattern part list without a regular-expression
