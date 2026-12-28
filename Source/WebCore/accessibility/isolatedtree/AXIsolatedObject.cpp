@@ -2062,12 +2062,12 @@ VisibleSelection AXIsolatedObject::selection() const
     return object ? object->selection() : VisibleSelection();
 }
 
-void AXIsolatedObject::setSelectedVisiblePositionRange(const VisiblePositionRange& visiblePositionRange) const
+void AXIsolatedObject::setSelectedTextMarkerRange(const AXTextMarkerRange& range) const
 {
     AX_ASSERT(isMainThread());
 
     if (RefPtr object = associatedAXObject())
-        object->setSelectedVisiblePositionRange(visiblePositionRange);
+        object->setSelectedTextMarkerRange(range);
 }
 
 #if ENABLE(MODEL_ELEMENT_ACCESSIBILITY)

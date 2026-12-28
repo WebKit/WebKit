@@ -1,0 +1,61 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="section">
+    <p id="earlier">Earlier selectable text.</p>
+    <div style="height: 3000px; -webkit-user-select: none; user-select: none">Unselectable filler</div>
+    <x-button id="button" role="button" tabindex="-1">Continue</x-button>
+    <div id="plain" role="group" style="-webkit-user-select: none; user-select: none">Unselectable text</div>
+</div>
+<div id="after" role="group">Selectable text after.</div>
+<input id="sentinel" type="range" min="0" max="10" value="0">
+
+<script>
+customElements.define("x-button", class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = "<style>:host { display: flex; -webkit-user-select: none; user-select: none; }</style><slot></slot>";
+    }
+});
+
+var output = "This test ensures that setting the selected text marker range to user-select: none content doesn't move the DOM selection to earlier selectable text and scroll the page there.\n\n";
+
+var webArea, scrollYBeforeSelection;
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    webArea = accessibilityController.rootElement.childAtIndex(0);
+    const sentinel = accessibilityController.accessibleElementById("sentinel");
+
+    setTimeout(async function() {
+        window.scrollTo(0, document.body.scrollHeight);
+        webArea.setSelectedTextMarkerRange(webArea.textMarkerRangeForElement(accessibilityController.accessibleElementById("after")));
+        await waitFor(() => getSelection().toString().trim() == "Selectable text after.");
+        scrollYBeforeSelection = window.scrollY;
+        output += expect("scrollYBeforeSelection > 2000", "true");
+
+        let sentinelValue = 0;
+        for (const id of ["button", "plain"]) {
+            output += `Selecting the text marker range of #${id}.\n`;
+            webArea.setSelectedTextMarkerRange(webArea.textMarkerRangeForElement(accessibilityController.accessibleElementById(id)));
+            // The increment is queued behind the selection change, so once it lands the selection change has been handled.
+            sentinel.asyncIncrement();
+            const expectedSentinelValue = String(++sentinelValue);
+            await waitFor(() => document.getElementById("sentinel").value == expectedSentinelValue);
+
+            output += expect("getSelection().toString().trim()", "'Selectable text after.'");
+            output += expect("window.scrollY == scrollYBeforeSelection", "true");
+        }
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+This test ensures that setting the selected text marker range to user-select: none content doesn't move the DOM selection to earlier selectable text and scroll the page there.
+
+PASS: scrollYBeforeSelection > 2000 === true
+Selecting the text marker range of #button.
+PASS: getSelection().toString().trim() === 'Selectable text after.'
+PASS: window.scrollY == scrollYBeforeSelection === true
+Selecting the text marker range of #plain.
+PASS: getSelection().toString().trim() === 'Selectable text after.'
+PASS: window.scrollY == scrollYBeforeSelection === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Earlier selectable text.
+
+Unselectable filler
+Continue
+Unselectable text
+Selectable text after.
+

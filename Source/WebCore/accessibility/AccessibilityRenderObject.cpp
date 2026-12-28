@@ -2118,8 +2118,21 @@ bool AccessibilityRenderObject::isVisiblePositionRangeInDifferentDocument(const 
     return false;
 }
 
-void AccessibilityRenderObject::setSelectedVisiblePositionRange(const VisiblePositionRange& range) const
+static bool canonicalizationLeavesUnselectableRange(const AXTextMarkerRange& markerRange, const VisiblePositionRange& range)
 {
+    auto requestedRange = markerRange.simpleRange();
+    if (!requestedRange
+        || !Position::nodeIsUserSelectNone(requestedRange->start.container.ptr())
+        || !Position::nodeIsUserSelectNone(requestedRange->end.container.ptr()))
+        return false;
+
+    auto canonicalRange = makeSimpleRange(range);
+    return !canonicalRange || !intersects<ComposedTree>(*requestedRange, *canonicalRange);
+}
+
+void AccessibilityRenderObject::setSelectedTextMarkerRange(const AXTextMarkerRange& markerRange) const
+{
+    VisiblePositionRange range = markerRange;
     if (range.isNull())
         return;
 
@@ -2128,10 +2141,6 @@ void AccessibilityRenderObject::setSelectedVisiblePositionRange(const VisiblePos
     if (isWebArea() && parentObject() && protect(parentObject())->isAttachment()
         && isVisiblePositionRangeInDifferentDocument(range))
         return;
-
-    CheckedPtr client = m_renderer ? protect(m_renderer->document())->editor().client() : nullptr;
-    if (client)
-        client->willChangeSelectionForAccessibility();
 
     // Resolve the target text control: either this object itself is a native
     // text control, or the target position is inside one (e.g. a textarea in
@@ -2142,6 +2151,14 @@ void AccessibilityRenderObject::setSelectedVisiblePositionRange(const VisiblePos
     RefPtr textControl = nativeTextControl();
     if (!textControl)
         textControl = enclosingTextFormControl(range.start.deepEquivalent());
+
+    // A DOM selection can't be placed in user-select: none content, so canonicalization moves it to the nearest selectable text, which can be far away.
+    if (!textControl && canonicalizationLeavesUnselectableRange(markerRange, range))
+        return;
+
+    CheckedPtr client = m_renderer ? protect(m_renderer->document())->editor().client() : nullptr;
+    if (client)
+        client->willChangeSelectionForAccessibility();
 
     if (textControl) {
         int start = textControl->indexForVisiblePosition(range.start);

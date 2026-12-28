@@ -24,6 +24,7 @@
 #if USE(ATSPI)
 
 #include "AXObjectCache.h"
+#include "AXTextMarker.h"
 #include "AccessibilityAtspi.h"
 #include "AccessibilityAtspiEnums.h"
 #include "AccessibilityObject.h"
@@ -685,7 +686,7 @@ void AccessibilityObjectAtspi::setSelectedRange(unsigned utf16Offset, unsigned l
         return;
 
     auto range = axObject->visiblePositionRangeForRange(CharacterRange(utf16Offset, length));
-    axObject->setSelectedVisiblePositionRange(range);
+    axObject->setSelectedTextMarkerRange(AXTextMarkerRange { range });
 }
 
 bool AccessibilityObjectAtspi::replaceTextInRange(const String& replacementString, unsigned utf16Offset, unsigned length) const
