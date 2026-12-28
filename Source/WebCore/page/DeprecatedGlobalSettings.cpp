@@ -31,6 +31,7 @@
 #include "MediaStrategy.h"
 #include "PlatformMediaSessionManager.h"
 #include "PlatformStrategies.h"
+#include "ScrollbarTheme.h"
 #include <wtf/NeverDestroyed.h>
 
 #if PLATFORM(COCOA)
@@ -70,20 +71,9 @@ void DeprecatedGlobalSettings::setGStreamerEnabled(bool enabled)
 }
 #endif
 
-// It's very important that this setting doesn't change in the middle of a document's lifetime.
-// The Mac port uses this flag when registering and deregistering platform-dependent scrollbar
-// objects. Therefore, if this changes at an unexpected time, deregistration may not happen
-// correctly, which may cause the platform to follow dangling pointers.
 void DeprecatedGlobalSettings::setMockScrollbarsEnabled(bool flag)
 {
-    singleton().m_mockScrollbarsEnabled = flag;
-    // FIXME: This should update scroll bars in existing pages.
-}
-
-void DeprecatedGlobalSettings::setUsesOverlayScrollbars(bool flag)
-{
-    singleton().m_usesOverlayScrollbars = flag;
-    // FIXME: This should update scroll bars in existing pages.
+    ScrollbarTheme::setMockScrollbarsEnabled(flag);
 }
 
 void DeprecatedGlobalSettings::setTrackingPreventionEnabled(bool flag)

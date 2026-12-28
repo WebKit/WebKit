@@ -30,7 +30,6 @@
 
 #if USE(APPKIT)
 
-#import "DeprecatedGlobalSettings.h"
 #import <pal/spi/mac/NSScrollerImpSPI.h>
 
 namespace WebCore {
@@ -41,8 +40,6 @@ NSScrollerStyle ScrollerStyle::recommendedScrollerStyle()
 {
     if (m_useOverlayScrollbars.has_value())
         return *m_useOverlayScrollbars ? NSScrollerStyleOverlay : NSScrollerStyleLegacy;
-    if (DeprecatedGlobalSettings::usesOverlayScrollbars())
-        return NSScrollerStyleOverlay;
     return [NSScroller preferredScrollerStyle];
 }
 

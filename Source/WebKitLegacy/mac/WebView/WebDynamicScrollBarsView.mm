@@ -29,11 +29,11 @@
 #import "WebFrameInternal.h"
 #import "WebFrameView.h"
 #import "WebHTMLViewInternal.h"
-#import <WebCore/DeprecatedGlobalSettings.h>
 #import <WebCore/DocumentView.h>
 #import <WebCore/LocalFrameInlines.h>
 #import <WebCore/LocalFrameView.h>
 #import <WebCore/PlatformEventFactoryMac.h>
+#import <WebCore/ScrollbarTheme.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
@@ -86,7 +86,7 @@ static Class customScrollerClass;
 
 + (Class)_horizontalScrollerClass
 {
-    if (WebCore::DeprecatedGlobalSettings::mockScrollbarsEnabled() && customScrollerClass)
+    if (WebCore::ScrollbarTheme::mockScrollbarsEnabled() && customScrollerClass)
         return customScrollerClass;
 
     return [super _horizontalScrollerClass];
@@ -94,7 +94,7 @@ static Class customScrollerClass;
 
 + (Class)_verticalScrollerClass
 {
-    if (WebCore::DeprecatedGlobalSettings::mockScrollbarsEnabled() && customScrollerClass)
+    if (WebCore::ScrollbarTheme::mockScrollbarsEnabled() && customScrollerClass)
         return customScrollerClass;
 
     return [super _horizontalScrollerClass];

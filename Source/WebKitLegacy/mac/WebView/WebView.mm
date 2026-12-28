@@ -338,6 +338,7 @@
 #import <WebCore/FontCache.h>
 #import <WebCore/GraphicsLayer.h>
 #import <WebCore/LegacyTileCache.h>
+#import <WebCore/NetworkStateNotifier.h>
 #import <WebCore/PlatformScreen.h>
 #import <WebCore/ResourceLoadStatistics.h>
 #import <WebCore/SQLiteDatabaseTracker.h>
@@ -4035,7 +4036,7 @@ IGNORE_WARNINGS_END
 
 + (void)_doNotStartObservingNetworkReachability
 {
-    WebCore::DeprecatedGlobalSettings::setShouldOptOutOfNetworkStateObservation(true);
+    WebCore::NetworkStateNotifier::setShouldOptOutOfObservation(true);
 }
 #endif // PLATFORM(IOS_FAMILY)
 

@@ -46,10 +46,6 @@ public:
 #endif
 
     NODELETE WEBCORE_EXPORT static void setMockScrollbarsEnabled(bool);
-    static bool mockScrollbarsEnabled() { return singleton().m_mockScrollbarsEnabled; }
-
-    NODELETE WEBCORE_EXPORT static void setUsesOverlayScrollbars(bool);
-    static bool usesOverlayScrollbars() { return singleton().m_usesOverlayScrollbars; }
 
     static bool lowPowerVideoAudioBufferSizeEnabled() { return singleton().m_lowPowerVideoAudioBufferSizeEnabled; }
     static void setLowPowerVideoAudioBufferSizeEnabled(bool flag) { singleton().m_lowPowerVideoAudioBufferSizeEnabled = flag; }
@@ -71,9 +67,6 @@ public:
 
     static void setDisableScreenSizeOverride(bool flag) { singleton().m_disableScreenSizeOverride = flag; }
     static bool disableScreenSizeOverride() { return singleton().m_disableScreenSizeOverride; }
-
-    static void setShouldOptOutOfNetworkStateObservation(bool flag) { singleton().m_shouldOptOutOfNetworkStateObservation = flag; }
-    static bool shouldOptOutOfNetworkStateObservation() { return singleton().m_shouldOptOutOfNetworkStateObservation; }
 #endif
 
 #if USE(AUDIO_SESSION)
@@ -146,12 +139,8 @@ private:
     bool m_GStreamerEnabled { true };
 #endif
 
-    bool m_mockScrollbarsEnabled { false };
-    bool m_usesOverlayScrollbars { false };
-
 #if PLATFORM(IOS_FAMILY)
     String m_networkInterfaceName;
-    bool m_shouldOptOutOfNetworkStateObservation { false };
     bool m_disableScreenSizeOverride { false };
 #endif
 

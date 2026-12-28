@@ -248,6 +248,7 @@
 #include "ScriptedAnimationController.h"
 #include "ScrollTimeline.h"
 #include "ScrollToOptions.h"
+#include "ScrollbarThemeMock.h"
 #include "ScrollbarsControllerMock.h"
 #include "ScrollingCoordinator.h"
 #include "ScrollingMomentumCalculator.h"
@@ -739,7 +740,7 @@ void Internals::resetToConsistentState(Page& page)
 
     WTF::clearDefaultPortForProtocolMapForTesting();
     overrideUserPreferredLanguages({ });
-    WebCore::DeprecatedGlobalSettings::setUsesOverlayScrollbars(false);
+    ScrollbarThemeMock::setUsesOverlayScrollbars(false);
     Ref editor = localMainFrame->editor();
     if (!editor->isContinuousSpellCheckingEnabled())
         editor->toggleContinuousSpellChecking();
@@ -5316,7 +5317,7 @@ void Internals::clearWorldWrappers(const String& name)
 #if !PLATFORM(MAC)
 void Internals::setUsesOverlayScrollbars(bool enabled)
 {
-    WebCore::DeprecatedGlobalSettings::setUsesOverlayScrollbars(enabled);
+    ScrollbarThemeMock::setUsesOverlayScrollbars(enabled);
 }
 #endif
 
