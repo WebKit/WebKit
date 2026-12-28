@@ -1,0 +1,60 @@
+This test ensures that a role="gridcell" inside a td with role="none" or role="presentation" is exposed as the cell, with its row and column.
+
+PASS: grid.rowCount === 3
+PASS: grid.columnCount === 2
+PASS: cell.rowIndexRange() === '{1, 1}'
+PASS: cell.columnIndexRange() === '{0, 1}'
+PASS: grid.cellForColumnAndRow(0, 1).domIdentifier === 'none-1-0'
+PASS: cell.rowIndexRange() === '{1, 1}'
+PASS: cell.columnIndexRange() === '{1, 1}'
+PASS: grid.cellForColumnAndRow(1, 1).domIdentifier === 'none-1-1'
+PASS: cell.rowIndexRange() === '{2, 1}'
+PASS: cell.columnIndexRange() === '{0, 1}'
+PASS: grid.cellForColumnAndRow(0, 2).domIdentifier === 'none-2-0'
+PASS: cell.rowIndexRange() === '{2, 1}'
+PASS: cell.columnIndexRange() === '{1, 1}'
+PASS: grid.cellForColumnAndRow(1, 2).domIdentifier === 'none-2-1'
+
+PASS: grid.rowCount === 3
+PASS: grid.columnCount === 2
+PASS: cell.rowIndexRange() === '{1, 1}'
+PASS: cell.columnIndexRange() === '{0, 1}'
+PASS: grid.cellForColumnAndRow(0, 1).domIdentifier === 'indexed-1-0'
+PASS: cell.rowIndexRange() === '{1, 1}'
+PASS: cell.columnIndexRange() === '{1, 1}'
+PASS: grid.cellForColumnAndRow(1, 1).domIdentifier === 'indexed-1-1'
+PASS: cell.rowIndexRange() === '{2, 1}'
+PASS: cell.columnIndexRange() === '{0, 1}'
+PASS: grid.cellForColumnAndRow(0, 2).domIdentifier === 'indexed-2-0'
+PASS: cell.rowIndexRange() === '{2, 1}'
+PASS: cell.columnIndexRange() === '{1, 1}'
+PASS: grid.cellForColumnAndRow(1, 2).domIdentifier === 'indexed-2-1'
+
+PASS: grid.rowCount === 3
+PASS: grid.columnCount === 2
+PASS: cell.rowIndexRange() === '{1, 1}'
+PASS: cell.columnIndexRange() === '{0, 1}'
+PASS: grid.cellForColumnAndRow(0, 1).domIdentifier === 'presentation-1-0'
+PASS: cell.rowIndexRange() === '{1, 1}'
+PASS: cell.columnIndexRange() === '{1, 1}'
+PASS: grid.cellForColumnAndRow(1, 1).domIdentifier === 'presentation-1-1'
+PASS: cell.rowIndexRange() === '{2, 1}'
+PASS: cell.columnIndexRange() === '{0, 1}'
+PASS: grid.cellForColumnAndRow(0, 2).domIdentifier === 'presentation-2-0'
+PASS: cell.rowIndexRange() === '{2, 1}'
+PASS: cell.columnIndexRange() === '{1, 1}'
+PASS: grid.cellForColumnAndRow(1, 2).domIdentifier === 'presentation-2-1'
+
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Monday	Tuesday
+Amber	Birch
+Cedar	Daisy
+Monday	Tuesday
+Amber	Birch
+Cedar	Daisy
+Monday	Tuesday
+Amber	Birch
+Cedar	Daisy
