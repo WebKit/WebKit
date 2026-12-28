@@ -7488,7 +7488,6 @@ imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe
 imported/w3c/web-platform-tests/css/css-view-transitions/paint-holding-in-iframe-transparent.html [ ImageOnlyFailure ]
 
 webkit.org/b/334508 imported/w3c/web-platform-tests/css/css-view-transitions/caret-position-from-point-pseudo-element.html [ Skip ]
-imported/w3c/web-platform-tests/css/css-view-transitions/move-element-on-skip-during-start.html [ Skip ]
 
 # -- END: View transitions -- #
 

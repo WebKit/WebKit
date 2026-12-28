@@ -1029,11 +1029,9 @@ void ViewTransition::handleTransitionFrame()
         return;
 
     RefPtr documentElement = document()->documentElement();
-    if (!documentElement)
-        return;
 
     auto checkForActiveAnimations = [&](const Style::PseudoElementIdentifier& pseudoElementIdentifier) {
-        if (!documentElement->animations(pseudoElementIdentifier))
+        if (!documentElement || !documentElement->animations(pseudoElementIdentifier))
             return false;
 
         CheckedPtr timelinesController = document()->timelinesController();
