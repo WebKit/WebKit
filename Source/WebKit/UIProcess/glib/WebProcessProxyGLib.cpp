@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebProcessProxy.h"
 
+#include "GLShaderCacheStorage.h"
 #include "UserMessage.h"
 #include "WebProcessPool.h"
 #include "WebsiteDataStore.h"
@@ -38,6 +39,8 @@
 #if PLATFORM(GTK)
 #include <gdk/gdk.h>
 #endif
+
+#define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, connection())
 
 namespace WebKit {
 using namespace WebCore;
@@ -79,6 +82,19 @@ void WebProcessProxy::sendMessageToWebContext(UserMessage&& message)
     sendMessageToWebContextWithReply(WTF::move(message), [](UserMessage&&) { });
 }
 
+void WebProcessProxy::storeGLShaderCacheEntries(Vector<std::pair<Vector<uint8_t>, Vector<uint8_t>>>&& entries)
+{
+    for (auto& [key, value] : entries)
+        MESSAGE_CHECK(GLShaderCache::isValidEntry(key.span(), value.span()));
+
+    RefPtr dataStore = websiteDataStore();
+    if (!dataStore)
+        return;
+
+    if (RefPtr storage = dataStore->glShaderCacheStorage())
+        storage->addEntries(WTF::move(entries));
+}
+
 void WebProcessProxy::platformSuspendProcess()
 {
     // FIXME: https://webkit.org/b/280014
@@ -100,3 +116,5 @@ void WebProcessProxy::systemBeep()
 }
 
 } // namespace WebKit
+
+#undef MESSAGE_CHECK

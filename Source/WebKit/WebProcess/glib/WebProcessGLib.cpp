@@ -28,12 +28,15 @@
 #include "WebProcess.h"
 
 #include "Logging.h"
+#include "MessageSenderInlines.h"
 #include "SystemSettingsManager.h"
 #include "WebKitWebProcessExtensionPrivate.h"
 #include "WebPage.h"
 #include "WebProcessCreationParameters.h"
 #include "WebProcessExtensionManager.h"
+#include "WebProcessProxyMessages.h"
 #include "WebSystemSoundDelegate.h"
+#include <WebCore/GLShaderCache.h>
 #include <WebCore/PlatformRenderTheme.h>
 #include <WebCore/PlatformScreen.h>
 #include <WebCore/ProcessCapabilities.h>
@@ -218,6 +221,19 @@ void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& para
         ProcessCapabilities::setCanUseAcceleratedBuffers(false);
     IGNORE_CLANG_WARNINGS_END
 
+    switch (GLShaderCache::mode()) {
+    case GLShaderCache::Mode::Driver:
+        break;
+    case GLShaderCache::Mode::Memory:
+        GLShaderCache::singleton().enable(nullptr);
+        break;
+    case GLShaderCache::Mode::Persistent:
+        GLShaderCache::singleton().enable([](Vector<GLShaderCache::Entry>&& entries) {
+            WebProcess::singleton().send(Messages::WebProcessProxy::StoreGLShaderCacheEntries(WTF::move(entries)), 0);
+        });
+        break;
+    }
+
 #if ENABLE(MEDIA_STREAM)
     addSupplementWithoutRefCountedCheck<UserMediaCaptureManager>();
 #endif
@@ -277,12 +293,22 @@ void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& para
 #endif
 }
 
-void WebProcess::platformSetWebsiteDataStoreParameters(WebProcessDataStoreParameters&&)
+void WebProcess::platformSetWebsiteDataStoreParameters(WebProcessDataStoreParameters&& parameters)
 {
+    if (!parameters.glShaderCacheFileHandle)
+        return;
+
+    if (RefPtr sharedMemory = SharedMemory::map(WTF::move(*parameters.glShaderCacheFileHandle), SharedMemory::Protection::ReadOnly))
+        GLShaderCache::singleton().setSharedEntries(sharedMemory.releaseNonNull());
 }
 
 void WebProcess::platformTerminate()
 {
+}
+
+void WebProcess::addGLShaderCacheEntries(Vector<std::pair<Vector<uint8_t>, Vector<uint8_t>>>&& entries)
+{
+    GLShaderCache::singleton().addEntries(WTF::move(entries));
 }
 
 void WebProcess::sendMessageToWebProcessExtension(UserMessage&& message)
