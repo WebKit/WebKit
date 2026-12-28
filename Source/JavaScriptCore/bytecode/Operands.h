@@ -386,6 +386,16 @@ public:
         return m_values == other.m_values;
     }
 
+    Operands& operator|=(const Operands& other) requires (std::is_same_v<T, bool>)
+    {
+        ASSERT(numberOfArguments() == other.numberOfArguments());
+        ASSERT(numberOfLocals() == other.numberOfLocals());
+        ASSERT(numberOfTmps() == other.numberOfTmps());
+
+        m_values |= other.m_values;
+        return *this;
+    }
+
     void dumpInContext(PrintStream& out, DumpContext* context) const;
     void dump(PrintStream& out) const;
     

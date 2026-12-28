@@ -29,12 +29,14 @@
 #if ENABLE(DFG_JIT)
 
 #include "ButterflyInlines.h"
+#include "DFGBlockSet.h"
 #include "DFGGraph.h"
 #include "DFGInsertionSet.h"
 #include "DFGPhase.h"
 #include "DFGPreciseLocalClobberize.h"
 #include "DFGSSACalculator.h"
 #include "OperandsInlines.h"
+#include <ranges>
 #include <wtf/BitVector.h>
 #include <wtf/IndexMap.h>
 
@@ -100,12 +102,13 @@ public:
         }
         
         bool changed;
+        BlockList postOrder = m_graph.blocksInPostOrder();
+        BlockSet livenessIsCurrent;
         do {
             changed = false;
             
-            for (BlockIndex blockIndex = m_graph.numBlocks(); blockIndex--;) {
-                BasicBlock* block = m_graph.block(blockIndex);
-                if (!block)
+            for (BasicBlock* block : postOrder) {
+                if (!livenessIsCurrent.add(block))
                     continue;
                 
                 dataLogLnIf(verbose, "Starting liveness for block: ", *block);
@@ -148,8 +151,8 @@ public:
                 changed = true;
                 
                 for (BasicBlock* predecessor : block->predecessors) {
-                    for (size_t i = live.size(); i--;)
-                        liveAtTail[predecessor][i] |= live[i];
+                    livenessIsCurrent.remove(predecessor);
+                    liveAtTail[predecessor] |= live;
                 }
             }
             
@@ -231,10 +234,13 @@ public:
         for (unsigned local = deferredAtHead.at(static_cast<size_t>(0)).numberOfLocals(); local--;)
             deferredAtHead.at(static_cast<size_t>(0)).local(local) = ConflictingFlush;
         
+        BlockSet deferralsAreCurrent;
         do {
             changed = false;
             
-            for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
+            for (BasicBlock* block : postOrder | std::views::reverse) {
+                if (!deferralsAreCurrent.add(block))
+                    continue;
                 Operands<FlushFormat> deferred = deferredAtHead[block];
                 
                 dataLogLnIf(verbose, "Looking for deferred PutStacks in block: ", *block);
@@ -319,6 +325,7 @@ public:
                 changed = true;
                 
                 for (BasicBlock* successor : block->successors()) {
+                    deferralsAreCurrent.remove(successor);
                     for (size_t i = deferred.size(); i--;) {
                         dataLogIf(verbose, "Considering ", deferred.operandForIndex(i), " at ", pointerDump(block), "->", pointerDump(successor), ": ", deferred[i], " and ", deferredAtHead[successor][i], " merges to ");
                         deferredAtHead[successor][i] = merge(deferredAtHead[successor][i], deferred[i]);
@@ -364,7 +371,7 @@ public:
             indexToOperand.append(operand);
         }
         
-        HashSet<Node*> putStacksToSink;
+        Vector<Node*> putStacksToSink;
         IndexMap<BasicBlock*, Vector<std::pair<size_t, Node*>>> defsInBlock(m_graph.numBlocks());
 
         for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
@@ -372,7 +379,7 @@ public:
                 switch (node->op()) {
                 case PutStack: {
                     Operand operand = node->stackAccessData()->operand;
-                    putStacksToSink.add(node);
+                    putStacksToSink.append(node);
                     ssaCalculator.newDef(operandToVariable.operand(operand), block, node->child1().node());
                     defsInBlock[block].append({ operandToVariable.operandIndex(operand), node->child1().node() });
                     break;
@@ -614,14 +621,8 @@ public:
 
         // Finally eliminate the sunken PutStacks by turning them into Checks. This keeps whatever
         // type check they were doing.
-        for (BasicBlock* block : m_graph.blocksInNaturalOrder()) {
-            for (auto* node : *block) {
-                if (!putStacksToSink.contains(node))
-                    continue;
-                
-                node->remove(m_graph);
-            }
-        }
+        for (Node* node : putStacksToSink)
+            node->remove(m_graph);
         
         dataLogIf(verbose, "Graph after PutStack sinking:\n", m_graph);
         return true;
