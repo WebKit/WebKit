@@ -3353,6 +3353,8 @@ static void initializeAriaRoleMap()
         RoleEntry { "doc-noteref"_s, AccessibilityRole::Link },
         RoleEntry { "doc-notice"_s, AccessibilityRole::DocumentNote },
         RoleEntry { "doc-pagebreak"_s, AccessibilityRole::Splitter },
+        RoleEntry { "doc-pagefooter"_s, AccessibilityRole::TextGroup },
+        RoleEntry { "doc-pageheader"_s, AccessibilityRole::TextGroup },
         RoleEntry { "doc-pagelist"_s, AccessibilityRole::LandmarkNavigation },
         RoleEntry { "doc-part"_s, AccessibilityRole::LandmarkDocRegion },
         RoleEntry { "doc-preface"_s, AccessibilityRole::LandmarkDocRegion },
@@ -3498,6 +3500,17 @@ AccessibilityRole AccessibilityObject::ariaRoleToWebCoreRole(const String& value
     return AccessibilityRole::Unknown;
 }
 
+static String firstRecognizedDocRoleName(const String& roleAttributeValue)
+{
+    auto simplifiedValue = roleAttributeValue.simplifyWhiteSpace(isASCIIWhitespace);
+    for (auto roleName : StringView(simplifiedValue).split(' ')) {
+        if (!ariaRoleMap().contains<ASCIICaseInsensitiveStringViewHashTranslator>(roleName))
+            continue;
+        return roleName.startsWithIgnoringASCIICase("doc-"_s) ? roleName.convertToASCIILowercase() : String();
+    }
+    return { };
+}
+
 String AccessibilityObject::computedRoleString() const
 {
     // Elements that aren't rendered (display: none, or inside display: none) or are visibility: hidden have no role.
@@ -3518,6 +3531,11 @@ String AccessibilityObject::computedRoleString() const
 
     if (role == AccessibilityRole::Image && isIgnored())
         return reverseAriaRoleMap().get(std::to_underlying(AccessibilityRole::Presentational));
+
+    if (ariaRoleAttribute() != AccessibilityRole::Unknown) {
+        if (auto docRoleName = firstRecognizedDocRoleName(getAttribute(roleAttr)); !docRoleName.isEmpty())
+            return docRoleName;
+    }
 
     // We do compute a role string for block elements with author-provided roles.
     if (ariaRoleAttribute() == AccessibilityRole::TextGroup || role == AccessibilityRole::Footnote)

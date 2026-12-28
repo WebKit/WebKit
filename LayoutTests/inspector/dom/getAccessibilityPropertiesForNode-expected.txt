@@ -433,271 +433,271 @@ Total elements to be tested: 126.
 <div role="doc-toc">doc-toc</div>
     exists: true
     label:
-    role: navigation
+    role: doc-toc
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-tip">doc-tip</div>
     exists: true
     label:
-    role: note
+    role: doc-tip
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-subtitle">doc-subtitle</div>
     exists: true
     label: doc-subtitle
-    role: heading
+    role: doc-subtitle
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-qna">doc-qna</div>
     exists: true
     label:
-    role: group
+    role: doc-qna
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-pullquote">doc-pullquote</div>
     exists: true
     label:
-    role: group
+    role: doc-pullquote
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-prologue">doc-prologue</div>
     exists: true
     label:
-    role: region
+    role: doc-prologue
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-preface">doc-preface</div>
     exists: true
     label:
-    role: region
+    role: doc-preface
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-part">doc-part</div>
     exists: true
     label:
-    role: region
+    role: doc-part
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-pagelist">doc-pagelist</div>
     exists: true
     label:
-    role: navigation
+    role: doc-pagelist
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-pagebreak">doc-pagebreak</div>
     exists: true
     label:
-    role: separator
+    role: doc-pagebreak
     parentNodeId: exists
 
 <div role="doc-notice">doc-notice</div>
     exists: true
     label:
-    role: note
+    role: doc-notice
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-noteref">doc-noteref</div>
     exists: true
     label: doc-noteref
-    role: link
+    role: doc-noteref
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-introduction">doc-introduction</div>
     exists: true
     label:
-    role: region
+    role: doc-introduction
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-index">doc-index</div>
     exists: true
     label:
-    role: navigation
+    role: doc-index
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-glossref">doc-glossref</div>
     exists: true
     label: doc-glossref
-    role: link
+    role: doc-glossref
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-glossary">doc-glossary</div>
     exists: true
     label:
-    role: region
+    role: doc-glossary
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-foreword">doc-foreword</div>
     exists: true
     label:
-    role: region
+    role: doc-foreword
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-footnote">doc-footnote</div>
     exists: true
     label:
-    role: group
+    role: doc-footnote
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-example">doc-example</div>
     exists: true
     label:
-    role: group
+    role: doc-example
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-errata">doc-errata</div>
     exists: true
     label:
-    role: region
+    role: doc-errata
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-epilogue">doc-epilogue</div>
     exists: true
     label:
-    role: region
+    role: doc-epilogue
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-epigraph">doc-epigraph</div>
     exists: true
     label:
-    role: group
+    role: doc-epigraph
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-endnotes">doc-endnotes</div>
     exists: true
     label:
-    role: region
+    role: doc-endnotes
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-endnote">doc-endnote</div>
     exists: true
     label:
-    role: listitem
+    role: doc-endnote
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-dedication">doc-dedication</div>
     exists: true
     label:
-    role: group
+    role: doc-dedication
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-credits">doc-credits</div>
     exists: true
     label:
-    role: region
+    role: doc-credits
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-credit">doc-credit</div>
     exists: true
     label:
-    role: group
+    role: doc-credit
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-cover">doc-cover</div>
     exists: true
     label:
-    role: image
+    role: doc-cover
     parentNodeId: exists
 
 <div role="doc-conclusion">doc-conclusion</div>
     exists: true
     label:
-    role: region
+    role: doc-conclusion
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-colophon">doc-colophon</div>
     exists: true
     label:
-    role: group
+    role: doc-colophon
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-chapter">doc-chapter</div>
     exists: true
     label:
-    role: region
+    role: doc-chapter
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-biblioref">doc-biblioref</div>
     exists: true
     label: doc-biblioref
-    role: link
+    role: doc-biblioref
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-bibliography">doc-bibliography</div>
     exists: true
     label:
-    role: region
+    role: doc-bibliography
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-biblioentry">doc-biblioentry</div>
     exists: true
     label:
-    role: listitem
+    role: doc-biblioentry
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-backlink">doc-backlink</div>
     exists: true
     label: doc-backlink
-    role: link
+    role: doc-backlink
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-appendix">doc-appendix</div>
     exists: true
     label:
-    role: region
+    role: doc-appendix
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-afterword">doc-afterword</div>
     exists: true
     label:
-    role: region
+    role: doc-afterword
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-acknowledgments">doc-acknowledgments</div>
     exists: true
     label:
-    role: region
+    role: doc-acknowledgments
     childNodeIds.length: 1
     parentNodeId: exists
 
 <div role="doc-abstract">doc-abstract</div>
     exists: true
     label:
-    role: group
+    role: doc-abstract
     childNodeIds.length: 1
     parentNodeId: exists
 

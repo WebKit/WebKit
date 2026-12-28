@@ -1,0 +1,33 @@
+This test ensures that the computed role of an element with a DPUB role is the doc-* role itself.
+
+PASS: accessibilityController.accessibleElementById('abstract').computedRoleString === 'doc-abstract'
+PASS: accessibilityController.accessibleElementById('chapter').computedRoleString === 'doc-chapter'
+PASS: accessibilityController.accessibleElementById('pagebreak').computedRoleString === 'doc-pagebreak'
+PASS: accessibilityController.accessibleElementById('pagefooter').computedRoleString === 'doc-pagefooter'
+PASS: accessibilityController.accessibleElementById('pageheader').computedRoleString === 'doc-pageheader'
+PASS: accessibilityController.accessibleElementById('toc').computedRoleString === 'doc-toc'
+PASS: accessibilityController.accessibleElementById('tip').computedRoleString === 'doc-tip'
+PASS: accessibilityController.accessibleElementById('qna').computedRoleString === 'doc-qna'
+PASS: accessibilityController.accessibleElementById('subtitle').computedRoleString === 'doc-subtitle'
+PASS: accessibilityController.accessibleElementById('backlink').computedRoleString === 'doc-backlink'
+PASS: accessibilityController.accessibleElementById('noteref').computedRoleString === 'doc-noteref'
+PASS: accessibilityController.accessibleElementById('cover').computedRoleString === 'doc-cover'
+PASS: accessibilityController.accessibleElementById('footnote').computedRoleString === 'doc-footnote'
+PASS: accessibilityController.accessibleElementById('group-first').computedRoleString === 'group'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x x
+x
+x
+x

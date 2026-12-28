@@ -1,0 +1,53 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div role="doc-abstract" id="abstract">x</div>
+<div role="doc-chapter" id="chapter">x</div>
+<div role="doc-pagebreak" id="pagebreak">x</div>
+<div role="doc-pagefooter" id="pagefooter">x</div>
+<div role="doc-pageheader" id="pageheader">x</div>
+<div role="doc-toc" id="toc">x</div>
+<div role="DOC-Tip" id="tip">x</div>
+<div role="unknown-role doc-qna" id="qna">x</div>
+<div role="doc-subtitle" id="subtitle">x</div>
+<a href="#" role="doc-backlink" id="backlink">x</a>
+<span role="doc-noteref" id="noteref" tabindex="0">x</span>
+<div role="doc-cover" id="cover">x</div>
+<div role="doc-footnote" id="footnote">x</div>
+<div role="group doc-abstract" id="group-first">x</div>
+</div>
+
+<script>
+var output = "This test ensures that the computed role of an element with a DPUB role is the doc-* role itself.\n\n";
+
+if (window.accessibilityController) {
+    const expectations = {
+        abstract: "doc-abstract",
+        chapter: "doc-chapter",
+        pagebreak: "doc-pagebreak",
+        pagefooter: "doc-pagefooter",
+        pageheader: "doc-pageheader",
+        toc: "doc-toc",
+        tip: "doc-tip",
+        qna: "doc-qna",
+        subtitle: "doc-subtitle",
+        backlink: "doc-backlink",
+        noteref: "doc-noteref",
+        cover: "doc-cover",
+        footnote: "doc-footnote",
+        "group-first": "group",
+    };
+    for (const id in expectations)
+        output += expect(`accessibilityController.accessibleElementById('${id}').computedRoleString`, `'${expectations[id]}'`);
+
+    debug(output);
+}
+</script>
+</body>
+</html>
